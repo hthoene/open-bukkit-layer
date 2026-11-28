@@ -341,6 +341,26 @@ public abstract class VServer implements Server {
     }
 
     @Override
+    public org.bukkit.util.CachedServerIcon getServerIcon() {
+        File file = new File("server-icon.png");
+        try {
+            return file.isFile() ? VServerIcon.load(file) : null;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    @Override
+    public org.bukkit.util.CachedServerIcon loadServerIcon(File file) throws Exception {
+        return VServerIcon.load(file);
+    }
+
+    @Override
+    public org.bukkit.util.CachedServerIcon loadServerIcon(java.awt.image.BufferedImage image) throws Exception {
+        return VServerIcon.load(image);
+    }
+
+    @Override
     public boolean getAllowFlight() {
         return Boolean.parseBoolean(property("allow-flight", "false"));
     }

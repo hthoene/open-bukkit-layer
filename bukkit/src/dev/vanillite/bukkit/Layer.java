@@ -49,6 +49,8 @@ public final class Layer implements JvmPlugin {
 
     private final List<JavaPlugin> plugins = new ArrayList<>();
     private final TreeSet<Integer> kinds = new TreeSet<>();
+    /** Bukkit events of the plugin jars that the layer builds from packets ({@link ServerPackets}). */
+    private final java.util.Set<String> packetEvents = new java.util.HashSet<>();
 
     public Layer() {}
 
@@ -160,6 +162,7 @@ public final class Layer implements JvmPlugin {
         Generators.register();
         WorldEvents.implied(kinds);
         Events.subscribe(kinds);
+        ServerPackets.install(packetEvents);
         Native.log(Abi.log_level.INFO, "Loaded " + plugins.size() + " Bukkit plugin(s) in "
                 + (System.nanoTime() - start) / 1_000_000 + " ms; native events " + kinds);
     }
@@ -481,6 +484,8 @@ public final class Layer implements JvmPlugin {
                     Integer kind = Events.KINDS.get(ce.asInternalName());
                     if (kind != null) {
                         kinds.add(kind);
+                    } else if (ServerPackets.CLASSES.contains(ce.asInternalName())) {
+                        packetEvents.add(ce.asInternalName());
                     }
                 }
             }

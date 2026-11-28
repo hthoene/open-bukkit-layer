@@ -1,0 +1,92 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package dev.vanillite.bukkit;
+
+import java.util.Locale;
+import java.util.Map;
+import org.bukkit.Material;
+import org.bukkit.Statistic;
+import org.bukkit.entity.EntityType;
+
+/** Bukkit's statistics as Vanilla's scoreboard criteria names ({@code minecraft.custom:minecraft.jump}). */
+final class VStatistics {
+    private VStatistics() {}
+
+    /** Bukkit names whose Vanilla statistic is named differently; the others are the lower-case name. */
+    private static final Map<String, String> RENAMED = Map.ofEntries(
+            Map.entry("armor_cleaned", "clean_armor"),
+            Map.entry("banner_cleaned", "clean_banner"),
+            Map.entry("drop_count", "drop"),
+            Map.entry("cake_slices_eaten", "eat_cake_slice"),
+            Map.entry("item_enchanted", "enchant_item"),
+            Map.entry("cauldron_filled", "fill_cauldron"),
+            Map.entry("cauldron_used", "use_cauldron"),
+            Map.entry("dispenser_inspected", "inspect_dispenser"),
+            Map.entry("dropper_inspected", "inspect_dropper"),
+            Map.entry("hopper_inspected", "inspect_hopper"),
+            Map.entry("beacon_interaction", "interact_with_beacon"),
+            Map.entry("brewingstand_interaction", "interact_with_brewingstand"),
+            Map.entry("crafting_table_interaction", "interact_with_crafting_table"),
+            Map.entry("furnace_interaction", "interact_with_furnace"),
+            Map.entry("chest_opened", "open_chest"),
+            Map.entry("enderchest_opened", "open_enderchest"),
+            Map.entry("shulker_box_opened", "open_shulker_box"),
+            Map.entry("noteblock_played", "play_noteblock"),
+            Map.entry("noteblock_tuned", "tune_noteblock"),
+            Map.entry("record_played", "play_record"),
+            Map.entry("play_one_minute", "play_time"),
+            Map.entry("flower_potted", "pot_flower"),
+            Map.entry("trapped_chest_triggered", "trigger_trapped_chest"));
+
+    /** The Vanilla statistic type of Bukkit's typed statistics. */
+    private static final Map<Statistic, String> TYPES = Map.of(
+            Statistic.MINE_BLOCK, "mined",
+            Statistic.CRAFT_ITEM, "crafted",
+            Statistic.USE_ITEM, "used",
+            Statistic.BREAK_ITEM, "broken",
+            Statistic.PICKUP, "picked_up",
+            Statistic.DROP, "dropped",
+            Statistic.KILL_ENTITY, "killed",
+            Statistic.ENTITY_KILLED_BY, "killed_by");
+
+    /** An untyped statistic. */
+    static String criteria(Statistic statistic) {
+        if (statistic == null) {
+            throw new IllegalArgumentException("Statistic cannot be null");
+        }
+        if (statistic.getType() != Statistic.Type.UNTYPED) {
+            throw new IllegalArgumentException("Must supply additional parameter for this statistic");
+        }
+        String name = statistic.name().toLowerCase(Locale.ROOT);
+        return "minecraft.custom:minecraft." + RENAMED.getOrDefault(name, name);
+    }
+
+    /** A block or item statistic. */
+    static String criteria(Statistic statistic, Material material) {
+        if (statistic == null || material == null) {
+            throw new IllegalArgumentException("Statistic and material cannot be null");
+        }
+        Statistic.Type type = statistic.getType();
+        if (type != Statistic.Type.BLOCK && type != Statistic.Type.ITEM) {
+            throw new IllegalArgumentException("This statistic does not take a Material parameter");
+        }
+        if (type == Statistic.Type.BLOCK && !material.isBlock()) {
+            throw new IllegalArgumentException("Material must be a block");
+        }
+        return typed(statistic, material.getKey().toString());
+    }
+
+    /** An entity statistic. */
+    static String criteria(Statistic statistic, EntityType entity) {
+        if (statistic == null || entity == null) {
+            throw new IllegalArgumentException("Statistic and entity type cannot be null");
+        }
+        if (statistic.getType() != Statistic.Type.ENTITY) {
+            throw new IllegalArgumentException("This statistic does not take an EntityType parameter");
+        }
+        return typed(statistic, entity.getKey().toString());
+    }
+
+    private static String typed(Statistic statistic, String key) {
+        return "minecraft." + TYPES.get(statistic) + ":" + key.replace(':', '.');
+    }
+}

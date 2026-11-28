@@ -40,6 +40,10 @@ Every other API method throws an `UnsupportedOperationException` that names it.
   one call into the layer at a time, the stand-in for Bukkit's main thread). On `load` it opens
   `libjvm` of a Java 25 runtime (`jvm.java-home` in `plugins/bukkit/config.toml`, `JAVA_HOME`,
   or `java` on the `PATH`) and starts the JVM with `-Xrs` (signals stay with the server).
+  Memory: the serial collector, compact object headers and a small heap that shrinks back
+  after a full collection, which the layer runs while nobody is online (`[jvm]` keys
+  `compact-object-headers`, `max-heap`, `heap-free`, `idle-gc-delay`; `jvm.options` wins
+  over them).
 - Java calls the server through the Foreign Function & Memory API with downcalls linked from the
   host's function table; the server calls Java through upcall stubs. No JNI glue per function.
 - The Paper API jar and its libraries are downloaded from Paper's and Maven Central's

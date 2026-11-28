@@ -120,6 +120,9 @@ public abstract class VServer implements Server {
 
     void left(VPlayer player) {
         players.remove(player.getUniqueId(), player);
+        if (players.isEmpty()) {
+            IdleGc.schedule(this);
+        }
     }
 
     // ----- Server

@@ -92,8 +92,23 @@ java-home = ""
 # every jar below `dir`). For an AOT cache (-XX:AOTCache) put everything here, e.g.
 # "vanillite-jvm.jar:vanillite-bukkit.jar:libraries/**".
 class-path = "vanillite-jvm.jar"
-# Options of the JVM (separated by spaces). -Xrs is always added: signals stay with the server.
-options = "-XX:+UseSerialGC -Xms16m"
+# Memory (#331). The layer starts the JVM with the serial collector (unless `options` selects
+# another) and a small heap that grows only as far as the plugins need, with a young generation
+# of 32 MiB to 1/4 of the heap.
+# Compact object headers (Java 25): objects take less heap, at the same speed.
+compact-object-headers = true
+# Largest Java heap in MiB (at least 64); 0: the JVM's default (1/4 of the memory limit).
+max-heap = 0
+# Free heap in percent kept after a full garbage collection (MaxHeapFreeRatio; the heap
+# shrinks to that at once, MinHeapFreeRatio is half of it), 10..100.
+heap-free = 40
+# Seconds after the start and after the last player left until a full garbage collection
+# hands the heap that the plugins no longer use back to the system (only while nobody is
+# online); 0: never.
+idle-gc-delay = 60
+# Further options of the JVM (separated by spaces); they win over the ones above. -Xrs is
+# always added: signals stay with the server.
+options = ""
 # Jar and class of the Java plugin Boot starts (implements dev.vanillite.jvm.JvmPlugin).
 main-jar = "vanillite-bukkit.jar"
 main-class = "dev.vanillite.bukkit.boot.Bootstrap"
@@ -237,6 +252,22 @@ fn start(host: *const abi::HostApi, plugin: abi::PluginId) -> Result<(), String>
         read_string(|out| unsafe { (api.config_string)(plugin, str(key), out) })
             .unwrap_or_else(|| default_config(key).to_owned())
     };
+    let config_int = |key: &str| {
+        let mut value = 0i64;
+        // SAFETY: a valid string and out pointer for the call.
+        match unsafe { (api.config_int)(plugin, str(key), &mut value) } {
+            status::OK => value,
+            _ => default_config(key).parse().unwrap_or(0),
+        }
+    };
+    let config_bool = |key: &str| {
+        let mut value = 0u32;
+        // SAFETY: a valid string and out pointer for the call.
+        match unsafe { (api.config_bool)(plugin, str(key), &mut value) } {
+            status::OK => value != 0,
+            _ => default_config(key) == "true",
+        }
+    };
     let dir = PathBuf::from(
         read_string(|out| unsafe { (api.data_dir)(plugin, out) }).ok_or("no data directory")?,
     );
@@ -283,7 +314,15 @@ fn start(host: *const abi::HostApi, plugin: abi::PluginId) -> Result<(), String>
         ),
         format!("-Dvanillite.jvm.main-class={}", config("jvm.main-class")),
     ];
-    options.extend(config("jvm.options").split_whitespace().map(str::to_owned));
+    let user = config("jvm.options");
+    options.extend(memory_options(
+        &user,
+        config_bool("jvm.compact-object-headers"),
+        config_int("jvm.max-heap"),
+        config_int("jvm.heap-free"),
+        config_int("jvm.idle-gc-delay"),
+    ));
+    options.extend(user.split_whitespace().map(str::to_owned));
     if let Ok(extra) = std::env::var("VANILLITE_JVM_OPTIONS") {
         options.extend(extra.split_whitespace().map(str::to_owned));
     }
@@ -329,6 +368,41 @@ fn start(host: *const abi::HostApi, plugin: abi::PluginId) -> Result<(), String>
         ),
     );
     result
+}
+
+/// The memory options of `[jvm]` (#331), before the admin's `options`: the serial collector
+/// unless `options` selects another, a small initial heap whose young generation never gets
+/// smaller than the one a busy server had before (32 MiB, so young collections do not come more
+/// often), compact object headers, the heap limit, how much free heap a full collection keeps
+/// (at once, not in steps), and the delay of the layer's full collection while nobody is online
+/// (`vanillite.jvm.idle-gc-delay`).
+fn memory_options(
+    user: &str,
+    compact_headers: bool,
+    max_heap: i64,
+    heap_free: i64,
+    idle_gc: i64,
+) -> Vec<String> {
+    let mut out = Vec::new();
+    let gc_chosen = user
+        .split_whitespace()
+        .any(|o| o.starts_with("-XX:+Use") && o.ends_with("GC"));
+    if !gc_chosen {
+        out.push("-XX:+UseSerialGC".to_owned());
+    }
+    out.extend(["-Xms48m", "-XX:NewSize=32m", "-XX:NewRatio=3"].map(str::to_owned));
+    if compact_headers {
+        out.push("-XX:+UseCompactObjectHeaders".to_owned());
+    }
+    if max_heap > 0 {
+        out.push(format!("-Xmx{}m", max_heap.max(64)));
+    }
+    let heap_free = heap_free.clamp(10, 100);
+    out.push(format!("-XX:MinHeapFreeRatio={}", heap_free / 2));
+    out.push(format!("-XX:MaxHeapFreeRatio={heap_free}"));
+    out.push("-XX:-ShrinkHeapInSteps".to_owned());
+    out.push(format!("-Dvanillite.jvm.idle-gc-delay={}", idle_gc.max(0)));
+    out
 }
 
 /// Adds the jars below `dir` in a stable order (class path entries `<dir>/**`).

@@ -26,14 +26,20 @@ public final class SelfTest {
                 VConsole.class, VPluginManager.class, VScheduler.class, VBridge.class, VOfflinePlayer.class, VProfile.class,
                 VChunk.class, VWorldBorder.class, VUnsafe.class, VScoreboard.class, VScoreboard.VTeam.class,
                 VPlayerInventory.class, dev.vanillite.bukkit.registry.VBlockType.class,
-                dev.vanillite.bukkit.registry.VItemType.class, org.bukkit.craftbukkit.CraftServer.class}) {
+                dev.vanillite.bukkit.registry.VItemType.class, org.bukkit.craftbukkit.CraftServerBase.class}) {
             Class<?> impl = Impl.of(c);
             check(c.isAssignableFrom(impl) && !java.lang.reflect.Modifier.isAbstract(impl.getModifiers()),
                     "generated " + impl.getName());
         }
-        Layer.server = Impl.create(org.bukkit.craftbukkit.CraftServer.class);
+        Layer.server = Impl.create(org.bukkit.craftbukkit.CraftServerBase.class);
         org.bukkit.Bukkit.setServer(Layer.server);
         Layer.server.init(new File("."));
+        Class<?> serverClass = Layer.server.getClass();
+        check(serverClass.getName().equals("org.bukkit.craftbukkit.CraftServer")
+                && serverClass.getDeclaredField("commandMap").get(Layer.server) == Layer.server.getCommandMap()
+                && serverClass.getDeclaredMethod("getCommandMap") != null
+                && serverClass.getDeclaredMethod("getMinecraftVersion") != null,
+                "server class as on Paper (name, commandMap field, declared getCommandMap/getMinecraftVersion)");
         check(Layer.server.getPluginManager() instanceof org.bukkit.plugin.SimplePluginManager, "plugin manager is a SimplePluginManager");
         World world = (VWorld) VWorld.NEW.invokeExact(0, "minecraft:overworld");
         check(world.getName().equals("world") && world.getEnvironment() == World.Environment.NORMAL, "world name");

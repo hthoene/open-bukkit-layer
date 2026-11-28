@@ -11,7 +11,6 @@ import java.io.InputStreamReader;
 import java.lang.foreign.MemorySegment;
 import java.net.URI;
 import java.net.URL;
-import java.net.URLClassLoader;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
@@ -54,7 +53,7 @@ public final class Bootstrap implements JvmPlugin {
             for (String line : lines("/libraries.txt")) {
                 urls.add(library(dir, line).toUri().toURL());
             }
-            loader = new URLClassLoader("vanillite-bukkit", urls.toArray(URL[]::new), ClassLoader.getSystemClassLoader());
+            loader = new LayerLoader(urls.toArray(URL[]::new), ClassLoader.getSystemClassLoader());
         }
         Thread.currentThread().setContextClassLoader(loader);
         // JDBC drivers (as on Paper's class path) register with DriverManager when loaded; it

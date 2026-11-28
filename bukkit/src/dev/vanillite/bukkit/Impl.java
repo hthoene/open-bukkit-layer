@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package dev.vanillite.bukkit;
 
+import org.bukkit.craftbukkit.CraftServerBase;
+
 import java.lang.classfile.ClassFile;
 import java.lang.constant.ClassDesc;
 import java.lang.constant.ConstantDescs;
@@ -104,8 +106,36 @@ public final class Impl {
         }
     }
 
+    /** The name of the server's generated class, as on Paper (plugins derive CraftBukkit's package from it). */
+    private static final String SERVER = "org.bukkit.craftbukkit.CraftServer";
+
     private static String key(Method m) {
         return m.getName() + MethodType.methodType(m.getReturnType(), m.getParameterTypes()).toMethodDescriptorString();
+    }
+
+    /**
+     * The CraftBukkit compatibility classes ({@code org.bukkit.craftbukkit}) name Mojang's types in
+     * their signatures; reflection over their methods would load Mojang's classes (and fail
+     * without NMS mode). Their methods are read from the class file instead; their abstract
+     * methods are all implemented by the layer's own subclasses.
+     */
+    private static boolean facade(Class<?> c) {
+        return c.getName().startsWith("org.bukkit.craftbukkit.");
+    }
+
+    private static Set<String> concreteFromClassFile(Class<?> c) {
+        String resource = "/" + c.getName().replace('.', '/') + ".class";
+        try (java.io.InputStream in = c.getResourceAsStream(resource)) {
+            Set<String> keys = new HashSet<>();
+            for (var m : ClassFile.of().parse(in.readAllBytes()).methods()) {
+                if ((m.flags().flagsMask() & ClassFile.ACC_ABSTRACT) == 0) {
+                    keys.add(m.methodName().stringValue() + m.methodType().stringValue());
+                }
+            }
+            return keys;
+        } catch (java.io.IOException | NullPointerException e) {
+            throw new IllegalStateException("cannot read " + resource, e);
+        }
     }
 
     private static Class<?> generate(Class<?> base, java.util.List<Class<?>> extra) {
@@ -113,9 +143,13 @@ public final class Impl {
         Map<String, Method> missing = new LinkedHashMap<>();
         Deque<Class<?>> interfaces = new ArrayDeque<>();
         for (Class<?> c = base; c != null; c = c.getSuperclass()) {
-            for (Method m : c.getDeclaredMethods()) {
-                if (!Modifier.isAbstract(m.getModifiers())) {
-                    concrete.add(key(m));
+            if (facade(c)) {
+                concrete.addAll(concreteFromClassFile(c));
+            } else {
+                for (Method m : c.getDeclaredMethods()) {
+                    if (!Modifier.isAbstract(m.getModifiers())) {
+                        concrete.add(key(m));
+                    }
                 }
             }
             interfaces.addAll(java.util.List.of(c.getInterfaces()));
@@ -124,6 +158,9 @@ public final class Impl {
         Set<Class<?>> seen = new HashSet<>();
         java.util.List<Method> abstracts = new java.util.ArrayList<>();
         for (Class<?> c = base; c != null; c = c.getSuperclass()) {
+            if (facade(c)) {
+                continue;
+            }
             for (Method m : c.getDeclaredMethods()) {
                 int mod = m.getModifiers();
                 if (Modifier.isAbstract(mod) && (Modifier.isPublic(mod) || Modifier.isProtected(mod))) {
@@ -154,7 +191,7 @@ public final class Impl {
                 missing.putIfAbsent(k, m);
             }
         }
-        StringBuilder name = new StringBuilder(base.getName()).append("$Impl");
+        StringBuilder name = new StringBuilder(base == CraftServerBase.class ? SERVER : base.getName() + "$Impl");
         for (Class<?> i : extra) {
             name.append('$').append(i.getSimpleName());
         }
@@ -175,6 +212,9 @@ public final class Impl {
                 }
             }
             for (Class<?> c = base; c != null; c = c.getSuperclass()) {
+                if (facade(c)) {
+                    continue;
+                }
                 for (Method m : c.getDeclaredMethods()) {
                     if (m.isAnnotationPresent(Mirrored.class) && !Modifier.isAbstract(m.getModifiers())) {
                         MethodTypeDesc type = MethodType.methodType(m.getReturnType(), m.getParameterTypes()).describeConstable().orElseThrow();

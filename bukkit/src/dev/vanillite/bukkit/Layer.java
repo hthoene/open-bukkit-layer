@@ -96,6 +96,16 @@ public final class Layer implements JvmPlugin {
         };
     }
 
+    /** A setting of {@code plugins/bukkit/config.toml}; null when it is not set. */
+    private static String setting(String key) {
+        var s = Native.scratch();
+        java.lang.foreign.MemorySegment buf = s.strBuf(256);
+        if (dev.vanillite.jvm.abi.Host.config_string(Native.plugin, s.str(key), buf) != Abi.status.OK) {
+            return null;
+        }
+        return Native.string(buf, true);
+    }
+
     /** A plugin jar and its description. */
     private record Candidate(File file, PluginDescriptionFile description, boolean paper) {}
 
@@ -106,7 +116,7 @@ public final class Layer implements JvmPlugin {
         Impl.of(VBridge.class);
         Impl.of(io.papermc.paper.command.brigadier.argument.VanilliteArguments.class);
         Impl.of(VPluginLoader.class);
-        server = Impl.create(org.bukkit.craftbukkit.CraftServer.class);
+        server = Impl.create(org.bukkit.craftbukkit.CraftServerBase.class);
         Bukkit.setServer(server);
         Path dir = Path.of(System.getProperty("vanillite.jvm.dir")).toAbsolutePath().getParent();
         server.init(dir.toFile());
@@ -131,6 +141,7 @@ public final class Layer implements JvmPlugin {
             }
         }
         bundled(found);
+        NmsMode.load(found.values().stream().map(Candidate::file).toList(), setting("bukkit.nms"));
         for (Candidate c : order(found)) {
             try {
                 loadPlugin(c);
@@ -483,6 +494,7 @@ public final class Layer implements JvmPlugin {
         try {
             // As Paper: STARTUP plugins see no worlds yet; the worlds then load (WorldInitEvent,
             // WorldLoadEvent), then the POSTWORLD plugins are enabled and the server is loaded.
+            NmsMode.enable();
             List<JavaPlugin> postWorld = new ArrayList<>();
             for (JavaPlugin p : plugins) {
                 if (p.getDescription().getLoad() == PluginLoadOrder.STARTUP) {

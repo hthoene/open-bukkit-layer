@@ -50,12 +50,18 @@ public final class VRegistryAccess implements RegistryAccess {
     @Override
     @SuppressWarnings("unchecked")
     public <T extends Keyed> Registry<T> getRegistry(RegistryKey<T> key) {
-        return (Registry<T>) registries.computeIfAbsent(key, k -> {
-            Class<?> type = TYPES.get(k);
-            if (type == null) {
-                throw new java.util.NoSuchElementException("No registry " + k);
-            }
-            return new VRegistry<>((RegistryKey<Keyed>) k, (Class<Keyed>) type);
-        });
+        Registry<?> found = registries.get(key);
+        if (found != null) {
+            return (Registry<T>) found;
+        }
+        Class<?> type = TYPES.get(key);
+        if (type == null) {
+            throw new java.util.NoSuchElementException("No registry " + key);
+        }
+        // Not in computeIfAbsent: creating a registry can initialise Registry, which asks for
+        // registries itself (e.g. when a plugin's first use of Biome comes before Registry).
+        Registry<?> created = new VRegistry<>((RegistryKey<Keyed>) (RegistryKey<?>) key, (Class<Keyed>) type);
+        found = registries.putIfAbsent(key, created);
+        return (Registry<T>) (found != null ? found : created);
     }
 }

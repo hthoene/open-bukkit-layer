@@ -62,6 +62,16 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
     }
 
     @Override
+    public org.bukkit.generator.ChunkGenerator getGenerator() {
+        return Generators.generator(name);
+    }
+
+    @Override
+    public org.bukkit.generator.BiomeProvider getBiomeProvider() {
+        return Generators.biomeProvider(name);
+    }
+
+    @Override
     public UUID getUID() {
         return uid;
     }

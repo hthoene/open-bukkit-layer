@@ -157,6 +157,7 @@ public final class Layer implements JvmPlugin {
             Commands.providePermissions();
         }
         Commands.register();
+        Generators.register();
         WorldEvents.implied(kinds);
         Events.subscribe(kinds);
         Native.log(Abi.log_level.INFO, "Loaded " + plugins.size() + " Bukkit plugin(s) in "

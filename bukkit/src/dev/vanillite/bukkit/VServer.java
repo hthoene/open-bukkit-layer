@@ -45,6 +45,7 @@ public abstract class VServer implements Server {
     /** Players seen while the server runs, for offline-player lookups. */
     private final Map<UUID, VOfflinePlayer> offline = new ConcurrentHashMap<>();
     private final List<VWorld> worlds = new ArrayList<>();
+    @Impl.Mirrored
     SimpleCommandMap commandMap;
     VPluginManager pluginManager;
     final VScheduler scheduler = Impl.create(VScheduler.class);
@@ -64,6 +65,7 @@ public abstract class VServer implements Server {
         this.pluginsFolder = pluginsFolder;
         commandMap = new SimpleCommandMap(this, new HashMap<>());
         pluginManager = VPluginManager.create(this, commandMap);
+        Impl.mirror(this);
         try (var in = Files.newBufferedReader(Path.of("server.properties"))) {
             properties.load(in);
         } catch (java.io.IOException e) {
@@ -275,6 +277,7 @@ public abstract class VServer implements Server {
     }
 
     @Override
+    @Impl.Mirrored
     public CommandMap getCommandMap() {
         return commandMap;
     }
@@ -359,6 +362,13 @@ public abstract class VServer implements Server {
     @Override
     public File getWorldContainer() {
         return new File(".");
+    }
+
+    /** The folder of the main world ({@code level-name}). */
+    @Override
+    public java.nio.file.Path getLevelDirectory() {
+        VWorld main = world(0);
+        return main != null ? main.getWorldPath() : Path.of(property("level-name", "world"));
     }
 
     @Override
@@ -509,13 +519,88 @@ public abstract class VServer implements Server {
 
     @Override
     public List<World> getWorlds() {
-        return new ArrayList<>(worlds);
+        List<World> out = new ArrayList<>(worlds.size());
+        for (VWorld w : worlds) {
+            if (w != null) {
+                out.add(w);
+            }
+        }
+        return out;
+    }
+
+    /**
+     * Creates an extra world, or loads the one its folder holds, as the server's {@code world_create}
+     * does: the world is usable from the next tick on. Plugin chunk generators of the creator are not
+     * used (the server's generator of the creator's type is).
+     */
+    @Override
+    public World createWorld(org.bukkit.WorldCreator creator) {
+        World existing = getWorld(creator.name());
+        if (existing != null) {
+            return existing;
+        }
+        if (creator.generator() != null || creator.biomeProvider() != null) {
+            logger.warning("World " + creator.name() + ": plugin chunk generators are not supported for new worlds yet; "
+                    + "the server's generator is used");
+        }
+        String generator = switch (creator.type()) {
+            case FLAT -> "flat";
+            case AMPLIFIED -> "amplified";
+            case LARGE_BIOMES -> "large_biomes";
+            default -> "normal";
+        };
+        int environment = switch (creator.environment()) {
+            case NETHER -> Abi.environment.NETHER;
+            case THE_END -> Abi.environment.THE_END;
+            default -> Abi.environment.NORMAL;
+        };
+        var s = Native.scratch();
+        MemorySegment spec = s.alloc(Abi.WorldCreate.SIZE);
+        spec.fill((byte) 0);
+        spec.set(java.lang.foreign.ValueLayout.JAVA_INT, Abi.WorldCreate.size, (int) Abi.WorldCreate.SIZE);
+        MemorySegment.copy(s.str(creator.name()), 0, spec, Abi.WorldCreate.name, Abi.Str.SIZE);
+        spec.set(java.lang.foreign.ValueLayout.JAVA_INT, Abi.WorldCreate.environment, environment);
+        MemorySegment.copy(s.str(generator), 0, spec, Abi.WorldCreate.generator, Abi.Str.SIZE);
+        spec.set(java.lang.foreign.ValueLayout.JAVA_LONG, Abi.WorldCreate.seed, creator.seed());
+        spec.set(java.lang.foreign.ValueLayout.JAVA_INT, Abi.WorldCreate.flags,
+                Abi.world_create_flag.SEED | (creator.generateStructures() ? 0 : Abi.world_create_flag.NO_STRUCTURES));
+        MemorySegment out = s.alloc(4);
+        Ctx.check(Host.world_create(Native.plugin, spec, out), "Server.createWorld");
+        int id = out.get(java.lang.foreign.ValueLayout.JAVA_INT, 0);
+        try {
+            VWorld world = (VWorld) VWorld.NEW.invokeExact(id, "minecraft:" + creator.name().toLowerCase(Locale.ROOT));
+            while (worlds.size() <= id) {
+                worlds.add(null);
+            }
+            worlds.set(id, world);
+            return world;
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        }
+    }
+
+    @Override
+    public boolean unloadWorld(World world, boolean save) {
+        if (!(world instanceof VWorld w) || world(w.id) != w) {
+            return false;
+        }
+        if (Host.world_unload(Native.plugin, w.id, save ? 1 : 0) != Abi.status.OK) {
+            return false;
+        }
+        worlds.set(w.id, null);
+        return true;
+    }
+
+    @Override
+    public boolean unloadWorld(String name, boolean save) {
+        World world = getWorld(name);
+        return world != null && unloadWorld(world, save);
     }
 
     @Override
     public World getWorld(String name) {
         for (VWorld w : worlds) {
-            if (w.getName().equalsIgnoreCase(name) || w.dimensionKey().equals(name)) {
+            if (w != null && (w.getName().equalsIgnoreCase(name) || w.dimensionKey().equals(name))) {
                 return w;
             }
         }
@@ -525,7 +610,7 @@ public abstract class VServer implements Server {
     @Override
     public World getWorld(UUID uid) {
         for (VWorld w : worlds) {
-            if (w.getUID().equals(uid)) {
+            if (w != null && w.getUID().equals(uid)) {
                 return w;
             }
         }
@@ -535,7 +620,7 @@ public abstract class VServer implements Server {
     @Override
     public World getWorld(net.kyori.adventure.key.Key key) {
         for (VWorld w : worlds) {
-            if (w.dimensionKey().equals(key.asString())) {
+            if (w != null && w.dimensionKey().equals(key.asString())) {
                 return w;
             }
         }
@@ -601,5 +686,200 @@ public abstract class VServer implements Server {
     @Override
     public Map<String, String[]> getCommandAliases() {
         return Map.of();
+    }
+
+    // ----- Paper's region schedulers (one region: the layer's main thread)
+
+    @Override
+    public io.papermc.paper.threadedregions.scheduler.GlobalRegionScheduler getGlobalRegionScheduler() {
+        return VFolia.GLOBAL;
+    }
+
+    @Override
+    public io.papermc.paper.threadedregions.scheduler.RegionScheduler getRegionScheduler() {
+        return VFolia.REGION;
+    }
+
+    @Override
+    public io.papermc.paper.threadedregions.scheduler.AsyncScheduler getAsyncScheduler() {
+        return VFolia.ASYNC;
+    }
+
+    @Override
+    public boolean isGlobalTickThread() {
+        return isPrimaryThread();
+    }
+
+    @Override
+    public boolean isOwnedByCurrentRegion(World world, io.papermc.paper.math.Position position) {
+        return isPrimaryThread();
+    }
+
+    @Override
+    public boolean isOwnedByCurrentRegion(World world, io.papermc.paper.math.Position position, int squareRadiusChunks) {
+        return isPrimaryThread();
+    }
+
+    @Override
+    public boolean isOwnedByCurrentRegion(org.bukkit.Location location) {
+        return isPrimaryThread();
+    }
+
+    @Override
+    public boolean isOwnedByCurrentRegion(org.bukkit.Location location, int squareRadiusChunks) {
+        return isPrimaryThread();
+    }
+
+    @Override
+    public boolean isOwnedByCurrentRegion(World world, int chunkX, int chunkZ) {
+        return isPrimaryThread();
+    }
+
+    @Override
+    public boolean isOwnedByCurrentRegion(World world, int chunkX, int chunkZ, int squareRadiusChunks) {
+        return isPrimaryThread();
+    }
+
+    @Override
+    public boolean isOwnedByCurrentRegion(World world, int minChunkX, int minChunkZ, int maxChunkX, int maxChunkZ) {
+        return isPrimaryThread();
+    }
+
+    @Override
+    public boolean isOwnedByCurrentRegion(org.bukkit.entity.Entity entity) {
+        return isPrimaryThread();
+    }
+
+    @Override
+    public <T extends org.bukkit.Keyed> org.bukkit.Registry<T> getRegistry(Class<T> type) {
+        return io.papermc.paper.registry.RegistryAccess.registryAccess().getRegistry(type);
+    }
+
+    // ----- Settings plugins read
+
+    /** Paper's default text for a missing command permission. */
+    private static final Component NO_PERMISSION = Component.text("I'm sorry, but you do not have permission to perform this command. "
+            + "Please contact the server administrators if you believe that this is in error.", net.kyori.adventure.text.format.NamedTextColor.RED);
+
+    @Override
+    public Component permissionMessage() {
+        return NO_PERMISSION;
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public String getPermissionMessage() {
+        return net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.legacySection().serialize(NO_PERMISSION);
+    }
+
+    @Override
+    public org.bukkit.GameMode getDefaultGameMode() {
+        String mode = property("gamemode", "survival").toLowerCase(Locale.ROOT);
+        return switch (mode) {
+            case "creative", "1" -> org.bukkit.GameMode.CREATIVE;
+            case "adventure", "2" -> org.bukkit.GameMode.ADVENTURE;
+            case "spectator", "3" -> org.bukkit.GameMode.SPECTATOR;
+            default -> org.bukkit.GameMode.SURVIVAL;
+        };
+    }
+
+    @Override
+    public boolean forcesDefaultGameMode() {
+        return Boolean.parseBoolean(property("force-gamemode", "false"));
+    }
+
+    @Override
+    public int getPauseWhenEmptyTime() {
+        try {
+            return Integer.parseInt(property("pause-when-empty-seconds", "60"));
+        } catch (NumberFormatException e) {
+            return 60;
+        }
+    }
+
+    @Override
+    public org.bukkit.profile.PlayerProfile createPlayerProfile(UUID uniqueId, String name) {
+        if (uniqueId == null && (name == null || name.isBlank())) {
+            throw new IllegalArgumentException("UUID or name must not be null/blank");
+        }
+        return VProfile.create(uniqueId, name);
+    }
+
+    @Override
+    public org.bukkit.profile.PlayerProfile createPlayerProfile(UUID uniqueId) {
+        return createPlayerProfile(uniqueId, null);
+    }
+
+    @Override
+    public org.bukkit.profile.PlayerProfile createPlayerProfile(String name) {
+        return createPlayerProfile(null, name);
+    }
+
+    @Override
+    public com.destroystokyo.paper.profile.PlayerProfile createProfile(UUID uniqueId) {
+        return createProfile(uniqueId, null);
+    }
+
+    @Override
+    public com.destroystokyo.paper.profile.PlayerProfile createProfile(String name) {
+        return createProfile(null, name);
+    }
+
+    @Override
+    public com.destroystokyo.paper.profile.PlayerProfile createProfile(UUID uniqueId, String name) {
+        if (uniqueId == null && (name == null || name.isBlank())) {
+            throw new IllegalArgumentException("UUID or name must not be null/blank");
+        }
+        Player online = uniqueId != null ? getPlayer(uniqueId) : null;
+        if (online != null && (name == null || name.equals(online.getName()))) {
+            return VProfile.create(uniqueId, online.getName());
+        }
+        return VProfile.create(uniqueId, name);
+    }
+
+    @Override
+    public com.destroystokyo.paper.profile.PlayerProfile createProfileExact(UUID uniqueId, String name) {
+        return VProfile.create(uniqueId, name);
+    }
+
+    private final Spigot spigot = new Spigot() {
+        private org.bukkit.configuration.file.YamlConfiguration load(String file) {
+            return org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(new File(file));
+        }
+
+        @Override
+        public org.bukkit.configuration.file.YamlConfiguration getConfig() {
+            return load("spigot.yml");
+        }
+
+        @Override
+        public org.bukkit.configuration.file.YamlConfiguration getSpigotConfig() {
+            return load("spigot.yml");
+        }
+
+        @Override
+        public org.bukkit.configuration.file.YamlConfiguration getBukkitConfig() {
+            return load("bukkit.yml");
+        }
+
+        @Override
+        public org.bukkit.configuration.file.YamlConfiguration getPaperConfig() {
+            return load("paper.yml");
+        }
+
+        @Override
+        public void broadcast(net.md_5.bungee.api.chat.BaseComponent component) {
+            VServer.this.broadcast(Texts.bungee(component));
+        }
+
+        @Override
+        public void broadcast(net.md_5.bungee.api.chat.BaseComponent... components) {
+            VServer.this.broadcast(Texts.bungee(components));
+        }
+    };
+
+    @Override
+    public Spigot spigot() {
+        return spigot;
     }
 }

@@ -45,6 +45,26 @@ final class KeyedClasses {
         }
     }
 
+    /** Vanilla keys whose old Bukkit constant name is not the key's path (Enchantment, PotionEffectType fields before 1.20.5). */
+    private static final Map<String, String> ENCHANTMENT_NAMES = Map.ofEntries(
+            Map.entry("protection", "PROTECTION_ENVIRONMENTAL"), Map.entry("fire_protection", "PROTECTION_FIRE"),
+            Map.entry("feather_falling", "PROTECTION_FALL"), Map.entry("blast_protection", "PROTECTION_EXPLOSIONS"),
+            Map.entry("projectile_protection", "PROTECTION_PROJECTILE"), Map.entry("respiration", "OXYGEN"),
+            Map.entry("aqua_affinity", "WATER_WORKER"), Map.entry("sharpness", "DAMAGE_ALL"), Map.entry("smite", "DAMAGE_UNDEAD"),
+            Map.entry("bane_of_arthropods", "DAMAGE_ARTHROPODS"), Map.entry("looting", "LOOT_BONUS_MOBS"),
+            Map.entry("efficiency", "DIG_SPEED"), Map.entry("unbreaking", "DURABILITY"), Map.entry("fortune", "LOOT_BONUS_BLOCKS"),
+            Map.entry("power", "ARROW_DAMAGE"), Map.entry("punch", "ARROW_KNOCKBACK"), Map.entry("flame", "ARROW_FIRE"),
+            Map.entry("infinity", "ARROW_INFINITE"), Map.entry("luck_of_the_sea", "LUCK"), Map.entry("sweeping_edge", "SWEEPING_EDGE"));
+    private static final Map<String, String> EFFECT_NAMES = Map.ofEntries(
+            Map.entry("slowness", "SLOW"), Map.entry("haste", "FAST_DIGGING"), Map.entry("mining_fatigue", "SLOW_DIGGING"),
+            Map.entry("strength", "INCREASE_DAMAGE"), Map.entry("instant_health", "HEAL"), Map.entry("instant_damage", "HARM"),
+            Map.entry("jump_boost", "JUMP"), Map.entry("nausea", "CONFUSION"), Map.entry("resistance", "DAMAGE_RESISTANCE"));
+
+    static String legacyName(NamespacedKey key, Map<String, String> names) {
+        String name = key.getNamespace().equals(NamespacedKey.MINECRAFT) ? names.get(key.getKey()) : null;
+        return name != null ? name : key.getKey().toUpperCase(java.util.Locale.ROOT).replace('/', '_').replace('.', '_');
+    }
+
     public abstract static class Ench extends Enchantment {
         private final NamespacedKey key;
         private final String tk;
@@ -72,6 +92,39 @@ final class KeyedClasses {
         @Override
         public String toString() {
             return "Enchantment{" + key + "}";
+        }
+
+        /** The name of the old Bukkit constant for a Vanilla enchantment, else the key's path in upper case. */
+        @Override
+        @SuppressWarnings("deprecation")
+        public String getName() {
+            return KeyedClasses.legacyName(key, ENCHANTMENT_NAMES);
+        }
+
+        @Override
+        public int getStartLevel() {
+            return 1;
+        }
+
+        @Override
+        public boolean isCursed() {
+            return VTag.has("minecraft:enchantment", "minecraft:curse", key);
+        }
+
+        @Override
+        @SuppressWarnings("deprecation")
+        public boolean isTreasure() {
+            return VTag.has("minecraft:enchantment", "minecraft:treasure", key);
+        }
+
+        @Override
+        public boolean isTradeable() {
+            return VTag.has("minecraft:enchantment", "minecraft:tradeable", key);
+        }
+
+        @Override
+        public boolean isDiscoverable() {
+            return VTag.has("minecraft:enchantment", "minecraft:on_random_loot", key);
         }
     }
 
@@ -102,6 +155,33 @@ final class KeyedClasses {
         @Override
         public String toString() {
             return "PotionEffectType{" + key + "}";
+        }
+
+        /** The name of the old Bukkit constant for a Vanilla effect, else the key's path in upper case. */
+        @Override
+        @SuppressWarnings("deprecation")
+        public String getName() {
+            return KeyedClasses.legacyName(key, EFFECT_NAMES);
+        }
+
+        /** The legacy numeric id: the position in the effect registry, from 1. */
+        @Override
+        @SuppressWarnings("deprecation")
+        public int getId() {
+            int i = 1;
+            for (PotionEffectType t : org.bukkit.Registry.EFFECT) {
+                if (t.getKey().equals(key)) {
+                    return i;
+                }
+                i++;
+            }
+            return -1;
+        }
+
+        @Override
+        public boolean isInstant() {
+            return key.getNamespace().equals(NamespacedKey.MINECRAFT)
+                    && (key.getKey().equals("instant_health") || key.getKey().equals("instant_damage") || key.getKey().equals("saturation"));
         }
     }
 

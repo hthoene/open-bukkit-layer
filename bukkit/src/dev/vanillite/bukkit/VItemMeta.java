@@ -660,4 +660,49 @@ public abstract class VItemMeta implements ItemMeta, Damageable, Repairable {
     public String toString() {
         return "VanilliteItemMeta{" + type.name().toLowerCase(Locale.ROOT) + " " + getAsString() + "}";
     }
+
+    // ----- Colours of dyed leather and maps (LeatherArmorMeta, MapMeta)
+
+    private String colorComponent() {
+        if (this instanceof org.bukkit.inventory.meta.LeatherArmorMeta) {
+            return "minecraft:dyed_color";
+        }
+        if (this instanceof org.bukkit.inventory.meta.MapMeta) {
+            return "minecraft:map_color";
+        }
+        throw new UnsupportedOperationException("Vanillite: " + getClass().getInterfaces()[0].getSimpleName()
+                + ".getColor is not implemented yet");
+    }
+
+    private static Integer rgb(Object v) {
+        if (v instanceof Number n) {
+            return n.intValue();
+        }
+        return v instanceof Map<?, ?> m && m.get("rgb") instanceof Number n ? n.intValue() : null;
+    }
+
+    public org.bukkit.Color getColor() {
+        Integer rgb = rgb(other.get(colorComponent()));
+        if (rgb == null) {
+            return this instanceof org.bukkit.inventory.meta.LeatherArmorMeta ? org.bukkit.Color.fromRGB(0xA06540) : null;
+        }
+        return org.bukkit.Color.fromRGB(rgb & 0xFFFFFF);
+    }
+
+    public void setColor(org.bukkit.Color color) {
+        String key = colorComponent();
+        if (color == null) {
+            other.remove(key);
+        } else {
+            other.put(key, color.asRGB());
+        }
+    }
+
+    public boolean isDyed() {
+        return other.containsKey(colorComponent());
+    }
+
+    public boolean hasColor() {
+        return other.containsKey(colorComponent());
+    }
 }

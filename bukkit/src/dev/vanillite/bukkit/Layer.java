@@ -63,8 +63,9 @@ public final class Layer implements JvmPlugin {
         return logger;
     }
 
-    /** Sends what reaches the root logger (plugin libraries, Log4j through its JUL bridge) to the server log. */
+    /** Sends what reaches the JUL root logger (plugin libraries) through Log4j to the server log. */
     static void rootLogger() {
+        Log4j.install();
         Logger root = Logger.getLogger("");
         for (Handler h : root.getHandlers()) {
             root.removeHandler(h);
@@ -76,9 +77,6 @@ public final class Layer implements JvmPlugin {
         return new Handler() {
             @Override
             public void publish(LogRecord r) {
-                int level = r.getLevel().intValue() >= Level.SEVERE.intValue() ? Abi.log_level.ERROR
-                        : r.getLevel().intValue() >= Level.WARNING.intValue() ? Abi.log_level.WARN
-                        : Abi.log_level.INFO;
                 String message = r.getMessage();
                 if (r.getParameters() != null && message != null) {
                     try {
@@ -87,11 +85,7 @@ public final class Layer implements JvmPlugin {
                         // keep the pattern
                     }
                 }
-                String text = prefix + message;
-                if (r.getThrown() != null) {
-                    text += "\n" + Native.trace(r.getThrown());
-                }
-                Native.log(level, text);
+                Log4j.log(r.getLoggerName(), r.getLevel(), prefix + message, r.getThrown());
             }
 
             @Override
@@ -110,6 +104,7 @@ public final class Layer implements JvmPlugin {
         long start = System.nanoTime();
         rootLogger();
         Impl.of(VBridge.class);
+        Impl.of(io.papermc.paper.command.brigadier.argument.VanilliteArguments.class);
         Impl.of(VPluginLoader.class);
         server = Impl.create(org.bukkit.craftbukkit.CraftServer.class);
         Bukkit.setServer(server);

@@ -533,8 +533,8 @@ public abstract class VServer implements Server {
 
     /**
      * Creates an extra world, or loads the one its folder holds, as the server's {@code world_create}
-     * does: the world is usable from the next tick on. Plugin chunk generators of the creator are not
-     * used (the server's generator of the creator's type is).
+     * does: the world is usable from the next tick on. The creator's chunk generator (and biome
+     * provider) generates a new world as the named generator {@code bukkit:<its plugin>}.
      */
     @Override
     public World createWorld(org.bukkit.WorldCreator creator) {
@@ -542,16 +542,21 @@ public abstract class VServer implements Server {
         if (existing != null) {
             return existing;
         }
-        if (creator.generator() != null || creator.biomeProvider() != null) {
-            logger.warning("World " + creator.name() + ": plugin chunk generators are not supported for new worlds yet; "
-                    + "the server's generator is used");
+        String generator = creator.generator() == null ? null
+                : Generators.forCreator(creator.name(), creator.generator(), creator.biomeProvider());
+        if (generator == null && (creator.generator() != null || creator.biomeProvider() != null)) {
+            logger.warning("World " + creator.name() + ": " + (creator.generator() == null
+                    ? "a biome provider without a chunk generator is not supported yet"
+                    : "the server has no named world generators") + "; the server's generator is used");
         }
-        String generator = switch (creator.type()) {
-            case FLAT -> "flat";
-            case AMPLIFIED -> "amplified";
-            case LARGE_BIOMES -> "large_biomes";
-            default -> "normal";
-        };
+        if (generator == null) {
+            generator = switch (creator.type()) {
+                case FLAT -> "flat";
+                case AMPLIFIED -> "amplified";
+                case LARGE_BIOMES -> "large_biomes";
+                default -> "normal";
+            };
+        }
         int environment = switch (creator.environment()) {
             case NETHER -> Abi.environment.NETHER;
             case THE_END -> Abi.environment.THE_END;
@@ -580,6 +585,11 @@ public abstract class VServer implements Server {
         } catch (Throwable t) {
             throw Native.rethrow(t);
         }
+    }
+
+    @Override
+    public org.bukkit.generator.ChunkGenerator.ChunkData createChunkData(World world) {
+        return Generators.chunkData(world);
     }
 
     @Override

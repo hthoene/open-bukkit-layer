@@ -20,7 +20,9 @@ interleave with native plugins. Services, plugin messaging and offline players a
 Paper's registries (`Registry.BLOCK`, `ITEM`, enchantments, effects, sounds, ...) and tags
 (`Tag.*`) come from the server's registries and data packs; block and item types carry their
 Vanilla facts (hardness, blast resistance, stack size, ...). Worlds have chunks (handles), the
-world border and heights; players have speeds, metadata, passengers and the main scoreboard's
+world border and heights; plugin world generators (`ChunkGenerator`) generate worlds chosen with
+`generator = "bukkit:<Plugin>[:<id>]"` (as `Plugin:id` in `bukkit.yml`) or created with
+`WorldCreator.generator(...)`; players have speeds, metadata, passengers and the main scoreboard's
 teams (by name). EssentialsX (with Chat and Spawn), LuckPerms and Vault run: homes, warps,
 spawn, `/tpa`, `/msg`, chat formats with LuckPerms prefixes.
 Every other API method throws an `UnsupportedOperationException` that names it.

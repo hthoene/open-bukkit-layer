@@ -190,6 +190,7 @@ final class Events {
             case Abi.event.BLOCK_BREAK -> BreakBlock.of(header.reinterpret(Abi.BlockEvent.SIZE));
             case Abi.event.PLAYER_TELEPORT -> Teleport.of(header.reinterpret(Abi.GameEvent.SIZE));
             case Abi.event.PLAYER_RESPAWN -> Respawn.of(header.reinterpret(Abi.PlayerWorldEvent.SIZE));
+            case Abi.event.PLAYER_PLUGIN_MESSAGE -> PluginMessage.of(header.reinterpret(Abi.PluginMessageEvent.SIZE));
             default -> WorldEvents.create(kind, header);
         };
     }
@@ -343,6 +344,7 @@ final class Events {
             }
             message = fromJson(str(e, Abi.PlayerEvent.message));
             event = new PlayerJoinEvent(player, message);
+            player.registerChannels();
         }
 
         @Override
@@ -352,6 +354,38 @@ final class Events {
             if (now != message) {
                 message = now;
                 setText(header.get(ADDRESS, Abi.PlayerEvent.message_out), now == null ? "" : Texts.json(now), Abi.text_format.JSON);
+            }
+        }
+    }
+
+    /** A plugin message from a client: to the plugins registered for its channel (Bukkit's {@code Messenger}). */
+    private static final class PluginMessage extends State {
+        private final Player player;
+        private final String channel;
+        private final byte[] data;
+
+        private PluginMessage(MemorySegment e, Player player, String channel, byte[] data) {
+            super(e);
+            this.player = player;
+            this.channel = channel;
+            this.data = data;
+        }
+
+        static PluginMessage of(MemorySegment e) {
+            Player player = Layer.server.getPlayer(uuid(e, Abi.PluginMessageEvent.player));
+            if (player == null) {
+                return null;
+            }
+            MemorySegment bytes = e.asSlice(Abi.PluginMessageEvent.data, Abi.Bytes.SIZE);
+            long len = bytes.get(JAVA_LONG, Abi.Bytes.len);
+            byte[] data = bytes.get(ADDRESS, Abi.Bytes.ptr).reinterpret(len).toArray(java.lang.foreign.ValueLayout.JAVA_BYTE);
+            return new PluginMessage(e, player, str(e, Abi.PluginMessageEvent.channel), data);
+        }
+
+        @Override
+        void stage(EventPriority p) {
+            if (p == EventPriority.LOWEST) {
+                Layer.server.getMessenger().dispatchIncomingMessage(player, channel, data);
             }
         }
     }

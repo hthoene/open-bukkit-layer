@@ -66,6 +66,12 @@ public interface NmsHost {
     /** The world's game time and day time. */
     long[] time(String dimension);
 
+    /** The world's difficulty (0 peaceful to 3 hard). */
+    int difficulty(String dimension);
+
+    /** A player's operator level (0 for none, 4 for an operator). */
+    int opLevel(UUID player);
+
     /** The server's tick count. */
     int tickCount();
 

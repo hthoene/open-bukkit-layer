@@ -44,7 +44,9 @@ final class ShadowLevel extends ServerLevel {
         var registries = Nms.registries();
         Holder<DimensionType> typeHolder = registries.lookupOrThrow(Registries.DIMENSION_TYPE)
                 .getOrThrow(ResourceKey.create(Registries.DIMENSION_TYPE, Identifier.parse(type)));
-        Fields.set(level, Level.class, "dimension", ResourceKey.create(Registries.DIMENSION, Identifier.parse(dimension)));
+        ResourceKey<Level> key = ResourceKey.create(Registries.DIMENSION, Identifier.parse(dimension));
+        Fields.set(level, Level.class, "dimension", key);
+        Fields.set(level, Level.class, "levelData", new ShadowLevelData(dimension, key));
         Fields.set(level, Level.class, "dimensionTypeRegistration", typeHolder);
         Fields.set(level, Level.class, "registryAccess", registries);
         Fields.set(level, Level.class, "damageSources", new DamageSources(registries));

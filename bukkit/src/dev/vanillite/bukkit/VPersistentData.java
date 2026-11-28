@@ -18,7 +18,8 @@ import org.bukkit.persistence.PersistentDataType;
  * A {@link PersistentDataContainer}: values in their primitive form, keyed by namespaced key. As NBT
  * it is a compound (an item's {@code custom_data.PublicBukkitValues}), written with {@link Snbt}.
  */
-public final class VPersistentData implements PersistentDataContainer, PersistentDataAdapterContext {
+public final class VPersistentData extends org.bukkit.craftbukkit.persistence.CraftPersistentDataContainer
+        implements PersistentDataAdapterContext {
     private final Map<NamespacedKey, Object> values = new LinkedHashMap<>();
 
     public VPersistentData() {}
@@ -34,6 +35,29 @@ public final class VPersistentData implements PersistentDataContainer, Persisten
             }
         });
         return d;
+    }
+
+    @Override
+    protected String nbtText() {
+        return Snbt.write(toNbt());
+    }
+
+    @Override
+    protected void putNbtText(String snbt) {
+        values.putAll(fromNbt(Snbt.compound(snbt)).values);
+    }
+
+    @Override
+    protected void removeRaw(String key) {
+        NamespacedKey k = NamespacedKey.fromString(key);
+        if (k != null) {
+            values.remove(k);
+        }
+    }
+
+    @Override
+    protected void clearRaw() {
+        values.clear();
     }
 
     /** The NBT compound of this container. */

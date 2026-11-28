@@ -109,6 +109,18 @@ public final class Impl {
     /** The name of the server's generated class, as on Paper (plugins derive CraftBukkit's package from it). */
     private static final String SERVER = "org.bukkit.craftbukkit.CraftServer";
 
+    /**
+     * NMS mode: the CraftBukkit name of an entity's class ({@code org.bukkit.craftbukkit.entity.CraftItem}
+     * for an {@code Item}), which plugins cast to; null for other generated classes.
+     */
+    private static String craftEntityName(Class<?> base, java.util.List<Class<?>> extra) {
+        if (!NmsMode.running() || !VEntity.class.isAssignableFrom(base) || extra.size() != 1
+                || !extra.get(0).getName().startsWith("org.bukkit.entity.")) {
+            return null;
+        }
+        return "org.bukkit.craftbukkit.entity.Craft" + extra.get(0).getSimpleName();
+    }
+
     private static String key(Method m) {
         return m.getName() + MethodType.methodType(m.getReturnType(), m.getParameterTypes()).toMethodDescriptorString();
     }
@@ -191,11 +203,14 @@ public final class Impl {
                 missing.putIfAbsent(k, m);
             }
         }
+        String craft = craftEntityName(base, extra);
         StringBuilder name = new StringBuilder(base == CraftServerBase.class ? SERVER : base.getName() + "$Impl");
         for (Class<?> i : extra) {
             name.append('$').append(i.getSimpleName());
         }
-        ClassDesc self = ClassDesc.of(name.toString());
+        ClassDesc self = ClassDesc.of(craft != null ? craft : name.toString());
+        // NMS mode: the entity's getHandle() with the type of its mirror (CraftItem.getHandle() is an ItemEntity).
+        Class<?> handle = craft != null ? NmsMode.entityClass(extra.get(0)) : null;
         ClassDesc parent = ClassDesc.of(base.getName());
         String api = apiName(base);
         byte[] bytes = ClassFile.of().build(self, cb -> {
@@ -205,6 +220,9 @@ public final class Impl {
                 cb.withInterfaceSymbols(extra.stream().map(i -> ClassDesc.of(i.getName())).toList());
             }
             for (Class<?> c = base; c != null; c = c.getSuperclass()) {
+                if (facade(c)) {
+                    continue;
+                }
                 for (java.lang.reflect.Field f : c.getDeclaredFields()) {
                     if (f.isAnnotationPresent(Mirrored.class)) {
                         cb.withField(f.getName(), ClassDesc.ofDescriptor(f.getType().descriptorString()), ClassFile.ACC_PUBLIC);
@@ -250,6 +268,15 @@ public final class Impl {
                     code.return_();
                 });
             }
+            if (handle != null) {
+                ClassDesc h = ClassDesc.of(handle.getName());
+                ClassDesc entity = ClassDesc.of("net.minecraft.world.entity.Entity");
+                cb.withMethodBody("getHandle", MethodTypeDesc.of(h), ClassFile.ACC_PUBLIC, code -> code
+                        .aload(0)
+                        .invokespecial(ClassDesc.of("org.bukkit.craftbukkit.entity.CraftEntity"), "getHandle", MethodTypeDesc.of(entity))
+                        .checkcast(h)
+                        .areturn());
+            }
             for (Method m : missing.values()) {
                 MethodTypeDesc type = MethodType.methodType(m.getReturnType(), m.getParameterTypes()).describeConstable().orElseThrow();
                 String message = "Vanillite: " + m.getDeclaringClass().getSimpleName() + "." + m.getName()
@@ -264,7 +291,8 @@ public final class Impl {
             }
         });
         try {
-            return MethodHandles.privateLookupIn(base, MethodHandles.lookup()).defineClass(bytes);
+            Class<?> host = craft != null ? org.bukkit.craftbukkit.entity.CraftEntity.class : base;
+            return MethodHandles.privateLookupIn(host, MethodHandles.lookup()).defineClass(bytes);
         } catch (IllegalAccessException e) {
             throw new IllegalStateException(e);
         }

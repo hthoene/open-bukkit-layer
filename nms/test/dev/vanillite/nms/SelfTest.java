@@ -207,6 +207,16 @@ public final class SelfTest {
         }
 
         @Override
+        public int difficulty(String dimension) {
+            return 2;
+        }
+
+        @Override
+        public int opLevel(UUID player) {
+            return 0;
+        }
+
+        @Override
         public int tickCount() {
             return 0;
         }

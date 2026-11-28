@@ -21,6 +21,18 @@ public abstract class CraftPlayer extends CraftHumanEntity {
         return (net.minecraft.server.level.ServerPlayer) NmsMode.handle(this);
     }
 
+    /** The plugin channels the client listens on, as far as the server knows ({@link #addChannel}). */
+    protected final java.util.Set<String> channels = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /** Marks a channel as one the client listens on (CraftBukkit does this for {@code minecraft:register}). */
+    public void addChannel(String channel) {
+        channels.add(channel);
+    }
+
+    public void removeChannel(String channel) {
+        channels.remove(channel);
+    }
+
     public com.mojang.authlib.GameProfile getProfile() {
         return getHandle().getGameProfile();
     }

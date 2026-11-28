@@ -19,7 +19,7 @@ public abstract class VSkullMeta extends VItemMeta implements SkullMeta {
     protected VSkullMeta() {}
 
     private Map<?, ?> profile() {
-        Object p = other.get(PROFILE);
+        Object p = unhandledTags.get(PROFILE);
         if (p instanceof String name) {
             return Map.of("name", name);
         }
@@ -54,9 +54,9 @@ public abstract class VSkullMeta extends VItemMeta implements SkullMeta {
     @Override
     public boolean setOwner(String owner) {
         if (owner == null) {
-            other.remove(PROFILE);
+            unhandledTags.remove(PROFILE);
         } else {
-            other.put(PROFILE, new LinkedHashMap<>(Map.of("name", owner)));
+            unhandledTags.put(PROFILE, new LinkedHashMap<>(Map.of("name", owner)));
         }
         return true;
     }
@@ -64,7 +64,7 @@ public abstract class VSkullMeta extends VItemMeta implements SkullMeta {
     @Override
     public void setPlayerProfile(PlayerProfile profile) {
         if (profile == null) {
-            other.remove(PROFILE);
+            unhandledTags.remove(PROFILE);
             return;
         }
         Map<String, Object> p = new LinkedHashMap<>();
@@ -89,7 +89,7 @@ public abstract class VSkullMeta extends VItemMeta implements SkullMeta {
         if (!props.isEmpty()) {
             p.put("properties", props);
         }
-        other.put(PROFILE, p);
+        unhandledTags.put(PROFILE, p);
     }
 
     /** Bukkit's form of the profile: the same component (Paper's profiles are Bukkit's). */
@@ -144,7 +144,7 @@ public abstract class VSkullMeta extends VItemMeta implements SkullMeta {
     @Override
     public boolean setOwningPlayer(OfflinePlayer owner) {
         if (owner == null) {
-            other.remove(PROFILE);
+            unhandledTags.remove(PROFILE);
             return true;
         }
         setPlayerProfile(VProfile.create(owner.getUniqueId(), owner.getName()));

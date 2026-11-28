@@ -55,8 +55,8 @@ public final class MojangLoader extends URLClassLoader {
         }
     }
 
-    /** Paper's additions to one class. */
-    private record Addition(List<Member> members, List<Field> fields) {}
+    /** Paper's additions to one class; {@code opened}: existing methods Paper makes public. */
+    private record Addition(List<Member> members, List<Field> fields, List<String> opened) {}
 
     private static ClassDesc type(String internal) {
         return ClassDesc.ofDescriptor(internal.length() == 1 || internal.startsWith("[") || internal.startsWith("L")
@@ -149,7 +149,12 @@ public final class MojangLoader extends URLClassLoader {
     }
 
     private static Map.Entry<String, Addition> add(String owner, List<Member> members, List<Field> fields) {
-        return Map.entry(owner, new Addition(members, fields));
+        return add(owner, members, fields, List.of());
+    }
+
+    private static Map.Entry<String, Addition> add(String owner, List<Member> members, List<Field> fields,
+            List<String> opened) {
+        return Map.entry(owner, new Addition(members, fields, opened));
     }
 
     /** {@code SynchedEntityData.markDirty(accessor)} (Paper): calls {@code PaperBridge.markDirty(this, accessor)}. */
@@ -167,7 +172,7 @@ public final class MojangLoader extends URLClassLoader {
             add("net/minecraft/world/entity/Entity", List.of(
                     bridge("getBukkitEntity", "org/bukkit/craftbukkit/entity/CraftEntity", "bukkitEntity", false),
                     bridge("getBukkitEntityRaw", "org/bukkit/craftbukkit/entity/CraftEntity", "bukkitEntity", false)),
-                    List.of()),
+                    List.of(), List.of("getEncodeId")),
             add("net/minecraft/world/entity/LivingEntity", List.of(
                     bridge("getBukkitEntity", "org/bukkit/craftbukkit/entity/CraftLivingEntity", "bukkitEntity", false),
                     bridge("getBukkitLivingEntity", "org/bukkit/craftbukkit/entity/CraftLivingEntity", "bukkitEntity", false),
@@ -203,9 +208,11 @@ public final class MojangLoader extends URLClassLoader {
                     List.of()),
             add("net/minecraft/server/MinecraftServer", List.of(
                     bridge("getServer", "net/minecraft/server/MinecraftServer", "server", true)),
-                    List.of(new Field("SERVER", "Lnet/minecraft/server/MinecraftServer;", ClassFile.ACC_STATIC))),
+                    List.of(new Field("SERVER", "Lnet/minecraft/server/MinecraftServer;", ClassFile.ACC_STATIC),
+                            new Field("server", "Lorg/bukkit/craftbukkit/CraftServer;"))),
             add("net/minecraft/network/syncher/SynchedEntityData", List.of(markDirty()), List.of()),
             add("net/minecraft/network/Connection", List.of(), List.of(open("channel"), open("address"))),
+            add("net/minecraft/server/players/PlayerList", List.of(), List.of(open("playerIo"))),
             add("net/minecraft/server/network/ServerCommonPacketListenerImpl", List.of(), List.of(open("connection"))));
 
     private final ClassLoader shared;
@@ -305,6 +312,13 @@ public final class MojangLoader extends URLClassLoader {
                             }
                         });
                     });
+                } else if (e instanceof java.lang.classfile.MethodModel m && addition.opened.contains(m.methodName().stringValue())) {
+                    int flags = (m.flags().flagsMask() & ~(ClassFile.ACC_PRIVATE | ClassFile.ACC_PROTECTED)) | ClassFile.ACC_PUBLIC;
+                    cb.withMethod(m.methodName(), m.methodType(), flags, mb -> m.forEach(me -> {
+                        if (!(me instanceof java.lang.classfile.AccessFlags)) {
+                            mb.with(me);
+                        }
+                    }));
                 } else {
                     cb.with(e);
                 }

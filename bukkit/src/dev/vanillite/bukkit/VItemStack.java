@@ -18,12 +18,18 @@ import org.bukkit.persistence.PersistentDataContainer;
  * The server side of a Bukkit {@link ItemStack} (Paper's API stacks delegate to one): an item type,
  * a count and its components ({@link VItemMeta}). Read from and written to the server as SNBT
  * ({@code {id:"minecraft:stone",count:3,components:{...}}}).
+ *
+ * <p>In NMS mode each stack also has Mojang's stack ({@code handle}, see {@link
+ * org.bukkit.craftbukkit.inventory.CraftItemStack}): every public method first reads back what a
+ * plugin changed there ({@link #pull}) and every change writes through ({@link #push}).
  */
 public final class VItemStack extends org.bukkit.craftbukkit.inventory.CraftItemStack {
     private Material type;
     private int amount;
     /** Its components, null for none. */
     private VItemMeta meta;
+    /** NMS mode: what {@code handle} was when the layer last read or wrote it. */
+    Object handleSeen;
 
     VItemStack(Material type, int amount) {
         this.type = type == null ? Material.AIR : type;
@@ -32,12 +38,52 @@ public final class VItemStack extends org.bukkit.craftbukkit.inventory.CraftItem
 
     /** The empty stack. */
     public static VItemStack empty() {
-        return new VItemStack(Material.AIR, 0);
+        return new VItemStack(Material.AIR, 0).attach();
     }
 
     /** A stack of the given type and count. */
     public static VItemStack of(Material type, int amount) {
-        return new VItemStack(type, amount);
+        return new VItemStack(type, amount).attach();
+    }
+
+    /** NMS mode: gives a new stack its Mojang stack. */
+    private VItemStack attach() {
+        if (NmsMode.running()) {
+            NmsMode.attach(this);
+        }
+        return this;
+    }
+
+    /** NMS mode: reads back what a plugin changed in Mojang's stack. */
+    private void pull() {
+        if (handle != null) {
+            NmsMode.pull(this);
+        }
+    }
+
+    /** NMS mode: writes a change through the Bukkit API into Mojang's stack. */
+    private void push() {
+        if (handle != null) {
+            NmsMode.push(this);
+        }
+    }
+
+    /** NMS mode: this stack's state as SNBT, without reading Mojang's stack first. */
+    String rawSnbt() {
+        return snbtOf(type, amount, meta);
+    }
+
+    /** NMS mode: this stack's state from SNBT (what Mojang's stack holds). */
+    void load(String snbt) {
+        VItemStack v = parse(snbt);
+        type = v.type;
+        amount = v.amount;
+        meta = v.meta;
+    }
+
+    /** Whether this stack has components (NMS mode: a plain stack is made without SNBT). */
+    boolean plain() {
+        return meta == null || meta.isEmpty();
     }
 
     /** The server form of any stack (an API stack is copied). */
@@ -52,12 +98,16 @@ public final class VItemStack extends org.bukkit.craftbukkit.inventory.CraftItem
         if (stack.hasItemMeta()) {
             v.setItemMeta(stack.getItemMeta());
         }
-        return v;
+        return v.attach();
     }
 
     /** A stack read from SNBT ({@code {}} or malformed text: the empty stack). */
-    @SuppressWarnings("unchecked")
     public static VItemStack fromSnbt(String snbt) {
+        return parse(snbt).attach();
+    }
+
+    @SuppressWarnings("unchecked")
+    private static VItemStack parse(String snbt) {
         Map<String, Object> m = Snbt.compound(snbt);
         if (!(m.get("id") instanceof String id)) {
             return empty();
@@ -79,7 +129,12 @@ public final class VItemStack extends org.bukkit.craftbukkit.inventory.CraftItem
 
     /** This stack as SNBT. */
     public String toSnbt() {
-        if (isEmpty()) {
+        pull();
+        return snbtOf(type, amount, meta);
+    }
+
+    private static String snbtOf(Material type, int amount, VItemMeta meta) {
+        if (type.isAir() || amount <= 0) {
             return "{}";
         }
         Map<String, Object> m = new LinkedHashMap<>();
@@ -96,17 +151,20 @@ public final class VItemStack extends org.bukkit.craftbukkit.inventory.CraftItem
 
     @Override
     public Material getType() {
+        pull();
         return type;
     }
 
     @Override
     public void setType(Material type) {
+        pull();
         this.type = type == null ? Material.AIR : type;
         if (meta != null) {
             VItemMeta m = VItemMeta.create(this.type);
             m.copyFrom(meta);
             meta = m;
         }
+        push();
     }
 
     @Override
@@ -118,12 +176,17 @@ public final class VItemStack extends org.bukkit.craftbukkit.inventory.CraftItem
 
     @Override
     public int getAmount() {
+        pull();
         return amount;
     }
 
     @Override
     public void setAmount(int amount) {
+        pull();
         this.amount = amount;
+        if (handle != null) {
+            NmsMode.pushAmount(this, amount);
+        }
     }
 
     @Override
@@ -139,11 +202,13 @@ public final class VItemStack extends org.bukkit.craftbukkit.inventory.CraftItem
     @Override
     @SuppressWarnings("deprecation")
     public short getDurability() {
+        pull();
         return meta == null ? 0 : (short) meta.getDamage();
     }
 
     @Override
     public int getMaxStackSize() {
+        pull();
         if (meta != null && meta.maxStack != null) {
             return meta.maxStack;
         }
@@ -152,6 +217,7 @@ public final class VItemStack extends org.bukkit.craftbukkit.inventory.CraftItem
 
     @Override
     public boolean isEmpty() {
+        pull();
         return type.isAir() || amount <= 0;
     }
 
@@ -159,6 +225,7 @@ public final class VItemStack extends org.bukkit.craftbukkit.inventory.CraftItem
 
     @Override
     public ItemMeta getItemMeta() {
+        pull();
         if (type.isAir()) {
             return null;
         }
@@ -167,13 +234,16 @@ public final class VItemStack extends org.bukkit.craftbukkit.inventory.CraftItem
 
     @Override
     public boolean hasItemMeta() {
+        pull();
         return meta != null && !meta.isEmpty();
     }
 
     @Override
     public boolean setItemMeta(ItemMeta itemMeta) {
+        pull();
         if (itemMeta == null) {
             meta = null;
+            push();
             return true;
         }
         if (!(itemMeta instanceof VItemMeta v)) {
@@ -182,11 +252,13 @@ public final class VItemStack extends org.bukkit.craftbukkit.inventory.CraftItem
         VItemMeta m = VItemMeta.create(type);
         m.copyFrom(v);
         meta = m;
+        push();
         return true;
     }
 
     @Override
     public io.papermc.paper.persistence.PersistentDataContainerView getPersistentDataContainer() {
+        pull();
         return meta == null ? new VPersistentData() : meta.data.copy();
     }
 
@@ -198,21 +270,25 @@ public final class VItemStack extends org.bukkit.craftbukkit.inventory.CraftItem
         VItemMeta m = (VItemMeta) getItemMeta();
         consumer.accept(m.data);
         meta = m;
+        push();
         return true;
     }
 
     @Override
     public boolean containsEnchantment(Enchantment enchant) {
+        pull();
         return meta != null && meta.hasEnchant(enchant);
     }
 
     @Override
     public int getEnchantmentLevel(Enchantment enchant) {
+        pull();
         return meta == null ? 0 : meta.getEnchantLevel(enchant);
     }
 
     @Override
     public Map<Enchantment, Integer> getEnchantments() {
+        pull();
         return meta == null ? Map.of() : meta.getEnchants();
     }
 
@@ -222,23 +298,28 @@ public final class VItemStack extends org.bukkit.craftbukkit.inventory.CraftItem
         if (m != null) {
             m.addEnchant(enchant, level, true);
             meta = m;
+            push();
         }
     }
 
     @Override
     public int removeEnchantment(Enchantment enchant) {
+        pull();
         if (meta == null) {
             return 0;
         }
         int level = meta.getEnchantLevel(enchant);
         meta.removeEnchant(enchant);
+        push();
         return level;
     }
 
     @Override
     public void removeEnchantments() {
+        pull();
         if (meta != null) {
             meta.removeEnchantments();
+            push();
         }
     }
 
@@ -253,6 +334,8 @@ public final class VItemStack extends org.bukkit.craftbukkit.inventory.CraftItem
             return true;
         }
         VItemStack o = of(stack);
+        pull();
+        o.pull();
         if (o.type != type) {
             return false;
         }
@@ -268,6 +351,7 @@ public final class VItemStack extends org.bukkit.craftbukkit.inventory.CraftItem
 
     @Override
     public int hashCode() {
+        pull();
         int h = 31 + type.hashCode();
         h = h * 31 + amount;
         return h * 31 + (hasItemMeta() ? meta.hashCode() : 0);
@@ -275,18 +359,24 @@ public final class VItemStack extends org.bukkit.craftbukkit.inventory.CraftItem
 
     @Override
     public VItemStack clone() {
+        pull();
         VItemStack v = new VItemStack(type, amount);
         v.meta = meta == null ? null : meta.clone();
+        if (handle != null) {
+            NmsMode.attachCopy(v, this);
+        }
         return v;
     }
 
     @Override
     public String toString() {
+        pull();
         return "ItemStack{" + type.name() + " x " + amount + (hasItemMeta() ? ", " + meta.getAsString() : "") + "}";
     }
 
     @Override
     public Map<String, Object> serialize() {
+        pull();
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("DataVersion", org.bukkit.Bukkit.getUnsafe().getDataVersion());
         m.put("id", type.getKey().toString());
@@ -305,6 +395,7 @@ public final class VItemStack extends org.bukkit.craftbukkit.inventory.CraftItem
 
     @Override
     public Component effectiveName() {
+        pull();
         if (meta != null && meta.displayName != null) {
             return meta.displayName;
         }
@@ -316,6 +407,7 @@ public final class VItemStack extends org.bukkit.craftbukkit.inventory.CraftItem
 
     @Override
     public String translationKey() {
+        pull();
         return (type.isBlock() ? "block." : "item.") + type.getKey().getNamespace() + "." + type.getKey().getKey();
     }
 

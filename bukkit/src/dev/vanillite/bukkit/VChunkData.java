@@ -8,21 +8,20 @@ import org.bukkit.HeightMap;
 import org.bukkit.Material;
 import org.bukkit.block.Biome;
 import org.bukkit.block.data.BlockData;
-import org.bukkit.generator.BiomeProvider;
 import org.bukkit.generator.ChunkGenerator;
-import org.bukkit.generator.WorldInfo;
 
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 
 /**
  * The blocks of a chunk a Bukkit generator fills: the server's dense array of block state ids
  * itself (index {@code ((y - minY) * 16 + z) * 16 + x}), no copy. Positions outside the chunk
- * are ignored on writes and read as air. Biomes come from the generator's biome provider; they
- * are not written into the chunk.
+ * are ignored on writes and read as air. Biomes are the server's array of the chunk's biome ids
+ * (4×4×4 cells, index {@code ((qy * 4) + qz) * 4 + qx}): the generator's biome provider or
+ * Vanilla's biomes, which {@code BiomeGrid.setBiome} changes.
  */
 public abstract class VChunkData implements ChunkGenerator.ChunkData, ChunkGenerator.BiomeGrid {
     private static final MethodHandle NEW = Impl.constructor(VChunkData.class, MemorySegment.class, int.class,
-            int.class, int.class, int.class, BiomeProvider.class, WorldInfo.class);
+            int.class, int.class, int.class, MemorySegment.class, GenBiomes.class);
     /** The chunk data the calling thread generates ({@code Server.createChunkData}). */
     static final ThreadLocal<VChunkData> CURRENT = new ThreadLocal<>();
 
@@ -31,24 +30,24 @@ public abstract class VChunkData implements ChunkGenerator.ChunkData, ChunkGener
     private final int height;
     private final int chunkX;
     private final int chunkZ;
-    private final BiomeProvider biomes;
-    private final WorldInfo info;
+    private final MemorySegment biomes;
+    private final GenBiomes ids;
 
-    protected VChunkData(MemorySegment blocks, int minY, int height, int chunkX, int chunkZ, BiomeProvider biomes,
-            WorldInfo info) {
+    protected VChunkData(MemorySegment blocks, int minY, int height, int chunkX, int chunkZ, MemorySegment biomes,
+            GenBiomes ids) {
         this.blocks = blocks;
         this.minY = minY;
         this.height = height;
         this.chunkX = chunkX;
         this.chunkZ = chunkZ;
         this.biomes = biomes;
-        this.info = info;
+        this.ids = ids;
     }
 
-    static VChunkData of(MemorySegment blocks, int minY, int height, int chunkX, int chunkZ, BiomeProvider biomes,
-            WorldInfo info) {
+    static VChunkData of(MemorySegment blocks, int minY, int height, int chunkX, int chunkZ, MemorySegment biomes,
+            GenBiomes ids) {
         try {
-            return (VChunkData) NEW.invokeExact(blocks, minY, height, chunkX, chunkZ, biomes, info);
+            return (VChunkData) NEW.invokeExact(blocks, minY, height, chunkX, chunkZ, biomes, ids);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         }
@@ -58,7 +57,7 @@ public abstract class VChunkData implements ChunkGenerator.ChunkData, ChunkGener
     static VChunkData detached(int minY, int height) {
         int[] air = new int[16 * 16 * height];
         java.util.Arrays.fill(air, Materials.state(Material.AIR));
-        return of(MemorySegment.ofArray(air), minY, height, 0, 0, null, null);
+        return of(MemorySegment.ofArray(air), minY, height, 0, 0, MemorySegment.NULL, null);
     }
 
     private int index(int x, int y, int z) {
@@ -136,10 +135,19 @@ public abstract class VChunkData implements ChunkGenerator.ChunkData, ChunkGener
         return minY + height;
     }
 
+    /** The index of the biome cell of a position, -1 outside the chunk or without biomes. */
+    private long biomeIndex(int x, int y, int z) {
+        if (ids == null || x < 0 || x > 15 || z < 0 || z > 15 || y < minY || y >= minY + height) {
+            return -1;
+        }
+        long i = ((long) ((y - minY) >> 2) * 4 + (z >> 2)) * 4 + (x >> 2);
+        return i < biomes.byteSize() / 4 ? i : -1;
+    }
+
     @Override
     public Biome getBiome(int x, int y, int z) {
-        Biome b = biomes == null || info == null ? null : biomes.getBiome(info, chunkX * 16 + x, y, chunkZ * 16 + z);
-        return b != null ? b : Biome.PLAINS;
+        long i = biomeIndex(x, Math.clamp(y, minY, minY + height - 1), z);
+        return i < 0 ? Biome.PLAINS : ids.biome(biomes.getAtIndex(JAVA_INT, i));
     }
 
     @Override
@@ -149,12 +157,22 @@ public abstract class VChunkData implements ChunkGenerator.ChunkData, ChunkGener
 
     @Override
     public void setBiome(int x, int z, Biome biome) {
-        // Biomes of plugin generators are not part of the server's generator batch yet.
+        int id = ids == null ? -1 : ids.id(biome);
+        if (id < 0 || x < 0 || x > 15 || z < 0 || z > 15) {
+            return;
+        }
+        for (int y = minY; y < minY + height; y += 4) {
+            biomes.setAtIndex(JAVA_INT, biomeIndex(x, y, z), id);
+        }
     }
 
     @Override
     public void setBiome(int x, int y, int z, Biome biome) {
-        // As above.
+        long i = biomeIndex(x, y, z);
+        int id = i < 0 ? -1 : ids.id(biome);
+        if (id >= 0) {
+            biomes.setAtIndex(JAVA_INT, i, id);
+        }
     }
 
     @Override

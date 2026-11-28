@@ -3,11 +3,25 @@ package org.bukkit.craftbukkit.util;
 
 import dev.vanillite.bukkit.NmsMode;
 import net.minecraft.core.registries.BuiltInRegistries;
+import org.bukkit.Bukkit;
 import org.bukkit.Material;
 
 /** Compatibility name: Bukkit's {@link Material} and Mojang's items and blocks by their keys (NMS mode). */
 public final class CraftMagicNumbers {
     private CraftMagicNumbers() {}
+
+    /** CraftBukkit's instance (its {@code UnsafeValues}); the instance methods go to {@link Bukkit#getUnsafe()}. */
+    public static final CraftMagicNumbers INSTANCE = new CraftMagicNumbers();
+
+    @SuppressWarnings("deprecation")
+    public Material getMaterial(String material, int version) {
+        return Bukkit.getUnsafe().getMaterial(material, version);
+    }
+
+    @SuppressWarnings("deprecation")
+    public int getDataVersion() {
+        return Bukkit.getUnsafe().getDataVersion();
+    }
 
     public static net.minecraft.world.item.Item getItem(Material material) {
         NmsMode.require("CraftMagicNumbers.getItem");

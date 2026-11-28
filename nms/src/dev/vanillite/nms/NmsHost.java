@@ -24,6 +24,22 @@ public interface NmsHost {
     /** Sends a play packet body (id and fields) to a player. */
     void sendPacket(UUID player, byte[] body);
 
+    /**
+     * Sends a play packet body to a player; {@code skipListeners}: past the server's packet
+     * listeners (it passed the plugins' Netty handlers already).
+     */
+    default void sendPacket(UUID player, byte[] body, boolean skipListeners) {
+        sendPacket(player, body);
+    }
+
+    /**
+     * Starts or stops passing every packet of every connection to {@link Taps#packet} (while a
+     * plugin taps the network); false when the server cannot.
+     */
+    default boolean packetTap(boolean on) {
+        return false;
+    }
+
     /** Disconnects a player with a reason (JSON text). */
     void kick(UUID player, String reasonJson);
 

@@ -141,7 +141,7 @@ final class ServerPackets {
         return Abi.status.OK;
     }
 
-    private static void replace(MemorySegment ev, byte[] body) throws Throwable {
+    static void replace(MemorySegment ev, byte[] body) throws Throwable {
         MemorySegment out = ev.get(ADDRESS, Abi.PacketEvent.out).reinterpret(Abi.PacketOut.SIZE);
         long fn = out.get(ADDRESS, Abi.PacketOut.set).address();
         MethodHandle set = setBody;

@@ -70,6 +70,8 @@ public final class Nms {
     private static volatile ReloadableServerRegistries.Holder fullRegistries;
     private static volatile FeatureFlagSet features;
     private static volatile ShadowServer server;
+    /** The shadow server object before {@link #start} fills it in ({@link #allocate}). */
+    private static volatile ShadowServer allocated;
     private static volatile ProtocolInfo<ClientGamePacketListener> clientbound;
     private static volatile ProtocolInfo<ServerGamePacketListener> serverbound;
     private static final Map<String, ShadowLevel> LEVELS = new ConcurrentHashMap<>();
@@ -160,7 +162,7 @@ public final class Nms {
                         return false;
                     }
                 });
-        ShadowServer s = Fields.allocate(ShadowServer.class);
+        ShadowServer s = (ShadowServer) allocate();
         Fields.set(s, MinecraftServer.class, "registries", layers);
         Fields.set(s, MinecraftServer.class, "levels", new LinkedHashMap<ResourceKey<Level>, ServerLevel>());
         ShadowPlayerList players = Fields.allocate(ShadowPlayerList.class);
@@ -175,6 +177,21 @@ public final class Nms {
             level(w.dimension(), w.type());
         }
         return List.of();
+    }
+
+    /**
+     * The shadow server object with its network ({@code MinecraftServer.SERVER}, {@code
+     * getConnection()}), before its registries and levels exist: PacketEvents reads it while
+     * plugins load. After {@link #bootstrap}.
+     */
+    public static synchronized MinecraftServer allocate() throws ReflectiveOperationException {
+        if (allocated == null) {
+            ShadowServer s = Fields.allocate(ShadowServer.class);
+            Taps.init(s);
+            MinecraftServer.class.getField("SERVER").set(null, s);
+            allocated = s;
+        }
+        return allocated;
     }
 
     /** Differences between Mojang's registries and Vanillite's (network ids must be equal). */
@@ -297,6 +314,7 @@ public final class Nms {
 
     /** A player left. */
     public static void quit(UUID uuid) {
+        Taps.quit(uuid);
         Mirrors.quit(uuid);
     }
 

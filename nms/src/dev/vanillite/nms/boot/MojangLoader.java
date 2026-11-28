@@ -9,6 +9,7 @@ import java.lang.classfile.ClassFile;
 import java.lang.classfile.ClassModel;
 import java.lang.classfile.FieldModel;
 import java.lang.constant.ClassDesc;
+import java.lang.constant.ConstantDescs;
 import java.lang.constant.MethodTypeDesc;
 import java.net.URL;
 import java.net.URLClassLoader;
@@ -48,7 +49,11 @@ public final class MojangLoader extends URLClassLoader {
     private record Member(String name, String descriptor, int flags, Consumer<CodeBuilder> code) {}
 
     /** A field Paper adds or makes public and non-final ({@code descriptor} null: an existing field). */
-    private record Field(String name, String descriptor) {}
+    private record Field(String name, String descriptor, int flags) {
+        Field(String name, String descriptor) {
+            this(name, descriptor, 0);
+        }
+    }
 
     /** Paper's additions to one class. */
     private record Addition(List<Member> members, List<Field> fields) {}
@@ -147,6 +152,16 @@ public final class MojangLoader extends URLClassLoader {
         return Map.entry(owner, new Addition(members, fields));
     }
 
+    /** {@code SynchedEntityData.markDirty(accessor)} (Paper): calls {@code PaperBridge.markDirty(this, accessor)}. */
+    private static Member markDirty() {
+        return new Member("markDirty", "(Lnet/minecraft/network/syncher/EntityDataAccessor;)V", ClassFile.ACC_PUBLIC,
+                code -> code.aload(0)
+                        .aload(1)
+                        .invokestatic(ClassDesc.ofInternalName(BRIDGE), "markDirty",
+                                MethodTypeDesc.of(ConstantDescs.CD_void, OBJECT, OBJECT))
+                        .return_());
+    }
+
     /** Paper's additions by internal class name. */
     private static final Map<String, Addition> ADDITIONS = Map.ofEntries(
             add("net/minecraft/world/entity/Entity", List.of(
@@ -188,7 +203,8 @@ public final class MojangLoader extends URLClassLoader {
                     List.of()),
             add("net/minecraft/server/MinecraftServer", List.of(
                     bridge("getServer", "net/minecraft/server/MinecraftServer", "server", true)),
-                    List.of()),
+                    List.of(new Field("SERVER", "Lnet/minecraft/server/MinecraftServer;", ClassFile.ACC_STATIC))),
+            add("net/minecraft/network/syncher/SynchedEntityData", List.of(markDirty()), List.of()),
             add("net/minecraft/network/Connection", List.of(), List.of(open("channel"), open("address"))),
             add("net/minecraft/server/network/ServerCommonPacketListenerImpl", List.of(), List.of(open("connection"))));
 
@@ -295,7 +311,7 @@ public final class MojangLoader extends URLClassLoader {
             }
             for (Field f : addition.fields) {
                 if (f.descriptor != null) {
-                    cb.withField(f.name, ClassDesc.ofDescriptor(f.descriptor), ClassFile.ACC_PUBLIC);
+                    cb.withField(f.name, ClassDesc.ofDescriptor(f.descriptor), ClassFile.ACC_PUBLIC | f.flags);
                 }
             }
             for (Member m : addition.members) {

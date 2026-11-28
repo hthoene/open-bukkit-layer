@@ -343,6 +343,7 @@ public final class Layer implements JvmPlugin {
     private void loadPlugin(Candidate c) throws Exception {
         PluginDescriptionFile description = c.description;
         scan(c.file);
+        NmsMode.beforeLoad(c.file);
         ClassLoader libraries = null;
         if (!description.getLibraries().isEmpty()) {
             if (libraryLoader == null) {

@@ -51,7 +51,22 @@ public abstract class VServer implements Server {
     final VScheduler scheduler = Impl.create(VScheduler.class);
     final VConsole console = Impl.create(VConsole.class);
     final SimpleServicesManager services = new SimpleServicesManager();
-    final StandardMessenger messenger = new StandardMessenger();
+    /** Bukkit's messenger; incoming channels are registered with the server so their messages arrive. */
+    final StandardMessenger messenger = new StandardMessenger() {
+        @Override
+        public org.bukkit.plugin.messaging.PluginMessageListenerRegistration registerIncomingPluginChannel(
+                org.bukkit.plugin.Plugin plugin, String channel, org.bukkit.plugin.messaging.PluginMessageListener listener) {
+            var registration = super.registerIncomingPluginChannel(plugin, channel, listener);
+            String id = validateAndCorrectChannel(channel);
+            int status = dev.vanillite.jvm.abi.Host.register_channel(dev.vanillite.jvm.Native.plugin,
+                    dev.vanillite.jvm.Native.scratch().str(id));
+            if (status != dev.vanillite.jvm.abi.Abi.status.OK) {
+                dev.vanillite.jvm.Native.log(dev.vanillite.jvm.abi.Abi.log_level.WARN, "Plugin messages on " + id + " of "
+                        + plugin.getName() + " will not arrive: the server did not accept the channel (status " + status + ")");
+            }
+            return registration;
+        }
+    };
     final VHelpMap helpMap = new VHelpMap();
     final VItemFactory itemFactory = Impl.create(VItemFactory.class);
     private final Logger logger = Layer.logger("Vanillite");

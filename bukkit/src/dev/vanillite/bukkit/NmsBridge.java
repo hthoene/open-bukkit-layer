@@ -9,6 +9,7 @@ import static java.lang.foreign.ValueLayout.ADDRESS;
 import dev.vanillite.jvm.Native;
 import dev.vanillite.jvm.abi.Abi;
 import dev.vanillite.jvm.abi.Host;
+import dev.vanillite.nms.Items;
 import dev.vanillite.nms.Nms;
 import dev.vanillite.nms.NmsHost;
 import java.lang.foreign.MemorySegment;
@@ -17,6 +18,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
+import net.minecraft.world.item.ItemStack;
 import org.bukkit.Location;
 
 
@@ -97,12 +99,164 @@ final class NmsBridge implements NmsHost {
     }
 
     static Object toMojang(org.bukkit.inventory.ItemStack stack) {
+        if (stack instanceof VItemStack v && v.handle != null) {
+            return handle(v).copy();
+        }
         return dev.vanillite.nms.Values.item(stack == null ? "" : VItemStack.snbt(stack));
     }
 
-    static org.bukkit.inventory.ItemStack toBukkit(Object stack) {
-        String snbt = dev.vanillite.nms.Values.snbt((net.minecraft.world.item.ItemStack) stack);
-        return snbt.isEmpty() ? VItemStack.empty() : VItemStack.fromSnbt(snbt);
+    static org.bukkit.inventory.ItemStack toBukkit(Object stack, boolean mirror) {
+        ItemStack mojang = (ItemStack) stack;
+        VItemStack v = VItemStack.empty();
+        v.handle = mirror || mojang.isEmpty() ? mojang : mojang.copy();
+        v.handleSeen = null;
+        pull(v);
+        return v;
+    }
+
+    /** A server stack's Mojang stack, current with the Bukkit side. */
+    static ItemStack handle(VItemStack v) {
+        return v.handle;
+    }
+
+    static void attach(VItemStack v) {
+        v.handle = mojang(v);
+        v.handleSeen = Items.snapshot(v.handle);
+    }
+
+    static void attachCopy(VItemStack copy, VItemStack original) {
+        copy.handle = original.handle.isEmpty() ? ItemStack.EMPTY : original.handle.copy();
+        copy.handleSeen = Items.snapshot(copy.handle);
+    }
+
+    static void pull(VItemStack v) {
+        if (Items.changed(v.handle, v.handleSeen)) {
+            v.load(dev.vanillite.nms.Values.snbt(v.handle));
+            v.handleSeen = Items.snapshot(v.handle);
+        }
+    }
+
+    static void push(VItemStack v) {
+        ItemStack fresh = mojang(v);
+        if (!Items.assign(v.handle, fresh)) {
+            v.handle = fresh;
+        }
+        v.handleSeen = Items.snapshot(v.handle);
+    }
+
+    static void pushAmount(VItemStack v, int amount) {
+        if (v.handle.isEmpty() || amount <= 0) {
+            push(v);
+            return;
+        }
+        v.handle.setCount(amount);
+        v.handleSeen = Items.snapshot(v.handle);
+    }
+
+    /** Mojang's stack for a server stack's state (a plain one without SNBT). */
+    private static ItemStack mojang(VItemStack v) {
+        if (v.isEmpty()) {
+            return ItemStack.EMPTY;
+        }
+        if (v.plain()) {
+            org.bukkit.NamespacedKey key = v.getType().getKey();
+            return new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(
+                    Nms.id(key.getNamespace(), key.getKey())), v.getAmount());
+        }
+        return dev.vanillite.nms.Values.item(v.rawSnbt());
+    }
+
+    @SuppressWarnings("unchecked")
+    private static net.minecraft.core.Registry<Object> registry(String registry) {
+        return (net.minecraft.core.Registry<Object>) (Object) Nms.registries().lookupOrThrow(
+                net.minecraft.resources.ResourceKey.createRegistryKey(Nms.id("minecraft", registry)));
+    }
+
+    static Object registryValue(String registry, org.bukkit.NamespacedKey key) {
+        return registry(registry).getValue(Nms.id(key.getNamespace(), key.getKey()));
+    }
+
+    static Object registryHolder(String registry, org.bukkit.NamespacedKey key) {
+        var r = registry(registry);
+        return r.get(net.minecraft.resources.ResourceKey.create(r.key(), Nms.id(key.getNamespace(), key.getKey())))
+                .orElse(null);
+    }
+
+    static org.bukkit.NamespacedKey registryKey(String registry, Object value) {
+        net.minecraft.resources.Identifier id = registry(registry).getKey(value);
+        return id == null ? null : new org.bukkit.NamespacedKey(id.getNamespace(), id.getPath());
+    }
+
+    static Object registries() {
+        return Nms.registries();
+    }
+
+    static Class<?> entityClass(Class<?> bukkit) {
+        for (org.bukkit.entity.EntityType t : org.bukkit.entity.EntityType.values()) {
+            if (t.getEntityClass() == bukkit && t != org.bukkit.entity.EntityType.UNKNOWN) {
+                Class<?> c = Nms.entityClass(t.getKey().toString());
+                if (c != null) {
+                    return c;
+                }
+            }
+        }
+        return null;
+    }
+
+    static org.bukkit.potion.PotionType.InternalPotionData potionData(org.bukkit.NamespacedKey key) {
+        var potion = (net.minecraft.world.item.alchemy.Potion) registryValue("potion", key);
+        if (potion == null) {
+            throw new IllegalArgumentException("unknown potion " + key);
+        }
+        List<org.bukkit.potion.PotionEffect> effects = new ArrayList<>();
+        boolean instant = !potion.getEffects().isEmpty();
+        for (var e : potion.getEffects()) {
+            org.bukkit.NamespacedKey type = registryKey("mob_effect", e.getEffect().value());
+            effects.add(new org.bukkit.potion.PotionEffect(org.bukkit.Registry.EFFECT.get(type), e.getDuration(),
+                    e.getAmplifier(), e.isAmbient(), e.isVisible(), e.showIcon()));
+            instant &= e.getEffect().value().isInstantaneous();
+        }
+        boolean upgradeable = !key.getKey().startsWith("strong_") && !key.getKey().startsWith("long_")
+                && registryValue("potion", new org.bukkit.NamespacedKey(key.getNamespace(), "strong_" + key.getKey())) != null;
+        boolean extendable = !key.getKey().startsWith("strong_") && !key.getKey().startsWith("long_")
+                && registryValue("potion", new org.bukkit.NamespacedKey(key.getNamespace(), "long_" + key.getKey())) != null;
+        boolean isInstant = instant;
+        List<org.bukkit.potion.PotionEffect> list = List.copyOf(effects);
+        return new org.bukkit.potion.PotionType.InternalPotionData() {
+            @Override
+            public org.bukkit.potion.PotionEffectType getEffectType() {
+                return list.isEmpty() ? null : list.getFirst().getType();
+            }
+
+            @Override
+            public List<org.bukkit.potion.PotionEffect> getPotionEffects() {
+                return list;
+            }
+
+            @Override
+            public boolean isInstant() {
+                return isInstant;
+            }
+
+            @Override
+            public boolean isUpgradeable() {
+                return upgradeable;
+            }
+
+            @Override
+            public boolean isExtendable() {
+                return extendable;
+            }
+
+            @Override
+            public int getMaxLevel() {
+                return upgradeable ? 2 : 1;
+            }
+        };
+    }
+
+    static Object tag(String snbt) {
+        return dev.vanillite.nms.Values.tag(snbt);
     }
 
     static void joined(UUID player) {
@@ -234,6 +388,21 @@ final class NmsBridge implements NmsHost {
             Native.epoch++;
         }
         return Abi.status.OK;
+    }
+
+    @Override
+    public int difficulty(String dimension) {
+        for (org.bukkit.World w : Layer.server.getWorlds()) {
+            if (((VWorld) w).dimensionKey().equals(dimension)) {
+                return w.getDifficulty().ordinal();
+            }
+        }
+        return org.bukkit.Difficulty.NORMAL.ordinal();
+    }
+
+    @Override
+    public int opLevel(UUID player) {
+        return Layer.server.getOfflinePlayer(player).isOp() ? 4 : 0;
     }
 
     @Override

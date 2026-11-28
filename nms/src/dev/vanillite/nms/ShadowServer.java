@@ -83,6 +83,14 @@ final class ShadowServer extends DedicatedServer {
     }
 
     @Override
+    public net.minecraft.server.permissions.LevelBasedPermissionSet getProfilePermissions(
+            net.minecraft.server.players.NameAndId nameAndId) {
+        int level = Math.clamp(Nms.host().opLevel(nameAndId.id()), 0, 4);
+        return net.minecraft.server.permissions.LevelBasedPermissionSet.forLevel(
+                net.minecraft.server.permissions.PermissionLevel.values()[level]);
+    }
+
+    @Override
     public boolean isDedicatedServer() {
         return true;
     }

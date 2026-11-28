@@ -1,0 +1,69 @@
+// SPDX-License-Identifier: Apache-2.0
+package dev.vanillite.nms;
+
+import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponentPatch;
+import net.minecraft.core.component.PatchedDataComponentMap;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemInstance;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
+
+/**
+ * Live item stacks: the layer's item stacks keep a Mojang {@code ItemStack} ({@code
+ * CraftItemStack.handle}) that plugins read and change directly. A snapshot tells cheaply
+ * whether a plugin changed it since the layer last looked (the component patch is shared
+ * copy-on-write, so an unchanged stack compares by identity), and {@link #assign} changes a
+ * stack in place so that every holder of it sees the change.
+ */
+public final class Items {
+    private Items() {}
+
+    /** What a stack was when the layer last read or wrote it. */
+    private record Seen(Holder<Item> item, int count, DataComponentPatch patch) {}
+
+    /** A snapshot of a stack. */
+    public static Object snapshot(ItemStack stack) {
+        return stack.isEmpty() ? null : new Seen(stack.typeHolder(), stack.getCount(), stack.getComponentsPatch());
+    }
+
+    /** Whether a stack differs from a snapshot of it. */
+    public static boolean changed(ItemStack stack, Object snapshot) {
+        if (!(snapshot instanceof Seen seen)) {
+            return !stack.isEmpty() || snapshot != null;
+        }
+        return stack.isEmpty() || stack.typeHolder() != seen.item || stack.getCount() != seen.count
+                || !stack.getComponentsPatch().equals(seen.patch);
+    }
+
+    /**
+     * Makes {@code target} equal to {@code source} in place (item, count, components); false when
+     * it cannot ({@code ItemStack.EMPTY} is shared and never changes), then a new stack is needed.
+     */
+    public static boolean assign(ItemStack target, ItemStack source) {
+        if (target == ItemStack.EMPTY) {
+            return false;
+        }
+        if (source.isEmpty()) {
+            target.setCount(0);
+            return true;
+        }
+        if (target.isEmpty() || target.typeHolder() != source.typeHolder()) {
+            Fields.set(target, ItemStack.class, "item", source.typeHolder());
+            Fields.set(target, ItemStack.class, "components",
+                    PatchedDataComponentMap.fromPatch(source.typeHolder().value().components(), source.getComponentsPatch()));
+        } else {
+            ((PatchedDataComponentMap) target.getComponents()).restorePatch(source.getComponentsPatch());
+        }
+        target.setCount(source.getCount());
+        return true;
+    }
+
+    /** A stack of an item instance (a stack itself or a template). */
+    public static ItemStack of(ItemInstance instance) {
+        if (instance instanceof ItemStack stack) {
+            return stack;
+        }
+        return instance instanceof ItemStackTemplate template ? template.create() : ItemStack.EMPTY;
+    }
+}

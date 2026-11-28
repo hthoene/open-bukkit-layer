@@ -192,6 +192,38 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
         return true;
     }
 
+    // ----- Plugin messages
+
+    @Override
+    public void sendPluginMessage(Plugin source, String channel, byte[] message) {
+        org.bukkit.plugin.messaging.StandardMessenger.validatePluginMessage(Layer.server.getMessenger(), source, channel, message);
+        sendPayload(channel, message);
+    }
+
+    /** Sends a custom payload (the client ignores channels it does not know). */
+    void sendPayload(String channel, byte[] message) {
+        var s = Native.scratch();
+        MemorySegment data = s.alloc(Math.max(message.length, 1));
+        MemorySegment.copy(message, 0, data, java.lang.foreign.ValueLayout.JAVA_BYTE, 0, message.length);
+        MemorySegment bytes = s.alloc(Abi.Bytes.SIZE);
+        bytes.set(java.lang.foreign.ValueLayout.ADDRESS, Abi.Bytes.ptr, data);
+        bytes.set(java.lang.foreign.ValueLayout.JAVA_LONG, Abi.Bytes.len, message.length);
+        Host.player_send_plugin_message(Native.plugin, s.uuid(uuid), s.str(channel), bytes);
+    }
+
+    /** Tells the client the channels the server's plugins listen on ({@code minecraft:register}). */
+    void registerChannels() {
+        Set<String> incoming = Layer.server.getMessenger().getIncomingChannels();
+        if (!incoming.isEmpty()) {
+            sendPayload("minecraft:register", String.join("\0", incoming).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        }
+    }
+
+    @Override
+    public Set<String> getListeningPluginChannels() {
+        return Set.copyOf(channels);
+    }
+
     // ----- Messages
 
     private void send(String text, int format) {

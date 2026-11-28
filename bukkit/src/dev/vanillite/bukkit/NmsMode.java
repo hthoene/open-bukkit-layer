@@ -273,9 +273,79 @@ public final class NmsMode {
         return NmsBridge.toMojang(stack);
     }
 
-    /** The Bukkit copy of Mojang's item stack. */
-    public static org.bukkit.inventory.ItemStack toBukkit(Object stack) {
-        return NmsBridge.toBukkit(stack);
+    /** The Bukkit stack of Mojang's item stack: sharing it ({@code mirror}) or a copy. */
+    public static org.bukkit.inventory.ItemStack toBukkit(Object stack, boolean mirror) {
+        return NmsBridge.toBukkit(stack, mirror);
+    }
+
+    /** Mojang's stack of a Bukkit stack: a server stack's own (live) one, else a copy. */
+    public static Object itemHandle(org.bukkit.inventory.ItemStack stack) {
+        return stack instanceof VItemStack v ? NmsBridge.handle(v) : NmsBridge.toMojang(stack);
+    }
+
+    /** Gives a new server stack its Mojang stack. */
+    static void attach(VItemStack stack) {
+        NmsBridge.attach(stack);
+    }
+
+    /** Gives a copy of a server stack a copy of the original's Mojang stack. */
+    static void attachCopy(VItemStack copy, VItemStack original) {
+        NmsBridge.attachCopy(copy, original);
+    }
+
+    /** Reads back what a plugin changed in a stack's Mojang stack. */
+    static void pull(VItemStack stack) {
+        NmsBridge.pull(stack);
+    }
+
+    /** Writes a stack's state into its Mojang stack. */
+    static void push(VItemStack stack) {
+        NmsBridge.push(stack);
+    }
+
+    /** Writes a stack's new count into its Mojang stack. */
+    static void pushAmount(VItemStack stack, int amount) {
+        NmsBridge.pushAmount(stack, amount);
+    }
+
+    /** A value of one of Mojang's registries ({@code registry} without namespace: {@code entity_type}); null when unknown. */
+    public static Object registryValue(String registry, org.bukkit.NamespacedKey key) {
+        return NmsBridge.registryValue(registry, key);
+    }
+
+    /** The holder of a value of one of Mojang's registries; null when unknown. */
+    public static Object registryHolder(String registry, org.bukkit.NamespacedKey key) {
+        return NmsBridge.registryHolder(registry, key);
+    }
+
+    /** The key of a value of one of Mojang's registries; null when it is not registered. */
+    public static org.bukkit.NamespacedKey registryKey(String registry, Object value) {
+        return NmsBridge.registryKey(registry, value);
+    }
+
+    /** The shadow server's registries ({@code RegistryAccess}). */
+    public static Object registries() {
+        return NmsBridge.registries();
+    }
+
+    /** The class of Mojang's entities of a Bukkit entity interface (their mirrors); null when unknown. */
+    static Class<?> entityClass(Class<?> bukkit) {
+        return NmsBridge.entityClass(bukkit);
+    }
+
+    /** A potion's effects from Mojang's {@code potion} registry. */
+    static org.bukkit.potion.PotionType.InternalPotionData potionData(org.bukkit.NamespacedKey key) {
+        return NmsBridge.potionData(key);
+    }
+
+    /** Mojang's compound tag of an SNBT compound ({@code CraftPersistentDataContainer.toTagCompound}). */
+    public static Object tag(String snbt) {
+        return NmsBridge.tag(snbt);
+    }
+
+    /** The SNBT of one of Mojang's tags. */
+    public static String snbt(Object tag) {
+        return tag.toString();
     }
 
     /** The server's copy of a Bukkit item stack ({@code CraftItemStack.asCraftCopy}). */
@@ -319,10 +389,17 @@ public final class NmsMode {
             throw new IOException("the server has no Minecraft server jar (status " + status + ")");
         }
         Path jar = Path.of(Native.string(buf, true));
-        String name = jar.getFileName().toString().replaceAll("\\.jar$", "");
+        // "-2": the inner server jar is unpacked without its signature (older unpacks kept it).
+        String name = jar.getFileName().toString().replaceAll("\\.jar$", "") + "-2";
         Path out = dir.resolve("libraries").resolve("minecraft").resolve(name);
         if (!Files.isRegularFile(out.resolve(".complete"))) {
             unpack(jar, out);
+            // Only one Minecraft version is in use: earlier unpacks are removed.
+            try (var others = Files.list(out.getParent())) {
+                for (Path other : others.filter(p -> !p.equals(out)).toList()) {
+                    delete(other);
+                }
+            }
         }
         List<URL> urls = new ArrayList<>();
         urls.add(module.toUri().toURL());
@@ -339,16 +416,45 @@ public final class NmsMode {
         return urls.toArray(URL[]::new);
     }
 
+    /**
+     * Copies Mojang's inner server jar without its signature (manifest digests and signature
+     * files): a signed jar makes the JVM hash every class it loads and keep the 2.7 MB manifest
+     * of per-class digests in memory as long as the jar is open. The classes are the same.
+     */
+    private static void unsigned(InputStream in, Path to) throws IOException {
+        try (java.util.zip.ZipInputStream zip = new java.util.zip.ZipInputStream(in);
+                java.util.zip.ZipOutputStream out = new java.util.zip.ZipOutputStream(
+                        new java.io.BufferedOutputStream(Files.newOutputStream(to), 1 << 16))) {
+            out.setLevel(java.util.zip.Deflater.BEST_SPEED);
+            for (var e = zip.getNextEntry(); e != null; e = zip.getNextEntry()) {
+                String n = e.getName().toUpperCase(Locale.ROOT);
+                if (n.equals("META-INF/MANIFEST.MF") || (n.startsWith("META-INF/") && n.indexOf('/', 9) < 0
+                        && (n.endsWith(".SF") || n.endsWith(".RSA") || n.endsWith(".DSA") || n.endsWith(".EC")))) {
+                    continue;
+                }
+                out.putNextEntry(new java.util.zip.ZipEntry(e.getName()));
+                zip.transferTo(out);
+                out.closeEntry();
+            }
+        }
+    }
+
+    /** Deletes a file or a directory with its contents; nothing when it does not exist. */
+    private static void delete(Path path) throws IOException {
+        if (!Files.exists(path)) {
+            return;
+        }
+        try (var files = Files.walk(path)) {
+            for (Path p : files.sorted(java.util.Comparator.reverseOrder()).toList()) {
+                Files.delete(p);
+            }
+        }
+    }
+
     /** Unpacks the inner server jar and the libraries of Mojang's bundler jar. */
     private static void unpack(Path jar, Path out) throws IOException {
         Path tmp = out.resolveSibling(out.getFileName() + ".tmp");
-        if (Files.exists(tmp)) {
-            try (var files = Files.walk(tmp)) {
-                for (Path p : files.sorted(java.util.Comparator.reverseOrder()).toList()) {
-                    Files.delete(p);
-                }
-            }
-        }
+        delete(tmp);
         try (JarFile file = new JarFile(jar.toFile())) {
             for (JarEntry e : java.util.Collections.list(file.entries())) {
                 String n = e.getName();
@@ -362,7 +468,11 @@ public final class NmsMode {
                 }
                 Files.createDirectories(to.getParent());
                 try (InputStream in = file.getInputStream(e)) {
-                    Files.copy(in, to, StandardCopyOption.REPLACE_EXISTING);
+                    if (n.startsWith("META-INF/versions/")) {
+                        unsigned(in, to);
+                    } else {
+                        Files.copy(in, to, StandardCopyOption.REPLACE_EXISTING);
+                    }
                 }
             }
         }

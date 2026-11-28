@@ -67,7 +67,8 @@ public final class Nms {
     private static volatile RegistryAccess.Frozen registries;
     private static ReloadableServerResources resources;
     private static java.util.function.Supplier<ReloadableServerResources> pending;
-    private static volatile ReloadableServerRegistries.Holder fullRegistries;
+    private static ReloadableServerRegistries.Holder fullRegistries;
+    private static java.util.function.Supplier<ReloadableServerRegistries.Holder> pendingLoot;
     private static volatile FeatureFlagSet features;
     private static volatile ShadowServer server;
     /** The shadow server object before {@link #start} fills it in ({@link #allocate}). */
@@ -86,6 +87,10 @@ public final class Nms {
         PrintStream err = System.err;
         try {
             SharedConstants.tryDetectVersion();
+            // Mojang's development check that every entity and block entity type has a data
+            // fixer schema: it builds the whole data fixer at bootstrap (tens of MiB and seconds)
+            // and discards the result. A plugin that fixes old data builds it when it asks.
+            SharedConstants.CHECK_DATA_FIXER_SCHEMA = false;
             Bootstrap.bootStrap();
         } finally {
             // Mojang's bootstrap routes System.out/err to its logger; the layer keeps its own.
@@ -127,16 +132,18 @@ public final class Nms {
                 resourceManager, dimensionLookups, RegistryDataLoader.DIMENSION_REGISTRIES, executor).join();
         LayeredRegistryAccess<RegistryLayer> layers = initial.replaceFrom(RegistryLayer.WORLD, world, dimensions);
         features = repository.getRequestedFeatureFlags();
-        // Loot tables and the like, item components and the tags of the static registries: what
-        // items, blocks and entities need. Recipes, advancements, functions and Mojang's command
-        // tree (the rest of the server resources) only load when a plugin asks (resources()).
-        ReloadableServerRegistries.LoadResult full =
-                ReloadableServerRegistries.reload(layers, staticTags, resourceManager, executor).join();
+        // Item components and the tags of the static registries: what items, blocks and entities
+        // need. Loot tables (with predicates and item modifiers), recipes, advancements,
+        // functions and Mojang's command tree only load when a plugin asks (fullRegistries(),
+        // resources()).
+        HolderLookup.Provider withTags = HolderLookup.Provider.create(
+                TagLoader.buildUpdatedLookups(layers.getAccessForLoading(RegistryLayer.RELOADABLE), staticTags).stream());
         List<DataComponentInitializers.PendingComponents<?>> components =
-                BuiltInRegistries.DATA_COMPONENT_INITIALIZERS.build(full.lookupWithUpdatedTags());
+                BuiltInRegistries.DATA_COMPONENT_INITIALIZERS.build(withTags);
         staticTags.forEach(Registry.PendingTags::apply);
         components.forEach(DataComponentInitializers.PendingComponents::apply);
-        fullRegistries = new ReloadableServerRegistries.Holder(full.lookupWithUpdatedTags());
+        pendingLoot = () -> new ReloadableServerRegistries.Holder(
+                ReloadableServerRegistries.reload(layers, staticTags, resourceManager, executor).join().lookupWithUpdatedTags());
         pending = () -> {
             ReloadableServerResources loaded = ReloadableServerResources.loadResources(resourceManager, layers, staticTags,
                     features, Commands.CommandSelection.DEDICATED, LevelBasedPermissionSet.GAMEMASTER, executor, Runnable::run)
@@ -171,6 +178,8 @@ public final class Nms {
         Fields.set(players, PlayerList.class, "playersByUUID", new ConcurrentHashMap<UUID, ServerPlayer>());
         Fields.set(players, PlayerList.class, "registries", layers);
         Fields.set(s, MinecraftServer.class, "playerList", players);
+        // Paper's MinecraftServer.server: the CraftServer.
+        Fields.set(s, MinecraftServer.class, "server", host.bukkitServer());
         server = s;
         EntityIds.init();
         for (NmsHost.World w : host.worlds()) {
@@ -263,7 +272,12 @@ public final class Nms {
         return resources;
     }
 
-    static ReloadableServerRegistries.Holder fullRegistries() {
+    /** Mojang's reloadable registries (loot tables, predicates, item modifiers); loaded on first use. */
+    static synchronized ReloadableServerRegistries.Holder fullRegistries() {
+        if (fullRegistries == null) {
+            fullRegistries = pendingLoot.get();
+            pendingLoot = null;
+        }
         return fullRegistries;
     }
 
@@ -321,6 +335,17 @@ public final class Nms {
     /** The mirror of a non-player entity ({@code CraftEntity.getHandle()}); null when Mojang cannot create its type. */
     public static Entity entity(NmsHost.Entity info) {
         return Mirrors.entity(info);
+    }
+
+    private static final Map<String, Class<?>> ENTITY_CLASSES = new ConcurrentHashMap<>();
+
+    /** The class of Mojang's entities of a type ({@code minecraft:item}: {@code ItemEntity}); null when it cannot be created. */
+    public static Class<?> entityClass(String type) {
+        return ENTITY_CLASSES.computeIfAbsent(type, t -> {
+            net.minecraft.world.entity.EntityType<?> et = BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.parse(t));
+            Entity e = et.create(level(host.worlds().getFirst().dimension()), net.minecraft.world.entity.EntitySpawnReason.LOAD);
+            return e == null ? Entity.class : e.getClass();
+        });
     }
 
     /** An entity was removed. */

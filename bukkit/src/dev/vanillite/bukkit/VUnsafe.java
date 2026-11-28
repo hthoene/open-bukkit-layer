@@ -20,6 +20,13 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
  */
 @SuppressWarnings("deprecation")
 public abstract class VUnsafe implements UnsafeValues {
+    /** NMS mode: a potion's effects from Mojang's {@code potion} registry. */
+    @Override
+    public org.bukkit.potion.PotionType.InternalPotionData getInternalPotionData(org.bukkit.NamespacedKey key) {
+        NmsMode.require("UnsafeValues.getInternalPotionData");
+        return NmsMode.potionData(key);
+    }
+
     static final VUnsafe INSTANCE = Impl.create(VUnsafe.class);
 
     @Override

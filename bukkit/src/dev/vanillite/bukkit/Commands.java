@@ -177,9 +177,12 @@ final class Commands {
         }
     }
 
+    private static final org.apache.logging.log4j.Logger COMMAND_LOG = org.apache.logging.log4j.LogManager.getLogger("Minecraft");
+
     /** A player's Bukkit command: runs as a task on the player's world (in its next tick). */
     static void runAsPlayer(VPlayer player, String line) {
-        Native.log(Abi.log_level.INFO, player.getName() + " issued server command: /" + line);
+        // Through the logging back end, as on Paper: console filters (e.g. AuthMe's for passwords) apply.
+        COMMAND_LOG.info(player.getName() + " issued server command: /" + line);
         Layer.server.scheduler.onWorld(player.worldId(), () -> {
             if (player.isOnline()) {
                 dispatch(player, line);

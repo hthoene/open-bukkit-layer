@@ -92,6 +92,25 @@ public abstract class VSkullMeta extends VItemMeta implements SkullMeta {
         other.put(PROFILE, p);
     }
 
+    /** Bukkit's form of the profile: the same component (Paper's profiles are Bukkit's). */
+    @Override
+    public void setOwnerProfile(org.bukkit.profile.PlayerProfile profile) {
+        if (profile == null) {
+            setPlayerProfile(null);
+        } else if (profile instanceof PlayerProfile paper) {
+            setPlayerProfile(paper);
+        } else {
+            PlayerProfile copy = VProfile.create(profile.getUniqueId(), profile.getName());
+            copy.setTextures(profile.getTextures());
+            setPlayerProfile(copy);
+        }
+    }
+
+    @Override
+    public org.bukkit.profile.PlayerProfile getOwnerProfile() {
+        return getPlayerProfile();
+    }
+
     @Override
     public PlayerProfile getPlayerProfile() {
         Map<?, ?> p = profile();

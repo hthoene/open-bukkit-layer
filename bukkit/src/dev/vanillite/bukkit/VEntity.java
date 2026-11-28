@@ -1046,4 +1046,78 @@ public abstract class VEntity implements Entity {
     public String toString() {
         return getClass().getSuperclass().getSimpleName() + "{uuid=" + uuid + "}";
     }
+
+    // ----- Attributes of living entities (Attributable)
+
+    /** An attribute of the entity, null when the entity has none. */
+    public org.bukkit.attribute.AttributeInstance getAttribute(org.bukkit.attribute.Attribute attribute) {
+        var s = Native.scratch();
+        MemorySegment base = s.alloc(8);
+        MemorySegment value = s.alloc(8);
+        if (Host.entity_attribute(Ctx.current, worldId(), s.uuid(uuid), s.str(attribute.getKey().toString()), base, value)
+                != Abi.status.OK) {
+            return null;
+        }
+        return VAttribute.create(this, attribute);
+    }
+
+    /** The base and value of an attribute ({@link VAttribute}). */
+    double[] attribute(org.bukkit.attribute.Attribute attribute) {
+        var s = Native.scratch();
+        MemorySegment base = s.alloc(8);
+        MemorySegment value = s.alloc(8);
+        Ctx.check(Host.entity_attribute(Ctx.current, worldId(), s.uuid(uuid), s.str(attribute.getKey().toString()), base, value),
+                "AttributeInstance.getValue");
+        return new double[] {base.get(JAVA_DOUBLE, 0), value.get(JAVA_DOUBLE, 0)};
+    }
+
+    void setAttributeBase(org.bukkit.attribute.Attribute attribute, double value) {
+        var s = Native.scratch();
+        Ctx.check(Host.entity_attribute_set_base(Ctx.current, worldId(), s.uuid(uuid), s.str(attribute.getKey().toString()), value),
+                "AttributeInstance.setBaseValue");
+    }
+
+    void attributeModifier(org.bukkit.attribute.Attribute attribute, org.bukkit.NamespacedKey id, double amount, int operation, boolean add) {
+        var s = Native.scratch();
+        int status = Host.entity_attribute_modifier(Ctx.current, worldId(), s.uuid(uuid), s.str(attribute.getKey().toString()),
+                s.str(id.toString()), amount, operation, add ? 1 : 0);
+        if (add || status != Abi.status.NOT_FOUND) {
+            Ctx.check(status, add ? "AttributeInstance.addModifier" : "AttributeInstance.removeModifier");
+        }
+    }
+
+    // ----- Size of slimes and magma cubes (AbstractCubeMob: NBT Size is the size minus one) and
+    // phantoms (NBT size)
+
+    public int getSize() {
+        java.util.Map<String, Object> nbt = nbt();
+        if (nbt.get("Size") instanceof Number n) {
+            return n.intValue() + 1;
+        }
+        return nbt.get("size") instanceof Number n ? n.intValue() : 1;
+    }
+
+    public void setSize(int size) {
+        var s = Native.scratch();
+        String snbt = nbt().containsKey("size") ? "{size:" + Math.max(0, Math.min(64, size)) + "}"
+                : "{Size:" + Math.max(0, Math.min(126, size - 1)) + "}";
+        Host.entity_nbt_merge(Ctx.current, worldId(), s.uuid(uuid), s.str(snbt));
+    }
+
+    private io.papermc.paper.threadedregions.scheduler.EntityScheduler scheduler;
+
+    @Override
+    public io.papermc.paper.threadedregions.scheduler.EntityScheduler getScheduler() {
+        if (scheduler == null) {
+            scheduler = VFolia.entity(this);
+        }
+        return scheduler;
+    }
+
+    private static final Entity.Spigot SPIGOT = new Entity.Spigot();
+
+    @Override
+    public Entity.Spigot spigot() {
+        return SPIGOT;
+    }
 }

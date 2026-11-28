@@ -23,4 +23,12 @@ public final class Texts {
     public static String legacyJson(String s) {
         return json(LegacyComponentSerializer.legacySection().deserialize(s));
     }
+
+    /** BungeeCord chat components (Spigot's {@code spigot().sendMessage}) as one component. */
+    public static Component bungee(net.md_5.bungee.api.chat.BaseComponent... components) {
+        if (components == null || components.length == 0) {
+            return Component.empty();
+        }
+        return GsonComponentSerializer.gson().deserialize(net.md_5.bungee.chat.ComponentSerializer.toString(components));
+    }
 }

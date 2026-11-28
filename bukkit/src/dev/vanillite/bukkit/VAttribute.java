@@ -1,0 +1,82 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package dev.vanillite.bukkit;
+
+import dev.vanillite.jvm.Native;
+import dev.vanillite.jvm.abi.Abi;
+import java.lang.invoke.MethodHandle;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeInstance;
+import org.bukkit.attribute.AttributeModifier;
+
+/**
+ * An attribute of a living entity, read from and written to the server: base, value and the
+ * modifiers a plugin adds or removes (as {@code /attribute} does). Listing the modifiers is not
+ * there yet.
+ */
+public abstract class VAttribute implements AttributeInstance {
+    private static final MethodHandle NEW = Impl.constructor(VAttribute.class, VEntity.class, Attribute.class);
+
+    private final VEntity entity;
+    private final Attribute attribute;
+
+    protected VAttribute(VEntity entity, Attribute attribute) {
+        this.entity = entity;
+        this.attribute = attribute;
+    }
+
+    static AttributeInstance create(VEntity entity, Attribute attribute) {
+        try {
+            return (VAttribute) NEW.invokeExact(entity, attribute);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        }
+    }
+
+    @Override
+    public Attribute getAttribute() {
+        return attribute;
+    }
+
+    @Override
+    public double getBaseValue() {
+        return entity.attribute(attribute)[0];
+    }
+
+    @Override
+    public void setBaseValue(double value) {
+        entity.setAttributeBase(attribute, value);
+    }
+
+    @Override
+    public double getValue() {
+        return entity.attribute(attribute)[1];
+    }
+
+    private static int operation(AttributeModifier.Operation op) {
+        return switch (op) {
+            case ADD_NUMBER -> Abi.attribute_op.ADD_VALUE;
+            case ADD_SCALAR -> Abi.attribute_op.ADD_MULTIPLIED_BASE;
+            case MULTIPLY_SCALAR_1 -> Abi.attribute_op.ADD_MULTIPLIED_TOTAL;
+        };
+    }
+
+    @Override
+    public void addModifier(AttributeModifier modifier) {
+        entity.attributeModifier(attribute, modifier.getKey(), modifier.getAmount(), operation(modifier.getOperation()), true);
+    }
+
+    @Override
+    public void addTransientModifier(AttributeModifier modifier) {
+        addModifier(modifier);
+    }
+
+    @Override
+    public void removeModifier(AttributeModifier modifier) {
+        entity.attributeModifier(attribute, modifier.getKey(), 0, 0, false);
+    }
+
+    @Override
+    public void removeModifier(net.kyori.adventure.key.Key key) {
+        entity.attributeModifier(attribute, new org.bukkit.NamespacedKey(key.namespace(), key.value()), 0, 0, false);
+    }
+}

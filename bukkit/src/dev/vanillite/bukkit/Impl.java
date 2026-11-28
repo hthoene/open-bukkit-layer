@@ -32,6 +32,34 @@ public final class Impl {
     private static final Map<java.util.List<Class<?>>, Class<?>> GENERATED_WITH = new ConcurrentHashMap<>();
     private static final ClassDesc UOE = ClassDesc.of("java.lang.UnsupportedOperationException");
 
+    /**
+     * A field or method that plugins look up by reflection on the server's class itself
+     * ({@code getClass().getDeclaredField(name)}, {@code getDeclaredMethod(name)}, as CraftBukkit
+     * declares them there): the generated class declares a field of the same name and type
+     * ({@link #mirror} copies the value), or a method that calls the inherited one.
+     */
+    @java.lang.annotation.Retention(java.lang.annotation.RetentionPolicy.RUNTIME)
+    @java.lang.annotation.Target({java.lang.annotation.ElementType.FIELD, java.lang.annotation.ElementType.METHOD})
+    public @interface Mirrored {}
+
+    /** Copies the {@link Mirrored} fields of {@code o} into the generated class's fields of the same name. */
+    public static void mirror(Object o) {
+        try {
+            for (Class<?> c = o.getClass().getSuperclass(); c != null; c = c.getSuperclass()) {
+                for (java.lang.reflect.Field f : c.getDeclaredFields()) {
+                    if (f.isAnnotationPresent(Mirrored.class)) {
+                        f.setAccessible(true);
+                        java.lang.reflect.Field copy = o.getClass().getDeclaredField(f.getName());
+                        copy.setAccessible(true);
+                        copy.set(o, f.get(o));
+                    }
+                }
+            }
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     /** The generated concrete subclass of {@code base}. */
     @SuppressWarnings("unchecked")
     public static <T> Class<? extends T> of(Class<T> base) {
@@ -138,6 +166,32 @@ public final class Impl {
             cb.withSuperclass(parent);
             if (!extra.isEmpty()) {
                 cb.withInterfaceSymbols(extra.stream().map(i -> ClassDesc.of(i.getName())).toList());
+            }
+            for (Class<?> c = base; c != null; c = c.getSuperclass()) {
+                for (java.lang.reflect.Field f : c.getDeclaredFields()) {
+                    if (f.isAnnotationPresent(Mirrored.class)) {
+                        cb.withField(f.getName(), ClassDesc.ofDescriptor(f.getType().descriptorString()), ClassFile.ACC_PUBLIC);
+                    }
+                }
+            }
+            for (Class<?> c = base; c != null; c = c.getSuperclass()) {
+                for (Method m : c.getDeclaredMethods()) {
+                    if (m.isAnnotationPresent(Mirrored.class) && !Modifier.isAbstract(m.getModifiers())) {
+                        MethodTypeDesc type = MethodType.methodType(m.getReturnType(), m.getParameterTypes()).describeConstable().orElseThrow();
+                        ClassDesc owner = ClassDesc.of(c.getName());
+                        cb.withMethodBody(m.getName(), type, ClassFile.ACC_PUBLIC, code -> {
+                            code.aload(0);
+                            int slot = 1;
+                            for (Class<?> p : m.getParameterTypes()) {
+                                var kind = java.lang.classfile.TypeKind.from(p);
+                                code.loadLocal(kind, slot);
+                                slot += kind.slotSize();
+                            }
+                            code.invokespecial(owner, m.getName(), type);
+                            code.return_(java.lang.classfile.TypeKind.from(m.getReturnType()));
+                        });
+                    }
+                }
             }
             for (Constructor<?> c : base.getDeclaredConstructors()) {
                 if (Modifier.isPrivate(c.getModifiers())) {

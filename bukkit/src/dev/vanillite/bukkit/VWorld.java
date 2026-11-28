@@ -68,9 +68,33 @@ public abstract class VWorld implements World {
 
     @Override
     public Environment getEnvironment() {
-        return switch (key) {
-            case "minecraft:the_nether" -> Environment.NETHER;
-            case "minecraft:the_end" -> Environment.THE_END;
+        Environment e = environment;
+        if (e == null) {
+            e = switch (key) {
+                case "minecraft:overworld" -> Environment.NORMAL;
+                case "minecraft:the_nether" -> Environment.NETHER;
+                case "minecraft:the_end" -> Environment.THE_END;
+                default -> hostEnvironment();
+            };
+            environment = e;
+        }
+        return e;
+    }
+
+    private Environment environment;
+
+    /** The environment of an extra world as the server reports it. */
+    private Environment hostEnvironment() {
+        var s = Native.scratch();
+        MemorySegment details = s.alloc(Abi.WorldDetails.SIZE);
+        details.set(JAVA_INT, Abi.WorldDetails.size, (int) Abi.WorldDetails.SIZE);
+        if (Host.world_info(Native.plugin, id, details, s.strBuf(1024)) != Abi.status.OK) {
+            return Environment.NORMAL;
+        }
+        return switch (details.get(JAVA_INT, Abi.WorldDetails.environment)) {
+            case Abi.environment.NETHER -> Environment.NETHER;
+            case Abi.environment.THE_END -> Environment.THE_END;
+            case Abi.environment.CUSTOM -> Environment.CUSTOM;
             default -> Environment.NORMAL;
         };
     }
@@ -342,6 +366,84 @@ public abstract class VWorld implements World {
         return getKey();
     }
 
+    /** The world's folder as the server reports it (relative to the server directory). */
+    @Override
+    public java.io.File getWorldFolder() {
+        var s = Native.scratch();
+        MemorySegment details = s.alloc(Abi.WorldDetails.SIZE);
+        details.set(JAVA_INT, Abi.WorldDetails.size, (int) Abi.WorldDetails.SIZE);
+        MemorySegment folder = s.strBuf(1024);
+        Ctx.check(Host.world_info(Native.plugin, id, details, folder), "World.getWorldFolder");
+        return new java.io.File(Native.string(folder, true));
+    }
+
+    @Override
+    public java.nio.file.Path getWorldPath() {
+        return getWorldFolder().toPath();
+    }
+
+    /** The difficulty: {@code difficulty} of server.properties, or what a plugin set since. */
+    private static volatile org.bukkit.Difficulty difficulty;
+
+    @Override
+    public org.bukkit.Difficulty getDifficulty() {
+        org.bukkit.Difficulty d = difficulty;
+        if (d != null) {
+            return d;
+        }
+        String value = "easy";
+        try (var in = java.nio.file.Files.newBufferedReader(java.nio.file.Path.of("server.properties"))) {
+            java.util.Properties p = new java.util.Properties();
+            p.load(in);
+            value = p.getProperty("difficulty", "easy").strip().toLowerCase(java.util.Locale.ROOT);
+        } catch (java.io.IOException e) {
+            // default
+        }
+        return switch (value) {
+            case "peaceful", "0" -> org.bukkit.Difficulty.PEACEFUL;
+            case "normal", "2" -> org.bukkit.Difficulty.NORMAL;
+            case "hard", "3" -> org.bukkit.Difficulty.HARD;
+            default -> org.bukkit.Difficulty.EASY;
+        };
+    }
+
+    @Override
+    public void setDifficulty(org.bukkit.Difficulty value) {
+        var s = Native.scratch();
+        Ctx.check(Host.run_command(Native.plugin, s.str("difficulty " + value.name().toLowerCase(java.util.Locale.ROOT))),
+                "World.setDifficulty");
+        difficulty = value;
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public String[] getGameRules() {
+        List<String> names = new java.util.ArrayList<>();
+        for (org.bukkit.GameRule<?> rule : org.bukkit.Registry.GAME_RULE) {
+            names.add(rule.getName());
+        }
+        return names.toArray(String[]::new);
+    }
+
+    /** Vanilla's coordinate scale of the world's dimension type (8 for the Nether). */
+    @Override
+    public double getCoordinateScale() {
+        return getEnvironment() == Environment.NETHER ? 8.0 : 1.0;
+    }
+
+    /** PvP is the server's game rule {@code pvp}. */
+    @Override
+    public boolean getPVP() {
+        String value = ruleText("pvp");
+        return value == null || !value.strip().equals("false");
+    }
+
+    @Override
+    public void setPVP(boolean pvp) {
+        var s = Native.scratch();
+        Ctx.check(Host.game_rule_set(Native.plugin, s.str("pvp"), s.str(Boolean.toString(pvp))), "World.setPVP");
+    }
+
     @Override
     public long getSeed() {
         var s = Native.scratch();
@@ -377,6 +479,19 @@ public abstract class VWorld implements World {
     @Override
     public int getEntityCount() {
         return getEntities().size();
+    }
+
+    /** Saves the server's worlds (the host saves all worlds at once; chunks are not flushed). */
+    @Override
+    public void save() {
+        var s = Native.scratch();
+        Host.run_command(Native.plugin, s.str("save-all"));
+    }
+
+    @Override
+    public void save(boolean flush) {
+        var s = Native.scratch();
+        Host.run_command(Native.plugin, s.str(flush ? "save-all flush" : "save-all"));
     }
 
     @Override

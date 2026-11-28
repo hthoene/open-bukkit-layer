@@ -111,7 +111,7 @@ public abstract class VScheduler implements BukkitScheduler {
         return sync(plugin, body, delay, period, 0);
     }
 
-    private Task sync(Plugin plugin, Runnable body, long delay, long period, int world) {
+    Task sync(Plugin plugin, Runnable body, long delay, long period, int world) {
         Task task = new Task(plugin, body, true, period > 0);
         TASKS.put(task.id, task);
         var s = Native.scratch();
@@ -130,7 +130,7 @@ public abstract class VScheduler implements BukkitScheduler {
         return task;
     }
 
-    private Task async(Plugin plugin, Runnable body, long delay, long period) {
+    Task async(Plugin plugin, Runnable body, long delay, long period) {
         Task task = new Task(plugin, body, false, period > 0);
         TASKS.put(task.id, task);
         async.execute(() -> {
@@ -226,5 +226,110 @@ public abstract class VScheduler implements BukkitScheduler {
     @Override
     public boolean isCurrentlyRunning(int id) {
         return false;
+    }
+
+    // ----- Consumer forms, futures and executors
+
+    private static Runnable consume(Task[] self, java.util.function.Consumer<? super BukkitTask> body) {
+        return () -> body.accept(self[0]);
+    }
+
+    @Override
+    public void runTask(Plugin plugin, java.util.function.Consumer<? super BukkitTask> task) {
+        Task[] self = new Task[1];
+        self[0] = sync(plugin, consume(self, task), 0, 0);
+    }
+
+    @Override
+    public void runTaskLater(Plugin plugin, java.util.function.Consumer<? super BukkitTask> task, long delay) {
+        Task[] self = new Task[1];
+        self[0] = sync(plugin, consume(self, task), delay, 0);
+    }
+
+    @Override
+    public void runTaskTimer(Plugin plugin, java.util.function.Consumer<? super BukkitTask> task, long delay, long period) {
+        Task[] self = new Task[1];
+        self[0] = sync(plugin, consume(self, task), delay, period);
+    }
+
+    @Override
+    public void runTaskAsynchronously(Plugin plugin, java.util.function.Consumer<? super BukkitTask> task) {
+        Task[] self = new Task[1];
+        self[0] = asyncHeld(plugin, self, task, 0, 0);
+    }
+
+    @Override
+    public void runTaskLaterAsynchronously(Plugin plugin, java.util.function.Consumer<? super BukkitTask> task, long delay) {
+        Task[] self = new Task[1];
+        self[0] = asyncHeld(plugin, self, task, delay, 0);
+    }
+
+    @Override
+    public void runTaskTimerAsynchronously(Plugin plugin, java.util.function.Consumer<? super BukkitTask> task, long delay, long period) {
+        Task[] self = new Task[1];
+        self[0] = asyncHeld(plugin, self, task, delay, period);
+    }
+
+    /** An asynchronous task whose body gets the task; the body waits until the task is known. */
+    private Task asyncHeld(Plugin plugin, Task[] self, java.util.function.Consumer<? super BukkitTask> body, long delay, long period) {
+        java.util.concurrent.CountDownLatch known = new java.util.concurrent.CountDownLatch(1);
+        Task t = async(plugin, () -> {
+            try {
+                known.await();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return;
+            }
+            body.accept(self[0]);
+        }, delay, period);
+        self[0] = t;
+        known.countDown();
+        return t;
+    }
+
+    @Override
+    public int scheduleAsyncDelayedTask(Plugin plugin, Runnable task, long delay) {
+        return async(plugin, task, delay, 0).id;
+    }
+
+    @Override
+    public int scheduleAsyncDelayedTask(Plugin plugin, Runnable task) {
+        return async(plugin, task, 0, 0).id;
+    }
+
+    @Override
+    public int scheduleAsyncRepeatingTask(Plugin plugin, Runnable task, long delay, long period) {
+        return async(plugin, task, delay, period).id;
+    }
+
+    @Override
+    public <T> java.util.concurrent.Future<T> callSyncMethod(Plugin plugin, java.util.concurrent.Callable<T> task) {
+        java.util.concurrent.CompletableFuture<T> future = new java.util.concurrent.CompletableFuture<>();
+        sync(plugin, () -> {
+            if (future.isCancelled()) {
+                return;
+            }
+            try {
+                future.complete(task.call());
+            } catch (Throwable t) {
+                future.completeExceptionally(t);
+            }
+        }, 0, 0);
+        return future;
+    }
+
+    @Override
+    public java.util.concurrent.Executor getMainThreadExecutor(Plugin plugin) {
+        return command -> sync(plugin, command, 0, 0);
+    }
+
+    @Override
+    public java.util.List<BukkitTask> getPendingTasks() {
+        return java.util.List.copyOf(TASKS.values());
+    }
+
+    @Override
+    public java.util.List<org.bukkit.scheduler.BukkitWorker> getActiveWorkers() {
+        return java.util.List.of();
     }
 }

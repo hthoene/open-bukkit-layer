@@ -36,6 +36,19 @@ public final class Snbt {
         return v;
     }
 
+    /**
+     * Parses one SNBT value of {@code text} from {@code start} (leading white space skipped);
+     * {@code end[0]} gets the index after it. Throws {@link IllegalArgumentException} for malformed text.
+     */
+    public static Object parsePrefix(String text, int start, int[] end) {
+        Snbt p = new Snbt(text);
+        p.i = start;
+        p.ws();
+        Object v = p.value();
+        end[0] = p.i;
+        return v;
+    }
+
     /** Parses an SNBT compound, an empty map for empty or malformed text. */
     @SuppressWarnings("unchecked")
     public static Map<String, Object> compound(String text) {

@@ -101,4 +101,142 @@ public abstract class VProfile implements PlayerProfile {
     public java.util.Map<String, Object> serialize() {
         return java.util.Map.of("uniqueId", String.valueOf(id), "name", String.valueOf(name));
     }
+
+    // ----- Textures: the profile's "textures" property (Base64 JSON of skin and cape URLs)
+
+    @Override
+    public org.bukkit.profile.PlayerTextures getTextures() {
+        return new Textures();
+    }
+
+    @Override
+    public void setTextures(org.bukkit.profile.PlayerTextures textures) {
+        Textures t = new Textures();
+        if (textures == null || textures.isEmpty()) {
+            t.clear();
+            return;
+        }
+        t.write(textures.getSkin(), textures.getSkinModel(), textures.getCape());
+    }
+
+    /** A view of the "textures" property; changes write the property (unsigned). */
+    private final class Textures implements org.bukkit.profile.PlayerTextures {
+        private com.google.gson.JsonObject json() {
+            for (ProfileProperty p : properties) {
+                if (p.getName().equals("textures")) {
+                    try {
+                        String text = new String(java.util.Base64.getDecoder().decode(p.getValue()), java.nio.charset.StandardCharsets.UTF_8);
+                        return com.google.gson.JsonParser.parseString(text).getAsJsonObject();
+                    } catch (RuntimeException e) {
+                        return new com.google.gson.JsonObject();
+                    }
+                }
+            }
+            return new com.google.gson.JsonObject();
+        }
+
+        private com.google.gson.JsonObject texture(String kind) {
+            com.google.gson.JsonObject j = json();
+            return j.has("textures") && j.getAsJsonObject("textures").has(kind) ? j.getAsJsonObject("textures").getAsJsonObject(kind) : null;
+        }
+
+        private static java.net.URL url(com.google.gson.JsonObject texture) {
+            if (texture == null || !texture.has("url")) {
+                return null;
+            }
+            try {
+                return java.net.URI.create(texture.get("url").getAsString()).toURL();
+            } catch (IllegalArgumentException | java.net.MalformedURLException e) {
+                return null;
+            }
+        }
+
+        void write(java.net.URL skin, SkinModel model, java.net.URL cape) {
+            com.google.gson.JsonObject textures = new com.google.gson.JsonObject();
+            if (skin != null) {
+                com.google.gson.JsonObject o = new com.google.gson.JsonObject();
+                o.addProperty("url", skin.toString());
+                if (model == SkinModel.SLIM) {
+                    com.google.gson.JsonObject meta = new com.google.gson.JsonObject();
+                    meta.addProperty("model", "slim");
+                    o.add("metadata", meta);
+                }
+                textures.add("SKIN", o);
+            }
+            if (cape != null) {
+                com.google.gson.JsonObject o = new com.google.gson.JsonObject();
+                o.addProperty("url", cape.toString());
+                textures.add("CAPE", o);
+            }
+            removeProperty("textures");
+            if (textures.size() == 0) {
+                return;
+            }
+            com.google.gson.JsonObject j = new com.google.gson.JsonObject();
+            j.addProperty("timestamp", System.currentTimeMillis());
+            if (id != null) {
+                j.addProperty("profileId", id.toString().replace("-", ""));
+            }
+            if (name != null) {
+                j.addProperty("profileName", name);
+            }
+            j.addProperty("signatureRequired", false);
+            j.add("textures", textures);
+            properties.add(new ProfileProperty("textures",
+                    java.util.Base64.getEncoder().encodeToString(j.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8))));
+        }
+
+        @Override
+        public boolean isEmpty() {
+            return getSkin() == null && getCape() == null;
+        }
+
+        @Override
+        public void clear() {
+            removeProperty("textures");
+        }
+
+        @Override
+        public java.net.URL getSkin() {
+            return url(texture("SKIN"));
+        }
+
+        @Override
+        public void setSkin(java.net.URL skin) {
+            write(skin, getSkinModel(), getCape());
+        }
+
+        @Override
+        public void setSkin(java.net.URL skin, SkinModel model) {
+            write(skin, model == null ? SkinModel.CLASSIC : model, getCape());
+        }
+
+        @Override
+        public SkinModel getSkinModel() {
+            com.google.gson.JsonObject skin = texture("SKIN");
+            return skin != null && skin.has("metadata") && skin.getAsJsonObject("metadata").has("model")
+                    && skin.getAsJsonObject("metadata").get("model").getAsString().equals("slim") ? SkinModel.SLIM : SkinModel.CLASSIC;
+        }
+
+        @Override
+        public java.net.URL getCape() {
+            return url(texture("CAPE"));
+        }
+
+        @Override
+        public void setCape(java.net.URL cape) {
+            write(getSkin(), getSkinModel(), cape);
+        }
+
+        @Override
+        public long getTimestamp() {
+            com.google.gson.JsonObject j = json();
+            return j.has("timestamp") ? j.get("timestamp").getAsLong() : 0;
+        }
+
+        @Override
+        public boolean isSigned() {
+            return properties.stream().anyMatch(p -> p.getName().equals("textures") && p.isSigned());
+        }
+    }
 }

@@ -58,6 +58,16 @@ public final class VTag<T extends Keyed> implements Tag<T> {
         return text.isEmpty() ? List.of() : List.of(text.split("\n"));
     }
 
+    private static final Map<String, java.util.Set<String>> MEMBERS = new ConcurrentHashMap<>();
+
+    /** Whether a server tag (e.g. {@code minecraft:curse} of {@code minecraft:enchantment}) holds an entry. */
+    static boolean has(String registry, String tag, NamespacedKey entry) {
+        return MEMBERS.computeIfAbsent(registry + "#" + tag, k -> {
+            List<String> l = lines(registry, tag);
+            return l == null ? java.util.Set.of() : java.util.Set.copyOf(l);
+        }).contains(entry.toString());
+    }
+
     /** {@code Server.getTag}: null for an unknown registry or tag. */
     @SuppressWarnings("unchecked")
     public static <T extends Keyed> Tag<T> get(String bukkitRegistry, NamespacedKey key, Class<T> type) {

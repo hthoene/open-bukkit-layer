@@ -13,6 +13,7 @@ import java.util.Set;
 import java.util.UUID;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
+import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.craftbukkit.entity.CraftHumanEntity;
@@ -616,6 +617,16 @@ public abstract class VPlayer extends CraftHumanEntity implements Player {
     }
 
     @Override
+    public org.bukkit.inventory.Inventory getEnderChest() {
+        if (enderChest == null) {
+            enderChest = VEnderChest.create(this);
+        }
+        return enderChest;
+    }
+
+    private org.bukkit.inventory.Inventory enderChest;
+
+    @Override
     public org.bukkit.inventory.PlayerInventory getInventory() {
         if (inventory == null) {
             inventory = VPlayerInventory.create(this);
@@ -707,7 +718,10 @@ public abstract class VPlayer extends CraftHumanEntity implements Player {
         var s = Native.scratch();
         MemorySegment info = s.alloc(Abi.PlayerInfo.SIZE);
         info.set(JAVA_INT, Abi.PlayerInfo.size, (int) Abi.PlayerInfo.SIZE);
-        Ctx.check(Host.player_info(Native.plugin, s.uuid(uuid), info), "Player.getGameMode");
+        if (Host.player_info(Native.plugin, s.uuid(uuid), info) != Abi.status.OK) {
+            // Before the player is in a world (pre-login, login): the mode a new player gets.
+            return Bukkit.getDefaultGameMode();
+        }
         int mode = info.get(JAVA_INT, Abi.PlayerInfo.game_mode);
         return switch (mode) {
             case 1 -> GameMode.CREATIVE;
@@ -1067,6 +1081,13 @@ public abstract class VPlayer extends CraftHumanEntity implements Player {
     }
 
     @Override
+    public void sendActionBar(Component message) {
+        var s = Native.scratch();
+        Host.player_send_action_bar(Native.plugin, s.uuid(uuid), s.str(Texts.json(message == null ? Component.empty() : message)),
+                Abi.text_format.JSON);
+    }
+
+    @Override
     @SuppressWarnings("deprecation")
     public void sendActionBar(char alternateChar, String message) {
         sendActionBar(org.bukkit.ChatColor.translateAlternateColorCodes(alternateChar, message));
@@ -1221,5 +1242,66 @@ public abstract class VPlayer extends CraftHumanEntity implements Player {
     @Override
     public String toString() {
         return "CraftPlayer{name=" + name + "}";
+    }
+
+    private final Player.Spigot spigot = new Player.Spigot() {
+        @Override
+        public java.net.InetSocketAddress getRawAddress() {
+            return getAddress();
+        }
+
+        @Override
+        public int getPing() {
+            return VPlayer.this.getPing();
+        }
+
+        @Override
+        public void sendMessage(net.md_5.bungee.api.chat.BaseComponent component) {
+            VPlayer.this.sendMessage(Texts.bungee(component));
+        }
+
+        @Override
+        public void sendMessage(net.md_5.bungee.api.chat.BaseComponent... components) {
+            VPlayer.this.sendMessage(Texts.bungee(components));
+        }
+
+        @Override
+        public void sendMessage(UUID sender, net.md_5.bungee.api.chat.BaseComponent component) {
+            VPlayer.this.sendMessage(Texts.bungee(component));
+        }
+
+        @Override
+        public void sendMessage(UUID sender, net.md_5.bungee.api.chat.BaseComponent... components) {
+            VPlayer.this.sendMessage(Texts.bungee(components));
+        }
+
+        @Override
+        public void sendMessage(net.md_5.bungee.api.ChatMessageType position, net.md_5.bungee.api.chat.BaseComponent component) {
+            sendMessage(position, new net.md_5.bungee.api.chat.BaseComponent[] {component});
+        }
+
+        @Override
+        public void sendMessage(net.md_5.bungee.api.ChatMessageType position, net.md_5.bungee.api.chat.BaseComponent... components) {
+            if (position == net.md_5.bungee.api.ChatMessageType.ACTION_BAR) {
+                sendActionBar(Texts.bungee(components));
+            } else {
+                VPlayer.this.sendMessage(Texts.bungee(components));
+            }
+        }
+
+        @Override
+        public void sendMessage(net.md_5.bungee.api.ChatMessageType position, UUID sender, net.md_5.bungee.api.chat.BaseComponent component) {
+            sendMessage(position, component);
+        }
+
+        @Override
+        public void sendMessage(net.md_5.bungee.api.ChatMessageType position, UUID sender, net.md_5.bungee.api.chat.BaseComponent... components) {
+            sendMessage(position, components);
+        }
+    };
+
+    @Override
+    public Player.Spigot spigot() {
+        return spigot;
     }
 }

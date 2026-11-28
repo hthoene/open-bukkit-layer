@@ -1,0 +1,41 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package dev.vanillite.bukkit;
+
+/**
+ * A full garbage collection while nobody is online, some time after the start and after the
+ * last player left (#331): the serial collector keeps the heap it once grew to until a full
+ * collection, which the layer's JVM options let shrink it to what the plugins still use. Runs
+ * on a short-lived daemon thread; the server's own threads only wait for it if they call into
+ * Java meanwhile. {@code -Dvanillite.jvm.idle-gc-delay} (seconds, 0 = never) sets the delay.
+ */
+final class IdleGc {
+    private IdleGc() {}
+
+    private static final long DELAY_MS = Long.getLong("vanillite.jvm.idle-gc-delay", 0) * 1000;
+    private static boolean pending;
+
+    /** Collects after the delay if then nobody is online; once per delay at most. */
+    static synchronized void schedule(VServer server) {
+        if (DELAY_MS <= 0 || pending) {
+            return;
+        }
+        pending = true;
+        Thread thread = new Thread(() -> {
+            try {
+                Thread.sleep(DELAY_MS);
+            } catch (InterruptedException e) {
+                return;
+            } finally {
+                synchronized (IdleGc.class) {
+                    pending = false;
+                }
+            }
+            if (server.players.isEmpty()) {
+                System.gc();
+            }
+        }, "Bukkit layer idle GC");
+        thread.setDaemon(true);
+        thread.setPriority(Thread.MIN_PRIORITY);
+        thread.start();
+    }
+}

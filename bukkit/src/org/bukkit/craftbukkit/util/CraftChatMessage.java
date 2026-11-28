@@ -1,0 +1,43 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package org.bukkit.craftbukkit.util;
+
+import dev.vanillite.bukkit.NmsMode;
+import io.papermc.paper.adventure.PaperAdventure;
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
+
+/** Compatibility name: texts between legacy strings, JSON and Mojang's {@code Component} (NMS mode). */
+public final class CraftChatMessage {
+    private CraftChatMessage() {}
+
+    public static net.minecraft.network.chat.Component fromStringOrNull(String text) {
+        return text == null || text.isEmpty() ? null : fromString(text)[0];
+    }
+
+    public static net.minecraft.network.chat.Component fromStringOrEmpty(String text) {
+        return text == null ? net.minecraft.network.chat.Component.empty() : fromString(text)[0];
+    }
+
+    public static net.minecraft.network.chat.Component[] fromString(String text) {
+        NmsMode.require("CraftChatMessage.fromString");
+        return new net.minecraft.network.chat.Component[] {
+            PaperAdventure.asVanilla(LegacyComponentSerializer.legacySection().deserialize(text))
+        };
+    }
+
+    public static net.minecraft.network.chat.Component fromJSON(String json) {
+        NmsMode.require("CraftChatMessage.fromJSON");
+        return dev.vanillite.nms.Values.text(json);
+    }
+
+    public static net.minecraft.network.chat.Component fromJSONOrNull(String json) {
+        return json == null ? null : fromJSON(json);
+    }
+
+    public static String toJSON(net.minecraft.network.chat.Component text) {
+        return dev.vanillite.nms.Values.toJson(text);
+    }
+
+    public static String fromComponent(net.minecraft.network.chat.Component text) {
+        return text == null ? "" : LegacyComponentSerializer.legacySection().serialize(PaperAdventure.asAdventure(text));
+    }
+}

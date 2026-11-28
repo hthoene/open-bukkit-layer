@@ -112,6 +112,12 @@ options = ""
 # Jar and class of the Java plugin Boot starts (implements dev.vanillite.jvm.JvmPlugin).
 main-jar = "vanillite-bukkit.jar"
 main-class = "dev.vanillite.bukkit.boot.Bootstrap"
+
+[bukkit]
+# Minecraft's internals for plugins that use them (holograms, NPCs, tab lists: net.minecraft and
+# CraftBukkit classes): Mojang's classes from the server jar Vanillite downloaded, on top of
+# Vanillite. "auto": only when an installed plugin refers to them; "on"; "off".
+nms = "auto"
 "#;
 
 /// The default of `[jvm]` key `jvm.<name>` from [`DEFAULT_CONFIG`].

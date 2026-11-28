@@ -21,7 +21,7 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
 /** An entity of a world as a Bukkit {@link Entity}: a wrapper around its UUID. */
-public abstract class VEntity implements Entity {
+public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity implements Entity {
     private static final MethodHandle NEW = Impl.constructor(VEntity.class, VWorld.class, UUID.class);
 
     protected VWorld world;

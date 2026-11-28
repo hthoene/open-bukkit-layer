@@ -7,11 +7,13 @@ cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo run -q -p vanillite-jvm --bin vanillite-jvm-bindgen -- --check vanillite-jvm/java/src
 fetch_libraries
+fetch_minecraft
 compile_java "$BUILD/check/jvm" "" vanillite-jvm/java/src
-compile_java "$BUILD/check/bukkit" "$BUILD/check/jvm:$CLASSPATH_LIBS" bukkit/src bukkit/test
+compile_java "$BUILD/check/nms" "$CLASSPATH_LIBS:$CLASSPATH_MC" nms/src nms/test
+compile_java "$BUILD/check/bukkit" "$BUILD/check/jvm:$BUILD/check/nms:$CLASSPATH_LIBS:$CLASSPATH_MC" bukkit/src bukkit/test
 for compat in compat/*/; do
     fetch_compat "$(basename "$compat")"
-    compile_java "$BUILD/check/compat-$(basename "$compat")" "$BUILD/check/jvm:$BUILD/check/bukkit:$CLASSPATH_LIBS:$CLASSPATH_COMPAT" "$compat/src"
+    compile_java "$BUILD/check/compat-$(basename "$compat")" "$BUILD/check/jvm:$BUILD/check/bukkit:$CLASSPATH_LIBS:$CLASSPATH_COMPAT:$CLASSPATH_MC" "$compat/src"
 done
 compile_java "$BUILD/check/examples" "$CLASSPATH_LIBS" examples/hello/src examples/bench/src
 echo "quick check passed"

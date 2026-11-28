@@ -19,7 +19,7 @@ org.apache.maven:maven-model:3.9.6 ac9a1c8a8cfa36f3a5489837e653ec0cd530d576
 org.apache.maven:maven-model-builder:3.9.6 983ce00d50a9f78ad1b805e21e4fd71807fa6ebf
 org.codehaus.plexus:plexus-interpolation:1.26 25b919c664b79795ccde0ede5cee0fd68b544197
 org.apache.maven:maven-artifact:3.9.6 fb0979832c10c1a25d038a33ca862bef055fcdc8
-org.apache.commons:commons-lang3:3.12.0 c6842c86792ff03b9f1d1fe2aab8dc23aa6c6f0e
+org.apache.commons:commons-lang3:3.20.0 65897b3e5731220962e659e001904af3c3cbeba9
 org.apache.maven:maven-builder-support:3.9.6 bcfc9d8175eaba21111edf21e0355a8523461abc
 org.eclipse.sisu:org.eclipse.sisu.inject:0.9.0.M2 5ace70e1ea696d156f5034a42a615df13a52003a
 org.apache.maven:maven-repository-metadata:3.9.6 497cda3149f3c661113f9a663e0270ce2566cc95

@@ -1,0 +1,317 @@
+// SPDX-License-Identifier: Apache-2.0
+package dev.vanillite.nms;
+
+import java.io.PrintStream;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executor;
+import java.util.concurrent.ForkJoinPool;
+import java.util.stream.Stream;
+import net.minecraft.SharedConstants;
+import net.minecraft.commands.Commands;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.LayeredRegistryAccess;
+import net.minecraft.core.Registry;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.ProtocolInfo;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.protocol.game.GameProtocols;
+import net.minecraft.network.protocol.game.ServerGamePacketListener;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.RegistryDataLoader;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.Bootstrap;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.RegistryLayer;
+import net.minecraft.core.component.DataComponentInitializers;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.server.ReloadableServerRegistries;
+import net.minecraft.server.ReloadableServerResources;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.packs.PackResources;
+import net.minecraft.server.packs.PackType;
+import net.minecraft.server.packs.repository.PackRepository;
+import net.minecraft.server.packs.repository.ServerPacksSource;
+import net.minecraft.server.packs.resources.CloseableResourceManager;
+import net.minecraft.server.packs.resources.MultiPackResourceManager;
+import net.minecraft.server.permissions.LevelBasedPermissionSet;
+import net.minecraft.server.players.PlayerList;
+import net.minecraft.tags.TagLoader;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.flag.FeatureFlagSet;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.validation.DirectoryValidator;
+
+/**
+ * NMS mode: Mojang's real classes on top of Vanillite, without a second simulation. Two steps:
+ * {@link #bootstrap} (Mojang's built-in registries; no server needed, may run while Vanillite
+ * starts) and {@link #start} (the data-driven registries and tags from the same data packs
+ * Vanillite loaded, a consistency check against Vanillite's registries, the shadow
+ * {@code MinecraftServer} with a {@code ServerLevel} per world). Players and entities are
+ * {@link Mirrors}; effects go through {@link NmsHost}.
+ */
+public final class Nms {
+    private Nms() {}
+
+    private static volatile NmsHost host;
+    private static volatile RegistryAccess.Frozen registries;
+    private static ReloadableServerResources resources;
+    private static java.util.function.Supplier<ReloadableServerResources> pending;
+    private static volatile ReloadableServerRegistries.Holder fullRegistries;
+    private static volatile FeatureFlagSet features;
+    private static volatile ShadowServer server;
+    private static volatile ProtocolInfo<ClientGamePacketListener> clientbound;
+    private static volatile ProtocolInfo<ServerGamePacketListener> serverbound;
+    private static final Map<String, ShadowLevel> LEVELS = new ConcurrentHashMap<>();
+
+    /** Mojang's static bootstrap (built-in registries, version). Once; any thread. */
+    public static synchronized void bootstrap(NmsHost host) {
+        if (Nms.host != null) {
+            return;
+        }
+        Nms.host = host;
+        PrintStream out = System.out;
+        PrintStream err = System.err;
+        try {
+            SharedConstants.tryDetectVersion();
+            Bootstrap.bootStrap();
+        } finally {
+            // Mojang's bootstrap routes System.out/err to its logger; the layer keeps its own.
+            System.setOut(out);
+            System.setErr(err);
+        }
+    }
+
+    /**
+     * Loads the data-driven registries from the world's data packs, checks them against
+     * Vanillite's and creates the shadow server and its levels.
+     *
+     * @param datapacks the world's {@code datapacks} folder
+     * @param packs the selected pack ids in load order (as in {@code level.dat})
+     * @return the differences to Vanillite's registries; empty when consistent (only then the
+     *     shadow server exists)
+     */
+    public static synchronized List<String> start(Path datapacks, List<String> packs) throws Exception {
+        Executor executor = ForkJoinPool.commonPool();
+        PackRepository repository = ServerPacksSource.createPackRepository(datapacks, new DirectoryValidator(p -> true));
+        repository.reload();
+        List<String> unknown = packs.stream().filter(id -> repository.getPack(id) == null).toList();
+        if (!unknown.isEmpty()) {
+            return List.of("data packs Mojang's loader does not find: " + unknown);
+        }
+        repository.setSelected(packs);
+        List<PackResources> opened = repository.openAllSelected();
+        CloseableResourceManager resourceManager = new MultiPackResourceManager(PackType.SERVER_DATA, opened);
+        LayeredRegistryAccess<RegistryLayer> initial = RegistryLayer.createRegistryAccess();
+        List<Registry.PendingTags<?>> staticTags =
+                TagLoader.loadTagsForExistingRegistries(resourceManager, initial.getLayer(RegistryLayer.STATIC));
+        RegistryAccess.Frozen worldContext = initial.getAccessForLoading(RegistryLayer.WORLD);
+        List<HolderLookup.RegistryLookup<?>> worldLookups = TagLoader.buildUpdatedLookups(worldContext, staticTags);
+        RegistryAccess.Frozen world =
+                RegistryDataLoader.load(resourceManager, worldLookups, RegistryDataLoader.WORLD_REGISTRIES, executor).join();
+        List<HolderLookup.RegistryLookup<?>> dimensionLookups =
+                Stream.concat(worldLookups.stream(), world.listRegistries()).toList();
+        RegistryAccess.Frozen dimensions = RegistryDataLoader.load(
+                resourceManager, dimensionLookups, RegistryDataLoader.DIMENSION_REGISTRIES, executor).join();
+        LayeredRegistryAccess<RegistryLayer> layers = initial.replaceFrom(RegistryLayer.WORLD, world, dimensions);
+        features = repository.getRequestedFeatureFlags();
+        // Loot tables and the like, item components and the tags of the static registries: what
+        // items, blocks and entities need. Recipes, advancements, functions and Mojang's command
+        // tree (the rest of the server resources) only load when a plugin asks (resources()).
+        ReloadableServerRegistries.LoadResult full =
+                ReloadableServerRegistries.reload(layers, staticTags, resourceManager, executor).join();
+        List<DataComponentInitializers.PendingComponents<?>> components =
+                BuiltInRegistries.DATA_COMPONENT_INITIALIZERS.build(full.lookupWithUpdatedTags());
+        staticTags.forEach(Registry.PendingTags::apply);
+        components.forEach(DataComponentInitializers.PendingComponents::apply);
+        fullRegistries = new ReloadableServerRegistries.Holder(full.lookupWithUpdatedTags());
+        pending = () -> {
+            ReloadableServerResources loaded = ReloadableServerResources.loadResources(resourceManager, layers, staticTags,
+                    features, Commands.CommandSelection.DEDICATED, LevelBasedPermissionSet.GAMEMASTER, executor, Runnable::run)
+                    .join();
+            loaded.updateComponentsAndStaticRegistryTags();
+            return loaded;
+        };
+        registries = layers.compositeAccess();
+        List<String> differences = check();
+        if (!differences.isEmpty()) {
+            return differences;
+        }
+        clientbound = GameProtocols.CLIENTBOUND_TEMPLATE.bind(RegistryFriendlyByteBuf.decorator(registries));
+        serverbound = GameProtocols.SERVERBOUND_TEMPLATE.bind(RegistryFriendlyByteBuf.decorator(registries),
+                new GameProtocols.Context() {
+                    @Override
+                    public boolean hasInfiniteMaterials() {
+                        return false;
+                    }
+
+                    @Override
+                    public boolean canUseCommandBlocks() {
+                        return false;
+                    }
+                });
+        ShadowServer s = Fields.allocate(ShadowServer.class);
+        Fields.set(s, MinecraftServer.class, "registries", layers);
+        Fields.set(s, MinecraftServer.class, "levels", new LinkedHashMap<ResourceKey<Level>, ServerLevel>());
+        ShadowPlayerList players = Fields.allocate(ShadowPlayerList.class);
+        Fields.set(players, PlayerList.class, "server", s);
+        Fields.set(players, PlayerList.class, "players", new CopyOnWriteArrayList<ServerPlayer>());
+        Fields.set(players, PlayerList.class, "playersByUUID", new ConcurrentHashMap<UUID, ServerPlayer>());
+        Fields.set(players, PlayerList.class, "registries", layers);
+        Fields.set(s, MinecraftServer.class, "playerList", players);
+        server = s;
+        EntityIds.init();
+        for (NmsHost.World w : host.worlds()) {
+            level(w.dimension(), w.type());
+        }
+        return List.of();
+    }
+
+    /** Differences between Mojang's registries and Vanillite's (network ids must be equal). */
+    @SuppressWarnings("unchecked")
+    private static List<String> check() {
+        List<String> differences = new ArrayList<>();
+        for (RegistryAccess.RegistryEntry<?> entry : registries.registries().toList()) {
+            Registry<?> registry = entry.value();
+            String name = registry.key().identifier().toString();
+            List<String> theirs = host.registryEntries(name);
+            if (theirs == null) {
+                continue;
+            }
+            List<String> ours = new ArrayList<>(registry.size());
+            for (Object value : registry) {
+                ours.add(((Registry<Object>) registry).getKey(value).toString());
+            }
+            if (!ours.equals(theirs)) {
+                differences.add(name + ": Mojang " + ours.size() + " entries, Vanillite " + theirs.size()
+                        + firstDifference(ours, theirs));
+            }
+        }
+        int states = Block.BLOCK_STATE_REGISTRY.size();
+        for (int id : new int[] {0, 1, states / 3, states / 2, states - 1}) {
+            BlockState state = Block.stateById(id);
+            String ours = net.minecraft.commands.arguments.blocks.BlockStateParser.serialize(state);
+            String theirs = host.blockStateName(id);
+            if (!ours.equals(theirs)) {
+                differences.add("block state " + id + ": Mojang " + ours + ", Vanillite " + theirs);
+            }
+        }
+        if (host.blockStateName(states) != null) {
+            differences.add("block states: Vanillite has more than Mojang's " + states);
+        }
+        return differences;
+    }
+
+    private static String firstDifference(List<String> a, List<String> b) {
+        for (int i = 0; i < Math.min(a.size(), b.size()); i++) {
+            if (!a.get(i).equals(b.get(i))) {
+                return " (id " + i + ": " + a.get(i) + " / " + b.get(i) + ")";
+            }
+        }
+        return "";
+    }
+
+    static NmsHost host() {
+        return host;
+    }
+
+    public static boolean running() {
+        return server != null;
+    }
+
+    public static MinecraftServer server() {
+        return server;
+    }
+
+    public static RegistryAccess.Frozen registries() {
+        return registries;
+    }
+
+    /** The full server resources (recipes, advancements, functions, commands); loaded on first use. */
+    static synchronized ReloadableServerResources resources() {
+        if (resources == null) {
+            resources = pending.get();
+            pending = null;
+        }
+        return resources;
+    }
+
+    static ReloadableServerRegistries.Holder fullRegistries() {
+        return fullRegistries;
+    }
+
+    static FeatureFlagSet features() {
+        return features;
+    }
+
+    static ProtocolInfo<ClientGamePacketListener> clientbound() {
+        return clientbound;
+    }
+
+    static ProtocolInfo<ServerGamePacketListener> serverbound() {
+        return serverbound;
+    }
+
+    static int maxPlayers() {
+        return host.maxPlayers();
+    }
+
+    /** The shadow level of a dimension (created for a world Vanillite loaded later). */
+    public static ShadowLevel level(String dimension) {
+        ShadowLevel level = LEVELS.get(dimension);
+        if (level != null) {
+            return level;
+        }
+        for (NmsHost.World w : host.worlds()) {
+            if (w.dimension().equals(dimension)) {
+                return level(dimension, w.type());
+            }
+        }
+        throw new IllegalArgumentException("no world " + dimension);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static synchronized ShadowLevel level(String dimension, String type) {
+        return LEVELS.computeIfAbsent(dimension, d -> {
+            ShadowLevel level = ShadowLevel.create(server, d, type);
+            ((Map<ResourceKey<Level>, ServerLevel>) Fields.get(server, MinecraftServer.class, "levels"))
+                    .put(level.dimension(), level);
+            return level;
+        });
+    }
+
+    /** The mirror of an online player ({@code CraftPlayer.getHandle()}); null when offline. */
+    public static ServerPlayer player(UUID uuid) {
+        return Mirrors.player(uuid);
+    }
+
+    /** A player left. */
+    public static void quit(UUID uuid) {
+        Mirrors.quit(uuid);
+    }
+
+    /** The mirror of a non-player entity ({@code CraftEntity.getHandle()}); null when Mojang cannot create its type. */
+    public static Entity entity(NmsHost.Entity info) {
+        return Mirrors.entity(info);
+    }
+
+    /** An entity was removed. */
+    public static void removed(UUID uuid) {
+        Mirrors.removed(uuid);
+    }
+
+    /** The {@code Identifier} of a key ({@code CraftNamespacedKey.toMinecraft}). */
+    public static Identifier id(String namespace, String key) {
+        return Identifier.fromNamespaceAndPath(namespace, key);
+    }
+}

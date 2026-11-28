@@ -34,6 +34,11 @@ public abstract class VOfflinePlayer implements OfflinePlayer {
     }
 
     @Override
+    public com.destroystokyo.paper.profile.PlayerProfile getPlayerProfile() {
+        return VProfile.create(getUniqueId(), getName());
+    }
+
+    @Override
     public String getName() {
         Player p = getPlayer();
         return p != null ? p.getName() : name;

@@ -70,6 +70,26 @@ fetch_compat() {
     CLASSPATH_COMPAT="${CLASSPATH_COMPAT#:}"
 }
 
+# Downloads Mojang's server jar of nms/minecraft.txt into the cache (checked by SHA-1), unpacks
+# the inner server jar and its libraries next to it and sets CLASSPATH_MC to them: the compile
+# class path of the NMS module. Never part of the repository or the build output.
+fetch_minecraft() {
+    local version url sha dir
+    read -r version url sha < <(grep -v '^#' nms/minecraft.txt)
+    dir="$CACHE/minecraft/$sha"
+    if [[ ! -f "$dir/.complete" ]]; then
+        mkdir -p "$dir"
+        if [[ ! -f "$dir/server.jar" ]] || [[ "$(sha1sum "$dir/server.jar" | cut -d' ' -f1)" != "$sha" ]]; then
+            curl -fsSL -o "$dir/server.jar.part" "$url" && [[ "$(sha1sum "$dir/server.jar.part" | cut -d' ' -f1)" == "$sha" ]] \
+                || { rm -f "$dir/server.jar.part"; echo "cannot download $url" >&2; exit 1; }
+            mv "$dir/server.jar.part" "$dir/server.jar"
+        fi
+        (cd "$dir" && "$JAR" --extract --file server.jar META-INF/versions META-INF/libraries)
+        touch "$dir/.complete"
+    fi
+    CLASSPATH_MC="$(find "$dir/META-INF/versions" "$dir/META-INF/libraries" -name '*.jar' | sort | paste -sd:)"
+}
+
 # Compiles Java sources: compile_java <out dir> <class path> <source dir>...
 compile_java() {
     local out="$1" cp="$2"

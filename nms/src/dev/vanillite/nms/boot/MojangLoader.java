@@ -1,0 +1,315 @@
+// SPDX-License-Identifier: Apache-2.0
+package dev.vanillite.nms.boot;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.lang.classfile.CodeBuilder;
+import java.lang.classfile.ClassElement;
+import java.lang.classfile.ClassFile;
+import java.lang.classfile.ClassModel;
+import java.lang.classfile.FieldModel;
+import java.lang.constant.ClassDesc;
+import java.lang.constant.MethodTypeDesc;
+import java.net.URL;
+import java.net.URLClassLoader;
+import java.security.CodeSource;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Consumer;
+
+/**
+ * The class loader of NMS mode: Mojang's server classes and the libraries they need, read from
+ * the server jar on the user's machine, plus this module's shadow server. It defines the
+ * packages Mojang owns ({@link #OWN}) itself; everything else (Guava, Gson, fastutil, Brigadier,
+ * the Bukkit API) comes from {@code shared}, the loader of the API layer, so plugins and
+ * Mojang's code see the same classes, as on Paper.
+ *
+ * <p>When a class is defined, members that Paper adds to Mojang's classes and that plugins call
+ * ({@code Entity.getBukkitEntity()}, {@code ServerLevel.getWorld()}, ...) are added in memory
+ * ({@link #ADDITIONS}): new members whose bodies call {@code dev.vanillite.nms.PaperBridge}, and
+ * the access of a few fields Paper makes public. Mojang's existing code is never changed and
+ * nothing is written to disk.
+ */
+public final class MojangLoader extends URLClassLoader {
+    static {
+        ClassLoader.registerAsParallelCapable();
+    }
+
+    /** Packages this loader defines (child first); the layer loader delegates them here. */
+    public static final List<String> OWN = List.of(
+            "net.minecraft.", "com.mojang.authlib.", "com.mojang.datafixers.", "com.mojang.serialization.",
+            "com.mojang.logging.", "com.mojang.jtracy.", "com.mojang.math.", "com.mojang.blaze3d.", "io.netty.",
+            "dev.vanillite.nms.");
+
+    private static final String BRIDGE = "dev/vanillite/nms/PaperBridge";
+    private static final ClassDesc OBJECT = ClassDesc.of("java.lang.Object");
+
+    /** A member Paper adds: its name, descriptor, access flags and code. */
+    private record Member(String name, String descriptor, int flags, Consumer<CodeBuilder> code) {}
+
+    /** A field Paper adds or makes public and non-final ({@code descriptor} null: an existing field). */
+    private record Field(String name, String descriptor) {}
+
+    /** Paper's additions to one class. */
+    private record Addition(List<Member> members, List<Field> fields) {}
+
+    private static ClassDesc type(String internal) {
+        return ClassDesc.ofDescriptor(internal.length() == 1 || internal.startsWith("[") || internal.startsWith("L")
+                ? internal : "L" + internal + ";");
+    }
+
+    /** {@code name()ret} returning {@code (ret) PaperBridge.bridge(this)} (static: {@code bridge()}). */
+    private static Member bridge(String name, String ret, String bridge, boolean isStatic) {
+        ClassDesc r = type(ret);
+        if (isStatic) {
+            return new Member(name, "()" + r.descriptorString(), ClassFile.ACC_PUBLIC | ClassFile.ACC_STATIC, code -> code
+                    .invokestatic(ClassDesc.ofInternalName(BRIDGE), bridge, MethodTypeDesc.of(OBJECT))
+                    .checkcast(r)
+                    .areturn());
+        }
+        return new Member(name, "()" + r.descriptorString(), ClassFile.ACC_PUBLIC, code -> code
+                .aload(0)
+                .invokestatic(ClassDesc.ofInternalName(BRIDGE), bridge, MethodTypeDesc.of(OBJECT, OBJECT))
+                .checkcast(r)
+                .areturn());
+    }
+
+    /**
+     * An overload or constructor {@code name descriptor} that calls the existing {@code name target}
+     * on {@code owner} with its leading parameters (Paper's extra trailing parameters are ignored).
+     */
+    private static Member delegate(String owner, String name, String descriptor, String target) {
+        MethodTypeDesc own = MethodTypeDesc.ofDescriptor(descriptor);
+        MethodTypeDesc to = MethodTypeDesc.ofDescriptor(target);
+        ClassDesc self = ClassDesc.ofInternalName(owner);
+        return new Member(name, descriptor, ClassFile.ACC_PUBLIC, code -> {
+            code.aload(0);
+            int slot = 1;
+            for (int i = 0; i < to.parameterCount(); i++) {
+                ClassDesc p = to.parameterType(i);
+                code.loadLocal(java.lang.classfile.TypeKind.from(p), slot);
+                slot += java.lang.classfile.TypeKind.from(p).slotSize();
+            }
+            if (name.equals("<init>")) {
+                code.invokespecial(self, name, to).return_();
+            } else {
+                code.invokevirtual(self, name, to).return_(java.lang.classfile.TypeKind.from(own.returnType()));
+            }
+        });
+    }
+
+    private static final String PLAYER_INFO = "net/minecraft/network/protocol/game/ClientboundPlayerInfoUpdatePacket";
+    private static final String TEAM_PACKET = "net/minecraft/network/protocol/game/ClientboundSetPlayerTeamPacket";
+
+    /** {@code ClientboundPlayerInfoUpdatePacket(EnumSet actions, List|Entry entries)}: Paper's direct constructors. */
+    private static Member playerInfo(boolean single) {
+        ClassDesc self = ClassDesc.ofInternalName(PLAYER_INFO);
+        ClassDesc list = ClassDesc.of("java.util.List");
+        String second = single ? "L" + PLAYER_INFO + "$Entry;" : "Ljava/util/List;";
+        return new Member("<init>", "(Ljava/util/EnumSet;" + second + ")V", ClassFile.ACC_PUBLIC, code -> {
+            code.aload(0).invokespecial(OBJECT, "<init>", MethodTypeDesc.ofDescriptor("()V"));
+            code.aload(0).aload(1).putfield(self, "actions", ClassDesc.of("java.util.EnumSet"));
+            code.aload(0).aload(2);
+            if (single) {
+                code.invokestatic(list, "of", MethodTypeDesc.of(list, OBJECT), true);
+            } else {
+                code.invokestatic(list, "copyOf", MethodTypeDesc.of(list, ClassDesc.of("java.util.Collection")), true);
+            }
+            code.putfield(self, "entries", list).return_();
+        });
+    }
+
+    /** {@code ClientboundSetPlayerTeamPacket.createMultiplePlayerPacket(team, names, action)} (Paper). */
+    private static Member teamPlayers() {
+        ClassDesc self = ClassDesc.ofInternalName(TEAM_PACKET);
+        ClassDesc action = ClassDesc.ofInternalName(TEAM_PACKET + "$Action");
+        ClassDesc optional = ClassDesc.of("java.util.Optional");
+        ClassDesc string = ClassDesc.of("java.lang.String");
+        return new Member("createMultiplePlayerPacket",
+                "(Lnet/minecraft/world/scores/PlayerTeam;Ljava/util/Collection;L" + TEAM_PACKET + "$Action;)L" + TEAM_PACKET + ";",
+                ClassFile.ACC_PUBLIC | ClassFile.ACC_STATIC, code -> code
+                        .new_(self).dup()
+                        .aload(0).invokevirtual(ClassDesc.of("net.minecraft.world.scores.PlayerTeam"), "getName", MethodTypeDesc.of(string))
+                        .aload(2).getstatic(action, "ADD", action)
+                        .ifThenElse(java.lang.classfile.Opcode.IF_ACMPEQ, t -> t.iconst_3(), e -> e.iconst_4())
+                        .invokestatic(optional, "empty", MethodTypeDesc.of(optional))
+                        .aload(1)
+                        .invokespecial(self, "<init>", MethodTypeDesc.ofDescriptor(
+                                "(Ljava/lang/String;ILjava/util/Optional;Ljava/util/Collection;)V"))
+                        .areturn());
+    }
+
+    private static Field open(String name) {
+        return new Field(name, null);
+    }
+
+    private static Map.Entry<String, Addition> add(String owner, List<Member> members, List<Field> fields) {
+        return Map.entry(owner, new Addition(members, fields));
+    }
+
+    /** Paper's additions by internal class name. */
+    private static final Map<String, Addition> ADDITIONS = Map.ofEntries(
+            add("net/minecraft/world/entity/Entity", List.of(
+                    bridge("getBukkitEntity", "org/bukkit/craftbukkit/entity/CraftEntity", "bukkitEntity", false),
+                    bridge("getBukkitEntityRaw", "org/bukkit/craftbukkit/entity/CraftEntity", "bukkitEntity", false)),
+                    List.of()),
+            add("net/minecraft/world/entity/LivingEntity", List.of(
+                    bridge("getBukkitEntity", "org/bukkit/craftbukkit/entity/CraftLivingEntity", "bukkitEntity", false),
+                    bridge("getBukkitLivingEntity", "org/bukkit/craftbukkit/entity/CraftLivingEntity", "bukkitEntity", false),
+                    delegate("net/minecraft/world/entity/LivingEntity", "startUsingItem",
+                            "(Lnet/minecraft/world/InteractionHand;Z)V", "(Lnet/minecraft/world/InteractionHand;)V")),
+                    List.of()),
+            add("net/minecraft/world/entity/player/Player", List.of(
+                    bridge("getBukkitEntity", "org/bukkit/craftbukkit/entity/CraftHumanEntity", "bukkitEntity", false)),
+                    List.of(open("gameProfile"))),
+            add("net/minecraft/server/level/ServerPlayer", List.of(
+                    bridge("getBukkitEntity", "org/bukkit/craftbukkit/entity/CraftPlayer", "bukkitEntity", false)),
+                    List.of(new Field("listName", "Lnet/minecraft/network/chat/Component;"))),
+            add("net/minecraft/world/entity/TamableAnimal", List.of(
+                    delegate("net/minecraft/world/entity/TamableAnimal", "setInSittingPose", "(ZZ)V", "(Z)V")),
+                    List.of()),
+            add("net/minecraft/world/entity/animal/fox/Fox", List.of(
+                    delegate("net/minecraft/world/entity/animal/fox/Fox", "setSitting", "(ZZ)V", "(Z)V")),
+                    List.of()),
+            add("net/minecraft/server/level/ServerEntity", List.of(
+                    delegate("net/minecraft/server/level/ServerEntity", "<init>",
+                            "(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/Entity;"
+                                    + "Lnet/minecraft/world/entity/UpdateInterval;Z"
+                                    + "Lnet/minecraft/server/level/ServerEntity$Synchronizer;Ljava/util/Set;)V",
+                            "(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/Entity;"
+                                    + "Lnet/minecraft/world/entity/UpdateInterval;Z"
+                                    + "Lnet/minecraft/server/level/ServerEntity$Synchronizer;)V")),
+                    List.of()),
+            add(PLAYER_INFO, List.of(playerInfo(false), playerInfo(true)), List.of()),
+            add(TEAM_PACKET, List.of(teamPlayers()), List.of()),
+            add("net/minecraft/world/level/Level", List.of(
+                    bridge("getWorld", "org/bukkit/craftbukkit/CraftWorld", "bukkitWorld", false),
+                    bridge("getCraftServer", "org/bukkit/craftbukkit/CraftServer", "bukkitServer", false)),
+                    List.of()),
+            add("net/minecraft/server/MinecraftServer", List.of(
+                    bridge("getServer", "net/minecraft/server/MinecraftServer", "server", true)),
+                    List.of()),
+            add("net/minecraft/network/Connection", List.of(), List.of(open("channel"), open("address"))),
+            add("net/minecraft/server/network/ServerCommonPacketListenerImpl", List.of(), List.of(open("connection"))));
+
+    private final ClassLoader shared;
+
+    /**
+     * @param urls this module's jar, Mojang's inner server jar and the libraries of the bundler
+     * @param shared the loader of the API layer, without its delegation to this loader
+     */
+    public MojangLoader(URL[] urls, ClassLoader shared) {
+        super("vanillite-nms", urls, shared);
+        this.shared = shared;
+    }
+
+    /** Whether this loader defines {@code name} itself. */
+    public static boolean owns(String name) {
+        for (String prefix : OWN) {
+            if (name.startsWith(prefix)) {
+                return !name.startsWith("dev.vanillite.nms.boot.");
+            }
+        }
+        return false;
+    }
+
+    @Override
+    protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
+        synchronized (getClassLoadingLock(name)) {
+            Class<?> c = findLoadedClass(name);
+            if (c == null) {
+                if (owns(name)) {
+                    try {
+                        c = findClass(name);
+                    } catch (ClassNotFoundException e) {
+                        c = shared.loadClass(name);
+                    }
+                } else {
+                    try {
+                        c = shared.loadClass(name);
+                    } catch (ClassNotFoundException e) {
+                        c = findClass(name);
+                    }
+                }
+            }
+            if (resolve) {
+                resolveClass(c);
+            }
+            return c;
+        }
+    }
+
+    @Override
+    protected Class<?> findClass(String name) throws ClassNotFoundException {
+        String path = name.replace('.', '/');
+        Addition addition = ADDITIONS.get(path);
+        if (addition == null) {
+            return super.findClass(name);
+        }
+        URL url = findResource(path + ".class");
+        if (url == null) {
+            throw new ClassNotFoundException(name);
+        }
+        try {
+            // The same code source as the jar's other classes (Mojang signs the server jar; a
+            // package's classes must share their signers).
+            java.net.URLConnection connection = url.openConnection();
+            byte[] original;
+            try (InputStream in = connection.getInputStream()) {
+                original = in.readAllBytes();
+            }
+            CodeSource source = null;
+            if (connection instanceof java.net.JarURLConnection jar) {
+                source = new CodeSource(jar.getJarFileURL(), jar.getJarEntry().getCodeSigners());
+            }
+            byte[] bytes = add(original, addition, this);
+            return defineClass(name, bytes, 0, bytes.length, source);
+        } catch (IOException e) {
+            throw new ClassNotFoundException(name, e);
+        }
+    }
+
+    /** The class with Paper's additions. */
+    private static byte[] add(byte[] original, Addition addition, ClassLoader resources) {
+        ClassFile cf = ClassFile.of(ClassFile.ClassHierarchyResolverOption.of(
+                java.lang.classfile.ClassHierarchyResolver.ofResourceParsing(resources)
+                        .orElse(java.lang.classfile.ClassHierarchyResolver.defaultResolver())));
+        ClassModel model = cf.parse(original);
+        ClassDesc self = model.thisClass().asSymbol();
+        return cf.build(self, cb -> {
+            for (ClassElement e : model) {
+                if (e instanceof FieldModel f && opens(addition, f.fieldName().stringValue())) {
+                    int flags = (f.flags().flagsMask() & ~(ClassFile.ACC_PRIVATE | ClassFile.ACC_PROTECTED | ClassFile.ACC_FINAL))
+                            | ClassFile.ACC_PUBLIC;
+                    cb.withField(f.fieldName(), f.fieldType(), fb -> {
+                        fb.withFlags(flags);
+                        f.forEach(fe -> {
+                            if (!(fe instanceof java.lang.classfile.AccessFlags)) {
+                                fb.with(fe);
+                            }
+                        });
+                    });
+                } else {
+                    cb.with(e);
+                }
+            }
+            for (Field f : addition.fields) {
+                if (f.descriptor != null) {
+                    cb.withField(f.name, ClassDesc.ofDescriptor(f.descriptor), ClassFile.ACC_PUBLIC);
+                }
+            }
+            for (Member m : addition.members) {
+                cb.withMethodBody(m.name, MethodTypeDesc.ofDescriptor(m.descriptor), m.flags, m.code);
+            }
+        });
+    }
+
+    private static boolean opens(Addition addition, String field) {
+        for (Field f : addition.fields) {
+            if (f.descriptor == null && f.name.equals(field)) {
+                return true;
+            }
+        }
+        return false;
+    }
+}

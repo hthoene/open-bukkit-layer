@@ -16,7 +16,6 @@ import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
-import org.bukkit.craftbukkit.entity.CraftHumanEntity;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
 import org.bukkit.event.player.PlayerTeleportEvent;
@@ -30,7 +29,7 @@ import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 
 /** An online player as a Bukkit {@link Player}. Permissions go through its {@code perm} permissible. */
-public abstract class VPlayer extends CraftHumanEntity implements Player {
+public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer implements Player {
     static final MethodHandle NEW = Impl.constructor(VPlayer.class, VWorld.class, UUID.class, String.class);
 
     private final String name;
@@ -76,6 +75,14 @@ public abstract class VPlayer extends CraftHumanEntity implements Player {
     public org.bukkit.World getWorld() {
         worldId();
         return world;
+    }
+
+    /** NMS mode: the player's last mirror ({@code CraftPlayer.getHandle()}), kept after quit. */
+    volatile Object nmsHandle;
+
+    @Override
+    public com.destroystokyo.paper.profile.PlayerProfile getPlayerProfile() {
+        return VProfile.create(getUniqueId(), getName());
     }
 
     @Override

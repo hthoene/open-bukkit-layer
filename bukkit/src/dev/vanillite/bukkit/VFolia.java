@@ -123,7 +123,7 @@ final class VFolia {
         }
     }
 
-    /** A task on the owner of a world (0 = the main world). */
+    /** A task on the owner of a world ({@link VScheduler#GLOBAL}: the main thread). */
     static FTask onWorld(Plugin plugin, int world, Consumer<ScheduledTask> body, long delay, long period) {
         enabled(plugin);
         FTask task = new FTask(plugin, period > 0);
@@ -152,20 +152,20 @@ final class VFolia {
 
         @Override
         public ScheduledTask run(Plugin plugin, Consumer<ScheduledTask> task) {
-            return track(onWorld(plugin, 0, task, 0, 0));
+            return track(onWorld(plugin, VScheduler.GLOBAL, task, 0, 0));
         }
 
         @Override
         public ScheduledTask runDelayed(Plugin plugin, Consumer<ScheduledTask> task, long delayTicks) {
             checkDelay(delayTicks);
-            return track(onWorld(plugin, 0, task, delayTicks, 0));
+            return track(onWorld(plugin, VScheduler.GLOBAL, task, delayTicks, 0));
         }
 
         @Override
         public ScheduledTask runAtFixedRate(Plugin plugin, Consumer<ScheduledTask> task, long initialDelayTicks, long periodTicks) {
             checkDelay(initialDelayTicks);
             checkDelay(periodTicks);
-            return track(onWorld(plugin, 0, task, initialDelayTicks, periodTicks));
+            return track(onWorld(plugin, VScheduler.GLOBAL, task, initialDelayTicks, periodTicks));
         }
 
         @Override

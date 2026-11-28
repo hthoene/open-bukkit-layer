@@ -42,6 +42,11 @@ public final class NmsMode {
     private static volatile String off = "no installed plugin uses Minecraft's internals";
     private static CompletableFuture<Void> bootstrap;
 
+    /** Whether Mojang's classes are attached (decided by {@link #load}; the shadow server starts later). */
+    public static boolean attached() {
+        return attached;
+    }
+
     /** Whether the shadow server runs (CraftBukkit handles work). */
     public static boolean running() {
         return running;

@@ -118,10 +118,7 @@ public final class Layer implements JvmPlugin {
         Impl.of(VBridge.class);
         Impl.of(io.papermc.paper.command.brigadier.argument.VanilliteArguments.class);
         Impl.of(VPluginLoader.class);
-        server = Impl.create(org.bukkit.craftbukkit.CraftServerBase.class);
-        Bukkit.setServer(server);
         Path dir = Path.of(System.getProperty("vanillite.jvm.dir")).toAbsolutePath().getParent();
-        server.init(dir.toFile());
         List<Path> jars;
         try (var files = Files.list(dir)) {
             jars = files.filter(p -> p.toString().endsWith(".jar")).sorted().toList();
@@ -144,6 +141,13 @@ public final class Layer implements JvmPlugin {
         }
         bundled(found);
         NmsMode.load(found.values().stream().map(Candidate::file).toList(), setting("bukkit.nms"));
+        // Without NMS mode the server class names no Mojang type: plugins that look up its
+        // methods by reflection (Multiverse-Core) would otherwise fail to link them.
+        Class<? extends VServer> base = NmsMode.attached() ? org.bukkit.craftbukkit.CraftServerBase.class
+                : org.bukkit.craftbukkit.CraftServerPlain.class;
+        server = Impl.create(base);
+        Bukkit.setServer(server);
+        server.init(dir.toFile());
         for (Candidate c : order(found)) {
             try {
                 loadPlugin(c);

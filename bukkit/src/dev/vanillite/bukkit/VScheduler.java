@@ -19,10 +19,13 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
 /**
- * Bukkit's scheduler on Vanillite's: synchronous tasks are host tasks on the owner of the main
- * world (the spike's stand-in for the "main thread"), asynchronous ones run on a JVM pool.
+ * Bukkit's scheduler on Vanillite's: synchronous tasks are host tasks of the global owner (the
+ * server thread between ticks, which may use every world: Bukkit's "main thread"), asynchronous
+ * ones run on a JVM pool.
  */
 public abstract class VScheduler implements BukkitScheduler {
+    /** The world index that stands for the global owner in {@link #sync}. */
+    static final int GLOBAL = -1;
     private static final MemorySegment RUN = Native.upcall(VScheduler.class, "run", dev.vanillite.jvm.abi.Abi.Fn.TaskFn);
     private static final AtomicInteger IDS = new AtomicInteger();
     static final Map<Integer, Task> TASKS = new ConcurrentHashMap<>();
@@ -102,13 +105,18 @@ public abstract class VScheduler implements BukkitScheduler {
         return Abi.status.OK;
     }
 
+    /** Runs {@code body} on the main thread (the global owner) at the start of the next tick. */
+    void onMain(Runnable body) {
+        sync(null, body, 0, 0, GLOBAL);
+    }
+
     /** Runs {@code body} in the next tick of a world, on its owner. */
     void onWorld(int world, Runnable body) {
         sync(null, body, 0, 0, world);
     }
 
     private Task sync(Plugin plugin, Runnable body, long delay, long period) {
-        return sync(plugin, body, delay, period, 0);
+        return sync(plugin, body, delay, period, GLOBAL);
     }
 
     Task sync(Plugin plugin, Runnable body, long delay, long period, int world) {
@@ -118,8 +126,8 @@ public abstract class VScheduler implements BukkitScheduler {
         MemorySegment spec = s.alloc(Abi.TaskSpec.SIZE);
         spec.fill((byte) 0);
         spec.set(JAVA_INT, Abi.TaskSpec.size, (int) Abi.TaskSpec.SIZE);
-        spec.set(JAVA_INT, Abi.TaskSpec.owner + Abi.Owner.kind, Abi.owner.WORLD);
-        spec.set(JAVA_INT, Abi.TaskSpec.owner + Abi.Owner.world, world);
+        spec.set(JAVA_INT, Abi.TaskSpec.owner + Abi.Owner.kind, world == GLOBAL ? Abi.owner.GLOBAL : Abi.owner.WORLD);
+        spec.set(JAVA_INT, Abi.TaskSpec.owner + Abi.Owner.world, Math.max(world, 0));
         spec.set(JAVA_LONG, Abi.TaskSpec.delay, Math.max(delay, 0));
         spec.set(JAVA_LONG, Abi.TaskSpec.period, Math.max(period, 0));
         spec.set(ADDRESS, Abi.TaskSpec.run, RUN);

@@ -36,11 +36,29 @@ public final class NativeAccess {
         return ((VWorld) world).id;
     }
 
+    /**
+     * Loads a chunk now, as Bukkit's block and chunk access does (the owner waits); false when it
+     * cannot (outside a callback, another owner's world, a server before ABI 1.17).
+     */
+    static boolean loadChunk(int world, int x, int z) {
+        if (Ctx.current.equals(MemorySegment.NULL)) {
+            return false;
+        }
+        try {
+            return Host.chunk_load(Ctx.current, world, x, z) == Abi.status.OK;
+        } catch (UnsupportedOperationException e) {
+            return false;
+        }
+    }
+
     /** The block state id at a position, -1 outside loaded chunks. */
     public static int state(World world, int x, int y, int z) {
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
         int status = Host.block_get_id(Ctx.current, id(world), pos(s, x, y, z), out);
+        if (status == Abi.status.NOT_FOUND && loadChunk(id(world), x >> 4, z >> 4)) {
+            status = Host.block_get_id(Ctx.current, id(world), pos(s, x, y, z), out);
+        }
         if (status == Abi.status.NOT_FOUND) {
             return -1;
         }

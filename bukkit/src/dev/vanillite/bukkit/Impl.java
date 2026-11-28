@@ -2,6 +2,7 @@
 package dev.vanillite.bukkit;
 
 import org.bukkit.craftbukkit.CraftServerBase;
+import org.bukkit.craftbukkit.CraftServerPlain;
 
 import java.lang.classfile.ClassFile;
 import java.lang.constant.ClassDesc;
@@ -204,7 +205,7 @@ public final class Impl {
             }
         }
         String craft = craftEntityName(base, extra);
-        StringBuilder name = new StringBuilder(base == CraftServerBase.class ? SERVER : base.getName() + "$Impl");
+        StringBuilder name = new StringBuilder(base == CraftServerBase.class || base == CraftServerPlain.class ? SERVER : base.getName() + "$Impl");
         for (Class<?> i : extra) {
             name.append('$').append(i.getSimpleName());
         }

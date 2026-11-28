@@ -148,6 +148,12 @@ public abstract class VServer implements Server {
         return properties.getProperty(key, fallback).strip();
     }
 
+    /** {@code level-name}: the name of the main world, as on Paper. */
+    String levelName() {
+        String name = property("level-name", "world");
+        return name.isEmpty() ? "world" : name;
+    }
+
     @Override
     public String getName() {
         return "Vanillite";
@@ -611,10 +617,12 @@ public abstract class VServer implements Server {
         spec.set(java.lang.foreign.ValueLayout.JAVA_INT, Abi.WorldCreate.flags,
                 Abi.world_create_flag.SEED | (creator.generateStructures() ? 0 : Abi.world_create_flag.NO_STRUCTURES));
         MemorySegment out = s.alloc(4);
-        Ctx.check(Host.world_create(Native.plugin, spec, out), "Server.createWorld");
+        Ctx.check(openWorld(spec, out), "Server.createWorld");
         int id = out.get(java.lang.foreign.ValueLayout.JAVA_INT, 0);
         try {
             VWorld world = (VWorld) VWorld.NEW.invokeExact(id, "minecraft:" + creator.name().toLowerCase(Locale.ROOT));
+            world.worldType = creator.type();
+            world.structures = creator.generateStructures();
             while (worlds.size() <= id) {
                 worlds.add(null);
             }
@@ -623,6 +631,22 @@ public abstract class VServer implements Server {
         } catch (Throwable t) {
             throw Native.rethrow(t);
         }
+    }
+
+    /**
+     * Opens a world at once on the main thread (the global owner may use it right away, as
+     * Bukkit's createWorld returns a loaded world); elsewhere, and on servers before ABI 1.17,
+     * it loads at the start of the next tick.
+     */
+    private static int openWorld(MemorySegment spec, MemorySegment out) {
+        if (!Ctx.current.equals(MemorySegment.NULL)) {
+            try {
+                return Host.world_open(Ctx.current, spec, out);
+            } catch (UnsupportedOperationException e) {
+                // An older server.
+            }
+        }
+        return Host.world_create(Native.plugin, spec, out);
     }
 
     @Override

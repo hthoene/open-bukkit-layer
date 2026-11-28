@@ -24,7 +24,8 @@ final class VHelpMap implements HelpMap {
 
     @Override
     public synchronized Collection<HelpTopic> getHelpTopics() {
-        return List.copyOf(topics.values());
+        // A live view as on CraftBukkit: plugins remove topics through it (Skript replaces its index topic).
+        return topics.values();
     }
 
     @Override

@@ -1,0 +1,245 @@
+// SPDX-License-Identifier: Apache-2.0
+package dev.vanillite.nms;
+
+import java.lang.management.ManagementFactory;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
+import net.minecraft.network.protocol.game.ClientboundBundlePacket;
+import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket;
+import net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket;
+import net.minecraft.server.level.ClientInformation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Display;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * Offline test of NMS mode without a server: bootstrap, registries, a player mirror, packets
+ * through Mojang's pipeline (what holograms and NPC plugins do), items as SNBT, Paper's
+ * additions. Prints the memory and time it took. Run by {@code boot.TestLaunch}.
+ */
+public final class SelfTest {
+    private SelfTest() {}
+
+    static final Map<UUID, List<byte[]>> SENT = new ConcurrentHashMap<>();
+
+    public static void main(String[] args) throws Throwable {
+        long t0 = System.nanoTime();
+        System.gc();
+        long heap0 = used();
+        Nms.bootstrap(new FakeHost());
+        long t1 = System.nanoTime();
+        Path packs = Files.createTempDirectory("nms-selftest");
+        List<String> diff = Nms.start(packs.resolve("datapacks"), List.of("vanilla"));
+        check(diff.isEmpty(), "registries consistent: " + diff);
+        long t2 = System.nanoTime();
+        System.gc();
+        long heap1 = used();
+        System.out.printf("bootstrap %d ms, data registries + shadow server %d ms, heap +%d MiB, classes %d%n",
+                (t1 - t0) / 1_000_000, (t2 - t1) / 1_000_000, (heap1 - heap0) >> 20,
+                ManagementFactory.getClassLoadingMXBean().getLoadedClassCount());
+
+        UUID uuid = UUID.randomUUID();
+        ServerPlayer player = Nms.player(uuid);
+        check(player != null && player.getId() == 42, "player mirror with Vanillite's id");
+        check(player.level() instanceof ServerLevel && player.getX() == 1.5, "mirror position");
+        check(Nms.server().getPlayerList().getPlayer(uuid) == player, "player list");
+
+        // What hologram plugins do: packet-only entities.
+        ServerLevel level = player.level();
+        Display.TextDisplay text = new Display.TextDisplay(EntityTypes.TEXT_DISPLAY, level);
+        text.setPos(1, 70, 1);
+        check(text.getId() >= 1_000_000, "reserved entity id " + text.getId());
+        ArmorStand stand = new ArmorStand(EntityTypes.ARMOR_STAND, level);
+        stand.setCustomName(Component.literal("Hologram"));
+        stand.setCustomNameVisible(true);
+        stand.setInvisible(true);
+        var add = new ClientboundAddEntityPacket(stand.getId(), stand.getUUID(), 1, 70, 1, 0, 0, EntityTypes.ARMOR_STAND, 0,
+                Vec3.ZERO, 0);
+        var data = new ClientboundSetEntityDataPacket(stand.getId(), stand.getEntityData().packDirty());
+        player.connection.send(new ClientboundBundlePacket(List.of(add, data)));
+        // What NPC plugins do: a ServerPlayer that never joins.
+        ServerPlayer npc = new ServerPlayer(Nms.server(), level,
+                new com.mojang.authlib.GameProfile(UUID.randomUUID(), "NPC"), ClientInformation.createDefault());
+        npc.setPos(3, 70, 3);
+        // Paper's constructor (EnumSet, Entry), added in memory.
+        ClientboundPlayerInfoUpdatePacket info = ClientboundPlayerInfoUpdatePacket.class
+                .getConstructor(EnumSet.class, ClientboundPlayerInfoUpdatePacket.Entry.class)
+                .newInstance(EnumSet.of(ClientboundPlayerInfoUpdatePacket.Action.ADD_PLAYER),
+                        new ClientboundPlayerInfoUpdatePacket.Entry(npc.getUUID(), npc.getGameProfile(), true, 0,
+                                net.minecraft.world.level.GameType.SURVIVAL, null, true, 0, null));
+        check(info.entries().size() == 1, "Paper's ClientboundPlayerInfoUpdatePacket(EnumSet, Entry)");
+        player.connection.send(info);
+        for (int i = 0; i < 100 && SENT.getOrDefault(uuid, List.of()).size() < 5; i++) {
+            Thread.sleep(10);
+        }
+        List<byte[]> sent = SENT.getOrDefault(uuid, List.of());
+        List<Integer> ids = new ArrayList<>();
+        for (byte[] b : sent) {
+            ids.add(b[0] & 0x7f);
+        }
+        // bundle delimiter, add entity, entity data, delimiter, player info
+        check(sent.size() == 5, "5 packets on the player's connection, got " + ids);
+        check(ids.get(0).equals(ids.get(3)), "bundle delimiters " + ids);
+
+        ItemStack sword = Values.item("{id:\"minecraft:diamond_sword\",count:1,components:{\"minecraft:enchantments\":{\"minecraft:sharpness\":5}}}");
+        check(sword.getCount() == 1 && sword.isEnchanted(), "item from SNBT");
+        String snbt = Values.snbt(sword);
+        check(snbt.contains("sharpness"), "item to SNBT " + snbt);
+        Component c = Values.text("{\"text\":\"hi\",\"color\":\"red\"}");
+        check(c.getString().equals("hi") && Values.toJson(c).contains("red"), "text JSON");
+
+        check(java.lang.reflect.Modifier.isPublic(net.minecraft.world.entity.player.Player.class.getDeclaredField("gameProfile").getModifiers()),
+                "Paper's public Player.gameProfile");
+        check(net.minecraft.server.MinecraftServer.class.getMethod("getServer") != null, "Paper's MinecraftServer.getServer()");
+        var team = new net.minecraft.world.scores.PlayerTeam(new net.minecraft.world.scores.Scoreboard(), "t");
+        Object teamPacket = net.minecraft.network.protocol.game.ClientboundSetPlayerTeamPacket.class
+                .getMethod("createMultiplePlayerPacket", net.minecraft.world.scores.PlayerTeam.class, java.util.Collection.class,
+                        net.minecraft.network.protocol.game.ClientboundSetPlayerTeamPacket.Action.class)
+                .invoke(null, team, List.of("a", "b"), net.minecraft.network.protocol.game.ClientboundSetPlayerTeamPacket.Action.ADD);
+        check(((net.minecraft.network.protocol.game.ClientboundSetPlayerTeamPacket) teamPacket).getPlayers().size() == 2,
+                "Paper's ClientboundSetPlayerTeamPacket.createMultiplePlayerPacket");
+        // Method handles: reflection would resolve every method's types, also getBukkitEntity()'s CraftBukkit ones.
+        var lookup = java.lang.invoke.MethodHandles.publicLookup();
+        var type = java.lang.invoke.MethodType.methodType(void.class, net.minecraft.world.InteractionHand.class, boolean.class);
+        lookup.findVirtual(net.minecraft.world.entity.LivingEntity.class, "startUsingItem", type)
+                .invoke(stand, net.minecraft.world.InteractionHand.MAIN_HAND, true);
+        check(true, "Paper's LivingEntity.startUsingItem(hand, force)");
+        var wolf = new net.minecraft.world.entity.animal.wolf.Wolf(EntityTypes.WOLF, level);
+        lookup.findVirtual(net.minecraft.world.entity.TamableAnimal.class, "setInSittingPose",
+                java.lang.invoke.MethodType.methodType(void.class, boolean.class, boolean.class)).invoke(wolf, true, false);
+        check(wolf.isInSittingPose(), "Paper's TamableAnimal.setInSittingPose(sitting, event)");
+        Object tracker = net.minecraft.server.level.ServerEntity.class.getConstructor(ServerLevel.class,
+                net.minecraft.world.entity.Entity.class, net.minecraft.world.entity.UpdateInterval.class, boolean.class,
+                net.minecraft.server.level.ServerEntity.Synchronizer.class, java.util.Set.class)
+                .newInstance(level, text, net.minecraft.world.entity.UpdateInterval.NEVER, false, null, java.util.Set.of());
+        check(tracker != null, "Paper's ServerEntity(..., Set)");
+        npc.getClass().getField("listName").set(npc, Component.literal("npc"));
+        check(true, "Paper's ServerPlayer.listName");
+        System.gc();
+        System.out.printf("NMS self test passed; heap now +%d MiB, classes %d%n", (used() - heap0) >> 20,
+                ManagementFactory.getClassLoadingMXBean().getLoadedClassCount());
+        Nms.quit(uuid);
+        System.exit(0);
+    }
+
+    private static long used() {
+        Runtime r = Runtime.getRuntime();
+        return r.totalMemory() - r.freeMemory();
+    }
+
+    private static void check(boolean ok, String what) {
+        if (!ok) {
+            throw new AssertionError(what);
+        }
+        System.out.println("ok " + what);
+    }
+
+    /** A host with three worlds and one player at (1.5, 70, 1.5); records sent packets. */
+    static final class FakeHost implements NmsHost {
+        private int nextId = 1_000_000;
+
+        @Override
+        public void log(int level, String message) {
+            System.out.println("[NMS] " + message);
+        }
+
+        @Override
+        public boolean isServerThread() {
+            return true;
+        }
+
+        @Override
+        public synchronized int reserveEntityIds(int count) {
+            int first = nextId;
+            nextId += count;
+            return first;
+        }
+
+        @Override
+        public void sendPacket(UUID player, byte[] body) {
+            SENT.computeIfAbsent(player, k -> new CopyOnWriteArrayList<>()).add(body);
+        }
+
+        @Override
+        public void kick(UUID player, String reasonJson) {}
+
+        @Override
+        public List<World> worlds() {
+            return List.of(new World("minecraft:overworld", "minecraft:overworld"),
+                    new World("minecraft:the_nether", "minecraft:the_nether"));
+        }
+
+        @Override
+        public Player player(UUID uuid) {
+            return new Player(uuid, "Tester", 42, "minecraft:overworld", 1.5, 70, 1.5, 0, 0, 0, 20, null, null);
+        }
+
+        @Override
+        public List<UUID> onlinePlayers() {
+            return List.of();
+        }
+
+        @Override
+        public int blockState(String dimension, int x, int y, int z) {
+            return 1;
+        }
+
+        @Override
+        public void setBlockState(String dimension, int x, int y, int z, int state) {}
+
+        @Override
+        public long[] time(String dimension) {
+            return new long[] {0, 0};
+        }
+
+        @Override
+        public int tickCount() {
+            return 0;
+        }
+
+        @Override
+        public int maxPlayers() {
+            return 20;
+        }
+
+        @Override
+        public List<String> registryEntries(String registry) {
+            return null;
+        }
+
+        @Override
+        public String blockStateName(int id) {
+            return id < Block.BLOCK_STATE_REGISTRY.size()
+                    ? net.minecraft.commands.arguments.blocks.BlockStateParser.serialize(Block.stateById(id)) : null;
+        }
+
+        @Override
+        public Object bukkitEntity(Object entity) {
+            return null;
+        }
+
+        @Override
+        public Object bukkitWorld(String dimension) {
+            return null;
+        }
+
+        @Override
+        public Object bukkitServer() {
+            return null;
+        }
+    }
+}

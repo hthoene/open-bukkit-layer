@@ -19,7 +19,7 @@ import org.bukkit.persistence.PersistentDataContainer;
  * a count and its components ({@link VItemMeta}). Read from and written to the server as SNBT
  * ({@code {id:"minecraft:stone",count:3,components:{...}}}).
  */
-public final class VItemStack extends ItemStack {
+public final class VItemStack extends org.bukkit.craftbukkit.inventory.CraftItemStack {
     private Material type;
     private int amount;
     /** Its components, null for none. */

@@ -10,7 +10,7 @@ import org.bukkit.block.Block;
 import org.bukkit.block.BlockState;
 
 /** A block's state at one moment (a snapshot of its state id), as Bukkit's {@link BlockState}. */
-public abstract class VBlockState implements BlockState {
+public abstract class VBlockState extends org.bukkit.craftbukkit.block.CraftBlockState {
     private static final MethodHandle NEW =
             Impl.constructor(VBlockState.class, VWorld.class, int.class, int.class, int.class, int.class);
 
@@ -26,6 +26,11 @@ public abstract class VBlockState implements BlockState {
         this.y = y;
         this.z = z;
         this.state = state;
+    }
+
+    @Override
+    protected int stateId() {
+        return state;
     }
 
     static BlockState create(VWorld world, int x, int y, int z, int state) {

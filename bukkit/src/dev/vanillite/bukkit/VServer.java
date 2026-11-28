@@ -37,7 +37,7 @@ import org.bukkit.plugin.messaging.Messenger;
 import org.bukkit.plugin.messaging.StandardMessenger;
 import org.bukkit.scheduler.BukkitScheduler;
 
-/** Vanillite as a Bukkit {@link Server} (its generated class is {@code org.bukkit.craftbukkit.CraftServer$Impl}). */
+/** Vanillite as a Bukkit {@link Server} (its generated class is {@code org.bukkit.craftbukkit.CraftServer}). */
 public abstract class VServer implements Server {
     final Map<UUID, VPlayer> players = new ConcurrentHashMap<>();
     /** Players between login and join. */
@@ -115,11 +115,13 @@ public abstract class VServer implements Server {
         }
         players.put(id, p);
         offline.put(id, VOfflinePlayer.create(id, name));
+        NmsMode.joined(id);
         return p;
     }
 
     void left(VPlayer player) {
         players.remove(player.getUniqueId(), player);
+        NmsMode.quit(player.getUniqueId());
         if (players.isEmpty()) {
             IdleGc.schedule(this);
         }
@@ -147,6 +149,7 @@ public abstract class VServer implements Server {
     }
 
     @Override
+    @Impl.Mirrored
     public String getMinecraftVersion() {
         return "26.3";
     }

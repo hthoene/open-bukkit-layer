@@ -6,7 +6,9 @@ source "$(dirname "$0")/env.sh"
 "$ROOT/scripts/build.sh"
 cargo test --workspace
 fetch_libraries
-compile_java "$BUILD/classes/test" "$BUILD/classes/jvm:$BUILD/classes/bukkit:$CLASSPATH_LIBS" bukkit/test
+fetch_minecraft
+compile_java "$BUILD/classes/test" "$BUILD/classes/jvm:$BUILD/classes/bukkit:$CLASSPATH_LIBS:$BUILD/classes/nms:$CLASSPATH_MC" bukkit/test
+# Without Mojang's classes on the class path: the layer must not need them without NMS mode.
 "$JAVA" --enable-native-access=ALL-UNNAMED \
     -cp "$BUILD/classes/test:$BUILD/classes/jvm:$BUILD/classes/bukkit:$CLASSPATH_LIBS" \
     dev.vanillite.bukkit.SelfTest "$BUILD/dist/plugins"

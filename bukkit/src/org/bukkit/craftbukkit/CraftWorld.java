@@ -1,0 +1,15 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package org.bukkit.craftbukkit;
+
+import dev.vanillite.bukkit.NmsMode;
+import org.bukkit.World;
+
+/** Compatibility name of worlds: {@link #getHandle()} is the world's shadow {@code ServerLevel} (NMS mode). */
+public abstract class CraftWorld implements World {
+    protected CraftWorld() {}
+
+    public net.minecraft.server.level.ServerLevel getHandle() {
+        NmsMode.require("CraftWorld.getHandle");
+        return (net.minecraft.server.level.ServerLevel) NmsMode.level(this);
+    }
+}

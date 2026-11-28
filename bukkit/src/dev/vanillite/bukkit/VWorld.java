@@ -72,6 +72,11 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
     }
 
     @Override
+    public java.util.List<org.bukkit.generator.BlockPopulator> getPopulators() {
+        return Generators.populators(name);
+    }
+
+    @Override
     public UUID getUID() {
         return uid;
     }

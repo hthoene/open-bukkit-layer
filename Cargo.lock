@@ -75,7 +75,7 @@ checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
 [[package]]
 name = "vanillite-abi"
 version = "0.1.0-beta.4"
-source = "git+https://github.com/hthoene/vanillite?branch=dev#3365d8f7aef7cd8fbc054700ba5a02bdf98b0de4"
+source = "git+https://github.com/hthoene/vanillite?branch=dev#564a3f1cc21e900a72240927a030c6c68e2abff9"
 
 [[package]]
 name = "vanillite-jvm"

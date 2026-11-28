@@ -504,6 +504,14 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
         return null;
     }
 
+    /** Players have no time of their own (always the world's), so there is nothing to reset. */
+    @Override
+    public void resetPlayerTime() {}
+
+    /** Players have no weather of their own (always the world's), so there is nothing to reset. */
+    @Override
+    public void resetPlayerWeather() {}
+
     // ----- Menus
 
     /** The menu the player has open (null: its own inventory), and one being opened by a plugin. */

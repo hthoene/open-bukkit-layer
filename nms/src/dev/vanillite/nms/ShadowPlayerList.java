@@ -30,6 +30,11 @@ final class ShadowPlayerList extends DedicatedPlayerList {
     }
 
     @Override
+    public boolean isOp(net.minecraft.server.players.NameAndId nameAndId) {
+        return Nms.host().opLevel(nameAndId.id()) > 0;
+    }
+
+    @Override
     public int getMaxPlayers() {
         return Math.max(getPlayerCount(), Nms.maxPlayers());
     }

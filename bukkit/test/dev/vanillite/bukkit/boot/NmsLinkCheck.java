@@ -36,6 +36,10 @@ import java.util.jar.JarFile;
 public final class NmsLinkCheck {
     private NmsLinkCheck() {}
 
+    /** Classes to skip, e.g. adapters for other Minecraft versions: {@code -Dexclude=<regex>}. */
+    private static final java.util.regex.Pattern EXCLUDE =
+            System.getProperty("exclude") == null ? null : java.util.regex.Pattern.compile(System.getProperty("exclude"));
+
     private static final List<String> INTERNAL = List.of("net/minecraft/", "com/mojang/", "org/bukkit/craftbukkit/",
             "io/papermc/paper/adventure/", "io/papermc/paper/util/", "ca/spottedleaf/", "io/netty/");
 
@@ -75,7 +79,8 @@ public final class NmsLinkCheck {
         try (JarFile file = new JarFile(jar)) {
             for (JarEntry e : Collections.list(file.entries())) {
                 String name = e.getName();
-                if (!name.endsWith(".class") || packages.stream().noneMatch(name::startsWith)) {
+                if (!name.endsWith(".class") || packages.stream().noneMatch(name::startsWith)
+                        || (EXCLUDE != null && EXCLUDE.matcher(name).find())) {
                     continue;
                 }
                 ClassModel model;

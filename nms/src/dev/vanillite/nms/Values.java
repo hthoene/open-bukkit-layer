@@ -41,6 +41,15 @@ public final class Values {
         return tag.toString();
     }
 
+    /** A compound tag from its SNBT. */
+    public static CompoundTag tag(String snbt) {
+        try {
+            return TagParser.parseCompoundFully(snbt);
+        } catch (com.mojang.brigadier.exceptions.CommandSyntaxException e) {
+            throw new IllegalArgumentException("SNBT: " + e.getMessage(), e);
+        }
+    }
+
     /** A text from its JSON form. */
     public static Component text(String json) {
         return ComponentSerialization.CODEC

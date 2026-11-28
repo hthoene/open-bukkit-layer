@@ -156,6 +156,7 @@ public final class Layer implements JvmPlugin {
             kinds.add(Abi.event.PLAYER_LEAVE);
             kinds.add(Abi.event.PLAYER_LOGIN);
             kinds.add(Abi.event.PLAYER_COMMAND);
+            kinds.add(Abi.event.PLAYER_PLUGIN_MESSAGE);
             Commands.providePermissions();
         }
         Commands.register();

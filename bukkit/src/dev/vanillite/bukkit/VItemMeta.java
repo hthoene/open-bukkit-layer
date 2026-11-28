@@ -28,7 +28,7 @@ import org.bukkit.persistence.PersistentDataContainer;
  * SNBT) so it survives a round trip. Kinds of meta for special items (skulls, potions, ...) are
  * generated subclasses that also implement their interface ({@link #create}).
  */
-public abstract class VItemMeta implements ItemMeta, Damageable, Repairable {
+public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMetaItem implements Damageable, Repairable {
     private static final String CUSTOM_NAME = "minecraft:custom_name";
     private static final String ITEM_NAME = "minecraft:item_name";
     private static final String LORE = "minecraft:lore";
@@ -61,8 +61,6 @@ public abstract class VItemMeta implements ItemMeta, Damageable, Repairable {
     VPersistentData data = new VPersistentData();
     /** The other components of custom data (besides the persistent data). */
     Map<String, Object> customData = new LinkedHashMap<>();
-    /** Components the layer does not model, as parsed SNBT. */
-    Map<String, Object> other = new LinkedHashMap<>();
 
     protected VItemMeta() {}
 
@@ -89,7 +87,7 @@ public abstract class VItemMeta implements ItemMeta, Damageable, Repairable {
             k = org.bukkit.inventory.meta.LeatherArmorMeta.class;
         } else if (n.endsWith("_BANNER") && !n.contains("WALL")) {
             k = org.bukkit.inventory.meta.BannerMeta.class;
-        } else if (n.endsWith("SHULKER_BOX")) {
+        } else if (n.endsWith("SHULKER_BOX") || n.equals("SHIELD")) {
             k = org.bukkit.inventory.meta.BlockStateMeta.class;
         } else {
             k = switch (n) {
@@ -147,7 +145,7 @@ public abstract class VItemMeta implements ItemMeta, Damageable, Repairable {
                             && f.getFirst() instanceof Number n) {
                         m.modelData = n.intValue();
                     } else {
-                        m.other.put(k, v);
+                        m.unhandledTags.put(k, v);
                     }
                 }
                 case CUSTOM_DATA -> {
@@ -178,7 +176,7 @@ public abstract class VItemMeta implements ItemMeta, Damageable, Repairable {
                         }
                     }
                 }
-                default -> m.other.put(k, v);
+                default -> m.unhandledTags.put(k, v);
             }
         }
         return m;
@@ -231,7 +229,7 @@ public abstract class VItemMeta implements ItemMeta, Damageable, Repairable {
 
     /** The components this meta sets, as a parsed SNBT compound. */
     Map<String, Object> toComponents() {
-        Map<String, Object> out = new LinkedHashMap<>(other);
+        Map<String, Object> out = new LinkedHashMap<>(unhandledTags);
         if (displayName != null) {
             out.put(CUSTOM_NAME, snbtText(displayName));
         }
@@ -534,7 +532,7 @@ public abstract class VItemMeta implements ItemMeta, Damageable, Repairable {
 
     @Override
     public boolean hasAttributeModifiers() {
-        return other.containsKey("minecraft:attribute_modifiers");
+        return unhandledTags.containsKey("minecraft:attribute_modifiers");
     }
 
     @Override
@@ -613,6 +611,32 @@ public abstract class VItemMeta implements ItemMeta, Damageable, Repairable {
         return out;
     }
 
+    // ----- BlockStateMeta (shields: their banner)
+
+    public boolean hasBlockState() {
+        return type == Material.SHIELD && (unhandledTags.containsKey(VBannerState.BASE_COLOR)
+                || unhandledTags.containsKey(VBannerState.PATTERNS));
+    }
+
+    public org.bukkit.block.BlockState getBlockState() {
+        if (type != Material.SHIELD) {
+            throw new UnsupportedOperationException("Vanillite: BlockStateMeta.getBlockState is not implemented yet for " + type);
+        }
+        return VBannerState.of(unhandledTags);
+    }
+
+    public void setBlockState(org.bukkit.block.BlockState state) {
+        if (type != Material.SHIELD || !(state instanceof VBannerState banner)) {
+            throw new UnsupportedOperationException("Vanillite: BlockStateMeta.setBlockState is not implemented yet for " + type);
+        }
+        banner.writeTo(unhandledTags);
+    }
+
+    public void clearBlockState() {
+        unhandledTags.remove(VBannerState.BASE_COLOR);
+        unhandledTags.remove(VBannerState.PATTERNS);
+    }
+
     @Override
     public VItemMeta clone() {
         VItemMeta m = create(type);
@@ -638,7 +662,7 @@ public abstract class VItemMeta implements ItemMeta, Damageable, Repairable {
         hideTooltip = o.hideTooltip;
         data = o.data.copy();
         customData = new LinkedHashMap<>(o.customData);
-        other = new LinkedHashMap<>(o.other);
+        unhandledTags = new LinkedHashMap<>(o.unhandledTags);
     }
 
     /** True when it sets no component. */
@@ -682,7 +706,7 @@ public abstract class VItemMeta implements ItemMeta, Damageable, Repairable {
     }
 
     public org.bukkit.Color getColor() {
-        Integer rgb = rgb(other.get(colorComponent()));
+        Integer rgb = rgb(unhandledTags.get(colorComponent()));
         if (rgb == null) {
             return this instanceof org.bukkit.inventory.meta.LeatherArmorMeta ? org.bukkit.Color.fromRGB(0xA06540) : null;
         }
@@ -692,17 +716,17 @@ public abstract class VItemMeta implements ItemMeta, Damageable, Repairable {
     public void setColor(org.bukkit.Color color) {
         String key = colorComponent();
         if (color == null) {
-            other.remove(key);
+            unhandledTags.remove(key);
         } else {
-            other.put(key, color.asRGB());
+            unhandledTags.put(key, color.asRGB());
         }
     }
 
     public boolean isDyed() {
-        return other.containsKey(colorComponent());
+        return unhandledTags.containsKey(colorComponent());
     }
 
     public boolean hasColor() {
-        return other.containsKey(colorComponent());
+        return unhandledTags.containsKey(colorComponent());
     }
 }

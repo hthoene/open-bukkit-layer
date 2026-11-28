@@ -43,6 +43,46 @@ public final class VPluginClassLoader extends URLClassLoader implements Configur
         ALL.add(this);
     }
 
+    /** Defines a class of the jar, with renamed API constants replaced ({@link LegacyNames}). */
+    @Override
+    protected Class<?> findClass(String name) throws ClassNotFoundException {
+        URL url = findResource(name.replace('.', '/') + ".class");
+        if (url == null) {
+            throw new ClassNotFoundException(name);
+        }
+        try {
+            java.net.URLConnection connection = url.openConnection();
+            byte[] bytes;
+            try (java.io.InputStream in = connection.getInputStream()) {
+                bytes = in.readAllBytes();
+            }
+            URL source = url;
+            java.security.CodeSigner[] signers = null;
+            java.util.jar.Manifest manifest = null;
+            if (connection instanceof java.net.JarURLConnection jar) {
+                source = jar.getJarFileURL();
+                signers = jar.getJarEntry().getCodeSigners();
+                manifest = jar.getManifest();
+            }
+            int dot = name.lastIndexOf('.');
+            if (dot > 0 && getDefinedPackage(name.substring(0, dot)) == null) {
+                try {
+                    if (manifest != null) {
+                        definePackage(name.substring(0, dot), manifest, source);
+                    } else {
+                        definePackage(name.substring(0, dot), null, null, null, null, null, null, null);
+                    }
+                } catch (IllegalArgumentException e) {
+                    // defined concurrently
+                }
+            }
+            bytes = LegacyNames.rewrite(bytes, getParent());
+            return defineClass(name, bytes, 0, bytes.length, new java.security.CodeSource(source, signers));
+        } catch (java.io.IOException e) {
+            throw new ClassNotFoundException(name, e);
+        }
+    }
+
     /** Adds the layer's adapter jar for this plugin to its class path. */
     void addCompat(URL jar) {
         addURL(jar);

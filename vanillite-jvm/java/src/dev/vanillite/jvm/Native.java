@@ -187,6 +187,11 @@ public final class Native {
         return SINK.get().toString(StandardCharsets.UTF_8);
     }
 
+    /** What the host wrote into the calling thread's last {@link #sink}, as bytes. */
+    public static byte[] sunkBytes() {
+        return SINK.get().toByteArray();
+    }
+
     /** The calling thread's scratch memory, reset. */
     public static Scratch scratch() {
         return SCRATCH.get().reset();

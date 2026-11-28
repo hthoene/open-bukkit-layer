@@ -188,6 +188,34 @@ public final class NmsMode {
         });
     }
 
+    /**
+     * Before a plugin loads: PacketEvents (also shaded into a plugin) reads Mojang's server
+     * object in {@code onLoad}, so such a plugin waits for the bootstrap that creates it. Other
+     * plugins load while the bootstrap runs.
+     */
+    static void beforeLoad(File jar) {
+        if (!attached || bootstrap.isDone()) {
+            return;
+        }
+        try (JarFile file = new JarFile(jar)) {
+            boolean packetEvents = file.stream().anyMatch(e -> e.getName().endsWith("/SpigotReflectionUtil.class"));
+            if (!packetEvents) {
+                return;
+            }
+        } catch (IOException e) {
+            return;
+        }
+        long start = System.nanoTime();
+        try {
+            bootstrap.join();
+        } catch (Throwable t) {
+            // enable() reports it
+            return;
+        }
+        Native.log(Abi.log_level.INFO, "NMS mode: " + jar.getName() + " waited " + (System.nanoTime() - start) / 1_000_000
+                + " ms for Mojang's bootstrap (PacketEvents reads the server while it loads)");
+    }
+
     /** Starts the shadow server at enable (before any plugin's {@code onEnable}). */
     static void enable() {
         if (!attached) {

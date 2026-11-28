@@ -572,6 +572,51 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
 
     // ----- Weather and game rules
 
+    /** The server's weather record (the same for every world, as in Vanilla). */
+    private MemorySegment weather() {
+        var s = Native.scratch();
+        MemorySegment out = s.alloc(Abi.WeatherInfo.SIZE);
+        out.set(JAVA_INT, Abi.WeatherInfo.size, (int) Abi.WeatherInfo.SIZE);
+        Ctx.check(Host.world_weather(Native.plugin, id, out), "World weather");
+        return out;
+    }
+
+    @Override
+    public boolean hasStorm() {
+        return weather().get(JAVA_INT, Abi.WeatherInfo.weather) != Abi.weather.CLEAR;
+    }
+
+    @Override
+    public boolean isThundering() {
+        return weather().get(JAVA_INT, Abi.WeatherInfo.weather) == Abi.weather.THUNDER;
+    }
+
+    @Override
+    public boolean isClearWeather() {
+        return !hasStorm() && !isThundering();
+    }
+
+    @Override
+    public int getWeatherDuration() {
+        return weather().get(JAVA_INT, Abi.WeatherInfo.rain_time);
+    }
+
+    @Override
+    public int getThunderDuration() {
+        return weather().get(JAVA_INT, Abi.WeatherInfo.thunder_time);
+    }
+
+    @Override
+    public int getClearWeatherDuration() {
+        return weather().get(JAVA_INT, Abi.WeatherInfo.clear_time);
+    }
+
+    @Override
+    public void setClearWeatherDuration(int duration) {
+        Ctx.check(Host.world_set_weather(Native.plugin, Abi.weather.CLEAR, Math.max(duration, 0)),
+                "World.setClearWeatherDuration");
+    }
+
     @Override
     public void setStorm(boolean storm) {
         Ctx.check(Host.world_set_weather(Native.plugin, storm ? Abi.weather.RAIN : Abi.weather.CLEAR, -1), "World.setStorm");

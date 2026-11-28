@@ -88,7 +88,8 @@ final class Events {
         if (kind != null && !subscribed.contains(kind) && warned.add(type)) {
             Native.log(Abi.log_level.WARN, type.getSimpleName() + " listeners registered at run time get no events: "
                     + "the event was not found in any plugin jar at load");
-        } else if (kind == null && warned.add(type) && !type.getName().startsWith("org.bukkit.event.server")
+        } else if (kind == null && !ServerPackets.CLASSES.contains(type.getName().replace('.', '/'))
+                && warned.add(type) && !type.getName().startsWith("org.bukkit.event.server")
                 && type != org.bukkit.event.world.WorldInitEvent.class && type != org.bukkit.event.world.WorldLoadEvent.class
                 && (type.getName().startsWith("org.bukkit.") || type.getName().startsWith("io.papermc.")
                         || type.getName().startsWith("com.destroystokyo."))) {

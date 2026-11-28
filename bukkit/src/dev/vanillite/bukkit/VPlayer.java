@@ -775,7 +775,10 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
 
     @Override
     public void setAllowFlight(boolean flight) {
-        set(Abi.player_prop.MAY_FLY, flight ? 1 : 0);
+        // The core's abilities follow the game mode: setting what it already is changes nothing.
+        if (flight != getAllowFlight()) {
+            set(Abi.player_prop.MAY_FLY, flight ? 1 : 0);
+        }
     }
 
     @Override
@@ -801,6 +804,129 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
     @Override
     public int getTotalExperience() {
         return (int) get(Abi.player_prop.XP_TOTAL);
+    }
+
+    // ----- Statistics
+
+    private int statistic(String criteria) {
+        var s = Native.scratch();
+        MemorySegment out = s.alloc(4);
+        Ctx.check(Host.player_statistic(Ctx.current, worldId(), s.uuid(uuid), s.str(criteria), out),
+                "Player statistic " + criteria);
+        return out.get(JAVA_INT, 0);
+    }
+
+    private void statistic(String criteria, int value) {
+        if (value < 0) {
+            throw new IllegalArgumentException("Value must be greater than or equal to 0");
+        }
+        var s = Native.scratch();
+        Ctx.check(Host.player_set_statistic(Ctx.current, worldId(), s.uuid(uuid), s.str(criteria), value),
+                "Player statistic " + criteria);
+    }
+
+    private void add(String criteria, int amount) {
+        if (amount <= 0) {
+            throw new IllegalArgumentException("Amount must be greater than 0");
+        }
+        statistic(criteria, (int) Math.min(Integer.MAX_VALUE, (long) statistic(criteria) + amount));
+    }
+
+    private void subtract(String criteria, int amount) {
+        if (amount <= 0) {
+            throw new IllegalArgumentException("Amount must be greater than 0");
+        }
+        statistic(criteria, statistic(criteria) - amount);
+    }
+
+    @Override
+    public int getStatistic(org.bukkit.Statistic statistic) {
+        return statistic(VStatistics.criteria(statistic));
+    }
+
+    @Override
+    public int getStatistic(org.bukkit.Statistic statistic, org.bukkit.Material material) {
+        return statistic(VStatistics.criteria(statistic, material));
+    }
+
+    @Override
+    public int getStatistic(org.bukkit.Statistic statistic, org.bukkit.entity.EntityType entityType) {
+        return statistic(VStatistics.criteria(statistic, entityType));
+    }
+
+    @Override
+    public void setStatistic(org.bukkit.Statistic statistic, int newValue) {
+        statistic(VStatistics.criteria(statistic), newValue);
+    }
+
+    @Override
+    public void setStatistic(org.bukkit.Statistic statistic, org.bukkit.Material material, int newValue) {
+        statistic(VStatistics.criteria(statistic, material), newValue);
+    }
+
+    @Override
+    public void setStatistic(org.bukkit.Statistic statistic, org.bukkit.entity.EntityType entityType, int newValue) {
+        statistic(VStatistics.criteria(statistic, entityType), newValue);
+    }
+
+    @Override
+    public void incrementStatistic(org.bukkit.Statistic statistic) {
+        add(VStatistics.criteria(statistic), 1);
+    }
+
+    @Override
+    public void incrementStatistic(org.bukkit.Statistic statistic, int amount) {
+        add(VStatistics.criteria(statistic), amount);
+    }
+
+    @Override
+    public void incrementStatistic(org.bukkit.Statistic statistic, org.bukkit.Material material) {
+        add(VStatistics.criteria(statistic, material), 1);
+    }
+
+    @Override
+    public void incrementStatistic(org.bukkit.Statistic statistic, org.bukkit.Material material, int amount) {
+        add(VStatistics.criteria(statistic, material), amount);
+    }
+
+    @Override
+    public void incrementStatistic(org.bukkit.Statistic statistic, org.bukkit.entity.EntityType entityType) {
+        add(VStatistics.criteria(statistic, entityType), 1);
+    }
+
+    @Override
+    public void incrementStatistic(org.bukkit.Statistic statistic, org.bukkit.entity.EntityType entityType, int amount) {
+        add(VStatistics.criteria(statistic, entityType), amount);
+    }
+
+    @Override
+    public void decrementStatistic(org.bukkit.Statistic statistic) {
+        subtract(VStatistics.criteria(statistic), 1);
+    }
+
+    @Override
+    public void decrementStatistic(org.bukkit.Statistic statistic, int amount) {
+        subtract(VStatistics.criteria(statistic), amount);
+    }
+
+    @Override
+    public void decrementStatistic(org.bukkit.Statistic statistic, org.bukkit.Material material) {
+        subtract(VStatistics.criteria(statistic, material), 1);
+    }
+
+    @Override
+    public void decrementStatistic(org.bukkit.Statistic statistic, org.bukkit.Material material, int amount) {
+        subtract(VStatistics.criteria(statistic, material), amount);
+    }
+
+    @Override
+    public void decrementStatistic(org.bukkit.Statistic statistic, org.bukkit.entity.EntityType entityType) {
+        subtract(VStatistics.criteria(statistic, entityType), 1);
+    }
+
+    @Override
+    public void decrementStatistic(org.bukkit.Statistic statistic, org.bukkit.entity.EntityType entityType, int amount) {
+        subtract(VStatistics.criteria(statistic, entityType), amount);
     }
 
     // ----- Teleports

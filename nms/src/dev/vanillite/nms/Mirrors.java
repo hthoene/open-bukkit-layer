@@ -132,6 +132,17 @@ final class Mirrors {
         ShadowLevel level = Nms.level(info.dimension());
         ServerPlayer p = new ServerPlayer(Nms.server(), level, profile(info), ClientInformation.createDefault());
         p.setId(info.entityId());
+        ShadowListener listener = Fields.allocate(ShadowListener.class);
+        Fields.set(listener, ServerCommonPacketListenerImpl.class, "server", Nms.server());
+        Fields.set(listener, ServerGamePacketListenerImpl.class, "player", p);
+        p.connection = listener;
+        TapChannel tap = Taps.channel(info.uuid());
+        if (tap != null) {
+            // A tapped connection: the plugins' handlers sit on its channel since the handshake.
+            Fields.set(listener, ServerCommonPacketListenerImpl.class, "connection", tap.connection);
+            Fields.set(tap.connection, Connection.class, "packetListener", listener);
+            return p;
+        }
         ShadowConnection connection = new ShadowConnection(info.uuid());
         VirtualChannel channel = new VirtualChannel(info.uuid(), null);
         ChannelPipeline pipeline = channel.pipeline();
@@ -142,12 +153,8 @@ final class Mirrors {
         // runs in the same loop task: wait for a task queued after it.
         channel.eventLoop().submit(() -> {}).syncUninterruptibly();
         connection.setupOutboundProtocol(Nms.clientbound());
-        ShadowListener listener = Fields.allocate(ShadowListener.class);
-        Fields.set(listener, ServerCommonPacketListenerImpl.class, "server", Nms.server());
         Fields.set(listener, ServerCommonPacketListenerImpl.class, "connection", connection);
-        Fields.set(listener, ServerGamePacketListenerImpl.class, "player", p);
         connection.setupInboundProtocol(Nms.serverbound(), listener);
-        p.connection = listener;
         return p;
     }
 

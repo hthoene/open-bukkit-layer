@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.vanillite.nms;
 
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.world.level.Level;
 
 /**
@@ -25,5 +27,13 @@ public final class PaperBridge {
 
     public static Object server() {
         return Nms.server();
+    }
+
+    /** Paper's {@code markDirty}: the value is sent again with the next data update. */
+    @SuppressWarnings("unchecked")
+    public static void markDirty(Object data, Object accessor) {
+        SynchedEntityData d = (SynchedEntityData) data;
+        EntityDataAccessor<Object> a = (EntityDataAccessor<Object>) accessor;
+        d.set(a, d.get(a), true);
     }
 }

@@ -34,6 +34,11 @@ final class NmsBridge implements NmsHost {
 
     static void bootstrap() {
         Nms.bootstrap(INSTANCE);
+        try {
+            Nms.allocate();
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     static List<String> start() throws Exception {
@@ -129,13 +134,106 @@ final class NmsBridge implements NmsHost {
 
     @Override
     public void sendPacket(UUID player, byte[] body) {
+        sendPacket(player, body, false);
+    }
+
+    @Override
+    public void sendPacket(UUID player, byte[] body, boolean skipListeners) {
         var s = Native.scratch();
         MemorySegment data = s.alloc(Math.max(body.length, 1));
         MemorySegment.copy(body, 0, data, JAVA_BYTE, 0, body.length);
         MemorySegment bytes = s.alloc(Abi.Bytes.SIZE);
         bytes.set(ADDRESS, Abi.Bytes.ptr, data);
         bytes.set(JAVA_LONG, Abi.Bytes.len, body.length);
-        Host.packet_send(Native.plugin, s.uuid(player), bytes, 0);
+        Host.packet_send(Native.plugin, s.uuid(player), bytes, skipListeners ? Abi.packet_send.SKIP_LISTENERS : 0);
+    }
+
+    /** The states and directions of the network tap: every packet a connection has. */
+    private static final int[][] TAPPED = {
+        {Abi.packet_state.HANDSHAKE, Abi.packet_direction.SERVERBOUND},
+        {Abi.packet_state.STATUS, Abi.packet_direction.SERVERBOUND},
+        {Abi.packet_state.STATUS, Abi.packet_direction.CLIENTBOUND},
+        {Abi.packet_state.LOGIN, Abi.packet_direction.SERVERBOUND},
+        {Abi.packet_state.LOGIN, Abi.packet_direction.CLIENTBOUND},
+        {Abi.packet_state.CONFIGURATION, Abi.packet_direction.SERVERBOUND},
+        {Abi.packet_state.CONFIGURATION, Abi.packet_direction.CLIENTBOUND},
+        {Abi.packet_state.PLAY, Abi.packet_direction.SERVERBOUND},
+        {Abi.packet_state.PLAY, Abi.packet_direction.CLIENTBOUND},
+    };
+    private static final long[] tapHandles = new long[TAPPED.length];
+    private static MemorySegment tapUpcall;
+
+    @Override
+    public synchronized boolean packetTap(boolean on) {
+        if (!on) {
+            for (int i = 0; i < tapHandles.length; i++) {
+                if (tapHandles[i] != 0) {
+                    Host.packet_unsubscribe(Native.plugin, tapHandles[i]);
+                    tapHandles[i] = 0;
+                }
+            }
+            return true;
+        }
+        if (tapUpcall == null) {
+            tapUpcall = Native.upcall(NmsBridge.class, "tap", Abi.Fn.PacketFn);
+        }
+        var s = Native.scratch();
+        MemorySegment spec = s.alloc(Abi.PacketSpec.SIZE);
+        MemorySegment handle = s.alloc(8);
+        for (int i = 0; i < TAPPED.length; i++) {
+            spec.fill((byte) 0);
+            spec.set(JAVA_INT, Abi.PacketSpec.size, (int) Abi.PacketSpec.SIZE);
+            spec.set(JAVA_INT, Abi.PacketSpec.state, TAPPED[i][0]);
+            spec.set(JAVA_INT, Abi.PacketSpec.direction, TAPPED[i][1]);
+            spec.set(JAVA_INT, Abi.PacketSpec.id, Abi.packet_id.ANY);
+            spec.set(JAVA_INT, Abi.PacketSpec.priority, Abi.priority.NORMAL);
+            spec.set(JAVA_INT, Abi.PacketSpec.flags, Abi.packet_listen.IGNORE_CANCELLED);
+            spec.set(ADDRESS, Abi.PacketSpec.run, tapUpcall);
+            spec.set(ADDRESS, Abi.PacketSpec.drop, MemorySegment.NULL);
+            spec.set(ADDRESS, Abi.PacketSpec.user, MemorySegment.NULL);
+            int status = Host.packet_subscribe(Native.plugin, spec, handle);
+            if (status != Abi.status.OK) {
+                log(ERROR, "The network tap cannot listen to the server's packets (status " + status + ")");
+                packetTap(false);
+                return false;
+            }
+            tapHandles[i] = handle.get(JAVA_LONG, 0);
+        }
+        return true;
+    }
+
+    /** The network tap's packet listener: the packet through its connection's Netty pipeline. */
+    @SuppressWarnings("unused")
+    private static int tap(MemorySegment user, MemorySegment ctx, MemorySegment event) {
+        MemorySegment previous = Ctx.current;
+        Ctx.current = ctx;
+        Native.epoch++;
+        try {
+            MemorySegment ev = event.reinterpret(Abi.PacketEvent.SIZE);
+            if (ev.get(JAVA_INT, Abi.PacketEvent.size) < Abi.PacketEvent.SIZE) {
+                return Abi.status.OK;
+            }
+            long len = ev.get(JAVA_LONG, Abi.PacketEvent.body + Abi.Bytes.len);
+            byte[] body = ev.get(ADDRESS, Abi.PacketEvent.body + Abi.Bytes.ptr).reinterpret(len).toArray(JAVA_BYTE);
+            UUID player = Native.uuid(ev.asSlice(Abi.PacketEvent.player, Abi.Uuid.SIZE));
+            if (player.getMostSignificantBits() == 0 && player.getLeastSignificantBits() == 0) {
+                player = null;
+            }
+            byte[] out = dev.vanillite.nms.Taps.packet(ev.get(JAVA_INT, Abi.PacketEvent.direction),
+                    ev.get(JAVA_INT, Abi.PacketEvent.state), ev.get(JAVA_LONG, Abi.PacketEvent.connection), player,
+                    Native.string(ev.asSlice(Abi.PacketEvent.address, Abi.Str.SIZE)), body);
+            if (out == dev.vanillite.nms.Taps.CANCEL) {
+                ev.set(JAVA_INT, Abi.PacketEvent.cancelled, 1);
+            } else if (out != null) {
+                ServerPackets.replace(ev, out);
+            }
+        } catch (Throwable t) {
+            Native.log(Abi.log_level.ERROR, "A Netty handler of a plugin failed: " + Native.trace(t));
+        } finally {
+            Ctx.current = previous;
+            Native.epoch++;
+        }
+        return Abi.status.OK;
     }
 
     @Override

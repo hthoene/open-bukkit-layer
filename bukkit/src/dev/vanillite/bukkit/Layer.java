@@ -508,6 +508,7 @@ public final class Layer implements JvmPlugin {
             server.pluginManager.callEvent(new org.bukkit.event.server.ServerLoadEvent(
                     org.bukkit.event.server.ServerLoadEvent.LoadType.STARTUP));
             server.pluginManager.dirtyPermissibles();
+            WarmUp.start();
             return Abi.status.OK;
         } finally {
             Ctx.current = previous;

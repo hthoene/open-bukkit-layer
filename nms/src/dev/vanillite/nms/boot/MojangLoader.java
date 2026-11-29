@@ -220,6 +220,92 @@ public final class MojangLoader extends URLClassLoader {
                         .return_());
     }
 
+    private static final String PLAYER = "net/minecraft/world/entity/player/Player";
+    private static final String SERVER_PLAYER = "net/minecraft/server/level/ServerPlayer";
+    private static final String MENU = "net/minecraft/world/inventory/AbstractContainerMenu";
+    private static final String COMPONENT = "net/minecraft/network/chat/Component";
+    private static final String CRAFT_HUMAN = "Lorg/bukkit/craftbukkit/entity/CraftHumanEntity;";
+
+    /**
+     * {@code name()ret} that first tells {@code PaperBridge.bridge(this)} and then returns the
+     * renamed original ({@code Player.getInventory()}: the mirror's inventory is brought up to
+     * date with Vanillite's before a plugin reads it).
+     */
+    private static Member touched(String owner, String name, String ret, String bridge) {
+        ClassDesc r = type(ret);
+        return new Member(name, "()" + r.descriptorString(), ClassFile.ACC_PUBLIC, code -> code
+                .aload(0)
+                .invokestatic(ClassDesc.ofInternalName(BRIDGE), bridge, MethodTypeDesc.of(ConstantDescs.CD_void, OBJECT))
+                .aload(0)
+                .invokevirtual(ClassDesc.ofInternalName(owner), renamed(name), MethodTypeDesc.of(r))
+                .areturn());
+    }
+
+    /** {@code name()ret} returning the field {@code field} of type {@code fieldType} (Paper's {@code getContents()}). */
+    private static Member getter(String owner, String name, String ret, String field, String fieldType) {
+        return new Member(name, "()" + type(ret).descriptorString(), ClassFile.ACC_PUBLIC, code -> code
+                .aload(0)
+                .getfield(ClassDesc.ofInternalName(owner), field, type(fieldType))
+                .areturn());
+    }
+
+    /** {@code name(value)V} storing its argument in the field {@code field} of type {@code fieldType} (Paper's {@code setTitle}). */
+    private static Member setter(String owner, String name, String field, String fieldType) {
+        ClassDesc t = type(fieldType);
+        return new Member(name, "(" + t.descriptorString() + ")V", ClassFile.ACC_PUBLIC, code -> code
+                .aload(0)
+                .aload(1)
+                .putfield(ClassDesc.ofInternalName(owner), field, t)
+                .return_());
+    }
+
+    /** A method {@code name descriptor} that does nothing and returns null (Paper's defaults of {@code Container}). */
+    private static Member nothing(String name, String descriptor) {
+        MethodTypeDesc type = MethodTypeDesc.ofDescriptor(descriptor);
+        return new Member(name, descriptor, ClassFile.ACC_PUBLIC, code -> {
+            if (type.returnType().equals(ConstantDescs.CD_void)) {
+                code.return_();
+            } else {
+                code.aconst_null().areturn();
+            }
+        });
+    }
+
+    /** {@code name(Object...)ret} calling the static {@code PaperBridge.bridge(this, args...)} with the same arguments. */
+    private static Member call(String name, String descriptor, String bridge) {
+        MethodTypeDesc type = MethodTypeDesc.ofDescriptor(descriptor);
+        ClassDesc[] params = new ClassDesc[type.parameterCount() + 1];
+        java.util.Arrays.fill(params, OBJECT);
+        boolean isVoid = type.returnType().equals(ConstantDescs.CD_void);
+        MethodTypeDesc target = MethodTypeDesc.of(isVoid ? ConstantDescs.CD_void : OBJECT, params);
+        return new Member(name, descriptor, ClassFile.ACC_PUBLIC, code -> {
+            code.aload(0);
+            for (int i = 0; i < type.parameterCount(); i++) {
+                code.aload(i + 1);
+            }
+            code.invokestatic(ClassDesc.ofInternalName(BRIDGE), bridge, target);
+            if (isVoid) {
+                code.return_();
+            } else {
+                code.checkcast(type.returnType()).areturn();
+            }
+        });
+    }
+
+    /**
+     * Paper's {@code ServerPlayer.nextContainerCounter()} that returns the new id (Mojang's
+     * private one of the same name returns nothing; the JVM tells them apart by descriptor).
+     */
+    private static Member nextContainerCounter() {
+        ClassDesc self = ClassDesc.ofInternalName(SERVER_PLAYER);
+        return new Member("nextContainerCounter", "()I", ClassFile.ACC_PUBLIC, code -> code
+                .aload(0)
+                .invokespecial(self, "nextContainerCounter", MethodTypeDesc.of(ConstantDescs.CD_void))
+                .aload(0)
+                .getfield(self, "containerCounter", ConstantDescs.CD_int)
+                .ireturn());
+    }
+
     /** Paper's additions by internal class name. */
     private static final Map<String, Addition> ADDITIONS = Map.ofEntries(
             add("net/minecraft/world/entity/Entity", List.of(
@@ -232,12 +318,51 @@ public final class MojangLoader extends URLClassLoader {
                     delegate("net/minecraft/world/entity/LivingEntity", "startUsingItem",
                             "(Lnet/minecraft/world/InteractionHand;Z)V", "(Lnet/minecraft/world/InteractionHand;)V")),
                     List.of()),
-            add("net/minecraft/world/entity/player/Player", List.of(
-                    bridge("getBukkitEntity", "org/bukkit/craftbukkit/entity/CraftHumanEntity", "bukkitEntity", false)),
-                    List.of(open("gameProfile"))),
-            add("net/minecraft/server/level/ServerPlayer", List.of(
-                    bridge("getBukkitEntity", "org/bukkit/craftbukkit/entity/CraftPlayer", "bukkitEntity", false)),
-                    List.of(new Field("listName", "Lnet/minecraft/network/chat/Component;"))),
+            Map.entry(PLAYER, new Addition(List.of(
+                    bridge("getBukkitEntity", "org/bukkit/craftbukkit/entity/CraftHumanEntity", "bukkitEntity", false),
+                    touched(PLAYER, "getInventory", "net/minecraft/world/entity/player/Inventory", "inventory"),
+                    touched(PLAYER, "getEnderChestInventory", "net/minecraft/world/inventory/PlayerEnderChestContainer",
+                            "enderChest")),
+                    List.of(open("gameProfile")), List.of(), List.of("getInventory", "getEnderChestInventory"))),
+            Map.entry(SERVER_PLAYER, new Addition(List.of(
+                    bridge("getBukkitEntity", "org/bukkit/craftbukkit/entity/CraftPlayer", "bukkitEntity", false),
+                    nextContainerCounter()),
+                    List.of(new Field("listName", "Lnet/minecraft/network/chat/Component;")),
+                    List.of("initMenu"), List.of())),
+            add("net/minecraft/world/level/storage/PlayerDataStorage", List.of(
+                    getter("net/minecraft/world/level/storage/PlayerDataStorage", "getPlayerDir", "java/io/File",
+                            "playerDir", "java/io/File")),
+                    List.of()),
+            add(MENU, List.of(
+                    bridge("getBukkitView", "org/bukkit/inventory/InventoryView", "bukkitView", false),
+                    call("transferTo", "(L" + MENU + ";" + CRAFT_HUMAN + ")V", "transferTo"),
+                    getter(MENU, "getTitle", COMPONENT, "title", COMPONENT),
+                    setter(MENU, "setTitle", "title", COMPONENT)),
+                    List.of(new Field("title", "L" + COMPONENT + ";"))),
+            add("net/minecraft/world/Container", List.of(
+                    call("getContents", "()Ljava/util/List;", "contents"),
+                    nothing("onOpen", "(" + CRAFT_HUMAN + ")V"),
+                    nothing("onClose", "(" + CRAFT_HUMAN + ")V"),
+                    call("getViewers", "()Ljava/util/List;", "viewers"),
+                    nothing("getOwner", "()Lorg/bukkit/inventory/InventoryHolder;"),
+                    nothing("setMaxStackSize", "(I)V"),
+                    nothing("getLocation", "()Lorg/bukkit/Location;")),
+                    List.of()),
+            add("net/minecraft/world/SimpleContainer", List.of(
+                    getter("net/minecraft/world/SimpleContainer", "getContents", "java/util/List", "items",
+                            "net/minecraft/core/NonNullList")),
+                    List.of()),
+            add("net/minecraft/world/inventory/TransientCraftingContainer", List.of(
+                    getter("net/minecraft/world/inventory/TransientCraftingContainer", "getContents", "java/util/List",
+                            "items", "net/minecraft/core/NonNullList")),
+                    List.of()),
+            add("net/minecraft/world/inventory/MerchantContainer", List.of(
+                    getter("net/minecraft/world/inventory/MerchantContainer", "getContents", "java/util/List",
+                            "itemStacks", "net/minecraft/core/NonNullList")),
+                    List.of()),
+            add("net/minecraft/world/entity/player/Inventory", List.of(
+                    call("getArmorContents", "()Ljava/util/List;", "armor")),
+                    List.of()),
             add("net/minecraft/world/entity/decoration/ArmorStand", List.of(), List.of(),
                     List.of("setSmall", "setMarker")),
             add("net/minecraft/world/entity/TamableAnimal", List.of(

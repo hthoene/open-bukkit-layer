@@ -584,12 +584,18 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
     }
 
     /** The player's own inventory as a view. */
-    private VInventoryView ownView() {
+    VInventoryView ownView() {
         return VInventoryView.create(this, VMenuInventory.create(this, "minecraft:inventory"), Component.text("Crafting"));
     }
 
     @Override
     public org.bukkit.inventory.InventoryView getOpenInventory() {
+        if (NmsMode.running()) {
+            org.bukkit.inventory.InventoryView plugin = NmsMode.pluginMenuView(uuid);
+            if (plugin != null) {
+                return plugin;
+            }
+        }
         return openView != null ? openView : ownView();
     }
 
@@ -617,6 +623,9 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
 
     private void openView(VInventoryView view) {
         Runnable open = () -> {
+            if (NmsMode.running()) {
+                NmsMode.dropPluginMenu(uuid);
+            }
             VCustomInventory custom = (VCustomInventory) view.top;
             // The core's open event would re-enter this plugin call and be dropped: fire it here.
             var opening = new org.bukkit.event.inventory.InventoryOpenEvent(view);
@@ -671,6 +680,9 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
     @Override
     public void closeInventory(org.bukkit.event.inventory.InventoryCloseEvent.Reason reason) {
         Runnable close = () -> {
+            if (NmsMode.running() && NmsMode.closePluginMenu(uuid)) {
+                return;
+            }
             VInventoryView view = openView;
             int w = worldId();
             Host.menu_close(Ctx.current, w, Native.scratch().uuid(uuid));
@@ -694,12 +706,17 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
 
     @Override
     public org.bukkit.inventory.ItemStack getItemOnCursor() {
+        if (NmsMode.running() && NmsMode.pluginMenuView(uuid) instanceof org.bukkit.inventory.InventoryView plugin) {
+            return plugin.getCursor();
+        }
         return openView != null ? openView.getCursor() : VItemStack.empty();
     }
 
     @Override
     public void setItemOnCursor(org.bukkit.inventory.ItemStack item) {
-        if (openView != null) {
+        if (NmsMode.running() && NmsMode.pluginMenuView(uuid) instanceof org.bukkit.inventory.InventoryView plugin) {
+            plugin.setCursor(item);
+        } else if (openView != null) {
             openView.cursor(item);
         }
     }

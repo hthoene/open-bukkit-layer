@@ -1021,7 +1021,7 @@ final class WorldEvents {
         }
     }
 
-    private static ClickType clickType(int click, int button, int slot) {
+    static ClickType clickType(int click, int button, int slot) {
         return switch (click) {
             case Abi.click.QUICK_MOVE -> button == 1 ? ClickType.SHIFT_RIGHT : ClickType.SHIFT_LEFT;
             case Abi.click.SWAP -> button == 40 ? ClickType.SWAP_OFFHAND : ClickType.NUMBER_KEY;
@@ -1034,7 +1034,7 @@ final class WorldEvents {
         };
     }
 
-    private static InventoryAction action(ClickType type, ItemStack current, ItemStack cursor, int slot) {
+    static InventoryAction action(ClickType type, ItemStack current, ItemStack cursor, int slot) {
         boolean hasCurrent = current != null && !current.isEmpty();
         boolean hasCursor = cursor != null && !cursor.isEmpty();
         return switch (type) {

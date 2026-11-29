@@ -33,6 +33,19 @@ final class ShadowServer extends DedicatedServer {
         return Nms.host().isServerThread();
     }
 
+    /** Where Mojang's packet handlers check their thread ({@code PacketUtils.ensureRunningOnSameThread}). */
+    private static final net.minecraft.network.PacketProcessor PROCESSOR = new net.minecraft.network.PacketProcessor(null) {
+        @Override
+        public boolean isSameThread() {
+            return Nms.host().isServerThread();
+        }
+    };
+
+    @Override
+    public net.minecraft.network.PacketProcessor packetProcessor() {
+        return PROCESSOR;
+    }
+
     @Override
     public GameType getDefaultGameType() {
         return GameType.SURVIVAL;

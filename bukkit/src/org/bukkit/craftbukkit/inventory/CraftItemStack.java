@@ -2,24 +2,35 @@
 package org.bukkit.craftbukkit.inventory;
 
 import dev.vanillite.bukkit.NmsMode;
+import dev.vanillite.bukkit.VItemStack;
+import org.bukkit.Material;
 import org.bukkit.inventory.ItemStack;
 
 /**
- * Compatibility name of the server's item stacks (every stack the layer creates is one) and the
- * conversions plugins use between Bukkit's and Mojang's {@code ItemStack} (NMS mode).
+ * Compatibility name of the server's item stacks in NMS mode (every stack the layer creates then
+ * is one) and the conversions plugins use between Bukkit's and Mojang's {@code ItemStack}.
  *
  * <p>In NMS mode every stack has a {@link #handle}: Mojang's stack with the same item, count and
  * components, which plugins read and change directly (NBT-API, MythicMobs). Both sides stay
  * equal: a change through the Bukkit API is written into the handle at once, and a change to
  * the handle is read back the next time the Bukkit side is used. A mirror
- * ({@link #asCraftMirror}) shares Mojang's stack; a copy does not. Without NMS mode the handle
- * is null.
+ * ({@link #asCraftMirror}) shares Mojang's stack; a copy does not. Without NMS mode the layer
+ * makes plain {@link VItemStack}s and never links this class; its code makes the JVM resolve no
+ * Mojang type either (Mojang-typed work goes through {@link NmsMode}), so loading it by name is
+ * safe.
  */
-public abstract class CraftItemStack extends ItemStack {
-    /** NMS mode: Mojang's stack this one is kept equal to; null without NMS mode. */
+public final class CraftItemStack extends VItemStack {
+    /** Mojang's stack this one is kept equal to; null until the shadow server runs. */
     public net.minecraft.world.item.ItemStack handle;
 
-    protected CraftItemStack() {}
+    public CraftItemStack(Material type, int amount) {
+        super(type, amount);
+    }
+
+    @Override
+    protected boolean hasHandle() {
+        return handle != null;
+    }
 
     public static net.minecraft.world.item.ItemStack asNMSCopy(ItemStack stack) {
         NmsMode.require("CraftItemStack.asNMSCopy");
@@ -54,7 +65,8 @@ public abstract class CraftItemStack extends ItemStack {
     }
 
     public static CraftItemStack asNewCraftStack(net.minecraft.world.item.Item item) {
-        return asCraftMirror(new net.minecraft.world.item.ItemStack(item));
+        NmsMode.require("CraftItemStack.asNewCraftStack");
+        return asCraftMirror((net.minecraft.world.item.ItemStack) NmsMode.newMojangStack(item));
     }
 
     public static net.minecraft.world.item.ItemStack unwrap(ItemStack stack) {

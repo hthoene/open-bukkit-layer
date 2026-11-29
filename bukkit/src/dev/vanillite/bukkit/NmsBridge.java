@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.UUID;
 import net.minecraft.world.item.ItemStack;
 import org.bukkit.Location;
+import org.bukkit.craftbukkit.inventory.CraftItemStack;
 
 
 /**
@@ -100,8 +101,8 @@ final class NmsBridge implements NmsHost {
     }
 
     static Object toMojang(org.bukkit.inventory.ItemStack stack) {
-        if (stack instanceof VItemStack v && v.handle != null) {
-            return handle(v).copy();
+        if (stack instanceof CraftItemStack c && c.handle != null) {
+            return c.handle.copy();
         }
         if (stack == null || stack.isEmpty()) {
             return ItemStack.EMPTY;
@@ -112,49 +113,64 @@ final class NmsBridge implements NmsHost {
     static org.bukkit.inventory.ItemStack toBukkit(Object stack, boolean mirror) {
         ItemStack mojang = (ItemStack) stack;
         VItemStack v = VItemStack.empty();
-        v.handle = mirror || mojang.isEmpty() ? mojang : mojang.copy();
+        ((CraftItemStack) v).handle = mirror || mojang.isEmpty() ? mojang : mojang.copy();
         v.handleSeen = null;
         pull(v);
         return v;
     }
 
-    /** A server stack's Mojang stack, current with the Bukkit side. */
+    static VItemStack craftStack(org.bukkit.Material type, int amount) {
+        return new CraftItemStack(type, amount);
+    }
+
+    static Object newMojangStack(Object item) {
+        return new ItemStack((net.minecraft.world.item.Item) item);
+    }
+
+    /** A server stack's Mojang stack, current with the Bukkit side; null without one. */
     static ItemStack handle(VItemStack v) {
-        return v.handle;
+        return v instanceof CraftItemStack c ? c.handle : null;
     }
 
     static void attach(VItemStack v) {
-        v.handle = mojang(v);
-        v.handleSeen = Items.snapshot(v.handle);
+        if (v instanceof CraftItemStack c) {
+            c.handle = mojang(c);
+            v.handleSeen = Items.snapshot(c.handle);
+        }
     }
 
     static void attachCopy(VItemStack copy, VItemStack original) {
-        copy.handle = original.handle.isEmpty() ? ItemStack.EMPTY : original.handle.copy();
-        copy.handleSeen = Items.snapshot(copy.handle);
+        CraftItemStack c = (CraftItemStack) copy;
+        ItemStack handle = ((CraftItemStack) original).handle;
+        c.handle = handle.isEmpty() ? ItemStack.EMPTY : handle.copy();
+        copy.handleSeen = Items.snapshot(c.handle);
     }
 
     static void pull(VItemStack v) {
-        if (Items.changed(v.handle, v.handleSeen)) {
-            v.load(dev.vanillite.nms.Values.snbt(v.handle));
-            v.handleSeen = Items.snapshot(v.handle);
+        CraftItemStack c = (CraftItemStack) v;
+        if (Items.changed(c.handle, v.handleSeen)) {
+            v.load(dev.vanillite.nms.Values.snbt(c.handle));
+            v.handleSeen = Items.snapshot(c.handle);
         }
     }
 
     static void push(VItemStack v) {
-        ItemStack fresh = mojang(v);
-        if (!Items.assign(v.handle, fresh)) {
-            v.handle = fresh;
+        CraftItemStack c = (CraftItemStack) v;
+        ItemStack fresh = mojang(c);
+        if (!Items.assign(c.handle, fresh)) {
+            c.handle = fresh;
         }
-        v.handleSeen = Items.snapshot(v.handle);
+        v.handleSeen = Items.snapshot(c.handle);
     }
 
     static void pushAmount(VItemStack v, int amount) {
-        if (v.handle.isEmpty() || amount <= 0) {
-            push(v);
+        CraftItemStack c = (CraftItemStack) v;
+        if (c.handle.isEmpty() || amount <= 0) {
+            push(c);
             return;
         }
-        v.handle.setCount(amount);
-        v.handleSeen = Items.snapshot(v.handle);
+        c.handle.setCount(amount);
+        v.handleSeen = Items.snapshot(c.handle);
     }
 
     /** Mojang's stack for a server stack's state (a plain one without SNBT). */

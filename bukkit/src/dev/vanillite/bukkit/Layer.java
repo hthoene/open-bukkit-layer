@@ -373,6 +373,7 @@ public final class Layer implements JvmPlugin {
                 ? description.getPrefix() : description.getName()), Layer.class.getClassLoader(), libraries);
         if (!c.file.getParentFile().getName().equals("compat")) {
             attachCompat(description.getName(), loader);
+            loader.adaptToApi(server.getMinecraftVersion());
         }
         Thread thread = Thread.currentThread();
         ClassLoader previous = thread.getContextClassLoader();

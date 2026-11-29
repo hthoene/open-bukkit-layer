@@ -122,6 +122,11 @@ public final class VPluginClassLoader extends URLClassLoader implements Configur
         }
     }
 
+    /** Adds a library jar the layer provides for this plugin's adapter to its class path. */
+    void addLibrary(URL jar) {
+        addURL(jar);
+    }
+
     /** Adds the layer's adapter jar for this plugin to its class path. */
     void addCompat(URL jar) {
         addURL(jar);

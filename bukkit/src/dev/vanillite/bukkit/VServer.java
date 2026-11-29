@@ -490,6 +490,21 @@ public abstract class VServer implements Server {
     }
 
     @Override
+    public org.bukkit.entity.Entity getEntity(UUID id) {
+        VPlayer player = players.get(id);
+        if (player != null) {
+            return player;
+        }
+        for (VWorld w : worlds) {
+            org.bukkit.entity.Entity e = w == null ? null : w.getEntity(id);
+            if (e != null) {
+                return e;
+            }
+        }
+        return null;
+    }
+
+    @Override
     public Player getPlayerExact(String name) {
         for (VPlayer p : players.values()) {
             if (p.getName().equalsIgnoreCase(name)) {

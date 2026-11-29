@@ -95,11 +95,21 @@ public final class NmsMode {
      * (reflection). Packages of old versions ({@code v1_20_R3}) do not count.
      */
     static String usesInternals(File jar) {
+        return usesInternals(jar, List.of());
+    }
+
+    /**
+     * {@link #usesInternals(File)} without the classes under {@code replaced} (internal name
+     * prefixes such as {@code net/citizensnpcs/nms/}): those the layer's adapter for the plugin
+     * replaces, so they are never loaded.
+     */
+    static String usesInternals(File jar, List<String> replaced) {
         java.util.Set<String> reflected = new java.util.TreeSet<>();
         try (JarFile file = new JarFile(jar)) {
             for (JarEntry e : java.util.Collections.list(file.entries())) {
-                if (e.getName().startsWith(OWN_ADAPTERS)) {
-                    // WorldEdit's and FAWE's adapters per Minecraft version: the layer brings its own
+                if (e.getName().startsWith(OWN_ADAPTERS) || replaced.stream().anyMatch(e.getName()::startsWith)) {
+                    // WorldEdit's and FAWE's adapters per Minecraft version and the classes a
+                    // plugin's adapter replaces: the layer brings its own
                     continue;
                 }
                 if (e.getName().endsWith(".class")) {
@@ -170,7 +180,7 @@ public final class NmsMode {
      * attaches Mojang's loader and runs Mojang's static bootstrap in the background ({@code
      * dataFixerKeep}: {@code bukkit.data-fixer-keep}).
      */
-    static void load(List<File> jars, String setting, long dataFixerKeep) {
+    static void load(java.util.Map<File, List<String>> jars, String setting, long dataFixerKeep) {
         NmsMode.dataFixerKeep = dataFixerKeep;
         String mode = setting == null ? "auto" : setting.toLowerCase(Locale.ROOT);
         if (mode.equals("off")) {
@@ -179,8 +189,9 @@ public final class NmsMode {
         }
         List<String> reasons = new ArrayList<>();
         if (mode.equals("auto")) {
-            for (File jar : jars) {
-                String hit = usesInternals(jar);
+            for (var j : jars.entrySet()) {
+                File jar = j.getKey();
+                String hit = usesInternals(jar, j.getValue());
                 if (hit != null) {
                     reasons.add(jar.getName() + " (" + hit + ")");
                 }
@@ -448,16 +459,34 @@ public final class NmsMode {
     }
 
     /**
-     * The class path of Mojang's loader: the NMS module's jar, then the inner server jar and the
-     * libraries of Mojang's server jar (Vanillite's cached copy), unpacked once into
-     * {@code libraries/minecraft/<sha1>/}.
+     * A library jar of Mojang's server jar (Vanillite's cached copy, unpacked as for NMS mode),
+     * e.g. {@code com/mojang/authlib/}: for an adapter whose plugin needs Mojang's account
+     * types without NMS mode (Citizens' skins). Null when there is none.
      */
-    private static URL[] classPath() throws Exception {
-        Path dir = Path.of(System.getProperty("vanillite.jvm.dir")).toAbsolutePath().normalize();
-        Path module = dir.resolve("nms.jar");
-        if (!Files.isRegularFile(module)) {
-            throw new IOException("missing " + module);
+    static URL mojangLibrary(String path) {
+        try {
+            Path out = unpacked();
+            try (var files = Files.walk(out.resolve("libraries"))) {
+                String sep = out.getFileSystem().getSeparator();
+                String want = path.replace("/", sep);
+                return files.filter(p -> p.toString().endsWith(".jar") && out.relativize(p).toString()
+                        .startsWith("libraries" + sep + want)).findFirst().map(p -> {
+                            try {
+                                return p.toUri().toURL();
+                            } catch (java.net.MalformedURLException e) {
+                                return null;
+                            }
+                        }).orElse(null);
+            }
+        } catch (Exception e) {
+            Native.log(Abi.log_level.WARN, "No " + path + " from Minecraft's server jar: " + e);
+            return null;
         }
+    }
+
+    /** Mojang's server jar unpacked into {@code libraries/minecraft/<sha1>/} (once). */
+    private static Path unpacked() throws Exception {
+        Path dir = Path.of(System.getProperty("vanillite.jvm.dir")).toAbsolutePath().normalize();
         var s = Native.scratch();
         MemorySegment buf = s.strBuf(4096);
         int status = Host.vanilla_server_jar(Native.plugin, buf);
@@ -468,15 +497,32 @@ public final class NmsMode {
         // "-2": the inner server jar is unpacked without its signature (older unpacks kept it).
         String name = jar.getFileName().toString().replaceAll("\\.jar$", "") + "-2";
         Path out = dir.resolve("libraries").resolve("minecraft").resolve(name);
-        if (!Files.isRegularFile(out.resolve(".complete"))) {
-            unpack(jar, out);
-            // Only one Minecraft version is in use: earlier unpacks are removed.
-            try (var others = Files.list(out.getParent())) {
-                for (Path other : others.filter(p -> !p.equals(out)).toList()) {
-                    delete(other);
+        synchronized (NmsMode.class) {
+            if (!Files.isRegularFile(out.resolve(".complete"))) {
+                unpack(jar, out);
+                // Only one Minecraft version is in use: earlier unpacks are removed.
+                try (var others = Files.list(out.getParent())) {
+                    for (Path other : others.filter(p -> !p.equals(out)).toList()) {
+                        delete(other);
+                    }
                 }
             }
         }
+        return out;
+    }
+
+    /**
+     * The class path of Mojang's loader: the NMS module's jar, then the inner server jar and the
+     * libraries of Mojang's server jar (Vanillite's cached copy), unpacked once into
+     * {@code libraries/minecraft/<sha1>/}.
+     */
+    private static URL[] classPath() throws Exception {
+        Path dir = Path.of(System.getProperty("vanillite.jvm.dir")).toAbsolutePath().normalize();
+        Path module = dir.resolve("nms.jar");
+        if (!Files.isRegularFile(module)) {
+            throw new IOException("missing " + module);
+        }
+        Path out = unpacked();
         List<URL> urls = new ArrayList<>();
         urls.add(module.toUri().toURL());
         try (var files = Files.walk(out)) {

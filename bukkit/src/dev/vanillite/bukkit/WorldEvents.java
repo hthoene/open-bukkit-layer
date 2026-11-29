@@ -10,7 +10,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.serializer.gson.GsonComponentSerializer;
 import org.bukkit.ExplosionResult;
+import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Registry;
@@ -35,8 +37,10 @@ import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.CreatureSpawnEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.entity.EntitySpawnEvent;
+import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryAction;
 import org.bukkit.event.inventory.InventoryClickEvent;
@@ -78,6 +82,8 @@ final class WorldEvents {
         m.put("org/bukkit/event/player/PlayerInteractEvent", Abi.event.PLAYER_INTERACT);
         m.put("org/bukkit/event/entity/EntityDamageEvent", Abi.event.ENTITY_DAMAGE);
         m.put("org/bukkit/event/entity/EntityDamageByEntityEvent", Abi.event.ENTITY_DAMAGE);
+        m.put("org/bukkit/event/entity/PlayerDeathEvent", Abi.event.PLAYER_DEATH);
+        m.put("org/bukkit/event/entity/EntityDeathEvent", Abi.event.ENTITY_DROPS);
         m.put("org/bukkit/event/entity/EntityExplodeEvent", Abi.event.ENTITY_EXPLODE);
         m.put("org/bukkit/event/block/BlockExplodeEvent", Abi.event.ENTITY_EXPLODE);
         m.put("org/bukkit/event/block/BlockPistonExtendEvent", Abi.event.BLOCK_PISTON);
@@ -103,6 +109,12 @@ final class WorldEvents {
             kinds.add(Abi.event.INVENTORY_CLOSE);
             kinds.add(Abi.event.INVENTORY_CLICK);
         }
+        // Death events: a player's death (message, inventory) comes before its drops; the
+        // listeners of both share one handler list.
+        if (kinds.contains(Abi.event.PLAYER_DEATH) || kinds.contains(Abi.event.ENTITY_DROPS)) {
+            kinds.add(Abi.event.PLAYER_DEATH);
+            kinds.add(Abi.event.ENTITY_DROPS);
+        }
     }
 
     static Events.State create(int kind, MemorySegment header) {
@@ -110,6 +122,8 @@ final class WorldEvents {
             case Abi.event.BLOCK_PLACE -> Place.of(header.reinterpret(Abi.BlockEvent.SIZE));
             case Abi.event.PLAYER_INTERACT -> Interact.of(header.reinterpret(Abi.InteractEvent.SIZE));
             case Abi.event.ENTITY_DAMAGE -> Damage.of(header.reinterpret(Abi.EntityDamageEvent.SIZE));
+            case Abi.event.PLAYER_DEATH -> PlayerDeath.of(header.reinterpret(Abi.PlayerDeathEvent.SIZE));
+            case Abi.event.ENTITY_DROPS -> Drops.of(game(header));
             case Abi.event.ENTITY_EXPLODE -> Explode.of(game(header));
             case Abi.event.BLOCK_PISTON -> Piston.of(game(header));
             case Abi.event.BLOCK_FLUID_FLOW -> Simple.flow(game(header));
@@ -539,6 +553,203 @@ final class WorldEvents {
             if (event.getDamage() != damage) {
                 damage = event.getDamage();
                 header.set(JAVA_FLOAT, Abi.EntityDamageEvent.amount, (float) damage);
+            }
+        }
+    }
+
+    /** A damage source of a type key with the entity responsible (causing and direct). */
+    private static DamageSource source(String typeKey, Entity killer) {
+        NamespacedKey k = NamespacedKey.fromString(typeKey);
+        DamageType type = k == null ? null : Registry.DAMAGE_TYPE.get(k);
+        DamageSource.Builder source = DamageSource.builder(type != null ? type : DamageType.GENERIC);
+        if (killer != null) {
+            source.withCausingEntity(killer).withDirectEntity(killer);
+        }
+        return source.build();
+    }
+
+    /** Item stacks of an SNBT list (bad entries skipped). */
+    private static List<ItemStack> items(String snbt) {
+        List<ItemStack> out = new ArrayList<>();
+        if (snbt == null || snbt.isBlank()) {
+            return out;
+        }
+        try {
+            if (Snbt.parse(snbt) instanceof List<?> list) {
+                for (Object o : list) {
+                    VItemStack stack = VItemStack.fromSnbt(Snbt.write(o));
+                    if (stack != null && !stack.getType().isAir()) {
+                        out.add(stack);
+                    }
+                }
+            }
+        } catch (RuntimeException ex) {
+            // left empty
+        }
+        return out;
+    }
+
+    /** Item stacks as an SNBT list. */
+    private static String itemsSnbt(List<ItemStack> stacks) {
+        StringBuilder b = new StringBuilder("[");
+        for (ItemStack stack : stacks) {
+            if (stack == null || stack.getType().isAir() || stack.getAmount() <= 0) {
+                continue;
+            }
+            if (b.length() > 1) {
+                b.append(',');
+            }
+            b.append(VItemStack.snbt(stack));
+        }
+        return b.append(']').toString();
+    }
+
+    /** The drops and experience a player's death event decided, for its drops event. */
+    private record PendingDrops(List<ItemStack> drops, List<ItemStack> original, int exp, int originalExp) {}
+
+    private static final Map<UUID, PendingDrops> PENDING_DROPS = new HashMap<>();
+
+    /**
+     * {@code PlayerDeathEvent} at the native player death: the death message and
+     * keepInventory go back at once; the drops and the experience it decided replace the
+     * player's drops in the drops event that follows (only when the inventory is not kept).
+     */
+    private static final class PlayerDeath extends Events.State {
+        private final PlayerDeathEvent event;
+        private final Component message;
+        private final boolean keep;
+        private final List<ItemStack> original;
+        private final int exp;
+
+        private PlayerDeath(MemorySegment e, PlayerDeathEvent event, Component message, boolean keep,
+                List<ItemStack> original, int exp) {
+            super(e);
+            this.event = event;
+            this.message = message;
+            this.keep = keep;
+            this.original = original;
+            this.exp = exp;
+        }
+
+        static PlayerDeath of(MemorySegment e) {
+            VPlayer player = Layer.server.players.get(uuid(e, Abi.PlayerDeathEvent.player));
+            if (player == null) {
+                return null;
+            }
+            PENDING_DROPS.remove(player.getUniqueId());
+            if (!Events.listens(EntityDeathEvent.class)) {
+                return null;
+            }
+            VWorld w = world(e, Abi.PlayerDeathEvent.world);
+            Entity killer = entity(w, uuid(e, Abi.PlayerDeathEvent.killer), null);
+            String json = str(e, Abi.PlayerDeathEvent.message);
+            Component message = json.isEmpty() ? null : GsonComponentSerializer.gson().deserialize(json);
+            boolean keep = e.get(JAVA_INT, Abi.PlayerDeathEvent.keep_inventory) != 0;
+            // What `dropAllDeathLoot` drops: the inventory without Curse of Vanishing, and
+            // `getBaseExperienceReward`.
+            List<ItemStack> drops = new ArrayList<>();
+            int exp = 0;
+            if (!keep && player.getGameMode() != GameMode.SPECTATOR) {
+                for (ItemStack stack : player.getInventory().getContents()) {
+                    if (stack != null && !stack.getType().isAir() && !vanishes(stack)) {
+                        drops.add(stack);
+                    }
+                }
+                exp = Math.min(player.getLevel() * 7, 100);
+            }
+            var event = new PlayerDeathEvent(player, source(str(e, Abi.PlayerDeathEvent.damage_type), killer), drops, exp,
+                    0, 0, 0, message, message != null, keep);
+            event.setKeepInventory(keep);
+            event.setKeepLevel(keep);
+            return new PlayerDeath(e, event, message, keep, List.copyOf(drops), exp);
+        }
+
+        private static boolean vanishes(ItemStack stack) {
+            try {
+                return stack.containsEnchantment(org.bukkit.enchantments.Enchantment.VANISHING_CURSE);
+            } catch (RuntimeException ex) {
+                return false;
+            }
+        }
+
+        @Override
+        void stage(EventPriority p) {
+            Layer.server.pluginManager.call(event, p);
+            if (p == EventPriority.MONITOR) {
+                return;
+            }
+            Component now = event.getShowDeathMessages() ? event.deathMessage() : null;
+            if (!java.util.Objects.equals(now, message)) {
+                Events.setText(header.get(ADDRESS, Abi.PlayerDeathEvent.message_out), now == null ? "" : Texts.json(now),
+                        Abi.text_format.JSON);
+            }
+            // One native switch keeps inventory and level together.
+            header.set(JAVA_INT, Abi.PlayerDeathEvent.keep_inventory, event.getKeepInventory() ? 1 : 0);
+        }
+
+        @Override
+        void done() {
+            if (!event.getKeepInventory()) {
+                int dropped = event.shouldDropExperience() ? event.getDroppedExp() : 0;
+                PENDING_DROPS.put(event.getEntity().getUniqueId(),
+                        new PendingDrops(event.getDrops(), keep ? List.of() : original, dropped, keep ? 0 : exp));
+            }
+        }
+    }
+
+    /**
+     * Native drops: a player's carry out its {@code PlayerDeathEvent}; a mob's are an
+     * {@code EntityDeathEvent} with its drops and experience.
+     */
+    private static final class Drops extends Events.State {
+        private final EntityDeathEvent event;
+        private final List<ItemStack> original;
+        private final int exp;
+
+        private Drops(MemorySegment e, EntityDeathEvent event) {
+            super(e);
+            this.event = event;
+            this.original = List.copyOf(event.getDrops());
+            this.exp = event.getDroppedExp();
+        }
+
+        static Drops of(MemorySegment e) {
+            UUID id = uuid(e, Abi.GameEvent.entity);
+            if (Layer.server.players.get(id) != null) {
+                PendingDrops pending = PENDING_DROPS.remove(id);
+                if (pending != null) {
+                    write(e, pending.drops(), pending.original(), pending.exp(), pending.originalExp());
+                }
+                return null;
+            }
+            if (!Events.listens(EntityDeathEvent.class)) {
+                return null;
+            }
+            VWorld w = world(e, Abi.GameEvent.world);
+            if (!(entity(w, id, str(e, Abi.GameEvent.entity_type)) instanceof LivingEntity victim)) {
+                return null;
+            }
+            Entity killer = entity(w, uuid(e, Abi.GameEvent.other), null);
+            long value = e.get(JAVA_LONG, Abi.GameEvent.value);
+            int exp = (int) Math.max(0, Math.min(value, Integer.MAX_VALUE));
+            return new Drops(e, new EntityDeathEvent(victim, source(str(e, Abi.GameEvent.key), killer),
+                    items(str(e, Abi.GameEvent.item)), exp));
+        }
+
+        private static void write(MemorySegment e, List<ItemStack> drops, List<ItemStack> original, int exp, int originalExp) {
+            if (!drops.equals(original)) {
+                Events.setText(e.get(ADDRESS, Abi.GameEvent.item_out), itemsSnbt(drops), Abi.text_format.PLAIN);
+            }
+            if (exp != originalExp) {
+                e.set(JAVA_LONG, Abi.GameEvent.value, Math.max(0, exp));
+            }
+        }
+
+        @Override
+        void stage(EventPriority p) {
+            Layer.server.pluginManager.call(event, p);
+            if (p != EventPriority.MONITOR) {
+                write(header, event.getDrops(), original, event.getDroppedExp(), exp);
             }
         }
     }

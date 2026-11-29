@@ -17,7 +17,7 @@ import org.bukkit.inventory.PlayerInventory;
  * A player's inventory in Bukkit's slot order (0–8 hotbar, 9–35 main, 36–39 boots to helmet, 40
  * off hand); every slot is read from and written to the server ({@code /item} slot names).
  */
-public abstract class VPlayerInventory extends VInventory implements PlayerInventory {
+public abstract class VPlayerInventory extends VInventory implements PlayerInventory, org.bukkit.inventory.EntityEquipment {
     private static final MethodHandle NEW = Impl.constructor(VPlayerInventory.class, VPlayer.class);
     private static final String[] SLOTS = new String[41];
 
@@ -238,6 +238,124 @@ public abstract class VPlayerInventory extends VInventory implements PlayerInven
         } else {
             throw new IllegalArgumentException("Not a player slot: " + slot);
         }
+    }
+
+    // ----- EntityEquipment (as CraftBukkit, a player's equipment is its inventory)
+
+    @Override
+    public void setItem(EquipmentSlot slot, ItemStack item, boolean silent) {
+        setItem(slot, item);
+    }
+
+    @Override
+    public void setItemInMainHand(ItemStack item, boolean silent) {
+        setItemInMainHand(item);
+    }
+
+    @Override
+    public void setItemInOffHand(ItemStack item, boolean silent) {
+        setItemInOffHand(item);
+    }
+
+    @Override
+    public void setHelmet(ItemStack item, boolean silent) {
+        setHelmet(item);
+    }
+
+    @Override
+    public void setChestplate(ItemStack item, boolean silent) {
+        setChestplate(item);
+    }
+
+    @Override
+    public void setLeggings(ItemStack item, boolean silent) {
+        setLeggings(item);
+    }
+
+    @Override
+    public void setBoots(ItemStack item, boolean silent) {
+        setBoots(item);
+    }
+
+    /** A player always drops its items. */
+    @Override
+    public float getDropChance(EquipmentSlot slot) {
+        return 1.0f;
+    }
+
+    @Override
+    public void setDropChance(EquipmentSlot slot, float chance) {
+        throw new IllegalArgumentException("Cannot set drop chance for non-Mob entity");
+    }
+
+    @Override
+    public float getItemInHandDropChance() {
+        return 1.0f;
+    }
+
+    @Override
+    public void setItemInHandDropChance(float chance) {
+        setDropChance(EquipmentSlot.HAND, chance);
+    }
+
+    @Override
+    public float getItemInMainHandDropChance() {
+        return 1.0f;
+    }
+
+    @Override
+    public void setItemInMainHandDropChance(float chance) {
+        setDropChance(EquipmentSlot.HAND, chance);
+    }
+
+    @Override
+    public float getItemInOffHandDropChance() {
+        return 1.0f;
+    }
+
+    @Override
+    public void setItemInOffHandDropChance(float chance) {
+        setDropChance(EquipmentSlot.OFF_HAND, chance);
+    }
+
+    @Override
+    public float getHelmetDropChance() {
+        return 1.0f;
+    }
+
+    @Override
+    public void setHelmetDropChance(float chance) {
+        setDropChance(EquipmentSlot.HEAD, chance);
+    }
+
+    @Override
+    public float getChestplateDropChance() {
+        return 1.0f;
+    }
+
+    @Override
+    public void setChestplateDropChance(float chance) {
+        setDropChance(EquipmentSlot.CHEST, chance);
+    }
+
+    @Override
+    public float getLeggingsDropChance() {
+        return 1.0f;
+    }
+
+    @Override
+    public void setLeggingsDropChance(float chance) {
+        setDropChance(EquipmentSlot.LEGS, chance);
+    }
+
+    @Override
+    public float getBootsDropChance() {
+        return 1.0f;
+    }
+
+    @Override
+    public void setBootsDropChance(float chance) {
+        setDropChance(EquipmentSlot.FEET, chance);
     }
 
     @Override

@@ -176,6 +176,27 @@ public abstract class VServer implements Server {
     }
 
     @Override
+    public java.util.Iterator<org.bukkit.boss.KeyedBossBar> getBossBars() {
+        return VBossBar.all();
+    }
+
+    @Override
+    public org.bukkit.boss.KeyedBossBar getBossBar(org.bukkit.NamespacedKey key) {
+        return VBossBar.get(key);
+    }
+
+    @Override
+    public org.bukkit.boss.KeyedBossBar createBossBar(org.bukkit.NamespacedKey key, String title,
+            org.bukkit.boss.BarColor color, org.bukkit.boss.BarStyle style, org.bukkit.boss.BarFlag... flags) {
+        return VBossBar.create(key, title, color, style, flags);
+    }
+
+    @Override
+    public boolean removeBossBar(org.bukkit.NamespacedKey key) {
+        return VBossBar.remove(key);
+    }
+
+    @Override
     public org.bukkit.scoreboard.ScoreboardManager getScoreboardManager() {
         return VScoreboard.MANAGER;
     }

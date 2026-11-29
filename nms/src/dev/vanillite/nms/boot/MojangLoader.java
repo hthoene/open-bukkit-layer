@@ -115,6 +115,8 @@ public final class MojangLoader extends URLClassLoader {
 
     private static final String PLAYER_INFO = "net/minecraft/network/protocol/game/ClientboundPlayerInfoUpdatePacket";
     private static final String TEAM_PACKET = "net/minecraft/network/protocol/game/ClientboundSetPlayerTeamPacket";
+    /** Paper makes this nested class public (plugins call {@code updatePlayer}/{@code removePlayer} directly). */
+    private static final String TRACKED_ENTITY = "net/minecraft/server/level/ChunkMap$TrackedEntity";
 
     /** {@code ClientboundPlayerInfoUpdatePacket(EnumSet actions, List|Entry entries)}: Paper's direct constructors. */
     private static Member playerInfo(boolean single) {
@@ -223,7 +225,7 @@ public final class MojangLoader extends URLClassLoader {
             add("net/minecraft/world/entity/Entity", List.of(
                     bridge("getBukkitEntity", "org/bukkit/craftbukkit/entity/CraftEntity", "bukkitEntity", false),
                     bridge("getBukkitEntityRaw", "org/bukkit/craftbukkit/entity/CraftEntity", "bukkitEntity", false)),
-                    List.of(), List.of("getEncodeId")),
+                    List.of(), List.of("getEncodeId", "isInvulnerableToBase")),
             add("net/minecraft/world/entity/LivingEntity", List.of(
                     bridge("getBukkitEntity", "org/bukkit/craftbukkit/entity/CraftLivingEntity", "bukkitEntity", false),
                     bridge("getBukkitLivingEntity", "org/bukkit/craftbukkit/entity/CraftLivingEntity", "bukkitEntity", false),
@@ -236,6 +238,8 @@ public final class MojangLoader extends URLClassLoader {
             add("net/minecraft/server/level/ServerPlayer", List.of(
                     bridge("getBukkitEntity", "org/bukkit/craftbukkit/entity/CraftPlayer", "bukkitEntity", false)),
                     List.of(new Field("listName", "Lnet/minecraft/network/chat/Component;"))),
+            add("net/minecraft/world/entity/decoration/ArmorStand", List.of(), List.of(),
+                    List.of("setSmall", "setMarker")),
             add("net/minecraft/world/entity/TamableAnimal", List.of(
                     delegate("net/minecraft/world/entity/TamableAnimal", "setInSittingPose", "(ZZ)V", "(Z)V")),
                     List.of()),
@@ -262,6 +266,8 @@ public final class MojangLoader extends URLClassLoader {
                     List.of(new Field("SERVER", "Lnet/minecraft/server/MinecraftServer;", ClassFile.ACC_STATIC),
                             new Field("server", "Lorg/bukkit/craftbukkit/CraftServer;"))),
             add("net/minecraft/network/syncher/SynchedEntityData", List.of(markDirty()), List.of()),
+            add("net/minecraft/server/level/ChunkMap", List.of(), List.of(open("entityMap"))),
+            add(TRACKED_ENTITY, List.of(), List.of(open("seenBy"), open("serverEntity"))),
             add("net/minecraft/network/Connection", List.of(), List.of(open("channel"), open("address"))),
             add("net/minecraft/server/players/PlayerList", List.of(), List.of(open("playerIo"))),
             add("net/minecraft/server/network/ServerCommonPacketListenerImpl", List.of(), List.of(open("connection"))),
@@ -371,6 +377,9 @@ public final class MojangLoader extends URLClassLoader {
                             mb.with(me);
                         }
                     }));
+                } else if (e instanceof java.lang.classfile.AccessFlags f
+                        && model.thisClass().asInternalName().equals(TRACKED_ENTITY)) {
+                    cb.withFlags((f.flagsMask() & ~(ClassFile.ACC_PRIVATE | ClassFile.ACC_PROTECTED)) | ClassFile.ACC_PUBLIC);
                 } else if (e instanceof java.lang.classfile.MethodModel m && addition.opened.contains(m.methodName().stringValue())) {
                     int flags = (m.flags().flagsMask() & ~(ClassFile.ACC_PRIVATE | ClassFile.ACC_PROTECTED)) | ClassFile.ACC_PUBLIC;
                     cb.withMethod(m.methodName(), m.methodType(), flags, mb -> m.forEach(me -> {

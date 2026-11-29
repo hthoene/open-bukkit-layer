@@ -103,6 +103,9 @@ final class NmsBridge implements NmsHost {
         if (stack instanceof VItemStack v && v.handle != null) {
             return handle(v).copy();
         }
+        if (stack == null || stack.isEmpty()) {
+            return ItemStack.EMPTY;
+        }
         return dev.vanillite.nms.Values.item(stack == null ? "" : VItemStack.snbt(stack));
     }
 
@@ -524,9 +527,42 @@ final class NmsBridge implements NmsHost {
 
     @Override
     public Object bukkitEntity(Object entity) {
-        UUID uuid = ((net.minecraft.world.entity.Entity) entity).getUUID();
+        net.minecraft.world.entity.Entity e = (net.minecraft.world.entity.Entity) entity;
+        UUID uuid = e.getUUID();
         VPlayer p = Layer.server.players.get(uuid);
-        return p != null ? p : Layer.server.getEntity(uuid);
+        if (p != null) {
+            return p;
+        }
+        // An entity a plugin created in a shadow level only (not in Vanillite's world) has none.
+        return world(e.level().dimension().identifier().toString()).getEntity(uuid);
+    }
+
+    @Override
+    public List<UUID> viewers(String dimension, UUID entity) {
+        int world = world(dimension).id;
+        int cap = 64;
+        while (true) {
+            var s = Native.scratch();
+            MemorySegment out = s.alloc(Abi.Uuid.SIZE * cap);
+            MemorySegment count = s.alloc(8);
+            if (Host.entity_viewers(Ctx.current, world, s.uuid(entity), out, cap, count) != Abi.status.OK) {
+                return List.of();
+            }
+            long n = count.get(java.lang.foreign.ValueLayout.JAVA_LONG, 0);
+            if (n <= cap) {
+                List<UUID> result = new ArrayList<>((int) n);
+                for (long i = 0; i < n; i++) {
+                    result.add(Native.uuid(out.asSlice(i * Abi.Uuid.SIZE, Abi.Uuid.SIZE)));
+                }
+                return result;
+            }
+            cap = (int) Math.min(n, 1 << 16);
+        }
+    }
+
+    @Override
+    public int seaLevel(String dimension) {
+        return world(dimension).getSeaLevel();
     }
 
     @Override

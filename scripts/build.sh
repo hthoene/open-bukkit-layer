@@ -1,22 +1,22 @@
 #!/usr/bin/env bash
-# Builds the layer. Output in build/dist/plugins/: bukkit/ (the Vanillite plugin package:
-# plugin.toml, the library (libvanillite_jvm.so/.dylib, vanillite_jvm.dll), vanillite-jvm.jar, vanillite-bukkit.jar, nms.jar) and the example
+# Builds the layer. Output in build/dist/plugins/: bukkit/ (the Soulshale plugin package:
+# plugin.toml, the library (libsoulshale_jvm.so/.dylib, soulshale_jvm.dll), soulshale-jvm.jar, soulshale-bukkit.jar, nms.jar) and the example
 # plugins HelloBukkit.jar and VBench.jar. Copy the contents into a server's plugins/ directory.
 # SPDX-License-Identifier: Apache-2.0
 source "$(dirname "$0")/env.sh"
 
-cargo build --release -p vanillite-jvm
-cargo run --release -q -p vanillite-jvm --bin vanillite-jvm-bindgen -- --check vanillite-jvm/java/src
+cargo build --release -p soulshale-jvm
+cargo run --release -q -p soulshale-jvm --bin soulshale-jvm-bindgen -- --check soulshale-jvm/java/src
 fetch_libraries
 fetch_minecraft
 
-compile_java "$BUILD/classes/jvm" "" vanillite-jvm/java/src
+compile_java "$BUILD/classes/jvm" "" soulshale-jvm/java/src
 compile_java "$BUILD/classes/nms" "$CLASSPATH_LIBS:$CLASSPATH_MC" nms/src
 compile_java "$BUILD/classes/bukkit" "$BUILD/classes/jvm:$BUILD/classes/nms:$CLASSPATH_LIBS:$CLASSPATH_MC" bukkit/src
 "$JAVA" scripts/StripBridges.java "$BUILD/classes/bukkit"
 cp -r bukkit/resources/. "$BUILD/classes/bukkit/"
 # The layer version for the server version string (VBuildInfo).
-sed -n 's/^version = "\(.*\)"/\1/p' package/plugin.toml > "$BUILD/classes/bukkit/dev/vanillite/bukkit/layer-version"
+sed -n 's/^version = "\(.*\)"/\1/p' package/plugin.toml > "$BUILD/classes/bukkit/dev/soulshale/bukkit/layer-version"
 for compat in compat/*/; do
     name="$(basename "$compat")"
     fetch_compat "$name"
@@ -44,13 +44,13 @@ rm -rf "$BUILD/dist"
 mkdir -p "$DIST/bukkit"
 cp package/plugin.toml "$DIST/bukkit/"
 case "$(uname -s)" in
-    Darwin) LIBRARY=libvanillite_jvm.dylib ;;
-    MINGW* | MSYS* | CYGWIN*) LIBRARY=vanillite_jvm.dll ;;
-    *) LIBRARY=libvanillite_jvm.so ;;
+    Darwin) LIBRARY=libsoulshale_jvm.dylib ;;
+    MINGW* | MSYS* | CYGWIN*) LIBRARY=soulshale_jvm.dll ;;
+    *) LIBRARY=libsoulshale_jvm.so ;;
 esac
 cp "target/release/$LIBRARY" "$DIST/bukkit/"
-"$JAR" --create --file "$DIST/bukkit/vanillite-jvm.jar" -C "$BUILD/classes/jvm" .
-"$JAR" --create --file "$DIST/bukkit/vanillite-bukkit.jar" -C "$BUILD/classes/bukkit" .
+"$JAR" --create --file "$DIST/bukkit/soulshale-jvm.jar" -C "$BUILD/classes/jvm" .
+"$JAR" --create --file "$DIST/bukkit/soulshale-bukkit.jar" -C "$BUILD/classes/bukkit" .
 "$JAR" --create --file "$DIST/bukkit/nms.jar" -C "$BUILD/classes/nms" .
 mkdir -p "$DIST/bukkit/compat"
 for compat in "$BUILD"/classes/compat/*/; do

@@ -53,7 +53,7 @@ public class MovingObjectPositionBlock implements Cloneable {
         this.insideBlock = insideBlock;
     }
 
-    /** Whether the hit was on the world border (Vanillite extension; Vanilla's field). */
+    /** Whether the hit was on the world border (Soulshale extension; Vanilla's field). */
     public boolean isWorldBorderHit() {
         return worldBorderHit;
     }

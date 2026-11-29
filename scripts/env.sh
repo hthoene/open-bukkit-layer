@@ -20,7 +20,7 @@ export JAVA_HOME
 JAVAC="$JAVA_HOME/bin/javac"
 JAR="$JAVA_HOME/bin/jar"
 JAVA="$JAVA_HOME/bin/java"
-CACHE="${VANILLITE_BUKKIT_CACHE:-$HOME/.cache/vanillite-bukkit}"
+CACHE="${SOULSHALE_BUKKIT_CACHE:-$HOME/.cache/soulshale-bukkit}"
 BUILD="$ROOT/build"
 
 # Downloads the libraries of bukkit/resources/libraries.txt into the cache (checked by SHA-1)

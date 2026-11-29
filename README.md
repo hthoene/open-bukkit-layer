@@ -1,10 +1,10 @@
-# vanillite-bukkit
+# soulshale-bukkit
 
-Optional support for Paper and Spigot plugins on [Vanillite](https://github.com/hthoene/vanillite).
+Optional support for Paper and Spigot plugins on [Soulshale](https://github.com/hthoene/soulshale).
 
-Vanillite itself contains no Java and no Bukkit code. This add-on is an ordinary native Vanillite
+Soulshale itself contains no Java and no Bukkit code. This add-on is an ordinary native Soulshale
 plugin: when it is installed, it starts a Java virtual machine inside the server process and
-runs Bukkit/Paper plugins on top of Vanillite's plugin API. Without it nothing of this exists
+runs Bukkit/Paper plugins on top of Soulshale's plugin API. Without it nothing of this exists
 in the server: no JVM, no memory, no work.
 
 **Status: stage 2 (in progress).** Plugins load from `plugins/*.jar` (`plugin.yml` or
@@ -27,7 +27,7 @@ world border and heights; plugin world generators (`ChunkGenerator`) generate wo
 `WorldCreator.generator(...)`; players have speeds, metadata, passengers and the main scoreboard's
 teams (by name). EssentialsX (with Chat and Spawn), LuckPerms and Vault run: homes, warps,
 spawn, `/tpa`, `/msg`, chat formats with LuckPerms prefixes.
-WorldEdit runs on a Vanillite adapter; FastAsyncWorldEdit runs on its own adapter
+WorldEdit runs on a Soulshale adapter; FastAsyncWorldEdit runs on its own adapter
 (`compat/fastasyncworldedit.jar`, loaded only with FAWE) that reads and writes whole chunk
 sections through the server's batch block functions from FAWE's threads, without Minecraft's
 internals (tested with FAWE 2.16.3).
@@ -37,17 +37,17 @@ Every other API method throws an `UnsupportedOperationException` that names it.
 
 | Path | What | Licence |
 |---|---|---|
-| `vanillite-jvm/` | The native plugin (Rust) that starts the JVM, and the Java side of the plugin ABI: `Boot`, `Native` and the bindings in `dev.vanillite.jvm.abi`, generated from `vanillite-abi`'s layout data by `vanillite-jvm-bindgen`. Knows nothing about Bukkit; usable for any Java plugin. | Apache-2.0 |
-| `bukkit/` | The Bukkit/Paper API implementation (`dev.vanillite.bukkit`), the library bootstrap and a self test. | GPL-3.0 |
+| `soulshale-jvm/` | The native plugin (Rust) that starts the JVM, and the Java side of the plugin ABI: `Boot`, `Native` and the bindings in `dev.soulshale.jvm.abi`, generated from `soulshale-abi`'s layout data by `soulshale-jvm-bindgen`. Knows nothing about Bukkit; usable for any Java plugin. | Apache-2.0 |
+| `bukkit/` | The Bukkit/Paper API implementation (`dev.soulshale.bukkit`), the library bootstrap and a self test. | GPL-3.0 |
 | `examples/` | `HelloBukkit` (a trivial plugin) and `VBench` (measures common API calls; the same jar runs on Paper). | GPL-3.0 |
-| `package/plugin.toml` | The Vanillite package description of the layer. | |
+| `package/plugin.toml` | The Soulshale package description of the layer. | |
 
 ## How it works
 
-- `libvanillite_jvm.so` (`.dylib` on macOS, `vanillite_jvm.dll` on Windows) is loaded by Vanillite like any native plugin (`threading = "serialized"`:
+- `libsoulshale_jvm.so` (`.dylib` on macOS, `soulshale_jvm.dll` on Windows) is loaded by Soulshale like any native plugin (`threading = "serialized"`:
   one call into the layer at a time, the stand-in for Bukkit's main thread). Netty handlers of
   plugins that tap the network (PacketEvents, GrimAC) run on the server's network threads
-  outside that lock, in parallel with the worlds, as on Paper (Vanillite 1.29 plugin API and
+  outside that lock, in parallel with the worlds, as on Paper (Soulshale 1.29 plugin API and
   newer). On `load` it opens
   `libjvm` of a Java 25 runtime (`jvm.java-home` in `plugins/bukkit/config.toml`, `JAVA_HOME`,
   or `java` on the `PATH`) and starts the JVM with `-Xrs` (signals stay with the server).
@@ -77,9 +77,9 @@ Every other API method throws an `UnsupportedOperationException` that names it.
 ## Install
 
 Nothing to do by hand: put the Paper/Spigot plugin jars into the server's `plugins/` and start
-Vanillite. It downloads the release of this layer made for its version into `plugins/bukkit/`
+Soulshale. It downloads the release of this layer made for its version into `plugins/bukkit/`
 and, without a Java 25 runtime, Eclipse Temurin into `plugins/bukkit/runtime/` (both checked by
-SHA-256), then loads the plugins (`plugins.bukkit.auto-setup`; see Vanillite's
+SHA-256), then loads the plugins (`plugins.bukkit.auto-setup`; see Soulshale's
 `docs/plugins.md`). The layer looks for Java in `jvm.java-home` of `plugins/bukkit/config.toml`,
 then `plugins/bukkit/runtime/`, `JAVA_HOME` and `java` on the `PATH`.
 
@@ -89,9 +89,9 @@ A tag `v<version>` (the version of `package/plugin.toml` and `Cargo.toml`) runs
 `.github/workflows/release.yml`: the library is built for each target on its own runner
 (`x86_64-` and `aarch64-unknown-linux-gnu` on Ubuntu 22.04 (glibc 2.35), `x86_64-pc-windows-msvc`
 with the C runtime linked in, `aarch64-` and `x86_64-apple-darwin`), the Java parts once, and
-`scripts/package.sh <target> <library>` packs `vanillite-bukkit-<version>-<target>.tar.gz` (the
-folder `bukkit/`) per target; the release gets the archives and `SHA256SUMS`. Vanillite pins a
-release by those lines in `crates/vanillite-server/bukkit-layer.txt`. A manual run of the workflow is a dry run.
+`scripts/package.sh <target> <library>` packs `soulshale-bukkit-<version>-<target>.tar.gz` (the
+folder `bukkit/`) per target; the release gets the archives and `SHA256SUMS`. Soulshale pins a
+release by those lines in `crates/soulshale-server/bukkit-layer.txt`. A manual run of the workflow is a dry run.
 
 ## Build from source
 

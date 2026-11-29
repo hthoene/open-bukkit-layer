@@ -1,0 +1,473 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package dev.soulshale.bukkit;
+
+import com.destroystokyo.paper.event.server.PaperServerListPingEvent;
+import com.destroystokyo.paper.network.StatusClient;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import dev.soulshale.jvm.Native;
+import dev.soulshale.jvm.abi.Abi;
+import dev.soulshale.jvm.abi.Host;
+import java.io.ByteArrayOutputStream;
+import java.lang.foreign.MemorySegment;
+import java.lang.invoke.MethodHandle;
+import java.net.InetSocketAddress;
+import java.net.SocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.serializer.gson.GsonComponentSerializer;
+import org.bukkit.Bukkit;
+import org.bukkit.entity.Player;
+import org.bukkit.event.player.PlayerCommandSendEvent;
+import org.bukkit.util.CachedServerIcon;
+
+import static java.lang.foreign.ValueLayout.ADDRESS;
+import static java.lang.foreign.ValueLayout.JAVA_BYTE;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static java.lang.foreign.ValueLayout.JAVA_LONG;
+
+/**
+ * Bukkit events that Paper fires from its network code, built here on the server's packet
+ * interface: {@link PlayerCommandSendEvent} from the command tree a player is sent, and the
+ * server list ping ({@link PaperServerListPingEvent}) from the status response. A packet
+ * listener is only installed when a plugin jar refers to one of these events.
+ */
+final class ServerPackets {
+    private ServerPackets() {}
+
+    /** Event classes (internal names) whose packets the layer listens to. */
+    static final Set<String> CLASSES = Set.of(
+            "org/bukkit/event/player/PlayerCommandSendEvent",
+            "org/bukkit/event/server/ServerListPingEvent",
+            "com/destroystokyo/paper/event/server/PaperServerListPingEvent");
+
+    private interface Handler {
+        /** A replacement body, {@link #CANCEL}, or null to leave the packet as it is. */
+        byte[] handle(long connection, UUID player, String address, byte[] body) throws Exception;
+    }
+
+    private static final byte[] CANCEL = new byte[0];
+    private static final List<Handler> HANDLERS = new ArrayList<>();
+    /** The linked {@code PacketOut.set} (also used by the tap on network threads). */
+    private record SetBody(long address, MethodHandle handle) {}
+
+    private static volatile SetBody setBody;
+
+    /** The handshake of a connection that asked for the status. */
+    private record Hello(int protocol, String host, int port, String address) {}
+
+    private static final Map<Long, Hello> HELLOS = new ConcurrentHashMap<>();
+    private static final int MAX_HELLOS = 4096;
+
+    /** Installs the packet listeners for the event classes the plugin jars refer to. */
+    static void install(Set<String> referred) {
+        if (referred.contains("org/bukkit/event/player/PlayerCommandSendEvent")) {
+            listen(Abi.packet_state.PLAY, Abi.packet_direction.CLIENTBOUND, "minecraft:commands", ServerPackets::commands);
+        }
+        if (referred.contains("org/bukkit/event/server/ServerListPingEvent")
+                || referred.contains("com/destroystokyo/paper/event/server/PaperServerListPingEvent")) {
+            listen(Abi.packet_state.HANDSHAKE, Abi.packet_direction.SERVERBOUND, "minecraft:intention", ServerPackets::hello);
+            listen(Abi.packet_state.STATUS, Abi.packet_direction.CLIENTBOUND, "minecraft:status_response", ServerPackets::status);
+        }
+    }
+
+    private static void listen(int state, int direction, String name, Handler handler) {
+        var s = Native.scratch();
+        MemorySegment idOut = s.alloc(4);
+        if (Host.packet_id(Native.plugin, state, direction, s.str(name), idOut) != Abi.status.OK) {
+            Native.log(Abi.log_level.WARN, "The server has no packet " + name + "; its Bukkit event is not delivered");
+            return;
+        }
+        int id = idOut.get(JAVA_INT, 0);
+        HANDLERS.add(handler);
+        MemorySegment spec = s.alloc(Abi.PacketSpec.SIZE);
+        spec.fill((byte) 0);
+        spec.set(JAVA_INT, Abi.PacketSpec.size, (int) Abi.PacketSpec.SIZE);
+        spec.set(JAVA_INT, Abi.PacketSpec.direction, direction);
+        spec.set(JAVA_INT, Abi.PacketSpec.state, state);
+        spec.set(JAVA_INT, Abi.PacketSpec.id, id);
+        spec.set(JAVA_INT, Abi.PacketSpec.priority, Abi.priority.NORMAL);
+        spec.set(JAVA_INT, Abi.PacketSpec.flags, 0);
+        spec.set(ADDRESS, Abi.PacketSpec.run, Native.upcall(ServerPackets.class, "run", Abi.Fn.PacketFn));
+        spec.set(ADDRESS, Abi.PacketSpec.drop, MemorySegment.NULL);
+        spec.set(ADDRESS, Abi.PacketSpec.user, MemorySegment.ofAddress(HANDLERS.size()));
+        int status = Host.packet_subscribe(Native.plugin, spec, s.alloc(8));
+        if (status != Abi.status.OK) {
+            Native.log(Abi.log_level.ERROR, "Could not listen to " + name + " (status " + status + ")");
+        }
+    }
+
+    @SuppressWarnings("unused")
+    private static int run(MemorySegment user, MemorySegment ctx, MemorySegment event) {
+        MemorySegment previous = Ctx.current();
+        Ctx.set(ctx);
+        Native.epoch++;
+        try {
+            int index = (int) user.address() - 1;
+            if (index < 0 || index >= HANDLERS.size()) {
+                return Abi.status.OK;
+            }
+            MemorySegment ev = event.reinterpret(Abi.PacketEvent.SIZE);
+            if (ev.get(JAVA_INT, Abi.PacketEvent.cancelled) != 0) {
+                return Abi.status.OK;
+            }
+            long len = ev.get(JAVA_LONG, Abi.PacketEvent.body + Abi.Bytes.len);
+            byte[] body = ev.get(ADDRESS, Abi.PacketEvent.body + Abi.Bytes.ptr).reinterpret(len).toArray(JAVA_BYTE);
+            UUID player = Native.uuid(ev.asSlice(Abi.PacketEvent.player, Abi.Uuid.SIZE));
+            long connection = ev.get(JAVA_LONG, Abi.PacketEvent.connection);
+            // The address is there since ABI 1.15.
+            String address = ev.get(JAVA_INT, Abi.PacketEvent.size) >= Abi.PacketEvent.SIZE
+                    ? Native.string(ev.asSlice(Abi.PacketEvent.address, Abi.Str.SIZE))
+                    : "";
+            byte[] out = HANDLERS.get(index).handle(connection, player, address, body);
+            if (out == CANCEL) {
+                ev.set(JAVA_INT, Abi.PacketEvent.cancelled, 1);
+            } else if (out != null) {
+                replace(ev, out);
+            }
+        } catch (Throwable t) {
+            Native.log(Abi.log_level.ERROR, "A Bukkit network event failed: " + Native.trace(t));
+        } finally {
+            Ctx.set(previous);
+            Native.epoch++;
+        }
+        return Abi.status.OK;
+    }
+
+    static void replace(MemorySegment ev, byte[] body) throws Throwable {
+        MemorySegment out = ev.get(ADDRESS, Abi.PacketEvent.out).reinterpret(Abi.PacketOut.SIZE);
+        long fn = out.get(ADDRESS, Abi.PacketOut.set).address();
+        SetBody cached = setBody;
+        if (cached == null || cached.address != fn) {
+            cached = new SetBody(fn, Native.LINKER.downcallHandle(MemorySegment.ofAddress(fn), Abi.Fn.PacketSetFn));
+            setBody = cached;
+        }
+        MethodHandle set = cached.handle;
+        var s = Native.scratch();
+        MemorySegment data = s.alloc(Math.max(body.length, 1));
+        MemorySegment.copy(body, 0, data, JAVA_BYTE, 0, body.length);
+        MemorySegment bytes = s.alloc(Abi.Bytes.SIZE);
+        bytes.set(ADDRESS, Abi.Bytes.ptr, data);
+        bytes.set(JAVA_LONG, Abi.Bytes.len, body.length);
+        int status = (int) set.invokeExact(out.get(ADDRESS, Abi.PacketOut.state), bytes);
+        if (status != Abi.status.OK) {
+            Native.log(Abi.log_level.WARN, "The server refused a changed packet (status " + status + ")");
+        }
+    }
+
+    private static volatile SetBody insertBody;
+
+    /**
+     * Sends {@code body} right before or after the packet of {@code ev} ({@code PacketOut.insert},
+     * ABI 1.28); false where the server cannot (older server, not a clientbound play packet).
+     */
+    static boolean insert(MemorySegment ev, boolean after, byte[] body) {
+        MemorySegment out = ev.get(ADDRESS, Abi.PacketEvent.out).reinterpret(Abi.PacketOut.SIZE);
+        if (out.get(JAVA_INT, Abi.PacketOut.size) < Abi.PacketOut.SIZE) {
+            return false;
+        }
+        long fn = out.get(ADDRESS, Abi.PacketOut.insert).address();
+        SetBody cached = insertBody;
+        if (cached == null || cached.address != fn) {
+            cached = new SetBody(fn, Native.LINKER.downcallHandle(MemorySegment.ofAddress(fn), Abi.Fn.PacketInsertFn));
+            insertBody = cached;
+        }
+        var s = Native.scratch();
+        MemorySegment data = s.alloc(Math.max(body.length, 1));
+        MemorySegment.copy(body, 0, data, JAVA_BYTE, 0, body.length);
+        MemorySegment bytes = s.alloc(Abi.Bytes.SIZE);
+        bytes.set(ADDRESS, Abi.Bytes.ptr, data);
+        bytes.set(JAVA_LONG, Abi.Bytes.len, body.length);
+        try {
+            return (int) cached.handle.invokeExact(out.get(ADDRESS, Abi.PacketOut.state),
+                    after ? Abi.packet_place.AFTER : Abi.packet_place.BEFORE, bytes) == Abi.status.OK;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    // ----- PlayerCommandSendEvent
+
+    /**
+     * The command tree: the root's children are the commands. Soulshale numbers the nodes
+     * breadth-first from the root, so the root is node 0 and its children (literals) follow it;
+     * removing a command removes it from the root's children (the client ignores nodes it cannot
+     * reach). A tree of another shape is left as it is.
+     */
+    private static byte[] commands(long connection, UUID uuid, String address, byte[] body) {
+        Player player = Bukkit.getPlayer(uuid);
+        if (player == null) {
+            return null;
+        }
+        Reader r = new Reader(body);
+        r.varInt();
+        int count = r.varInt();
+        int rootStart = r.at;
+        int rootFlags = r.u8();
+        if (count < 1 || (rootFlags & 0x03) != 0) {
+            return null;
+        }
+        int children = r.varInt();
+        if (children < 0 || children >= count) {
+            return null;
+        }
+        int[] childIds = new int[children];
+        for (int i = 0; i < children; i++) {
+            childIds[i] = r.varInt();
+        }
+        if ((rootFlags & 0x08) != 0) {
+            return null;
+        }
+        int rootEnd = r.at;
+        // The literals 1..children, in order.
+        String[] names = new String[children + 1];
+        for (int node = 1; node <= children; node++) {
+            int flags = r.u8();
+            if ((flags & 0x03) != 1) {
+                return null;
+            }
+            int n = r.varInt();
+            if (n < 0 || n > count) {
+                return null;
+            }
+            for (int i = 0; i < n; i++) {
+                r.varInt();
+            }
+            if ((flags & 0x08) != 0) {
+                r.varInt();
+            }
+            names[node] = r.string(32767);
+        }
+        Set<String> commands = new LinkedHashSet<>();
+        for (int id : childIds) {
+            if (id < 1 || id > children) {
+                return null;
+            }
+            commands.add(names[id]);
+        }
+        Set<String> before = Set.copyOf(commands);
+        Bukkit.getPluginManager().callEvent(new PlayerCommandSendEvent(player, commands));
+        if (commands.containsAll(before)) {
+            return null;
+        }
+        ByteArrayOutputStream out = new ByteArrayOutputStream(body.length);
+        out.write(body, 0, rootStart);
+        out.write(rootFlags);
+        List<Integer> kept = new ArrayList<>();
+        for (int id : childIds) {
+            if (commands.contains(names[id])) {
+                kept.add(id);
+            }
+        }
+        writeVarInt(out, kept.size());
+        for (int id : kept) {
+            writeVarInt(out, id);
+        }
+        out.write(body, rootEnd, body.length - rootEnd);
+        return out.toByteArray();
+    }
+
+    // ----- Server list ping
+
+    private static byte[] hello(long connection, UUID player, String address, byte[] body) {
+        Reader r = new Reader(body);
+        r.varInt();
+        int protocol = r.varInt();
+        String host = r.string(255);
+        int port = r.u16();
+        int intent = r.varInt();
+        if (intent == 1) {
+            if (HELLOS.size() >= MAX_HELLOS) {
+                HELLOS.clear();
+            }
+            HELLOS.put(connection, new Hello(protocol, host, port, address));
+        }
+        return null;
+    }
+
+    private static byte[] status(long connection, UUID player, String address, byte[] body) {
+        Hello hello = HELLOS.remove(connection);
+        Reader r = new Reader(body);
+        int id = r.varInt();
+        JsonObject json = JsonParser.parseString(r.string(32767)).getAsJsonObject();
+        JsonObject version = json.has("version") ? json.getAsJsonObject("version") : new JsonObject();
+        JsonObject players = json.has("players") ? json.getAsJsonObject("players") : null;
+        Component motd = json.has("description")
+                ? GsonComponentSerializer.gson().deserializeFromTree(json.get("description"))
+                : Component.empty();
+        int online = players != null && players.has("online") ? players.get("online").getAsInt() : 0;
+        int max = players != null && players.has("max") ? players.get("max").getAsInt() : Bukkit.getMaxPlayers();
+        String versionName = version.has("name") ? version.get("name").getAsString() : Bukkit.getMinecraftVersion();
+        int protocol = version.has("protocol") ? version.get("protocol").getAsInt() : 0;
+        VServerIcon icon = json.has("favicon") ? new VServerIcon(json.get("favicon").getAsString()) : null;
+        Client client = new Client(address(address.isEmpty() && hello != null ? hello.address() : address),
+                hello == null ? protocol : hello.protocol(),
+                hello == null ? null : InetSocketAddress.createUnresolved(hello.host(), hello.port()));
+        Ping ping = new Ping(client, motd, online, max, versionName, protocol, icon);
+        if (players != null && players.has("sample")) {
+            for (JsonElement e : players.getAsJsonArray("sample")) {
+                JsonObject p = e.getAsJsonObject();
+                ping.getListedPlayers().add(new PaperServerListPingEvent.ListedPlayerInfo(
+                        p.get("name").getAsString(), UUID.fromString(p.get("id").getAsString())));
+            }
+        }
+        Bukkit.getPluginManager().callEvent(ping);
+        if (ping.isCancelled()) {
+            return CANCEL;
+        }
+        JsonObject out = new JsonObject();
+        JsonObject v = new JsonObject();
+        v.addProperty("name", ping.getVersion());
+        v.addProperty("protocol", ping.getProtocolVersion());
+        out.add("version", v);
+        if (!ping.shouldHidePlayers()) {
+            JsonObject p = new JsonObject();
+            p.addProperty("max", ping.getMaxPlayers());
+            p.addProperty("online", ping.getNumPlayers());
+            if (!ping.getListedPlayers().isEmpty()) {
+                JsonArray sample = new JsonArray();
+                for (PaperServerListPingEvent.ListedPlayerInfo info : ping.getListedPlayers()) {
+                    JsonObject entry = new JsonObject();
+                    entry.addProperty("name", info.name());
+                    entry.addProperty("id", info.id().toString());
+                    sample.add(entry);
+                }
+                p.add("sample", sample);
+            }
+            out.add("players", p);
+        }
+        out.add("description", GsonComponentSerializer.gson().serializeToTree(ping.motd()));
+        if (ping.getServerIcon() instanceof VServerIcon i && i.getData() != null) {
+            out.addProperty("favicon", i.getData());
+        }
+        for (Map.Entry<String, JsonElement> e : json.entrySet()) {
+            if (!out.has(e.getKey()) && !e.getKey().equals("players") && !e.getKey().equals("favicon")) {
+                out.add(e.getKey(), e.getValue());
+            }
+        }
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream(body.length + 64);
+        writeVarInt(bytes, id);
+        byte[] text = out.toString().getBytes(StandardCharsets.UTF_8);
+        writeVarInt(bytes, text.length);
+        bytes.write(text, 0, text.length);
+        return bytes.toByteArray();
+    }
+
+    /** An address as the server writes it ({@code ip:port}, IPv6 in brackets); 0.0.0.0 without one. */
+    private static InetSocketAddress address(String text) {
+        int colon = text.lastIndexOf(':');
+        if (colon > 0) {
+            String host = text.substring(0, colon);
+            if (host.startsWith("[") && host.endsWith("]")) {
+                host = host.substring(1, host.length() - 1);
+            }
+            try {
+                return new InetSocketAddress(java.net.InetAddress.ofLiteral(host), Integer.parseInt(text.substring(colon + 1)));
+            } catch (IllegalArgumentException e) {
+                // fall through
+            }
+        }
+        return new InetSocketAddress(java.net.InetAddress.ofLiteral("0.0.0.0"), 0);
+    }
+
+    private record Client(InetSocketAddress address, int protocol, InetSocketAddress virtualHost)
+            implements StatusClient {
+        @Override
+        public SocketAddress getSocketAddress() {
+            return address;
+        }
+
+        @Override
+        public InetSocketAddress getAddress() {
+            return address;
+        }
+
+        @Override
+        public int getProtocolVersion() {
+            return protocol;
+        }
+
+        @Override
+        public InetSocketAddress getVirtualHost() {
+            return virtualHost;
+        }
+    }
+
+    /** Paper's ping event with the server's online players. */
+    private static final class Ping extends PaperServerListPingEvent {
+        Ping(StatusClient client, Component motd, int online, int max, String version, int protocol, CachedServerIcon icon) {
+            super(client, motd, online, max, version, protocol, icon);
+        }
+
+        @Override
+        protected Object[] getOnlinePlayers() {
+            return Bukkit.getOnlinePlayers().toArray();
+        }
+
+        @Override
+        protected Player getBukkitPlayer(Object player) {
+            return (Player) player;
+        }
+    }
+
+    // ----- Wire format
+
+    private static final class Reader {
+        final byte[] b;
+        int at;
+
+        Reader(byte[] b) {
+            this.b = b;
+        }
+
+        int u8() {
+            if (at >= b.length) {
+                throw new IllegalArgumentException("packet too short");
+            }
+            return b[at++] & 0xff;
+        }
+
+        int u16() {
+            return (u8() << 8) | u8();
+        }
+
+        int varInt() {
+            int value = 0;
+            for (int shift = 0; shift < 35; shift += 7) {
+                int x = u8();
+                value |= (x & 0x7f) << shift;
+                if ((x & 0x80) == 0) {
+                    return value;
+                }
+            }
+            throw new IllegalArgumentException("VarInt too long");
+        }
+
+        String string(int maxChars) {
+            int len = varInt();
+            if (len < 0 || len > maxChars * 3 || at + len > b.length) {
+                throw new IllegalArgumentException("bad string length " + len);
+            }
+            String s = new String(b, at, len, StandardCharsets.UTF_8);
+            at += len;
+            return s;
+        }
+    }
+
+    private static void writeVarInt(ByteArrayOutputStream out, int value) {
+        while ((value & ~0x7f) != 0) {
+            out.write((value & 0x7f) | 0x80);
+            value >>>= 7;
+        }
+        out.write(value);
+    }
+}

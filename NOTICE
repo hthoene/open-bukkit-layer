@@ -1,12 +1,12 @@
-vanillite-bukkit
-Copyright 2026 Hannes Thöne and the Vanillite contributors
+soulshale-bukkit
+Copyright 2026 Hannes Thöne and the Soulshale contributors
 
 This repository contains two parts under different licences:
 
-- vanillite-jvm/ (the native JVM host plugin, the Java bindings of Vanillite's plugin ABI and
-  their generator, and scripts/): Apache License 2.0, see vanillite-jvm/LICENSE.
+- soulshale-jvm/ (the native JVM host plugin, the Java bindings of Soulshale's plugin ABI and
+  their generator, and scripts/): Apache License 2.0, see soulshale-jvm/LICENSE.
 - Everything else, in particular bukkit/ (the implementation of the Bukkit/Paper API on
-  Vanillite) and examples/: GNU General Public License version 3, see LICENSE.
+  Soulshale) and examples/: GNU General Public License version 3, see LICENSE.
 
 The implementation is written from the public API (signatures and documentation) and from
 Vanilla's observable behaviour. It contains no code of CraftBukkit, Spigot, Paper or Folia.
@@ -20,11 +20,11 @@ Among those libraries are the ones Paper also puts on the class path of plugins:
 with the Universal FOSS Exception) with Protocol Buffers (com.google.protobuf:protobuf-java,
 BSD-3-Clause), and Apache Commons Lang 2 (commons-lang:commons-lang, Apache-2.0).
 
-Uses at build or run time: vanillite-abi (Apache-2.0), libloading (ISC), jni-sys (MIT or
+Uses at build or run time: soulshale-abi (Apache-2.0), libloading (ISC), jni-sys (MIT or
 Apache-2.0).
 
 Distributed with the layer: GeyserMC's Cumulus 1.1.2 (org.geysermc.cumulus:cumulus, MIT,
 Copyright (c) 2020-2023 GeyserMC), unmodified, inside compat/floodgate.jar with its licence in
 META-INF/LICENSE-cumulus.txt. The Floodgate API classes of compat/floodgate
-(org.geysermc.floodgate.*) are Vanillite's own implementation, written from Floodgate's public
+(org.geysermc.floodgate.*) are Soulshale's own implementation, written from Floodgate's public
 API (MIT); they contain no Floodgate code.

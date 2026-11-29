@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.comphenix.protocol.wrappers;
 
-/** A wrapper of a value; on Vanillite the handle is the wrapper's own value object. */
+/** A wrapper of a value; on Soulshale the handle is the wrapper's own value object. */
 public abstract class AbstractWrapper {
     protected Object handle;
     protected final Class<?> handleType;

@@ -3,7 +3,7 @@ package com.comphenix.protocol;
 
 import com.comphenix.protocol.events.ConnectionSide;
 import com.comphenix.protocol.utility.MinecraftVersion;
-import dev.vanillite.bukkit.compat.protocollib.Packets;
+import dev.soulshale.bukkit.compat.protocollib.Packets;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -14,7 +14,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
- * A packet type: protocol state, sender and, on Vanillite, the packet's Vanilla name (e.g.
+ * A packet type: protocol state, sender and, on Soulshale, the packet's Vanilla name (e.g.
  * {@code set_entity_data}). Ids are looked up from the server; types the server does not have
  * (older Minecraft versions) are not supported ({@link #isSupported()} is false).
  */
@@ -155,7 +155,7 @@ public class PacketType implements Serializable, Cloneable, Comparable<PacketTyp
     }
 
     public static PacketType findLegacy(int packetId) {
-        throw new IllegalArgumentException("Vanillite: legacy packet ids are not supported");
+        throw new IllegalArgumentException("Soulshale: legacy packet ids are not supported");
     }
 
     public static PacketType findLegacy(int packetId, Sender preference) {
@@ -209,7 +209,7 @@ public class PacketType implements Serializable, Cloneable, Comparable<PacketTyp
     }
 
     public static PacketType fromClass(Class<?> packetClass) {
-        throw new IllegalArgumentException("Vanillite: packets have no Minecraft classes (" + packetClass + ")");
+        throw new IllegalArgumentException("Soulshale: packets have no Minecraft classes (" + packetClass + ")");
     }
 
     public static Collection<PacketType> fromName(String name) {

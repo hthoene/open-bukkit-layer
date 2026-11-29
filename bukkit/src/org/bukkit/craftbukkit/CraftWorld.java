@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.bukkit.craftbukkit;
 
-import dev.vanillite.bukkit.NmsMode;
+import dev.soulshale.bukkit.NmsMode;
 import org.bukkit.World;
 
 /** Compatibility name of worlds: {@link #getHandle()} is the world's shadow {@code ServerLevel} (NMS mode). */

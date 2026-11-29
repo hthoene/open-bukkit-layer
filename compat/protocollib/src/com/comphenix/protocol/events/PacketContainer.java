@@ -4,9 +4,9 @@ package com.comphenix.protocol.events;
 import com.comphenix.protocol.PacketType;
 import com.comphenix.protocol.reflect.FieldAccessException;
 import com.comphenix.protocol.reflect.StructureModifier;
-import dev.vanillite.bukkit.compat.protocollib.Codecs;
-import dev.vanillite.bukkit.compat.protocollib.Kind;
-import dev.vanillite.bukkit.compat.protocollib.Wire;
+import dev.soulshale.bukkit.compat.protocollib.Codecs;
+import dev.soulshale.bukkit.compat.protocollib.Kind;
+import dev.soulshale.bukkit.compat.protocollib.Wire;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -18,8 +18,8 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * A packet: its type and fields. On Vanillite a packet is its wire body (the server's protocol),
- * decoded on the first field access into the fields Vanillite maps for its type and encoded again
+ * A packet: its type and fields. On Soulshale a packet is its wire body (the server's protocol),
+ * decoded on the first field access into the fields Soulshale maps for its type and encoded again
  * when a field changed. Bytes after the mapped fields are kept as they are.
  */
 public class PacketContainer extends AbstractStructure implements Serializable {
@@ -50,7 +50,7 @@ public class PacketContainer extends AbstractStructure implements Serializable {
         public void set(int slot, Object value) {
             decode();
             if (value == null) {
-                throw new FieldAccessException("Vanillite: field " + slot + " of " + type.name() + " cannot be null");
+                throw new FieldAccessException("Soulshale: field " + slot + " of " + type.name() + " cannot be null");
             }
             values[slot] = value;
             dirty = true;
@@ -111,7 +111,7 @@ public class PacketContainer extends AbstractStructure implements Serializable {
         } else if (handle instanceof byte[] b) {
             this.body = b;
         } else {
-            throw new IllegalArgumentException("Vanillite: packets have no Minecraft handle objects");
+            throw new IllegalArgumentException("Soulshale: packets have no Minecraft handle objects");
         }
     }
 
@@ -135,7 +135,7 @@ public class PacketContainer extends AbstractStructure implements Serializable {
         if (packet instanceof PacketContainer p) {
             return p;
         }
-        throw new IllegalArgumentException("Vanillite: packets have no Minecraft handle objects");
+        throw new IllegalArgumentException("Soulshale: packets have no Minecraft handle objects");
     }
 
     private void decode() {
@@ -157,7 +157,7 @@ public class PacketContainer extends AbstractStructure implements Serializable {
         } catch (RuntimeException e) {
             kinds = new Kind[0];
             values = new Object[0];
-            throw new FieldAccessException("Vanillite could not decode " + type + ": " + e.getMessage(), e);
+            throw new FieldAccessException("Soulshale could not decode " + type + ": " + e.getMessage(), e);
         }
     }
 
@@ -176,7 +176,7 @@ public class PacketContainer extends AbstractStructure implements Serializable {
             if (body != null) {
                 return body;
             }
-            throw new UnsupportedOperationException("Vanillite cannot build packets of type " + type
+            throw new UnsupportedOperationException("Soulshale cannot build packets of type " + type
                     + ": ProtocolLib's fields of this packet are not mapped");
         }
         int id = type.getCurrentId();

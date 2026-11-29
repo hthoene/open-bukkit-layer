@@ -1,0 +1,625 @@
+// SPDX-License-Identifier: Apache-2.0
+package dev.soulshale.nms.boot;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.lang.classfile.CodeBuilder;
+import java.lang.classfile.ClassElement;
+import java.lang.classfile.ClassFile;
+import java.lang.classfile.ClassModel;
+import java.lang.classfile.FieldModel;
+import java.lang.constant.ClassDesc;
+import java.lang.constant.ConstantDescs;
+import java.lang.constant.MethodTypeDesc;
+import java.net.URL;
+import java.net.URLClassLoader;
+import java.security.CodeSource;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Consumer;
+
+/**
+ * The class loader of NMS mode: Mojang's server classes and the libraries they need, read from
+ * the server jar on the user's machine, plus this module's shadow server. It defines the
+ * packages Mojang owns ({@link #OWN}) itself; everything else (Guava, Gson, fastutil, Brigadier,
+ * the Bukkit API) comes from {@code shared}, the loader of the API layer, so plugins and
+ * Mojang's code see the same classes, as on Paper.
+ *
+ * <p>When a class is defined, members that Paper adds to Mojang's classes and that plugins call
+ * ({@code Entity.getBukkitEntity()}, {@code ServerLevel.getWorld()}, ...) are added in memory
+ * ({@link #ADDITIONS}): new members whose bodies call {@code dev.soulshale.nms.PaperBridge}, and
+ * the access of a few fields Paper makes public. Every class and field of {@code net.minecraft} is
+ * public ({@link Opened}): Spigot and Paper open many of them, and plugins compiled against those
+ * servers read them directly. Mojang's existing code is never changed (except
+ * that {@code DataFixers} builds its fixer on demand, {@link #dataFixers}) and
+ * nothing is written to disk.
+ */
+public final class MojangLoader extends URLClassLoader {
+    static {
+        ClassLoader.registerAsParallelCapable();
+    }
+
+    /** Packages this loader defines (child first); the layer loader delegates them here. */
+    public static final List<String> OWN = List.of(
+            "net.minecraft.", "com.mojang.authlib.", "com.mojang.datafixers.", "com.mojang.serialization.",
+            "com.mojang.logging.", "com.mojang.jtracy.", "com.mojang.math.", "com.mojang.blaze3d.", "io.netty.",
+            "dev.soulshale.nms.");
+
+    private static final String BRIDGE = "dev/soulshale/nms/PaperBridge";
+    private static final ClassDesc OBJECT = ClassDesc.of("java.lang.Object");
+
+    /** A member Paper adds: its name, descriptor, access flags and code. */
+    private record Member(String name, String descriptor, int flags, Consumer<CodeBuilder> code) {}
+
+    /** A field Paper adds or makes public and non-final ({@code descriptor} null: an existing field). */
+    private record Field(String name, String descriptor, int flags) {
+        Field(String name, String descriptor) {
+            this(name, descriptor, 0);
+        }
+    }
+
+    /**
+     * Paper's additions to one class; {@code opened}: existing methods Paper makes public;
+     * {@code renamed}: existing methods (or the static initializer) that become public under
+     * {@link #renamed(String)}, for a new member of the old name that wraps them.
+     */
+    private record Addition(List<Member> members, List<Field> fields, List<String> opened, List<String> renamed) {}
+
+    /** The new name of a {@code renamed} method: {@code soulshale$<name>}, {@code soulshale$clinit}. */
+    private static String renamed(String name) {
+        return "soulshale$" + (name.equals("<clinit>") ? "clinit" : name);
+    }
+
+    private static ClassDesc type(String internal) {
+        return ClassDesc.ofDescriptor(internal.length() == 1 || internal.startsWith("[") || internal.startsWith("L")
+                ? internal : "L" + internal + ";");
+    }
+
+    /** {@code name()ret} returning {@code (ret) PaperBridge.bridge(this)} (static: {@code bridge()}). */
+    private static Member bridge(String name, String ret, String bridge, boolean isStatic) {
+        ClassDesc r = type(ret);
+        if (isStatic) {
+            return new Member(name, "()" + r.descriptorString(), ClassFile.ACC_PUBLIC | ClassFile.ACC_STATIC, code -> code
+                    .invokestatic(ClassDesc.ofInternalName(BRIDGE), bridge, MethodTypeDesc.of(OBJECT))
+                    .checkcast(r)
+                    .areturn());
+        }
+        return new Member(name, "()" + r.descriptorString(), ClassFile.ACC_PUBLIC, code -> code
+                .aload(0)
+                .invokestatic(ClassDesc.ofInternalName(BRIDGE), bridge, MethodTypeDesc.of(OBJECT, OBJECT))
+                .checkcast(r)
+                .areturn());
+    }
+
+    /**
+     * An overload or constructor {@code name descriptor} that calls the existing {@code name target}
+     * on {@code owner} with its leading parameters (Paper's extra trailing parameters are ignored).
+     */
+    private static Member delegate(String owner, String name, String descriptor, String target) {
+        MethodTypeDesc own = MethodTypeDesc.ofDescriptor(descriptor);
+        MethodTypeDesc to = MethodTypeDesc.ofDescriptor(target);
+        ClassDesc self = ClassDesc.ofInternalName(owner);
+        return new Member(name, descriptor, ClassFile.ACC_PUBLIC, code -> {
+            code.aload(0);
+            int slot = 1;
+            for (int i = 0; i < to.parameterCount(); i++) {
+                ClassDesc p = to.parameterType(i);
+                code.loadLocal(java.lang.classfile.TypeKind.from(p), slot);
+                slot += java.lang.classfile.TypeKind.from(p).slotSize();
+            }
+            if (name.equals("<init>")) {
+                code.invokespecial(self, name, to).return_();
+            } else {
+                code.invokevirtual(self, name, to).return_(java.lang.classfile.TypeKind.from(own.returnType()));
+            }
+        });
+    }
+
+    private static final String PLAYER_INFO = "net/minecraft/network/protocol/game/ClientboundPlayerInfoUpdatePacket";
+    private static final String TEAM_PACKET = "net/minecraft/network/protocol/game/ClientboundSetPlayerTeamPacket";
+    /** Paper makes this nested class public (plugins call {@code updatePlayer}/{@code removePlayer} directly). */
+    private static final String TRACKED_ENTITY = "net/minecraft/server/level/ChunkMap$TrackedEntity";
+
+    /** {@code ClientboundPlayerInfoUpdatePacket(EnumSet actions, List|Entry entries)}: Paper's direct constructors. */
+    private static Member playerInfo(boolean single) {
+        ClassDesc self = ClassDesc.ofInternalName(PLAYER_INFO);
+        ClassDesc list = ClassDesc.of("java.util.List");
+        String second = single ? "L" + PLAYER_INFO + "$Entry;" : "Ljava/util/List;";
+        return new Member("<init>", "(Ljava/util/EnumSet;" + second + ")V", ClassFile.ACC_PUBLIC, code -> {
+            code.aload(0).invokespecial(OBJECT, "<init>", MethodTypeDesc.ofDescriptor("()V"));
+            code.aload(0).aload(1).putfield(self, "actions", ClassDesc.of("java.util.EnumSet"));
+            code.aload(0).aload(2);
+            if (single) {
+                code.invokestatic(list, "of", MethodTypeDesc.of(list, OBJECT), true);
+            } else {
+                code.invokestatic(list, "copyOf", MethodTypeDesc.of(list, ClassDesc.of("java.util.Collection")), true);
+            }
+            code.putfield(self, "entries", list).return_();
+        });
+    }
+
+    /** {@code ClientboundSetPlayerTeamPacket.createMultiplePlayerPacket(team, names, action)} (Paper). */
+    private static Member teamPlayers() {
+        ClassDesc self = ClassDesc.ofInternalName(TEAM_PACKET);
+        ClassDesc action = ClassDesc.ofInternalName(TEAM_PACKET + "$Action");
+        ClassDesc optional = ClassDesc.of("java.util.Optional");
+        ClassDesc string = ClassDesc.of("java.lang.String");
+        return new Member("createMultiplePlayerPacket",
+                "(Lnet/minecraft/world/scores/PlayerTeam;Ljava/util/Collection;L" + TEAM_PACKET + "$Action;)L" + TEAM_PACKET + ";",
+                ClassFile.ACC_PUBLIC | ClassFile.ACC_STATIC, code -> code
+                        .new_(self).dup()
+                        .aload(0).invokevirtual(ClassDesc.of("net.minecraft.world.scores.PlayerTeam"), "getName", MethodTypeDesc.of(string))
+                        .aload(2).getstatic(action, "ADD", action)
+                        .ifThenElse(java.lang.classfile.Opcode.IF_ACMPEQ, t -> t.iconst_3(), e -> e.iconst_4())
+                        .invokestatic(optional, "empty", MethodTypeDesc.of(optional))
+                        .aload(1)
+                        .invokespecial(self, "<init>", MethodTypeDesc.ofDescriptor(
+                                "(Ljava/lang/String;ILjava/util/Optional;Ljava/util/Collection;)V"))
+                        .areturn());
+    }
+
+    private static Field open(String name) {
+        return new Field(name, null);
+    }
+
+    private static Map.Entry<String, Addition> add(String owner, List<Member> members, List<Field> fields) {
+        return add(owner, members, fields, List.of());
+    }
+
+    private static Map.Entry<String, Addition> add(String owner, List<Member> members, List<Field> fields,
+            List<String> opened) {
+        return Map.entry(owner, new Addition(members, fields, opened, List.of()));
+    }
+
+    private static final String DATA_FIXERS = "net/minecraft/util/datafix/DataFixers";
+
+    /**
+     * Mojang's data fixer only while plugins use it (#359): it is a few hundred MiB of heap that
+     * {@code DataFixers}' static initializer builds for good, but plugins need it only to upgrade
+     * old data (NBT-API's self-test at start). The initializer becomes {@code soulshale$clinit},
+     * its fields non-final, and {@code getDataFixer}, {@code getFileFixer} and {@code optimize}
+     * first have {@code dev.soulshale.nms.DataFixerLease} build it (holding the class's lock,
+     * which also guards its release).
+     */
+    private static Map.Entry<String, Addition> dataFixers() {
+        String fileFixer = "()Lnet/minecraft/util/filefix/FileFixerUpper;";
+        return Map.entry(DATA_FIXERS, new Addition(List.of(
+                leased(DATA_FIXERS, "getDataFixer", "()Lcom/mojang/datafixers/DataFixer;"),
+                leased(DATA_FIXERS, "getFileFixer", fileFixer),
+                leased(DATA_FIXERS, "optimize", "(Ljava/util/Set;)Ljava/util/concurrent/CompletableFuture;")),
+                List.of(open("SAME"), open("SAME_NAMESPACED"), open("DATA_FIXER"), open("FILE_FIXER")), List.of(),
+                List.of("<clinit>", "getDataFixer", "getFileFixer", "optimize")));
+    }
+
+    /**
+     * The static synchronized {@code name descriptor} of {@code owner}: calls {@code
+     * DataFixerLease.acquire()}, then the renamed original with the same arguments.
+     */
+    private static Member leased(String owner, String name, String descriptor) {
+        MethodTypeDesc type = MethodTypeDesc.ofDescriptor(descriptor);
+        return new Member(name, descriptor, ClassFile.ACC_PUBLIC | ClassFile.ACC_STATIC | ClassFile.ACC_SYNCHRONIZED,
+                code -> {
+                    code.invokestatic(ClassDesc.of("dev.soulshale.nms.DataFixerLease"), "acquire",
+                            MethodTypeDesc.of(ConstantDescs.CD_void));
+                    int slot = 0;
+                    for (int i = 0; i < type.parameterCount(); i++) {
+                        java.lang.classfile.TypeKind kind = java.lang.classfile.TypeKind.from(type.parameterType(i));
+                        code.loadLocal(kind, slot);
+                        slot += kind.slotSize();
+                    }
+                    code.invokestatic(ClassDesc.ofInternalName(owner), renamed(name), type)
+                            .return_(java.lang.classfile.TypeKind.from(type.returnType()));
+                });
+    }
+
+    /** {@code SynchedEntityData.markDirty(accessor)} (Paper): calls {@code PaperBridge.markDirty(this, accessor)}. */
+    private static Member markDirty() {
+        return new Member("markDirty", "(Lnet/minecraft/network/syncher/EntityDataAccessor;)V", ClassFile.ACC_PUBLIC,
+                code -> code.aload(0)
+                        .aload(1)
+                        .invokestatic(ClassDesc.ofInternalName(BRIDGE), "markDirty",
+                                MethodTypeDesc.of(ConstantDescs.CD_void, OBJECT, OBJECT))
+                        .return_());
+    }
+
+    private static final String PLAYER = "net/minecraft/world/entity/player/Player";
+    private static final String SERVER_PLAYER = "net/minecraft/server/level/ServerPlayer";
+    private static final String MENU = "net/minecraft/world/inventory/AbstractContainerMenu";
+    private static final String COMPONENT = "net/minecraft/network/chat/Component";
+    private static final String CRAFT_HUMAN = "Lorg/bukkit/craftbukkit/entity/CraftHumanEntity;";
+
+    /**
+     * {@code name()ret} that first tells {@code PaperBridge.bridge(this)} and then returns the
+     * renamed original ({@code Player.getInventory()}: the mirror's inventory is brought up to
+     * date with Soulshale's before a plugin reads it).
+     */
+    private static Member touched(String owner, String name, String ret, String bridge) {
+        ClassDesc r = type(ret);
+        return new Member(name, "()" + r.descriptorString(), ClassFile.ACC_PUBLIC, code -> code
+                .aload(0)
+                .invokestatic(ClassDesc.ofInternalName(BRIDGE), bridge, MethodTypeDesc.of(ConstantDescs.CD_void, OBJECT))
+                .aload(0)
+                .invokevirtual(ClassDesc.ofInternalName(owner), renamed(name), MethodTypeDesc.of(r))
+                .areturn());
+    }
+
+    /** {@code name()ret} returning the field {@code field} of type {@code fieldType} (Paper's {@code getContents()}). */
+    private static Member getter(String owner, String name, String ret, String field, String fieldType) {
+        return new Member(name, "()" + type(ret).descriptorString(), ClassFile.ACC_PUBLIC, code -> code
+                .aload(0)
+                .getfield(ClassDesc.ofInternalName(owner), field, type(fieldType))
+                .areturn());
+    }
+
+    /** {@code name(value)V} storing its argument in the field {@code field} of type {@code fieldType} (Paper's {@code setTitle}). */
+    private static Member setter(String owner, String name, String field, String fieldType) {
+        ClassDesc t = type(fieldType);
+        return new Member(name, "(" + t.descriptorString() + ")V", ClassFile.ACC_PUBLIC, code -> code
+                .aload(0)
+                .aload(1)
+                .putfield(ClassDesc.ofInternalName(owner), field, t)
+                .return_());
+    }
+
+    /** A method {@code name descriptor} that does nothing and returns null (Paper's defaults of {@code Container}). */
+    private static Member nothing(String name, String descriptor) {
+        MethodTypeDesc type = MethodTypeDesc.ofDescriptor(descriptor);
+        return new Member(name, descriptor, ClassFile.ACC_PUBLIC, code -> {
+            if (type.returnType().equals(ConstantDescs.CD_void)) {
+                code.return_();
+            } else {
+                code.aconst_null().areturn();
+            }
+        });
+    }
+
+    /** {@code name(Object...)ret} calling the static {@code PaperBridge.bridge(this, args...)} with the same arguments. */
+    private static Member call(String name, String descriptor, String bridge) {
+        MethodTypeDesc type = MethodTypeDesc.ofDescriptor(descriptor);
+        ClassDesc[] params = new ClassDesc[type.parameterCount() + 1];
+        java.util.Arrays.fill(params, OBJECT);
+        boolean isVoid = type.returnType().equals(ConstantDescs.CD_void);
+        MethodTypeDesc target = MethodTypeDesc.of(isVoid ? ConstantDescs.CD_void : OBJECT, params);
+        return new Member(name, descriptor, ClassFile.ACC_PUBLIC, code -> {
+            code.aload(0);
+            for (int i = 0; i < type.parameterCount(); i++) {
+                code.aload(i + 1);
+            }
+            code.invokestatic(ClassDesc.ofInternalName(BRIDGE), bridge, target);
+            if (isVoid) {
+                code.return_();
+            } else {
+                code.checkcast(type.returnType()).areturn();
+            }
+        });
+    }
+
+    /**
+     * Paper's {@code ServerPlayer.nextContainerCounter()} that returns the new id (Mojang's
+     * private one of the same name returns nothing; the JVM tells them apart by descriptor).
+     */
+    private static Member nextContainerCounter() {
+        ClassDesc self = ClassDesc.ofInternalName(SERVER_PLAYER);
+        return new Member("nextContainerCounter", "()I", ClassFile.ACC_PUBLIC, code -> code
+                .aload(0)
+                .invokespecial(self, "nextContainerCounter", MethodTypeDesc.of(ConstantDescs.CD_void))
+                .aload(0)
+                .getfield(self, "containerCounter", ConstantDescs.CD_int)
+                .ireturn());
+    }
+
+    /** CraftBukkit's {@code ServerGamePacketListenerImpl.isDisconnected()}: the connection is closed. */
+    private static Member disconnected() {
+        ClassDesc connection = ClassDesc.of("net.minecraft.network.Connection");
+        return new Member("isDisconnected", "()Z", ClassFile.ACC_PUBLIC, code -> code
+                .aload(0)
+                .getfield(ClassDesc.of("net.minecraft.server.network.ServerCommonPacketListenerImpl"), "connection",
+                        connection)
+                .invokevirtual(connection, "isConnected", MethodTypeDesc.of(ConstantDescs.CD_boolean))
+                .iconst_1()
+                .ixor()
+                .ireturn());
+    }
+
+    private static final String BLOCK_ENTITY = "net/minecraft/world/level/block/entity/BlockEntity";
+
+    /**
+     * {@code BlockEntity.loadWithComponents(input)}: the renamed original, then
+     * {@code PaperBridge.blockEntityLoaded(this, input)} (it keeps Bukkit's persistent data; a
+     * block entity of a shadow level is a copy, what a plugin loads into it goes to Soulshale's).
+     */
+    private static Member blockEntityLoaded() {
+        ClassDesc input = ClassDesc.of("net.minecraft.world.level.storage.ValueInput");
+        return new Member("loadWithComponents", "(Lnet/minecraft/world/level/storage/ValueInput;)V",
+                ClassFile.ACC_PUBLIC | ClassFile.ACC_FINAL, code -> code
+                        .aload(0)
+                        .aload(1)
+                        .invokevirtual(ClassDesc.ofInternalName(BLOCK_ENTITY), renamed("loadWithComponents"),
+                                MethodTypeDesc.of(ConstantDescs.CD_void, input))
+                        .aload(0)
+                        .aload(1)
+                        .invokestatic(ClassDesc.ofInternalName(BRIDGE), "blockEntityLoaded",
+                                MethodTypeDesc.of(ConstantDescs.CD_void, OBJECT, OBJECT))
+                        .return_());
+    }
+
+    /**
+     * {@code BlockEntity.saveWithoutMetadata(output)}: the renamed original, then
+     * {@code PaperBridge.blockEntitySaved(this, output)}, which adds Bukkit's persistent data
+     * ({@code PublicBukkitValues}) as Paper does.
+     */
+    private static Member blockEntitySaved() {
+        ClassDesc output = ClassDesc.of("net.minecraft.world.level.storage.ValueOutput");
+        return new Member("saveWithoutMetadata", "(Lnet/minecraft/world/level/storage/ValueOutput;)V",
+                ClassFile.ACC_PUBLIC, code -> code
+                        .aload(0)
+                        .aload(1)
+                        .invokevirtual(ClassDesc.ofInternalName(BLOCK_ENTITY), renamed("saveWithoutMetadata"),
+                                MethodTypeDesc.of(ConstantDescs.CD_void, output))
+                        .aload(0)
+                        .aload(1)
+                        .invokestatic(ClassDesc.ofInternalName(BRIDGE), "blockEntitySaved",
+                                MethodTypeDesc.of(ConstantDescs.CD_void, OBJECT, OBJECT))
+                        .return_());
+    }
+
+    /**
+     * {@code BlockEntity.saveWithoutMetadata(registries)}: the renamed original (renaming takes
+     * both overloads; it calls the new {@link #blockEntitySaved}).
+     */
+    private static Member blockEntitySavedTag() {
+        ClassDesc registries = ClassDesc.of("net.minecraft.core.HolderLookup$Provider");
+        ClassDesc tag = ClassDesc.of("net.minecraft.nbt.CompoundTag");
+        return new Member("saveWithoutMetadata", "(Lnet/minecraft/core/HolderLookup$Provider;)Lnet/minecraft/nbt/CompoundTag;",
+                ClassFile.ACC_PUBLIC | ClassFile.ACC_FINAL, code -> code
+                        .aload(0)
+                        .aload(1)
+                        .invokevirtual(ClassDesc.ofInternalName(BLOCK_ENTITY), renamed("saveWithoutMetadata"),
+                                MethodTypeDesc.of(tag, registries))
+                        .areturn());
+    }
+
+    /** Paper's additions by internal class name. */
+    private static final Map<String, Addition> ADDITIONS = Map.ofEntries(
+            add("net/minecraft/world/entity/Entity", List.of(
+                    bridge("getBukkitEntity", "org/bukkit/craftbukkit/entity/CraftEntity", "bukkitEntity", false),
+                    bridge("getBukkitEntityRaw", "org/bukkit/craftbukkit/entity/CraftEntity", "bukkitEntity", false)),
+                    List.of(new Field("bukkitEntity", "Lorg/bukkit/craftbukkit/entity/CraftEntity;")),
+                    List.of("getEncodeId", "isInvulnerableToBase")),
+            add("net/minecraft/world/entity/LivingEntity", List.of(
+                    bridge("getBukkitEntity", "org/bukkit/craftbukkit/entity/CraftLivingEntity", "bukkitEntity", false),
+                    bridge("getBukkitLivingEntity", "org/bukkit/craftbukkit/entity/CraftLivingEntity", "bukkitEntity", false),
+                    delegate("net/minecraft/world/entity/LivingEntity", "startUsingItem",
+                            "(Lnet/minecraft/world/InteractionHand;Z)V", "(Lnet/minecraft/world/InteractionHand;)V")),
+                    List.of()),
+            Map.entry(PLAYER, new Addition(List.of(
+                    bridge("getBukkitEntity", "org/bukkit/craftbukkit/entity/CraftHumanEntity", "bukkitEntity", false),
+                    touched(PLAYER, "getInventory", "net/minecraft/world/entity/player/Inventory", "inventory"),
+                    touched(PLAYER, "getEnderChestInventory", "net/minecraft/world/inventory/PlayerEnderChestContainer",
+                            "enderChest")),
+                    List.of(open("gameProfile")), List.of(), List.of("getInventory", "getEnderChestInventory"))),
+            Map.entry(SERVER_PLAYER, new Addition(List.of(
+                    bridge("getBukkitEntity", "org/bukkit/craftbukkit/entity/CraftPlayer", "bukkitEntity", false),
+                    nextContainerCounter()),
+                    List.of(new Field("listName", "Lnet/minecraft/network/chat/Component;")),
+                    List.of("initMenu"), List.of())),
+            add("net/minecraft/world/level/storage/PlayerDataStorage", List.of(
+                    getter("net/minecraft/world/level/storage/PlayerDataStorage", "getPlayerDir", "java/io/File",
+                            "playerDir", "java/io/File")),
+                    List.of()),
+            add(MENU, List.of(
+                    bridge("getBukkitView", "org/bukkit/inventory/InventoryView", "bukkitView", false),
+                    call("transferTo", "(L" + MENU + ";" + CRAFT_HUMAN + ")V", "transferTo"),
+                    getter(MENU, "getTitle", COMPONENT, "title", COMPONENT),
+                    setter(MENU, "setTitle", "title", COMPONENT)),
+                    List.of(new Field("title", "L" + COMPONENT + ";"))),
+            add("net/minecraft/world/Container", List.of(
+                    call("getContents", "()Ljava/util/List;", "contents"),
+                    nothing("onOpen", "(" + CRAFT_HUMAN + ")V"),
+                    nothing("onClose", "(" + CRAFT_HUMAN + ")V"),
+                    call("getViewers", "()Ljava/util/List;", "viewers"),
+                    nothing("getOwner", "()Lorg/bukkit/inventory/InventoryHolder;"),
+                    nothing("setMaxStackSize", "(I)V"),
+                    nothing("getLocation", "()Lorg/bukkit/Location;")),
+                    List.of()),
+            add("net/minecraft/world/SimpleContainer", List.of(
+                    getter("net/minecraft/world/SimpleContainer", "getContents", "java/util/List", "items",
+                            "net/minecraft/core/NonNullList")),
+                    List.of()),
+            add("net/minecraft/world/inventory/TransientCraftingContainer", List.of(
+                    getter("net/minecraft/world/inventory/TransientCraftingContainer", "getContents", "java/util/List",
+                            "items", "net/minecraft/core/NonNullList")),
+                    List.of()),
+            add("net/minecraft/world/inventory/MerchantContainer", List.of(
+                    getter("net/minecraft/world/inventory/MerchantContainer", "getContents", "java/util/List",
+                            "itemStacks", "net/minecraft/core/NonNullList")),
+                    List.of()),
+            add("net/minecraft/world/entity/player/Inventory", List.of(
+                    call("getArmorContents", "()Ljava/util/List;", "armor")),
+                    List.of()),
+            add("net/minecraft/world/entity/decoration/ArmorStand", List.of(), List.of(),
+                    List.of("setSmall", "setMarker")),
+            add("net/minecraft/world/entity/TamableAnimal", List.of(
+                    delegate("net/minecraft/world/entity/TamableAnimal", "setInSittingPose", "(ZZ)V", "(Z)V")),
+                    List.of()),
+            add("net/minecraft/world/entity/animal/fox/Fox", List.of(
+                    delegate("net/minecraft/world/entity/animal/fox/Fox", "setSitting", "(ZZ)V", "(Z)V")),
+                    List.of()),
+            add("net/minecraft/server/level/ServerEntity", List.of(
+                    delegate("net/minecraft/server/level/ServerEntity", "<init>",
+                            "(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/Entity;"
+                                    + "Lnet/minecraft/world/entity/UpdateInterval;Z"
+                                    + "Lnet/minecraft/server/level/ServerEntity$Synchronizer;Ljava/util/Set;)V",
+                            "(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/Entity;"
+                                    + "Lnet/minecraft/world/entity/UpdateInterval;Z"
+                                    + "Lnet/minecraft/server/level/ServerEntity$Synchronizer;)V")),
+                    List.of()),
+            add(PLAYER_INFO, List.of(playerInfo(false), playerInfo(true)), List.of()),
+            add(TEAM_PACKET, List.of(teamPlayers()), List.of()),
+            add("net/minecraft/world/level/Level", List.of(
+                    bridge("getWorld", "org/bukkit/craftbukkit/CraftWorld", "bukkitWorld", false),
+                    bridge("getCraftServer", "org/bukkit/craftbukkit/CraftServer", "bukkitServer", false)),
+                    List.of()),
+            add("net/minecraft/server/MinecraftServer", List.of(
+                    bridge("getServer", "net/minecraft/server/MinecraftServer", "server", true)),
+                    List.of(new Field("SERVER", "Lnet/minecraft/server/MinecraftServer;", ClassFile.ACC_STATIC),
+                            new Field("server", "Lorg/bukkit/craftbukkit/CraftServer;"))),
+            add("net/minecraft/network/syncher/SynchedEntityData", List.of(markDirty()), List.of()),
+            add("net/minecraft/server/level/ServerLevel", List.of(
+                    nothing("getChunkIfLoaded", "(II)Lnet/minecraft/world/level/chunk/LevelChunk;")),
+                    List.of(new Field("serverLevelData", "Lio/papermc/paper/world/saveddata/PaperLevelOverrides;"))),
+            add("net/minecraft/server/level/ChunkMap", List.of(), List.of(open("entityMap"))),
+            add(TRACKED_ENTITY, List.of(), List.of(open("seenBy"), open("serverEntity"))),
+            add("net/minecraft/network/Connection", List.of(), List.of(open("channel"), open("address"))),
+            add("net/minecraft/server/players/PlayerList", List.of(), List.of(open("playerIo"))),
+            add("net/minecraft/server/network/ServerCommonPacketListenerImpl", List.of(), List.of(open("connection"))),
+            add("net/minecraft/server/network/ServerGamePacketListenerImpl", List.of(disconnected()), List.of()),
+            Map.entry(BLOCK_ENTITY, new Addition(List.of(blockEntityLoaded(), blockEntitySaved(), blockEntitySavedTag()),
+                    List.of(new Field("soulshaleBukkitValues", "Lnet/minecraft/nbt/CompoundTag;")), List.of(),
+                    List.of("loadWithComponents", "saveWithoutMetadata"))),
+            add("net/minecraft/commands/CommandSourceStack", List.of(
+                    bridge("getBukkitSender", "org/bukkit/command/CommandSender", "bukkitSender", false)),
+                    List.of()),
+            dataFixers());
+
+    private final ClassLoader shared;
+
+    /**
+     * @param urls this module's jar, Mojang's inner server jar and the libraries of the bundler
+     * @param shared the loader of the API layer, without its delegation to this loader
+     */
+    public MojangLoader(URL[] urls, ClassLoader shared) {
+        super("soulshale-nms", urls, shared);
+        this.shared = shared;
+    }
+
+    /** Whether this loader defines {@code name} itself. */
+    public static boolean owns(String name) {
+        for (String prefix : OWN) {
+            if (name.startsWith(prefix)) {
+                return !name.startsWith("dev.soulshale.nms.boot.");
+            }
+        }
+        return false;
+    }
+
+    @Override
+    protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
+        synchronized (getClassLoadingLock(name)) {
+            Class<?> c = findLoadedClass(name);
+            if (c == null) {
+                if (owns(name)) {
+                    try {
+                        c = findClass(name);
+                    } catch (ClassNotFoundException e) {
+                        c = shared.loadClass(name);
+                    }
+                } else {
+                    try {
+                        c = shared.loadClass(name);
+                    } catch (ClassNotFoundException e) {
+                        c = findClass(name);
+                    }
+                }
+            }
+            if (resolve) {
+                resolveClass(c);
+            }
+            return c;
+        }
+    }
+
+    @Override
+    protected Class<?> findClass(String name) throws ClassNotFoundException {
+        String path = name.replace('.', '/');
+        Addition addition = ADDITIONS.get(path);
+        if (addition == null && !path.startsWith("net/minecraft/")) {
+            return super.findClass(name);
+        }
+        URL url = findResource(path + ".class");
+        if (url == null) {
+            throw new ClassNotFoundException(name);
+        }
+        try {
+            // The same code source as the jar's other classes (Mojang signs the server jar; a
+            // package's classes must share their signers).
+            java.net.URLConnection connection = url.openConnection();
+            byte[] original;
+            try (InputStream in = connection.getInputStream()) {
+                original = in.readAllBytes();
+            }
+            CodeSource source = null;
+            if (connection instanceof java.net.JarURLConnection jar) {
+                source = new CodeSource(jar.getJarFileURL(), jar.getJarEntry().getCodeSigners());
+            }
+            byte[] bytes = addition == null ? original : add(original, addition, this);
+            if (path.startsWith("net/minecraft/")) {
+                bytes = Opened.open(bytes);
+            }
+            return defineClass(name, bytes, 0, bytes.length, source);
+        } catch (IOException e) {
+            throw new ClassNotFoundException(name, e);
+        }
+    }
+
+    /** The class with Paper's additions. */
+    private static byte[] add(byte[] original, Addition addition, ClassLoader resources) {
+        ClassFile cf = ClassFile.of(ClassFile.ClassHierarchyResolverOption.of(
+                java.lang.classfile.ClassHierarchyResolver.ofResourceParsing(resources)
+                        .orElse(java.lang.classfile.ClassHierarchyResolver.defaultResolver())));
+        ClassModel model = cf.parse(original);
+        ClassDesc self = model.thisClass().asSymbol();
+        return cf.build(self, cb -> {
+            for (ClassElement e : model) {
+                if (e instanceof FieldModel f && opens(addition, f.fieldName().stringValue())) {
+                    int flags = (f.flags().flagsMask() & ~(ClassFile.ACC_PRIVATE | ClassFile.ACC_PROTECTED | ClassFile.ACC_FINAL))
+                            | ClassFile.ACC_PUBLIC;
+                    cb.withField(f.fieldName(), f.fieldType(), fb -> {
+                        fb.withFlags(flags);
+                        f.forEach(fe -> {
+                            if (!(fe instanceof java.lang.classfile.AccessFlags)) {
+                                fb.with(fe);
+                            }
+                        });
+                    });
+                } else if (e instanceof java.lang.classfile.MethodModel m && addition.renamed.contains(m.methodName().stringValue())) {
+                    int flags = (m.flags().flagsMask() & ~(ClassFile.ACC_PRIVATE | ClassFile.ACC_PROTECTED)) | ClassFile.ACC_PUBLIC;
+                    cb.withMethod(cb.constantPool().utf8Entry(renamed(m.methodName().stringValue())), m.methodType(), flags, mb -> m.forEach(me -> {
+                        if (!(me instanceof java.lang.classfile.AccessFlags)) {
+                            mb.with(me);
+                        }
+                    }));
+                } else if (e instanceof java.lang.classfile.AccessFlags f
+                        && model.thisClass().asInternalName().equals(TRACKED_ENTITY)) {
+                    cb.withFlags((f.flagsMask() & ~(ClassFile.ACC_PRIVATE | ClassFile.ACC_PROTECTED)) | ClassFile.ACC_PUBLIC);
+                } else if (e instanceof java.lang.classfile.MethodModel m && addition.opened.contains(m.methodName().stringValue())) {
+                    int flags = (m.flags().flagsMask() & ~(ClassFile.ACC_PRIVATE | ClassFile.ACC_PROTECTED)) | ClassFile.ACC_PUBLIC;
+                    cb.withMethod(m.methodName(), m.methodType(), flags, mb -> m.forEach(me -> {
+                        if (!(me instanceof java.lang.classfile.AccessFlags)) {
+                            mb.with(me);
+                        }
+                    }));
+                } else {
+                    cb.with(e);
+                }
+            }
+            for (Field f : addition.fields) {
+                if (f.descriptor != null) {
+                    cb.withField(f.name, ClassDesc.ofDescriptor(f.descriptor), ClassFile.ACC_PUBLIC | f.flags);
+                }
+            }
+            for (Member m : addition.members) {
+                cb.withMethodBody(m.name, MethodTypeDesc.ofDescriptor(m.descriptor), m.flags, m.code);
+            }
+        });
+    }
+
+    private static boolean opens(Addition addition, String field) {
+        for (Field f : addition.fields) {
+            if (f.descriptor == null && f.name.equals(field)) {
+                return true;
+            }
+        }
+        return false;
+    }
+}

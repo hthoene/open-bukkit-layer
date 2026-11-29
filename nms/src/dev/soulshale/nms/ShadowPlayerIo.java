@@ -1,0 +1,60 @@
+// SPDX-License-Identifier: Apache-2.0
+package dev.soulshale.nms;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
+import java.util.Optional;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtAccounter;
+import net.minecraft.nbt.NbtIo;
+import net.minecraft.server.players.NameAndId;
+import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.storage.PlayerDataStorage;
+import net.minecraft.world.level.storage.TagValueOutput;
+
+/**
+ * The shadow server's {@code PlayerList.playerIo}: player data files go through Soulshale, so its
+ * file stays the one truth. Loads come upgraded by Soulshale's data fixers (Mojang's DataFixer is
+ * never built for it); saves change only the data of offline players (an online player's live
+ * state is saved by Soulshale when it leaves), and keys Mojang's classes do not write stay in the
+ * file. {@code getPlayerDir()} is the real folder, for plugins that list the saved players.
+ */
+final class ShadowPlayerIo extends PlayerDataStorage {
+    private ShadowPlayerIo() {
+        super(null, null);
+        throw new AssertionError("allocated, never constructed");
+    }
+
+    @Override
+    public Optional<CompoundTag> load(NameAndId nameAndId) {
+        byte[] nbt = Nms.host().playerData(nameAndId.id());
+        if (nbt == null) {
+            return Optional.empty();
+        }
+        try {
+            return Optional.of(NbtIo.read(new DataInputStream(new ByteArrayInputStream(nbt)), NbtAccounter.unlimitedHeap()));
+        } catch (IOException e) {
+            Nms.host().log(NmsHost.WARN, "Cannot read the player data of " + nameAndId.name() + ": " + e);
+            return Optional.empty();
+        }
+    }
+
+    @Override
+    public void save(Player player) {
+        TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, player.registryAccess());
+        player.saveWithoutId(output);
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try {
+            NbtIo.write(output.buildResult(), new DataOutputStream(bytes));
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
+        if (!Nms.host().savePlayerData(player.getUUID(), bytes.toByteArray())) {
+            Nms.host().log(NmsHost.WARN, "Player data of " + player.getPlainTextName() + " not saved: the player is online or joining");
+        }
+    }
+}

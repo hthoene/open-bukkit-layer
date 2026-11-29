@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.comphenix.protocol.wrappers;
 
-import dev.vanillite.bukkit.NativeAccess;
+import dev.soulshale.bukkit.NativeAccess;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.block.data.BlockData;
 
-/** A block state; on Vanillite its handle is the numeric block state id. */
+/** A block state; on Soulshale its handle is the numeric block state id. */
 public abstract class WrappedBlockData extends AbstractWrapper implements ClonableWrapper {
     public WrappedBlockData(Object handle) {
         super(Integer.class);
@@ -61,7 +61,7 @@ public abstract class WrappedBlockData extends AbstractWrapper implements Clonab
         if (data instanceof WrappedBlockData w) {
             return w.deepClone();
         }
-        throw new IllegalArgumentException("Vanillite: not a block state: " + data);
+        throw new IllegalArgumentException("Soulshale: not a block state: " + data);
     }
 
     /** The block state with id {@code state}. */

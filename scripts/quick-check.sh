@@ -5,10 +5,10 @@
 source "$(dirname "$0")/env.sh"
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
-cargo run -q -p vanillite-jvm --bin vanillite-jvm-bindgen -- --check vanillite-jvm/java/src
+cargo run -q -p soulshale-jvm --bin soulshale-jvm-bindgen -- --check soulshale-jvm/java/src
 fetch_libraries
 fetch_minecraft
-compile_java "$BUILD/check/jvm" "" vanillite-jvm/java/src
+compile_java "$BUILD/check/jvm" "" soulshale-jvm/java/src
 compile_java "$BUILD/check/nms" "$CLASSPATH_LIBS:$CLASSPATH_MC" nms/src nms/test
 compile_java "$BUILD/check/bukkit" "$BUILD/check/jvm:$BUILD/check/nms:$CLASSPATH_LIBS:$CLASSPATH_MC" bukkit/src bukkit/test
 for compat in compat/*/; do

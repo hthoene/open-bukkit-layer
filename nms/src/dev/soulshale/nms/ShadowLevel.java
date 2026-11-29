@@ -1,0 +1,187 @@
+// SPDX-License-Identifier: Apache-2.0
+package dev.soulshale.nms;
+
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.ServerScoreboard;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.damagesource.DamageSources;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.flag.FeatureFlagSet;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.PalettedContainerFactory;
+import net.minecraft.world.level.dimension.DimensionType;
+
+/**
+ * The {@code ServerLevel} of one Soulshale world, created without its constructor: dimension,
+ * registries and the mirrors of its players are filled in; block reads and writes, entity
+ * lookups and new entity ids go to Soulshale. Entities plugins create in it (holograms, NPCs)
+ * never enter Soulshale's world: plugins only turn them into packets.
+ */
+final class ShadowLevel extends ServerLevel {
+    private ShadowLevel() {
+        super(null, null, null, null, null, null, false, 0, null, false);
+        throw new AssertionError("allocated, never constructed");
+    }
+
+    private String dimensionName;
+
+    static ShadowLevel create(MinecraftServer server, String dimension, String type) {
+        ShadowLevel level = Fields.allocate(ShadowLevel.class);
+        level.dimensionName = dimension;
+        var registries = Nms.registries();
+        Holder<DimensionType> typeHolder = registries.lookupOrThrow(Registries.DIMENSION_TYPE)
+                .getOrThrow(ResourceKey.create(Registries.DIMENSION_TYPE, Identifier.parse(type)));
+        ResourceKey<Level> key = ResourceKey.create(Registries.DIMENSION, Identifier.parse(dimension));
+        Fields.set(level, Level.class, "dimension", key);
+        ShadowLevelData data = new ShadowLevelData(dimension, key);
+        Fields.set(level, Level.class, "levelData", data);
+        setPaperLevelData(level, new io.papermc.paper.world.saveddata.PaperLevelOverrides(data));
+        Fields.set(level, Level.class, "dimensionTypeRegistration", typeHolder);
+        Fields.set(level, Level.class, "registryAccess", registries);
+        Fields.set(level, Level.class, "damageSources", new DamageSources(registries));
+        Fields.set(level, Level.class, "palettedContainerFactory", PalettedContainerFactory.create(registries));
+        Fields.set(level, Level.class, "random", RandomSource.create());
+        Fields.set(level, Level.class, "biomeManager", new net.minecraft.world.level.biome.BiomeManager(level,
+                net.minecraft.world.level.biome.BiomeManager.obfuscateSeed(Nms.host().seed(dimension))));
+        Fields.set(level, Level.class, "soundSeedGenerator", RandomSource.createThreadSafe());
+        Fields.set(level, Level.class, "thread", Thread.currentThread());
+        Fields.set(level, Level.class, "blockEntityTickers", new CopyOnWriteArrayList<>());
+        Fields.set(level, Level.class, "pendingBlockEntityTickers", new CopyOnWriteArrayList<>());
+        Fields.set(level, ServerLevel.class, "server", server);
+        Fields.set(level, ServerLevel.class, "players", new CopyOnWriteArrayList<ServerPlayer>());
+        Fields.set(level, ServerLevel.class, "dragonParts", new it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap<>());
+        ShadowTracking.install(level);
+        // Mobs read it while they are created (a villager's brain schedule); only the dimension's static
+        // layers: the shadow level has no clocks or weather of its own.
+        Fields.set(level, ServerLevel.class, "environmentAttributes",
+                net.minecraft.world.attribute.EnvironmentAttributeSystem.builder().addStaticLayers(level).build());
+        return level;
+    }
+
+    /** Paper's {@code serverLevelData} (type {@code PaperLevelOverrides}), the field NMS mode adds beside Mojang's of that name. */
+    private static void setPaperLevelData(ServerLevel level, io.papermc.paper.world.saveddata.PaperLevelOverrides data) {
+        try {
+            java.lang.invoke.MethodHandles.publicLookup().findVarHandle(ServerLevel.class, "serverLevelData",
+                    io.papermc.paper.world.saveddata.PaperLevelOverrides.class).set(level, data);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    String dimensionName() {
+        return dimensionName;
+    }
+
+    @SuppressWarnings("unchecked")
+    List<ServerPlayer> playerList() {
+        return (List<ServerPlayer>) Fields.get(this, ServerLevel.class, "players");
+    }
+
+    @Override
+    public int getSeaLevel() {
+        return Nms.host().seaLevel(dimensionName);
+    }
+
+    @Override
+    public int getNextEntityId() {
+        return EntityIds.next();
+    }
+
+    @Override
+    public FeatureFlagSet enabledFeatures() {
+        return Nms.features();
+    }
+
+    @Override
+    public Entity getEntity(int id) {
+        return Mirrors.byNetworkId(id);
+    }
+
+    @Override
+    public Entity getEntity(UUID uuid) {
+        return Mirrors.byUuid(uuid);
+    }
+
+    @Override
+    public BlockState getBlockState(BlockPos pos) {
+        int id = Nms.host().blockState(dimensionName, pos.getX(), pos.getY(), pos.getZ());
+        return id < 0 ? Blocks.VOID_AIR.defaultBlockState() : Block.stateById(id);
+    }
+
+    @Override
+    public boolean setBlock(BlockPos pos, BlockState state, int updateFlags, int updateLimit) {
+        Nms.host().setBlockState(dimensionName, pos.getX(), pos.getY(), pos.getZ(), Block.getId(state));
+        return true;
+    }
+
+    /**
+     * A copy of the block entity at a position, made from Soulshale's data (NBT-API, map plugins);
+     * {@code loadWithComponents} on it writes its data back ({@link PaperBridge#blockEntityLoaded}).
+     */
+    @Override
+    public net.minecraft.world.level.block.entity.BlockEntity getBlockEntity(BlockPos pos) {
+        String snbt = Nms.host().blockEntity(dimensionName, pos.getX(), pos.getY(), pos.getZ());
+        if (snbt == null) {
+            return null;
+        }
+        try {
+            var tag = net.minecraft.nbt.TagParser.parseCompoundFully(snbt);
+            var entity = net.minecraft.world.level.block.entity.BlockEntity.loadStatic(pos.immutable(),
+                    getBlockState(pos), tag, registryAccess());
+            if (entity != null) {
+                entity.setLevel(this);
+            }
+            return entity;
+        } catch (com.mojang.brigadier.exceptions.CommandSyntaxException e) {
+            return null;
+        }
+    }
+
+    /**
+     * Writes a block entity's data to Soulshale's block entity at its position; without persistent
+     * data it sends an empty {@code PublicBukkitValues}, which removes Soulshale's.
+     */
+    void saveBlockEntity(net.minecraft.world.level.block.entity.BlockEntity entity) {
+        BlockPos pos = entity.getBlockPos();
+        var tag = entity.saveWithoutMetadata(registryAccess());
+        if (!tag.contains(PaperBridge.BukkitValues.KEY)) {
+            tag.put(PaperBridge.BukkitValues.KEY, new net.minecraft.nbt.CompoundTag());
+        }
+        Nms.host().mergeBlockEntity(dimensionName, pos.getX(), pos.getY(), pos.getZ(), tag.toString());
+    }
+
+    /** Soulshale's border of this world, as it is now (the shadow level has no saved data). */
+    @Override
+    public net.minecraft.world.level.border.WorldBorder getWorldBorder() {
+        var border = new net.minecraft.world.level.border.WorldBorder();
+        double[] b = Nms.host().border(dimensionName);
+        if (b != null) {
+            border.setCenter(b[0], b[1]);
+            border.setSize(b[2]);
+        }
+        return border;
+    }
+
+    @Override
+    public long getGameTime() {
+        return Nms.host().time(dimensionName)[0];
+    }
+
+    @Override
+    public ServerScoreboard getScoreboard() {
+        return getServer().getScoreboard();
+    }
+}

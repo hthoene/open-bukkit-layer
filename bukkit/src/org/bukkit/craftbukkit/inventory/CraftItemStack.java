@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.bukkit.craftbukkit.inventory;
 
-import dev.vanillite.bukkit.NmsMode;
-import dev.vanillite.bukkit.VItemStack;
+import dev.soulshale.bukkit.NmsMode;
+import dev.soulshale.bukkit.VItemStack;
 import org.bukkit.Material;
 import org.bukkit.inventory.ItemStack;
 
@@ -44,7 +44,7 @@ public final class CraftItemStack extends VItemStack {
 
     public static ItemStack asBukkitCopy(net.minecraft.world.item.ItemInstance stack) {
         NmsMode.require("CraftItemStack.asBukkitCopy");
-        return NmsMode.toBukkit(dev.vanillite.nms.Items.of(stack), false);
+        return NmsMode.toBukkit(dev.soulshale.nms.Items.of(stack), false);
     }
 
     public static CraftItemStack asCraftMirror(net.minecraft.world.item.ItemStack stack) {

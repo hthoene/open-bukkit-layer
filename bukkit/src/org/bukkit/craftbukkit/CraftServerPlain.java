@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.bukkit.craftbukkit;
 
-import dev.vanillite.bukkit.VServer;
+import dev.soulshale.bukkit.VServer;
 
 /**
  * The superclass of the server object without NMS mode: as {@link CraftServerBase}, but without

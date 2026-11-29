@@ -19,7 +19,7 @@ public final class SerializableMeta implements ConfigurationSerializable {
         if (map == null) {
             throw new IllegalArgumentException("Cannot deserialize null map");
         }
-        return dev.vanillite.bukkit.VItemMeta.deserialize(map);
+        return dev.soulshale.bukkit.VItemMeta.deserialize(map);
     }
 
     @Override

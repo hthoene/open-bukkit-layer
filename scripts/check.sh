@@ -11,5 +11,5 @@ compile_java "$BUILD/classes/test" "$BUILD/classes/jvm:$BUILD/classes/bukkit:$CL
 # Without Mojang's classes on the class path: the layer must not need them without NMS mode.
 "$JAVA" --enable-native-access=ALL-UNNAMED \
     -cp "$BUILD/classes/test:$BUILD/classes/jvm:$BUILD/classes/bukkit:$CLASSPATH_LIBS" \
-    dev.vanillite.bukkit.SelfTest "$BUILD/dist/plugins"
+    dev.soulshale.bukkit.SelfTest "$BUILD/dist/plugins"
 echo "check passed"

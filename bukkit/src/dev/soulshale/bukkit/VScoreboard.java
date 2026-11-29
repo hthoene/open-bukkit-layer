@@ -1,0 +1,513 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package dev.soulshale.bukkit;
+
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import dev.soulshale.jvm.Native;
+import dev.soulshale.jvm.abi.Abi;
+import dev.soulshale.jvm.abi.Host;
+import java.lang.foreign.MemorySegment;
+import java.lang.invoke.MethodHandle;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import net.kyori.adventure.audience.Audience;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextColor;
+import net.kyori.adventure.text.serializer.gson.GsonComponentSerializer;
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
+import org.bukkit.Bukkit;
+import org.bukkit.ChatColor;
+import org.bukkit.OfflinePlayer;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.Player;
+import org.bukkit.scoreboard.NameTagVisibility;
+import org.bukkit.scoreboard.Scoreboard;
+import org.bukkit.scoreboard.ScoreboardManager;
+import org.bukkit.scoreboard.Team;
+
+/**
+ * The server's main scoreboard as far as plugins use it so far: its teams (all of their options
+ * and entries) and resetting scores. Teams are live views of Soulshale's teams by name, as
+ * CraftBukkit's are.
+ */
+public abstract class VScoreboard extends org.bukkit.craftbukkit.scoreboard.CraftScoreboard implements Scoreboard {
+    static final VScoreboard MAIN = Impl.create(VScoreboard.class);
+    static final ScoreboardManager MANAGER = new ScoreboardManager() {
+        @Override
+        public Scoreboard getMainScoreboard() {
+            return MAIN;
+        }
+
+        @Override
+        public Scoreboard getNewScoreboard() {
+            throw new UnsupportedOperationException("Soulshale: ScoreboardManager.getNewScoreboard is not implemented yet");
+        }
+    };
+
+    /** A host call that fills a string buffer. */
+    interface StringCall {
+        int call(Native.Scratch s, MemorySegment buf);
+    }
+
+    /** The string a host call writes; null when it fails. Grows the buffer when it is too small. */
+    static String read(StringCall c) {
+        long cap = 1024;
+        while (true) {
+            Native.Scratch s = Native.scratch();
+            MemorySegment buf = s.strBuf(cap);
+            if (c.call(s, buf) != Abi.status.OK) {
+                return null;
+            }
+            String out = Native.string(buf, true);
+            if (out != null) {
+                return out;
+            }
+            cap = buf.get(java.lang.foreign.ValueLayout.JAVA_LONG, Abi.StrBuf.len);
+        }
+    }
+
+    private static void check(int status, String what) {
+        if (status == Abi.status.NOT_FOUND) {
+            throw new IllegalStateException("Unregistered scoreboard component");
+        }
+        if (status != Abi.status.OK) {
+            throw new IllegalArgumentException(what + " failed with status " + status);
+        }
+    }
+
+    /** The score holder name of an entity: a player's name, otherwise its UUID. */
+    static String entry(Entity e) {
+        return e instanceof Player p ? p.getName() : e.getUniqueId().toString();
+    }
+
+    @Override
+    public Team getEntryTeam(String entry) {
+        if (entry == null || entry.isEmpty()) {
+            throw new IllegalArgumentException("Entry cannot be null or empty");
+        }
+        String name = read((s, buf) -> Host.team_of(Native.plugin, s.str(entry), buf));
+        return name == null ? null : VTeam.create(name);
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public Team getPlayerTeam(OfflinePlayer player) {
+        return player.getName() == null ? null : getEntryTeam(player.getName());
+    }
+
+    @Override
+    public Team getEntityTeam(Entity entity) {
+        return getEntryTeam(entry(entity));
+    }
+
+    @Override
+    public Team getTeam(String name) {
+        if (name == null) {
+            throw new IllegalArgumentException("Team name cannot be null");
+        }
+        return name.isEmpty() || VTeam.info(name) == null ? null : VTeam.create(name);
+    }
+
+    @Override
+    public Set<Team> getTeams() {
+        String json = read((s, buf) -> Host.team_list(Native.plugin, buf));
+        Set<Team> teams = new LinkedHashSet<>();
+        if (json != null) {
+            for (JsonElement e : JsonParser.parseString(json).getAsJsonArray()) {
+                teams.add(VTeam.create(e.getAsString()));
+            }
+        }
+        return teams;
+    }
+
+    @Override
+    public Team registerNewTeam(String name) {
+        if (name == null || name.isEmpty()) {
+            throw new IllegalArgumentException("Team name cannot be null or empty");
+        }
+        var s = Native.scratch();
+        if (Host.team_add(Native.plugin, s.str(name)) != Abi.status.OK) {
+            throw new IllegalArgumentException("Team name '" + name + "' is already in use or invalid");
+        }
+        return VTeam.create(name);
+    }
+
+    @Override
+    public void resetScores(String entry) {
+        if (entry == null || entry.isEmpty()) {
+            throw new IllegalArgumentException("Entry cannot be null or empty");
+        }
+        var s = Native.scratch();
+        Host.score_reset(Native.plugin, s.str(""), s.str(entry));
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public void resetScores(OfflinePlayer player) {
+        if (player.getName() != null) {
+            resetScores(player.getName());
+        }
+    }
+
+    @Override
+    public void resetScoresFor(Entity entity) {
+        resetScores(entry(entity));
+    }
+
+    /** A team of the main scoreboard by name. */
+    public abstract static class VTeam implements Team {
+        private static final MethodHandle NEW = Impl.constructor(VTeam.class, String.class);
+        /** Vanilla's visibility and collision values in the order of {@link Team.OptionStatus}. */
+        private static final List<String> VISIBILITY = List.of("always", "never", "hideForOtherTeams", "hideForOwnTeam");
+        private static final List<String> COLLISION = List.of("always", "never", "pushOtherTeams", "pushOwnTeam");
+        private static final LegacyComponentSerializer LEGACY = LegacyComponentSerializer.legacySection();
+        private final String name;
+
+        protected VTeam(String name) {
+            this.name = name;
+        }
+
+        static Team create(String name) {
+            try {
+                return (VTeam) NEW.invokeExact(name);
+            } catch (Throwable t) {
+                throw Native.rethrow(t);
+            }
+        }
+
+        /** The team as {@code team_info} reports it; null when it does not exist. */
+        static JsonObject info(String name) {
+            String json = read((s, buf) -> Host.team_info(Native.plugin, s.str(name), buf));
+            return json == null ? null : JsonParser.parseString(json).getAsJsonObject();
+        }
+
+        private JsonObject info() {
+            JsonObject o = info(name);
+            if (o == null) {
+                throw new IllegalStateException("Unregistered scoreboard component");
+            }
+            return o;
+        }
+
+        private Component text(String key) {
+            return GsonComponentSerializer.gson().deserializeFromTree(info().get(key));
+        }
+
+        private void modify(String option, String value) {
+            var s = Native.scratch();
+            check(Host.team_modify(Native.plugin, s.str(name), s.str(option), s.str(value)), "Team option " + option);
+        }
+
+        private Component orEmpty(Component c) {
+            return c == null ? Component.empty() : c;
+        }
+
+        @Override
+        public String getName() {
+            return name;
+        }
+
+        @Override
+        public Scoreboard getScoreboard() {
+            return MAIN;
+        }
+
+        @Override
+        public Component displayName() {
+            return text("displayName");
+        }
+
+        @Override
+        public void displayName(Component c) {
+            modify("displayName", Texts.json(orEmpty(c)));
+        }
+
+        @Override
+        public Component prefix() {
+            return text("prefix");
+        }
+
+        @Override
+        public void prefix(Component c) {
+            modify("prefix", Texts.json(orEmpty(c)));
+        }
+
+        @Override
+        public Component suffix() {
+            return text("suffix");
+        }
+
+        @Override
+        public void suffix(Component c) {
+            modify("suffix", Texts.json(orEmpty(c)));
+        }
+
+        @Override
+        public String getDisplayName() {
+            return LEGACY.serialize(displayName());
+        }
+
+        @Override
+        public void setDisplayName(String s) {
+            modify("displayName", Texts.legacyJson(s == null ? "" : s));
+        }
+
+        @Override
+        public String getPrefix() {
+            return LEGACY.serialize(prefix());
+        }
+
+        @Override
+        public void setPrefix(String s) {
+            modify("prefix", Texts.legacyJson(s == null ? "" : s));
+        }
+
+        @Override
+        public String getSuffix() {
+            return LEGACY.serialize(suffix());
+        }
+
+        @Override
+        public void setSuffix(String s) {
+            modify("suffix", Texts.legacyJson(s == null ? "" : s));
+        }
+
+        private String colorName() {
+            return info().get("color").getAsString();
+        }
+
+        @Override
+        public boolean hasColor() {
+            return !colorName().equals("reset");
+        }
+
+        @Override
+        public TextColor color() {
+            NamedTextColor c = NamedTextColor.NAMES.value(colorName());
+            if (c == null) {
+                throw new IllegalStateException("Team colors must have hex values");
+            }
+            return c;
+        }
+
+        @Override
+        public void color(NamedTextColor c) {
+            modify("color", c == null ? "reset" : NamedTextColor.NAMES.key(c));
+        }
+
+        @Override
+        public ChatColor getColor() {
+            String c = colorName();
+            return c.equals("reset") ? ChatColor.RESET : ChatColor.valueOf(c.toUpperCase(Locale.ROOT));
+        }
+
+        @Override
+        public void setColor(ChatColor c) {
+            if (c == null || (c.isFormat())) {
+                throw new IllegalArgumentException("Color must be a color, not a format");
+            }
+            modify("color", c == ChatColor.RESET ? "reset" : c.name().toLowerCase(Locale.ROOT));
+        }
+
+        @Override
+        public boolean allowFriendlyFire() {
+            return info().get("friendlyFire").getAsBoolean();
+        }
+
+        @Override
+        public void setAllowFriendlyFire(boolean b) {
+            modify("friendlyFire", Boolean.toString(b));
+        }
+
+        @Override
+        public boolean canSeeFriendlyInvisibles() {
+            return info().get("seeFriendlyInvisibles").getAsBoolean();
+        }
+
+        @Override
+        public void setCanSeeFriendlyInvisibles(boolean b) {
+            modify("seeFriendlyInvisibles", Boolean.toString(b));
+        }
+
+        @Override
+        @SuppressWarnings("deprecation")
+        public NameTagVisibility getNameTagVisibility() {
+            int i = VISIBILITY.indexOf(info().get("nametagVisibility").getAsString());
+            return NameTagVisibility.values()[Math.max(i, 0)];
+        }
+
+        @Override
+        @SuppressWarnings("deprecation")
+        public void setNameTagVisibility(NameTagVisibility v) {
+            modify("nametagVisibility", VISIBILITY.get(v.ordinal()));
+        }
+
+        @Override
+        public OptionStatus getOption(Option option) {
+            JsonObject o = info();
+            int i = switch (option) {
+                case NAME_TAG_VISIBILITY -> VISIBILITY.indexOf(o.get("nametagVisibility").getAsString());
+                case DEATH_MESSAGE_VISIBILITY -> VISIBILITY.indexOf(o.get("deathMessageVisibility").getAsString());
+                case COLLISION_RULE -> COLLISION.indexOf(o.get("collisionRule").getAsString());
+            };
+            return OptionStatus.values()[Math.max(i, 0)];
+        }
+
+        @Override
+        public void setOption(Option option, OptionStatus status) {
+            switch (option) {
+                case NAME_TAG_VISIBILITY -> modify("nametagVisibility", VISIBILITY.get(status.ordinal()));
+                case DEATH_MESSAGE_VISIBILITY -> modify("deathMessageVisibility", VISIBILITY.get(status.ordinal()));
+                case COLLISION_RULE -> modify("collisionRule", COLLISION.get(status.ordinal()));
+            }
+        }
+
+        @Override
+        public Set<String> getEntries() {
+            Set<String> entries = new LinkedHashSet<>();
+            for (JsonElement e : info().getAsJsonArray("players")) {
+                entries.add(e.getAsString());
+            }
+            return entries;
+        }
+
+        @Override
+        public Set<OfflinePlayer> getPlayers() {
+            Set<OfflinePlayer> players = new LinkedHashSet<>();
+            for (String e : getEntries()) {
+                players.add(Bukkit.getOfflinePlayer(e));
+            }
+            return players;
+        }
+
+        @Override
+        public int getSize() {
+            return info().getAsJsonArray("players").size();
+        }
+
+        @Override
+        public boolean hasEntry(String entry) {
+            return getEntries().contains(entry);
+        }
+
+        @Override
+        @SuppressWarnings("deprecation")
+        public boolean hasPlayer(OfflinePlayer player) {
+            return player.getName() != null && hasEntry(player.getName());
+        }
+
+        @Override
+        public boolean hasEntity(Entity entity) {
+            return hasEntry(entry(entity));
+        }
+
+        @Override
+        public void addEntry(String entry) {
+            if (entry == null || entry.isEmpty()) {
+                throw new IllegalArgumentException("Entry cannot be null or empty");
+            }
+            var s = Native.scratch();
+            check(Host.team_join(Native.plugin, s.str(name), s.str(entry)), "Team join");
+        }
+
+        @Override
+        public void addEntries(Collection<String> entries) {
+            for (String e : entries) {
+                addEntry(e);
+            }
+        }
+
+        @Override
+        @SuppressWarnings("deprecation")
+        public void addPlayer(OfflinePlayer player) {
+            addEntry(player.getName());
+        }
+
+        @Override
+        public void addEntity(Entity entity) {
+            addEntry(entry(entity));
+        }
+
+        @Override
+        public void addEntities(Collection<Entity> entities) {
+            for (Entity e : entities) {
+                addEntity(e);
+            }
+        }
+
+        @Override
+        public boolean removeEntry(String entry) {
+            if (entry == null || entry.isEmpty()) {
+                throw new IllegalArgumentException("Entry cannot be null or empty");
+            }
+            if (!hasEntry(entry)) {
+                return false;
+            }
+            var s = Native.scratch();
+            return Host.team_leave(Native.plugin, s.str(entry)) == Abi.status.OK;
+        }
+
+        @Override
+        public boolean removeEntries(Collection<String> entries) {
+            boolean any = false;
+            for (String e : entries) {
+                any |= removeEntry(e);
+            }
+            return any;
+        }
+
+        @Override
+        @SuppressWarnings("deprecation")
+        public boolean removePlayer(OfflinePlayer player) {
+            return player.getName() != null && removeEntry(player.getName());
+        }
+
+        @Override
+        public boolean removeEntity(Entity entity) {
+            return removeEntry(entry(entity));
+        }
+
+        @Override
+        public boolean removeEntities(Collection<Entity> entities) {
+            boolean any = false;
+            for (Entity e : entities) {
+                any |= removeEntity(e);
+            }
+            return any;
+        }
+
+        @Override
+        public void unregister() {
+            var s = Native.scratch();
+            check(Host.team_remove(Native.plugin, s.str(name)), "Team unregister");
+        }
+
+        @Override
+        public Iterable<? extends Audience> audiences() {
+            List<Audience> online = new ArrayList<>();
+            for (String e : getEntries()) {
+                Player p = Bukkit.getPlayerExact(e);
+                if (p != null) {
+                    online.add(p);
+                }
+            }
+            return online;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            return o instanceof VTeam t && t.name.equals(name);
+        }
+
+        @Override
+        public int hashCode() {
+            return name.hashCode();
+        }
+    }
+}

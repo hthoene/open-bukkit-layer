@@ -1,0 +1,136 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package dev.soulshale.bukkit;
+
+import io.papermc.paper.plugin.bootstrap.BootstrapContext;
+import io.papermc.paper.plugin.bootstrap.PluginBootstrap;
+import io.papermc.paper.plugin.bootstrap.PluginProviderContext;
+import io.papermc.paper.plugin.configuration.PluginMeta;
+import io.papermc.paper.plugin.lifecycle.event.LifecycleEventManager;
+import io.papermc.paper.plugin.lifecycle.event.handler.configuration.LifecycleEventHandlerConfiguration;
+import io.papermc.paper.plugin.loader.PluginClasspathBuilder;
+import io.papermc.paper.plugin.loader.PluginLoader;
+import io.papermc.paper.plugin.loader.library.ClassPathLibrary;
+import java.io.File;
+import java.net.URL;
+import java.net.URLClassLoader;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import net.kyori.adventure.text.logger.slf4j.ComponentLogger;
+import org.bukkit.plugin.PluginDescriptionFile;
+import org.bukkit.plugin.java.JavaPlugin;
+
+/**
+ * The {@code loader} and {@code bootstrapper} of a {@code paper-plugin.yml}: the loader adds the
+ * plugin's libraries (Maven artifacts, jars) to its class path; the bootstrapper runs before the
+ * plugin exists and may create it. Lifecycle handlers it registers (commands) are handed to the
+ * plugin's once the plugin exists.
+ */
+final class PaperBootstrap {
+    private final PluginBootstrap bootstrapper;
+    private final Context context;
+
+    private PaperBootstrap(PluginBootstrap bootstrapper, Context context) {
+        this.bootstrapper = bootstrapper;
+        this.context = context;
+    }
+
+    /** A plugin's context as Paper gives it to loaders and bootstrappers. */
+    private record Context(PluginDescriptionFile meta, Path data, ComponentLogger logger, Path source,
+            List<LifecycleEventHandlerConfiguration<?>> handlers) implements BootstrapContext {
+        @Override
+        public PluginMeta getConfiguration() {
+            return meta;
+        }
+
+        @Override
+        public PluginMeta getPluginMeta() {
+            return meta;
+        }
+
+        @Override
+        public Path getDataDirectory() {
+            return data;
+        }
+
+        @Override
+        public ComponentLogger getLogger() {
+            return logger;
+        }
+
+        @Override
+        public Path getPluginSource() {
+            return source;
+        }
+
+        @Override
+        public LifecycleEventManager<BootstrapContext> getLifecycleManager() {
+            return handlers::add;
+        }
+    }
+
+    private static Context context(File jar, PluginDescriptionFile description, File data) {
+        return new Context(description, data.toPath(), ComponentLogger.logger(description.getName()), jar.toPath(),
+                new ArrayList<>());
+    }
+
+    /**
+     * The libraries the plugin's loader asks for, as a class loader (null when none), resolved
+     * as Paper does: each library registers its paths. The loader class comes from the jar alone.
+     */
+    static ClassLoader libraries(File jar, PluginDescriptionFile description, File data, String loaderClass) throws Exception {
+        Context context = context(jar, description, data);
+        List<Path> paths = new ArrayList<>();
+        try (URLClassLoader own = new URLClassLoader(description.getName() + "-loader", new URL[] {jar.toURI().toURL()},
+                PaperBootstrap.class.getClassLoader())) {
+            PluginLoader loader = Class.forName(loaderClass, true, own).asSubclass(PluginLoader.class)
+                    .getDeclaredConstructor().newInstance();
+            List<ClassPathLibrary> wanted = new ArrayList<>();
+            loader.classloader(new PluginClasspathBuilder() {
+                @Override
+                public PluginClasspathBuilder addLibrary(ClassPathLibrary library) {
+                    wanted.add(library);
+                    return this;
+                }
+
+                @Override
+                public PluginProviderContext getContext() {
+                    return context;
+                }
+            });
+            for (ClassPathLibrary library : wanted) {
+                library.register(paths::add);
+            }
+        }
+        if (paths.isEmpty()) {
+            return null;
+        }
+        URL[] urls = new URL[paths.size()];
+        for (int i = 0; i < urls.length; i++) {
+            urls[i] = paths.get(i).toUri().toURL();
+        }
+        return new URLClassLoader(description.getName() + "-libraries", urls, PaperBootstrap.class.getClassLoader());
+    }
+
+    /** Runs the plugin's bootstrapper (from its class loader). */
+    static PaperBootstrap bootstrap(ClassLoader loader, File jar, PluginDescriptionFile description, File data,
+            String bootstrapClass) throws Exception {
+        PluginBootstrap bootstrapper = Class.forName(bootstrapClass, true, loader).asSubclass(PluginBootstrap.class)
+                .getDeclaredConstructor().newInstance();
+        Context context = context(jar, description, data);
+        bootstrapper.bootstrap(context);
+        return new PaperBootstrap(bootstrapper, context);
+    }
+
+    /** The plugin as the bootstrapper creates it; null for the default (its main class). */
+    JavaPlugin createPlugin() {
+        return bootstrapper.createPlugin(context);
+    }
+
+    /** The bootstrapper's lifecycle handlers become the plugin's. */
+    void handOver(JavaPlugin plugin) {
+        for (LifecycleEventHandlerConfiguration<?> config : context.handlers()) {
+            PaperCommands.add(plugin, config);
+        }
+    }
+}

@@ -1,0 +1,1038 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package dev.soulshale.bukkit;
+
+import static java.lang.foreign.ValueLayout.JAVA_BYTE;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static java.lang.foreign.ValueLayout.JAVA_LONG;
+import static java.lang.foreign.ValueLayout.JAVA_SHORT;
+import static java.lang.foreign.ValueLayout.ADDRESS;
+
+import dev.soulshale.jvm.Native;
+import dev.soulshale.jvm.abi.Abi;
+import dev.soulshale.jvm.abi.Host;
+import dev.soulshale.nms.Items;
+import dev.soulshale.nms.Nms;
+import dev.soulshale.nms.NmsHost;
+import java.lang.foreign.MemorySegment;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.UUID;
+import net.minecraft.world.item.ItemStack;
+import org.bukkit.Location;
+import org.bukkit.craftbukkit.inventory.CraftItemStack;
+
+
+/**
+ * The layer's side of NMS mode: Soulshale's state and effects for the shadow server, through
+ * the layer's API objects and the plugin ABI. Loaded only in NMS mode (it links Mojang's and the
+ * NMS module's classes).
+ */
+final class NmsBridge implements NmsHost {
+    private NmsBridge() {}
+
+    private static final NmsBridge INSTANCE = new NmsBridge();
+    /** The layer's serialized thread (Bukkit's main thread): the one running the callbacks. */
+    static volatile Thread serverThread;
+
+    static void bootstrap() {
+        Nms.bootstrap(INSTANCE);
+        dev.soulshale.nms.DataFixerLease.keep(NmsMode.dataFixerKeep);
+        try {
+            Nms.allocate();
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    static List<String> start() throws Exception {
+        serverThread = Thread.currentThread();
+        var s = Native.scratch();
+        MemorySegment dir = s.strBuf(4096);
+        int status = Host.data_packs(Native.plugin, dir, Native.sink(s));
+        if (status != Abi.status.OK) {
+            return List.of("the server does not list its data packs (status " + status + ")");
+        }
+        String ids = Native.sunk();
+        List<String> packs = ids.isEmpty() ? List.of() : Arrays.asList(ids.split("\n"));
+        return Nms.start(Path.of(Native.string(dir, true)), packs);
+    }
+
+    static Object handle(VEntity entity) {
+        if (entity instanceof DetachedHuman d) {
+            return d.entity;
+        }
+        if (entity instanceof DetachedPlayer d) {
+            return d.entity;
+        }
+        if (entity instanceof VPlayer p) {
+            net.minecraft.server.level.ServerPlayer mirror = Nms.player(p.getUniqueId());
+            if (mirror == null) {
+                // After quit (as on Paper): the last mirror, for plugin tasks that still run.
+                if (p.nmsHandle != null) {
+                    return p.nmsHandle;
+                }
+                throw new IllegalStateException("CraftPlayer.getHandle: " + p.getName() + " is offline");
+            }
+            p.nmsHandle = mirror;
+            return mirror;
+        }
+        Location at = entity.getLocation();
+        net.minecraft.world.entity.Entity mirror = Nms.entity(new NmsHost.Entity(entity.getUniqueId(),
+                entity.getType().getKey().toString(), entity.getEntityId(), ((VWorld) at.getWorld()).dimensionKey(),
+                at.getX(), at.getY(), at.getZ(), at.getYaw(), at.getPitch()));
+        if (mirror == null) {
+            throw new UnsupportedOperationException("CraftEntity.getHandle: no Mojang class for " + entity.getType());
+        }
+        return mirror;
+    }
+
+    static Object level(VWorld world) {
+        return Nms.level(world.dimensionKey());
+    }
+
+    static Object server() {
+        return Nms.server();
+    }
+
+    static Object commandSource(org.bukkit.command.CommandSender sender) {
+        if (sender instanceof VPlayer p) {
+            return ((net.minecraft.server.level.ServerPlayer) handle(p)).createCommandSourceStack();
+        }
+        return Nms.server().createCommandSourceStack();
+    }
+
+    static io.papermc.paper.command.brigadier.CommandSourceStack paperSource(org.bukkit.command.CommandSender sender,
+            org.bukkit.Location at, org.bukkit.entity.Entity executor) {
+        return PaperSource.of(commandSource(sender), sender, at, executor);
+    }
+
+    static Object blockState(int id) {
+        return net.minecraft.world.level.block.Block.BLOCK_STATE_REGISTRY.byId(id);
+    }
+
+    static Object toMojang(org.bukkit.inventory.ItemStack stack) {
+        if (stack instanceof CraftItemStack c && c.handle != null) {
+            return c.handle.copy();
+        }
+        if (stack == null || stack.isEmpty()) {
+            return ItemStack.EMPTY;
+        }
+        return dev.soulshale.nms.Values.item(stack == null ? "" : VItemStack.snbt(stack));
+    }
+
+    static org.bukkit.inventory.ItemStack toBukkit(Object stack, boolean mirror) {
+        ItemStack mojang = (ItemStack) stack;
+        VItemStack v = VItemStack.empty();
+        ((CraftItemStack) v).handle = mirror || mojang.isEmpty() ? mojang : mojang.copy();
+        v.handleSeen = null;
+        pull(v);
+        return v;
+    }
+
+    static VItemStack craftStack(org.bukkit.Material type, int amount) {
+        return new CraftItemStack(type, amount);
+    }
+
+    static Object newMojangStack(Object item) {
+        return new ItemStack((net.minecraft.world.item.Item) item);
+    }
+
+    /** A server stack's Mojang stack, current with the Bukkit side; null without one. */
+    static ItemStack handle(VItemStack v) {
+        return v instanceof CraftItemStack c ? c.handle : null;
+    }
+
+    static void attach(VItemStack v) {
+        if (v instanceof CraftItemStack c) {
+            c.handle = mojang(c);
+            v.handleSeen = Items.snapshot(c.handle);
+        }
+    }
+
+    static void attachCopy(VItemStack copy, VItemStack original) {
+        CraftItemStack c = (CraftItemStack) copy;
+        ItemStack handle = ((CraftItemStack) original).handle;
+        c.handle = handle.isEmpty() ? ItemStack.EMPTY : handle.copy();
+        copy.handleSeen = Items.snapshot(c.handle);
+    }
+
+    static void pull(VItemStack v) {
+        CraftItemStack c = (CraftItemStack) v;
+        if (Items.changed(c.handle, v.handleSeen)) {
+            v.load(dev.soulshale.nms.Values.snbt(c.handle));
+            v.handleSeen = Items.snapshot(c.handle);
+        }
+    }
+
+    static void push(VItemStack v) {
+        CraftItemStack c = (CraftItemStack) v;
+        ItemStack fresh = mojang(c);
+        if (!Items.assign(c.handle, fresh)) {
+            c.handle = fresh;
+        }
+        v.handleSeen = Items.snapshot(c.handle);
+    }
+
+    static void pushAmount(VItemStack v, int amount) {
+        CraftItemStack c = (CraftItemStack) v;
+        if (c.handle.isEmpty() || amount <= 0) {
+            push(c);
+            return;
+        }
+        c.handle.setCount(amount);
+        v.handleSeen = Items.snapshot(c.handle);
+    }
+
+    /** Mojang's stack for a server stack's state (a plain one without SNBT). */
+    private static ItemStack mojang(VItemStack v) {
+        if (v.isEmpty()) {
+            return ItemStack.EMPTY;
+        }
+        if (v.plain()) {
+            org.bukkit.NamespacedKey key = v.getType().getKey();
+            return new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(
+                    Nms.id(key.getNamespace(), key.getKey())), v.getAmount());
+        }
+        return dev.soulshale.nms.Values.item(v.rawSnbt());
+    }
+
+    @SuppressWarnings("unchecked")
+    private static net.minecraft.core.Registry<Object> registry(String registry) {
+        return (net.minecraft.core.Registry<Object>) (Object) Nms.registries().lookupOrThrow(
+                net.minecraft.resources.ResourceKey.createRegistryKey(Nms.id("minecraft", registry)));
+    }
+
+    static Object registryValue(String registry, org.bukkit.NamespacedKey key) {
+        return registry(registry).getValue(Nms.id(key.getNamespace(), key.getKey()));
+    }
+
+    static Object registryHolder(String registry, org.bukkit.NamespacedKey key) {
+        var r = registry(registry);
+        return r.get(net.minecraft.resources.ResourceKey.create(r.key(), Nms.id(key.getNamespace(), key.getKey())))
+                .orElse(null);
+    }
+
+    static org.bukkit.NamespacedKey registryKey(String registry, Object value) {
+        net.minecraft.resources.Identifier id = registry(registry).getKey(value);
+        return id == null ? null : new org.bukkit.NamespacedKey(id.getNamespace(), id.getPath());
+    }
+
+    static Object registries() {
+        return Nms.registries();
+    }
+
+    static Class<?> entityClass(Class<?> bukkit) {
+        for (org.bukkit.entity.EntityType t : org.bukkit.entity.EntityType.values()) {
+            if (t.getEntityClass() == bukkit && t != org.bukkit.entity.EntityType.UNKNOWN) {
+                Class<?> c = Nms.entityClass(t.getKey().toString());
+                if (c != null) {
+                    return c;
+                }
+            }
+        }
+        return null;
+    }
+
+    static org.bukkit.potion.PotionType.InternalPotionData potionData(org.bukkit.NamespacedKey key) {
+        var potion = (net.minecraft.world.item.alchemy.Potion) registryValue("potion", key);
+        if (potion == null) {
+            throw new IllegalArgumentException("unknown potion " + key);
+        }
+        List<org.bukkit.potion.PotionEffect> effects = new ArrayList<>();
+        boolean instant = !potion.getEffects().isEmpty();
+        for (var e : potion.getEffects()) {
+            org.bukkit.NamespacedKey type = registryKey("mob_effect", e.getEffect().value());
+            effects.add(new org.bukkit.potion.PotionEffect(org.bukkit.Registry.EFFECT.get(type), e.getDuration(),
+                    e.getAmplifier(), e.isAmbient(), e.isVisible(), e.showIcon()));
+            instant &= e.getEffect().value().isInstantaneous();
+        }
+        boolean upgradeable = !key.getKey().startsWith("strong_") && !key.getKey().startsWith("long_")
+                && registryValue("potion", new org.bukkit.NamespacedKey(key.getNamespace(), "strong_" + key.getKey())) != null;
+        boolean extendable = !key.getKey().startsWith("strong_") && !key.getKey().startsWith("long_")
+                && registryValue("potion", new org.bukkit.NamespacedKey(key.getNamespace(), "long_" + key.getKey())) != null;
+        boolean isInstant = instant;
+        List<org.bukkit.potion.PotionEffect> list = List.copyOf(effects);
+        return new org.bukkit.potion.PotionType.InternalPotionData() {
+            @Override
+            public org.bukkit.potion.PotionEffectType getEffectType() {
+                return list.isEmpty() ? null : list.getFirst().getType();
+            }
+
+            @Override
+            public List<org.bukkit.potion.PotionEffect> getPotionEffects() {
+                return list;
+            }
+
+            @Override
+            public boolean isInstant() {
+                return isInstant;
+            }
+
+            @Override
+            public boolean isUpgradeable() {
+                return upgradeable;
+            }
+
+            @Override
+            public boolean isExtendable() {
+                return extendable;
+            }
+
+            @Override
+            public int getMaxLevel() {
+                return upgradeable ? 2 : 1;
+            }
+        };
+    }
+
+    static Object tag(String snbt) {
+        return dev.soulshale.nms.Values.tag(snbt);
+    }
+
+    static void joined(UUID player) {
+        Nms.player(player);
+    }
+
+    static void quit(UUID player) {
+        Nms.quit(player);
+    }
+
+    @Override
+    public void log(int level, String message) {
+        Native.log(level == ERROR ? Abi.log_level.ERROR : level == WARN ? Abi.log_level.WARN : Abi.log_level.INFO,
+                "[NMS] " + message);
+    }
+
+    @Override
+    public boolean isServerThread() {
+        return Thread.currentThread() == serverThread || !Ctx.current().equals(MemorySegment.NULL);
+    }
+
+    @Override
+    public int reserveEntityIds(int count) {
+        var s = Native.scratch();
+        MemorySegment out = s.alloc(4);
+        Ctx.check(Host.entity_ids_reserve(Native.plugin, count, out), "entity_ids_reserve");
+        return out.get(JAVA_INT, 0);
+    }
+
+    @Override
+    public void sendPacket(UUID player, byte[] body) {
+        sendPacket(player, body, false);
+    }
+
+    @Override
+    public void sendPacket(UUID player, byte[] body, boolean skipListeners) {
+        var s = Native.scratch();
+        MemorySegment data = s.alloc(Math.max(body.length, 1));
+        MemorySegment.copy(body, 0, data, JAVA_BYTE, 0, body.length);
+        MemorySegment bytes = s.alloc(Abi.Bytes.SIZE);
+        bytes.set(ADDRESS, Abi.Bytes.ptr, data);
+        bytes.set(JAVA_LONG, Abi.Bytes.len, body.length);
+        Host.packet_send(Native.plugin, s.uuid(player), bytes, skipListeners ? Abi.packet_send.SKIP_LISTENERS : 0);
+    }
+
+    /** The states and directions of the network tap: every packet a connection has. */
+    private static final int[][] TAPPED = {
+        {Abi.packet_state.HANDSHAKE, Abi.packet_direction.SERVERBOUND},
+        {Abi.packet_state.STATUS, Abi.packet_direction.SERVERBOUND},
+        {Abi.packet_state.STATUS, Abi.packet_direction.CLIENTBOUND},
+        {Abi.packet_state.LOGIN, Abi.packet_direction.SERVERBOUND},
+        {Abi.packet_state.LOGIN, Abi.packet_direction.CLIENTBOUND},
+        {Abi.packet_state.CONFIGURATION, Abi.packet_direction.SERVERBOUND},
+        {Abi.packet_state.CONFIGURATION, Abi.packet_direction.CLIENTBOUND},
+        {Abi.packet_state.PLAY, Abi.packet_direction.SERVERBOUND},
+        {Abi.packet_state.PLAY, Abi.packet_direction.CLIENTBOUND},
+    };
+    /**
+     * {@code packet_listen::CONCURRENT} (ABI 1.29): the tap runs outside the layer's lock, on
+     * the network threads in parallel with the world threads, as Netty handlers do on Paper.
+     * The tap is safe for that: each connection's pipeline has its own loop lock
+     * ({@code InlineLoop}), it sets no {@link Ctx} and leaves {@link Native#epoch} alone.
+     */
+    private static final int CONCURRENT = Abi.packet_listen.CONCURRENT;
+    private static final long[] tapHandles = new long[TAPPED.length];
+    private static MemorySegment tapUpcall;
+
+    @Override
+    public synchronized boolean packetTap(boolean on) {
+        if (!on) {
+            for (int i = 0; i < tapHandles.length; i++) {
+                if (tapHandles[i] != 0) {
+                    Host.packet_unsubscribe(Native.plugin, tapHandles[i]);
+                    tapHandles[i] = 0;
+                }
+            }
+            return true;
+        }
+        if (tapUpcall == null) {
+            tapUpcall = Native.upcall(NmsBridge.class, "tap", Abi.Fn.PacketFn);
+        }
+        // Older servers run it under the lock.
+        int concurrent = Native.host.get(JAVA_SHORT, Abi.HostApi.abi_minor) >= 29 ? CONCURRENT : 0;
+        var s = Native.scratch();
+        MemorySegment spec = s.alloc(Abi.PacketSpec.SIZE);
+        MemorySegment handle = s.alloc(8);
+        for (int i = 0; i < TAPPED.length; i++) {
+            spec.fill((byte) 0);
+            spec.set(JAVA_INT, Abi.PacketSpec.size, (int) Abi.PacketSpec.SIZE);
+            spec.set(JAVA_INT, Abi.PacketSpec.state, TAPPED[i][0]);
+            spec.set(JAVA_INT, Abi.PacketSpec.direction, TAPPED[i][1]);
+            spec.set(JAVA_INT, Abi.PacketSpec.id, Abi.packet_id.ANY);
+            spec.set(JAVA_INT, Abi.PacketSpec.priority, Abi.priority.NORMAL);
+            spec.set(JAVA_INT, Abi.PacketSpec.flags, Abi.packet_listen.IGNORE_CANCELLED | concurrent);
+            spec.set(ADDRESS, Abi.PacketSpec.run, tapUpcall);
+            spec.set(ADDRESS, Abi.PacketSpec.drop, MemorySegment.NULL);
+            spec.set(ADDRESS, Abi.PacketSpec.user, MemorySegment.NULL);
+            int status = Host.packet_subscribe(Native.plugin, spec, handle);
+            if (status != Abi.status.OK) {
+                log(ERROR, "The network tap cannot listen to the server's packets (status " + status + ")");
+                packetTap(false);
+                return false;
+            }
+            tapHandles[i] = handle.get(JAVA_LONG, 0);
+        }
+        return true;
+    }
+
+    /**
+     * The network tap's packet listener: the packet through its connection's Netty pipeline.
+     * On a network thread outside the layer's lock (see {@link #CONCURRENT}): like a Netty
+     * thread on Paper it is not the server thread and has no callback context.
+     */
+    @SuppressWarnings("unused")
+    private static int tap(MemorySegment user, MemorySegment ctx, MemorySegment event) {
+        try {
+            MemorySegment ev = event.reinterpret(Abi.PacketEvent.SIZE);
+            if (ev.get(JAVA_INT, Abi.PacketEvent.size) < Abi.PacketEvent.SIZE) {
+                return Abi.status.OK;
+            }
+            long len = ev.get(JAVA_LONG, Abi.PacketEvent.body + Abi.Bytes.len);
+            byte[] body = ev.get(ADDRESS, Abi.PacketEvent.body + Abi.Bytes.ptr).reinterpret(len).toArray(JAVA_BYTE);
+            UUID player = Native.uuid(ev.asSlice(Abi.PacketEvent.player, Abi.Uuid.SIZE));
+            if (player.getMostSignificantBits() == 0 && player.getLeastSignificantBits() == 0) {
+                player = null;
+            }
+            int direction = ev.get(JAVA_INT, Abi.PacketEvent.direction);
+            int state = ev.get(JAVA_INT, Abi.PacketEvent.state);
+            dev.soulshale.nms.Taps.Around around = direction == Abi.packet_direction.CLIENTBOUND
+                    && state == Abi.packet_state.PLAY ? (after, b) -> ServerPackets.insert(ev, after, b) : null;
+            byte[] out = dev.soulshale.nms.Taps.packet(direction, state, ev.get(JAVA_LONG, Abi.PacketEvent.connection),
+                    player, Native.string(ev.asSlice(Abi.PacketEvent.address, Abi.Str.SIZE)), body, around);
+            if (out == dev.soulshale.nms.Taps.CANCEL) {
+                ev.set(JAVA_INT, Abi.PacketEvent.cancelled, 1);
+            } else if (out != null) {
+                ServerPackets.replace(ev, out);
+            }
+        } catch (Throwable t) {
+            Native.log(Abi.log_level.ERROR, "A Netty handler of a plugin failed: " + Native.trace(t));
+        }
+        return Abi.status.OK;
+    }
+
+    @Override
+    public int difficulty(String dimension) {
+        for (org.bukkit.World w : Layer.server.getWorlds()) {
+            if (((VWorld) w).dimensionKey().equals(dimension)) {
+                return w.getDifficulty().ordinal();
+            }
+        }
+        return org.bukkit.Difficulty.NORMAL.ordinal();
+    }
+
+    @Override
+    public int opLevel(UUID player) {
+        return Layer.server.getOfflinePlayer(player).isOp() ? 4 : 0;
+    }
+
+    @Override
+    public void kick(UUID player, String reasonJson) {
+        var s = Native.scratch();
+        Host.player_kick(Native.plugin, s.uuid(player), s.str(reasonJson), Abi.text_format.JSON);
+    }
+
+    @Override
+    public List<NmsHost.World> worlds() {
+        List<NmsHost.World> out = new ArrayList<>();
+        for (org.bukkit.World w : Layer.server.getWorlds()) {
+            String key = ((VWorld) w).dimensionKey();
+            out.add(new NmsHost.World(key, key));
+        }
+        return out;
+    }
+
+    @Override
+    public NmsHost.Player player(UUID uuid) {
+        VPlayer p = Layer.server.players.get(uuid);
+        if (p == null) {
+            return null;
+        }
+        Location at;
+        try {
+            at = p.getLocation();
+        } catch (RuntimeException e) {
+            at = new Location(p.getWorld(), 0, 0, 0);
+        }
+        int mode;
+        int ping;
+        try {
+            mode = p.getGameMode().getValue();
+            ping = p.getPing();
+        } catch (RuntimeException e) {
+            mode = 0;
+            ping = 0;
+        }
+        return new NmsHost.Player(uuid, p.getName(), p.getEntityId(), ((VWorld) at.getWorld()).dimensionKey(), at.getX(),
+                at.getY(), at.getZ(), at.getYaw(), at.getPitch(), mode, ping, null, null);
+    }
+
+    @Override
+    public void heapReleased() {
+        IdleGc.schedule(Layer.server);
+    }
+
+    @Override
+    public List<UUID> onlinePlayers() {
+        return List.copyOf(Layer.server.players.keySet());
+    }
+
+    private static VWorld world(String dimension) {
+        for (org.bukkit.World w : Layer.server.getWorlds()) {
+            if (((VWorld) w).dimensionKey().equals(dimension)) {
+                return (VWorld) w;
+            }
+        }
+        throw new IllegalArgumentException("no world " + dimension);
+    }
+
+    @Override
+    public Object bukkitSender(Object stack) {
+        if (stack instanceof PaperSource source) {
+            return source.getSender();
+        }
+        var entity = ((net.minecraft.commands.CommandSourceStack) stack).getEntity();
+        return entity != null ? bukkitEntity(entity) : Layer.server.getConsoleSender();
+    }
+
+    /** Completes chunk captures off the worlds' owners (the host may wait for storage there). */
+    private static final java.util.concurrent.Executor CHUNK_READS = java.util.concurrent.Executors.newFixedThreadPool(
+            Math.max(1, Math.min(4, Runtime.getRuntime().availableProcessors() / 2)), r -> {
+                Thread t = new Thread(r, "Soulshale chunk reads");
+                t.setDaemon(true);
+                return t;
+            });
+
+    @Override
+    public java.util.concurrent.CompletableFuture<byte[]> chunkNbt(String dimension, int x, int z) {
+        VWorld w = world(dimension);
+        var result = new java.util.concurrent.CompletableFuture<byte[]>();
+        long now = Ctx.mine() ? NativeAccess.chunkCapture(w, x, z) : 0;
+        if (now != 0) {
+            CHUNK_READS.execute(() -> result.complete(NativeAccess.chunkCaptureNbt(now)));
+            return result;
+        }
+        Layer.server.scheduler.onWorld(w.id, () -> {
+            long handle = NativeAccess.chunkCapture(w, x, z);
+            if (handle == 0) {
+                result.complete(null);
+            } else {
+                CHUNK_READS.execute(() -> result.complete(NativeAccess.chunkCaptureNbt(handle)));
+            }
+        });
+        return result;
+    }
+
+    @Override
+    public void runOnServer(Runnable task) {
+        Layer.server.scheduler.onWorld(VScheduler.GLOBAL, task);
+    }
+
+    @Override
+    public double[] border(String dimension) {
+        try {
+            org.bukkit.WorldBorder b = world(dimension).getWorldBorder();
+            return new double[] {b.getCenter().getX(), b.getCenter().getZ(), b.getSize()};
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    @Override
+    public long seed(String dimension) {
+        try {
+            return world(dimension).getSeed();
+        } catch (RuntimeException e) {
+            return 0;
+        }
+    }
+
+    @Override
+    public int[] spawn(String dimension) {
+        try {
+            org.bukkit.Location at = world(dimension).getSpawnLocation();
+            return new int[] {at.getBlockX(), at.getBlockY(), at.getBlockZ()};
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    @Override
+    public String blockEntity(String dimension, int x, int y, int z) {
+        return NativeAccess.blockEntity(world(dimension), x, y, z);
+    }
+
+    @Override
+    public boolean mergeBlockEntity(String dimension, int x, int y, int z, String snbt) {
+        return NativeAccess.mergeBlockEntity(world(dimension), x, y, z, snbt);
+    }
+
+    @Override
+    public int blockState(String dimension, int x, int y, int z) {
+        try {
+            return ((VBlock) world(dimension).getBlockAt(x, y, z)).stateId();
+        } catch (IllegalStateException e) {
+            return -1;
+        }
+    }
+
+    @Override
+    public void setBlockState(String dimension, int x, int y, int z, int state) {
+        ((VBlock) world(dimension).getBlockAt(x, y, z)).setBlockData(VBlockData.of(state), true);
+    }
+
+    @Override
+    public long[] time(String dimension) {
+        VWorld w = world(dimension);
+        return new long[] {w.getFullTime(), w.getFullTime()};
+    }
+
+    @Override
+    public int tickCount() {
+        var s = Native.scratch();
+        MemorySegment out = s.alloc(Abi.ServerStats.SIZE);
+        out.set(JAVA_INT, Abi.ServerStats.size, (int) Abi.ServerStats.SIZE);
+        if (Host.server_stats(Native.plugin, out) != Abi.status.OK) {
+            return 0;
+        }
+        return (int) out.get(JAVA_LONG, Abi.ServerStats.tick);
+    }
+
+    @Override
+    public int maxPlayers() {
+        return Layer.server.getMaxPlayers();
+    }
+
+    @Override
+    public List<String> registryEntries(String registry) {
+        var s = Native.scratch();
+        if (Host.registry_entries(Native.plugin, s.str(registry), Native.sink(s)) != Abi.status.OK) {
+            return null;
+        }
+        String text = Native.sunk();
+        return text.isEmpty() ? List.of() : Arrays.asList(text.split("\n"));
+    }
+
+    @Override
+    public String blockStateName(int id) {
+        var s = Native.scratch();
+        MemorySegment buf = s.strBuf(512);
+        if (Host.block_state_name(Native.plugin, id, buf) != Abi.status.OK) {
+            return null;
+        }
+        return Native.string(buf, true);
+    }
+
+    @Override
+    public Object bukkitEntity(Object entity) {
+        net.minecraft.world.entity.Entity e = (net.minecraft.world.entity.Entity) entity;
+        UUID uuid = e.getUUID();
+        VPlayer p = Layer.server.players.get(uuid);
+        if (p != null) {
+            return p;
+        }
+        // An entity a plugin created in a shadow level only (not in Soulshale's world) has none.
+        return world(e.level().dimension().identifier().toString()).getEntity(uuid);
+    }
+
+    @Override
+    public List<UUID> viewers(String dimension, UUID entity) {
+        int world = world(dimension).id;
+        int cap = 64;
+        while (true) {
+            var s = Native.scratch();
+            MemorySegment out = s.alloc(Abi.Uuid.SIZE * cap);
+            MemorySegment count = s.alloc(8);
+            if (Host.entity_viewers(Ctx.current(), world, s.uuid(entity), out, cap, count) != Abi.status.OK) {
+                return List.of();
+            }
+            long n = count.get(java.lang.foreign.ValueLayout.JAVA_LONG, 0);
+            if (n <= cap) {
+                List<UUID> result = new ArrayList<>((int) n);
+                for (long i = 0; i < n; i++) {
+                    result.add(Native.uuid(out.asSlice(i * Abi.Uuid.SIZE, Abi.Uuid.SIZE)));
+                }
+                return result;
+            }
+            cap = (int) Math.min(n, 1 << 16);
+        }
+    }
+
+    @Override
+    public int seaLevel(String dimension) {
+        return world(dimension).getSeaLevel();
+    }
+
+    @Override
+    public Object bukkitWorld(String dimension) {
+        return world(dimension);
+    }
+
+    @Override
+    public Object bukkitServer() {
+        return Layer.server;
+    }
+
+    @Override
+    public java.io.File playerDataDir() {
+        List<org.bukkit.World> worlds = Layer.server.getWorlds();
+        return worlds.isEmpty() ? null : new java.io.File(worlds.get(0).getWorldFolder(), "players/data");
+    }
+
+    @Override
+    public byte[] playerData(UUID player) {
+        var s = Native.scratch();
+        int status = Host.player_data_load(Native.plugin, s.uuid(player), Native.sink(s));
+        if (status == Abi.status.NOT_FOUND) {
+            return null;
+        }
+        Ctx.check(status, "player_data_load");
+        return Native.sunkBytes();
+    }
+
+    @Override
+    public boolean savePlayerData(UUID player, byte[] nbt) {
+        var s = Native.scratch();
+        MemorySegment data = s.alloc(Math.max(nbt.length, 1));
+        MemorySegment.copy(nbt, 0, data, JAVA_BYTE, 0, nbt.length);
+        MemorySegment bytes = s.alloc(Abi.Bytes.SIZE);
+        bytes.set(ADDRESS, Abi.Bytes.ptr, data);
+        bytes.set(JAVA_LONG, Abi.Bytes.len, nbt.length);
+        int status = Host.player_data_save(Native.plugin, s.uuid(player), bytes);
+        if (status == Abi.status.WRONG_PHASE) {
+            return false;
+        }
+        Ctx.check(status, "player_data_save");
+        return true;
+    }
+
+    // ----- Inventories and menus of plugins (#369)
+
+    @Override
+    public String item(UUID player, String slot) {
+        VPlayer p = Layer.server.players.get(player);
+        if (p == null || Ctx.current().equals(MemorySegment.NULL)) {
+            return null;
+        }
+        var s = Native.scratch();
+        if (Host.entity_item_get(Ctx.current(), p.worldId(), s.uuid(player), s.str(slot), Native.sink(s)) != Abi.status.OK) {
+            return null;
+        }
+        return Native.sunk();
+    }
+
+    @Override
+    public boolean setItem(UUID player, String slot, String snbt) {
+        VPlayer p = Layer.server.players.get(player);
+        if (p == null || Ctx.current().equals(MemorySegment.NULL)) {
+            return false;
+        }
+        var s = Native.scratch();
+        return Host.entity_item_set(Ctx.current(), p.worldId(), s.uuid(player), s.str(slot), s.str(snbt)) == Abi.status.OK;
+    }
+
+    private static VScheduler.Task tickTask;
+
+    @Override
+    public synchronized void ticking(boolean on) {
+        if (on && tickTask == null) {
+            tickTask = Layer.server.scheduler.sync(null, Nms::tick, 0, 1, VScheduler.GLOBAL);
+        } else if (!on && tickTask != null) {
+            tickTask.cancel();
+            tickTask = null;
+        }
+    }
+
+    /** The serverbound packets of menus ({@link Nms#menuPacket}). */
+    private static final String[] MENU_PACKETS = {"container_click", "container_close", "container_button_click",
+        "container_slot_state_changed", "place_recipe", "rename_item", "select_trade", "set_beacon", "bundle_item_selected"};
+
+    @Override
+    public synchronized boolean listenMenus() {
+        MemorySegment upcall = Native.upcall(NmsBridge.class, "menuPacket", Abi.Fn.PacketFn);
+        var s = Native.scratch();
+        MemorySegment spec = s.alloc(Abi.PacketSpec.SIZE);
+        MemorySegment id = s.alloc(4);
+        MemorySegment handle = s.alloc(8);
+        for (String name : MENU_PACKETS) {
+            if (Host.packet_id(Native.plugin, Abi.packet_state.PLAY, Abi.packet_direction.SERVERBOUND, s.str(name), id)
+                    != Abi.status.OK) {
+                log(WARN, "The server has no packet " + name + " for plugin menus");
+                continue;
+            }
+            spec.fill((byte) 0);
+            spec.set(JAVA_INT, Abi.PacketSpec.size, (int) Abi.PacketSpec.SIZE);
+            spec.set(JAVA_INT, Abi.PacketSpec.state, Abi.packet_state.PLAY);
+            spec.set(JAVA_INT, Abi.PacketSpec.direction, Abi.packet_direction.SERVERBOUND);
+            spec.set(JAVA_INT, Abi.PacketSpec.id, id.get(JAVA_INT, 0));
+            spec.set(JAVA_INT, Abi.PacketSpec.priority, Abi.priority.HIGH);
+            spec.set(JAVA_INT, Abi.PacketSpec.flags, Abi.packet_listen.IGNORE_CANCELLED);
+            spec.set(ADDRESS, Abi.PacketSpec.run, upcall);
+            spec.set(ADDRESS, Abi.PacketSpec.drop, MemorySegment.NULL);
+            spec.set(ADDRESS, Abi.PacketSpec.user, MemorySegment.NULL);
+            if (Host.packet_subscribe(Native.plugin, spec, handle) != Abi.status.OK) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** The listener of menu packets: a packet of a menu a plugin runs is the shadow server's, not the server's. */
+    @SuppressWarnings("unused")
+    private static int menuPacket(MemorySegment user, MemorySegment ctx, MemorySegment event) {
+        try {
+            MemorySegment ev = event.reinterpret(Abi.PacketEvent.SIZE);
+            if (ev.get(JAVA_INT, Abi.PacketEvent.size) < Abi.PacketEvent.SIZE) {
+                return Abi.status.OK;
+            }
+            UUID player = Native.uuid(ev.asSlice(Abi.PacketEvent.player, Abi.Uuid.SIZE));
+            if (player.getMostSignificantBits() == 0 && player.getLeastSignificantBits() == 0) {
+                return Abi.status.OK;
+            }
+            long len = ev.get(JAVA_LONG, Abi.PacketEvent.body + Abi.Bytes.len);
+            byte[] body = ev.get(ADDRESS, Abi.PacketEvent.body + Abi.Bytes.ptr).reinterpret(len).toArray(JAVA_BYTE);
+            if (Nms.menuPacket(player, body)) {
+                ev.set(JAVA_INT, Abi.PacketEvent.cancelled, 1);
+            }
+        } catch (Throwable t) {
+            Native.log(Abi.log_level.ERROR, "A packet of a plugin menu failed: " + Native.trace(t));
+        }
+        return Abi.status.OK;
+    }
+
+    @Override
+    public void menuOpened(UUID player) {
+        VPlayer p = Layer.server.players.get(player);
+        if (p == null || Ctx.current().equals(MemorySegment.NULL)) {
+            return;
+        }
+        // The server's own menu closes (its close event cannot reach the plugins inside this call).
+        Host.menu_close(Ctx.current(), p.worldId(), Native.scratch().uuid(player));
+        p.menuClosed();
+    }
+
+    @Override
+    public boolean menuClick(Object player, Object menu, int slot, int button, int input) {
+        org.bukkit.inventory.InventoryView view = view(menu);
+        if (view == null) {
+            return true;
+        }
+        var m = (net.minecraft.world.inventory.AbstractContainerMenu) menu;
+        org.bukkit.event.inventory.ClickType type = WorldEvents.clickType(input, button, slot);
+        org.bukkit.inventory.ItemStack cursor = toBukkit(m.getCarried(), false);
+        org.bukkit.inventory.ItemStack current = slot >= 0 && slot < m.slots.size()
+                ? toBukkit(m.getSlot(slot).getItem(), false) : null;
+        var action = WorldEvents.action(type, current, cursor, slot);
+        var slotType = view.getSlotType(slot);
+        var event = type == org.bukkit.event.inventory.ClickType.NUMBER_KEY
+                ? new org.bukkit.event.inventory.InventoryClickEvent(view, slotType, slot, type, action, button)
+                : new org.bukkit.event.inventory.InventoryClickEvent(view, slotType, slot, type, action);
+        Layer.server.pluginManager.callEvent(event);
+        return event.getResult() != org.bukkit.event.Event.Result.DENY;
+    }
+
+    @Override
+    public void menuClose(Object player, Object menu) {
+        org.bukkit.inventory.InventoryView view = view(menu);
+        if (view != null) {
+            Layer.server.pluginManager.callEvent(new org.bukkit.event.inventory.InventoryCloseEvent(view));
+        }
+    }
+
+    /** Bukkit views of menus without their own, by menu (as CraftBukkit keeps one per menu). */
+    private static final java.util.Map<Object, org.bukkit.inventory.InventoryView> VIEWS =
+            java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+    private static final java.lang.invoke.MethodHandle NEW_VIEW = Impl.constructor(
+            org.bukkit.craftbukkit.inventory.CraftInventoryView.class, VPlayer.class, VInventory.class,
+            net.kyori.adventure.text.Component.class, Object.class);
+
+    @Override
+    public Object bukkitView(Object menu) {
+        if (menu instanceof net.minecraft.world.inventory.InventoryMenu inventory) {
+            VPlayer owner = Layer.server.players.get(((net.minecraft.world.entity.player.Player)
+                    Paper.get(Paper.MENU_OWNER, inventory)).getUUID());
+            return owner == null ? null : owner.ownView();
+        }
+        org.bukkit.inventory.InventoryView known = VIEWS.get(menu);
+        if (known != null) {
+            return known;
+        }
+        VPlayer viewer = null;
+        for (VPlayer p : Layer.server.players.values()) {
+            if (Nms.pluginMenu(p.getUniqueId()) == menu) {
+                viewer = p;
+                break;
+            }
+        }
+        if (viewer == null) {
+            return null;
+        }
+        var m = (net.minecraft.world.inventory.AbstractContainerMenu) menu;
+        net.minecraft.world.Container top = m.slots.isEmpty() ? new net.minecraft.world.SimpleContainer(0)
+                : m.getSlot(0).container;
+        try {
+            var view = (org.bukkit.inventory.InventoryView) NEW_VIEW.invoke(viewer,
+                    (VInventory) new org.bukkit.craftbukkit.inventory.CraftInventory(top),
+                    net.kyori.adventure.text.Component.empty(), menu);
+            VIEWS.put(menu, view);
+            return view;
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        }
+    }
+
+    /** A menu's Bukkit view: its own ({@code getBukkitView()}, which a plugin's menu may override). */
+    private static org.bukkit.inventory.InventoryView view(Object menu) {
+        return (org.bukkit.inventory.InventoryView) Paper.call(Paper.BUKKIT_VIEW, menu);
+    }
+
+    @Override
+    public void transferViewers(Object from, Object to, Object player) {
+        org.bukkit.inventory.InventoryView source = view(from);
+        org.bukkit.inventory.InventoryView target = view(to);
+        if (source != null) {
+            for (org.bukkit.inventory.Inventory inv : List.of(source.getTopInventory(), source.getBottomInventory())) {
+                if (inv instanceof org.bukkit.craftbukkit.inventory.CraftInventory c) {
+                    Paper.call(Paper.ON_CLOSE, c.getInventory(), player);
+                }
+            }
+        }
+        if (target != null) {
+            for (org.bukkit.inventory.Inventory inv : List.of(target.getTopInventory(), target.getBottomInventory())) {
+                if (inv instanceof org.bukkit.craftbukkit.inventory.CraftInventory c) {
+                    Paper.call(Paper.ON_OPEN, c.getInventory(), player);
+                }
+            }
+        }
+    }
+
+    static org.bukkit.inventory.InventoryView pluginMenuView(UUID player) {
+        Object menu = Nms.pluginMenu(player);
+        return menu == null ? null : view(menu);
+    }
+
+    static boolean closePluginMenu(UUID player) {
+        return Nms.closePluginMenu(player);
+    }
+
+    static void dropPluginMenu(UUID player) {
+        Nms.dropPluginMenu(player);
+    }
+
+    static void retitle(org.bukkit.entity.HumanEntity player, String title) {
+        net.minecraft.server.level.ServerPlayer p = Nms.player(player.getUniqueId());
+        if (p == null || p.containerMenu == p.inventoryMenu) {
+            return;
+        }
+        var menu = p.containerMenu;
+        p.connection.send(new net.minecraft.network.protocol.game.ClientboundOpenScreenPacket(menu.containerId,
+                menu.getType(), org.bukkit.craftbukkit.util.CraftChatMessage.fromString(title)[0]));
+        menu.sendAllDataToRemote();
+    }
+
+    // Mojang's containers for CraftInventory (VMojangInventory).
+
+    static VItemStack containerItem(Object container, int slot) {
+        ItemStack stack = ((net.minecraft.world.Container) container).getItem(slot);
+        return stack.isEmpty() ? null : (VItemStack) toBukkit(stack, true);
+    }
+
+    static void containerSet(Object container, int slot, VItemStack stack) {
+        ((net.minecraft.world.Container) container).setItem(slot,
+                stack == null || stack.isEmpty() ? ItemStack.EMPTY : (ItemStack) toMojang(stack));
+    }
+
+    static int containerSize(Object container) {
+        return ((net.minecraft.world.Container) container).getContainerSize();
+    }
+
+    static int containerMaxStack(Object container) {
+        return ((net.minecraft.world.Container) container).getMaxStackSize();
+    }
+
+    static void containerSetMaxStack(Object container, int size) {
+        Paper.call(Paper.SET_MAX_STACK, container, size);
+    }
+
+    @SuppressWarnings("unchecked")
+    static List<org.bukkit.entity.HumanEntity> containerViewers(Object container) {
+        return (List<org.bukkit.entity.HumanEntity>) Paper.call(Paper.VIEWERS, container);
+    }
+
+    static org.bukkit.inventory.InventoryHolder containerOwner(Object container) {
+        return (org.bukkit.inventory.InventoryHolder) Paper.call(Paper.OWNER, container);
+    }
+
+    static Location containerLocation(Object container) {
+        return (Location) Paper.call(Paper.LOCATION, container);
+    }
+
+    /**
+     * Members Paper adds to Mojang's classes ({@code dev.soulshale.nms.boot.MojangLoader} adds
+     * them at load time, so this code, compiled against Mojang's own classes, reaches them by
+     * handle); a plugin's container or menu may override them.
+     */
+    private static final class Paper {
+        static final java.lang.invoke.MethodHandle BUKKIT_VIEW, VIEWERS, OWNER, LOCATION, SET_MAX_STACK, ON_OPEN, ON_CLOSE;
+        static final java.lang.reflect.Field MENU_OWNER;
+
+        static {
+            var lookup = java.lang.invoke.MethodHandles.publicLookup();
+            Class<?> container = net.minecraft.world.Container.class;
+            Class<?> human = org.bukkit.craftbukkit.entity.CraftHumanEntity.class;
+            try {
+                BUKKIT_VIEW = lookup.findVirtual(net.minecraft.world.inventory.AbstractContainerMenu.class, "getBukkitView",
+                        java.lang.invoke.MethodType.methodType(org.bukkit.inventory.InventoryView.class));
+                VIEWERS = lookup.findVirtual(container, "getViewers", java.lang.invoke.MethodType.methodType(List.class));
+                OWNER = lookup.findVirtual(container, "getOwner",
+                        java.lang.invoke.MethodType.methodType(org.bukkit.inventory.InventoryHolder.class));
+                LOCATION = lookup.findVirtual(container, "getLocation", java.lang.invoke.MethodType.methodType(Location.class));
+                SET_MAX_STACK = lookup.findVirtual(container, "setMaxStackSize",
+                        java.lang.invoke.MethodType.methodType(void.class, int.class));
+                ON_OPEN = lookup.findVirtual(container, "onOpen", java.lang.invoke.MethodType.methodType(void.class, human));
+                ON_CLOSE = lookup.findVirtual(container, "onClose", java.lang.invoke.MethodType.methodType(void.class, human));
+                MENU_OWNER = net.minecraft.world.inventory.InventoryMenu.class.getDeclaredField("owner");
+                MENU_OWNER.setAccessible(true);
+            } catch (ReflectiveOperationException e) {
+                throw new ExceptionInInitializerError(e);
+            }
+        }
+
+        static Object call(java.lang.invoke.MethodHandle handle, Object... args) {
+            try {
+                return handle.invokeWithArguments(args);
+            } catch (Throwable t) {
+                throw Native.rethrow(t);
+            }
+        }
+
+        static Object get(java.lang.reflect.Field field, Object owner) {
+            try {
+                return field.get(owner);
+            } catch (IllegalAccessException e) {
+                throw new IllegalStateException(e);
+            }
+        }
+    }
+}

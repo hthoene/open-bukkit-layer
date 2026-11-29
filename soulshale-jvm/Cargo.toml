@@ -1,0 +1,22 @@
+[package]
+name = "soulshale-jvm"
+description = "Hosts a Java virtual machine inside Soulshale as an ordinary native plugin, with generated Java bindings for the plugin ABI."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+license = "Apache-2.0"
+publish = false
+default-run = "soulshale-jvm-bindgen"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "soulshale-jvm-bindgen"
+path = "src/bin/bindgen.rs"
+
+[dependencies]
+soulshale-abi = { git = "https://github.com/hthoene/soulshale", branch = "dev" }
+libloading = "0.8"
+jni-sys = "0.4"

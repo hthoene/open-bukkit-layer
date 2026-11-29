@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.bukkit.craftbukkit.inventory;
 
-import dev.vanillite.bukkit.NmsMode;
-import dev.vanillite.bukkit.VInventory;
-import dev.vanillite.bukkit.VInventoryView;
-import dev.vanillite.bukkit.VPlayer;
+import dev.soulshale.bukkit.NmsMode;
+import dev.soulshale.bukkit.VInventory;
+import dev.soulshale.bukkit.VInventoryView;
+import dev.soulshale.bukkit.VPlayer;
 import net.kyori.adventure.text.Component;
 import org.bukkit.inventory.InventoryView;
 import org.bukkit.inventory.ItemStack;

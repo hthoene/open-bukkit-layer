@@ -17,9 +17,9 @@ import xyz.jpenilla.squaremap.common.chunksnapshot.ChunkSnapshotProvider;
 import xyz.jpenilla.squaremap.common.chunksnapshot.SectionDecoder;
 
 /**
- * Vanillite's replacement of squaremap's snapshot provider for Paper, which reads chunks through
+ * Soulshale's replacement of squaremap's snapshot provider for Paper, which reads chunks through
  * Paper's own chunk system: here a chunk's data comes through Mojang's {@code ChunkMap.read},
- * which NMS mode answers with Vanillite's chunk (in memory as it is now, else as saved) in
+ * which NMS mode answers with Soulshale's chunk (in memory as it is now, else as saved) in
  * Vanilla's chunk format. Same name and constructor as squaremap's, which it takes the place of.
  */
 record PaperChunkSnapshotProvider(ServerLevel level, Server server, JavaPlugin plugin, SectionDecoder sectionDecoder)

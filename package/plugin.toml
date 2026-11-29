@@ -1,10 +1,10 @@
-# The package description Vanillite reads before it loads the library.
+# The package description Soulshale reads before it loads the library.
 id = "bukkit"
 name = "Bukkit layer"
 version = "0.1.8"
 # Plugin API (ABI) version the library needs.
 api = "1.10"
-# Base name of the library: libvanillite_jvm.so
-library = "vanillite_jvm"
+# Base name of the library: libsoulshale_jvm.so
+library = "soulshale_jvm"
 # Bukkit plugins expect one main thread: every call into the layer is serialized.
 threading = "serialized"

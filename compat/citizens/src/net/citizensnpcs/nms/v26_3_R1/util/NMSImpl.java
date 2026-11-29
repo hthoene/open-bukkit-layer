@@ -3,9 +3,9 @@ package net.citizensnpcs.nms.v26_3_R1.util;
 
 import com.mojang.authlib.GameProfile;
 import com.mojang.authlib.GameProfileRepository;
-import dev.vanillite.bukkit.Npcs;
-import dev.vanillite.bukkit.compat.citizens.Bridge;
-import dev.vanillite.jvm.abi.Abi;
+import dev.soulshale.bukkit.Npcs;
+import dev.soulshale.bukkit.compat.citizens.Bridge;
+import dev.soulshale.jvm.abi.Abi;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -49,9 +49,9 @@ import org.bukkit.scoreboard.Team;
 import org.bukkit.util.Vector;
 
 /**
- * Vanillite's bridge for Citizens, under the name Citizens loads for this Minecraft version: its
- * NPCs are Vanillite NPCs ({@code npc_spawn}), moved by Vanillite's pathfinding and physics.
- * Written for Vanillite; it contains no code of Citizens' own bridge. What it does not map is
+ * Soulshale's bridge for Citizens, under the name Citizens loads for this Minecraft version: its
+ * NPCs are Soulshale NPCs ({@code npc_spawn}), moved by Soulshale's pathfinding and physics.
+ * Written for Soulshale; it contains no code of Citizens' own bridge. What it does not map is
  * listed in {@code compat/citizens/README.md}.
  */
 public final class NMSImpl implements NMSBridge {
@@ -95,7 +95,7 @@ public final class NMSImpl implements NMSBridge {
 
     @Override
     public void addOrRemoveFromPlayerList(Entity entity, boolean remove) {
-        // Vanillite's player NPCs are never in the server's player list.
+        // Soulshale's player NPCs are never in the server's player list.
     }
 
     @Override

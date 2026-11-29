@@ -1,17 +1,17 @@
 # Citizens adapter
 
-Lets [Citizens](https://citizensnpcs.co) run on Vanillite without NMS mode. Citizens loads one
+Lets [Citizens](https://citizensnpcs.co) run on Soulshale without NMS mode. Citizens loads one
 bridge per Minecraft version (`net.citizensnpcs.nms.<version>.util.NMSImpl`); this adapter
-provides Vanillite's own bridge under that name. Its NPCs are Vanillite NPCs (`npc_spawn`, ABI
-1.27): mob NPCs are mobs of their type, player NPCs are Vanillite's player NPCs (a mannequin on
-the server that clients see as a player with the NPC's skin). They move with Vanillite's
+provides Soulshale's own bridge under that name. Its NPCs are Soulshale NPCs (`npc_spawn`, ABI
+1.27): mob NPCs are mobs of their type, player NPCs are Soulshale's player NPCs (a mannequin on
+the server that clients see as a player with the NPC's skin). They move with Soulshale's
 pathfinding and physics; Citizens' own A* pathfinder (`useNewPathfinder`) steers them through
 `mob_move_to`. Skins are fetched from Mojang's public profile services; Mojang's `authlib` comes
 from Minecraft's server jar on the user's machine.
 
 ## Licence
 
-GPL-3.0-only, like the Bukkit layer it extends. It is Vanillite's own code written against
+GPL-3.0-only, like the Bukkit layer it extends. It is Soulshale's own code written against
 Citizens' bridge interface: it contains no code of Citizens (OSL-3.0), and the Citizens jar it
 is compiled against (`libraries.txt`) is never shipped. It is built into its own jar
 (`compat/citizens.jar`), which the layer attaches only to Citizens.

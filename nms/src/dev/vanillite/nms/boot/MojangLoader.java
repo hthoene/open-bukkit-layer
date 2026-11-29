@@ -28,7 +28,8 @@ import java.util.function.Consumer;
  * <p>When a class is defined, members that Paper adds to Mojang's classes and that plugins call
  * ({@code Entity.getBukkitEntity()}, {@code ServerLevel.getWorld()}, ...) are added in memory
  * ({@link #ADDITIONS}): new members whose bodies call {@code dev.vanillite.nms.PaperBridge}, and
- * the access of a few fields Paper makes public. Mojang's existing code is never changed and
+ * the access of a few fields Paper makes public. Mojang's existing code is never changed (except
+ * that {@code DataFixers} builds its fixer on demand, {@link #dataFixers}) and
  * nothing is written to disk.
  */
 public final class MojangLoader extends URLClassLoader {
@@ -55,8 +56,17 @@ public final class MojangLoader extends URLClassLoader {
         }
     }
 
-    /** Paper's additions to one class; {@code opened}: existing methods Paper makes public. */
-    private record Addition(List<Member> members, List<Field> fields, List<String> opened) {}
+    /**
+     * Paper's additions to one class; {@code opened}: existing methods Paper makes public;
+     * {@code renamed}: existing methods (or the static initializer) that become public under
+     * {@link #renamed(String)}, for a new member of the old name that wraps them.
+     */
+    private record Addition(List<Member> members, List<Field> fields, List<String> opened, List<String> renamed) {}
+
+    /** The new name of a {@code renamed} method: {@code vanillite$<name>}, {@code vanillite$clinit}. */
+    private static String renamed(String name) {
+        return "vanillite$" + (name.equals("<clinit>") ? "clinit" : name);
+    }
 
     private static ClassDesc type(String internal) {
         return ClassDesc.ofDescriptor(internal.length() == 1 || internal.startsWith("[") || internal.startsWith("L")
@@ -154,7 +164,48 @@ public final class MojangLoader extends URLClassLoader {
 
     private static Map.Entry<String, Addition> add(String owner, List<Member> members, List<Field> fields,
             List<String> opened) {
-        return Map.entry(owner, new Addition(members, fields, opened));
+        return Map.entry(owner, new Addition(members, fields, opened, List.of()));
+    }
+
+    private static final String DATA_FIXERS = "net/minecraft/util/datafix/DataFixers";
+
+    /**
+     * Mojang's data fixer only while plugins use it (#359): it is a few hundred MiB of heap that
+     * {@code DataFixers}' static initializer builds for good, but plugins need it only to upgrade
+     * old data (NBT-API's self-test at start). The initializer becomes {@code vanillite$clinit},
+     * its fields non-final, and {@code getDataFixer}, {@code getFileFixer} and {@code optimize}
+     * first have {@code dev.vanillite.nms.DataFixerLease} build it (holding the class's lock,
+     * which also guards its release).
+     */
+    private static Map.Entry<String, Addition> dataFixers() {
+        String fileFixer = "()Lnet/minecraft/util/filefix/FileFixerUpper;";
+        return Map.entry(DATA_FIXERS, new Addition(List.of(
+                leased(DATA_FIXERS, "getDataFixer", "()Lcom/mojang/datafixers/DataFixer;"),
+                leased(DATA_FIXERS, "getFileFixer", fileFixer),
+                leased(DATA_FIXERS, "optimize", "(Ljava/util/Set;)Ljava/util/concurrent/CompletableFuture;")),
+                List.of(open("SAME"), open("SAME_NAMESPACED"), open("DATA_FIXER"), open("FILE_FIXER")), List.of(),
+                List.of("<clinit>", "getDataFixer", "getFileFixer", "optimize")));
+    }
+
+    /**
+     * The static synchronized {@code name descriptor} of {@code owner}: calls {@code
+     * DataFixerLease.acquire()}, then the renamed original with the same arguments.
+     */
+    private static Member leased(String owner, String name, String descriptor) {
+        MethodTypeDesc type = MethodTypeDesc.ofDescriptor(descriptor);
+        return new Member(name, descriptor, ClassFile.ACC_PUBLIC | ClassFile.ACC_STATIC | ClassFile.ACC_SYNCHRONIZED,
+                code -> {
+                    code.invokestatic(ClassDesc.of("dev.vanillite.nms.DataFixerLease"), "acquire",
+                            MethodTypeDesc.of(ConstantDescs.CD_void));
+                    int slot = 0;
+                    for (int i = 0; i < type.parameterCount(); i++) {
+                        java.lang.classfile.TypeKind kind = java.lang.classfile.TypeKind.from(type.parameterType(i));
+                        code.loadLocal(kind, slot);
+                        slot += kind.slotSize();
+                    }
+                    code.invokestatic(ClassDesc.ofInternalName(owner), renamed(name), type)
+                            .return_(java.lang.classfile.TypeKind.from(type.returnType()));
+                });
     }
 
     /** {@code SynchedEntityData.markDirty(accessor)} (Paper): calls {@code PaperBridge.markDirty(this, accessor)}. */
@@ -213,7 +264,8 @@ public final class MojangLoader extends URLClassLoader {
             add("net/minecraft/network/syncher/SynchedEntityData", List.of(markDirty()), List.of()),
             add("net/minecraft/network/Connection", List.of(), List.of(open("channel"), open("address"))),
             add("net/minecraft/server/players/PlayerList", List.of(), List.of(open("playerIo"))),
-            add("net/minecraft/server/network/ServerCommonPacketListenerImpl", List.of(), List.of(open("connection"))));
+            add("net/minecraft/server/network/ServerCommonPacketListenerImpl", List.of(), List.of(open("connection"))),
+            dataFixers());
 
     private final ClassLoader shared;
 
@@ -312,6 +364,13 @@ public final class MojangLoader extends URLClassLoader {
                             }
                         });
                     });
+                } else if (e instanceof java.lang.classfile.MethodModel m && addition.renamed.contains(m.methodName().stringValue())) {
+                    int flags = (m.flags().flagsMask() & ~(ClassFile.ACC_PRIVATE | ClassFile.ACC_PROTECTED)) | ClassFile.ACC_PUBLIC;
+                    cb.withMethod(cb.constantPool().utf8Entry(renamed(m.methodName().stringValue())), m.methodType(), flags, mb -> m.forEach(me -> {
+                        if (!(me instanceof java.lang.classfile.AccessFlags)) {
+                            mb.with(me);
+                        }
+                    }));
                 } else if (e instanceof java.lang.classfile.MethodModel m && addition.opened.contains(m.methodName().stringValue())) {
                     int flags = (m.flags().flagsMask() & ~(ClassFile.ACC_PRIVATE | ClassFile.ACC_PROTECTED)) | ClassFile.ACC_PUBLIC;
                     cb.withMethod(m.methodName(), m.methodType(), flags, mb -> m.forEach(me -> {

@@ -13,22 +13,40 @@ final class IdleGc {
 
     private static final long DELAY_MS = Long.getLong("vanillite.jvm.idle-gc-delay", 0) * 1000;
     private static boolean pending;
+    /** When the pending collection runs ({@link System#currentTimeMillis}). */
+    private static long due;
 
-    /** Collects after the delay if then nobody is online; once per delay at most. */
+    /**
+     * Collects after the delay if then nobody is online; a call while one is pending moves it
+     * to the delay after this call (NMS mode released heap meanwhile).
+     */
     static synchronized void schedule(VServer server) {
-        if (DELAY_MS <= 0 || pending) {
+        if (DELAY_MS <= 0) {
+            return;
+        }
+        due = System.currentTimeMillis() + DELAY_MS;
+        if (pending) {
             return;
         }
         pending = true;
         Thread thread = new Thread(() -> {
             try {
-                Thread.sleep(DELAY_MS);
+                while (true) {
+                    long wait;
+                    synchronized (IdleGc.class) {
+                        wait = due - System.currentTimeMillis();
+                        if (wait <= 0) {
+                            pending = false;
+                            break;
+                        }
+                    }
+                    Thread.sleep(wait);
+                }
             } catch (InterruptedException e) {
-                return;
-            } finally {
                 synchronized (IdleGc.class) {
                     pending = false;
                 }
+                return;
             }
             if (server.players.isEmpty()) {
                 System.gc();

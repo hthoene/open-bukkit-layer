@@ -36,6 +36,7 @@ final class NmsBridge implements NmsHost {
 
     static void bootstrap() {
         Nms.bootstrap(INSTANCE);
+        dev.vanillite.nms.DataFixerLease.keep(NmsMode.dataFixerKeep);
         try {
             Nms.allocate();
         } catch (ReflectiveOperationException e) {
@@ -444,6 +445,11 @@ final class NmsBridge implements NmsHost {
         }
         return new NmsHost.Player(uuid, p.getName(), p.getEntityId(), ((VWorld) at.getWorld()).dimensionKey(), at.getX(),
                 at.getY(), at.getZ(), at.getYaw(), at.getPitch(), mode, ping, null, null);
+    }
+
+    @Override
+    public void heapReleased() {
+        IdleGc.schedule(Layer.server);
     }
 
     @Override

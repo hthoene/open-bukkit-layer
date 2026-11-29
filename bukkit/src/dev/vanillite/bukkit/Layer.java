@@ -108,6 +108,16 @@ public final class Layer implements JvmPlugin {
         return Native.string(buf, true);
     }
 
+    /** An integer of {@code plugins/bukkit/config.toml}; {@code fallback} when missing or not an integer. */
+    private static long settingInt(String key, long fallback) {
+        var s = Native.scratch();
+        java.lang.foreign.MemorySegment out = s.alloc(8);
+        if (dev.vanillite.jvm.abi.Host.config_int(Native.plugin, s.str(key), out) != Abi.status.OK) {
+            return fallback;
+        }
+        return out.get(java.lang.foreign.ValueLayout.JAVA_LONG, 0);
+    }
+
     /** A plugin jar and its description. */
     private record Candidate(File file, PluginDescriptionFile description, boolean paper) {}
 
@@ -140,7 +150,8 @@ public final class Layer implements JvmPlugin {
             }
         }
         bundled(found);
-        NmsMode.load(found.values().stream().map(Candidate::file).toList(), setting("bukkit.nms"));
+        NmsMode.load(found.values().stream().map(Candidate::file).toList(), setting("bukkit.nms"),
+                settingInt("bukkit.data-fixer-keep", 60));
         // Without NMS mode the server class names no Mojang type: plugins that look up its
         // methods by reflection (Multiverse-Core) would otherwise fail to link them.
         Class<? extends VServer> base = NmsMode.attached() ? org.bukkit.craftbukkit.CraftServerBase.class

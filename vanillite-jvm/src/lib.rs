@@ -118,6 +118,10 @@ main-class = "dev.vanillite.bukkit.boot.Bootstrap"
 # CraftBukkit classes): Mojang's classes from the server jar Vanillite downloaded, on top of
 # Vanillite. "auto": only when an installed plugin refers to them; "on"; "off".
 nms = "auto"
+# Seconds Mojang's data fixer stays in NMS mode after a plugin last upgraded old data with it
+# (NBT-API's self-test does at start); it takes about 250 MiB of heap and a few seconds to build
+# again. 0: it stays for good.
+data-fixer-keep = 60
 "#;
 
 /// The default of `[jvm]` key `jvm.<name>` from [`DEFAULT_CONFIG`].

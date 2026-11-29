@@ -20,6 +20,7 @@ import java.lang.classfile.Opcode;
 import java.lang.classfile.constantpool.ClassEntry;
 import java.lang.classfile.constantpool.MethodRefEntry;
 import java.lang.classfile.constantpool.PoolEntry;
+import java.lang.classfile.constantpool.Utf8Entry;
 import java.lang.classfile.instruction.ConstantInstruction;
 import java.lang.classfile.instruction.FieldInstruction;
 import java.lang.classfile.instruction.InvokeDynamicInstruction;
@@ -69,7 +70,7 @@ import org.bukkit.plugin.PluginDescriptionFile;
  */
 final class LegacyApi {
     /** Part of the cache key: raise when the rewritten bytecode changes. */
-    private static final int VERSION = 1;
+    private static final int VERSION = 2;
 
     private static final ClassDesc HELPERS = ClassDesc.of("dev.vanillite.bukkit.LegacyEnums");
     private static final String ENUM_SET = "java/util/EnumSet";
@@ -321,6 +322,10 @@ final class LegacyApi {
                 String n = c.asInternalName();
                 former |= LegacyEnums.isFormer(n, api);
                 remap |= collections && (n.equals(ENUM_SET) || n.equals(ENUM_MAP));
+            } else if (collections && !remap && p instanceof Utf8Entry u && COLLECTION_NAME.matcher(u.stringValue()).find()) {
+                // Only in a descriptor (a call of a method that returns an EnumMap): renamed too,
+                // or it no longer matches the renamed method.
+                remap = true;
             }
         }
         // Enum.valueOf is only rewritten before a cast to a former enum (not in the plugin's own enums).

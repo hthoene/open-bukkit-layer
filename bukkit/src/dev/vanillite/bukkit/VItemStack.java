@@ -334,6 +334,124 @@ public class VItemStack extends ItemStack {
         }
     }
 
+    // ----- Paper's data components: the stack's own components (its patch), as VComponents converts them
+
+    private Map<String, Object> components() {
+        pull();
+        return meta == null ? new LinkedHashMap<>() : meta.toComponents();
+    }
+
+    private void components(Map<String, Object> c) {
+        meta = c.isEmpty() || type.isAir() ? null : VItemMeta.fromComponents(type, c);
+        push();
+    }
+
+    @Override
+    @SuppressWarnings("unchecked")
+    public <T> T getData(io.papermc.paper.datacomponent.DataComponentType.Valued<T> type) {
+        String id = VComponents.id(type);
+        Object v = components().get(id);
+        return v == null ? null : (T) VComponents.read(id, v);
+    }
+
+    @Override
+    public <T> T getDataOrDefault(io.papermc.paper.datacomponent.DataComponentType.Valued<? extends T> type, T fallback) {
+        T v = getData(type);
+        return v == null ? fallback : v;
+    }
+
+    @Override
+    public boolean hasData(io.papermc.paper.datacomponent.DataComponentType type) {
+        return components().containsKey(VComponents.id(type));
+    }
+
+    @Override
+    public java.util.Set<io.papermc.paper.datacomponent.DataComponentType> getDataTypes() {
+        java.util.Set<io.papermc.paper.datacomponent.DataComponentType> out = new java.util.LinkedHashSet<>();
+        for (String id : components().keySet()) {
+            var t = id.startsWith("!") ? null : VComponents.type(id);
+            if (t != null) {
+                out.add(t);
+            }
+        }
+        return out;
+    }
+
+    @Override
+    public <T> void setData(io.papermc.paper.datacomponent.DataComponentType.Valued<T> type, T value) {
+        String id = VComponents.id(type);
+        Map<String, Object> c = components();
+        c.remove("!" + id);
+        c.put(id, VComponents.write(id, value));
+        components(c);
+    }
+
+    @Override
+    public void setData(io.papermc.paper.datacomponent.DataComponentType.NonValued type) {
+        String id = VComponents.id(type);
+        Map<String, Object> c = components();
+        c.remove("!" + id);
+        c.put(id, new LinkedHashMap<>());
+        components(c);
+    }
+
+    @Override
+    public void unsetData(io.papermc.paper.datacomponent.DataComponentType type) {
+        String id = VComponents.id(type);
+        Map<String, Object> c = components();
+        c.remove(id);
+        c.put("!" + id, new LinkedHashMap<>());
+        components(c);
+    }
+
+    @Override
+    public void resetData(io.papermc.paper.datacomponent.DataComponentType type) {
+        String id = VComponents.id(type);
+        Map<String, Object> c = components();
+        c.remove(id);
+        c.remove("!" + id);
+        components(c);
+    }
+
+    @Override
+    public boolean isDataOverridden(io.papermc.paper.datacomponent.DataComponentType type) {
+        String id = VComponents.id(type);
+        Map<String, Object> c = components();
+        return c.containsKey(id) || c.containsKey("!" + id);
+    }
+
+    @Override
+    public void copyDataFrom(ItemStack source,
+            java.util.function.Predicate<io.papermc.paper.datacomponent.DataComponentType> filter) {
+        Map<String, Object> c = components();
+        of(source).components().forEach((id, v) -> {
+            var t = VComponents.type(id.startsWith("!") ? id.substring(1) : id);
+            if (t != null && filter.test(t)) {
+                c.put(id, v);
+            }
+        });
+        components(c);
+    }
+
+    @Override
+    public boolean matchesWithoutData(ItemStack item,
+            java.util.Set<io.papermc.paper.datacomponent.DataComponentType> exclude, boolean ignoreCount) {
+        VItemStack o = of(item);
+        if (o.getType() != getType() || (!ignoreCount && o.getAmount() != getAmount())) {
+            return false;
+        }
+        Map<String, Object> a = components();
+        Map<String, Object> b = o.components();
+        for (var t : exclude) {
+            String id = VComponents.id(t);
+            a.remove(id);
+            a.remove("!" + id);
+            b.remove(id);
+            b.remove("!" + id);
+        }
+        return Snbt.write(a).equals(Snbt.write(b));
+    }
+
     // ----- Comparison and copies
 
     @Override

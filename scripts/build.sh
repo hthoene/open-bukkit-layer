@@ -15,6 +15,8 @@ compile_java "$BUILD/classes/nms" "$CLASSPATH_LIBS:$CLASSPATH_MC" nms/src
 compile_java "$BUILD/classes/bukkit" "$BUILD/classes/jvm:$BUILD/classes/nms:$CLASSPATH_LIBS:$CLASSPATH_MC" bukkit/src
 "$JAVA" scripts/StripBridges.java "$BUILD/classes/bukkit"
 cp -r bukkit/resources/. "$BUILD/classes/bukkit/"
+# The layer version for the server version string (VBuildInfo).
+sed -n 's/^version = "\(.*\)"/\1/p' package/plugin.toml > "$BUILD/classes/bukkit/dev/vanillite/bukkit/layer-version"
 for compat in compat/*/; do
     name="$(basename "$compat")"
     fetch_compat "$name"

@@ -2,6 +2,9 @@
 package dev.vanillite.bukkit;
 
 import io.papermc.paper.ServerBuildInfo;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.OptionalInt;
@@ -11,6 +14,22 @@ import net.kyori.adventure.key.Key;
 public final class VBuildInfo implements ServerBuildInfo {
     private static final Key BRAND = Key.key("vanillite", "vanillite");
     private static final Instant BUILT = Instant.now();
+    /** The layer version of package/plugin.toml, written into the jar by scripts/build.sh. */
+    static final String LAYER_VERSION = layerVersion();
+
+    private static String layerVersion() {
+        try (InputStream in = VBuildInfo.class.getResourceAsStream("layer-version")) {
+            if (in != null) {
+                String version = new String(in.readAllBytes(), StandardCharsets.UTF_8).strip();
+                if (!version.isEmpty()) {
+                    return version;
+                }
+            }
+        } catch (IOException ignored) {
+            // falls through to "unknown"
+        }
+        return "unknown";
+    }
 
     public VBuildInfo() {}
 
@@ -62,6 +81,6 @@ public final class VBuildInfo implements ServerBuildInfo {
 
     @Override
     public String asString(StringRepresentation representation) {
-        return representation == StringRepresentation.VERSION_SIMPLE ? "26.3" : "Vanillite 26.3 (Bukkit layer 0.1.0)";
+        return representation == StringRepresentation.VERSION_SIMPLE ? "26.3" : "Vanillite 26.3 (Bukkit layer " + LAYER_VERSION + ")";
     }
 }

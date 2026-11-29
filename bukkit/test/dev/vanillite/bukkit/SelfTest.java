@@ -22,6 +22,10 @@ public final class SelfTest {
     }
 
     public static void main(String[] args) throws Throwable {
+        String packaged = java.nio.file.Files.readAllLines(new File(args[0], "bukkit/plugin.toml").toPath()).stream()
+                .filter(l -> l.startsWith("version = ")).findFirst().orElseThrow().replace("version = ", "").replace("\"", "");
+        check(new VBuildInfo().asString(io.papermc.paper.ServerBuildInfo.StringRepresentation.VERSION_FULL)
+                .equals("Vanillite 26.3 (Bukkit layer " + packaged + ")"), "version string names the layer version " + packaged);
         for (Class<?> c : new Class<?>[] {VServer.class, VWorld.class, VBlock.class, VEntity.class, VPlayer.class,
                 VConsole.class, VPluginManager.class, VScheduler.class, VBridge.class, VOfflinePlayer.class, VProfile.class,
                 VChunk.class, VWorldBorder.class, VUnsafe.class, VScoreboard.class, VScoreboard.VTeam.class,

@@ -92,12 +92,19 @@ java-home = ""
 # every jar below `dir`). For an AOT cache (-XX:AOTCache) put everything here, e.g.
 # "vanillite-jvm.jar:vanillite-bukkit.jar:libraries/**".
 class-path = "vanillite-jvm.jar"
-# Memory (#331). The layer starts the JVM with the serial collector (unless `options` selects
-# another) and a small heap that grows only as far as the plugins need, with a young generation
-# of 32 MiB to 1/4 of the heap.
+# Memory (#331, #465). The JVM starts with a small heap that grows only as far as the plugins
+# need.
+# Garbage collector: "serial" (least memory, for small servers; each collection stops the
+# plugins, and with them the tick, for its whole length), "g1" (short pauses that stay short
+# with a large heap: for busy servers), "parallel", "z" (generational ZGC: needs much more
+# free heap), or "auto": g1 when a plugin that taps the network is installed (PacketEvents,
+# ProtocolLib: anti cheats keep copies of every player's world in the heap) or the server takes
+# more than 50 players, else serial. A collector chosen in `options` wins.
+gc = "auto"
 # Compact object headers (Java 25): objects take less heap, at the same speed.
 compact-object-headers = true
-# Largest Java heap in MiB (at least 64); 0: the JVM's default (1/4 of the memory limit).
+# Largest Java heap in MiB (at least 64); 0: half of the memory limit (cgroup) and, without
+# one, half of the machine's memory, at most 2048.
 max-heap = 0
 # Free heap in percent kept after a full garbage collection (MaxHeapFreeRatio; the heap
 # shrinks to that at once, MinHeapFreeRatio is half of it), 10..100.
@@ -325,10 +332,56 @@ fn start(host: *const abi::HostApi, plugin: abi::PluginId) -> Result<(), String>
         format!("-Dvanillite.jvm.main-class={}", config("jvm.main-class")),
     ];
     let user = config("jvm.options");
+    let gc = match gc_option(&user) {
+        Some(gc) => gc,
+        None => match config("jvm.gc").as_str() {
+            "serial" => Gc::Serial,
+            "parallel" => Gc::Parallel,
+            "g1" => Gc::G1,
+            "z" => Gc::Z,
+            other => {
+                if other != "auto" {
+                    log(
+                        plugin,
+                        abi::log_level::WARN,
+                        &format!("jvm.gc = {other:?} unknown, using \"auto\""),
+                    );
+                }
+                let mut stats = abi::ServerStats {
+                    size: size_of::<abi::ServerStats>() as u32,
+                    tick: 0,
+                    mspt: 0.0,
+                    tps: 0.0,
+                    tick_rate: 0.0,
+                    online: 0,
+                    max_players: 0,
+                };
+                // SAFETY: a valid out pointer for the call.
+                let max_players = match unsafe { (api.server_stats)(plugin, &mut stats) } {
+                    status::OK => stats.max_players,
+                    _ => 0,
+                };
+                if max_players > BUSY_PLAYERS || dir.parent().is_some_and(network_tap_installed) {
+                    Gc::G1
+                } else {
+                    Gc::Serial
+                }
+            }
+        },
+    };
+    let max_heap = match config_int("jvm.max-heap") {
+        mib if mib > 0 => mib.max(64),
+        _ => default_max_heap(),
+    };
+    log(
+        plugin,
+        abi::log_level::INFO,
+        &format!("JVM memory: {gc:?} collector, heap up to {max_heap} MiB"),
+    );
     options.extend(memory_options(
-        &user,
+        gc,
         config_bool("jvm.compact-object-headers"),
-        config_int("jvm.max-heap"),
+        max_heap,
         config_int("jvm.heap-free"),
         config_int("jvm.idle-gc-delay"),
     ));
@@ -380,33 +433,94 @@ fn start(host: *const abi::HostApi, plugin: abi::PluginId) -> Result<(), String>
     result
 }
 
-/// The memory options of `[jvm]` (#331), before the admin's `options`: the serial collector
-/// unless `options` selects another, a small initial heap whose young generation never gets
-/// smaller than the one a busy server had before (32 MiB, so young collections do not come more
-/// often), compact object headers, the heap limit, how much free heap a full collection keeps
-/// (at once, not in steps), and the delay of the layer's full collection while nobody is online
-/// (`vanillite.jvm.idle-gc-delay`).
+/// More players than this make `jvm.gc = "auto"` choose G1.
+const BUSY_PLAYERS: u32 = 50;
+
+/// The garbage collector of the JVM (`jvm.gc`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Gc {
+    Serial,
+    Parallel,
+    G1,
+    Z,
+}
+
+/// The collector the admin's `jvm.options` select, if any.
+fn gc_option(user: &str) -> Option<Gc> {
+    user.split_whitespace().rev().find_map(|o| match o {
+        "-XX:+UseSerialGC" => Some(Gc::Serial),
+        "-XX:+UseParallelGC" => Some(Gc::Parallel),
+        "-XX:+UseG1GC" => Some(Gc::G1),
+        "-XX:+UseZGC" => Some(Gc::Z),
+        _ => None,
+    })
+}
+
+/// Whether `plugins` holds a plugin that taps the network (PacketEvents, ProtocolLib): with it
+/// (an anti cheat, as a rule) the heap fills with per-player copies of the world.
+fn network_tap_installed(plugins: &Path) -> bool {
+    std::fs::read_dir(plugins).is_ok_and(|entries| {
+        entries.flatten().any(|e| {
+            let name = e.file_name().to_string_lossy().to_ascii_lowercase();
+            name.ends_with(".jar")
+                && (name.contains("packetevents") || name.contains("protocollib"))
+        })
+    })
+}
+
+/// The heap limit in MiB of `jvm.max-heap = 0`: half of the memory limit (cgroup), else half of
+/// the machine's memory, at most 2048 MiB, never the JVM's 1/4 of a large host.
+fn default_max_heap() -> i64 {
+    let read = |path: &str| std::fs::read_to_string(path).ok();
+    let cgroup = read("/sys/fs/cgroup/memory.max")
+        .or_else(|| read("/sys/fs/cgroup/memory/memory.limit_in_bytes"))
+        .and_then(|v| v.trim().parse::<u64>().ok())
+        // cgroup v1 reports "no limit" as a huge number.
+        .filter(|&v| v < 1 << 50);
+    if let Some(limit) = cgroup {
+        return ((limit >> 21) as i64).max(64);
+    }
+    let total = read("/proc/meminfo").and_then(|m| {
+        m.lines()
+            .find_map(|l| l.strip_prefix("MemTotal:"))
+            .and_then(|v| v.trim().trim_end_matches("kB").trim().parse::<u64>().ok())
+    });
+    match total {
+        Some(kib) => ((kib >> 11) as i64).clamp(64, 2048),
+        None => 2048,
+    }
+}
+
+/// The memory options of `[jvm]` (#331, #465), before the admin's `options`: the collector, a
+/// small initial heap, compact object headers, the heap limit, how much free heap a full
+/// collection keeps (at once, not in steps), and the delay of the layer's full collection while
+/// nobody is online (`vanillite.jvm.idle-gc-delay`). With the serial and parallel collectors
+/// the young generation never gets smaller than the one a busy server had before (32 MiB, so
+/// young collections do not come more often); G1 and ZGC size it themselves.
 fn memory_options(
-    user: &str,
+    gc: Gc,
     compact_headers: bool,
     max_heap: i64,
     heap_free: i64,
     idle_gc: i64,
 ) -> Vec<String> {
-    let mut out = Vec::new();
-    let gc_chosen = user
-        .split_whitespace()
-        .any(|o| o.starts_with("-XX:+Use") && o.ends_with("GC"));
-    if !gc_chosen {
-        out.push("-XX:+UseSerialGC".to_owned());
+    let mut out = vec![
+        match gc {
+            Gc::Serial => "-XX:+UseSerialGC",
+            Gc::Parallel => "-XX:+UseParallelGC",
+            Gc::G1 => "-XX:+UseG1GC",
+            Gc::Z => "-XX:+UseZGC",
+        }
+        .to_owned(),
+        "-Xms48m".to_owned(),
+    ];
+    if matches!(gc, Gc::Serial | Gc::Parallel) {
+        out.extend(["-XX:NewSize=32m", "-XX:NewRatio=3"].map(str::to_owned));
     }
-    out.extend(["-Xms48m", "-XX:NewSize=32m", "-XX:NewRatio=3"].map(str::to_owned));
     if compact_headers {
         out.push("-XX:+UseCompactObjectHeaders".to_owned());
     }
-    if max_heap > 0 {
-        out.push(format!("-Xmx{}m", max_heap.max(64)));
-    }
+    out.push(format!("-Xmx{max_heap}m"));
     let heap_free = heap_free.clamp(10, 100);
     out.push(format!("-XX:MinHeapFreeRatio={}", heap_free / 2));
     out.push(format!("-XX:MaxHeapFreeRatio={heap_free}"));

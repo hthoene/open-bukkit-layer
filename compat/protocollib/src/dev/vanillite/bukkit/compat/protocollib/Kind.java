@@ -39,7 +39,8 @@ public enum Kind {
     INFO_DATA(List.class),
     INSTANT(Instant.class),
     HAND(EnumWrappers.Hand.class),
-    MOVING_BLOCK(MovingObjectPositionBlock.class);
+    MOVING_BLOCK(MovingObjectPositionBlock.class),
+    CHUNK_COORD(com.comphenix.protocol.wrappers.ChunkCoordIntPair.class);
 
     /** The type plugins see. */
     public final Class<?> type;

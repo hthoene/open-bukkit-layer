@@ -163,6 +163,10 @@ public abstract class AbstractStructure {
         return of(Kind.BLOCK_POS);
     }
 
+    public StructureModifier<com.comphenix.protocol.wrappers.ChunkCoordIntPair> getChunkCoordIntPairs() {
+        return of(Kind.CHUNK_COORD);
+    }
+
     public StructureModifier<Vector> getVectors() {
         return of(Kind.VECTOR);
     }

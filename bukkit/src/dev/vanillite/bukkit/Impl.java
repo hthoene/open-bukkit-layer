@@ -309,6 +309,19 @@ public final class Impl {
             }
             for (Method m : missing.values()) {
                 MethodTypeDesc type = MethodType.methodType(m.getReturnType(), m.getParameterTypes()).describeConstable().orElseThrow();
+                Method copy = m.getName().equals("clone") && m.getParameterCount() == 0 ? concreteClone(base) : null;
+                if (copy != null) {
+                    // An interface's covariant clone() (EnchantmentStorageMeta clone()): the base's
+                    // clone, whose object is of this class and so implements the interface.
+                    ClassDesc ret = ClassDesc.of(m.getReturnType().getName());
+                    MethodTypeDesc baseType = MethodTypeDesc.of(ClassDesc.of(copy.getReturnType().getName()));
+                    cb.withMethodBody("clone", type, ClassFile.ACC_PUBLIC, code -> code
+                            .aload(0)
+                            .invokevirtual(ClassDesc.of(copy.getDeclaringClass().getName()), "clone", baseType)
+                            .checkcast(ret)
+                            .areturn());
+                    continue;
+                }
                 String message = "Vanillite: " + m.getDeclaringClass().getSimpleName() + "." + m.getName()
                         + " is not implemented yet (" + api + ")";
                 int flags = Modifier.isProtected(m.getModifiers()) ? ClassFile.ACC_PROTECTED : ClassFile.ACC_PUBLIC;
@@ -326,6 +339,20 @@ public final class Impl {
         } catch (IllegalAccessException e) {
             throw new IllegalStateException(e);
         }
+    }
+
+    /** The public, non-bridge clone() of a base class, null when it has none. */
+    private static Method concreteClone(Class<?> base) {
+        for (Class<?> c = base; c != null && c != Object.class; c = c.getSuperclass()) {
+            for (Method m : c.getDeclaredMethods()) {
+                if (m.getName().equals("clone") && m.getParameterCount() == 0 && !m.isBridge() && !m.isSynthetic()
+                        && Modifier.isPublic(m.getModifiers()) && !Modifier.isAbstract(m.getModifiers())
+                        && !m.getReturnType().isPrimitive()) {
+                    return m;
+                }
+            }
+        }
+        return null;
     }
 
     private static String apiName(Class<?> base) {

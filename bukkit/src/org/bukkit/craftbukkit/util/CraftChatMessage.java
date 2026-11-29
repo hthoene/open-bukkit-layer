@@ -24,6 +24,15 @@ public final class CraftChatMessage {
         };
     }
 
+    /** As {@link #fromString(String)}: legacy text is one component here, new lines kept or not. */
+    public static net.minecraft.network.chat.Component[] fromString(String text, boolean keepNewlines) {
+        return fromString(keepNewlines ? text : text.replace("\n", ""));
+    }
+
+    public static net.minecraft.network.chat.Component[] fromString(String text, boolean keepNewlines, boolean plain) {
+        return fromString(text, keepNewlines);
+    }
+
     public static net.minecraft.network.chat.Component fromJSON(String json) {
         NmsMode.require("CraftChatMessage.fromJSON");
         return dev.vanillite.nms.Values.text(json);

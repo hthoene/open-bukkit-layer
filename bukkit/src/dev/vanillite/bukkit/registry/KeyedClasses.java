@@ -126,6 +126,123 @@ final class KeyedClasses {
         public boolean isDiscoverable() {
             return VTag.has("minecraft:enchantment", "minecraft:on_random_loot", key);
         }
+
+        // ----- The entry's definition from the data packs (registry_entry)
+
+        private volatile com.google.gson.JsonObject definition;
+
+        private com.google.gson.JsonObject definition() {
+            com.google.gson.JsonObject d = definition;
+            if (d == null) {
+                d = new com.google.gson.JsonObject();
+                var s = Native.scratch();
+                try {
+                    if (dev.vanillite.jvm.abi.Host.registry_entry(Native.plugin, s.str("minecraft:enchantment"), s.str(key.toString()),
+                            Native.sink(s)) == dev.vanillite.jvm.abi.Abi.status.OK
+                            && com.google.gson.JsonParser.parseString(Native.sunk()) instanceof com.google.gson.JsonObject o) {
+                        d = o;
+                    }
+                } catch (RuntimeException e) {
+                    // an older server or a broken entry: the defaults below
+                }
+                definition = d;
+            }
+            return d;
+        }
+
+        private int integer(String field, int fallback) {
+            com.google.gson.JsonElement e = definition().get(field);
+            return e != null && e.isJsonPrimitive() && e.getAsJsonPrimitive().isNumber() ? e.getAsInt() : fallback;
+        }
+
+        /** {@code Enchantment.Cost.calculate}: base plus the increase per level above the first. */
+        private int cost(String field, int level) {
+            com.google.gson.JsonElement e = definition().get(field);
+            if (e == null || !e.isJsonObject()) {
+                return 0;
+            }
+            com.google.gson.JsonObject o = e.getAsJsonObject();
+            int base = o.has("base") ? o.get("base").getAsInt() : 0;
+            int per = o.has("per_level_above_first") ? o.get("per_level_above_first").getAsInt() : 0;
+            return base + per * (level - 1);
+        }
+
+        /** Whether a holder set field (an id, a list of ids or a {@code #tag}) of the definition holds an entry. */
+        private boolean holds(String field, String registry, NamespacedKey entry) {
+            com.google.gson.JsonElement e = definition().get(field);
+            if (e == null) {
+                return false;
+            }
+            if (e.isJsonArray()) {
+                for (com.google.gson.JsonElement x : e.getAsJsonArray()) {
+                    if (entry.toString().equals(NamespacedKey.fromString(x.getAsString()) + "")) {
+                        return true;
+                    }
+                }
+                return false;
+            }
+            String v = e.getAsString();
+            return v.startsWith("#") ? VTag.has(registry, v.substring(1), entry)
+                    : entry.toString().equals(NamespacedKey.fromString(v) + "");
+        }
+
+        @Override
+        public int getMaxLevel() {
+            return integer("max_level", 1);
+        }
+
+        @Override
+        public int getWeight() {
+            return integer("weight", 1);
+        }
+
+        @Override
+        public int getAnvilCost() {
+            return integer("anvil_cost", 1);
+        }
+
+        @Override
+        public int getMinModifiedCost(int level) {
+            return cost("min_cost", level);
+        }
+
+        @Override
+        public int getMaxModifiedCost(int level) {
+            return cost("max_cost", level);
+        }
+
+        /** {@code Enchantment.areCompatible} negated: the same enchantment or one of the other's exclusive set. */
+        @Override
+        public boolean conflictsWith(Enchantment other) {
+            if (other == null) {
+                return false;
+            }
+            if (other.getKey().equals(key)) {
+                return true;
+            }
+            return holds("exclusive_set", "minecraft:enchantment", other.getKey())
+                    || other instanceof Ench o && o.holds("exclusive_set", "minecraft:enchantment", key);
+        }
+
+        @Override
+        public boolean canEnchantItem(org.bukkit.inventory.ItemStack item) {
+            return item != null && holds("supported_items", "minecraft:item", item.getType().getKey());
+        }
+
+        @Override
+        public java.util.Set<org.bukkit.inventory.EquipmentSlotGroup> getActiveSlotGroups() {
+            java.util.Set<org.bukkit.inventory.EquipmentSlotGroup> out = new java.util.HashSet<>();
+            com.google.gson.JsonElement e = definition().get("slots");
+            if (e != null && e.isJsonArray()) {
+                for (com.google.gson.JsonElement x : e.getAsJsonArray()) {
+                    org.bukkit.inventory.EquipmentSlotGroup g = org.bukkit.inventory.EquipmentSlotGroup.getByName(x.getAsString());
+                    if (g != null) {
+                        out.add(g);
+                    }
+                }
+            }
+            return out;
+        }
     }
 
     public abstract static class Effect extends PotionEffectType {

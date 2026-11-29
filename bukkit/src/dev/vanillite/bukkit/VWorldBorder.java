@@ -31,12 +31,42 @@ public abstract class VWorldBorder implements WorldBorder {
         }
     }
 
+    /** The last border read in a callback, for reads from other threads (Paper allows them). */
+    private volatile byte[] last;
+
     private MemorySegment read() {
         var s = Native.scratch();
         MemorySegment info = s.alloc(Abi.BorderInfo.SIZE);
+        if (Ctx.current.equals(MemorySegment.NULL)) {
+            byte[] b = last != null ? last : readOnMain();
+            MemorySegment.copy(b, 0, info, java.lang.foreign.ValueLayout.JAVA_BYTE, 0, b.length);
+            return info;
+        }
         info.set(JAVA_INT, Abi.BorderInfo.size, (int) Abi.BorderInfo.SIZE);
         Ctx.check(Host.border_get(Ctx.current, world.id, info), "WorldBorder");
+        last = info.toArray(java.lang.foreign.ValueLayout.JAVA_BYTE);
         return info;
+    }
+
+    /** Reads the border on the world's owner for a thread outside the callbacks, waiting for it. */
+    private byte[] readOnMain() {
+        var future = new java.util.concurrent.CompletableFuture<byte[]>();
+        Layer.server.scheduler.onWorld(world.id, () -> {
+            try {
+                read();
+                future.complete(last);
+            } catch (RuntimeException e) {
+                future.completeExceptionally(e);
+            }
+        });
+        try {
+            return future.get(5, java.util.concurrent.TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("WorldBorder: interrupted", e);
+        } catch (java.util.concurrent.ExecutionException | java.util.concurrent.TimeoutException e) {
+            throw new IllegalStateException("WorldBorder: not readable from this thread", e);
+        }
     }
 
     @Override

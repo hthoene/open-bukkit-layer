@@ -590,4 +590,319 @@ final class NmsBridge implements NmsHost {
     public Object bukkitServer() {
         return Layer.server;
     }
+
+    @Override
+    public java.io.File playerDataDir() {
+        List<org.bukkit.World> worlds = Layer.server.getWorlds();
+        return worlds.isEmpty() ? null : new java.io.File(worlds.get(0).getWorldFolder(), "players/data");
+    }
+
+    // ----- Inventories and menus of plugins (#369)
+
+    @Override
+    public String item(UUID player, String slot) {
+        VPlayer p = Layer.server.players.get(player);
+        if (p == null || Ctx.current.equals(MemorySegment.NULL)) {
+            return null;
+        }
+        var s = Native.scratch();
+        if (Host.entity_item_get(Ctx.current, p.worldId(), s.uuid(player), s.str(slot), Native.sink(s)) != Abi.status.OK) {
+            return null;
+        }
+        return Native.sunk();
+    }
+
+    @Override
+    public boolean setItem(UUID player, String slot, String snbt) {
+        VPlayer p = Layer.server.players.get(player);
+        if (p == null || Ctx.current.equals(MemorySegment.NULL)) {
+            return false;
+        }
+        var s = Native.scratch();
+        return Host.entity_item_set(Ctx.current, p.worldId(), s.uuid(player), s.str(slot), s.str(snbt)) == Abi.status.OK;
+    }
+
+    private static VScheduler.Task tickTask;
+
+    @Override
+    public synchronized void ticking(boolean on) {
+        if (on && tickTask == null) {
+            tickTask = Layer.server.scheduler.sync(null, Nms::tick, 0, 1, VScheduler.GLOBAL);
+        } else if (!on && tickTask != null) {
+            tickTask.cancel();
+            tickTask = null;
+        }
+    }
+
+    /** The serverbound packets of menus ({@link Nms#menuPacket}). */
+    private static final String[] MENU_PACKETS = {"container_click", "container_close", "container_button_click",
+        "container_slot_state_changed", "place_recipe", "rename_item", "select_trade", "set_beacon", "bundle_item_selected"};
+
+    @Override
+    public synchronized boolean listenMenus() {
+        MemorySegment upcall = Native.upcall(NmsBridge.class, "menuPacket", Abi.Fn.PacketFn);
+        var s = Native.scratch();
+        MemorySegment spec = s.alloc(Abi.PacketSpec.SIZE);
+        MemorySegment id = s.alloc(4);
+        MemorySegment handle = s.alloc(8);
+        for (String name : MENU_PACKETS) {
+            if (Host.packet_id(Native.plugin, Abi.packet_state.PLAY, Abi.packet_direction.SERVERBOUND, s.str(name), id)
+                    != Abi.status.OK) {
+                log(WARN, "The server has no packet " + name + " for plugin menus");
+                continue;
+            }
+            spec.fill((byte) 0);
+            spec.set(JAVA_INT, Abi.PacketSpec.size, (int) Abi.PacketSpec.SIZE);
+            spec.set(JAVA_INT, Abi.PacketSpec.state, Abi.packet_state.PLAY);
+            spec.set(JAVA_INT, Abi.PacketSpec.direction, Abi.packet_direction.SERVERBOUND);
+            spec.set(JAVA_INT, Abi.PacketSpec.id, id.get(JAVA_INT, 0));
+            spec.set(JAVA_INT, Abi.PacketSpec.priority, Abi.priority.HIGH);
+            spec.set(JAVA_INT, Abi.PacketSpec.flags, Abi.packet_listen.IGNORE_CANCELLED);
+            spec.set(ADDRESS, Abi.PacketSpec.run, upcall);
+            spec.set(ADDRESS, Abi.PacketSpec.drop, MemorySegment.NULL);
+            spec.set(ADDRESS, Abi.PacketSpec.user, MemorySegment.NULL);
+            if (Host.packet_subscribe(Native.plugin, spec, handle) != Abi.status.OK) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** The listener of menu packets: a packet of a menu a plugin runs is the shadow server's, not the server's. */
+    @SuppressWarnings("unused")
+    private static int menuPacket(MemorySegment user, MemorySegment ctx, MemorySegment event) {
+        try {
+            MemorySegment ev = event.reinterpret(Abi.PacketEvent.SIZE);
+            if (ev.get(JAVA_INT, Abi.PacketEvent.size) < Abi.PacketEvent.SIZE) {
+                return Abi.status.OK;
+            }
+            UUID player = Native.uuid(ev.asSlice(Abi.PacketEvent.player, Abi.Uuid.SIZE));
+            if (player.getMostSignificantBits() == 0 && player.getLeastSignificantBits() == 0) {
+                return Abi.status.OK;
+            }
+            long len = ev.get(JAVA_LONG, Abi.PacketEvent.body + Abi.Bytes.len);
+            byte[] body = ev.get(ADDRESS, Abi.PacketEvent.body + Abi.Bytes.ptr).reinterpret(len).toArray(JAVA_BYTE);
+            if (Nms.menuPacket(player, body)) {
+                ev.set(JAVA_INT, Abi.PacketEvent.cancelled, 1);
+            }
+        } catch (Throwable t) {
+            Native.log(Abi.log_level.ERROR, "A packet of a plugin menu failed: " + Native.trace(t));
+        }
+        return Abi.status.OK;
+    }
+
+    @Override
+    public void menuOpened(UUID player) {
+        VPlayer p = Layer.server.players.get(player);
+        if (p == null || Ctx.current.equals(MemorySegment.NULL)) {
+            return;
+        }
+        // The server's own menu closes (its close event cannot reach the plugins inside this call).
+        Host.menu_close(Ctx.current, p.worldId(), Native.scratch().uuid(player));
+        p.menuClosed();
+    }
+
+    @Override
+    public boolean menuClick(Object player, Object menu, int slot, int button, int input) {
+        org.bukkit.inventory.InventoryView view = view(menu);
+        if (view == null) {
+            return true;
+        }
+        var m = (net.minecraft.world.inventory.AbstractContainerMenu) menu;
+        org.bukkit.event.inventory.ClickType type = WorldEvents.clickType(input, button, slot);
+        org.bukkit.inventory.ItemStack cursor = toBukkit(m.getCarried(), false);
+        org.bukkit.inventory.ItemStack current = slot >= 0 && slot < m.slots.size()
+                ? toBukkit(m.getSlot(slot).getItem(), false) : null;
+        var action = WorldEvents.action(type, current, cursor, slot);
+        var slotType = view.getSlotType(slot);
+        var event = type == org.bukkit.event.inventory.ClickType.NUMBER_KEY
+                ? new org.bukkit.event.inventory.InventoryClickEvent(view, slotType, slot, type, action, button)
+                : new org.bukkit.event.inventory.InventoryClickEvent(view, slotType, slot, type, action);
+        Layer.server.pluginManager.callEvent(event);
+        return event.getResult() != org.bukkit.event.Event.Result.DENY;
+    }
+
+    @Override
+    public void menuClose(Object player, Object menu) {
+        org.bukkit.inventory.InventoryView view = view(menu);
+        if (view != null) {
+            Layer.server.pluginManager.callEvent(new org.bukkit.event.inventory.InventoryCloseEvent(view));
+        }
+    }
+
+    /** Bukkit views of menus without their own, by menu (as CraftBukkit keeps one per menu). */
+    private static final java.util.Map<Object, org.bukkit.inventory.InventoryView> VIEWS =
+            java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+    private static final java.lang.invoke.MethodHandle NEW_VIEW = Impl.constructor(
+            org.bukkit.craftbukkit.inventory.CraftInventoryView.class, VPlayer.class, VInventory.class,
+            net.kyori.adventure.text.Component.class, Object.class);
+
+    @Override
+    public Object bukkitView(Object menu) {
+        if (menu instanceof net.minecraft.world.inventory.InventoryMenu inventory) {
+            VPlayer owner = Layer.server.players.get(((net.minecraft.world.entity.player.Player)
+                    Paper.get(Paper.MENU_OWNER, inventory)).getUUID());
+            return owner == null ? null : owner.ownView();
+        }
+        org.bukkit.inventory.InventoryView known = VIEWS.get(menu);
+        if (known != null) {
+            return known;
+        }
+        VPlayer viewer = null;
+        for (VPlayer p : Layer.server.players.values()) {
+            if (Nms.pluginMenu(p.getUniqueId()) == menu) {
+                viewer = p;
+                break;
+            }
+        }
+        if (viewer == null) {
+            return null;
+        }
+        var m = (net.minecraft.world.inventory.AbstractContainerMenu) menu;
+        net.minecraft.world.Container top = m.slots.isEmpty() ? new net.minecraft.world.SimpleContainer(0)
+                : m.getSlot(0).container;
+        try {
+            var view = (org.bukkit.inventory.InventoryView) NEW_VIEW.invoke(viewer,
+                    (VInventory) new org.bukkit.craftbukkit.inventory.CraftInventory(top),
+                    net.kyori.adventure.text.Component.empty(), menu);
+            VIEWS.put(menu, view);
+            return view;
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        }
+    }
+
+    /** A menu's Bukkit view: its own ({@code getBukkitView()}, which a plugin's menu may override). */
+    private static org.bukkit.inventory.InventoryView view(Object menu) {
+        return (org.bukkit.inventory.InventoryView) Paper.call(Paper.BUKKIT_VIEW, menu);
+    }
+
+    @Override
+    public void transferViewers(Object from, Object to, Object player) {
+        org.bukkit.inventory.InventoryView source = view(from);
+        org.bukkit.inventory.InventoryView target = view(to);
+        if (source != null) {
+            for (org.bukkit.inventory.Inventory inv : List.of(source.getTopInventory(), source.getBottomInventory())) {
+                if (inv instanceof org.bukkit.craftbukkit.inventory.CraftInventory c) {
+                    Paper.call(Paper.ON_CLOSE, c.getInventory(), player);
+                }
+            }
+        }
+        if (target != null) {
+            for (org.bukkit.inventory.Inventory inv : List.of(target.getTopInventory(), target.getBottomInventory())) {
+                if (inv instanceof org.bukkit.craftbukkit.inventory.CraftInventory c) {
+                    Paper.call(Paper.ON_OPEN, c.getInventory(), player);
+                }
+            }
+        }
+    }
+
+    static org.bukkit.inventory.InventoryView pluginMenuView(UUID player) {
+        Object menu = Nms.pluginMenu(player);
+        return menu == null ? null : view(menu);
+    }
+
+    static boolean closePluginMenu(UUID player) {
+        return Nms.closePluginMenu(player);
+    }
+
+    static void dropPluginMenu(UUID player) {
+        Nms.dropPluginMenu(player);
+    }
+
+    static void retitle(org.bukkit.entity.HumanEntity player, String title) {
+        net.minecraft.server.level.ServerPlayer p = Nms.player(player.getUniqueId());
+        if (p == null || p.containerMenu == p.inventoryMenu) {
+            return;
+        }
+        var menu = p.containerMenu;
+        p.connection.send(new net.minecraft.network.protocol.game.ClientboundOpenScreenPacket(menu.containerId,
+                menu.getType(), org.bukkit.craftbukkit.util.CraftChatMessage.fromString(title)[0]));
+        menu.sendAllDataToRemote();
+    }
+
+    // Mojang's containers for CraftInventory (VMojangInventory).
+
+    static VItemStack containerItem(Object container, int slot) {
+        ItemStack stack = ((net.minecraft.world.Container) container).getItem(slot);
+        return stack.isEmpty() ? null : (VItemStack) toBukkit(stack, true);
+    }
+
+    static void containerSet(Object container, int slot, VItemStack stack) {
+        ((net.minecraft.world.Container) container).setItem(slot,
+                stack == null || stack.isEmpty() ? ItemStack.EMPTY : (ItemStack) toMojang(stack));
+    }
+
+    static int containerSize(Object container) {
+        return ((net.minecraft.world.Container) container).getContainerSize();
+    }
+
+    static int containerMaxStack(Object container) {
+        return ((net.minecraft.world.Container) container).getMaxStackSize();
+    }
+
+    static void containerSetMaxStack(Object container, int size) {
+        Paper.call(Paper.SET_MAX_STACK, container, size);
+    }
+
+    @SuppressWarnings("unchecked")
+    static List<org.bukkit.entity.HumanEntity> containerViewers(Object container) {
+        return (List<org.bukkit.entity.HumanEntity>) Paper.call(Paper.VIEWERS, container);
+    }
+
+    static org.bukkit.inventory.InventoryHolder containerOwner(Object container) {
+        return (org.bukkit.inventory.InventoryHolder) Paper.call(Paper.OWNER, container);
+    }
+
+    static Location containerLocation(Object container) {
+        return (Location) Paper.call(Paper.LOCATION, container);
+    }
+
+    /**
+     * Members Paper adds to Mojang's classes ({@code dev.vanillite.nms.boot.MojangLoader} adds
+     * them at load time, so this code, compiled against Mojang's own classes, reaches them by
+     * handle); a plugin's container or menu may override them.
+     */
+    private static final class Paper {
+        static final java.lang.invoke.MethodHandle BUKKIT_VIEW, VIEWERS, OWNER, LOCATION, SET_MAX_STACK, ON_OPEN, ON_CLOSE;
+        static final java.lang.reflect.Field MENU_OWNER;
+
+        static {
+            var lookup = java.lang.invoke.MethodHandles.publicLookup();
+            Class<?> container = net.minecraft.world.Container.class;
+            Class<?> human = org.bukkit.craftbukkit.entity.CraftHumanEntity.class;
+            try {
+                BUKKIT_VIEW = lookup.findVirtual(net.minecraft.world.inventory.AbstractContainerMenu.class, "getBukkitView",
+                        java.lang.invoke.MethodType.methodType(org.bukkit.inventory.InventoryView.class));
+                VIEWERS = lookup.findVirtual(container, "getViewers", java.lang.invoke.MethodType.methodType(List.class));
+                OWNER = lookup.findVirtual(container, "getOwner",
+                        java.lang.invoke.MethodType.methodType(org.bukkit.inventory.InventoryHolder.class));
+                LOCATION = lookup.findVirtual(container, "getLocation", java.lang.invoke.MethodType.methodType(Location.class));
+                SET_MAX_STACK = lookup.findVirtual(container, "setMaxStackSize",
+                        java.lang.invoke.MethodType.methodType(void.class, int.class));
+                ON_OPEN = lookup.findVirtual(container, "onOpen", java.lang.invoke.MethodType.methodType(void.class, human));
+                ON_CLOSE = lookup.findVirtual(container, "onClose", java.lang.invoke.MethodType.methodType(void.class, human));
+                MENU_OWNER = net.minecraft.world.inventory.InventoryMenu.class.getDeclaredField("owner");
+                MENU_OWNER.setAccessible(true);
+            } catch (ReflectiveOperationException e) {
+                throw new ExceptionInInitializerError(e);
+            }
+        }
+
+        static Object call(java.lang.invoke.MethodHandle handle, Object... args) {
+            try {
+                return handle.invokeWithArguments(args);
+            } catch (Throwable t) {
+                throw Native.rethrow(t);
+            }
+        }
+
+        static Object get(java.lang.reflect.Field field, Object owner) {
+            try {
+                return field.get(owner);
+            } catch (IllegalAccessException e) {
+                throw new IllegalStateException(e);
+            }
+        }
+    }
 }

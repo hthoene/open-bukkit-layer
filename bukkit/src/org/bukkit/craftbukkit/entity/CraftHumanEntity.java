@@ -11,7 +11,7 @@ import org.bukkit.permissions.PermissibleBase;
  * {@code perm} field by reflection with their own {@link PermissibleBase}; every permission check
  * of the player goes through it.
  */
-public abstract class CraftHumanEntity extends CraftLivingEntity {
+public abstract class CraftHumanEntity extends CraftLivingEntity implements org.bukkit.entity.HumanEntity {
     protected PermissibleBase perm;
 
     protected CraftHumanEntity(VWorld world, UUID uuid) {

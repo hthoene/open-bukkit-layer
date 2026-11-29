@@ -50,6 +50,7 @@ import net.minecraft.world.flag.FeatureFlagSet;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.PlayerDataStorage;
 import net.minecraft.world.level.validation.DirectoryValidator;
 
 /**
@@ -178,6 +179,13 @@ public final class Nms {
         Fields.set(players, PlayerList.class, "playersByUUID", new ConcurrentHashMap<UUID, ServerPlayer>());
         Fields.set(players, PlayerList.class, "registries", layers);
         Fields.set(s, MinecraftServer.class, "playerList", players);
+        // Plugins list the saved players by the folder of PlayerList.playerIo (Paper's getPlayerDir()).
+        java.io.File playerDir = host.playerDataDir();
+        if (playerDir != null) {
+            PlayerDataStorage io = Fields.allocate(PlayerDataStorage.class);
+            Fields.set(io, PlayerDataStorage.class, "playerDir", playerDir);
+            Fields.set(players, PlayerList.class, "playerIo", io);
+        }
         // Paper's MinecraftServer.server: the CraftServer.
         Fields.set(s, MinecraftServer.class, "server", host.bukkitServer());
         server = s;
@@ -328,8 +336,66 @@ public final class Nms {
 
     /** A player left. */
     public static void quit(UUID uuid) {
+        ShadowMenus.quit(uuid);
+        ShadowInventories.quit(uuid);
         Taps.quit(uuid);
         Mirrors.quit(uuid);
+    }
+
+    private static int ticks;
+    private static boolean ticking;
+
+    /** Ticks counted while {@link #tick} runs. */
+    static int ticks() {
+        return ticks;
+    }
+
+    /** Has the host call {@link #tick} (plugin menus or synced inventories exist). */
+    static synchronized void ticking() {
+        if (!ticking) {
+            ticking = true;
+            host.ticking(true);
+        }
+    }
+
+    /**
+     * The start of a tick on the layer's server thread while plugin menus or synced inventories
+     * exist: the menus' packets, the inventories' sync, the menus' changes to the clients.
+     */
+    public static void tick() {
+        ticks++;
+        ShadowMenus.handlePackets();
+        ShadowInventories.tick();
+        ShadowMenus.broadcast();
+        synchronized (Nms.class) {
+            if (!ShadowMenus.any() && ShadowInventories.idle() && ticking) {
+                ticking = false;
+                host.ticking(false);
+            }
+        }
+    }
+
+    /**
+     * A serverbound menu packet of a player ({@link NmsHost#listenMenus}, any thread): true when
+     * it belongs to a menu a plugin runs; the server must then drop it.
+     */
+    public static boolean menuPacket(UUID player, byte[] body) {
+        return ShadowMenus.received(player, body);
+    }
+
+    /** The menu a plugin runs that a player sees ({@code AbstractContainerMenu}); null for none. */
+    public static Object pluginMenu(UUID player) {
+        return ShadowMenus.menu(player);
+    }
+
+    /** Closes the menu a plugin runs that a player sees (with its close event); false when there is none. */
+    public static boolean closePluginMenu(UUID player) {
+        return ShadowMenus.close(player);
+    }
+
+    /** The server opens a menu of its own for a player: a plugin's menu ends (no packet). */
+    public static void dropPluginMenu(UUID player) {
+        ShadowMenus.drop(player);
     }
 
     /** The mirror of a non-player entity ({@code CraftEntity.getHandle()}); null when Mojang cannot create its type. */

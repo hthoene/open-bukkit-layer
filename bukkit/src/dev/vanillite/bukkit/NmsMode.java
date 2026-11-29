@@ -372,6 +372,26 @@ public final class NmsMode {
         return stack == null ? VItemStack.empty() : VItemStack.of(stack);
     }
 
+    /** The Bukkit view of the menu a plugin runs that a player sees ({@code getOpenInventory()}); null for none. */
+    static org.bukkit.inventory.InventoryView pluginMenuView(UUID player) {
+        return NmsBridge.pluginMenuView(player);
+    }
+
+    /** Closes the menu a plugin runs that a player sees, with its close event; false when there is none. */
+    static boolean closePluginMenu(UUID player) {
+        return NmsBridge.closePluginMenu(player);
+    }
+
+    /** The server opens a menu of its own for a player: a plugin's menu the player sees ends. */
+    static void dropPluginMenu(UUID player) {
+        NmsBridge.dropPluginMenu(player);
+    }
+
+    /** Sends a player's open menu again under a new title ({@code CraftInventoryView.sendInventoryTitleChange}). */
+    public static void retitle(org.bukkit.entity.HumanEntity player, String title) {
+        NmsBridge.retitle(player, title);
+    }
+
     /** A player joined: its mirror exists from now on (Mojang's player list shows every player). */
     static void joined(UUID player) {
         if (running) {

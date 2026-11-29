@@ -111,4 +111,65 @@ public interface NmsHost {
      * layer's collection while nobody is online.
      */
     default void heapReleased() {}
+
+    /**
+     * The item in a slot of a player as SNBT ({@code /item} slot names: {@code container.5},
+     * {@code player.cursor}, {@code enderchest.3}; {@code {}} for none); null when the calling
+     * thread cannot read it now.
+     */
+    default String item(java.util.UUID player, String slot) {
+        return null;
+    }
+
+    /** Puts an item (SNBT, {@code {}} for none) into a slot of a player; false when it cannot now. */
+    default boolean setItem(java.util.UUID player, String slot, String snbt) {
+        return false;
+    }
+
+    /**
+     * Starts or stops calling {@link Nms#tick} at the start of every tick on the layer's server
+     * thread (which may use every world).
+     */
+    default void ticking(boolean on) {}
+
+    /**
+     * Passes the serverbound packets of menus (clicks, closing, buttons) of every player to
+     * {@link Nms#menuPacket} from now on; false when the server cannot.
+     */
+    default boolean listenMenus() {
+        return false;
+    }
+
+    /**
+     * A plugin opened a menu of its own for a player (the shadow server runs it): the server's
+     * own open menu of the player closes.
+     */
+    default void menuOpened(java.util.UUID player) {}
+
+    /**
+     * A player clicks in a plugin's menu ({@code ContainerInput} ordinal as {@code input}):
+     * Bukkit's click event; false when a listener cancelled it.
+     */
+    default boolean menuClick(Object player, Object menu, int slot, int button, int input) {
+        return true;
+    }
+
+    /** A player's plugin menu closes (Bukkit's close event). */
+    default void menuClose(Object player, Object menu) {}
+
+    /** The Bukkit view ({@code InventoryView}) of a menu that has no own. */
+    default Object bukkitView(Object menu) {
+        return null;
+    }
+
+    /**
+     * Paper's {@code AbstractContainerMenu.transferTo}: a player ({@code CraftHumanEntity})
+     * stops viewing the inventories of one menu's Bukkit view and views those of another's.
+     */
+    default void transferViewers(Object from, Object to, Object player) {}
+
+    /** The folder of the main world's player data files ({@code players/data}); null for none. */
+    default java.io.File playerDataDir() {
+        return null;
+    }
 }

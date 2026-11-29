@@ -1,0 +1,48 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package org.bukkit.craftbukkit.inventory;
+
+import dev.vanillite.bukkit.NmsMode;
+import dev.vanillite.bukkit.VInventory;
+import dev.vanillite.bukkit.VInventoryView;
+import dev.vanillite.bukkit.VPlayer;
+import net.kyori.adventure.text.Component;
+import org.bukkit.inventory.InventoryView;
+import org.bukkit.inventory.ItemStack;
+
+/**
+ * Compatibility name of the Bukkit view of one of Mojang's menus (NMS mode): a menu a plugin
+ * runs that has no view of its own ({@code AbstractContainerMenu.getBukkitView()}). The top is
+ * the container of the menu's first slot; the cursor is the menu's.
+ */
+public abstract class CraftInventoryView extends VInventoryView {
+    private final Object menu;
+
+    protected CraftInventoryView(VPlayer player, VInventory top, Component title, Object menu) {
+        super(player, top, title);
+        this.menu = menu;
+    }
+
+    public net.minecraft.world.inventory.AbstractContainerMenu getHandle() {
+        return (net.minecraft.world.inventory.AbstractContainerMenu) menu;
+    }
+
+    @Override
+    public ItemStack getCursor() {
+        return NmsMode.toBukkit(getHandle().getCarried(), false);
+    }
+
+    @Override
+    public void setCursor(ItemStack item) {
+        getHandle().setCarried((net.minecraft.world.item.ItemStack) NmsMode.toMojang(item));
+    }
+
+    @Override
+    public org.bukkit.inventory.MenuType getMenuType() {
+        return CraftMenuType.minecraftToBukkit(getHandle().getType());
+    }
+
+    /** Sends the player's open menu again under a new title (CraftBukkit's helper). */
+    public static void sendInventoryTitleChange(InventoryView view, String title) {
+        NmsMode.retitle(view.getPlayer(), title);
+    }
+}

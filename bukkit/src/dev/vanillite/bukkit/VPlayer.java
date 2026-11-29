@@ -298,15 +298,21 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
         throw new UnsupportedOperationException("Vanillite: Player.chat is not implemented yet (org.bukkit.entity.Player)");
     }
 
+    /** The address while online, kept for the quit handlers that ask after the player left (CraftBukkit keeps it too). */
+    private volatile InetSocketAddress address;
+
     @Override
     public InetSocketAddress getAddress() {
         var s = Native.scratch();
         MemorySegment buf = s.strBuf(128);
         if (Host.player_address(Native.plugin, s.uuid(uuid), buf) != Abi.status.OK) {
-            return null;
+            return address;
         }
         String text = Native.string(buf, true);
-        return text == null ? null : new InetSocketAddress(text, 0);
+        if (text != null) {
+            address = new InetSocketAddress(text, 0);
+        }
+        return address;
     }
 
     // ----- Permissions
@@ -490,27 +496,62 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
     public <T> void playEffect(org.bukkit.Location location, org.bukkit.Effect effect, T data) {}
 
     @Override
+    public void setPlayerTime(long time, boolean relative) {
+        // Plugins call this on every move (PlotMe): an unchanged time costs nothing.
+        if (time == getPlayerTimeOffset() && relative == isPlayerTimeRelative()) {
+            return;
+        }
+        set(relative ? Abi.player_prop.PLAYER_TIME : Abi.player_prop.PLAYER_TIME_FIXED, time);
+    }
+
+    @Override
     public boolean isPlayerTimeRelative() {
-        return true;
+        return get(Abi.player_prop.PLAYER_TIME_FIXED) == 0;
     }
 
     @Override
     public long getPlayerTimeOffset() {
-        return 0;
+        return (long) get(Abi.player_prop.PLAYER_TIME);
+    }
+
+    @Override
+    public void setPlayerWeather(org.bukkit.WeatherType type) {
+        if (type == getPlayerWeather()) {
+            return;
+        }
+        set(Abi.player_prop.PLAYER_WEATHER, type == org.bukkit.WeatherType.DOWNFALL ? 2 : 1);
     }
 
     @Override
     public org.bukkit.WeatherType getPlayerWeather() {
-        return null;
+        return switch ((int) get(Abi.player_prop.PLAYER_WEATHER)) {
+            case 1 -> org.bukkit.WeatherType.CLEAR;
+            case 2 -> org.bukkit.WeatherType.DOWNFALL;
+            default -> null;
+        };
     }
 
-    /** Players have no time of their own (always the world's), so there is nothing to reset. */
     @Override
-    public void resetPlayerTime() {}
+    public int getNoDamageTicks() {
+        return (int) get(Abi.player_prop.NO_DAMAGE_TICKS);
+    }
 
-    /** Players have no weather of their own (always the world's), so there is nothing to reset. */
     @Override
-    public void resetPlayerWeather() {}
+    public void setNoDamageTicks(int ticks) {
+        set(Abi.player_prop.NO_DAMAGE_TICKS, ticks);
+    }
+
+    @Override
+    public void resetPlayerTime() {
+        setPlayerTime(0, true);
+    }
+
+    @Override
+    public void resetPlayerWeather() {
+        if (getPlayerWeather() != null) {
+            set(Abi.player_prop.PLAYER_WEATHER, 0);
+        }
+    }
 
     // ----- Menus
 
@@ -731,9 +772,16 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
      * placing, using), the core lends the player out and its properties cannot be read; handlers
      * then see the last known value (Vanilla's defaults before the first read).
      */
-    private final double[] lastProps = {0, 20, 20, 20, 5, 0, 0, 0, 0, 0, 0, 0, 0.05, 0.1, 0, 300, 0};
+    private final double[] lastProps = {0, 20, 20, 20, 5, 0, 0, 0, 0, 0, 0, 0, 0.05, 0.1, 0, 300, 0, 0, 0, 0, 0, 0};
+
+    /** Values set where the world could not be written (plugin commands, other threads), until the world takes them. */
+    private final java.util.concurrent.ConcurrentHashMap<Integer, Double> pendingProps = new java.util.concurrent.ConcurrentHashMap<>();
 
     double get(int prop) {
+        Double pending = pendingProps.get(prop);
+        if (pending != null) {
+            return pending;
+        }
         int w = worldId();
         var s = Native.scratch();
         MemorySegment out = s.alloc(8);
@@ -749,6 +797,10 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
         if (known && Events.depth > 0 && (status == Abi.status.NOT_FOUND || status == Abi.status.WRONG_OWNER)) {
             return lastProps[prop];
         }
+        if (known && (status == Abi.status.WRONG_OWNER || Ctx.current.address() == 0)) {
+            // Not on the player's world (a plugin command, an async task): the last value read.
+            return lastProps[prop];
+        }
         Ctx.check(status, "Player property " + prop);
         return 0;
     }
@@ -756,7 +808,28 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
     void set(int prop, double value) {
         int w = worldId();
         var s = Native.scratch();
-        Ctx.check(Host.player_set(Ctx.current, w, s.uuid(uuid), prop, value), "Player property " + prop);
+        int status = Host.player_set(Ctx.current, w, s.uuid(uuid), prop, value);
+        if (status == Abi.status.WRONG_OWNER || Ctx.current.address() == 0) {
+            // Not on the player's world (a plugin command, an async task): the world takes the
+            // change in its next tick; until then the getters see the new value.
+            Double mine = value;
+            pendingProps.put(prop, mine);
+            if (prop > 0 && prop < lastProps.length) {
+                lastProps[prop] = value;
+            }
+            Layer.server.scheduler.onWorld(w, () -> {
+                try {
+                    if (isOnline()) {
+                        var t = Native.scratch();
+                        Ctx.check(Host.player_set(Ctx.current, worldId(), t.uuid(uuid), prop, value), "Player property " + prop);
+                    }
+                } finally {
+                    pendingProps.remove(prop, mine);
+                }
+            });
+            return;
+        }
+        Ctx.check(status, "Player property " + prop);
     }
 
     @Override
@@ -815,10 +888,8 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
 
     @Override
     public void setAllowFlight(boolean flight) {
-        // The core's abilities follow the game mode: setting what it already is changes nothing.
-        if (flight != getAllowFlight()) {
-            set(Abi.player_prop.MAY_FLY, flight ? 1 : 0);
-        }
+        // Taking flight away also lands the player (the core ends the flight).
+        set(Abi.player_prop.MAY_FLY, flight ? 1 : 0);
     }
 
     @Override
@@ -828,7 +899,12 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
 
     @Override
     public void setFlying(boolean value) {
-        set(Abi.player_prop.FLYING, value ? 1 : 0);
+        if (value && !getAllowFlight()) {
+            throw new IllegalArgumentException("Player is not allowed to fly (check #getAllowFlight())");
+        }
+        if (value != isFlying()) {
+            set(Abi.player_prop.FLYING, value ? 1 : 0);
+        }
     }
 
     @Override
@@ -1128,9 +1204,12 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
         throw new UnsupportedOperationException("Calling Entity#remove on players produces undefined (bad) behavior");
     }
 
+    /** CraftBukkit's {@code getPlayerTime}: the world's time plus the offset, or its day start plus it. */
     @Override
     public long getPlayerTime() {
-        return getWorld().getFullTime();
+        long time = getWorld().getFullTime();
+        long offset = getPlayerTimeOffset();
+        return isPlayerTimeRelative() ? time + offset : time - Math.floorMod(time, 24000L) + offset;
     }
 
     @Override

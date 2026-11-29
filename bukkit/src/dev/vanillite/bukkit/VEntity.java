@@ -344,8 +344,17 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
     @Override
     public void setFallDistance(float distance) {
         var s = Native.scratch();
-        Ctx.check(Host.entity_set(Ctx.current, worldId(), s.uuid(uuid), Abi.entity_prop.FALL_DISTANCE,
-                Math.max(0, distance)), "Entity.setFallDistance");
+        int status = Host.entity_set(Ctx.current, worldId(), s.uuid(uuid), Abi.entity_prop.FALL_DISTANCE, Math.max(0, distance));
+        if (status == Abi.status.WRONG_OWNER || Ctx.current.address() == 0) {
+            // Not on the entity's world (a plugin command, an async task, Essentials' /fly): the world takes it.
+            int world = worldId();
+            Layer.server.scheduler.onWorld(world, () -> {
+                var t = Native.scratch();
+                Host.entity_set(Ctx.current, world, t.uuid(uuid), Abi.entity_prop.FALL_DISTANCE, Math.max(0, distance));
+            });
+            return;
+        }
+        Ctx.check(status, "Entity.setFallDistance");
     }
 
     public boolean isTamed() {

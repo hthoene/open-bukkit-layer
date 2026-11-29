@@ -35,13 +35,19 @@ import net.minecraft.network.protocol.PacketFlow;
  * packets pass the plugins' handlers synchronously ({@link #feed}): a serverbound body enters
  * after the splitter and ends in the collector named {@code decoder} (Vanillite has decoded and
  * handles it); a clientbound body enters below the encoder and ends in the collector after the
- * prepender, so it never reaches the head and is not sent twice. What else reaches the head
- * (packets plugins send) goes to Vanillite as the player's packet, past the packet listeners.
+ * prepender, so it never reaches the head and is not sent twice. What plugins send while a
+ * packet is fed (their handlers' answers to it) reaches the head and goes to Vanillite as the
+ * player's packet, past the packet listeners. What they send at any other time (from the server
+ * thread, a scheduler) Vanillite queues behind the packets queued so far and feeds through the
+ * pipeline when it writes it ({@link Deferred}): as on a Netty loop, the handlers see the
+ * connection's packets in the order the client gets them.
  */
 final class TapChannel extends AbstractChannel {
     private static final ChannelMetadata METADATA = new ChannelMetadata(false);
     static final String DECODER = "decoder";
     static final String COLLECTOR = "vanillite_tap";
+    static final String DEFERRED = "vanillite_deferred";
+    static final String SENDER = "vanillite_sender";
 
     final long id;
     final InlineLoop loop = new InlineLoop();
@@ -76,6 +82,8 @@ final class TapChannel extends AbstractChannel {
         pipeline.replace(DECODER, DECODER, new Inbound());
         pipeline.addAfter("prepender", COLLECTOR, new Outbound());
         connection.configurePacketHandler(pipeline);
+        pipeline.addLast(DEFERRED, new Deferred());
+        pipeline.addFirst(SENDER, new Sender());
     }
 
     /**
@@ -152,6 +160,55 @@ final class TapChannel extends AbstractChannel {
             if (msg instanceof UnconfiguredPipelineHandler.InboundConfigurationTask) {
                 // Vanillite keeps the protocol state; there is no Mojang decoder to swap.
                 promise.setSuccess();
+            } else {
+                ctx.write(msg, promise);
+            }
+        }
+    }
+
+    /**
+     * Where a packet a plugin writes to the channel starts. Outside a fed packet its body goes
+     * to Vanillite with the packet listeners: the tap feeds it through the handlers when the
+     * connection writes it, after the packets queued before it. Passing the handlers at once
+     * would show it to them before those packets while the client gets it after them (an
+     * anti-cheat's transaction would count as sent before a teleport it follows).
+     */
+    private final class Deferred extends ChannelOutboundHandlerAdapter {
+        @Override
+        public void write(ChannelHandlerContext ctx, Object msg, ChannelPromise promise) {
+            UUID p = player;
+            if (fed == null && p != null && msg instanceof ByteBuf buf) {
+                byte[] body = new byte[buf.readableBytes()];
+                buf.getBytes(buf.readerIndex(), body);
+                ReferenceCountUtil.release(buf);
+                if (body.length > 0) {
+                    EntityIds.check();
+                    Nms.host().sendPacket(p, body, false);
+                }
+                promise.trySuccess();
+                return;
+            }
+            ctx.write(msg, promise);
+        }
+    }
+
+    /**
+     * Next to the head: a frame a plugin sends goes to Vanillite when it is written, not when the
+     * channel is flushed (a handler that writes without a flush while a clientbound packet is fed
+     * still gets its frame around that packet).
+     */
+    private final class Sender extends ChannelOutboundHandlerAdapter {
+        @Override
+        public void write(ChannelHandlerContext ctx, Object msg, ChannelPromise promise) {
+            if (msg instanceof ByteBuf frame) {
+                try {
+                    if (frame.isReadable()) {
+                        send(frame);
+                    }
+                } finally {
+                    ReferenceCountUtil.release(frame);
+                }
+                promise.trySuccess();
             } else {
                 ctx.write(msg, promise);
             }

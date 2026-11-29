@@ -98,6 +98,10 @@ public final class NmsMode {
         java.util.Set<String> reflected = new java.util.TreeSet<>();
         try (JarFile file = new JarFile(jar)) {
             for (JarEntry e : java.util.Collections.list(file.entries())) {
+                if (e.getName().startsWith(OWN_ADAPTERS)) {
+                    // WorldEdit's and FAWE's adapters per Minecraft version: the layer brings its own
+                    continue;
+                }
                 if (e.getName().endsWith(".class")) {
                     try (InputStream in = file.getInputStream(e)) {
                         String hit = scan(in.readAllBytes(), reflected);
@@ -123,6 +127,9 @@ public final class NmsMode {
         }
         return reflected.size() >= REFLECTED ? reflected.size() + " reflective names, e.g. " + reflected.iterator().next() : null;
     }
+
+    /** Where WorldEdit and FastAsyncWorldEdit keep their adapters per Minecraft version. */
+    private static final String OWN_ADAPTERS = "com/sk89q/worldedit/bukkit/adapter/";
 
     private static final String[] MARKERS = {"net/minecraft/", "org/bukkit/craftbukkit/", "net.minecraft.", "org.bukkit.craftbukkit."};
 

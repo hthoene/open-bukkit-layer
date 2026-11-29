@@ -27,6 +27,10 @@ world border and heights; plugin world generators (`ChunkGenerator`) generate wo
 `WorldCreator.generator(...)`; players have speeds, metadata, passengers and the main scoreboard's
 teams (by name). EssentialsX (with Chat and Spawn), LuckPerms and Vault run: homes, warps,
 spawn, `/tpa`, `/msg`, chat formats with LuckPerms prefixes.
+WorldEdit runs on a Vanillite adapter; FastAsyncWorldEdit runs on its own adapter
+(`compat/fastasyncworldedit.jar`, loaded only with FAWE) that reads and writes whole chunk
+sections through the server's batch block functions from FAWE's threads, without Minecraft's
+internals (tested with FAWE 2.16.3).
 Every other API method throws an `UnsupportedOperationException` that names it.
 
 ## Layout

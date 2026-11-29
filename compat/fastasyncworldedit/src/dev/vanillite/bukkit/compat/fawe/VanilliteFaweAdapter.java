@@ -216,7 +216,13 @@ public final class VanilliteFaweAdapter extends CachedBukkitAdapter implements B
                 if (type == null) {
                     continue;
                 }
+                // FAWE reads a state's block entity only once the state knows its material is a
+                // container, which it learns on its first getMaterial() call.
+                boolean container = hasBlockEntity(type);
                 for (BlockState state : type.getAllStates()) {
+                    if (container) {
+                        state.getMaterial();
+                    }
                     OptionalInt id = getInternalBlockStateId(state);
                     if (id.isPresent()) {
                         toId[state.getOrdinal()] = id.getAsInt();

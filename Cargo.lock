@@ -79,7 +79,7 @@ source = "git+https://github.com/hthoene/vanillite?branch=dev#cca2745380eeaf37ed
 
 [[package]]
 name = "vanillite-jvm"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "jni-sys",
  "libloading",

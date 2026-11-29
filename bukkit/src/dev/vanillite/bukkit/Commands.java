@@ -140,7 +140,7 @@ final class Commands {
     }
 
     private static int execute(MemorySegment user, MemorySegment ctx, MemorySegment invocation, MemorySegment result) {
-        MemorySegment previous = Ctx.current;
+        MemorySegment previous = Ctx.current();
         Ctx.set(ctx);
         Native.epoch++;
         try {
@@ -204,7 +204,7 @@ final class Commands {
     private static final Map<Long, MethodHandle> ADDERS = new HashMap<>();
 
     private static int suggest(MemorySegment user, MemorySegment ctx, MemorySegment request, MemorySegment sink) {
-        MemorySegment previous = Ctx.current;
+        MemorySegment previous = Ctx.current();
         Ctx.set(ctx);
         Native.epoch++;
         try {

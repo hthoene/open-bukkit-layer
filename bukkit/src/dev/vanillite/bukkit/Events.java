@@ -152,7 +152,7 @@ final class Events {
     private static final Map<Long, State> STATES = new HashMap<>();
 
     private static int event(MemorySegment user, MemorySegment ctx, MemorySegment header) {
-        MemorySegment previous = Ctx.current;
+        MemorySegment previous = Ctx.current();
         Ctx.set(ctx);
         Native.epoch++;
         EventPriority priority = PRIORITIES[(int) user.address()];

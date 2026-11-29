@@ -211,7 +211,7 @@ public final class Packets {
     /** The native packet listener: runs the Java listeners of one packet type. */
     @SuppressWarnings("unused")
     private static int run(MemorySegment user, MemorySegment ctx, MemorySegment event) {
-        MemorySegment previous = Ctx.current;
+        MemorySegment previous = Ctx.current();
         Ctx.set(ctx);
         Native.epoch++;
         try {

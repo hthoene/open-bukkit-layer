@@ -468,7 +468,7 @@ public abstract class VServer implements Server {
 
     @Override
     public boolean isPrimaryThread() {
-        return !Ctx.current.equals(MemorySegment.NULL);
+        return !Ctx.current().equals(MemorySegment.NULL);
     }
 
     @Override
@@ -683,9 +683,9 @@ public abstract class VServer implements Server {
      * it loads at the start of the next tick.
      */
     private static int openWorld(MemorySegment spec, MemorySegment out) {
-        if (!Ctx.current.equals(MemorySegment.NULL)) {
+        if (!Ctx.current().equals(MemorySegment.NULL)) {
             try {
-                return Host.world_open(Ctx.current, spec, out);
+                return Host.world_open(Ctx.current(), spec, out);
             } catch (UnsupportedOperationException e) {
                 // An older server.
             }

@@ -19,13 +19,13 @@ public final class Host {
     }
     /** Host function log (normal). */
     public static void log(int a0, int a1, MemorySegment a2) {
-        Native.epoch++;
+        Native.bump();
         try {
             H_log.H.invokeExact(a0, a1, a2);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -34,13 +34,13 @@ public final class Host {
     }
     /** Host function data_dir (normal). */
     public static int data_dir(int a0, MemorySegment a1) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_data_dir.H.invokeExact(a0, a1);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -49,13 +49,13 @@ public final class Host {
     }
     /** Host function config_load (normal). */
     public static int config_load(int a0, MemorySegment a1) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_config_load.H.invokeExact(a0, a1);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -64,13 +64,13 @@ public final class Host {
     }
     /** Host function config_string (normal). */
     public static int config_string(int a0, MemorySegment a1, MemorySegment a2) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_config_string.H.invokeExact(a0, a1, a2);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -79,13 +79,13 @@ public final class Host {
     }
     /** Host function config_int (normal). */
     public static int config_int(int a0, MemorySegment a1, MemorySegment a2) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_config_int.H.invokeExact(a0, a1, a2);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -94,13 +94,13 @@ public final class Host {
     }
     /** Host function config_float (normal). */
     public static int config_float(int a0, MemorySegment a1, MemorySegment a2) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_config_float.H.invokeExact(a0, a1, a2);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -109,13 +109,13 @@ public final class Host {
     }
     /** Host function config_bool (normal). */
     public static int config_bool(int a0, MemorySegment a1, MemorySegment a2) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_config_bool.H.invokeExact(a0, a1, a2);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -124,13 +124,13 @@ public final class Host {
     }
     /** Host function server_rule (normal). */
     public static int server_rule(int a0, MemorySegment a1, MemorySegment a2) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_server_rule.H.invokeExact(a0, a1, a2);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -139,13 +139,13 @@ public final class Host {
     }
     /** Host function online_players (normal). */
     public static int online_players(int a0, MemorySegment a1, long a2, MemorySegment a3) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_online_players.H.invokeExact(a0, a1, a2, a3);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -154,13 +154,13 @@ public final class Host {
     }
     /** Host function player_name (normal). */
     public static int player_name(int a0, MemorySegment a1, MemorySegment a2) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_player_name.H.invokeExact(a0, a1, a2);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -169,13 +169,13 @@ public final class Host {
     }
     /** Host function player_world (normal). */
     public static int player_world(int a0, MemorySegment a1, MemorySegment a2) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_player_world.H.invokeExact(a0, a1, a2);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -184,13 +184,13 @@ public final class Host {
     }
     /** Host function player_send_message (normal). */
     public static int player_send_message(int a0, MemorySegment a1, MemorySegment a2, int a3) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_player_send_message.H.invokeExact(a0, a1, a2, a3);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -199,13 +199,13 @@ public final class Host {
     }
     /** Host function player_kick (normal). */
     public static int player_kick(int a0, MemorySegment a1, MemorySegment a2, int a3) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_player_kick.H.invokeExact(a0, a1, a2, a3);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -214,13 +214,13 @@ public final class Host {
     }
     /** Host function player_has_permission (normal). */
     public static int player_has_permission(int a0, MemorySegment a1, MemorySegment a2, MemorySegment a3) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_player_has_permission.H.invokeExact(a0, a1, a2, a3);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -229,13 +229,13 @@ public final class Host {
     }
     /** Host function broadcast_message (normal). */
     public static int broadcast_message(int a0, MemorySegment a1, int a2) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_broadcast_message.H.invokeExact(a0, a1, a2);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -244,13 +244,13 @@ public final class Host {
     }
     /** Host function world_name (normal). */
     public static int world_name(int a0, int a1, MemorySegment a2) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_world_name.H.invokeExact(a0, a1, a2);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -283,13 +283,13 @@ public final class Host {
     }
     /** Host function run_command (normal). */
     public static int run_command(int a0, MemorySegment a1) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_run_command.H.invokeExact(a0, a1);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -298,13 +298,13 @@ public final class Host {
     }
     /** Host function schedule (normal). */
     public static int schedule(int a0, MemorySegment a1, MemorySegment a2) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_schedule.H.invokeExact(a0, a1, a2);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -313,13 +313,13 @@ public final class Host {
     }
     /** Host function cancel_task (normal). */
     public static int cancel_task(int a0, long a1) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_cancel_task.H.invokeExact(a0, a1);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -328,13 +328,13 @@ public final class Host {
     }
     /** Host function subscribe (normal). */
     public static int subscribe(int a0, int a1, int a2, MemorySegment a3, MemorySegment a4) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_subscribe.H.invokeExact(a0, a1, a2, a3, a4);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -343,13 +343,13 @@ public final class Host {
     }
     /** Host function register_command (normal). */
     public static int register_command(int a0, MemorySegment a1) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_register_command.H.invokeExact(a0, a1);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -358,13 +358,13 @@ public final class Host {
     }
     /** Host function set_permission_provider (normal). */
     public static int set_permission_provider(int a0, MemorySegment a1, MemorySegment a2) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_set_permission_provider.H.invokeExact(a0, a1, a2);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -373,13 +373,13 @@ public final class Host {
     }
     /** Host function provide_chunk_generator (normal). */
     public static int provide_chunk_generator(int a0, MemorySegment a1) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_provide_chunk_generator.H.invokeExact(a0, a1);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -412,13 +412,13 @@ public final class Host {
     }
     /** Host function block_get (normal). */
     public static int block_get(MemorySegment a0, int a1, MemorySegment a2, MemorySegment a3) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_block_get.H.invokeExact(a0, a1, a2, a3);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -427,13 +427,13 @@ public final class Host {
     }
     /** Host function block_set (normal). */
     public static int block_set(MemorySegment a0, int a1, MemorySegment a2, MemorySegment a3) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_block_set.H.invokeExact(a0, a1, a2, a3);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -466,13 +466,13 @@ public final class Host {
     }
     /** Host function player_set_tab_list (normal). */
     public static int player_set_tab_list(int a0, MemorySegment a1, MemorySegment a2, MemorySegment a3, int a4) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_player_set_tab_list.H.invokeExact(a0, a1, a2, a3, a4);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -529,13 +529,13 @@ public final class Host {
     }
     /** Host function block_set_id (normal). */
     public static int block_set_id(MemorySegment a0, int a1, MemorySegment a2, int a3, int a4) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_block_set_id.H.invokeExact(a0, a1, a2, a3, a4);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -544,13 +544,13 @@ public final class Host {
     }
     /** Host function blocks_get (normal). */
     public static int blocks_get(MemorySegment a0, int a1, MemorySegment a2, MemorySegment a3, long a4) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_blocks_get.H.invokeExact(a0, a1, a2, a3, a4);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -559,13 +559,13 @@ public final class Host {
     }
     /** Host function blocks_set (normal). */
     public static int blocks_set(MemorySegment a0, int a1, MemorySegment a2, MemorySegment a3, long a4, int a5, MemorySegment a6) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_blocks_set.H.invokeExact(a0, a1, a2, a3, a4, a5, a6);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -574,13 +574,13 @@ public final class Host {
     }
     /** Host function player_send_action_bar (normal). */
     public static int player_send_action_bar(int a0, MemorySegment a1, MemorySegment a2, int a3) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_player_send_action_bar.H.invokeExact(a0, a1, a2, a3);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -589,13 +589,13 @@ public final class Host {
     }
     /** Host function player_send_title (normal). */
     public static int player_send_title(int a0, MemorySegment a1, MemorySegment a2) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_player_send_title.H.invokeExact(a0, a1, a2);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -604,13 +604,13 @@ public final class Host {
     }
     /** Host function entity_data_get (normal). */
     public static int entity_data_get(MemorySegment a0, int a1, MemorySegment a2, MemorySegment a3, MemorySegment a4, MemorySegment a5) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_entity_data_get.H.invokeExact(a0, a1, a2, a3, a4, a5);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -619,13 +619,13 @@ public final class Host {
     }
     /** Host function entity_data_set (normal). */
     public static int entity_data_set(MemorySegment a0, int a1, MemorySegment a2, MemorySegment a3, int a4, MemorySegment a5) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_entity_data_set.H.invokeExact(a0, a1, a2, a3, a4, a5);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -634,13 +634,13 @@ public final class Host {
     }
     /** Host function entity_data_remove (normal). */
     public static int entity_data_remove(MemorySegment a0, int a1, MemorySegment a2, MemorySegment a3) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_entity_data_remove.H.invokeExact(a0, a1, a2, a3);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -649,13 +649,13 @@ public final class Host {
     }
     /** Host function entity_data_keys (normal). */
     public static int entity_data_keys(MemorySegment a0, int a1, MemorySegment a2, MemorySegment a3) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_entity_data_keys.H.invokeExact(a0, a1, a2, a3);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -664,13 +664,13 @@ public final class Host {
     }
     /** Host function subscribe_flags (normal). */
     public static int subscribe_flags(int a0, int a1, int a2, int a3, MemorySegment a4, MemorySegment a5) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_subscribe_flags.H.invokeExact(a0, a1, a2, a3, a4, a5);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -679,13 +679,13 @@ public final class Host {
     }
     /** Host function unsubscribe (normal). */
     public static int unsubscribe(int a0, int a1) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_unsubscribe.H.invokeExact(a0, a1);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -694,13 +694,13 @@ public final class Host {
     }
     /** Host function event_register (normal). */
     public static int event_register(int a0, MemorySegment a1, MemorySegment a2) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_event_register.H.invokeExact(a0, a1, a2);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -709,13 +709,13 @@ public final class Host {
     }
     /** Host function event_fire (normal). */
     public static int event_fire(int a0, MemorySegment a1, int a2, MemorySegment a3, MemorySegment a4) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_event_fire.H.invokeExact(a0, a1, a2, a3, a4);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -724,13 +724,13 @@ public final class Host {
     }
     /** Host function service_register (normal). */
     public static int service_register(int a0, MemorySegment a1, int a2, MemorySegment a3) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_service_register.H.invokeExact(a0, a1, a2, a3);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -739,13 +739,13 @@ public final class Host {
     }
     /** Host function service_unregister (normal). */
     public static int service_unregister(int a0, MemorySegment a1) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_service_unregister.H.invokeExact(a0, a1);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -754,13 +754,13 @@ public final class Host {
     }
     /** Host function service_get (normal). */
     public static int service_get(int a0, MemorySegment a1, MemorySegment a2, MemorySegment a3) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_service_get.H.invokeExact(a0, a1, a2, a3);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -769,13 +769,13 @@ public final class Host {
     }
     /** Host function plugin_list (normal). */
     public static int plugin_list(int a0, MemorySegment a1) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_plugin_list.H.invokeExact(a0, a1);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -784,13 +784,13 @@ public final class Host {
     }
     /** Host function config_set (normal). */
     public static int config_set(int a0, MemorySegment a1, MemorySegment a2) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_config_set.H.invokeExact(a0, a1, a2);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -799,13 +799,13 @@ public final class Host {
     }
     /** Host function config_save (normal). */
     public static int config_save(int a0) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_config_save.H.invokeExact(a0);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -814,13 +814,13 @@ public final class Host {
     }
     /** Host function config_toml (normal). */
     public static int config_toml(int a0, MemorySegment a1, MemorySegment a2) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_config_toml.H.invokeExact(a0, a1, a2);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -829,13 +829,13 @@ public final class Host {
     }
     /** Host function permission_register (normal). */
     public static int permission_register(int a0, MemorySegment a1, int a2) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_permission_register.H.invokeExact(a0, a1, a2);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -844,13 +844,13 @@ public final class Host {
     }
     /** Host function player_info (normal). */
     public static int player_info(int a0, MemorySegment a1, MemorySegment a2) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_player_info.H.invokeExact(a0, a1, a2);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -859,13 +859,13 @@ public final class Host {
     }
     /** Host function player_address (normal). */
     public static int player_address(int a0, MemorySegment a1, MemorySegment a2) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_player_address.H.invokeExact(a0, a1, a2);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -874,13 +874,13 @@ public final class Host {
     }
     /** Host function player_play_sound (normal). */
     public static int player_play_sound(int a0, MemorySegment a1, MemorySegment a2) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_player_play_sound.H.invokeExact(a0, a1, a2);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -889,13 +889,13 @@ public final class Host {
     }
     /** Host function player_stop_sound (normal). */
     public static int player_stop_sound(int a0, MemorySegment a1, MemorySegment a2, int a3) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_player_stop_sound.H.invokeExact(a0, a1, a2, a3);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -904,13 +904,13 @@ public final class Host {
     }
     /** Host function player_spawn_particle (normal). */
     public static int player_spawn_particle(int a0, MemorySegment a1, MemorySegment a2) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_player_spawn_particle.H.invokeExact(a0, a1, a2);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -919,13 +919,13 @@ public final class Host {
     }
     /** Host function player_transfer (normal). */
     public static int player_transfer(int a0, MemorySegment a1, MemorySegment a2, int a3) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_player_transfer.H.invokeExact(a0, a1, a2, a3);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -934,13 +934,13 @@ public final class Host {
     }
     /** Host function register_channel (normal). */
     public static int register_channel(int a0, MemorySegment a1) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_register_channel.H.invokeExact(a0, a1);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -949,13 +949,13 @@ public final class Host {
     }
     /** Host function player_send_plugin_message (normal). */
     public static int player_send_plugin_message(int a0, MemorySegment a1, MemorySegment a2, MemorySegment a3) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_player_send_plugin_message.H.invokeExact(a0, a1, a2, a3);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -964,13 +964,13 @@ public final class Host {
     }
     /** Host function objective_add (normal). */
     public static int objective_add(int a0, MemorySegment a1, MemorySegment a2, MemorySegment a3, int a4) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_objective_add.H.invokeExact(a0, a1, a2, a3, a4);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -979,13 +979,13 @@ public final class Host {
     }
     /** Host function objective_remove (normal). */
     public static int objective_remove(int a0, MemorySegment a1) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_objective_remove.H.invokeExact(a0, a1);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -994,13 +994,13 @@ public final class Host {
     }
     /** Host function objective_display (normal). */
     public static int objective_display(int a0, int a1, MemorySegment a2) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_objective_display.H.invokeExact(a0, a1, a2);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -1009,13 +1009,13 @@ public final class Host {
     }
     /** Host function score_get (normal). */
     public static int score_get(int a0, MemorySegment a1, MemorySegment a2, MemorySegment a3) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_score_get.H.invokeExact(a0, a1, a2, a3);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -1024,13 +1024,13 @@ public final class Host {
     }
     /** Host function score_set (normal). */
     public static int score_set(int a0, MemorySegment a1, MemorySegment a2, int a3) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_score_set.H.invokeExact(a0, a1, a2, a3);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -1039,13 +1039,13 @@ public final class Host {
     }
     /** Host function score_reset (normal). */
     public static int score_reset(int a0, MemorySegment a1, MemorySegment a2) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_score_reset.H.invokeExact(a0, a1, a2);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -1054,13 +1054,13 @@ public final class Host {
     }
     /** Host function team_add (normal). */
     public static int team_add(int a0, MemorySegment a1) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_team_add.H.invokeExact(a0, a1);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -1069,13 +1069,13 @@ public final class Host {
     }
     /** Host function team_remove (normal). */
     public static int team_remove(int a0, MemorySegment a1) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_team_remove.H.invokeExact(a0, a1);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -1084,13 +1084,13 @@ public final class Host {
     }
     /** Host function team_join (normal). */
     public static int team_join(int a0, MemorySegment a1, MemorySegment a2) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_team_join.H.invokeExact(a0, a1, a2);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -1099,13 +1099,13 @@ public final class Host {
     }
     /** Host function team_leave (normal). */
     public static int team_leave(int a0, MemorySegment a1) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_team_leave.H.invokeExact(a0, a1);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -1114,13 +1114,13 @@ public final class Host {
     }
     /** Host function team_modify (normal). */
     public static int team_modify(int a0, MemorySegment a1, MemorySegment a2, MemorySegment a3) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_team_modify.H.invokeExact(a0, a1, a2, a3);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -1129,13 +1129,13 @@ public final class Host {
     }
     /** Host function team_of (normal). */
     public static int team_of(int a0, MemorySegment a1, MemorySegment a2) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_team_of.H.invokeExact(a0, a1, a2);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -1144,13 +1144,13 @@ public final class Host {
     }
     /** Host function bossbar_create (normal). */
     public static int bossbar_create(int a0, MemorySegment a1, MemorySegment a2, int a3) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_bossbar_create.H.invokeExact(a0, a1, a2, a3);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -1159,13 +1159,13 @@ public final class Host {
     }
     /** Host function bossbar_remove (normal). */
     public static int bossbar_remove(int a0, MemorySegment a1) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_bossbar_remove.H.invokeExact(a0, a1);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -1174,13 +1174,13 @@ public final class Host {
     }
     /** Host function bossbar_set (normal). */
     public static int bossbar_set(int a0, MemorySegment a1, int a2, long a3) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_bossbar_set.H.invokeExact(a0, a1, a2, a3);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -1189,13 +1189,13 @@ public final class Host {
     }
     /** Host function bossbar_set_name (normal). */
     public static int bossbar_set_name(int a0, MemorySegment a1, MemorySegment a2, int a3) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_bossbar_set_name.H.invokeExact(a0, a1, a2, a3);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -1204,13 +1204,13 @@ public final class Host {
     }
     /** Host function bossbar_player (normal). */
     public static int bossbar_player(int a0, MemorySegment a1, MemorySegment a2, int a3) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_bossbar_player.H.invokeExact(a0, a1, a2, a3);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -1219,13 +1219,13 @@ public final class Host {
     }
     /** Host function server_stats (normal). */
     public static int server_stats(int a0, MemorySegment a1) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_server_stats.H.invokeExact(a0, a1);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -1234,13 +1234,13 @@ public final class Host {
     }
     /** Host function server_set_motd (normal). */
     public static int server_set_motd(int a0, MemorySegment a1, int a2) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_server_set_motd.H.invokeExact(a0, a1, a2);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -1249,13 +1249,13 @@ public final class Host {
     }
     /** Host function access_set (normal). */
     public static int access_set(int a0, int a1, MemorySegment a2, MemorySegment a3, int a4, MemorySegment a5) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_access_set.H.invokeExact(a0, a1, a2, a3, a4, a5);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -1264,13 +1264,13 @@ public final class Host {
     }
     /** Host function access_get (normal). */
     public static int access_get(int a0, int a1, MemorySegment a2, MemorySegment a3, MemorySegment a4) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_access_get.H.invokeExact(a0, a1, a2, a3, a4);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -1279,13 +1279,13 @@ public final class Host {
     }
     /** Host function world_time (normal). */
     public static int world_time(int a0, int a1, MemorySegment a2) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_world_time.H.invokeExact(a0, a1, a2);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -1294,13 +1294,13 @@ public final class Host {
     }
     /** Host function world_set_time (normal). */
     public static int world_set_time(int a0, int a1, long a2) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_world_set_time.H.invokeExact(a0, a1, a2);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -1309,13 +1309,13 @@ public final class Host {
     }
     /** Host function world_set_weather (normal). */
     public static int world_set_weather(int a0, int a1, int a2) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_world_set_weather.H.invokeExact(a0, a1, a2);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -1324,13 +1324,13 @@ public final class Host {
     }
     /** Host function game_rule_get (normal). */
     public static int game_rule_get(int a0, MemorySegment a1, MemorySegment a2) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_game_rule_get.H.invokeExact(a0, a1, a2);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -1339,13 +1339,13 @@ public final class Host {
     }
     /** Host function game_rule_set (normal). */
     public static int game_rule_set(int a0, MemorySegment a1, MemorySegment a2) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_game_rule_set.H.invokeExact(a0, a1, a2);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -1378,13 +1378,13 @@ public final class Host {
     }
     /** Host function player_set (normal). */
     public static int player_set(MemorySegment a0, int a1, MemorySegment a2, int a3, double a4) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_player_set.H.invokeExact(a0, a1, a2, a3, a4);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -1417,13 +1417,13 @@ public final class Host {
     }
     /** Host function entity_type (normal). */
     public static int entity_type(MemorySegment a0, int a1, MemorySegment a2, MemorySegment a3) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_entity_type.H.invokeExact(a0, a1, a2, a3);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -1432,13 +1432,13 @@ public final class Host {
     }
     /** Host function entity_teleport (normal). */
     public static int entity_teleport(MemorySegment a0, int a1, MemorySegment a2, MemorySegment a3) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_entity_teleport.H.invokeExact(a0, a1, a2, a3);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -1447,13 +1447,13 @@ public final class Host {
     }
     /** Host function entity_set_velocity (normal). */
     public static int entity_set_velocity(MemorySegment a0, int a1, MemorySegment a2, MemorySegment a3) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_entity_set_velocity.H.invokeExact(a0, a1, a2, a3);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -1462,13 +1462,13 @@ public final class Host {
     }
     /** Host function entity_spawn (normal). */
     public static int entity_spawn(MemorySegment a0, int a1, MemorySegment a2, MemorySegment a3, MemorySegment a4, MemorySegment a5) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_entity_spawn.H.invokeExact(a0, a1, a2, a3, a4, a5);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -1477,13 +1477,13 @@ public final class Host {
     }
     /** Host function entity_remove (normal). */
     public static int entity_remove(MemorySegment a0, int a1, MemorySegment a2) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_entity_remove.H.invokeExact(a0, a1, a2);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -1492,13 +1492,13 @@ public final class Host {
     }
     /** Host function entities_near (normal). */
     public static int entities_near(MemorySegment a0, int a1, MemorySegment a2, double a3, MemorySegment a4, MemorySegment a5, long a6, MemorySegment a7) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_entities_near.H.invokeExact(a0, a1, a2, a3, a4, a5, a6, a7);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -1507,13 +1507,13 @@ public final class Host {
     }
     /** Host function entity_nbt (normal). */
     public static int entity_nbt(MemorySegment a0, int a1, MemorySegment a2, MemorySegment a3) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_entity_nbt.H.invokeExact(a0, a1, a2, a3);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -1522,13 +1522,13 @@ public final class Host {
     }
     /** Host function entity_nbt_merge (normal). */
     public static int entity_nbt_merge(MemorySegment a0, int a1, MemorySegment a2, MemorySegment a3) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_entity_nbt_merge.H.invokeExact(a0, a1, a2, a3);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -1537,13 +1537,13 @@ public final class Host {
     }
     /** Host function entity_effect_add (normal). */
     public static int entity_effect_add(MemorySegment a0, int a1, MemorySegment a2, MemorySegment a3, int a4, int a5, int a6) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_entity_effect_add.H.invokeExact(a0, a1, a2, a3, a4, a5, a6);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -1552,13 +1552,13 @@ public final class Host {
     }
     /** Host function entity_effect_remove (normal). */
     public static int entity_effect_remove(MemorySegment a0, int a1, MemorySegment a2, MemorySegment a3) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_entity_effect_remove.H.invokeExact(a0, a1, a2, a3);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -1567,13 +1567,13 @@ public final class Host {
     }
     /** Host function player_give (normal). */
     public static int player_give(MemorySegment a0, int a1, MemorySegment a2, MemorySegment a3) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_player_give.H.invokeExact(a0, a1, a2, a3);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -1582,13 +1582,13 @@ public final class Host {
     }
     /** Host function entity_item_get (normal). */
     public static int entity_item_get(MemorySegment a0, int a1, MemorySegment a2, MemorySegment a3, MemorySegment a4) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_entity_item_get.H.invokeExact(a0, a1, a2, a3, a4);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -1597,13 +1597,13 @@ public final class Host {
     }
     /** Host function entity_item_set (normal). */
     public static int entity_item_set(MemorySegment a0, int a1, MemorySegment a2, MemorySegment a3, MemorySegment a4) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_entity_item_set.H.invokeExact(a0, a1, a2, a3, a4);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -1612,13 +1612,13 @@ public final class Host {
     }
     /** Host function block_entity_nbt (normal). */
     public static int block_entity_nbt(MemorySegment a0, int a1, MemorySegment a2, MemorySegment a3) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_block_entity_nbt.H.invokeExact(a0, a1, a2, a3);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -1627,13 +1627,13 @@ public final class Host {
     }
     /** Host function block_entity_merge (normal). */
     public static int block_entity_merge(MemorySegment a0, int a1, MemorySegment a2, MemorySegment a3) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_block_entity_merge.H.invokeExact(a0, a1, a2, a3);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -1642,13 +1642,13 @@ public final class Host {
     }
     /** Host function advancement_set (normal). */
     public static int advancement_set(MemorySegment a0, int a1, MemorySegment a2, MemorySegment a3, MemorySegment a4, int a5) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_advancement_set.H.invokeExact(a0, a1, a2, a3, a4, a5);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -1657,13 +1657,13 @@ public final class Host {
     }
     /** Host function advancement_done (normal). */
     public static int advancement_done(MemorySegment a0, int a1, MemorySegment a2, MemorySegment a3, MemorySegment a4) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_advancement_done.H.invokeExact(a0, a1, a2, a3, a4);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -1696,13 +1696,13 @@ public final class Host {
     }
     /** Host function entity_set (normal). */
     public static int entity_set(MemorySegment a0, int a1, MemorySegment a2, int a3, double a4) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_entity_set.H.invokeExact(a0, a1, a2, a3, a4);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -1711,13 +1711,13 @@ public final class Host {
     }
     /** Host function entity_name (normal). */
     public static int entity_name(MemorySegment a0, int a1, MemorySegment a2, MemorySegment a3) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_entity_name.H.invokeExact(a0, a1, a2, a3);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -1726,13 +1726,13 @@ public final class Host {
     }
     /** Host function entity_set_name (normal). */
     public static int entity_set_name(MemorySegment a0, int a1, MemorySegment a2, MemorySegment a3, int a4) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_entity_set_name.H.invokeExact(a0, a1, a2, a3, a4);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -1741,13 +1741,13 @@ public final class Host {
     }
     /** Host function entity_passengers (normal). */
     public static int entity_passengers(MemorySegment a0, int a1, MemorySegment a2, MemorySegment a3, long a4, MemorySegment a5) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_entity_passengers.H.invokeExact(a0, a1, a2, a3, a4, a5);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -1756,13 +1756,13 @@ public final class Host {
     }
     /** Host function entity_vehicle (normal). */
     public static int entity_vehicle(MemorySegment a0, int a1, MemorySegment a2, MemorySegment a3) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_entity_vehicle.H.invokeExact(a0, a1, a2, a3);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -1771,13 +1771,13 @@ public final class Host {
     }
     /** Host function entity_mount (normal). */
     public static int entity_mount(MemorySegment a0, int a1, MemorySegment a2, MemorySegment a3) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_entity_mount.H.invokeExact(a0, a1, a2, a3);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -1786,13 +1786,13 @@ public final class Host {
     }
     /** Host function entity_dismount (normal). */
     public static int entity_dismount(MemorySegment a0, int a1, MemorySegment a2) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_entity_dismount.H.invokeExact(a0, a1, a2);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -1801,13 +1801,13 @@ public final class Host {
     }
     /** Host function entity_attribute (normal). */
     public static int entity_attribute(MemorySegment a0, int a1, MemorySegment a2, MemorySegment a3, MemorySegment a4, MemorySegment a5) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_entity_attribute.H.invokeExact(a0, a1, a2, a3, a4, a5);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -1816,13 +1816,13 @@ public final class Host {
     }
     /** Host function entity_attribute_set_base (normal). */
     public static int entity_attribute_set_base(MemorySegment a0, int a1, MemorySegment a2, MemorySegment a3, double a4) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_entity_attribute_set_base.H.invokeExact(a0, a1, a2, a3, a4);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -1831,13 +1831,13 @@ public final class Host {
     }
     /** Host function entity_attribute_modifier (normal). */
     public static int entity_attribute_modifier(MemorySegment a0, int a1, MemorySegment a2, MemorySegment a3, MemorySegment a4, double a5, int a6, int a7) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_entity_attribute_modifier.H.invokeExact(a0, a1, a2, a3, a4, a5, a6, a7);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -1846,13 +1846,13 @@ public final class Host {
     }
     /** Host function mob_target (normal). */
     public static int mob_target(MemorySegment a0, int a1, MemorySegment a2, MemorySegment a3) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_mob_target.H.invokeExact(a0, a1, a2, a3);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -1861,13 +1861,13 @@ public final class Host {
     }
     /** Host function mob_set_target (normal). */
     public static int mob_set_target(MemorySegment a0, int a1, MemorySegment a2, MemorySegment a3) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_mob_set_target.H.invokeExact(a0, a1, a2, a3);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -1876,13 +1876,13 @@ public final class Host {
     }
     /** Host function mob_navigate (normal). */
     public static int mob_navigate(MemorySegment a0, int a1, MemorySegment a2, MemorySegment a3, double a4) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_mob_navigate.H.invokeExact(a0, a1, a2, a3, a4);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -1891,13 +1891,13 @@ public final class Host {
     }
     /** Host function mob_goal_add (normal). */
     public static int mob_goal_add(MemorySegment a0, int a1, MemorySegment a2, MemorySegment a3, MemorySegment a4) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_mob_goal_add.H.invokeExact(a0, a1, a2, a3, a4);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -1906,13 +1906,13 @@ public final class Host {
     }
     /** Host function mob_goal_remove (normal). */
     public static int mob_goal_remove(MemorySegment a0, int a1, MemorySegment a2, long a3) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_mob_goal_remove.H.invokeExact(a0, a1, a2, a3);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -1921,13 +1921,13 @@ public final class Host {
     }
     /** Host function mob_goals_clear (normal). */
     public static int mob_goals_clear(MemorySegment a0, int a1, MemorySegment a2, int a3) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_mob_goals_clear.H.invokeExact(a0, a1, a2, a3);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -1936,13 +1936,13 @@ public final class Host {
     }
     /** Host function biome_get (normal). */
     public static int biome_get(MemorySegment a0, int a1, MemorySegment a2, MemorySegment a3) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_biome_get.H.invokeExact(a0, a1, a2, a3);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -1951,13 +1951,13 @@ public final class Host {
     }
     /** Host function biome_set (normal). */
     public static int biome_set(MemorySegment a0, int a1, MemorySegment a2, MemorySegment a3) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_biome_set.H.invokeExact(a0, a1, a2, a3);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -1966,13 +1966,13 @@ public final class Host {
     }
     /** Host function light_get (normal). */
     public static int light_get(MemorySegment a0, int a1, MemorySegment a2, MemorySegment a3, MemorySegment a4) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_light_get.H.invokeExact(a0, a1, a2, a3, a4);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -1981,13 +1981,13 @@ public final class Host {
     }
     /** Host function chunk_state (normal). */
     public static int chunk_state(MemorySegment a0, int a1, int a2, int a3, MemorySegment a4) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_chunk_state.H.invokeExact(a0, a1, a2, a3, a4);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -1996,13 +1996,13 @@ public final class Host {
     }
     /** Host function chunk_force_load (normal). */
     public static int chunk_force_load(MemorySegment a0, int a1, int a2, int a3, int a4) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_chunk_force_load.H.invokeExact(a0, a1, a2, a3, a4);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -2011,13 +2011,13 @@ public final class Host {
     }
     /** Host function chunk_ticket (normal). */
     public static int chunk_ticket(MemorySegment a0, int a1, int a2, int a3, int a4) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_chunk_ticket.H.invokeExact(a0, a1, a2, a3, a4);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -2026,13 +2026,13 @@ public final class Host {
     }
     /** Host function border_get (normal). */
     public static int border_get(MemorySegment a0, int a1, MemorySegment a2) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_border_get.H.invokeExact(a0, a1, a2);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -2041,13 +2041,13 @@ public final class Host {
     }
     /** Host function border_set (normal). */
     public static int border_set(MemorySegment a0, int a1, MemorySegment a2) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_border_set.H.invokeExact(a0, a1, a2);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -2056,13 +2056,13 @@ public final class Host {
     }
     /** Host function explode (normal). */
     public static int explode(MemorySegment a0, int a1, MemorySegment a2, float a3, int a4, MemorySegment a5) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_explode.H.invokeExact(a0, a1, a2, a3, a4, a5);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -2071,13 +2071,13 @@ public final class Host {
     }
     /** Host function raytrace (normal). */
     public static int raytrace(MemorySegment a0, int a1, MemorySegment a2, MemorySegment a3, int a4, MemorySegment a5, MemorySegment a6) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_raytrace.H.invokeExact(a0, a1, a2, a3, a4, a5, a6);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -2086,13 +2086,13 @@ public final class Host {
     }
     /** Host function provide_chunk_populator (normal). */
     public static int provide_chunk_populator(int a0, MemorySegment a1) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_provide_chunk_populator.H.invokeExact(a0, a1);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -2101,13 +2101,13 @@ public final class Host {
     }
     /** Host function menu_open (normal). */
     public static int menu_open(MemorySegment a0, int a1, MemorySegment a2, MemorySegment a3, MemorySegment a4) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_menu_open.H.invokeExact(a0, a1, a2, a3, a4);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -2116,13 +2116,13 @@ public final class Host {
     }
     /** Host function menu_item (normal). */
     public static int menu_item(MemorySegment a0, int a1, MemorySegment a2, int a3, MemorySegment a4) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_menu_item.H.invokeExact(a0, a1, a2, a3, a4);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -2131,13 +2131,13 @@ public final class Host {
     }
     /** Host function menu_set_item (normal). */
     public static int menu_set_item(MemorySegment a0, int a1, MemorySegment a2, int a3, MemorySegment a4) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_menu_set_item.H.invokeExact(a0, a1, a2, a3, a4);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -2146,13 +2146,13 @@ public final class Host {
     }
     /** Host function menu_close (normal). */
     public static int menu_close(MemorySegment a0, int a1, MemorySegment a2) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_menu_close.H.invokeExact(a0, a1, a2);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -2161,13 +2161,13 @@ public final class Host {
     }
     /** Host function item_component (normal). */
     public static int item_component(int a0, MemorySegment a1, MemorySegment a2, MemorySegment a3) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_item_component.H.invokeExact(a0, a1, a2, a3);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -2176,13 +2176,13 @@ public final class Host {
     }
     /** Host function item_set_component (normal). */
     public static int item_set_component(int a0, MemorySegment a1, MemorySegment a2, MemorySegment a3, MemorySegment a4) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_item_set_component.H.invokeExact(a0, a1, a2, a3, a4);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -2191,13 +2191,13 @@ public final class Host {
     }
     /** Host function item_data_get (normal). */
     public static int item_data_get(int a0, MemorySegment a1, MemorySegment a2, MemorySegment a3, MemorySegment a4) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_item_data_get.H.invokeExact(a0, a1, a2, a3, a4);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -2206,13 +2206,13 @@ public final class Host {
     }
     /** Host function item_data_set (normal). */
     public static int item_data_set(int a0, MemorySegment a1, MemorySegment a2, int a3, MemorySegment a4, MemorySegment a5) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_item_data_set.H.invokeExact(a0, a1, a2, a3, a4, a5);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -2221,13 +2221,13 @@ public final class Host {
     }
     /** Host function item_data_remove (normal). */
     public static int item_data_remove(int a0, MemorySegment a1, MemorySegment a2, MemorySegment a3) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_item_data_remove.H.invokeExact(a0, a1, a2, a3);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -2236,13 +2236,13 @@ public final class Host {
     }
     /** Host function item_data_keys (normal). */
     public static int item_data_keys(int a0, MemorySegment a1, MemorySegment a2) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_item_data_keys.H.invokeExact(a0, a1, a2);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -2251,13 +2251,13 @@ public final class Host {
     }
     /** Host function packet_subscribe (normal). */
     public static int packet_subscribe(int a0, MemorySegment a1, MemorySegment a2) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_packet_subscribe.H.invokeExact(a0, a1, a2);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -2266,13 +2266,13 @@ public final class Host {
     }
     /** Host function packet_unsubscribe (normal). */
     public static int packet_unsubscribe(int a0, long a1) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_packet_unsubscribe.H.invokeExact(a0, a1);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -2281,13 +2281,13 @@ public final class Host {
     }
     /** Host function packet_id (normal). */
     public static int packet_id(int a0, int a1, int a2, MemorySegment a3, MemorySegment a4) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_packet_id.H.invokeExact(a0, a1, a2, a3, a4);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -2296,13 +2296,13 @@ public final class Host {
     }
     /** Host function packet_name (normal). */
     public static int packet_name(int a0, int a1, int a2, int a3, MemorySegment a4) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_packet_name.H.invokeExact(a0, a1, a2, a3, a4);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -2311,13 +2311,13 @@ public final class Host {
     }
     /** Host function packet_send (normal). */
     public static int packet_send(int a0, MemorySegment a1, MemorySegment a2, int a3) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_packet_send.H.invokeExact(a0, a1, a2, a3);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -2326,13 +2326,13 @@ public final class Host {
     }
     /** Host function protocol_version (normal). */
     public static int protocol_version(int a0, MemorySegment a1) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_protocol_version.H.invokeExact(a0, a1);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -2341,13 +2341,13 @@ public final class Host {
     }
     /** Host function world_create (normal). */
     public static int world_create(int a0, MemorySegment a1, MemorySegment a2) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_world_create.H.invokeExact(a0, a1, a2);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -2356,13 +2356,13 @@ public final class Host {
     }
     /** Host function world_load (normal). */
     public static int world_load(int a0, MemorySegment a1, MemorySegment a2) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_world_load.H.invokeExact(a0, a1, a2);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -2371,13 +2371,13 @@ public final class Host {
     }
     /** Host function world_unload (normal). */
     public static int world_unload(int a0, int a1, int a2) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_world_unload.H.invokeExact(a0, a1, a2);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -2386,13 +2386,13 @@ public final class Host {
     }
     /** Host function world_count (normal). */
     public static int world_count(int a0, MemorySegment a1) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_world_count.H.invokeExact(a0, a1);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -2401,13 +2401,13 @@ public final class Host {
     }
     /** Host function world_info (normal). */
     public static int world_info(int a0, int a1, MemorySegment a2, MemorySegment a3) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_world_info.H.invokeExact(a0, a1, a2, a3);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -2416,13 +2416,13 @@ public final class Host {
     }
     /** Host function player_move (normal). */
     public static int player_move(int a0, MemorySegment a1, MemorySegment a2) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_player_move.H.invokeExact(a0, a1, a2);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -2431,13 +2431,13 @@ public final class Host {
     }
     /** Host function packet_receive (normal). */
     public static int packet_receive(int a0, MemorySegment a1, MemorySegment a2, int a3) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_packet_receive.H.invokeExact(a0, a1, a2, a3);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -2494,13 +2494,13 @@ public final class Host {
     }
     /** Host function block_type_info (normal). */
     public static int block_type_info(int a0, MemorySegment a1, MemorySegment a2) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_block_type_info.H.invokeExact(a0, a1, a2);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -2509,13 +2509,13 @@ public final class Host {
     }
     /** Host function item_type_info (normal). */
     public static int item_type_info(int a0, MemorySegment a1, MemorySegment a2) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_item_type_info.H.invokeExact(a0, a1, a2);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -2524,13 +2524,13 @@ public final class Host {
     }
     /** Host function registry_entries (normal). */
     public static int registry_entries(int a0, MemorySegment a1, MemorySegment a2) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_registry_entries.H.invokeExact(a0, a1, a2);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -2539,13 +2539,13 @@ public final class Host {
     }
     /** Host function registry_tag (normal). */
     public static int registry_tag(int a0, MemorySegment a1, MemorySegment a2, MemorySegment a3) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_registry_tag.H.invokeExact(a0, a1, a2, a3);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -2554,13 +2554,13 @@ public final class Host {
     }
     /** Host function player_update_commands (normal). */
     public static int player_update_commands(int a0, MemorySegment a1) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_player_update_commands.H.invokeExact(a0, a1);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -2569,13 +2569,13 @@ public final class Host {
     }
     /** Host function set_hosted_plugins (normal). */
     public static int set_hosted_plugins(int a0, MemorySegment a1, long a2, long a3) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_set_hosted_plugins.H.invokeExact(a0, a1, a2, a3);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -2584,13 +2584,13 @@ public final class Host {
     }
     /** Host function vanilla_server_jar (normal). */
     public static int vanilla_server_jar(int a0, MemorySegment a1) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_vanilla_server_jar.H.invokeExact(a0, a1);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -2599,13 +2599,13 @@ public final class Host {
     }
     /** Host function entity_ids_reserve (normal). */
     public static int entity_ids_reserve(int a0, int a1, MemorySegment a2) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_entity_ids_reserve.H.invokeExact(a0, a1, a2);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -2614,13 +2614,13 @@ public final class Host {
     }
     /** Host function data_packs (normal). */
     public static int data_packs(int a0, MemorySegment a1, MemorySegment a2) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_data_packs.H.invokeExact(a0, a1, a2);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -2629,13 +2629,13 @@ public final class Host {
     }
     /** Host function register_generator (normal). */
     public static int register_generator(int a0, MemorySegment a1, MemorySegment a2) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_register_generator.H.invokeExact(a0, a1, a2);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -2644,13 +2644,13 @@ public final class Host {
     }
     /** Host function world_weather (normal). */
     public static int world_weather(int a0, int a1, MemorySegment a2) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_world_weather.H.invokeExact(a0, a1, a2);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -2659,13 +2659,13 @@ public final class Host {
     }
     /** Host function player_statistic (normal). */
     public static int player_statistic(MemorySegment a0, int a1, MemorySegment a2, MemorySegment a3, MemorySegment a4) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_player_statistic.H.invokeExact(a0, a1, a2, a3, a4);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -2674,13 +2674,13 @@ public final class Host {
     }
     /** Host function player_set_statistic (normal). */
     public static int player_set_statistic(MemorySegment a0, int a1, MemorySegment a2, MemorySegment a3, int a4) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_player_set_statistic.H.invokeExact(a0, a1, a2, a3, a4);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -2689,13 +2689,13 @@ public final class Host {
     }
     /** Host function team_list (normal). */
     public static int team_list(int a0, MemorySegment a1) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_team_list.H.invokeExact(a0, a1);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -2704,13 +2704,13 @@ public final class Host {
     }
     /** Host function team_info (normal). */
     public static int team_info(int a0, MemorySegment a1, MemorySegment a2) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_team_info.H.invokeExact(a0, a1, a2);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -2719,13 +2719,13 @@ public final class Host {
     }
     /** Host function bossbar_list (normal). */
     public static int bossbar_list(int a0, MemorySegment a1) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_bossbar_list.H.invokeExact(a0, a1);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -2734,13 +2734,13 @@ public final class Host {
     }
     /** Host function bossbar_info (normal). */
     public static int bossbar_info(int a0, MemorySegment a1, MemorySegment a2) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_bossbar_info.H.invokeExact(a0, a1, a2);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -2749,13 +2749,13 @@ public final class Host {
     }
     /** Host function world_open (normal). */
     public static int world_open(MemorySegment a0, MemorySegment a1, MemorySegment a2) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_world_open.H.invokeExact(a0, a1, a2);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -2764,13 +2764,13 @@ public final class Host {
     }
     /** Host function world_spawn (normal). */
     public static int world_spawn(MemorySegment a0, int a1, MemorySegment a2) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_world_spawn.H.invokeExact(a0, a1, a2);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -2779,13 +2779,13 @@ public final class Host {
     }
     /** Host function world_set_spawn (normal). */
     public static int world_set_spawn(MemorySegment a0, int a1, MemorySegment a2) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_world_set_spawn.H.invokeExact(a0, a1, a2);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -2794,13 +2794,13 @@ public final class Host {
     }
     /** Host function chunk_load (normal). */
     public static int chunk_load(MemorySegment a0, int a1, int a2, int a3) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_chunk_load.H.invokeExact(a0, a1, a2, a3);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -2809,13 +2809,13 @@ public final class Host {
     }
     /** Host function entity_viewers (normal). */
     public static int entity_viewers(MemorySegment a0, int a1, MemorySegment a2, MemorySegment a3, long a4, MemorySegment a5) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_entity_viewers.H.invokeExact(a0, a1, a2, a3, a4, a5);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -2824,13 +2824,13 @@ public final class Host {
     }
     /** Host function entity_attribute_modifiers (normal). */
     public static int entity_attribute_modifiers(MemorySegment a0, int a1, MemorySegment a2, MemorySegment a3, MemorySegment a4) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_entity_attribute_modifiers.H.invokeExact(a0, a1, a2, a3, a4);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -2839,13 +2839,13 @@ public final class Host {
     }
     /** Host function bedrock_player (normal). */
     public static int bedrock_player(int a0, MemorySegment a1, MemorySegment a2) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_bedrock_player.H.invokeExact(a0, a1, a2);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -2854,13 +2854,13 @@ public final class Host {
     }
     /** Host function bedrock_send_form (normal). */
     public static int bedrock_send_form(int a0, MemorySegment a1, MemorySegment a2, MemorySegment a3) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_bedrock_send_form.H.invokeExact(a0, a1, a2, a3);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -2869,13 +2869,13 @@ public final class Host {
     }
     /** Host function player_data_load (normal). */
     public static int player_data_load(int a0, MemorySegment a1, MemorySegment a2) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_player_data_load.H.invokeExact(a0, a1, a2);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -2884,13 +2884,13 @@ public final class Host {
     }
     /** Host function player_data_save (normal). */
     public static int player_data_save(int a0, MemorySegment a1, MemorySegment a2) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_player_data_save.H.invokeExact(a0, a1, a2);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -2899,13 +2899,13 @@ public final class Host {
     }
     /** Host function registry_entry (normal). */
     public static int registry_entry(int a0, MemorySegment a1, MemorySegment a2, MemorySegment a3) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_registry_entry.H.invokeExact(a0, a1, a2, a3);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -2914,13 +2914,13 @@ public final class Host {
     }
     /** Host function chunk_capture (normal). */
     public static int chunk_capture(MemorySegment a0, int a1, int a2, int a3, MemorySegment a4) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_chunk_capture.H.invokeExact(a0, a1, a2, a3, a4);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -2929,13 +2929,13 @@ public final class Host {
     }
     /** Host function chunk_capture_nbt (normal). */
     public static int chunk_capture_nbt(int a0, long a1, MemorySegment a2) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_chunk_capture_nbt.H.invokeExact(a0, a1, a2);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -2944,13 +2944,13 @@ public final class Host {
     }
     /** Host function chunk_read (normal). */
     public static int chunk_read(int a0, MemorySegment a1, int a2, MemorySegment a3) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_chunk_read.H.invokeExact(a0, a1, a2, a3);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 
@@ -2959,13 +2959,13 @@ public final class Host {
     }
     /** Host function chunk_write (normal). */
     public static int chunk_write(int a0, MemorySegment a1, int a2, MemorySegment a3) {
-        Native.epoch++;
+        Native.bump();
         try {
             return (int) H_chunk_write.H.invokeExact(a0, a1, a2, a3);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
-            Native.epoch++;
+            Native.bump();
         }
     }
 

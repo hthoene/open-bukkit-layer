@@ -217,7 +217,8 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         if (into == null) {
             return null;
         }
-        if (lastEpoch == Native.epoch && lastWorld != null) {
+        boolean mine = Ctx.mine();
+        if (mine && lastEpoch == Native.epoch && lastWorld != null) {
             // Nothing could have moved it since the last read (same read epoch).
             into.setWorld(lastWorld);
             into.set(lastX, lastY, lastZ);
@@ -228,7 +229,7 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         int w0 = worldId();
         var s = Native.scratch();
         MemorySegment out = s.alloc(Abi.Location.SIZE);
-        int status = Host.entity_location(Ctx.current, w0, s.uuid(uuid), out);
+        int status = Host.entity_location(Ctx.current(), w0, s.uuid(uuid), out);
         if (status != Abi.status.OK) {
             // Outside its world's tick (e.g. PlayerQuitEvent, which the server fires after the
             // player left its world): the last position read.
@@ -242,17 +243,22 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
             return into;
         }
         VWorld w = Layer.server.world(out.get(JAVA_INT, Abi.Location.world));
-        lastWorld = w != null ? w : world;
-        lastX = out.get(JAVA_DOUBLE, Abi.Location.pos + Abi.Vec3.x);
-        lastY = out.get(JAVA_DOUBLE, Abi.Location.pos + Abi.Vec3.y);
-        lastZ = out.get(JAVA_DOUBLE, Abi.Location.pos + Abi.Vec3.z);
-        lastYaw = out.get(JAVA_FLOAT, Abi.Location.yaw);
-        lastPitch = out.get(JAVA_FLOAT, Abi.Location.pitch);
-        lastEpoch = Native.epoch;
-        into.setWorld(lastWorld);
-        into.set(lastX, lastY, lastZ);
-        into.setYaw(lastYaw);
-        into.setPitch(lastPitch);
+        into.setWorld(w != null ? w : world);
+        into.set(out.get(JAVA_DOUBLE, Abi.Location.pos + Abi.Vec3.x), out.get(JAVA_DOUBLE, Abi.Location.pos + Abi.Vec3.y),
+                out.get(JAVA_DOUBLE, Abi.Location.pos + Abi.Vec3.z));
+        into.setYaw(out.get(JAVA_FLOAT, Abi.Location.yaw));
+        into.setPitch(out.get(JAVA_FLOAT, Abi.Location.pitch));
+        if (mine) {
+            // Only the thread of the layer's callback keeps the read (threads outside its lock
+            // must not write the cache it relies on).
+            lastWorld = into.getWorld();
+            lastX = into.getX();
+            lastY = into.getY();
+            lastZ = into.getZ();
+            lastYaw = into.getYaw();
+            lastPitch = into.getPitch();
+            lastEpoch = Native.epoch;
+        }
         return into;
     }
 
@@ -264,7 +270,7 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         int w0 = worldId();
         var s = Native.scratch();
         MemorySegment buf = s.strBuf(128);
-        Ctx.check(Host.entity_type(Ctx.current, w0, s.uuid(uuid), buf), "Entity.getType");
+        Ctx.check(Host.entity_type(Ctx.current(), w0, s.uuid(uuid), buf), "Entity.getType");
         NamespacedKey key = NamespacedKey.fromString(Native.string(buf, true));
         for (EntityType t : EntityType.values()) {
             if (t != EntityType.UNKNOWN && key != null && key.getKey().equals(t.name().toLowerCase(java.util.Locale.ROOT))) {
@@ -287,7 +293,7 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         int cap = 16;
         MemorySegment out = s.alloc(Abi.Uuid.SIZE * cap);
         MemorySegment count = s.alloc(8);
-        int status = Host.entity_passengers(Ctx.current, worldId(), s.uuid(uuid), out, cap, count);
+        int status = Host.entity_passengers(Ctx.current(), worldId(), s.uuid(uuid), out, cap, count);
         List<UUID> ids;
         if (status == Abi.status.WRONG_OWNER) {
             ids = lastPassengers;
@@ -340,7 +346,7 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
     private double prop(int prop, double fallback) {
         var s = Native.scratch();
         MemorySegment out = s.alloc(8);
-        if (Host.entity_get(Ctx.current, worldId(), s.uuid(uuid), prop, out) != Abi.status.OK) {
+        if (Host.entity_get(Ctx.current(), worldId(), s.uuid(uuid), prop, out) != Abi.status.OK) {
             return fallback;
         }
         return out.get(JAVA_DOUBLE, 0);
@@ -362,13 +368,13 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
     @Override
     public void setFallDistance(float distance) {
         var s = Native.scratch();
-        int status = Host.entity_set(Ctx.current, worldId(), s.uuid(uuid), Abi.entity_prop.FALL_DISTANCE, Math.max(0, distance));
-        if (status == Abi.status.WRONG_OWNER || Ctx.current.address() == 0) {
+        int status = Host.entity_set(Ctx.current(), worldId(), s.uuid(uuid), Abi.entity_prop.FALL_DISTANCE, Math.max(0, distance));
+        if (status == Abi.status.WRONG_OWNER || Ctx.current().address() == 0) {
             // Not on the entity's world (a plugin command, an async task, Essentials' /fly): the world takes it.
             int world = worldId();
             Layer.server.scheduler.onWorld(world, () -> {
                 var t = Native.scratch();
-                Host.entity_set(Ctx.current, world, t.uuid(uuid), Abi.entity_prop.FALL_DISTANCE, Math.max(0, distance));
+                Host.entity_set(Ctx.current(), world, t.uuid(uuid), Abi.entity_prop.FALL_DISTANCE, Math.max(0, distance));
             });
             return;
         }
@@ -470,7 +476,7 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
      */
     private void setProp(int prop, double value, String what) {
         var s = Native.scratch();
-        int status = Host.entity_set(Ctx.current, worldId(), s.uuid(uuid), prop, value);
+        int status = Host.entity_set(Ctx.current(), worldId(), s.uuid(uuid), prop, value);
         if (status != Abi.status.UNSUPPORTED) {
             Ctx.check(status, what);
         }
@@ -708,7 +714,7 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         v.set(JAVA_DOUBLE, Abi.Vec3.x, velocity.getX());
         v.set(JAVA_DOUBLE, Abi.Vec3.y, velocity.getY());
         v.set(JAVA_DOUBLE, Abi.Vec3.z, velocity.getZ());
-        Ctx.check(Host.entity_set_velocity(Ctx.current, worldId(), s.uuid(uuid), v), "Entity.setVelocity");
+        Ctx.check(Host.entity_set_velocity(Ctx.current(), worldId(), s.uuid(uuid), v), "Entity.setVelocity");
     }
 
     @Override
@@ -728,7 +734,7 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         var s = Native.scratch();
         MemorySegment loc = s.alloc(Abi.Location.SIZE);
         Events.writeLocation(loc, 0, to);
-        return Host.entity_teleport(Ctx.current, worldId(), s.uuid(uuid), loc) == Abi.status.OK;
+        return Host.entity_teleport(Ctx.current(), worldId(), s.uuid(uuid), loc) == Abi.status.OK;
     }
 
     @Override
@@ -743,7 +749,7 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
     @Override
     public java.util.concurrent.CompletableFuture<Boolean> teleportAsync(Location location,
             org.bukkit.event.player.PlayerTeleportEvent.TeleportCause cause, io.papermc.paper.entity.TeleportFlag... flags) {
-        if (this instanceof org.bukkit.entity.Player || (!Ctx.current.equals(MemorySegment.NULL) && ownsWorld())) {
+        if (this instanceof org.bukkit.entity.Player || (!Ctx.current().equals(MemorySegment.NULL) && ownsWorld())) {
             return java.util.concurrent.CompletableFuture.completedFuture(teleport(location, cause));
         }
         var future = new java.util.concurrent.CompletableFuture<Boolean>();
@@ -760,7 +766,7 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
     /** Whether the running callback owns this entity's world. */
     private boolean ownsWorld() {
         MemorySegment out = Native.scratch().alloc(4);
-        return Host.owner_world(Ctx.current, out) == Abi.status.OK && out.get(JAVA_INT, 0) == worldId();
+        return Host.owner_world(Ctx.current(), out) == Abi.status.OK && out.get(JAVA_INT, 0) == worldId();
     }
 
     @Override
@@ -771,7 +777,7 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
     @Override
     public void remove() {
         var s = Native.scratch();
-        Ctx.check(Host.entity_remove(Ctx.current, worldId(), s.uuid(uuid)), "Entity.remove");
+        Ctx.check(Host.entity_remove(Ctx.current(), worldId(), s.uuid(uuid)), "Entity.remove");
     }
 
     @Override
@@ -787,7 +793,7 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
     public Entity getVehicle() {
         var s = Native.scratch();
         MemorySegment out = s.alloc(Abi.Uuid.SIZE);
-        int status = Host.entity_vehicle(Ctx.current, worldId(), s.uuid(uuid), out);
+        int status = Host.entity_vehicle(Ctx.current(), worldId(), s.uuid(uuid), out);
         UUID vehicle;
         if (status == Abi.status.NOT_FOUND) {
             vehicle = null;
@@ -818,7 +824,7 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
             return false;
         }
         var s = Native.scratch();
-        return Host.entity_dismount(Ctx.current, worldId(), s.uuid(uuid)) == Abi.status.OK;
+        return Host.entity_dismount(Ctx.current(), worldId(), s.uuid(uuid)) == Abi.status.OK;
     }
 
     @Override
@@ -828,7 +834,7 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         }
         var s = Native.scratch();
         MemorySegment rider = s.uuid(passenger.getUniqueId());
-        return Host.entity_mount(Ctx.current, worldId(), rider, s.uuid(uuid)) == Abi.status.OK;
+        return Host.entity_mount(Ctx.current(), worldId(), rider, s.uuid(uuid)) == Abi.status.OK;
     }
 
     @Override
@@ -889,7 +895,7 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
     public net.kyori.adventure.text.Component customName() {
         var s = Native.scratch();
         MemorySegment buf = s.strBuf(4096);
-        int status = Host.entity_name(Ctx.current, worldId(), s.uuid(uuid), buf);
+        int status = Host.entity_name(Ctx.current(), worldId(), s.uuid(uuid), buf);
         if (status == Abi.status.NOT_FOUND) {
             return null;
         }
@@ -901,7 +907,7 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
     public void customName(net.kyori.adventure.text.Component name) {
         var s = Native.scratch();
         String json = name == null ? "" : Texts.json(name);
-        Ctx.check(Host.entity_set_name(Ctx.current, worldId(), s.uuid(uuid), s.str(json), Abi.text_format.JSON),
+        Ctx.check(Host.entity_set_name(Ctx.current(), worldId(), s.uuid(uuid), s.str(json), Abi.text_format.JSON),
                 "Entity.customName");
     }
 
@@ -965,7 +971,7 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
     private boolean writeTags(java.util.Set<String> tags) {
         var s = Native.scratch();
         String snbt = "{Tags:" + Snbt.write(new ArrayList<>(tags)) + "}";
-        return Host.entity_nbt_merge(Ctx.current, worldId(), s.uuid(uuid), s.str(snbt)) == Abi.status.OK;
+        return Host.entity_nbt_merge(Ctx.current(), worldId(), s.uuid(uuid), s.str(snbt)) == Abi.status.OK;
     }
 
     // ----- Permissions: an entity that is not a player has the defaults, as on Paper.
@@ -1112,7 +1118,7 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
                 | (effect.hasParticles() ? 0 : Abi.effect_flag.HIDE_PARTICLES)
                 | (effect.hasIcon() ? 0 : Abi.effect_flag.HIDE_ICON);
         int duration = effect.isInfinite() ? -1 : effect.getDuration();
-        return Host.entity_effect_add(Ctx.current, worldId(), s.uuid(uuid), s.str(effect.getType().getKey().toString()),
+        return Host.entity_effect_add(Ctx.current(), worldId(), s.uuid(uuid), s.str(effect.getType().getKey().toString()),
                 duration, effect.getAmplifier(), flags) == Abi.status.OK;
     }
 
@@ -1126,7 +1132,7 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
 
     public void removePotionEffect(org.bukkit.potion.PotionEffectType type) {
         var s = Native.scratch();
-        Host.entity_effect_remove(Ctx.current, worldId(), s.uuid(uuid), s.str(type.getKey().toString()));
+        Host.entity_effect_remove(Ctx.current(), worldId(), s.uuid(uuid), s.str(type.getKey().toString()));
     }
 
     public boolean clearActivePotionEffects() {
@@ -1134,7 +1140,7 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
             return false;
         }
         var s = Native.scratch();
-        return Host.entity_effect_remove(Ctx.current, worldId(), s.uuid(uuid), s.str("")) == Abi.status.OK;
+        return Host.entity_effect_remove(Ctx.current(), worldId(), s.uuid(uuid), s.str("")) == Abi.status.OK;
     }
 
     public java.util.Collection<org.bukkit.potion.PotionEffect> getActivePotionEffects() {
@@ -1247,7 +1253,7 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         var s = Native.scratch();
         MemorySegment base = s.alloc(8);
         MemorySegment value = s.alloc(8);
-        if (Host.entity_attribute(Ctx.current, worldId(), s.uuid(uuid), s.str(attribute.getKey().toString()), base, value)
+        if (Host.entity_attribute(Ctx.current(), worldId(), s.uuid(uuid), s.str(attribute.getKey().toString()), base, value)
                 != Abi.status.OK) {
             return null;
         }
@@ -1259,14 +1265,14 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         var s = Native.scratch();
         MemorySegment base = s.alloc(8);
         MemorySegment value = s.alloc(8);
-        Ctx.check(Host.entity_attribute(Ctx.current, worldId(), s.uuid(uuid), s.str(attribute.getKey().toString()), base, value),
+        Ctx.check(Host.entity_attribute(Ctx.current(), worldId(), s.uuid(uuid), s.str(attribute.getKey().toString()), base, value),
                 "AttributeInstance.getValue");
         return new double[] {base.get(JAVA_DOUBLE, 0), value.get(JAVA_DOUBLE, 0)};
     }
 
     void setAttributeBase(org.bukkit.attribute.Attribute attribute, double value) {
         var s = Native.scratch();
-        Ctx.check(Host.entity_attribute_set_base(Ctx.current, worldId(), s.uuid(uuid), s.str(attribute.getKey().toString()), value),
+        Ctx.check(Host.entity_attribute_set_base(Ctx.current(), worldId(), s.uuid(uuid), s.str(attribute.getKey().toString()), value),
                 "AttributeInstance.setBaseValue");
     }
 
@@ -1276,7 +1282,7 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         while (true) {
             var s = Native.scratch();
             MemorySegment buf = s.strBuf(cap);
-            Ctx.check(Host.entity_attribute_modifiers(Ctx.current, worldId(), s.uuid(uuid), s.str(attribute.getKey().toString()),
+            Ctx.check(Host.entity_attribute_modifiers(Ctx.current(), worldId(), s.uuid(uuid), s.str(attribute.getKey().toString()),
                     buf), "AttributeInstance.getModifiers");
             String json = Native.string(buf, true);
             if (json != null) {
@@ -1288,7 +1294,7 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
 
     void attributeModifier(org.bukkit.attribute.Attribute attribute, org.bukkit.NamespacedKey id, double amount, int operation, boolean add) {
         var s = Native.scratch();
-        int status = Host.entity_attribute_modifier(Ctx.current, worldId(), s.uuid(uuid), s.str(attribute.getKey().toString()),
+        int status = Host.entity_attribute_modifier(Ctx.current(), worldId(), s.uuid(uuid), s.str(attribute.getKey().toString()),
                 s.str(id.toString()), amount, operation, add ? 1 : 0);
         if (add || status != Abi.status.NOT_FOUND) {
             Ctx.check(status, add ? "AttributeInstance.addModifier" : "AttributeInstance.removeModifier");
@@ -1300,11 +1306,11 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
     public org.bukkit.entity.LivingEntity getTarget() {
         var s = Native.scratch();
         MemorySegment out = s.alloc(Abi.Uuid.SIZE);
-        int status = Host.mob_target(Ctx.current, worldId(), s.uuid(uuid), out);
+        int status = Host.mob_target(Ctx.current(), worldId(), s.uuid(uuid), out);
         if (status != Abi.status.OK) {
             // None, not a mob, or read off the mob's world (an async task): no target.
             if (status != Abi.status.NOT_FOUND && status != Abi.status.INVALID_ARGUMENT
-                    && status != Abi.status.WRONG_OWNER && Ctx.current.address() != 0) {
+                    && status != Abi.status.WRONG_OWNER && Ctx.current().address() != 0) {
                 Ctx.check(status, "Mob.getTarget");
             }
             return null;
@@ -1315,13 +1321,13 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
     public void setTarget(org.bukkit.entity.LivingEntity target) {
         UUID to = target == null ? new UUID(0, 0) : target.getUniqueId();
         var s = Native.scratch();
-        int status = Host.mob_set_target(Ctx.current, worldId(), s.uuid(uuid), s.uuid(to));
-        if (status == Abi.status.WRONG_OWNER || Ctx.current.address() == 0) {
+        int status = Host.mob_set_target(Ctx.current(), worldId(), s.uuid(uuid), s.uuid(to));
+        if (status == Abi.status.WRONG_OWNER || Ctx.current().address() == 0) {
             // Not on the mob's world (an async task, an event handler): the world takes it.
             int world = worldId();
             Layer.server.scheduler.onWorld(world, () -> {
                 var t = Native.scratch();
-                Host.mob_set_target(Ctx.current, world, t.uuid(uuid), t.uuid(to));
+                Host.mob_set_target(Ctx.current(), world, t.uuid(uuid), t.uuid(to));
             });
             return;
         }
@@ -1346,7 +1352,7 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         var s = Native.scratch();
         String snbt = nbt().containsKey("size") ? "{size:" + Math.max(0, Math.min(64, size)) + "}"
                 : "{Size:" + Math.max(0, Math.min(126, size - 1)) + "}";
-        Host.entity_nbt_merge(Ctx.current, worldId(), s.uuid(uuid), s.str(snbt));
+        Host.entity_nbt_merge(Ctx.current(), worldId(), s.uuid(uuid), s.str(snbt));
     }
 
     // ----- Options of living entities
@@ -1404,7 +1410,7 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
 
     private void mergeNbt(String snbt) {
         var s = Native.scratch();
-        Host.entity_nbt_merge(Ctx.current, worldId(), s.uuid(uuid), s.str(snbt));
+        Host.entity_nbt_merge(Ctx.current(), worldId(), s.uuid(uuid), s.str(snbt));
     }
 
     @SuppressWarnings("unchecked")

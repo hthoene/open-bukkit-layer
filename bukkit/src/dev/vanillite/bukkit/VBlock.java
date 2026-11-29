@@ -64,9 +64,9 @@ public abstract class VBlock implements Block {
         }
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
-        int status = Host.block_get_id(Ctx.current, world.id, pos(s), out);
+        int status = Host.block_get_id(Ctx.current(), world.id, pos(s), out);
         if (status == Abi.status.NOT_FOUND && NativeAccess.loadChunk(world.id, x >> 4, z >> 4)) {
-            status = Host.block_get_id(Ctx.current, world.id, pos(s), out);
+            status = Host.block_get_id(Ctx.current(), world.id, pos(s), out);
         }
         if (status == Abi.status.NOT_FOUND) {
             return 0;
@@ -88,7 +88,7 @@ public abstract class VBlock implements Block {
     @Override
     public void setType(Material type, boolean applyPhysics) {
         int state = Materials.state(type);
-        Ctx.check(Host.block_set_id(Ctx.current, world.id, pos(Native.scratch()), state,
+        Ctx.check(Host.block_set_id(Ctx.current(), world.id, pos(Native.scratch()), state,
                 applyPhysics ? Abi.set_mode.UPDATE : Abi.set_mode.NO_PHYSICS), "Block.setType");
     }
 
@@ -104,7 +104,7 @@ public abstract class VBlock implements Block {
 
     @Override
     public void setBlockData(org.bukkit.block.data.BlockData data, boolean applyPhysics) {
-        Ctx.check(Host.block_set_id(Ctx.current, world.id, pos(Native.scratch()), ((VBlockData) data).state,
+        Ctx.check(Host.block_set_id(Ctx.current(), world.id, pos(Native.scratch()), ((VBlockData) data).state,
                 applyPhysics ? Abi.set_mode.UPDATE : Abi.set_mode.NO_PHYSICS), "Block.setBlockData");
     }
 
@@ -219,7 +219,7 @@ public abstract class VBlock implements Block {
         var s = Native.scratch();
         MemorySegment sky = s.alloc(4);
         MemorySegment block = s.alloc(4);
-        int status = Host.light_get(Ctx.current, world.id, pos(s), sky, block);
+        int status = Host.light_get(Ctx.current(), world.id, pos(s), sky, block);
         if (status == Abi.status.NOT_FOUND) {
             return new int[] {0, 0};
         }

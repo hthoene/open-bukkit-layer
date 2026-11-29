@@ -37,13 +37,13 @@ public abstract class VWorldBorder implements WorldBorder {
     private MemorySegment read() {
         var s = Native.scratch();
         MemorySegment info = s.alloc(Abi.BorderInfo.SIZE);
-        if (Ctx.current.equals(MemorySegment.NULL)) {
+        if (Ctx.current().equals(MemorySegment.NULL)) {
             byte[] b = last != null ? last : readOnMain();
             MemorySegment.copy(b, 0, info, java.lang.foreign.ValueLayout.JAVA_BYTE, 0, b.length);
             return info;
         }
         info.set(JAVA_INT, Abi.BorderInfo.size, (int) Abi.BorderInfo.SIZE);
-        Ctx.check(Host.border_get(Ctx.current, world.id, info), "WorldBorder");
+        Ctx.check(Host.border_get(Ctx.current(), world.id, info), "WorldBorder");
         last = info.toArray(java.lang.foreign.ValueLayout.JAVA_BYTE);
         return info;
     }

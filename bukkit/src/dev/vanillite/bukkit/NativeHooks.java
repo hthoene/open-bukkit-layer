@@ -42,7 +42,7 @@ public final class NativeHooks {
 
     @SuppressWarnings("unused")
     private static int run(MemorySegment user, MemorySegment ctx, MemorySegment header) {
-        MemorySegment previous = Ctx.current;
+        MemorySegment previous = Ctx.current();
         Ctx.set(ctx);
         Native.epoch++;
         try {

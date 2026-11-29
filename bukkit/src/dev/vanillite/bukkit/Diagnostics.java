@@ -174,16 +174,16 @@ final class Diagnostics {
             pos.set(JAVA_INT, Abi.BlockPos.y, 64);
             pos.set(JAVA_INT, Abi.BlockPos.z, 0);
             MemorySegment id = s.alloc(4);
-            int status = Host.block_get_id(Ctx.current, 0, pos, id);
+            int status = Host.block_get_id(Ctx.current(), 0, pos, id);
             out.add("block_get_id status " + status + " (0 = loaded, 3 = not loaded)");
             out.add(String.format("host block_get_id, critical: %.1f ns", measure(5_000_000, n -> timed(n, k -> {
                 for (long i = 0; i < k; i++) {
-                    Host.block_get_id(Ctx.current, 0, pos, id);
+                    Host.block_get_id(Ctx.current(), 0, pos, id);
                 }
             }))));
             out.add(String.format("host block_get_id, with thread transition: %.1f ns", measure(5_000_000, n -> timed(n, k -> {
                 for (long i = 0; i < k; i++) {
-                    Host.block_get_id_transition(Ctx.current, 0, pos, id);
+                    Host.block_get_id_transition(Ctx.current(), 0, pos, id);
                 }
             }))));
             out.add(String.format("Block.getType (Bukkit, cached Block): %.1f ns", measure(5_000_000, n -> timed(n, k -> {

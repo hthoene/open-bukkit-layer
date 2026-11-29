@@ -4,6 +4,7 @@ package dev.vanillite.bukkit;
 import static java.lang.foreign.ValueLayout.JAVA_BYTE;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
+import static java.lang.foreign.ValueLayout.JAVA_SHORT;
 import static java.lang.foreign.ValueLayout.ADDRESS;
 
 import dev.vanillite.jvm.Native;
@@ -306,7 +307,7 @@ final class NmsBridge implements NmsHost {
 
     @Override
     public boolean isServerThread() {
-        return Thread.currentThread() == serverThread || !Ctx.current.equals(MemorySegment.NULL);
+        return Thread.currentThread() == serverThread || !Ctx.current().equals(MemorySegment.NULL);
     }
 
     @Override
@@ -345,6 +346,13 @@ final class NmsBridge implements NmsHost {
         {Abi.packet_state.PLAY, Abi.packet_direction.SERVERBOUND},
         {Abi.packet_state.PLAY, Abi.packet_direction.CLIENTBOUND},
     };
+    /**
+     * {@code packet_listen::CONCURRENT} (ABI 1.29): the tap runs outside the layer's lock, on
+     * the network threads in parallel with the world threads, as Netty handlers do on Paper.
+     * The tap is safe for that: each connection's pipeline has its own loop lock
+     * ({@code InlineLoop}), it sets no {@link Ctx} and leaves {@link Native#epoch} alone.
+     */
+    private static final int CONCURRENT = 4;
     private static final long[] tapHandles = new long[TAPPED.length];
     private static MemorySegment tapUpcall;
 
@@ -362,6 +370,8 @@ final class NmsBridge implements NmsHost {
         if (tapUpcall == null) {
             tapUpcall = Native.upcall(NmsBridge.class, "tap", Abi.Fn.PacketFn);
         }
+        // Older servers run it under the lock.
+        int concurrent = Native.host.get(JAVA_SHORT, Abi.HostApi.abi_minor) >= 29 ? CONCURRENT : 0;
         var s = Native.scratch();
         MemorySegment spec = s.alloc(Abi.PacketSpec.SIZE);
         MemorySegment handle = s.alloc(8);
@@ -372,7 +382,7 @@ final class NmsBridge implements NmsHost {
             spec.set(JAVA_INT, Abi.PacketSpec.direction, TAPPED[i][1]);
             spec.set(JAVA_INT, Abi.PacketSpec.id, Abi.packet_id.ANY);
             spec.set(JAVA_INT, Abi.PacketSpec.priority, Abi.priority.NORMAL);
-            spec.set(JAVA_INT, Abi.PacketSpec.flags, Abi.packet_listen.IGNORE_CANCELLED);
+            spec.set(JAVA_INT, Abi.PacketSpec.flags, Abi.packet_listen.IGNORE_CANCELLED | concurrent);
             spec.set(ADDRESS, Abi.PacketSpec.run, tapUpcall);
             spec.set(ADDRESS, Abi.PacketSpec.drop, MemorySegment.NULL);
             spec.set(ADDRESS, Abi.PacketSpec.user, MemorySegment.NULL);
@@ -387,12 +397,13 @@ final class NmsBridge implements NmsHost {
         return true;
     }
 
-    /** The network tap's packet listener: the packet through its connection's Netty pipeline. */
+    /**
+     * The network tap's packet listener: the packet through its connection's Netty pipeline.
+     * On a network thread outside the layer's lock (see {@link #CONCURRENT}): like a Netty
+     * thread on Paper it is not the server thread and has no callback context.
+     */
     @SuppressWarnings("unused")
     private static int tap(MemorySegment user, MemorySegment ctx, MemorySegment event) {
-        MemorySegment previous = Ctx.current;
-        Ctx.set(ctx);
-        Native.epoch++;
         try {
             MemorySegment ev = event.reinterpret(Abi.PacketEvent.SIZE);
             if (ev.get(JAVA_INT, Abi.PacketEvent.size) < Abi.PacketEvent.SIZE) {
@@ -414,9 +425,6 @@ final class NmsBridge implements NmsHost {
             }
         } catch (Throwable t) {
             Native.log(Abi.log_level.ERROR, "A Netty handler of a plugin failed: " + Native.trace(t));
-        } finally {
-            Ctx.set(previous);
-            Native.epoch++;
         }
         return Abi.status.OK;
     }
@@ -653,7 +661,7 @@ final class NmsBridge implements NmsHost {
             var s = Native.scratch();
             MemorySegment out = s.alloc(Abi.Uuid.SIZE * cap);
             MemorySegment count = s.alloc(8);
-            if (Host.entity_viewers(Ctx.current, world, s.uuid(entity), out, cap, count) != Abi.status.OK) {
+            if (Host.entity_viewers(Ctx.current(), world, s.uuid(entity), out, cap, count) != Abi.status.OK) {
                 return List.of();
             }
             long n = count.get(java.lang.foreign.ValueLayout.JAVA_LONG, 0);
@@ -721,11 +729,11 @@ final class NmsBridge implements NmsHost {
     @Override
     public String item(UUID player, String slot) {
         VPlayer p = Layer.server.players.get(player);
-        if (p == null || Ctx.current.equals(MemorySegment.NULL)) {
+        if (p == null || Ctx.current().equals(MemorySegment.NULL)) {
             return null;
         }
         var s = Native.scratch();
-        if (Host.entity_item_get(Ctx.current, p.worldId(), s.uuid(player), s.str(slot), Native.sink(s)) != Abi.status.OK) {
+        if (Host.entity_item_get(Ctx.current(), p.worldId(), s.uuid(player), s.str(slot), Native.sink(s)) != Abi.status.OK) {
             return null;
         }
         return Native.sunk();
@@ -734,11 +742,11 @@ final class NmsBridge implements NmsHost {
     @Override
     public boolean setItem(UUID player, String slot, String snbt) {
         VPlayer p = Layer.server.players.get(player);
-        if (p == null || Ctx.current.equals(MemorySegment.NULL)) {
+        if (p == null || Ctx.current().equals(MemorySegment.NULL)) {
             return false;
         }
         var s = Native.scratch();
-        return Host.entity_item_set(Ctx.current, p.worldId(), s.uuid(player), s.str(slot), s.str(snbt)) == Abi.status.OK;
+        return Host.entity_item_set(Ctx.current(), p.worldId(), s.uuid(player), s.str(slot), s.str(snbt)) == Abi.status.OK;
     }
 
     private static VScheduler.Task tickTask;
@@ -813,11 +821,11 @@ final class NmsBridge implements NmsHost {
     @Override
     public void menuOpened(UUID player) {
         VPlayer p = Layer.server.players.get(player);
-        if (p == null || Ctx.current.equals(MemorySegment.NULL)) {
+        if (p == null || Ctx.current().equals(MemorySegment.NULL)) {
             return;
         }
         // The server's own menu closes (its close event cannot reach the plugins inside this call).
-        Host.menu_close(Ctx.current, p.worldId(), Native.scratch().uuid(player));
+        Host.menu_close(Ctx.current(), p.worldId(), Native.scratch().uuid(player));
         p.menuClosed();
     }
 

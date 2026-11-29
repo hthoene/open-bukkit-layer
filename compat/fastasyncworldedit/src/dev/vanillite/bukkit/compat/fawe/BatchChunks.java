@@ -83,7 +83,7 @@ final class BatchChunks {
 
     private static int call(Call call) {
         int status = call.run(MemorySegment.NULL);
-        MemorySegment ctx = Ctx.current;
+        MemorySegment ctx = Ctx.current();
         if (status == Abi.status.WRONG_OWNER && !ctx.equals(MemorySegment.NULL)) {
             status = call.run(ctx);
         }

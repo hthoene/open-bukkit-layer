@@ -70,11 +70,11 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
 
     @Override
     public Location getSpawnLocation() {
-        if (!Ctx.current.equals(MemorySegment.NULL)) {
+        if (!Ctx.current().equals(MemorySegment.NULL)) {
             var s = Native.scratch();
             MemorySegment out = s.alloc(Abi.Location.SIZE);
             try {
-                if (Host.world_spawn(Ctx.current, id, out) == Abi.status.OK) {
+                if (Host.world_spawn(Ctx.current(), id, out) == Abi.status.OK) {
                     Location at = Events.location(out, 0);
                     at.setWorld(this);
                     return at;
@@ -95,7 +95,7 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
         MemorySegment at = s.alloc(Abi.Location.SIZE);
         Events.writeLocation(at, 0, location);
         try {
-            return Host.world_set_spawn(Ctx.current, id, at) == Abi.status.OK;
+            return Host.world_set_spawn(Ctx.current(), id, at) == Abi.status.OK;
         } catch (UnsupportedOperationException e) {
             return false;
         }
@@ -411,7 +411,7 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
         int cap = 64;
         while (true) {
             MemorySegment out = s.alloc(Abi.EntityInfo.SIZE * cap);
-            Ctx.check(Host.entities_in_box(Ctx.current, id, min, max, empty, out, cap, count), "getNearbyEntities");
+            Ctx.check(Host.entities_in_box(Ctx.current(), id, min, max, empty, out, cap, count), "getNearbyEntities");
             long n = count.get(JAVA_LONG, 0);
             if (n > cap) {
                 cap = (int) Math.min(n, 1 << 20);
@@ -540,7 +540,7 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
         }
         var s = Native.scratch();
         MemorySegment buf = s.strBuf(128);
-        if (Host.entity_type(Ctx.current, id, s.uuid(uuid), buf) != Abi.status.OK) {
+        if (Host.entity_type(Ctx.current(), id, s.uuid(uuid), buf) != Abi.status.OK) {
             return null;
         }
         return VEntity.create(this, uuid, VEntity.typeOf(Native.string(buf, true)));
@@ -768,7 +768,7 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
         at.set(JAVA_DOUBLE, Abi.Vec3.y, loc.getY());
         at.set(JAVA_DOUBLE, Abi.Vec3.z, loc.getZ());
         MemorySegment out = s.alloc(Abi.Uuid.SIZE);
-        Ctx.check(Host.entity_spawn(Ctx.current, id, s.str(type.getKey().toString()), at, s.str(""), out),
+        Ctx.check(Host.entity_spawn(Ctx.current(), id, s.str(type.getKey().toString()), at, s.str(""), out),
                 "World.spawn " + type.getKey());
         Entity entity = VEntity.create(this, Native.uuid(out), type);
         if (loc.getYaw() != 0 || loc.getPitch() != 0) {
@@ -839,7 +839,7 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
         at.set(JAVA_DOUBLE, Abi.Vec3.z, z);
         int flags = (breakBlocks ? Abi.explode_flag.BREAK_BLOCKS : 0) | (fire ? Abi.explode_flag.FIRE : 0);
         MemorySegment who = s.uuid(source == null ? new UUID(0, 0) : source.getUniqueId());
-        return Host.explode(Ctx.current, id, at, power, flags, who) == Abi.status.OK;
+        return Host.explode(Ctx.current(), id, at, power, flags, who) == Abi.status.OK;
     }
 
     @Override
@@ -883,7 +883,7 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
                         : Abi.raytrace_flag.FLUIDS);
         MemorySegment hit = s.alloc(Abi.RayHit.SIZE);
         hit.set(JAVA_INT, Abi.RayHit.size, (int) Abi.RayHit.SIZE);
-        Ctx.check(Host.raytrace(Ctx.current, id, from, to, flags, s.uuid(new UUID(0, 0)), hit), "World.rayTraceBlocks");
+        Ctx.check(Host.raytrace(Ctx.current(), id, from, to, flags, s.uuid(new UUID(0, 0)), hit), "World.rayTraceBlocks");
         if (hit.get(JAVA_INT, Abi.RayHit.kind) != Abi.ray_hit.BLOCK) {
             return null;
         }

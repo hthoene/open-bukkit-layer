@@ -38,7 +38,7 @@ public abstract class VChunk implements Chunk {
     static int state(VWorld world, int x, int z) {
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
-        Ctx.check(Host.chunk_state(Ctx.current, world.id, x, z, out), "Chunk state");
+        Ctx.check(Host.chunk_state(Ctx.current(), world.id, x, z, out), "Chunk state");
         return out.get(JAVA_INT, 0);
     }
 

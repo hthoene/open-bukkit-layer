@@ -1,31 +1,39 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package dev.vanillite.bukkit;
 
+import dev.vanillite.jvm.Native;
 import dev.vanillite.jvm.abi.Abi;
 import java.lang.foreign.MemorySegment;
 
 /**
  * The context of the native callback that is running plugin code. Owner-bound host calls
  * (blocks, entity positions) use it. The layer runs with {@code threading = "serialized"}, so
- * one callback runs at a time and a plain field is enough.
+ * one callback runs at a time and plain fields are enough; code that runs outside the layer's
+ * lock (the network tap's concurrent packet listener, async tasks) sees no context.
  */
 public final class Ctx {
     private Ctx() {}
 
     /** The running callback's context, or {@link MemorySegment#NULL} outside a callback. */
-    public static MemorySegment current = MemorySegment.NULL;
-    /** The thread that runs the callback of {@link #current}; null outside a callback. */
-    private static volatile Thread thread;
+    private static MemorySegment current = MemorySegment.NULL;
+
+    /**
+     * The context of the callback this thread runs, or {@link MemorySegment#NULL} when it runs
+     * none (another thread's context is never handed out).
+     */
+    public static MemorySegment current() {
+        return mine() ? current : MemorySegment.NULL;
+    }
 
     /** Enters (or, with {@link MemorySegment#NULL}, leaves) a callback's context on this thread. */
     public static void set(MemorySegment ctx) {
         current = ctx;
-        thread = ctx.equals(MemorySegment.NULL) ? null : Thread.currentThread();
+        Native.owner = ctx.equals(MemorySegment.NULL) ? null : Thread.currentThread();
     }
 
     /** Whether this thread runs the current callback, so {@link #current} is its context. */
     public static boolean mine() {
-        return thread == Thread.currentThread();
+        return Native.owner == Thread.currentThread();
     }
 
     /** Throws for a failed owner-bound call. */

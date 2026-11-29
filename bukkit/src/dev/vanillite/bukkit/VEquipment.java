@@ -45,7 +45,7 @@ public abstract class VEquipment implements EntityEquipment {
     @Override
     public ItemStack getItem(EquipmentSlot slot) {
         var s = Native.scratch();
-        Ctx.check(Host.entity_item_get(Ctx.current, entity.worldId(), s.uuid(entity.getUniqueId()), s.str(names(slot)[0]),
+        Ctx.check(Host.entity_item_get(Ctx.current(), entity.worldId(), s.uuid(entity.getUniqueId()), s.str(names(slot)[0]),
                 Native.sink(s)), "EntityEquipment.getItem");
         return VItemStack.fromSnbt(Native.sunk());
     }
@@ -53,7 +53,7 @@ public abstract class VEquipment implements EntityEquipment {
     @Override
     public void setItem(EquipmentSlot slot, ItemStack item) {
         var s = Native.scratch();
-        Ctx.check(Host.entity_item_set(Ctx.current, entity.worldId(), s.uuid(entity.getUniqueId()), s.str(names(slot)[0]),
+        Ctx.check(Host.entity_item_set(Ctx.current(), entity.worldId(), s.uuid(entity.getUniqueId()), s.str(names(slot)[0]),
                 s.str(VItemStack.snbt(item))), "EntityEquipment.setItem");
     }
 
@@ -197,7 +197,7 @@ public abstract class VEquipment implements EntityEquipment {
     @Override
     public void setDropChance(EquipmentSlot slot, float chance) {
         var s = Native.scratch();
-        Ctx.check(Host.entity_nbt_merge(Ctx.current, entity.worldId(), s.uuid(entity.getUniqueId()),
+        Ctx.check(Host.entity_nbt_merge(Ctx.current(), entity.worldId(), s.uuid(entity.getUniqueId()),
                 s.str("{drop_chances:{" + names(slot)[1] + ":" + chance + "f}}")), "EntityEquipment.setDropChance");
     }
 

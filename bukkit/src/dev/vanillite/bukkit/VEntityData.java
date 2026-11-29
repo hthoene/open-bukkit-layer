@@ -101,7 +101,7 @@ public abstract class VEntityData extends org.bukkit.craftbukkit.persistence.Cra
         MemorySegment rec = s.alloc(Abi.Bytes.SIZE);
         rec.set(ADDRESS, Abi.Bytes.ptr, data);
         rec.set(JAVA_LONG, Abi.Bytes.len, bytes.length);
-        Ctx.check(Host.entity_data_set(Ctx.current, entity.worldId(), s.uuid(entity.getUniqueId()), s.str(key.toString()), kind,
+        Ctx.check(Host.entity_data_set(Ctx.current(), entity.worldId(), s.uuid(entity.getUniqueId()), s.str(key.toString()), kind,
                 rec), "PersistentDataContainer.set");
     }
 
@@ -132,7 +132,7 @@ public abstract class VEntityData extends org.bukkit.craftbukkit.persistence.Cra
     private Object read(NamespacedKey key) {
         var s = Native.scratch();
         MemorySegment kind = s.alloc(4);
-        int status = Host.entity_data_get(Ctx.current, entity.worldId(), s.uuid(entity.getUniqueId()), s.str(key.toString()),
+        int status = Host.entity_data_get(Ctx.current(), entity.worldId(), s.uuid(entity.getUniqueId()), s.str(key.toString()),
                 kind, Native.sink(s));
         if (status == Abi.status.NOT_FOUND) {
             return null;
@@ -202,14 +202,14 @@ public abstract class VEntityData extends org.bukkit.craftbukkit.persistence.Cra
     @Override
     public void remove(NamespacedKey key) {
         var s = Native.scratch();
-        Ctx.check(Host.entity_data_remove(Ctx.current, entity.worldId(), s.uuid(entity.getUniqueId()), s.str(key.toString())),
+        Ctx.check(Host.entity_data_remove(Ctx.current(), entity.worldId(), s.uuid(entity.getUniqueId()), s.str(key.toString())),
                 "PersistentDataContainer.remove");
     }
 
     @Override
     public Set<NamespacedKey> getKeys() {
         var s = Native.scratch();
-        Ctx.check(Host.entity_data_keys(Ctx.current, entity.worldId(), s.uuid(entity.getUniqueId()), Native.sink(s)),
+        Ctx.check(Host.entity_data_keys(Ctx.current(), entity.worldId(), s.uuid(entity.getUniqueId()), Native.sink(s)),
                 "PersistentDataContainer.getKeys");
         Set<NamespacedKey> keys = new LinkedHashSet<>();
         for (String line : Native.sunk().split("\n")) {

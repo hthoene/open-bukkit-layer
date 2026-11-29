@@ -337,6 +337,10 @@ public final class Abi {
         public static final int AIR = 15;
         public static final int FIRE_TICKS = 16;
         public static final int SLEEPING_IGNORED = 17;
+        public static final int PLAYER_TIME = 18;
+        public static final int PLAYER_TIME_FIXED = 19;
+        public static final int PLAYER_WEATHER = 20;
+        public static final int NO_DAMAGE_TICKS = 21;
     }
 
     /** Constants effect_flag. */

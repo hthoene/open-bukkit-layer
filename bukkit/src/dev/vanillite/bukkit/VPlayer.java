@@ -294,6 +294,12 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
     }
 
     @Override
+    public void clearActiveItem() {
+        // Vanillite ends a player's item use itself, as Vanilla does (the client releases it);
+        // the plugin API has no way to end it from outside yet.
+    }
+
+    @Override
     public void chat(String message) {
         throw new UnsupportedOperationException("Vanillite: Player.chat is not implemented yet (org.bukkit.entity.Player)");
     }
@@ -563,7 +569,7 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
     VItemStack menuSlot(int slot) {
         var s = Native.scratch();
         var sink = Native.sink(s);
-        if (Host.menu_item(Ctx.current, worldId(), s.uuid(uuid), slot, sink) != Abi.status.OK) {
+        if (Host.menu_item(Ctx.current(), worldId(), s.uuid(uuid), slot, sink) != Abi.status.OK) {
             return null;
         }
         return VItemStack.fromSnbt(Native.sunk());
@@ -574,7 +580,7 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
         String snbt = stack == null ? "{}" : stack.toSnbt();
         Runnable send = () -> {
             var s = Native.scratch();
-            Host.menu_set_item(Ctx.current, worldId(), s.uuid(uuid), slot, s.str(snbt));
+            Host.menu_set_item(Ctx.current(), worldId(), s.uuid(uuid), slot, s.str(snbt));
         };
         if (Events.inMenuEvent) {
             Layer.server.scheduler.onWorld(worldId(), send);
@@ -647,7 +653,7 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
             spec.set(JAVA_INT, Abi.MenuSpec.format, Abi.text_format.JSON);
             MemorySegment.copy(s.str(items), 0, spec, Abi.MenuSpec.items, Abi.Str.SIZE);
             pendingView = view;
-            int status = Host.menu_open(Ctx.current, w, s.uuid(uuid), spec, s.alloc(4));
+            int status = Host.menu_open(Ctx.current(), w, s.uuid(uuid), spec, s.alloc(4));
             if (status != Abi.status.OK) {
                 Native.log(Abi.log_level.WARN, "Could not open a menu for " + name + " (status " + status + ")");
             }
@@ -685,7 +691,7 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
             }
             VInventoryView view = openView;
             int w = worldId();
-            Host.menu_close(Ctx.current, w, Native.scratch().uuid(uuid));
+            Host.menu_close(Ctx.current(), w, Native.scratch().uuid(uuid));
             // The core's close event re-enters this plugin call and is dropped: fire it here.
             if (view != null) {
                 Layer.server.pluginManager.callEvent(new org.bukkit.event.inventory.InventoryCloseEvent(view, reason));
@@ -766,12 +772,12 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
     public void setSleepingIgnored(boolean ignored) {
         sleepingIgnored = ignored;
         var s = Native.scratch();
-        int status = Host.player_set(Ctx.current, worldId(), s.uuid(uuid), SLEEPING_IGNORED, ignored ? 1 : 0);
+        int status = Host.player_set(Ctx.current(), worldId(), s.uuid(uuid), SLEEPING_IGNORED, ignored ? 1 : 0);
         if (status == Abi.status.WRONG_OWNER) {
             Layer.server.scheduler.onWorld(worldId(), () -> {
                 if (isOnline() && sleepingIgnored == ignored) {
                     var t = Native.scratch();
-                    Host.player_set(Ctx.current, worldId(), t.uuid(uuid), SLEEPING_IGNORED, ignored ? 1 : 0);
+                    Host.player_set(Ctx.current(), worldId(), t.uuid(uuid), SLEEPING_IGNORED, ignored ? 1 : 0);
                 }
             });
         }
@@ -814,7 +820,7 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
         int w = worldId();
         var s = Native.scratch();
         MemorySegment out = s.alloc(8);
-        int status = Host.player_get(Ctx.current, w, s.uuid(uuid), prop, out);
+        int status = Host.player_get(Ctx.current(), w, s.uuid(uuid), prop, out);
         boolean known = prop > 0 && prop < lastProps.length;
         if (status == Abi.status.OK) {
             double v = out.get(JAVA_DOUBLE, 0);
@@ -826,7 +832,7 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
         if (known && Events.depth > 0 && (status == Abi.status.NOT_FOUND || status == Abi.status.WRONG_OWNER)) {
             return lastProps[prop];
         }
-        if (known && (status == Abi.status.WRONG_OWNER || Ctx.current.address() == 0)) {
+        if (known && (status == Abi.status.WRONG_OWNER || Ctx.current().address() == 0)) {
             // Not on the player's world (a plugin command, an async task): the last value read.
             return lastProps[prop];
         }
@@ -837,8 +843,8 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
     void set(int prop, double value) {
         int w = worldId();
         var s = Native.scratch();
-        int status = Host.player_set(Ctx.current, w, s.uuid(uuid), prop, value);
-        if (status == Abi.status.WRONG_OWNER || Ctx.current.address() == 0) {
+        int status = Host.player_set(Ctx.current(), w, s.uuid(uuid), prop, value);
+        if (status == Abi.status.WRONG_OWNER || Ctx.current().address() == 0) {
             // Not on the player's world (a plugin command, an async task): the world takes the
             // change in its next tick; until then the getters see the new value.
             Double mine = value;
@@ -850,7 +856,7 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
                 try {
                     if (isOnline()) {
                         var t = Native.scratch();
-                        Ctx.check(Host.player_set(Ctx.current, worldId(), t.uuid(uuid), prop, value), "Player property " + prop);
+                        Ctx.check(Host.player_set(Ctx.current(), worldId(), t.uuid(uuid), prop, value), "Player property " + prop);
                     }
                 } finally {
                     pendingProps.remove(prop, mine);
@@ -984,7 +990,7 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
     private int statistic(String criteria) {
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
-        Ctx.check(Host.player_statistic(Ctx.current, worldId(), s.uuid(uuid), s.str(criteria), out),
+        Ctx.check(Host.player_statistic(Ctx.current(), worldId(), s.uuid(uuid), s.str(criteria), out),
                 "Player statistic " + criteria);
         return out.get(JAVA_INT, 0);
     }
@@ -994,7 +1000,7 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
             throw new IllegalArgumentException("Value must be greater than or equal to 0");
         }
         var s = Native.scratch();
-        Ctx.check(Host.player_set_statistic(Ctx.current, worldId(), s.uuid(uuid), s.str(criteria), value),
+        Ctx.check(Host.player_set_statistic(Ctx.current(), worldId(), s.uuid(uuid), s.str(criteria), value),
                 "Player statistic " + criteria);
     }
 

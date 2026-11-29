@@ -37,13 +37,26 @@ public final class Native {
      * The read epoch: advanced by every host call that may change a world or call back into
      * plugins (all but the critical, read-only ones) and by every callback into the plugin.
      * A value read from the host stays valid while the epoch is unchanged (one call into the
-     * plugin at a time).
+     * plugin at a time). Only the {@link #owner} thread advances it and may rely on it.
      */
     public static long epoch;
+    /**
+     * The thread running the plugin's current serialized callback, null outside one. Threads
+     * that run code of the plugin outside its lock (concurrent packet listeners, async tasks)
+     * neither advance nor use {@link #epoch}.
+     */
+    public static volatile Thread owner;
     /** Address of a native function {@code int noop(int)} (measurements). */
     public static long noop;
     /** Address of {@code u64 upcall_loop(fn(int) -> int, u64 n)} (measurements). */
     public static long upcallLoop;
+
+    /** Advances {@link #epoch} on the {@link #owner} thread (a host call starts or ended). */
+    public static void bump() {
+        if (Thread.currentThread() == owner) {
+            epoch++;
+        }
+    }
 
     static void init(long table, int id, long calls) {
         MemorySegment head = MemorySegment.ofAddress(table).reinterpret(4);

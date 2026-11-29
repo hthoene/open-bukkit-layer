@@ -93,7 +93,7 @@ public final class Npcs {
         MemorySegment.copy(s.str(properties == null ? "" : properties), 0, spec, Abi.NpcSpec.properties, Abi.Str.SIZE);
         spec.set(JAVA_INT, Abi.NpcSpec.flags, (listed ? Abi.npc_flag.LISTED : 0) | (ai ? Abi.npc_flag.AI : 0));
         MemorySegment out = s.alloc(Abi.Uuid.SIZE);
-        int status = Host.npc_spawn(Ctx.current, id(at.getWorld()), spec, out);
+        int status = Host.npc_spawn(Ctx.current(), id(at.getWorld()), spec, out);
         if (status != Abi.status.OK) {
             Native.log(Abi.log_level.WARN, "NPC " + type + " " + id + " not spawned (status " + status + ")");
             return false;
@@ -104,7 +104,7 @@ public final class Npcs {
     /** Changes a player NPC's profile; its viewers see it again. */
     public static boolean setProfile(Entity npc, String name, String properties) {
         var s = Native.scratch();
-        return Host.npc_set_profile(Ctx.current, id(npc.getWorld()), s.uuid(npc.getUniqueId()), s.str(name),
+        return Host.npc_set_profile(Ctx.current(), id(npc.getWorld()), s.uuid(npc.getUniqueId()), s.str(name),
                 s.str(properties == null ? "" : properties)) == Abi.status.OK;
     }
 
@@ -112,7 +112,7 @@ public final class Npcs {
     public static double get(Entity e, int prop, double fallback) {
         var s = Native.scratch();
         MemorySegment out = s.alloc(8);
-        if (Host.entity_get(Ctx.current, id(e.getWorld()), s.uuid(e.getUniqueId()), prop, out) != Abi.status.OK) {
+        if (Host.entity_get(Ctx.current(), id(e.getWorld()), s.uuid(e.getUniqueId()), prop, out) != Abi.status.OK) {
             return fallback;
         }
         return out.get(JAVA_DOUBLE, 0);
@@ -121,7 +121,7 @@ public final class Npcs {
     /** Sets a property ({@code Abi.entity_prop}) of an entity; false when the server refuses. */
     public static boolean set(Entity e, int prop, double value) {
         var s = Native.scratch();
-        return Host.entity_set(Ctx.current, id(e.getWorld()), s.uuid(e.getUniqueId()), prop, value) == Abi.status.OK;
+        return Host.entity_set(Ctx.current(), id(e.getWorld()), s.uuid(e.getUniqueId()), prop, value) == Abi.status.OK;
     }
 
     private static MemorySegment vec(Native.Scratch s, double x, double y, double z) {
@@ -135,21 +135,21 @@ public final class Npcs {
     /** Lets a mob walk to a point with Vanillite's pathfinding (speed 0 stops it); false without a path. */
     public static boolean navigate(Entity mob, double x, double y, double z, double speed) {
         var s = Native.scratch();
-        return Host.mob_navigate(Ctx.current, id(mob.getWorld()), s.uuid(mob.getUniqueId()), vec(s, x, y, z), speed)
+        return Host.mob_navigate(Ctx.current(), id(mob.getWorld()), s.uuid(mob.getUniqueId()), vec(s, x, y, z), speed)
                 == Abi.status.OK;
     }
 
     /** Lets a mob walk straight towards a point for its next AI tick. */
     public static boolean moveTo(Entity mob, double x, double y, double z, double speed) {
         var s = Native.scratch();
-        return Host.mob_move_to(Ctx.current, id(mob.getWorld()), s.uuid(mob.getUniqueId()), vec(s, x, y, z), speed)
+        return Host.mob_move_to(Ctx.current(), id(mob.getWorld()), s.uuid(mob.getUniqueId()), vec(s, x, y, z), speed)
                 == Abi.status.OK;
     }
 
     /** Sets (null: forgets) a mob's target. */
     public static boolean target(Entity mob, Entity target) {
         var s = Native.scratch();
-        return Host.mob_set_target(Ctx.current, id(mob.getWorld()), s.uuid(mob.getUniqueId()),
+        return Host.mob_set_target(Ctx.current(), id(mob.getWorld()), s.uuid(mob.getUniqueId()),
                 s.uuid(target == null ? new UUID(0, 0) : target.getUniqueId())) == Abi.status.OK;
     }
 
@@ -157,14 +157,14 @@ public final class Npcs {
     public static boolean attack(Entity mob, Entity target) {
         var s = Native.scratch();
         MemorySegment hit = s.alloc(4);
-        return Host.entity_attack(Ctx.current, id(mob.getWorld()), s.uuid(mob.getUniqueId()),
+        return Host.entity_attack(Ctx.current(), id(mob.getWorld()), s.uuid(mob.getUniqueId()),
                 s.uuid(target.getUniqueId()), hit) == Abi.status.OK && hit.get(JAVA_INT, 0) != 0;
     }
 
     /** Removes an NPC from its world. */
     public static void remove(Entity npc) {
         var s = Native.scratch();
-        Host.entity_remove(Ctx.current, id(npc.getWorld()), s.uuid(npc.getUniqueId()));
+        Host.entity_remove(Ctx.current(), id(npc.getWorld()), s.uuid(npc.getUniqueId()));
     }
 
     /** The UUIDs of the players that see an entity. */
@@ -173,7 +173,7 @@ public final class Npcs {
         int cap = 256;
         MemorySegment out = s.alloc(Abi.Uuid.SIZE * cap);
         MemorySegment count = s.alloc(8);
-        if (Host.entity_viewers(Ctx.current, id(e.getWorld()), s.uuid(e.getUniqueId()), out, cap, count) != Abi.status.OK) {
+        if (Host.entity_viewers(Ctx.current(), id(e.getWorld()), s.uuid(e.getUniqueId()), out, cap, count) != Abi.status.OK) {
             return java.util.List.of();
         }
         long n = Math.min(count.get(java.lang.foreign.ValueLayout.JAVA_LONG, 0), cap);

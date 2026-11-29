@@ -38,7 +38,7 @@ public abstract class VChunk implements Chunk {
     static int state(VWorld world, int x, int z) {
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
-        Ctx.check(Host.chunk_state(Ctx.current, world.id, x, z, out), "Chunk state");
+        Ctx.check(Host.chunk_state(Ctx.current(), world.id, x, z, out), "Chunk state");
         return out.get(JAVA_INT, 0);
     }
 
@@ -73,12 +73,12 @@ public abstract class VChunk implements Chunk {
      */
     @Override
     public boolean addPluginChunkTicket(org.bukkit.plugin.Plugin plugin) {
-        return Host.chunk_ticket(Ctx.current, world.id, x, z, 1) == Abi.status.OK;
+        return Host.chunk_ticket(Ctx.current(), world.id, x, z, 1) == Abi.status.OK;
     }
 
     @Override
     public boolean removePluginChunkTicket(org.bukkit.plugin.Plugin plugin) {
-        return Host.chunk_ticket(Ctx.current, world.id, x, z, 0) == Abi.status.OK;
+        return Host.chunk_ticket(Ctx.current(), world.id, x, z, 0) == Abi.status.OK;
     }
 
     @Override

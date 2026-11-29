@@ -45,7 +45,10 @@ Every other API method throws an `UnsupportedOperationException` that names it.
 ## How it works
 
 - `libvanillite_jvm.so` (`.dylib` on macOS, `vanillite_jvm.dll` on Windows) is loaded by Vanillite like any native plugin (`threading = "serialized"`:
-  one call into the layer at a time, the stand-in for Bukkit's main thread). On `load` it opens
+  one call into the layer at a time, the stand-in for Bukkit's main thread). Netty handlers of
+  plugins that tap the network (PacketEvents, GrimAC) run on the server's network threads
+  outside that lock, in parallel with the worlds, as on Paper (Vanillite 1.29 plugin API and
+  newer). On `load` it opens
   `libjvm` of a Java 25 runtime (`jvm.java-home` in `plugins/bukkit/config.toml`, `JAVA_HOME`,
   or `java` on the `PATH`) and starts the JVM with `-Xrs` (signals stay with the server).
   Memory: the serial collector, compact object headers and a small heap that shrinks back

@@ -88,7 +88,7 @@ public abstract class VScheduler implements BukkitScheduler {
         if (task == null || task.cancelled) {
             return Abi.status.OK;
         }
-        MemorySegment previous = Ctx.current;
+        MemorySegment previous = Ctx.current();
         Ctx.set(ctx);
         Native.epoch++;
         try {

@@ -332,8 +332,8 @@ fn host_java(g: &Gen) -> String {
                 ("", "")
             } else {
                 (
-                    "Native.epoch++;\n        ",
-                    " finally {\n            Native.epoch++;\n        }",
+                    "Native.bump();\n        ",
+                    " finally {\n            Native.bump();\n        }",
                 )
             };
             let _ = writeln!(

@@ -56,7 +56,7 @@ public abstract class VPlayerInventory extends VInventory implements PlayerInven
         }
         int w = player.worldId();
         var s = Native.scratch();
-        int status = Host.entity_item_get(Ctx.current, w, s.uuid(player.getUniqueId()), s.str(SLOTS[0]), Native.sink(s));
+        int status = Host.entity_item_get(Ctx.current(), w, s.uuid(player.getUniqueId()), s.str(SLOTS[0]), Native.sink(s));
         return status == Abi.status.UNSUPPORTED || status == Abi.status.WRONG_OWNER || status == Abi.status.NOT_FOUND;
     }
 
@@ -91,7 +91,7 @@ public abstract class VPlayerInventory extends VInventory implements PlayerInven
         int w = player.worldId();
         var s = Native.scratch();
         var sink = Native.sink(s);
-        if (Host.entity_item_get(Ctx.current, w, s.uuid(player.getUniqueId()), s.str(slot), sink) != Abi.status.OK) {
+        if (Host.entity_item_get(Ctx.current(), w, s.uuid(player.getUniqueId()), s.str(slot), sink) != Abi.status.OK) {
             return player.eventSlot(slot);
         }
         VItemStack v = VItemStack.fromSnbt(Native.sunk());
@@ -102,7 +102,7 @@ public abstract class VPlayerInventory extends VInventory implements PlayerInven
         int w = player.worldId();
         String snbt = stack == null ? "{}" : stack.toSnbt();
         var s = Native.scratch();
-        int status = Host.entity_item_set(Ctx.current, w, s.uuid(player.getUniqueId()), s.str(slot), s.str(snbt));
+        int status = Host.entity_item_set(Ctx.current(), w, s.uuid(player.getUniqueId()), s.str(slot), s.str(snbt));
         if (status != Abi.status.OK && Events.depth > 0 && (status == Abi.status.UNSUPPORTED
                 || status == Abi.status.WRONG_OWNER || status == Abi.status.NOT_FOUND)) {
             Layer.server.scheduler.onWorld(w, () -> write(slot, stack));

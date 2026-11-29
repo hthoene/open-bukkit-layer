@@ -42,11 +42,11 @@ public final class NativeAccess {
      * cannot (outside a callback, another owner's world, a server before ABI 1.17).
      */
     static boolean loadChunk(int world, int x, int z) {
-        if (Ctx.current.equals(MemorySegment.NULL)) {
+        if (Ctx.current().equals(MemorySegment.NULL)) {
             return false;
         }
         try {
-            return Host.chunk_load(Ctx.current, world, x, z) == Abi.status.OK;
+            return Host.chunk_load(Ctx.current(), world, x, z) == Abi.status.OK;
         } catch (UnsupportedOperationException e) {
             return false;
         }
@@ -56,9 +56,9 @@ public final class NativeAccess {
     public static int state(World world, int x, int y, int z) {
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
-        int status = Host.block_get_id(Ctx.current, id(world), pos(s, x, y, z), out);
+        int status = Host.block_get_id(Ctx.current(), id(world), pos(s, x, y, z), out);
         if (status == Abi.status.NOT_FOUND && loadChunk(id(world), x >> 4, z >> 4)) {
-            status = Host.block_get_id(Ctx.current, id(world), pos(s, x, y, z), out);
+            status = Host.block_get_id(Ctx.current(), id(world), pos(s, x, y, z), out);
         }
         if (status == Abi.status.NOT_FOUND) {
             return -1;
@@ -69,7 +69,7 @@ public final class NativeAccess {
 
     /** Sets a block state by id, with Vanilla's updates or without physics; false outside loaded chunks. */
     public static boolean setState(World world, int x, int y, int z, int state, boolean physics) {
-        int status = Host.block_set_id(Ctx.current, id(world), pos(Native.scratch(), x, y, z), state,
+        int status = Host.block_set_id(Ctx.current(), id(world), pos(Native.scratch(), x, y, z), state,
                 physics ? Abi.set_mode.UPDATE : Abi.set_mode.NO_PHYSICS);
         if (status == Abi.status.NOT_FOUND) {
             return false;
@@ -159,7 +159,7 @@ public final class NativeAccess {
     public static long chunkCapture(World world, int x, int z) {
         var s = Native.scratch();
         MemorySegment out = s.alloc(8);
-        if (Host.chunk_capture(Ctx.current, id(world), x, z, out) != Abi.status.OK) {
+        if (Host.chunk_capture(Ctx.current(), id(world), x, z, out) != Abi.status.OK) {
             return 0;
         }
         return out.get(JAVA_LONG, 0);
@@ -179,7 +179,7 @@ public final class NativeAccess {
     public static String blockEntity(World world, int x, int y, int z) {
         var s = Native.scratch();
         MemorySegment sink = Native.sink(s);
-        int status = Host.block_entity_nbt(Ctx.current, id(world), pos(s, x, y, z), sink);
+        int status = Host.block_entity_nbt(Ctx.current(), id(world), pos(s, x, y, z), sink);
         if (status != Abi.status.OK) {
             return null;
         }
@@ -189,14 +189,14 @@ public final class NativeAccess {
     /** Merges SNBT into the block entity at a position ({@code /data merge block}); false without one. */
     public static boolean mergeBlockEntity(World world, int x, int y, int z, String snbt) {
         var s = Native.scratch();
-        return Host.block_entity_merge(Ctx.current, id(world), pos(s, x, y, z), s.str(snbt)) == Abi.status.OK;
+        return Host.block_entity_merge(Ctx.current(), id(world), pos(s, x, y, z), s.str(snbt)) == Abi.status.OK;
     }
 
     /** The biome at a position, e.g. {@code minecraft:plains}; null outside loaded chunks. */
     public static String biome(World world, int x, int y, int z) {
         var s = Native.scratch();
         MemorySegment buf = s.strBuf(256);
-        if (Host.biome_get(Ctx.current, id(world), pos(s, x, y, z), buf) != Abi.status.OK) {
+        if (Host.biome_get(Ctx.current(), id(world), pos(s, x, y, z), buf) != Abi.status.OK) {
             return null;
         }
         return Native.string(buf, true);
@@ -212,14 +212,14 @@ public final class NativeAccess {
         box.set(JAVA_INT, Abi.BlockBox.max + Abi.BlockPos.x, Math.max(x0, x1));
         box.set(JAVA_INT, Abi.BlockBox.max + Abi.BlockPos.y, Math.max(y0, y1));
         box.set(JAVA_INT, Abi.BlockBox.max + Abi.BlockPos.z, Math.max(z0, z1));
-        return Host.biome_set(Ctx.current, id(world), box, s.str(biome)) == Abi.status.OK;
+        return Host.biome_set(Ctx.current(), id(world), box, s.str(biome)) == Abi.status.OK;
     }
 
     /** An entity's data as SNBT ({@code /data get entity}), null when it is gone. */
     public static String entityData(Entity entity) {
         var s = Native.scratch();
         MemorySegment sink = Native.sink(s);
-        if (Host.entity_nbt(Ctx.current, id(entity.getWorld()), s.uuid(entity.getUniqueId()), sink) != Abi.status.OK) {
+        if (Host.entity_nbt(Ctx.current(), id(entity.getWorld()), s.uuid(entity.getUniqueId()), sink) != Abi.status.OK) {
             return null;
         }
         return Native.sunk();
@@ -233,7 +233,7 @@ public final class NativeAccess {
         at.set(JAVA_DOUBLE, Abi.Vec3.y, y);
         at.set(JAVA_DOUBLE, Abi.Vec3.z, z);
         MemorySegment out = s.alloc(Abi.Uuid.SIZE);
-        if (Host.entity_spawn(Ctx.current, id(world), s.str(type), at, s.str(snbt == null ? "" : snbt), out)
+        if (Host.entity_spawn(Ctx.current(), id(world), s.str(type), at, s.str(snbt == null ? "" : snbt), out)
                 != Abi.status.OK) {
             return null;
         }

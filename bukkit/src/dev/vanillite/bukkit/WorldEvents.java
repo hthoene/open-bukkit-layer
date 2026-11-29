@@ -911,7 +911,7 @@ final class WorldEvents {
             UUID to = targetId((EntityTargetEvent) event);
             Layer.server.scheduler.onWorld(world, () -> {
                 var s = Native.scratch();
-                Host.mob_set_target(Ctx.current, world, s.uuid(mob), s.uuid(to));
+                Host.mob_set_target(Ctx.current(), world, s.uuid(mob), s.uuid(to));
             });
         }
     }

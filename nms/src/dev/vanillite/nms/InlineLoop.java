@@ -84,11 +84,13 @@ final class InlineLoop extends AbstractEventLoop {
         return lock.owner() == thread;
     }
 
+    /**
+     * A due task as {@link #execute}d: the timer thread never blocks on the lock, because the
+     * network thread holding it may wait for the layer's lock, whose holder may wait for the
+     * timer thread.
+     */
     private Runnable locked(Runnable task) {
-        return () -> call(() -> {
-            task.run();
-            return null;
-        });
+        return () -> execute(task);
     }
 
     @Override

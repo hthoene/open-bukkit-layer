@@ -56,6 +56,8 @@ final class TapChannel extends AbstractChannel {
     private volatile boolean open = true;
     private Object fed;
     private byte[] captured;
+    /** While a clientbound packet is fed: where the frames plugins send meanwhile go. */
+    private Taps.Around around;
 
     TapChannel(Server parent, long id, String address) {
         super(parent);
@@ -82,7 +84,7 @@ final class TapChannel extends AbstractChannel {
      * @return null when they left it as it is, {@link Taps#CANCEL} when they dropped it, else
      *     the body they made of it
      */
-    byte[] feed(boolean serverbound, byte[] body) {
+    byte[] feed(boolean serverbound, byte[] body, Taps.Around around) {
         return loop.call(() -> {
             lastPacket = System.nanoTime();
             if (!isActive()) {
@@ -98,6 +100,7 @@ final class TapChannel extends AbstractChannel {
             ByteBuf buf = Unpooled.buffer(body.length).writeBytes(body);
             fed = buf;
             captured = null;
+            this.around = around;
             try {
                 if (serverbound) {
                     start.fireChannelRead(buf);
@@ -114,6 +117,7 @@ final class TapChannel extends AbstractChannel {
             } finally {
                 fed = null;
                 captured = null;
+                this.around = null;
             }
         });
     }
@@ -218,6 +222,12 @@ final class TapChannel extends AbstractChannel {
         byte[] body = new byte[frame.writerIndex() - i];
         frame.getBytes(i, body);
         EntityIds.check();
+        // Sent while a clientbound packet passes (an anti-cheat's transaction around an entity
+        // move): right before it if it has not reached the collector yet, else right after.
+        Taps.Around a = around;
+        if (a != null && a.insert(captured != null, body)) {
+            return;
+        }
         Nms.host().sendPacket(p, body, true);
     }
 

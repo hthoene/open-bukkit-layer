@@ -31,7 +31,7 @@ public abstract class VEnderChest extends VInventory {
     @Override
     VItemStack slot(int index) {
         var s = Native.scratch();
-        if (Host.entity_item_get(Ctx.current, player.worldId(), s.uuid(player.getUniqueId()), s.str("enderchest." + index),
+        if (Host.entity_item_get(Ctx.current(), player.worldId(), s.uuid(player.getUniqueId()), s.str("enderchest." + index),
                 Native.sink(s)) != Abi.status.OK) {
             return null;
         }
@@ -42,7 +42,7 @@ public abstract class VEnderChest extends VInventory {
     @Override
     void put(int index, VItemStack stack) {
         var s = Native.scratch();
-        Ctx.check(Host.entity_item_set(Ctx.current, player.worldId(), s.uuid(player.getUniqueId()), s.str("enderchest." + index),
+        Ctx.check(Host.entity_item_set(Ctx.current(), player.worldId(), s.uuid(player.getUniqueId()), s.str("enderchest." + index),
                 s.str(stack == null ? "{}" : stack.toSnbt())), "Inventory.setItem");
     }
 

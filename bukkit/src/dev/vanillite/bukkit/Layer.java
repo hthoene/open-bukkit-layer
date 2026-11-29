@@ -609,7 +609,7 @@ public final class Layer implements JvmPlugin {
 
     @Override
     public int enable(MemorySegment ctx) {
-        MemorySegment previous = Ctx.current;
+        MemorySegment previous = Ctx.current();
         Ctx.set(ctx);
         Native.epoch++;
         try {
@@ -661,7 +661,7 @@ public final class Layer implements JvmPlugin {
 
     @Override
     public int disable(MemorySegment ctx) {
-        MemorySegment previous = Ctx.current;
+        MemorySegment previous = Ctx.current();
         Ctx.set(ctx);
         Native.epoch++;
         try {

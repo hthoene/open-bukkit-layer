@@ -57,8 +57,10 @@ final class ServerPackets {
 
     private static final byte[] CANCEL = new byte[0];
     private static final List<Handler> HANDLERS = new ArrayList<>();
-    private static volatile MethodHandle setBody;
-    private static volatile long setBodyAddress;
+    /** The linked {@code PacketOut.set} (also used by the tap on network threads). */
+    private record SetBody(long address, MethodHandle handle) {}
+
+    private static volatile SetBody setBody;
 
     /** The handshake of a connection that asked for the status. */
     private record Hello(int protocol, String host, int port, String address) {}
@@ -106,7 +108,7 @@ final class ServerPackets {
 
     @SuppressWarnings("unused")
     private static int run(MemorySegment user, MemorySegment ctx, MemorySegment event) {
-        MemorySegment previous = Ctx.current;
+        MemorySegment previous = Ctx.current();
         Ctx.set(ctx);
         Native.epoch++;
         try {
@@ -144,12 +146,12 @@ final class ServerPackets {
     static void replace(MemorySegment ev, byte[] body) throws Throwable {
         MemorySegment out = ev.get(ADDRESS, Abi.PacketEvent.out).reinterpret(Abi.PacketOut.SIZE);
         long fn = out.get(ADDRESS, Abi.PacketOut.set).address();
-        MethodHandle set = setBody;
-        if (set == null || setBodyAddress != fn) {
-            set = Native.LINKER.downcallHandle(MemorySegment.ofAddress(fn), Abi.Fn.PacketSetFn);
-            setBody = set;
-            setBodyAddress = fn;
+        SetBody cached = setBody;
+        if (cached == null || cached.address != fn) {
+            cached = new SetBody(fn, Native.LINKER.downcallHandle(MemorySegment.ofAddress(fn), Abi.Fn.PacketSetFn));
+            setBody = cached;
         }
+        MethodHandle set = cached.handle;
         var s = Native.scratch();
         MemorySegment data = s.alloc(Math.max(body.length, 1));
         MemorySegment.copy(body, 0, data, JAVA_BYTE, 0, body.length);
@@ -159,6 +161,37 @@ final class ServerPackets {
         int status = (int) set.invokeExact(out.get(ADDRESS, Abi.PacketOut.state), bytes);
         if (status != Abi.status.OK) {
             Native.log(Abi.log_level.WARN, "The server refused a changed packet (status " + status + ")");
+        }
+    }
+
+    private static volatile SetBody insertBody;
+
+    /**
+     * Sends {@code body} right before or after the packet of {@code ev} ({@code PacketOut.insert},
+     * ABI 1.28); false where the server cannot (older server, not a clientbound play packet).
+     */
+    static boolean insert(MemorySegment ev, boolean after, byte[] body) {
+        MemorySegment out = ev.get(ADDRESS, Abi.PacketEvent.out).reinterpret(Abi.PacketOut.SIZE);
+        if (out.get(JAVA_INT, Abi.PacketOut.size) < Abi.PacketOut.SIZE) {
+            return false;
+        }
+        long fn = out.get(ADDRESS, Abi.PacketOut.insert).address();
+        SetBody cached = insertBody;
+        if (cached == null || cached.address != fn) {
+            cached = new SetBody(fn, Native.LINKER.downcallHandle(MemorySegment.ofAddress(fn), Abi.Fn.PacketInsertFn));
+            insertBody = cached;
+        }
+        var s = Native.scratch();
+        MemorySegment data = s.alloc(Math.max(body.length, 1));
+        MemorySegment.copy(body, 0, data, JAVA_BYTE, 0, body.length);
+        MemorySegment bytes = s.alloc(Abi.Bytes.SIZE);
+        bytes.set(ADDRESS, Abi.Bytes.ptr, data);
+        bytes.set(JAVA_LONG, Abi.Bytes.len, body.length);
+        try {
+            return (int) cached.handle.invokeExact(out.get(ADDRESS, Abi.PacketOut.state),
+                    after ? Abi.packet_place.AFTER : Abi.packet_place.BEFORE, bytes) == Abi.status.OK;
+        } catch (Throwable t) {
+            return false;
         }
     }
 

@@ -238,6 +238,16 @@ public final class SelfTest {
         }
 
         @Override
+        public int seaLevel(String dimension) {
+            return 63;
+        }
+
+        @Override
+        public java.util.List<java.util.UUID> viewers(String dimension, java.util.UUID entity) {
+            return java.util.List.of();
+        }
+
+        @Override
         public Object bukkitEntity(Object entity) {
             return null;
         }

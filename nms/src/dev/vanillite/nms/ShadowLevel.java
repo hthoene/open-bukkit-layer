@@ -59,6 +59,11 @@ final class ShadowLevel extends ServerLevel {
         Fields.set(level, ServerLevel.class, "server", server);
         Fields.set(level, ServerLevel.class, "players", new CopyOnWriteArrayList<ServerPlayer>());
         Fields.set(level, ServerLevel.class, "dragonParts", new it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap<>());
+        ShadowTracking.install(level);
+        // Mobs read it while they are created (a villager's brain schedule); only the dimension's static
+        // layers: the shadow level has no clocks or weather of its own.
+        Fields.set(level, ServerLevel.class, "environmentAttributes",
+                net.minecraft.world.attribute.EnvironmentAttributeSystem.builder().addStaticLayers(level).build());
         return level;
     }
 
@@ -69,6 +74,11 @@ final class ShadowLevel extends ServerLevel {
     @SuppressWarnings("unchecked")
     List<ServerPlayer> playerList() {
         return (List<ServerPlayer>) Fields.get(this, ServerLevel.class, "players");
+    }
+
+    @Override
+    public int getSeaLevel() {
+        return Nms.host().seaLevel(dimensionName);
     }
 
     @Override

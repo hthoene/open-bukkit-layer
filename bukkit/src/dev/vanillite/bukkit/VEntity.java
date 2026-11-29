@@ -273,17 +273,34 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         return EntityType.UNKNOWN;
     }
 
+    /** The passengers last read on the world's owner, for reads from other threads. */
+    private volatile List<UUID> lastPassengers = List.of();
+
+    /**
+     * The passengers. From another thread than the world's (packet listeners on Netty threads, as
+     * Paper allows it) the ones last read on the world's thread: none before the first read.
+     */
     @Override
     public List<Entity> getPassengers() {
         var s = Native.scratch();
         int cap = 16;
         MemorySegment out = s.alloc(Abi.Uuid.SIZE * cap);
         MemorySegment count = s.alloc(8);
-        Ctx.check(Host.entity_passengers(Ctx.current, worldId(), s.uuid(uuid), out, cap, count), "Entity.getPassengers");
-        long n = Math.min(count.get(JAVA_LONG, 0), cap);
-        List<Entity> result = new ArrayList<>((int) n);
-        for (long i = 0; i < n; i++) {
-            UUID id = Native.uuid(out.asSlice(i * Abi.Uuid.SIZE, Abi.Uuid.SIZE));
+        int status = Host.entity_passengers(Ctx.current, worldId(), s.uuid(uuid), out, cap, count);
+        List<UUID> ids;
+        if (status == Abi.status.WRONG_OWNER) {
+            ids = lastPassengers;
+        } else {
+            Ctx.check(status, "Entity.getPassengers");
+            long n = Math.min(count.get(JAVA_LONG, 0), cap);
+            ids = new ArrayList<>((int) n);
+            for (long i = 0; i < n; i++) {
+                ids.add(Native.uuid(out.asSlice(i * Abi.Uuid.SIZE, Abi.Uuid.SIZE)));
+            }
+            lastPassengers = List.copyOf(ids);
+        }
+        List<Entity> result = new ArrayList<>(ids.size());
+        for (UUID id : ids) {
             VPlayer player = Layer.server.players.get(id);
             result.add(player != null ? player : create(world, id));
         }
@@ -684,12 +701,24 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         var s = Native.scratch();
         MemorySegment out = s.alloc(Abi.Uuid.SIZE);
         int status = Host.entity_vehicle(Ctx.current, worldId(), s.uuid(uuid), out);
+        UUID vehicle;
         if (status == Abi.status.NOT_FOUND) {
-            return null;
+            vehicle = null;
+        } else if (status == Abi.status.WRONG_OWNER) {
+            // From another thread (as getPassengers): the vehicle last read on the world's thread.
+            vehicle = lastVehicle;
+        } else {
+            Ctx.check(status, "Entity.getVehicle");
+            vehicle = Native.uuid(out);
         }
-        Ctx.check(status, "Entity.getVehicle");
-        return WorldEvents.entity(world, Native.uuid(out), null);
+        if (status != Abi.status.WRONG_OWNER) {
+            lastVehicle = vehicle;
+        }
+        return vehicle == null ? null : WorldEvents.entity(world, vehicle, null);
     }
+
+    /** The vehicle last read on the world's owner, for reads from other threads. */
+    private volatile UUID lastVehicle;
 
     @Override
     public boolean isInsideVehicle() {
@@ -1083,6 +1112,22 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         var s = Native.scratch();
         Ctx.check(Host.entity_attribute_set_base(Ctx.current, worldId(), s.uuid(uuid), s.str(attribute.getKey().toString()), value),
                 "AttributeInstance.setBaseValue");
+    }
+
+    /** The modifiers of an attribute as the host's JSON ({@code entity_attribute_modifiers}). */
+    String attributeModifiers(org.bukkit.attribute.Attribute attribute) {
+        long cap = 1024;
+        while (true) {
+            var s = Native.scratch();
+            MemorySegment buf = s.strBuf(cap);
+            Ctx.check(Host.entity_attribute_modifiers(Ctx.current, worldId(), s.uuid(uuid), s.str(attribute.getKey().toString()),
+                    buf), "AttributeInstance.getModifiers");
+            String json = Native.string(buf, true);
+            if (json != null) {
+                return json;
+            }
+            cap = buf.get(JAVA_LONG, Abi.StrBuf.len);
+        }
     }
 
     void attributeModifier(org.bukkit.attribute.Attribute attribute, org.bukkit.NamespacedKey id, double amount, int operation, boolean add) {

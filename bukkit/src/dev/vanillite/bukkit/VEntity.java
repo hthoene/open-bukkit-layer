@@ -471,6 +471,11 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         return isSneaking() ? org.bukkit.entity.Pose.SNEAKING : org.bukkit.entity.Pose.STANDING;
     }
 
+    /** Asleep in a bed: the entity's data has its {@code sleeping_pos} (living entities). */
+    public boolean isSleeping() {
+        return nbt().containsKey("sleeping_pos");
+    }
+
     @Override
     public boolean isOnGround() {
         return prop(Abi.entity_prop.ON_GROUND, 0) != 0;
@@ -973,6 +978,26 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         return prop(Abi.entity_prop.MAX_HEALTH, 20);
     }
 
+    /** As Paper: between 0 and the maximum health. */
+    public void setHealth(double health) {
+        if (health < 0 || health > getMaxHealth() || Double.isNaN(health)) {
+            throw new IllegalArgumentException("Health value (" + health + ") must be between 0 and " + getMaxHealth());
+        }
+        setProp(Abi.entity_prop.HEALTH, health, "Damageable.setHealth");
+    }
+
+    /** The base of the {@code max_health} attribute; the health is capped to it. */
+    @SuppressWarnings("removal")
+    public void setMaxHealth(double health) {
+        if (health <= 0) {
+            throw new IllegalArgumentException("Max health amount (" + health + ") must be greater than 0");
+        }
+        setAttributeBase(org.bukkit.attribute.Attribute.MAX_HEALTH, health);
+        if (getHealth() > health) {
+            setProp(Abi.entity_prop.HEALTH, health, "Damageable.setMaxHealth");
+        }
+    }
+
     public double getAbsorptionAmount() {
         return prop(Abi.entity_prop.ABSORPTION, 0);
     }
@@ -1249,6 +1274,143 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         String snbt = nbt().containsKey("size") ? "{size:" + Math.max(0, Math.min(64, size)) + "}"
                 : "{Size:" + Math.max(0, Math.min(126, size - 1)) + "}";
         Host.entity_nbt_merge(Ctx.current, worldId(), s.uuid(uuid), s.str(snbt));
+    }
+
+    // ----- Targets of mobs
+
+    public org.bukkit.entity.LivingEntity getTarget() {
+        var s = Native.scratch();
+        MemorySegment out = s.alloc(Abi.Uuid.SIZE);
+        if (Host.mob_target(Ctx.current, worldId(), s.uuid(uuid), out) != Abi.status.OK) {
+            return null;
+        }
+        return WorldEvents.entity(world, Native.uuid(out), null) instanceof org.bukkit.entity.LivingEntity l ? l : null;
+    }
+
+    public void setTarget(org.bukkit.entity.LivingEntity target) {
+        var s = Native.scratch();
+        Ctx.check(Host.mob_set_target(Ctx.current, worldId(), s.uuid(uuid), s.uuid(target == null ? new UUID(0, 0)
+                : target.getUniqueId())), "Mob.setTarget");
+    }
+
+    // ----- Options of living entities
+
+    /** The equipment of a living entity (players override it with their inventory). */
+    public org.bukkit.inventory.EntityEquipment getEquipment() {
+        return VEquipment.of(this);
+    }
+
+    /** Vanilla's {@code persistenceRequired}: the mob never despawns. */
+    public boolean isPersistenceRequired() {
+        return prop(Abi.entity_prop.PERSISTENT, 0) != 0;
+    }
+
+    public void setPersistenceRequired(boolean required) {
+        setProp(Abi.entity_prop.PERSISTENT, required ? 1 : 0, "Mob.setPersistenceRequired");
+    }
+
+    /** A mob picks up items (NBT CanPickUpLoot). */
+    public boolean getCanPickupItems() {
+        Object v = nbt().get("CanPickUpLoot");
+        return Boolean.TRUE.equals(v) || number(v) != 0;
+    }
+
+    public void setCanPickupItems(boolean pickup) {
+        mergeNbt("{CanPickUpLoot:" + pickup + "}");
+    }
+
+    /** Vanilla's invulnerability after a hit is 20 ticks for every living entity. */
+    public int getMaximumNoDamageTicks() {
+        return 20;
+    }
+
+    public void setMaximumNoDamageTicks(int ticks) {
+        if (ticks != 20) {
+            throw new UnsupportedOperationException("Vanillite: LivingEntity.setMaximumNoDamageTicks is not implemented yet"
+                    + " (only Vanilla's 20 ticks)");
+        }
+    }
+
+    /** Every entity is shown to every player that tracks it (per-player hiding is not there yet). */
+    @Override
+    public boolean isVisibleByDefault() {
+        return true;
+    }
+
+    @Override
+    public void setVisibleByDefault(boolean visible) {
+        if (!visible) {
+            throw new UnsupportedOperationException("Vanillite: Entity.setVisibleByDefault(false) is not implemented yet");
+        }
+    }
+
+    // ----- Firework rockets (NBT Life, LifeTime, FireworksItem, ShotAtAngle)
+
+    private void mergeNbt(String snbt) {
+        var s = Native.scratch();
+        Host.entity_nbt_merge(Ctx.current, worldId(), s.uuid(uuid), s.str(snbt));
+    }
+
+    @SuppressWarnings("unchecked")
+    public org.bukkit.inventory.meta.FireworkMeta getFireworkMeta() {
+        Object item = nbt().get("FireworksItem");
+        VItemStack stack = item instanceof java.util.Map<?, ?> m ? VItemStack.fromSnbt(Snbt.write(m)) : VItemStack.empty();
+        if (stack.getType() != org.bukkit.Material.FIREWORK_ROCKET) {
+            stack = VItemStack.of(org.bukkit.Material.FIREWORK_ROCKET, 1);
+        }
+        return (org.bukkit.inventory.meta.FireworkMeta) stack.getItemMeta();
+    }
+
+    /** As Paper: the rocket's item, and its flight time from the meta's power (Vanilla's formula). */
+    public void setFireworkMeta(org.bukkit.inventory.meta.FireworkMeta meta) {
+        VItemStack stack = VItemStack.of(org.bukkit.Material.FIREWORK_ROCKET, 1);
+        stack.setItemMeta(meta);
+        java.util.concurrent.ThreadLocalRandom r = java.util.concurrent.ThreadLocalRandom.current();
+        int lifetime = 10 * (1 + (meta == null ? 0 : meta.getPower())) + r.nextInt(6) + r.nextInt(7);
+        mergeNbt("{FireworksItem:" + stack.toSnbt() + ",LifeTime:" + lifetime + "}");
+    }
+
+    public void detonate() {
+        mergeNbt("{Life:" + (int) number(nbt().get("LifeTime")) + "}");
+    }
+
+    public boolean isDetonated() {
+        java.util.Map<String, Object> nbt = nbt();
+        return number(nbt.get("Life")) > number(nbt.get("LifeTime"));
+    }
+
+    public int getTicksFlown() {
+        return (int) number(nbt().get("Life"));
+    }
+
+    public void setTicksFlown(int ticks) {
+        mergeNbt("{Life:" + ticks + "}");
+    }
+
+    public int getTicksToDetonate() {
+        return (int) number(nbt().get("LifeTime"));
+    }
+
+    public void setTicksToDetonate(int ticks) {
+        mergeNbt("{LifeTime:" + ticks + "}");
+    }
+
+    public boolean setLife(int ticks) {
+        setTicksFlown(ticks);
+        return true;
+    }
+
+    public boolean setMaxLife(int ticks) {
+        setTicksToDetonate(ticks);
+        return true;
+    }
+
+    public boolean isShotAtAngle() {
+        return Boolean.TRUE.equals(nbt().get("ShotAtAngle")) || number(nbt().get("ShotAtAngle")) != 0;
+    }
+
+    public void setShotAtAngle(boolean angle) {
+        mergeNbt("{ShotAtAngle:" + angle + "}");
     }
 
     private io.papermc.paper.threadedregions.scheduler.EntityScheduler scheduler;

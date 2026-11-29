@@ -126,6 +126,7 @@ public final class Layer implements JvmPlugin {
         long start = System.nanoTime();
         rootLogger();
         Impl.of(VBridge.class);
+        Impl.of(io.papermc.paper.datacomponent.item.VanilliteItemComponents.class);
         Impl.of(io.papermc.paper.command.brigadier.argument.VanilliteArguments.class);
         Impl.of(VPluginLoader.class);
         Path dir = Path.of(System.getProperty("vanillite.jvm.dir")).toAbsolutePath().getParent();

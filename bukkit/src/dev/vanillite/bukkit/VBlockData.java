@@ -85,6 +85,12 @@ public abstract class VBlockData extends org.bukkit.craftbukkit.block.data.Craft
         return getAsString();
     }
 
+    /** Vanilla's {@code canOcclude}, a fact of the block. */
+    @Override
+    public boolean isOccluding() {
+        return getMaterial().asBlockType().isOccluding();
+    }
+
     @Override
     public boolean matches(BlockData data) {
         return data instanceof VBlockData d && d.state == state;

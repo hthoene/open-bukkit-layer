@@ -1,0 +1,3 @@
+# Compile-time only: the squaremap plugin jar the adapter is written against (never shipped).
+# <url> <sha1>
+https://hangar.papermc.io/api/v1/projects/jmp/squaremap/versions/1.4.4/PAPER/download 1c971ba50390bd1c7c8ad8419e15ee48decbee26

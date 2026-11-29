@@ -46,12 +46,16 @@ final class ShadowLevel extends ServerLevel {
                 .getOrThrow(ResourceKey.create(Registries.DIMENSION_TYPE, Identifier.parse(type)));
         ResourceKey<Level> key = ResourceKey.create(Registries.DIMENSION, Identifier.parse(dimension));
         Fields.set(level, Level.class, "dimension", key);
-        Fields.set(level, Level.class, "levelData", new ShadowLevelData(dimension, key));
+        ShadowLevelData data = new ShadowLevelData(dimension, key);
+        Fields.set(level, Level.class, "levelData", data);
+        setPaperLevelData(level, new io.papermc.paper.world.saveddata.PaperLevelOverrides(data));
         Fields.set(level, Level.class, "dimensionTypeRegistration", typeHolder);
         Fields.set(level, Level.class, "registryAccess", registries);
         Fields.set(level, Level.class, "damageSources", new DamageSources(registries));
         Fields.set(level, Level.class, "palettedContainerFactory", PalettedContainerFactory.create(registries));
         Fields.set(level, Level.class, "random", RandomSource.create());
+        Fields.set(level, Level.class, "biomeManager", new net.minecraft.world.level.biome.BiomeManager(level,
+                net.minecraft.world.level.biome.BiomeManager.obfuscateSeed(Nms.host().seed(dimension))));
         Fields.set(level, Level.class, "soundSeedGenerator", RandomSource.createThreadSafe());
         Fields.set(level, Level.class, "thread", Thread.currentThread());
         Fields.set(level, Level.class, "blockEntityTickers", new CopyOnWriteArrayList<>());
@@ -65,6 +69,16 @@ final class ShadowLevel extends ServerLevel {
         Fields.set(level, ServerLevel.class, "environmentAttributes",
                 net.minecraft.world.attribute.EnvironmentAttributeSystem.builder().addStaticLayers(level).build());
         return level;
+    }
+
+    /** Paper's {@code serverLevelData} (type {@code PaperLevelOverrides}), the field NMS mode adds beside Mojang's of that name. */
+    private static void setPaperLevelData(ServerLevel level, io.papermc.paper.world.saveddata.PaperLevelOverrides data) {
+        try {
+            java.lang.invoke.MethodHandles.publicLookup().findVarHandle(ServerLevel.class, "serverLevelData",
+                    io.papermc.paper.world.saveddata.PaperLevelOverrides.class).set(level, data);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     String dimensionName() {
@@ -111,6 +125,48 @@ final class ShadowLevel extends ServerLevel {
     public boolean setBlock(BlockPos pos, BlockState state, int updateFlags, int updateLimit) {
         Nms.host().setBlockState(dimensionName, pos.getX(), pos.getY(), pos.getZ(), Block.getId(state));
         return true;
+    }
+
+    /**
+     * A copy of the block entity at a position, made from Vanillite's data (NBT-API, map plugins);
+     * {@code loadWithComponents} on it writes its data back ({@link PaperBridge#blockEntityLoaded}).
+     */
+    @Override
+    public net.minecraft.world.level.block.entity.BlockEntity getBlockEntity(BlockPos pos) {
+        String snbt = Nms.host().blockEntity(dimensionName, pos.getX(), pos.getY(), pos.getZ());
+        if (snbt == null) {
+            return null;
+        }
+        try {
+            var tag = net.minecraft.nbt.TagParser.parseCompoundFully(snbt);
+            var entity = net.minecraft.world.level.block.entity.BlockEntity.loadStatic(pos.immutable(),
+                    getBlockState(pos), tag, registryAccess());
+            if (entity != null) {
+                entity.setLevel(this);
+            }
+            return entity;
+        } catch (com.mojang.brigadier.exceptions.CommandSyntaxException e) {
+            return null;
+        }
+    }
+
+    /** Writes a block entity's data to Vanillite's block entity at its position. */
+    void saveBlockEntity(net.minecraft.world.level.block.entity.BlockEntity entity) {
+        BlockPos pos = entity.getBlockPos();
+        Nms.host().mergeBlockEntity(dimensionName, pos.getX(), pos.getY(), pos.getZ(),
+                entity.saveWithoutMetadata(registryAccess()).toString());
+    }
+
+    /** Vanillite's border of this world, as it is now (the shadow level has no saved data). */
+    @Override
+    public net.minecraft.world.level.border.WorldBorder getWorldBorder() {
+        var border = new net.minecraft.world.level.border.WorldBorder();
+        double[] b = Nms.host().border(dimensionName);
+        if (b != null) {
+            border.setCenter(b[0], b[1]);
+            border.setSize(b[2]);
+        }
+        return border;
     }
 
     @Override

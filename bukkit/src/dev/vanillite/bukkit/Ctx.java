@@ -14,6 +14,19 @@ public final class Ctx {
 
     /** The running callback's context, or {@link MemorySegment#NULL} outside a callback. */
     public static MemorySegment current = MemorySegment.NULL;
+    /** The thread that runs the callback of {@link #current}; null outside a callback. */
+    private static volatile Thread thread;
+
+    /** Enters (or, with {@link MemorySegment#NULL}, leaves) a callback's context on this thread. */
+    public static void set(MemorySegment ctx) {
+        current = ctx;
+        thread = ctx.equals(MemorySegment.NULL) ? null : Thread.currentThread();
+    }
+
+    /** Whether this thread runs the current callback, so {@link #current} is its context. */
+    public static boolean mine() {
+        return thread == Thread.currentThread();
+    }
 
     /** Throws for a failed owner-bound call. */
     public static void check(int status, String what) {

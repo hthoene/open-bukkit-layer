@@ -189,4 +189,51 @@ public interface NmsHost {
     default boolean savePlayerData(UUID player, byte[] nbt) {
         return false;
     }
+
+    /** The block entity at a position as SNBT with its id and position ({@code /data get block}); null without one. */
+    default String blockEntity(String dimension, int x, int y, int z) {
+        return null;
+    }
+
+    /** Merges SNBT into the block entity at a position ({@code /data merge block}); false without one. */
+    default boolean mergeBlockEntity(String dimension, int x, int y, int z, String snbt) {
+        return false;
+    }
+
+    /**
+     * CraftBukkit's {@code CommandSourceStack.getBukkitSender()}: the Bukkit sender of a Mojang
+     * command source (the one it was made for, else its entity, else the console).
+     */
+    default Object bukkitSender(Object stack) {
+        return null;
+    }
+
+    /** A world's spawn position {@code {x, y, z}}; null when unknown. */
+    default int[] spawn(String dimension) {
+        return null;
+    }
+
+    /**
+     * A chunk as Vanilla's chunk NBT (a region file's record: named root, uncompressed), later:
+     * captured on its world's owner (now when this thread is it, else in its next tick),
+     * completed off it. Null when the chunk was never saved and is not loaded.
+     */
+    default java.util.concurrent.CompletableFuture<byte[]> chunkNbt(String dimension, int x, int z) {
+        return java.util.concurrent.CompletableFuture.completedFuture(null);
+    }
+
+    /** Runs a task on the server's main thread in its next tick ({@code MinecraftServer.execute} from another thread). */
+    default void runOnServer(Runnable task) {
+        task.run();
+    }
+
+    /** A world's border {@code {centerX, centerZ, size}}; null when unknown. */
+    default double[] border(String dimension) {
+        return null;
+    }
+
+    /** A world's seed. */
+    default long seed(String dimension) {
+        return 0;
+    }
 }

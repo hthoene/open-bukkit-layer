@@ -133,8 +133,9 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         return uuid;
     }
 
+    /** CraftBukkit's type ({@code CraftPersistentDataContainer}): plugins built against it link to that descriptor. */
     @Override
-    public org.bukkit.persistence.PersistentDataContainer getPersistentDataContainer() {
+    public org.bukkit.craftbukkit.persistence.CraftPersistentDataContainer getPersistentDataContainer() {
         return VEntityData.of(this);
     }
 

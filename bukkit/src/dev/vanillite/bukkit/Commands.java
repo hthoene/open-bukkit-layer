@@ -141,7 +141,7 @@ final class Commands {
 
     private static int execute(MemorySegment user, MemorySegment ctx, MemorySegment invocation, MemorySegment result) {
         MemorySegment previous = Ctx.current;
-        Ctx.current = ctx;
+        Ctx.set(ctx);
         Native.epoch++;
         try {
             MemorySegment inv = invocation.reinterpret(Abi.CommandInvocation.SIZE);
@@ -166,7 +166,7 @@ final class Commands {
             Native.log(Abi.log_level.ERROR, "Command failed: " + Native.trace(t));
             return Abi.status.ERROR;
         } finally {
-            Ctx.current = previous;
+            Ctx.set(previous);
             Native.epoch++;
         }
         return Abi.status.OK;
@@ -205,7 +205,7 @@ final class Commands {
 
     private static int suggest(MemorySegment user, MemorySegment ctx, MemorySegment request, MemorySegment sink) {
         MemorySegment previous = Ctx.current;
-        Ctx.current = ctx;
+        Ctx.set(ctx);
         Native.epoch++;
         try {
             MemorySegment req = request.reinterpret(Abi.SuggestRequest.SIZE);
@@ -239,7 +239,7 @@ final class Commands {
         } catch (Throwable t) {
             Native.log(Abi.log_level.WARN, "Tab completion failed: " + Native.trace(t));
         } finally {
-            Ctx.current = previous;
+            Ctx.set(previous);
             Native.epoch++;
         }
         return Abi.status.OK;

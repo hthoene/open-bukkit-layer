@@ -153,7 +153,7 @@ final class Events {
 
     private static int event(MemorySegment user, MemorySegment ctx, MemorySegment header) {
         MemorySegment previous = Ctx.current;
-        Ctx.current = ctx;
+        Ctx.set(ctx);
         Native.epoch++;
         EventPriority priority = PRIORITIES[(int) user.address()];
         long key = header.address();
@@ -180,7 +180,7 @@ final class Events {
             Native.log(Abi.log_level.ERROR, "Event dispatch failed: " + Native.trace(t));
         } finally {
             depth--;
-            Ctx.current = previous;
+            Ctx.set(previous);
             Native.epoch++;
         }
         return Abi.status.OK;

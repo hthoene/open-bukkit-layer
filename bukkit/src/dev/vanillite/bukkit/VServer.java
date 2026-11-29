@@ -577,6 +577,25 @@ public abstract class VServer implements Server {
     }
 
     @Override
+    public Set<String> getIPBans() {
+        // The server's own list (banned-ips.json in the server folder).
+        Set<String> ips = new java.util.LinkedHashSet<>();
+        try {
+            Path file = Path.of("banned-ips.json");
+            if (Files.isRegularFile(file)) {
+                for (var e : com.google.gson.JsonParser.parseString(Files.readString(file)).getAsJsonArray()) {
+                    if (e.isJsonObject() && e.getAsJsonObject().get("ip") != null) {
+                        ips.add(e.getAsJsonObject().get("ip").getAsString());
+                    }
+                }
+            }
+        } catch (java.io.IOException | RuntimeException e) {
+            // unreadable: as if empty
+        }
+        return ips;
+    }
+
+    @Override
     public Set<OfflinePlayer> getOperators() {
         Set<OfflinePlayer> ops = new java.util.HashSet<>();
         for (VPlayer p : players.values()) {

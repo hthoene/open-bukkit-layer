@@ -102,6 +102,11 @@ final class NmsBridge implements NmsHost {
         return Nms.server().createCommandSourceStack();
     }
 
+    static io.papermc.paper.command.brigadier.CommandSourceStack paperSource(org.bukkit.command.CommandSender sender,
+            org.bukkit.Location at, org.bukkit.entity.Entity executor) {
+        return PaperSource.of(commandSource(sender), sender, at, executor);
+    }
+
     static Object blockState(int id) {
         return net.minecraft.world.level.block.Block.BLOCK_STATE_REGISTRY.byId(id);
     }
@@ -386,7 +391,7 @@ final class NmsBridge implements NmsHost {
     @SuppressWarnings("unused")
     private static int tap(MemorySegment user, MemorySegment ctx, MemorySegment event) {
         MemorySegment previous = Ctx.current;
-        Ctx.current = ctx;
+        Ctx.set(ctx);
         Native.epoch++;
         try {
             MemorySegment ev = event.reinterpret(Abi.PacketEvent.SIZE);
@@ -410,7 +415,7 @@ final class NmsBridge implements NmsHost {
         } catch (Throwable t) {
             Native.log(Abi.log_level.ERROR, "A Netty handler of a plugin failed: " + Native.trace(t));
         } finally {
-            Ctx.current = previous;
+            Ctx.set(previous);
             Native.epoch++;
         }
         return Abi.status.OK;
@@ -489,6 +494,87 @@ final class NmsBridge implements NmsHost {
             }
         }
         throw new IllegalArgumentException("no world " + dimension);
+    }
+
+    @Override
+    public Object bukkitSender(Object stack) {
+        if (stack instanceof PaperSource source) {
+            return source.getSender();
+        }
+        var entity = ((net.minecraft.commands.CommandSourceStack) stack).getEntity();
+        return entity != null ? bukkitEntity(entity) : Layer.server.getConsoleSender();
+    }
+
+    /** Completes chunk captures off the worlds' owners (the host may wait for storage there). */
+    private static final java.util.concurrent.Executor CHUNK_READS = java.util.concurrent.Executors.newFixedThreadPool(
+            Math.max(1, Math.min(4, Runtime.getRuntime().availableProcessors() / 2)), r -> {
+                Thread t = new Thread(r, "Vanillite chunk reads");
+                t.setDaemon(true);
+                return t;
+            });
+
+    @Override
+    public java.util.concurrent.CompletableFuture<byte[]> chunkNbt(String dimension, int x, int z) {
+        VWorld w = world(dimension);
+        var result = new java.util.concurrent.CompletableFuture<byte[]>();
+        long now = Ctx.mine() ? NativeAccess.chunkCapture(w, x, z) : 0;
+        if (now != 0) {
+            CHUNK_READS.execute(() -> result.complete(NativeAccess.chunkCaptureNbt(now)));
+            return result;
+        }
+        Layer.server.scheduler.onWorld(w.id, () -> {
+            long handle = NativeAccess.chunkCapture(w, x, z);
+            if (handle == 0) {
+                result.complete(null);
+            } else {
+                CHUNK_READS.execute(() -> result.complete(NativeAccess.chunkCaptureNbt(handle)));
+            }
+        });
+        return result;
+    }
+
+    @Override
+    public void runOnServer(Runnable task) {
+        Layer.server.scheduler.onWorld(VScheduler.GLOBAL, task);
+    }
+
+    @Override
+    public double[] border(String dimension) {
+        try {
+            org.bukkit.WorldBorder b = world(dimension).getWorldBorder();
+            return new double[] {b.getCenter().getX(), b.getCenter().getZ(), b.getSize()};
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    @Override
+    public long seed(String dimension) {
+        try {
+            return world(dimension).getSeed();
+        } catch (RuntimeException e) {
+            return 0;
+        }
+    }
+
+    @Override
+    public int[] spawn(String dimension) {
+        try {
+            org.bukkit.Location at = world(dimension).getSpawnLocation();
+            return new int[] {at.getBlockX(), at.getBlockY(), at.getBlockZ()};
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    @Override
+    public String blockEntity(String dimension, int x, int y, int z) {
+        return NativeAccess.blockEntity(world(dimension), x, y, z);
+    }
+
+    @Override
+    public boolean mergeBlockEntity(String dimension, int x, int y, int z, String snbt) {
+        return NativeAccess.mergeBlockEntity(world(dimension), x, y, z, snbt);
     }
 
     @Override

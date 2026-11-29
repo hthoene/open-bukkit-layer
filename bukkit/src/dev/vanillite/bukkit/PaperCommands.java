@@ -185,10 +185,14 @@ public final class PaperCommands {
 
     /** The command source of a sender. */
     record Source(CommandSender sender, Location location, Entity executor) implements CommandSourceStack {
-        static Source of(CommandSender sender) {
+        /** The source of a sender; in NMS mode Mojang's source as well, as on Paper (command libraries rely on it). */
+        static CommandSourceStack of(CommandSender sender) {
             Entity e = sender instanceof Entity entity ? entity : null;
             Location at = e != null ? e.getLocation() : Layer.server.getWorlds().isEmpty() ? null
                     : Layer.server.getWorlds().getFirst().getSpawnLocation();
+            if (NmsMode.running()) {
+                return NmsMode.paperSource(sender, at, e);
+            }
             return new Source(sender, at, e);
         }
 

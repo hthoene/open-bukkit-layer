@@ -32,6 +32,15 @@ public final class Taps {
     /** {@link #packet}: the plugins dropped the packet. */
     public static final byte[] CANCEL = new byte[0];
 
+    /**
+     * Sends a packet body right before or after the clientbound packet being fed (to its
+     * connection only, past the packet listeners); false when it cannot.
+     */
+    @FunctionalInterface
+    public interface Around {
+        boolean insert(boolean after, byte[] body);
+    }
+
     private static final String ACCEPTOR = "vanillite_acceptor";
     /** Vanilla drops a connection that sends nothing for 30 s (its read timeout). */
     private static final long IDLE_NANOS = TimeUnit.SECONDS.toNanos(30);
@@ -100,9 +109,12 @@ public final class Taps {
      * writes or reads it).
      *
      * @param player the player, null before the login
+     * @param around where packets the plugins send while a clientbound packet passes go (in
+     *     order around it, as on a Netty channel), null to send them after it
      * @return null to leave it, {@link #CANCEL} to drop it, else the new body
      */
-    public static byte[] packet(int direction, int state, long connection, UUID player, String address, byte[] body) {
+    public static byte[] packet(int direction, int state, long connection, UUID player, String address, byte[] body,
+            Around around) {
         if (!tapping || connection == 0) {
             return null;
         }
@@ -121,7 +133,7 @@ public final class Taps {
             c.player = player;
             BY_PLAYER.put(player, c);
         }
-        return c.feed(direction == SERVERBOUND, body);
+        return c.feed(direction == SERVERBOUND, body, direction == SERVERBOUND ? null : around);
     }
 
     private static TapChannel open(long id, String address) {

@@ -415,9 +415,12 @@ final class NmsBridge implements NmsHost {
             if (player.getMostSignificantBits() == 0 && player.getLeastSignificantBits() == 0) {
                 player = null;
             }
-            byte[] out = dev.vanillite.nms.Taps.packet(ev.get(JAVA_INT, Abi.PacketEvent.direction),
-                    ev.get(JAVA_INT, Abi.PacketEvent.state), ev.get(JAVA_LONG, Abi.PacketEvent.connection), player,
-                    Native.string(ev.asSlice(Abi.PacketEvent.address, Abi.Str.SIZE)), body);
+            int direction = ev.get(JAVA_INT, Abi.PacketEvent.direction);
+            int state = ev.get(JAVA_INT, Abi.PacketEvent.state);
+            dev.vanillite.nms.Taps.Around around = direction == Abi.packet_direction.CLIENTBOUND
+                    && state == Abi.packet_state.PLAY ? (after, b) -> ServerPackets.insert(ev, after, b) : null;
+            byte[] out = dev.vanillite.nms.Taps.packet(direction, state, ev.get(JAVA_LONG, Abi.PacketEvent.connection),
+                    player, Native.string(ev.asSlice(Abi.PacketEvent.address, Abi.Str.SIZE)), body, around);
             if (out == dev.vanillite.nms.Taps.CANCEL) {
                 ev.set(JAVA_INT, Abi.PacketEvent.cancelled, 1);
             } else if (out != null) {

@@ -164,6 +164,37 @@ final class ServerPackets {
         }
     }
 
+    private static volatile SetBody insertBody;
+
+    /**
+     * Sends {@code body} right before or after the packet of {@code ev} ({@code PacketOut.insert},
+     * ABI 1.28); false where the server cannot (older server, not a clientbound play packet).
+     */
+    static boolean insert(MemorySegment ev, boolean after, byte[] body) {
+        MemorySegment out = ev.get(ADDRESS, Abi.PacketEvent.out).reinterpret(Abi.PacketOut.SIZE);
+        if (out.get(JAVA_INT, Abi.PacketOut.size) < Abi.PacketOut.SIZE) {
+            return false;
+        }
+        long fn = out.get(ADDRESS, Abi.PacketOut.insert).address();
+        SetBody cached = insertBody;
+        if (cached == null || cached.address != fn) {
+            cached = new SetBody(fn, Native.LINKER.downcallHandle(MemorySegment.ofAddress(fn), Abi.Fn.PacketInsertFn));
+            insertBody = cached;
+        }
+        var s = Native.scratch();
+        MemorySegment data = s.alloc(Math.max(body.length, 1));
+        MemorySegment.copy(body, 0, data, JAVA_BYTE, 0, body.length);
+        MemorySegment bytes = s.alloc(Abi.Bytes.SIZE);
+        bytes.set(ADDRESS, Abi.Bytes.ptr, data);
+        bytes.set(JAVA_LONG, Abi.Bytes.len, body.length);
+        try {
+            return (int) cached.handle.invokeExact(out.get(ADDRESS, Abi.PacketOut.state),
+                    after ? Abi.packet_place.AFTER : Abi.packet_place.BEFORE, bytes) == Abi.status.OK;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
     // ----- PlayerCommandSendEvent
 
     /**

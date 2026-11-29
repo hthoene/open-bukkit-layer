@@ -1031,8 +1031,13 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
     }
 
     public java.util.Collection<org.bukkit.potion.PotionEffect> getActivePotionEffects() {
+        return effects(nbt().get("active_effects"));
+    }
+
+    /** The {@code MobEffectInstance} list {@code effects} (NBT) as Bukkit effects. */
+    private static List<org.bukkit.potion.PotionEffect> effects(Object effects) {
         List<org.bukkit.potion.PotionEffect> out = new ArrayList<>();
-        if (nbt().get("active_effects") instanceof List<?> list) {
+        if (effects instanceof List<?> list) {
             for (Object o : list) {
                 if (o instanceof java.util.Map<?, ?> m) {
                     NamespacedKey key = NamespacedKey.fromString(String.valueOf(m.get("id")));
@@ -1067,6 +1072,50 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
 
     public boolean hasPotionEffect(org.bukkit.potion.PotionEffectType type) {
         return getPotionEffect(type) != null;
+    }
+
+    // ----- Potion contents of tipped arrows (Arrow: those of the item it was shot as) and area
+    // effect clouds (AreaEffectCloud)
+
+    /** The entity's potion contents (a potion id or a compound), {@code null} when it has none. */
+    private Object potionContents() {
+        java.util.Map<String, Object> nbt = nbt();
+        if (nbt.get("item") instanceof java.util.Map<?, ?> item
+                && item.get("components") instanceof java.util.Map<?, ?> components) {
+            return components.get("minecraft:potion_contents");
+        }
+        return nbt.get("potion_contents");
+    }
+
+    public org.bukkit.potion.PotionType getBasePotionType() {
+        Object contents = potionContents();
+        Object id = contents instanceof java.util.Map<?, ?> m ? m.get("potion") : contents;
+        NamespacedKey key = id instanceof String text ? NamespacedKey.fromString(text) : null;
+        if (key != null) {
+            for (org.bukkit.potion.PotionType type : org.bukkit.potion.PotionType.values()) {
+                if (key.equals(type.getKey())) {
+                    return type;
+                }
+            }
+        }
+        return null;
+    }
+
+    public List<org.bukkit.potion.PotionEffect> getCustomEffects() {
+        return potionContents() instanceof java.util.Map<?, ?> m ? effects(m.get("custom_effects")) : List.of();
+    }
+
+    public boolean hasCustomEffects() {
+        return !getCustomEffects().isEmpty();
+    }
+
+    public boolean hasCustomEffect(org.bukkit.potion.PotionEffectType type) {
+        for (org.bukkit.potion.PotionEffect e : getCustomEffects()) {
+            if (e.getType().equals(type)) {
+                return true;
+            }
+        }
+        return false;
     }
 
         @Override

@@ -9,9 +9,8 @@ import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.attribute.AttributeModifier;
 
 /**
- * An attribute of a living entity, read from and written to the server: base, value and the
- * modifiers a plugin adds or removes (as {@code /attribute} does). Listing the modifiers is not
- * there yet.
+ * An attribute of a living entity, read from and written to the server: base, value and its
+ * modifiers (as {@code /attribute} does).
  */
 public abstract class VAttribute implements AttributeInstance {
     private static final MethodHandle NEW = Impl.constructor(VAttribute.class, VEntity.class, Attribute.class);
@@ -58,6 +57,36 @@ public abstract class VAttribute implements AttributeInstance {
             case ADD_SCALAR -> Abi.attribute_op.ADD_MULTIPLIED_BASE;
             case MULTIPLY_SCALAR_1 -> Abi.attribute_op.ADD_MULTIPLIED_TOTAL;
         };
+    }
+
+    /** The entity's own modifiers, then for a player those of its equipment (any slot). */
+    @Override
+    public java.util.Collection<AttributeModifier> getModifiers() {
+        java.util.List<AttributeModifier> out = new java.util.ArrayList<>();
+        for (var e : com.google.gson.JsonParser.parseString(entity.attributeModifiers(attribute)).getAsJsonArray()) {
+            var o = e.getAsJsonObject();
+            org.bukkit.NamespacedKey key = org.bukkit.NamespacedKey.fromString(o.get("id").getAsString());
+            if (key == null) {
+                continue;
+            }
+            AttributeModifier.Operation op = switch (o.get("operation").getAsInt()) {
+                case Abi.attribute_op.ADD_MULTIPLIED_BASE -> AttributeModifier.Operation.ADD_SCALAR;
+                case Abi.attribute_op.ADD_MULTIPLIED_TOTAL -> AttributeModifier.Operation.MULTIPLY_SCALAR_1;
+                default -> AttributeModifier.Operation.ADD_NUMBER;
+            };
+            out.add(new AttributeModifier(key, o.get("amount").getAsDouble(), op, org.bukkit.inventory.EquipmentSlotGroup.ANY));
+        }
+        return out;
+    }
+
+    @Override
+    public AttributeModifier getModifier(net.kyori.adventure.key.Key key) {
+        for (AttributeModifier m : getModifiers()) {
+            if (m.getKey().asString().equals(key.asString())) {
+                return m;
+            }
+        }
+        return null;
     }
 
     @Override

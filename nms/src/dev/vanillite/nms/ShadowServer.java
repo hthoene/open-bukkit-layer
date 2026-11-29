@@ -1,8 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.vanillite.nms;
 
+import com.mojang.authlib.services.MinecraftServicesDiscoveryService;
+import java.io.File;
+import java.net.Proxy;
 import java.util.Optional;
 import net.minecraft.server.ServerScoreboard;
+import net.minecraft.server.Services;
 import net.minecraft.server.dedicated.DedicatedServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.TextFilter;
@@ -17,6 +21,7 @@ import net.minecraft.world.level.GameType;
  */
 final class ShadowServer extends DedicatedServer {
     private volatile ServerScoreboard scoreboard;
+    private volatile Services services;
 
     private ShadowServer() {
         super(null, null, null, null, Optional.empty(), null, null, null, null, null);
@@ -90,6 +95,12 @@ final class ShadowServer extends DedicatedServer {
                 net.minecraft.server.permissions.PermissionLevel.values()[level]);
     }
 
+    /** Vanillite has chosen who sees what; the trackers of the shadow levels take the ranges as they are. */
+    @Override
+    public int getScaledTrackingDistance(int range) {
+        return range;
+    }
+
     @Override
     public boolean isDedicatedServer() {
         return true;
@@ -98,5 +109,25 @@ final class ShadowServer extends DedicatedServer {
     @Override
     public boolean isRunning() {
         return true;
+    }
+
+    /**
+     * Mojang's services as Vanilla's {@code Main} creates them (session service, profile
+     * repository, name cache), on first use: Mojang's discovery falls back to offline itself, so
+     * they work in online and offline mode. The name cache lives in the layer's folder.
+     */
+    @Override
+    public Services services() {
+        Services s = services;
+        if (s == null) {
+            synchronized (this) {
+                if (services == null) {
+                    File dir = new File(System.getProperty("vanillite.jvm.dir", "."));
+                    services = Services.create(MinecraftServicesDiscoveryService.create(Proxy.NO_PROXY), dir);
+                }
+                s = services;
+            }
+        }
+        return s;
     }
 }

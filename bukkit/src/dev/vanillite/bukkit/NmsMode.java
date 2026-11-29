@@ -41,6 +41,13 @@ public final class NmsMode {
     private static volatile boolean running;
     private static volatile String off = "no installed plugin uses Minecraft's internals";
     private static CompletableFuture<Void> bootstrap;
+    /** {@code bukkit.data-fixer-keep}: seconds Mojang's data fixer stays after its last use. */
+    static volatile long dataFixerKeep = 60;
+
+    /** Whether Mojang's classes are attached (decided by {@link #load}; the shadow server starts later). */
+    public static boolean attached() {
+        return attached;
+    }
 
     /** Whether the shadow server runs (CraftBukkit handles work). */
     public static boolean running() {
@@ -130,9 +137,11 @@ public final class NmsMode {
 
     /**
      * Decides at load whether NMS mode starts ({@code setting}: auto, on, off) and, if so,
-     * attaches Mojang's loader and runs Mojang's static bootstrap in the background.
+     * attaches Mojang's loader and runs Mojang's static bootstrap in the background ({@code
+     * dataFixerKeep}: {@code bukkit.data-fixer-keep}).
      */
-    static void load(List<File> jars, String setting) {
+    static void load(List<File> jars, String setting, long dataFixerKeep) {
+        NmsMode.dataFixerKeep = dataFixerKeep;
         String mode = setting == null ? "auto" : setting.toLowerCase(Locale.ROOT);
         if (mode.equals("off")) {
             off = "nms = \"off\" in plugins/bukkit/config.toml";

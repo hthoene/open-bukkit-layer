@@ -513,6 +513,7 @@ public final class Abi {
         private world_create_flag() {}
         public static final int SEED = 1;
         public static final int NO_STRUCTURES = 2;
+        public static final int EXISTING = 4;
     }
 
     /** Constants world_flag. */
@@ -2056,7 +2057,7 @@ public final class Abi {
     /** Record HostApi: layout, size and field offsets. */
     public static final class HostApi {
         private HostApi() {}
-        public static final long SIZE = 1416;
+        public static final long SIZE = 1464;
         public static final long size = 0;
         public static final long abi_major = 4;
         public static final long abi_minor = 6;
@@ -2236,6 +2237,12 @@ public final class Abi {
         public static final long team_info = 1392;
         public static final long bossbar_list = 1400;
         public static final long bossbar_info = 1408;
+        public static final long world_open = 1416;
+        public static final long world_spawn = 1424;
+        public static final long world_set_spawn = 1432;
+        public static final long chunk_load = 1440;
+        public static final long entity_viewers = 1448;
+        public static final long entity_attribute_modifiers = 1456;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             JAVA_INT.withName("size"),
             JAVA_SHORT.withName("abi_major"),
@@ -2415,7 +2422,13 @@ public final class Abi {
             ADDRESS.withName("team_list"),
             ADDRESS.withName("team_info"),
             ADDRESS.withName("bossbar_list"),
-            ADDRESS.withName("bossbar_info")).withName("HostApi");
+            ADDRESS.withName("bossbar_info"),
+            ADDRESS.withName("world_open"),
+            ADDRESS.withName("world_spawn"),
+            ADDRESS.withName("world_set_spawn"),
+            ADDRESS.withName("chunk_load"),
+            ADDRESS.withName("entity_viewers"),
+            ADDRESS.withName("entity_attribute_modifiers")).withName("HostApi");
     }
 
     /** Descriptors of the callback types (for upcall stubs). */

@@ -2744,4 +2744,94 @@ public final class Host {
         }
     }
 
+    private static final class H_world_open {
+        static final MethodHandle H = Native.link(Abi.HostApi.world_open, FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, ADDRESS), false);
+    }
+    /** Host function world_open (normal). */
+    public static int world_open(MemorySegment a0, MemorySegment a1, MemorySegment a2) {
+        Native.epoch++;
+        try {
+            return (int) H_world_open.H.invokeExact(a0, a1, a2);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.epoch++;
+        }
+    }
+
+    private static final class H_world_spawn {
+        static final MethodHandle H = Native.link(Abi.HostApi.world_spawn, FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_INT, ADDRESS), false);
+    }
+    /** Host function world_spawn (normal). */
+    public static int world_spawn(MemorySegment a0, int a1, MemorySegment a2) {
+        Native.epoch++;
+        try {
+            return (int) H_world_spawn.H.invokeExact(a0, a1, a2);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.epoch++;
+        }
+    }
+
+    private static final class H_world_set_spawn {
+        static final MethodHandle H = Native.link(Abi.HostApi.world_set_spawn, FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_INT, ADDRESS), false);
+    }
+    /** Host function world_set_spawn (normal). */
+    public static int world_set_spawn(MemorySegment a0, int a1, MemorySegment a2) {
+        Native.epoch++;
+        try {
+            return (int) H_world_set_spawn.H.invokeExact(a0, a1, a2);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.epoch++;
+        }
+    }
+
+    private static final class H_chunk_load {
+        static final MethodHandle H = Native.link(Abi.HostApi.chunk_load, FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_INT, JAVA_INT, JAVA_INT), false);
+    }
+    /** Host function chunk_load (normal). */
+    public static int chunk_load(MemorySegment a0, int a1, int a2, int a3) {
+        Native.epoch++;
+        try {
+            return (int) H_chunk_load.H.invokeExact(a0, a1, a2, a3);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.epoch++;
+        }
+    }
+
+    private static final class H_entity_viewers {
+        static final MethodHandle H = Native.link(Abi.HostApi.entity_viewers, FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_INT, Uuid.LAYOUT, ADDRESS, JAVA_LONG, ADDRESS), false);
+    }
+    /** Host function entity_viewers (normal). */
+    public static int entity_viewers(MemorySegment a0, int a1, MemorySegment a2, MemorySegment a3, long a4, MemorySegment a5) {
+        Native.epoch++;
+        try {
+            return (int) H_entity_viewers.H.invokeExact(a0, a1, a2, a3, a4, a5);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.epoch++;
+        }
+    }
+
+    private static final class H_entity_attribute_modifiers {
+        static final MethodHandle H = Native.link(Abi.HostApi.entity_attribute_modifiers, FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_INT, Uuid.LAYOUT, Str.LAYOUT, ADDRESS), false);
+    }
+    /** Host function entity_attribute_modifiers (normal). */
+    public static int entity_attribute_modifiers(MemorySegment a0, int a1, MemorySegment a2, MemorySegment a3, MemorySegment a4) {
+        Native.epoch++;
+        try {
+            return (int) H_entity_attribute_modifiers.H.invokeExact(a0, a1, a2, a3, a4);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.epoch++;
+        }
+    }
+
 }

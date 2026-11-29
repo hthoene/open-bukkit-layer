@@ -84,6 +84,15 @@ public interface NmsHost {
     /** The text of a block state id ({@code minecraft:oak_log[axis=y]}); null for an unknown id. */
     String blockStateName(int id);
 
+    /**
+     * The players Vanillite shows an entity of a world to (its tracker's viewers); empty from
+     * another thread than the world's.
+     */
+    java.util.List<java.util.UUID> viewers(String dimension, java.util.UUID entity);
+
+    /** The sea level of a world by dimension ({@code ServerLevel.getSeaLevel}, which mobs read when created). */
+    int seaLevel(String dimension);
+
     /** What an entity mirror shows of a (non-player) entity. */
     record Entity(UUID uuid, String type, int entityId, String dimension, double x, double y, double z, float yaw,
             float pitch) {}
@@ -96,4 +105,10 @@ public interface NmsHost {
 
     /** The {@code CraftServer}. */
     Object bukkitServer();
+
+    /**
+     * NMS mode let go of much heap (Mojang's data fixer after its last use): a moment for the
+     * layer's collection while nobody is online.
+     */
+    default void heapReleased() {}
 }

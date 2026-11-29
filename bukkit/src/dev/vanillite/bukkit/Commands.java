@@ -152,6 +152,12 @@ final class Commands {
             if (number == DIAG) {
                 String[] words = line.split(" +");
                 ok = Diagnostics.run(who, java.util.Arrays.copyOfRange(words, 1, words.length));
+            } else if (ownsWorld(ctx)) {
+                // A world's callback (the console, /execute, command blocks): on the main thread,
+                // which may use every world, as Bukkit commands expect.
+                String label = line.split(" ", 2)[0];
+                ok = Layer.server.commandMap.getCommand(label) != null;
+                Layer.server.scheduler.onMain(() -> dispatch(who, line));
             } else {
                 ok = dispatch(who, line);
             }
@@ -164,6 +170,11 @@ final class Commands {
             Native.epoch++;
         }
         return Abi.status.OK;
+    }
+
+    /** Whether a callback's context is a world's (not the global owner's). */
+    private static boolean ownsWorld(MemorySegment ctx) {
+        return Host.owner_world(ctx, Native.scratch().alloc(4)) == Abi.status.OK;
     }
 
     /** Runs a command line of the command map; false when it has no such command. */
@@ -179,11 +190,11 @@ final class Commands {
 
     private static final org.apache.logging.log4j.Logger COMMAND_LOG = org.apache.logging.log4j.LogManager.getLogger("Minecraft");
 
-    /** A player's Bukkit command: runs as a task on the player's world (in its next tick). */
+    /** A player's Bukkit command: runs on the main thread at the start of the next tick. */
     static void runAsPlayer(VPlayer player, String line) {
         // Through the logging back end, as on Paper: console filters (e.g. AuthMe's for passwords) apply.
         COMMAND_LOG.info(player.getName() + " issued server command: /" + line);
-        Layer.server.scheduler.onWorld(player.worldId(), () -> {
+        Layer.server.scheduler.onMain(() -> {
             if (player.isOnline()) {
                 dispatch(player, line);
             }

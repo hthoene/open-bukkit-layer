@@ -65,6 +65,9 @@ public abstract class VBlock implements Block {
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
         int status = Host.block_get_id(Ctx.current, world.id, pos(s), out);
+        if (status == Abi.status.NOT_FOUND && NativeAccess.loadChunk(world.id, x >> 4, z >> 4)) {
+            status = Host.block_get_id(Ctx.current, world.id, pos(s), out);
+        }
         if (status == Abi.status.NOT_FOUND) {
             return 0;
         }

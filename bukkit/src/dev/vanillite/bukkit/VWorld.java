@@ -30,13 +30,20 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
     private final String name;
     private final UUID uid;
 
+    /** The type it was created with in this run (createWorld); NORMAL otherwise. */
+    org.bukkit.WorldType worldType = org.bukkit.WorldType.NORMAL;
+    /** Whether it was created with structures in this run (createWorld); true otherwise. */
+    boolean structures = true;
+
     protected VWorld(int id, String key) {
         this.id = id;
         this.key = key;
+        // The default world's dimensions are named after level-name, as on Paper.
+        String level = Layer.server == null ? "world" : Layer.server.levelName();
         this.name = switch (key) {
-            case "minecraft:overworld" -> "world";
-            case "minecraft:the_nether" -> "world_nether";
-            case "minecraft:the_end" -> "world_the_end";
+            case "minecraft:overworld" -> level;
+            case "minecraft:the_nether" -> level + "_nether";
+            case "minecraft:the_end" -> level + "_the_end";
             default -> key.substring(key.indexOf(':') + 1).replace('/', '_');
         };
         this.uid = UUID.nameUUIDFromBytes(key.getBytes(StandardCharsets.UTF_8));
@@ -52,8 +59,56 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
     }
 
     @Override
+    public org.bukkit.WorldType getWorldType() {
+        return worldType;
+    }
+
+    @Override
+    public boolean canGenerateStructures() {
+        return structures;
+    }
+
+    @Override
     public Location getSpawnLocation() {
+        if (!Ctx.current.equals(MemorySegment.NULL)) {
+            var s = Native.scratch();
+            MemorySegment out = s.alloc(Abi.Location.SIZE);
+            try {
+                if (Host.world_spawn(Ctx.current, id, out) == Abi.status.OK) {
+                    Location at = Events.location(out, 0);
+                    at.setWorld(this);
+                    return at;
+                }
+            } catch (UnsupportedOperationException e) {
+                // An older server.
+            }
+        }
         return new Location(this, 0.5, 64, 0.5);
+    }
+
+    @Override
+    public boolean setSpawnLocation(Location location) {
+        if (location == null || (location.getWorld() != null && location.getWorld() != this)) {
+            return false;
+        }
+        var s = Native.scratch();
+        MemorySegment at = s.alloc(Abi.Location.SIZE);
+        Events.writeLocation(at, 0, location);
+        try {
+            return Host.world_set_spawn(Ctx.current, id, at) == Abi.status.OK;
+        } catch (UnsupportedOperationException e) {
+            return false;
+        }
+    }
+
+    @Override
+    public boolean setSpawnLocation(int x, int y, int z, float angle) {
+        return setSpawnLocation(new Location(this, x, y, z, angle, 0));
+    }
+
+    @Override
+    public boolean setSpawnLocation(int x, int y, int z) {
+        return setSpawnLocation(x, y, z, 0);
     }
 
     @Override

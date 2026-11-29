@@ -33,6 +33,13 @@ public abstract class CraftPlayer extends CraftHumanEntity {
         channels.remove(channel);
     }
 
+    /**
+     * Paper writes its own keys ({@code bukkit}, {@code Paper}) into a player's saved data here.
+     * Vanillite keeps the keys of a data file that Mojang's classes do not write, so there is
+     * nothing to add; plugins that extend this (InvSee++) call it as the super method.
+     */
+    public void setExtraData(net.minecraft.world.level.storage.ValueOutput output) {}
+
     public com.mojang.authlib.GameProfile getProfile() {
         return getHandle().getGameProfile();
     }

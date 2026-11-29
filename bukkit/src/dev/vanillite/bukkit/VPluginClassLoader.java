@@ -31,6 +31,8 @@ public final class VPluginClassLoader extends URLClassLoader implements Configur
     private final Logger logger;
     private final ClassLoader libraries;
     private JavaPlugin plugin;
+    /** Adapts the classes of a plugin built against an older API; null when it needs nothing. */
+    private LegacyApi legacy;
 
     VPluginClassLoader(File file, PluginDescriptionFile description, File dataFolder, Logger logger, ClassLoader parent,
             ClassLoader libraries) throws java.net.MalformedURLException {
@@ -53,16 +55,18 @@ public final class VPluginClassLoader extends URLClassLoader implements Configur
         try {
             java.net.URLConnection connection = url.openConnection();
             byte[] bytes;
-            try (java.io.InputStream in = connection.getInputStream()) {
-                bytes = in.readAllBytes();
-            }
             URL source = url;
             java.security.CodeSigner[] signers = null;
             java.util.jar.Manifest manifest = null;
-            if (connection instanceof java.net.JarURLConnection jar) {
-                source = jar.getJarFileURL();
-                signers = jar.getJarEntry().getCodeSigners();
-                manifest = jar.getManifest();
+            // Signers and manifest are read before the stream closes: without URL caches
+            // (URLConnection.setDefaultUseCaches(false)) closing it closes the jar file.
+            try (java.io.InputStream in = connection.getInputStream()) {
+                bytes = in.readAllBytes();
+                if (connection instanceof java.net.JarURLConnection jar) {
+                    source = jar.getJarFileURL();
+                    signers = jar.getJarEntry().getCodeSigners();
+                    manifest = jar.getManifest();
+                }
             }
             int dot = name.lastIndexOf('.');
             if (dot > 0 && getDefinedPackage(name.substring(0, dot)) == null) {
@@ -77,9 +81,39 @@ public final class VPluginClassLoader extends URLClassLoader implements Configur
                 }
             }
             bytes = LegacyNames.rewrite(bytes, getParent());
+            if (legacy != null) {
+                bytes = legacy.rewrite(name, bytes);
+            }
             return defineClass(name, bytes, 0, bytes.length, new java.security.CodeSource(source, signers));
         } catch (java.io.IOException e) {
             throw new ClassNotFoundException(name, e);
+        }
+    }
+
+    /** Adapts this plugin's classes to the current API when it is built against an older one. */
+    void adaptToApi(String current) {
+        if (LegacyApi.older(description.getAPIVersion(), current)) {
+            legacy = LegacyApi.open(file, description, this);
+        }
+    }
+
+    /**
+     * The class file of an internal name as this plugin sees it (API and layer, jar, libraries,
+     * other plugins), without loading the class; null when there is none.
+     */
+    java.io.InputStream classFile(String internalName) {
+        String resource = internalName + ".class";
+        try {
+            URL url = getResource(resource);
+            if (url == null && libraries != null) {
+                url = libraries.getResource(resource);
+            }
+            for (int i = 0; url == null && i < ALL.size(); i++) {
+                url = ALL.get(i).findResource(resource);
+            }
+            return url != null ? url.openStream() : null;
+        } catch (java.io.IOException e) {
+            return null;
         }
     }
 

@@ -51,6 +51,17 @@ public final class KeyedStandIn implements InvocationHandler {
                 return key.hashCode();
             case "toString":
                 return type.getSimpleName() + "{" + key + "}";
+            case "ordinal":
+                // Former enums (OldEnum): the index among the type's values, as LegacyEnums counts.
+                if (m.getParameterCount() == 0) {
+                    return dev.vanillite.bukkit.LegacyEnums.ordinal(proxy);
+                }
+                break;
+            case "compareTo":
+                if (m.getParameterCount() == 1 && args[0] != null && !(args[0] instanceof Enum<?>)) {
+                    return dev.vanillite.bukkit.LegacyEnums.compareTo(proxy, args[0]);
+                }
+                break;
             case "name":
                 if (m.getParameterCount() == 0 && m.getReturnType() == String.class) {
                     return key.getKey().toUpperCase(java.util.Locale.ROOT).replace('/', '_').replace('.', '_');

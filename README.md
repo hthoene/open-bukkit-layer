@@ -57,6 +57,12 @@ Every other API method throws an `UnsupportedOperationException` that names it.
 - API objects (`World`, `Block`, `Player`, `Entity`) are thin wrappers around ids; no world state
   is copied into the Java heap. Each implementation class is an abstract class that implements
   what is supported; at run time a final subclass is generated whose remaining methods throw.
+- Plugins built against an older API (`api-version` below the server's, or none) are adapted
+  when their classes load, as on Paper: calls on API types that were enums then and are
+  interfaces now (`Biome`, `Sound`, `Attribute`, `Villager.Profession`, ...) keep their enum
+  behaviour (`name()`, `ordinal()`, `values()`, `valueOf`, `switch`, `EnumSet`/`EnumMap` of them),
+  and constants renamed since (`Material.GRASS`, old biome names, ...) read the new ones. Rewritten
+  classes are cached in `plugins/bukkit/cache/legacy-api/`.
 - Only native events that some plugin listens to are subscribed (the plugin jars are scanned for
   `@EventHandler` methods before they are loaded): without a listener there is no upcall.
 

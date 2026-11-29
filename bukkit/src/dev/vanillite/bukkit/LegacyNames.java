@@ -61,6 +61,50 @@ final class LegacyNames {
                     "MINECART_FURNACE FURNACE_MINECART", "MINECART_TNT TNT_MINECART", "MINECART_HOPPER HOPPER_MINECART",
                     "MINECART_MOB_SPAWNER SPAWNER_MINECART", "MUSHROOM_COW MOOSHROOM", "SNOWMAN SNOW_GOLEM",
                     "ENDER_CRYSTAL END_CRYSTAL", "FISHING_HOOK FISHING_BOBBER", "LIGHTNING LIGHTNING_BOLT"),
+            // Items and blocks Vanilla renamed after 1.13 (its world upgrade's item and block renames).
+            "org/bukkit/Material", pairs(
+                    "CACTUS_GREEN GREEN_DYE", "ROSE_RED RED_DYE", "DANDELION_YELLOW YELLOW_DYE", "SIGN OAK_SIGN",
+                    "WALL_SIGN OAK_WALL_SIGN", "ZOMBIE_PIGMAN_SPAWN_EGG ZOMBIFIED_PIGLIN_SPAWN_EGG",
+                    "GRASS_PATH DIRT_PATH", "GRASS SHORT_GRASS", "SCUTE TURTLE_SCUTE", "CHAIN IRON_CHAIN"),
+            // Biomes of 1.12 (no api-version) and 1.13 renamed or merged since, as Vanilla's world
+            // upgrade maps them; NETHER is Bukkit's 1.13 name of nether_wastes.
+            "org/bukkit/block/Biome", pairs(
+                    "BADLANDS_PLATEAU BADLANDS", "BAMBOO_JUNGLE_HILLS BAMBOO_JUNGLE", "BEACHES BEACH",
+                    "BIRCH_FOREST_HILLS BIRCH_FOREST", "COLD_BEACH SNOWY_BEACH", "COLD_DEEP_OCEAN DEEP_COLD_OCEAN",
+                    "DARK_FOREST_HILLS DARK_FOREST", "DESERT_HILLS DESERT", "DESERT_LAKES DESERT",
+                    "EXTREME_HILLS WINDSWEPT_HILLS", "EXTREME_HILLS_WITH_TREES WINDSWEPT_FOREST", "FOREST_HILLS FOREST",
+                    "FROZEN_DEEP_OCEAN DEEP_FROZEN_OCEAN", "GIANT_SPRUCE_TAIGA OLD_GROWTH_SPRUCE_TAIGA",
+                    "GIANT_SPRUCE_TAIGA_HILLS OLD_GROWTH_SPRUCE_TAIGA", "GIANT_TREE_TAIGA OLD_GROWTH_PINE_TAIGA",
+                    "GIANT_TREE_TAIGA_HILLS OLD_GROWTH_PINE_TAIGA", "GRAVELLY_MOUNTAINS WINDSWEPT_GRAVELLY_HILLS",
+                    "HELL NETHER_WASTES", "ICE_FLATS SNOWY_PLAINS", "ICE_MOUNTAINS SNOWY_PLAINS",
+                    "JUNGLE_EDGE SPARSE_JUNGLE", "JUNGLE_HILLS JUNGLE", "LOFTY_PEAKS JAGGED_PEAKS",
+                    "LUKEWARM_DEEP_OCEAN DEEP_LUKEWARM_OCEAN", "MESA BADLANDS", "MESA_CLEAR_ROCK BADLANDS",
+                    "MESA_ROCK WOODED_BADLANDS", "MODIFIED_BADLANDS_PLATEAU BADLANDS",
+                    "MODIFIED_GRAVELLY_MOUNTAINS WINDSWEPT_GRAVELLY_HILLS", "MODIFIED_JUNGLE JUNGLE",
+                    "MODIFIED_JUNGLE_EDGE SPARSE_JUNGLE", "MODIFIED_WOODED_BADLANDS_PLATEAU WOODED_BADLANDS",
+                    "MOUNTAINS WINDSWEPT_HILLS", "MOUNTAIN_EDGE WINDSWEPT_HILLS", "MUSHROOM_FIELD_SHORE MUSHROOM_FIELDS",
+                    "MUSHROOM_ISLAND MUSHROOM_FIELDS", "MUSHROOM_ISLAND_SHORE MUSHROOM_FIELDS",
+                    "MUTATED_BIRCH_FOREST OLD_GROWTH_BIRCH_FOREST", "MUTATED_BIRCH_FOREST_HILLS OLD_GROWTH_BIRCH_FOREST",
+                    "MUTATED_DESERT DESERT", "MUTATED_EXTREME_HILLS WINDSWEPT_GRAVELLY_HILLS",
+                    "MUTATED_EXTREME_HILLS_WITH_TREES WINDSWEPT_GRAVELLY_HILLS", "MUTATED_FOREST FLOWER_FOREST",
+                    "MUTATED_ICE_FLATS ICE_SPIKES", "MUTATED_JUNGLE JUNGLE", "MUTATED_JUNGLE_EDGE SPARSE_JUNGLE",
+                    "MUTATED_MESA ERODED_BADLANDS", "MUTATED_MESA_CLEAR_ROCK BADLANDS",
+                    "MUTATED_MESA_ROCK WOODED_BADLANDS", "MUTATED_PLAINS SUNFLOWER_PLAINS",
+                    "MUTATED_REDWOOD_TAIGA OLD_GROWTH_SPRUCE_TAIGA", "MUTATED_REDWOOD_TAIGA_HILLS OLD_GROWTH_SPRUCE_TAIGA",
+                    "MUTATED_ROOFED_FOREST DARK_FOREST", "MUTATED_SAVANNA WINDSWEPT_SAVANNA",
+                    "MUTATED_SAVANNA_ROCK WINDSWEPT_SAVANNA", "MUTATED_SWAMPLAND SWAMP", "MUTATED_TAIGA TAIGA",
+                    "MUTATED_TAIGA_COLD SNOWY_TAIGA", "NETHER NETHER_WASTES", "REDWOOD_TAIGA OLD_GROWTH_PINE_TAIGA",
+                    "REDWOOD_TAIGA_HILLS OLD_GROWTH_PINE_TAIGA", "ROOFED_FOREST DARK_FOREST",
+                    "SAVANNA_ROCK SAVANNA_PLATEAU", "SHATTERED_SAVANNA WINDSWEPT_SAVANNA",
+                    "SHATTERED_SAVANNA_PLATEAU WINDSWEPT_SAVANNA", "SKY THE_END", "SKY_ISLAND_BARREN END_BARRENS",
+                    "SKY_ISLAND_HIGH END_HIGHLANDS", "SKY_ISLAND_LOW SMALL_END_ISLANDS", "SKY_ISLAND_MEDIUM END_MIDLANDS",
+                    "SMALLER_EXTREME_HILLS WINDSWEPT_HILLS", "SNOWCAPPED_PEAKS FROZEN_PEAKS",
+                    "SNOWY_MOUNTAINS SNOWY_PLAINS", "SNOWY_TAIGA_HILLS SNOWY_TAIGA", "SNOWY_TAIGA_MOUNTAINS SNOWY_TAIGA",
+                    "SNOWY_TUNDRA SNOWY_PLAINS", "STONE_BEACH STONY_SHORE", "STONE_SHORE STONY_SHORE", "SWAMPLAND SWAMP",
+                    "SWAMP_HILLS SWAMP", "TAIGA_COLD SNOWY_TAIGA", "TAIGA_COLD_HILLS SNOWY_TAIGA", "TAIGA_HILLS TAIGA",
+                    "TAIGA_MOUNTAINS TAIGA", "TALL_BIRCH_FOREST OLD_GROWTH_BIRCH_FOREST",
+                    "TALL_BIRCH_HILLS OLD_GROWTH_BIRCH_FOREST", "VOID THE_VOID", "WARM_DEEP_OCEAN DEEP_WARM_OCEAN",
+                    "WOODED_BADLANDS_PLATEAU WOODED_BADLANDS", "WOODED_HILLS FOREST", "WOODED_MOUNTAINS WINDSWEPT_FOREST"),
             // Attributes lost their GENERIC_/PLAYER_/ZOMBIE_/HORSE_ prefixes (rule in rename()).
             "org/bukkit/attribute/Attribute", Map.of());
 
@@ -154,16 +198,26 @@ final class LegacyNames {
             if (exists(owner, name, api)) {
                 return "";
             }
-            String to = table.get(name);
-            if (to == null && owner.equals("org/bukkit/attribute/Attribute")) {
-                for (String prefix : List.of("GENERIC_", "PLAYER_", "ZOMBIE_", "HORSE_")) {
-                    if (name.startsWith(prefix)) {
-                        to = name.substring(prefix.length());
-                    }
-                }
-            }
+            String to = newName(owner, name);
             return to != null && exists(owner, to, api) ? to : "";
         });
+    }
+
+    /** The current name of a constant the API renamed; null when it knows none. */
+    static String newName(String owner, String name) {
+        Map<String, String> table = RENAMED.get(owner);
+        if (table == null) {
+            return null;
+        }
+        String to = table.get(name);
+        if (to == null && owner.equals("org/bukkit/attribute/Attribute")) {
+            for (String prefix : List.of("GENERIC_", "PLAYER_", "ZOMBIE_", "HORSE_")) {
+                if (name.startsWith(prefix)) {
+                    to = name.substring(prefix.length());
+                }
+            }
+        }
+        return to;
     }
 
     private static boolean exists(String owner, String field, ClassLoader api) {

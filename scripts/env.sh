@@ -51,12 +51,14 @@ fetch_libraries() {
     CLASSPATH_LIBS="${CLASSPATH_LIBS#:}"
 }
 
-# Downloads the compile-time jars of a compat module (compat/<name>/libraries.txt: <url> <sha1>)
-# into the cache and sets CLASSPATH_COMPAT to them. Never shipped.
+# Downloads the jars of a compat module (compat/<name>/libraries.txt: <url> <sha1> [bundle]) into
+# the cache and sets CLASSPATH_COMPAT to them and BUNDLE_COMPAT to those marked "bundle" (unpacked
+# into the module's jar by build.sh); the others are never shipped.
 fetch_compat() {
     CLASSPATH_COMPAT=""
-    local url sha file
-    while read -r url sha; do
+    BUNDLE_COMPAT=""
+    local url sha mode file
+    while read -r url sha mode; do
         [[ -z "$url" || "$url" == \#* ]] && continue
         file="$CACHE/compat/$sha.jar"
         if [[ ! -f "$file" ]] || [[ "$(sha1sum "$file" | cut -d' ' -f1)" != "$sha" ]]; then
@@ -66,6 +68,9 @@ fetch_compat() {
             mv "$file.part" "$file"
         fi
         CLASSPATH_COMPAT="$CLASSPATH_COMPAT:$file"
+        if [[ "$mode" == bundle ]]; then
+            BUNDLE_COMPAT="$BUNDLE_COMPAT $file"
+        fi
     done <"compat/$1/libraries.txt"
     CLASSPATH_COMPAT="${CLASSPATH_COMPAT#:}"
 }

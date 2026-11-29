@@ -19,6 +19,9 @@ for compat in compat/*/; do
     name="$(basename "$compat")"
     fetch_compat "$name"
     compile_java "$BUILD/classes/compat/$name" "$BUILD/classes/jvm:$BUILD/classes/bukkit:$CLASSPATH_LIBS:$CLASSPATH_COMPAT:$CLASSPATH_MC" "$compat/src"
+    for bundle in $BUNDLE_COMPAT; do
+        (cd "$BUILD/classes/compat/$name" && "$JAR" --extract --file "$bundle" && rm -f META-INF/MANIFEST.MF)
+    done
     if [[ -d "$compat/resources" ]]; then
         cp -r "$compat/resources/." "$BUILD/classes/compat/$name/"
     fi

@@ -29,6 +29,12 @@ public final class Texts {
         if (components == null || components.length == 0) {
             return Component.empty();
         }
-        return GsonComponentSerializer.gson().deserialize(net.md_5.bungee.chat.ComponentSerializer.toString(components));
+        try {
+            return GsonComponentSerializer.gson().deserialize(net.md_5.bungee.chat.ComponentSerializer.toString(components));
+        } catch (RuntimeException e) {
+            // JSON Adventure cannot read (FAWE's messages carry a "style" object): the text with its colours.
+            return LegacyComponentSerializer.legacySection().deserialize(
+                    net.md_5.bungee.api.chat.BaseComponent.toLegacyText(components));
+        }
     }
 }

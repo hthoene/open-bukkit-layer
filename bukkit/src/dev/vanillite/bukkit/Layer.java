@@ -473,6 +473,8 @@ public final class Layer implements JvmPlugin {
         loader.addCompat(jar.toUri().toURL());
         if (plugin.equals("WorldEdit")) {
             System.setProperty("worldedit.bukkit.adapter", "dev.vanillite.bukkit.compat.worldedit.VanilliteAdapter");
+        } else if (plugin.equals("FastAsyncWorldEdit")) {
+            System.setProperty("worldedit.bukkit.adapter", "dev.vanillite.bukkit.compat.fawe.VanilliteFaweAdapter");
         }
         Native.log(Abi.log_level.INFO, "Vanillite adapter for " + plugin + " attached");
     }

@@ -54,6 +54,13 @@ public final class SelfTest {
             check(e.getMessage().contains("getAttackCooldown") && e.getMessage().contains("not implemented"),
                     "unimplemented method throws: " + e.getMessage());
         }
+        // Item stacks without Mojang's classes (#383): linking the item classes (verifying their code, as
+        // new ItemStack(type) does through VItemType) and loading CraftItemStack by name resolve no
+        // Mojang type. Making a stack needs the server's registries, which this test has not.
+        for (String name : new String[] {"dev.vanillite.bukkit.VItemStack", "dev.vanillite.bukkit.VItemMeta",
+                "dev.vanillite.bukkit.registry.VItemType", "org.bukkit.craftbukkit.inventory.CraftItemStack"}) {
+            check(Class.forName(name).getSimpleName() != null, "item class links without Mojang's classes: " + name);
+        }
         check(Layer.server.getPluginCommand("none") == null, "no commands");
         org.bukkit.permissions.Permission node = new org.bukkit.permissions.Permission("test.node",
                 org.bukkit.permissions.PermissionDefault.TRUE);

@@ -292,6 +292,16 @@ public final class NmsMode {
         return stack instanceof VItemStack v ? NmsBridge.handle(v) : NmsBridge.toMojang(stack);
     }
 
+    /** A new server stack once Mojang's classes are attached ({@code CraftItemStack}). */
+    static VItemStack craftStack(org.bukkit.Material type, int amount) {
+        return NmsBridge.craftStack(type, amount);
+    }
+
+    /** Mojang's new stack of one of Mojang's items ({@code CraftItemStack.asNewCraftStack}). */
+    public static Object newMojangStack(Object item) {
+        return NmsBridge.newMojangStack(item);
+    }
+
     /** Gives a new server stack its Mojang stack. */
     static void attach(VItemStack stack) {
         NmsBridge.attach(stack);

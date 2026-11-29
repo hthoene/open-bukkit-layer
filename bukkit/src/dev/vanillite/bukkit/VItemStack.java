@@ -19,11 +19,12 @@ import org.bukkit.persistence.PersistentDataContainer;
  * a count and its components ({@link VItemMeta}). Read from and written to the server as SNBT
  * ({@code {id:"minecraft:stone",count:3,components:{...}}}).
  *
- * <p>In NMS mode each stack also has Mojang's stack ({@code handle}, see {@link
- * org.bukkit.craftbukkit.inventory.CraftItemStack}): every public method first reads back what a
- * plugin changed there ({@link #pull}) and every change writes through ({@link #push}).
+ * <p>This class names no Mojang type, so it works without NMS mode. In NMS mode every stack is its
+ * subclass {@link org.bukkit.craftbukkit.inventory.CraftItemStack}, which also has Mojang's stack
+ * ({@code handle}): every public method first reads back what a plugin changed there ({@link
+ * #pull}) and every change writes through ({@link #push}).
  */
-public final class VItemStack extends org.bukkit.craftbukkit.inventory.CraftItemStack {
+public class VItemStack extends ItemStack {
     private Material type;
     private int amount;
     /** Its components, null for none. */
@@ -31,19 +32,29 @@ public final class VItemStack extends org.bukkit.craftbukkit.inventory.CraftItem
     /** NMS mode: what {@code handle} was when the layer last read or wrote it. */
     Object handleSeen;
 
-    VItemStack(Material type, int amount) {
+    protected VItemStack(Material type, int amount) {
         this.type = type == null ? Material.AIR : type;
         this.amount = this.type.isAir() ? 0 : amount;
     }
 
+    /** A new stack: a {@code CraftItemStack} once Mojang's classes are attached (NMS mode). */
+    private static VItemStack create(Material type, int amount) {
+        return NmsMode.attached() ? NmsMode.craftStack(type, amount) : new VItemStack(type, amount);
+    }
+
+    /** NMS mode: whether this stack has Mojang's stack ({@code CraftItemStack} overrides it). */
+    protected boolean hasHandle() {
+        return false;
+    }
+
     /** The empty stack. */
     public static VItemStack empty() {
-        return new VItemStack(Material.AIR, 0).attach();
+        return create(Material.AIR, 0).attach();
     }
 
     /** A stack of the given type and count. */
     public static VItemStack of(Material type, int amount) {
-        return new VItemStack(type, amount).attach();
+        return create(type, amount).attach();
     }
 
     /** NMS mode: gives a new stack its Mojang stack. */
@@ -56,14 +67,14 @@ public final class VItemStack extends org.bukkit.craftbukkit.inventory.CraftItem
 
     /** NMS mode: reads back what a plugin changed in Mojang's stack. */
     private void pull() {
-        if (handle != null) {
+        if (hasHandle()) {
             NmsMode.pull(this);
         }
     }
 
     /** NMS mode: writes a change through the Bukkit API into Mojang's stack. */
     private void push() {
-        if (handle != null) {
+        if (hasHandle()) {
             NmsMode.push(this);
         }
     }
@@ -94,7 +105,7 @@ public final class VItemStack extends org.bukkit.craftbukkit.inventory.CraftItem
         if (stack instanceof VItemStack v) {
             return v;
         }
-        VItemStack v = new VItemStack(stack.getType(), stack.getAmount());
+        VItemStack v = create(stack.getType(), stack.getAmount());
         if (stack.hasItemMeta()) {
             v.setItemMeta(stack.getItemMeta());
         }
@@ -115,7 +126,7 @@ public final class VItemStack extends org.bukkit.craftbukkit.inventory.CraftItem
         NamespacedKey key = NamespacedKey.fromString(id);
         Material type = key == null ? null : Material.getMaterial(key.getKey().toUpperCase(Locale.ROOT));
         int count = m.get("count") instanceof Number n ? n.intValue() : m.get("Count") instanceof Number n2 ? n2.intValue() : 1;
-        VItemStack v = new VItemStack(type == null ? Material.AIR : type, count);
+        VItemStack v = create(type == null ? Material.AIR : type, count);
         if (m.get("components") instanceof Map<?, ?> c && !c.isEmpty() && !v.type.isAir()) {
             v.meta = VItemMeta.fromComponents(v.type, (Map<String, Object>) c);
         }
@@ -184,7 +195,7 @@ public final class VItemStack extends org.bukkit.craftbukkit.inventory.CraftItem
     public void setAmount(int amount) {
         pull();
         this.amount = amount;
-        if (handle != null) {
+        if (hasHandle()) {
             NmsMode.pushAmount(this, amount);
         }
     }
@@ -360,9 +371,9 @@ public final class VItemStack extends org.bukkit.craftbukkit.inventory.CraftItem
     @Override
     public VItemStack clone() {
         pull();
-        VItemStack v = new VItemStack(type, amount);
+        VItemStack v = create(type, amount);
         v.meta = meta == null ? null : meta.clone();
-        if (handle != null) {
+        if (hasHandle()) {
             NmsMode.attachCopy(v, this);
         }
         return v;

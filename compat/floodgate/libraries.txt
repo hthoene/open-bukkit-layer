@@ -1,0 +1,4 @@
+# Jars of this module: <url> <sha1> [bundle]. "bundle" jars are unpacked into the module's jar
+# (with their licence in META-INF/); the others are compile-time only.
+# GeyserMC's Cumulus (MIT): the form API (SimpleForm, ModalForm, CustomForm) plugins build forms with.
+https://repo.opencollab.dev/main/org/geysermc/cumulus/cumulus/1.1.2/cumulus-1.1.2.jar 983b930e030ffb1169331b90b5dab386cd7956cd bundle

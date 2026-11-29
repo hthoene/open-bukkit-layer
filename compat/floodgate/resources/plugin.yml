@@ -1,0 +1,8 @@
+name: floodgate
+version: 2.2.5
+description: Floodgate's API for the Bedrock players of Vanillite's own Bedrock frontend (Vanillite's own implementation; forms by GeyserMC's Cumulus, MIT).
+authors: [Vanillite]
+main: dev.vanillite.bukkit.compat.floodgate.FloodgatePlugin
+load: STARTUP
+api-version: "1.13"
+folia-supported: true

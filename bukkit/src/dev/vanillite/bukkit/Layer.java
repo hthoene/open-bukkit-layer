@@ -179,33 +179,42 @@ public final class Layer implements JvmPlugin {
         Generators.register();
         WorldEvents.implied(kinds);
         Events.subscribe(kinds);
+        NativeHooks.subscribe();
         ServerPackets.install(packetEvents);
         Native.log(Abi.log_level.INFO, "Loaded " + plugins.size() + " Bukkit plugin(s) in "
                 + (System.nanoTime() - start) / 1_000_000 + " ms; native events " + kinds);
     }
 
     /**
-     * Plugins the layer implements itself ({@code compat/<name>.jar} with a {@code plugin.yml}):
-     * ProtocolLib, whose real jar needs Minecraft's internals. Loaded when the real plugin is
-     * installed or another plugin depends on it; it then takes the real one's place.
+     * Plugins the layer implements itself ({@code compat/<name>.jar} with a {@code plugin.yml}),
+     * loaded when the real plugin is installed or another plugin depends on it: ProtocolLib,
+     * whose real jar needs Minecraft's internals, takes the real one's place; the Floodgate API
+     * (Bedrock players of Vanillite's own Bedrock frontend) only when no real Floodgate is there.
      */
     private void bundled(Map<String, Candidate> found) {
-        Path jar = Path.of(System.getProperty("vanillite.jvm.dir"), "compat", "protocollib.jar");
-        if (!Files.isRegularFile(jar)) {
+        bundled(found, "ProtocolLib", "protocollib.jar", true, "on the server's packet interface");
+        bundled(found, "floodgate", "floodgate.jar", false, "for Vanillite's Bedrock players");
+    }
+
+    /** Jars of {@link #bundled(Map)}: never attached to a real plugin as its adapter. */
+    private static final Set<String> BUNDLED = Set.of("protocollib", "floodgate");
+
+    private void bundled(Map<String, Candidate> found, String name, String file, boolean replace, String what) {
+        Path jar = Path.of(System.getProperty("vanillite.jvm.dir"), "compat", file);
+        if (!Files.isRegularFile(jar) || (!replace && found.containsKey(name))) {
             return;
         }
-        boolean wanted = found.containsKey("ProtocolLib") || found.values().stream()
-                .anyMatch(c -> c.description.getDepend().contains("ProtocolLib")
-                        || c.description.getSoftDepend().contains("ProtocolLib"));
+        boolean wanted = found.containsKey(name) || found.values().stream()
+                .anyMatch(c -> c.description.getDepend().contains(name) || c.description.getSoftDepend().contains(name));
         if (!wanted) {
             return;
         }
         try {
             Candidate own = describe(jar.toFile());
-            Candidate real = found.put("ProtocolLib", own);
+            Candidate real = found.put(name, own);
             if (real != null) {
-                Native.log(Abi.log_level.INFO, real.file.getName() + " is replaced by Vanillite's ProtocolLib "
-                        + own.description.getVersion() + " (on the server's packet interface)");
+                Native.log(Abi.log_level.INFO, real.file.getName() + " is replaced by Vanillite's " + name + " "
+                        + own.description.getVersion() + " (" + what + ")");
             }
         } catch (Throwable t) {
             Native.log(Abi.log_level.ERROR, "Could not read " + jar + ": " + Native.trace(t));
@@ -409,8 +418,9 @@ public final class Layer implements JvmPlugin {
      * ({@code compat/<plugin>.jar}): it joins the plugin's class path and the plugin is told to use it.
      */
     private static void attachCompat(String plugin, VPluginClassLoader loader) throws java.net.MalformedURLException {
-        Path jar = Path.of(System.getProperty("vanillite.jvm.dir"), "compat", plugin.toLowerCase(java.util.Locale.ROOT) + ".jar");
-        if (!Files.isRegularFile(jar)) {
+        String name = plugin.toLowerCase(java.util.Locale.ROOT);
+        Path jar = Path.of(System.getProperty("vanillite.jvm.dir"), "compat", name + ".jar");
+        if (BUNDLED.contains(name) || !Files.isRegularFile(jar)) {
             return;
         }
         loader.addCompat(jar.toUri().toURL());

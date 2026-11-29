@@ -58,6 +58,11 @@ public abstract class VBlockType implements BlockType.Typed<BlockData> {
         return (flags & flag) != 0;
     }
 
+    /** Whether the block has a block entity. */
+    public boolean hasBlockEntity() {
+        return has(Abi.block_type_flag.BLOCK_ENTITY);
+    }
+
     /** The default block state id. */
     public int defaultState() {
         return defaultState;

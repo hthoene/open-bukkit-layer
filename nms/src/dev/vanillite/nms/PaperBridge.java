@@ -55,11 +55,42 @@ public final class PaperBridge {
         return Nms.host().bukkitSender(stack);
     }
 
-    /** {@code BlockEntity.loadWithComponents} has changed a block entity: one of a shadow level goes back to Vanillite. */
-    public static void blockEntityLoaded(Object entity) {
+    /**
+     * {@code BlockEntity.loadWithComponents(input)} has changed a block entity: it keeps Bukkit's
+     * persistent data ({@code PublicBukkitValues}) of {@code input}; one of a shadow level goes
+     * back to Vanillite.
+     */
+    public static void blockEntityLoaded(Object entity, Object input) {
         var blockEntity = (net.minecraft.world.level.block.entity.BlockEntity) entity;
+        BukkitValues.FIELD.set(blockEntity, ((net.minecraft.world.level.storage.ValueInput) input)
+                .read(BukkitValues.KEY, net.minecraft.nbt.CompoundTag.CODEC).orElse(null));
         if (blockEntity.getLevel() instanceof ShadowLevel level) {
             level.saveBlockEntity(blockEntity);
+        }
+    }
+
+    /** {@code BlockEntity.saveWithoutMetadata(output)}: Bukkit's persistent data goes with it, as on Paper. */
+    public static void blockEntitySaved(Object entity, Object output) {
+        var values = (net.minecraft.nbt.CompoundTag) BukkitValues.FIELD.get(entity);
+        if (values != null && !values.isEmpty()) {
+            ((net.minecraft.world.level.storage.ValueOutput) output).store(BukkitValues.KEY,
+                    net.minecraft.nbt.CompoundTag.CODEC, values);
+        }
+    }
+
+    /** The field {@code MojangLoader} adds to {@code BlockEntity} for its persistent data. */
+    static final class BukkitValues {
+        static final String KEY = "PublicBukkitValues";
+        static final java.lang.invoke.VarHandle FIELD;
+
+        static {
+            try {
+                FIELD = java.lang.invoke.MethodHandles.publicLookup().findVarHandle(
+                        net.minecraft.world.level.block.entity.BlockEntity.class, "vanilliteBukkitValues",
+                        net.minecraft.nbt.CompoundTag.class);
+            } catch (ReflectiveOperationException e) {
+                throw new ExceptionInInitializerError(e);
+            }
         }
     }
 

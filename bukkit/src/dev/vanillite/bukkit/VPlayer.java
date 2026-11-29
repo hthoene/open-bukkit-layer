@@ -673,6 +673,18 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
 
     private org.bukkit.inventory.Inventory enderChest;
 
+    /** As CraftBukkit: the player's inventory, which is also its equipment. */
+    @Override
+    public org.bukkit.inventory.EntityEquipment getEquipment() {
+        return (org.bukkit.inventory.EntityEquipment) getInventory();
+    }
+
+    /** The entity a spectator watches through; the server does not report it yet, so none. */
+    @Override
+    public org.bukkit.entity.Entity getSpectatorTarget() {
+        return null;
+    }
+
     @Override
     public org.bukkit.inventory.PlayerInventory getInventory() {
         if (inventory == null) {

@@ -7,7 +7,7 @@ import org.bukkit.Material;
 import org.bukkit.block.data.BlockData;
 
 /** A block state as Bukkit {@link BlockData}: its state id; text and type come from the server. */
-public abstract class VBlockData implements BlockData {
+public abstract class VBlockData extends org.bukkit.craftbukkit.block.data.CraftBlockData implements BlockData {
     private static final MethodHandle NEW = Impl.constructor(VBlockData.class, int.class);
 
     final int state;

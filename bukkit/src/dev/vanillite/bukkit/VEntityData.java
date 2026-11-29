@@ -23,9 +23,9 @@ import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
 /**
  * The persistent data of an entity or player ({@code PersistentDataHolder}): stored by the
- * server with the entity ({@code BukkitValues}, plugin ABI {@code entity_data_*}). Values of the
- * primitive types are supported; nested containers and lists are not stored by the server yet
- * and throw. Read and written on the thread that owns the entity's world.
+ * server with the entity ({@code BukkitValues}, plugin ABI {@code entity_data_*}): primitive
+ * values as they are, nested containers and lists as SNBT (converted as {@link VPersistentData}
+ * converts them). Read and written on the thread that owns the entity's world.
  */
 public abstract class VEntityData implements PersistentDataContainer, PersistentDataAdapterContext {
     private VEntity entity;
@@ -88,8 +88,11 @@ public abstract class VEntityData implements PersistentDataContainer, Persistent
                 b.asLongBuffer().put(v);
                 bytes = b.array();
             }
-            default -> throw new UnsupportedOperationException(
-                    "Vanillite: entity persistent data of type " + type.getPrimitiveType().getSimpleName() + " is not stored yet");
+            default -> {
+                Object nbt = nested(key, type, value);
+                kind = nbt instanceof java.util.Map<?, ?> ? Abi.data_type.COMPOUND : Abi.data_type.LIST;
+                bytes = Snbt.write(nbt).getBytes(StandardCharsets.UTF_8);
+            }
         }
         var s = Native.scratch();
         MemorySegment data = s.alloc(Math.max(bytes.length, 1));
@@ -99,6 +102,25 @@ public abstract class VEntityData implements PersistentDataContainer, Persistent
         rec.set(JAVA_LONG, Abi.Bytes.len, bytes.length);
         Ctx.check(Host.entity_data_set(Ctx.current, entity.worldId(), s.uuid(entity.getUniqueId()), s.str(key.toString()), kind,
                 rec), "PersistentDataContainer.set");
+    }
+
+    /** A nested container or list as NBT (a compound or a list), as an item's container holds it. */
+    private static <P, C> Object nested(NamespacedKey key, PersistentDataType<P, C> type, C value) {
+        VPersistentData one = new VPersistentData();
+        one.set(key, type, value);
+        Object nbt = one.toNbt().get(key.toString());
+        if (!(nbt instanceof java.util.Map<?, ?>) && !(nbt instanceof java.util.List<?>)) {
+            throw new UnsupportedOperationException(
+                    "Vanillite: entity persistent data of type " + type.getPrimitiveType().getSimpleName() + " is not stored yet");
+        }
+        return nbt;
+    }
+
+    /** A stored compound or list (parsed SNBT), read through a container that holds only it. */
+    private record Nested(Object nbt) {
+        VPersistentData holder(NamespacedKey key) {
+            return VPersistentData.fromNbt(java.util.Map.of(key.toString(), nbt));
+        }
     }
 
     private static ByteBuffer le(int size) {
@@ -135,6 +157,7 @@ public abstract class VEntityData implements PersistentDataContainer, Persistent
                 b.asLongBuffer().get(a);
                 yield a;
             }
+            case Abi.data_type.COMPOUND, Abi.data_type.LIST -> new Nested(Snbt.parse(new String(b.array(), StandardCharsets.UTF_8)));
             default -> null;
         };
     }
@@ -144,6 +167,9 @@ public abstract class VEntityData implements PersistentDataContainer, Persistent
         Object p = read(key);
         if (p == null) {
             return null;
+        }
+        if (p instanceof Nested n) {
+            return n.holder(key).get(key, type);
         }
         if (!type.getPrimitiveType().isInstance(p)) {
             throw new IllegalArgumentException("The found tag instance (" + p.getClass().getSimpleName()
@@ -161,6 +187,9 @@ public abstract class VEntityData implements PersistentDataContainer, Persistent
     @Override
     public <P, C> boolean has(NamespacedKey key, PersistentDataType<P, C> type) {
         Object p = read(key);
+        if (p instanceof Nested n) {
+            return n.holder(key).has(key, type);
+        }
         return p != null && type.getPrimitiveType().isInstance(p);
     }
 
@@ -216,6 +245,9 @@ public abstract class VEntityData implements PersistentDataContainer, Persistent
             case String v -> PersistentDataType.STRING;
             case int[] v -> PersistentDataType.INTEGER_ARRAY;
             case long[] v -> PersistentDataType.LONG_ARRAY;
+            case Nested n when n.nbt() instanceof java.util.Map<?, ?> -> PersistentDataType.TAG_CONTAINER;
+            case Nested n when n.nbt() instanceof java.util.List<?> l && !l.isEmpty() && l.getFirst() instanceof java.util.Map<?, ?> ->
+                    PersistentDataType.TAG_CONTAINER_ARRAY;
             default -> null;
         };
     }

@@ -22,6 +22,23 @@ public final class Materials {
         Arrays.fill(STATE, -1);
     }
 
+    /** The materials before the first legacy one (Bukkit declares the legacy ones last). */
+    private static final Material[] MODERN = modern();
+
+    private static Material[] modern() {
+        Material[] all = Material.values();
+        int n = 0;
+        while (n < all.length && !all[n].isLegacy()) {
+            n++;
+        }
+        return Arrays.copyOf(all, n);
+    }
+
+    /** {@code Material.values()} for plugins, as on Paper: without the legacy materials. */
+    public static Material[] modernValues() {
+        return MODERN.clone();
+    }
+
     /** The material of a block state id. */
     public static Material of(int state) {
         Material[] table = byState;

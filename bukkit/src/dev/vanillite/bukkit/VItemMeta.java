@@ -70,6 +70,10 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
         try {
             VItemMeta m = type == Material.PLAYER_HEAD
                     ? Impl.of(VSkullMeta.class).getDeclaredConstructor().newInstance()
+                    : extra.length == 1 && extra[0] == org.bukkit.inventory.meta.PotionMeta.class
+                    ? Impl.of(VPotionMeta.class).getDeclaredConstructor().newInstance()
+                    : extra.length == 1 && extra[0] == org.bukkit.inventory.meta.FireworkMeta.class
+                    ? Impl.of(VFireworkMeta.class).getDeclaredConstructor().newInstance()
                     : Impl.of(VItemMeta.class, extra).getDeclaredConstructor().newInstance();
             m.type = type;
             return m;
@@ -223,7 +227,7 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
         }
     }
 
-    private static Object snbtText(Component c) {
+    static Object snbtText(Component c) {
         return Snbt.parse(GsonComponentSerializer.gson().serialize(c));
     }
 
@@ -531,11 +535,6 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
     }
 
     @Override
-    public boolean hasAttributeModifiers() {
-        return unhandledTags.containsKey("minecraft:attribute_modifiers");
-    }
-
-    @Override
     public boolean hasDamage() {
         return damage != null && damage > 0;
     }
@@ -609,6 +608,154 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
         out.put("meta-type", "UNSPECIFIC");
         out.put("components", getAsString());
         return out;
+    }
+
+    // ----- Attribute modifiers (the minecraft:attribute_modifiers component)
+
+    private static final String MODIFIERS = "minecraft:attribute_modifiers";
+
+    private static String operation(org.bukkit.attribute.AttributeModifier.Operation op) {
+        return switch (op) {
+            case ADD_NUMBER -> "add_value";
+            case ADD_SCALAR -> "add_multiplied_base";
+            case MULTIPLY_SCALAR_1 -> "add_multiplied_total";
+        };
+    }
+
+    private static org.bukkit.attribute.AttributeModifier.Operation operation(Object name) {
+        return switch (String.valueOf(name)) {
+            case "add_multiplied_base" -> org.bukkit.attribute.AttributeModifier.Operation.ADD_SCALAR;
+            case "add_multiplied_total" -> org.bukkit.attribute.AttributeModifier.Operation.MULTIPLY_SCALAR_1;
+            default -> org.bukkit.attribute.AttributeModifier.Operation.ADD_NUMBER;
+        };
+    }
+
+    /** The modifiers of the component, in order (older form: {@code {modifiers:[...]}}). */
+    private List<Map.Entry<org.bukkit.attribute.Attribute, org.bukkit.attribute.AttributeModifier>> modifiers() {
+        Object v = unhandledTags.get(MODIFIERS);
+        if (v instanceof Map<?, ?> m) {
+            v = m.get("modifiers");
+        }
+        List<Map.Entry<org.bukkit.attribute.Attribute, org.bukkit.attribute.AttributeModifier>> out = new ArrayList<>();
+        if (!(v instanceof List<?> l)) {
+            return out;
+        }
+        for (Object o : l) {
+            if (!(o instanceof Map<?, ?> e)) {
+                continue;
+            }
+            NamespacedKey type = NamespacedKey.fromString(String.valueOf(e.get("type")));
+            NamespacedKey id = NamespacedKey.fromString(String.valueOf(e.get("id")));
+            org.bukkit.attribute.Attribute attribute = type == null ? null : Registry.ATTRIBUTE.get(type);
+            if (attribute == null || id == null) {
+                continue;
+            }
+            org.bukkit.inventory.EquipmentSlotGroup slot = e.get("slot") == null ? null
+                    : org.bukkit.inventory.EquipmentSlotGroup.getByName(String.valueOf(e.get("slot")));
+            out.add(Map.entry(attribute, new org.bukkit.attribute.AttributeModifier(id,
+                    e.get("amount") instanceof Number n ? n.doubleValue() : 0, operation(e.get("operation")),
+                    slot == null ? org.bukkit.inventory.EquipmentSlotGroup.ANY : slot)));
+        }
+        return out;
+    }
+
+    private void modifiers(List<Map.Entry<org.bukkit.attribute.Attribute, org.bukkit.attribute.AttributeModifier>> all) {
+        if (all.isEmpty()) {
+            unhandledTags.remove(MODIFIERS);
+            return;
+        }
+        List<Object> l = new ArrayList<>();
+        for (var e : all) {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("type", e.getKey().getKey().toString());
+            m.put("id", e.getValue().getKey().toString());
+            m.put("amount", e.getValue().getAmount());
+            m.put("operation", operation(e.getValue().getOperation()));
+            m.put("slot", e.getValue().getSlotGroup().toString());
+            l.add(m);
+        }
+        unhandledTags.put(MODIFIERS, l);
+    }
+
+    private static com.google.common.collect.Multimap<org.bukkit.attribute.Attribute, org.bukkit.attribute.AttributeModifier> multimap(
+            List<Map.Entry<org.bukkit.attribute.Attribute, org.bukkit.attribute.AttributeModifier>> all) {
+        com.google.common.collect.Multimap<org.bukkit.attribute.Attribute, org.bukkit.attribute.AttributeModifier> out =
+                com.google.common.collect.LinkedHashMultimap.create();
+        all.forEach(e -> out.put(e.getKey(), e.getValue()));
+        return out;
+    }
+
+    @Override
+    public boolean hasAttributeModifiers() {
+        return !modifiers().isEmpty();
+    }
+
+    @Override
+    public com.google.common.collect.Multimap<org.bukkit.attribute.Attribute, org.bukkit.attribute.AttributeModifier> getAttributeModifiers() {
+        List<Map.Entry<org.bukkit.attribute.Attribute, org.bukkit.attribute.AttributeModifier>> all = modifiers();
+        return all.isEmpty() ? null : multimap(all);
+    }
+
+    @Override
+    public com.google.common.collect.Multimap<org.bukkit.attribute.Attribute, org.bukkit.attribute.AttributeModifier> getAttributeModifiers(
+            org.bukkit.inventory.EquipmentSlot slot) {
+        List<Map.Entry<org.bukkit.attribute.Attribute, org.bukkit.attribute.AttributeModifier>> all = modifiers();
+        all.removeIf(e -> !e.getValue().getSlotGroup().test(slot));
+        return multimap(all);
+    }
+
+    @Override
+    public java.util.Collection<org.bukkit.attribute.AttributeModifier> getAttributeModifiers(org.bukkit.attribute.Attribute attribute) {
+        List<org.bukkit.attribute.AttributeModifier> out = new ArrayList<>();
+        modifiers().stream().filter(e -> e.getKey().equals(attribute)).forEach(e -> out.add(e.getValue()));
+        return out.isEmpty() ? null : out;
+    }
+
+    @Override
+    public boolean addAttributeModifier(org.bukkit.attribute.Attribute attribute, org.bukkit.attribute.AttributeModifier modifier) {
+        List<Map.Entry<org.bukkit.attribute.Attribute, org.bukkit.attribute.AttributeModifier>> all = modifiers();
+        for (var e : all) {
+            if (e.getKey().equals(attribute) && e.getValue().getKey().equals(modifier.getKey())) {
+                throw new IllegalArgumentException("Cannot register AttributeModifier. Modifier is already applied! " + modifier);
+            }
+        }
+        all.add(Map.entry(attribute, modifier));
+        modifiers(all);
+        return true;
+    }
+
+    @Override
+    public void setAttributeModifiers(
+            com.google.common.collect.Multimap<org.bukkit.attribute.Attribute, org.bukkit.attribute.AttributeModifier> modifiers) {
+        List<Map.Entry<org.bukkit.attribute.Attribute, org.bukkit.attribute.AttributeModifier>> all = new ArrayList<>();
+        if (modifiers != null) {
+            modifiers.forEach((a, m) -> all.add(Map.entry(a, m)));
+        }
+        modifiers(all);
+    }
+
+    @Override
+    public boolean removeAttributeModifier(org.bukkit.attribute.Attribute attribute) {
+        List<Map.Entry<org.bukkit.attribute.Attribute, org.bukkit.attribute.AttributeModifier>> all = modifiers();
+        boolean removed = all.removeIf(e -> e.getKey().equals(attribute));
+        modifiers(all);
+        return removed;
+    }
+
+    @Override
+    public boolean removeAttributeModifier(org.bukkit.inventory.EquipmentSlot slot) {
+        List<Map.Entry<org.bukkit.attribute.Attribute, org.bukkit.attribute.AttributeModifier>> all = modifiers();
+        boolean removed = all.removeIf(e -> e.getValue().getSlotGroup().test(slot));
+        modifiers(all);
+        return removed;
+    }
+
+    @Override
+    public boolean removeAttributeModifier(org.bukkit.attribute.Attribute attribute, org.bukkit.attribute.AttributeModifier modifier) {
+        List<Map.Entry<org.bukkit.attribute.Attribute, org.bukkit.attribute.AttributeModifier>> all = modifiers();
+        boolean removed = all.removeIf(e -> e.getKey().equals(attribute) && e.getValue().getKey().equals(modifier.getKey()));
+        modifiers(all);
+        return removed;
     }
 
     // ----- BlockStateMeta (shields: their banner)

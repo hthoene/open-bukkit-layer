@@ -7,8 +7,12 @@ import java.lang.classfile.ClassTransform;
 import java.lang.classfile.CodeTransform;
 import java.lang.classfile.Opcode;
 import java.lang.classfile.constantpool.FieldRefEntry;
+import java.lang.classfile.constantpool.MethodRefEntry;
 import java.lang.classfile.constantpool.PoolEntry;
 import java.lang.classfile.instruction.FieldInstruction;
+import java.lang.classfile.instruction.InvokeInstruction;
+import java.lang.constant.ClassDesc;
+import java.lang.constant.MethodTypeDesc;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
@@ -20,6 +24,9 @@ import java.util.concurrent.ConcurrentHashMap;
  * 1.21.3): a plugin class that reads a constant the API no longer has is rewritten when it is
  * loaded to read the new one, as Paper does for older plugins. Only classes that name one of
  * these API classes are looked at, and only references to missing constants are changed.
+ *
+ * <p>Also as Paper: {@code Material.values()} in a plugin is the materials without the legacy
+ * ones ({@link Materials#modernValues}), so a plugin may ask every value for its key.
  */
 final class LegacyNames {
     private LegacyNames() {}
@@ -71,15 +78,23 @@ final class LegacyNames {
         return Map.copyOf(m);
     }
 
+    private static final byte[] VALUES_TYPE = "()[Lorg/bukkit/Material;".getBytes(StandardCharsets.ISO_8859_1);
+    private static final ClassDesc MATERIALS = ClassDesc.of("dev.vanillite.bukkit.Materials");
+
+    private static boolean materialValues(MethodRefEntry m) {
+        return m.owner().asInternalName().equals("org/bukkit/Material") && m.name().equalsString("values")
+                && m.type().equalsString("()[Lorg/bukkit/Material;");
+    }
+
     /** The class with renamed constants replaced; the same array when nothing needs it. */
     static byte[] rewrite(byte[] bytes, ClassLoader api) {
-        if (!mentionsOwner(bytes)) {
+        if (!mentionsOwner(bytes) && indexOf(bytes, VALUES_TYPE) < 0) {
             return bytes;
         }
         ClassModel model = ClassFile.of().parse(bytes);
         boolean any = false;
         for (PoolEntry e : model.constantPool()) {
-            if (e instanceof FieldRefEntry f && !rename(f, api).isEmpty()) {
+            if ((e instanceof FieldRefEntry f && !rename(f, api).isEmpty()) || (e instanceof MethodRefEntry m && materialValues(m))) {
                 any = true;
                 break;
             }
@@ -94,6 +109,11 @@ final class LegacyNames {
                     cob.getstatic(fi.owner().asSymbol(), to, fi.typeSymbol());
                     return;
                 }
+            }
+            if (ce instanceof InvokeInstruction ii && ii.opcode() == Opcode.INVOKESTATIC
+                    && ii.method() instanceof MethodRefEntry m && materialValues(m)) {
+                cob.invokestatic(MATERIALS, "modernValues", MethodTypeDesc.ofDescriptor("()[Lorg/bukkit/Material;"));
+                return;
             }
             cob.with(ce);
         };

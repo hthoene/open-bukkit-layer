@@ -43,7 +43,7 @@ public final class NativeHooks {
     @SuppressWarnings("unused")
     private static int run(MemorySegment user, MemorySegment ctx, MemorySegment header) {
         MemorySegment previous = Ctx.current;
-        Ctx.current = ctx;
+        Ctx.set(ctx);
         Native.epoch++;
         try {
             Hook hook = HOOKS.get((int) user.address());
@@ -53,7 +53,7 @@ public final class NativeHooks {
         } catch (Throwable t) {
             Native.log(Abi.log_level.ERROR, "Native event hook failed: " + Native.trace(t));
         } finally {
-            Ctx.current = previous;
+            Ctx.set(previous);
             Native.epoch++;
         }
         return Abi.status.OK;

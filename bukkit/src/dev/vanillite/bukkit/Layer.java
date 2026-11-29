@@ -48,6 +48,8 @@ public final class Layer implements JvmPlugin {
     public static VServer server;
 
     private final List<JavaPlugin> plugins = new ArrayList<>();
+    /** Plugins whose {@code onLoad} needed NMS mode before it ran: they load again at enable. */
+    private final List<Deferred> loadAgain = new ArrayList<>();
     private final TreeSet<Integer> kinds = new TreeSet<>();
     /** Bukkit events of the plugin jars that the layer builds from packets ({@link ServerPackets}). */
     private final java.util.Set<String> packetEvents = new java.util.HashSet<>();
@@ -421,10 +423,41 @@ public final class Layer implements JvmPlugin {
                 }
             }
             Native.log(Abi.log_level.INFO, "Loading " + description.getFullName());
-            plugin.onLoad();
+            try {
+                plugin.onLoad();
+            } catch (Throwable t) {
+                if (!NmsMode.tooEarly(t) || c.bootstrapper != null) {
+                    throw t;
+                }
+                // Paper has Mojang's registries before plugins load; here they come with the
+                // worlds: the plugin is dropped and loads again from scratch (new class loader,
+                // fresh static state) once NMS mode runs, before any plugin enables.
+                Native.log(Abi.log_level.INFO, description.getName() + " uses Minecraft's internals while it loads; "
+                        + "it loads again when they are up");
+                loadAgain.add(new Deferred(c, forget(plugin, loader)));
+            }
         } finally {
             thread.setContextClassLoader(previous);
         }
+    }
+
+    /** A plugin that loads again at enable, at {@code index} of the load order. */
+    private record Deferred(Candidate candidate, int index) {}
+
+    /** Undoes what loading a plugin registered (it loads again later); its place in the load order. */
+    private int forget(JavaPlugin plugin, VPluginClassLoader loader) {
+        String name = plugin.getDescription().getName();
+        int index = plugins.indexOf(plugin);
+        plugins.remove(plugin);
+        server.pluginManager.plugins.remove(name);
+        server.pluginManager.paperPlugins.remove(name);
+        for (Permission p : plugin.getDescription().getPermissions()) {
+            server.pluginManager.removePermission(p);
+        }
+        server.commandMap.getKnownCommands().values().removeIf(
+                command -> command instanceof org.bukkit.command.PluginCommand pc && pc.getPlugin() == plugin);
+        VPluginClassLoader.ALL.remove(loader);
+        return index;
     }
 
     /**
@@ -538,12 +571,25 @@ public final class Layer implements JvmPlugin {
     @Override
     public int enable(MemorySegment ctx) {
         MemorySegment previous = Ctx.current;
-        Ctx.current = ctx;
+        Ctx.set(ctx);
         Native.epoch++;
         try {
             // As Paper: STARTUP plugins see no worlds yet; the worlds then load (WorldInitEvent,
             // WorldLoadEvent), then the POSTWORLD plugins are enabled and the server is loaded.
             NmsMode.enable();
+            for (Deferred d : loadAgain) {
+                try {
+                    int before = plugins.size();
+                    loadPlugin(d.candidate);
+                    if (plugins.size() > before) {
+                        // back to its place in the load order
+                        plugins.add(Math.min(d.index, plugins.size() - 1), plugins.removeLast());
+                    }
+                } catch (Throwable t) {
+                    Native.log(Abi.log_level.ERROR, "Could not load " + d.candidate.file.getName() + ": " + Native.trace(t));
+                }
+            }
+            loadAgain.clear();
             List<JavaPlugin> postWorld = new ArrayList<>();
             for (JavaPlugin p : plugins) {
                 if (p.getDescription().getLoad() == PluginLoadOrder.STARTUP) {
@@ -569,7 +615,7 @@ public final class Layer implements JvmPlugin {
             IdleGc.schedule(server);
             return Abi.status.OK;
         } finally {
-            Ctx.current = previous;
+            Ctx.set(previous);
             Native.epoch++;
         }
     }
@@ -577,7 +623,7 @@ public final class Layer implements JvmPlugin {
     @Override
     public int disable(MemorySegment ctx) {
         MemorySegment previous = Ctx.current;
-        Ctx.current = ctx;
+        Ctx.set(ctx);
         Native.epoch++;
         try {
             server.stopping = true;
@@ -585,7 +631,7 @@ public final class Layer implements JvmPlugin {
             server.scheduler.cancelTasks(null);
             return Abi.status.OK;
         } finally {
-            Ctx.current = previous;
+            Ctx.set(previous);
             Native.epoch++;
         }
     }

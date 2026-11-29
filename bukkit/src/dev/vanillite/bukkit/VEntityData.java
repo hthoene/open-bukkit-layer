@@ -27,7 +27,8 @@ import static java.lang.foreign.ValueLayout.JAVA_LONG;
  * values as they are, nested containers and lists as SNBT (converted as {@link VPersistentData}
  * converts them). Read and written on the thread that owns the entity's world.
  */
-public abstract class VEntityData implements PersistentDataContainer, PersistentDataAdapterContext {
+public abstract class VEntityData extends org.bukkit.craftbukkit.persistence.CraftPersistentDataContainer
+        implements PersistentDataContainer, PersistentDataAdapterContext {
     private VEntity entity;
 
     protected VEntityData() {}

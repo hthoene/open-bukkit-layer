@@ -19,7 +19,27 @@ public final class PaperBridge {
     private PaperBridge() {}
 
     public static Object bukkitEntity(Object entity) {
-        return Nms.host().bukkitEntity(entity);
+        Object own = Own.FIELD.get((net.minecraft.world.entity.Entity) entity);
+        return own != null ? own : Nms.host().bukkitEntity(entity);
+    }
+
+    /**
+     * Paper's {@code Entity.bukkitEntity} field: a plugin that puts its own {@code CraftPlayer}
+     * there (OpenInv, for the players it loads) gets it back from {@code getBukkitEntity()}.
+     */
+    private static final class Own {
+        static final java.lang.invoke.VarHandle FIELD;
+
+        static {
+            try {
+                Class<?> type = Class.forName("org.bukkit.craftbukkit.entity.CraftEntity", false,
+                        net.minecraft.world.entity.Entity.class.getClassLoader());
+                FIELD = java.lang.invoke.MethodHandles.publicLookup().findVarHandle(net.minecraft.world.entity.Entity.class,
+                        "bukkitEntity", type);
+            } catch (ReflectiveOperationException e) {
+                throw new ExceptionInInitializerError(e);
+            }
+        }
     }
 
     public static Object bukkitWorld(Object level) {
@@ -28,6 +48,19 @@ public final class PaperBridge {
 
     public static Object bukkitServer(Object level) {
         return Nms.host().bukkitServer();
+    }
+
+    /** CraftBukkit's {@code CommandSourceStack.getBukkitSender()}. */
+    public static Object bukkitSender(Object stack) {
+        return Nms.host().bukkitSender(stack);
+    }
+
+    /** {@code BlockEntity.loadWithComponents} has changed a block entity: one of a shadow level goes back to Vanillite. */
+    public static void blockEntityLoaded(Object entity) {
+        var blockEntity = (net.minecraft.world.level.block.entity.BlockEntity) entity;
+        if (blockEntity.getLevel() instanceof ShadowLevel level) {
+            level.saveBlockEntity(blockEntity);
+        }
     }
 
     public static Object server() {

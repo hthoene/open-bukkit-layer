@@ -895,6 +895,34 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
         return get(Abi.player_prop.HEALTH);
     }
 
+    /** {@link #setHealthScale}: the health the client shows its hearts for (kept, not sent: the client shows real health). */
+    private volatile double healthScale = 20.0;
+    private volatile boolean healthScaled;
+
+    @Override
+    public double getHealthScale() {
+        return healthScale;
+    }
+
+    @Override
+    public void setHealthScale(double scale) {
+        if (!(scale > 0)) {
+            throw new IllegalArgumentException("Must be greater than 0");
+        }
+        healthScale = scale;
+        healthScaled = true;
+    }
+
+    @Override
+    public boolean isHealthScaled() {
+        return healthScaled;
+    }
+
+    @Override
+    public void setHealthScaled(boolean scaled) {
+        healthScaled = scaled;
+    }
+
     @Override
     public void setHealth(double health) {
         set(Abi.player_prop.HEALTH, health);

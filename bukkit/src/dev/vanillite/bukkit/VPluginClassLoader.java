@@ -48,7 +48,11 @@ public final class VPluginClassLoader extends URLClassLoader implements Configur
     /** Defines a class of the jar, with renamed API constants replaced ({@link LegacyNames}). */
     @Override
     protected Class<?> findClass(String name) throws ClassNotFoundException {
-        URL url = findResource(name.replace('.', '/') + ".class");
+        String path = name.replace('.', '/') + ".class";
+        URL url = compat != null ? compat.findResource(path) : null;
+        if (url == null) {
+            url = findResource(path);
+        }
         if (url == null) {
             throw new ClassNotFoundException(name);
         }
@@ -121,7 +125,15 @@ public final class VPluginClassLoader extends URLClassLoader implements Configur
     /** Adds the layer's adapter jar for this plugin to its class path. */
     void addCompat(URL jar) {
         addURL(jar);
+        compat = new URLClassLoader(new URL[] {jar}, null);
     }
+
+    /**
+     * The layer's adapter jar for this plugin ({@code compat/<plugin>.jar}), null without one:
+     * its classes come first, also those the plugin has itself (a replacement for a class that
+     * reaches into Paper's internals, as squaremap's chunk reader).
+     */
+    private URLClassLoader compat;
 
     @Override
     public PluginMeta getConfiguration() {

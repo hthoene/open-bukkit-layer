@@ -27,7 +27,8 @@ final class ShadowLevelData implements WritableLevelData {
 
     @Override
     public LevelData.RespawnData getRespawnData() {
-        return LevelData.RespawnData.of(key, BlockPos.ZERO, 0, 0);
+        int[] spawn = Nms.host().spawn(dimension);
+        return LevelData.RespawnData.of(key, spawn == null ? BlockPos.ZERO : new BlockPos(spawn[0], spawn[1], spawn[2]), 0, 0);
     }
 
     @Override

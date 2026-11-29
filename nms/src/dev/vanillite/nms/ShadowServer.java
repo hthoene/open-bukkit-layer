@@ -46,6 +46,12 @@ final class ShadowServer extends DedicatedServer {
         return PROCESSOR;
     }
 
+    /** Tasks other threads hand the server ({@code execute}, {@code submit}) run in the server's next tick. */
+    @Override
+    public void schedule(net.minecraft.server.TickTask task) {
+        Nms.host().runOnServer(task);
+    }
+
     @Override
     public GameType getDefaultGameType() {
         return GameType.SURVIVAL;
@@ -112,6 +118,17 @@ final class ShadowServer extends DedicatedServer {
     @Override
     public int getScaledTrackingDistance(int range) {
         return range;
+    }
+
+    /** There is no {@code WorldData}: the respawn dimension is the overworld ({@code createCommandSourceStack}). */
+    @Override
+    public net.minecraft.server.level.ServerLevel findRespawnDimension() {
+        return overworld();
+    }
+
+    @Override
+    public net.minecraft.world.level.storage.LevelData.RespawnData getRespawnData() {
+        return overworld().getLevelData().getRespawnData();
     }
 
     @Override

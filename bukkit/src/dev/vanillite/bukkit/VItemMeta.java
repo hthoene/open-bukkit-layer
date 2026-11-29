@@ -716,6 +716,135 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
         }
     }
 
+    private static final String TOOL = "minecraft:tool";
+    private static final String FOOD = "minecraft:food";
+    private static final String USE_COOLDOWN = "minecraft:use_cooldown";
+    private static final String EQUIPPABLE = "minecraft:equippable";
+    private static final String JUKEBOX_PLAYABLE = "minecraft:jukebox_playable";
+
+    @Override
+    public boolean hasTool() {
+        return unhandledTags.containsKey(TOOL);
+    }
+
+    @Override
+    public org.bukkit.inventory.meta.components.ToolComponent getTool() {
+        return new VMetaComponents.Tool(unhandledTags.get(TOOL));
+    }
+
+    @Override
+    public void setTool(org.bukkit.inventory.meta.components.ToolComponent tool) {
+        if (tool == null) {
+            unhandledTags.remove(TOOL);
+            return;
+        }
+        VMetaComponents.Tool own = tool instanceof VMetaComponents.Tool t ? t : new VMetaComponents.Tool(null);
+        if (own != tool) {
+            own.setDefaultMiningSpeed(tool.getDefaultMiningSpeed());
+            own.setDamagePerBlock(tool.getDamagePerBlock());
+            own.setRules(tool.getRules());
+        }
+        unhandledTags.put(TOOL, Snbt.parse(Snbt.write(own.data)));
+    }
+
+    @Override
+    public boolean hasFood() {
+        return unhandledTags.containsKey(FOOD);
+    }
+
+    @Override
+    public org.bukkit.inventory.meta.components.FoodComponent getFood() {
+        return new VMetaComponents.Food(unhandledTags.get(FOOD));
+    }
+
+    @Override
+    public void setFood(org.bukkit.inventory.meta.components.FoodComponent food) {
+        if (food == null) {
+            unhandledTags.remove(FOOD);
+            return;
+        }
+        VMetaComponents.Food own = new VMetaComponents.Food(null);
+        own.setNutrition(food.getNutrition());
+        own.setSaturation(food.getSaturation());
+        own.setCanAlwaysEat(food.canAlwaysEat());
+        unhandledTags.put(FOOD, own.data);
+    }
+
+    @Override
+    public boolean hasUseCooldown() {
+        return unhandledTags.containsKey(USE_COOLDOWN);
+    }
+
+    @Override
+    public org.bukkit.inventory.meta.components.UseCooldownComponent getUseCooldown() {
+        return new VMetaComponents.UseCooldown(unhandledTags.get(USE_COOLDOWN));
+    }
+
+    @Override
+    public void setUseCooldown(org.bukkit.inventory.meta.components.UseCooldownComponent cooldown) {
+        if (cooldown == null) {
+            unhandledTags.remove(USE_COOLDOWN);
+            return;
+        }
+        VMetaComponents.UseCooldown own = new VMetaComponents.UseCooldown(null);
+        own.setCooldownSeconds(cooldown.getCooldownSeconds());
+        own.setCooldownGroup(cooldown.getCooldownGroup());
+        unhandledTags.put(USE_COOLDOWN, own.data);
+    }
+
+    @Override
+    public boolean hasEquippable() {
+        return unhandledTags.containsKey(EQUIPPABLE);
+    }
+
+    @Override
+    public org.bukkit.inventory.meta.components.EquippableComponent getEquippable() {
+        return new VMetaComponents.Equippable(unhandledTags.get(EQUIPPABLE));
+    }
+
+    @Override
+    public void setEquippable(org.bukkit.inventory.meta.components.EquippableComponent equippable) {
+        if (equippable == null) {
+            unhandledTags.remove(EQUIPPABLE);
+            return;
+        }
+        VMetaComponents.Equippable own = equippable instanceof VMetaComponents.Equippable e ? e
+                : new VMetaComponents.Equippable(null);
+        if (own != equippable) {
+            own.setSlot(equippable.getSlot());
+            own.setEquipSound(equippable.getEquipSound());
+            own.setModel(equippable.getModel());
+            own.setCameraOverlay(equippable.getCameraOverlay());
+            own.setAllowedEntities(equippable.getAllowedEntities());
+            own.setDispensable(equippable.isDispensable());
+            own.setSwappable(equippable.isSwappable());
+            own.setDamageOnHurt(equippable.isDamageOnHurt());
+            own.setEquipOnInteract(equippable.isEquipOnInteract());
+            own.setCanBeSheared(equippable.canBeSheared());
+            own.setShearingSound(equippable.getShearingSound());
+        }
+        unhandledTags.put(EQUIPPABLE, Snbt.parse(Snbt.write(own.data)));
+    }
+
+    @Override
+    public boolean hasJukeboxPlayable() {
+        return unhandledTags.containsKey(JUKEBOX_PLAYABLE);
+    }
+
+    @Override
+    public org.bukkit.inventory.meta.components.JukeboxPlayableComponent getJukeboxPlayable() {
+        return new VMetaComponents.JukeboxPlayable(unhandledTags.get(JUKEBOX_PLAYABLE));
+    }
+
+    @Override
+    public void setJukeboxPlayable(org.bukkit.inventory.meta.components.JukeboxPlayableComponent jukebox) {
+        if (jukebox == null || jukebox.getSongKey() == null) {
+            unhandledTags.remove(JUKEBOX_PLAYABLE);
+        } else {
+            unhandledTags.put(JUKEBOX_PLAYABLE, jukebox.getSongKey().toString());
+        }
+    }
+
     @Override
     public boolean hasUseRemainder() {
         return unhandledTags.containsKey(USE_REMAINDER);

@@ -13,6 +13,7 @@ import org.bukkit.entity.Entity;
 import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
 import static java.lang.foreign.ValueLayout.JAVA_FLOAT;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
 /**
  * Direct world access by block state id for the layer's plugin adapters ({@code compat/}): what
@@ -149,6 +150,29 @@ public final class NativeAccess {
         }
         return new float[] {info.get(JAVA_FLOAT, Abi.BlockTypeInfo.hardness),
             info.get(JAVA_FLOAT, Abi.BlockTypeInfo.blast_resistance), info.get(JAVA_FLOAT, Abi.BlockTypeInfo.friction)};
+    }
+
+    /**
+     * Captures a chunk on its world's owner (this thread runs its callback): the handle for
+     * {@link #chunkCaptureNbt}; 0 when it is not allowed here (another world's task).
+     */
+    public static long chunkCapture(World world, int x, int z) {
+        var s = Native.scratch();
+        MemorySegment out = s.alloc(8);
+        if (Host.chunk_capture(Ctx.current, id(world), x, z, out) != Abi.status.OK) {
+            return 0;
+        }
+        return out.get(JAVA_LONG, 0);
+    }
+
+    /** Completes a capture (any thread but a world's owner): Vanilla's chunk NBT, null for a chunk never saved. */
+    public static byte[] chunkCaptureNbt(long handle) {
+        var s = Native.scratch();
+        MemorySegment sink = Native.sink(s);
+        if (Host.chunk_capture_nbt(Native.plugin, handle, sink) != Abi.status.OK) {
+            return null;
+        }
+        return Native.sunkBytes();
     }
 
     /** The block entity at a position as SNBT ({@code /data get block}), null without one. */

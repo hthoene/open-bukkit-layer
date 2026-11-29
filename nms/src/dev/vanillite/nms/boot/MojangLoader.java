@@ -28,7 +28,9 @@ import java.util.function.Consumer;
  * <p>When a class is defined, members that Paper adds to Mojang's classes and that plugins call
  * ({@code Entity.getBukkitEntity()}, {@code ServerLevel.getWorld()}, ...) are added in memory
  * ({@link #ADDITIONS}): new members whose bodies call {@code dev.vanillite.nms.PaperBridge}, and
- * the access of a few fields Paper makes public. Mojang's existing code is never changed (except
+ * the access of a few fields Paper makes public. Every class and field of {@code net.minecraft} is
+ * public ({@link Opened}): Spigot and Paper open many of them, and plugins compiled against those
+ * servers read them directly. Mojang's existing code is never changed (except
  * that {@code DataFixers} builds its fixer on demand, {@link #dataFixers}) and
  * nothing is written to disk.
  */
@@ -306,12 +308,47 @@ public final class MojangLoader extends URLClassLoader {
                 .ireturn());
     }
 
+    /** CraftBukkit's {@code ServerGamePacketListenerImpl.isDisconnected()}: the connection is closed. */
+    private static Member disconnected() {
+        ClassDesc connection = ClassDesc.of("net.minecraft.network.Connection");
+        return new Member("isDisconnected", "()Z", ClassFile.ACC_PUBLIC, code -> code
+                .aload(0)
+                .getfield(ClassDesc.of("net.minecraft.server.network.ServerCommonPacketListenerImpl"), "connection",
+                        connection)
+                .invokevirtual(connection, "isConnected", MethodTypeDesc.of(ConstantDescs.CD_boolean))
+                .iconst_1()
+                .ixor()
+                .ireturn());
+    }
+
+    private static final String BLOCK_ENTITY = "net/minecraft/world/level/block/entity/BlockEntity";
+
+    /**
+     * {@code BlockEntity.loadWithComponents(input)}: the renamed original, then
+     * {@code PaperBridge.blockEntityLoaded(this)} (a block entity of a shadow level is a copy;
+     * what a plugin loads into it goes to Vanillite's).
+     */
+    private static Member blockEntityLoaded() {
+        ClassDesc input = ClassDesc.of("net.minecraft.world.level.storage.ValueInput");
+        return new Member("loadWithComponents", "(Lnet/minecraft/world/level/storage/ValueInput;)V",
+                ClassFile.ACC_PUBLIC | ClassFile.ACC_FINAL, code -> code
+                        .aload(0)
+                        .aload(1)
+                        .invokevirtual(ClassDesc.ofInternalName(BLOCK_ENTITY), renamed("loadWithComponents"),
+                                MethodTypeDesc.of(ConstantDescs.CD_void, input))
+                        .aload(0)
+                        .invokestatic(ClassDesc.ofInternalName(BRIDGE), "blockEntityLoaded",
+                                MethodTypeDesc.of(ConstantDescs.CD_void, OBJECT))
+                        .return_());
+    }
+
     /** Paper's additions by internal class name. */
     private static final Map<String, Addition> ADDITIONS = Map.ofEntries(
             add("net/minecraft/world/entity/Entity", List.of(
                     bridge("getBukkitEntity", "org/bukkit/craftbukkit/entity/CraftEntity", "bukkitEntity", false),
                     bridge("getBukkitEntityRaw", "org/bukkit/craftbukkit/entity/CraftEntity", "bukkitEntity", false)),
-                    List.of(), List.of("getEncodeId", "isInvulnerableToBase")),
+                    List.of(new Field("bukkitEntity", "Lorg/bukkit/craftbukkit/entity/CraftEntity;")),
+                    List.of("getEncodeId", "isInvulnerableToBase")),
             add("net/minecraft/world/entity/LivingEntity", List.of(
                     bridge("getBukkitEntity", "org/bukkit/craftbukkit/entity/CraftLivingEntity", "bukkitEntity", false),
                     bridge("getBukkitLivingEntity", "org/bukkit/craftbukkit/entity/CraftLivingEntity", "bukkitEntity", false),
@@ -391,11 +428,20 @@ public final class MojangLoader extends URLClassLoader {
                     List.of(new Field("SERVER", "Lnet/minecraft/server/MinecraftServer;", ClassFile.ACC_STATIC),
                             new Field("server", "Lorg/bukkit/craftbukkit/CraftServer;"))),
             add("net/minecraft/network/syncher/SynchedEntityData", List.of(markDirty()), List.of()),
+            add("net/minecraft/server/level/ServerLevel", List.of(
+                    nothing("getChunkIfLoaded", "(II)Lnet/minecraft/world/level/chunk/LevelChunk;")),
+                    List.of(new Field("serverLevelData", "Lio/papermc/paper/world/saveddata/PaperLevelOverrides;"))),
             add("net/minecraft/server/level/ChunkMap", List.of(), List.of(open("entityMap"))),
             add(TRACKED_ENTITY, List.of(), List.of(open("seenBy"), open("serverEntity"))),
             add("net/minecraft/network/Connection", List.of(), List.of(open("channel"), open("address"))),
             add("net/minecraft/server/players/PlayerList", List.of(), List.of(open("playerIo"))),
             add("net/minecraft/server/network/ServerCommonPacketListenerImpl", List.of(), List.of(open("connection"))),
+            add("net/minecraft/server/network/ServerGamePacketListenerImpl", List.of(disconnected()), List.of()),
+            Map.entry(BLOCK_ENTITY, new Addition(List.of(blockEntityLoaded()), List.of(), List.of(),
+                    List.of("loadWithComponents"))),
+            add("net/minecraft/commands/CommandSourceStack", List.of(
+                    bridge("getBukkitSender", "org/bukkit/command/CommandSender", "bukkitSender", false)),
+                    List.of()),
             dataFixers());
 
     private final ClassLoader shared;
@@ -449,7 +495,7 @@ public final class MojangLoader extends URLClassLoader {
     protected Class<?> findClass(String name) throws ClassNotFoundException {
         String path = name.replace('.', '/');
         Addition addition = ADDITIONS.get(path);
-        if (addition == null) {
+        if (addition == null && !path.startsWith("net/minecraft/")) {
             return super.findClass(name);
         }
         URL url = findResource(path + ".class");
@@ -468,7 +514,10 @@ public final class MojangLoader extends URLClassLoader {
             if (connection instanceof java.net.JarURLConnection jar) {
                 source = new CodeSource(jar.getJarFileURL(), jar.getJarEntry().getCodeSigners());
             }
-            byte[] bytes = add(original, addition, this);
+            byte[] bytes = addition == null ? original : add(original, addition, this);
+            if (path.startsWith("net/minecraft/")) {
+                bytes = Opened.open(bytes);
+            }
             return defineClass(name, bytes, 0, bytes.length, source);
         } catch (IOException e) {
             throw new ClassNotFoundException(name, e);

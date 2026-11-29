@@ -1,0 +1,111 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package dev.vanillite.bukkit;
+
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import net.kyori.adventure.text.ComponentLike;
+import net.minecraft.commands.CommandSourceStack;
+import org.bukkit.Location;
+import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.Player;
+
+/**
+ * The source of a Paper Brigadier command in NMS mode: Mojang's {@code CommandSourceStack} that
+ * is also Paper's, as on Paper, where Mojang's class implements Paper's interface. Command
+ * libraries such as Lamp or Commodore take the source a node's requirement gets for Mojang's
+ * and call CraftBukkit's {@code getBukkitSender()} on it.
+ */
+final class PaperSource extends CommandSourceStack implements io.papermc.paper.command.brigadier.CommandSourceStack {
+    private final CommandSender sender;
+    private final Location location;
+    private final Entity executor;
+
+    private PaperSource(CommandSourceStack base, CommandSender sender, Location location, Entity executor) {
+        super(source(base), base.getPosition(), base.getRotation(), base.getLevel(), base.permissions(), base.getServer(),
+                base.getEntity());
+        this.sender = sender;
+        this.location = location;
+        this.executor = executor;
+    }
+
+    private static final java.lang.reflect.Field SOURCE;
+
+    static {
+        try {
+            SOURCE = CommandSourceStack.class.getDeclaredField("source");
+            SOURCE.setAccessible(true);
+        } catch (NoSuchFieldException e) {
+            throw new ExceptionInInitializerError(e);
+        }
+    }
+
+    private static net.minecraft.commands.CommandSource source(CommandSourceStack base) {
+        try {
+            return (net.minecraft.commands.CommandSource) SOURCE.get(base);
+        } catch (IllegalAccessException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** The source of {@code sender} at {@code location}, executed by {@code executor}, on Mojang's {@code base}. */
+    static PaperSource of(Object base, CommandSender sender, Location location, Entity executor) {
+        return new PaperSource((CommandSourceStack) base, sender, location, executor);
+    }
+
+    @Override
+    public Location getLocation() {
+        return location == null ? null : location.clone();
+    }
+
+    @Override
+    public CommandSender getSender() {
+        return sender;
+    }
+
+    @Override
+    public Entity getExecutor() {
+        return executor;
+    }
+
+    @Override
+    public Player getPlayerOrThrow() throws CommandSyntaxException {
+        if (executor instanceof Player p) {
+            return p;
+        }
+        throw ERROR_NOT_PLAYER.create();
+    }
+
+    @Override
+    public Entity getEntityOrThrow() throws CommandSyntaxException {
+        if (executor != null) {
+            return executor;
+        }
+        throw ERROR_NOT_ENTITY.create();
+    }
+
+    @Override
+    public io.papermc.paper.command.brigadier.CommandSourceStack withLocation(Location at) {
+        return new PaperSource(this, sender, at, executor);
+    }
+
+    @Override
+    public io.papermc.paper.command.brigadier.CommandSourceStack withExecutor(Entity entity) {
+        return new PaperSource(this, sender, location, entity);
+    }
+
+    @Override
+    public void sendReply(ComponentLike message) {
+        sender.sendMessage(message);
+    }
+
+    @Override
+    public void sendSuccess(ComponentLike message, boolean broadcast) {
+        sender.sendMessage(message);
+    }
+
+    @Override
+    public void sendFailure(ComponentLike message) {
+        sender.sendMessage(net.kyori.adventure.text.Component.empty().color(net.kyori.adventure.text.format.NamedTextColor.RED)
+                .append(message));
+    }
+}

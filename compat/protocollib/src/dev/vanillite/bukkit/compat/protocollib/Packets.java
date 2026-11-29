@@ -212,7 +212,7 @@ public final class Packets {
     @SuppressWarnings("unused")
     private static int run(MemorySegment user, MemorySegment ctx, MemorySegment event) {
         MemorySegment previous = Ctx.current;
-        Ctx.current = ctx;
+        Ctx.set(ctx);
         Native.epoch++;
         try {
             int index = (int) user.address() - 1;
@@ -253,7 +253,7 @@ public final class Packets {
         } catch (Throwable t) {
             Native.log(Abi.log_level.ERROR, "[ProtocolLib] Packet listener failed: " + Native.trace(t));
         } finally {
-            Ctx.current = previous;
+            Ctx.set(previous);
             Native.epoch++;
         }
         return Abi.status.OK;

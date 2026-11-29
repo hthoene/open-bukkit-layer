@@ -39,6 +39,8 @@ public final class NmsMode {
 
     private static volatile boolean attached;
     private static volatile boolean running;
+    /** Whether {@link #enable} has run (the shadow server started or failed). */
+    private static volatile boolean started;
     private static volatile String off = "no installed plugin uses Minecraft's internals";
     private static CompletableFuture<Void> bootstrap;
     /** {@code bukkit.data-fixer-keep}: seconds Mojang's data fixer stays after its last use. */
@@ -57,9 +59,30 @@ public final class NmsMode {
     /** Throws when NMS mode is not running: for the CraftBukkit members that need it. */
     public static void require(String what) {
         if (!running) {
+            if (attached && !started) {
+                throw new NotYet("Vanillite: " + what + " needs Minecraft's internals (NMS mode), which start with "
+                        + "the worlds");
+            }
             throw new UnsupportedOperationException("Vanillite: " + what + " needs Minecraft's internals (NMS mode), "
                     + "which are off: " + off);
         }
+    }
+
+    /** NMS mode is attached, but its shadow server starts only at enable (a plugin's {@code onLoad} was too early). */
+    static final class NotYet extends UnsupportedOperationException {
+        NotYet(String message) {
+            super(message);
+        }
+    }
+
+    /** Whether {@code t} or one of its causes is a {@link NotYet}. */
+    static boolean tooEarly(Throwable t) {
+        for (Throwable c = t; c != null; c = c.getCause()) {
+            if (c instanceof NotYet) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Reflective names (dotted strings) a jar needs before it counts: version checks use a few, NBT-API-like libraries dozens. */
@@ -230,6 +253,7 @@ public final class NmsMode {
         if (!attached) {
             return;
         }
+        started = true;
         long start = System.nanoTime();
         try {
             bootstrap.join();
@@ -270,6 +294,12 @@ public final class NmsMode {
     /** Mojang's command source of a sender ({@code VanillaCommandWrapper.getListener}). */
     public static Object commandSource(org.bukkit.command.CommandSender sender) {
         return NmsBridge.commandSource(sender);
+    }
+
+    /** A Paper command source that is Mojang's as well ({@code PaperCommands.Source.of} in NMS mode). */
+    public static io.papermc.paper.command.brigadier.CommandSourceStack paperSource(org.bukkit.command.CommandSender sender,
+            org.bukkit.Location at, org.bukkit.entity.Entity executor) {
+        return NmsBridge.paperSource(sender, at, executor);
     }
 
     /** Mojang's block state of a state id ({@code CraftBlockState.getHandle()}). */

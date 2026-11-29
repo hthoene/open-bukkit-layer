@@ -105,4 +105,10 @@ public interface NmsHost {
 
     /** The {@code CraftServer}. */
     Object bukkitServer();
+
+    /**
+     * NMS mode let go of much heap (Mojang's data fixer after its last use): a moment for the
+     * layer's collection while nobody is online.
+     */
+    default void heapReleased() {}
 }

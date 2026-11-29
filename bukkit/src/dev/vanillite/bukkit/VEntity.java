@@ -1276,23 +1276,6 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         Host.entity_nbt_merge(Ctx.current, worldId(), s.uuid(uuid), s.str(snbt));
     }
 
-    // ----- Targets of mobs
-
-    public org.bukkit.entity.LivingEntity getTarget() {
-        var s = Native.scratch();
-        MemorySegment out = s.alloc(Abi.Uuid.SIZE);
-        if (Host.mob_target(Ctx.current, worldId(), s.uuid(uuid), out) != Abi.status.OK) {
-            return null;
-        }
-        return WorldEvents.entity(world, Native.uuid(out), null) instanceof org.bukkit.entity.LivingEntity l ? l : null;
-    }
-
-    public void setTarget(org.bukkit.entity.LivingEntity target) {
-        var s = Native.scratch();
-        Ctx.check(Host.mob_set_target(Ctx.current, worldId(), s.uuid(uuid), s.uuid(target == null ? new UUID(0, 0)
-                : target.getUniqueId())), "Mob.setTarget");
-    }
-
     // ----- Options of living entities
 
     /** The equipment of a living entity (players override it with their inventory). */

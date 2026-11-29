@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-package dev.vanillite.bukkit;
+package dev.soulshale.bukkit;
 
 import java.io.File;
 import java.io.InputStream;
@@ -25,12 +25,12 @@ public final class SelfTest {
         String packaged = java.nio.file.Files.readAllLines(new File(args[0], "bukkit/plugin.toml").toPath()).stream()
                 .filter(l -> l.startsWith("version = ")).findFirst().orElseThrow().replace("version = ", "").replace("\"", "");
         check(new VBuildInfo().asString(io.papermc.paper.ServerBuildInfo.StringRepresentation.VERSION_FULL)
-                .equals("Vanillite 26.3 (Bukkit layer " + packaged + ")"), "version string names the layer version " + packaged);
+                .equals("Soulshale 26.3 (Bukkit layer " + packaged + ")"), "version string names the layer version " + packaged);
         for (Class<?> c : new Class<?>[] {VServer.class, VWorld.class, VBlock.class, VEntity.class, VPlayer.class,
                 VConsole.class, VPluginManager.class, VScheduler.class, VBridge.class, VOfflinePlayer.class, VProfile.class,
                 VChunk.class, VWorldBorder.class, VUnsafe.class, VScoreboard.class, VScoreboard.VTeam.class,
-                VPlayerInventory.class, dev.vanillite.bukkit.registry.VBlockType.class,
-                dev.vanillite.bukkit.registry.VItemType.class, org.bukkit.craftbukkit.CraftServerBase.class}) {
+                VPlayerInventory.class, dev.soulshale.bukkit.registry.VBlockType.class,
+                dev.soulshale.bukkit.registry.VItemType.class, org.bukkit.craftbukkit.CraftServerBase.class}) {
             Class<?> impl = Impl.of(c);
             check(c.isAssignableFrom(impl) && !java.lang.reflect.Modifier.isAbstract(impl.getModifiers()),
                     "generated " + impl.getName());
@@ -61,8 +61,8 @@ public final class SelfTest {
         // Item stacks without Mojang's classes (#383): linking the item classes (verifying their code, as
         // new ItemStack(type) does through VItemType) and loading CraftItemStack by name resolve no
         // Mojang type. Making a stack needs the server's registries, which this test has not.
-        for (String name : new String[] {"dev.vanillite.bukkit.VItemStack", "dev.vanillite.bukkit.VItemMeta",
-                "dev.vanillite.bukkit.registry.VItemType", "org.bukkit.craftbukkit.inventory.CraftItemStack"}) {
+        for (String name : new String[] {"dev.soulshale.bukkit.VItemStack", "dev.soulshale.bukkit.VItemMeta",
+                "dev.soulshale.bukkit.registry.VItemType", "org.bukkit.craftbukkit.inventory.CraftItemStack"}) {
             check(Class.forName(name).getSimpleName() != null, "item class links without Mojang's classes: " + name);
         }
         check(Layer.server.getPluginCommand("none") == null, "no commands");

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-package dev.vanillite.bukkit;
+package dev.soulshale.bukkit;
 
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
@@ -7,8 +7,8 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.Suggestion;
 import com.mojang.brigadier.tree.CommandNode;
 import com.mojang.brigadier.tree.LiteralCommandNode;
-import dev.vanillite.jvm.Native;
-import dev.vanillite.jvm.abi.Abi;
+import dev.soulshale.jvm.Native;
+import dev.soulshale.jvm.abi.Abi;
 import io.papermc.paper.command.brigadier.BasicCommand;
 import io.papermc.paper.command.brigadier.CommandRegistrationFlag;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
@@ -46,7 +46,7 @@ import org.bukkit.plugin.Plugin;
  * completion and permission filter treat them like every Bukkit command (the client sees a
  * literal with a greedy argument). Other lifecycle events (tags, datapack discovery) are accepted
  * and never fired. The API finds the event types through
- * {@link io.papermc.paper.plugin.lifecycle.event.types.VanilliteLifecycleEventTypes}.
+ * {@link io.papermc.paper.plugin.lifecycle.event.types.SoulshaleLifecycleEventTypes}.
  */
 public final class PaperCommands {
     private PaperCommands() {}
@@ -178,8 +178,8 @@ public final class PaperCommands {
                         + Native.trace(t));
             }
         }
-        if (!dev.vanillite.bukkit.Commands.register()) {
-            dev.vanillite.bukkit.Commands.updateAll();
+        if (!dev.soulshale.bukkit.Commands.register()) {
+            dev.soulshale.bukkit.Commands.updateAll();
         }
     }
 

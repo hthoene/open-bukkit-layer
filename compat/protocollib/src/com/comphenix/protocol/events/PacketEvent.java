@@ -7,7 +7,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.Cancellable;
 
 /**
- * A packet on its way to or from a player. On Vanillite listeners run where the server writes and
+ * A packet on its way to or from a player. On Soulshale listeners run where the server writes and
  * reads packets (network threads), like ProtocolLib's listeners on Paper's Netty threads.
  */
 public class PacketEvent extends EventObject implements Cancellable {

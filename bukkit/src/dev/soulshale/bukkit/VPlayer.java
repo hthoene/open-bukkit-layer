@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
-package dev.vanillite.bukkit;
+package dev.soulshale.bukkit;
 
-import dev.vanillite.jvm.Native;
-import dev.vanillite.jvm.abi.Abi;
-import dev.vanillite.jvm.abi.Host;
+import dev.soulshale.jvm.Native;
+import dev.soulshale.jvm.abi.Abi;
+import dev.soulshale.jvm.abi.Host;
 import java.lang.foreign.MemorySegment;
 import java.lang.invoke.MethodHandle;
 import java.net.InetSocketAddress;
@@ -295,7 +295,7 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
 
     @Override
     public void chat(String message) {
-        throw new UnsupportedOperationException("Vanillite: Player.chat is not implemented yet (org.bukkit.entity.Player)");
+        throw new UnsupportedOperationException("Soulshale: Player.chat is not implemented yet (org.bukkit.entity.Player)");
     }
 
     /** The address while online, kept for the quit handlers that ask after the player left (CraftBukkit keeps it too). */
@@ -605,7 +605,7 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
             return getOpenInventory();
         }
         if (!(inventory instanceof VCustomInventory custom)) {
-            throw new UnsupportedOperationException("Vanillite: only inventories made by Bukkit.createInventory can be opened yet");
+            throw new UnsupportedOperationException("Soulshale: only inventories made by Bukkit.createInventory can be opened yet");
         }
         VInventoryView view = VInventoryView.create(this, custom, custom.title);
         openView(view);

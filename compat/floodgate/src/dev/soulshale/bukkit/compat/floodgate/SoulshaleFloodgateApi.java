@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
-package dev.vanillite.bukkit.compat.floodgate;
+package dev.soulshale.bukkit.compat.floodgate;
 
-import dev.vanillite.jvm.Native;
-import dev.vanillite.jvm.abi.Abi;
-import dev.vanillite.jvm.abi.Host;
+import dev.soulshale.jvm.Native;
+import dev.soulshale.jvm.abi.Abi;
+import dev.soulshale.jvm.abi.Host;
 import java.lang.foreign.MemorySegment;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -26,8 +26,8 @@ import org.geysermc.floodgate.api.unsafe.Unsafe;
 import static java.lang.foreign.ValueLayout.JAVA_SHORT;
 
 /** {@link FloodgateApi} on the server's Bedrock frontend (plugin ABI 1.22). */
-final class VanilliteFloodgateApi implements FloodgateApi {
-    static final VanilliteFloodgateApi INSTANCE = new VanilliteFloodgateApi();
+final class SoulshaleFloodgateApi implements FloodgateApi {
+    static final SoulshaleFloodgateApi INSTANCE = new SoulshaleFloodgateApi();
     /** Whether the server reports Bedrock players (plugin ABI 1.22). */
     static final boolean SUPPORTED = Native.host.get(JAVA_SHORT, Abi.HostApi.abi_minor) >= 22;
 
@@ -35,7 +35,7 @@ final class VanilliteFloodgateApi implements FloodgateApi {
     private final Map<UUID, Optional<BedrockPlayer>> players = new ConcurrentHashMap<>();
     private volatile String prefix;
 
-    private VanilliteFloodgateApi() {}
+    private SoulshaleFloodgateApi() {}
 
     void forget(UUID uuid) {
         players.remove(uuid);
@@ -185,7 +185,7 @@ final class VanilliteFloodgateApi implements FloodgateApi {
     public Unsafe unsafe() {
         return (player, id, data) -> {
             throw new UnsupportedOperationException(
-                    "Vanillite: raw Bedrock packets are not offered (org.geysermc.floodgate.api.unsafe.Unsafe)");
+                    "Soulshale: raw Bedrock packets are not offered (org.geysermc.floodgate.api.unsafe.Unsafe)");
         };
     }
 }

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-package dev.vanillite.nms;
+package dev.soulshale.nms;
 
 import java.util.AbstractList;
 import java.util.List;
@@ -10,7 +10,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
 /**
- * What the members Paper adds to Mojang's classes call ({@code dev.vanillite.nms.boot.MojangLoader}
+ * What the members Paper adds to Mojang's classes call ({@code dev.soulshale.nms.boot.MojangLoader}
  * generates them): {@code Entity.getBukkitEntity()}, {@code Level.getWorld()},
  * {@code Level.getCraftServer()}, {@code MinecraftServer.getServer()}, the Bukkit views of
  * menus and the contents lists of containers.
@@ -58,7 +58,7 @@ public final class PaperBridge {
     /**
      * {@code BlockEntity.loadWithComponents(input)} has changed a block entity: it keeps Bukkit's
      * persistent data ({@code PublicBukkitValues}) of {@code input}; one of a shadow level goes
-     * back to Vanillite.
+     * back to Soulshale.
      */
     public static void blockEntityLoaded(Object entity, Object input) {
         var blockEntity = (net.minecraft.world.level.block.entity.BlockEntity) entity;
@@ -86,7 +86,7 @@ public final class PaperBridge {
         static {
             try {
                 FIELD = java.lang.invoke.MethodHandles.publicLookup().findVarHandle(
-                        net.minecraft.world.level.block.entity.BlockEntity.class, "vanilliteBukkitValues",
+                        net.minecraft.world.level.block.entity.BlockEntity.class, "soulshaleBukkitValues",
                         net.minecraft.nbt.CompoundTag.class);
             } catch (ReflectiveOperationException e) {
                 throw new ExceptionInInitializerError(e);

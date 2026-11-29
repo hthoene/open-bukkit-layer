@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
-package dev.vanillite.bukkit.registry;
+package dev.soulshale.bukkit.registry;
 
-import dev.vanillite.bukkit.Impl;
-import dev.vanillite.jvm.Native;
+import dev.soulshale.bukkit.Impl;
+import dev.soulshale.jvm.Native;
 import java.lang.invoke.MethodHandle;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -137,8 +137,8 @@ final class KeyedClasses {
                 d = new com.google.gson.JsonObject();
                 var s = Native.scratch();
                 try {
-                    if (dev.vanillite.jvm.abi.Host.registry_entry(Native.plugin, s.str("minecraft:enchantment"), s.str(key.toString()),
-                            Native.sink(s)) == dev.vanillite.jvm.abi.Abi.status.OK
+                    if (dev.soulshale.jvm.abi.Host.registry_entry(Native.plugin, s.str("minecraft:enchantment"), s.str(key.toString()),
+                            Native.sink(s)) == dev.soulshale.jvm.abi.Abi.status.OK
                             && com.google.gson.JsonParser.parseString(Native.sunk()) instanceof com.google.gson.JsonObject o) {
                         d = o;
                     }
@@ -322,8 +322,8 @@ final class KeyedClasses {
         public Class<T> getType() {
             var s = Native.scratch();
             java.lang.foreign.MemorySegment buf = s.strBuf(256);
-            String value = dev.vanillite.jvm.abi.Host.game_rule_get(Native.plugin, s.str(key.getKey()), buf)
-                    == dev.vanillite.jvm.abi.Abi.status.OK ? Native.string(buf, true).strip() : "";
+            String value = dev.soulshale.jvm.abi.Host.game_rule_get(Native.plugin, s.str(key.getKey()), buf)
+                    == dev.soulshale.jvm.abi.Abi.status.OK ? Native.string(buf, true).strip() : "";
             return (Class<T>) (value.equals("true") || value.equals("false") ? Boolean.class : Integer.class);
         }
 

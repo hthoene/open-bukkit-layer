@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-package dev.vanillite.bukkit.compat.protocollib;
+package dev.soulshale.bukkit.compat.protocollib;
 
 import com.comphenix.protocol.PacketType;
 import com.comphenix.protocol.ProtocolManager;
@@ -19,11 +19,11 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
 
-/** ProtocolLib's protocol manager on Vanillite's packet interface. */
-public final class VanilliteProtocolManager implements ProtocolManager {
-    public static final VanilliteProtocolManager INSTANCE = new VanilliteProtocolManager();
+/** ProtocolLib's protocol manager on Soulshale's packet interface. */
+public final class SoulshaleProtocolManager implements ProtocolManager {
+    public static final SoulshaleProtocolManager INSTANCE = new SoulshaleProtocolManager();
 
-    private VanilliteProtocolManager() {}
+    private SoulshaleProtocolManager() {}
 
     @Override
     public int getProtocolVersion(Player player) {
@@ -128,7 +128,7 @@ public final class VanilliteProtocolManager implements ProtocolManager {
 
     @Override
     public void updateEntity(Entity entity, List<Player> observers) {
-        throw new UnsupportedOperationException("Vanillite: updateEntity is not supported");
+        throw new UnsupportedOperationException("Soulshale: updateEntity is not supported");
     }
 
     @Override

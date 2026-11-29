@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-package dev.vanillite.bukkit.compat.fawe;
+package dev.soulshale.bukkit.compat.fawe;
 
 import com.fastasyncworldedit.bukkit.adapter.CachedBukkitAdapter;
 import com.fastasyncworldedit.core.extent.processor.lighting.RelighterFactory;
@@ -30,12 +30,12 @@ import com.sk89q.worldedit.world.block.BlockTypesCache;
 import com.sk89q.worldedit.world.entity.EntityType;
 import com.sk89q.worldedit.world.item.ItemType;
 import com.sk89q.worldedit.world.registry.BlockMaterial;
-import dev.vanillite.bukkit.NativeAccess;
-import dev.vanillite.bukkit.VBlockData;
-import dev.vanillite.bukkit.VWorld;
-import dev.vanillite.jvm.Native;
-import dev.vanillite.jvm.abi.Abi;
-import dev.vanillite.jvm.abi.Host;
+import dev.soulshale.bukkit.NativeAccess;
+import dev.soulshale.bukkit.VBlockData;
+import dev.soulshale.bukkit.VWorld;
+import dev.soulshale.jvm.Native;
+import dev.soulshale.jvm.abi.Abi;
+import dev.soulshale.jvm.abi.Host;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -73,13 +73,13 @@ import org.enginehub.linbus.tree.LinTag;
 import org.enginehub.linbus.tree.LinTagType;
 
 /**
- * FastAsyncWorldEdit's Bukkit adapter for Vanillite. Chunks are read and written as whole
- * sections through the server's batch block functions ({@link VanilliteGetBlocks}), so FAWE's
+ * FastAsyncWorldEdit's Bukkit adapter for Soulshale. Chunks are read and written as whole
+ * sections through the server's batch block functions ({@link SoulshaleGetBlocks}), so FAWE's
  * own threads edit the world without Minecraft's internals; FAWE's block state ordinals map to
  * the server's state ids by a table built once from the names. The layer adds this class to
  * FAWE's class path and names it in {@code -Dworldedit.bukkit.adapter}.
  */
-public final class VanilliteFaweAdapter extends CachedBukkitAdapter implements BukkitImplAdapter<LinTag<?>> {
+public final class SoulshaleFaweAdapter extends CachedBukkitAdapter implements BukkitImplAdapter<LinTag<?>> {
     private static final Set<SideEffect> SIDE_EFFECTS =
             EnumSet.of(SideEffect.NEIGHBORS, SideEffect.UPDATE, SideEffect.LIGHTING, SideEffect.NETWORK);
     private static final int BLOCK_ENTITY = 64;
@@ -93,9 +93,9 @@ public final class VanilliteFaweAdapter extends CachedBukkitAdapter implements B
     private volatile BiomeType[] biomes;
     private volatile Map<String, Integer> biomeIds;
 
-    public VanilliteFaweAdapter() {
-        if (!"Vanillite".equals(Bukkit.getServer().getName())) {
-            throw new IllegalStateException("Not running on Vanillite");
+    public SoulshaleFaweAdapter() {
+        if (!"Soulshale".equals(Bukkit.getServer().getName())) {
+            throw new IllegalStateException("Not running on Soulshale");
         }
     }
 
@@ -304,14 +304,14 @@ public final class VanilliteFaweAdapter extends CachedBukkitAdapter implements B
 
     @Override
     public WorldNativeAccess<?, ?, ?> createWorldNativeAccess(World world) {
-        return new VanilliteWorldAccess(this, world);
+        return new SoulshaleWorldAccess(this, world);
     }
 
     @Override
     public BlockMaterial getMaterial(BlockType blockType) {
         int[] t = NativeAccess.blockType(blockType.id());
         float[] f = NativeAccess.blockFacts(blockType.id());
-        return t == null || f == null ? null : new VanilliteBlockMaterial(blockType.id(), t[3], f[0], f[1], f[2]);
+        return t == null || f == null ? null : new SoulshaleBlockMaterial(blockType.id(), t[3], f[0], f[1], f[2]);
     }
 
     @Override
@@ -323,7 +323,7 @@ public final class VanilliteFaweAdapter extends CachedBukkitAdapter implements B
 
     @Override
     public IChunkGet get(World world, int chunkX, int chunkZ) {
-        return new VanilliteGetBlocks(this, world, ((VWorld) world).id(), chunkX, chunkZ);
+        return new SoulshaleGetBlocks(this, world, ((VWorld) world).id(), chunkX, chunkZ);
     }
 
     @Override

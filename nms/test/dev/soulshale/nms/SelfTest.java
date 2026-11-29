@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-package dev.vanillite.nms;
+package dev.soulshale.nms;
 
 import java.lang.management.ManagementFactory;
 import java.nio.file.Files;
@@ -54,7 +54,7 @@ public final class SelfTest {
 
         UUID uuid = UUID.randomUUID();
         ServerPlayer player = Nms.player(uuid);
-        check(player != null && player.getId() == 42, "player mirror with Vanillite's id");
+        check(player != null && player.getId() == 42, "player mirror with Soulshale's id");
         check(player.level() instanceof ServerLevel && player.getX() == 1.5, "mirror position");
         check(Nms.server().getPlayerList().getPlayer(uuid) == player, "player list");
 

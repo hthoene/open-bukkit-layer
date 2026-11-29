@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-package dev.vanillite.bukkit.boot;
+package dev.soulshale.bukkit.boot;
 
 import java.net.URL;
 import java.net.URLClassLoader;
@@ -21,7 +21,7 @@ public final class LayerLoader extends URLClassLoader {
     private volatile Predicate<String> owned = name -> false;
 
     /** This loader without the hand-over to Mojang's loader: the parent Mojang's loader uses. */
-    private final ClassLoader own = new ClassLoader("vanillite-bukkit-own", null) {
+    private final ClassLoader own = new ClassLoader("soulshale-bukkit-own", null) {
         @Override
         protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
             return LayerLoader.this.loadOwn(name, resolve);
@@ -34,7 +34,7 @@ public final class LayerLoader extends URLClassLoader {
     };
 
     LayerLoader(URL[] urls, ClassLoader parent) {
-        super("vanillite-bukkit", urls, parent);
+        super("soulshale-bukkit", urls, parent);
     }
 
     /** The view of this loader for Mojang's loader (never hands classes back to it). */

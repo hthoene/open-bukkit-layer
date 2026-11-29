@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
-package dev.vanillite.bukkit.compat.citizens;
+package dev.soulshale.bukkit.compat.citizens;
 
-import dev.vanillite.bukkit.Npcs;
-import dev.vanillite.jvm.abi.Abi;
+import dev.soulshale.bukkit.Npcs;
+import dev.soulshale.jvm.abi.Abi;
 import java.util.ArrayList;
 import java.util.List;
 import net.citizensnpcs.api.ai.NavigatorParameters;
@@ -14,7 +14,7 @@ import org.bukkit.entity.Entity;
 import org.bukkit.util.Vector;
 
 /**
- * Citizens' "Minecraft" navigation on Vanillite's pathfinding ({@code mob_navigate}): the NPC
+ * Citizens' "Minecraft" navigation on Soulshale's pathfinding ({@code mob_navigate}): the NPC
  * walks with its own navigation, move control and physics, as a mob does.
  */
 final class Navigators {
@@ -85,7 +85,7 @@ final class Navigators {
     }
 
     /**
-     * The speed modifier of Citizens' parameters for Vanillite's navigation: Citizens' speed is
+     * The speed modifier of Citizens' parameters for Soulshale's navigation: Citizens' speed is
      * the movement speed itself (its base speed is the entity's {@code movement_speed}).
      */
     static double speed(Entity entity, NavigatorParameters params) {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-package dev.vanillite.bukkit;
+package dev.soulshale.bukkit;
 
 import java.net.InetAddress;
 import net.kyori.adventure.text.Component;
@@ -16,10 +16,10 @@ final class WarmUp {
 
     /** The classes the login and join events create, initialized (their static state built). */
     private static final String[] CLASSES = {
-        "dev.vanillite.bukkit.VProfile",
-        "dev.vanillite.bukkit.VOfflinePlayer",
-        "dev.vanillite.bukkit.VPlayer",
-        "dev.vanillite.bukkit.VPlayerInventory",
+        "dev.soulshale.bukkit.VProfile",
+        "dev.soulshale.bukkit.VOfflinePlayer",
+        "dev.soulshale.bukkit.VPlayer",
+        "dev.soulshale.bukkit.VPlayerInventory",
         "org.bukkit.event.player.AsyncPlayerPreLoginEvent",
         "org.bukkit.event.player.PlayerLoginEvent",
         "org.bukkit.event.player.PlayerJoinEvent",

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-package dev.vanillite.bukkit;
+package dev.soulshale.bukkit;
 
 import java.lang.reflect.Array;
 import java.lang.reflect.Field;
@@ -68,7 +68,7 @@ public final class LegacyEnums {
                 }
             }
         } catch (ReflectiveOperationException e) {
-            throw new IllegalStateException("Vanillite: " + type.getName() + ".values() failed", e);
+            throw new IllegalStateException("Soulshale: " + type.getName() + ".values() failed", e);
         }
         for (Field f : type.getFields()) {
             if (Modifier.isStatic(f.getModifiers()) && f.getType() == type) {
@@ -113,7 +113,7 @@ public final class LegacyEnums {
             i = same != null ? t.ordinals.get(same) : null;
         }
         if (i == null) {
-            throw new IllegalArgumentException("Vanillite: " + value + " is not a value of " + t.type.getName());
+            throw new IllegalArgumentException("Soulshale: " + value + " is not a value of " + t.type.getName());
         }
         return i;
     }

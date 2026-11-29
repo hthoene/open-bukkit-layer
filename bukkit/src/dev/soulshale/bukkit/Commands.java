@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
-package dev.vanillite.bukkit;
+package dev.soulshale.bukkit;
 
-import dev.vanillite.jvm.Native;
-import dev.vanillite.jvm.abi.Abi;
-import dev.vanillite.jvm.abi.Host;
+import dev.soulshale.jvm.Native;
+import dev.soulshale.jvm.abi.Abi;
+import dev.soulshale.jvm.abi.Host;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.lang.invoke.MethodHandle;
@@ -22,7 +22,7 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
 /**
- * Bukkit commands on Vanillite. Every label of the command map (aliases, {@code plugin:label}
+ * Bukkit commands on Soulshale. Every label of the command map (aliases, {@code plugin:label}
  * forms and WorldEdit's {@code /set}) gets a native command tree (a literal with one greedy
  * argument) for the console, command blocks and the client's command list and tab completion,
  * as Paper does; labels the server already has (Vanilla's commands) keep the native tree.
@@ -39,7 +39,7 @@ final class Commands {
     /** Number of the layer's own diagnostics command. */
     static final int DIAG = 65_535;
     /** Permission node prefix of the trees: the provider answers it for the label after it. */
-    private static final String NODE = "vanillite-bukkit.command:";
+    private static final String NODE = "soulshale-bukkit.command:";
     private static final List<String> LABELS = new ArrayList<>();
     private static final java.util.Set<String> KNOWN = new java.util.HashSet<>();
     private static MemorySegment execute;

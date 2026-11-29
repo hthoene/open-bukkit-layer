@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-package dev.vanillite.nms;
+package dev.soulshale.nms;
 
 import com.mojang.authlib.services.MinecraftServicesDiscoveryService;
 import java.io.File;
@@ -17,7 +17,7 @@ import net.minecraft.world.level.GameType;
  * The one {@code MinecraftServer} plugins see ({@code MinecraftServer.getServer()},
  * {@code CraftServer.getServer()}): created without its constructor, with the registries, the
  * levels and the player list filled in. It runs no world and no tick; what it reports comes from
- * Vanillite.
+ * Soulshale.
  */
 final class ShadowServer extends DedicatedServer {
     private volatile ServerScoreboard scoreboard;
@@ -114,7 +114,7 @@ final class ShadowServer extends DedicatedServer {
                 net.minecraft.server.permissions.PermissionLevel.values()[level]);
     }
 
-    /** Vanillite has chosen who sees what; the trackers of the shadow levels take the ranges as they are. */
+    /** Soulshale has chosen who sees what; the trackers of the shadow levels take the ranges as they are. */
     @Override
     public int getScaledTrackingDistance(int range) {
         return range;
@@ -152,7 +152,7 @@ final class ShadowServer extends DedicatedServer {
         if (s == null) {
             synchronized (this) {
                 if (services == null) {
-                    File dir = new File(System.getProperty("vanillite.jvm.dir", "."));
+                    File dir = new File(System.getProperty("soulshale.jvm.dir", "."));
                     services = Services.create(MinecraftServicesDiscoveryService.create(Proxy.NO_PROXY), dir);
                 }
                 s = services;

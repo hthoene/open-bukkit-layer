@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-package dev.vanillite.nms;
+package dev.soulshale.nms;
 
 import io.netty.channel.ChannelFuture;
 import io.netty.channel.ChannelHandler;
@@ -17,8 +17,8 @@ import net.minecraft.server.network.ServerConnectionListener;
 /**
  * The shadow server's network ({@code MinecraftServer.getConnection()}) for plugins that tap
  * Netty (PacketEvents, ProtocolLib-like injectors): a listening channel in {@code channels} and
- * a {@link TapChannel} in {@code connections} for every Vanillite connection, from its handshake
- * on. Vanillite's packet stream is only tapped while some plugin has a handler on the listening
+ * a {@link TapChannel} in {@code connections} for every Soulshale connection, from its handshake
+ * on. Soulshale's packet stream is only tapped while some plugin has a handler on the listening
  * channel (checked every second); then every packet of every state passes the connection's
  * pipeline once, synchronously. Without such a handler nothing is subscribed and no channel
  * exists.
@@ -41,7 +41,7 @@ public final class Taps {
         boolean insert(boolean after, byte[] body);
     }
 
-    private static final String ACCEPTOR = "vanillite_acceptor";
+    private static final String ACCEPTOR = "soulshale_acceptor";
     /** Vanilla drops a connection that sends nothing for 30 s (its read timeout). */
     private static final long IDLE_NANOS = TimeUnit.SECONDS.toNanos(30);
 
@@ -90,7 +90,7 @@ public final class Taps {
                     BY_CONNECTION.values().forEach(Taps::closeQuietly);
                 } else {
                     Nms.host().log(NmsHost.INFO, "A plugin taps the network (" + s.pipeline().names()
-                            + "): Vanillite's packets pass the Netty pipelines from now on");
+                            + "): Soulshale's packets pass the Netty pipelines from now on");
                 }
             }
             long now = System.nanoTime();
@@ -105,7 +105,7 @@ public final class Taps {
     }
 
     /**
-     * One of Vanillite's packets through its connection's pipeline (on the network thread that
+     * One of Soulshale's packets through its connection's pipeline (on the network thread that
      * writes or reads it).
      *
      * @param player the player, null before the login

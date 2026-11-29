@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
-package dev.vanillite.bukkit;
+package dev.soulshale.bukkit;
 
-import dev.vanillite.jvm.Native;
-import dev.vanillite.jvm.abi.Abi;
-import dev.vanillite.jvm.abi.Host;
+import dev.soulshale.jvm.Native;
+import dev.soulshale.jvm.abi.Abi;
+import dev.soulshale.jvm.abi.Host;
 import java.lang.foreign.MemorySegment;
 import java.util.Map;
 import java.util.UUID;
@@ -132,7 +132,7 @@ public final class Npcs {
         return v;
     }
 
-    /** Lets a mob walk to a point with Vanillite's pathfinding (speed 0 stops it); false without a path. */
+    /** Lets a mob walk to a point with Soulshale's pathfinding (speed 0 stops it); false without a path. */
     public static boolean navigate(Entity mob, double x, double y, double z, double speed) {
         var s = Native.scratch();
         return Host.mob_navigate(Ctx.current(), id(mob.getWorld()), s.uuid(mob.getUniqueId()), vec(s, x, y, z), speed)

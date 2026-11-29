@@ -1,10 +1,10 @@
-//! `vanillite-jvm`: hosts a Java virtual machine inside Vanillite as an ordinary native plugin.
+//! `soulshale-jvm`: hosts a Java virtual machine inside Soulshale as an ordinary native plugin.
 //!
-//! The library talks to the server only through the public plugin ABI (`vanillite-abi`). On
+//! The library talks to the server only through the public plugin ABI (`soulshale-abi`). On
 //! `load` it opens `libjvm` of a Java runtime, starts a JVM in the server process and hands the
-//! host's function table to `dev.vanillite.jvm.Boot`. From there on Java calls the host
+//! host's function table to `dev.soulshale.jvm.Boot`. From there on Java calls the host
 //! directly through the Foreign Function & Memory API with bindings generated from the ABI's
-//! layout data (`vanillite-jvm-bindgen`), and the host calls Java through upcall stubs. Nothing
+//! layout data (`soulshale-jvm-bindgen`), and the host calls Java through upcall stubs. Nothing
 //! of this library knows Bukkit: which Java code runs is configured in `config.toml`.
 //!
 //! Without this plugin installed no Java code, no JVM and no Java library is part of the
@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use jni_sys::{JNI_OK, JNIEnv, JavaVM, JavaVMInitArgs, JavaVMOption, jint, jvalue};
-use vanillite_abi::{self as abi, Status, status};
+use soulshale_abi::{self as abi, Status, status};
 
 /// The ABI version and target this library was built for.
 struct Info(abi::PluginInfo);
@@ -27,7 +27,7 @@ unsafe impl Sync for Info {}
 /// before it links a function, so newer functions fail only when they are called.
 const MIN_ABI_MINOR: u16 = 5;
 
-const TARGET: &str = env!("VANILLITE_JVM_TARGET");
+const TARGET: &str = env!("SOULSHALE_JVM_TARGET");
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 static INFO: Info = Info(abi::PluginInfo {
@@ -53,7 +53,7 @@ static INFO: Info = Info(abi::PluginInfo {
 
 /// The plugin's entry point.
 #[unsafe(no_mangle)]
-pub extern "C" fn vanillite_plugin_abi() -> *const abi::PluginInfo {
+pub extern "C" fn soulshale_plugin_abi() -> *const abi::PluginInfo {
     &INFO.0
 }
 
@@ -83,15 +83,15 @@ extern "C" fn upcall_loop(f: extern "C" fn(i32) -> i32, n: u64) -> u64 {
 }
 
 /// Defaults of `plugins/<id>/config.toml`.
-const DEFAULT_CONFIG: &str = r#"# vanillite-jvm: the Java virtual machine inside Vanillite.
+const DEFAULT_CONFIG: &str = r#"# soulshale-jvm: the Java virtual machine inside Soulshale.
 [jvm]
-# Java home of a Java 25 runtime; empty: the runtime in runtime/ (Vanillite's
+# Java home of a Java 25 runtime; empty: the runtime in runtime/ (Soulshale's
 # plugins.bukkit.auto-setup unpacks one there), then $JAVA_HOME, then `java` on the PATH.
 java-home = ""
 # Jars on the JVM's class path, relative to this directory (separated by ':'; `dir/**` adds
 # every jar below `dir`). For an AOT cache (-XX:AOTCache) put everything here, e.g.
-# "vanillite-jvm.jar:vanillite-bukkit.jar:libraries/**".
-class-path = "vanillite-jvm.jar"
+# "soulshale-jvm.jar:soulshale-bukkit.jar:libraries/**".
+class-path = "soulshale-jvm.jar"
 # Memory (#331, #465). The JVM starts with a small heap that grows only as far as the plugins
 # need.
 # Garbage collector: "serial" (least memory, for small servers; each collection stops the
@@ -116,14 +116,14 @@ idle-gc-delay = 60
 # Further options of the JVM (separated by spaces); they win over the ones above. -Xrs is
 # always added: signals stay with the server.
 options = ""
-# Jar and class of the Java plugin Boot starts (implements dev.vanillite.jvm.JvmPlugin).
-main-jar = "vanillite-bukkit.jar"
-main-class = "dev.vanillite.bukkit.boot.Bootstrap"
+# Jar and class of the Java plugin Boot starts (implements dev.soulshale.jvm.JvmPlugin).
+main-jar = "soulshale-bukkit.jar"
+main-class = "dev.soulshale.bukkit.boot.Bootstrap"
 
 [bukkit]
 # Minecraft's internals for plugins that use them (holograms, NPCs, tab lists: net.minecraft and
-# CraftBukkit classes): Mojang's classes from the server jar Vanillite downloaded, on top of
-# Vanillite. "auto": only when an installed plugin refers to them; "on"; "off".
+# CraftBukkit classes): Mojang's classes from the server jar Soulshale downloaded, on top of
+# Soulshale. "auto": only when an installed plugin refers to them; "on"; "off".
 nms = "auto"
 # Seconds Mojang's data fixer stays in NMS mode after a plugin last upgraded old data with it
 # (NBT-API's self-test does at start); it takes about 250 MiB of heap and a few seconds to build
@@ -324,12 +324,12 @@ fn start(host: *const abi::HostApi, plugin: abi::PluginId) -> Result<(), String>
         format!("-Djava.class.path={class_path}"),
         "-Xrs".to_owned(),
         "--enable-native-access=ALL-UNNAMED".to_owned(),
-        format!("-Dvanillite.jvm.dir={}", dir.display()),
+        format!("-Dsoulshale.jvm.dir={}", dir.display()),
         format!(
-            "-Dvanillite.jvm.main-jar={}",
+            "-Dsoulshale.jvm.main-jar={}",
             dir.join(config("jvm.main-jar")).display()
         ),
-        format!("-Dvanillite.jvm.main-class={}", config("jvm.main-class")),
+        format!("-Dsoulshale.jvm.main-class={}", config("jvm.main-class")),
     ];
     let user = config("jvm.options");
     let gc = match gc_option(&user) {
@@ -386,7 +386,7 @@ fn start(host: *const abi::HostApi, plugin: abi::PluginId) -> Result<(), String>
         config_int("jvm.idle-gc-delay"),
     ));
     options.extend(user.split_whitespace().map(str::to_owned));
-    if let Ok(extra) = std::env::var("VANILLITE_JVM_OPTIONS") {
+    if let Ok(extra) = std::env::var("SOULSHALE_JVM_OPTIONS") {
         options.extend(extra.split_whitespace().map(str::to_owned));
     }
     let strings = options
@@ -494,7 +494,7 @@ fn default_max_heap() -> i64 {
 /// The memory options of `[jvm]` (#331, #465), before the admin's `options`: the collector, a
 /// small initial heap, compact object headers, the heap limit, how much free heap a full
 /// collection keeps (at once, not in steps), and the delay of the layer's full collection while
-/// nobody is online (`vanillite.jvm.idle-gc-delay`). With the serial and parallel collectors
+/// nobody is online (`soulshale.jvm.idle-gc-delay`). With the serial and parallel collectors
 /// the young generation never gets smaller than the one a busy server had before (32 MiB, so
 /// young collections do not come more often); G1 and ZGC size it themselves.
 fn memory_options(
@@ -525,7 +525,7 @@ fn memory_options(
     out.push(format!("-XX:MinHeapFreeRatio={}", heap_free / 2));
     out.push(format!("-XX:MaxHeapFreeRatio={heap_free}"));
     out.push("-XX:-ShrinkHeapInSteps".to_owned());
-    out.push(format!("-Dvanillite.jvm.idle-gc-delay={}", idle_gc.max(0)));
+    out.push(format!("-Dsoulshale.jvm.idle-gc-delay={}", idle_gc.max(0)));
     out
 }
 
@@ -545,7 +545,7 @@ fn jars(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
-/// Calls `dev.vanillite.jvm.Boot.load(host, plugin, calls)`.
+/// Calls `dev.soulshale.jvm.Boot.load(host, plugin, calls)`.
 unsafe fn call_boot(
     env: *mut JNIEnv,
     host: *const abi::HostApi,
@@ -554,15 +554,15 @@ unsafe fn call_boot(
     // SAFETY: `env` is valid; the JNI table is filled by the JVM.
     unsafe {
         let f = &**env;
-        let class = (f.v1_1.FindClass)(env, c"dev/vanillite/jvm/Boot".as_ptr());
+        let class = (f.v1_1.FindClass)(env, c"dev/soulshale/jvm/Boot".as_ptr());
         if class.is_null() {
             (f.v1_1.ExceptionDescribe)(env);
-            return Err("class dev.vanillite.jvm.Boot not found on jvm.class-path".to_owned());
+            return Err("class dev.soulshale.jvm.Boot not found on jvm.class-path".to_owned());
         }
         let method = (f.v1_1.GetStaticMethodID)(env, class, c"load".as_ptr(), c"(JIJ)I".as_ptr());
         if method.is_null() {
             (f.v1_1.ExceptionDescribe)(env);
-            return Err("dev.vanillite.jvm.Boot.load(long, int, long) not found".to_owned());
+            return Err("dev.soulshale.jvm.Boot.load(long, int, long) not found".to_owned());
         }
         let args = [
             jvalue { j: host as i64 },
@@ -574,10 +574,10 @@ unsafe fn call_boot(
         let rc = (f.v1_1.CallStaticIntMethodA)(env, class, method, args.as_ptr());
         if (f.v1_2.ExceptionCheck)(env) {
             (f.v1_1.ExceptionDescribe)(env);
-            return Err("dev.vanillite.jvm.Boot.load threw".to_owned());
+            return Err("dev.soulshale.jvm.Boot.load threw".to_owned());
         }
         if rc != status::OK {
-            return Err(format!("dev.vanillite.jvm.Boot.load returned {rc}"));
+            return Err(format!("dev.soulshale.jvm.Boot.load returned {rc}"));
         }
     }
     Ok(())

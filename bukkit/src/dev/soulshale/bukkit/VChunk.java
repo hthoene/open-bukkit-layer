@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
-package dev.vanillite.bukkit;
+package dev.soulshale.bukkit;
 
-import dev.vanillite.jvm.Native;
-import dev.vanillite.jvm.abi.Abi;
-import dev.vanillite.jvm.abi.Host;
+import dev.soulshale.jvm.Native;
+import dev.soulshale.jvm.abi.Abi;
+import dev.soulshale.jvm.abi.Host;
 import java.lang.foreign.MemorySegment;
 import java.lang.invoke.MethodHandle;
 import org.bukkit.Chunk;
@@ -98,6 +98,6 @@ public abstract class VChunk implements Chunk {
 
     @Override
     public String toString() {
-        return "VanilliteChunk{world=" + world.getName() + ", x=" + x + ", z=" + z + "}";
+        return "SoulshaleChunk{world=" + world.getName() + ", x=" + x + ", z=" + z + "}";
     }
 }

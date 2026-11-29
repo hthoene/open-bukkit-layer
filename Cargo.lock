@@ -56,6 +56,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "soulshale-abi"
+version = "0.1.0-beta.6"
+source = "git+https://github.com/hthoene/soulshale?branch=dev#42fe724ba6f902e7800c73815c2521aa5800867a"
+
+[[package]]
+name = "soulshale-jvm"
+version = "0.1.8"
+dependencies = [
+ "jni-sys",
+ "libloading",
+ "soulshale-abi",
+]
+
+[[package]]
 name = "syn"
 version = "2.0.119"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -71,20 +85,6 @@ name = "unicode-ident"
 version = "1.0.27"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
-
-[[package]]
-name = "vanillite-abi"
-version = "0.1.0-beta.6"
-source = "git+https://github.com/hthoene/vanillite?branch=dev#e67d6b9f4c32d2f8761577b68c540c7c5bfa5bb8"
-
-[[package]]
-name = "vanillite-jvm"
-version = "0.1.8"
-dependencies = [
- "jni-sys",
- "libloading",
- "vanillite-abi",
-]
 
 [[package]]
 name = "windows-link"

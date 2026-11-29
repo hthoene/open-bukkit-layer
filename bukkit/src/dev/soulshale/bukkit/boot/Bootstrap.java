@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
-package dev.vanillite.bukkit.boot;
+package dev.soulshale.bukkit.boot;
 
-import dev.vanillite.jvm.JvmPlugin;
-import dev.vanillite.jvm.Native;
-import dev.vanillite.jvm.abi.Abi;
+import dev.soulshale.jvm.JvmPlugin;
+import dev.soulshale.jvm.Native;
+import dev.soulshale.jvm.abi.Abi;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
@@ -28,7 +28,7 @@ import java.util.ServiceLoader;
 /**
  * Starts the layer: makes sure the Paper API and its libraries are present (downloaded from
  * their Maven repositories at first start, checked by SHA-1, never shipped with the layer), then
- * loads {@code dev.vanillite.bukkit.Layer} with them on its class path. This class must not refer
+ * loads {@code dev.soulshale.bukkit.Layer} with them on its class path. This class must not refer
  * to any API class.
  */
 public final class Bootstrap implements JvmPlugin {
@@ -47,9 +47,9 @@ public final class Bootstrap implements JvmPlugin {
             // Everything is on the JVM's class path already (e.g. for an AOT/CDS cache).
             loader = own;
         } else {
-            Path dir = Path.of(System.getProperty("vanillite.jvm.dir"), "libraries");
+            Path dir = Path.of(System.getProperty("soulshale.jvm.dir"), "libraries");
             List<URL> urls = new ArrayList<>();
-            urls.add(Path.of(System.getProperty("vanillite.jvm.main-jar")).toUri().toURL());
+            urls.add(Path.of(System.getProperty("soulshale.jvm.main-jar")).toUri().toURL());
             for (String line : lines("/libraries.txt")) {
                 urls.add(library(dir, line).toUri().toURL());
             }
@@ -59,7 +59,7 @@ public final class Bootstrap implements JvmPlugin {
         // JDBC drivers (as on Paper's class path) register with DriverManager when loaded; it
         // would only look for them in the system class loader by itself.
         ServiceLoader.load(Driver.class, loader).stream().forEach(ServiceLoader.Provider::get);
-        layer = (JvmPlugin) Class.forName("dev.vanillite.bukkit.Layer", true, loader).getConstructor().newInstance();
+        layer = (JvmPlugin) Class.forName("dev.soulshale.bukkit.Layer", true, loader).getConstructor().newInstance();
         Native.log(Abi.log_level.INFO, "Bukkit layer classes ready in " + (System.nanoTime() - start) / 1_000_000 + " ms");
         layer.load();
     }

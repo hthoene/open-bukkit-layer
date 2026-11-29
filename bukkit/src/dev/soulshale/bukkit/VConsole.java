@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
-package dev.vanillite.bukkit;
+package dev.soulshale.bukkit;
 
-import dev.vanillite.jvm.Native;
-import dev.vanillite.jvm.abi.Abi;
+import dev.soulshale.jvm.Native;
+import dev.soulshale.jvm.abi.Abi;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.command.CommandSender;

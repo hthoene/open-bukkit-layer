@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-package dev.vanillite.nms;
+package dev.soulshale.nms;
 
 import java.lang.reflect.Field;
 import java.util.Map;

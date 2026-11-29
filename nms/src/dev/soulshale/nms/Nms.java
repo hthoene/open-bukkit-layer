@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-package dev.vanillite.nms;
+package dev.soulshale.nms;
 
 import java.io.PrintStream;
 import java.nio.file.Path;
@@ -54,10 +54,10 @@ import net.minecraft.world.level.storage.PlayerDataStorage;
 import net.minecraft.world.level.validation.DirectoryValidator;
 
 /**
- * NMS mode: Mojang's real classes on top of Vanillite, without a second simulation. Two steps:
- * {@link #bootstrap} (Mojang's built-in registries; no server needed, may run while Vanillite
+ * NMS mode: Mojang's real classes on top of Soulshale, without a second simulation. Two steps:
+ * {@link #bootstrap} (Mojang's built-in registries; no server needed, may run while Soulshale
  * starts) and {@link #start} (the data-driven registries and tags from the same data packs
- * Vanillite loaded, a consistency check against Vanillite's registries, the shadow
+ * Soulshale loaded, a consistency check against Soulshale's registries, the shadow
  * {@code MinecraftServer} with a {@code ServerLevel} per world). Players and entities are
  * {@link Mirrors}; effects go through {@link NmsHost}.
  */
@@ -103,11 +103,11 @@ public final class Nms {
 
     /**
      * Loads the data-driven registries from the world's data packs, checks them against
-     * Vanillite's and creates the shadow server and its levels.
+     * Soulshale's and creates the shadow server and its levels.
      *
      * @param datapacks the world's {@code datapacks} folder
      * @param packs the selected pack ids in load order (as in {@code level.dat})
-     * @return the differences to Vanillite's registries; empty when consistent (only then the
+     * @return the differences to Soulshale's registries; empty when consistent (only then the
      *     shadow server exists)
      */
     public static synchronized List<String> start(Path datapacks, List<String> packs) throws Exception {
@@ -181,7 +181,7 @@ public final class Nms {
         Fields.set(players, PlayerList.class, "registries", layers);
         Fields.set(s, MinecraftServer.class, "playerList", players);
         // Plugins list the saved players by the folder of PlayerList.playerIo (Paper's getPlayerDir())
-        // and load and save offline players through it (Vanillite's files, ShadowPlayerIo).
+        // and load and save offline players through it (Soulshale's files, ShadowPlayerIo).
         PlayerDataStorage io = Fields.allocate(ShadowPlayerIo.class);
         java.io.File playerDir = host.playerDataDir();
         if (playerDir != null) {
@@ -214,7 +214,7 @@ public final class Nms {
         return allocated;
     }
 
-    /** Differences between Mojang's registries and Vanillite's (network ids must be equal). */
+    /** Differences between Mojang's registries and Soulshale's (network ids must be equal). */
     @SuppressWarnings("unchecked")
     private static List<String> check() {
         List<String> differences = new ArrayList<>();
@@ -230,7 +230,7 @@ public final class Nms {
                 ours.add(((Registry<Object>) registry).getKey(value).toString());
             }
             if (!ours.equals(theirs)) {
-                differences.add(name + ": Mojang " + ours.size() + " entries, Vanillite " + theirs.size()
+                differences.add(name + ": Mojang " + ours.size() + " entries, Soulshale " + theirs.size()
                         + firstDifference(ours, theirs));
             }
         }
@@ -240,11 +240,11 @@ public final class Nms {
             String ours = net.minecraft.commands.arguments.blocks.BlockStateParser.serialize(state);
             String theirs = host.blockStateName(id);
             if (!ours.equals(theirs)) {
-                differences.add("block state " + id + ": Mojang " + ours + ", Vanillite " + theirs);
+                differences.add("block state " + id + ": Mojang " + ours + ", Soulshale " + theirs);
             }
         }
         if (host.blockStateName(states) != null) {
-            differences.add("block states: Vanillite has more than Mojang's " + states);
+            differences.add("block states: Soulshale has more than Mojang's " + states);
         }
         return differences;
     }
@@ -270,7 +270,7 @@ public final class Nms {
         return server;
     }
 
-    /** {@code PlayerList.playerIo}: player data files through Vanillite ({@link ShadowPlayerIo}). */
+    /** {@code PlayerList.playerIo}: player data files through Soulshale ({@link ShadowPlayerIo}). */
     public static PlayerDataStorage playerIo() {
         return playerIo;
     }
@@ -313,7 +313,7 @@ public final class Nms {
         return host.maxPlayers();
     }
 
-    /** The shadow level of a dimension (created for a world Vanillite loaded later). */
+    /** The shadow level of a dimension (created for a world Soulshale loaded later). */
     public static ShadowLevel level(String dimension) {
         ShadowLevel level = LEVELS.get(dimension);
         if (level != null) {

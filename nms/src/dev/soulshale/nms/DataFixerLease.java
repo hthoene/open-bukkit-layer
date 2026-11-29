@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-package dev.vanillite.nms;
+package dev.soulshale.nms;
 
 import com.mojang.datafixers.DSL;
 import java.lang.invoke.MethodHandle;
@@ -25,7 +25,7 @@ public final class DataFixerLease {
 
     static {
         try {
-            BUILD = MethodHandles.publicLookup().findStatic(DataFixers.class, "vanillite$clinit",
+            BUILD = MethodHandles.publicLookup().findStatic(DataFixers.class, "soulshale$clinit",
                     MethodType.methodType(void.class));
         } catch (ReflectiveOperationException e) {
             throw new ExceptionInInitializerError(e);
@@ -65,7 +65,7 @@ public final class DataFixerLease {
         lastUse = System.nanoTime();
         if (!watched && keepNanos > 0) {
             watched = true;
-            Thread thread = new Thread(DataFixerLease::watch, "Vanillite NMS data fixer release");
+            Thread thread = new Thread(DataFixerLease::watch, "Soulshale NMS data fixer release");
             thread.setDaemon(true);
             thread.setPriority(Thread.MIN_PRIORITY);
             thread.start();

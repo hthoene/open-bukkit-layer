@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
-package dev.vanillite.bukkit;
+package dev.soulshale.bukkit;
 
-import dev.vanillite.jvm.Native;
-import dev.vanillite.jvm.abi.Abi;
-import dev.vanillite.jvm.abi.Host;
+import dev.soulshale.jvm.Native;
+import dev.soulshale.jvm.abi.Abi;
+import dev.soulshale.jvm.abi.Host;
 import java.lang.foreign.MemorySegment;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -19,18 +19,18 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
 /**
- * Bukkit's scheduler on Vanillite's: synchronous tasks are host tasks of the global owner (the
+ * Bukkit's scheduler on Soulshale's: synchronous tasks are host tasks of the global owner (the
  * server thread between ticks, which may use every world: Bukkit's "main thread"), asynchronous
  * ones run on a JVM pool.
  */
 public abstract class VScheduler implements BukkitScheduler {
     /** The world index that stands for the global owner in {@link #sync}. */
     static final int GLOBAL = -1;
-    private static final MemorySegment RUN = Native.upcall(VScheduler.class, "run", dev.vanillite.jvm.abi.Abi.Fn.TaskFn);
+    private static final MemorySegment RUN = Native.upcall(VScheduler.class, "run", dev.soulshale.jvm.abi.Abi.Fn.TaskFn);
     private static final AtomicInteger IDS = new AtomicInteger();
     static final Map<Integer, Task> TASKS = new ConcurrentHashMap<>();
     private final ExecutorService async = Executors.newCachedThreadPool(r -> {
-        Thread t = new Thread(r, "Vanillite Bukkit async");
+        Thread t = new Thread(r, "Soulshale Bukkit async");
         t.setDaemon(true);
         return t;
     });

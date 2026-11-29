@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-package dev.vanillite.bukkit;
+package dev.soulshale.bukkit;
 
 import io.papermc.paper.ServerBuildInfo;
 import java.io.IOException;
@@ -12,7 +12,7 @@ import net.kyori.adventure.key.Key;
 
 /** What the server reports about its build (found through {@link java.util.ServiceLoader}). */
 public final class VBuildInfo implements ServerBuildInfo {
-    private static final Key BRAND = Key.key("vanillite", "vanillite");
+    private static final Key BRAND = Key.key("soulshale", "soulshale");
     private static final Instant BUILT = Instant.now();
     /** The layer version of package/plugin.toml, written into the jar by scripts/build.sh. */
     static final String LAYER_VERSION = layerVersion();
@@ -46,7 +46,7 @@ public final class VBuildInfo implements ServerBuildInfo {
 
     @Override
     public String brandName() {
-        return "Vanillite";
+        return "Soulshale";
     }
 
     @Override
@@ -81,6 +81,6 @@ public final class VBuildInfo implements ServerBuildInfo {
 
     @Override
     public String asString(StringRepresentation representation) {
-        return representation == StringRepresentation.VERSION_SIMPLE ? "26.3" : "Vanillite 26.3 (Bukkit layer " + LAYER_VERSION + ")";
+        return representation == StringRepresentation.VERSION_SIMPLE ? "26.3" : "Soulshale 26.3 (Bukkit layer " + LAYER_VERSION + ")";
     }
 }

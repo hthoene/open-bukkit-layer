@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.bukkit.craftbukkit;
 
-import dev.vanillite.bukkit.NmsMode;
+import dev.soulshale.bukkit.NmsMode;
 
 /** Compatibility name: Mojang's registries of the shadow server (NMS mode). */
 public final class CraftRegistry {

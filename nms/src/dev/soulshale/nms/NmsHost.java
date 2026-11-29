@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-package dev.vanillite.nms;
+package dev.soulshale.nms;
 
 import java.util.List;
 import java.util.UUID;
 
 /**
- * What the shadow server needs from the layer that hosts it: Vanillite's state (read when a
+ * What the shadow server needs from the layer that hosts it: Soulshale's state (read when a
  * mirror is refreshed) and the hand-over points for effects. Implemented by the API layer on
  * the plugin ABI; this module itself knows neither the ABI nor the Bukkit API.
  */
@@ -43,7 +43,7 @@ public interface NmsHost {
     /** Disconnects a player with a reason (JSON text). */
     void kick(UUID player, String reasonJson);
 
-    /** A world of Vanillite: its dimension key and its type in the {@code dimension_type} registry. */
+    /** A world of Soulshale: its dimension key and its type in the {@code dimension_type} registry. */
     record World(String dimension, String type) {}
 
     List<World> worlds();
@@ -78,14 +78,14 @@ public interface NmsHost {
     /** The player limit. */
     int maxPlayers();
 
-    /** The entries of a registry in protocol id order (Vanillite's view; for the consistency check). */
+    /** The entries of a registry in protocol id order (Soulshale's view; for the consistency check). */
     List<String> registryEntries(String registry);
 
     /** The text of a block state id ({@code minecraft:oak_log[axis=y]}); null for an unknown id. */
     String blockStateName(int id);
 
     /**
-     * The players Vanillite shows an entity of a world to (its tracker's viewers); empty from
+     * The players Soulshale shows an entity of a world to (its tracker's viewers); empty from
      * another thread than the world's.
      */
     java.util.List<java.util.UUID> viewers(String dimension, java.util.UUID entity);
@@ -97,7 +97,7 @@ public interface NmsHost {
     record Entity(UUID uuid, String type, int entityId, String dimension, double x, double y, double z, float yaw,
             float pitch) {}
 
-    /** The Bukkit object for a mirror ({@code CraftEntity}), null for an entity Vanillite does not have. */
+    /** The Bukkit object for a mirror ({@code CraftEntity}), null for an entity Soulshale does not have. */
     Object bukkitEntity(Object entity);
 
     /** The {@code CraftWorld} of a dimension. */
@@ -174,7 +174,7 @@ public interface NmsHost {
     }
 
     /**
-     * A player's saved data through Vanillite (its file, upgraded to the current format) as
+     * A player's saved data through Soulshale (its file, upgraded to the current format) as
      * uncompressed NBT with a named root; null when it has none.
      */
     default byte[] playerData(UUID player) {
@@ -183,7 +183,7 @@ public interface NmsHost {
 
     /**
      * Merges uncompressed NBT (a named root, current format) into an offline player's saved data
-     * through Vanillite: its top-level keys replace those of the file. False when refused (the
+     * through Soulshale: its top-level keys replace those of the file. False when refused (the
      * player is online or joining).
      */
     default boolean savePlayerData(UUID player, byte[] nbt) {

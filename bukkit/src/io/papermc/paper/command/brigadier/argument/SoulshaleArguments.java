@@ -6,9 +6,9 @@ import com.mojang.brigadier.StringReader;
 import com.mojang.brigadier.arguments.ArgumentType;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
-import dev.vanillite.bukkit.Impl;
-import dev.vanillite.bukkit.Snbt;
-import dev.vanillite.bukkit.VItemStack;
+import dev.soulshale.bukkit.Impl;
+import dev.soulshale.bukkit.Snbt;
+import dev.soulshale.bukkit.VItemStack;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -19,10 +19,10 @@ import org.bukkit.inventory.ItemStack;
  * others throw naming themselves (through {@link Impl}). Registered as the service of
  * {@link VanillaArgumentProvider} (in its package: the interface is not public).
  */
-public abstract class VanilliteArguments implements VanillaArgumentProvider {
+public abstract class SoulshaleArguments implements VanillaArgumentProvider {
     private static final SimpleCommandExceptionType BAD_ITEM = new SimpleCommandExceptionType(new LiteralMessage("Invalid item"));
 
-    protected VanilliteArguments() {}
+    protected SoulshaleArguments() {}
 
     /** An item as Vanilla's {@code item_stack} argument reads it: {@code id[component=value,!component,...]}. */
     @Override

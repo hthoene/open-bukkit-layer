@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
-package dev.vanillite.bukkit;
+package dev.soulshale.bukkit;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import dev.vanillite.jvm.Native;
-import dev.vanillite.jvm.abi.Abi;
-import dev.vanillite.jvm.abi.Host;
+import dev.soulshale.jvm.Native;
+import dev.soulshale.jvm.abi.Abi;
+import dev.soulshale.jvm.abi.Host;
 import java.lang.foreign.MemorySegment;
 import java.lang.invoke.MethodHandle;
 import java.util.ArrayList;
@@ -33,7 +33,7 @@ import org.bukkit.scoreboard.Team;
 
 /**
  * The server's main scoreboard as far as plugins use it so far: its teams (all of their options
- * and entries) and resetting scores. Teams are live views of Vanillite's teams by name, as
+ * and entries) and resetting scores. Teams are live views of Soulshale's teams by name, as
  * CraftBukkit's are.
  */
 public abstract class VScoreboard extends org.bukkit.craftbukkit.scoreboard.CraftScoreboard implements Scoreboard {
@@ -46,7 +46,7 @@ public abstract class VScoreboard extends org.bukkit.craftbukkit.scoreboard.Craf
 
         @Override
         public Scoreboard getNewScoreboard() {
-            throw new UnsupportedOperationException("Vanillite: ScoreboardManager.getNewScoreboard is not implemented yet");
+            throw new UnsupportedOperationException("Soulshale: ScoreboardManager.getNewScoreboard is not implemented yet");
         }
     };
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-package dev.vanillite.nms;
+package dev.soulshale.nms;
 
 import io.netty.channel.AbstractEventLoop;
 import io.netty.channel.Channel;
@@ -17,7 +17,7 @@ import java.util.function.Supplier;
 
 /**
  * The event loop of one tapped channel: it has no thread of its own. Whoever holds its lock is
- * the loop's thread, so Vanillite's network thread runs a packet through the pipeline
+ * the loop's thread, so Soulshale's network thread runs a packet through the pipeline
  * synchronously ({@link #call}) and gets the result in the same call; a task from another
  * thread runs at once when the loop is free and otherwise after the running one, by the thread
  * that holds the lock. Tasks run one at a time and in order, as on a Netty loop. Scheduled tasks

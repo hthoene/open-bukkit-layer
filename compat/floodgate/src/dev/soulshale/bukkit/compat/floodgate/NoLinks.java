@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-package dev.vanillite.bukkit.compat.floodgate;
+package dev.soulshale.bukkit.compat.floodgate;
 
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -28,7 +28,7 @@ final class NoLinks implements PlayerLink {
 
     @Override
     public CompletableFuture<Void> linkPlayer(UUID bedrockId, UUID javaId, String username) {
-        return CompletableFuture.failedFuture(new UnsupportedOperationException("Vanillite: account linking is off"));
+        return CompletableFuture.failedFuture(new UnsupportedOperationException("Soulshale: account linking is off"));
     }
 
     @Override
@@ -38,7 +38,7 @@ final class NoLinks implements PlayerLink {
 
     @Override
     public CompletableFuture<?> createLinkRequest(UUID javaId, String javaUsername, String bedrockUsername) {
-        return CompletableFuture.failedFuture(new UnsupportedOperationException("Vanillite: account linking is off"));
+        return CompletableFuture.failedFuture(new UnsupportedOperationException("Soulshale: account linking is off"));
     }
 
     @Override

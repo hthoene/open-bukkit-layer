@@ -4,11 +4,11 @@ package clib.net.kyori.adventure.platform.bukkit;
 import clib.net.kyori.adventure.text.Component;
 
 /**
- * Vanillite's stand-in for Adventure's Minecraft component serializer in Citizens (Adventure's
+ * Soulshale's stand-in for Adventure's Minecraft component serializer in Citizens (Adventure's
  * own one needs Minecraft's internals and fails without NMS mode): a "Minecraft component" is
  * the Adventure component itself, which the bridge ({@code NMSImpl.sendComponent}) turns into the
  * server's text. Citizens loads Adventure's Bukkit platform under this relocated name; this class
- * comes first in its class path. Written for Vanillite; no code of Adventure.
+ * comes first in its class path. Written for Soulshale; no code of Adventure.
  */
 public final class MinecraftComponentSerializer {
     private static final MinecraftComponentSerializer INSTANCE = new MinecraftComponentSerializer();

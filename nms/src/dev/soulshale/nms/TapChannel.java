@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-package dev.vanillite.nms;
+package dev.soulshale.nms;
 
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
@@ -29,25 +29,25 @@ import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.PacketFlow;
 
 /**
- * The channel of one Vanillite connection while a plugin taps the network (PacketEvents and the
+ * The channel of one Soulshale connection while a plugin taps the network (PacketEvents and the
  * like): from the handshake on, with Mojang's pipeline (splitter, prepender, encoder, the
- * {@code Connection} as {@code packet_handler}) on its own {@link InlineLoop}. Vanillite's
+ * {@code Connection} as {@code packet_handler}) on its own {@link InlineLoop}. Soulshale's
  * packets pass the plugins' handlers synchronously ({@link #feed}): a serverbound body enters
- * after the splitter and ends in the collector named {@code decoder} (Vanillite has decoded and
+ * after the splitter and ends in the collector named {@code decoder} (Soulshale has decoded and
  * handles it); a clientbound body enters below the encoder and ends in the collector after the
  * prepender, so it never reaches the head and is not sent twice. What plugins send while a
- * packet is fed (their handlers' answers to it) reaches the head and goes to Vanillite as the
+ * packet is fed (their handlers' answers to it) reaches the head and goes to Soulshale as the
  * player's packet, past the packet listeners. What they send at any other time (from the server
- * thread, a scheduler) Vanillite queues behind the packets queued so far and feeds through the
+ * thread, a scheduler) Soulshale queues behind the packets queued so far and feeds through the
  * pipeline when it writes it ({@link Deferred}): as on a Netty loop, the handlers see the
  * connection's packets in the order the client gets them.
  */
 final class TapChannel extends AbstractChannel {
     private static final ChannelMetadata METADATA = new ChannelMetadata(false);
     static final String DECODER = "decoder";
-    static final String COLLECTOR = "vanillite_tap";
-    static final String DEFERRED = "vanillite_deferred";
-    static final String SENDER = "vanillite_sender";
+    static final String COLLECTOR = "soulshale_tap";
+    static final String DEFERRED = "soulshale_deferred";
+    static final String SENDER = "soulshale_sender";
 
     final long id;
     final InlineLoop loop = new InlineLoop();
@@ -57,7 +57,7 @@ final class TapChannel extends AbstractChannel {
     private final SocketAddress local;
     volatile UUID player;
     volatile long lastPacket = System.nanoTime();
-    /** Closed by Vanillite (the player left, the tap stopped): no kick back. */
+    /** Closed by Soulshale (the player left, the tap stopped): no kick back. */
     volatile boolean quiet;
     private volatile boolean open = true;
     private Object fed;
@@ -77,7 +77,7 @@ final class TapChannel extends AbstractChannel {
     void configure() {
         ChannelPipeline pipeline = pipeline();
         Connection.configureSerialization(pipeline, PacketFlow.SERVERBOUND, false, null);
-        // Vanillite feeds whole frames: no read demand to wait for.
+        // Soulshale feeds whole frames: no read demand to wait for.
         pipeline.remove(FlowControlHandler.class);
         pipeline.replace(DECODER, DECODER, new Inbound());
         pipeline.addAfter("prepender", COLLECTOR, new Outbound());
@@ -87,7 +87,7 @@ final class TapChannel extends AbstractChannel {
     }
 
     /**
-     * One of Vanillite's packet bodies through the plugins' handlers, on the calling thread.
+     * One of Soulshale's packet bodies through the plugins' handlers, on the calling thread.
      *
      * @return null when they left it as it is, {@link Taps#CANCEL} when they dropped it, else
      *     the body they made of it
@@ -142,7 +142,7 @@ final class TapChannel extends AbstractChannel {
         return true;
     }
 
-    /** Where serverbound packets end: Vanillite decodes and handles them. */
+    /** Where serverbound packets end: Soulshale decodes and handles them. */
     private final class Inbound extends ChannelDuplexHandler {
         @Override
         public void channelRead(ChannelHandlerContext ctx, Object msg) {
@@ -158,7 +158,7 @@ final class TapChannel extends AbstractChannel {
         @Override
         public void write(ChannelHandlerContext ctx, Object msg, ChannelPromise promise) {
             if (msg instanceof UnconfiguredPipelineHandler.InboundConfigurationTask) {
-                // Vanillite keeps the protocol state; there is no Mojang decoder to swap.
+                // Soulshale keeps the protocol state; there is no Mojang decoder to swap.
                 promise.setSuccess();
             } else {
                 ctx.write(msg, promise);
@@ -168,7 +168,7 @@ final class TapChannel extends AbstractChannel {
 
     /**
      * Where a packet a plugin writes to the channel starts. Outside a fed packet its body goes
-     * to Vanillite with the packet listeners: the tap feeds it through the handlers when the
+     * to Soulshale with the packet listeners: the tap feeds it through the handlers when the
      * connection writes it, after the packets queued before it. Passing the handlers at once
      * would show it to them before those packets while the client gets it after them (an
      * anti-cheat's transaction would count as sent before a teleport it follows).
@@ -193,7 +193,7 @@ final class TapChannel extends AbstractChannel {
     }
 
     /**
-     * Next to the head: a frame a plugin sends goes to Vanillite when it is written, not when the
+     * Next to the head: a frame a plugin sends goes to Soulshale when it is written, not when the
      * channel is flushed (a handler that writes without a flush while a clientbound packet is fed
      * still gets its frame around that packet).
      */
@@ -215,7 +215,7 @@ final class TapChannel extends AbstractChannel {
         }
     }
 
-    /** Where Vanillite's clientbound packets end after the plugins' handlers. */
+    /** Where Soulshale's clientbound packets end after the plugins' handlers. */
     private final class Outbound extends ChannelOutboundHandlerAdapter {
         @Override
         public void write(ChannelHandlerContext ctx, Object msg, ChannelPromise promise) {
@@ -238,7 +238,7 @@ final class TapChannel extends AbstractChannel {
 
         @Override
         protected void channelRead0(ChannelHandlerContext ctx, Packet<?> packet) {
-            // Vanillite handles the packets.
+            // Soulshale handles the packets.
         }
 
         @Override
@@ -261,11 +261,11 @@ final class TapChannel extends AbstractChannel {
         }
     }
 
-    /** A frame a plugin sent ({@code VarInt} length, packet id, fields) to Vanillite without its length. */
+    /** A frame a plugin sent ({@code VarInt} length, packet id, fields) to Soulshale without its length. */
     private void send(ByteBuf frame) {
         UUID p = player;
         if (p == null) {
-            // Before the login there is no player to send to; Vanillite owns those packets.
+            // Before the login there is no player to send to; Soulshale owns those packets.
             return;
         }
         int i = frame.readerIndex();
@@ -311,7 +311,7 @@ final class TapChannel extends AbstractChannel {
         return new AbstractUnsafe() {
             @Override
             public void connect(SocketAddress remoteAddress, SocketAddress localAddress, ChannelPromise promise) {
-                promise.setFailure(new UnsupportedOperationException("a Vanillite connection is connected already"));
+                promise.setFailure(new UnsupportedOperationException("a Soulshale connection is connected already"));
             }
         };
     }
@@ -369,7 +369,7 @@ final class TapChannel extends AbstractChannel {
 
     /**
      * The shadow server's listening channel ({@code ServerConnectionListener.channels}): plugins
-     * add their handlers to it, and every new Vanillite connection arrives on it as a child
+     * add their handlers to it, and every new Soulshale connection arrives on it as a child
      * channel ({@code channelRead}), as on a Netty server.
      */
     static final class Server extends AbstractServerChannel {

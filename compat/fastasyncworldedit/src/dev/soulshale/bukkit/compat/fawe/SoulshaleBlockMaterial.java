@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
-package dev.vanillite.bukkit.compat.fawe;
+package dev.soulshale.bukkit.compat.fawe;
 
 import com.fastasyncworldedit.core.nbt.FaweCompoundTag;
 import com.sk89q.worldedit.world.registry.BlockMaterial;
 import org.enginehub.linbus.tree.LinCompoundTag;
 
 /** A block type's material facts from the server ({@code block_type_info}), for FAWE. */
-record VanilliteBlockMaterial(String id, int flags, float hardness, float resistance, float friction) implements BlockMaterial {
+record SoulshaleBlockMaterial(String id, int flags, float hardness, float resistance, float friction) implements BlockMaterial {
     private static final int AIR = 1;
     private static final int SOLID = 2;
     private static final int OCCLUDING = 4;

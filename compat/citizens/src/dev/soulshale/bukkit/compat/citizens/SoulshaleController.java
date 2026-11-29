@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
-package dev.vanillite.bukkit.compat.citizens;
+package dev.soulshale.bukkit.compat.citizens;
 
-import dev.vanillite.bukkit.Npcs;
+import dev.soulshale.bukkit.Npcs;
 import net.citizensnpcs.api.npc.NPC;
 import net.citizensnpcs.api.trait.trait.MobType;
 import net.citizensnpcs.npc.AbstractEntityController;
@@ -11,11 +11,11 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
 
 /**
- * The entity controller of every NPC type: the entity is a Vanillite NPC ({@link NpcMob},
+ * The entity controller of every NPC type: the entity is a Soulshale NPC ({@link NpcMob},
  * {@link NpcHuman} for players), spawned when Citizens adds it to the world
  * ({@code NMSBridge.addEntityToWorld}).
  */
-public final class VanilliteController extends AbstractEntityController {
+public final class SoulshaleController extends AbstractEntityController {
     @Override
     protected Entity createEntity(Location at, NPC npc) {
         EntityType type = npc.getOrAddTrait(MobType.class).getType();

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
-package dev.vanillite.bukkit;
+package dev.soulshale.bukkit;
 
-import dev.vanillite.jvm.Native;
-import dev.vanillite.jvm.abi.Abi;
+import dev.soulshale.jvm.Native;
+import dev.soulshale.jvm.abi.Abi;
 import org.apache.logging.log4j.Level;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.core.LogEvent;
@@ -38,7 +38,7 @@ final class Log4j {
     private static final class Config extends AbstractConfiguration {
         Config() {
             super(null, ConfigurationSource.NULL_SOURCE);
-            setName("Vanillite");
+            setName("Soulshale");
         }
 
         @Override
@@ -56,7 +56,7 @@ final class Log4j {
     /** Writes log events to the server log. */
     private static final class ServerLog extends AbstractAppender {
         ServerLog() {
-            super("Vanillite", null, null, true, Property.EMPTY_ARRAY);
+            super("Soulshale", null, null, true, Property.EMPTY_ARRAY);
         }
 
         @Override

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-package dev.vanillite.bukkit;
+package dev.soulshale.bukkit;
 
 import org.bukkit.inventory.InventoryView;
 
@@ -8,7 +8,7 @@ import org.bukkit.inventory.InventoryView;
  * generated {@code DetachedPlayer$Open}, {@link Detached#rewrite}): a Bukkit player over a Mojang
  * {@code ServerPlayer} that is not in any world, e.g. InvSee++'s offline player whose data it
  * changes. {@link #loadData} and {@link #saveData} go through the shadow server's {@code
- * playerIo}, i.e. Vanillite's data file (saves only while the player is offline).
+ * playerIo}, i.e. Soulshale's data file (saves only while the player is offline).
  */
 public abstract class DetachedPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer implements org.bukkit.entity.Player {
     /** Paper's {@code CraftEntity.entity}: the Mojang player. */
@@ -45,13 +45,13 @@ public abstract class DetachedPlayer extends org.bukkit.craftbukkit.entity.Craft
     /** Reads the player's saved data into the handle (CraftBukkit's {@code loadData}). */
     public void loadData() {
         var player = (net.minecraft.server.level.ServerPlayer) entity;
-        dev.vanillite.nms.Nms.playerIo().load(player.nameAndId()).ifPresent(tag -> player.load(
+        dev.soulshale.nms.Nms.playerIo().load(player.nameAndId()).ifPresent(tag -> player.load(
                 net.minecraft.world.level.storage.TagValueInput.create(net.minecraft.util.ProblemReporter.DISCARDING,
                         player.registryAccess(), tag)));
     }
 
     /** Saves the handle as the player's data (CraftBukkit's {@code saveData}); refused while it is online. */
     public void saveData() {
-        dev.vanillite.nms.Nms.playerIo().save((net.minecraft.server.level.ServerPlayer) entity);
+        dev.soulshale.nms.Nms.playerIo().save((net.minecraft.server.level.ServerPlayer) entity);
     }
 }

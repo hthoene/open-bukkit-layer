@@ -7,13 +7,13 @@ import java.util.UUID;
 import org.bukkit.inventory.ItemStack;
 
 /**
- * Entity metadata types. On Vanillite only the serializer registry is used: metadata travels as
+ * Entity metadata types. On Soulshale only the serializer registry is used: metadata travels as
  * {@link WrappedDataValue} lists ({@code ENTITY_METADATA}); a whole data watcher is not available.
  */
 public class WrappedDataWatcher {
     public WrappedDataWatcher() {
         throw new UnsupportedOperationException(
-                "Vanillite: WrappedDataWatcher is not supported; use WrappedDataValue lists (ENTITY_METADATA)");
+                "Soulshale: WrappedDataWatcher is not supported; use WrappedDataValue lists (ENTITY_METADATA)");
     }
 
     /** The type of a metadata value; its handle is the serializer's network id. */
@@ -78,8 +78,8 @@ public class WrappedDataWatcher {
             add(15, WrappedBlockData.class, true);
             add(19, Integer.class, true);
             add(20, EnumWrappers.EntityPose.class, false);
-            add(39, dev.vanillite.bukkit.compat.protocollib.Joml.VECTOR, false);
-            add(40, dev.vanillite.bukkit.compat.protocollib.Joml.QUATERNION, false);
+            add(39, dev.soulshale.bukkit.compat.protocollib.Joml.VECTOR, false);
+            add(40, dev.soulshale.bukkit.compat.protocollib.Joml.QUATERNION, false);
         }
 
         public Registry() {}
@@ -88,7 +88,7 @@ public class WrappedDataWatcher {
             BY_ID[id] = new Serializer(type, id, optional);
         }
 
-        /** The serializer of a network id; null for one Vanillite does not decode. */
+        /** The serializer of a network id; null for one Soulshale does not decode. */
         public static Serializer byId(int id) {
             return id >= 0 && id < BY_ID.length ? BY_ID[id] : null;
         }
@@ -184,7 +184,7 @@ public class WrappedDataWatcher {
         private final Serializer serializer;
 
         public WrappedDataWatcherObject(Object handle) {
-            throw new UnsupportedOperationException("Vanillite: data watcher objects have no handle");
+            throw new UnsupportedOperationException("Soulshale: data watcher objects have no handle");
         }
 
         public WrappedDataWatcherObject(int index, Serializer serializer) {

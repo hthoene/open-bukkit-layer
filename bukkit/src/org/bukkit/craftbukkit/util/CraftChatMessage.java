@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.bukkit.craftbukkit.util;
 
-import dev.vanillite.bukkit.NmsMode;
+import dev.soulshale.bukkit.NmsMode;
 import io.papermc.paper.adventure.PaperAdventure;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 
@@ -35,7 +35,7 @@ public final class CraftChatMessage {
 
     public static net.minecraft.network.chat.Component fromJSON(String json) {
         NmsMode.require("CraftChatMessage.fromJSON");
-        return dev.vanillite.nms.Values.text(json);
+        return dev.soulshale.nms.Values.text(json);
     }
 
     public static net.minecraft.network.chat.Component fromJSONOrNull(String json) {
@@ -43,7 +43,7 @@ public final class CraftChatMessage {
     }
 
     public static String toJSON(net.minecraft.network.chat.Component text) {
-        return dev.vanillite.nms.Values.toJson(text);
+        return dev.soulshale.nms.Values.toJson(text);
     }
 
     public static String fromComponent(net.minecraft.network.chat.Component text) {

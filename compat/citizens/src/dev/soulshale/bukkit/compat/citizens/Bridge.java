@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
-package dev.vanillite.bukkit.compat.citizens;
+package dev.soulshale.bukkit.compat.citizens;
 
 import com.mojang.authlib.GameProfile;
 import com.mojang.authlib.GameProfileRepository;
 import com.mojang.authlib.properties.Property;
-import dev.vanillite.bukkit.Npcs;
-import dev.vanillite.jvm.abi.Abi;
+import dev.soulshale.bukkit.Npcs;
+import dev.soulshale.jvm.abi.Abi;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -30,7 +30,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.meta.SkullMeta;
 import org.bukkit.util.Vector;
 
-/** What the Citizens bridge ({@code NMSImpl}) does on Vanillite, in the adapter's own package. */
+/** What the Citizens bridge ({@code NMSImpl}) does on Soulshale, in the adapter's own package. */
 public final class Bridge {
     private Bridge() {}
 
@@ -39,11 +39,11 @@ public final class Bridge {
             "CROUCHING", "LONG_JUMPING", "DYING", "CROAKING", "USING_TONGUE", "SITTING", "ROARING", "SNIFFING",
             "EMERGING", "DIGGING", "SLIDING", "SHOOTING", "INHALING");
 
-    /** Every living type (and players) gets Vanillite's controller; armor stands are no NPCs here. */
+    /** Every living type (and players) gets Soulshale's controller; armor stands are no NPCs here. */
     public static void registerControllers() {
         for (EntityType type : EntityType.values()) {
             if (type == EntityType.PLAYER || type.isAlive() && type.isSpawnable() && type != EntityType.ARMOR_STAND) {
-                EntityControllers.setEntityControllerForType(type, VanilliteController.class);
+                EntityControllers.setEntityControllerForType(type, SoulshaleController.class);
             }
         }
     }
@@ -242,7 +242,7 @@ public final class Bridge {
     }
 
     /**
-     * The speed modifier of Vanillite's navigation and move control for one of Citizens' speeds,
+     * The speed modifier of Soulshale's navigation and move control for one of Citizens' speeds,
      * which are movement speeds themselves (Citizens' base speed is the entity's {@code
      * movement_speed}; a player NPC's is a player's 0.1).
      */
@@ -252,7 +252,7 @@ public final class Bridge {
         return base > 0 ? speed / base : 1.0;
     }
 
-    /** Damage by an attacker that is no Vanillite mob: its attack damage, at least 1. */
+    /** Damage by an attacker that is no Soulshale mob: its attack damage, at least 1. */
     public static void damage(LivingEntity attacker, LivingEntity target) {
         target.damage(Math.max(1, attribute(attacker, "attack_damage", 1)), attacker);
     }

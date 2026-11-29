@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
-package dev.vanillite.bukkit;
+package dev.soulshale.bukkit;
 
-import dev.vanillite.jvm.Native;
-import dev.vanillite.jvm.abi.Abi;
-import dev.vanillite.jvm.abi.Host;
+import dev.soulshale.jvm.Native;
+import dev.soulshale.jvm.abi.Abi;
+import dev.soulshale.jvm.abi.Host;
 import java.lang.foreign.MemorySegment;
 import java.lang.invoke.MethodHandle;
 import java.nio.charset.StandardCharsets;
@@ -21,7 +21,7 @@ import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
-/** A Vanillite world (dimension) as a Bukkit {@link World}: a thin wrapper around its id. */
+/** A Soulshale world (dimension) as a Bukkit {@link World}: a thin wrapper around its id. */
 public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implements World {
     static final MethodHandle NEW = Impl.constructor(VWorld.class, int.class, String.class);
 
@@ -1017,7 +1017,7 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
 
     @Override
     public String toString() {
-        return "VanilliteWorld{name=" + name + "}";
+        return "SoulshaleWorld{name=" + name + "}";
     }
 
     static int idOf(World w) {

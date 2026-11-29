@@ -11,8 +11,8 @@ import com.comphenix.protocol.wrappers.WrappedBlockData;
 import com.comphenix.protocol.wrappers.WrappedChatComponent;
 import com.comphenix.protocol.wrappers.WrappedDataValue;
 import com.comphenix.protocol.wrappers.WrappedGameProfile;
-import dev.vanillite.bukkit.compat.protocollib.Kind;
-import dev.vanillite.bukkit.compat.protocollib.Packets;
+import dev.soulshale.bukkit.compat.protocollib.Kind;
+import dev.soulshale.bukkit.compat.protocollib.Packets;
 import java.time.Instant;
 import java.util.List;
 import java.util.Set;
@@ -26,7 +26,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.util.Vector;
 
 /**
- * Typed access to the fields of a packet. On Vanillite the fields are those Vanillite maps for the
+ * Typed access to the fields of a packet. On Soulshale the fields are those Soulshale maps for the
  * packet type (see {@code Codecs}); an accessor for a type the packet has no field of is empty,
  * and reading from it fails with a {@link com.comphenix.protocol.reflect.FieldAccessException}
  * that names the packet.

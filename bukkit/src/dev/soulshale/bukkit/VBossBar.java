@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
-package dev.vanillite.bukkit;
+package dev.soulshale.bukkit;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import dev.vanillite.jvm.Native;
-import dev.vanillite.jvm.abi.Abi;
-import dev.vanillite.jvm.abi.Host;
+import dev.soulshale.jvm.Native;
+import dev.soulshale.jvm.abi.Abi;
+import dev.soulshale.jvm.abi.Host;
 import java.lang.invoke.MethodHandle;
 import java.util.ArrayList;
 import java.util.EnumSet;
@@ -27,7 +27,7 @@ import org.bukkit.boss.KeyedBossBar;
 import org.bukkit.entity.Player;
 
 /**
- * A custom boss bar of the server ({@code /bossbar}) by key: a live view of Vanillite's boss bar,
+ * A custom boss bar of the server ({@code /bossbar}) by key: a live view of Soulshale's boss bar,
  * as CraftBukkit's keyed boss bars are. The progress is the value over the maximum. Flags are kept
  * here only (Vanilla's custom boss bars have none) and do not reach the clients.
  */

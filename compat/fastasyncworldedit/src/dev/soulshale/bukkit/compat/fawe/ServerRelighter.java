@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
-package dev.vanillite.bukkit.compat.fawe;
+package dev.soulshale.bukkit.compat.fawe;
 
 import com.fastasyncworldedit.core.extent.processor.lighting.Relighter;
 import java.util.concurrent.locks.ReentrantLock;
 
-/** FAWE's relighter on Vanillite: nothing to do, the server relights every changed block itself. */
+/** FAWE's relighter on Soulshale: nothing to do, the server relights every changed block itself. */
 final class ServerRelighter implements Relighter {
     static final ServerRelighter INSTANCE = new ServerRelighter();
 

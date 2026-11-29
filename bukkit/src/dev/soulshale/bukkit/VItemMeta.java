@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-package dev.vanillite.bukkit;
+package dev.soulshale.bukkit;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -1352,14 +1352,14 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
 
     public org.bukkit.block.BlockState getBlockState() {
         if (type != Material.SHIELD) {
-            throw new UnsupportedOperationException("Vanillite: BlockStateMeta.getBlockState is not implemented yet for " + type);
+            throw new UnsupportedOperationException("Soulshale: BlockStateMeta.getBlockState is not implemented yet for " + type);
         }
         return VBannerState.of(unhandledTags);
     }
 
     public void setBlockState(org.bukkit.block.BlockState state) {
         if (type != Material.SHIELD || !(state instanceof VBannerState banner)) {
-            throw new UnsupportedOperationException("Vanillite: BlockStateMeta.setBlockState is not implemented yet for " + type);
+            throw new UnsupportedOperationException("Soulshale: BlockStateMeta.setBlockState is not implemented yet for " + type);
         }
         banner.writeTo(unhandledTags);
     }
@@ -1414,7 +1414,7 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
 
     @Override
     public String toString() {
-        return "VanilliteItemMeta{" + type.name().toLowerCase(Locale.ROOT) + " " + getAsString() + "}";
+        return "SoulshaleItemMeta{" + type.name().toLowerCase(Locale.ROOT) + " " + getAsString() + "}";
     }
 
     // ----- Colours of dyed leather and maps (LeatherArmorMeta, MapMeta)
@@ -1426,7 +1426,7 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
         if (this instanceof org.bukkit.inventory.meta.MapMeta) {
             return "minecraft:map_color";
         }
-        throw new UnsupportedOperationException("Vanillite: " + getClass().getInterfaces()[0].getSimpleName()
+        throw new UnsupportedOperationException("Soulshale: " + getClass().getInterfaces()[0].getSimpleName()
                 + ".getColor is not implemented yet");
     }
 

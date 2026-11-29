@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-package dev.vanillite.bukkit.compat.protocollib;
+package dev.soulshale.bukkit.compat.protocollib;
 
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;

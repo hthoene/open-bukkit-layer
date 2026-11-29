@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-package dev.vanillite.bukkit;
+package dev.soulshale.bukkit;
 
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;

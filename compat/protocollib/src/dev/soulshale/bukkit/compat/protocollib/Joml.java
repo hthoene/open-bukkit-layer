@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-package dev.vanillite.bukkit.compat.protocollib;
+package dev.soulshale.bukkit.compat.protocollib;
 
 /**
  * JOML's vector and quaternion (display entity metadata), used by name: the library's old class
@@ -46,7 +46,7 @@ public final class Joml {
                 out[i] = v.getClass().getField(names[i]).getFloat(v);
             }
         } catch (ReflectiveOperationException e) {
-            throw new IllegalArgumentException("Vanillite: not a JOML value: " + v, e);
+            throw new IllegalArgumentException("Soulshale: not a JOML value: " + v, e);
         }
         return out;
     }

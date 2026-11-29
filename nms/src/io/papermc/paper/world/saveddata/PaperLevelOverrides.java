@@ -8,7 +8,7 @@ import net.minecraft.world.level.storage.WritableLevelData;
 /**
  * Paper's type of {@code ServerLevel.serverLevelData}: plugins built against Paper (squaremap)
  * link to the field with this type, which NMS mode adds next to Mojang's. Here a view of the
- * shadow level's data, read from Vanillite.
+ * shadow level's data, read from Soulshale.
  */
 public final class PaperLevelOverrides implements WritableLevelData {
     private final WritableLevelData data;

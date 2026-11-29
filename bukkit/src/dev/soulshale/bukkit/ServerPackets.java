@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-package dev.vanillite.bukkit;
+package dev.soulshale.bukkit;
 
 import com.destroystokyo.paper.event.server.PaperServerListPingEvent;
 import com.destroystokyo.paper.network.StatusClient;
@@ -7,9 +7,9 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import dev.vanillite.jvm.Native;
-import dev.vanillite.jvm.abi.Abi;
-import dev.vanillite.jvm.abi.Host;
+import dev.soulshale.jvm.Native;
+import dev.soulshale.jvm.abi.Abi;
+import dev.soulshale.jvm.abi.Host;
 import java.io.ByteArrayOutputStream;
 import java.lang.foreign.MemorySegment;
 import java.lang.invoke.MethodHandle;
@@ -198,7 +198,7 @@ final class ServerPackets {
     // ----- PlayerCommandSendEvent
 
     /**
-     * The command tree: the root's children are the commands. Vanillite numbers the nodes
+     * The command tree: the root's children are the commands. Soulshale numbers the nodes
      * breadth-first from the root, so the root is node 0 and its children (literals) follow it;
      * removing a command removes it from the root's children (the client ignores nodes it cannot
      * reach). A tree of another shape is left as it is.

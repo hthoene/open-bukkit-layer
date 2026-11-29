@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-package dev.vanillite.nms.boot;
+package dev.soulshale.nms.boot;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -27,7 +27,7 @@ import java.util.function.Consumer;
  *
  * <p>When a class is defined, members that Paper adds to Mojang's classes and that plugins call
  * ({@code Entity.getBukkitEntity()}, {@code ServerLevel.getWorld()}, ...) are added in memory
- * ({@link #ADDITIONS}): new members whose bodies call {@code dev.vanillite.nms.PaperBridge}, and
+ * ({@link #ADDITIONS}): new members whose bodies call {@code dev.soulshale.nms.PaperBridge}, and
  * the access of a few fields Paper makes public. Every class and field of {@code net.minecraft} is
  * public ({@link Opened}): Spigot and Paper open many of them, and plugins compiled against those
  * servers read them directly. Mojang's existing code is never changed (except
@@ -43,9 +43,9 @@ public final class MojangLoader extends URLClassLoader {
     public static final List<String> OWN = List.of(
             "net.minecraft.", "com.mojang.authlib.", "com.mojang.datafixers.", "com.mojang.serialization.",
             "com.mojang.logging.", "com.mojang.jtracy.", "com.mojang.math.", "com.mojang.blaze3d.", "io.netty.",
-            "dev.vanillite.nms.");
+            "dev.soulshale.nms.");
 
-    private static final String BRIDGE = "dev/vanillite/nms/PaperBridge";
+    private static final String BRIDGE = "dev/soulshale/nms/PaperBridge";
     private static final ClassDesc OBJECT = ClassDesc.of("java.lang.Object");
 
     /** A member Paper adds: its name, descriptor, access flags and code. */
@@ -65,9 +65,9 @@ public final class MojangLoader extends URLClassLoader {
      */
     private record Addition(List<Member> members, List<Field> fields, List<String> opened, List<String> renamed) {}
 
-    /** The new name of a {@code renamed} method: {@code vanillite$<name>}, {@code vanillite$clinit}. */
+    /** The new name of a {@code renamed} method: {@code soulshale$<name>}, {@code soulshale$clinit}. */
     private static String renamed(String name) {
-        return "vanillite$" + (name.equals("<clinit>") ? "clinit" : name);
+        return "soulshale$" + (name.equals("<clinit>") ? "clinit" : name);
     }
 
     private static ClassDesc type(String internal) {
@@ -176,9 +176,9 @@ public final class MojangLoader extends URLClassLoader {
     /**
      * Mojang's data fixer only while plugins use it (#359): it is a few hundred MiB of heap that
      * {@code DataFixers}' static initializer builds for good, but plugins need it only to upgrade
-     * old data (NBT-API's self-test at start). The initializer becomes {@code vanillite$clinit},
+     * old data (NBT-API's self-test at start). The initializer becomes {@code soulshale$clinit},
      * its fields non-final, and {@code getDataFixer}, {@code getFileFixer} and {@code optimize}
-     * first have {@code dev.vanillite.nms.DataFixerLease} build it (holding the class's lock,
+     * first have {@code dev.soulshale.nms.DataFixerLease} build it (holding the class's lock,
      * which also guards its release).
      */
     private static Map.Entry<String, Addition> dataFixers() {
@@ -199,7 +199,7 @@ public final class MojangLoader extends URLClassLoader {
         MethodTypeDesc type = MethodTypeDesc.ofDescriptor(descriptor);
         return new Member(name, descriptor, ClassFile.ACC_PUBLIC | ClassFile.ACC_STATIC | ClassFile.ACC_SYNCHRONIZED,
                 code -> {
-                    code.invokestatic(ClassDesc.of("dev.vanillite.nms.DataFixerLease"), "acquire",
+                    code.invokestatic(ClassDesc.of("dev.soulshale.nms.DataFixerLease"), "acquire",
                             MethodTypeDesc.of(ConstantDescs.CD_void));
                     int slot = 0;
                     for (int i = 0; i < type.parameterCount(); i++) {
@@ -231,7 +231,7 @@ public final class MojangLoader extends URLClassLoader {
     /**
      * {@code name()ret} that first tells {@code PaperBridge.bridge(this)} and then returns the
      * renamed original ({@code Player.getInventory()}: the mirror's inventory is brought up to
-     * date with Vanillite's before a plugin reads it).
+     * date with Soulshale's before a plugin reads it).
      */
     private static Member touched(String owner, String name, String ret, String bridge) {
         ClassDesc r = type(ret);
@@ -326,7 +326,7 @@ public final class MojangLoader extends URLClassLoader {
     /**
      * {@code BlockEntity.loadWithComponents(input)}: the renamed original, then
      * {@code PaperBridge.blockEntityLoaded(this, input)} (it keeps Bukkit's persistent data; a
-     * block entity of a shadow level is a copy, what a plugin loads into it goes to Vanillite's).
+     * block entity of a shadow level is a copy, what a plugin loads into it goes to Soulshale's).
      */
     private static Member blockEntityLoaded() {
         ClassDesc input = ClassDesc.of("net.minecraft.world.level.storage.ValueInput");
@@ -475,7 +475,7 @@ public final class MojangLoader extends URLClassLoader {
             add("net/minecraft/server/network/ServerCommonPacketListenerImpl", List.of(), List.of(open("connection"))),
             add("net/minecraft/server/network/ServerGamePacketListenerImpl", List.of(disconnected()), List.of()),
             Map.entry(BLOCK_ENTITY, new Addition(List.of(blockEntityLoaded(), blockEntitySaved(), blockEntitySavedTag()),
-                    List.of(new Field("vanilliteBukkitValues", "Lnet/minecraft/nbt/CompoundTag;")), List.of(),
+                    List.of(new Field("soulshaleBukkitValues", "Lnet/minecraft/nbt/CompoundTag;")), List.of(),
                     List.of("loadWithComponents", "saveWithoutMetadata"))),
             add("net/minecraft/commands/CommandSourceStack", List.of(
                     bridge("getBukkitSender", "org/bukkit/command/CommandSender", "bukkitSender", false)),
@@ -489,7 +489,7 @@ public final class MojangLoader extends URLClassLoader {
      * @param shared the loader of the API layer, without its delegation to this loader
      */
     public MojangLoader(URL[] urls, ClassLoader shared) {
-        super("vanillite-nms", urls, shared);
+        super("soulshale-nms", urls, shared);
         this.shared = shared;
     }
 
@@ -497,7 +497,7 @@ public final class MojangLoader extends URLClassLoader {
     public static boolean owns(String name) {
         for (String prefix : OWN) {
             if (name.startsWith(prefix)) {
-                return !name.startsWith("dev.vanillite.nms.boot.");
+                return !name.startsWith("dev.soulshale.nms.boot.");
             }
         }
         return false;

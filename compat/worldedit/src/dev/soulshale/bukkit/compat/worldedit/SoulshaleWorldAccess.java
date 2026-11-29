@@ -1,27 +1,27 @@
 // SPDX-License-Identifier: GPL-3.0-only
-package dev.vanillite.bukkit.compat.worldedit;
+package dev.soulshale.bukkit.compat.worldedit;
 
 import com.sk89q.worldedit.internal.wna.WorldNativeAccess;
 import com.sk89q.worldedit.math.BlockVector3;
 import com.sk89q.worldedit.util.SideEffect;
 import com.sk89q.worldedit.util.SideEffectSet;
 import com.sk89q.worldedit.world.block.BlockState;
-import dev.vanillite.bukkit.NativeAccess;
+import dev.soulshale.bukkit.NativeAccess;
 import org.bukkit.World;
 import org.enginehub.linbus.format.snbt.LinStringIO;
 import org.enginehub.linbus.tree.LinCompoundTag;
 
 /**
- * WorldEdit's block writes into a Vanillite world by state id. The server applies Vanilla's
+ * WorldEdit's block writes into a Soulshale world by state id. The server applies Vanilla's
  * updates itself when a write has physics (WorldEdit's {@code neighbors} or {@code update}
  * side effect), and always lights and sends the block; the notify steps are therefore empty.
  */
-final class VanilliteWorldAccess implements WorldNativeAccess<World, Integer, BlockVector3> {
-    private final VanilliteAdapter adapter;
+final class SoulshaleWorldAccess implements WorldNativeAccess<World, Integer, BlockVector3> {
+    private final SoulshaleAdapter adapter;
     private final World world;
     private SideEffectSet sideEffects = SideEffectSet.defaults();
 
-    VanilliteWorldAccess(VanilliteAdapter adapter, World world) {
+    SoulshaleWorldAccess(SoulshaleAdapter adapter, World world) {
         this.adapter = adapter;
         this.world = world;
     }

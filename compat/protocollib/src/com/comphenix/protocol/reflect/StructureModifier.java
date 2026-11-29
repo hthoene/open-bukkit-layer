@@ -7,7 +7,7 @@ import java.util.Optional;
 import java.util.function.UnaryOperator;
 
 /**
- * The fields of one type of a packet, in the order of the Vanilla packet class. On Vanillite a
+ * The fields of one type of a packet, in the order of the Vanilla packet class. On Soulshale a
  * packet is decoded from its wire format into a list of typed fields; a modifier reads and writes
  * the ones of its type and marks the packet changed, so it is encoded again.
  */
@@ -51,7 +51,7 @@ public class StructureModifier<T> {
         if (index < 0 || index >= slots.length) {
             throw new FieldAccessException("No field with type " + (type == null ? "Object" : type.getName())
                     + " exists at index " + index + " of " + (fields == null ? "this structure" : fields.describe())
-                    + (slots.length == 0 && fields != null ? " (Vanillite maps no such field of this packet)" : ""));
+                    + (slots.length == 0 && fields != null ? " (Soulshale maps no such field of this packet)" : ""));
         }
         return slots[index];
     }
@@ -90,7 +90,7 @@ public class StructureModifier<T> {
         return write(index, select.apply(read(index)));
     }
 
-    /** Vanillite: fields always hold a value; nothing to fill in. */
+    /** Soulshale: fields always hold a value; nothing to fill in. */
     public StructureModifier<T> writeDefaults() throws FieldAccessException {
         return this;
     }
@@ -136,7 +136,7 @@ public class StructureModifier<T> {
         if (target instanceof com.comphenix.protocol.events.PacketContainer p) {
             return p.getModifier().withType(type, converter);
         }
-        throw new FieldAccessException("Vanillite: only packets can be targets");
+        throw new FieldAccessException("Soulshale: only packets can be targets");
     }
 
     @Override

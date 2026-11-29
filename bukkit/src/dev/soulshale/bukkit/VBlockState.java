@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
-package dev.vanillite.bukkit;
+package dev.soulshale.bukkit;
 
 import java.lang.invoke.MethodHandle;
-import dev.vanillite.jvm.Native;
+import dev.soulshale.jvm.Native;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
@@ -39,7 +39,7 @@ public abstract class VBlockState extends org.bukkit.craftbukkit.block.CraftBloc
     /** The state of a block: a {@link VTileState} for a block with a block entity. */
     static BlockState create(VWorld world, int x, int y, int z, int state) {
         try {
-            if (Materials.of(state).asBlockType() instanceof dev.vanillite.bukkit.registry.VBlockType t
+            if (Materials.of(state).asBlockType() instanceof dev.soulshale.bukkit.registry.VBlockType t
                     && t.hasBlockEntity()) {
                 return (VTileState) NEW_TILE.invokeExact(world, x, y, z, state);
             }

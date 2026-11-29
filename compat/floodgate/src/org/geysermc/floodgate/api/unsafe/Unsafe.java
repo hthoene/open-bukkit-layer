@@ -4,7 +4,7 @@ package org.geysermc.floodgate.api.unsafe;
 import java.util.UUID;
 import org.geysermc.floodgate.api.player.FloodgatePlayer;
 
-/** Raw Bedrock packets; not offered by Vanillite (the frontend translates every packet). */
+/** Raw Bedrock packets; not offered by Soulshale (the frontend translates every packet). */
 public interface Unsafe {
     void sendPacket(UUID bedrockPlayer, int packetId, byte[] packetData);
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-package dev.vanillite.nms;
+package dev.soulshale.nms;
 
 import java.nio.file.Path;
 import net.minecraft.server.PlayerAdvancements;
@@ -11,7 +11,7 @@ import net.minecraft.world.entity.player.Player;
 /**
  * The shadow server's {@code PlayerList}: its player list and map hold the mirrors of the online
  * players (kept by {@link Mirrors}), so Mojang's own lookups and broadcasts work on them.
- * Statistics and advancements stay with Vanillite; mirrors get empty ones.
+ * Statistics and advancements stay with Soulshale; mirrors get empty ones.
  */
 final class ShadowPlayerList extends DedicatedPlayerList {
     private ShadowPlayerList() {
@@ -21,7 +21,7 @@ final class ShadowPlayerList extends DedicatedPlayerList {
 
     @Override
     public ServerStatsCounter getPlayerStats(Player player) {
-        return new ServerStatsCounter(getServer(), Path.of("/nonexistent/vanillite-nms-stats.json"));
+        return new ServerStatsCounter(getServer(), Path.of("/nonexistent/soulshale-nms-stats.json"));
     }
 
     @Override

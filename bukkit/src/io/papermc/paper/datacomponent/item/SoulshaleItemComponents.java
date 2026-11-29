@@ -3,17 +3,17 @@ package io.papermc.paper.datacomponent.item;
 
 import com.destroystokyo.paper.profile.PlayerProfile;
 import com.destroystokyo.paper.profile.ProfileProperty;
-import dev.vanillite.bukkit.VComponents.Banner;
-import dev.vanillite.bukkit.VComponents.Dyed;
-import dev.vanillite.bukkit.VComponents.Enchants;
-import dev.vanillite.bukkit.VComponents.Lore;
-import dev.vanillite.bukkit.VComponents.ModelData;
-import dev.vanillite.bukkit.VComponents.Potion;
-import dev.vanillite.bukkit.VComponents.Profile;
-import dev.vanillite.bukkit.VComponents.Rocket;
-import dev.vanillite.bukkit.VComponents.Skin;
-import dev.vanillite.bukkit.VComponents.Tooltip;
-import dev.vanillite.bukkit.VComponents.Trim;
+import dev.soulshale.bukkit.VComponents.Banner;
+import dev.soulshale.bukkit.VComponents.Dyed;
+import dev.soulshale.bukkit.VComponents.Enchants;
+import dev.soulshale.bukkit.VComponents.Lore;
+import dev.soulshale.bukkit.VComponents.ModelData;
+import dev.soulshale.bukkit.VComponents.Potion;
+import dev.soulshale.bukkit.VComponents.Profile;
+import dev.soulshale.bukkit.VComponents.Rocket;
+import dev.soulshale.bukkit.VComponents.Skin;
+import dev.soulshale.bukkit.VComponents.Tooltip;
+import dev.soulshale.bukkit.VComponents.Trim;
 import io.papermc.paper.datacomponent.DataComponentType;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -34,12 +34,12 @@ import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionType;
 
 /**
- * The builders of Paper's data component values on Vanillite (found through {@link
+ * The builders of Paper's data component values on Soulshale (found through {@link
  * java.util.ServiceLoader}; in the API's package, as the bridge is not public). The builders it
- * does not have throw; the values are {@link dev.vanillite.bukkit.VComponents}'.
+ * does not have throw; the values are {@link dev.soulshale.bukkit.VComponents}'.
  */
-public abstract class VanilliteItemComponents implements ItemComponentTypesBridge {
-    protected VanilliteItemComponents() {}
+public abstract class SoulshaleItemComponents implements ItemComponentTypesBridge {
+    protected SoulshaleItemComponents() {}
 
 
     @Override

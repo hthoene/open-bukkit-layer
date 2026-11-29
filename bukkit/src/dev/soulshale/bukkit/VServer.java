@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
-package dev.vanillite.bukkit;
+package dev.soulshale.bukkit;
 
-import dev.vanillite.jvm.Native;
-import dev.vanillite.jvm.abi.Abi;
-import dev.vanillite.jvm.abi.Host;
+import dev.soulshale.jvm.Native;
+import dev.soulshale.jvm.abi.Abi;
+import dev.soulshale.jvm.abi.Host;
 import java.io.File;
 import java.lang.foreign.MemorySegment;
 import java.nio.file.Files;
@@ -37,7 +37,7 @@ import org.bukkit.plugin.messaging.Messenger;
 import org.bukkit.plugin.messaging.StandardMessenger;
 import org.bukkit.scheduler.BukkitScheduler;
 
-/** Vanillite as a Bukkit {@link Server} (its generated class is {@code org.bukkit.craftbukkit.CraftServer}). */
+/** Soulshale as a Bukkit {@link Server} (its generated class is {@code org.bukkit.craftbukkit.CraftServer}). */
 public abstract class VServer implements Server {
     final Map<UUID, VPlayer> players = new ConcurrentHashMap<>();
     /** Players between login and join. */
@@ -58,10 +58,10 @@ public abstract class VServer implements Server {
                 org.bukkit.plugin.Plugin plugin, String channel, org.bukkit.plugin.messaging.PluginMessageListener listener) {
             var registration = super.registerIncomingPluginChannel(plugin, channel, listener);
             String id = validateAndCorrectChannel(channel);
-            int status = dev.vanillite.jvm.abi.Host.register_channel(dev.vanillite.jvm.Native.plugin,
-                    dev.vanillite.jvm.Native.scratch().str(id));
-            if (status != dev.vanillite.jvm.abi.Abi.status.OK) {
-                dev.vanillite.jvm.Native.log(dev.vanillite.jvm.abi.Abi.log_level.WARN, "Plugin messages on " + id + " of "
+            int status = dev.soulshale.jvm.abi.Host.register_channel(dev.soulshale.jvm.Native.plugin,
+                    dev.soulshale.jvm.Native.scratch().str(id));
+            if (status != dev.soulshale.jvm.abi.Abi.status.OK) {
+                dev.soulshale.jvm.Native.log(dev.soulshale.jvm.abi.Abi.log_level.WARN, "Plugin messages on " + id + " of "
                         + plugin.getName() + " will not arrive: the server did not accept the channel (status " + status + ")");
             }
             return registration;
@@ -69,7 +69,7 @@ public abstract class VServer implements Server {
     };
     final VHelpMap helpMap = new VHelpMap();
     final VItemFactory itemFactory = Impl.create(VItemFactory.class);
-    private final Logger logger = Layer.logger("Vanillite");
+    private final Logger logger = Layer.logger("Soulshale");
     private final Properties properties = new Properties();
     File pluginsFolder;
 
@@ -160,12 +160,12 @@ public abstract class VServer implements Server {
 
     @Override
     public String getName() {
-        return "Vanillite";
+        return "Soulshale";
     }
 
     @Override
     public String getVersion() {
-        return "26.3-vanillite (MC: 26.3)";
+        return "26.3-soulshale (MC: 26.3)";
     }
 
     @Override
@@ -207,12 +207,12 @@ public abstract class VServer implements Server {
 
     @Override
     public <T extends org.bukkit.Keyed> org.bukkit.Tag<T> getTag(String registry, org.bukkit.NamespacedKey tag, Class<T> clazz) {
-        return dev.vanillite.bukkit.registry.VTag.get(registry, tag, clazz);
+        return dev.soulshale.bukkit.registry.VTag.get(registry, tag, clazz);
     }
 
     @Override
     public <T extends org.bukkit.Keyed> Iterable<org.bukkit.Tag<T>> getTags(String registry, Class<T> clazz) {
-        return dev.vanillite.bukkit.registry.VTag.all(registry, clazz);
+        return dev.soulshale.bukkit.registry.VTag.all(registry, clazz);
     }
 
     @Override

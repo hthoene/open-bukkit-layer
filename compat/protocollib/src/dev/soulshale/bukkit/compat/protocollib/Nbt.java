@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-package dev.vanillite.bukkit.compat.protocollib;
+package dev.soulshale.bukkit.compat.protocollib;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;

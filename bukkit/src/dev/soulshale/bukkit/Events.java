@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
-package dev.vanillite.bukkit;
+package dev.soulshale.bukkit;
 
 import com.destroystokyo.paper.profile.PlayerProfile;
-import dev.vanillite.jvm.Native;
-import dev.vanillite.jvm.abi.Abi;
-import dev.vanillite.jvm.abi.Host;
+import dev.soulshale.jvm.Native;
+import dev.soulshale.jvm.abi.Abi;
+import dev.soulshale.jvm.abi.Host;
 import io.papermc.paper.chat.ChatRenderer;
 import io.papermc.paper.event.player.AsyncChatEvent;
 import java.lang.foreign.Arena;
@@ -94,7 +94,7 @@ final class Events {
                 && type != org.bukkit.event.world.WorldInitEvent.class && type != org.bukkit.event.world.WorldLoadEvent.class
                 && (type.getName().startsWith("org.bukkit.") || type.getName().startsWith("io.papermc.")
                         || type.getName().startsWith("com.destroystokyo."))) {
-            Native.log(Abi.log_level.INFO, "Event " + type.getName() + " is not delivered by Vanillite yet");
+            Native.log(Abi.log_level.INFO, "Event " + type.getName() + " is not delivered by Soulshale yet");
         }
     }
 

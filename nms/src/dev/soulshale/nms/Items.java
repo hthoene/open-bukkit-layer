@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-package dev.vanillite.nms;
+package dev.soulshale.nms;
 
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponentPatch;

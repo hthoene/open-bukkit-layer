@@ -11,7 +11,7 @@ import org.geysermc.floodgate.api.link.PlayerLink;
 import org.geysermc.floodgate.api.player.FloodgatePlayer;
 import org.geysermc.floodgate.api.unsafe.Unsafe;
 
-/** Floodgate's API: the Bedrock players of Vanillite's own Bedrock frontend. */
+/** Floodgate's API: the Bedrock players of Soulshale's own Bedrock frontend. */
 public interface FloodgateApi {
     static FloodgateApi getInstance() {
         return InstanceHolder.getApi();

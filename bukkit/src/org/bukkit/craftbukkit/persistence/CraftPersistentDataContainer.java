@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.bukkit.craftbukkit.persistence;
 
-import dev.vanillite.bukkit.NmsMode;
+import dev.soulshale.bukkit.NmsMode;
 import java.util.AbstractMap;
 import java.util.Map;
 import java.util.Set;

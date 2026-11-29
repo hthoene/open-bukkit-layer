@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
-package dev.vanillite.bukkit;
+package dev.soulshale.bukkit;
 
-import dev.vanillite.jvm.Native;
-import dev.vanillite.jvm.abi.Abi;
-import dev.vanillite.jvm.abi.Host;
+import dev.soulshale.jvm.Native;
+import dev.soulshale.jvm.abi.Abi;
+import dev.soulshale.jvm.abi.Host;
 import java.lang.foreign.MemorySegment;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -112,7 +112,7 @@ public abstract class VEntityData extends org.bukkit.craftbukkit.persistence.Cra
         Object nbt = one.toNbt().get(key.toString());
         if (!(nbt instanceof java.util.Map<?, ?>) && !(nbt instanceof java.util.List<?>)) {
             throw new UnsupportedOperationException(
-                    "Vanillite: entity persistent data of type " + type.getPrimitiveType().getSimpleName() + " is not stored yet");
+                    "Soulshale: entity persistent data of type " + type.getPrimitiveType().getSimpleName() + " is not stored yet");
         }
         return nbt;
     }

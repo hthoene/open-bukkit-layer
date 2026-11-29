@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
-package dev.vanillite.bukkit;
+package dev.soulshale.bukkit;
 
 import com.destroystokyo.paper.profile.PlayerProfile;
 import com.destroystokyo.paper.profile.ProfileProperty;
-import dev.vanillite.jvm.Native;
+import dev.soulshale.jvm.Native;
 import java.lang.invoke.MethodHandle;
 import java.util.HashSet;
 import java.util.Set;

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
-package dev.vanillite.bukkit;
+package dev.soulshale.bukkit;
 
-import dev.vanillite.jvm.Native;
-import dev.vanillite.jvm.abi.Abi;
-import dev.vanillite.jvm.abi.Host;
+import dev.soulshale.jvm.Native;
+import dev.soulshale.jvm.abi.Abi;
+import dev.soulshale.jvm.abi.Host;
 import java.lang.invoke.MethodHandle;
 import java.util.List;
 import org.bukkit.entity.HumanEntity;
@@ -143,7 +143,7 @@ public abstract class VPlayerInventory extends VInventory implements PlayerInven
 
     @Override
     public List<HumanEntity> getViewers() {
-        // Other players cannot open a player's inventory on Vanillite.
+        // Other players cannot open a player's inventory on Soulshale.
         return List.of(player);
     }
 

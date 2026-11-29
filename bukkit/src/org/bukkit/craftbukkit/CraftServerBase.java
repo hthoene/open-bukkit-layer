@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.bukkit.craftbukkit;
 
-import dev.vanillite.bukkit.NmsMode;
-import dev.vanillite.bukkit.VServer;
+import dev.soulshale.bukkit.NmsMode;
+import dev.soulshale.bukkit.VServer;
 
 /**
  * The superclass of the server object, whose generated class is named

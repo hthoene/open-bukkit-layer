@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
-package dev.vanillite.bukkit;
+package dev.soulshale.bukkit;
 
-import dev.vanillite.jvm.JvmPlugin;
-import dev.vanillite.jvm.Native;
-import dev.vanillite.jvm.abi.Abi;
+import dev.soulshale.jvm.JvmPlugin;
+import dev.soulshale.jvm.Native;
+import dev.soulshale.jvm.abi.Abi;
 import java.io.File;
 import java.io.InputStream;
 import java.io.StringReader;
@@ -104,7 +104,7 @@ public final class Layer implements JvmPlugin {
     private static String setting(String key) {
         var s = Native.scratch();
         java.lang.foreign.MemorySegment buf = s.strBuf(256);
-        if (dev.vanillite.jvm.abi.Host.config_string(Native.plugin, s.str(key), buf) != Abi.status.OK) {
+        if (dev.soulshale.jvm.abi.Host.config_string(Native.plugin, s.str(key), buf) != Abi.status.OK) {
             return null;
         }
         return Native.string(buf, true);
@@ -114,7 +114,7 @@ public final class Layer implements JvmPlugin {
     private static long settingInt(String key, long fallback) {
         var s = Native.scratch();
         java.lang.foreign.MemorySegment out = s.alloc(8);
-        if (dev.vanillite.jvm.abi.Host.config_int(Native.plugin, s.str(key), out) != Abi.status.OK) {
+        if (dev.soulshale.jvm.abi.Host.config_int(Native.plugin, s.str(key), out) != Abi.status.OK) {
             return fallback;
         }
         return out.get(java.lang.foreign.ValueLayout.JAVA_LONG, 0);
@@ -132,10 +132,10 @@ public final class Layer implements JvmPlugin {
         long start = System.nanoTime();
         rootLogger();
         Impl.of(VBridge.class);
-        Impl.of(io.papermc.paper.datacomponent.item.VanilliteItemComponents.class);
-        Impl.of(io.papermc.paper.command.brigadier.argument.VanilliteArguments.class);
+        Impl.of(io.papermc.paper.datacomponent.item.SoulshaleItemComponents.class);
+        Impl.of(io.papermc.paper.command.brigadier.argument.SoulshaleArguments.class);
         Impl.of(VPluginLoader.class);
-        Path dir = Path.of(System.getProperty("vanillite.jvm.dir")).toAbsolutePath().getParent();
+        Path dir = Path.of(System.getProperty("soulshale.jvm.dir")).toAbsolutePath().getParent();
         List<Path> jars;
         try (var files = Files.list(dir)) {
             jars = files.filter(p -> p.toString().endsWith(".jar")).sorted().toList();
@@ -199,18 +199,18 @@ public final class Layer implements JvmPlugin {
      * Plugins the layer implements itself ({@code compat/<name>.jar} with a {@code plugin.yml}),
      * loaded when the real plugin is installed or another plugin depends on it: ProtocolLib,
      * whose real jar needs Minecraft's internals, takes the real one's place; the Floodgate API
-     * (Bedrock players of Vanillite's own Bedrock frontend) only when no real Floodgate is there.
+     * (Bedrock players of Soulshale's own Bedrock frontend) only when no real Floodgate is there.
      */
     private void bundled(Map<String, Candidate> found) {
         bundled(found, "ProtocolLib", "protocollib.jar", true, "on the server's packet interface");
-        bundled(found, "floodgate", "floodgate.jar", false, "for Vanillite's Bedrock players");
+        bundled(found, "floodgate", "floodgate.jar", false, "for Soulshale's Bedrock players");
     }
 
     /** Jars of {@link #bundled(Map)}: never attached to a real plugin as its adapter. */
     private static final Set<String> BUNDLED = Set.of("protocollib", "floodgate");
 
     private void bundled(Map<String, Candidate> found, String name, String file, boolean replace, String what) {
-        Path jar = Path.of(System.getProperty("vanillite.jvm.dir"), "compat", file);
+        Path jar = Path.of(System.getProperty("soulshale.jvm.dir"), "compat", file);
         if (!Files.isRegularFile(jar) || (!replace && found.containsKey(name))) {
             return;
         }
@@ -223,7 +223,7 @@ public final class Layer implements JvmPlugin {
             Candidate own = describe(jar.toFile());
             Candidate real = found.put(name, own);
             if (real != null) {
-                Native.log(Abi.log_level.INFO, real.file.getName() + " is replaced by Vanillite's " + name + " "
+                Native.log(Abi.log_level.INFO, real.file.getName() + " is replaced by Soulshale's " + name + " "
                         + own.description.getVersion() + " (" + what + ")");
             }
         } catch (Throwable t) {
@@ -470,15 +470,15 @@ public final class Layer implements JvmPlugin {
      */
     private static void attachCompat(String plugin, VPluginClassLoader loader) throws java.net.MalformedURLException {
         String name = plugin.toLowerCase(java.util.Locale.ROOT);
-        Path jar = Path.of(System.getProperty("vanillite.jvm.dir"), "compat", name + ".jar");
+        Path jar = Path.of(System.getProperty("soulshale.jvm.dir"), "compat", name + ".jar");
         if (BUNDLED.contains(name) || !Files.isRegularFile(jar)) {
             return;
         }
         loader.addCompat(jar.toUri().toURL());
         if (plugin.equals("WorldEdit")) {
-            System.setProperty("worldedit.bukkit.adapter", "dev.vanillite.bukkit.compat.worldedit.VanilliteAdapter");
+            System.setProperty("worldedit.bukkit.adapter", "dev.soulshale.bukkit.compat.worldedit.SoulshaleAdapter");
         } else if (plugin.equals("FastAsyncWorldEdit")) {
-            System.setProperty("worldedit.bukkit.adapter", "dev.vanillite.bukkit.compat.fawe.VanilliteFaweAdapter");
+            System.setProperty("worldedit.bukkit.adapter", "dev.soulshale.bukkit.compat.fawe.SoulshaleFaweAdapter");
         }
         // Citizens' skins use Mojang's account types, which Paper has from Minecraft: without NMS
         // mode they come from Minecraft's server jar on the user's machine.
@@ -488,22 +488,22 @@ public final class Layer implements JvmPlugin {
                 loader.addLibrary(authlib);
             }
         }
-        Native.log(Abi.log_level.INFO, "Vanillite adapter for " + plugin + " attached");
+        Native.log(Abi.log_level.INFO, "Soulshale adapter for " + plugin + " attached");
     }
 
     /**
      * The classes of a plugin its adapter ({@code compat/<plugin>.jar}) replaces, as internal
-     * name prefixes listed in the adapter's {@code META-INF/vanillite/replaces}: they are never
+     * name prefixes listed in the adapter's {@code META-INF/soulshale/replaces}: they are never
      * loaded, so they do not start NMS mode.
      */
     private static List<String> replacedInternals(String plugin) {
         String name = plugin.toLowerCase(java.util.Locale.ROOT);
-        Path jar = Path.of(System.getProperty("vanillite.jvm.dir"), "compat", name + ".jar");
+        Path jar = Path.of(System.getProperty("soulshale.jvm.dir"), "compat", name + ".jar");
         if (BUNDLED.contains(name) || !Files.isRegularFile(jar)) {
             return List.of();
         }
         try (JarFile file = new JarFile(jar.toFile())) {
-            JarEntry e = file.getJarEntry("META-INF/vanillite/replaces");
+            JarEntry e = file.getJarEntry("META-INF/soulshale/replaces");
             if (e == null) {
                 return List.of();
             }

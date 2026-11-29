@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-package dev.vanillite.nms;
+package dev.soulshale.nms;
 
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import java.lang.reflect.Constructor;
@@ -19,7 +19,7 @@ import net.minecraft.world.entity.UpdateInterval;
  * Entity trackers of the shadow levels as plugins read them
  * ({@code level.getChunkSource().chunkMap.entityMap.get(id)}, e.g. LibsDisguises and Citizens
  * refreshing who sees an entity): each lookup builds a fresh {@code ChunkMap.TrackedEntity} for
- * the mirror of a Vanillite entity, its {@code seenBy} the connections of the players Vanillite
+ * the mirror of a Soulshale entity, its {@code seenBy} the connections of the players Soulshale
  * shows the entity to ({@link NmsHost#viewers}). Pairing packets a plugin triggers
  * ({@code removePlayer}, {@code updatePlayer}) go out through those players' connections. Nothing
  * is kept between lookups; without NMS mode none of this exists.
@@ -27,7 +27,7 @@ import net.minecraft.world.entity.UpdateInterval;
 final class ShadowTracking {
     private ShadowTracking() {}
 
-    /** The view distance the shadow trackers assume: Vanillite has already chosen the viewers. */
+    /** The view distance the shadow trackers assume: Soulshale has already chosen the viewers. */
     private static final int VIEW_DISTANCE = 32;
     private static final Class<?> TRACKED;
     private static final Constructor<?> NEW_TRACKED;

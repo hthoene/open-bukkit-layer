@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-package dev.vanillite.bukkit;
+package dev.soulshale.bukkit;
 
 import com.destroystokyo.paper.profile.PlayerProfile;
 import com.destroystokyo.paper.profile.ProfileProperty;
@@ -49,7 +49,7 @@ import org.bukkit.potion.PotionType;
  * Paper's data component API on the layer's item stacks: the component values and the conversion
  * between a value and its component as parsed SNBT, Vanilla's form, which is what {@link
  * VItemStack} keeps. Which Java type a component's value has is read from {@link
- * DataComponentTypes}' declarations. The builders are {@code VanilliteItemComponents}.
+ * DataComponentTypes}' declarations. The builders are {@code SoulshaleItemComponents}.
  */
 public final class VComponents {
     private VComponents() {}
@@ -85,7 +85,7 @@ public final class VComponents {
     }
 
     private static UnsupportedOperationException unsupported(String id) {
-        return new UnsupportedOperationException("Vanillite: the data component " + id + " is not implemented yet");
+        return new UnsupportedOperationException("Soulshale: the data component " + id + " is not implemented yet");
     }
 
     /** The API value of a component (parsed SNBT). */
@@ -455,7 +455,7 @@ public final class VComponents {
             if (customColor != null) {
                 return customColor;
             }
-            throw new UnsupportedOperationException("Vanillite: PotionContents.computeEffectiveColor is not implemented yet");
+            throw new UnsupportedOperationException("Soulshale: PotionContents.computeEffectiveColor is not implemented yet");
         }
     }
 
@@ -482,7 +482,7 @@ public final class VComponents {
 
         @Override
         public void applySkinToPlayerHeadContents(net.kyori.adventure.text.object.PlayerHeadObjectContents.Builder builder) {
-            throw new UnsupportedOperationException("Vanillite: ResolvableProfile.applySkinToPlayerHeadContents is not implemented yet");
+            throw new UnsupportedOperationException("Soulshale: ResolvableProfile.applySkinToPlayerHeadContents is not implemented yet");
         }
     }
 }

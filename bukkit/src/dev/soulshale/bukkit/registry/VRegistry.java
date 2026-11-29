@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
-package dev.vanillite.bukkit.registry;
+package dev.soulshale.bukkit.registry;
 
 import com.google.common.collect.Iterators;
-import dev.vanillite.jvm.Native;
-import dev.vanillite.jvm.abi.Abi;
-import dev.vanillite.jvm.abi.Host;
+import dev.soulshale.jvm.Native;
+import dev.soulshale.jvm.abi.Abi;
+import dev.soulshale.jvm.abi.Host;
 import io.papermc.paper.registry.RegistryKey;
 import io.papermc.paper.registry.tag.Tag;
 import io.papermc.paper.registry.tag.TagKey;
@@ -184,7 +184,7 @@ final class VRegistry<T extends Keyed> implements Registry<T> {
 
     @Override
     public Tag<T> getTag(TagKey<T> tag) {
-        throw new java.util.NoSuchElementException("Vanillite: registry tags are not available yet (" + tag + ")");
+        throw new java.util.NoSuchElementException("Soulshale: registry tags are not available yet (" + tag + ")");
     }
 
     @Override
@@ -214,6 +214,6 @@ final class VRegistry<T extends Keyed> implements Registry<T> {
 
     @Override
     public String toString() {
-        return "VanilliteRegistry{" + key.key().asString() + " of " + type.getSimpleName() + "}";
+        return "SoulshaleRegistry{" + key.key().asString() + " of " + type.getSimpleName() + "}";
     }
 }

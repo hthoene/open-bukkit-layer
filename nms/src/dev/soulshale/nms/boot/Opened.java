@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-package dev.vanillite.nms.boot;
+package dev.soulshale.nms.boot;
 
 /**
  * Makes a class and all its fields public, in place in the class file (no parsing into a model:

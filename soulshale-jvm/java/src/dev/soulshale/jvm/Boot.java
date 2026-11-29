@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-package dev.vanillite.jvm;
+package dev.soulshale.jvm;
 
-import dev.vanillite.jvm.abi.Abi;
+import dev.soulshale.jvm.abi.Abi;
 import java.io.File;
 import java.lang.foreign.MemorySegment;
 import java.lang.invoke.MethodHandles;
@@ -38,18 +38,18 @@ public final class Boot {
             Native.noop = table.get(JAVA_LONG, 16);
             Native.upcallLoop = table.get(JAVA_LONG, 24);
             // The expanded class path, e.g. for the training run of an AOT cache.
-            java.nio.file.Files.writeString(java.nio.file.Path.of(System.getProperty("vanillite.jvm.dir"), "class-path.txt"),
+            java.nio.file.Files.writeString(java.nio.file.Path.of(System.getProperty("soulshale.jvm.dir"), "class-path.txt"),
                     System.getProperty("java.class.path"));
-            String jar = System.getProperty("vanillite.jvm.main-jar");
-            String main = System.getProperty("vanillite.jvm.main-class");
+            String jar = System.getProperty("soulshale.jvm.main-jar");
+            String main = System.getProperty("soulshale.jvm.main-class");
             ClassLoader loader = new URLClassLoader(
-                    "vanillite-jvm-main", new URL[] {new File(jar).toURI().toURL()}, Boot.class.getClassLoader());
+                    "soulshale-jvm-main", new URL[] {new File(jar).toURI().toURL()}, Boot.class.getClassLoader());
             Thread.currentThread().setContextClassLoader(loader);
             plugin = (JvmPlugin) Class.forName(main, true, loader).getConstructor().newInstance();
             plugin.load();
             return Abi.status.OK;
         } catch (Throwable t) {
-            Native.log(Abi.log_level.ERROR, "vanillite-jvm: the Java plugin failed to load: " + Native.trace(t));
+            Native.log(Abi.log_level.ERROR, "soulshale-jvm: the Java plugin failed to load: " + Native.trace(t));
             return Abi.status.ERROR;
         }
     }

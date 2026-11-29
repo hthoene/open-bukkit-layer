@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
-package dev.vanillite.bukkit.compat.floodgate;
+package dev.soulshale.bukkit.compat.floodgate;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import dev.vanillite.jvm.Native;
-import dev.vanillite.jvm.abi.Abi;
-import dev.vanillite.jvm.abi.Host;
+import dev.soulshale.jvm.Native;
+import dev.soulshale.jvm.abi.Abi;
+import dev.soulshale.jvm.abi.Host;
 import java.lang.foreign.MemorySegment;
 import java.util.Map;
 import java.util.UUID;
@@ -18,7 +18,7 @@ import org.geysermc.floodgate.util.InputMode;
 import org.geysermc.floodgate.util.LinkedPlayer;
 import org.geysermc.floodgate.util.UiProfile;
 
-/** A player of Vanillite's Bedrock frontend, from what the frontend learnt at the login. */
+/** A player of Soulshale's Bedrock frontend, from what the frontend learnt at the login. */
 final class BedrockPlayer implements FloodgatePlayer {
     private final UUID uuid;
     private final String javaName;

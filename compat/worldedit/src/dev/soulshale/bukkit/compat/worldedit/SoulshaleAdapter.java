@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-package dev.vanillite.bukkit.compat.worldedit;
+package dev.soulshale.bukkit.compat.worldedit;
 
 import com.sk89q.worldedit.blocks.BaseItemStack;
 import com.sk89q.worldedit.bukkit.adapter.BukkitImplAdapter;
@@ -28,8 +28,8 @@ import com.sk89q.worldedit.world.block.BlockTypes;
 import com.sk89q.worldedit.world.entity.EntityType;
 import com.sk89q.worldedit.world.item.ItemType;
 import com.sk89q.worldedit.world.registry.BlockMaterial;
-import dev.vanillite.bukkit.NativeAccess;
-import dev.vanillite.bukkit.VBlockData;
+import dev.soulshale.bukkit.NativeAccess;
+import dev.soulshale.bukkit.VBlockData;
 import com.sk89q.worldedit.WorldEdit;
 import java.util.ArrayList;
 import java.util.EnumSet;
@@ -60,11 +60,11 @@ import org.enginehub.linbus.tree.LinListTag;
 import org.enginehub.linbus.tree.LinTagType;
 
 /**
- * WorldEdit's Bukkit adapter for Vanillite: blocks by state id (no NMS), block entities and
+ * WorldEdit's Bukkit adapter for Soulshale: blocks by state id (no NMS), block entities and
  * entities as SNBT, biomes. The layer adds this class to WorldEdit's class path and names it in
  * {@code -Dworldedit.bukkit.adapter}; WorldEdit uses it in place of its own per-version adapters.
  */
-public final class VanilliteAdapter implements BukkitImplAdapter {
+public final class SoulshaleAdapter implements BukkitImplAdapter {
     private static final Set<SideEffect> SIDE_EFFECTS =
             EnumSet.of(SideEffect.NEIGHBORS, SideEffect.UPDATE, SideEffect.LIGHTING, SideEffect.NETWORK);
     private static final int BLOCK_ENTITY = 64;
@@ -74,10 +74,10 @@ public final class VanilliteAdapter implements BukkitImplAdapter {
 
     private final Map<String, TypeInfo> types = new ConcurrentHashMap<>();
 
-    public VanilliteAdapter() {
+    public SoulshaleAdapter() {
         if (!Bukkit.getServer().getClass().getName().startsWith("org.bukkit.craftbukkit.CraftServer")
-                || !"Vanillite".equals(Bukkit.getServer().getName())) {
-            throw new IllegalStateException("Not running on Vanillite");
+                || !"Soulshale".equals(Bukkit.getServer().getName())) {
+            throw new IllegalStateException("Not running on Soulshale");
         }
     }
 
@@ -229,14 +229,14 @@ public final class VanilliteAdapter implements BukkitImplAdapter {
 
     @Override
     public WorldNativeAccess<?, ?, ?> createWorldNativeAccess(World world) {
-        return new VanilliteWorldAccess(this, world);
+        return new SoulshaleWorldAccess(this, world);
     }
 
     @Override
     public BlockMaterial getBlockMaterial(BlockType blockType) {
         int[] t = NativeAccess.blockType(blockType.id());
         float[] f = NativeAccess.blockFacts(blockType.id());
-        return t == null || f == null ? null : new VanilliteBlockMaterial(t[3], f[0], f[1], f[2]);
+        return t == null || f == null ? null : new SoulshaleBlockMaterial(t[3], f[0], f[1], f[2]);
     }
 
     // ----- Names

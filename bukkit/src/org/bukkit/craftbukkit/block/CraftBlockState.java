@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.bukkit.craftbukkit.block;
 
-import dev.vanillite.bukkit.NmsMode;
+import dev.soulshale.bukkit.NmsMode;
 import org.bukkit.block.BlockState;
 
 /** Compatibility name of block state snapshots: {@link #getHandle()} as Mojang's block state (NMS mode). */

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
-package dev.vanillite.bukkit.compat.protocollib;
+package dev.soulshale.bukkit.compat.protocollib;
 
-import dev.vanillite.jvm.Native;
-import dev.vanillite.jvm.abi.Abi;
-import dev.vanillite.jvm.abi.Host;
+import dev.soulshale.jvm.Native;
+import dev.soulshale.jvm.abi.Abi;
+import dev.soulshale.jvm.abi.Host;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -74,11 +74,11 @@ final class Registries {
 
     static int entityTypeId(EntityType type) {
         if (type == null || type == EntityType.UNKNOWN) {
-            throw new IllegalArgumentException("Vanillite: entity type " + type + " has no protocol id");
+            throw new IllegalArgumentException("Soulshale: entity type " + type + " has no protocol id");
         }
         int id = entityTypes().id(type.getKey().toString());
         if (id < 0) {
-            throw new IllegalArgumentException("Vanillite: unknown entity type " + type);
+            throw new IllegalArgumentException("Soulshale: unknown entity type " + type);
         }
         return id;
     }

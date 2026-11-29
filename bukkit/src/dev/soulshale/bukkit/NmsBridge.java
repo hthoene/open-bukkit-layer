@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-package dev.vanillite.bukkit;
+package dev.soulshale.bukkit;
 
 import static java.lang.foreign.ValueLayout.JAVA_BYTE;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
@@ -7,12 +7,12 @@ import static java.lang.foreign.ValueLayout.JAVA_LONG;
 import static java.lang.foreign.ValueLayout.JAVA_SHORT;
 import static java.lang.foreign.ValueLayout.ADDRESS;
 
-import dev.vanillite.jvm.Native;
-import dev.vanillite.jvm.abi.Abi;
-import dev.vanillite.jvm.abi.Host;
-import dev.vanillite.nms.Items;
-import dev.vanillite.nms.Nms;
-import dev.vanillite.nms.NmsHost;
+import dev.soulshale.jvm.Native;
+import dev.soulshale.jvm.abi.Abi;
+import dev.soulshale.jvm.abi.Host;
+import dev.soulshale.nms.Items;
+import dev.soulshale.nms.Nms;
+import dev.soulshale.nms.NmsHost;
 import java.lang.foreign.MemorySegment;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -25,7 +25,7 @@ import org.bukkit.craftbukkit.inventory.CraftItemStack;
 
 
 /**
- * The layer's side of NMS mode: Vanillite's state and effects for the shadow server, through
+ * The layer's side of NMS mode: Soulshale's state and effects for the shadow server, through
  * the layer's API objects and the plugin ABI. Loaded only in NMS mode (it links Mojang's and the
  * NMS module's classes).
  */
@@ -38,7 +38,7 @@ final class NmsBridge implements NmsHost {
 
     static void bootstrap() {
         Nms.bootstrap(INSTANCE);
-        dev.vanillite.nms.DataFixerLease.keep(NmsMode.dataFixerKeep);
+        dev.soulshale.nms.DataFixerLease.keep(NmsMode.dataFixerKeep);
         try {
             Nms.allocate();
         } catch (ReflectiveOperationException e) {
@@ -119,7 +119,7 @@ final class NmsBridge implements NmsHost {
         if (stack == null || stack.isEmpty()) {
             return ItemStack.EMPTY;
         }
-        return dev.vanillite.nms.Values.item(stack == null ? "" : VItemStack.snbt(stack));
+        return dev.soulshale.nms.Values.item(stack == null ? "" : VItemStack.snbt(stack));
     }
 
     static org.bukkit.inventory.ItemStack toBukkit(Object stack, boolean mirror) {
@@ -161,7 +161,7 @@ final class NmsBridge implements NmsHost {
     static void pull(VItemStack v) {
         CraftItemStack c = (CraftItemStack) v;
         if (Items.changed(c.handle, v.handleSeen)) {
-            v.load(dev.vanillite.nms.Values.snbt(c.handle));
+            v.load(dev.soulshale.nms.Values.snbt(c.handle));
             v.handleSeen = Items.snapshot(c.handle);
         }
     }
@@ -195,7 +195,7 @@ final class NmsBridge implements NmsHost {
             return new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(
                     Nms.id(key.getNamespace(), key.getKey())), v.getAmount());
         }
-        return dev.vanillite.nms.Values.item(v.rawSnbt());
+        return dev.soulshale.nms.Values.item(v.rawSnbt());
     }
 
     @SuppressWarnings("unchecked")
@@ -288,7 +288,7 @@ final class NmsBridge implements NmsHost {
     }
 
     static Object tag(String snbt) {
-        return dev.vanillite.nms.Values.tag(snbt);
+        return dev.soulshale.nms.Values.tag(snbt);
     }
 
     static void joined(UUID player) {
@@ -417,11 +417,11 @@ final class NmsBridge implements NmsHost {
             }
             int direction = ev.get(JAVA_INT, Abi.PacketEvent.direction);
             int state = ev.get(JAVA_INT, Abi.PacketEvent.state);
-            dev.vanillite.nms.Taps.Around around = direction == Abi.packet_direction.CLIENTBOUND
+            dev.soulshale.nms.Taps.Around around = direction == Abi.packet_direction.CLIENTBOUND
                     && state == Abi.packet_state.PLAY ? (after, b) -> ServerPackets.insert(ev, after, b) : null;
-            byte[] out = dev.vanillite.nms.Taps.packet(direction, state, ev.get(JAVA_LONG, Abi.PacketEvent.connection),
+            byte[] out = dev.soulshale.nms.Taps.packet(direction, state, ev.get(JAVA_LONG, Abi.PacketEvent.connection),
                     player, Native.string(ev.asSlice(Abi.PacketEvent.address, Abi.Str.SIZE)), body, around);
-            if (out == dev.vanillite.nms.Taps.CANCEL) {
+            if (out == dev.soulshale.nms.Taps.CANCEL) {
                 ev.set(JAVA_INT, Abi.PacketEvent.cancelled, 1);
             } else if (out != null) {
                 ServerPackets.replace(ev, out);
@@ -519,7 +519,7 @@ final class NmsBridge implements NmsHost {
     /** Completes chunk captures off the worlds' owners (the host may wait for storage there). */
     private static final java.util.concurrent.Executor CHUNK_READS = java.util.concurrent.Executors.newFixedThreadPool(
             Math.max(1, Math.min(4, Runtime.getRuntime().availableProcessors() / 2)), r -> {
-                Thread t = new Thread(r, "Vanillite chunk reads");
+                Thread t = new Thread(r, "Soulshale chunk reads");
                 t.setDaemon(true);
                 return t;
             });
@@ -652,7 +652,7 @@ final class NmsBridge implements NmsHost {
         if (p != null) {
             return p;
         }
-        // An entity a plugin created in a shadow level only (not in Vanillite's world) has none.
+        // An entity a plugin created in a shadow level only (not in Soulshale's world) has none.
         return world(e.level().dimension().identifier().toString()).getEntity(uuid);
     }
 
@@ -989,7 +989,7 @@ final class NmsBridge implements NmsHost {
     }
 
     /**
-     * Members Paper adds to Mojang's classes ({@code dev.vanillite.nms.boot.MojangLoader} adds
+     * Members Paper adds to Mojang's classes ({@code dev.soulshale.nms.boot.MojangLoader} adds
      * them at load time, so this code, compiled against Mojang's own classes, reaches them by
      * handle); a plugin's container or menu may override them.
      */

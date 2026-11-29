@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-package dev.vanillite.bukkit;
+package dev.soulshale.bukkit;
 
 import io.papermc.paper.InternalAPIBridge;
 import io.papermc.paper.plugin.lifecycle.event.LifecycleEventManager;
@@ -85,7 +85,7 @@ public abstract class VBridge implements InternalAPIBridge {
 
     @Override
     public org.bukkit.block.Biome constructLegacyCustomBiome() {
-        return dev.vanillite.bukkit.registry.KeyedStandIn.create(org.bukkit.block.Biome.class,
+        return dev.soulshale.bukkit.registry.KeyedStandIn.create(org.bukkit.block.Biome.class,
                 org.bukkit.NamespacedKey.minecraft("custom"), "biome");
     }
 

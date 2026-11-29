@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
-package dev.vanillite.bukkit;
+package dev.soulshale.bukkit;
 
-import dev.vanillite.jvm.Native;
-import dev.vanillite.jvm.abi.Abi;
-import dev.vanillite.jvm.abi.Host;
+import dev.soulshale.jvm.Native;
+import dev.soulshale.jvm.abi.Abi;
+import dev.soulshale.jvm.abi.Host;
 import io.papermc.paper.plugin.configuration.PluginMeta;
 import java.io.File;
 import java.lang.foreign.MemorySegment;
@@ -66,7 +66,7 @@ public abstract class VPluginManager implements org.bukkit.plugin.PluginManager 
     }
 
     private static UnsupportedOperationException unsupported(String what) {
-        return new UnsupportedOperationException("Vanillite: PluginManager." + what + " is not implemented yet");
+        return new UnsupportedOperationException("Soulshale: PluginManager." + what + " is not implemented yet");
     }
 
     // ----- Plugins

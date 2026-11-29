@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-package dev.vanillite.bukkit;
+package dev.soulshale.bukkit;
 
 import org.bukkit.craftbukkit.CraftServerBase;
 import org.bukkit.craftbukkit.CraftServerPlain;
@@ -323,7 +323,7 @@ public final class Impl {
                             .areturn());
                     continue;
                 }
-                String message = "Vanillite: " + m.getDeclaringClass().getSimpleName() + "." + m.getName()
+                String message = "Soulshale: " + m.getDeclaringClass().getSimpleName() + "." + m.getName()
                         + " is not implemented yet (" + api + ")";
                 int flags = Modifier.isProtected(m.getModifiers()) ? ClassFile.ACC_PROTECTED : ClassFile.ACC_PUBLIC;
                 cb.withMethodBody(m.getName(), type, flags, code -> code
@@ -359,7 +359,7 @@ public final class Impl {
     private static String apiName(Class<?> base) {
         for (Class<?> c = base; c != null; c = c.getSuperclass()) {
             for (Class<?> i : c.getInterfaces()) {
-                if (!i.getName().startsWith("dev.vanillite")) {
+                if (!i.getName().startsWith("dev.soulshale")) {
                     return i.getName();
                 }
             }

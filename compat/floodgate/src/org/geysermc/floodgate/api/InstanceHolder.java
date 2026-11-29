@@ -11,7 +11,7 @@ public final class InstanceHolder {
 
     public InstanceHolder() {}
 
-    /** Sets the API once (Vanillite's floodgate plugin); later calls change nothing. */
+    /** Sets the API once (Soulshale's floodgate plugin); later calls change nothing. */
     public static synchronized boolean set(FloodgateApi floodgateApi, PlayerLink playerLink) {
         if (api != null) {
             return false;

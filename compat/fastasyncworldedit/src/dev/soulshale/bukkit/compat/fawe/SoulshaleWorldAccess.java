@@ -1,27 +1,27 @@
 // SPDX-License-Identifier: GPL-3.0-only
-package dev.vanillite.bukkit.compat.fawe;
+package dev.soulshale.bukkit.compat.fawe;
 
 import com.sk89q.worldedit.internal.wna.WorldNativeAccess;
 import com.sk89q.worldedit.math.BlockVector3;
 import com.sk89q.worldedit.util.SideEffect;
 import com.sk89q.worldedit.util.SideEffectSet;
 import com.sk89q.worldedit.world.block.BlockState;
-import dev.vanillite.bukkit.NativeAccess;
+import dev.soulshale.bukkit.NativeAccess;
 import org.bukkit.World;
 import org.enginehub.linbus.format.snbt.LinStringIO;
 import org.enginehub.linbus.tree.LinCompoundTag;
 
 /**
- * WorldEdit's block writes into a Vanillite world by state id. The server applies Vanilla's
+ * WorldEdit's block writes into a Soulshale world by state id. The server applies Vanilla's
  * updates itself when a write has physics (WorldEdit's {@code neighbors} or {@code update}
  * side effect), and always lights and sends the block; the notify steps are therefore empty.
  */
-final class VanilliteWorldAccess implements WorldNativeAccess<World, Integer, BlockVector3> {
-    private final VanilliteFaweAdapter adapter;
+final class SoulshaleWorldAccess implements WorldNativeAccess<World, Integer, BlockVector3> {
+    private final SoulshaleFaweAdapter adapter;
     private final World world;
     private SideEffectSet sideEffects = SideEffectSet.defaults();
 
-    VanilliteWorldAccess(VanilliteFaweAdapter adapter, World world) {
+    SoulshaleWorldAccess(SoulshaleFaweAdapter adapter, World world) {
         this.adapter = adapter;
         this.world = world;
     }
@@ -43,13 +43,13 @@ final class VanilliteWorldAccess implements WorldNativeAccess<World, Integer, Bl
 
     @Override
     public Integer getBlockState(World chunk, BlockVector3 position) {
-        return VanilliteFaweAdapter.onOwner(() -> NativeAccess.state(world, position.x(), position.y(), position.z()));
+        return SoulshaleFaweAdapter.onOwner(() -> NativeAccess.state(world, position.x(), position.y(), position.z()));
     }
 
     @Override
     public Integer setBlockState(World chunk, BlockVector3 position, Integer state) {
         boolean physics = sideEffects.shouldApply(SideEffect.NEIGHBORS) || sideEffects.shouldApply(SideEffect.UPDATE);
-        return VanilliteFaweAdapter.onOwner(() -> {
+        return SoulshaleFaweAdapter.onOwner(() -> {
             int old = NativeAccess.state(world, position.x(), position.y(), position.z());
             if (old == state || old < 0) {
                 return null;
@@ -76,7 +76,7 @@ final class VanilliteWorldAccess implements WorldNativeAccess<World, Integer, Bl
     @Override
     public boolean updateTileEntity(BlockVector3 position, LinCompoundTag tag) {
         String snbt = LinStringIO.writeToString(tag);
-        return VanilliteFaweAdapter.onOwner(
+        return SoulshaleFaweAdapter.onOwner(
                 () -> NativeAccess.mergeBlockEntity(world, position.x(), position.y(), position.z(), snbt));
     }
 

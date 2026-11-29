@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-package dev.vanillite.bukkit.compat.fawe;
+package dev.soulshale.bukkit.compat.fawe;
 
 import static java.lang.foreign.ValueLayout.ADDRESS;
 import static java.lang.foreign.ValueLayout.JAVA_BYTE;
@@ -8,10 +8,10 @@ import static java.lang.foreign.ValueLayout.JAVA_LONG;
 import static java.lang.foreign.ValueLayout.JAVA_SHORT;
 
 import com.sk89q.worldedit.world.block.BlockTypesCache;
-import dev.vanillite.bukkit.Ctx;
-import dev.vanillite.jvm.Native;
-import dev.vanillite.jvm.abi.Abi;
-import dev.vanillite.jvm.abi.Host;
+import dev.soulshale.bukkit.Ctx;
+import dev.soulshale.jvm.Native;
+import dev.soulshale.jvm.abi.Abi;
+import dev.soulshale.jvm.abi.Host;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 
@@ -102,7 +102,7 @@ final class BatchChunks {
     }
 
     /** Reads every section of a chunk; null when it is not loaded (and {@code load} is false). */
-    static Snapshot read(VanilliteFaweAdapter adapter, int world, int x, int z, int minSection, int count, boolean load,
+    static Snapshot read(SoulshaleFaweAdapter adapter, int world, int x, int z, int minSection, int count, boolean load,
             boolean blockEntities) {
         Buffers b = BUFFERS.get();
         b.ensure(count);
@@ -160,7 +160,7 @@ final class BatchChunks {
      * 64 server biome ids with {@link #NO_BLOCK} for "keep", or null) and block entities (binary NBT).
      * Returns the number of blocks that changed; -1 when the chunk is not loaded.
      */
-    static int write(VanilliteFaweAdapter adapter, int world, int x, int z, int[] ys, char[][] blocks, int[][] biomes,
+    static int write(SoulshaleFaweAdapter adapter, int world, int x, int z, int[] ys, char[][] blocks, int[][] biomes,
             byte[] blockEntities, boolean update) {
         int count = ys.length;
         Buffers b = BUFFERS.get();

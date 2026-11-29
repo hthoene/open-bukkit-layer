@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-package dev.vanillite.bukkit;
+package dev.soulshale.bukkit;
 
 import java.lang.classfile.ClassFile;
 import java.lang.classfile.ClassModel;
@@ -123,10 +123,10 @@ public final class LegacyNames {
     }
 
     private static final byte[] VALUES_TYPE = "()[Lorg/bukkit/Material;".getBytes(StandardCharsets.ISO_8859_1);
-    private static final ClassDesc MATERIALS = ClassDesc.of("dev.vanillite.bukkit.Materials");
+    private static final ClassDesc MATERIALS = ClassDesc.of("dev.soulshale.bukkit.Materials");
 
     private static final String BY_NAME_TYPE = "(Ljava/lang/String;)Lorg/bukkit/enchantments/Enchantment;";
-    private static final ClassDesc LEGACY_NAMES = ClassDesc.of("dev.vanillite.bukkit.LegacyNames");
+    private static final ClassDesc LEGACY_NAMES = ClassDesc.of("dev.soulshale.bukkit.LegacyNames");
 
     /** {@code Enchantment.getByName(String)}, which Paper reroutes to know the old names. */
     private static boolean enchantmentByName(MethodRefEntry m) {

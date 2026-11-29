@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-package dev.vanillite.bukkit.compat.fawe;
+package dev.soulshale.bukkit.compat.fawe;
 
 import com.fastasyncworldedit.core.extent.processor.heightmap.HeightMapType;
 import com.fastasyncworldedit.core.nbt.FaweCompoundTag;
@@ -40,15 +40,15 @@ import org.enginehub.linbus.tree.LinIntTag;
 import org.enginehub.linbus.tree.LinTagType;
 
 /**
- * FAWE's view of one Vanillite chunk. The first read fetches the whole chunk in one batch call
+ * FAWE's view of one Soulshale chunk. The first read fetches the whole chunk in one batch call
  * (blocks as FAWE ordinals, biomes, block entities); {@link #call} writes FAWE's changes back as
  * whole sections in one batch call. The server recomputes light and heightmaps itself.
  */
-final class VanilliteGetBlocks extends CharGetBlocks {
+final class SoulshaleGetBlocks extends CharGetBlocks {
     private static final AtomicInteger COPY_KEYS = new AtomicInteger();
     private static final String BLOCK_ENTITIES = "block_entities";
 
-    private final VanilliteFaweAdapter adapter;
+    private final SoulshaleFaweAdapter adapter;
     private final World world;
     private final int worldId;
     private final int chunkX;
@@ -61,11 +61,11 @@ final class VanilliteGetBlocks extends CharGetBlocks {
     private int copyKey = -1;
     private final Map<Integer, IChunkGet> copies = new ConcurrentHashMap<>();
 
-    VanilliteGetBlocks(VanilliteFaweAdapter adapter, World world, int worldId, int chunkX, int chunkZ) {
+    SoulshaleGetBlocks(SoulshaleFaweAdapter adapter, World world, int worldId, int chunkX, int chunkZ) {
         this(adapter, world, worldId, chunkX, chunkZ, null);
     }
 
-    private VanilliteGetBlocks(VanilliteFaweAdapter adapter, World world, int worldId, int chunkX, int chunkZ,
+    private SoulshaleGetBlocks(SoulshaleFaweAdapter adapter, World world, int worldId, int chunkX, int chunkZ,
             BatchChunks.Snapshot snapshot) {
         super(world.getMinHeight() >> 4, (world.getMaxHeight() - 1) >> 4);
         init(chunkX, chunkZ);
@@ -263,7 +263,7 @@ final class VanilliteGetBlocks extends CharGetBlocks {
     @SuppressWarnings("unchecked")
     public <T extends Future<T>> T call(IQueueExtent<? extends IChunk> owner, IChunkSet set, Runnable finalize) {
         if (createCopy) {
-            VanilliteGetBlocks copy = new VanilliteGetBlocks(adapter, world, worldId, chunkX, chunkZ, snapshot());
+            SoulshaleGetBlocks copy = new SoulshaleGetBlocks(adapter, world, worldId, chunkX, chunkZ, snapshot());
             copy.tiles = new HashMap<>(tiles());
             copies.put(copyKey, copy);
         }

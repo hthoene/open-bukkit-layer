@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-package dev.vanillite.nms;
+package dev.soulshale.nms;
 
 import com.google.common.collect.ImmutableMultimap;
 import com.mojang.authlib.GameProfile;
@@ -26,8 +26,8 @@ import net.minecraft.world.level.GameType;
 
 /**
  * Mirrors: instances of Mojang's real classes ({@code ServerPlayer}, {@code Zombie}, ...) for
- * Vanillite's players and entities, created on first use and refreshed from Vanillite when a
- * plugin asks for one again (at most every {@value #REFRESH_NANOS} ns). Vanillite stays the only
+ * Soulshale's players and entities, created on first use and refreshed from Soulshale when a
+ * plugin asks for one again (at most every {@value #REFRESH_NANOS} ns). Soulshale stays the only
  * source of truth: a mirror is a view, and what a plugin changes in it has no effect except
  * through the hand-over points (packets on its connection, blocks, kicks).
  */

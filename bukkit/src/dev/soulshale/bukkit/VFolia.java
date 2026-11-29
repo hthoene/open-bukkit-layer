@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-package dev.vanillite.bukkit;
+package dev.soulshale.bukkit;
 
 import io.papermc.paper.threadedregions.scheduler.AsyncScheduler;
 import io.papermc.paper.threadedregions.scheduler.EntityScheduler;
@@ -28,7 +28,7 @@ final class VFolia {
     private VFolia() {}
 
     private static final ScheduledExecutorService TIMER = Executors.newSingleThreadScheduledExecutor(r -> {
-        Thread t = new Thread(r, "Vanillite Bukkit async scheduler");
+        Thread t = new Thread(r, "Soulshale Bukkit async scheduler");
         t.setDaemon(true);
         return t;
     });

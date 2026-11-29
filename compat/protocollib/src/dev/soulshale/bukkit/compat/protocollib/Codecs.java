@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-package dev.vanillite.bukkit.compat.protocollib;
+package dev.soulshale.bukkit.compat.protocollib;
 
 import com.comphenix.protocol.wrappers.BlockPosition;
 import com.comphenix.protocol.wrappers.ChunkCoordIntPair;
@@ -28,7 +28,7 @@ import org.bukkit.entity.EntityType;
 import org.bukkit.util.Vector;
 
 /**
- * The fields of the packets Vanillite maps for ProtocolLib, in the order of the Vanilla 26.3
+ * The fields of the packets Soulshale maps for ProtocolLib, in the order of the Vanilla 26.3
  * packet classes, with their wire formats. A packet is decoded into its fields; bytes after the
  * mapped fields are kept and written back unchanged.
  */
@@ -86,7 +86,7 @@ public final class Codecs {
     private static final Map<String, Codec> CLIENTBOUND = new HashMap<>();
     private static final Map<String, Codec> SERVERBOUND = new HashMap<>();
 
-    /** The codec of a play packet; null for packets whose fields Vanillite does not map. */
+    /** The codec of a play packet; null for packets whose fields Soulshale does not map. */
     public static Codec of(boolean clientbound, String name) {
         return (clientbound ? CLIENTBOUND : SERVERBOUND).get(name);
     }
@@ -276,7 +276,7 @@ public final class Codecs {
 
     // ----- Entity metadata (SynchedEntityData.DataValue)
 
-    /** The values Vanillite cannot decode, from the first such value to the end marker. */
+    /** The values Soulshale cannot decode, from the first such value to the end marker. */
     record RawValues(byte[] bytes) {}
 
     private static Field dataValues() {
@@ -292,7 +292,7 @@ public final class Codecs {
                 WrappedDataWatcher.Serializer s = WrappedDataWatcher.Registry.byId(type);
                 Object value = s == null ? null : readValue(in, type);
                 if (s == null || value == UNKNOWN) {
-                    // Values after one Vanillite cannot decode are kept as bytes.
+                    // Values after one Soulshale cannot decode are kept as bytes.
                     out.add(new WrappedDataValue(-1, null, new RawValues(in.restFrom(start))));
                     return out;
                 }
@@ -308,7 +308,7 @@ public final class Codecs {
                     continue;
                 }
                 if (d.getSerializer() == null) {
-                    throw new IllegalArgumentException("Vanillite: metadata value " + d.getIndex() + " has no serializer");
+                    throw new IllegalArgumentException("Soulshale: metadata value " + d.getIndex() + " has no serializer");
                 }
                 out.u8(d.getIndex());
                 int type = d.getSerializer().id();
@@ -421,7 +421,7 @@ public final class Codecs {
                 float[] q = Joml.floats(v, "x", "y", "z", "w");
                 out.f32(q[0]).f32(q[1]).f32(q[2]).f32(q[3]);
             }
-            default -> throw new IllegalArgumentException("Vanillite cannot write metadata values of serializer " + type);
+            default -> throw new IllegalArgumentException("Soulshale cannot write metadata values of serializer " + type);
         }
     }
 
@@ -456,7 +456,7 @@ public final class Codecs {
         for (Object o : (Set<?>) v) {
             int i = java.util.Arrays.asList(ACTIONS).indexOf(o);
             if (i < 0) {
-                throw new IllegalArgumentException("Vanillite: " + o + " is not a player info update action");
+                throw new IllegalArgumentException("Soulshale: " + o + " is not a player info update action");
             }
             bits |= 1 << i;
         }
@@ -535,7 +535,7 @@ public final class Codecs {
         if ((bits & 1) != 0) {
             WrappedGameProfile p = d.getProfile();
             if (p == null) {
-                throw new IllegalArgumentException("Vanillite: ADD_PLAYER needs a game profile");
+                throw new IllegalArgumentException("Soulshale: ADD_PLAYER needs a game profile");
             }
             out.string(p.getName());
             out.varInt(p.getProperties().size());

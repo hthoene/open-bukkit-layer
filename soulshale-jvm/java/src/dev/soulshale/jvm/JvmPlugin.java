@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
-package dev.vanillite.jvm;
+package dev.soulshale.jvm;
 
 import java.lang.foreign.MemorySegment;
 
-/** The Java side of a native Vanillite plugin hosted by vanillite-jvm. */
+/** The Java side of a native Soulshale plugin hosted by soulshale-jvm. */
 public interface JvmPlugin {
     /** Called once while the server loads plugins: register commands, events, services. */
     void load() throws Exception;

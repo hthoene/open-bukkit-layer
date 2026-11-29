@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-package dev.vanillite.bukkit.registry;
+package dev.soulshale.bukkit.registry;
 
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
@@ -54,12 +54,12 @@ public final class KeyedStandIn implements InvocationHandler {
             case "ordinal":
                 // Former enums (OldEnum): the index among the type's values, as LegacyEnums counts.
                 if (m.getParameterCount() == 0) {
-                    return dev.vanillite.bukkit.LegacyEnums.ordinal(proxy);
+                    return dev.soulshale.bukkit.LegacyEnums.ordinal(proxy);
                 }
                 break;
             case "compareTo":
                 if (m.getParameterCount() == 1 && args[0] != null && !(args[0] instanceof Enum<?>)) {
-                    return dev.vanillite.bukkit.LegacyEnums.compareTo(proxy, args[0]);
+                    return dev.soulshale.bukkit.LegacyEnums.compareTo(proxy, args[0]);
                 }
                 break;
             case "name":
@@ -73,7 +73,7 @@ public final class KeyedStandIn implements InvocationHandler {
         if (m.isDefault()) {
             return InvocationHandler.invokeDefault(proxy, m, args);
         }
-        throw new UnsupportedOperationException("Vanillite: " + type.getSimpleName() + "." + m.getName()
+        throw new UnsupportedOperationException("Soulshale: " + type.getSimpleName() + "." + m.getName()
                 + " is not implemented yet (" + type.getName() + ")");
     }
 

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
-package dev.vanillite.bukkit;
+package dev.soulshale.bukkit;
 
-import dev.vanillite.jvm.Native;
-import dev.vanillite.jvm.abi.Abi;
+import dev.soulshale.jvm.Native;
+import dev.soulshale.jvm.abi.Abi;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
@@ -72,11 +72,11 @@ final class LegacyApi {
     /** Part of the cache key: raise when the rewritten bytecode changes. */
     private static final int VERSION = 2;
 
-    private static final ClassDesc HELPERS = ClassDesc.of("dev.vanillite.bukkit.LegacyEnums");
+    private static final ClassDesc HELPERS = ClassDesc.of("dev.soulshale.bukkit.LegacyEnums");
     private static final String ENUM_SET = "java/util/EnumSet";
     private static final String ENUM_MAP = "java/util/EnumMap";
-    private static final String LEGACY_SET = "dev/vanillite/bukkit/LegacyEnumSet";
-    private static final String LEGACY_MAP = "dev/vanillite/bukkit/LegacyEnumMap";
+    private static final String LEGACY_SET = "dev/soulshale/bukkit/LegacyEnumSet";
+    private static final String LEGACY_MAP = "dev/soulshale/bukkit/LegacyEnumMap";
     /** {@code EnumSet} or {@code EnumMap} as a class name or in a descriptor or signature. */
     private static final java.util.regex.Pattern COLLECTION_NAME =
             java.util.regex.Pattern.compile("java/util/Enum(Set|Map)(?=[;<]|$)");
@@ -170,7 +170,7 @@ final class LegacyApi {
      * without a layer folder. Folders of earlier versions of the jar are removed.
      */
     private static Path cacheDir(File jar, String plugin) {
-        String base = System.getProperty("vanillite.jvm.dir");
+        String base = System.getProperty("soulshale.jvm.dir");
         if (base == null) {
             return null;
         }

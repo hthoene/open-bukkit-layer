@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-package dev.vanillite.nms;
+package dev.soulshale.nms;
 
 import net.minecraft.server.level.ChunkMap;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
  * The chunk map of a shadow level: an empty shell without Mojang's chunk system, there only for
- * its entity trackers ({@link ShadowTracking}). Vanillite decides what a player sees, so every
+ * its entity trackers ({@link ShadowTracking}). Soulshale decides what a player sees, so every
  * chunk counts as tracked by everyone.
  */
 final class ShadowChunkMap extends ChunkMap {
@@ -22,7 +22,7 @@ final class ShadowChunkMap extends ChunkMap {
 
     /**
      * A chunk's data as Mojang reads it from its region file (map renderers such as Dynmap
-     * read chunks this way): Vanillite's chunk in memory as it is now, else as last saved, in
+     * read chunks this way): Soulshale's chunk in memory as it is now, else as last saved, in
      * Vanilla's chunk format whatever format the world is stored in.
      */
     @Override

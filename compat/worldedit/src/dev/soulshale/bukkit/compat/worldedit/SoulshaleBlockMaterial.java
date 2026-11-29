@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
-package dev.vanillite.bukkit.compat.worldedit;
+package dev.soulshale.bukkit.compat.worldedit;
 
 import com.sk89q.worldedit.world.registry.BlockMaterial;
 
 /** A block type's material facts from the server ({@code block_type_info}). */
-record VanilliteBlockMaterial(int flags, float hardness, float resistance, float friction) implements BlockMaterial {
+record SoulshaleBlockMaterial(int flags, float hardness, float resistance, float friction) implements BlockMaterial {
     private static final int AIR = 1;
     private static final int SOLID = 2;
     private static final int OCCLUDING = 4;

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-package dev.vanillite.nms;
+package dev.soulshale.nms;
 
 import java.util.List;
 import java.util.UUID;
@@ -25,10 +25,10 @@ import net.minecraft.world.level.chunk.PalettedContainerFactory;
 import net.minecraft.world.level.dimension.DimensionType;
 
 /**
- * The {@code ServerLevel} of one Vanillite world, created without its constructor: dimension,
+ * The {@code ServerLevel} of one Soulshale world, created without its constructor: dimension,
  * registries and the mirrors of its players are filled in; block reads and writes, entity
- * lookups and new entity ids go to Vanillite. Entities plugins create in it (holograms, NPCs)
- * never enter Vanillite's world: plugins only turn them into packets.
+ * lookups and new entity ids go to Soulshale. Entities plugins create in it (holograms, NPCs)
+ * never enter Soulshale's world: plugins only turn them into packets.
  */
 final class ShadowLevel extends ServerLevel {
     private ShadowLevel() {
@@ -128,7 +128,7 @@ final class ShadowLevel extends ServerLevel {
     }
 
     /**
-     * A copy of the block entity at a position, made from Vanillite's data (NBT-API, map plugins);
+     * A copy of the block entity at a position, made from Soulshale's data (NBT-API, map plugins);
      * {@code loadWithComponents} on it writes its data back ({@link PaperBridge#blockEntityLoaded}).
      */
     @Override
@@ -151,8 +151,8 @@ final class ShadowLevel extends ServerLevel {
     }
 
     /**
-     * Writes a block entity's data to Vanillite's block entity at its position; without persistent
-     * data it sends an empty {@code PublicBukkitValues}, which removes Vanillite's.
+     * Writes a block entity's data to Soulshale's block entity at its position; without persistent
+     * data it sends an empty {@code PublicBukkitValues}, which removes Soulshale's.
      */
     void saveBlockEntity(net.minecraft.world.level.block.entity.BlockEntity entity) {
         BlockPos pos = entity.getBlockPos();
@@ -163,7 +163,7 @@ final class ShadowLevel extends ServerLevel {
         Nms.host().mergeBlockEntity(dimensionName, pos.getX(), pos.getY(), pos.getZ(), tag.toString());
     }
 
-    /** Vanillite's border of this world, as it is now (the shadow level has no saved data). */
+    /** Soulshale's border of this world, as it is now (the shadow level has no saved data). */
     @Override
     public net.minecraft.world.level.border.WorldBorder getWorldBorder() {
         var border = new net.minecraft.world.level.border.WorldBorder();

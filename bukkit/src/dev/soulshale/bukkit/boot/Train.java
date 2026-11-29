@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-package dev.vanillite.bukkit.boot;
+package dev.soulshale.bukkit.boot;
 
 import java.io.File;
 import java.util.jar.JarFile;
@@ -13,7 +13,7 @@ public final class Train {
     private Train() {}
 
     public static void main(String[] args) throws Exception {
-        String[] prefixes = {"dev/vanillite/", "org/bukkit/", "io/papermc/", "net/kyori/", "com/destroystokyo/"};
+        String[] prefixes = {"dev/soulshale/", "org/bukkit/", "io/papermc/", "net/kyori/", "com/destroystokyo/"};
         int loaded = 0;
         for (String entry : System.getProperty("java.class.path").split(File.pathSeparator)) {
             try (JarFile jar = new JarFile(entry)) {

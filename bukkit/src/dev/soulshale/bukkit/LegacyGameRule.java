@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-package dev.vanillite.bukkit;
+package dev.soulshale.bukkit;
 
 import java.lang.invoke.MethodHandle;
 import java.util.function.Function;
@@ -31,7 +31,7 @@ public abstract class LegacyGameRule<M, L> extends GameRule<L> {
         try {
             return (GameRule<L>) (LegacyGameRule<M, L>) NEW.invoke(modern, fromLegacy, toLegacy, type);
         } catch (Throwable t) {
-            throw dev.vanillite.jvm.Native.rethrow(t);
+            throw dev.soulshale.jvm.Native.rethrow(t);
         }
     }
 

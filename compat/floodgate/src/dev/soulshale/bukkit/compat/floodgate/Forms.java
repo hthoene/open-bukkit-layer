@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
-package dev.vanillite.bukkit.compat.floodgate;
+package dev.soulshale.bukkit.compat.floodgate;
 
-import dev.vanillite.jvm.Native;
-import dev.vanillite.jvm.abi.Abi;
-import dev.vanillite.jvm.abi.Host;
+import dev.soulshale.jvm.Native;
+import dev.soulshale.jvm.abi.Abi;
+import dev.soulshale.jvm.abi.Host;
 import java.lang.foreign.MemorySegment;
 import java.util.HashMap;
 import java.util.Map;
@@ -30,7 +30,7 @@ final class Forms {
     private static final Map<Integer, Pending> PENDING = new HashMap<>();
 
     static synchronized boolean send(UUID player, String json, Answer answer) {
-        if (!VanilliteFloodgateApi.SUPPORTED || player == null || json == null) {
+        if (!SoulshaleFloodgateApi.SUPPORTED || player == null || json == null) {
             return false;
         }
         var s = Native.scratch();

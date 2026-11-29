@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
-package dev.vanillite.bukkit;
+package dev.soulshale.bukkit;
 
-import dev.vanillite.bukkit.boot.LayerLoader;
-import dev.vanillite.jvm.Native;
-import dev.vanillite.jvm.abi.Abi;
-import dev.vanillite.jvm.abi.Host;
+import dev.soulshale.bukkit.boot.LayerLoader;
+import dev.soulshale.jvm.Native;
+import dev.soulshale.jvm.abi.Abi;
+import dev.soulshale.jvm.abi.Host;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
@@ -27,8 +27,8 @@ import java.util.zip.ZipInputStream;
 
 /**
  * NMS mode: plugins that use Minecraft's internals ({@code net.minecraft.*}, CraftBukkit) get
- * Mojang's real classes from the server jar on the user's machine, on top of Vanillite (the
- * {@code nms} module, {@code dev.vanillite.nms}). It starts only when an installed plugin refers
+ * Mojang's real classes from the server jar on the user's machine, on top of Soulshale (the
+ * {@code nms} module, {@code dev.soulshale.nms}). It starts only when an installed plugin refers
  * to them ({@link #wanted}) or {@code nms = "on"}; otherwise nothing of it is loaded.
  *
  * <p>This class has no reference to Mojang's or the NMS module's classes; {@link NmsBridge} has
@@ -60,10 +60,10 @@ public final class NmsMode {
     public static void require(String what) {
         if (!running) {
             if (attached && !started) {
-                throw new NotYet("Vanillite: " + what + " needs Minecraft's internals (NMS mode), which start with "
+                throw new NotYet("Soulshale: " + what + " needs Minecraft's internals (NMS mode), which start with "
                         + "the worlds");
             }
-            throw new UnsupportedOperationException("Vanillite: " + what + " needs Minecraft's internals (NMS mode), "
+            throw new UnsupportedOperationException("Soulshale: " + what + " needs Minecraft's internals (NMS mode), "
                     + "which are off: " + off);
         }
     }
@@ -210,8 +210,8 @@ public final class NmsMode {
         long start = System.nanoTime();
         try {
             URL[] urls = classPath();
-            URLClassLoader boot = new URLClassLoader("vanillite-nms-boot", new URL[] {urls[0]}, loader.own());
-            Class<?> type = boot.loadClass("dev.vanillite.nms.boot.MojangLoader");
+            URLClassLoader boot = new URLClassLoader("soulshale-nms-boot", new URL[] {urls[0]}, loader.own());
+            Class<?> type = boot.loadClass("dev.soulshale.nms.boot.MojangLoader");
             ClassLoader mojang = (ClassLoader) type.getConstructor(URL[].class, ClassLoader.class).newInstance(urls, loader.own());
             java.lang.invoke.MethodHandle owns = java.lang.invoke.MethodHandles.publicLookup().findStatic(type, "owns",
                     java.lang.invoke.MethodType.methodType(boolean.class, String.class));
@@ -232,7 +232,7 @@ public final class NmsMode {
         Native.log(Abi.log_level.INFO, "NMS mode for " + String.join(", ", reasons) + ": Mojang's classes attached in "
                 + (System.nanoTime() - start) / 1_000_000 + " ms; bootstrapping in the background");
         bootstrap = CompletableFuture.runAsync(NmsBridge::bootstrap, r -> {
-            Thread t = new Thread(r, "Vanillite NMS bootstrap");
+            Thread t = new Thread(r, "Soulshale NMS bootstrap");
             t.setDaemon(true);
             t.start();
         });
@@ -278,7 +278,7 @@ public final class NmsMode {
             long booted = System.nanoTime();
             List<String> differences = NmsBridge.start();
             if (!differences.isEmpty()) {
-                off = "Mojang's registries differ from Vanillite's: " + String.join("; ", differences);
+                off = "Mojang's registries differ from Soulshale's: " + String.join("; ", differences);
                 Native.log(Abi.log_level.ERROR, "NMS mode is off: " + off);
                 return;
             }
@@ -459,7 +459,7 @@ public final class NmsMode {
     }
 
     /**
-     * A library jar of Mojang's server jar (Vanillite's cached copy, unpacked as for NMS mode),
+     * A library jar of Mojang's server jar (Soulshale's cached copy, unpacked as for NMS mode),
      * e.g. {@code com/mojang/authlib/}: for an adapter whose plugin needs Mojang's account
      * types without NMS mode (Citizens' skins). Null when there is none.
      */
@@ -486,7 +486,7 @@ public final class NmsMode {
 
     /** Mojang's server jar unpacked into {@code libraries/minecraft/<sha1>/} (once). */
     private static Path unpacked() throws Exception {
-        Path dir = Path.of(System.getProperty("vanillite.jvm.dir")).toAbsolutePath().normalize();
+        Path dir = Path.of(System.getProperty("soulshale.jvm.dir")).toAbsolutePath().normalize();
         var s = Native.scratch();
         MemorySegment buf = s.strBuf(4096);
         int status = Host.vanilla_server_jar(Native.plugin, buf);
@@ -513,11 +513,11 @@ public final class NmsMode {
 
     /**
      * The class path of Mojang's loader: the NMS module's jar, then the inner server jar and the
-     * libraries of Mojang's server jar (Vanillite's cached copy), unpacked once into
+     * libraries of Mojang's server jar (Soulshale's cached copy), unpacked once into
      * {@code libraries/minecraft/<sha1>/}.
      */
     private static URL[] classPath() throws Exception {
-        Path dir = Path.of(System.getProperty("vanillite.jvm.dir")).toAbsolutePath().normalize();
+        Path dir = Path.of(System.getProperty("soulshale.jvm.dir")).toAbsolutePath().normalize();
         Path module = dir.resolve("nms.jar");
         if (!Files.isRegularFile(module)) {
             throw new IOException("missing " + module);

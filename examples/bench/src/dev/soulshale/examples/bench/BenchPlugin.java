@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-package dev.vanillite.examples.bench;
+package dev.soulshale.examples.bench;
 
 import java.util.ArrayList;
 import java.util.Arrays;

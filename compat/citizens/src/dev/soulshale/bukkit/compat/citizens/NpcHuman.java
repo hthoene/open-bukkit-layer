@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
-package dev.vanillite.bukkit.compat.citizens;
+package dev.soulshale.bukkit.compat.citizens;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.mojang.authlib.GameProfile;
 import com.mojang.authlib.properties.Property;
-import dev.vanillite.bukkit.Npcs;
-import dev.vanillite.bukkit.VWorld;
-import dev.vanillite.jvm.abi.Abi;
+import dev.soulshale.bukkit.Npcs;
+import dev.soulshale.bukkit.VWorld;
+import dev.soulshale.jvm.abi.Abi;
 import java.util.UUID;
 import net.citizensnpcs.npc.skin.SkinPacketTracker;
 import net.citizensnpcs.npc.skin.SkinnableEntity;
@@ -16,7 +16,7 @@ import org.bukkit.GameMode;
 import org.bukkit.entity.EntityType;
 
 /**
- * A Citizens player NPC: Vanillite's player NPC (a mannequin that clients see as a player with
+ * A Citizens player NPC: Soulshale's player NPC (a mannequin that clients see as a player with
  * the NPC's game profile), as a Bukkit {@code Player} that is not online. Its skin is the
  * profile's {@code textures} property.
  */

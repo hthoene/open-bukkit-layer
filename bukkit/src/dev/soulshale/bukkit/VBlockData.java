@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
-package dev.vanillite.bukkit;
+package dev.soulshale.bukkit;
 
-import dev.vanillite.jvm.Native;
+import dev.soulshale.jvm.Native;
 import java.lang.invoke.MethodHandle;
 import org.bukkit.Material;
 import org.bukkit.block.data.BlockData;
@@ -118,6 +118,6 @@ public abstract class VBlockData extends org.bukkit.craftbukkit.block.data.Craft
 
     @Override
     public String toString() {
-        return "VanilliteBlockData{" + getAsString() + "}";
+        return "SoulshaleBlockData{" + getAsString() + "}";
     }
 }

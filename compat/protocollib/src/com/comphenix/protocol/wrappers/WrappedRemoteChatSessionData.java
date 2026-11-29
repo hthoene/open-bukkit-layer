@@ -5,7 +5,7 @@ import java.util.Arrays;
 import java.util.UUID;
 
 /**
- * A player's chat session as the player info packet carries it. On Vanillite it is kept as its
+ * A player's chat session as the player info packet carries it. On Soulshale it is kept as its
  * wire bytes (session id, then the profile public key); only the session id is readable.
  */
 public class WrappedRemoteChatSessionData extends AbstractWrapper {

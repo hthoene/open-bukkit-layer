@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-package dev.vanillite.bukkit.compat.protocollib;
+package dev.soulshale.bukkit.compat.protocollib;
 
 import com.comphenix.protocol.PacketType;
 import com.comphenix.protocol.events.ListenerPriority;
@@ -7,10 +7,10 @@ import com.comphenix.protocol.events.ListeningWhitelist;
 import com.comphenix.protocol.events.PacketContainer;
 import com.comphenix.protocol.events.PacketEvent;
 import com.comphenix.protocol.events.PacketListener;
-import dev.vanillite.bukkit.Ctx;
-import dev.vanillite.jvm.Native;
-import dev.vanillite.jvm.abi.Abi;
-import dev.vanillite.jvm.abi.Host;
+import dev.soulshale.bukkit.Ctx;
+import dev.soulshale.jvm.Native;
+import dev.soulshale.jvm.abi.Abi;
+import dev.soulshale.jvm.abi.Host;
 import java.lang.foreign.MemorySegment;
 import java.lang.invoke.MethodHandle;
 import java.util.ArrayList;
@@ -32,7 +32,7 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
 /**
- * ProtocolLib's packet listeners and packet sending on Vanillite's packet interface: one native
+ * ProtocolLib's packet listeners and packet sending on Soulshale's packet interface: one native
  * listener per packet type that has Java listeners, which runs them in priority order (monitors
  * last, read-only) and hands a changed packet back to the server.
  */
@@ -124,7 +124,7 @@ public final class Packets {
                 continue;
             }
             if (type.getProtocol() == PacketType.Protocol.PLAY && Codecs.of(type.isServer(), type.vanillaName()) == null) {
-                warn(listener, "listens to " + type.name() + ": Vanillite delivers it (cancel, replace) but maps "
+                warn(listener, "listens to " + type.name() + ": Soulshale delivers it (cancel, replace) but maps "
                         + "none of its fields");
             }
             Subscription sub = SUBSCRIPTIONS.computeIfAbsent(type, Subscription::new);
@@ -285,7 +285,7 @@ public final class Packets {
     /** Sends a play packet to a player; {@code filters}: through the packet listeners. */
     public static void send(Player player, PacketContainer packet, boolean filters) {
         if (!packet.getType().isServer() || packet.getType().getProtocol() != PacketType.Protocol.PLAY) {
-            throw new IllegalArgumentException("Vanillite can only send play packets of the server, not " + packet.getType());
+            throw new IllegalArgumentException("Soulshale can only send play packets of the server, not " + packet.getType());
         }
         call(player, packet.encode(), filters, true);
     }
@@ -293,7 +293,7 @@ public final class Packets {
     /** Feeds a play packet into a player's connection as if the client sent it. */
     public static void receive(Player player, PacketContainer packet, boolean filters) {
         if (!packet.getType().isClient() || packet.getType().getProtocol() != PacketType.Protocol.PLAY) {
-            throw new IllegalArgumentException("Vanillite can only receive play packets of the client, not " + packet.getType());
+            throw new IllegalArgumentException("Soulshale can only receive play packets of the client, not " + packet.getType());
         }
         call(player, packet.encode(), filters, false);
     }
@@ -318,7 +318,7 @@ public final class Packets {
             return;
         }
         if (status != Abi.status.OK) {
-            throw new IllegalStateException("Vanillite: the server refused the packet (status " + status + ")");
+            throw new IllegalStateException("Soulshale: the server refused the packet (status " + status + ")");
         }
     }
 

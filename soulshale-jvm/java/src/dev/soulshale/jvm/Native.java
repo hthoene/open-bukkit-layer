@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-package dev.vanillite.jvm;
+package dev.soulshale.jvm;
 
-import dev.vanillite.jvm.abi.Abi;
-import dev.vanillite.jvm.abi.Host;
+import dev.soulshale.jvm.abi.Abi;
+import dev.soulshale.jvm.abi.Host;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintWriter;
 import java.io.StringWriter;

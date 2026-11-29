@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-package dev.vanillite.nms;
+package dev.soulshale.nms;
 
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.AbstractChannel;
@@ -18,7 +18,7 @@ import java.util.UUID;
  * The channel of a player mirror's {@code Connection}: Mojang's own pipeline (frame encoder,
  * packet encoder, bundle unpacker, the connection as {@code packet_handler}) runs on it, so a
  * packet a plugin sends is encoded exactly as by a Vanilla server, and plugins may add their
- * handlers as on Paper. What reaches the head of the pipeline goes to Vanillite as the
+ * handlers as on Paper. What reaches the head of the pipeline goes to Soulshale as the
  * player's packet. All mirror channels share one event loop thread (started with the first).
  */
 final class VirtualChannel extends AbstractChannel {
@@ -43,7 +43,7 @@ final class VirtualChannel extends AbstractChannel {
             synchronized (VirtualChannel.class) {
                 if (loop == null) {
                     loop = new DefaultEventLoop(r -> {
-                        Thread t = new Thread(r, "Vanillite NMS network");
+                        Thread t = new Thread(r, "Soulshale NMS network");
                         t.setDaemon(true);
                         return t;
                     });
@@ -105,7 +105,7 @@ final class VirtualChannel extends AbstractChannel {
         }
     }
 
-    /** A frame ({@code VarInt} length, packet id, fields) to Vanillite without its length. */
+    /** A frame ({@code VarInt} length, packet id, fields) to Soulshale without its length. */
     private void send(ByteBuf frame) {
         int i = frame.readerIndex();
         while ((frame.getByte(i) & 0x80) != 0) {

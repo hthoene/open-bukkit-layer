@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-package dev.vanillite.bukkit.boot;
+package dev.soulshale.bukkit.boot;
 
 import java.io.File;
 import java.io.InputStream;
@@ -30,7 +30,7 @@ import java.util.jar.JarFile;
  * (Mojang's classes with Paper's additions, the layer's CraftBukkit names), without a server.
  * Prints every class and member a plugin refers to that does not resolve.
  *
- * <p>{@code java -cp <bukkit test classes:bukkit classes> dev.vanillite.bukkit.boot.NmsLinkCheck
+ * <p>{@code java -cp <bukkit test classes:bukkit classes> dev.soulshale.bukkit.boot.NmsLinkCheck
  * <layer class path> <nms class path> <plugin.jar[=package,package]>...}
  */
 public final class NmsLinkCheck {
@@ -45,7 +45,7 @@ public final class NmsLinkCheck {
 
     public static void main(String[] args) throws Exception {
         LayerLoader layer = new LayerLoader(urls(args[0]), ClassLoader.getPlatformClassLoader());
-        Class<?> type = Class.forName("dev.vanillite.nms.boot.MojangLoader", true,
+        Class<?> type = Class.forName("dev.soulshale.nms.boot.MojangLoader", true,
                 new java.net.URLClassLoader(urls(args[1]), layer.own()));
         ClassLoader mojang = (ClassLoader) type.getConstructor(URL[].class, ClassLoader.class).newInstance(urls(args[1]), layer.own());
         Method owns = type.getMethod("owns", String.class);

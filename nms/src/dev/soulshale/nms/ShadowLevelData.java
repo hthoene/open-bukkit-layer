@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-package dev.vanillite.nms;
+package dev.soulshale.nms;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
@@ -9,8 +9,8 @@ import net.minecraft.world.level.storage.LevelData;
 import net.minecraft.world.level.storage.WritableLevelData;
 
 /**
- * The level data of a shadow level: read from Vanillite (time, difficulty) when Mojang's code
- * asks, e.g. whether a monster may exist on this difficulty. Writes are ignored; Vanillite owns
+ * The level data of a shadow level: read from Soulshale (time, difficulty) when Mojang's code
+ * asks, e.g. whether a monster may exist on this difficulty. Writes are ignored; Soulshale owns
  * the world's data.
  */
 final class ShadowLevelData implements WritableLevelData {

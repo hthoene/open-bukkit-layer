@@ -105,7 +105,12 @@ final class TapChannel extends AbstractChannel {
                     start.write(buf, newPromise());
                 }
                 byte[] out = captured;
-                return out == null ? Taps.CANCEL : Arrays.equals(out, body) ? null : out;
+                // A handler that drops a packet may also pass it on emptied (PacketEvents does
+                // for serverbound ones); Mojang's decoder skips empty frames, so it is dropped.
+                if (out == null || out.length == 0) {
+                    return Taps.CANCEL;
+                }
+                return Arrays.equals(out, body) ? null : out;
             } finally {
                 fed = null;
                 captured = null;

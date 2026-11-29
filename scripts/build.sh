@@ -18,7 +18,13 @@ cp -r bukkit/resources/. "$BUILD/classes/bukkit/"
 for compat in compat/*/; do
     name="$(basename "$compat")"
     fetch_compat "$name"
-    compile_java "$BUILD/classes/compat/$name" "$BUILD/classes/jvm:$BUILD/classes/bukkit:$CLASSPATH_LIBS:$CLASSPATH_COMPAT:$CLASSPATH_MC" "$compat/src"
+    STUBS=""
+    if [[ -d "$compat/stubs" ]]; then
+        # Compile-time stand-ins of types the plugin makes at run time (never in the jar).
+        compile_java "$BUILD/stubs/$name" "" "$compat/stubs"
+        STUBS=":$BUILD/stubs/$name"
+    fi
+    compile_java "$BUILD/classes/compat/$name" "$BUILD/classes/jvm:$BUILD/classes/bukkit:$CLASSPATH_LIBS:$CLASSPATH_COMPAT:$CLASSPATH_MC$STUBS" "$compat/src"
     for bundle in $BUNDLE_COMPAT; do
         (cd "$BUILD/classes/compat/$name" && "$JAR" --extract --file "$bundle" && rm -f META-INF/MANIFEST.MF)
     done

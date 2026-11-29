@@ -67,6 +67,20 @@ public abstract class VChunk implements Chunk {
         return state(world, x, z) != Abi.chunk_state.UNLOADED;
     }
 
+    /**
+     * A plugin ticket keeps the chunk loaded (the layer holds one ticket per chunk for all its
+     * plugins); false when the server refuses it.
+     */
+    @Override
+    public boolean addPluginChunkTicket(org.bukkit.plugin.Plugin plugin) {
+        return Host.chunk_ticket(Ctx.current, world.id, x, z, 1) == Abi.status.OK;
+    }
+
+    @Override
+    public boolean removePluginChunkTicket(org.bukkit.plugin.Plugin plugin) {
+        return Host.chunk_ticket(Ctx.current, world.id, x, z, 0) == Abi.status.OK;
+    }
+
     @Override
     public boolean isEntitiesLoaded() {
         return state(world, x, z) == Abi.chunk_state.ENTITY_TICKING;

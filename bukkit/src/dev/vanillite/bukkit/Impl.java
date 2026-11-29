@@ -129,6 +129,7 @@ public final class Impl {
      */
     private static String craftEntityName(Class<?> base, java.util.List<Class<?>> extra) {
         if (!NmsMode.running() || !VEntity.class.isAssignableFrom(base) || extra.size() != 1
+                || base.getClassLoader() != Impl.class.getClassLoader()
                 || !extra.get(0).getName().startsWith("org.bukkit.entity.")) {
             return null;
         }

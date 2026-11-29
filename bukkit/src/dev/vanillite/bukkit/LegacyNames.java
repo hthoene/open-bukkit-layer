@@ -28,7 +28,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * <p>Also as Paper: {@code Material.values()} in a plugin is the materials without the legacy
  * ones ({@link Materials#modernValues}), so a plugin may ask every value for its key.
  */
-final class LegacyNames {
+public final class LegacyNames {
     private LegacyNames() {}
 
     private static final Map<String, Map<String, String>> RENAMED = Map.of(
@@ -125,6 +125,27 @@ final class LegacyNames {
     private static final byte[] VALUES_TYPE = "()[Lorg/bukkit/Material;".getBytes(StandardCharsets.ISO_8859_1);
     private static final ClassDesc MATERIALS = ClassDesc.of("dev.vanillite.bukkit.Materials");
 
+    private static final String BY_NAME_TYPE = "(Ljava/lang/String;)Lorg/bukkit/enchantments/Enchantment;";
+    private static final ClassDesc LEGACY_NAMES = ClassDesc.of("dev.vanillite.bukkit.LegacyNames");
+
+    /** {@code Enchantment.getByName(String)}, which Paper reroutes to know the old names. */
+    private static boolean enchantmentByName(MethodRefEntry m) {
+        return m.owner().asInternalName().equals("org/bukkit/enchantments/Enchantment") && m.name().equalsString("getByName")
+                && m.type().equalsString(BY_NAME_TYPE);
+    }
+
+    /**
+     * {@code Enchantment.getByName} for plugins: the old names ({@code ARROW_DAMAGE}) as Paper
+     * answers them, then the current ones.
+     */
+    public static org.bukkit.enchantments.Enchantment enchantment(String name) {
+        if (name == null) {
+            return null;
+        }
+        String to = newName("org/bukkit/enchantments/Enchantment", name.toUpperCase(java.util.Locale.ROOT));
+        return org.bukkit.enchantments.Enchantment.getByName(to != null ? to : name);
+    }
+
     private static boolean materialValues(MethodRefEntry m) {
         return m.owner().asInternalName().equals("org/bukkit/Material") && m.name().equalsString("values")
                 && m.type().equalsString("()[Lorg/bukkit/Material;");
@@ -138,7 +159,8 @@ final class LegacyNames {
         ClassModel model = ClassFile.of().parse(bytes);
         boolean any = false;
         for (PoolEntry e : model.constantPool()) {
-            if ((e instanceof FieldRefEntry f && !rename(f, api).isEmpty()) || (e instanceof MethodRefEntry m && materialValues(m))) {
+            if ((e instanceof FieldRefEntry f && !rename(f, api).isEmpty())
+                    || (e instanceof MethodRefEntry m && (materialValues(m) || enchantmentByName(m)))) {
                 any = true;
                 break;
             }
@@ -157,6 +179,11 @@ final class LegacyNames {
             if (ce instanceof InvokeInstruction ii && ii.opcode() == Opcode.INVOKESTATIC
                     && ii.method() instanceof MethodRefEntry m && materialValues(m)) {
                 cob.invokestatic(MATERIALS, "modernValues", MethodTypeDesc.ofDescriptor("()[Lorg/bukkit/Material;"));
+                return;
+            }
+            if (ce instanceof InvokeInstruction ii && ii.opcode() == Opcode.INVOKESTATIC
+                    && ii.method() instanceof MethodRefEntry m && enchantmentByName(m)) {
+                cob.invokestatic(LEGACY_NAMES, "enchantment", MethodTypeDesc.ofDescriptor(BY_NAME_TYPE));
                 return;
             }
             cob.with(ce);

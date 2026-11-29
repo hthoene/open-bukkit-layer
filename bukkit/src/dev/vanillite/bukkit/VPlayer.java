@@ -294,12 +294,6 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
     }
 
     @Override
-    public void clearActiveItem() {
-        // Vanillite ends a player's item use itself, as Vanilla does (the client releases it);
-        // the plugin API has no way to end it from outside yet.
-    }
-
-    @Override
     public void chat(String message) {
         throw new UnsupportedOperationException("Vanillite: Player.chat is not implemented yet (org.bukkit.entity.Player)");
     }

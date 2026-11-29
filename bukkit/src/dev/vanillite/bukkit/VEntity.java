@@ -1370,6 +1370,104 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         return VEquipment.of(this);
     }
 
+    // ----- The item use of living entities (startUsingItem, stopUsingItem, completeUsingItem)
+
+    /** The hand ({@code Abi.hand}) whose item this entity uses, -1 while it uses none. */
+    private int itemUseHand() {
+        return (int) prop(Abi.entity_prop.ITEM_USE_HAND, -1);
+    }
+
+    /**
+     * Sets a property on the entity's world: now when the running callback owns it, else in the
+     * world's next tick (Grim ends item use from the network threads).
+     */
+    private void setPropOnWorld(int prop, double value, String what) {
+        var s = Native.scratch();
+        int status = Host.entity_set(Ctx.current(), worldId(), s.uuid(uuid), prop, value);
+        if (status == Abi.status.WRONG_OWNER || Ctx.current().address() == 0) {
+            int world = worldId();
+            Layer.server.scheduler.onWorld(world, () -> {
+                var t = Native.scratch();
+                Host.entity_set(Ctx.current(), world, t.uuid(uuid), prop, value);
+            });
+            return;
+        }
+        if (status != Abi.status.UNSUPPORTED) {
+            Ctx.check(status, what);
+        }
+    }
+
+    public boolean hasActiveItem() {
+        return itemUseHand() >= 0;
+    }
+
+    public boolean isHandRaised() {
+        return hasActiveItem();
+    }
+
+    public org.bukkit.inventory.EquipmentSlot getActiveItemHand() {
+        // Vanilla's getUsedItemHand: the main hand unless the off hand is in use.
+        return itemUseHand() == Abi.hand.OFF ? org.bukkit.inventory.EquipmentSlot.OFF_HAND
+                : org.bukkit.inventory.EquipmentSlot.HAND;
+    }
+
+    public org.bukkit.inventory.EquipmentSlot getHandRaised() {
+        return getActiveItemHand();
+    }
+
+    public org.bukkit.inventory.ItemStack getActiveItem() {
+        int hand = itemUseHand();
+        if (hand < 0) {
+            return org.bukkit.inventory.ItemStack.empty();
+        }
+        var equipment = getEquipment();
+        return hand == Abi.hand.OFF ? equipment.getItemInOffHand() : equipment.getItemInMainHand();
+    }
+
+    public org.bukkit.inventory.ItemStack getItemInUse() {
+        var item = getActiveItem();
+        return item.isEmpty() ? null : item;
+    }
+
+    public int getActiveItemRemainingTime() {
+        return (int) prop(Abi.entity_prop.ITEM_USE_REMAINING, 0);
+    }
+
+    public void setActiveItemRemainingTime(int ticks) {
+        if (ticks < 0) {
+            throw new IllegalArgumentException("ticks must be >= 0");
+        }
+        setPropOnWorld(Abi.entity_prop.ITEM_USE_REMAINING, ticks, "LivingEntity.setActiveItemRemainingTime");
+    }
+
+    public int getItemInUseTicks() {
+        return getActiveItemRemainingTime();
+    }
+
+    public void setItemInUseTicks(int ticks) {
+        setActiveItemRemainingTime(ticks);
+    }
+
+    public void startUsingItem(org.bukkit.inventory.EquipmentSlot hand) {
+        int code = switch (hand) {
+            case HAND -> Abi.hand.MAIN;
+            case OFF_HAND -> Abi.hand.OFF;
+            default -> throw new IllegalArgumentException(hand + " is not a hand");
+        };
+        setPropOnWorld(Abi.entity_prop.ITEM_USE_START, code, "LivingEntity.startUsingItem");
+    }
+
+    /** Vanilla's {@code stopUsingItem}: the use stops without the item's effect. */
+    public void clearActiveItem() {
+        setPropOnWorld(Abi.entity_prop.ITEM_USE_END, Abi.item_use_end.STOP, "LivingEntity.clearActiveItem");
+    }
+
+    /** Vanilla's {@code completeUsingItem}: the use finishes now (food is eaten). */
+    public void completeUsingActiveItem() {
+        setPropOnWorld(Abi.entity_prop.ITEM_USE_END, Abi.item_use_end.COMPLETE,
+                "LivingEntity.completeUsingActiveItem");
+    }
+
     /** Vanilla's {@code persistenceRequired}: the mob never despawns. */
     public boolean isPersistenceRequired() {
         return prop(Abi.entity_prop.PERSISTENT, 0) != 0;

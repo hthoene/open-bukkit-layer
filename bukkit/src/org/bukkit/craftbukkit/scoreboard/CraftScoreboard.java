@@ -14,6 +14,9 @@ public abstract class CraftScoreboard implements Scoreboard {
 
     public net.minecraft.world.scores.Scoreboard getHandle() {
         NmsMode.require("CraftScoreboard.getHandle");
-        return ((net.minecraft.server.MinecraftServer) NmsMode.server()).getScoreboard();
+        // Through Object: returning the ServerScoreboard directly makes the verifier load Mojang's
+        // classes when this class is linked, also without NMS mode.
+        Object scoreboard = ((net.minecraft.server.MinecraftServer) NmsMode.server()).getScoreboard();
+        return (net.minecraft.world.scores.Scoreboard) scoreboard;
     }
 }

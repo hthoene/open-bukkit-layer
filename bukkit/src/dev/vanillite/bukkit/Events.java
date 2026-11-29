@@ -46,6 +46,7 @@ import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
 import static java.lang.foreign.ValueLayout.JAVA_FLOAT;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
+import static java.lang.foreign.ValueLayout.JAVA_SHORT;
 
 /**
  * Native events → Bukkit events. Every native kind some plugin may listen to is subscribed once
@@ -99,9 +100,15 @@ final class Events {
 
     static void subscribe(Set<Integer> kinds) {
         var upcall = Native.upcall(Events.class, "event", Abi.Fn.EventFn);
+        // Events fired by a plugin's own action (spawning, an explosion) reach the listeners at
+        // once, nested, as in Bukkit; hosts before ABI 1.21 drop them.
+        boolean nested = Native.host.get(JAVA_SHORT, Abi.HostApi.abi_minor) >= 21;
         for (int kind : kinds) {
             for (EventPriority p : PRIORITIES) {
-                Ctx.check(Host.subscribe(Native.plugin, kind, nativePriority(p), upcall, MemorySegment.ofAddress(p.ordinal())),
+                MemorySegment user = MemorySegment.ofAddress(p.ordinal());
+                Ctx.check(nested
+                        ? Host.subscribe_flags(Native.plugin, kind, nativePriority(p), Abi.subscribe_flag.NESTED, upcall, user)
+                        : Host.subscribe(Native.plugin, kind, nativePriority(p), upcall, user),
                         "subscribe");
             }
             subscribed.add(kind);

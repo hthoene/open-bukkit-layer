@@ -157,7 +157,11 @@ public final class Layer implements JvmPlugin {
             }
         }
         bundled(found);
-        NmsMode.load(found.values().stream().map(Candidate::file).toList(), setting("bukkit.nms"),
+        Map<File, List<String>> scanned = new LinkedHashMap<>();
+        for (Candidate c : found.values()) {
+            scanned.put(c.file, replacedInternals(c.description.getName()));
+        }
+        NmsMode.load(scanned, setting("bukkit.nms"),
                 settingInt("bukkit.data-fixer-keep", 60));
         // Without NMS mode the server class names no Mojang type: plugins that look up its
         // methods by reflection (Multiverse-Core) would otherwise fail to link them.
@@ -476,7 +480,40 @@ public final class Layer implements JvmPlugin {
         } else if (plugin.equals("FastAsyncWorldEdit")) {
             System.setProperty("worldedit.bukkit.adapter", "dev.vanillite.bukkit.compat.fawe.VanilliteFaweAdapter");
         }
+        // Citizens' skins use Mojang's account types, which Paper has from Minecraft: without NMS
+        // mode they come from Minecraft's server jar on the user's machine.
+        if (plugin.equals("Citizens") && !NmsMode.attached()) {
+            java.net.URL authlib = NmsMode.mojangLibrary("com/mojang/authlib/");
+            if (authlib != null) {
+                loader.addLibrary(authlib);
+            }
+        }
         Native.log(Abi.log_level.INFO, "Vanillite adapter for " + plugin + " attached");
+    }
+
+    /**
+     * The classes of a plugin its adapter ({@code compat/<plugin>.jar}) replaces, as internal
+     * name prefixes listed in the adapter's {@code META-INF/vanillite/replaces}: they are never
+     * loaded, so they do not start NMS mode.
+     */
+    private static List<String> replacedInternals(String plugin) {
+        String name = plugin.toLowerCase(java.util.Locale.ROOT);
+        Path jar = Path.of(System.getProperty("vanillite.jvm.dir"), "compat", name + ".jar");
+        if (BUNDLED.contains(name) || !Files.isRegularFile(jar)) {
+            return List.of();
+        }
+        try (JarFile file = new JarFile(jar.toFile())) {
+            JarEntry e = file.getJarEntry("META-INF/vanillite/replaces");
+            if (e == null) {
+                return List.of();
+            }
+            try (InputStream in = file.getInputStream(e)) {
+                return new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).lines().map(String::strip)
+                        .filter(l -> !l.isEmpty() && !l.startsWith("#")).toList();
+            }
+        } catch (java.io.IOException e) {
+            return List.of();
+        }
     }
 
     private static final java.lang.reflect.Constructor<org.bukkit.command.PluginCommand> NEW_COMMAND;

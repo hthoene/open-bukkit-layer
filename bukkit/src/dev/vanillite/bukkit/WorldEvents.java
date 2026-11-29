@@ -84,6 +84,8 @@ final class WorldEvents {
         }
         m.put("org/bukkit/event/block/BlockPlaceEvent", Abi.event.BLOCK_PLACE);
         m.put("org/bukkit/event/player/PlayerInteractEvent", Abi.event.PLAYER_INTERACT);
+        m.put("org/bukkit/event/player/PlayerInteractEntityEvent", Abi.event.PLAYER_INTERACT_ENTITY);
+        m.put("org/bukkit/event/player/PlayerInteractAtEntityEvent", Abi.event.PLAYER_INTERACT_ENTITY);
         m.put("org/bukkit/event/entity/EntityDamageEvent", Abi.event.ENTITY_DAMAGE);
         m.put("org/bukkit/event/entity/EntityDamageByEntityEvent", Abi.event.ENTITY_DAMAGE);
         m.put("org/bukkit/event/entity/PlayerDeathEvent", Abi.event.PLAYER_DEATH);
@@ -135,6 +137,7 @@ final class WorldEvents {
             case Abi.event.BLOCK_FLUID_FLOW -> Simple.flow(game(header));
             case Abi.event.ENTITY_SPAWN -> Spawn.of(game(header));
             case Abi.event.ENTITY_TARGET -> Target.of(game(header));
+            case Abi.event.PLAYER_INTERACT_ENTITY -> InteractEntity.of(game(header));
             case Abi.event.PLAYER_MOVE -> Move.of(game(header));
             case Abi.event.BLOCK_IGNITE -> Simple.ignite(game(header));
             case Abi.event.BLOCK_BURN -> Simple.burn(game(header));
@@ -910,6 +913,63 @@ final class WorldEvents {
                 var s = Native.scratch();
                 Host.mob_set_target(Ctx.current(), world, s.uuid(mob), s.uuid(to));
             });
+        }
+    }
+
+    /**
+     * A player uses its item on an entity: {@code PlayerInteractAtEntityEvent} (the point it
+     * clicked, relative to the entity's position) when a plugin listens to it, then {@code
+     * PlayerInteractEntityEvent}, as Paper fires them for the client's two interact actions.
+     * Cancelling either cancels the interaction.
+     */
+    private static final class InteractEntity extends Cancellable {
+        private final org.bukkit.event.player.PlayerInteractAtEntityEvent at;
+
+        InteractEntity(MemorySegment e, org.bukkit.event.player.PlayerInteractEntityEvent event,
+                org.bukkit.event.player.PlayerInteractAtEntityEvent at) {
+            super(e, event);
+            this.at = at;
+            if (at != null) {
+                at.setCancelled(cancelled());
+            }
+        }
+
+        static InteractEntity of(MemorySegment e) {
+            boolean plain = Events.listens(org.bukkit.event.player.PlayerInteractEntityEvent.class);
+            boolean atEntity = Events.listens(org.bukkit.event.player.PlayerInteractAtEntityEvent.class);
+            if (!plain && !atEntity) {
+                return null;
+            }
+            VPlayer player = Layer.server.players.get(uuid(e, Abi.GameEvent.entity));
+            VWorld w = world(e, Abi.GameEvent.world);
+            if (player == null || w == null) {
+                return null;
+            }
+            Entity clicked = entity(w, uuid(e, Abi.GameEvent.other), str(e, Abi.GameEvent.other_type));
+            if (clicked == null) {
+                return null;
+            }
+            EquipmentSlot hand = e.get(JAVA_INT, Abi.GameEvent.cause) == Abi.hand.OFF ? EquipmentSlot.OFF_HAND
+                    : EquipmentSlot.HAND;
+            org.bukkit.event.player.PlayerInteractAtEntityEvent at = null;
+            if (atEntity) {
+                Location to = location(e, Abi.GameEvent.to);
+                Location base = clicked.getLocation();
+                at = new org.bukkit.event.player.PlayerInteractAtEntityEvent(player, clicked, new org.bukkit.util.Vector(
+                        to.getX() - base.getX(), to.getY() - base.getY(), to.getZ() - base.getZ()), hand);
+            }
+            return new InteractEntity(e, new org.bukkit.event.player.PlayerInteractEntityEvent(player, clicked, hand), at);
+        }
+
+        @Override
+        void stage(EventPriority p) {
+            if (at != null) {
+                Layer.server.pluginManager.call(at, p);
+                if (p != EventPriority.MONITOR && at.isCancelled()) {
+                    ((org.bukkit.event.Cancellable) event).setCancelled(true);
+                }
+            }
+            super.stage(p);
         }
     }
 

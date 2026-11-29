@@ -1,0 +1,2 @@
+# Classes of Citizens this adapter replaces (never loaded): they do not start NMS mode.
+net/citizensnpcs/nms/

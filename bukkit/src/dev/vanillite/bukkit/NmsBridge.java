@@ -352,7 +352,7 @@ final class NmsBridge implements NmsHost {
      * The tap is safe for that: each connection's pipeline has its own loop lock
      * ({@code InlineLoop}), it sets no {@link Ctx} and leaves {@link Native#epoch} alone.
      */
-    private static final int CONCURRENT = 4;
+    private static final int CONCURRENT = Abi.packet_listen.CONCURRENT;
     private static final long[] tapHandles = new long[TAPPED.length];
     private static MemorySegment tapUpcall;
 

@@ -41,6 +41,10 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
     }
 
     static Entity create(VWorld world, UUID uuid) {
+        Entity npc = Npcs.facade(uuid);
+        if (npc != null) {
+            return npc;
+        }
         try {
             return (VEntity) NEW.invokeExact(world, uuid);
         } catch (Throwable t) {
@@ -58,6 +62,10 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
      * implement of that interface throws.
      */
     static Entity create(VWorld world, UUID uuid, EntityType type) {
+        Entity npc = Npcs.facade(uuid);
+        if (npc != null) {
+            return npc;
+        }
         if (type == null || type == EntityType.UNKNOWN || type == EntityType.PLAYER || type.getEntityClass() == null
                 || !type.getEntityClass().isInterface()) {
             return create(world, uuid);
@@ -343,7 +351,7 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         return null;
     }
 
-    private double prop(int prop, double fallback) {
+    protected double prop(int prop, double fallback) {
         var s = Native.scratch();
         MemorySegment out = s.alloc(8);
         if (Host.entity_get(Ctx.current(), worldId(), s.uuid(uuid), prop, out) != Abi.status.OK) {
@@ -474,7 +482,7 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
      * Changes a property. One the server keeps no state for on this kind of entity (e.g. the
      * glowing tag of a mob) is left as it is instead of failing the plugin.
      */
-    private void setProp(int prop, double value, String what) {
+    protected void setProp(int prop, double value, String what) {
         var s = Native.scratch();
         int status = Host.entity_set(Ctx.current(), worldId(), s.uuid(uuid), prop, value);
         if (status != Abi.status.UNSUPPORTED) {

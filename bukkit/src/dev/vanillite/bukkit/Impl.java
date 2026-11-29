@@ -66,7 +66,20 @@ public final class Impl {
     /** The generated concrete subclass of {@code base}. */
     @SuppressWarnings("unchecked")
     public static <T> Class<? extends T> of(Class<T> base) {
-        return (Class<? extends T>) GENERATED.computeIfAbsent(base, b -> generate(b, java.util.List.of()));
+        return (Class<? extends T>) GENERATED.computeIfAbsent(base, b -> generate(b, java.util.List.of(), null));
+    }
+
+    private static final Map<Class<?>, Class<?>> OPEN = new ConcurrentHashMap<>();
+
+    /**
+     * NMS mode: the generated public, non-final subclass {@code <base>$Open} that plugin classes
+     * written against a CraftBukkit entity class (InvSee++'s {@code FakeCraftPlayer extends
+     * CraftPlayer}) extend instead ({@link Detached#rewrite}). Its still-abstract methods throw;
+     * it has Paper's field {@code protected CraftServer server} and Paper's constructor {@code
+     * (CraftServer, handle)}, which sets it and calls {@code base(Object, handle)}.
+     */
+    static Class<?> open(Class<?> base, ClassDesc handle) {
+        return OPEN.computeIfAbsent(base, b -> generate(b, java.util.List.of(), handle));
     }
 
     /**
@@ -83,7 +96,7 @@ public final class Impl {
         key.add(base);
         key.addAll(java.util.List.of(extra));
         return (Class<? extends T>) GENERATED_WITH.computeIfAbsent(java.util.List.copyOf(key),
-                k -> generate(base, k.subList(1, k.size())));
+                k -> generate(base, k.subList(1, k.size()), null));
     }
 
     /** A constructor of the generated subclass of {@code base} with the given parameter types. */
@@ -151,7 +164,7 @@ public final class Impl {
         }
     }
 
-    private static Class<?> generate(Class<?> base, java.util.List<Class<?>> extra) {
+    private static Class<?> generate(Class<?> base, java.util.List<Class<?>> extra, ClassDesc open) {
         Set<String> concrete = new HashSet<>();
         Map<String, Method> missing = new LinkedHashMap<>();
         Deque<Class<?>> interfaces = new ArrayDeque<>();
@@ -205,7 +218,8 @@ public final class Impl {
             }
         }
         String craft = craftEntityName(base, extra);
-        StringBuilder name = new StringBuilder(base == CraftServerBase.class || base == CraftServerPlain.class ? SERVER : base.getName() + "$Impl");
+        StringBuilder name = new StringBuilder(base == CraftServerBase.class || base == CraftServerPlain.class ? SERVER
+                : base.getName() + (open != null ? "$Open" : "$Impl"));
         for (Class<?> i : extra) {
             name.append('$').append(i.getSimpleName());
         }
@@ -215,7 +229,7 @@ public final class Impl {
         ClassDesc parent = ClassDesc.of(base.getName());
         String api = apiName(base);
         byte[] bytes = ClassFile.of().build(self, cb -> {
-            cb.withFlags(ClassFile.ACC_PUBLIC | ClassFile.ACC_FINAL | ClassFile.ACC_SUPER | ClassFile.ACC_SYNTHETIC);
+            cb.withFlags(ClassFile.ACC_PUBLIC | (open != null ? 0 : ClassFile.ACC_FINAL) | ClassFile.ACC_SUPER | ClassFile.ACC_SYNTHETIC);
             cb.withSuperclass(parent);
             if (!extra.isEmpty()) {
                 cb.withInterfaceSymbols(extra.stream().map(i -> ClassDesc.of(i.getName())).toList());
@@ -252,8 +266,23 @@ public final class Impl {
                     }
                 }
             }
+            if (open != null) {
+                ClassDesc server = ClassDesc.of(SERVER);
+                cb.withField("server", server, ClassFile.ACC_PROTECTED);
+                cb.withMethodBody(ConstantDescs.INIT_NAME, MethodTypeDesc.of(ConstantDescs.CD_void, server, open), ClassFile.ACC_PUBLIC,
+                        code -> code
+                                .aload(0)
+                                .aload(1)
+                                .aload(2)
+                                .invokespecial(parent, ConstantDescs.INIT_NAME,
+                                        MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_Object, open))
+                                .aload(0)
+                                .aload(1)
+                                .putfield(self, "server", server)
+                                .return_());
+            }
             for (Constructor<?> c : base.getDeclaredConstructors()) {
-                if (Modifier.isPrivate(c.getModifiers())) {
+                if (open != null || Modifier.isPrivate(c.getModifiers())) {
                     continue;
                 }
                 MethodTypeDesc type = MethodType.methodType(void.class, c.getParameterTypes()).describeConstable().orElseThrow();

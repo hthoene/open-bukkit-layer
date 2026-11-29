@@ -72,6 +72,7 @@ public final class Nms {
     private static java.util.function.Supplier<ReloadableServerRegistries.Holder> pendingLoot;
     private static volatile FeatureFlagSet features;
     private static volatile ShadowServer server;
+    private static volatile PlayerDataStorage playerIo;
     /** The shadow server object before {@link #start} fills it in ({@link #allocate}). */
     private static volatile ShadowServer allocated;
     private static volatile ProtocolInfo<ClientGamePacketListener> clientbound;
@@ -179,13 +180,15 @@ public final class Nms {
         Fields.set(players, PlayerList.class, "playersByUUID", new ConcurrentHashMap<UUID, ServerPlayer>());
         Fields.set(players, PlayerList.class, "registries", layers);
         Fields.set(s, MinecraftServer.class, "playerList", players);
-        // Plugins list the saved players by the folder of PlayerList.playerIo (Paper's getPlayerDir()).
+        // Plugins list the saved players by the folder of PlayerList.playerIo (Paper's getPlayerDir())
+        // and load and save offline players through it (Vanillite's files, ShadowPlayerIo).
+        PlayerDataStorage io = Fields.allocate(ShadowPlayerIo.class);
         java.io.File playerDir = host.playerDataDir();
         if (playerDir != null) {
-            PlayerDataStorage io = Fields.allocate(PlayerDataStorage.class);
             Fields.set(io, PlayerDataStorage.class, "playerDir", playerDir);
-            Fields.set(players, PlayerList.class, "playerIo", io);
         }
+        Fields.set(players, PlayerList.class, "playerIo", io);
+        playerIo = io;
         // Paper's MinecraftServer.server: the CraftServer.
         Fields.set(s, MinecraftServer.class, "server", host.bukkitServer());
         server = s;
@@ -265,6 +268,11 @@ public final class Nms {
 
     public static MinecraftServer server() {
         return server;
+    }
+
+    /** {@code PlayerList.playerIo}: player data files through Vanillite ({@link ShadowPlayerIo}). */
+    public static PlayerDataStorage playerIo() {
+        return playerIo;
     }
 
     public static RegistryAccess.Frozen registries() {

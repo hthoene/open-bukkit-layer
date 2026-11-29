@@ -59,6 +59,12 @@ final class NmsBridge implements NmsHost {
     }
 
     static Object handle(VEntity entity) {
+        if (entity instanceof DetachedHuman d) {
+            return d.entity;
+        }
+        if (entity instanceof DetachedPlayer d) {
+            return d.entity;
+        }
         if (entity instanceof VPlayer p) {
             net.minecraft.server.level.ServerPlayer mirror = Nms.player(p.getUniqueId());
             if (mirror == null) {
@@ -595,6 +601,33 @@ final class NmsBridge implements NmsHost {
     public java.io.File playerDataDir() {
         List<org.bukkit.World> worlds = Layer.server.getWorlds();
         return worlds.isEmpty() ? null : new java.io.File(worlds.get(0).getWorldFolder(), "players/data");
+    }
+
+    @Override
+    public byte[] playerData(UUID player) {
+        var s = Native.scratch();
+        int status = Host.player_data_load(Native.plugin, s.uuid(player), Native.sink(s));
+        if (status == Abi.status.NOT_FOUND) {
+            return null;
+        }
+        Ctx.check(status, "player_data_load");
+        return Native.sunkBytes();
+    }
+
+    @Override
+    public boolean savePlayerData(UUID player, byte[] nbt) {
+        var s = Native.scratch();
+        MemorySegment data = s.alloc(Math.max(nbt.length, 1));
+        MemorySegment.copy(nbt, 0, data, JAVA_BYTE, 0, nbt.length);
+        MemorySegment bytes = s.alloc(Abi.Bytes.SIZE);
+        bytes.set(ADDRESS, Abi.Bytes.ptr, data);
+        bytes.set(JAVA_LONG, Abi.Bytes.len, nbt.length);
+        int status = Host.player_data_save(Native.plugin, s.uuid(player), bytes);
+        if (status == Abi.status.WRONG_PHASE) {
+            return false;
+        }
+        Ctx.check(status, "player_data_save");
+        return true;
     }
 
     // ----- Inventories and menus of plugins (#369)

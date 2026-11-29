@@ -172,4 +172,21 @@ public interface NmsHost {
     default java.io.File playerDataDir() {
         return null;
     }
+
+    /**
+     * A player's saved data through Vanillite (its file, upgraded to the current format) as
+     * uncompressed NBT with a named root; null when it has none.
+     */
+    default byte[] playerData(UUID player) {
+        return null;
+    }
+
+    /**
+     * Merges uncompressed NBT (a named root, current format) into an offline player's saved data
+     * through Vanillite: its top-level keys replace those of the file. False when refused (the
+     * player is online or joining).
+     */
+    default boolean savePlayerData(UUID player, byte[] nbt) {
+        return false;
+    }
 }

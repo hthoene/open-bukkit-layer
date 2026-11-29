@@ -1197,6 +1197,42 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         }
     }
 
+    // ----- Target of mobs (Mob.getTarget/setTarget: mob_target/mob_set_target, ABI 1.6)
+
+    public org.bukkit.entity.LivingEntity getTarget() {
+        var s = Native.scratch();
+        MemorySegment out = s.alloc(Abi.Uuid.SIZE);
+        int status = Host.mob_target(Ctx.current, worldId(), s.uuid(uuid), out);
+        if (status != Abi.status.OK) {
+            // None, not a mob, or read off the mob's world (an async task): no target.
+            if (status != Abi.status.NOT_FOUND && status != Abi.status.INVALID_ARGUMENT
+                    && status != Abi.status.WRONG_OWNER && Ctx.current.address() != 0) {
+                Ctx.check(status, "Mob.getTarget");
+            }
+            return null;
+        }
+        return WorldEvents.entity(world, Native.uuid(out), null) instanceof org.bukkit.entity.LivingEntity l ? l : null;
+    }
+
+    public void setTarget(org.bukkit.entity.LivingEntity target) {
+        UUID to = target == null ? new UUID(0, 0) : target.getUniqueId();
+        var s = Native.scratch();
+        int status = Host.mob_set_target(Ctx.current, worldId(), s.uuid(uuid), s.uuid(to));
+        if (status == Abi.status.WRONG_OWNER || Ctx.current.address() == 0) {
+            // Not on the mob's world (an async task, an event handler): the world takes it.
+            int world = worldId();
+            Layer.server.scheduler.onWorld(world, () -> {
+                var t = Native.scratch();
+                Host.mob_set_target(Ctx.current, world, t.uuid(uuid), t.uuid(to));
+            });
+            return;
+        }
+        // ERROR: a plugin cancelled the target event; INVALID_ARGUMENT: a target it cannot attack.
+        if (status != Abi.status.ERROR && status != Abi.status.INVALID_ARGUMENT && status != Abi.status.NOT_FOUND) {
+            Ctx.check(status, "Mob.setTarget");
+        }
+    }
+
     // ----- Size of slimes and magma cubes (AbstractCubeMob: NBT Size is the size minus one) and
     // phantoms (NBT size)
 

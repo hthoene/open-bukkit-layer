@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package dev.vanillite.bukkit;
 
+import dev.vanillite.jvm.Native;
 import dev.vanillite.jvm.abi.Abi;
+import dev.vanillite.jvm.abi.Host;
 import java.lang.foreign.MemorySegment;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -40,6 +42,8 @@ import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.entity.EntitySpawnEvent;
+import org.bukkit.event.entity.EntityTargetEvent;
+import org.bukkit.event.entity.EntityTargetLivingEntityEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryAction;
@@ -89,6 +93,8 @@ final class WorldEvents {
         m.put("org/bukkit/event/block/BlockPistonExtendEvent", Abi.event.BLOCK_PISTON);
         m.put("org/bukkit/event/block/BlockPistonRetractEvent", Abi.event.BLOCK_PISTON);
         m.put("org/bukkit/event/block/BlockFromToEvent", Abi.event.BLOCK_FLUID_FLOW);
+        m.put("org/bukkit/event/entity/EntityTargetEvent", Abi.event.ENTITY_TARGET);
+        m.put("org/bukkit/event/entity/EntityTargetLivingEntityEvent", Abi.event.ENTITY_TARGET);
         m.put("org/bukkit/event/entity/CreatureSpawnEvent", Abi.event.ENTITY_SPAWN);
         m.put("org/bukkit/event/entity/EntitySpawnEvent", Abi.event.ENTITY_SPAWN);
         m.put("org/bukkit/event/player/PlayerMoveEvent", Abi.event.PLAYER_MOVE);
@@ -128,6 +134,7 @@ final class WorldEvents {
             case Abi.event.BLOCK_PISTON -> Piston.of(game(header));
             case Abi.event.BLOCK_FLUID_FLOW -> Simple.flow(game(header));
             case Abi.event.ENTITY_SPAWN -> Spawn.of(game(header));
+            case Abi.event.ENTITY_TARGET -> Target.of(game(header));
             case Abi.event.PLAYER_MOVE -> Move.of(game(header));
             case Abi.event.BLOCK_IGNITE -> Simple.ignite(game(header));
             case Abi.event.BLOCK_BURN -> Simple.burn(game(header));
@@ -803,6 +810,85 @@ final class WorldEvents {
                 return new Spawn(e, new CreatureSpawnEvent(living, reason(e.get(JAVA_INT, Abi.GameEvent.cause))));
             }
             return Events.listens(EntitySpawnEvent.class) ? new Spawn(e, new EntitySpawnEvent(entity)) : null;
+        }
+    }
+
+    // ----- Targets of mobs
+
+    private static EntityTargetEvent.TargetReason targetReason(int r) {
+        return switch (r) {
+            case Abi.target_reason.CLOSEST_PLAYER -> EntityTargetEvent.TargetReason.CLOSEST_PLAYER;
+            case Abi.target_reason.CLOSEST_ENTITY -> EntityTargetEvent.TargetReason.CLOSEST_ENTITY;
+            case Abi.target_reason.RETALIATE -> EntityTargetEvent.TargetReason.TARGET_ATTACKED_ENTITY;
+            case Abi.target_reason.OWNER -> EntityTargetEvent.TargetReason.OWNER_ATTACKED_TARGET;
+            case Abi.target_reason.DEFEND_VILLAGE -> EntityTargetEvent.TargetReason.DEFEND_VILLAGE;
+            case Abi.target_reason.FORGET -> EntityTargetEvent.TargetReason.FORGOT_TARGET;
+            case Abi.target_reason.PLUGIN -> EntityTargetEvent.TargetReason.CUSTOM;
+            default -> EntityTargetEvent.TargetReason.UNKNOWN;
+        };
+    }
+
+    /**
+     * EntityTargetEvent (EntityTargetLivingEntityEvent for a living target or none). The server
+     * takes a yes or no; a plugin that sets another target cancels the change and the mob takes
+     * the plugin's target after the event (Mob.setTarget, reason CUSTOM).
+     */
+    private static final class Target extends Cancellable {
+        private final int world;
+        private final UUID mob;
+        private final UUID original;
+
+        Target(MemorySegment e, EntityTargetEvent event, int world, UUID mob) {
+            super(e, event);
+            this.world = world;
+            this.mob = mob;
+            this.original = targetId(event);
+        }
+
+        static Target of(MemorySegment e) {
+            if (!Events.listens(EntityTargetEvent.class)) {
+                return null;
+            }
+            VWorld w = world(e, Abi.GameEvent.world);
+            UUID mob = uuid(e, Abi.GameEvent.entity);
+            Entity entity = entity(w, mob, str(e, Abi.GameEvent.entity_type));
+            if (entity == null) {
+                return null;
+            }
+            Entity target = entity(w, uuid(e, Abi.GameEvent.other), str(e, Abi.GameEvent.other_type));
+            EntityTargetEvent.TargetReason reason = targetReason(e.get(JAVA_INT, Abi.GameEvent.cause));
+            EntityTargetEvent event = target == null || target instanceof LivingEntity
+                    ? new EntityTargetLivingEntityEvent(entity, (LivingEntity) target, reason)
+                    : new EntityTargetEvent(entity, target, reason);
+            return new Target(e, event, w.id, mob);
+        }
+
+        private static UUID targetId(EntityTargetEvent event) {
+            Entity t = event.getTarget();
+            return t == null ? NIL : t.getUniqueId();
+        }
+
+        private boolean retargeted() {
+            return !((EntityTargetEvent) event).isCancelled() && !targetId((EntityTargetEvent) event).equals(original);
+        }
+
+        @Override
+        void after() {
+            if (retargeted()) {
+                cancel(true);
+            }
+        }
+
+        @Override
+        void done() {
+            if (!retargeted()) {
+                return;
+            }
+            UUID to = targetId((EntityTargetEvent) event);
+            Layer.server.scheduler.onWorld(world, () -> {
+                var s = Native.scratch();
+                Host.mob_set_target(Ctx.current, world, s.uuid(mob), s.uuid(to));
+            });
         }
     }
 

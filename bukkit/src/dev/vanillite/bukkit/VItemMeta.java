@@ -98,6 +98,7 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
                 case "PLAYER_HEAD" -> org.bukkit.inventory.meta.SkullMeta.class;
                 case "POTION", "SPLASH_POTION", "LINGERING_POTION", "TIPPED_ARROW" -> org.bukkit.inventory.meta.PotionMeta.class;
                 case "ENCHANTED_BOOK" -> org.bukkit.inventory.meta.EnchantmentStorageMeta.class;
+                case "GOAT_HORN" -> org.bukkit.inventory.meta.MusicInstrumentMeta.class;
                 case "WRITTEN_BOOK", "WRITABLE_BOOK" -> org.bukkit.inventory.meta.BookMeta.class;
                 case "FIREWORK_ROCKET" -> org.bukkit.inventory.meta.FireworkMeta.class;
                 case "FIREWORK_STAR" -> org.bukkit.inventory.meta.FireworkEffectMeta.class;
@@ -313,6 +314,21 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
     }
 
     @Override
+    public boolean hasCustomName() {
+        return displayName != null;
+    }
+
+    @Override
+    public Component customName() {
+        return displayName;
+    }
+
+    @Override
+    public void customName(Component name) {
+        displayName = name;
+    }
+
+    @Override
     public String getDisplayName() {
         return displayName == null ? "" : LEGACY.serialize(displayName);
     }
@@ -512,6 +528,332 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
     }
 
     @Override
+    public boolean hasCustomModelDataComponent() {
+        return modelData != null || unhandledTags.containsKey(MODEL_DATA);
+    }
+
+    /** The {@code minecraft:custom_model_data} component (floats, flags, strings, colors). */
+    @Override
+    public org.bukkit.inventory.meta.components.CustomModelDataComponent getCustomModelDataComponent() {
+        VCustomModelData c = new VCustomModelData();
+        if (modelData != null) {
+            c.setFloats(List.of((float) (int) modelData));
+        } else if (unhandledTags.get(MODEL_DATA) instanceof Map<?, ?> m) {
+            c.read(m);
+        }
+        return c;
+    }
+
+    @Override
+    public void setCustomModelDataComponent(org.bukkit.inventory.meta.components.CustomModelDataComponent component) {
+        modelData = null;
+        unhandledTags.remove(MODEL_DATA);
+        if (component == null) {
+            return;
+        }
+        List<Float> floats = component.getFloats();
+        if (floats.size() == 1 && component.getFlags().isEmpty() && component.getStrings().isEmpty()
+                && component.getColors().isEmpty() && floats.getFirst() == (float) (int) (float) floats.getFirst()) {
+            modelData = (int) (float) floats.getFirst();
+            return;
+        }
+        Map<String, Object> m = VCustomModelData.write(component);
+        if (!m.isEmpty()) {
+            unhandledTags.put(MODEL_DATA, m);
+        }
+    }
+
+    // ----- Simple components kept as they are in the item's data
+
+    private NamespacedKey keyComponent(String component) {
+        return unhandledTags.get(component) instanceof String id ? NamespacedKey.fromString(id) : null;
+    }
+
+    private void setKeyComponent(String component, NamespacedKey key) {
+        if (key == null) {
+            unhandledTags.remove(component);
+        } else {
+            unhandledTags.put(component, key.toString());
+        }
+    }
+
+    private static final String ITEM_MODEL = "minecraft:item_model";
+    private static final String TOOLTIP_STYLE = "minecraft:tooltip_style";
+    private static final String ENCHANTABLE = "minecraft:enchantable";
+    private static final String GLIDER = "minecraft:glider";
+    private static final String RARITY = "minecraft:rarity";
+    private static final String DAMAGE_RESISTANT = "minecraft:damage_resistant";
+    private static final String USE_REMAINDER = "minecraft:use_remainder";
+
+    @Override
+    public boolean hasItemModel() {
+        return keyComponent(ITEM_MODEL) != null;
+    }
+
+    @Override
+    public NamespacedKey getItemModel() {
+        return keyComponent(ITEM_MODEL);
+    }
+
+    @Override
+    public void setItemModel(NamespacedKey key) {
+        setKeyComponent(ITEM_MODEL, key);
+    }
+
+    @Override
+    public boolean hasTooltipStyle() {
+        return keyComponent(TOOLTIP_STYLE) != null;
+    }
+
+    @Override
+    public NamespacedKey getTooltipStyle() {
+        return keyComponent(TOOLTIP_STYLE);
+    }
+
+    @Override
+    public void setTooltipStyle(NamespacedKey key) {
+        setKeyComponent(TOOLTIP_STYLE, key);
+    }
+
+    @Override
+    public boolean hasEnchantable() {
+        return unhandledTags.get(ENCHANTABLE) instanceof Map<?, ?> m && m.get("value") instanceof Number;
+    }
+
+    @Override
+    public int getEnchantable() {
+        if (unhandledTags.get(ENCHANTABLE) instanceof Map<?, ?> m && m.get("value") instanceof Number n) {
+            return n.intValue();
+        }
+        throw new IllegalStateException("no enchantable");
+    }
+
+    @Override
+    public void setEnchantable(Integer value) {
+        if (value == null) {
+            unhandledTags.remove(ENCHANTABLE);
+        } else {
+            unhandledTags.put(ENCHANTABLE, new LinkedHashMap<>(Map.of("value", value)));
+        }
+    }
+
+    @Override
+    public boolean isGlider() {
+        return unhandledTags.containsKey(GLIDER);
+    }
+
+    @Override
+    public void setGlider(boolean glider) {
+        if (glider) {
+            unhandledTags.put(GLIDER, new LinkedHashMap<>());
+        } else {
+            unhandledTags.remove(GLIDER);
+        }
+    }
+
+    /** Fire resistant: damage resistant to {@code #minecraft:is_fire}. */
+    @Override
+    public boolean isFireResistant() {
+        return unhandledTags.get(DAMAGE_RESISTANT) instanceof Map<?, ?> m && "#minecraft:is_fire".equals(m.get("types"));
+    }
+
+    @Override
+    public void setFireResistant(boolean fireResistant) {
+        if (fireResistant) {
+            unhandledTags.put(DAMAGE_RESISTANT, new LinkedHashMap<>(Map.of("types", "#minecraft:is_fire")));
+        } else if (isFireResistant()) {
+            unhandledTags.remove(DAMAGE_RESISTANT);
+        }
+    }
+
+    @Override
+    public boolean hasDamageResistant() {
+        return unhandledTags.get(DAMAGE_RESISTANT) instanceof Map<?, ?> m && m.get("types") instanceof String;
+    }
+
+    @Override
+    public org.bukkit.Tag<org.bukkit.damage.DamageType> getDamageResistant() {
+        if (unhandledTags.get(DAMAGE_RESISTANT) instanceof Map<?, ?> m && m.get("types") instanceof String t && t.startsWith("#")) {
+            NamespacedKey key = NamespacedKey.fromString(t.substring(1));
+            return key == null ? null : org.bukkit.Bukkit.getTag(org.bukkit.tag.DamageTypeTags.REGISTRY_DAMAGE_TYPES, key,
+                    org.bukkit.damage.DamageType.class);
+        }
+        return null;
+    }
+
+    @Override
+    public void setDamageResistant(org.bukkit.Tag<org.bukkit.damage.DamageType> tag) {
+        if (tag == null) {
+            unhandledTags.remove(DAMAGE_RESISTANT);
+        } else {
+            unhandledTags.put(DAMAGE_RESISTANT, new LinkedHashMap<>(Map.of("types", "#" + tag.getKey())));
+        }
+    }
+
+    @Override
+    public boolean hasRarity() {
+        return unhandledTags.get(RARITY) instanceof String;
+    }
+
+    @Override
+    public org.bukkit.inventory.ItemRarity getRarity() {
+        if (unhandledTags.get(RARITY) instanceof String r) {
+            try {
+                return org.bukkit.inventory.ItemRarity.valueOf(r.toUpperCase(Locale.ROOT));
+            } catch (IllegalArgumentException e) {
+                // unknown rarity
+            }
+        }
+        throw new IllegalStateException("no rarity");
+    }
+
+    @Override
+    public void setRarity(org.bukkit.inventory.ItemRarity rarity) {
+        if (rarity == null) {
+            unhandledTags.remove(RARITY);
+        } else {
+            unhandledTags.put(RARITY, rarity.name().toLowerCase(Locale.ROOT));
+        }
+    }
+
+    @Override
+    public boolean hasUseRemainder() {
+        return unhandledTags.containsKey(USE_REMAINDER);
+    }
+
+    @Override
+    public org.bukkit.inventory.ItemStack getUseRemainder() {
+        Object v = unhandledTags.get(USE_REMAINDER);
+        return v == null ? null : VItemStack.fromSnbt(Snbt.write(v));
+    }
+
+    @Override
+    public void setUseRemainder(org.bukkit.inventory.ItemStack remainder) {
+        if (remainder == null || remainder.getType().isAir()) {
+            unhandledTags.remove(USE_REMAINDER);
+        } else {
+            unhandledTags.put(USE_REMAINDER, Snbt.parse(VItemStack.of(remainder).toSnbt()));
+        }
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public boolean hasLocalizedName() {
+        return false;
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public String getLocalizedName() {
+        return "";
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public void setLocalizedName(String name) {
+        // gone from the game since 1.20.5; as on Paper, nothing is kept
+    }
+
+    @Override
+    public void setVersion(int version) {
+        // the data version of the components; they are always the current one here
+    }
+
+    // ----- Stored enchantments (EnchantmentStorageMeta: the minecraft:stored_enchantments component)
+
+    private static final String STORED = "minecraft:stored_enchantments";
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> storedLevels(boolean create) {
+        Object v = unhandledTags.get(STORED);
+        if (v instanceof Map<?, ?> m && m.get("levels") instanceof Map<?, ?> l) {
+            v = l;
+        }
+        if (v instanceof Map<?, ?> m) {
+            Map<String, Object> copy = new LinkedHashMap<>((Map<String, Object>) m);
+            if (create) {
+                unhandledTags.put(STORED, copy);
+            }
+            return copy;
+        }
+        Map<String, Object> empty = new LinkedHashMap<>();
+        if (create) {
+            unhandledTags.put(STORED, empty);
+        }
+        return empty;
+    }
+
+    public boolean hasStoredEnchants() {
+        return !storedLevels(false).isEmpty();
+    }
+
+    public boolean hasStoredEnchant(Enchantment ench) {
+        return storedLevels(false).containsKey(ench.getKey().toString());
+    }
+
+    public int getStoredEnchantLevel(Enchantment ench) {
+        return storedLevels(false).get(ench.getKey().toString()) instanceof Number n ? n.intValue() : 0;
+    }
+
+    public Map<Enchantment, Integer> getStoredEnchants() {
+        Map<Enchantment, Integer> out = new LinkedHashMap<>();
+        storedLevels(false).forEach((id, lvl) -> {
+            NamespacedKey key = NamespacedKey.fromString(id);
+            Enchantment ench = key == null ? null : Registry.ENCHANTMENT.get(key);
+            if (ench != null && lvl instanceof Number n) {
+                out.put(ench, n.intValue());
+            }
+        });
+        return out;
+    }
+
+    public boolean addStoredEnchant(Enchantment ench, int level, boolean ignoreLevelRestriction) {
+        if (!ignoreLevelRestriction && (level < ench.getStartLevel() || level > ench.getMaxLevel())) {
+            return false;
+        }
+        Object old = storedLevels(true).put(ench.getKey().toString(), level);
+        return !(old instanceof Number n) || n.intValue() != level;
+    }
+
+    public boolean removeStoredEnchant(Enchantment ench) {
+        Map<String, Object> levels = storedLevels(true);
+        boolean removed = levels.remove(ench.getKey().toString()) != null;
+        if (levels.isEmpty()) {
+            unhandledTags.remove(STORED);
+        }
+        return removed;
+    }
+
+    public boolean hasConflictingStoredEnchant(Enchantment ench) {
+        for (Enchantment e : getStoredEnchants().keySet()) {
+            if (!e.equals(ench) && e.conflictsWith(ench)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // ----- The instrument of a goat horn (MusicInstrumentMeta: the minecraft:instrument component)
+
+    private static final String INSTRUMENT = "minecraft:instrument";
+
+    public org.bukkit.MusicInstrument getInstrument() {
+        if (unhandledTags.get(INSTRUMENT) instanceof String id) {
+            NamespacedKey key = NamespacedKey.fromString(id);
+            return key == null ? null : Registry.INSTRUMENT.get(key);
+        }
+        return null;
+    }
+
+    public void setInstrument(org.bukkit.MusicInstrument instrument) {
+        if (instrument == null) {
+            unhandledTags.remove(INSTRUMENT);
+        } else {
+            unhandledTags.put(INSTRUMENT, instrument.getKey().toString());
+        }
+    }
+
+    @Override
     public boolean hasMaxStackSize() {
         return maxStack != null;
     }
@@ -606,8 +948,122 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
     public Map<String, Object> serialize() {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("meta-type", "UNSPECIFIC");
+        out.put("item-type", type.getKey().toString());
         out.put("components", getAsString());
         return out;
+    }
+
+    /**
+     * A meta from a {@link #serialize()} map (CraftBukkit's {@code SerializableMeta}): this
+     * layer's components, then CraftBukkit's keys on top ({@code display-name}, {@code lore} as
+     * JSON or legacy text, {@code enchants}, {@code Damage}, ...).
+     */
+    @SuppressWarnings("unchecked")
+    public static ItemMeta deserialize(Map<String, Object> map) {
+        Material type = map.get("item-type") instanceof String t ? Material.matchMaterial(t) : null;
+        if (type == null || type.isAir()) {
+            type = metaTypeMaterial(String.valueOf(map.get("meta-type")));
+        }
+        VItemMeta m = map.get("components") instanceof String c && !c.isBlank()
+                && Snbt.parse(c) instanceof Map<?, ?> components
+                ? fromComponents(type, (Map<String, Object>) components)
+                : create(type);
+        if (map.containsKey("display-name")) {
+            m.displayName = configText(map.get("display-name"));
+        }
+        if (map.containsKey("item-name")) {
+            m.itemName = configText(map.get("item-name"));
+        }
+        if (map.get("lore") instanceof List<?> l) {
+            m.lore = new ArrayList<>();
+            l.forEach(x -> m.lore.add(configText(x)));
+        }
+        if (map.get("enchants") instanceof Map<?, ?> e) {
+            e.forEach((k, v) -> {
+                Enchantment ench = enchantmentNamed(String.valueOf(k));
+                if (ench != null && v instanceof Number n) {
+                    m.enchants.put(ench, n.intValue());
+                }
+            });
+        }
+        if (map.get("ItemFlags") instanceof java.util.Collection<?> f) {
+            for (Object o : f) {
+                try {
+                    m.flags.add(ItemFlag.valueOf(String.valueOf(o)));
+                } catch (IllegalArgumentException ex) {
+                    // unknown flag
+                }
+            }
+        }
+        if (map.get("Unbreakable") instanceof Boolean b) {
+            m.unbreakable = b;
+        }
+        if (map.get("Damage") instanceof Number n) {
+            m.damage = n.intValue();
+        }
+        if (map.get("repair-cost") instanceof Number n) {
+            m.repairCost = n.intValue();
+        }
+        if (map.get("custom-model-data") instanceof Number n) {
+            m.modelData = n.intValue();
+        }
+        if (map.get("max-stack-size") instanceof Number n) {
+            m.maxStack = n.intValue();
+        }
+        return m;
+    }
+
+    /** A text of a configuration map: JSON as CraftBukkit writes it, else legacy text. */
+    private static Component configText(Object v) {
+        String s = String.valueOf(v);
+        String t = s.strip();
+        if (t.startsWith("{") || t.startsWith("[") || t.startsWith("\"")) {
+            try {
+                return GsonComponentSerializer.gson().deserialize(t);
+            } catch (RuntimeException e) {
+                // not JSON after all
+            }
+        }
+        return LEGACY.deserialize(s);
+    }
+
+    /** An enchantment by key or old Bukkit name ({@code DAMAGE_ALL}). */
+    @SuppressWarnings("deprecation")
+    private static Enchantment enchantmentNamed(String name) {
+        NamespacedKey key = NamespacedKey.fromString(name.toLowerCase(Locale.ROOT));
+        Enchantment e = key == null ? null : Registry.ENCHANTMENT.get(key);
+        if (e != null) {
+            return e;
+        }
+        for (Enchantment x : Registry.ENCHANTMENT) {
+            if (x.getName().equalsIgnoreCase(name)) {
+                return x;
+            }
+        }
+        return null;
+    }
+
+    /** An item of CraftBukkit's meta type names, for maps without an item type. */
+    private static Material metaTypeMaterial(String metaType) {
+        Material m = switch (metaType) {
+            case "SKULL" -> Material.PLAYER_HEAD;
+            case "LEATHER_ARMOR", "COLORABLE_ARMOR" -> Material.LEATHER_CHESTPLATE;
+            case "MAP" -> Material.FILLED_MAP;
+            case "POTION" -> Material.POTION;
+            case "ENCHANTED" -> Material.ENCHANTED_BOOK;
+            case "BOOK" -> Material.WRITABLE_BOOK;
+            case "BOOK_SIGNED" -> Material.WRITTEN_BOOK;
+            case "FIREWORK" -> Material.FIREWORK_ROCKET;
+            case "FIREWORK_EFFECT" -> Material.FIREWORK_STAR;
+            case "BANNER" -> Material.WHITE_BANNER;
+            case "SPAWN_EGG" -> Material.PIG_SPAWN_EGG;
+            case "CROSSBOW" -> Material.CROSSBOW;
+            case "SUSPICIOUS_STEW" -> Material.SUSPICIOUS_STEW;
+            case "COMPASS" -> Material.COMPASS;
+            case "BUNDLE" -> Material.BUNDLE;
+            default -> Material.STONE;
+        };
+        return m;
     }
 
     // ----- Attribute modifiers (the minecraft:attribute_modifiers component)

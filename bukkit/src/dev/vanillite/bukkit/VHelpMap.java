@@ -19,7 +19,34 @@ final class VHelpMap implements HelpMap {
 
     @Override
     public synchronized HelpTopic getHelpTopic(String topicName) {
-        return topics.get(topicName.isEmpty() ? "" : topicName);
+        HelpTopic t = topics.get(topicName);
+        if (t == null && topicName.startsWith("/") && topicName.length() > 1) {
+            // CraftBukkit has a topic for every command (Skript sorts its index by "/skript").
+            t = commandTopic(topicName.substring(1));
+            if (t != null) {
+                topics.put(topicName, t);
+            }
+        }
+        return t;
+    }
+
+    /** The topic of a command of the command map, from its class's factory when one is registered. */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private HelpTopic commandTopic(String label) {
+        if (Layer.server == null || Layer.server.commandMap == null) {
+            return null;
+        }
+        org.bukkit.command.Command command = Layer.server.commandMap.getCommand(label);
+        if (command == null) {
+            return null;
+        }
+        for (Class<?> c = command.getClass(); c != null; c = c.getSuperclass()) {
+            HelpTopicFactory factory = factories.get(c);
+            if (factory != null) {
+                return factory.createTopic(command);
+            }
+        }
+        return new org.bukkit.help.GenericCommandHelpTopic(command);
     }
 
     @Override

@@ -554,6 +554,9 @@ final class WorldEvents {
         void stage(EventPriority p) {
             Layer.server.pluginManager.call(event, p);
             if (p == EventPriority.MONITOR) {
+                if (!event.isCancelled()) {
+                    VEntity.rememberDamage(event.getEntity().getUniqueId(), event);
+                }
                 return;
             }
             cancel(event.isCancelled());
@@ -562,6 +565,22 @@ final class WorldEvents {
                 header.set(JAVA_FLOAT, Abi.EntityDamageEvent.amount, (float) damage);
             }
         }
+    }
+
+    /**
+     * The last damage of a dying entity when no damage event recorded one (nobody listened):
+     * from the death's damage type, so {@code getLastDamageCause} answers in death handlers.
+     */
+    @SuppressWarnings("removal")
+    private static void lastDamage(Entity victim, String typeKey, Entity killer) {
+        if (VEntity.hasLastDamage(victim.getUniqueId())) {
+            return;
+        }
+        EntityDamageEvent.DamageCause cause = cause(typeKey);
+        DamageSource source = source(typeKey, killer);
+        VEntity.rememberDamage(victim.getUniqueId(), killer != null
+                ? new EntityDamageByEntityEvent(killer, victim, cause, source, 0)
+                : new EntityDamageEvent(victim, cause, source, 0));
     }
 
     /** A damage source of a type key with the entity responsible (causing and direct). */
@@ -664,6 +683,7 @@ final class WorldEvents {
                 }
                 exp = Math.min(player.getLevel() * 7, 100);
             }
+            lastDamage(player, str(e, Abi.PlayerDeathEvent.damage_type), killer);
             var event = new PlayerDeathEvent(player, source(str(e, Abi.PlayerDeathEvent.damage_type), killer), drops, exp,
                     0, 0, 0, message, message != null, keep);
             event.setKeepInventory(keep);
@@ -739,6 +759,7 @@ final class WorldEvents {
             Entity killer = entity(w, uuid(e, Abi.GameEvent.other), null);
             long value = e.get(JAVA_LONG, Abi.GameEvent.value);
             int exp = (int) Math.max(0, Math.min(value, Integer.MAX_VALUE));
+            lastDamage(victim, str(e, Abi.GameEvent.key), killer);
             return new Drops(e, new EntityDeathEvent(victim, source(str(e, Abi.GameEvent.key), killer),
                     items(str(e, Abi.GameEvent.item)), exp));
         }

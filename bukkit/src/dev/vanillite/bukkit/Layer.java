@@ -118,8 +118,12 @@ public final class Layer implements JvmPlugin {
         return out.get(java.lang.foreign.ValueLayout.JAVA_LONG, 0);
     }
 
-    /** A plugin jar and its description. */
-    private record Candidate(File file, PluginDescriptionFile description, boolean paper) {}
+    /** A plugin jar and its description; a Paper plugin's {@code bootstrapper} and {@code loader} classes (null when none). */
+    private record Candidate(File file, PluginDescriptionFile description, boolean paper, String bootstrapper, String loader) {
+        Candidate(File file, PluginDescriptionFile description, boolean paper) {
+            this(file, description, paper, null, null);
+        }
+    }
 
     @Override
     public void load() throws Exception {
@@ -227,7 +231,9 @@ public final class Layer implements JvmPlugin {
             JarEntry paper = jar.getJarEntry("paper-plugin.yml");
             if (paper != null) {
                 try (InputStream in = jar.getInputStream(paper)) {
-                    return new Candidate(file, fromPaperYml(new Yaml().load(in), file), true);
+                    Map<String, Object> yml = new Yaml().load(in);
+                    return new Candidate(file, fromPaperYml(yml, file), true, className(yml.get("bootstrapper")),
+                            className(yml.get("loader")));
                 }
             }
             JarEntry yml = jar.getJarEntry("plugin.yml");
@@ -275,13 +281,11 @@ public final class Layer implements JvmPlugin {
         out.put("depend", depend);
         out.put("softdepend", soft);
         out.put("loadbefore", before);
-        for (String unsupported : List.of("bootstrapper", "loader")) {
-            if (yml.containsKey(unsupported)) {
-                Native.log(Abi.log_level.WARN, file.getName() + ": paper-plugin.yml " + unsupported + " " + yml.get(unsupported)
-                        + " is not supported yet; the plugin loads without it");
-            }
-        }
         return new PluginDescriptionFile(new StringReader(new Yaml().dump(out)));
+    }
+
+    private static String className(Object v) {
+        return v instanceof String s && !s.isBlank() ? s.strip() : null;
     }
 
     /**
@@ -371,13 +375,15 @@ public final class Layer implements JvmPlugin {
         scan(c.file);
         NmsMode.beforeLoad(c.file);
         ClassLoader libraries = null;
-        if (!description.getLibraries().isEmpty()) {
+        File data = new File(c.file.getParentFile(), description.getName());
+        if (c.loader != null) {
+            libraries = PaperBootstrap.libraries(c.file, description, data, c.loader);
+        } else if (!description.getLibraries().isEmpty()) {
             if (libraryLoader == null) {
                 libraryLoader = new LibraryLoader(logger("LibraryLoader"));
             }
             libraries = libraryLoader.createLoader(description);
         }
-        File data = new File(c.file.getParentFile(), description.getName());
         var loader = new VPluginClassLoader(c.file, description, data, logger(description.getPrefix() != null
                 ? description.getPrefix() : description.getName()), Layer.class.getClassLoader(), libraries);
         if (!c.file.getParentFile().getName().equals("compat")) {
@@ -388,8 +394,16 @@ public final class Layer implements JvmPlugin {
         ClassLoader previous = thread.getContextClassLoader();
         thread.setContextClassLoader(loader);
         try {
-            Class<? extends JavaPlugin> main = Class.forName(description.getMain(), true, loader).asSubclass(JavaPlugin.class);
-            JavaPlugin plugin = main.getDeclaredConstructor().newInstance();
+            PaperBootstrap bootstrap = c.bootstrapper != null
+                    ? PaperBootstrap.bootstrap(loader, c.file, description, data, c.bootstrapper) : null;
+            JavaPlugin plugin = bootstrap != null ? bootstrap.createPlugin() : null;
+            if (plugin == null) {
+                Class<? extends JavaPlugin> main = Class.forName(description.getMain(), true, loader).asSubclass(JavaPlugin.class);
+                plugin = main.getDeclaredConstructor().newInstance();
+            }
+            if (bootstrap != null) {
+                bootstrap.handOver(plugin);
+            }
             server.pluginManager.plugins.put(description.getName(), plugin);
             if (c.paper) {
                 server.pluginManager.paperPlugins.add(description.getName());
@@ -546,6 +560,7 @@ public final class Layer implements JvmPlugin {
             for (JavaPlugin p : postWorld) {
                 server.pluginManager.enablePlugin(p);
             }
+            server.commandMap.registerServerAliases();
             PaperCommands.start();
             server.pluginManager.callEvent(new org.bukkit.event.server.ServerLoadEvent(
                     org.bukkit.event.server.ServerLoadEvent.LoadType.STARTUP));

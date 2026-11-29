@@ -404,6 +404,51 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         return prop(Abi.entity_prop.HEALTH, 0);
     }
 
+    public double getWidth() {
+        return prop(Abi.entity_prop.WIDTH, 0);
+    }
+
+    public double getHeight() {
+        return prop(Abi.entity_prop.HEIGHT, 0);
+    }
+
+    public org.bukkit.util.BoundingBox getBoundingBox() {
+        Location at = getLocation();
+        double half = getWidth() / 2;
+        return new org.bukkit.util.BoundingBox(at.getX() - half, at.getY(), at.getZ() - half, at.getX() + half,
+                at.getY() + getHeight(), at.getZ() + half);
+    }
+
+    // ----- The last damage (entities here are views by UUID: kept per UUID, bounded)
+
+    private static final java.util.Map<UUID, org.bukkit.event.entity.EntityDamageEvent> LAST_DAMAGE =
+            new java.util.concurrent.ConcurrentHashMap<>();
+    private static final int LAST_DAMAGE_LIMIT = 8192;
+
+    public org.bukkit.event.entity.EntityDamageEvent getLastDamageCause() {
+        return LAST_DAMAGE.get(uuid);
+    }
+
+    public void setLastDamageCause(org.bukkit.event.entity.EntityDamageEvent event) {
+        rememberDamage(uuid, event);
+    }
+
+    /** Records an entity's last damage (null forgets it). */
+    static void rememberDamage(UUID id, org.bukkit.event.entity.EntityDamageEvent event) {
+        if (event == null) {
+            LAST_DAMAGE.remove(id);
+            return;
+        }
+        if (LAST_DAMAGE.size() >= LAST_DAMAGE_LIMIT && !LAST_DAMAGE.containsKey(id)) {
+            LAST_DAMAGE.clear();
+        }
+        LAST_DAMAGE.put(id, event);
+    }
+
+    static boolean hasLastDamage(UUID id) {
+        return LAST_DAMAGE.containsKey(id);
+    }
+
     public int getAge() {
         return (int) prop(Abi.entity_prop.AGE, 0);
     }
@@ -688,6 +733,33 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
     @Override
     public boolean teleport(Entity destination) {
         return teleport(destination.getLocation());
+    }
+
+    /**
+     * Paper's asynchronous teleport: a player moves at once from any thread; another entity on
+     * its world's owner (now when this callback is it, else in the world's next tick).
+     */
+    @Override
+    public java.util.concurrent.CompletableFuture<Boolean> teleportAsync(Location location,
+            org.bukkit.event.player.PlayerTeleportEvent.TeleportCause cause, io.papermc.paper.entity.TeleportFlag... flags) {
+        if (this instanceof org.bukkit.entity.Player || (!Ctx.current.equals(MemorySegment.NULL) && ownsWorld())) {
+            return java.util.concurrent.CompletableFuture.completedFuture(teleport(location, cause));
+        }
+        var future = new java.util.concurrent.CompletableFuture<Boolean>();
+        Layer.server.scheduler.onWorld(worldId(), () -> {
+            try {
+                future.complete(teleport(location, cause));
+            } catch (RuntimeException e) {
+                future.completeExceptionally(e);
+            }
+        });
+        return future;
+    }
+
+    /** Whether the running callback owns this entity's world. */
+    private boolean ownsWorld() {
+        MemorySegment out = Native.scratch().alloc(4);
+        return Host.owner_world(Ctx.current, out) == Abi.status.OK && out.get(JAVA_INT, 0) == worldId();
     }
 
     @Override

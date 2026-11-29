@@ -2,6 +2,7 @@
 package dev.vanillite.bukkit.compat.protocollib;
 
 import com.comphenix.protocol.wrappers.BlockPosition;
+import com.comphenix.protocol.wrappers.ChunkCoordIntPair;
 import com.comphenix.protocol.wrappers.EnumWrappers;
 import com.comphenix.protocol.wrappers.MovingObjectPositionBlock;
 import com.comphenix.protocol.wrappers.PlayerInfoData;
@@ -149,6 +150,28 @@ public final class Codecs {
             BlockPosition p = (BlockPosition) v;
             out.blockPos(p.getX(), p.getY(), p.getZ());
         }, () -> BlockPosition.ORIGIN);
+    }
+
+    /** A chunk position packed into a long ({@code ChunkPos.pack}: x low, z high). */
+    private static Field chunkPos() {
+        return f(Kind.CHUNK_COORD, (in, b) -> {
+            long packed = in.i64();
+            return new ChunkCoordIntPair((int) packed, (int) (packed >> 32));
+        }, (out, v, a) -> {
+            ChunkCoordIntPair p = (ChunkCoordIntPair) v;
+            out.i64(p.getChunkX() & 0xFFFFFFFFL | (p.getChunkZ() & 0xFFFFFFFFL) << 32);
+        }, () -> new ChunkCoordIntPair(0, 0));
+    }
+
+    /**
+     * The x or z of the chunk position read just before, as an integer field without bytes of
+     * its own (plugins read a chunk's coordinates through the integers on 26.x); read only.
+     */
+    private static Field chunkPart(boolean z) {
+        return f(Kind.INT, (in, b) -> {
+            ChunkCoordIntPair p = (ChunkCoordIntPair) b.getFirst();
+            return z ? p.getChunkZ() : p.getChunkX();
+        }, (out, v, a) -> {}, () -> 0);
     }
 
     private static Field blockState() {
@@ -597,6 +620,8 @@ public final class Codecs {
         CLIENTBOUND.put("set_action_bar_text", new Codec(List.of(component())));
         CLIENTBOUND.put("set_titles_animation", new Codec(List.of(int32(), int32(), int32())));
         CLIENTBOUND.put("block_update", new Codec(List.of(blockPos(), blockState())));
+        CLIENTBOUND.put("level_chunk_with_light", new Codec(List.of(int32(), int32())));
+        CLIENTBOUND.put("forget_level_chunk", new Codec(List.of(chunkPos(), chunkPart(false), chunkPart(true))));
         CLIENTBOUND.put("remove_entities", new Codec(List.of(intList())));
         CLIENTBOUND.put("set_entity_data", new Codec(List.of(varInt(), dataValues())));
         CLIENTBOUND.put("add_entity", new Codec(List.of(varInt(), uuid(), entityType(), f64(), f64(), f64(), lpVec3(), i8(),

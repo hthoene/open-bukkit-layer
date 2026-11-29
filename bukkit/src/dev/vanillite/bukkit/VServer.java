@@ -80,6 +80,10 @@ public abstract class VServer implements Server {
         this.pluginsFolder = pluginsFolder;
         commandMap = new SimpleCommandMap(this, new HashMap<>());
         pluginManager = VPluginManager.create(this, commandMap);
+        writeCommandsYml();
+        // CraftItemFactory's registration: item metas in configuration files under "ItemMeta".
+        org.bukkit.configuration.serialization.ConfigurationSerialization.registerClass(
+                org.bukkit.craftbukkit.inventory.SerializableMeta.class);
         Impl.mirror(this);
         try (var in = Files.newBufferedReader(Path.of("server.properties"))) {
             properties.load(in);
@@ -779,9 +783,49 @@ public abstract class VServer implements Server {
         return Host.run_command(Native.plugin, s.str(line)) == Abi.status.OK;
     }
 
+    /** Reloads the data packs as {@code /reload} does (CraftServer.reloadData). */
+    @Override
+    public void reloadData() {
+        var s = Native.scratch();
+        Host.run_command(Native.plugin, s.str("reload"));
+    }
+
+    private static final File COMMANDS_YML = new File("commands.yml");
+
+    /** CraftBukkit's {@code commands.yml}, written with its defaults when missing (plugins add aliases to it). */
+    static void writeCommandsYml() {
+        if (COMMANDS_YML.exists()) {
+            return;
+        }
+        try {
+            Files.writeString(COMMANDS_YML.toPath(), """
+                    # Command aliases of the Bukkit layer: an alias runs the command lines in its list
+                    # ($1, $2-, ... are its arguments). Read at the start.
+                    command-block-overrides: []
+                    ignore-vanilla-permissions: false
+                    aliases: {}
+                    """);
+        } catch (java.io.IOException e) {
+            Native.log(Abi.log_level.WARN, "Could not write commands.yml: " + e);
+        }
+    }
+
+    /** The aliases of {@code commands.yml}. */
     @Override
     public Map<String, String[]> getCommandAliases() {
-        return Map.of();
+        var yml = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(COMMANDS_YML);
+        var section = yml.getConfigurationSection("aliases");
+        Map<String, String[]> out = new java.util.LinkedHashMap<>();
+        if (section != null) {
+            for (String alias : section.getKeys(false)) {
+                List<String> lines = section.isList(alias) ? section.getStringList(alias) : List.of(section.getString(alias, ""));
+                List<String> commands = lines.stream().filter(l -> !l.isBlank()).toList();
+                if (!commands.isEmpty()) {
+                    out.put(alias, commands.toArray(String[]::new));
+                }
+            }
+        }
+        return out;
     }
 
     // ----- Paper's region schedulers (one region: the layer's main thread)
@@ -977,5 +1021,24 @@ public abstract class VServer implements Server {
     @Override
     public Spigot spigot() {
         return spigot;
+    }
+
+    // ----- Plugin messages: through every online player, as on CraftBukkit
+
+    @Override
+    public void sendPluginMessage(org.bukkit.plugin.Plugin source, String channel, byte[] message) {
+        org.bukkit.plugin.messaging.StandardMessenger.validatePluginMessage(getMessenger(), source, channel, message);
+        for (VPlayer p : players.values()) {
+            p.sendPayload(channel, message);
+        }
+    }
+
+    @Override
+    public java.util.Set<String> getListeningPluginChannels() {
+        java.util.Set<String> out = new java.util.HashSet<>();
+        for (VPlayer p : players.values()) {
+            out.addAll(p.getListeningPluginChannels());
+        }
+        return out;
     }
 }

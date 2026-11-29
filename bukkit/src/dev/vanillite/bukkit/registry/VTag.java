@@ -45,6 +45,7 @@ public final class VTag<T extends Keyed> implements Tag<T> {
             case Tag.REGISTRY_FLUIDS -> "minecraft:fluid";
             case Tag.REGISTRY_ENTITY_TYPES -> "minecraft:entity_type";
             case Tag.REGISTRY_GAME_EVENTS -> "minecraft:game_event";
+            case org.bukkit.tag.DamageTypeTags.REGISTRY_DAMAGE_TYPES -> "minecraft:damage_type";
             default -> null;
         };
     }
@@ -130,6 +131,9 @@ public final class VTag<T extends Keyed> implements Tag<T> {
         }
         if (type == GameEvent.class) {
             return (T) Registry.GAME_EVENT.get(k);
+        }
+        if (type == org.bukkit.damage.DamageType.class) {
+            return (T) Registry.DAMAGE_TYPE.get(k);
         }
         return null;
     }

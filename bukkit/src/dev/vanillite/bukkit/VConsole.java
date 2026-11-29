@@ -50,6 +50,16 @@ public abstract class VConsole implements ConsoleCommandSender {
         return true;
     }
 
+    @Override
+    public boolean hasPermission(org.bukkit.permissions.Permission perm) {
+        return true;
+    }
+
+    @Override
+    public boolean isPermissionSet(org.bukkit.permissions.Permission perm) {
+        return true;
+    }
+
     private final CommandSender.Spigot spigot = new CommandSender.Spigot() {
         @Override
         public void sendMessage(net.md_5.bungee.api.chat.BaseComponent component) {

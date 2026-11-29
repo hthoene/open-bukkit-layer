@@ -150,11 +150,17 @@ final class ShadowLevel extends ServerLevel {
         }
     }
 
-    /** Writes a block entity's data to Vanillite's block entity at its position. */
+    /**
+     * Writes a block entity's data to Vanillite's block entity at its position; without persistent
+     * data it sends an empty {@code PublicBukkitValues}, which removes Vanillite's.
+     */
     void saveBlockEntity(net.minecraft.world.level.block.entity.BlockEntity entity) {
         BlockPos pos = entity.getBlockPos();
-        Nms.host().mergeBlockEntity(dimensionName, pos.getX(), pos.getY(), pos.getZ(),
-                entity.saveWithoutMetadata(registryAccess()).toString());
+        var tag = entity.saveWithoutMetadata(registryAccess());
+        if (!tag.contains(PaperBridge.BukkitValues.KEY)) {
+            tag.put(PaperBridge.BukkitValues.KEY, new net.minecraft.nbt.CompoundTag());
+        }
+        Nms.host().mergeBlockEntity(dimensionName, pos.getX(), pos.getY(), pos.getZ(), tag.toString());
     }
 
     /** Vanillite's border of this world, as it is now (the shadow level has no saved data). */

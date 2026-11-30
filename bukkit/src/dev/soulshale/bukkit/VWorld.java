@@ -203,9 +203,20 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
     @Override
     public void getChunkAtAsync(int x, int z, boolean generate, boolean urgent,
             java.util.function.Consumer<? super org.bukkit.Chunk> callback) {
-        // The server loads (and generates) the chunks a teleport needs itself; the handle is
-        // ready at once.
-        callback.accept(getChunkAt(x, z));
+        // Loads (and, with generate, generates) the chunk on the world's thread before the
+        // callback runs, as Paper does: chunk pregenerators such as Chunky rely on it. Called off
+        // a server callback, the load waits for the next tick of the scheduler.
+        Runnable load = () -> {
+            if (generate) {
+                NativeAccess.loadChunk(id, x, z);
+            }
+            callback.accept(getChunkAt(x, z));
+        };
+        if (!Ctx.current().equals(MemorySegment.NULL)) {
+            load.run();
+        } else {
+            ((VServer) org.bukkit.Bukkit.getServer()).scheduler.runTask(null, load);
+        }
     }
 
     @Override

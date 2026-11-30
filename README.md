@@ -34,6 +34,6 @@ scripts/build.sh            # output in build/dist/plugins/
 
 ## License
 
-The Bukkit/Paper API part (`bukkit/`, `examples/`) is GPL-3.0; the Java bridge (`soulshale-jvm/`)
-is Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE). No code is copied from CraftBukkit,
+The JVM host (`soulshale-jvm/`) and `scripts/` are Apache-2.0; everything else, including the
+Bukkit/Paper API implementation, is GPL-3.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE). No code is copied from CraftBukkit,
 Spigot, Paper or Folia.

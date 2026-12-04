@@ -49,6 +49,7 @@ public final class VEntityKinds {
         VEntityMobsMore.register();
         VEntityState.register();
         VMountInventory.register();
+        VEntityPaper.register();
         register(org.bukkit.entity.LivingEntity.class, VEntityLiving.class);
     }
 

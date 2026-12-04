@@ -349,6 +349,37 @@ public interface VEntityLiving extends LivingEntity {
         return damager instanceof Player p ? p : null;
     }
 
+    // ----- Paper's collision and air state (VEntityPaper)
+
+    /** Paper's {@code collides}: a living entity that does not collide neither pushes nor is pushed. */
+    @Override
+    default boolean isCollidable() {
+        return VEntityPaper.get(this, VEntityPaper.COLLIDABLE, 1) != 0;
+    }
+
+    @Override
+    default void setCollidable(boolean collidable) {
+        VEntityPaper.set(this, VEntityPaper.COLLIDABLE, collidable ? 1 : 0, 1, "LivingEntity.setCollidable");
+    }
+
+    /** The entities it collides with against {@link #isCollidable()} (not saved, as on Paper). */
+    @Override
+    default Set<UUID> getCollidableExemptions() {
+        return VEntityPaper.exemptions(this);
+    }
+
+    /** The cap its air refills to ({@code getMaxAirSupply}); saved as Paper saves it. */
+    @Override
+    default int getMaximumAir() {
+        return (int) VEntityPaper.get(this, VEntityPaper.MAX_AIR, VEntityPaper.vanillaMaxAir(this));
+    }
+
+    @Override
+    default void setMaximumAir(int ticks) {
+        VEntityPaper.set(this, VEntityPaper.MAX_AIR, Math.max(ticks, 0), VEntityPaper.vanillaMaxAir(this),
+                "LivingEntity.setMaximumAir");
+    }
+
     /** Vanilla's {@code lastHurt}: within the no-damage ticks a hit counts only by what it deals above it. */
     @Override
     default double getLastDamage() {

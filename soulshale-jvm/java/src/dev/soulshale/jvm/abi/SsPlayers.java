@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.players 2.1: its constants, records and functions. */
+/** Interface soulshale.players 2.2: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SsPlayers {
     private SsPlayers() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 2;
-    public static final int VERSION_MINOR = 1;
+    public static final int VERSION_MINOR = 2;
 
     /** Constants sound_source. */
     public static final class sound_source {
@@ -226,7 +226,7 @@ public final class SsPlayers {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.players";
     public static final int MAJOR = 2;
-    public static final int MINOR = 1;
+    public static final int MINOR = 2;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, MINOR);
@@ -587,6 +587,36 @@ public final class SsPlayers {
         Native.bump();
         try {
             return (int) H_set_entity_hidden.H.invokeExact(ctx, player, entity, hidden);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_show_dialog {
+        static final MethodHandle H = Native.link(T.TABLE, 192, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, SsCore.Str.LAYOUT), false);
+    }
+    /** players.show_dialog [write(player)] (normal). */
+    public static int show_dialog(MemorySegment ctx, MemorySegment player, MemorySegment dialog) {
+        Native.bump();
+        try {
+            return (int) H_show_dialog.H.invokeExact(ctx, player, dialog);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_clear_dialog {
+        static final MethodHandle H = Native.link(T.TABLE, 200, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT), false);
+    }
+    /** players.clear_dialog [write(player)] (normal). */
+    public static int clear_dialog(MemorySegment ctx, MemorySegment player) {
+        Native.bump();
+        try {
+            return (int) H_clear_dialog.H.invokeExact(ctx, player);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

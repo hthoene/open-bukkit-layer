@@ -103,7 +103,9 @@ public final class SelfTest {
 
     /** The API gaps the plugin test found (#521) that need no server. */
     private static void apiGaps() throws Exception {
-        // Brigadier argument types: selectors and positions are read with Vanilla's rules.
+        // Brigadier argument types: selectors and positions are read with Vanilla's rules. The
+        // service class is generated before its first use, as Layer.load does.
+        Impl.of(io.papermc.paper.command.brigadier.argument.SoulshaleArguments.class);
         var args = io.papermc.paper.command.brigadier.argument.ArgumentTypes.class;
         check(io.papermc.paper.command.brigadier.argument.ArgumentTypes.players()
                 .parse(new com.mojang.brigadier.StringReader("@a[limit=2,distance=..5]")) != null, "players selector with options");

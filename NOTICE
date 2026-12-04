@@ -26,7 +26,7 @@ Uses at build or run time: soulshale-abi (Apache-2.0), libloading (ISC), jni-sys
 Apache-2.0).
 
 Distributed with the layer: GeyserMC's Cumulus 1.1.2 (org.geysermc.cumulus:cumulus, MIT,
-Copyright (c) 2020-2023 GeyserMC), unmodified, inside compat/floodgate.jar with its licence in
+Copyright (c) 2020-2023 GeyserMC), unmodified, inside compat/soulshale-compat-floodgate.jar with its licence in
 META-INF/LICENSE-cumulus.txt. The Floodgate API classes of compat/floodgate
 (org.geysermc.floodgate.*) are Soulshale's own implementation, written from Floodgate's public
 API (MIT); they contain no Floodgate code.

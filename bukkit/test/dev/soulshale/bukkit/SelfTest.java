@@ -282,6 +282,25 @@ public final class SelfTest {
                 "attribute modifier display bridge");
     }
 
+    /** Particles and level events as Vanilla takes them (#529). */
+    private static void worldEffects() {
+        String dust = VParticles.text(org.bukkit.Particle.DUST, new org.bukkit.Particle.DustOptions(org.bukkit.Color.RED, 1.5f));
+        check(dust.startsWith("minecraft:dust{") && dust.contains("color:16711680") && dust.contains("scale:1.5"), "dust particle: " + dust);
+        String trail = VParticles.text(org.bukkit.Particle.TRAIL, new org.bukkit.Particle.Trail(
+                new org.bukkit.Location(null, 1, 2, 3), org.bukkit.Color.BLUE, 20));
+        check(trail.contains("duration:20") && trail.contains("color:255"), "trail particle: " + trail);
+        check(VParticles.text(org.bukkit.Particle.FLAME, null).equals("minecraft:flame"), "plain particle");
+        boolean missing = false;
+        try {
+            VParticles.text(org.bukkit.Particle.DUST, null);
+        } catch (IllegalArgumentException e) {
+            missing = true;
+        }
+        check(missing, "particle without its data is refused");
+        check(VParticles.effectData(org.bukkit.Effect.SMOKE, org.bukkit.block.BlockFace.WEST) == 4
+                && VParticles.effectData(org.bukkit.Effect.BONE_MEAL_USE, 15) == 15, "level event data");
+    }
+
     public static void main(String[] args) throws Throwable {
         String packaged = java.nio.file.Files.readAllLines(new File(args[0], "bukkit/plugin.toml").toPath()).stream()
                 .filter(l -> l.startsWith("version = ")).findFirst().orElseThrow().replace("version = ", "").replace("\"", "");
@@ -362,6 +381,7 @@ public final class SelfTest {
         itemMetas();
         dataComponents();
         useComponents();
+        worldEffects();
         entityKinds((VWorld) world);
         worldParts();
         org.bukkit.permissions.Permission node = new org.bukkit.permissions.Permission("test.node",

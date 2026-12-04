@@ -10,6 +10,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.bukkit.Location;
 import org.bukkit.World;
@@ -815,6 +816,11 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
 
     /** Spawns an entity of a type as {@code /summon} does, turned as the location. */
     private Entity spawnType(Location loc, org.bukkit.entity.EntityType type) {
+        return spawnType(loc, type, "");
+    }
+
+    /** Spawns an entity as {@code /summon} does, with its data as SNBT (empty for none). */
+    private Entity spawnType(Location loc, org.bukkit.entity.EntityType type, String nbt) {
         if (type == null || !type.isSpawnable() || type == org.bukkit.entity.EntityType.PLAYER) {
             throw new IllegalArgumentException("Cannot spawn an entity of type " + type);
         }
@@ -824,7 +830,7 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
         at.set(JAVA_DOUBLE, Abi.Vec3.y, loc.getY());
         at.set(JAVA_DOUBLE, Abi.Vec3.z, loc.getZ());
         MemorySegment out = s.alloc(Abi.Uuid.SIZE);
-        Ctx.check(Host.entity_spawn(Ctx.current(), id, s.str(type.getKey().toString()), at, s.str(""), out),
+        Ctx.check(Host.entity_spawn(Ctx.current(), id, s.str(type.getKey().toString()), at, s.str(nbt), out),
                 "World.spawn " + type.getKey());
         Entity entity = VEntity.create(this, Native.uuid(out), type);
         if (loc.getYaw() != 0 || loc.getPitch() != 0) {
@@ -1078,5 +1084,375 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
 
     static int idOf(World w) {
         return ((VWorld) w).id;
+    }
+
+    // ----- Particles and level events
+
+    @Override
+    public <T> void spawnParticle(org.bukkit.Particle particle, List<Player> receivers, Player source, double x, double y, double z,
+            int count, double offsetX, double offsetY, double offsetZ, double extra, double extraY, double extraZ, T data,
+            boolean force, org.bukkit.Particle.RandomizationType randomization) {
+        VParticles.checkRandomization(randomization);
+        VParticles.spawn(this, particle, receivers, source, x, y, z, count, offsetX, offsetY, offsetZ, extra, data, force);
+    }
+
+    @Override
+    public void playEffect(Location location, org.bukkit.Effect effect, int data, int radius) {
+        VParticles.effect(this, location, effect, data, radius);
+    }
+
+    @Override
+    public <T> void playEffect(Location location, org.bukkit.Effect effect, T data, int radius) {
+        VParticles.effect(this, location, effect, data, radius);
+    }
+
+    // ----- Items, falling blocks and arrows
+
+    /** An item entity as Vanilla drops one: a little upward motion and the drop's pickup delay. */
+    private org.bukkit.entity.Item drop(Location at, org.bukkit.inventory.ItemStack item,
+            java.util.function.Consumer<? super org.bukkit.entity.Item> function) {
+        if (item == null || item.isEmpty()) {
+            throw new IllegalArgumentException("Cannot drop an empty item");
+        }
+        java.util.Random random = java.util.concurrent.ThreadLocalRandom.current();
+        Map<String, Object> nbt = new java.util.LinkedHashMap<>();
+        nbt.put("Item", VTileState.itemNbt(item));
+        nbt.put("PickupDelay", (short) 10);
+        nbt.put("Motion", List.of(random.nextDouble() * 0.2 - 0.1, 0.2, random.nextDouble() * 0.2 - 0.1));
+        org.bukkit.entity.Item entity = (org.bukkit.entity.Item) spawnType(at, org.bukkit.entity.EntityType.ITEM, Snbt.write(nbt));
+        if (function != null) {
+            function.accept(entity);
+        }
+        return entity;
+    }
+
+    @Override
+    public org.bukkit.entity.Item dropItem(Location location, org.bukkit.inventory.ItemStack item,
+            java.util.function.Consumer<? super org.bukkit.entity.Item> function) {
+        return drop(location, item, function);
+    }
+
+    /** Drops an item at a random place within the block of {@code location}. */
+    @Override
+    public org.bukkit.entity.Item dropItemNaturally(Location location, org.bukkit.inventory.ItemStack item,
+            java.util.function.Consumer<? super org.bukkit.entity.Item> function) {
+        java.util.Random random = java.util.concurrent.ThreadLocalRandom.current();
+        Location at = location.clone().add(random.nextDouble() * 0.5 - 0.25, random.nextDouble() * 0.5 - 0.25,
+                random.nextDouble() * 0.5 - 0.25);
+        return drop(at, item, function);
+    }
+
+    @Override
+    public org.bukkit.entity.FallingBlock spawnFallingBlock(Location location, org.bukkit.block.data.BlockData data) {
+        if (location == null || data == null) {
+            throw new IllegalArgumentException("Location and block data cannot be null");
+        }
+        Map<String, Object> nbt = new java.util.LinkedHashMap<>();
+        nbt.put("BlockState", VEntityKinds.blockDataNbt(data));
+        nbt.put("Time", 1);
+        return (org.bukkit.entity.FallingBlock) spawnType(location, org.bukkit.entity.EntityType.FALLING_BLOCK, Snbt.write(nbt));
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public org.bukkit.entity.FallingBlock spawnFallingBlock(Location location, org.bukkit.material.MaterialData data) {
+        return spawnFallingBlock(location, data.getItemType().createBlockData());
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public org.bukkit.entity.FallingBlock spawnFallingBlock(Location location, org.bukkit.Material material, byte data) {
+        if (material == null || !material.isBlock()) {
+            throw new IllegalArgumentException("Material must be a block, was " + material);
+        }
+        return spawnFallingBlock(location, material.createBlockData());
+    }
+
+    /** An arrow shot as Vanilla shoots projectiles: the direction with a random spread, times the speed. */
+    @Override
+    public <T extends org.bukkit.entity.AbstractArrow> T spawnArrow(Location location, org.bukkit.util.Vector direction, float speed,
+            float spread, Class<T> clazz) {
+        if (location == null || direction == null || clazz == null) {
+            throw new IllegalArgumentException("Location, direction and arrow class cannot be null");
+        }
+        T arrow = spawn(location, clazz);
+        java.util.Random random = java.util.concurrent.ThreadLocalRandom.current();
+        double deviation = 0.0172275 * spread;
+        org.bukkit.util.Vector motion = direction.clone().normalize().add(new org.bukkit.util.Vector(
+                deviation * (random.nextDouble() - random.nextDouble()), deviation * (random.nextDouble() - random.nextDouble()),
+                deviation * (random.nextDouble() - random.nextDouble()))).multiply(speed);
+        arrow.setVelocity(motion);
+        double horizontal = Math.sqrt(motion.getX() * motion.getX() + motion.getZ() * motion.getZ());
+        arrow.setRotation((float) Math.toDegrees(Math.atan2(motion.getX(), motion.getZ())),
+                (float) Math.toDegrees(Math.atan2(motion.getY(), horizontal)));
+        return arrow;
+    }
+
+    // ----- Ray traces
+
+    /**
+     * The nearest entity whose box (grown by {@code raySize}) the ray hits; entities the filter
+     * leaves out and spectators are skipped.
+     */
+    @Override
+    public org.bukkit.util.RayTraceResult rayTraceEntities(io.papermc.paper.math.Position start, org.bukkit.util.Vector direction,
+            double maxDistance, double raySize, java.util.function.Predicate<? super Entity> filter) {
+        if (maxDistance < 0 || direction.lengthSquared() == 0) {
+            return null;
+        }
+        org.bukkit.util.Vector from = new org.bukkit.util.Vector(start.x(), start.y(), start.z());
+        org.bukkit.util.Vector dir = direction.clone().normalize();
+        org.bukkit.util.BoundingBox area = org.bukkit.util.BoundingBox.of(from, from.clone().add(dir.clone().multiply(maxDistance)))
+                .expand(raySize);
+        org.bukkit.util.RayTraceResult best = null;
+        double bestDistance = Double.MAX_VALUE;
+        for (Entity e : getNearbyEntities(area)) {
+            if ((filter != null && !filter.test(e)) || (e instanceof Player p && p.getGameMode() == org.bukkit.GameMode.SPECTATOR)) {
+                continue;
+            }
+            org.bukkit.util.RayTraceResult hit = e.getBoundingBox().expand(raySize).rayTrace(from, dir, maxDistance);
+            if (hit != null) {
+                double d = hit.getHitPosition().distanceSquared(from);
+                if (d < bestDistance) {
+                    bestDistance = d;
+                    best = new org.bukkit.util.RayTraceResult(hit.getHitPosition(), e, hit.getHitBlockFace());
+                }
+            }
+        }
+        return best;
+    }
+
+    /** Blocks first, then the entities in front of the block that was hit. */
+    @Override
+    public org.bukkit.util.RayTraceResult rayTrace(io.papermc.paper.math.Position start, org.bukkit.util.Vector direction,
+            double maxDistance, org.bukkit.FluidCollisionMode fluidCollisionMode, boolean ignorePassableBlocks, double raySize,
+            java.util.function.Predicate<? super Entity> filter, java.util.function.Predicate<? super Block> canCollide) {
+        org.bukkit.util.RayTraceResult blocks = rayTraceBlocks(start, direction, maxDistance, fluidCollisionMode,
+                ignorePassableBlocks, canCollide);
+        double entityDistance = maxDistance;
+        org.bukkit.util.Vector from = new org.bukkit.util.Vector(start.x(), start.y(), start.z());
+        if (blocks != null) {
+            entityDistance = blocks.getHitPosition().distance(from);
+        }
+        org.bukkit.util.RayTraceResult entities = rayTraceEntities(start, direction, entityDistance, raySize, filter);
+        return entities != null ? entities : blocks;
+    }
+
+    @Override
+    public org.bukkit.util.RayTraceResult rayTrace(
+            java.util.function.Consumer<io.papermc.paper.raytracing.PositionedRayTraceConfigurationBuilder> configure) {
+        RayTraceConfig c = new RayTraceConfig();
+        configure.accept(c);
+        if (c.start == null || c.direction == null || c.maxDistance < 0) {
+            throw new IllegalArgumentException("A ray trace needs a start, a direction and a maximum distance");
+        }
+        io.papermc.paper.math.Position start = io.papermc.paper.math.Position.fine(c.start);
+        boolean blocks = c.targets.contains(io.papermc.paper.raytracing.RayTraceTarget.BLOCK);
+        boolean entities = c.targets.contains(io.papermc.paper.raytracing.RayTraceTarget.ENTITY);
+        if (blocks && entities) {
+            return rayTrace(start, c.direction, c.maxDistance, c.fluid, c.ignorePassable, c.raySize, c.entityFilter, c.blockFilter);
+        }
+        if (blocks) {
+            return rayTraceBlocks(start, c.direction, c.maxDistance, c.fluid, c.ignorePassable, c.blockFilter);
+        }
+        return entities ? rayTraceEntities(start, c.direction, c.maxDistance, c.raySize, c.entityFilter) : null;
+    }
+
+    /** Paper's ray trace settings. */
+    private static final class RayTraceConfig implements io.papermc.paper.raytracing.PositionedRayTraceConfigurationBuilder {
+        Location start;
+        org.bukkit.util.Vector direction;
+        double maxDistance = -1;
+        org.bukkit.FluidCollisionMode fluid = org.bukkit.FluidCollisionMode.NEVER;
+        boolean ignorePassable;
+        double raySize;
+        java.util.function.Predicate<? super Entity> entityFilter;
+        java.util.function.Predicate<? super Block> blockFilter;
+        java.util.Set<io.papermc.paper.raytracing.RayTraceTarget> targets = java.util.EnumSet.allOf(io.papermc.paper.raytracing.RayTraceTarget.class);
+
+        @Override
+        public RayTraceConfig start(Location l) {
+            start = l.clone();
+            return this;
+        }
+
+        @Override
+        public RayTraceConfig direction(org.bukkit.util.Vector v) {
+            direction = v.clone();
+            return this;
+        }
+
+        @Override
+        public RayTraceConfig maxDistance(double d) {
+            maxDistance = d;
+            return this;
+        }
+
+        @Override
+        public RayTraceConfig fluidCollisionMode(org.bukkit.FluidCollisionMode m) {
+            fluid = m;
+            return this;
+        }
+
+        /** Vanilla's ray traces collide with collision shapes; another mode is not available. */
+        @Override
+        public RayTraceConfig blockCollisionMode(io.papermc.paper.raytracing.BlockCollisionMode m) {
+            if (m != io.papermc.paper.raytracing.BlockCollisionMode.COLLIDER) {
+                throw new UnsupportedOperationException("Soulshale: block collision mode " + m + " is not implemented yet");
+            }
+            return this;
+        }
+
+        @Override
+        public RayTraceConfig ignorePassableBlocks(boolean b) {
+            ignorePassable = b;
+            return this;
+        }
+
+        @Override
+        public RayTraceConfig raySize(double d) {
+            raySize = d;
+            return this;
+        }
+
+        @Override
+        public RayTraceConfig entityFilter(java.util.function.Predicate<? super Entity> p) {
+            entityFilter = p;
+            return this;
+        }
+
+        @Override
+        public RayTraceConfig blockFilter(java.util.function.Predicate<? super Block> p) {
+            blockFilter = p;
+            return this;
+        }
+
+        @Override
+        public RayTraceConfig targets(io.papermc.paper.raytracing.RayTraceTarget first, io.papermc.paper.raytracing.RayTraceTarget... more) {
+            targets = java.util.EnumSet.of(first, more);
+            return this;
+        }
+    }
+
+    // ----- The dimension type (its data pack entry)
+
+    private volatile com.google.gson.JsonObject dimension;
+
+    /** An entry of a data-driven registry as its JSON; empty when the server does not have it. */
+    static com.google.gson.JsonObject registryEntry(String registry, String key) {
+        var s = Native.scratch();
+        if (Host.registry_entry(Native.plugin, s.str(registry), s.str(key), Native.sink(s)) == Abi.status.OK
+                && com.google.gson.JsonParser.parseString(Native.sunk()) instanceof com.google.gson.JsonObject o) {
+            return o;
+        }
+        return new com.google.gson.JsonObject();
+    }
+
+    /**
+     * The world's dimension type: the one named like the world, else the one of its environment
+     * (Vanilla's {@code overworld}, {@code the_nether}, {@code the_end}).
+     */
+    private com.google.gson.JsonObject dimension() {
+        com.google.gson.JsonObject d = dimension;
+        if (d == null) {
+            d = registryEntry("minecraft:dimension_type", key);
+            if (d.isEmpty()) {
+                d = registryEntry("minecraft:dimension_type", switch (getEnvironment()) {
+                    case NETHER -> "minecraft:the_nether";
+                    case THE_END -> "minecraft:the_end";
+                    default -> "minecraft:overworld";
+                });
+            }
+            dimension = d;
+        }
+        return d;
+    }
+
+    private boolean dimensionFlag(String field, boolean fallback) {
+        com.google.gson.JsonElement e = dimension().get(field);
+        return e != null && e.isJsonPrimitive() ? e.getAsBoolean() : fallback;
+    }
+
+    /** An environment attribute of the dimension type ({@code minecraft:gameplay/...}). */
+    private com.google.gson.JsonElement attribute(String name) {
+        return dimension().get("attributes") instanceof com.google.gson.JsonObject a ? a.get(name) : null;
+    }
+
+    private boolean attributeFlag(String name, boolean fallback) {
+        com.google.gson.JsonElement e = attribute(name);
+        return e != null && e.isJsonPrimitive() ? e.getAsBoolean() : fallback;
+    }
+
+    @Override
+    public boolean hasSkyLight() {
+        return dimensionFlag("has_skylight", true);
+    }
+
+    @Override
+    public boolean hasCeiling() {
+        return dimensionFlag("has_ceiling", false);
+    }
+
+    @Override
+    public boolean isFixedTime() {
+        return dimensionFlag("has_fixed_time", false);
+    }
+
+    /** Water evaporates (the {@code water_evaporates} attribute). */
+    @Override
+    public boolean isUltraWarm() {
+        return attributeFlag("minecraft:gameplay/water_evaporates", false);
+    }
+
+    /** Nether portals spawn zombified piglins (the {@code nether_portal_spawns_piglin} attribute). */
+    @Override
+    public boolean isNatural() {
+        return attributeFlag("minecraft:gameplay/nether_portal_spawns_piglin", false);
+    }
+
+    /** Players can sleep in beds at some time (the {@code bed_rule} attribute). */
+    @Override
+    public boolean isBedWorks() {
+        return !(attribute("minecraft:gameplay/bed_rule") instanceof com.google.gson.JsonObject rule
+                && rule.get("can_sleep") != null && "never".equals(rule.get("can_sleep").getAsString()));
+    }
+
+    /** Piglins do not turn into zombified piglins (the {@code piglins_zombify} attribute). */
+    @Override
+    public boolean isPiglinSafe() {
+        return !attributeFlag("minecraft:gameplay/piglins_zombify", true);
+    }
+
+    @Override
+    public boolean isRespawnAnchorWorks() {
+        return attributeFlag("minecraft:gameplay/respawn_anchor_works", false);
+    }
+
+    @Override
+    public boolean hasRaids() {
+        return attributeFlag("minecraft:gameplay/can_start_raid", true);
+    }
+
+    /** The blocks fire burns on forever (the block tag the dimension type names). */
+    @Override
+    public java.util.Set<org.bukkit.Material> getInfiniburn() {
+        com.google.gson.JsonElement e = dimension().get("infiniburn");
+        java.util.Set<org.bukkit.Material> out = java.util.EnumSet.noneOf(org.bukkit.Material.class);
+        if (e != null && e.isJsonPrimitive()) {
+            for (String id : dev.soulshale.bukkit.registry.VTag.members("minecraft:block", e.getAsString().replace("#", ""))) {
+                org.bukkit.Material m = org.bukkit.Material.matchMaterial(id);
+                if (m != null) {
+                    out.add(m);
+                }
+            }
+        }
+        return out;
+    }
+
+    /** The downfall of the biome at a position (its data pack entry). */
+    @Override
+    public double getHumidity(int x, int y, int z) {
+        com.google.gson.JsonElement e = registryEntry("minecraft:worldgen/biome", getBiome(x, y, z).getKey().toString()).get("downfall");
+        return e != null && e.isJsonPrimitive() ? e.getAsDouble() : 0;
     }
 }

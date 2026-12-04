@@ -93,6 +93,20 @@ final class ClientPackets {
             return this;
         }
 
+        Buf i32(int v) {
+            for (int shift = 24; shift >= 0; shift -= 8) {
+                out.write(v >>> shift);
+            }
+            return this;
+        }
+
+        Buf i64(long v) {
+            for (int shift = 56; shift >= 0; shift -= 8) {
+                out.write((int) (v >>> shift));
+            }
+            return this;
+        }
+
         Buf u8(int b) {
             out.write(b);
             return this;

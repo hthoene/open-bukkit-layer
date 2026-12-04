@@ -30,6 +30,9 @@ Needs Rust (stable) and JDK 25.
 
 ```sh
 scripts/build.sh            # output in build/dist/plugins/
+scripts/api-coverage.sh     # share of the Paper API implemented, per package (build/api-coverage/)
+SOULSHALE_EULA=true SOULSHALE_BIN=<soulshale> LOADBOT_BIN=<loadbot> scripts/plugin-test.sh
+                            # runs the most used plugins on Soulshale (build/plugin-test/report.md)
 ```
 
 ## License

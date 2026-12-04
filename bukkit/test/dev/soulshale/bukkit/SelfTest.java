@@ -22,6 +22,17 @@ public final class SelfTest {
         System.out.println("ok: " + what);
     }
 
+    /** Block facts (#550): faces as the plugin ABI numbers them, collision shapes relative to the block. */
+    private static void blockFacts() {
+        check(BlockFacts.face(org.bukkit.block.BlockFace.DOWN) == 0 && BlockFacts.face(org.bukkit.block.BlockFace.EAST) == 5
+                && BlockFacts.face(org.bukkit.block.BlockFace.SELF) == -1, "block faces in Vanilla's direction order");
+        var shape = new BlockFacts.Shape(java.util.List.of(new org.bukkit.util.BoundingBox(0, 0, 0, 1, 0.5, 1)));
+        check(shape.overlaps(new org.bukkit.util.BoundingBox(0.2, 0.2, 0.2, 0.4, 0.4, 0.4))
+                && !shape.overlaps(new org.bukkit.util.BoundingBox(0.2, 0.6, 0.2, 0.4, 0.9, 0.4)), "collision shape overlaps");
+        shape.getBoundingBoxes().iterator().next().expand(1);
+        check(shape.getBoundingBoxes().iterator().next().getMaxY() == 0.5, "collision shape hands out copies");
+    }
+
     /** Plugin scoreboards (#529): objectives, scores, display slots, teams; text as network NBT. */
     private static void scoreboards() {
         check(org.bukkit.scoreboard.Criteria.DUMMY.getName().equals("dummy")
@@ -625,6 +636,7 @@ public final class SelfTest {
                 "Server.getCurrentTick is implemented");
         check(Layer.server.getPluginCommand("none") == null, "no commands");
         scoreboards();
+        blockFacts();
         blockStates();
         trialBlocks();
         eventKinds();

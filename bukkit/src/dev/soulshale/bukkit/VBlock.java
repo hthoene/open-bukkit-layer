@@ -10,9 +10,11 @@ import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
+import org.bukkit.inventory.ItemStack;
 
 import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
 /** A block position of a world as a Bukkit {@link Block}; reads and writes go to the host. */
 public abstract class VBlock implements Block {
@@ -326,6 +328,246 @@ public abstract class VBlock implements Block {
         }
     }
 
+    // ----- Breaking, drops, redstone, bone meal and ticks (blocks 2.1)
+
+    /** Destroys the block as Vanilla does (flags from {@code SsBlocks.destroy_flag}); whether it changed. */
+    private boolean destroy(ItemStack tool, int flags) {
+        long handle = tool == null || tool.isEmpty() ? SsCore.item_stack.EMPTY : Api.stack(VItemStack.snbt(tool));
+        try {
+            var s = Native.scratch();
+            MemorySegment out = s.alloc(4);
+            Ctx.check(SsBlocks.destroy(Ctx.current(), Api.world(world.id), pos(s), handle, s.uuid(NIL), flags, out),
+                    "Block.breakNaturally");
+            return out.get(JAVA_INT, 0) != 0;
+        } finally {
+            Api.release(handle);
+        }
+    }
+
+    private static final java.util.UUID NIL = new java.util.UUID(0, 0);
+
+    @Override
+    public boolean breakNaturally() {
+        return breakNaturally((ItemStack) null);
+    }
+
+    @Override
+    public boolean breakNaturally(boolean triggerEffect, boolean dropExperience) {
+        return breakNaturally(null, triggerEffect, dropExperience);
+    }
+
+    @Override
+    public boolean breakNaturally(ItemStack tool) {
+        return breakNaturally(tool, false, true);
+    }
+
+    @Override
+    public boolean breakNaturally(ItemStack tool, boolean triggerEffect, boolean dropExperience) {
+        return breakNaturally(tool, triggerEffect, dropExperience, false);
+    }
+
+    /**
+     * As Paper: drops when no tool is given or the tool is the preferred one; {@code forceEffect}
+     * shows the effects even without drops. Whether the block broke and dropped.
+     */
+    @Override
+    public boolean breakNaturally(ItemStack tool, boolean triggerEffect, boolean dropExperience, boolean forceEffect) {
+        boolean drops = tool == null || BlockFacts.preferredTool(tool, stateId());
+        int flags = (drops ? SsBlocks.destroy_flag.DROP_ITEMS : 0) | (dropExperience ? SsBlocks.destroy_flag.DROP_XP : 0)
+                | (triggerEffect && (drops || forceEffect) ? SsBlocks.destroy_flag.EFFECTS : 0);
+        return destroy(tool, flags) && drops;
+    }
+
+    @Override
+    public java.util.Collection<ItemStack> getDrops() {
+        return drops(null, null);
+    }
+
+    @Override
+    public java.util.Collection<ItemStack> getDrops(ItemStack tool) {
+        return getDrops(tool, null);
+    }
+
+    /** As Paper: nothing when a tool is given that is not the preferred one. */
+    @Override
+    public java.util.Collection<ItemStack> getDrops(ItemStack tool, org.bukkit.entity.Entity entity) {
+        return tool == null || BlockFacts.preferredTool(tool, stateId()) ? drops(tool, entity) : java.util.List.of();
+    }
+
+    private java.util.List<ItemStack> drops(ItemStack tool, org.bukkit.entity.Entity entity) {
+        long handle = tool == null || tool.isEmpty() ? SsCore.item_stack.EMPTY : Api.stack(VItemStack.snbt(tool));
+        java.util.List<Long> stacks = new java.util.ArrayList<>();
+        try {
+            var s = Native.scratch();
+            MemorySegment pos = pos(s);
+            MemorySegment breaker = s.uuid(entity == null ? NIL : entity.getUniqueId());
+            MemorySegment handleWorld = Api.world(world.id);
+            int status = Native.forEach(sink -> SsBlocks.drops(Ctx.current(), handleWorld, pos, handle, breaker, sink),
+                    item -> stacks.add(item.get(JAVA_LONG, 0)));
+            if (status == SsCore.status.NOT_LOADED || status == SsCore.status.NOT_FOUND) {
+                stacks.forEach(Api::release);
+                return java.util.List.of();
+            }
+            Ctx.check(status, "Block.getDrops");
+        } finally {
+            Api.release(handle);
+        }
+        java.util.List<ItemStack> out = new java.util.ArrayList<>(stacks.size());
+        for (long stack : stacks) {
+            out.add(VItemStack.fromSnbt(Api.take(stack)));
+        }
+        return out;
+    }
+
+    @Override
+    public boolean isPreferredTool(ItemStack tool) {
+        return BlockFacts.preferredTool(tool, stateId());
+    }
+
+    /** As Paper: a tool is valid when the block drops something with it. */
+    @Override
+    public boolean isValidTool(ItemStack tool) {
+        return !getDrops(tool).isEmpty();
+    }
+
+    private int signal(int face, int kind) {
+        var s = Native.scratch();
+        MemorySegment out = s.alloc(4);
+        int status = SsBlocks.signal(Ctx.current(), Api.world(world.id), pos(s), face, kind, out);
+        if (status == SsCore.status.NOT_LOADED) {
+            return 0;
+        }
+        Ctx.check(status, "Block redstone signal");
+        return out.get(JAVA_INT, 0);
+    }
+
+    private static int face(BlockFace face) {
+        int f = BlockFacts.face(face);
+        if (f < 0) {
+            throw new IllegalArgumentException("not a block face: " + face);
+        }
+        return f;
+    }
+
+    @Override
+    public boolean isBlockPowered() {
+        return signal(0, SsBlocks.signal_kind.DIRECT_TO) > 0;
+    }
+
+    @Override
+    public boolean isBlockIndirectlyPowered() {
+        return signal(0, SsBlocks.signal_kind.NEIGHBOR) > 0;
+    }
+
+    /** As Paper: the signal this block gives towards {@code face} ({@code hasSignal(pos, face)}). */
+    @Override
+    public boolean isBlockFacePowered(BlockFace face) {
+        return signal(face(face), SsBlocks.signal_kind.SIGNAL) > 0;
+    }
+
+    /** As Paper: that signal, or the power of a redstone wire on that side. */
+    @Override
+    public boolean isBlockFaceIndirectlyPowered(BlockFace face) {
+        return Math.max(signal(face(face), SsBlocks.signal_kind.SIGNAL), wirePower(getRelative(face))) > 0;
+    }
+
+    private static int wirePower(Block block) {
+        return block.getBlockData() instanceof org.bukkit.block.data.type.RedstoneWire wire ? wire.getPower() : 0;
+    }
+
+    /**
+     * The strongest signal into the block from {@code face} ({@code SELF}: every side) that the
+     * neighbour gives towards it, a wire's own power counting; 15 if powered otherwise, else 0.
+     */
+    @Override
+    public int getBlockPower(BlockFace face) {
+        int power = 0;
+        for (BlockFace side : SIDES) {
+            if (face != BlockFace.SELF && face != side) {
+                continue;
+            }
+            VBlock next = (VBlock) getRelative(side);
+            int signal = next.signal(face(side), SsBlocks.signal_kind.SIGNAL);
+            if (signal > 0) {
+                power = Math.max(power, Math.max(signal, wirePower(next)));
+            }
+        }
+        if (power > 0) {
+            return power;
+        }
+        boolean powered = face == BlockFace.SELF ? isBlockIndirectlyPowered() : isBlockFaceIndirectlyPowered(face);
+        return powered ? 15 : 0;
+    }
+
+    private static final BlockFace[] SIDES = {
+        BlockFace.DOWN, BlockFace.UP, BlockFace.NORTH, BlockFace.SOUTH, BlockFace.WEST, BlockFace.EAST,
+    };
+
+    @Override
+    public int getBlockPower() {
+        return getBlockPower(BlockFace.SELF);
+    }
+
+    @Override
+    public boolean applyBoneMeal(BlockFace face) {
+        var s = Native.scratch();
+        MemorySegment out = s.alloc(4);
+        Ctx.check(SsBlocks.bone_meal(Ctx.current(), Api.world(world.id), pos(s), face(face), out), "Block.applyBoneMeal");
+        return out.get(JAVA_INT, 0) != 0;
+    }
+
+    private void tick(int kind, String what) {
+        var s = Native.scratch();
+        Ctx.check(SsBlocks.tick_block(Ctx.current(), Api.world(world.id), pos(s), kind), what);
+    }
+
+    @Override
+    public void tick() {
+        tick(SsBlocks.tick_kind.SCHEDULED, "Block.tick");
+    }
+
+    @Override
+    public void randomTick() {
+        tick(SsBlocks.tick_kind.RANDOM, "Block.randomTick");
+    }
+
+    @Override
+    public void fluidTick() {
+        tick(SsBlocks.tick_kind.FLUID, "Block.fluidTick");
+    }
+
+    @Override
+    public org.bukkit.SoundGroup getBlockSoundGroup() {
+        return BlockFacts.of(stateId()).sound();
+    }
+
+    @SuppressWarnings("deprecation")
+    @Override
+    public com.destroystokyo.paper.block.BlockSoundGroup getSoundGroup() {
+        return BlockFacts.of(stateId()).sound();
+    }
+
+    @Override
+    public org.bukkit.block.PistonMoveReaction getPistonMoveReaction() {
+        return BlockFacts.pistonReaction(stateId());
+    }
+
+    /** Vanilla's legacy {@code isSolid} of the block, as {@link #isSolid()}. */
+    @Override
+    public boolean isBuildable() {
+        return isSolid();
+    }
+
+    /** The block's collision boxes relative to the block. */
+    @Override
+    public org.bukkit.util.VoxelShape getCollisionShape() {
+        java.util.List<org.bukkit.util.BoundingBox> boxes = new java.util.ArrayList<>();
+        for (double[] b : ownBoxes()) {
+            boxes.add(new org.bukkit.util.BoundingBox(b[0] - x, b[1] - y, b[2] - z, b[3] - x, b[4] - y, b[5] - z));
+        }
+        return new BlockFacts.Shape(java.util.List.copyOf(boxes));
+    }
+
     @Override
     public boolean equals(Object o) {
         return o instanceof VBlock b && b.world == world && b.x == x && b.y == y && b.z == z;
@@ -342,6 +584,21 @@ public abstract class VBlock implements Block {
      */
     @Override
     public org.bukkit.util.BoundingBox getBoundingBox() {
+        double[] lo = {Double.MAX_VALUE, Double.MAX_VALUE, Double.MAX_VALUE};
+        double[] hi = {-Double.MAX_VALUE, -Double.MAX_VALUE, -Double.MAX_VALUE};
+        java.util.List<double[]> own = ownBoxes();
+        for (double[] box : own) {
+            for (int a = 0; a < 3; a++) {
+                lo[a] = Math.min(lo[a], box[a]);
+                hi[a] = Math.max(hi[a], box[3 + a]);
+            }
+        }
+        return !own.isEmpty() ? new org.bukkit.util.BoundingBox(lo[0], lo[1], lo[2], hi[0], hi[1], hi[2])
+                : new org.bukkit.util.BoundingBox(x, y, z, x, y, z);
+    }
+
+    /** The block's collision boxes in world coordinates ({@code min} then {@code max}). */
+    private java.util.List<double[]> ownBoxes() {
         var s = Native.scratch();
         MemorySegment area = s.alloc(SsCore.Aabb.SIZE);
         setVec(area, SsCore.Aabb.min, x + 1e-7, y + 1e-7, z + 1e-7);
@@ -357,29 +614,19 @@ public abstract class VBlock implements Block {
             found.add(box);
         });
         if (status != SsCore.status.OK) {
-            found.clear();
+            return java.util.List.of();
         }
         double[] cell = {x, y, z};
-        double[] lo = {Double.MAX_VALUE, Double.MAX_VALUE, Double.MAX_VALUE};
-        double[] hi = {-Double.MAX_VALUE, -Double.MAX_VALUE, -Double.MAX_VALUE};
-        boolean any = false;
-        for (double[] box : found) {
-            boolean own = true;
+        // A box of this block starts in its cell (a fence below reaches in from outside).
+        found.removeIf(box -> {
             for (int a = 0; a < 3; a++) {
-                // A box of this block starts in its cell (a fence below reaches in from outside).
-                own &= box[a] >= cell[a] - 1e-7 && box[a] < cell[a] + 1;
+                if (box[a] < cell[a] - 1e-7 || box[a] >= cell[a] + 1) {
+                    return true;
+                }
             }
-            if (!own) {
-                continue;
-            }
-            any = true;
-            for (int a = 0; a < 3; a++) {
-                lo[a] = Math.min(lo[a], box[a]);
-                hi[a] = Math.max(hi[a], box[3 + a]);
-            }
-        }
-        return any ? new org.bukkit.util.BoundingBox(lo[0], lo[1], lo[2], hi[0], hi[1], hi[2])
-                : new org.bukkit.util.BoundingBox(x, y, z, x, y, z);
+            return false;
+        });
+        return found;
     }
 
     private static void setVec(MemorySegment seg, long offset, double vx, double vy, double vz) {

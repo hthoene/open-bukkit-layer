@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.data 2.0: its constants, records and functions. */
+/** Interface soulshale.data 2.1: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SsData {
     private SsData() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 2;
-    public static final int VERSION_MINOR = 0;
+    public static final int VERSION_MINOR = 1;
 
     /** Constants block_type_flag. */
     public static final class block_type_flag {
@@ -37,6 +37,26 @@ public final class SsData {
         public static final int EDIBLE = 1;
         public static final int RECORD = 2;
         public static final int COMPOSTABLE = 4;
+    }
+
+    /** Constants block_state_flag. */
+    public static final class block_state_flag {
+        private block_state_flag() {}
+        public static final int RANDOM_TICKS = 1;
+        public static final int REQUIRES_TOOL = 2;
+        public static final int OCCLUDING = 4;
+        public static final int SIGNAL_SOURCE = 8;
+        public static final int ANALOG_OUTPUT = 16;
+        public static final int REDSTONE_CONDUCTOR = 32;
+    }
+
+    /** Constants push_reaction. */
+    public static final class push_reaction {
+        private push_reaction() {}
+        public static final int NORMAL = 0;
+        public static final int DESTROY = 1;
+        public static final int BLOCK = 2;
+        public static final int PUSH_ONLY = 3;
     }
 
     /** Record BlockTypeInfo: layout, size and field offsets. */
@@ -85,10 +105,43 @@ public final class SsData {
             JAVA_INT.withName("equip_slot")).withName("ItemTypeInfo");
     }
 
+    /** Record BlockStateInfo: layout, size and field offsets. */
+    public static final class BlockStateInfo {
+        private BlockStateInfo() {}
+        public static final long SIZE = 52;
+        public static final long size = 0;
+        public static final long flags = 4;
+        public static final long light_emission = 8;
+        public static final long map_color = 12;
+        public static final long push_reaction = 16;
+        public static final long destroy_speed = 20;
+        public static final long sound_volume = 24;
+        public static final long sound_pitch = 28;
+        public static final long break_sound = 32;
+        public static final long step_sound = 36;
+        public static final long place_sound = 40;
+        public static final long hit_sound = 44;
+        public static final long fall_sound = 48;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            JAVA_INT.withName("size"),
+            JAVA_INT.withName("flags"),
+            JAVA_INT.withName("light_emission"),
+            JAVA_INT.withName("map_color"),
+            JAVA_INT.withName("push_reaction"),
+            JAVA_FLOAT.withName("destroy_speed"),
+            JAVA_FLOAT.withName("sound_volume"),
+            JAVA_FLOAT.withName("sound_pitch"),
+            JAVA_INT.withName("break_sound"),
+            JAVA_INT.withName("step_sound"),
+            JAVA_INT.withName("place_sound"),
+            JAVA_INT.withName("hit_sound"),
+            JAVA_INT.withName("fall_sound")).withName("BlockStateInfo");
+    }
+
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.data";
     public static final int MAJOR = 2;
-    public static final int MINOR = 0;
+    public static final int MINOR = 1;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, MINOR);
@@ -377,6 +430,21 @@ public final class SsData {
         Native.bump();
         try {
             return (int) H_item_type.H.invokeExact(plugin, item, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_block_state_info {
+        static final MethodHandle H = Native.link(T.TABLE, 160, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_INT, ADDRESS), false);
+    }
+    /** data.block_state_info [global] -> BlockStateInfo (normal). */
+    public static int block_state_info(int plugin, int state, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_block_state_info.H.invokeExact(plugin, state, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

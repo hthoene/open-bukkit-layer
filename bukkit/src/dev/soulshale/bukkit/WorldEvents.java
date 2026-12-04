@@ -723,7 +723,7 @@ final class WorldEvents {
             if (!keep && player.getGameMode() != GameMode.SPECTATOR) {
                 for (ItemStack stack : player.getInventory().getContents()) {
                     if (stack != null && !stack.getType().isAir() && !vanishes(stack)) {
-                        drops.add(stack);
+                        drops.add(stack.clone());
                     }
                 }
                 exp = Math.min(player.getLevel() * 7, 100);

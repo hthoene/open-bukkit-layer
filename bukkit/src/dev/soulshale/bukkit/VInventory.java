@@ -17,7 +17,7 @@ import org.bukkit.inventory.ItemStack;
  * What every inventory of the layer shares: the Bukkit operations (add, remove, find, contents)
  * on top of the two slot accessors {@link #slot} and {@link #put} of a kind of inventory.
  */
-public abstract class VInventory implements Inventory {
+public abstract class VInventory implements Inventory, VItemStack.Slots {
     private int maxStack = 99;
 
     protected VInventory() {}
@@ -27,6 +27,20 @@ public abstract class VInventory implements Inventory {
 
     /** Puts a stack (null or empty: nothing) into a slot. */
     abstract void put(int index, VItemStack stack);
+
+    /**
+     * A mirror's change: written when the slot still holds what the mirror held before, then read
+     * back (the server may normalise the stack); the kinds whose {@link #slot} gives mirrors call
+     * {@link VItemStack#mirror}.
+     */
+    @Override
+    public String writeBack(int index, VItemStack stack, String before) {
+        if (!VItemStack.Slots.raw(slot(index)).equals(before)) {
+            return null;
+        }
+        put(index, stack.isEmpty() ? null : stack);
+        return VItemStack.Slots.raw(slot(index));
+    }
 
     /** Slots that {@link #addItem} and {@link #getStorageContents} use. */
     int storageSize() {

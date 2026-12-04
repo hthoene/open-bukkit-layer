@@ -13,7 +13,7 @@ import org.bukkit.inventory.ItemStack;
  * The equipment of a living entity that is not a player (players' equipment is their inventory):
  * its slots as {@code /item} names them, the drop chances from its NBT {@code drop_chances}.
  */
-public abstract class VEquipment implements EntityEquipment {
+public abstract class VEquipment implements EntityEquipment, VItemStack.Slots {
     /** Vanilla's drop chance of a slot without its own ({@code DropChances.DEFAULT_EQUIPMENT_DROP_CHANCE}). */
     private static final float DEFAULT_CHANCE = 0.085f;
 
@@ -45,7 +45,27 @@ public abstract class VEquipment implements EntityEquipment {
     public ItemStack getItem(EquipmentSlot slot) {
         String[] snbt = new String[1];
         Ctx.check(EntityApi.slot(entity.getUniqueId(), names(slot)[0], snbt), "EntityEquipment.getItem");
-        return VItemStack.fromSnbt(snbt[0]);
+        VItemStack v = VItemStack.fromSnbt(snbt[0]);
+        // A mirror of the slot, as Paper's: its changes write through.
+        return v.isEmpty() ? v : v.mirror(this, slot.ordinal());
+    }
+
+    /** The slot's stack ({@link VItemStack.Slots#raw}), null when it cannot be read (the entity is gone). */
+    private String raw(String name) {
+        String[] snbt = new String[1];
+        return EntityApi.slot(entity.getUniqueId(), name, snbt) == SsCore.status.OK
+                ? VItemStack.Slots.raw(VItemStack.fromSnbt(snbt[0])) : null;
+    }
+
+    @Override
+    public String writeBack(int slot, VItemStack stack, String before) {
+        String name = names(EquipmentSlot.values()[slot])[0];
+        String now = raw(name);
+        if (now == null || !now.equals(before)
+                || EntityApi.setSlot(entity.getUniqueId(), name, VItemStack.snbt(stack)) != SsCore.status.OK) {
+            return null;
+        }
+        return raw(name);
     }
 
     @Override

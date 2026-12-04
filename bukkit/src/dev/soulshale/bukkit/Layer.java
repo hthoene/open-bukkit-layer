@@ -79,6 +79,7 @@ public final class Layer implements JvmPlugin {
             root.removeHandler(h);
         }
         root.addHandler(handler(""));
+        Log4j.captureStdio();
     }
 
     private static Handler handler(String prefix) {
@@ -824,6 +825,7 @@ public final class Layer implements JvmPlugin {
         for (Handler h : root.getHandlers()) {
             root.removeHandler(h);
         }
+        Log4j.releaseStdio();
         org.apache.logging.log4j.LogManager.shutdown();
         plugins.clear();
         server = null;

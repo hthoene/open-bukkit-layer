@@ -1291,6 +1291,26 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         return nbt().get("leash") != null;
     }
 
+    /** As Paper: the old lead comes off without an item, then {@code setLeashedTo(holder, true)}; null only takes it off. */
+    public boolean setLeashHolder(org.bukkit.entity.Entity holder) {
+        return leash(this, holder);
+    }
+
+    /** {@code soulshale.entities} 2.6 {@code LEASH}: false for an entity that takes no lead or a dead holder. */
+    static boolean leash(org.bukkit.entity.Entity e, org.bukkit.entity.Entity holder) {
+        if (holder != null && (holder.isDead() || !holder.getWorld().equals(e.getWorld()))) {
+            return false;
+        }
+        MemorySegment out = dev.soulshale.jvm.Native.scratch().alloc(SsCore.Value.SIZE);
+        int status = VEntityActions.act(e, SsEntities.entity_action.LEASH, 0, holder == null ? null : holder.getUniqueId(),
+                null, out);
+        if (status == SsCore.status.INVALID_ARGUMENT) {
+            return false;
+        }
+        Ctx.check(status, "setLeashHolder");
+        return out.get(java.lang.foreign.ValueLayout.JAVA_LONG, SsCore.Value.i) != 0;
+    }
+
     /** The holder of the leash: the entity of the saved UUID or the knot at the saved position (null until it is loaded). */
     public org.bukkit.entity.Entity getLeashHolder() {
         Object leash = nbt().get("leash");

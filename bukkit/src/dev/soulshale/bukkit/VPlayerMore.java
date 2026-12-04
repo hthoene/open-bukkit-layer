@@ -140,6 +140,29 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations {
         return isSleeping() && getSleepTicks() >= 100;
     }
 
+    /** {@code startSleepInBed(pos, force)} with the bed event; {@code force} ignores the time of day and monsters nearby. */
+    @Override
+    default boolean sleep(Location location, boolean force) {
+        VEntityKinds.notNull(location, "Location");
+        if (location.getWorld() == null) {
+            throw new IllegalArgumentException("Location needs to be in a world");
+        }
+        if (!location.getWorld().equals(getWorld())) {
+            throw new IllegalArgumentException("Cannot sleep across worlds");
+        }
+        return VEntityActions.flag(this, SsEntities.entity_action.PLAYER_SLEEP, force ? 1 : 0, location, "HumanEntity.sleep");
+    }
+
+    /** {@code stopSleepInBed(true, setSpawnLocation)}, as on Paper. */
+    @Override
+    default void wakeup(boolean setSpawnLocation) {
+        if (!isSleeping()) {
+            throw new IllegalStateException("Cannot wakeup if not sleeping");
+        }
+        VEntityActions.flag(this, SsEntities.entity_action.PLAYER_WAKE_UP, setSpawnLocation ? 1 : 0, null,
+                "HumanEntity.wakeup");
+    }
+
     @Override
     default Location getBedLocation() {
         if (!isSleeping()) {

@@ -33,6 +33,10 @@ final class WorldStateEvents {
         m.put(WeatherChangeEvent.class, SsEvents.event.WEATHER_CHANGE);
         m.put(ThunderChangeEvent.class, SsEvents.event.WEATHER_CHANGE);
         m.put(WorldUnloadEvent.class, SsEvents.event.WORLD_UNLOAD);
+        m.put(org.bukkit.event.world.ChunkPopulateEvent.class, SsEvents.event.CHUNK_LOAD);
+        m.put(org.bukkit.event.world.EntitiesUnloadEvent.class, SsEvents.event.CHUNK_UNLOAD);
+        m.put(org.bukkit.event.world.TimeSkipEvent.class, SsEvents.event.TIME_SKIP);
+        m.put(org.bukkit.event.world.ClockTimeSkipEvent.class, SsEvents.event.TIME_SKIP);
         m.put(PortalCreateEvent.class, SsEvents.event.PORTAL_CREATE);
     }
 
@@ -42,6 +46,7 @@ final class WorldStateEvents {
             case SsEvents.event.WORLD_SAVE, SsEvents.event.WORLD_UNLOAD -> worldEvent(kind, h.reinterpret(SsEvents.WorldEvent.SIZE));
             case SsEvents.event.WEATHER_CHANGE -> weather(h.reinterpret(SsEvents.WeatherChangeEvent.SIZE));
             case SsEvents.event.PORTAL_CREATE -> portal(h.reinterpret(SsEvents.PortalCreateEvent.SIZE));
+            case SsEvents.event.TIME_SKIP -> timeSkip(h.reinterpret(SsEvents.TimeSkipEvent.SIZE));
             default -> null;
         };
     }
@@ -49,12 +54,59 @@ final class WorldStateEvents {
     private static Events.State chunk(int kind, MemorySegment e) {
         boolean load = kind == SsEvents.event.CHUNK_LOAD;
         VWorld w = world(e, SsEvents.ChunkEvent.world);
-        if (w == null || !Events.listens(load ? ChunkLoadEvent.class : ChunkUnloadEvent.class)) {
+        boolean generated = e.get(JAVA_INT, SsEvents.ChunkEvent.generated) != 0;
+        if (w == null || !(load ? EventStates.listens(ChunkLoadEvent.class, org.bukkit.event.world.ChunkPopulateEvent.class)
+                : EventStates.listens(ChunkUnloadEvent.class, org.bukkit.event.world.EntitiesUnloadEvent.class))) {
             return null;
         }
         var chunk = w.getChunkAt(e.get(JAVA_INT, SsEvents.ChunkEvent.x), e.get(JAVA_INT, SsEvents.ChunkEvent.z));
-        return EventStates.Fire.of(e, load ? new ChunkLoadEvent(chunk, e.get(JAVA_INT, SsEvents.ChunkEvent.generated) != 0)
-                : new ChunkUnloadEvent(chunk, true));
+        List<Event> events = new ArrayList<>(2);
+        if (load) {
+            if (Events.listens(ChunkLoadEvent.class)) {
+                events.add(new ChunkLoadEvent(chunk, generated));
+            }
+            // A new chunk is complete with its features when it loads: populated now.
+            if (generated && Events.listens(org.bukkit.event.world.ChunkPopulateEvent.class)) {
+                events.add(new org.bukkit.event.world.ChunkPopulateEvent(chunk));
+            }
+        } else {
+            if (Events.listens(org.bukkit.event.world.EntitiesUnloadEvent.class)) {
+                events.add(new org.bukkit.event.world.EntitiesUnloadEvent(chunk, List.of(chunk.getEntities())));
+            }
+            if (Events.listens(ChunkUnloadEvent.class)) {
+                events.add(new ChunkUnloadEvent(chunk, true));
+            }
+        }
+        return events.isEmpty() ? null : new EventStates.Fire(e, events, null);
+    }
+
+    /** The world clock of a world for time skip events (the world's own). */
+    private static io.papermc.paper.world.WorldClock clock(VWorld w) {
+        org.bukkit.NamespacedKey key = w.getKey();
+        return new io.papermc.paper.world.WorldClock() {
+            @Override
+            public org.bukkit.NamespacedKey getKey() {
+                return key;
+            }
+        };
+    }
+
+    private static Events.State timeSkip(MemorySegment e) {
+        VWorld w = world(e, SsEvents.TimeSkipEvent.world);
+        if (w == null || !EventStates.listens(org.bukkit.event.world.TimeSkipEvent.class,
+                org.bukkit.event.world.ClockTimeSkipEvent.class)) {
+            return null;
+        }
+        var reason = switch (e.get(JAVA_INT, SsEvents.TimeSkipEvent.reason)) {
+            case SsEvents.time_skip_reason.COMMAND -> org.bukkit.event.world.ClockTimeSkipEvent.SkipReason.COMMAND;
+            case SsEvents.time_skip_reason.CUSTOM -> org.bukkit.event.world.ClockTimeSkipEvent.SkipReason.CUSTOM;
+            default -> org.bukkit.event.world.ClockTimeSkipEvent.SkipReason.NIGHT_SKIP;
+        };
+        long ticks = e.get(java.lang.foreign.ValueLayout.JAVA_LONG, SsEvents.TimeSkipEvent.ticks);
+        // TimeSkipEvent is a ClockTimeSkipEvent: listeners of either get it.
+        var event = new org.bukkit.event.world.TimeSkipEvent(w, clock(w), reason, ticks);
+        return EventStates.Fire.of(e, event,
+                () -> e.set(java.lang.foreign.ValueLayout.JAVA_LONG, SsEvents.TimeSkipEvent.ticks, event.getSkipAmount()));
     }
 
     /**

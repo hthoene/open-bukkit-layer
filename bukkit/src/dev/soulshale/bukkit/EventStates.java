@@ -21,6 +21,16 @@ import org.bukkit.event.EventPriority;
 final class EventStates {
     private EventStates() {}
 
+    /** The native kinds of {@link BlockSystemEvents} and {@link WorldSystemEvents}. */
+    private static final java.util.Set<Integer> SYSTEM_KINDS = systemKinds();
+
+    private static java.util.Set<Integer> systemKinds() {
+        Map<Class<? extends Event>, Integer> k = new HashMap<>();
+        BlockSystemEvents.kinds(k);
+        WorldSystemEvents.kinds(k);
+        return java.util.Set.copyOf(k.values());
+    }
+
     /** The Bukkit event classes (internal names) of these areas → native kinds. */
     static void kinds(Map<String, Integer> m) {
         Map<Class<? extends Event>, Integer> k = new HashMap<>();
@@ -29,6 +39,8 @@ final class EventStates {
         BlockEvents.kinds(k);
         ContainerEvents.kinds(k);
         WorldStateEvents.kinds(k);
+        BlockSystemEvents.kinds(k);
+        WorldSystemEvents.kinds(k);
         LivingEvents.kinds(k);
         PlayerActionEvents.kinds(k);
         GameplayEvents.kinds(k);
@@ -44,6 +56,9 @@ final class EventStates {
 
     /** The state of a native event of these areas; null when no listener wants it. */
     static Events.State create(int kind, MemorySegment header) {
+        if (SYSTEM_KINDS.contains(kind)) {
+            return BlockSystemEvents.create(kind, header);
+        }
         if (kind >= SsEvents.event.CHUNK_LOAD && kind <= SsEvents.event.WORLD_UNLOAD) {
             return WorldStateEvents.create(kind, header);
         }

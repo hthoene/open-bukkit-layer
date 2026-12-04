@@ -45,6 +45,9 @@ public abstract class VDataEntry {
 
     /** The factory of the entries of an interface type this class implements, else null. */
     static Function<NamespacedKey, Object> factory(Class<?> type, String registry) {
+        if (type == org.bukkit.block.banner.PatternType.class) {
+            return k -> new VPatternType(k, registry);
+        }
         if (type == TrimMaterial.class) {
             return k -> new VTrimMaterial(k, registry);
         }
@@ -65,6 +68,9 @@ public abstract class VDataEntry {
         }
         if (type == org.bukkit.damage.DamageType.class) {
             return k -> new VDamageType(k, registry);
+        }
+        if (type == io.papermc.paper.world.Timeline.class) {
+            return k -> new VTimeline(k, registry);
         }
         if (type == org.bukkit.inventory.MenuType.class) {
             return dev.soulshale.bukkit.VMenuTypes::create;
@@ -325,6 +331,27 @@ public abstract class VDataEntry {
         }
     }
 
+    /** A timeline ({@code minecraft:timeline}): its world clock and period from its definition. */
+    static final class VTimeline extends VDataEntry implements io.papermc.paper.world.Timeline {
+        VTimeline(NamespacedKey key, String registry) {
+            super(key, registry);
+        }
+
+        @Override
+        public io.papermc.paper.world.WorldClock clock() {
+            JsonElement e = definition().get("clock");
+            NamespacedKey k = e != null && e.isJsonPrimitive() ? NamespacedKey.fromString(e.getAsString()) : null;
+            return k == null ? null : io.papermc.paper.registry.RegistryAccess.registryAccess()
+                    .getRegistry(io.papermc.paper.registry.RegistryKey.WORLD_CLOCK).get(k);
+        }
+
+        @Override
+        public java.util.OptionalInt periodTicks() {
+            JsonElement e = definition().get("period_ticks");
+            return e != null && e.isJsonPrimitive() ? java.util.OptionalInt.of(e.getAsInt()) : java.util.OptionalInt.empty();
+        }
+    }
+
     /** A map decoration type ({@code minecraft:map_decoration_type}); its value is its protocol id. */
     static final class VMapDecoration extends VDataEntry implements MapCursor.Type {
         VMapDecoration(NamespacedKey key, String registry) {
@@ -338,6 +365,43 @@ public abstract class VDataEntry {
 
         @Override
         public int compareTo(MapCursor.Type other) {
+            return order(other);
+        }
+    }
+
+    /**
+     * A banner pattern ({@code minecraft:banner_pattern}). Its identifier is the short code the
+     * pattern had before it was a registry (banner NBT of old versions), else its key.
+     */
+    static final class VPatternType extends VDataEntry implements org.bukkit.block.banner.PatternType {
+        private static final Map<String, String> IDENTIFIERS = Map.ofEntries(Map.entry("base", "b"),
+                Map.entry("square_bottom_left", "bl"), Map.entry("square_bottom_right", "br"),
+                Map.entry("square_top_left", "tl"), Map.entry("square_top_right", "tr"), Map.entry("stripe_bottom", "bs"),
+                Map.entry("stripe_top", "ts"), Map.entry("stripe_left", "ls"), Map.entry("stripe_right", "rs"),
+                Map.entry("stripe_center", "cs"), Map.entry("stripe_middle", "ms"), Map.entry("stripe_downright", "drs"),
+                Map.entry("stripe_downleft", "dls"), Map.entry("small_stripes", "ss"), Map.entry("cross", "cr"),
+                Map.entry("straight_cross", "sc"), Map.entry("triangle_bottom", "bt"), Map.entry("triangle_top", "tt"),
+                Map.entry("triangles_bottom", "bts"), Map.entry("triangles_top", "tts"), Map.entry("diagonal_left", "ld"),
+                Map.entry("diagonal_up_right", "rd"), Map.entry("diagonal_up_left", "lud"), Map.entry("diagonal_right", "rud"),
+                Map.entry("circle", "mc"), Map.entry("rhombus", "mr"), Map.entry("half_vertical", "vh"),
+                Map.entry("half_horizontal", "hh"), Map.entry("half_vertical_right", "vhr"),
+                Map.entry("half_horizontal_bottom", "hhb"), Map.entry("border", "bo"), Map.entry("curly_border", "cbo"),
+                Map.entry("creeper", "cre"), Map.entry("gradient", "gra"), Map.entry("gradient_up", "gru"),
+                Map.entry("bricks", "bri"), Map.entry("skull", "sku"), Map.entry("flower", "flo"), Map.entry("mojang", "moj"),
+                Map.entry("globe", "glb"), Map.entry("piglin", "pig"), Map.entry("flow", "flw"), Map.entry("guster", "gus"));
+
+        VPatternType(NamespacedKey key, String registry) {
+            super(key, registry);
+        }
+
+        @Override
+        public String getIdentifier() {
+            String id = NamespacedKey.MINECRAFT.equals(key.getNamespace()) ? IDENTIFIERS.get(key.getKey()) : null;
+            return id != null ? id : key.toString();
+        }
+
+        @Override
+        public int compareTo(org.bukkit.block.banner.PatternType other) {
             return order(other);
         }
     }

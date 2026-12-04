@@ -30,7 +30,7 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
  * sleep, recipes, warden warnings, ...), bans and the whitelist, drops, resource packs and
  * cookies. VPlayer's own members win over these.
  */
-public interface VPlayerMore extends Player, VEntityLiving {
+public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations {
     // ----- The server's player state (attack strength, input)
 
     /** The player's state record; null when the player is not on the calling thread's world or gone. */

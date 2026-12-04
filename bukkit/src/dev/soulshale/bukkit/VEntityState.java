@@ -43,6 +43,12 @@ final class VEntityState {
     }
 
     public interface KEnderDragon extends EnderDragon {
+        /** The boss bar of the dragon's fight; null for a dragon outside a fight. */
+        @Override
+        default org.bukkit.boss.BossBar getBossBar() {
+            return VEntityBossBar.of(getUniqueId());
+        }
+
         /** {@code DragonPhase}: Bukkit's phases are Vanilla's phase ids in order. */
         @Override
         default EnderDragon.Phase getPhase() {

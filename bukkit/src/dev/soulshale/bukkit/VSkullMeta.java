@@ -26,7 +26,7 @@ public abstract class VSkullMeta extends VItemMeta implements SkullMeta {
         return p instanceof Map<?, ?> m ? m : null;
     }
 
-    private static UUID uuid(Object id) {
+    static UUID uuid(Object id) {
         if (id instanceof int[] a && a.length == 4) {
             return new UUID((long) a[0] << 32 | (a[1] & 0xffffffffL), (long) a[2] << 32 | (a[3] & 0xffffffffL));
         }
@@ -65,8 +65,13 @@ public abstract class VSkullMeta extends VItemMeta implements SkullMeta {
     public void setPlayerProfile(PlayerProfile profile) {
         if (profile == null) {
             unhandledTags.remove(PROFILE);
-            return;
+        } else {
+            unhandledTags.put(PROFILE, nbt(profile));
         }
+    }
+
+    /** A profile as Vanilla's resolvable profile data ({@code name}, {@code id}, {@code properties}). */
+    static Map<String, Object> nbt(PlayerProfile profile) {
         Map<String, Object> p = new LinkedHashMap<>();
         if (profile.getName() != null) {
             p.put("name", profile.getName());
@@ -89,21 +94,23 @@ public abstract class VSkullMeta extends VItemMeta implements SkullMeta {
         if (!props.isEmpty()) {
             p.put("properties", props);
         }
-        unhandledTags.put(PROFILE, p);
+        return p;
+    }
+
+    /** Bukkit's form of any player profile as Paper's. */
+    static PlayerProfile paper(org.bukkit.profile.PlayerProfile profile) {
+        if (profile == null || profile instanceof PlayerProfile) {
+            return (PlayerProfile) profile;
+        }
+        PlayerProfile copy = VProfile.create(profile.getUniqueId(), profile.getName());
+        copy.setTextures(profile.getTextures());
+        return copy;
     }
 
     /** Bukkit's form of the profile: the same component (Paper's profiles are Bukkit's). */
     @Override
     public void setOwnerProfile(org.bukkit.profile.PlayerProfile profile) {
-        if (profile == null) {
-            setPlayerProfile(null);
-        } else if (profile instanceof PlayerProfile paper) {
-            setPlayerProfile(paper);
-        } else {
-            PlayerProfile copy = VProfile.create(profile.getUniqueId(), profile.getName());
-            copy.setTextures(profile.getTextures());
-            setPlayerProfile(copy);
-        }
+        setPlayerProfile(paper(profile));
     }
 
     @Override
@@ -113,7 +120,12 @@ public abstract class VSkullMeta extends VItemMeta implements SkullMeta {
 
     @Override
     public PlayerProfile getPlayerProfile() {
-        Map<?, ?> p = profile();
+        return profile(profile());
+    }
+
+    /** The profile of Vanilla's resolvable profile data (a name alone or the compound); null for none. */
+    static PlayerProfile profile(Object nbt) {
+        Map<?, ?> p = nbt instanceof String name ? Map.of("name", name) : nbt instanceof Map<?, ?> m ? m : null;
         if (p == null) {
             return null;
         }

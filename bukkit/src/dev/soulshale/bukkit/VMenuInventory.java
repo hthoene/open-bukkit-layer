@@ -54,9 +54,32 @@ public abstract class VMenuInventory extends VInventory {
         }
     }
 
+    /** The kind's inventory interface (its named slots) of a menu type, null for a plain one. */
+    private static Class<?> slots(String menuType) {
+        return switch (menuType.substring(menuType.indexOf(':') + 1)) {
+            case "furnace", "blast_furnace", "smoker" -> InventorySlots.Furnace.class;
+            case "brewing_stand" -> InventorySlots.Brewer.class;
+            case "inventory", "crafting" -> InventorySlots.Crafting.class;
+            case "enchantment" -> InventorySlots.Enchanting.class;
+            case "beacon" -> InventorySlots.Beacon.class;
+            case "smithing" -> InventorySlots.Smithing.class;
+            case "lectern" -> InventorySlots.Lectern.class;
+            case "crafter_3x3" -> org.bukkit.inventory.CrafterInventory.class;
+            case "anvil" -> org.bukkit.inventory.AnvilInventory.class;
+            case "grindstone" -> org.bukkit.inventory.GrindstoneInventory.class;
+            case "stonecutter" -> org.bukkit.inventory.StonecutterInventory.class;
+            case "cartography_table" -> org.bukkit.inventory.CartographyInventory.class;
+            case "loom" -> org.bukkit.inventory.LoomInventory.class;
+            case "merchant" -> org.bukkit.inventory.MerchantInventory.class;
+            default -> null;
+        };
+    }
+
     static VMenuInventory create(VPlayer player, String menuType) {
         try {
-            return Impl.of(VMenuInventory.class).getDeclaredConstructor(VPlayer.class, String.class).newInstance(player, menuType);
+            Class<?> slots = slots(menuType);
+            Class<? extends VMenuInventory> c = slots == null ? Impl.of(VMenuInventory.class) : Impl.of(VMenuInventory.class, slots);
+            return c.getDeclaredConstructor(VPlayer.class, String.class).newInstance(player, menuType);
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException(e);
         }

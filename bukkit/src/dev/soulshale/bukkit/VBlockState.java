@@ -33,15 +33,12 @@ public abstract class VBlockState extends org.bukkit.craftbukkit.block.CraftBloc
         return state;
     }
 
-    private static final MethodHandle NEW_TILE =
-            Impl.constructor(VTileState.class, VWorld.class, int.class, int.class, int.class, int.class);
-
     /** The state of a block: a {@link VTileState} for a block with a block entity. */
     static BlockState create(VWorld world, int x, int y, int z, int state) {
         try {
             if (Materials.of(state).asBlockType() instanceof dev.soulshale.bukkit.registry.VBlockType t
                     && t.hasBlockEntity()) {
-                return (VTileState) NEW_TILE.invokeExact(world, x, y, z, state);
+                return VTileKinds.create(world, x, y, z, state);
             }
             return (VBlockState) NEW.invokeExact(world, x, y, z, state);
         } catch (Throwable t) {

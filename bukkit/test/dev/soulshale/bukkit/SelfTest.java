@@ -82,6 +82,68 @@ public final class SelfTest {
                 "styled text as an NBT compound");
     }
 
+    /** Block states of block entities (#529): the kind by block entity type, its data as the snapshot. */
+    private static void blockStates() throws Throwable {
+        VWorld world = (VWorld) VWorld.NEW.invokeExact(0, "minecraft:overworld");
+        java.util.function.Function<String, java.util.Map<String, Object>> nbt = s -> Snbt.compound(s);
+        var sign = VTileKinds.of(world, 0, 64, 0, 1, nbt.apply(
+                "{id:\"minecraft:sign\",front_text:{messages:[\"a\",{text:\"b\"},\"\",\"\"],color:\"red\",has_glowing_text:1b},is_waxed:0b}"));
+        check(sign instanceof org.bukkit.block.Sign s && !(sign instanceof org.bukkit.block.HangingSign)
+                && s.getSide(org.bukkit.block.sign.Side.FRONT).getLine(1).equals("b")
+                && s.getSide(org.bukkit.block.sign.Side.FRONT).isGlowingText()
+                && s.getSide(org.bukkit.block.sign.Side.FRONT).getColor() == org.bukkit.DyeColor.RED
+                && s.getSide(org.bukkit.block.sign.Side.BACK).getLine(0).isEmpty() && !s.isWaxed(), "sign state reads both sides");
+        var front = ((org.bukkit.block.Sign) sign).getSide(org.bukkit.block.sign.Side.FRONT);
+        front.line(3, net.kyori.adventure.text.Component.text("d"));
+        check(front.getLine(3).equals("d") && front.getLine(0).equals("a"), "sign line change keeps the other lines");
+        check(VTileKinds.of(world, 0, 64, 0, 1, nbt.apply("{id:\"minecraft:hanging_sign\"}")) instanceof org.bukkit.block.HangingSign,
+                "hanging sign state");
+        var spawner = (org.bukkit.block.CreatureSpawner) VTileKinds.of(world, 0, 64, 0, 1, nbt.apply(
+                "{id:\"minecraft:mob_spawner\",Delay:20s,MinSpawnDelay:200s,MaxSpawnDelay:800s,SpawnCount:4s}"));
+        spawner.setMaxSpawnDelay(400);
+        spawner.setSpawnCount(2);
+        check(spawner.getMaxSpawnDelay() == 400 && spawner.getSpawnCount() == 2 && spawner.getMinSpawnDelay() == 200,
+                "spawner timing");
+        try {
+            spawner.setMinSpawnDelay(500);
+            check(false, "spawner rejects a minimum above the maximum");
+        } catch (IllegalArgumentException e) {
+            check(true, "spawner rejects a minimum above the maximum");
+        }
+        var chest = VTileKinds.of(world, 0, 64, 0, 1, nbt.apply("{id:\"minecraft:chest\",Items:[]}"));
+        var barrel = VTileKinds.of(world, 0, 64, 0, 1, nbt.apply("{id:\"minecraft:barrel\",Items:[]}"));
+        var furnace = VTileKinds.of(world, 0, 64, 0, 1, nbt.apply("{id:\"minecraft:blast_furnace\",cooking_total_time:100s}"));
+        check(chest instanceof org.bukkit.block.Chest && barrel instanceof org.bukkit.block.Barrel
+                && furnace instanceof org.bukkit.block.BlastFurnace f && f.getCookTimeTotal() == 100,
+                "container states");
+        // The inventories' types need the server's registries (InventoryType names menu types): their
+        // classes are generated here, with each kind's slots.
+        check(org.bukkit.inventory.FurnaceInventory.class.isAssignableFrom(Impl.of(VBlockInventory.class, InventorySlots.Furnace.class))
+                && org.bukkit.inventory.BrewerInventory.class.isAssignableFrom(Impl.of(VBlockInventory.class, InventorySlots.Brewer.class))
+                && org.bukkit.inventory.DoubleChestInventory.class.isAssignableFrom(Impl.of(VContainerState.VDoubleChest.class))
+                && org.bukkit.inventory.CraftingInventory.class.isAssignableFrom(Impl.of(VMenuInventory.class, InventorySlots.Crafting.class)),
+                "block and menu inventory classes");
+        var hopper = (org.bukkit.block.Hopper) VTileKinds.of(world, 0, 64, 0, 1, nbt.apply("{id:\"minecraft:hopper\",TransferCooldown:3}"));
+        hopper.setLock("key");
+        check(hopper.getTransferCooldown() == 3 && hopper.isLocked() && hopper.getLock().equals("key"), "hopper cooldown and lock");
+        var structure = (org.bukkit.block.Structure) VTileKinds.of(world, 0, 64, 0, 1, nbt.apply(
+                "{id:\"minecraft:structure_block\",name:\"a:b\",sizeX:3,sizeY:4,sizeZ:5,mode:\"SAVE\",integrity:0.5f}"));
+        check(structure.getStructureName().equals("a:b") && structure.getStructureSize().getBlockY() == 4
+                && structure.getUsageMode() == org.bukkit.block.structure.UsageMode.SAVE && structure.getIntegrity() == 0.5f,
+                "structure block state");
+        var campfire = (org.bukkit.block.Campfire) VTileKinds.of(world, 0, 64, 0, 1, nbt.apply(
+                "{id:\"minecraft:campfire\",CookingTimes:[I;1,2,3,4],CookingTotalTimes:[I;5,6,7,8]}"));
+        campfire.setCookTime(0, 9);
+        check(campfire.getCookTime(0) == 9 && campfire.getCookTime(3) == 4 && campfire.getCookTimeTotal(1) == 6, "campfire cooking times");
+        var command = (org.bukkit.block.CommandBlock) VTileKinds.of(world, 0, 64, 0, 1, nbt.apply(
+                "{id:\"minecraft:command_block\",Command:\"say hi\",SuccessCount:2}"));
+        check(command.getCommand().equals("say hi") && command.getName().equals("@") && command.getSuccessCount() == 2,
+                "command block state");
+        check(VTileKinds.of(world, 0, 64, 0, 1, nbt.apply("{id:\"minecraft:ender_chest\"}")) instanceof org.bukkit.block.EnderChest
+                && !(VTileKinds.of(world, 0, 64, 0, 1, nbt.apply("{id:\"minecraft:unknown\"}")) instanceof org.bukkit.block.Container),
+                "other block entities");
+    }
+
     public static void main(String[] args) throws Throwable {
         String packaged = java.nio.file.Files.readAllLines(new File(args[0], "bukkit/plugin.toml").toPath()).stream()
                 .filter(l -> l.startsWith("version = ")).findFirst().orElseThrow().replace("version = ", "").replace("\"", "");
@@ -147,6 +209,7 @@ public final class SelfTest {
                 "Server.getCurrentTick is implemented");
         check(Layer.server.getPluginCommand("none") == null, "no commands");
         scoreboards();
+        blockStates();
         org.bukkit.permissions.Permission node = new org.bukkit.permissions.Permission("test.node",
                 org.bukkit.permissions.PermissionDefault.TRUE);
         Layer.server.getPluginManager().addPermission(node);

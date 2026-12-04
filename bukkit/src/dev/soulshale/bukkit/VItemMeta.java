@@ -98,9 +98,8 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
         } else if (n.endsWith("_BANNER") && !n.contains("WALL")) {
             k = org.bukkit.inventory.meta.BannerMeta.class;
         } else if (n.equals("SHIELD")) {
-            // The base is the banner meta; the generated class adds the shield's and the block state's.
-            return new Class<?>[] {org.bukkit.inventory.meta.BannerMeta.class, org.bukkit.inventory.meta.ShieldMeta.class,
-                org.bukkit.inventory.meta.BlockStateMeta.class};
+            // The base is the shield meta (a banner meta); the generated class adds the block state's.
+            return new Class<?>[] {org.bukkit.inventory.meta.ShieldMeta.class, org.bukkit.inventory.meta.BlockStateMeta.class};
         } else if (n.endsWith("SHULKER_BOX")) {
             k = org.bukkit.inventory.meta.BlockStateMeta.class;
         } else {

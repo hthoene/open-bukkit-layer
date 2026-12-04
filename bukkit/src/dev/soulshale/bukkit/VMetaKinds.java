@@ -41,7 +41,7 @@ final class VMetaKinds {
     private static final Map<Class<?>, Class<? extends VItemMeta>> BASES = Map.ofEntries(
             Map.entry(BookMeta.class, VBookMeta.class),
             Map.entry(org.bukkit.inventory.meta.BannerMeta.class, VBannerMeta.class),
-            Map.entry(org.bukkit.inventory.meta.ShieldMeta.class, VBannerMeta.class),
+            Map.entry(org.bukkit.inventory.meta.ShieldMeta.class, VShieldMeta.class),
             Map.entry(org.bukkit.inventory.meta.CompassMeta.class, VCompassMeta.class),
             Map.entry(org.bukkit.inventory.meta.BundleMeta.class, VBundleMeta.class),
             Map.entry(org.bukkit.inventory.meta.CrossbowMeta.class, VCrossbowMeta.class),
@@ -454,6 +454,26 @@ final class VMetaKinds {
         @Override
         public VBannerMeta clone() {
             return (VBannerMeta) super.clone();
+        }
+    }
+
+    /** A shield: a banner meta whose base colour is the shield's ({@code minecraft:base_color}). */
+    public abstract static class VShieldMeta extends VBannerMeta implements org.bukkit.inventory.meta.ShieldMeta {
+        protected VShieldMeta() {}
+
+        @Override
+        public DyeColor getBaseColor() {
+            return super.getBaseColor();
+        }
+
+        @Override
+        public void setBaseColor(DyeColor color) {
+            super.setBaseColor(color);
+        }
+
+        @Override
+        public VShieldMeta clone() {
+            return (VShieldMeta) super.clone();
         }
     }
 

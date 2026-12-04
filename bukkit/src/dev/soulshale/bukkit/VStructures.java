@@ -87,7 +87,21 @@ final class VStructures implements StructureManager {
 
         @Override
         public List<Entity> getEntities() {
-            throw new UnsupportedOperationException("Soulshale: entities outside a world (Structure.getEntities)");
+            // Copies outside any world, at their offsets in the structure (as Paper's).
+            VWorld world = (VWorld) org.bukkit.Bukkit.getWorlds().getFirst();
+            List<Entity> out = new ArrayList<>();
+            for (EntityEntry e : entities) {
+                Map<String, Object> nbt = new LinkedHashMap<>(e.nbt());
+                org.bukkit.NamespacedKey key = nbt.remove("id") instanceof String id ? org.bukkit.NamespacedKey.fromString(id) : null;
+                org.bukkit.entity.EntityType type = key == null ? null : org.bukkit.Registry.ENTITY_TYPE.get(key);
+                if (type == null || !type.isSpawnable()) {
+                    continue;
+                }
+                nbt.remove("Pos");
+                nbt.remove("UUID");
+                out.add(VWorldGaps.Unspawned.create(world, type, new Location(world, e.x(), e.y(), e.z()), nbt));
+            }
+            return Collections.unmodifiableList(out);
         }
 
         @Override

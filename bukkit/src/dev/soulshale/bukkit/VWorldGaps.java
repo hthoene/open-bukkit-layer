@@ -72,7 +72,7 @@ interface VWorldGaps extends World {
             UUID id = UUID.randomUUID();
             Map<String, Object> nbt = new LinkedHashMap<>(data);
             nbt.put("Pos", List.of(at.getX(), at.getY(), at.getZ()));
-            nbt.put("Rotation", List.of(at.getYaw(), at.getPitch()));
+            nbt.putIfAbsent("Rotation", List.of(at.getYaw(), at.getPitch()));
             VEntityKinds.DETACHED.put(id, nbt);
             TYPES.put(id, type);
             Entity e = VEntity.create(world, id, type);

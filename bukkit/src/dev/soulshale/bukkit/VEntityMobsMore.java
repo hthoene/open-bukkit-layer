@@ -344,6 +344,23 @@ final class VEntityMobsMore {
 
     public interface KVillagerOffers extends AbstractVillager {
         @Override
+        default org.bukkit.inventory.Inventory getInventory() {
+            return VMobInventory.create(this);
+        }
+
+        /**
+         * Paper's {@code offers = null}: the offers go and the merchant makes its offers anew as
+         * Vanilla's {@code getOffers} does without any ({@code updateTrades}, of the current level).
+         */
+        @Override
+        default void resetOffers() {
+            merge(this, "Offers", Map.of("Recipes", List.of()));
+            // A wandering trader has no levels: the server refuses the call, its offers stay empty.
+            VEntityActions.act(this, dev.soulshale.jvm.abi.SsEntities.entity_action.VILLAGER_ADD_TRADES, 1, null, null,
+                    dev.soulshale.jvm.Native.scratch().alloc(dev.soulshale.jvm.abi.SsCore.Value.SIZE));
+        }
+
+        @Override
         default List<MerchantRecipe> getRecipes() {
             List<MerchantRecipe> out = new ArrayList<>();
             if (nbt(this).get("Offers") instanceof Map<?, ?> offers && offers.get("Recipes") instanceof List<?> list) {

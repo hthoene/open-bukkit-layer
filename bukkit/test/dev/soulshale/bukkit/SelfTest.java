@@ -184,6 +184,34 @@ public final class SelfTest {
                 .equals(java.util.Map.of("a", 1, "b", 1.5, "c", java.util.List.of(2.0))), "data pack JSON as NBT");
     }
 
+    /** The native events the layer delivers as Bukkit events (#529): each class maps to its kind. */
+    private static void eventKinds() {
+        java.util.Map<Class<?>, Integer> expected = java.util.Map.of(
+                org.bukkit.event.player.PlayerToggleSneakEvent.class, dev.soulshale.jvm.abi.SsEvents.event.PLAYER_TOGGLE_SNEAK,
+                org.bukkit.event.player.PlayerBedEnterEvent.class, dev.soulshale.jvm.abi.SsEvents.event.PLAYER_BED_ENTER,
+                org.bukkit.event.entity.ProjectileHitEvent.class, dev.soulshale.jvm.abi.SsEvents.event.PROJECTILE_HIT,
+                org.bukkit.event.vehicle.VehicleEnterEvent.class, dev.soulshale.jvm.abi.SsEvents.event.VEHICLE_ENTER,
+                org.bukkit.event.block.BlockGrowEvent.class, dev.soulshale.jvm.abi.SsEvents.event.BLOCK_GROW,
+                org.bukkit.event.world.ChunkLoadEvent.class, dev.soulshale.jvm.abi.SsEvents.event.CHUNK_LOAD,
+                org.bukkit.event.weather.ThunderChangeEvent.class, dev.soulshale.jvm.abi.SsEvents.event.WEATHER_CHANGE,
+                org.bukkit.event.inventory.FurnaceSmeltEvent.class, dev.soulshale.jvm.abi.SsEvents.event.FURNACE_SMELT,
+                org.bukkit.event.inventory.CraftItemEvent.class, dev.soulshale.jvm.abi.SsEvents.event.CRAFT_ITEM,
+                org.bukkit.event.block.BlockPlaceEvent.class, dev.soulshale.jvm.abi.SsEvents.event.BLOCK_PLACE);
+        boolean all = true;
+        for (var e : expected.entrySet()) {
+            all &= e.getValue().equals(Events.KINDS.get(e.getKey().getName().replace('.', '/')));
+        }
+        check(all, "Bukkit event classes map to their native events");
+        check(PlayerEvents.statisticOf("minecraft:custom:minecraft:jump") == org.bukkit.Statistic.JUMP
+                && PlayerEvents.statisticOf("minecraft:mined:minecraft:stone") == null
+                && PlayerEvents.statisticOf("minecraft:nothing") == null, "statistics by their ids");
+        check(BlockEvents.tree(org.bukkit.Material.SPRUCE_SAPLING) == org.bukkit.TreeType.REDWOOD
+                && BlockEvents.tree(org.bukkit.Material.OAK_SAPLING) == org.bukkit.TreeType.TREE
+                && BlockEvents.tree(org.bukkit.Material.CRIMSON_FUNGUS) == org.bukkit.TreeType.CRIMSON_FUNGUS, "tree types of saplings");
+        check(PlayerEvents.gameMode(3) == org.bukkit.GameMode.SPECTATOR && PlayerEvents.gameMode(0) == org.bukkit.GameMode.SURVIVAL,
+                "game modes by their ids");
+    }
+
     /** Item metas of the kinds over item components (#529). */
     private static void itemMetas() {
         var book = (org.bukkit.inventory.meta.BookMeta) VItemMeta.create(org.bukkit.Material.WRITTEN_BOOK);
@@ -599,6 +627,7 @@ public final class SelfTest {
         scoreboards();
         blockStates();
         trialBlocks();
+        eventKinds();
         itemMetas();
         dataComponents();
         useComponents();

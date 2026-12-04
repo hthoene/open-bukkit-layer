@@ -37,7 +37,7 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
     private Component displayComponent;
     private String listName;
     private PlayerTeleportEvent.TeleportCause teleportCause;
-    private long firstPlayed = System.currentTimeMillis();
+    private final long joined = System.currentTimeMillis();
 
     @SuppressWarnings("this-escape")
     protected VPlayer(VWorld world, UUID uuid, String name) {
@@ -184,22 +184,26 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
 
     @Override
     public boolean hasPlayedBefore() {
-        return true;
+        long[] t = VOfflinePlayer.playTimes(uuid);
+        return t == null || t[0] != 0;
     }
 
     @Override
     public long getFirstPlayed() {
-        return firstPlayed;
+        long[] t = VOfflinePlayer.playTimes(uuid);
+        return t == null ? joined : t[1];
     }
 
     @Override
     public long getLastPlayed() {
-        return System.currentTimeMillis();
+        long[] t = VOfflinePlayer.playTimes(uuid);
+        return t == null ? 0 : t[2];
     }
 
     @Override
     public long getLastLogin() {
-        return firstPlayed;
+        long[] t = VOfflinePlayer.playTimes(uuid);
+        return t == null ? joined : t[3];
     }
 
     @Override

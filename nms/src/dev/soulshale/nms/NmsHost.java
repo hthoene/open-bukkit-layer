@@ -40,6 +40,53 @@ public interface NmsHost {
         return false;
     }
 
+    /**
+     * Whether the server talks to a connection in any state ({@link #sendConnection} and the
+     * others; plugin interface {@code soulshale.network} 2.1).
+     */
+    default boolean connections() {
+        return false;
+    }
+
+    /**
+     * Sends a body (id and fields, of the connection's current state) to a connection in any
+     * state, in order with its packets and past the packet listeners; false when it cannot.
+     */
+    default boolean sendConnection(long connection, byte[] body) {
+        return false;
+    }
+
+    /** Feeds a serverbound body into a connection in its current state, past the packet listeners. */
+    default boolean receiveConnection(long connection, byte[] body) {
+        return false;
+    }
+
+    /** Keeps a connection in configuration until {@link #releaseConfiguration}; false when it cannot. */
+    default boolean holdConfiguration(long connection) {
+        return false;
+    }
+
+    /** Lets a connection held by {@link #holdConfiguration} finish its configuration. */
+    default void releaseConfiguration(long connection) {}
+
+    /** Whether a plugin listens to {@link #initialConfigure}: only then a connection waits for it. */
+    default boolean configuresConnections() {
+        return false;
+    }
+
+    /**
+     * Paper's {@code PlayerConnectionInitialConfigureEvent} for a connection that enters the
+     * configuration ({@code connection} is its {@code PlayerConfigurationConnection}), on the
+     * server thread.
+     */
+    default void initialConfigure(Object connection) {}
+
+    /**
+     * A plugin message the client sent in configuration, to the plugins' message listeners
+     * ({@code connection} is its {@code PlayerConfigurationConnection}).
+     */
+    default void configurationMessage(Object connection, String channel, byte[] data) {}
+
     /** Disconnects a player with a reason (JSON text). */
     void kick(UUID player, String reasonJson);
 

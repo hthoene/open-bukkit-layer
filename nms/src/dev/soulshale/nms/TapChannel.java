@@ -25,6 +25,8 @@ import java.util.Arrays;
 import java.util.UUID;
 import net.minecraft.network.Connection;
 import net.minecraft.network.DisconnectionDetails;
+import net.minecraft.network.PacketEncoder;
+import net.minecraft.network.protocol.configuration.ConfigurationProtocols;
 import net.minecraft.network.UnconfiguredPipelineHandler;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.PacketFlow;
@@ -57,11 +59,20 @@ final class TapChannel extends AbstractChannel {
     private final SocketAddress remote;
     private final SocketAddress local;
     volatile UUID player;
+    /** The connection's state ({@link Taps#HANDSHAKE} ... {@link Taps#PLAY}), as the last packet had it. */
+    volatile int state = Taps.HANDSHAKE;
+    /** The profile of the login, once the server accepted it. */
+    volatile com.mojang.authlib.GameProfile profile;
+    /** Paper's connection object while plugins configure the connection ({@link Configuration}). */
+    volatile ConfigurationConnection configuration;
     volatile long lastPacket = System.nanoTime();
     /** Closed by Soulshale (the player left, the tap stopped): no kick back. */
     volatile boolean quiet;
     private volatile boolean open = true;
     private Object fed;
+    private boolean fedServerbound;
+    /** Packets the handlers passed on before the fed serverbound packet itself (a translator's). */
+    private boolean extraBefore;
     private byte[] captured;
     /** While a clientbound packet is fed: where the frames plugins send meanwhile go. */
     private Taps.Around around;
@@ -72,6 +83,26 @@ final class TapChannel extends AbstractChannel {
         this.remote = address(address);
         this.local = parent.localAddress0();
         this.connection = new TapConnection(this);
+    }
+
+    /**
+     * The connection is in {@code state} now: packets plugins send through Mojang's encoder are
+     * encoded for it (configuration or play).
+     */
+    void enter(int state) {
+        if (this.state == state) {
+            return;
+        }
+        this.state = state;
+        if (state == Taps.CONFIGURATION || state == Taps.PLAY) {
+            loop.call(() -> {
+                if (pipeline().get("encoder") != null) {
+                    pipeline().replace("encoder", "encoder", state == Taps.PLAY
+                            ? new PacketEncoder<>(Nms.clientbound()) : new PacketEncoder<>(ConfigurationProtocols.CLIENTBOUND));
+                }
+                return null;
+            });
+        }
     }
 
     /** The pipeline as Mojang's server builds it, with the collectors in place of the decoding. */
@@ -110,6 +141,8 @@ final class TapChannel extends AbstractChannel {
             }
             ByteBuf buf = Unpooled.buffer(body.length).writeBytes(body);
             fed = buf;
+            fedServerbound = serverbound;
+            extraBefore = false;
             captured = null;
             this.around = around;
             try {
@@ -122,6 +155,11 @@ final class TapChannel extends AbstractChannel {
                 // A handler that drops a packet may also pass it on emptied (PacketEvents does
                 // for serverbound ones); Mojang's decoder skips empty frames, so it is dropped.
                 if (out == null || out.length == 0) {
+                    return Taps.CANCEL;
+                }
+                if (extraBefore && Nms.host().receiveConnection(id, out)) {
+                    // Behind the packets that came before it (ViaBackwards ends the client's
+                    // previous tick before a movement).
                     return Taps.CANCEL;
                 }
                 return Arrays.equals(out, body) ? null : out;
@@ -138,8 +176,9 @@ final class TapChannel extends AbstractChannel {
      * that translates packets (ViaVersion's decoder and encoder) releases the fed buffer and
      * passes a new one on: the first buffer that arrives after that is what became of it.
      */
-    private boolean capture(Object msg) {
+    private boolean capture(Object msg, boolean serverbound) {
         if (!(msg instanceof ByteBuf buf) || !(fed instanceof ByteBuf original) || captured != null
+                || serverbound != fedServerbound
                 || (msg != original && original.refCnt() != 0)) {
             return false;
         }
@@ -154,8 +193,20 @@ final class TapChannel extends AbstractChannel {
     private final class Inbound extends ChannelDuplexHandler {
         @Override
         public void channelRead(ChannelHandlerContext ctx, Object msg) {
-            if (!capture(msg)) {
-                if (msg instanceof ByteBuf || msg instanceof Packet<?>) {
+            if (!capture(msg, true)) {
+                if (msg instanceof ByteBuf buf) {
+                    // More than the fed packet (a translator's extra packets, its answers in the
+                    // client's place while a clientbound packet passes, a plugin's own): Soulshale
+                    // handles them after it.
+                    if (buf.isReadable()) {
+                        byte[] body = new byte[buf.readableBytes()];
+                        buf.getBytes(buf.readerIndex(), body);
+                        if (Nms.host().receiveConnection(id, body) && fedServerbound && fed != null && captured == null) {
+                            extraBefore = true;
+                        }
+                    }
+                    ReferenceCountUtil.release(msg);
+                } else if (msg instanceof Packet<?>) {
                     ReferenceCountUtil.release(msg);
                 } else {
                     ctx.fireChannelRead(msg);
@@ -185,7 +236,7 @@ final class TapChannel extends AbstractChannel {
         @Override
         public void write(ChannelHandlerContext ctx, Object msg, ChannelPromise promise) {
             UUID p = player;
-            if (fed == null && p != null && msg instanceof ByteBuf buf) {
+            if (fed == null && p != null && state == Taps.PLAY && msg instanceof ByteBuf buf) {
                 byte[] body = new byte[buf.readableBytes()];
                 buf.getBytes(buf.readerIndex(), body);
                 ReferenceCountUtil.release(buf);
@@ -227,7 +278,7 @@ final class TapChannel extends AbstractChannel {
     private final class Outbound extends ChannelOutboundHandlerAdapter {
         @Override
         public void write(ChannelHandlerContext ctx, Object msg, ChannelPromise promise) {
-            if (capture(msg)) {
+            if (capture(msg, false)) {
                 promise.trySuccess();
             } else {
                 ctx.write(msg, promise);
@@ -271,11 +322,6 @@ final class TapChannel extends AbstractChannel {
 
     /** A frame a plugin sent ({@code VarInt} length, packet id, fields) to Soulshale without its length. */
     private void send(ByteBuf frame) {
-        UUID p = player;
-        if (p == null) {
-            // Before the login there is no player to send to; Soulshale owns those packets.
-            return;
-        }
         int i = frame.readerIndex();
         while (i < frame.writerIndex() && (frame.getByte(i) & 0x80) != 0) {
             i++;
@@ -286,6 +332,13 @@ final class TapChannel extends AbstractChannel {
         }
         byte[] body = new byte[frame.writerIndex() - i];
         frame.getBytes(i, body);
+        UUID p = player;
+        if (p == null || state != Taps.PLAY) {
+            // Before the player is in play (a translator answering in the server's place, a
+            // configuration task): to the connection, after the packet that passes.
+            Nms.host().sendConnection(id, body);
+            return;
+        }
         EntityIds.check();
         // Sent while a clientbound packet passes (an anti-cheat's transaction around an entity
         // move): right before it if it has not reached the collector yet, else right after.

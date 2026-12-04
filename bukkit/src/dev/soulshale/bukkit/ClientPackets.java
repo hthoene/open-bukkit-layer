@@ -107,6 +107,10 @@ final class ClientPackets {
             return this;
         }
 
+        Buf f64(double d) {
+            return i64(Double.doubleToLongBits(d));
+        }
+
         Buf u8(int b) {
             out.write(b);
             return this;

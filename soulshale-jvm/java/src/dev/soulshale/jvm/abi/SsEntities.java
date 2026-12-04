@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.entities 2.2: its constants, records and functions. */
+/** Interface soulshale.entities 2.4: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SsEntities {
     private SsEntities() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 2;
-    public static final int VERSION_MINOR = 2;
+    public static final int VERSION_MINOR = 4;
 
     /** Constants prop. */
     public static final class prop {
@@ -61,6 +61,14 @@ public final class SsEntities {
         public static final int MAX_NO_DAMAGE_TICKS = 40;
         public static final int VISIBLE_BY_DEFAULT = 41;
         public static final int READY_TO_SHEAR = 42;
+        public static final int GLIDING = 43;
+        public static final int SWIMMING = 44;
+        public static final int TAMED = 45;
+        public static final int PLAYING_DEAD = 46;
+        public static final int SPELL = 47;
+        public static final int SHIVERING = 48;
+        public static final int CHARGING = 49;
+        public static final int ANGER_END = 50;
         public static final int PLAYER_FOOD = 64;
         public static final int PLAYER_SATURATION = 65;
         public static final int PLAYER_EXHAUSTION = 66;
@@ -77,6 +85,9 @@ public final class SsEntities {
         public static final int PLAYER_TIME = 77;
         public static final int PLAYER_TIME_FIXED = 78;
         public static final int PLAYER_WEATHER = 79;
+        public static final int PLAYER_SATURATED_REGEN_RATE = 80;
+        public static final int PLAYER_UNSATURATED_REGEN_RATE = 81;
+        public static final int PLAYER_STARVATION_RATE = 82;
     }
 
     /** Constants item_use_end. */
@@ -123,6 +134,26 @@ public final class SsEntities {
     public static final class entity_limits {
         private entity_limits() {}
         public static final int MAX_BOX_SIDE = 2048;
+    }
+
+    /** Record DamageSpec: layout, size and field offsets. */
+    public static final class DamageSpec {
+        private DamageSpec() {}
+        public static final long SIZE = 72;
+        public static final long size = 0;
+        public static final long kind = 4;
+        public static final long causing = 8;
+        public static final long direct = 24;
+        public static final long has_pos = 40;
+        public static final long pos = 48;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            JAVA_INT.withName("size"),
+            JAVA_INT.withName("kind"),
+            SsCore.Uuid.LAYOUT.withName("causing"),
+            SsCore.Uuid.LAYOUT.withName("direct"),
+            JAVA_INT.withName("has_pos"),
+            MemoryLayout.paddingLayout(4),
+            SsCore.Vec3.LAYOUT.withName("pos")).withName("DamageSpec");
     }
 
     /** Record SpawnSpec: layout, size and field offsets. */
@@ -225,7 +256,7 @@ public final class SsEntities {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.entities";
     public static final int MAJOR = 2;
-    public static final int MINOR = 2;
+    public static final int MINOR = 4;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, MINOR);
@@ -745,6 +776,21 @@ public final class SsEntities {
         Native.bump();
         try {
             return (int) H_act.H.invokeExact(ctx, entity, spec, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_damage {
+        static final MethodHandle H = Native.link(T.TABLE, 264, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, JAVA_FLOAT, ADDRESS, ADDRESS), false);
+    }
+    /** entities.damage [write(entity)] -> Bool (normal). */
+    public static int damage(MemorySegment ctx, MemorySegment entity, float amount, MemorySegment source, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_damage.H.invokeExact(ctx, entity, amount, source, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

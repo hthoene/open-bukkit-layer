@@ -211,12 +211,41 @@ public interface VEntityLiving extends LivingEntity {
 
     @Override
     default boolean isGliding() {
-        return VEntityKinds.bool(this, "FallFlying");
+        double gliding = VEntityProps.get(this, SsEntities.prop.GLIDING, -1);
+        return gliding < 0 ? VEntityKinds.bool(this, "FallFlying") : gliding != 0;
+    }
+
+    /** Gliding until the next tick ends it, unless the entity can glide (an elytra), as in Vanilla. */
+    @Override
+    default void setGliding(boolean gliding) {
+        VEntityProps.set(this, SsEntities.prop.GLIDING, gliding ? 1 : 0, "LivingEntity.setGliding");
     }
 
     @Override
     default boolean isSwimming() {
-        return getPose() == org.bukkit.entity.Pose.SWIMMING;
+        double swimming = VEntityProps.get(this, SsEntities.prop.SWIMMING, -1);
+        return swimming < 0 ? getPose() == org.bukkit.entity.Pose.SWIMMING : swimming != 0;
+    }
+
+    /** Swimming until the next tick ends it out of water, as in Vanilla. */
+    @Override
+    default void setSwimming(boolean swimming) {
+        VEntityProps.set(this, SsEntities.prop.SWIMMING, swimming ? 1 : 0, "LivingEntity.setSwimming");
+    }
+
+    @Override
+    default void damage(double amount) {
+        VEntityProps.damage(this, amount, (Entity) null);
+    }
+
+    @Override
+    default void damage(double amount, Entity source) {
+        VEntityProps.damage(this, amount, source);
+    }
+
+    @Override
+    default void damage(double amount, org.bukkit.damage.DamageSource source) {
+        VEntityProps.damage(this, amount, source);
     }
 
     /** Vanilla's {@code onClimbable}: in a climbable block, or an open trapdoor above a ladder facing the same way. */

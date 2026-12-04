@@ -107,6 +107,11 @@ public abstract class VBlockState extends org.bukkit.craftbukkit.block.CraftBloc
     }
 
     @Override
+    public byte getLightLevel() {
+        return getBlock().getLightLevel();
+    }
+
+    @Override
     public int getX() {
         return x;
     }

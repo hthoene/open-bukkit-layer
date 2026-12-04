@@ -330,6 +330,29 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
         return Math.floorMod(getFullTime(), 24000L);
     }
 
+    /** Vanilla's {@code getGameTime}: the ticks the world has run, which setting the time leaves alone. */
+    @Override
+    public long getGameTime() {
+        var s = Native.scratch();
+        MemorySegment out = s.alloc(8);
+        Ctx.check(SsWorlds.game_time(Ctx.current(), Api.world(id), out), "World.getGameTime");
+        return out.get(JAVA_LONG, 0);
+    }
+
+    /** Vanilla's {@code skyDarken}: how much the time of day and the weather darken sky light (0 to 11). */
+    int skyDarken() {
+        var s = Native.scratch();
+        MemorySegment out = s.alloc(4);
+        Ctx.check(SsWorlds.sky_darken(Ctx.current(), Api.world(id), out), "World sky darkness");
+        return out.get(JAVA_INT, 0);
+    }
+
+    /** Vanilla's {@code isBrightOutside}: no fixed time and the sky darkened by less than 4. */
+    @Override
+    public boolean isDayTime() {
+        return !isFixedTime() && skyDarken() < 4;
+    }
+
     @Override
     public void setFullTime(long time) {
         Native.scratch();

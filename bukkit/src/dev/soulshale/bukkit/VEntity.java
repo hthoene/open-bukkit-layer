@@ -402,8 +402,12 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         Ctx.check(status, "Entity.setFallDistance");
     }
 
+    /** The server's tame flag; an owner where the server keeps none (layer-only entities). */
     public boolean isTamed() {
-        return getOwnerUniqueId() != null;
+        int[] status = new int[1];
+        Native.scratch();
+        double tame = Api.prop(uuid, SsEntities.prop.TAMED, status);
+        return status[0] == SsCore.status.OK ? tame != 0 : getOwnerUniqueId() != null;
     }
 
     public UUID getOwnerUniqueId() {
@@ -612,6 +616,15 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
 
     public boolean isSprinting() {
         return prop(SsEntities.prop.SPRINTING, 0) != 0;
+    }
+
+    @Override
+    public void setSneaking(boolean sneak) {
+        setProp(SsEntities.prop.SNEAKING, sneak ? 1 : 0, "Entity.setSneaking");
+    }
+
+    public void setSprinting(boolean sprinting) {
+        setProp(SsEntities.prop.SPRINTING, sprinting ? 1 : 0, "LivingEntity.setSprinting");
     }
 
     @Override

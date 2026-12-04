@@ -1068,6 +1068,34 @@ final class VTileKinds {
         public boolean isFull() {
             return getEntityCount() >= getMaxEntities();
         }
+
+        /**
+         * Vanilla's {@code CampfireBlock.isSmokeyPos}: a lit campfire up to five blocks below,
+         * where the first block whose collision reaches into a fence post's box ends the search
+         * with the block under it.
+         */
+        @Override
+        public boolean isSedated() {
+            org.bukkit.block.Block at = getBlock();
+            var post = new org.bukkit.util.BoundingBox(0.375, 0, 0.375, 0.625, 1, 0.625);
+            for (int i = 1; i <= 5; i++) {
+                org.bukkit.block.Block below = at.getRelative(org.bukkit.block.BlockFace.DOWN, i);
+                if (litCampfire(below)) {
+                    return true;
+                }
+                for (org.bukkit.util.BoundingBox box : below.getCollisionShape().getBoundingBoxes()) {
+                    if (box.overlaps(post)) {
+                        return litCampfire(below.getRelative(org.bukkit.block.BlockFace.DOWN));
+                    }
+                }
+            }
+            return false;
+        }
+
+        private static boolean litCampfire(org.bukkit.block.Block b) {
+            return org.bukkit.Tag.CAMPFIRES.isTagged(b.getType())
+                    && b.getBlockData() instanceof org.bukkit.block.data.Lightable l && l.isLit();
+        }
     }
 
     // ----- Decorated pots, chiseled bookshelves, brushable blocks

@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.data 2.2: its constants, records and functions. */
+/** Interface soulshale.data 2.3: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SsData {
     private SsData() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 2;
-    public static final int VERSION_MINOR = 2;
+    public static final int VERSION_MINOR = 3;
 
     /** Constants block_type_flag. */
     public static final class block_type_flag {
@@ -58,6 +58,64 @@ public final class SsData {
         public static final int DESTROY = 1;
         public static final int BLOCK = 2;
         public static final int PUSH_ONLY = 3;
+    }
+
+    /** Constants mob_category. */
+    public static final class mob_category {
+        private mob_category() {}
+        public static final int MONSTER = 0;
+        public static final int CREATURE = 1;
+        public static final int AMBIENT = 2;
+        public static final int AXOLOTLS = 3;
+        public static final int UNDERGROUND_WATER_CREATURE = 4;
+        public static final int WATER_CREATURE = 5;
+        public static final int WATER_AMBIENT = 6;
+        public static final int MISC = 7;
+    }
+
+    /** Constants entity_type_flag. */
+    public static final class entity_type_flag {
+        private entity_type_flag() {}
+        public static final int FIRE_IMMUNE = 1;
+        public static final int SUMMONABLE = 2;
+        public static final int FIXED_SIZE = 4;
+        public static final int SPAWNS_FAR = 8;
+    }
+
+    /** Record EntityTypeInfo: layout, size and field offsets. */
+    public static final class EntityTypeInfo {
+        private EntityTypeInfo() {}
+        public static final long SIZE = 24;
+        public static final long size = 0;
+        public static final long category = 4;
+        public static final long flags = 8;
+        public static final long width = 12;
+        public static final long height = 16;
+        public static final long eye_height = 20;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            JAVA_INT.withName("size"),
+            JAVA_INT.withName("category"),
+            JAVA_INT.withName("flags"),
+            JAVA_FLOAT.withName("width"),
+            JAVA_FLOAT.withName("height"),
+            JAVA_FLOAT.withName("eye_height")).withName("EntityTypeInfo");
+    }
+
+    /** Record AttributeInfo: layout, size and field offsets. */
+    public static final class AttributeInfo {
+        private AttributeInfo() {}
+        public static final long SIZE = 32;
+        public static final long size = 0;
+        public static final long syncable = 4;
+        public static final long default_value = 8;
+        public static final long min = 16;
+        public static final long max = 24;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            JAVA_INT.withName("size"),
+            JAVA_INT.withName("syncable"),
+            JAVA_DOUBLE.withName("default_value"),
+            JAVA_DOUBLE.withName("min"),
+            JAVA_DOUBLE.withName("max")).withName("AttributeInfo");
     }
 
     /** Record BlockTypeInfo: layout, size and field offsets. */
@@ -142,7 +200,7 @@ public final class SsData {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.data";
     public static final int MAJOR = 2;
-    public static final int MINOR = 2;
+    public static final int MINOR = 3;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, MINOR);
@@ -446,6 +504,36 @@ public final class SsData {
         Native.bump();
         try {
             return (int) H_block_state_info.H.invokeExact(plugin, state, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_entity_type {
+        static final MethodHandle H = Native.link(T.TABLE, 168, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_INT, ADDRESS), false);
+    }
+    /** data.entity_type [global] -> EntityTypeInfo (normal). */
+    public static int entity_type(int plugin, int kind, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_entity_type.H.invokeExact(plugin, kind, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_attribute {
+        static final MethodHandle H = Native.link(T.TABLE, 176, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_INT, ADDRESS), false);
+    }
+    /** data.attribute [global] -> AttributeInfo (normal). */
+    public static int attribute(int plugin, int attribute, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_attribute.H.invokeExact(plugin, attribute, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

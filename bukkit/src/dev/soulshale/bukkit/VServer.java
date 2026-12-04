@@ -271,7 +271,7 @@ public abstract class VServer extends VServerAccess {
 
     @Override
     public org.bukkit.entity.EntityFactory getEntityFactory() {
-        return VEntityCore::snapshot;
+        return new VEntityCore.Factory();
     }
 
     @Override

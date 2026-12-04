@@ -74,6 +74,9 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
                     ? Impl.of(VPotionMeta.class).getDeclaredConstructor().newInstance()
                     : extra.length == 1 && extra[0] == org.bukkit.inventory.meta.FireworkMeta.class
                     ? Impl.of(VFireworkMeta.class).getDeclaredConstructor().newInstance()
+                    : extra.length > 0 && VMetaKinds.base(extra[0]) != null
+                    ? Impl.of(VMetaKinds.base(extra[0]), java.util.Arrays.copyOfRange(extra, 1, extra.length))
+                            .getDeclaredConstructor().newInstance()
                     : Impl.of(VItemMeta.class, extra).getDeclaredConstructor().newInstance();
             m.type = type;
             return m;
@@ -91,7 +94,11 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
             k = org.bukkit.inventory.meta.LeatherArmorMeta.class;
         } else if (n.endsWith("_BANNER") && !n.contains("WALL")) {
             k = org.bukkit.inventory.meta.BannerMeta.class;
-        } else if (n.endsWith("SHULKER_BOX") || n.equals("SHIELD")) {
+        } else if (n.equals("SHIELD")) {
+            // The base is the banner meta; the generated class adds the shield's and the block state's.
+            return new Class<?>[] {org.bukkit.inventory.meta.BannerMeta.class, org.bukkit.inventory.meta.ShieldMeta.class,
+                org.bukkit.inventory.meta.BlockStateMeta.class};
+        } else if (n.endsWith("SHULKER_BOX")) {
             k = org.bukkit.inventory.meta.BlockStateMeta.class;
         } else {
             k = switch (n) {
@@ -107,7 +114,11 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
                 case "CROSSBOW" -> org.bukkit.inventory.meta.CrossbowMeta.class;
                 case "BUNDLE" -> org.bukkit.inventory.meta.BundleMeta.class;
                 case "SUSPICIOUS_STEW" -> org.bukkit.inventory.meta.SuspiciousStewMeta.class;
-                case "ARMOR_STAND" -> org.bukkit.inventory.meta.ItemMeta.class;
+                case "ARMOR_STAND" -> com.destroystokyo.paper.inventory.meta.ArmorStandMeta.class;
+                case "KNOWLEDGE_BOOK" -> org.bukkit.inventory.meta.KnowledgeBookMeta.class;
+                case "OMINOUS_BOTTLE" -> org.bukkit.inventory.meta.OminousBottleMeta.class;
+                case "AXOLOTL_BUCKET" -> org.bukkit.inventory.meta.AxolotlBucketMeta.class;
+                case "TROPICAL_FISH_BUCKET" -> org.bukkit.inventory.meta.TropicalFishBucketMeta.class;
                 default -> null;
             };
         }
@@ -1363,30 +1374,70 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
         return removed;
     }
 
-    // ----- BlockStateMeta (shields: their banner)
+    // ----- BlockStateMeta (shields: their banner; block entity items: the state they place)
 
     public boolean hasBlockState() {
-        return type == Material.SHIELD && (unhandledTags.containsKey(VBannerState.BASE_COLOR)
-                || unhandledTags.containsKey(VBannerState.PATTERNS));
+        if (type == Material.SHIELD) {
+            return unhandledTags.containsKey(VBannerState.BASE_COLOR) || unhandledTags.containsKey(VBannerState.PATTERNS);
+        }
+        return unhandledTags.containsKey(VTileKinds.BLOCK_ENTITY_DATA) || unhandledTags.containsKey(VTileKinds.CONTAINER);
     }
 
     public org.bukkit.block.BlockState getBlockState() {
-        if (type != Material.SHIELD) {
-            throw new UnsupportedOperationException("Soulshale: BlockStateMeta.getBlockState is not implemented yet for " + type);
+        if (type == Material.SHIELD) {
+            return VBannerState.of(unhandledTags);
         }
-        return VBannerState.of(unhandledTags);
+        VTileState state = VTileKinds.ofItem(type, unhandledTags);
+        if (state == null) {
+            throw new IllegalStateException("Missing blockState for " + type);
+        }
+        return state;
     }
 
     public void setBlockState(org.bukkit.block.BlockState state) {
-        if (type != Material.SHIELD || !(state instanceof VBannerState banner)) {
-            throw new UnsupportedOperationException("Soulshale: BlockStateMeta.setBlockState is not implemented yet for " + type);
+        if (type == Material.SHIELD && state instanceof VBannerState banner) {
+            banner.writeTo(unhandledTags);
+        } else if (type != Material.SHIELD && state instanceof VTileState tile) {
+            VTileKinds.toItem(tile, unhandledTags);
+        } else {
+            throw new IllegalArgumentException("Invalid blockState for " + type);
         }
-        banner.writeTo(unhandledTags);
     }
 
     public void clearBlockState() {
         unhandledTags.remove(VBannerState.BASE_COLOR);
         unhandledTags.remove(VBannerState.PATTERNS);
+        unhandledTags.remove(VTileKinds.BLOCK_ENTITY_DATA);
+        unhandledTags.remove(VTileKinds.CONTAINER);
+    }
+
+    // ----- BungeeCord chat components (Spigot's forms of the name and lore)
+
+    public net.md_5.bungee.api.chat.BaseComponent[] getDisplayNameComponent() {
+        return displayName == null ? new net.md_5.bungee.api.chat.BaseComponent[0]
+                : net.md_5.bungee.chat.ComponentSerializer.parse(Texts.json(displayName));
+    }
+
+    public void setDisplayNameComponent(net.md_5.bungee.api.chat.BaseComponent[] component) {
+        displayName(component == null || component.length == 0 ? null : Texts.bungee(component));
+    }
+
+    public java.util.List<net.md_5.bungee.api.chat.BaseComponent[]> getLoreComponents() {
+        java.util.List<net.md_5.bungee.api.chat.BaseComponent[]> out = new ArrayList<>();
+        if (lore != null) {
+            lore.forEach(line -> out.add(net.md_5.bungee.chat.ComponentSerializer.parse(Texts.json(line))));
+        }
+        return out;
+    }
+
+    public void setLoreComponents(java.util.List<net.md_5.bungee.api.chat.BaseComponent[]> lines) {
+        if (lines == null) {
+            lore(null);
+            return;
+        }
+        java.util.List<Component> out = new ArrayList<>();
+        lines.forEach(l -> out.add(Texts.bungee(l)));
+        lore(out);
     }
 
     @Override

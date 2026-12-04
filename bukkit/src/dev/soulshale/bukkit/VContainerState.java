@@ -30,7 +30,7 @@ public abstract class VContainerState extends VTileState implements Container {
 
     @Override
     public Inventory getInventory() {
-        return VBlockInventory.create(this, kind, true);
+        return VBlockInventory.create(this, kind, isPlaced());
     }
 
     @Override
@@ -42,12 +42,12 @@ public abstract class VContainerState extends VTileState implements Container {
 
     /** This chest's own inventory (one half of a double chest). */
     public Inventory getBlockInventory() {
-        return VBlockInventory.create(this, kind, true);
+        return VBlockInventory.create(this, kind, isPlaced());
     }
 
     /** The other half of a double chest, null for a single chest. */
     private VContainerState otherHalf() {
-        if (!(getBlockData() instanceof org.bukkit.block.data.type.Chest c)
+        if (!isPlaced() || !(getBlockData() instanceof org.bukkit.block.data.type.Chest c)
                 || c.getType() == org.bukkit.block.data.type.Chest.Type.SINGLE) {
             return null;
         }

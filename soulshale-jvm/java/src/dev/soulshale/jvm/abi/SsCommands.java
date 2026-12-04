@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.commands 2.0: its constants, records and functions. */
+/** Interface soulshale.commands 2.1: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SsCommands {
     private SsCommands() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 2;
-    public static final int VERSION_MINOR = 0;
+    public static final int VERSION_MINOR = 1;
 
     /** Constants node. */
     public static final class node {
@@ -192,6 +192,21 @@ public final class SsCommands {
             SsCore.Items.LAYOUT.withName("args")).withName("CommandInvocation");
     }
 
+    /** Record CommandResult: layout, size and field offsets. */
+    public static final class CommandResult {
+        private CommandResult() {}
+        public static final long SIZE = 16;
+        public static final long known = 0;
+        public static final long parsed = 4;
+        public static final long successes = 8;
+        public static final long result = 12;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            JAVA_INT.withName("known"),
+            JAVA_INT.withName("parsed"),
+            JAVA_INT.withName("successes"),
+            JAVA_INT.withName("result")).withName("CommandResult");
+    }
+
     /** Record SuggestRequest: layout, size and field offsets. */
     public static final class SuggestRequest {
         private SuggestRequest() {}
@@ -219,7 +234,7 @@ public final class SsCommands {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.commands";
     public static final int MAJOR = 2;
-    public static final int MINOR = 0;
+    public static final int MINOR = 1;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, MINOR);
@@ -298,6 +313,21 @@ public final class SsCommands {
         Native.bump();
         try {
             return (int) H_has_permission.H.invokeExact(plugin, player, node, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_run {
+        static final MethodHandle H = Native.link(T.TABLE, 48, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.WorldHandle.LAYOUT, ADDRESS, SsCore.Str.LAYOUT, ADDRESS), false);
+    }
+    /** commands.run [write(world)] -> CommandResult (normal). */
+    public static int run(MemorySegment ctx, MemorySegment world, MemorySegment sender, MemorySegment line, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_run.H.invokeExact(ctx, world, sender, line, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

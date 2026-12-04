@@ -377,7 +377,7 @@ public final class SelfTest {
         // Without NMS mode the entity classes' superclasses keep no member naming Mojang's types:
         // WorldGuard's getMethod("getHandle") on CraftPlayer must fail with NoSuchMethodException.
         for (String name : new String[] {"org.bukkit.craftbukkit.entity.CraftEntityHandle",
-                "org.bukkit.craftbukkit.entity.CraftPlayerHandle"}) {
+                "org.bukkit.craftbukkit.entity.CraftPlayerHandle", "org.bukkit.craftbukkit.CraftWorld"}) {
             byte[] plain;
             try (InputStream in = SelfTest.class.getClassLoader().getResourceAsStream(name.replace('.', '/') + ".class")) {
                 plain = in.readAllBytes();
@@ -387,6 +387,7 @@ public final class SelfTest {
                     && model.methods().stream().anyMatch(m -> m.methodName().equalsString("<init>")),
                     name + " has no Mojang-typed member without NMS mode");
         }
+        nmsDetection();
         apiGaps(world);
         // WorldEdit's and FAWE's click debouncer reads the tick in every PlayerInteractEvent: unimplemented,
         // it threw before the wand cancelled the left click, and the block broke.
@@ -682,6 +683,33 @@ public final class SelfTest {
         return java.util.Objects.equals(a, b);
     }
 
+    /** NMS mode starts for plugins that reach Minecraft's internals in ways the class scan does not see (#521). */
+    private static void nmsDetection() throws Exception {
+        java.util.function.Function<java.util.Map<String, String>, String> scan = entries -> {
+            try {
+                File jar = File.createTempFile("selftest", ".jar");
+                jar.deleteOnExit();
+                try (var out = new java.util.jar.JarOutputStream(new java.io.FileOutputStream(jar))) {
+                    for (var e : entries.entrySet()) {
+                        out.putNextEntry(new java.util.jar.JarEntry(e.getKey()));
+                        out.write(e.getValue().getBytes(java.nio.charset.StandardCharsets.ISO_8859_1));
+                    }
+                }
+                return NmsMode.usesInternals(jar);
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+        };
+        check(scan.apply(java.util.Map.of("a/A.class", "net.minecraft.server.\0org.bukkit.Bukkit")) == null,
+                "a version check alone does not start NMS mode");
+        check(scan.apply(java.util.Map.of("a/Reflex.class", "net.minecraft.world.item\0net.minecraft.nbt\0net.minecraft.core")) != null,
+                "Minecraft packages joined with class names start NMS mode (nightcore)");
+        check(scan.apply(java.util.Map.of("x/depends/cloud/bukkit/internal/MinecraftArgumentTypes.class", "")) != null,
+                "cloud's argument types start NMS mode (AdvancedServerList)");
+        check(scan.apply(java.util.Map.of("plugin.yml", "name: F\nlibraries:\n  - dev.jorel:commandapi-paper-shade:12.1.0\n")) != null,
+                "the CommandAPI library starts NMS mode (Freecam)");
+    }
+
     /** The API gaps the plugin test found (#521) that need no server. */
     private static void apiGaps(World world) throws Exception {
         // Brigadier argument types: selectors and positions are read with Vanilla's rules. The
@@ -722,6 +750,13 @@ public final class SelfTest {
         // the main world's folder before the worlds load.
         check(Layer.server.getWorlds().isEmpty() && Layer.server.getLevelDirectory().equals(java.nio.file.Path.of("world")),
                 "main world folder before the worlds load");
+        // The CommandAPI (Freecam) puts its topics straight into CraftBukkit's help map.
+        check(Layer.server.getHelpMap() instanceof org.bukkit.craftbukkit.help.SimpleHelpMap map
+                && map.getClass().getSuperclass().getDeclaredField("helpTopics") != null, "help map is a SimpleHelpMap");
+        org.bukkit.help.HelpTopic topic = new org.bukkit.craftbukkit.help.CustomHelpTopic("/freecam", "Camera", "Usage", "");
+        Layer.server.getHelpMap().addTopic(topic);
+        check(Layer.server.getHelpMap().getHelpTopic("/FREECAM") == topic && topic.canSee(Layer.server.getConsoleSender()),
+                "custom help topic");
         // WorldGuard asks who lit an exploding creeper; Vanilla does not record it.
         org.bukkit.entity.Creeper creeper = (org.bukkit.entity.Creeper) VEntity.create((VWorld) world, UUID.randomUUID(),
                 org.bukkit.entity.EntityType.CREEPER);

@@ -88,6 +88,22 @@ public final class NmsMode {
     /** Reflective names (dotted strings) a jar needs before it counts: version checks use a few, NBT-API-like libraries dozens. */
     private static final int REFLECTED = 20;
 
+    /** Whole Minecraft packages (strings) a jar needs before it counts: reflection helpers join them with class names. */
+    private static final int PACKAGES = 3;
+
+    /**
+     * Libraries a plugin downloads at load ({@code libraries} in plugin.yml) that always use
+     * Minecraft's internals: the CommandAPI's shaded builds (Freecam).
+     */
+    private static final java.util.regex.Pattern LIBRARIES_WITH_INTERNALS =
+            java.util.regex.Pattern.compile("dev\\.jorel:commandapi-[\\w-]+");
+
+    /** cloud's class that reads Minecraft's argument types (AdvancedServerList); always linked when cloud registers commands. */
+    private static final String CLOUD_ARGUMENT_TYPES = "/cloud/bukkit/internal/MinecraftArgumentTypes.class";
+
+    /** Marks a package in the set of reflective names. */
+    private static final String PACKAGE = "package:";
+
     /**
      * Why a plugin jar needs Minecraft's internals, null when it does not: a class reference to
      * {@code net/minecraft/} or an unversioned CraftBukkit class the layer does not have without
@@ -114,7 +130,18 @@ public final class NmsMode {
                     // plugin's adapter replaces: the layer brings its own
                     continue;
                 }
-                if (e.getName().endsWith(".class")) {
+                if (e.getName().endsWith(CLOUD_ARGUMENT_TYPES)) {
+                    // cloud (shaded under any package) maps Brigadier's argument types through Minecraft's registry
+                    return e.getName();
+                }
+                if (e.getName().equals("plugin.yml") || e.getName().equals("paper-plugin.yml")) {
+                    try (InputStream in = file.getInputStream(e)) {
+                        var library = LIBRARIES_WITH_INTERNALS.matcher(new String(in.readAllBytes(), StandardCharsets.UTF_8));
+                        if (library.find()) {
+                            return e.getName() + " -> library " + library.group();
+                        }
+                    }
+                } else if (e.getName().endsWith(".class")) {
                     try (InputStream in = file.getInputStream(e)) {
                         String hit = scan(in.readAllBytes(), reflected, ownNetty);
                         if (hit != null) {
@@ -137,7 +164,14 @@ public final class NmsMode {
         } catch (IOException e) {
             return null;
         }
-        return reflected.size() >= REFLECTED ? reflected.size() + " reflective names, e.g. " + reflected.iterator().next() : null;
+        long packages = reflected.stream().filter(n -> n.startsWith(PACKAGE)).count();
+        if (packages >= PACKAGES) {
+            return packages + " Minecraft packages named for reflection, e.g. "
+                    + reflected.stream().filter(n -> n.startsWith(PACKAGE)).findFirst().orElseThrow().substring(PACKAGE.length());
+        }
+        long names = reflected.size() - packages;
+        return names >= REFLECTED ? names + " reflective names, e.g. " + reflected.stream()
+                .filter(n -> !n.startsWith(PACKAGE)).findFirst().orElseThrow() : null;
     }
 
     /** Where WorldEdit and FastAsyncWorldEdit keep their adapters per Minecraft version. */
@@ -174,7 +208,12 @@ public final class NmsMode {
                 String name = text.substring(at, end).replace('.', '/');
                 if (name.matches(".*/v1_\\d+_R\\d+(/.*)?") || name.endsWith("/") || name.lastIndexOf('/') < 0
                         || !Character.isUpperCase(name.charAt(name.lastIndexOf('/') + 1))) {
-                    // an old version's package or a package prefix
+                    // an old version's package or a package prefix; a whole package of Minecraft's
+                    // (net.minecraft.world.item) is kept: libraries join it with a class name (nightcore)
+                    if (dotted && name.startsWith("net/minecraft/") && !name.endsWith("/")
+                            && !name.matches(".*/v1_\\d+_R\\d+(/.*)?") && name.chars().filter(c -> c == '/').count() >= 2) {
+                        reflected.add(PACKAGE + name);
+                    }
                     continue;
                 }
                 if (name.startsWith("org/bukkit/craftbukkit/CraftServer")

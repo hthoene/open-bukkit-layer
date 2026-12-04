@@ -73,12 +73,12 @@ public abstract class VChunk implements Chunk {
      */
     @Override
     public boolean addPluginChunkTicket(org.bukkit.plugin.Plugin plugin) {
-        return Host.chunk_ticket(Ctx.current(), world.id, x, z, 1) == Abi.status.OK;
+        return ChunkLoads.pluginTicket(world, x, z, true);
     }
 
     @Override
     public boolean removePluginChunkTicket(org.bukkit.plugin.Plugin plugin) {
-        return Host.chunk_ticket(Ctx.current(), world.id, x, z, 0) == Abi.status.OK;
+        return ChunkLoads.pluginTicket(world, x, z, false);
     }
 
     @Override

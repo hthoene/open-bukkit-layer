@@ -516,21 +516,13 @@ final class NmsBridge implements NmsHost {
         return entity != null ? bukkitEntity(entity) : Layer.server.getConsoleSender();
     }
 
-    /** Completes chunk captures off the worlds' owners (the host may wait for storage there). */
-    private static final java.util.concurrent.Executor CHUNK_READS = java.util.concurrent.Executors.newFixedThreadPool(
-            Math.max(1, Math.min(4, Runtime.getRuntime().availableProcessors() / 2)), r -> {
-                Thread t = new Thread(r, "Soulshale chunk reads");
-                t.setDaemon(true);
-                return t;
-            });
-
     @Override
     public java.util.concurrent.CompletableFuture<byte[]> chunkNbt(String dimension, int x, int z) {
         VWorld w = world(dimension);
         var result = new java.util.concurrent.CompletableFuture<byte[]>();
         long now = Ctx.mine() ? NativeAccess.chunkCapture(w, x, z) : 0;
         if (now != 0) {
-            CHUNK_READS.execute(() -> result.complete(NativeAccess.chunkCaptureNbt(now)));
+            ChunkLoads.CHUNK_READS.execute(() -> result.complete(NativeAccess.chunkCaptureNbt(now)));
             return result;
         }
         Layer.server.scheduler.onWorld(w.id, () -> {
@@ -538,7 +530,7 @@ final class NmsBridge implements NmsHost {
             if (handle == 0) {
                 result.complete(null);
             } else {
-                CHUNK_READS.execute(() -> result.complete(NativeAccess.chunkCaptureNbt(handle)));
+                ChunkLoads.CHUNK_READS.execute(() -> result.complete(NativeAccess.chunkCaptureNbt(handle)));
             }
         });
         return result;

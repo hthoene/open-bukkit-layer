@@ -226,7 +226,8 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
     @Override
     public void sendPluginMessage(Plugin source, String channel, byte[] message) {
         validateOutgoing(source, channel, message);
-        sendPayload(channel, message);
+        // As CraftPlayer: legacy names such as "BungeeCord" go out as their namespaced form.
+        sendPayload(org.bukkit.plugin.messaging.StandardMessenger.validateAndCorrectChannel(channel), message);
     }
 
     /**

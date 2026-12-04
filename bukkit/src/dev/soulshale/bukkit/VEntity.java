@@ -248,6 +248,10 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         if (status != SsCore.status.OK) {
             // Outside its world's tick (e.g. PlayerQuitEvent, which the server fires after the
             // player left its world): the last position read.
+            if (lastWorld == null && Ctx.asyncTask()) {
+                // An async task before any read: the entity's world answers.
+                return onOwner(() -> getLocation(into), into);
+            }
             if (lastWorld == null) {
                 Ctx.check(status, "Entity.getLocation");
             }
@@ -281,6 +285,9 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
     public EntityType getType() {
         if (knownType != null) {
             return knownType;
+        }
+        if (Ctx.asyncTask()) {
+            return onOwner(this::getType, EntityType.UNKNOWN);
         }
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
@@ -525,10 +532,42 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
     // ----- Properties the server reports per entity (SsEntities.prop)
 
     /**
+     * Runs an owner-bound call of a layer async task on the entity's world, waiting for it:
+     * Paper allows such calls there ({@link Ctx#asyncTask}). An entity that is no longer in its
+     * world (a mob that despawned before the task got to it) answers {@code gone}, as Paper's
+     * removed entities answer instead of failing.
+     */
+    protected final <T> T onOwner(java.util.function.Supplier<T> body, T gone) {
+        return Layer.server.scheduler.onWorldAndWait(worldId(), () -> {
+            try {
+                return body.get();
+            } catch (IllegalStateException e) {
+                if (inWorld()) {
+                    throw e;
+                }
+                return gone;
+            }
+        });
+    }
+
+    /** Whether the entity is in its world; on the world's owner. */
+    private boolean inWorld() {
+        var s = Native.scratch();
+        return SsEntities.location(Ctx.current(), s.uuid(uuid), s.alloc(SsCore.Location.SIZE)) == SsCore.status.OK;
+    }
+
+    /**
      * Makes a write now when the running callback owns the entity, else (an event fired while its
      * world ticks, which only reads it) in its world's next tick, as Paper allows it there.
      */
     protected final void write(java.util.function.IntSupplier call, String what) {
+        if (Ctx.asyncTask()) {
+            onOwner(() -> {
+                Ctx.check(call.getAsInt(), what);
+                return null;
+            }, null);
+            return;
+        }
         int status = call.getAsInt();
         if (status == SsCore.status.WRONG_OWNER && Ctx.current().address() != 0) {
             Layer.server.scheduler.onWorld(worldId(), call::getAsInt);
@@ -544,6 +583,13 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
      * instead of failing the plugin.
      */
     protected void setProp(int prop, double value, String what) {
+        if (Ctx.asyncTask()) {
+            onOwner(() -> {
+                setProp(prop, value, what);
+                return null;
+            }, null);
+            return;
+        }
         Native.scratch();
         int status = Api.setProp(uuid, prop, value);
         if (status == SsCore.status.WRONG_OWNER && Ctx.current().address() != 0) {
@@ -929,14 +975,14 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         UUID vehicle;
         if (status == SsCore.status.NOT_FOUND) {
             vehicle = null;
-        } else if (status == SsCore.status.WRONG_OWNER) {
+        } else if (status == SsCore.status.WRONG_OWNER || status == SsCore.status.WRONG_PHASE) {
             // From another thread (as getPassengers): the vehicle last read on the world's thread.
             vehicle = lastVehicle;
         } else {
             Ctx.check(status, "Entity.getVehicle");
             vehicle = Native.uuid(out);
         }
-        if (status != SsCore.status.WRONG_OWNER) {
+        if (status != SsCore.status.WRONG_OWNER && status != SsCore.status.WRONG_PHASE) {
             lastVehicle = vehicle;
         }
         return vehicle == null ? null : WorldEvents.entity(world, vehicle, null);
@@ -1025,6 +1071,9 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
 
     @Override
     public net.kyori.adventure.text.Component customName() {
+        if (Ctx.asyncTask()) {
+            return onOwner(this::customName, null);
+        }
         var s = Native.scratch();
         int[] status = new int[1];
         String json = Native.readString(buf -> status[0] = SsEntities.name(Ctx.current(), s.uuid(uuid), buf));
@@ -1399,6 +1448,9 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
 
     /** The base and value of an attribute ({@link VAttribute}). */
     double[] attribute(org.bukkit.attribute.Attribute attribute) {
+        if (Ctx.asyncTask()) {
+            return onOwner(() -> attribute(attribute), new double[] {0, 0});
+        }
         int key = EntityApi.key(attribute.getKey().toString(), "AttributeInstance.getValue");
         var s = Native.scratch();
         MemorySegment out = s.alloc(SsEntities.AttributeValue.SIZE);
@@ -1417,6 +1469,9 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
 
     /** The modifiers of an attribute: its own, then for a player those of its equipment. */
     List<Modifier> attributeModifiers(org.bukkit.attribute.Attribute attribute) {
+        if (Ctx.asyncTask()) {
+            return onOwner(() -> attributeModifiers(attribute), List.of());
+        }
         int key = EntityApi.key(attribute.getKey().toString(), "AttributeInstance.getModifiers");
         var s = Native.scratch();
         List<Modifier> out = new ArrayList<>();
@@ -1428,6 +1483,13 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
     }
 
     void attributeModifier(org.bukkit.attribute.Attribute attribute, org.bukkit.NamespacedKey id, double amount, int operation, boolean add) {
+        if (Ctx.asyncTask()) {
+            onOwner(() -> {
+                attributeModifier(attribute, id, amount, operation, add);
+                return null;
+            }, null);
+            return;
+        }
         int key = EntityApi.key(attribute.getKey().toString(), add ? "AttributeInstance.addModifier" : "AttributeInstance.removeModifier");
         var s = Native.scratch();
         int status;

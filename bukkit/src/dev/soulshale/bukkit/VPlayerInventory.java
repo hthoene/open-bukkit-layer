@@ -107,7 +107,13 @@ public abstract class VPlayerInventory extends VInventory implements PlayerInven
         int status = EntityApi.setSlot(player.getUniqueId(), slot, snbt);
         if (status != SsCore.status.OK && Events.depth > 0 && (status == SsCore.status.UNSUPPORTED
                 || status == SsCore.status.WRONG_OWNER || status == SsCore.status.NOT_FOUND)) {
-            Layer.server.scheduler.onWorld(w, () -> write(slot, stack));
+            Layer.server.scheduler.onWorld(w, () -> {
+                int later = EntityApi.setSlot(player.getUniqueId(), slot, snbt);
+                // A player that left (a quit event's change) has no inventory to change any more.
+                if (later != SsCore.status.WRONG_OWNER && later != SsCore.status.NOT_FOUND) {
+                    Ctx.check(later, "PlayerInventory.setItem");
+                }
+            });
             return;
         }
         Ctx.check(status, "PlayerInventory.setItem");

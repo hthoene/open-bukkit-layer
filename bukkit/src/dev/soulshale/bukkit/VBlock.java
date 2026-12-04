@@ -64,6 +64,9 @@ public abstract class VBlock implements Block {
         if (fixedState >= 0) {
             return fixedState;
         }
+        if (Ctx.asyncTask()) {
+            return Layer.server.scheduler.onWorldAndWait(world.id, this::stateId);
+        }
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
         int status = SsBlocks.get(Ctx.current(), Api.world(world.id), pos(s), out);
@@ -235,6 +238,9 @@ public abstract class VBlock implements Block {
 
     /** {@code {sky, block}} light here. */
     private int[] light() {
+        if (Ctx.asyncTask()) {
+            return Layer.server.scheduler.onWorldAndWait(world.id, this::light);
+        }
         var s = Native.scratch();
         MemorySegment out = s.alloc(SsBlocks.Light.SIZE);
         int status = SsBlocks.light(Ctx.current(), Api.world(world.id), pos(s), out);

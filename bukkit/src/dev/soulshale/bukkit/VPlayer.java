@@ -627,16 +627,35 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
         return Events.depth > 0 && slot.equals(eventHandSlot) ? eventHandItem : null;
     }
 
-    /** Elytra flight is not reported to plugins yet: never gliding. */
     @Override
     public boolean isGliding() {
-        return false;
+        return get(SsEntities.prop.GLIDING) != 0;
     }
 
-    /** The swimming pose is not reported to plugins yet: never swimming. */
     @Override
     public boolean isSwimming() {
-        return false;
+        return get(SsEntities.prop.SWIMMING) != 0;
+    }
+
+    @Override
+    public boolean isSneaking() {
+        return get(SsEntities.prop.SNEAKING) != 0;
+    }
+
+    /** The client sets its own crouching again with its next input, as in Paper. */
+    @Override
+    public void setSneaking(boolean sneak) {
+        set(SsEntities.prop.SNEAKING, sneak ? 1 : 0);
+    }
+
+    @Override
+    public boolean isSprinting() {
+        return get(SsEntities.prop.SPRINTING) != 0;
+    }
+
+    @Override
+    public void setSprinting(boolean sprinting) {
+        set(SsEntities.prop.SPRINTING, sprinting ? 1 : 0);
     }
 
     /** A level event (Vanilla's sounds and particles of blocks and mobs) for this player only. */

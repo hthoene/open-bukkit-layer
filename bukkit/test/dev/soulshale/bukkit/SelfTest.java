@@ -1017,7 +1017,9 @@ public final class SelfTest {
     private static void entityKinds(VWorld world) throws Exception {
         check(VEntityKinds.conflicts().isEmpty(), "entity mixins do not collide: " + VEntityKinds.conflicts());
         // setYield: a large fireball keeps whole powers; setLastDamage: the server keeps it (checked below and in game).
-        java.util.Set<String> skip = java.util.Set.of("setJumpStrength", "setAnger", "setYield", "setLastDamage", "setBodyYaw", "setSaddle");
+        // The entities 2.3/2.4 properties (gliding, tame, anger, ...): only the server keeps them.
+        java.util.Set<String> skip = java.util.Set.of("setJumpStrength", "setAnger", "setYield", "setLastDamage", "setBodyYaw", "setSaddle",
+                "setGliding", "setSwimming", "setTamed", "setPlayingDead", "setSpell", "setShivering", "setCharging", "setAngry");
         int pairs = 0;
         int types = 0;
         for (org.bukkit.entity.EntityType type : org.bukkit.entity.EntityType.values()) {

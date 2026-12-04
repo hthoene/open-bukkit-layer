@@ -245,6 +245,13 @@ public abstract class VBlock implements Block {
         return new int[] {out.get(JAVA_INT, SsBlocks.Light.sky), out.get(JAVA_INT, SsBlocks.Light.block)};
     }
 
+    /** Vanilla's {@code getMaxLocalRawBrightness}: block light or sky light less the sky's darkness. */
+    @Override
+    public byte getLightLevel() {
+        int[] light = light();
+        return (byte) Math.max(light[1], light[0] - world.skyDarken());
+    }
+
     @Override
     public byte getLightFromSky() {
         return (byte) light()[0];

@@ -170,11 +170,21 @@ public final class Layer implements JvmPlugin {
         server = Impl.create(base);
         Bukkit.setServer(server);
         server.init(dir.toFile());
+        // As Bukkit: every plugin is created before the first one loads (ViaVersion's add-ons
+        // register with ViaVersion in their constructors, before its onLoad).
+        List<Created> created = new ArrayList<>();
         for (Candidate c : order(found)) {
             try {
-                loadPlugin(c);
+                created.add(create(c));
             } catch (Throwable t) {
                 Native.log(Abi.log_level.ERROR, "Could not load " + c.file.getName() + ": " + Native.trace(t));
+            }
+        }
+        for (Created p : created) {
+            try {
+                onLoad(p);
+            } catch (Throwable t) {
+                Native.log(Abi.log_level.ERROR, "Could not load " + p.candidate.file.getName() + ": " + Native.trace(t));
             }
         }
         if (!plugins.isEmpty()) {
@@ -376,7 +386,15 @@ public final class Layer implements JvmPlugin {
 
     private LibraryLoader libraryLoader;
 
-    private void loadPlugin(Candidate c) throws Exception {
+    private void loadPlugin(Candidate c) throws Throwable {
+        onLoad(create(c));
+    }
+
+    /** A plugin created and registered whose {@code onLoad} has not run yet. */
+    private record Created(Candidate candidate, JavaPlugin plugin, VPluginClassLoader loader) {}
+
+    /** Creates a plugin (its class loader and instance) and registers it, its commands and permissions. */
+    private Created create(Candidate c) throws Exception {
         PluginDescriptionFile description = c.description;
         scan(c.file);
         NmsMode.beforeLoad(c.file);
@@ -426,6 +444,22 @@ public final class Layer implements JvmPlugin {
                             + p.getName() + " but it is already registered");
                 }
             }
+            return new Created(c, plugin, loader);
+        } finally {
+            thread.setContextClassLoader(previous);
+        }
+    }
+
+    /** Runs a created plugin's {@code onLoad}. */
+    private void onLoad(Created created) throws Throwable {
+        Candidate c = created.candidate;
+        JavaPlugin plugin = created.plugin;
+        VPluginClassLoader loader = created.loader;
+        PluginDescriptionFile description = c.description;
+        Thread thread = Thread.currentThread();
+        ClassLoader previous = thread.getContextClassLoader();
+        thread.setContextClassLoader(loader);
+        try {
             Native.log(Abi.log_level.INFO, "Loading " + description.getFullName());
             try {
                 plugin.onLoad();

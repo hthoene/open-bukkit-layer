@@ -5,6 +5,7 @@ import io.netty.channel.ChannelFuture;
 import io.netty.channel.ChannelHandler;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelInboundHandlerAdapter;
+import io.papermc.paper.network.ChannelInitializeListenerHolder;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -74,12 +75,15 @@ public final class Taps {
         VirtualChannel.loop().scheduleWithFixedDelay(Taps::check, 1, 1, TimeUnit.SECONDS);
     }
 
-    /** Starts or stops tapping as plugins add or remove their handlers; drops idle connections. */
-    private static void check() {
+    /**
+     * Starts or stops tapping as plugins add or remove their handlers (on the listening channel
+     * or as Paper's {@link ChannelInitializeListenerHolder} listeners); drops idle connections.
+     */
+    static void check() {
         try {
             TapChannel.Server s = server;
-            boolean wanted = s.pipeline().names().stream().anyMatch(n -> !n.equals(ACCEPTOR)
-                    && !n.startsWith("DefaultChannelPipeline$TailContext"));
+            boolean wanted = ChannelInitializeListenerHolder.any() || s.pipeline().names().stream().anyMatch(
+                    n -> !n.equals(ACCEPTOR) && !n.startsWith("DefaultChannelPipeline$TailContext"));
             if (wanted != tapping) {
                 if (wanted && !Nms.host().packetTap(true)) {
                     return;
@@ -133,7 +137,34 @@ public final class Taps {
             c.player = player;
             BY_PLAYER.put(player, c);
         }
-        return c.feed(direction == SERVERBOUND, body, direction == SERVERBOUND ? null : around);
+        byte[] out = c.feed(direction == SERVERBOUND, body, direction == SERVERBOUND ? null : around);
+        if (state == HANDSHAKE && out != null && protocol(out) != protocol(body)) {
+            // A plugin that translates the client itself (ViaVersion and its add-ons for a
+            // version Soulshale does not translate) would need to send and receive in the
+            // client's place before the login: not possible through the tap. Soulshale answers
+            // the real version (it translates it or turns the client away).
+            Nms.host().log(NmsHost.INFO, "A plugin changed the protocol version of a client's handshake ("
+                    + protocol(body) + " -> " + protocol(out) + "); Soulshale keeps the client's version");
+            closeQuietly(c);
+            return null;
+        }
+        return out;
+    }
+
+    /** The protocol version of a handshake body ({@code VarInt} id, {@code VarInt} version); -1 when unreadable. */
+    static int protocol(byte[] body) {
+        int i = 0;
+        while (i < body.length && (body[i] & 0x80) != 0) {
+            i++;
+        }
+        int value = 0;
+        for (int shift = 0; ++i < body.length && shift < 35; shift += 7) {
+            value |= (body[i] & 0x7F) << shift;
+            if ((body[i] & 0x80) == 0) {
+                return value;
+            }
+        }
+        return -1;
     }
 
     private static TapChannel open(long id, String address) {

@@ -17,6 +17,7 @@ import io.netty.channel.DefaultChannelConfig;
 import io.netty.channel.EventLoop;
 import io.netty.handler.flow.FlowControlHandler;
 import io.netty.util.ReferenceCountUtil;
+import io.papermc.paper.network.ChannelInitializeListenerHolder;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
@@ -84,6 +85,8 @@ final class TapChannel extends AbstractChannel {
         connection.configurePacketHandler(pipeline);
         pipeline.addLast(DEFERRED, new Deferred());
         pipeline.addFirst(SENDER, new Sender());
+        // As Paper's channel initializer ends: ViaVersion adds its handlers here.
+        ChannelInitializeListenerHolder.callListeners(this);
     }
 
     /**
@@ -130,9 +133,14 @@ final class TapChannel extends AbstractChannel {
         });
     }
 
-    /** Takes the fed packet when it arrives at a collector; false for any other message. */
+    /**
+     * Takes the fed packet when it arrives at a collector; false for any other message. A handler
+     * that translates packets (ViaVersion's decoder and encoder) releases the fed buffer and
+     * passes a new one on: the first buffer that arrives after that is what became of it.
+     */
     private boolean capture(Object msg) {
-        if (msg != fed || !(msg instanceof ByteBuf buf)) {
+        if (!(msg instanceof ByteBuf buf) || !(fed instanceof ByteBuf original) || captured != null
+                || (msg != original && original.refCnt() != 0)) {
             return false;
         }
         byte[] out = new byte[buf.readableBytes()];

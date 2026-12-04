@@ -106,6 +106,8 @@ public final class NmsMode {
     static String usesInternals(File jar, List<String> replaced) {
         java.util.Set<String> reflected = new java.util.TreeSet<>();
         try (JarFile file = new JarFile(jar)) {
+            // A jar that brings Netty itself does not need the server's.
+            boolean ownNetty = file.getEntry(NETTY + "Channel.class") != null;
             for (JarEntry e : java.util.Collections.list(file.entries())) {
                 if (e.getName().startsWith(OWN_ADAPTERS) || replaced.stream().anyMatch(e.getName()::startsWith)) {
                     // WorldEdit's and FAWE's adapters per Minecraft version and the classes a
@@ -114,7 +116,7 @@ public final class NmsMode {
                 }
                 if (e.getName().endsWith(".class")) {
                     try (InputStream in = file.getInputStream(e)) {
-                        String hit = scan(in.readAllBytes(), reflected);
+                        String hit = scan(in.readAllBytes(), reflected, ownNetty);
                         if (hit != null) {
                             return e.getName() + " -> " + hit;
                         }
@@ -123,7 +125,7 @@ public final class NmsMode {
                     try (ZipInputStream nested = new ZipInputStream(file.getInputStream(e))) {
                         for (var n = nested.getNextEntry(); n != null; n = nested.getNextEntry()) {
                             if (n.getName().endsWith(".class")) {
-                                String hit = scan(nested.readAllBytes(), reflected);
+                                String hit = scan(nested.readAllBytes(), reflected, ownNetty);
                                 if (hit != null) {
                                     return e.getName() + "!" + n.getName() + " -> " + hit;
                                 }
@@ -141,12 +143,27 @@ public final class NmsMode {
     /** Where WorldEdit and FastAsyncWorldEdit keep their adapters per Minecraft version. */
     private static final String OWN_ADAPTERS = "com/sk89q/worldedit/bukkit/adapter/";
 
-    private static final String[] MARKERS = {"net/minecraft/", "org/bukkit/craftbukkit/", "net.minecraft.", "org.bukkit.craftbukkit."};
+    /**
+     * The server's Netty channels: plugins that hook into the network (ViaVersion, PacketEvents)
+     * or run their own servers on it (Plasmo Voice) take Netty from the server, which has it in
+     * NMS mode. Buffers alone do not count: the Adventure platform that many plugins shade names
+     * them in fallbacks Paper never uses.
+     */
+    private static final String NETTY = "io/netty/channel/";
 
-    /** The first internal class a class file links to, null without one; reflective names go to {@code reflected}. */
-    private static String scan(byte[] cls, java.util.Set<String> reflected) {
+    private static final String[] MARKERS = {"net/minecraft/", "org/bukkit/craftbukkit/", NETTY, "net.minecraft.",
+        "org.bukkit.craftbukkit."};
+
+    /**
+     * The first internal class a class file links to, null without one; reflective names go to
+     * {@code reflected}. Netty's classes count unless the jar brings its own ({@code ownNetty}).
+     */
+    private static String scan(byte[] cls, java.util.Set<String> reflected, boolean ownNetty) {
         String text = new String(cls, StandardCharsets.ISO_8859_1);
         for (String marker : MARKERS) {
+            if (ownNetty && marker.equals(NETTY)) {
+                continue;
+            }
             boolean dotted = marker.indexOf('/') < 0;
             for (int at = text.indexOf(marker); at >= 0; at = text.indexOf(marker, at + 1)) {
                 int end = at + marker.length();

@@ -24,6 +24,9 @@ public class StructureModifier<T> {
         String describe();
 
         Object target();
+
+        /** The kind of a slot. */
+        dev.soulshale.bukkit.compat.protocollib.Kind kind(int slot);
     }
 
     private final Fields fields;
@@ -59,7 +62,19 @@ public class StructureModifier<T> {
     @SuppressWarnings("unchecked")
     public T read(int index) throws FieldAccessException {
         Object value = fields.get(slot(index));
-        return converter == null ? (T) value : converter.getSpecific(value);
+        if (converter != null) {
+            return converter.getSpecific(value);
+        }
+        if (type == Object.class && value instanceof com.comphenix.protocol.wrappers.WrappedChatComponent text) {
+            // the generic modifier reads text as Paper's (Adventure) component
+            return (T) net.kyori.adventure.text.serializer.gson.GsonComponentSerializer.gson().deserialize(text.getJson());
+        }
+        return (T) value;
+    }
+
+    /** A Java field with the type of the field at {@code index} (Soulshale's packets have none of their own). */
+    public java.lang.reflect.Field getField(int index) {
+        return dev.soulshale.bukkit.compat.protocollib.FieldTypes.of(fields.kind(slot(index)));
     }
 
     public T readSafely(int index) throws FieldAccessException {
@@ -75,7 +90,11 @@ public class StructureModifier<T> {
     }
 
     public StructureModifier<T> write(int index, T value) throws FieldAccessException {
-        fields.set(slot(index), converter == null ? value : converter.getGeneric(value));
+        Object generic = converter == null ? value : converter.getGeneric(value);
+        if (generic instanceof net.kyori.adventure.text.Component text) {
+            generic = com.comphenix.protocol.wrappers.WrappedChatComponent.fromHandle(text);
+        }
+        fields.set(slot(index), generic);
         return this;
     }
 

@@ -78,6 +78,12 @@ public class PacketContainer extends AbstractStructure implements Serializable {
         public Object target() {
             return PacketContainer.this;
         }
+
+        @Override
+        public Kind kind(int slot) {
+            decode();
+            return kinds[slot];
+        }
     };
 
     /** A new packet of {@code type} with default field values. */

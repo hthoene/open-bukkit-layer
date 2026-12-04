@@ -592,6 +592,11 @@ public final class SelfTest {
         } finally {
             VEntityKinds.DETACHED.remove(id);
         }
+        var zombie = (org.bukkit.entity.Zombie) VEntity.create(world, UUID.randomUUID(), org.bukkit.entity.EntityType.ZOMBIE);
+        var pathfinder = zombie.getPathfinder();
+        check(pathfinder.getEntity() == zombie && pathfinder.findPath(new org.bukkit.Location(world, 0, 64, 0)) == null
+                && Layer.server.getMobGoals() == VMobGoals.INSTANCE,
+                "mob pathfinder and mob goals (off a callback: no path)");
         var input = new VPlayerMore.Input(dev.soulshale.jvm.abi.SsPlayers.input_key.FORWARD | dev.soulshale.jvm.abi.SsPlayers.input_key.SHIFT);
         check(input.isForward() && input.isSneak() && !input.isJump() && !input.isBackward(), "player input keys");
     }

@@ -377,7 +377,9 @@ final class WorldEvents {
             }
             Block piston = block(w, pos(e, SsEvents.PistonEvent.pos));
             BlockFace dir = face(e.get(JAVA_INT, SsEvents.PistonEvent.facing));
-            List<Block> moved = blocks(w, e, SsEvents.PistonEvent.moved);
+            // Bukkit lists the moved blocks, then the broken ones.
+            List<Block> moved = new java.util.ArrayList<>(blocks(w, e, SsEvents.PistonEvent.moved));
+            moved.addAll(blocks(w, e, SsEvents.PistonEvent.broken));
             boolean extend = e.get(JAVA_INT, SsEvents.PistonEvent.extending) != 0;
             if (extend ? !Events.listens(BlockPistonExtendEvent.class) : !Events.listens(BlockPistonRetractEvent.class)) {
                 return null;

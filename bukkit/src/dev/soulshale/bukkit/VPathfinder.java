@@ -1,0 +1,212 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package dev.soulshale.bukkit;
+
+import com.destroystokyo.paper.entity.Pathfinder;
+import dev.soulshale.jvm.Native;
+import dev.soulshale.jvm.abi.*;
+import java.lang.foreign.MemorySegment;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import org.bukkit.Location;
+import org.bukkit.World;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.Mob;
+
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+
+/**
+ * Paper's {@link Pathfinder} of a mob on {@code soulshale.ai}: the mob's own navigation finds
+ * and follows paths. Reads answer on the mob's owner (empty elsewhere); writes off its owner
+ * wait for its world's next tick.
+ */
+final class VPathfinder implements Pathfinder {
+    private final Mob mob;
+
+    VPathfinder(Mob mob) {
+        this.mob = mob;
+    }
+
+    /** A path: its points, the next one, whether it reaches its target, and where it was asked to go. */
+    private record Result(List<Location> points, int next, boolean reaches, Location target) implements PathResult {
+        @Override
+        public List<Location> getPoints() {
+            return points;
+        }
+
+        @Override
+        public int getNextPointIndex() {
+            return next;
+        }
+
+        @Override
+        public Location getNextPoint() {
+            return next >= 0 && next < points.size() ? points.get(next) : null;
+        }
+
+        @Override
+        public Location getFinalPoint() {
+            return points.isEmpty() ? null : points.get(points.size() - 1);
+        }
+
+        @Override
+        public boolean canReachFinalPoint() {
+            return reaches;
+        }
+    }
+
+    private UUID uuid() {
+        return mob.getUniqueId();
+    }
+
+    private int worldId() {
+        return mob instanceof VEntity v ? v.worldId() : -1;
+    }
+
+    /** A write on the mob's owner: now when this callback owns it, else in its next tick. */
+    private int write(java.util.function.IntSupplier call) {
+        int status = Ctx.current().address() == 0 ? SsCore.status.WRONG_OWNER : call.getAsInt();
+        if (status == SsCore.status.WRONG_OWNER && worldId() >= 0) {
+            Layer.server.scheduler.onWorld(worldId(), call::getAsInt);
+        }
+        return status;
+    }
+
+    /** The points of a path result; null when there is none. */
+    private PathResult points(java.util.function.Function<MemorySegment, Integer> call, Location target) {
+        World world = mob.getWorld();
+        List<Location> points = new ArrayList<>();
+        int[] next = {-1};
+        boolean[] reaches = {false};
+        int status = Native.forEach(call, item -> {
+            int flags = item.get(JAVA_INT, SsAi.PathPoint.flags);
+            long pos = SsAi.PathPoint.pos;
+            if ((flags & SsAi.path_point.NEXT) != 0) {
+                next[0] = points.size();
+            }
+            reaches[0] = (flags & SsAi.path_point.REACHES) != 0;
+            points.add(new Location(world,
+                    item.get(JAVA_INT, pos + SsCore.BlockPos.x),
+                    item.get(JAVA_INT, pos + SsCore.BlockPos.y),
+                    item.get(JAVA_INT, pos + SsCore.BlockPos.z)));
+        });
+        if (status != SsCore.status.OK) {
+            return null;
+        }
+        return new Result(List.copyOf(points), next[0] < 0 ? points.size() : next[0], reaches[0], target);
+    }
+
+    @Override
+    public Mob getEntity() {
+        return mob;
+    }
+
+    @Override
+    public void stopPathfinding() {
+        UUID id = uuid();
+        write(() -> {
+            var s = Native.scratch();
+            return SsAi.navigate(Ctx.current(), s.uuid(id), s.vec3(0, 0, 0), 0);
+        });
+    }
+
+    @Override
+    public boolean hasPath() {
+        PathResult p = getCurrentPath();
+        return p != null && !p.getPoints().isEmpty();
+    }
+
+    @Override
+    public PathResult getCurrentPath() {
+        var s = Native.scratch();
+        return points(sink -> SsAi.path(Ctx.current(), s.uuid(uuid()), sink), null);
+    }
+
+    @Override
+    public PathResult findPath(Location loc, int radius) {
+        if (loc == null || Ctx.current().address() == 0) {
+            return null;
+        }
+        var s = Native.scratch();
+        return points(sink -> SsAi.find_path(Ctx.current(), s.uuid(uuid()), s.vec3(loc.getX(), loc.getY(), loc.getZ()),
+                Math.max(0, Math.min(256, radius)), sink), loc.clone());
+    }
+
+    @Override
+    public PathResult findPath(Entity target, int radius) {
+        return target == null ? null : findPath(target.getLocation(), radius);
+    }
+
+    /** Follows a path: the mob's navigation walks to where it leads. */
+    @Override
+    public boolean moveTo(PathResult path, double speed) {
+        if (path == null) {
+            return false;
+        }
+        Location to = path instanceof Result r && r.target != null ? r.target : path.getFinalPoint();
+        if (to == null) {
+            return false;
+        }
+        UUID id = uuid();
+        double x = to.getX();
+        double y = to.getY();
+        double z = to.getZ();
+        int status = write(() -> {
+            var s = Native.scratch();
+            return SsAi.navigate(Ctx.current(), s.uuid(id), s.vec3(x, y, z), speed);
+        });
+        return status == SsCore.status.OK || status == SsCore.status.WRONG_OWNER;
+    }
+
+    private int navFlags() {
+        var s = Native.scratch();
+        MemorySegment out = s.alloc(4);
+        return SsAi.nav_flags(Ctx.current(), s.uuid(uuid()), out) == SsCore.status.OK ? out.get(JAVA_INT, 0) : SsAi.nav_flag.PASS_DOORS;
+    }
+
+    private void setNavFlag(int flag, boolean on) {
+        int flags = navFlags();
+        int next = on ? flags | flag : flags & ~flag;
+        UUID id = uuid();
+        write(() -> SsAi.set_nav_flags(Ctx.current(), Native.scratch().uuid(id), next));
+    }
+
+    @Override
+    public boolean canOpenDoors() {
+        return (navFlags() & SsAi.nav_flag.OPEN_DOORS) != 0;
+    }
+
+    @Override
+    public void setCanOpenDoors(boolean on) {
+        setNavFlag(SsAi.nav_flag.OPEN_DOORS, on);
+    }
+
+    @Override
+    public boolean canPassDoors() {
+        return (navFlags() & SsAi.nav_flag.PASS_DOORS) != 0;
+    }
+
+    @Override
+    public void setCanPassDoors(boolean on) {
+        setNavFlag(SsAi.nav_flag.PASS_DOORS, on);
+    }
+
+    @Override
+    public boolean canFloat() {
+        return (navFlags() & SsAi.nav_flag.FLOAT) != 0;
+    }
+
+    @Override
+    public void setCanFloat(boolean on) {
+        setNavFlag(SsAi.nav_flag.FLOAT, on);
+    }
+
+    /** {@code Mob.lookAt}: the mob's look control turns its head; negative values take the mob's own speed and pitch. */
+    static void lookAt(Mob mob, double x, double y, double z, float yawSpeed, float pitchMax) {
+        UUID id = mob.getUniqueId();
+        new VPathfinder(mob).write(() -> {
+            var s = Native.scratch();
+            return SsAi.look_at(Ctx.current(), s.uuid(id), s.vec3(x, y, z), yawSpeed, pitchMax);
+        });
+    }
+}

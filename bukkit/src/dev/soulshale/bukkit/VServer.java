@@ -153,6 +153,7 @@ public abstract class VServer extends VServerAccess {
 
     void left(VPlayer player) {
         players.remove(player.getUniqueId(), player);
+        VPlayerViews.forget(player.getUniqueId());
         player.leaveScoreboard();
         NmsMode.quit(player.getUniqueId());
         if (players.isEmpty()) {

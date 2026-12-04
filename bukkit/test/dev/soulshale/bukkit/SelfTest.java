@@ -788,7 +788,8 @@ public final class SelfTest {
      */
     private static void entityKinds(VWorld world) throws Exception {
         check(VEntityKinds.conflicts().isEmpty(), "entity mixins do not collide: " + VEntityKinds.conflicts());
-        java.util.Set<String> skip = java.util.Set.of("setJumpStrength", "setAnger");
+        // setYield: a large fireball keeps whole powers; setLastDamage: the server keeps it (checked below and in game).
+        java.util.Set<String> skip = java.util.Set.of("setJumpStrength", "setAnger", "setYield", "setLastDamage");
         int pairs = 0;
         int types = 0;
         for (org.bukkit.entity.EntityType type : org.bukkit.entity.EntityType.values()) {
@@ -881,6 +882,7 @@ public final class SelfTest {
                 "villager reputation as gossips");
         villager.clearReputations();
         check(villager.getReputations().isEmpty(), "villager reputations cleared");
+        entityKindsMore(world, data);
         data.clear();
         var display = (org.bukkit.entity.ItemDisplay) VEntity.create(world, id, org.bukkit.entity.EntityType.ITEM_DISPLAY);
         display.setTransformationMatrix(new org.joml.Matrix4f().translation(1, 2, 3).scale(2));
@@ -898,6 +900,23 @@ public final class SelfTest {
         } catch (UnsupportedOperationException ex) {
             check(ex.getMessage().startsWith("Soulshale:"), "clearing a saved value throws: " + ex.getMessage());
         }
+        VEntityKinds.DETACHED.remove(id);
+    }
+
+    /** More entity kinds (#550): explosion powers as Vanilla saves them (whole ones on a large fireball). */
+    private static void entityKindsMore(VWorld world, java.util.Map<String, Object> data) {
+        UUID id = UUID.randomUUID();
+        VEntityKinds.DETACHED.put(id, data);
+        data.clear();
+        var tnt = (org.bukkit.entity.TNTPrimed) VEntity.create(world, id, org.bukkit.entity.EntityType.TNT);
+        check(tnt.getYield() == 4.0f, "TNT's default yield is Vanilla's explosion power");
+        tnt.setYield(2.5f);
+        check(tnt.getYield() == 2.5f && Float.valueOf(2.5f).equals(data.get("explosion_power")), "TNT yield as explosion_power");
+        data.clear();
+        var fireball = (org.bukkit.entity.LargeFireball) VEntity.create(world, id, org.bukkit.entity.EntityType.FIREBALL);
+        check(fireball.getYield() == 1, "a large fireball's default yield");
+        fireball.setYield(3.7f);
+        check(fireball.getYield() == 3 && Byte.valueOf((byte) 3).equals(data.get("ExplosionPower")), "fireball yield as ExplosionPower");
         VEntityKinds.DETACHED.remove(id);
     }
 

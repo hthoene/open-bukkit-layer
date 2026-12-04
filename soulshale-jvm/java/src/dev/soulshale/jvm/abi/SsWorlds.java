@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.worlds 2.2: its constants, records and functions. */
+/** Interface soulshale.worlds 2.3: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SsWorlds {
     private SsWorlds() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 2;
-    public static final int VERSION_MINOR = 2;
+    public static final int VERSION_MINOR = 3;
 
     /** Constants weather. */
     public static final class weather {
@@ -98,6 +98,13 @@ public final class SsWorlds {
     public static final class lightning_flag {
         private lightning_flag() {}
         public static final int VISUAL_ONLY = 1;
+    }
+
+    /** Constants distance_limits. */
+    public static final class distance_limits {
+        private distance_limits() {}
+        public static final int MIN = 2;
+        public static final int MAX = 32;
     }
 
     /** Constants query_limits. */
@@ -289,7 +296,7 @@ public final class SsWorlds {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.worlds";
     public static final int MAJOR = 2;
-    public static final int MINOR = 2;
+    public static final int MINOR = 3;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, MINOR);
@@ -653,6 +660,66 @@ public final class SsWorlds {
         Native.bump();
         try {
             return (int) H_sky_darken.H.invokeExact(ctx, world, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_view_distance {
+        static final MethodHandle H = Native.link(T.TABLE, 200, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.WorldHandle.LAYOUT, ADDRESS), false);
+    }
+    /** worlds.view_distance [global] -> i32 (normal). */
+    public static int view_distance(int plugin, MemorySegment world, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_view_distance.H.invokeExact(plugin, world, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_set_view_distance {
+        static final MethodHandle H = Native.link(T.TABLE, 208, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.WorldHandle.LAYOUT, JAVA_INT), false);
+    }
+    /** worlds.set_view_distance [global] (normal). */
+    public static int set_view_distance(int plugin, MemorySegment world, int distance) {
+        Native.bump();
+        try {
+            return (int) H_set_view_distance.H.invokeExact(plugin, world, distance);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_simulation_distance {
+        static final MethodHandle H = Native.link(T.TABLE, 216, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.WorldHandle.LAYOUT, ADDRESS), false);
+    }
+    /** worlds.simulation_distance [global] -> i32 (normal). */
+    public static int simulation_distance(int plugin, MemorySegment world, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_simulation_distance.H.invokeExact(plugin, world, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_set_simulation_distance {
+        static final MethodHandle H = Native.link(T.TABLE, 224, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.WorldHandle.LAYOUT, JAVA_INT), false);
+    }
+    /** worlds.set_simulation_distance [global] (normal). */
+    public static int set_simulation_distance(int plugin, MemorySegment world, int distance) {
+        Native.bump();
+        try {
+            return (int) H_set_simulation_distance.H.invokeExact(plugin, world, distance);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

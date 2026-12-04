@@ -586,6 +586,46 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
         set(Abi.player_prop.NO_DAMAGE_TICKS, ticks);
     }
 
+    // Food regeneration and starvation run at Vanilla's fixed rates (FoodData): 10 ticks per heal
+    // when saturated, 80 ticks otherwise and 80 ticks per starvation hit; other rates are not there yet.
+
+    @Override
+    public int getSaturatedRegenRate() {
+        return 10;
+    }
+
+    @Override
+    public void setSaturatedRegenRate(int ticks) {
+        vanillaRate(ticks, 10, "HumanEntity.setSaturatedRegenRate");
+    }
+
+    @Override
+    public int getUnsaturatedRegenRate() {
+        return 80;
+    }
+
+    @Override
+    public void setUnsaturatedRegenRate(int ticks) {
+        vanillaRate(ticks, 80, "HumanEntity.setUnsaturatedRegenRate");
+    }
+
+    @Override
+    public int getStarvationRate() {
+        return 80;
+    }
+
+    @Override
+    public void setStarvationRate(int ticks) {
+        vanillaRate(ticks, 80, "HumanEntity.setStarvationRate");
+    }
+
+    private static void vanillaRate(int ticks, int vanilla, String what) {
+        if (ticks != vanilla) {
+            throw new UnsupportedOperationException("Soulshale: " + what + " is not implemented yet (only Vanilla's "
+                    + vanilla + " ticks)");
+        }
+    }
+
     @Override
     public void resetPlayerTime() {
         setPlayerTime(0, true);

@@ -331,6 +331,10 @@ public final class SelfTest {
         check(block.getRelative(org.bukkit.block.BlockFace.UP).getY() == 3, "block relative");
         Player player = VPlayer.create((VWorld) world, UUID.randomUUID(), "Alex");
         check(player.getName().equals("Alex"), "player name");
+        // OldCombatMechanics reads the food rates and writes them back unchanged.
+        player.setSaturatedRegenRate(player.getSaturatedRegenRate());
+        check(player.getSaturatedRegenRate() == 10 && player.getUnsaturatedRegenRate() == 80 && player.getStarvationRate() == 80,
+                "Vanilla food regeneration rates");
         try {
             player.getAttackCooldown();
             check(false, "unimplemented method throws");
@@ -369,6 +373,19 @@ public final class SelfTest {
                     .methods().stream().anyMatch(m -> m.methodName().equalsString("getHandle"))
                     && java.lang.classfile.ClassFile.of().parse(plain).methods().stream()
                     .noneMatch(m -> m.methodName().equalsString("getHandle")), name + " declares getHandle in NMS mode only");
+        }
+        // Without NMS mode the entity classes' superclasses keep no member naming Mojang's types:
+        // WorldGuard's getMethod("getHandle") on CraftPlayer must fail with NoSuchMethodException.
+        for (String name : new String[] {"org.bukkit.craftbukkit.entity.CraftEntityHandle",
+                "org.bukkit.craftbukkit.entity.CraftPlayerHandle"}) {
+            byte[] plain;
+            try (InputStream in = SelfTest.class.getClassLoader().getResourceAsStream(name.replace('.', '/') + ".class")) {
+                plain = in.readAllBytes();
+            }
+            var model = java.lang.classfile.ClassFile.of().parse(dev.soulshale.bukkit.boot.LayerLoader.withoutMojangMembers(name, plain));
+            check(model.methods().stream().noneMatch(m -> dev.soulshale.bukkit.boot.LayerLoader.mojangTypes(m.methodType().stringValue()))
+                    && model.methods().stream().anyMatch(m -> m.methodName().equalsString("<init>")),
+                    name + " has no Mojang-typed member without NMS mode");
         }
         apiGaps(world);
         // WorldEdit's and FAWE's click debouncer reads the tick in every PlayerInteractEvent: unimplemented,

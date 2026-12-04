@@ -51,6 +51,8 @@ final class EntityEvents {
 
     static void kinds(Map<Class<? extends Event>, Integer> m) {
         m.put(EntityPickupItemEvent.class, SsEvents.event.ENTITY_PICKUP_ITEM);
+        m.put(org.bukkit.event.player.PlayerAttemptPickupItemEvent.class, SsEvents.event.ENTITY_PICKUP_ITEM);
+        m.put(legacyPickupClass(), SsEvents.event.ENTITY_PICKUP_ITEM);
         m.put(EntityTameEvent.class, SsEvents.event.ENTITY_TAME);
         m.put(EntityBreedEvent.class, SsEvents.event.ENTITY_BREED);
         m.put(EntityPortalEvent.class, SsEvents.event.ENTITY_PORTAL);
@@ -97,14 +99,40 @@ final class EntityEvents {
     }
 
     private static Events.State pickup(MemorySegment e) {
-        if (!Events.listens(EntityPickupItemEvent.class)
+        boolean attempt = Events.listens(org.bukkit.event.player.PlayerAttemptPickupItemEvent.class);
+        @SuppressWarnings("deprecation")
+        boolean legacy = Events.listens(org.bukkit.event.player.PlayerPickupItemEvent.class);
+        if (!Events.listens(EntityPickupItemEvent.class) && !attempt && !legacy
                 || !(entity(e, SsEvents.PickupEvent.entity) instanceof LivingEntity who)
                 || !(entity(e, SsEvents.PickupEvent.item_entity) instanceof Item item)) {
             return null;
         }
         int count = e.get(JAVA_INT, SsEvents.PickupEvent.count);
         int remaining = Math.max(0, WorldEvents.stack(e, SsEvents.PickupEvent.item).getAmount() - count);
-        return EventStates.Fire.of(e, new EntityPickupItemEvent(who, item, remaining));
+        // Paper: a player's attempt first, then the old player event and the entity event.
+        List<Event> events = new ArrayList<>();
+        if (who instanceof Player p) {
+            if (attempt) {
+                events.add(new org.bukkit.event.player.PlayerAttemptPickupItemEvent(p, item, remaining));
+            }
+            if (legacy) {
+                events.add(legacyPickup(p, item, remaining));
+            }
+        }
+        if (Events.listens(EntityPickupItemEvent.class)) {
+            events.add(new EntityPickupItemEvent(who, item, remaining));
+        }
+        return events.isEmpty() ? null : new EventStates.Fire(e, events, null);
+    }
+
+    @SuppressWarnings("deprecation")
+    private static Class<? extends Event> legacyPickupClass() {
+        return org.bukkit.event.player.PlayerPickupItemEvent.class;
+    }
+
+    @SuppressWarnings("deprecation")
+    private static Event legacyPickup(Player p, Item item, int remaining) {
+        return new org.bukkit.event.player.PlayerPickupItemEvent(p, item, remaining);
     }
 
     private static Events.State tame(MemorySegment e) {
@@ -174,8 +202,14 @@ final class EntityEvents {
     private static Events.State transform(MemorySegment e) {
         Entity from = entity(e, SsEvents.TransformEvent.entity);
         Entity to = entity(e, SsEvents.TransformEvent.new_entity);
-        if (from == null || to == null || !Events.listens(EntityTransformEvent.class)) {
+        if (from == null || to == null) {
             return null;
+        }
+        // Paper's zap events come first for a lightning conversion.
+        Event zap = e.get(JAVA_INT, SsEvents.TransformEvent.reason) == SsEvents.transform_reason.LIGHTNING
+                ? ActionEventsMore.zap(from, to) : null;
+        if (!Events.listens(EntityTransformEvent.class)) {
+            return zap == null ? null : EventStates.Fire.of(e, zap);
         }
         EntityTransformEvent.TransformReason reason = switch (e.get(JAVA_INT, SsEvents.TransformEvent.reason)) {
             case SsEvents.transform_reason.CURED -> EntityTransformEvent.TransformReason.CURED;
@@ -190,7 +224,9 @@ final class EntityEvents {
             default -> EntityTransformEvent.TransformReason.UNKNOWN;
         };
         List<Entity> all = new ArrayList<>(List.of(to));
-        return EventStates.Fire.of(e, new EntityTransformEvent(from, all, reason));
+        EntityTransformEvent transform = new EntityTransformEvent(from, all, reason);
+        return zap == null ? EventStates.Fire.of(e, transform)
+                : new EventStates.Fire(e, List.of(zap, transform), null);
     }
 
     private static Events.State resurrect(MemorySegment e) {

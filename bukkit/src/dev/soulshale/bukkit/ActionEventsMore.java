@@ -1,0 +1,276 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package dev.soulshale.bukkit;
+
+import com.destroystokyo.paper.event.entity.CreeperIgniteEvent;
+import com.destroystokyo.paper.event.entity.EndermanEscapeEvent;
+import com.destroystokyo.paper.event.entity.EntityAddToWorldEvent;
+import com.destroystokyo.paper.event.entity.EntityRemoveFromWorldEvent;
+import com.destroystokyo.paper.event.entity.ThrownEggHatchEvent;
+import com.destroystokyo.paper.event.player.PlayerElytraBoostEvent;
+import com.destroystokyo.paper.event.player.PlayerJumpEvent;
+import com.destroystokyo.paper.event.player.PlayerPickupExperienceEvent;
+import dev.soulshale.jvm.abi.SsEvents;
+import io.papermc.paper.event.player.PlayerItemCooldownEvent;
+import io.papermc.paper.event.player.PlayerItemGroupCooldownEvent;
+import io.papermc.paper.event.player.PlayerNameEntityEvent;
+import io.papermc.paper.event.player.PlayerStopUsingItemEvent;
+import java.util.ArrayList;
+import java.util.List;
+import org.bukkit.NamespacedKey;
+import org.bukkit.block.Block;
+import org.bukkit.entity.Bat;
+import org.bukkit.entity.Creeper;
+import org.bukkit.entity.Egg;
+import org.bukkit.entity.EnderDragon;
+import org.bukkit.entity.Enderman;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.EntityType;
+import org.bukkit.entity.ExperienceOrb;
+import org.bukkit.entity.Firework;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Player;
+import org.bukkit.entity.Sheep;
+import org.bukkit.entity.ThrownExpBottle;
+import org.bukkit.event.Event;
+import org.bukkit.event.entity.BatToggleSleepEvent;
+import org.bukkit.event.entity.EnderDragonChangePhaseEvent;
+import org.bukkit.event.entity.EntityAirChangeEvent;
+import org.bukkit.event.entity.EntityBreakDoorEvent;
+import org.bukkit.event.entity.EntityRemoveEvent;
+import org.bukkit.event.entity.ExpBottleEvent;
+import org.bukkit.event.entity.FireworkExplodeEvent;
+import org.bukkit.event.entity.SheepRegrowWoolEvent;
+import org.bukkit.event.player.PlayerRiptideEvent;
+import org.bukkit.util.Vector;
+
+/**
+ * The rest of {@link ActionEvents}: experience, armour, cooldowns, knockback, air, boosts and
+ * the actions of single mob kinds, and entities entering and leaving the world.
+ */
+final class ActionEventsMore {
+    private ActionEventsMore() {}
+
+    static Events.State create(int action, ActionEvents.A a) {
+        return switch (action) {
+            case SsEvents.gameplay_action.EXP_BOTTLE -> {
+                if (!Events.listens(ExpBottleEvent.class) || !(a.entity() instanceof ThrownExpBottle b)) {
+                    yield null;
+                }
+                ExpBottleEvent ev = new ExpBottleEvent(b, a.other(), a.block(), null, a.value());
+                ev.setShowEffect((a.flags() & 1) != 0);
+                yield EventStates.Fire.of(a.e(), ev, () -> {
+                    a.value(ev.getExperience());
+                    a.flags(ev.getShowEffect());
+                });
+            }
+            case SsEvents.gameplay_action.FIREWORK_EXPLODE -> a.entity() instanceof Firework f
+                    && Events.listens(FireworkExplodeEvent.class) ? EventStates.Fire.of(a.e(), new FireworkExplodeEvent(f)) : null;
+            case SsEvents.gameplay_action.PICKUP_EXPERIENCE -> a.entity() instanceof Player p && a.other() instanceof ExperienceOrb o
+                    && Events.listens(PlayerPickupExperienceEvent.class)
+                    ? EventStates.Fire.of(a.e(), new PlayerPickupExperienceEvent(p, o)) : null;
+            case SsEvents.gameplay_action.ITEM_COOLDOWN -> cooldown(a);
+            case SsEvents.gameplay_action.KNOCKBACK -> knockback(a);
+            case SsEvents.gameplay_action.AIR_CHANGE -> {
+                if (!Events.listens(EntityAirChangeEvent.class)) {
+                    yield null;
+                }
+                EntityAirChangeEvent ev = new EntityAirChangeEvent(a.entity(), a.value());
+                yield EventStates.Fire.of(a.e(), ev, () -> a.value(ev.getAmount()));
+            }
+            case SsEvents.gameplay_action.ELYTRA_BOOST -> {
+                if (!Events.listens(PlayerElytraBoostEvent.class) || !(a.entity() instanceof Player p)
+                        || !(a.other() instanceof Firework f)) {
+                    yield null;
+                }
+                PlayerElytraBoostEvent ev = new PlayerElytraBoostEvent(p, a.item(), f, a.hand());
+                ev.setShouldConsume((a.flags() & 1) != 0);
+                yield EventStates.Fire.of(a.e(), ev, () -> a.flags(ev.shouldConsume()));
+            }
+            case SsEvents.gameplay_action.RIPTIDE -> {
+                if (!Events.listens(PlayerRiptideEvent.class) || !(a.entity() instanceof Player p)) {
+                    yield null;
+                }
+                PlayerRiptideEvent ev = new PlayerRiptideEvent(p, a.item(), a.vector());
+                yield EventStates.Fire.of(a.e(), ev, () -> a.to(ev.getVelocity()));
+            }
+            case SsEvents.gameplay_action.BREAK_DOOR -> {
+                Block door = a.block();
+                if (!Events.listens(EntityBreakDoorEvent.class) || !(a.entity() instanceof LivingEntity l) || door == null) {
+                    yield null;
+                }
+                yield EventStates.Fire.of(a.e(), new EntityBreakDoorEvent(l, door, door.getBlockData()));
+            }
+            case SsEvents.gameplay_action.SHEEP_REGROW_WOOL -> a.entity() instanceof Sheep s
+                    && Events.listens(SheepRegrowWoolEvent.class) ? EventStates.Fire.of(a.e(), new SheepRegrowWoolEvent(s)) : null;
+            case SsEvents.gameplay_action.BAT_TOGGLE_SLEEP -> a.entity() instanceof Bat b
+                    && Events.listens(BatToggleSleepEvent.class)
+                    ? EventStates.Fire.of(a.e(), new BatToggleSleepEvent(b, (a.flags() & 1) == 0)) : null;
+            case SsEvents.gameplay_action.ADD_TO_WORLD -> Events.listens(EntityAddToWorldEvent.class)
+                    ? EventStates.Fire.of(a.e(), new EntityAddToWorldEvent(a.entity(), a.entity().getWorld())) : null;
+            case SsEvents.gameplay_action.REMOVE_FROM_WORLD -> removed(a);
+            case SsEvents.gameplay_action.DRAGON_PHASE -> dragon(a);
+            case SsEvents.gameplay_action.NAME_ENTITY -> {
+                if (!Events.listens(PlayerNameEntityEvent.class) || !(a.entity() instanceof Player p)
+                        || !(a.other() instanceof LivingEntity named)) {
+                    yield null;
+                }
+                net.kyori.adventure.text.Component name = a.item().hasItemMeta()
+                        ? a.item().getItemMeta().customName() : null;
+                yield EventStates.Fire.of(a.e(), new PlayerNameEntityEvent(p, named, name, true));
+            }
+            case SsEvents.gameplay_action.STOP_USING_ITEM -> a.entity() instanceof Player p
+                    && Events.listens(PlayerStopUsingItemEvent.class)
+                    ? EventStates.Fire.of(a.e(), new PlayerStopUsingItemEvent(p, a.item(), a.value())) : null;
+            case SsEvents.gameplay_action.ENDERMAN_ESCAPE -> escape(a);
+            case SsEvents.gameplay_action.CREEPER_IGNITE -> {
+                if (!Events.listens(CreeperIgniteEvent.class) || !(a.entity() instanceof Creeper c)) {
+                    yield null;
+                }
+                CreeperIgniteEvent ev = new CreeperIgniteEvent(c, (a.flags() & 1) != 0);
+                yield EventStates.Fire.of(a.e(), ev, () -> a.flags(ev.isIgnited()));
+            }
+            case SsEvents.gameplay_action.EGG_HATCH -> hatch(a);
+            case SsEvents.gameplay_action.PLAYER_JUMP -> a.entity() instanceof Player p
+                    && Events.listens(PlayerJumpEvent.class)
+                    ? EventStates.Fire.of(a.e(), new PlayerJumpEvent(p, a.from(), a.to())) : null;
+            default -> null;
+        };
+    }
+
+    private static Events.State cooldown(ActionEvents.A a) {
+        if (!(a.entity() instanceof Player p)
+                || !EventStates.listens(PlayerItemCooldownEvent.class, PlayerItemGroupCooldownEvent.class)) {
+            return null;
+        }
+        String group = a.key();
+        NamespacedKey key = group == null ? null : NamespacedKey.fromString(group);
+        if (key == null) {
+            return null;
+        }
+        PlayerItemCooldownEvent ev = new PlayerItemCooldownEvent(p, a.item().getType(), key, a.value());
+        return EventStates.Fire.of(a.e(), ev, () -> a.value(ev.getCooldown()));
+    }
+
+    private static Events.State knockback(ActionEvents.A a) {
+        Vector push = a.vector();
+        float strength = (float) a.amount();
+        List<Event> events = new ArrayList<>();
+        io.papermc.paper.event.entity.EntityKnockbackEvent paper = null;
+        org.bukkit.event.entity.EntityKnockbackEvent bukkit = null;
+        if (a.other() != null && a.entity() instanceof LivingEntity l) {
+            if (EventStates.listens(com.destroystokyo.paper.event.entity.EntityKnockbackByEntityEvent.class,
+                    io.papermc.paper.event.entity.EntityPushedByEntityAttackEvent.class,
+                    io.papermc.paper.event.entity.EntityKnockbackEvent.class)) {
+                paper = new com.destroystokyo.paper.event.entity.EntityKnockbackByEntityEvent(l, a.other(),
+                        io.papermc.paper.event.entity.EntityKnockbackEvent.Cause.ENTITY_ATTACK, strength, push.clone());
+            }
+            if (EventStates.listens(org.bukkit.event.entity.EntityKnockbackByEntityEvent.class,
+                    org.bukkit.event.entity.EntityKnockbackEvent.class)) {
+                bukkit = new org.bukkit.event.entity.EntityKnockbackByEntityEvent(l, a.other(),
+                        org.bukkit.event.entity.EntityKnockbackEvent.KnockbackCause.ENTITY_ATTACK, strength, push.clone(),
+                        push.clone());
+            }
+        } else {
+            io.papermc.paper.event.entity.EntityKnockbackEvent.Cause cause = a.cause() == SsEvents.knockback_cause.DAMAGE
+                    ? io.papermc.paper.event.entity.EntityKnockbackEvent.Cause.DAMAGE
+                    : io.papermc.paper.event.entity.EntityKnockbackEvent.Cause.UNKNOWN;
+            if (Events.listens(io.papermc.paper.event.entity.EntityKnockbackEvent.class)) {
+                paper = new io.papermc.paper.event.entity.EntityKnockbackEvent(a.entity(), cause, push.clone());
+            }
+            if (Events.listens(org.bukkit.event.entity.EntityKnockbackEvent.class) && a.entity() instanceof LivingEntity l) {
+                bukkit = new org.bukkit.event.entity.EntityKnockbackEvent(l,
+                        org.bukkit.event.entity.EntityKnockbackEvent.KnockbackCause.DAMAGE, strength, push.clone(), push.clone());
+            }
+        }
+        if (paper != null) {
+            events.add(paper);
+        }
+        if (bukkit != null) {
+            events.add(bukkit);
+        }
+        if (events.isEmpty()) {
+            return null;
+        }
+        io.papermc.paper.event.entity.EntityKnockbackEvent p = paper;
+        org.bukkit.event.entity.EntityKnockbackEvent b = bukkit;
+        return new EventStates.Fire(a.e(), events, () -> {
+            Vector v = p != null ? p.getKnockback() : push;
+            if (b != null && !b.getFinalKnockback().equals(push)) {
+                v = b.getFinalKnockback();
+            }
+            a.to(v);
+        });
+    }
+
+    private static Events.State removed(ActionEvents.A a) {
+        List<Event> events = new ArrayList<>();
+        if (Events.listens(EntityRemoveFromWorldEvent.class)) {
+            events.add(new EntityRemoveFromWorldEvent(a.entity(), a.entity().getWorld()));
+        }
+        if (Events.listens(EntityRemoveEvent.class)) {
+            EntityRemoveEvent.Cause cause = switch (a.cause()) {
+                case SsEvents.remove_cause.DEATH -> EntityRemoveEvent.Cause.DEATH;
+                case SsEvents.remove_cause.DESPAWN -> EntityRemoveEvent.Cause.DESPAWN;
+                case SsEvents.remove_cause.UNLOAD -> EntityRemoveEvent.Cause.UNLOAD;
+                case SsEvents.remove_cause.PLAYER_QUIT -> EntityRemoveEvent.Cause.PLAYER_QUIT;
+                default -> EntityRemoveEvent.Cause.DISCARD;
+            };
+            events.add(new EntityRemoveEvent(a.entity(), cause));
+        }
+        return events.isEmpty() ? null : new EventStates.Fire(a.e(), events, null);
+    }
+
+    private static Events.State dragon(ActionEvents.A a) {
+        if (!Events.listens(EnderDragonChangePhaseEvent.class) || !(a.entity() instanceof EnderDragon d)) {
+            return null;
+        }
+        EnderDragon.Phase[] phases = EnderDragon.Phase.values();
+        int now = a.value();
+        int before = a.extra();
+        EnderDragonChangePhaseEvent ev = new EnderDragonChangePhaseEvent(d,
+                before >= 0 && before < phases.length ? phases[before] : null,
+                phases[Math.clamp(now, 0, phases.length - 1)]);
+        return EventStates.Fire.of(a.e(), ev, () -> a.value(ev.getNewPhase().ordinal()));
+    }
+
+    private static Events.State escape(ActionEvents.A a) {
+        if (!Events.listens(EndermanEscapeEvent.class) || !(a.entity() instanceof Enderman m)) {
+            return null;
+        }
+        EndermanEscapeEvent.Reason reason = switch (a.cause()) {
+            case SsEvents.escape_reason.INDIRECT -> EndermanEscapeEvent.Reason.INDIRECT;
+            case SsEvents.escape_reason.CRITICAL_HIT -> EndermanEscapeEvent.Reason.CRITICAL_HIT;
+            case SsEvents.escape_reason.STARE -> EndermanEscapeEvent.Reason.STARE;
+            case SsEvents.escape_reason.DROWN -> EndermanEscapeEvent.Reason.DROWN;
+            default -> EndermanEscapeEvent.Reason.RUNAWAY;
+        };
+        return EventStates.Fire.of(a.e(), new EndermanEscapeEvent(m, reason));
+    }
+
+    private static Events.State hatch(ActionEvents.A a) {
+        if (!Events.listens(ThrownEggHatchEvent.class) || !(a.entity() instanceof Egg egg)) {
+            return null;
+        }
+        String type = a.key();
+        NamespacedKey key = type == null ? null : NamespacedKey.fromString(type);
+        EntityType hatched = key == null ? null : org.bukkit.Registry.ENTITY_TYPE.get(key);
+        ThrownEggHatchEvent ev = new ThrownEggHatchEvent(egg, (a.flags() & 1) != 0, (byte) a.value(),
+                hatched == null ? EntityType.CHICKEN : hatched);
+        return EventStates.Fire.of(a.e(), ev, () -> {
+            a.value(ev.getNumHatches());
+            a.flags(ev.isHatching());
+        });
+    }
+
+    /** Paper's lightning events of a conversion ({@code ENTITY_TRANSFORM} with {@code LIGHTNING}). */
+    static Event zap(Entity from, Entity to) {
+        if (from instanceof org.bukkit.entity.Pig pig && to instanceof org.bukkit.entity.PigZombie z
+                && Events.listens(org.bukkit.event.entity.PigZapEvent.class)) {
+            return new org.bukkit.event.entity.PigZapEvent(pig, null, z);
+        }
+        if (Events.listens(com.destroystokyo.paper.event.entity.EntityZapEvent.class)) {
+            return new com.destroystokyo.paper.event.entity.EntityZapEvent(from, null, to);
+        }
+        return null;
+    }
+}

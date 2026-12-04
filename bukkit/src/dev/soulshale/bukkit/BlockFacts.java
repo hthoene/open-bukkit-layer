@@ -157,6 +157,97 @@ final class BlockFacts {
         return false;
     }
 
+    /**
+     * {@code ItemStack.getDestroySpeed(state)}: the speed of the first rule of the tool component
+     * that covers the block, else its default speed; 1 without a tool component. With
+     * {@code enchantments} a speed above 1 gains the {@code mining_efficiency} attribute the
+     * item's enchantments add (Efficiency), as {@code Player.getDestroySpeed} does.
+     */
+    static float destroySpeed(ItemStack tool, int state, boolean enchantments) {
+        if (tool == null || tool.isEmpty()) {
+            return 1.0f;
+        }
+        float speed = 1.0f;
+        Tool component = tool.getData(DataComponentTypes.TOOL);
+        if (component != null) {
+            speed = component.defaultMiningSpeed();
+            TypedKey<org.bukkit.block.BlockType> block = TypedKey.create(RegistryKey.BLOCK,
+                    Materials.of(state).getKey());
+            for (Tool.Rule rule : component.rules()) {
+                if (rule.speed() != null && rule.blocks().contains(block)) {
+                    speed = rule.speed();
+                    break;
+                }
+            }
+        }
+        if (enchantments && speed > 1.0f) {
+            for (var e : tool.getEnchantments().entrySet()) {
+                speed += (float) miningEfficiency(e.getKey().getKey().toString(), e.getValue());
+            }
+        }
+        return speed;
+    }
+
+    /** What an enchantment at {@code level} adds to {@code mining_efficiency} (its {@code attributes} effects). */
+    private static double miningEfficiency(String enchantment, int level) {
+        var s = Native.scratch();
+        if (SsData.registry_entry(Native.plugin, s.str("minecraft:enchantment"), s.str(enchantment), Native.sink(s))
+                != SsCore.status.OK
+                || !(com.google.gson.JsonParser.parseString(Native.sunk()) instanceof com.google.gson.JsonObject def)
+                || !(def.get("effects") instanceof com.google.gson.JsonObject effects)
+                || !(effects.get("minecraft:attributes") instanceof com.google.gson.JsonArray list)) {
+            return 0;
+        }
+        double sum = 0;
+        for (var element : list) {
+            if (element instanceof com.google.gson.JsonObject a
+                    && "minecraft:mining_efficiency".equals(namespaced(a.get("attribute")))
+                    && "add_value".equals(a.has("operation") ? a.get("operation").getAsString() : "")) {
+                sum += levelValue(a.get("amount"), level);
+            }
+        }
+        return sum;
+    }
+
+    private static String namespaced(com.google.gson.JsonElement e) {
+        if (e == null || !e.isJsonPrimitive()) {
+            return "";
+        }
+        String s = e.getAsString();
+        return s.contains(":") ? s : "minecraft:" + s;
+    }
+
+    /** Vanilla's {@code LevelBasedValue} at {@code level}. */
+    static double levelValue(com.google.gson.JsonElement e, int level) {
+        if (e == null || e.isJsonNull()) {
+            return 0;
+        }
+        if (e.isJsonPrimitive()) {
+            return e.getAsDouble();
+        }
+        com.google.gson.JsonObject o = e.getAsJsonObject();
+        String type = namespaced(o.get("type"));
+        return switch (type) {
+            case "minecraft:linear" -> num(o, "base") + num(o, "per_level_above_first") * (level - 1);
+            case "minecraft:levels_squared" -> (double) level * level + num(o, "added");
+            case "minecraft:clamped" -> Math.clamp(levelValue(o.get("value"), level), num(o, "min"), num(o, "max"));
+            case "minecraft:fraction" -> {
+                double d = levelValue(o.get("denominator"), level);
+                yield d == 0 ? 0 : levelValue(o.get("numerator"), level) / d;
+            }
+            case "minecraft:exponent" -> Math.pow(levelValue(o.get("base"), level), levelValue(o.get("power"), level));
+            case "minecraft:lookup" -> {
+                var values = o.getAsJsonArray("values");
+                yield level <= values.size() ? values.get(level - 1).getAsDouble() : levelValue(o.get("fallback"), level);
+            }
+            default -> 0;
+        };
+    }
+
+    private static double num(com.google.gson.JsonObject o, String field) {
+        return o.has(field) ? o.get(field).getAsDouble() : 0;
+    }
+
     /** Bukkit's {@code isPreferredTool}: the state drops without a correct tool or {@code tool} is one. */
     static boolean preferredTool(ItemStack tool, int state) {
         return !of(state).has(SsData.block_state_flag.REQUIRES_TOOL) || correctTool(tool, state);

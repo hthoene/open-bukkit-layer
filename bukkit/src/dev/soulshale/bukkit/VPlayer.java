@@ -127,7 +127,24 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
     /** {@code players.set_list_name}: everyone's player list shows it (null: the name). */
     private void sendListName(String json) {
         var s = Native.scratch();
-        SsPlayers.set_list_name(Native.plugin, s.uuid(uuid), json == null ? s.text("", SsCore.text_format.PLAIN) : EntityApi.json(s, json));
+        try {
+            SsPlayers.set_list_name(Native.plugin, s.uuid(uuid), json == null ? s.text("", SsCore.text_format.PLAIN) : EntityApi.json(s, json));
+        } catch (UnsupportedOperationException e) {
+            olderServer("player list names and their order");
+        }
+    }
+
+    private static final Set<String> OLDER_SERVER = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /**
+     * A feature the server is too old for (the layer is newer): plugins keep working, the
+     * feature is not shown; the operator is told once.
+     */
+    static void olderServer(String what) {
+        if (OLDER_SERVER.add(what)) {
+            Native.log(SsCore.log_level.WARN, "This Soulshale server is older than the Bukkit layer: " + what
+                    + " set by plugins are not shown; update Soulshale");
+        }
     }
 
     private int listOrder;
@@ -143,7 +160,11 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
             throw new IllegalArgumentException("order cannot be negative");
         }
         listOrder = order;
-        SsPlayers.set_list_order(Native.plugin, Native.scratch().uuid(uuid), order);
+        try {
+            SsPlayers.set_list_order(Native.plugin, Native.scratch().uuid(uuid), order);
+        } catch (UnsupportedOperationException e) {
+            olderServer("player list names and their order");
+        }
     }
 
     @Override

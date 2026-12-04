@@ -72,6 +72,11 @@ final class VanillaJar {
         return meta;
     }
 
+    /** Mojang's {@code version.json}; null when the server has no jar. */
+    static byte[] versionJson() {
+        return meta().get("version.json");
+    }
+
     /** A JSON file of the jar; null when missing or broken. */
     static JsonElement json(Map<String, byte[]> files, String name) {
         byte[] b = files.get(name);

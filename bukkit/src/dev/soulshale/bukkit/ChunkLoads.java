@@ -53,8 +53,8 @@ final class ChunkLoads {
     private final AtomicBoolean scheduled = new AtomicBoolean();
     /** Chunks waiting for their load with the callbacks to run (the global owner, or the world while it ticks). */
     private final Map<Long, List<Runnable>> waiting = new HashMap<>();
-    /** Chunks with plugin tickets (the global owner, or the world while it ticks). */
-    private final Set<Long> pluginTickets = new HashSet<>();
+    /** Chunks with plugin tickets and the plugins holding them (the global owner, or the world while it ticks). */
+    private final Map<Long, Set<org.bukkit.plugin.Plugin>> pluginTickets = new HashMap<>();
 
     private ChunkLoads(int world) {
         this.world = world;
@@ -75,21 +75,74 @@ final class ChunkLoads {
         loads.schedule();
     }
 
-    /** A plugin adds (or removes) its ticket on a chunk; false when the server refuses it. */
-    static boolean pluginTicket(VWorld world, int x, int z, boolean add) {
+    /**
+     * A plugin adds (or removes) its ticket on a chunk: true when the plugin's ticket was added
+     * (removed), false when it already held one (held none) or the server refuses it. The
+     * layer's server ticket stays while any plugin holds one.
+     */
+    static boolean pluginTicket(VWorld world, int x, int z, org.bukkit.plugin.Plugin plugin, boolean add) {
         ChunkLoads loads = of(world.id);
         long key = key(x, z);
+        Set<org.bukkit.plugin.Plugin> holders = loads.pluginTickets.get(key);
         if (add) {
-            boolean ok = loads.waiting.containsKey(key) || ticket(world.id, x, z, true) == SsCore.status.OK;
-            if (ok) {
-                loads.pluginTickets.add(key);
+            if (holders != null) {
+                return holders.add(plugin);
             }
-            return ok;
-        }
-        if (!loads.pluginTickets.remove(key)) {
+            if (!loads.waiting.containsKey(key) && ticket(world.id, x, z, true) != SsCore.status.OK) {
+                return false;
+            }
+            holders = new HashSet<>(2);
+            holders.add(plugin);
+            loads.pluginTickets.put(key, holders);
             return true;
         }
-        return loads.waiting.containsKey(key) || ticket(world.id, x, z, false) == SsCore.status.OK;
+        if (holders == null || !holders.remove(plugin)) {
+            return false;
+        }
+        if (holders.isEmpty()) {
+            loads.pluginTickets.remove(key);
+            if (!loads.waiting.containsKey(key)) {
+                ticket(world.id, x, z, false);
+            }
+        }
+        return true;
+    }
+
+    /** The plugins holding a ticket on a chunk. */
+    static Set<org.bukkit.plugin.Plugin> pluginTickets(VWorld world, int x, int z) {
+        Set<org.bukkit.plugin.Plugin> holders = of(world.id).pluginTickets.get(key(x, z));
+        return holders == null ? Set.of() : Set.copyOf(holders);
+    }
+
+    /** The chunks of a world each plugin holds a ticket on, as Paper's {@code World.getPluginChunkTickets}. */
+    static Map<org.bukkit.plugin.Plugin, java.util.Collection<org.bukkit.Chunk>> pluginTickets(VWorld world) {
+        Map<org.bukkit.plugin.Plugin, java.util.Collection<org.bukkit.Chunk>> out = new HashMap<>();
+        for (var e : of(world.id).pluginTickets.entrySet()) {
+            org.bukkit.Chunk chunk = VChunk.create(world, (int) (e.getKey() >> 32), (int) (long) e.getKey());
+            for (org.bukkit.plugin.Plugin p : e.getValue()) {
+                out.computeIfAbsent(p, k -> new ArrayList<>()).add(chunk);
+            }
+        }
+        return out;
+    }
+
+    /** Removes every ticket a plugin holds in a world (all worlds for {@code world == null}), as when it is disabled. */
+    static void dropPlugin(VWorld world, org.bukkit.plugin.Plugin plugin) {
+        for (ChunkLoads loads : WORLDS.values()) {
+            if (world != null && loads.world != world.id) {
+                continue;
+            }
+            for (Iterator<Map.Entry<Long, Set<org.bukkit.plugin.Plugin>>> it = loads.pluginTickets.entrySet().iterator(); it.hasNext(); ) {
+                var e = it.next();
+                if (e.getValue().remove(plugin) && e.getValue().isEmpty()) {
+                    it.remove();
+                    long key = e.getKey();
+                    if (!loads.waiting.containsKey(key)) {
+                        ticket(loads.world, (int) (key >> 32), (int) key, false);
+                    }
+                }
+            }
+        }
     }
 
     private static int ticket(int world, int x, int z, boolean add) {
@@ -139,7 +192,7 @@ final class ChunkLoads {
         }
         boolean ticketed;
         try {
-            ticketed = pluginTickets.contains(key) || ticket(world, r.x, r.z, true) == SsCore.status.OK;
+            ticketed = pluginTickets.containsKey(key) || ticket(world, r.x, r.z, true) == SsCore.status.OK;
         } catch (UnsupportedOperationException e) {
             ticketed = false;
         }
@@ -169,7 +222,7 @@ final class ChunkLoads {
             for (Runnable done : entry.getValue()) {
                 run(done);
             }
-            if (!pluginTickets.contains(key)) {
+            if (!pluginTickets.containsKey(key)) {
                 ticket(world, x, z, false);
             }
         }
@@ -234,6 +287,44 @@ final class ChunkLoads {
             return ChunkGenerationState.NOT_GENERATED;
         }
         return CompletableFuture.supplyAsync(() -> state(NativeAccess.chunkCaptureNbt(handle)), CHUNK_READS).join();
+    }
+
+    /**
+     * {@code InhabitedTime} of a chunk's record (the chunk as it is now when loaded), 0 for a
+     * chunk never saved; read on the world's owner, the record off its thread.
+     */
+    static long inhabitedTime(VWorld world, int x, int z) {
+        long handle = NativeAccess.chunkCapture(world, x, z);
+        if (handle == 0) {
+            return 0;
+        }
+        return CompletableFuture.supplyAsync(() -> {
+            byte[] nbt = NativeAccess.chunkCaptureNbt(handle);
+            if (nbt == null) {
+                return 0L;
+            }
+            try {
+                return topLevelLong(new DataInputStream(new ByteArrayInputStream(nbt)), "InhabitedTime");
+            } catch (IOException e) {
+                return 0L;
+            }
+        }, CHUNK_READS).join();
+    }
+
+    /** A long entry of the root compound of binary NBT, 0 without one. */
+    private static long topLevelLong(DataInputStream in, String name) throws IOException {
+        if (in.readByte() != 10) {
+            return 0;
+        }
+        in.skipNBytes(in.readUnsignedShort());
+        for (int type; (type = in.readByte()) != 0; ) {
+            String key = in.readUTF();
+            if (type == 4 && key.equals(name)) {
+                return in.readLong();
+            }
+            skip(in, type);
+        }
+        return 0;
     }
 
     /** The state of a saved chunk record (Vanilla's chunk NBT; null when never saved). */

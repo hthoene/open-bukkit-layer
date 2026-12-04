@@ -66,18 +66,20 @@ public abstract class VChunk implements Chunk {
         return state(world, x, z) != SsChunks.chunk_state.UNLOADED;
     }
 
-    /**
-     * A plugin ticket keeps the chunk loaded (the layer holds one ticket per chunk for all its
-     * plugins); false when the server refuses it.
-     */
+    /** A plugin ticket keeps the chunk loaded and ticking; false when the plugin holds one already or the server refuses it. */
     @Override
     public boolean addPluginChunkTicket(org.bukkit.plugin.Plugin plugin) {
-        return ChunkLoads.pluginTicket(world, x, z, true);
+        return ChunkLoads.pluginTicket(world, x, z, plugin, true);
     }
 
     @Override
     public boolean removePluginChunkTicket(org.bukkit.plugin.Plugin plugin) {
-        return ChunkLoads.pluginTicket(world, x, z, false);
+        return ChunkLoads.pluginTicket(world, x, z, plugin, false);
+    }
+
+    @Override
+    public java.util.Collection<org.bukkit.plugin.Plugin> getPluginChunkTickets() {
+        return ChunkLoads.pluginTickets(world, x, z);
     }
 
     @Override
@@ -106,6 +108,27 @@ public abstract class VChunk implements Chunk {
     public boolean load() {
         Native.scratch();
         return SsChunks.load(Ctx.current(), Api.world(world.id), x, z) == SsCore.status.OK;
+    }
+
+    /** Loads the chunk now; without {@code generate} only a chunk that was generated in full. */
+    @Override
+    public boolean load(boolean generate) {
+        if (!generate && !isLoaded() && !isGenerated()) {
+            return false;
+        }
+        return load();
+    }
+
+    /** Whether the chunk was generated in full (it is loaded, or saved as a full chunk). */
+    @Override
+    public boolean isGenerated() {
+        return ChunkLoads.generationStateNow(world, x, z) == io.papermc.paper.world.chunk.ChunkGenerationState.GENERATED;
+    }
+
+    /** The ticks players spent in the chunk ({@code InhabitedTime} of its chunk record); 0 for a chunk never saved. */
+    @Override
+    public long getInhabitedTime() {
+        return ChunkLoads.inhabitedTime(world, x, z);
     }
 
     /** Force-loads the chunk or ends it, as {@code /forceload} (saved with the world). */

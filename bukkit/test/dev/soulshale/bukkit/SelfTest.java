@@ -636,6 +636,7 @@ public final class SelfTest {
         entityKinds((VWorld) world);
         entityMore((VWorld) world);
         worldParts();
+        worldServerAccess(world);
         legacyMaterials(args.length > 1 ? args[1] : null);
         oldApiNames();
         paperCommands();
@@ -1043,6 +1044,25 @@ public final class SelfTest {
             return x.getWorld() == y.getWorld() && x.getX() == y.getX() && x.getY() == y.getY() && x.getZ() == y.getZ();
         }
         return java.util.Objects.equals(a, b);
+    }
+
+    /** World chunk queries and the server's ban lists and settings (#550), without a server. */
+    private static void worldServerAccess(World world) {
+        check(world.getIntersectingChunks(new org.bukkit.util.BoundingBox(0, 0, -1, 16, 10, 31)).size() == 2 * 3,
+                "World.getIntersectingChunks: the chunks a box touches");
+        check(Layer.server.getBanList(org.bukkit.BanList.Type.IP) instanceof org.bukkit.ban.IpBanList
+                && Layer.server.getBanList(org.bukkit.BanList.Type.PROFILE) instanceof org.bukkit.ban.ProfileBanList
+                && Layer.server.getBanList(io.papermc.paper.ban.BanListType.PROFILE) == Layer.server.getBanList(org.bukkit.BanList.Type.NAME),
+                "Server.getBanList: profile and IP lists");
+        check(VBanList.IPS.parse("example.invalid") == null && VBanList.IPS.parse("10.1.2.3") != null
+                && VBanList.IPS.parse("::1") != null, "IP ban list takes address literals only (no name lookup)");
+        java.util.Date expires = new java.util.Date(4_000_000_000_000L);
+        var listed = VBanEntry.listed(VBanList.IPS.parse("10.1.2.3"), dev.soulshale.jvm.abi.SsServer.access_list.IP_BAN,
+                new UUID(0, 0), "10.1.2.3", "spam", "Console", null, expires);
+        check(expires.equals(listed.getExpiration()) && listed.getTarget().equals("10.1.2.3") && "spam".equals(listed.getReason()),
+                "listed ban entry keeps the list file's expiry, target and reason");
+        check(Layer.server.getServerResourcePack() == null || !Layer.server.getResourcePack().isEmpty(),
+                "Server.getServerResourcePack: none without resource-pack");
     }
 
     /** NMS mode starts for plugins that reach Minecraft's internals in ways the class scan does not see (#521). */

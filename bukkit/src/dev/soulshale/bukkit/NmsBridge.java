@@ -690,8 +690,8 @@ final class NmsBridge implements NmsHost {
 
     @Override
     public java.io.File playerDataDir() {
-        List<org.bukkit.World> worlds = Layer.server.getWorlds();
-        return worlds.isEmpty() ? null : new java.io.File(worlds.get(0).getWorldFolder(), "players/data");
+        // NMS mode starts before the worlds load: the main world's folder is then level-name.
+        return Layer.server.getLevelDirectory().resolve("players/data").toFile();
     }
 
     @Override

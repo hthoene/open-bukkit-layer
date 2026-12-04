@@ -299,7 +299,7 @@ public final class PaperCommands {
                     try {
                         DISPATCHER.execute(line, Source.of(sender));
                     } catch (CommandSyntaxException e) {
-                        sender.sendMessage(net.kyori.adventure.text.Component.text(e.getMessage(), NamedTextColor.RED));
+                        sender.sendMessage(io.papermc.paper.command.brigadier.SoulshaleMessages.of(e).colorIfAbsent(NamedTextColor.RED));
                     }
                     return true;
                 }
@@ -339,7 +339,7 @@ public final class PaperCommands {
                     try {
                         basic.execute(Source.of(sender), args);
                     } catch (CommandSyntaxException e) {
-                        sender.sendMessage(net.kyori.adventure.text.Component.text(e.getMessage(), NamedTextColor.RED));
+                        sender.sendMessage(io.papermc.paper.command.brigadier.SoulshaleMessages.of(e).colorIfAbsent(NamedTextColor.RED));
                     }
                     return true;
                 }

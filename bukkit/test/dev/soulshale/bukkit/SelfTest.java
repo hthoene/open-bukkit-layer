@@ -202,7 +202,18 @@ public final class SelfTest {
             check(c.getDeclaredMethods() != null && c.getDeclaredFields() != null,
                     c.getSimpleName() + " members reflect without Mojang's classes");
         }
-        apiGaps();
+        // In NMS mode the CraftBukkit entity classes declare getHandle (ViaVersion's getDeclaredMethod).
+        for (String name : new String[] {"org.bukkit.craftbukkit.entity.CraftEntity", "org.bukkit.craftbukkit.entity.CraftPlayer"}) {
+            byte[] plain;
+            try (InputStream in = SelfTest.class.getClassLoader().getResourceAsStream(name.replace('.', '/') + ".class")) {
+                plain = in.readAllBytes();
+            }
+            check(java.lang.classfile.ClassFile.of().parse(dev.soulshale.bukkit.boot.LayerLoader.declareHandle(name, plain))
+                    .methods().stream().anyMatch(m -> m.methodName().equalsString("getHandle"))
+                    && java.lang.classfile.ClassFile.of().parse(plain).methods().stream()
+                    .noneMatch(m -> m.methodName().equalsString("getHandle")), name + " declares getHandle in NMS mode only");
+        }
+        apiGaps(world);
         // WorldEdit's and FAWE's click debouncer reads the tick in every PlayerInteractEvent: unimplemented,
         // it threw before the wand cancelled the left click, and the block broke.
         check(!java.lang.reflect.Modifier.isAbstract(VServer.class.getDeclaredMethod("getCurrentTick").getModifiers()),
@@ -227,7 +238,7 @@ public final class SelfTest {
     }
 
     /** The API gaps the plugin test found (#521) that need no server. */
-    private static void apiGaps() throws Exception {
+    private static void apiGaps(World world) throws Exception {
         // Brigadier argument types: selectors and positions are read with Vanilla's rules. The
         // service class is generated before its first use, as Layer.load does.
         Impl.of(io.papermc.paper.command.brigadier.argument.SoulshaleArguments.class);
@@ -256,6 +267,20 @@ public final class SelfTest {
             console |= a == Layer.server.getConsoleSender();
         }
         check(console, "server audiences include the console");
+        // Worlds builds its argument types' messages through Paper's MessageComponentSerializer.
+        net.kyori.adventure.text.Component text = net.kyori.adventure.text.Component.text("Bad duration",
+                net.kyori.adventure.text.format.NamedTextColor.RED);
+        var messages = io.papermc.paper.command.brigadier.MessageComponentSerializer.message();
+        check(messages.deserialize(messages.serialize(text)).equals(text) && messages.serialize(text).getString().equals("Bad duration"),
+                "message component serializer");
+        // InvSee++ lists the saved players by PlayerDataStorage's folder, which NMS mode sets from
+        // the main world's folder before the worlds load.
+        check(Layer.server.getWorlds().isEmpty() && Layer.server.getLevelDirectory().equals(java.nio.file.Path.of("world")),
+                "main world folder before the worlds load");
+        // WorldGuard asks who lit an exploding creeper; Vanilla does not record it.
+        org.bukkit.entity.Creeper creeper = (org.bukkit.entity.Creeper) VEntity.create((VWorld) world, UUID.randomUUID(),
+                org.bukkit.entity.EntityType.CREEPER);
+        check(creeper.getIgniter() == null, "Creeper.getIgniter");
     }
 
     private interface SyntaxCall {

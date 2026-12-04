@@ -4,7 +4,11 @@ package dev.soulshale.bukkit;
 import dev.soulshale.jvm.Native;
 import dev.soulshale.jvm.abi.*;
 import java.lang.foreign.MemorySegment;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.bukkit.World;
 import org.bukkit.entity.Entity;
@@ -30,6 +34,37 @@ public final class NativeAccess {
 
     private static boolean notLoaded(int status) {
         return status == SsCore.status.NOT_LOADED || status == SsCore.status.NOT_FOUND;
+    }
+
+    /** Writes of events fired while a world ticks, per world, in the order they were made. */
+    private static final Map<Integer, List<Runnable>> DEFERRED = new HashMap<>();
+
+    /**
+     * Whether a write that the running callback may not make (an event fired while its world
+     * ticks, which only reads the world: WorldEdit's brush in PlayerInteractEvent) was queued for
+     * the world's next tick. All writes queued in one tick run there in one task, in order.
+     */
+    private static boolean deferred(World world, int status, Runnable write) {
+        if (status != SsCore.status.WRONG_OWNER || Ctx.current().address() == 0) {
+            return false;
+        }
+        int id = ((VWorld) world).id;
+        List<Runnable> queue = DEFERRED.get(id);
+        if (queue == null) {
+            queue = new ArrayList<>();
+            DEFERRED.put(id, queue);
+            Layer.server.scheduler.onWorld(id, () -> {
+                for (Runnable r : DEFERRED.remove(id)) {
+                    try {
+                        r.run();
+                    } catch (RuntimeException e) {
+                        Native.log(SsCore.log_level.WARN, "Deferred world write failed: " + Native.trace(e));
+                    }
+                }
+            });
+        }
+        queue.add(write);
+        return true;
     }
 
     /**
@@ -64,14 +99,26 @@ public final class NativeAccess {
 
     /** Sets a block state by id, with Vanilla's updates or without physics; false outside loaded chunks. */
     public static boolean setState(World world, int x, int y, int z, int state, boolean physics) {
-        var s = Native.scratch();
-        int status = SsBlocks.set(Ctx.current(), world(s, world), s.pos(x, y, z), state,
-                physics ? SsBlocks.set_mode.UPDATE : SsBlocks.set_mode.NO_PHYSICS, s.alloc(4));
+        int status = setStateNow(world, x, y, z, state, physics);
         if (notLoaded(status)) {
             return false;
         }
+        if (deferred(world, status, () -> {
+            int later = setStateNow(world, x, y, z, state, physics);
+            if (!notLoaded(later)) {
+                Ctx.check(later, "block write");
+            }
+        })) {
+            return true;
+        }
         Ctx.check(status, "block write");
         return true;
+    }
+
+    private static int setStateNow(World world, int x, int y, int z, int state, boolean physics) {
+        var s = Native.scratch();
+        return SsBlocks.set(Ctx.current(), world(s, world), s.pos(x, y, z), state,
+                physics ? SsBlocks.set_mode.UPDATE : SsBlocks.set_mode.NO_PHYSICS, s.alloc(4));
     }
 
     /** The text of a block state id, e.g. {@code minecraft:oak_log[axis=y]}; null for an unknown id. */
@@ -231,8 +278,14 @@ public final class NativeAccess {
 
     /** Merges SNBT into the block entity at a position ({@code /data merge block}); false without one. */
     public static boolean mergeBlockEntity(World world, int x, int y, int z, String snbt) {
+        int status = mergeBlockEntityNow(world, x, y, z, snbt);
+        return status == SsCore.status.OK
+                || deferred(world, status, () -> mergeBlockEntityNow(world, x, y, z, snbt));
+    }
+
+    private static int mergeBlockEntityNow(World world, int x, int y, int z, String snbt) {
         var s = Native.scratch();
-        return SsBlocks.merge_entity_nbt(Ctx.current(), world(s, world), s.pos(x, y, z), s.str(snbt)) == SsCore.status.OK;
+        return SsBlocks.merge_entity_nbt(Ctx.current(), world(s, world), s.pos(x, y, z), s.str(snbt));
     }
 
     /** The biome at a position, e.g. {@code minecraft:plains}; null outside loaded chunks. */
@@ -251,6 +304,12 @@ public final class NativeAccess {
         if (key == 0) {
             return false;
         }
+        int status = setBiomeNow(world, x0, y0, z0, x1, y1, z1, key);
+        return status == SsCore.status.OK
+                || deferred(world, status, () -> setBiomeNow(world, x0, y0, z0, x1, y1, z1, key));
+    }
+
+    private static int setBiomeNow(World world, int x0, int y0, int z0, int x1, int y1, int z1, int key) {
         var s = Native.scratch();
         MemorySegment box = s.alloc(SsCore.BlockBox.SIZE);
         box.set(JAVA_INT, SsCore.BlockBox.min + SsCore.BlockPos.x, Math.min(x0, x1));
@@ -259,7 +318,7 @@ public final class NativeAccess {
         box.set(JAVA_INT, SsCore.BlockBox.max + SsCore.BlockPos.x, Math.max(x0, x1));
         box.set(JAVA_INT, SsCore.BlockBox.max + SsCore.BlockPos.y, Math.max(y0, y1));
         box.set(JAVA_INT, SsCore.BlockBox.max + SsCore.BlockPos.z, Math.max(z0, z1));
-        return SsBlocks.set_biome(Ctx.current(), world(s, world), box, key) == SsCore.status.OK;
+        return SsBlocks.set_biome(Ctx.current(), world(s, world), box, key);
     }
 
     /** An entity's data as SNBT ({@code /data get entity}), null when it is gone. */
@@ -274,6 +333,28 @@ public final class NativeAccess {
         if (kind == 0) {
             return null;
         }
+        Spawned spawned = spawnNow(world, kind, x, y, z, snbt);
+        if (spawned.status() == SsCore.status.OK) {
+            return VEntity.create((VWorld) world, spawned.uuid());
+        }
+        org.bukkit.entity.EntityType bukkitType = org.bukkit.Registry.ENTITY_TYPE.get(org.bukkit.NamespacedKey.fromString(type));
+        if (spawned.status() != SsCore.status.WRONG_OWNER || bukkitType == null) {
+            return null;
+        }
+        // An event fired while the world ticks: the entity comes in the world's next tick, with
+        // its UUID chosen now (as World.spawn in such an event).
+        UUID uuid = UUID.randomUUID();
+        String withId = VWorld.withUuid(snbt, uuid);
+        if (!deferred(world, spawned.status(), () -> Ctx.check(spawnNow(world, kind, x, y, z, withId).status(), "spawn " + type))) {
+            return null;
+        }
+        return VEntity.pending((VWorld) world, uuid, bukkitType, new org.bukkit.Location(world, x, y, z));
+    }
+
+    /** A spawn's status and, when it succeeded, the entity's UUID. */
+    private record Spawned(int status, UUID uuid) {}
+
+    private static Spawned spawnNow(World world, int kind, double x, double y, double z, String snbt) {
         var s = Native.scratch();
         MemorySegment spec = s.alloc(SsEntities.SpawnSpec.SIZE);
         spec.fill((byte) 0);
@@ -284,10 +365,7 @@ public final class NativeAccess {
         spec.set(JAVA_DOUBLE, SsEntities.SpawnSpec.pos + SsCore.Vec3.z, z);
         MemorySegment.copy(s.str(snbt == null ? "" : snbt), 0, spec, SsEntities.SpawnSpec.nbt, SsCore.Str.SIZE);
         MemorySegment out = s.alloc(SsCore.Uuid.SIZE);
-        if (SsEntities.spawn(Ctx.current(), world(s, world), spec, out) != SsCore.status.OK) {
-            return null;
-        }
-        UUID uuid = Native.uuid(out);
-        return VEntity.create((VWorld) world, uuid);
+        int status = SsEntities.spawn(Ctx.current(), world(s, world), spec, out);
+        return new Spawned(status, status == SsCore.status.OK ? Native.uuid(out) : null);
     }
 }

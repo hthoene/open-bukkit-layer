@@ -1238,9 +1238,11 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
             return v;
         }
         // INVALID_ARGUMENT: in the event of its own action (a move, a click) the player is not
-        // readable as a player.
-        if (status[0] == SsCore.status.INVALID_ARGUMENT
-                || (Events.depth > 0 || leaving || !isOnline()) && (status[0] == SsCore.status.NOT_FOUND || status[0] == SsCore.status.WRONG_OWNER)) {
+        // readable as a player. NOT_FOUND: the player is in no world right now (left or leaving,
+        // dead and not respawned, between worlds); Paper's player object still answers then
+        // (WorldGuard's heal flag reads the health of every online player in a sync task).
+        if (status[0] == SsCore.status.INVALID_ARGUMENT || status[0] == SsCore.status.NOT_FOUND
+                || (Events.depth > 0 || leaving || !isOnline()) && status[0] == SsCore.status.WRONG_OWNER) {
             return lastProp(prop);
         }
         if (status[0] == SsCore.status.WRONG_OWNER || Ctx.current().address() == 0) {
@@ -1273,9 +1275,10 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
             });
             return;
         }
-        if (status == SsCore.status.NOT_FOUND && (leaving || !isOnline() || Events.depth > 0)) {
-            // A player that left or is leaving (AuthMe restores its flight in the quit event or a
-            // task after it): the change is kept for the getters, as Paper's player object keeps it.
+        if (status == SsCore.status.NOT_FOUND) {
+            // A player in no world right now: left or leaving (AuthMe restores its flight in the
+            // quit event or a task after it), dead and not respawned, between worlds. The change
+            // is kept for the getters, as Paper's player object keeps it.
             lastProps.put(prop, value);
             return;
         }

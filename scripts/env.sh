@@ -102,6 +102,6 @@ compile_java() {
     rm -rf "$out"
     mkdir -p "$out"
     # shellcheck disable=SC2046
-    "$JAVAC" --release 25 -encoding UTF-8 -Xlint:all,-deprecation,-removal,-serial,-processing,-options,-restricted,-path -Werror \
+    "$JAVAC" --release 25 -encoding UTF-8 -Xlint:all,-deprecation,-removal,-serial,-processing,-options,-restricted,-path,-classfile -Werror \
         -cp "$cp" -d "$out" $(find "$@" -name '*.java')
 }

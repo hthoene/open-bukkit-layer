@@ -75,7 +75,7 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
                 // NMS mode: living entities are CraftLivingEntity too (plugins cast to it).
                 Class<? extends VEntity> base = NmsMode.running() && org.bukkit.entity.LivingEntity.class.isAssignableFrom(
                         t.getEntityClass()) ? org.bukkit.craftbukkit.entity.CraftLivingEntity.class : VEntity.class;
-                Class<? extends VEntity> c = Impl.of(base, t.getEntityClass());
+                Class<? extends VEntity> c = Impl.of(base, VEntityKinds.interfaces(t));
                 return java.lang.invoke.MethodHandles.privateLookupIn(c, java.lang.invoke.MethodHandles.lookup())
                         .findConstructor(c, java.lang.invoke.MethodType.methodType(void.class, VWorld.class, UUID.class))
                         .asType(java.lang.invoke.MethodType.methodType(VEntity.class, VWorld.class, UUID.class));

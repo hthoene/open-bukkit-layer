@@ -98,6 +98,25 @@ final class ClientPackets {
             return this;
         }
 
+        Buf f32(float f) {
+            int bits = Float.floatToIntBits(f);
+            out.write(bits >>> 24);
+            out.write(bits >>> 16);
+            out.write(bits >>> 8);
+            out.write(bits);
+            return this;
+        }
+
+        Buf uuid(UUID id) {
+            long[] halves = {id.getMostSignificantBits(), id.getLeastSignificantBits()};
+            for (long l : halves) {
+                for (int shift = 56; shift >= 0; shift -= 8) {
+                    out.write((int) (l >>> shift));
+                }
+            }
+            return this;
+        }
+
         Buf string(String s) {
             byte[] utf = s.getBytes(StandardCharsets.UTF_8);
             varInt(utf.length);

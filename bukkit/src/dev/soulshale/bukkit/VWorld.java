@@ -196,6 +196,17 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
     }
 
     @Override
+    public void loadChunk(org.bukkit.Chunk chunk) {
+        getChunkAt(chunk.getX(), chunk.getZ()).load();
+    }
+
+    /** Force-loads a chunk or ends it, as {@code /forceload} (saved with the world). */
+    @Override
+    public void setChunkForceLoaded(int x, int z, boolean forced) {
+        getChunkAt(x, z).setForceLoaded(forced);
+    }
+
+    @Override
     public boolean isChunkLoaded(org.bukkit.Chunk chunk) {
         return chunk.getWorld() == this && isChunkLoaded(chunk.getX(), chunk.getZ());
     }

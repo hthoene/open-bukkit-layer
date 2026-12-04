@@ -13,7 +13,7 @@ import org.bukkit.WorldBorder;
 import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 
-/** A world's border, read from the server on every call (changing it is not there yet). */
+/** A world's border, read from the server on every call and changed as {@code /worldborder} changes it. */
 public abstract class VWorldBorder implements WorldBorder {
     private static final MethodHandle NEW = Impl.constructor(VWorldBorder.class, VWorld.class);
 
@@ -121,6 +121,110 @@ public abstract class VWorldBorder implements WorldBorder {
         return location.getWorld() == world
                 && location.getX() >= cx - half && location.getX() < cx + half
                 && location.getZ() >= cz - half && location.getZ() < cz + half;
+    }
+
+    // ----- Changes: the border as it is with one part changed, set at once.
+
+    /** Changes the border (on the world's owner): the current values, changed by {@code change}, set at once. */
+    private void change(java.util.function.Consumer<MemorySegment> change) {
+        MemorySegment info = read();
+        MemorySegment next = Native.scratch().alloc(Abi.BorderInfo.SIZE);
+        MemorySegment.copy(info, 0, next, 0, Abi.BorderInfo.SIZE);
+        next.set(JAVA_INT, Abi.BorderInfo.size, (int) Abi.BorderInfo.SIZE);
+        change.accept(next);
+        int status = Host.border_set(Ctx.current(), world.id, next);
+        if (status == Abi.status.INVALID_ARGUMENT) {
+            throw new IllegalArgumentException("WorldBorder: a value is outside the border's limits");
+        }
+        Ctx.check(status, "WorldBorder");
+        last = null;
+    }
+
+    /** A size that stays (no movement). */
+    private static void fixedSize(MemorySegment info, double size) {
+        info.set(JAVA_DOUBLE, Abi.BorderInfo.diameter, size);
+        info.set(JAVA_DOUBLE, Abi.BorderInfo.target, size);
+        info.set(java.lang.foreign.ValueLayout.JAVA_LONG, Abi.BorderInfo.lerp_ticks, 0L);
+    }
+
+    @Override
+    public void setSize(double size) {
+        checkSize(size);
+        change(i -> fixedSize(i, size));
+    }
+
+    /** Moves the border from its current size to {@code size} over {@code ticks} ticks. */
+    @Override
+    public void changeSize(double size, long ticks) {
+        checkSize(size);
+        if (ticks < 0) {
+            throw new IllegalArgumentException("Ticks must not be negative");
+        }
+        if (ticks == 0) {
+            setSize(size);
+            return;
+        }
+        change(i -> {
+            i.set(JAVA_DOUBLE, Abi.BorderInfo.target, size);
+            i.set(java.lang.foreign.ValueLayout.JAVA_LONG, Abi.BorderInfo.lerp_ticks, ticks);
+        });
+    }
+
+    private static void checkSize(double size) {
+        if (!(size >= 1 && size <= 5.9999968E7)) {
+            throw new IllegalArgumentException("The border's size must be between 1 and 59999968 (" + size + ")");
+        }
+    }
+
+    @Override
+    public void setCenter(double x, double z) {
+        if (Math.abs(x) > 2.9999984E7 || Math.abs(z) > 2.9999984E7) {
+            throw new IllegalArgumentException("The border's center must be within 29999984 blocks");
+        }
+        change(i -> {
+            i.set(JAVA_DOUBLE, Abi.BorderInfo.center_x, x);
+            i.set(JAVA_DOUBLE, Abi.BorderInfo.center_z, z);
+        });
+    }
+
+    @Override
+    public void setCenter(Location location) {
+        setCenter(location.getX(), location.getZ());
+    }
+
+    @Override
+    public void setDamageBuffer(double blocks) {
+        change(i -> i.set(JAVA_DOUBLE, Abi.BorderInfo.safe_zone, blocks));
+    }
+
+    @Override
+    public void setDamageAmount(double damage) {
+        change(i -> i.set(JAVA_DOUBLE, Abi.BorderInfo.damage_per_block, damage));
+    }
+
+    @Override
+    public void setWarningDistance(int distance) {
+        change(i -> i.set(JAVA_INT, Abi.BorderInfo.warning_blocks, distance));
+    }
+
+    /** The warning time; the server keeps whole seconds. */
+    @Override
+    public void setWarningTimeTicks(int ticks) {
+        change(i -> i.set(JAVA_INT, Abi.BorderInfo.warning_time, Math.max(0, ticks) / 20));
+    }
+
+    /** Vanilla's border of a new world. */
+    @Override
+    public void reset() {
+        change(i -> {
+            i.set(JAVA_DOUBLE, Abi.BorderInfo.center_x, 0);
+            i.set(JAVA_DOUBLE, Abi.BorderInfo.center_z, 0);
+            fixedSize(i, getMaxSize());
+            i.set(JAVA_DOUBLE, Abi.BorderInfo.damage_per_block, 0.2);
+            i.set(JAVA_DOUBLE, Abi.BorderInfo.safe_zone, 5);
+            i.set(JAVA_INT, Abi.BorderInfo.warning_blocks, 5);
+            i.set(JAVA_INT, Abi.BorderInfo.warning_time, 15);
+        });
     }
 
     @Override

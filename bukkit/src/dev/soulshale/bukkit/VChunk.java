@@ -87,6 +87,103 @@ public abstract class VChunk implements Chunk {
     }
 
     @Override
+    public org.bukkit.ChunkSnapshot getChunkSnapshot(boolean includeMaxBlockY, boolean includeBiome, boolean includeBiomeTempRain,
+            boolean includeLightData) {
+        return VChunkSnapshot.take(world, x, z);
+    }
+
+    @Override
+    public boolean contains(org.bukkit.block.data.BlockData block) {
+        return VChunkSnapshot.take(world, x, z).contains(block);
+    }
+
+    @Override
+    public boolean contains(org.bukkit.block.Biome biome) {
+        return VChunkSnapshot.take(world, x, z).contains(biome);
+    }
+
+    /** Loads the chunk now, generating it when it never was. */
+    @Override
+    public boolean load() {
+        return Host.chunk_load(Ctx.current(), world.id, x, z) == Abi.status.OK;
+    }
+
+    /** Force-loads the chunk or ends it, as {@code /forceload} (saved with the world). */
+    @Override
+    public void setForceLoaded(boolean forced) {
+        Ctx.check(Host.chunk_force_load(Ctx.current(), world.id, x, z, forced ? 1 : 0), "Chunk.setForceLoaded");
+    }
+
+    @Override
+    public LoadLevel getLoadLevel() {
+        return switch (state(world, x, z)) {
+            case Abi.chunk_state.FULL -> LoadLevel.BORDER;
+            case Abi.chunk_state.BLOCK_TICKING -> LoadLevel.TICKING;
+            case Abi.chunk_state.ENTITY_TICKING -> LoadLevel.ENTITY_TICKING;
+            default -> LoadLevel.UNLOADED;
+        };
+    }
+
+    /** The entities whose position is in the chunk. */
+    @Override
+    public org.bukkit.entity.Entity[] getEntities() {
+        org.bukkit.util.BoundingBox box = new org.bukkit.util.BoundingBox(x << 4, world.getMinHeight(), z << 4, (x << 4) + 16,
+                world.getMaxHeight(), (z << 4) + 16);
+        java.util.List<org.bukkit.entity.Entity> out = new java.util.ArrayList<>();
+        for (org.bukkit.entity.Entity e : world.getNearbyEntities(box)) {
+            org.bukkit.Location at = e.getLocation();
+            if (at.getBlockX() >> 4 == x && at.getBlockZ() >> 4 == z) {
+                out.add(e);
+            }
+        }
+        return out.toArray(org.bukkit.entity.Entity[]::new);
+    }
+
+    @Override
+    public org.bukkit.block.BlockState[] getTileEntities(boolean useSnapshot) {
+        return getTileEntities(b -> true, useSnapshot).toArray(org.bukkit.block.BlockState[]::new);
+    }
+
+    /** The block entities of the chunk (read with its blocks, as {@code chunk_read} lists them). */
+    @Override
+    public java.util.Collection<org.bukkit.block.BlockState> getTileEntities(java.util.function.Predicate<? super Block> filter,
+            boolean useSnapshot) {
+        var s = Native.scratch();
+        MemorySegment req = s.alloc(Abi.ChunkData.SIZE);
+        req.set(JAVA_INT, Abi.ChunkData.size, (int) Abi.ChunkData.SIZE);
+        req.set(JAVA_INT, Abi.ChunkData.x, x);
+        req.set(JAVA_INT, Abi.ChunkData.z, z);
+        req.set(JAVA_INT, Abi.ChunkData.flags, Abi.batch_flag.LOAD);
+        req.set(JAVA_INT, Abi.ChunkData.section_stride, (int) Abi.ChunkSection.SIZE);
+        req.set(java.lang.foreign.ValueLayout.ADDRESS, Abi.ChunkData.block_entities_out, Native.sink(s));
+        Ctx.check(Host.chunk_read(Native.plugin, Ctx.current(), world.id, req), "Chunk.getTileEntities");
+        java.util.List<org.bukkit.block.BlockState> out = new java.util.ArrayList<>();
+        if (BinaryNbt.read(Native.sunkBytes()).get("block_entities") instanceof java.util.List<?> list) {
+            for (Object o : list) {
+                if (o instanceof java.util.Map<?, ?> m && m.get("x") instanceof Number bx && m.get("y") instanceof Number by
+                        && m.get("z") instanceof Number bz) {
+                    Block b = world.getBlockAt(bx.intValue(), by.intValue(), bz.intValue());
+                    if (filter.test(b)) {
+                        out.add(b.getState(useSnapshot));
+                    }
+                }
+            }
+        }
+        return out;
+    }
+
+    /** Vanilla's slime chunks: chosen by the world seed and the chunk position. */
+    @Override
+    public boolean isSlimeChunk() {
+        return slime(world.getSeed(), x, z);
+    }
+
+    static boolean slime(long seed, int x, int z) {
+        return new java.util.Random(seed + (long) (x * x * 0x4c1906) + (long) (x * 0x5ac0db) + (long) (z * z) * 0x4307a7L
+                + (long) (z * 0x5f24f) ^ 0x3ad8025fL).nextInt(10) == 0;
+    }
+
+    @Override
     public boolean equals(Object o) {
         return o instanceof VChunk c && c.world.equals(world) && c.x == x && c.z == z;
     }

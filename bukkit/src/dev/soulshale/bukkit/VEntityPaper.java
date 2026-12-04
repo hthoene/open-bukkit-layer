@@ -31,28 +31,19 @@ import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
 /**
  * The entity state Paper adds to Vanilla's, which the server gives its behaviour
- * ({@code soulshale.entities} 2.5 and 2.6, newer than the generated bindings): whether a living
+ * ({@code soulshale.entities} 2.7, newer than the generated bindings): whether a living
  * entity collides and its exemptions, whether a mob is aware, whether a fireball or primed TNT sets
- * fire, a living entity's maximum air (2.5), a horse's maximum domestication, whether mobs pick an
+ * fire, a living entity's maximum air, a horse's maximum domestication, whether mobs pick an
  * item up, whether an armor stand ticks and moves, and a minecart's maximum speed and motion
- * factors (2.6). A server without them keeps Vanilla's behaviour; setting another value then fails
+ * factors. A server without them keeps Vanilla's behaviour; setting another value then fails
  * instead of being kept without effect.
  */
 final class VEntityPaper {
     private VEntityPaper() {}
 
-    /** Whether the server has the 2.5 properties (asked once the first is used). */
+    /** Whether the server has the properties, entities 2.7 (asked once the first is used). */
     private static final class On {
-        static final boolean ON = !Native.table(SsEntities.NAME, SsEntities.MAJOR, 5).equals(MemorySegment.NULL);
-    }
-
-    /** Whether the server has the 2.6 properties. */
-    private static final class On6 {
-        static final boolean ON = !Native.table(SsEntities.NAME, SsEntities.MAJOR, 6).equals(MemorySegment.NULL);
-    }
-
-    private static boolean on(int prop) {
-        return prop >= MAX_DOMESTICATION ? On6.ON : On.ON;
+        static final boolean ON = !Native.table(SsEntities.NAME, SsEntities.MAJOR, 7).equals(MemorySegment.NULL);
     }
 
     static final int COLLIDABLE = 51;
@@ -90,7 +81,7 @@ final class VEntityPaper {
     }
 
     static double get(Entity e, int prop, double vanilla) {
-        if (!on(prop)) {
+        if (!On.ON) {
             return vanilla;
         }
         Native.scratch();
@@ -100,7 +91,7 @@ final class VEntityPaper {
     }
 
     static void set(Entity e, int prop, double value, double vanilla, String what) {
-        if (!on(prop)) {
+        if (!On.ON) {
             if (value != vanilla) {
                 throw new UnsupportedOperationException("Soulshale: " + what + " needs a newer server");
             }

@@ -254,6 +254,11 @@ public abstract class VBlock implements Block {
     }
 
     @Override
+    public double getTemperature() {
+        return world.getTemperature(x, y, z);
+    }
+
+    @Override
     public double getHumidity() {
         return world.getHumidity(x, y, z);
     }

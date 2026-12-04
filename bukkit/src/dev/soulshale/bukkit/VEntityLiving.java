@@ -368,6 +368,24 @@ public interface VEntityLiving extends LivingEntity {
         Ctx.check(Api.setProp(getUniqueId(), SsEntities.prop.LAST_DAMAGE, damage), "LivingEntity.setLastDamage");
     }
 
+    /** Vanilla's {@code yBodyRot}; a player's client turns its own body. */
+    @Override
+    default float getBodyYaw() {
+        Native.scratch();
+        int[] status = new int[1];
+        double value = Api.prop(getUniqueId(), SsEntities.prop.BODY_YAW, status);
+        return status[0] == SsCore.status.OK ? (float) value : getLocation().getYaw();
+    }
+
+    @Override
+    default void setBodyYaw(float yaw) {
+        Native.scratch();
+        int status = Api.setProp(getUniqueId(), SsEntities.prop.BODY_YAW, yaw);
+        if (status != SsCore.status.UNSUPPORTED) {
+            Ctx.check(status, "LivingEntity.setBodyYaw");
+        }
+    }
+
     /** Vanilla's {@code knockback}: lessened by the knockback resistance, away from the given direction. */
     @Override
     default void knockback(double strength, double directionX, double directionZ) {

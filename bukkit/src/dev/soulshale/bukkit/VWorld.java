@@ -1380,6 +1380,11 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
         return e != null && e.isJsonPrimitive() ? e.getAsBoolean() : fallback;
     }
 
+    /** Piglins and hoglins turn into zombies here (the {@code piglins_zombify} attribute). */
+    boolean piglinsZombify() {
+        return attributeFlag("minecraft:gameplay/piglins_zombify", true);
+    }
+
     @Override
     public boolean hasSkyLight() {
         return dimensionFlag("has_skylight", true);

@@ -331,6 +331,123 @@ public final class SelfTest {
                 && VParticles.effectData(org.bukkit.Effect.BONE_MEAL_USE, 15) == 15, "level event data");
     }
 
+    /**
+     * Paper's Brigadier commands (#529): the native tree keeps argument types, bounds, the nodes
+     * that run, requirements and server suggestions; arguments without a native type and
+     * redirects become a greedy rest; the new argument types and command senders.
+     */
+    private static void paperCommands() throws Exception {
+        Impl.of(io.papermc.paper.command.brigadier.argument.SoulshaleArguments.class);
+        var target = io.papermc.paper.command.brigadier.Commands.literal("x").executes(c -> 1).build();
+        com.mojang.brigadier.arguments.ArgumentType<String> converted =
+                new io.papermc.paper.command.brigadier.argument.CustomArgumentType.Converted<String, Integer>() {
+                    @Override
+                    public String convert(Integer value) {
+                        return "#" + value;
+                    }
+
+                    @Override
+                    public com.mojang.brigadier.arguments.ArgumentType<Integer> getNativeType() {
+                        return com.mojang.brigadier.arguments.IntegerArgumentType.integer();
+                    }
+                };
+        var root = io.papermc.paper.command.brigadier.Commands.literal("give2")
+                .then(io.papermc.paper.command.brigadier.Commands.argument("target",
+                                io.papermc.paper.command.brigadier.argument.ArgumentTypes.player())
+                        .then(io.papermc.paper.command.brigadier.Commands.argument("count",
+                                        com.mojang.brigadier.arguments.IntegerArgumentType.integer(1, 64)).executes(c -> 1)
+                                .then(io.papermc.paper.command.brigadier.Commands.argument("pos",
+                                        io.papermc.paper.command.brigadier.argument.ArgumentTypes.columnBlockPosition())
+                                        .executes(c -> 1)
+                                        .then(io.papermc.paper.command.brigadier.Commands.literal("never")))))
+                .then(io.papermc.paper.command.brigadier.Commands.literal("admin").requires(s -> s.getSender().isOp())
+                        .then(io.papermc.paper.command.brigadier.Commands.argument("key",
+                                io.papermc.paper.command.brigadier.argument.ArgumentTypes.resourceKey(
+                                        io.papermc.paper.registry.RegistryKey.ENCHANTMENT)).executes(c -> 1)))
+                .then(io.papermc.paper.command.brigadier.Commands.literal("alias").redirect(target))
+                .then(io.papermc.paper.command.brigadier.Commands.argument("conv", converted))
+                .build();
+        var nodes = CommandTrees.of("give2", root, "p");
+        check(nodes != null && nodes.size() == 9, "Brigadier tree has 9 native nodes: " + nodes);
+        check(nodes.get(0).kind() == dev.soulshale.jvm.abi.Abi.node.LITERAL && !nodes.get(0).executes()
+                && nodes.get(0).permission().equals("p"), "root literal with the command's permission");
+        check(nodes.get(1).argType() == dev.soulshale.jvm.abi.Abi.arg.PLAYER && nodes.get(1).suggests() == 0
+                && nodes.get(1).parent() == 0, "player argument is native, client suggests");
+        check(nodes.get(2).argType() == dev.soulshale.jvm.abi.Abi.arg.INTEGER && nodes.get(2).min() == 1
+                && nodes.get(2).max() == 64 && nodes.get(2).executes() && nodes.get(2).parent() == 1, "integer bounds, runs");
+        check(nodes.get(3).argType() == dev.soulshale.jvm.abi.Abi.arg.GREEDY_STRING && nodes.get(3).executes()
+                && nodes.get(3).suggests() > Commands.PROVIDERS, "column position falls back to a greedy rest");
+        check(nodes.get(4).name().equals("admin") && nodes.get(4).permission().startsWith(CommandTrees.REQUIREMENT)
+                && nodes.get(1).permission().isEmpty(), "requirement as a permission node");
+        check(nodes.get(5).argType() == dev.soulshale.jvm.abi.Abi.arg.IDENTIFIER && nodes.get(5).suggests() > 0,
+                "registry key: identifier with server suggestions");
+        check(nodes.get(7).parent() == 6 && nodes.get(7).argType() == dev.soulshale.jvm.abi.Abi.arg.GREEDY_STRING,
+                "redirect: greedy rest");
+        check(nodes.get(8).argType() == dev.soulshale.jvm.abi.Abi.arg.INTEGER && nodes.get(8).suggests() > 0
+                && !nodes.get(8).executes(), "custom argument: its native type, server suggestions");
+        var message = io.papermc.paper.command.brigadier.argument.ArgumentTypes.signedMessage()
+                .parse(new com.mojang.brigadier.StringReader("hello there"));
+        check(message.content().equals("hello there")
+                && message.resolveSignedMessage("m", null).join().message().equals("hello there"), "signed message argument");
+        check(io.papermc.paper.command.brigadier.argument.ArgumentTypes.objectiveCriteria()
+                .parse(new com.mojang.brigadier.StringReader("dummy rest")) == org.bukkit.scoreboard.Criteria.DUMMY,
+                "criteria argument");
+        try {
+            Layer.server.selectEntities(Layer.server.getConsoleSender(), "@q");
+            check(false, "invalid selector is rejected");
+        } catch (IllegalArgumentException e) {
+            check(true, "invalid selector is rejected");
+        }
+        java.util.List<net.kyori.adventure.text.Component> got = new java.util.ArrayList<>();
+        var sender = Layer.server.createCommandSender(got::add);
+        sender.sendMessage("hi");
+        check(got.size() == 1 && sender.hasPermission("any.node") && sender.isOp(), "feedback-forwarding sender");
+        var blockSender = VSenders.block(null);
+        check(blockSender.getName().equals("@") && blockSender.hasPermission("any.node"), "command block sender");
+    }
+
+    /**
+     * Bootstrap events (#529): registry event types exist (plugins' bootstrappers no longer fail
+     * on RegistryEvents), composed enchantments become data pack JSON, tag events have their own
+     * type per registry, pack metadata is read from a pack folder.
+     */
+    private static void bootstrapEvents() throws Exception {
+        var compose = io.papermc.paper.registry.event.RegistryEvents.ENCHANTMENT.compose();
+        var entryAdd = io.papermc.paper.registry.event.RegistryEvents.ENCHANTMENT.entryAdd();
+        check(compose.name().equals("registry_compose:minecraft:enchantment")
+                && entryAdd.newHandler(e -> { }).filter(k -> true).priority(1) != null, "registry event types");
+        check(io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents.TAGS
+                .preFlatten(io.papermc.paper.registry.RegistryKey.BLOCK).name().equals("tags_pre_flatten:minecraft:block"),
+                "tag event type per registry");
+        var plugin = (org.bukkit.plugin.Plugin) java.lang.reflect.Proxy.newProxyInstance(SelfTest.class.getClassLoader(),
+                new Class<?>[] {org.bukkit.plugin.Plugin.class}, (proxy, m, a) -> m.getName().equals("getName") ? "Test" : null);
+        BootstrapEvents.fire(plugin, compose.name(), event -> {
+            @SuppressWarnings("unchecked")
+            var e = (io.papermc.paper.registry.event.RegistryComposeEvent<org.bukkit.enchantments.Enchantment,
+                    io.papermc.paper.registry.data.EnchantmentRegistryEntry.Builder>) event;
+            e.registry().register(io.papermc.paper.registry.TypedKey.create(io.papermc.paper.registry.RegistryKey.ENCHANTMENT,
+                    "test:zap"), b -> b.description(net.kyori.adventure.text.Component.text("Zap"))
+                    .supportedItems(e.getOrCreateTag(io.papermc.paper.registry.tag.TagKey.create(
+                            io.papermc.paper.registry.RegistryKey.ITEM, "minecraft:enchantable/sword")))
+                    .weight(5).maxLevel(3).anvilCost(2)
+                    .minimumCost(io.papermc.paper.registry.data.EnchantmentRegistryEntry.EnchantmentCost.of(1, 10))
+                    .maximumCost(io.papermc.paper.registry.data.EnchantmentRegistryEntry.EnchantmentCost.of(21, 10))
+                    .activeSlots(org.bukkit.inventory.EquipmentSlotGroup.MAINHAND));
+        });
+        var json = PluginPacks.generated("Test", "data/test/enchantment/zap.json");
+        check(json != null && json.getAsJsonObject().get("supported_items").getAsString().equals("#minecraft:enchantable/sword")
+                && json.getAsJsonObject().get("max_level").getAsInt() == 3
+                && json.getAsJsonObject().get("min_cost").getAsJsonObject().get("per_level_above_first").getAsInt() == 10
+                && json.getAsJsonObject().get("slots").getAsJsonArray().get(0).getAsString().equals("mainhand")
+                && json.getAsJsonObject().has("effects"), "composed enchantment as data pack JSON: " + json);
+        check(PluginPacks.folderName("My Plugin", "Extra Pack").equals("plugin_my_plugin_extra_pack"), "plugin pack folder name");
+        java.nio.file.Path pack = java.nio.file.Files.createTempDirectory("pack");
+        java.nio.file.Files.writeString(pack.resolve("pack.mcmeta"), "{\"pack\":{\"description\":\"d\",\"pack_format\":48}}");
+        check(VDatapacks.meta(pack).getAsJsonObject("pack").get("pack_format").getAsInt() == 48, "pack.mcmeta of a folder");
+        java.nio.file.Files.delete(pack.resolve("pack.mcmeta"));
+        java.nio.file.Files.delete(pack);
+    }
+
     /** A player's client-side API (#529): experience as Vanilla counts it, the packets' methods reach players. */
     private static void playerClient() throws NoSuchMethodException {
         boolean levels = true;
@@ -449,6 +566,8 @@ public final class SelfTest {
         entityKinds((VWorld) world);
         entityMore((VWorld) world);
         worldParts();
+        paperCommands();
+        bootstrapEvents();
         org.bukkit.permissions.Permission node = new org.bukkit.permissions.Permission("test.node",
                 org.bukkit.permissions.PermissionDefault.TRUE);
         Layer.server.getPluginManager().addPermission(node);

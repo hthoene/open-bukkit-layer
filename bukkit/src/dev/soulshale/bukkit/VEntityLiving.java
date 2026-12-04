@@ -1,0 +1,532 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package dev.soulshale.bukkit;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import org.bukkit.FluidCollisionMode;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.Sound;
+import org.bukkit.Tag;
+import org.bukkit.World;
+import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.EntityType;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.util.RayTraceResult;
+import org.bukkit.util.Vector;
+
+/**
+ * What every living entity answers besides {@link VEntity}'s members (#529): eyes and what they
+ * see, sounds, the killer, brain memories, knockback, and the animations and entity events its
+ * viewers see, as Vanilla's {@code LivingEntity} answers them. A mixin of every living entity
+ * type; players have it through {@link VPlayerMore} (their own members win).
+ */
+public interface VEntityLiving extends LivingEntity {
+    // ----- Eyes and what they see
+
+    /** Vanilla's default eye height: 85 % of the entity's height. */
+    @Override
+    default double getEyeHeight() {
+        return getHeight() * 0.85;
+    }
+
+    @Override
+    default double getEyeHeight(boolean ignorePose) {
+        return getEyeHeight();
+    }
+
+    @Override
+    default Location getEyeLocation() {
+        Location at = getLocation();
+        at.setY(at.getY() + getEyeHeight());
+        return at;
+    }
+
+    /** The blocks along the line of sight up to the first one not passed through (at most {@code maxLength} kept). */
+    private List<Block> sight(Set<Material> transparent, int maxDistance, int maxLength) {
+        List<Block> blocks = new ArrayList<>();
+        var it = new org.bukkit.util.BlockIterator(this, Math.min(maxDistance, 120));
+        while (it.hasNext()) {
+            Block block = it.next();
+            blocks.add(block);
+            if (maxLength != 0 && blocks.size() > maxLength) {
+                blocks.remove(0);
+            }
+            Material type = block.getType();
+            if (transparent == null ? !type.isAir() : !transparent.contains(type)) {
+                break;
+            }
+        }
+        return blocks;
+    }
+
+    @Override
+    default List<Block> getLineOfSight(Set<Material> transparent, int maxDistance) {
+        return sight(transparent, maxDistance, 0);
+    }
+
+    @Override
+    default Block getTargetBlock(Set<Material> transparent, int maxDistance) {
+        return sight(transparent, maxDistance, 1).get(0);
+    }
+
+    @Override
+    default List<Block> getLastTwoTargetBlocks(Set<Material> transparent, int maxDistance) {
+        return sight(transparent, maxDistance, 2);
+    }
+
+    @Override
+    default RayTraceResult rayTraceBlocks(double maxDistance, FluidCollisionMode mode) {
+        Location eye = getEyeLocation();
+        return getWorld().rayTraceBlocks(eye, eye.getDirection(), maxDistance, mode, false);
+    }
+
+    @Override
+    default Block getTargetBlockExact(int maxDistance, FluidCollisionMode mode) {
+        RayTraceResult hit = rayTraceBlocks(maxDistance, mode);
+        return hit == null ? null : hit.getHitBlock();
+    }
+
+    private static FluidCollisionMode fluids(com.destroystokyo.paper.block.TargetBlockInfo.FluidMode mode) {
+        return switch (mode) {
+            case NEVER -> FluidCollisionMode.NEVER;
+            case SOURCE_ONLY -> FluidCollisionMode.SOURCE_ONLY;
+            case ALWAYS -> FluidCollisionMode.ALWAYS;
+        };
+    }
+
+    @Override
+    default Block getTargetBlock(int maxDistance, com.destroystokyo.paper.block.TargetBlockInfo.FluidMode mode) {
+        return getTargetBlockExact(maxDistance, fluids(mode));
+    }
+
+    @Override
+    default BlockFace getTargetBlockFace(int maxDistance, FluidCollisionMode mode) {
+        RayTraceResult hit = rayTraceBlocks(maxDistance, mode);
+        return hit == null ? null : hit.getHitBlockFace();
+    }
+
+    @Override
+    default BlockFace getTargetBlockFace(int maxDistance, com.destroystokyo.paper.block.TargetBlockInfo.FluidMode mode) {
+        return getTargetBlockFace(maxDistance, fluids(mode));
+    }
+
+    @Override
+    default com.destroystokyo.paper.block.TargetBlockInfo getTargetBlockInfo(int maxDistance,
+            com.destroystokyo.paper.block.TargetBlockInfo.FluidMode mode) {
+        RayTraceResult hit = rayTraceBlocks(maxDistance, fluids(mode));
+        return hit == null || hit.getHitBlock() == null ? null
+                : new com.destroystokyo.paper.block.TargetBlockInfo(hit.getHitBlock(), hit.getHitBlockFace());
+    }
+
+    /** The first other entity on the line of sight, blocks in front of it hide it unless ignored. */
+    @Override
+    default RayTraceResult rayTraceEntities(int maxDistance, boolean ignoreBlocks) {
+        Location eye = getEyeLocation();
+        Vector dir = eye.getDirection();
+        UUID self = getUniqueId();
+        RayTraceResult hit = getWorld().rayTraceEntities(eye, dir, maxDistance, e -> !e.getUniqueId().equals(self));
+        if (hit == null || ignoreBlocks) {
+            return hit;
+        }
+        RayTraceResult block = getWorld().rayTraceBlocks(eye, dir, maxDistance, FluidCollisionMode.NEVER, true);
+        return block != null && block.getHitPosition().distanceSquared(eye.toVector())
+                < hit.getHitPosition().distanceSquared(eye.toVector()) ? null : hit;
+    }
+
+    @Override
+    default Entity getTargetEntity(int maxDistance, boolean ignoreBlocks) {
+        RayTraceResult hit = rayTraceEntities(maxDistance, ignoreBlocks);
+        return hit == null ? null : hit.getHitEntity();
+    }
+
+    @Override
+    default com.destroystokyo.paper.entity.TargetEntityInfo getTargetEntityInfo(int maxDistance, boolean ignoreBlocks) {
+        RayTraceResult hit = rayTraceEntities(maxDistance, ignoreBlocks);
+        return hit == null || hit.getHitEntity() == null ? null
+                : new com.destroystokyo.paper.entity.TargetEntityInfo(hit.getHitEntity(), hit.getHitPosition());
+    }
+
+    /** Vanilla's {@code hasLineOfSight}: no block between the eyes and the point, at most 128 blocks away. */
+    @Override
+    default boolean hasLineOfSight(Location to) {
+        Location eye = getEyeLocation();
+        if (to.getWorld() == null || !to.getWorld().equals(eye.getWorld())) {
+            return false;
+        }
+        Vector dir = to.toVector().subtract(eye.toVector());
+        double distance = dir.length();
+        if (distance > 128) {
+            return false;
+        }
+        if (distance < 1e-7) {
+            return true;
+        }
+        return getWorld().rayTraceBlocks(eye, dir, distance, FluidCollisionMode.NEVER, false) == null;
+    }
+
+    @Override
+    default boolean hasLineOfSight(Entity other) {
+        Location to = other instanceof LivingEntity l ? l.getEyeLocation() : other.getLocation();
+        return hasLineOfSight(to);
+    }
+
+    /** The server gives every living entity the attributes of its type; others cannot be added yet. */
+    @Override
+    default void registerAttribute(org.bukkit.attribute.Attribute attribute) {
+        if (getAttribute(attribute) == null) {
+            throw new UnsupportedOperationException("Soulshale: attributes a type does not have (registerAttribute)");
+        }
+    }
+
+    // ----- State kept in the entity's data
+
+    /** Vanilla's {@code invulnerableTime}: the ticks a new hit does no damage. */
+    @Override
+    default int getNoDamageTicks() {
+        return VEntityKinds.integer(this, "invulnerable_time", 0);
+    }
+
+    @Override
+    default void setNoDamageTicks(int ticks) {
+        VEntityKinds.merge(this, "invulnerable_time", ticks);
+    }
+
+    @Override
+    default boolean isGliding() {
+        return VEntityKinds.bool(this, "FallFlying");
+    }
+
+    @Override
+    default boolean isSwimming() {
+        return getPose() == org.bukkit.entity.Pose.SWIMMING;
+    }
+
+    /** Vanilla's {@code onClimbable}: in a climbable block, or an open trapdoor above a ladder facing the same way. */
+    @Override
+    default boolean isClimbing() {
+        if (this instanceof Player p && p.getGameMode() == org.bukkit.GameMode.SPECTATOR) {
+            return false;
+        }
+        Block feet = getLocation().getBlock();
+        if (Tag.CLIMBABLE.isTagged(feet.getType())) {
+            return true;
+        }
+        if (feet.getBlockData() instanceof org.bukkit.block.data.type.TrapDoor door && door.isOpen()
+                && feet.getRelative(BlockFace.DOWN).getBlockData() instanceof org.bukkit.block.data.type.Ladder ladder) {
+            return ladder.getFacing() == door.getFacing();
+        }
+        return false;
+    }
+
+    @Override
+    default int getActiveItemUsedTime() {
+        ItemStack item = getActiveItem();
+        if (item == null || item.isEmpty()) {
+            return 0;
+        }
+        return item.getMaxItemUseDuration(this) - getActiveItemRemainingTime();
+    }
+
+    @Override
+    default boolean canBreatheUnderwater() {
+        return tagged("can_breathe_under_water");
+    }
+
+    private boolean tagged(String tag) {
+        Tag<EntityType> t = org.bukkit.Bukkit.getTag(Tag.REGISTRY_ENTITY_TYPES, NamespacedKey.minecraft(tag), EntityType.class);
+        return t != null && t.isTagged(getType());
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    default org.bukkit.entity.EntityCategory getCategory() {
+        if (tagged("undead")) {
+            return org.bukkit.entity.EntityCategory.UNDEAD;
+        }
+        if (tagged("arthropod")) {
+            return org.bukkit.entity.EntityCategory.ARTHROPOD;
+        }
+        if (tagged("illager")) {
+            return org.bukkit.entity.EntityCategory.ILLAGER;
+        }
+        return tagged("aquatic") ? org.bukkit.entity.EntityCategory.WATER : org.bukkit.entity.EntityCategory.NONE;
+    }
+
+    // ----- Brain memories (as Vanilla saves them: Brain.memories.<key>.value)
+
+    @Override
+    @SuppressWarnings("unchecked")
+    default <T> T getMemory(org.bukkit.entity.memory.MemoryKey<T> key) {
+        if (!(VEntityKinds.nbt(this).get("Brain") instanceof Map<?, ?> brain && brain.get("memories") instanceof Map<?, ?> memories
+                && memories.get(key.getKey().toString()) instanceof Map<?, ?> memory)) {
+            return null;
+        }
+        Object v = memory.get("value");
+        Class<T> type = key.getMemoryClass();
+        Object out;
+        if (type == Location.class) {
+            out = v instanceof Map<?, ?> pos ? globalPos(pos) : null;
+        } else if (type == UUID.class) {
+            out = VEntityKinds.uuid(v);
+        } else if (type == Boolean.class) {
+            out = v instanceof Number n ? n.intValue() != 0 : null;
+        } else if (type == Integer.class) {
+            out = v instanceof Number n ? n.intValue() : null;
+        } else if (type == Long.class) {
+            out = v instanceof Number n ? n.longValue() : null;
+        } else {
+            out = null;
+        }
+        return (T) out;
+    }
+
+    /** A {@code GlobalPos} ({@code {dimension, pos}}) as a location; null when the world is not loaded. */
+    static Location globalPos(Map<?, ?> pos) {
+        if (!(pos.get("dimension") instanceof String dim) || !(pos.get("pos") instanceof int[] p) || p.length != 3) {
+            return null;
+        }
+        World w = org.bukkit.Bukkit.getWorld(NamespacedKey.fromString(dim));
+        return w == null ? null : new Location(w, p[0], p[1], p[2]);
+    }
+
+    static Map<String, Object> globalPosNbt(Location at) {
+        Map<String, Object> pos = new java.util.LinkedHashMap<>();
+        pos.put("dimension", at.getWorld().getKey().toString());
+        pos.put("pos", VEntityKinds.posNbt(at));
+        return pos;
+    }
+
+    @Override
+    default <T> void setMemory(org.bukkit.entity.memory.MemoryKey<T> key, T value) {
+        String id = key.getKey().toString();
+        if (value == null) {
+            if (getMemory(key) != null) {
+                throw new UnsupportedOperationException("Soulshale: a brain memory cannot be cleared yet");
+            }
+            return;
+        }
+        Object nbt = switch (value) {
+            case Location at -> globalPosNbt(at);
+            case UUID u -> VEntityKinds.uuidNbt(u);
+            case Boolean b -> VEntityKinds.b(b);
+            default -> value;
+        };
+        Map<String, Object> memory = new java.util.LinkedHashMap<>();
+        memory.put("value", nbt);
+        VEntityKinds.merge(this, "Brain", Map.of("memories", Map.of(id, memory)));
+    }
+
+    // ----- Damage
+
+    /** The player who hit the entity last (directly or with a projectile), from its last damage. */
+    @Override
+    default Player getKiller() {
+        if (!(getLastDamageCause() instanceof org.bukkit.event.entity.EntityDamageByEntityEvent hit)) {
+            return null;
+        }
+        Entity damager = hit.getDamager();
+        if (damager instanceof org.bukkit.entity.Projectile p && p.getShooter() instanceof Player shooter) {
+            return shooter;
+        }
+        return damager instanceof Player p ? p : null;
+    }
+
+    @Override
+    default double getLastDamage() {
+        var cause = getLastDamageCause();
+        return cause == null ? 0 : cause.getDamage();
+    }
+
+    /** Vanilla's {@code knockback}: lessened by the knockback resistance, away from the given direction. */
+    @Override
+    default void knockback(double strength, double directionX, double directionZ) {
+        var resistance = getAttribute(org.bukkit.attribute.Attribute.KNOCKBACK_RESISTANCE);
+        strength *= 1 - (resistance == null ? 0 : resistance.getValue());
+        if (strength <= 0) {
+            return;
+        }
+        Vector push = new Vector(directionX, 0, directionZ);
+        if (push.lengthSquared() < 1e-14) {
+            return;
+        }
+        push.normalize().multiply(strength);
+        Vector v = getVelocity();
+        setVelocity(new Vector(v.getX() / 2 - push.getX(), isOnGround() ? Math.min(0.4, v.getY() / 2 + strength) : v.getY(),
+                v.getZ() / 2 - push.getZ()));
+    }
+
+    @Override
+    default void attack(Entity target) {
+        if (this instanceof Player) {
+            throw new UnsupportedOperationException("Soulshale: attacks of players (LivingEntity.attack)");
+        }
+        if (target == null || !target.getWorld().equals(getWorld())) {
+            throw new IllegalArgumentException("The target must be in the entity's world");
+        }
+        Npcs.attack(this, target);
+    }
+
+    // ----- Animations and entity events for the viewers
+
+    @Override
+    default void playHurtAnimation(float yaw) {
+        VEntityMore.broadcast(this, ClientPackets.of("minecraft:hurt_animation",
+                new ClientPackets.Buf().varInt(getEntityId()).f32(yaw + 90)), true);
+    }
+
+    @Override
+    default void playPickupItemAnimation(org.bukkit.entity.Item item, int quantity) {
+        VEntityMore.broadcast(this, ClientPackets.of("minecraft:take_item_entity",
+                new ClientPackets.Buf().varInt(item.getEntityId()).varInt(getEntityId()).varInt(quantity)), true);
+    }
+
+    private void swing(int animation) {
+        VEntityMore.broadcast(this, ClientPackets.of("minecraft:animate",
+                new ClientPackets.Buf().varInt(getEntityId()).u8(animation)), true);
+    }
+
+    @Override
+    default void swingMainHand() {
+        swing(0);
+    }
+
+    @Override
+    default void swingOffHand() {
+        swing(3);
+    }
+
+    @Override
+    default void swingHand(EquipmentSlot hand, io.papermc.paper.datacomponent.item.SwingAnimation animation) {
+        switch (hand) {
+            case HAND -> swingMainHand();
+            case OFF_HAND -> swingOffHand();
+            default -> throw new IllegalArgumentException("Expected a hand, got " + hand);
+        }
+    }
+
+    /** Vanilla's entity event of an item breaking in a slot. */
+    private static int slotBreak(EquipmentSlot slot) {
+        return switch (slot) {
+            case HAND -> 47;
+            case OFF_HAND -> 48;
+            case HEAD -> 49;
+            case CHEST -> 50;
+            case LEGS -> 51;
+            case FEET -> 52;
+            case BODY -> 65;
+            case SADDLE -> 68;
+        };
+    }
+
+    @Override
+    default void broadcastSlotBreak(EquipmentSlot slot) {
+        VEntityMore.broadcast(this, VEntityMore.entityEvent(this, slotBreak(slot)), true);
+    }
+
+    @Override
+    default void broadcastSlotBreak(EquipmentSlot slot, Collection<Player> players) {
+        ClientPackets.Packet packet = VEntityMore.entityEvent(this, slotBreak(slot));
+        for (Player p : players) {
+            ClientPackets.send(p.getUniqueId(), packet);
+        }
+    }
+
+    // ----- Sounds (the type's own sound events, else the generic ones, as Vanilla names them)
+
+    /** The type's sound {@code entity.<type>.<what>}, else {@code entity.generic.<what>}. */
+    private Sound typeSound(String what) {
+        Sound own = VEntityMore.sound("entity." + getType().getKey().getKey() + "." + what);
+        return own != null ? own : VEntityMore.sound("entity.generic." + what);
+    }
+
+    @Override
+    default Sound getHurtSound() {
+        return getType() == EntityType.ARMOR_STAND ? VEntityMore.sound("entity.armor_stand.hit") : typeSound("hurt");
+    }
+
+    /** A player's hurt sound depends on the damage: fire, drowning, sweet berry bushes and freezing have their own. */
+    @Override
+    default Sound getHurtSound(org.bukkit.damage.DamageSource source) {
+        if (this instanceof Player) {
+            String type = source.getDamageType().getKey().toString();
+            String own = switch (type) {
+                case "minecraft:on_fire" -> "entity.player.hurt_on_fire";
+                case "minecraft:drown" -> "entity.player.hurt_drown";
+                case "minecraft:sweet_berry_bush" -> "entity.player.hurt_sweet_berry_bush";
+                case "minecraft:freeze" -> "entity.player.hurt_freeze";
+                default -> null;
+            };
+            if (own != null) {
+                return VEntityMore.sound(own);
+            }
+        }
+        return getHurtSound();
+    }
+
+    @Override
+    default Sound getDeathSound() {
+        return getType() == EntityType.ARMOR_STAND ? VEntityMore.sound("entity.armor_stand.break") : typeSound("death");
+    }
+
+    private String fallGroup() {
+        if (this instanceof Player) {
+            return "entity.player.";
+        }
+        return this instanceof org.bukkit.entity.Monster ? "entity.hostile." : "entity.generic.";
+    }
+
+    @Override
+    default Sound getFallDamageSoundSmall() {
+        return getType() == EntityType.ARMOR_STAND ? VEntityMore.sound("entity.armor_stand.fall")
+                : VEntityMore.sound(fallGroup() + "small_fall");
+    }
+
+    @Override
+    default Sound getFallDamageSoundBig() {
+        return getType() == EntityType.ARMOR_STAND ? VEntityMore.sound("entity.armor_stand.fall")
+                : VEntityMore.sound(fallGroup() + "big_fall");
+    }
+
+    @Override
+    default Sound getFallDamageSound(int fallHeight) {
+        return fallHeight > 4 ? getFallDamageSoundBig() : getFallDamageSoundSmall();
+    }
+
+    @Override
+    default Sound getDrinkingSound(ItemStack item) {
+        return VEntityMore.sound("entity.generic.drink");
+    }
+
+    @Override
+    default Sound getEatingSound(ItemStack item) {
+        return typeSound("eat");
+    }
+
+    /** Vanilla's volumes: slimes by size, ghasts and the dragon loud, the others 1. */
+    @Override
+    default float getSoundVolume() {
+        if (this instanceof org.bukkit.entity.Slime slime) {
+            return 0.4f * slime.getSize();
+        }
+        return getType() == EntityType.GHAST || getType() == EntityType.ENDER_DRAGON ? 5 : 1;
+    }
+
+    /** Vanilla's voice pitch: random around 1, around 1.5 for babies. */
+    @Override
+    default float getSoundPitch() {
+        var r = java.util.concurrent.ThreadLocalRandom.current();
+        boolean baby = this instanceof org.bukkit.entity.Ageable a && !a.isAdult();
+        return (r.nextFloat() - r.nextFloat()) * 0.2f + (baby ? 1.5f : 1.0f);
+    }
+}

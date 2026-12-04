@@ -29,7 +29,7 @@ import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 
 /** An online player as a Bukkit {@link Player}. Permissions go through its {@code perm} permissible. */
-public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer implements Player {
+public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer implements Player, VPlayerMore {
     static final MethodHandle NEW = Impl.constructor(VPlayer.class, VWorld.class, UUID.class, String.class);
 
     private final String name;
@@ -184,12 +184,12 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
 
     @Override
     public boolean isBanned() {
-        return false;
+        return VOfflinePlayer.onList(Abi.access_list.BAN, uuid, name);
     }
 
     @Override
     public boolean isWhitelisted() {
-        return true;
+        return VOfflinePlayer.onList(Abi.access_list.WHITELIST, uuid, name);
     }
 
     // ----- Plugin messages

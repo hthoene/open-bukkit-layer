@@ -520,12 +520,25 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
         return false;
     }
 
-    /** Level events (sounds, particles) are not sent for plugins yet: plugins' effects stay invisible. */
+    /** A level event (Vanilla's sounds and particles of blocks and mobs) for this player only. */
     @Override
-    public void playEffect(org.bukkit.Location location, org.bukkit.Effect effect, int data) {}
+    public void playEffect(org.bukkit.Location location, org.bukkit.Effect effect, int data) {
+        ClientPackets.send(uuid, VParticles.levelEvent(effect, location, VParticles.effectData(effect, data)));
+    }
 
     @Override
-    public <T> void playEffect(org.bukkit.Location location, org.bukkit.Effect effect, T data) {}
+    public <T> void playEffect(org.bukkit.Location location, org.bukkit.Effect effect, T data) {
+        ClientPackets.send(uuid, VParticles.levelEvent(effect, location, VParticles.effectData(effect, data)));
+    }
+
+    /** Particles for this player only. */
+    @Override
+    public <T> void spawnParticle(org.bukkit.Particle particle, double x, double y, double z, int count, double offsetX,
+            double offsetY, double offsetZ, double extra, double extraY, double extraZ, T data, boolean force,
+            org.bukkit.Particle.RandomizationType randomization) {
+        VParticles.checkRandomization(randomization);
+        VParticles.send(uuid, VParticles.text(particle, data), x, y, z, count, offsetX, offsetY, offsetZ, extra, force);
+    }
 
     @Override
     public void setPlayerTime(long time, boolean relative) {

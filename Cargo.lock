@@ -58,7 +58,7 @@ dependencies = [
 [[package]]
 name = "soulshale-abi"
 version = "0.1.0-beta.9"
-source = "git+https://github.com/hthoene/soulshale?rev=3757ea6c2ac503cf96fa116abef0d8fc9cec6829#3757ea6c2ac503cf96fa116abef0d8fc9cec6829"
+source = "git+https://github.com/hthoene/soulshale?rev=c1505edbc8c0e06f65bdcfb9ce1fa073b1f6e9a0#c1505edbc8c0e06f65bdcfb9ce1fa073b1f6e9a0"
 
 [[package]]
 name = "soulshale-jvm"

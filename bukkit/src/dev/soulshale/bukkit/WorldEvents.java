@@ -21,6 +21,7 @@ import org.bukkit.NamespacedKey;
 import org.bukkit.Registry;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
+import org.bukkit.block.BlockState;
 import org.bukkit.damage.DamageSource;
 import org.bukkit.damage.DamageType;
 import org.bukkit.entity.Entity;
@@ -86,6 +87,7 @@ final class WorldEvents {
             m.put(e.getKey(), e.getValue());
         }
         m.put("org/bukkit/event/block/BlockPlaceEvent", SsEvents.event.BLOCK_PLACE);
+        m.put("org/bukkit/event/block/BlockMultiPlaceEvent", SsEvents.event.BLOCK_PLACE);
         m.put("org/bukkit/event/player/PlayerInteractEvent", SsEvents.event.PLAYER_INTERACT);
         m.put("org/bukkit/event/player/PlayerInteractEntityEvent", SsEvents.event.PLAYER_INTERACT_ENTITY);
         m.put("org/bukkit/event/player/PlayerInteractAtEntityEvent", SsEvents.event.PLAYER_INTERACT_ENTITY);
@@ -296,9 +298,35 @@ final class WorldEvents {
             int now = NativeAccess.state(w, p[0], p[1], p[2]);
             Block block = VBlock.withState(w, p[0], p[1], p[2], Math.max(placed, 0));
             ItemStack item = itemOf(block.getType().getKey().toString());
-            var event = new BlockPlaceEvent(block, VBlockState.create(w, p[0], p[1], p[2], Math.max(now, 0)),
-                    block.getRelative(BlockFace.DOWN), item == null ? VItemStack.empty() : item, player, true, EquipmentSlot.HAND);
+            BlockState replaced = VBlockState.create(w, p[0], p[1], p[2], Math.max(now, 0));
+            ItemStack hand = item == null ? VItemStack.empty() : item;
+            List<BlockState> states = multiPlaced(block, replaced);
+            // Beds, doors and tall plants: Bukkit's BlockMultiPlaceEvent (a BlockPlaceEvent).
+            var event = states == null
+                    ? new BlockPlaceEvent(block, replaced, block.getRelative(BlockFace.DOWN), hand, player, true, EquipmentSlot.HAND)
+                    : new org.bukkit.event.block.BlockMultiPlaceEvent(states, block.getRelative(BlockFace.DOWN), hand, player, true,
+                            EquipmentSlot.HAND);
             return new Place(e, event);
+        }
+
+        /** The replaced states of a two-block placement (the block, then its other half); null for one block. */
+        private static List<BlockState> multiPlaced(Block block, BlockState replaced) {
+            org.bukkit.block.data.BlockData data = block.getBlockData();
+            Block other;
+            if (data instanceof org.bukkit.block.data.type.Bed bed) {
+                other = block.getRelative(bed.getFacing());
+            } else if (data instanceof org.bukkit.block.data.Bisected half
+                    && half.getHalf() == org.bukkit.block.data.Bisected.Half.BOTTOM
+                    && !(data instanceof org.bukkit.block.data.type.Stairs)
+                    && !(data instanceof org.bukkit.block.data.type.TrapDoor)) {
+                other = block.getRelative(BlockFace.UP);
+            } else {
+                return null;
+            }
+            List<BlockState> states = new ArrayList<>(2);
+            states.add(replaced);
+            states.add(other.getState());
+            return states;
         }
 
         @Override
@@ -628,7 +656,7 @@ final class WorldEvents {
     }
 
     /** The stacks of an {@code Items<ItemStack>} field (empty stacks skipped). */
-    private static List<ItemStack> stacks(MemorySegment e, long offset) {
+    static List<ItemStack> stacks(MemorySegment e, long offset) {
         int n = count(e, offset);
         List<ItemStack> out = new ArrayList<>(n);
         MemorySegment list = items(e, offset, JAVA_LONG.byteSize());

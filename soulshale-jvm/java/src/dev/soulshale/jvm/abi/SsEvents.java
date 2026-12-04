@@ -60,6 +60,16 @@ public final class SsEvents {
         public static final int PLAYER_EGG_THROW = 295;
         public static final int PLAYER_RECIPE_BOOK_CLICK = 296;
         public static final int PLAYER_ADVANCEMENT_CRITERION = 297;
+        public static final int PLAYER_CLIENT_OPTIONS = 298;
+        public static final int PLAYER_CLIENT_LOADED = 299;
+        public static final int PLAYER_INPUT = 300;
+        public static final int PLAYER_ARM_SWING = 301;
+        public static final int PLAYER_USE_UNKNOWN_ENTITY = 302;
+        public static final int PLAYER_RECIPE_BOOK_SETTINGS = 303;
+        public static final int PLAYER_CONNECTION_CLOSE = 304;
+        public static final int PLAYER_SPAWN_LOCATION = 305;
+        public static final int SERVER_COMMAND = 306;
+        public static final int UNKNOWN_COMMAND = 307;
         public static final int ENTITY_DAMAGE = 513;
         public static final int ENTITY_DEATH = 514;
         public static final int ENTITY_SPAWN = 515;
@@ -504,6 +514,25 @@ public final class SsEvents {
     public static final class slot {
         private slot() {}
         public static final int OUTSIDE = -999;
+    }
+
+    /** Constants input_key. */
+    public static final class input_key {
+        private input_key() {}
+        public static final int FORWARD = 1;
+        public static final int BACKWARD = 2;
+        public static final int LEFT = 4;
+        public static final int RIGHT = 8;
+        public static final int JUMP = 16;
+        public static final int SNEAK = 32;
+        public static final int SPRINT = 64;
+    }
+
+    /** Constants command_sender. */
+    public static final class command_sender {
+        private command_sender() {}
+        public static final int CONSOLE = 0;
+        public static final int RCON = 1;
     }
 
     /** Record SubscribeSpec: layout, size and field offsets. */
@@ -2413,6 +2442,189 @@ public final class SsEvents {
             JAVA_INT.withName("form"),
             JAVA_INT.withName("closed"),
             SsCore.Str.LAYOUT.withName("data")).withName("FormResponseEvent");
+    }
+
+    /** Record ClientOptionsEvent: layout, size and field offsets. */
+    public static final class ClientOptionsEvent {
+        private ClientOptionsEvent() {}
+        public static final long SIZE = 80;
+        public static final long header = 0;
+        public static final long player = 16;
+        public static final long locale = 32;
+        public static final long view_distance = 48;
+        public static final long chat_visibility = 52;
+        public static final long chat_colors = 56;
+        public static final long skin_parts = 60;
+        public static final long main_hand = 64;
+        public static final long text_filtering = 68;
+        public static final long server_listings = 72;
+        public static final long particle_status = 76;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SsCore.EventHeader.LAYOUT.withName("header"),
+            MemoryLayout.paddingLayout(4),
+            SsCore.Uuid.LAYOUT.withName("player"),
+            SsCore.Str.LAYOUT.withName("locale"),
+            JAVA_INT.withName("view_distance"),
+            JAVA_INT.withName("chat_visibility"),
+            JAVA_INT.withName("chat_colors"),
+            JAVA_INT.withName("skin_parts"),
+            JAVA_INT.withName("main_hand"),
+            JAVA_INT.withName("text_filtering"),
+            JAVA_INT.withName("server_listings"),
+            JAVA_INT.withName("particle_status")).withName("ClientOptionsEvent");
+    }
+
+    /** Record ClientLoadedEvent: layout, size and field offsets. */
+    public static final class ClientLoadedEvent {
+        private ClientLoadedEvent() {}
+        public static final long SIZE = 40;
+        public static final long header = 0;
+        public static final long player = 16;
+        public static final long timed_out = 32;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SsCore.EventHeader.LAYOUT.withName("header"),
+            MemoryLayout.paddingLayout(4),
+            SsCore.Uuid.LAYOUT.withName("player"),
+            JAVA_INT.withName("timed_out"),
+            MemoryLayout.paddingLayout(4)).withName("ClientLoadedEvent");
+    }
+
+    /** Record InputEvent: layout, size and field offsets. */
+    public static final class InputEvent {
+        private InputEvent() {}
+        public static final long SIZE = 40;
+        public static final long header = 0;
+        public static final long player = 16;
+        public static final long keys = 32;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SsCore.EventHeader.LAYOUT.withName("header"),
+            MemoryLayout.paddingLayout(4),
+            SsCore.Uuid.LAYOUT.withName("player"),
+            JAVA_INT.withName("keys"),
+            MemoryLayout.paddingLayout(4)).withName("InputEvent");
+    }
+
+    /** Record ArmSwingEvent: layout, size and field offsets. */
+    public static final class ArmSwingEvent {
+        private ArmSwingEvent() {}
+        public static final long SIZE = 40;
+        public static final long header = 0;
+        public static final long player = 16;
+        public static final long hand = 32;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SsCore.EventHeader.LAYOUT.withName("header"),
+            MemoryLayout.paddingLayout(4),
+            SsCore.Uuid.LAYOUT.withName("player"),
+            JAVA_INT.withName("hand"),
+            MemoryLayout.paddingLayout(4)).withName("ArmSwingEvent");
+    }
+
+    /** Record UnknownEntityEvent: layout, size and field offsets. */
+    public static final class UnknownEntityEvent {
+        private UnknownEntityEvent() {}
+        public static final long SIZE = 72;
+        public static final long header = 0;
+        public static final long player = 16;
+        public static final long entity_id = 32;
+        public static final long attack = 36;
+        public static final long hand = 40;
+        public static final long point = 48;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SsCore.EventHeader.LAYOUT.withName("header"),
+            MemoryLayout.paddingLayout(4),
+            SsCore.Uuid.LAYOUT.withName("player"),
+            JAVA_INT.withName("entity_id"),
+            JAVA_INT.withName("attack"),
+            JAVA_INT.withName("hand"),
+            MemoryLayout.paddingLayout(4),
+            SsCore.Vec3.LAYOUT.withName("point")).withName("UnknownEntityEvent");
+    }
+
+    /** Record RecipeBookSettingsEvent: layout, size and field offsets. */
+    public static final class RecipeBookSettingsEvent {
+        private RecipeBookSettingsEvent() {}
+        public static final long SIZE = 48;
+        public static final long header = 0;
+        public static final long player = 16;
+        public static final long book = 32;
+        public static final long open = 36;
+        public static final long filtering = 40;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SsCore.EventHeader.LAYOUT.withName("header"),
+            MemoryLayout.paddingLayout(4),
+            SsCore.Uuid.LAYOUT.withName("player"),
+            JAVA_INT.withName("book"),
+            JAVA_INT.withName("open"),
+            JAVA_INT.withName("filtering"),
+            MemoryLayout.paddingLayout(4)).withName("RecipeBookSettingsEvent");
+    }
+
+    /** Record ConnectionCloseEvent: layout, size and field offsets. */
+    public static final class ConnectionCloseEvent {
+        private ConnectionCloseEvent() {}
+        public static final long SIZE = 64;
+        public static final long header = 0;
+        public static final long player = 16;
+        public static final long name = 32;
+        public static final long address = 48;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SsCore.EventHeader.LAYOUT.withName("header"),
+            MemoryLayout.paddingLayout(4),
+            SsCore.Uuid.LAYOUT.withName("player"),
+            SsCore.Str.LAYOUT.withName("name"),
+            SsCore.Str.LAYOUT.withName("address")).withName("ConnectionCloseEvent");
+    }
+
+    /** Record SpawnLocationEvent: layout, size and field offsets. */
+    public static final class SpawnLocationEvent {
+        private SpawnLocationEvent() {}
+        public static final long SIZE = 96;
+        public static final long header = 0;
+        public static final long player = 16;
+        public static final long name = 32;
+        public static final long new_player = 48;
+        public static final long location = 56;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SsCore.EventHeader.LAYOUT.withName("header"),
+            MemoryLayout.paddingLayout(4),
+            SsCore.Uuid.LAYOUT.withName("player"),
+            SsCore.Str.LAYOUT.withName("name"),
+            JAVA_INT.withName("new_player"),
+            MemoryLayout.paddingLayout(4),
+            SsCore.Location.LAYOUT.withName("location")).withName("SpawnLocationEvent");
+    }
+
+    /** Record ServerCommandEvent: layout, size and field offsets. */
+    public static final class ServerCommandEvent {
+        private ServerCommandEvent() {}
+        public static final long SIZE = 40;
+        public static final long header = 0;
+        public static final long sender = 12;
+        public static final long command = 16;
+        public static final long command_out = 32;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SsCore.EventHeader.LAYOUT.withName("header"),
+            JAVA_INT.withName("sender"),
+            SsCore.Str.LAYOUT.withName("command"),
+            ADDRESS.withName("command_out")).withName("ServerCommandEvent");
+    }
+
+    /** Record UnknownCommandEvent: layout, size and field offsets. */
+    public static final class UnknownCommandEvent {
+        private UnknownCommandEvent() {}
+        public static final long SIZE = 72;
+        public static final long header = 0;
+        public static final long player = 16;
+        public static final long command = 32;
+        public static final long message = 48;
+        public static final long message_out = 64;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SsCore.EventHeader.LAYOUT.withName("header"),
+            MemoryLayout.paddingLayout(4),
+            SsCore.Uuid.LAYOUT.withName("player"),
+            SsCore.Str.LAYOUT.withName("command"),
+            SsCore.Str.LAYOUT.withName("message"),
+            ADDRESS.withName("message_out")).withName("UnknownCommandEvent");
     }
 
     /** Descriptors of the callback types (for upcall stubs). */

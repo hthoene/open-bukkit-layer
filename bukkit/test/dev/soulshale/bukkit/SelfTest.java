@@ -65,6 +65,21 @@ public final class SelfTest {
                 "dev.soulshale.bukkit.registry.VItemType", "org.bukkit.craftbukkit.inventory.CraftItemStack"}) {
             check(Class.forName(name).getSimpleName() != null, "item class links without Mojang's classes: " + name);
         }
+        // LuckPerms reflects over CraftEntity's own members without NMS mode and replaces the
+        // shared permissions of entities that are not players.
+        java.lang.reflect.Method permBase = org.bukkit.craftbukkit.entity.CraftEntity.class.getDeclaredMethod("getPermissibleBase");
+        permBase.setAccessible(true);
+        java.lang.reflect.Field permField = org.bukkit.craftbukkit.entity.CraftEntity.class.getDeclaredField("perm");
+        permField.setAccessible(true);
+        check(permBase.invoke(null) == permField.get(null), "CraftEntity.getPermissibleBase and perm without Mojang's classes");
+        // Multiverse-Inventories and others reflect over the entity classes' own members (#521).
+        for (Class<?> c : new Class<?>[] {org.bukkit.craftbukkit.entity.CraftEntity.class,
+                org.bukkit.craftbukkit.entity.CraftLivingEntity.class, org.bukkit.craftbukkit.entity.CraftHumanEntity.class,
+                org.bukkit.craftbukkit.entity.CraftPlayer.class}) {
+            check(c.getDeclaredMethods() != null && c.getDeclaredFields() != null,
+                    c.getSimpleName() + " members reflect without Mojang's classes");
+        }
+        apiGaps();
         // WorldEdit's and FAWE's click debouncer reads the tick in every PlayerInteractEvent: unimplemented,
         // it threw before the wand cancelled the left click, and the block broke.
         check(!java.lang.reflect.Modifier.isAbstract(VServer.class.getDeclaredMethod("getCurrentTick").getModifiers()),
@@ -84,5 +99,57 @@ public final class SelfTest {
             }
         }
         System.out.println("self test passed");
+    }
+
+    /** The API gaps the plugin test found (#521) that need no server. */
+    private static void apiGaps() throws Exception {
+        // Brigadier argument types: selectors and positions are read with Vanilla's rules. The
+        // service class is generated before its first use, as Layer.load does.
+        Impl.of(io.papermc.paper.command.brigadier.argument.SoulshaleArguments.class);
+        var args = io.papermc.paper.command.brigadier.argument.ArgumentTypes.class;
+        check(io.papermc.paper.command.brigadier.argument.ArgumentTypes.players()
+                .parse(new com.mojang.brigadier.StringReader("@a[limit=2,distance=..5]")) != null, "players selector with options");
+        check(throwsSyntax(() -> io.papermc.paper.command.brigadier.argument.ArgumentTypes.player()
+                .parse(new com.mojang.brigadier.StringReader("@a"))), "player argument refuses @a");
+        check(throwsSyntax(() -> io.papermc.paper.command.brigadier.argument.ArgumentTypes.players()
+                .parse(new com.mojang.brigadier.StringReader("@e"))), "players argument refuses @e");
+        check(throwsSyntax(() -> io.papermc.paper.command.brigadier.argument.ArgumentTypes.blockPosition()
+                .parse(new com.mojang.brigadier.StringReader("~ ~1 ^"))), "block position refuses mixed ~ and ^");
+        check(io.papermc.paper.command.brigadier.argument.ArgumentTypes.integerRange()
+                .parse(new com.mojang.brigadier.StringReader("1..5")).range().upperEndpoint() == 5, "integer range " + args.getSimpleName());
+        // Old enum names (LevelledMobs' EntityType.valueOf("ENDER_CRYSTAL")).
+        check(LegacyNames.entityType("ENDER_CRYSTAL") == org.bukkit.entity.EntityType.END_CRYSTAL
+                && "END_CRYSTAL".equals(org.bukkit.Bukkit.getUnsafe().get(org.bukkit.entity.EntityType.class, "ENDER_CRYSTAL")),
+                "old EntityType names");
+        // Recipes plugins add are kept (LifeStealZ, InteractionVisualizer remove theirs first).
+        org.bukkit.NamespacedKey key = new org.bukkit.NamespacedKey("selftest", "recipe");
+        TestRecipe recipe = new TestRecipe(key);
+        check(!Layer.server.removeRecipe(key) && Layer.server.addRecipe(recipe) && Layer.server.getRecipe(key) == recipe
+                && Layer.server.removeRecipe(key) && !Layer.server.hasRecipe(key), "recipe registry");
+        boolean console = false;
+        for (net.kyori.adventure.audience.Audience a : Layer.server.audiences()) {
+            console |= a == Layer.server.getConsoleSender();
+        }
+        check(console, "server audiences include the console");
+    }
+
+    private interface SyntaxCall {
+        void run() throws com.mojang.brigadier.exceptions.CommandSyntaxException;
+    }
+
+    private static boolean throwsSyntax(SyntaxCall call) {
+        try {
+            call.run();
+            return false;
+        } catch (com.mojang.brigadier.exceptions.CommandSyntaxException e) {
+            return true;
+        }
+    }
+
+    private record TestRecipe(org.bukkit.NamespacedKey getKey) implements org.bukkit.inventory.Recipe, org.bukkit.Keyed {
+        @Override
+        public org.bukkit.inventory.ItemStack getResult() {
+            return null;
+        }
     }
 }

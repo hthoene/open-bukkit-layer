@@ -15,11 +15,11 @@ import java.util.Map;
 import org.bukkit.inventory.ItemStack;
 
 /**
- * Paper's Vanilla argument types ({@code ArgumentTypes}): what the layer implements so far; the
- * others throw naming themselves (through {@link Impl}). Registered as the service of
+ * Paper's Vanilla argument types ({@code ArgumentTypes}): the item stack here, most others in
+ * {@link VanillaArguments}; the rest throw naming themselves (through {@link Impl}). Registered as the service of
  * {@link VanillaArgumentProvider} (in its package: the interface is not public).
  */
-public abstract class SoulshaleArguments implements VanillaArgumentProvider {
+public abstract class SoulshaleArguments extends VanillaArguments {
     private static final SimpleCommandExceptionType BAD_ITEM = new SimpleCommandExceptionType(new LiteralMessage("Invalid item"));
 
     protected SoulshaleArguments() {}

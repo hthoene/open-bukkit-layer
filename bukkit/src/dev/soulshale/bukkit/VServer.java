@@ -41,7 +41,7 @@ import org.bukkit.plugin.messaging.StandardMessenger;
 import org.bukkit.scheduler.BukkitScheduler;
 
 /** Soulshale as a Bukkit {@link Server} (its generated class is {@code org.bukkit.craftbukkit.CraftServer}). */
-public abstract class VServer implements Server {
+public abstract class VServer extends VServerExtra {
     final Map<UUID, VPlayer> players = new ConcurrentHashMap<>();
     /** Players between login and join. */
     private final Map<UUID, VPlayer> pending = new ConcurrentHashMap<>();
@@ -368,6 +368,22 @@ public abstract class VServer implements Server {
     @Override
     public String getIp() {
         return property("server-ip", "");
+    }
+
+    @Override
+    public int getSimulationDistance() {
+        try {
+            return Integer.parseInt(property("simulation-distance", "10"));
+        } catch (NumberFormatException e) {
+            return 10;
+        }
+    }
+
+    @Override
+    public Iterable<? extends net.kyori.adventure.audience.Audience> audiences() {
+        List<net.kyori.adventure.audience.Audience> out = new ArrayList<>(players.values());
+        out.add(console);
+        return out;
     }
 
     @Override

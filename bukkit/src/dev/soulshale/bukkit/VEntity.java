@@ -469,7 +469,36 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
     }
 
     public boolean isAdult() {
-        return getAge() >= 0;
+        return !isBaby();
+    }
+
+    /** A baby: NBT IsBaby for zombies and piglins, a negative age for animals and villagers. */
+    public boolean isBaby() {
+        Object flag = nbt().get("IsBaby");
+        if (flag != null) {
+            return Boolean.TRUE.equals(flag) || number(flag) != 0;
+        }
+        return getAge() < 0;
+    }
+
+    public void setBaby(boolean baby) {
+        if (nbt().containsKey("IsBaby")) {
+            mergeNbt("{IsBaby:" + baby + "}");
+        } else if (baby != (getAge() < 0)) {
+            setAge(baby ? -24000 : 0);
+        }
+    }
+
+    public void setBaby() {
+        setBaby(true);
+    }
+
+    public void setAdult() {
+        setBaby(false);
+    }
+
+    public void setAge(int age) {
+        setProp(Abi.entity_prop.AGE, age, "Ageable.setAge");
     }
 
     public boolean isDead() {
@@ -982,15 +1011,10 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         return Host.entity_nbt_merge(Ctx.current(), worldId(), s.uuid(uuid), s.str(snbt)) == Abi.status.OK;
     }
 
-    // ----- Permissions: an entity that is not a player has the defaults, as on Paper.
-
-    private org.bukkit.permissions.PermissibleBase entityPerm;
+    // ----- Permissions: entities that are not players share the defaults, as on Paper.
 
     private org.bukkit.permissions.PermissibleBase entityPerm() {
-        if (entityPerm == null) {
-            entityPerm = new org.bukkit.permissions.PermissibleBase(this);
-        }
-        return entityPerm;
+        return entityPermissible();
     }
 
     @Override

@@ -6,22 +6,53 @@ import java.lang.invoke.MethodHandle;
 import org.bukkit.Material;
 import org.bukkit.block.data.BlockData;
 
-/** A block state as Bukkit {@link BlockData}: its state id; text and type come from the server. */
-public abstract class VBlockData extends org.bukkit.craftbukkit.block.data.CraftBlockData implements BlockData {
-    private static final MethodHandle NEW = Impl.constructor(VBlockData.class, int.class);
-
-    final int state;
+/**
+ * A block state as Bukkit {@link BlockData}: its state id; text and type come from the server.
+ * Each block is an instance of its data class ({@code Ageable} for wheat, {@code Stairs} for
+ * stairs, as {@code BlockType.Typed} names it), with the properties of {@link BlockProperties}.
+ */
+public abstract class VBlockData extends BlockProperties implements BlockData {
+    private static final java.util.Map<Material, MethodHandle> TYPED = new java.util.concurrent.ConcurrentHashMap<>();
 
     protected VBlockData(int state) {
-        this.state = state;
+        super(state);
     }
 
     public static BlockData of(int state) {
         try {
-            return (VBlockData) NEW.invokeExact(state);
+            return (VBlockData) TYPED.computeIfAbsent(Materials.of(state), VBlockData::constructor).invokeExact(state);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         }
+    }
+
+    private static MethodHandle constructor(Material material) {
+        Class<?> data = dataClass(material);
+        Class<? extends VBlockData> base = BlockDataKinds.base(data);
+        return data == BlockData.class
+                ? Impl.constructor(base, int.class).asType(java.lang.invoke.MethodType.methodType(VBlockData.class, int.class))
+                : Impl.constructorWith(base, data, VBlockData.class, int.class);
+    }
+
+    /**
+     * The block data interface of a block type, as the API declares it ({@code BlockType.Typed<Ageable> WHEAT});
+     * {@code BlockData} for blocks without one.
+     */
+    public static Class<? extends BlockData> dataClass(Material material) {
+        if (material == null || !material.isBlock() || material.isLegacy()) {
+            return BlockData.class;
+        }
+        try {
+            java.lang.reflect.Type t = org.bukkit.block.BlockType.class.getField(material.getKey().getKey().toUpperCase(
+                    java.util.Locale.ROOT)).getGenericType();
+            if (t instanceof java.lang.reflect.ParameterizedType p && p.getActualTypeArguments()[0] instanceof Class<?> c
+                    && BlockData.class.isAssignableFrom(c)) {
+                return c.asSubclass(BlockData.class);
+            }
+        } catch (NoSuchFieldException e) {
+            return BlockData.class;
+        }
+        return BlockData.class;
     }
 
     /** The block data of a text such as {@code minecraft:oak_log[axis=x]} (missing properties: defaults). */
@@ -65,6 +96,7 @@ public abstract class VBlockData extends org.bukkit.craftbukkit.block.data.Craft
         return out;
     }
 
+    @Override
     public int stateId() {
         return state;
     }

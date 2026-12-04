@@ -168,4 +168,22 @@ public abstract class VBlockType implements BlockType.Typed<BlockData> {
     public String toString() {
         return "BlockType{" + key + "}";
     }
+
+    @Override
+    public Class<BlockData> getBlockDataClass() {
+        @SuppressWarnings("unchecked")
+        Class<BlockData> c = (Class<BlockData>) dev.soulshale.bukkit.VBlockData.dataClass(asMaterial());
+        return c;
+    }
+
+    @Override
+    public BlockData createBlockData() {
+        return dev.soulshale.bukkit.VBlockData.of(defaultState);
+    }
+
+    @Override
+    public BlockData createBlockData(String data) {
+        return dev.soulshale.bukkit.VBlockData.parse(data == null || data.isEmpty() ? key.toString()
+                : data.startsWith("[") ? key + data : data);
+    }
 }

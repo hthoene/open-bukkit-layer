@@ -146,13 +146,50 @@ public final class LegacyNames {
         return org.bukkit.enchantments.Enchantment.getByName(to != null ? to : name);
     }
 
+    /** {@code valueOf(String)} of the renamed enums, which Paper reroutes to know the old names. */
+    private static final Map<String, String> VALUE_OF = Map.of(
+            "org/bukkit/entity/EntityType", "entityType",
+            "org/bukkit/Particle", "particle");
+
+    private static boolean enumValueOf(MethodRefEntry m) {
+        String owner = m.owner().asInternalName();
+        return VALUE_OF.containsKey(owner) && m.name().equalsString("valueOf")
+                && m.type().equalsString("(Ljava/lang/String;)L" + owner + ";");
+    }
+
+    /** {@code EntityType.valueOf} for plugins: the current name, else the old one ({@code ENDER_CRYSTAL}). */
+    public static org.bukkit.entity.EntityType entityType(String name) {
+        return valueOf(org.bukkit.entity.EntityType.class, "org/bukkit/entity/EntityType", name);
+    }
+
+    /** {@code Particle.valueOf} for plugins: the current name, else the old one ({@code REDSTONE}). */
+    public static org.bukkit.Particle particle(String name) {
+        return valueOf(org.bukkit.Particle.class, "org/bukkit/Particle", name);
+    }
+
+    private static <E extends Enum<E>> E valueOf(Class<E> type, String owner, String name) {
+        try {
+            return Enum.valueOf(type, name);
+        } catch (IllegalArgumentException e) {
+            String to = name == null ? null : newName(owner, name);
+            if (to == null) {
+                throw e;
+            }
+            return Enum.valueOf(type, to);
+        }
+    }
+
     private static boolean materialValues(MethodRefEntry m) {
         return m.owner().asInternalName().equals("org/bukkit/Material") && m.name().equalsString("values")
                 && m.type().equalsString("()[Lorg/bukkit/Material;");
     }
 
-    /** The class with renamed constants replaced; the same array when nothing needs it. */
-    static byte[] rewrite(byte[] bytes, ClassLoader api) {
+    /**
+     * The class with renamed constants replaced; the same array when nothing needs it. Stack maps
+     * are computed again with the class hierarchy read from the plugin's class files (its own
+     * types are not loaded yet); types nobody knows count as plain classes.
+     */
+    static byte[] rewrite(byte[] bytes, ClassLoader api, VPluginClassLoader plugin) {
         if (!mentionsOwner(bytes) && indexOf(bytes, VALUES_TYPE) < 0) {
             return bytes;
         }
@@ -160,7 +197,7 @@ public final class LegacyNames {
         boolean any = false;
         for (PoolEntry e : model.constantPool()) {
             if ((e instanceof FieldRefEntry f && !rename(f, api).isEmpty())
-                    || (e instanceof MethodRefEntry m && (materialValues(m) || enchantmentByName(m)))) {
+                    || (e instanceof MethodRefEntry m && (materialValues(m) || enchantmentByName(m) || enumValueOf(m)))) {
                 any = true;
                 break;
             }
@@ -186,9 +223,19 @@ public final class LegacyNames {
                 cob.invokestatic(LEGACY_NAMES, "enchantment", MethodTypeDesc.ofDescriptor(BY_NAME_TYPE));
                 return;
             }
+            if (ce instanceof InvokeInstruction ii && ii.opcode() == Opcode.INVOKESTATIC
+                    && ii.method() instanceof MethodRefEntry m && enumValueOf(m)) {
+                cob.invokestatic(LEGACY_NAMES, VALUE_OF.get(m.owner().asInternalName()), m.typeSymbol());
+                return;
+            }
             cob.with(ce);
         };
-        return ClassFile.of().transformClass(model, ClassTransform.transformingMethodBodies(code));
+        java.lang.classfile.ClassHierarchyResolver files = java.lang.classfile.ClassHierarchyResolver.ofResourceParsing(
+                d -> plugin.classFile(d.descriptorString().substring(1, d.descriptorString().length() - 1)));
+        ClassFile cf = ClassFile.of(ClassFile.ClassHierarchyResolverOption.of(java.lang.classfile.ClassHierarchyResolver
+                .defaultResolver().orElse(files).orElse(d -> java.lang.classfile.ClassHierarchyResolver.ClassHierarchyInfo
+                        .ofClass(java.lang.constant.ConstantDescs.CD_Object))));
+        return cf.transformClass(model, ClassTransform.transformingMethodBodies(code));
     }
 
     private static boolean mentionsOwner(byte[] bytes) {

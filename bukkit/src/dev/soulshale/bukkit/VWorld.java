@@ -592,7 +592,30 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
 
     @Override
     public boolean isAutoSave() {
-        return true;
+        return autoSave;
+    }
+
+    /** The server saves every world on its own schedule; the flag is kept for the plugin to read. */
+    private volatile boolean autoSave = true;
+
+    @Override
+    public void setAutoSave(boolean value) {
+        autoSave = value;
+    }
+
+    @Override
+    public int getViewDistance() {
+        return Layer.server.getViewDistance();
+    }
+
+    @Override
+    public int getSendViewDistance() {
+        return getViewDistance();
+    }
+
+    @Override
+    public int getSimulationDistance() {
+        return Layer.server.getSimulationDistance();
     }
 
     // ----- Blocks by position

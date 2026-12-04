@@ -1217,7 +1217,27 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
 
     /** The modifiers of the component, in order (older form: {@code {modifiers:[...]}}). */
     private List<Map.Entry<org.bukkit.attribute.Attribute, org.bukkit.attribute.AttributeModifier>> modifiers() {
-        Object v = unhandledTags.get(MODIFIERS);
+        return modifiers(unhandledTags.get(MODIFIERS));
+    }
+
+    /**
+     * The default attribute modifiers of an item type (its {@code minecraft:attribute_modifiers}
+     * component), for {@code ItemType.getDefaultAttributeModifiers}; slot null for all of them.
+     */
+    public static com.google.common.collect.Multimap<org.bukkit.attribute.Attribute, org.bukkit.attribute.AttributeModifier>
+            defaultModifiers(NamespacedKey item, org.bukkit.inventory.EquipmentSlot slot) {
+        var s = dev.soulshale.jvm.Native.scratch();
+        int status = dev.soulshale.jvm.abi.Host.item_component(dev.soulshale.jvm.Native.plugin,
+                s.str("{id:" + Snbt.quote(item.toString()) + ",count:1}"), s.str(MODIFIERS), dev.soulshale.jvm.Native.sink(s));
+        List<Map.Entry<org.bukkit.attribute.Attribute, org.bukkit.attribute.AttributeModifier>> all =
+                status == dev.soulshale.jvm.abi.Abi.status.OK ? modifiers(Snbt.parse(dev.soulshale.jvm.Native.sunk())) : new ArrayList<>();
+        if (slot != null) {
+            all.removeIf(e -> !e.getValue().getSlotGroup().test(slot));
+        }
+        return multimap(all);
+    }
+
+    private static List<Map.Entry<org.bukkit.attribute.Attribute, org.bukkit.attribute.AttributeModifier>> modifiers(Object v) {
         if (v instanceof Map<?, ?> m) {
             v = m.get("modifiers");
         }

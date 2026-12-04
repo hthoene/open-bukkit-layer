@@ -84,7 +84,7 @@ public final class VPluginClassLoader extends URLClassLoader implements Configur
                     // defined concurrently
                 }
             }
-            bytes = LegacyNames.rewrite(bytes, getParent());
+            bytes = LegacyNames.rewrite(bytes, getParent(), this);
             bytes = Detached.rewrite(bytes);
             if (legacy != null) {
                 bytes = legacy.rewrite(name, bytes);

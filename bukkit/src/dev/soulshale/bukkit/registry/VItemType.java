@@ -55,6 +55,18 @@ public abstract class VItemType implements ItemType.Typed<ItemMeta> {
     }
 
     @Override
+    public com.google.common.collect.Multimap<org.bukkit.attribute.Attribute, org.bukkit.attribute.AttributeModifier>
+            getDefaultAttributeModifiers() {
+        return dev.soulshale.bukkit.VItemMeta.defaultModifiers(key, null);
+    }
+
+    @Override
+    public com.google.common.collect.Multimap<org.bukkit.attribute.Attribute, org.bukkit.attribute.AttributeModifier>
+            getDefaultAttributeModifiers(org.bukkit.inventory.EquipmentSlot slot) {
+        return dev.soulshale.bukkit.VItemMeta.defaultModifiers(key, slot);
+    }
+
+    @Override
     public org.bukkit.inventory.ItemStack createItemStack() {
         return createItemStack(1);
     }

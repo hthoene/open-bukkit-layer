@@ -353,6 +353,25 @@ public abstract class VServer extends VServerExtra {
         return Boolean.parseBoolean(property("online-mode", "true"));
     }
 
+    /**
+     * Paper's proxy settings. Soulshale takes forwarded players itself (its {@code proxy}
+     * settings, not visible to plugins): for plugins there is no proxy configuration.
+     */
+    @Override
+    public io.papermc.paper.configuration.ServerConfiguration getServerConfig() {
+        return new io.papermc.paper.configuration.ServerConfiguration() {
+            @Override
+            public boolean isProxyOnlineMode() {
+                return false;
+            }
+
+            @Override
+            public boolean isProxyEnabled() {
+                return false;
+            }
+        };
+    }
+
     @Override
     public int getMaxPlayers() {
         try {

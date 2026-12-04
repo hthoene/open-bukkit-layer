@@ -43,7 +43,7 @@ public final class MojangLoader extends URLClassLoader {
     public static final List<String> OWN = List.of(
             "net.minecraft.", "com.mojang.authlib.", "com.mojang.datafixers.", "com.mojang.serialization.",
             "com.mojang.logging.", "com.mojang.jtracy.", "com.mojang.math.", "com.mojang.blaze3d.", "io.netty.",
-            "io.papermc.paper.network.", "dev.soulshale.nms.");
+            "io.papermc.paper.network.", "io.papermc.paper.connection.", "dev.soulshale.nms.");
 
     private static final String BRIDGE = "dev/soulshale/nms/PaperBridge";
     private static final ClassDesc OBJECT = ClassDesc.of("java.lang.Object");
@@ -321,6 +321,35 @@ public final class MojangLoader extends URLClassLoader {
                 .ireturn());
     }
 
+    private static final String DISCARDED = "net/minecraft/network/protocol/common/custom/DiscardedPayload";
+    private static final String IDENTIFIER = "Lnet/minecraft/resources/Identifier;";
+
+    /** Paper's {@code DiscardedPayload(id, data)}: Mojang's constructor, then the bytes in {@code data}. */
+    private static Member discardedWithData() {
+        ClassDesc self = ClassDesc.ofInternalName(DISCARDED);
+        return new Member("<init>", "(" + IDENTIFIER + "[B)V", ClassFile.ACC_PUBLIC, code -> code
+                .aload(0)
+                .aload(1)
+                .invokespecial(self, "<init>", MethodTypeDesc.ofDescriptor("(" + IDENTIFIER + ")V"))
+                .aload(0)
+                .aload(2)
+                .putfield(self, "data", ConstantDescs.CD_byte.arrayType())
+                .return_());
+    }
+
+    /** Paper's {@code DiscardedPayload.codec(id, max)}, which keeps the bytes: {@code PaperBridge.discardedCodec}. */
+    private static Member discardedCodec() {
+        ClassDesc codec = ClassDesc.of("net.minecraft.network.codec.StreamCodec");
+        return new Member("codec", "(" + IDENTIFIER + "I)Lnet/minecraft/network/codec/StreamCodec;",
+                ClassFile.ACC_PUBLIC | ClassFile.ACC_STATIC, code -> code
+                        .aload(0)
+                        .iload(1)
+                        .invokestatic(ClassDesc.ofInternalName(BRIDGE), "discardedCodec",
+                                MethodTypeDesc.of(OBJECT, OBJECT, ConstantDescs.CD_int))
+                        .checkcast(codec)
+                        .areturn());
+    }
+
     private static final String BLOCK_ENTITY = "net/minecraft/world/level/block/entity/BlockEntity";
 
     /**
@@ -474,8 +503,16 @@ public final class MojangLoader extends URLClassLoader {
             add(TRACKED_ENTITY, List.of(), List.of(open("seenBy"), open("serverEntity"))),
             add("net/minecraft/network/Connection", List.of(), List.of(open("channel"), open("address"))),
             add("net/minecraft/server/players/PlayerList", List.of(), List.of(open("playerIo"))),
-            add("net/minecraft/server/network/ServerCommonPacketListenerImpl", List.of(), List.of(open("connection"))),
-            add("net/minecraft/server/network/ServerGamePacketListenerImpl", List.of(disconnected()), List.of()),
+            add("net/minecraft/server/network/ServerCommonPacketListenerImpl", List.of(
+                    delegate("net/minecraft/server/network/ServerCommonPacketListenerImpl", "disconnect",
+                            "(L" + COMPONENT + ";Lio/papermc/paper/connection/DisconnectionReason;)V",
+                            "(L" + COMPONENT + ";)V")),
+                    List.of(open("connection"))),
+            add("net/minecraft/server/network/ServerGamePacketListenerImpl", List.of(disconnected(),
+                    bridge("getCraftPlayer", "org/bukkit/craftbukkit/entity/CraftPlayer", "craftPlayer", false)),
+                    List.of()),
+            Map.entry(DISCARDED, new Addition(List.of(discardedWithData(), getter(DISCARDED, "data", "[B", "data", "[B"),
+                    discardedCodec()), List.of(new Field("data", "[B")), List.of(), List.of("codec"))),
             Map.entry(BLOCK_ENTITY, new Addition(List.of(blockEntityLoaded(), blockEntitySaved(), blockEntitySavedTag()),
                     List.of(new Field("soulshaleBukkitValues", "Lnet/minecraft/nbt/CompoundTag;")), List.of(),
                     List.of("loadWithComponents", "saveWithoutMetadata"))),

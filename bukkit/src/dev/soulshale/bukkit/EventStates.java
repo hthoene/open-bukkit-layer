@@ -6,14 +6,17 @@ import java.lang.foreign.MemorySegment;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.bukkit.event.Cancellable;
 import org.bukkit.event.Event;
 import org.bukkit.event.EventPriority;
 
 /**
  * The native events of the areas in {@link PlayerEvents}, {@link EntityEvents},
- * {@link BlockEvents}, {@link ContainerEvents} and {@link WorldStateEvents}: their Bukkit event
- * classes and the state that runs one native event's Bukkit events through the priorities.
+ * {@link BlockEvents}, {@link ContainerEvents}, {@link WorldStateEvents}, {@link VehicleEvents},
+ * {@link MenuEvents}, {@link PlayerMenuEvents}, {@link TradeEvents} and {@link CookEvents}: their
+ * Bukkit event classes and the state that runs one native event's Bukkit events through the
+ * priorities.
  */
 final class EventStates {
     private EventStates() {}
@@ -26,6 +29,14 @@ final class EventStates {
         BlockEvents.kinds(k);
         ContainerEvents.kinds(k);
         WorldStateEvents.kinds(k);
+        LivingEvents.kinds(k);
+        PlayerActionEvents.kinds(k);
+        ClientEvents.kinds(k);
+        VehicleEvents.kinds(k);
+        MenuEvents.kinds(k);
+        PlayerMenuEvents.kinds(k);
+        TradeEvents.kinds(k);
+        CookEvents.kinds(k);
         k.forEach((c, kind) -> m.put(c.getName().replace('.', '/'), kind));
     }
 
@@ -34,6 +45,9 @@ final class EventStates {
         if (kind >= SsEvents.event.CHUNK_LOAD && kind <= SsEvents.event.WORLD_UNLOAD) {
             return WorldStateEvents.create(kind, header);
         }
+        if (kind >= SsEvents.event.VEHICLE_CREATE && kind <= SsEvents.event.VEHICLE_ENTITY_COLLISION) {
+            return VehicleEvents.create(kind, header);
+        }
         Events.State s = PlayerEvents.create(kind, header);
         if (s == null) {
             s = EntityEvents.create(kind, header);
@@ -41,7 +55,60 @@ final class EventStates {
         if (s == null) {
             s = BlockEvents.create(kind, header);
         }
-        return s == null ? ContainerEvents.create(kind, header) : s;
+        if (s == null) {
+            s = LivingEvents.create(kind, header);
+        }
+        if (s == null) {
+            s = PlayerActionEvents.create(kind, header);
+        }
+        if (s == null) {
+            s = ClientEvents.create(kind, header);
+        }
+        if (s == null) {
+            s = ContainerEvents.create(kind, header);
+        }
+        if (s == null) {
+            s = MenuEvents.create(kind, header);
+        }
+        if (s == null) {
+            s = PlayerMenuEvents.create(kind, header);
+        }
+        if (s == null) {
+            s = TradeEvents.create(kind, header);
+        }
+        return s == null ? CookEvents.create(kind, header) : s;
+    }
+
+    /**
+     * Native kinds the listened ones need as well. A Bukkit event without a handler list of its
+     * own shares its parent's, so the parent's listeners get it too (as on Paper): {@code
+     * PrepareInventoryResultEvent} anvils, {@code BlockCookEvent} furnaces, {@code
+     * InventoryBlockStartEvent} all three starts, {@code VehicleCollisionEvent} blocks, {@code
+     * InventoryClickEvent} crafts and creative slots. Menu events need the open menu (its view).
+     */
+    static void implied(Set<Integer> kinds) {
+        if (kinds.contains(SsEvents.event.PREPARE_RESULT)) {
+            kinds.add(SsEvents.event.ANVIL_PREPARE);
+        }
+        if (kinds.contains(SsEvents.event.CAMPFIRE_COOK)) {
+            kinds.add(SsEvents.event.FURNACE_SMELT);
+        }
+        if (kinds.contains(SsEvents.event.VEHICLE_ENTITY_COLLISION)) {
+            kinds.add(SsEvents.event.VEHICLE_BLOCK_COLLISION);
+        }
+        List<Integer> starts = List.of(SsEvents.event.FURNACE_START_SMELT, SsEvents.event.CAMPFIRE_START, SsEvents.event.BREWING_START);
+        if (starts.stream().anyMatch(kinds::contains)) {
+            kinds.addAll(starts);
+        }
+        List<Integer> menus = List.of(SsEvents.event.INVENTORY_OPEN, SsEvents.event.INVENTORY_CLICK, SsEvents.event.INVENTORY_DRAG,
+                SsEvents.event.INVENTORY_CLOSE, SsEvents.event.CRAFT_PREPARE, SsEvents.event.CRAFT_ITEM, SsEvents.event.ANVIL_PREPARE,
+                SsEvents.event.ENCHANT_ITEM, SsEvents.event.PREPARE_RESULT, SsEvents.event.ENCHANT_PREPARE,
+                SsEvents.event.INVENTORY_CREATIVE, SsEvents.event.TRADE_SELECT, SsEvents.event.PLAYER_TRADE, SsEvents.event.MENU_SELECT,
+                SsEvents.event.BUNDLE_SELECT, SsEvents.event.ANVIL_DAMAGE, SsEvents.event.BEACON_EFFECT);
+        if (menus.stream().anyMatch(kinds::contains)) {
+            kinds.addAll(List.of(SsEvents.event.INVENTORY_OPEN, SsEvents.event.INVENTORY_CLOSE, SsEvents.event.INVENTORY_CLICK,
+                    SsEvents.event.CRAFT_ITEM, SsEvents.event.INVENTORY_CREATIVE));
+        }
     }
 
     /** Whether any of the classes has a listener. */
@@ -63,6 +130,7 @@ final class EventStates {
     static final class Fire extends Events.State {
         private final List<Event> events;
         private final Runnable after;
+        private Runnable done;
 
         Fire(MemorySegment header, List<Event> events, Runnable after) {
             super(header);
@@ -81,6 +149,19 @@ final class EventStates {
 
         static Fire of(MemorySegment header, Event event, Runnable after) {
             return event == null ? null : new Fire(header, List.of(event), after);
+        }
+
+        /** Runs {@code done} after the {@code MONITOR} stage. */
+        Fire then(Runnable done) {
+            this.done = done;
+            return this;
+        }
+
+        @Override
+        void done() {
+            if (done != null) {
+                done.run();
+            }
         }
 
         @Override

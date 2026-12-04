@@ -67,7 +67,7 @@ final class EntityEvents {
     }
 
     /** An entity of the event's world (the context's), a player wherever it is; null for none. */
-    private static Entity entity(MemorySegment e, long offset) {
+    static Entity entity(MemorySegment e, long offset) {
         UUID id = uuid(e, offset);
         if (id.equals(WorldEvents.NIL)) {
             return null;

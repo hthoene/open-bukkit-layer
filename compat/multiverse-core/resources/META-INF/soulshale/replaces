@@ -1,0 +1,2 @@
+# Classes of Multiverse-Core this adapter replaces (never loaded): they do not start NMS mode.
+org/mvplugins/multiverse/core/world/entity/SpawnCategoryMapper

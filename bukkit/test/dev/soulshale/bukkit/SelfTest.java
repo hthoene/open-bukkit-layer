@@ -98,6 +98,7 @@ public final class SelfTest {
                 "minecraft:smoker", org.bukkit.inventory.view.FurnaceView.class,
                 "minecraft:lectern", org.bukkit.inventory.view.LecternView.class,
                 "minecraft:loom", org.bukkit.inventory.view.LoomView.class,
+                "minecraft:merchant", org.bukkit.inventory.view.MerchantView.class,
                 "minecraft:stonecutter", org.bukkit.inventory.view.StonecutterView.class);
         java.util.Set<String> open = java.util.Set.of("getSelectablePatterns", "getRecipes", "getRecipeAmount");
         for (var e : views.entrySet()) {
@@ -357,6 +358,12 @@ public final class SelfTest {
                 && org.bukkit.inventory.DoubleChestInventory.class.isAssignableFrom(Impl.of(VContainerState.VDoubleChest.class))
                 && org.bukkit.inventory.CraftingInventory.class.isAssignableFrom(Impl.of(VMenuInventory.class, InventorySlots.Crafting.class)),
                 "block and menu inventory classes");
+        check(org.bukkit.inventory.view.AnvilView.class.isAssignableFrom(Impl.of(VMenuViews.Anvil.class))
+                && org.bukkit.inventory.view.EnchantmentView.class.isAssignableFrom(Impl.of(VMenuViews.Enchanting.class))
+                && org.bukkit.inventory.view.MerchantView.class.isAssignableFrom(Impl.of(VMenuViews.Merchants.class))
+                && org.bukkit.inventory.CraftingInventory.class.isAssignableFrom(Impl.of(VMenuViews.PreparedCrafting.class))
+                && VMenuViews.resultSlot(org.bukkit.event.inventory.InventoryType.SMITHING) == 3,
+                "typed menu views (#581)");
         var hopper = (org.bukkit.block.Hopper) VTileKinds.of(world, 0, 64, 0, 1, nbt.apply("{id:\"minecraft:hopper\",TransferCooldown:3}"));
         hopper.setLock("key");
         check(hopper.getTransferCooldown() == 3 && hopper.isLocked() && hopper.getLock().equals("key"), "hopper cooldown and lock");
@@ -417,6 +424,44 @@ public final class SelfTest {
                 .equals(java.util.Map.of("a", 1, "b", 1.5, "c", java.util.List.of(2.0))), "data pack JSON as NBT");
     }
 
+    /**
+     * The vehicle, menu, crafting and container events (#581): each class maps to its kind, and a
+     * class whose handler list its subclasses share gets their kinds too.
+     */
+    private static void menuEventKinds() {
+        java.util.Map<Class<?>, Integer> expected = java.util.Map.ofEntries(
+                java.util.Map.entry(org.bukkit.event.vehicle.VehicleMoveEvent.class, dev.soulshale.jvm.abi.SsEvents.event.VEHICLE_MOVE),
+                java.util.Map.entry(org.bukkit.event.vehicle.VehicleCollisionEvent.class,
+                        dev.soulshale.jvm.abi.SsEvents.event.VEHICLE_ENTITY_COLLISION),
+                java.util.Map.entry(org.bukkit.event.inventory.PrepareInventoryResultEvent.class,
+                        dev.soulshale.jvm.abi.SsEvents.event.PREPARE_RESULT),
+                java.util.Map.entry(org.bukkit.event.inventory.PrepareAnvilEvent.class, dev.soulshale.jvm.abi.SsEvents.event.ANVIL_PREPARE),
+                java.util.Map.entry(org.bukkit.event.enchantment.PrepareItemEnchantEvent.class,
+                        dev.soulshale.jvm.abi.SsEvents.event.ENCHANT_PREPARE),
+                java.util.Map.entry(org.bukkit.event.inventory.SmithItemEvent.class, dev.soulshale.jvm.abi.SsEvents.event.INVENTORY_CLICK),
+                java.util.Map.entry(org.bukkit.event.block.BlockCookEvent.class, dev.soulshale.jvm.abi.SsEvents.event.CAMPFIRE_COOK),
+                java.util.Map.entry(io.papermc.paper.event.player.PlayerPurchaseEvent.class, dev.soulshale.jvm.abi.SsEvents.event.PLAYER_TRADE),
+                java.util.Map.entry(io.papermc.paper.event.inventory.ItemCraftedEvent.class, dev.soulshale.jvm.abi.SsEvents.event.CRAFT_ITEM),
+                java.util.Map.entry(com.destroystokyo.paper.event.player.PlayerRecipeBookClickEvent.class,
+                        dev.soulshale.jvm.abi.SsEvents.event.PLAYER_RECIPE_BOOK_CLICK),
+                java.util.Map.entry(io.papermc.paper.event.player.PlayerLecternPageChangeEvent.class,
+                        dev.soulshale.jvm.abi.SsEvents.event.LECTERN_PAGE));
+        boolean all = true;
+        for (var e : expected.entrySet()) {
+            all &= e.getValue().equals(Events.KINDS.get(e.getKey().getName().replace('.', '/')));
+        }
+        check(all, "vehicle, menu and container event classes map to their native events");
+        java.util.Set<Integer> kinds = new java.util.HashSet<>(java.util.Set.of(dev.soulshale.jvm.abi.SsEvents.event.PREPARE_RESULT,
+                dev.soulshale.jvm.abi.SsEvents.event.CAMPFIRE_COOK, dev.soulshale.jvm.abi.SsEvents.event.BREWING_START));
+        WorldEvents.implied(kinds);
+        check(kinds.contains(dev.soulshale.jvm.abi.SsEvents.event.ANVIL_PREPARE)
+                && kinds.contains(dev.soulshale.jvm.abi.SsEvents.event.FURNACE_SMELT)
+                && kinds.contains(dev.soulshale.jvm.abi.SsEvents.event.FURNACE_START_SMELT)
+                && kinds.contains(dev.soulshale.jvm.abi.SsEvents.event.INVENTORY_OPEN)
+                && kinds.contains(dev.soulshale.jvm.abi.SsEvents.event.CRAFT_ITEM)
+                && !kinds.contains(dev.soulshale.jvm.abi.SsEvents.event.VEHICLE_MOVE), "shared handler lists imply their kinds");
+    }
+
     /** The native events the layer delivers as Bukkit events (#529): each class maps to its kind. */
     private static void eventKinds() {
         java.util.Map<Class<?>, Integer> expected = java.util.Map.of(
@@ -435,6 +480,7 @@ public final class SelfTest {
             all &= e.getValue().equals(Events.KINDS.get(e.getKey().getName().replace('.', '/')));
         }
         check(all, "Bukkit event classes map to their native events");
+        menuEventKinds();
         check(PlayerEvents.statisticOf("minecraft:custom:minecraft:jump") == org.bukkit.Statistic.JUMP
                 && PlayerEvents.statisticOf("minecraft:mined:minecraft:stone") == null
                 && PlayerEvents.statisticOf("minecraft:nothing") == null, "statistics by their ids");
@@ -1167,10 +1213,11 @@ public final class SelfTest {
         check(VEntityKinds.conflicts().isEmpty(), "entity mixins do not collide: " + VEntityKinds.conflicts());
         // setYield: a large fireball keeps whole powers; setLastDamage: the server keeps it (checked below and in game).
         // The entities 2.3/2.4 properties (gliding, tame, anger, ...): only the server keeps them.
+        // setKnockbackStrength: as on Paper, it does nothing.
         java.util.Set<String> skip = java.util.Set.of("setJumpStrength", "setAnger", "setYield", "setLastDamage", "setBodyYaw", "setSaddle",
                 "setGliding", "setSwimming", "setTamed", "setPlayingDead", "setSpell", "setShivering", "setCharging", "setAngry",
                 // A boat's wood is its entity type: Paper throws for a change.
-                "setWoodType", "setBoatType",
+                "setWoodType", "setBoatType", "setKnockbackStrength",
                 // The server's own state of hooks, eyes of ender and leads (entities 2.6): no detached data.
                 "setDropItem", "setDespawnTimer", "setTargetLocation", "setHookedEntity", "setWaitTime", "setTimeUntilBite",
                 "setLeashHolder");

@@ -20,8 +20,12 @@ import org.bukkit.inventory.BrewerInventory;
 import org.bukkit.inventory.CrafterInventory;
 import org.bukkit.inventory.EnchantingInventory;
 import org.bukkit.inventory.FurnaceInventory;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.LecternInventory;
 import org.bukkit.inventory.LoomInventory;
+import org.bukkit.inventory.Merchant;
+import org.bukkit.inventory.MerchantInventory;
+import org.bukkit.inventory.Recipe;
 import org.bukkit.inventory.StonecutterInventory;
 import org.bukkit.inventory.view.AnvilView;
 import org.bukkit.inventory.view.BeaconView;
@@ -31,6 +35,7 @@ import org.bukkit.inventory.view.EnchantmentView;
 import org.bukkit.inventory.view.FurnaceView;
 import org.bukkit.inventory.view.LecternView;
 import org.bukkit.inventory.view.LoomView;
+import org.bukkit.inventory.view.MerchantView;
 import org.bukkit.inventory.view.StonecutterView;
 import org.bukkit.potion.PotionEffectType;
 
@@ -40,7 +45,7 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
  * The typed views of the server's menus ({@code AnvilView}, {@code FurnaceView}, ...): their
  * values are the menu's data slots ({@code ContainerData}) the server keeps for the open menu,
  * read and changed through {@code inventories.menu_data}; the anvil's own fields through
- * {@code inventories.anvil}.
+ * {@code inventories.anvil}. A merchant's view names the merchant its trade events tell.
  */
 final class VMenuViews {
     private VMenuViews() {}
@@ -56,8 +61,20 @@ final class VMenuViews {
             case "furnace", "blast_furnace", "smoker" -> Furnace.class;
             case "lectern" -> Lectern.class;
             case "loom" -> Loom.class;
+            case "merchant" -> Merchants.class;
             case "stonecutter" -> Stonecutter.class;
             default -> null;
+        };
+    }
+
+    /** The raw slot of a menu's result (Bukkit's {@code SlotType.RESULT}); -1 for none. */
+    static int resultSlot(org.bukkit.event.inventory.InventoryType type) {
+        return switch (type) {
+            case CRAFTING, WORKBENCH -> 0;
+            case STONECUTTER -> 1;
+            case FURNACE, SMOKER, BLAST_FURNACE, ANVIL, GRINDSTONE, CARTOGRAPHY, MERCHANT -> 2;
+            case SMITHING, LOOM -> 3;
+            default -> -1;
         };
     }
 
@@ -387,6 +404,8 @@ final class VMenuViews {
      */
     public abstract static class Enchanting extends Typed implements EnchantmentView {
         private static final String ENCHANTMENTS = "minecraft:enchantment";
+        /** The offers of the last {@code PrepareItemEnchantEvent} (the enchanting event's hint and button). */
+        EnchantmentOffer[] shown = new EnchantmentOffer[3];
 
         protected Enchanting(VPlayer player, VInventory top, Component title) {
             super(player, top, title);
@@ -541,6 +560,61 @@ final class VMenuViews {
         @Override
         public int getSelectedRecipeIndex() {
             return data(0);
+        }
+    }
+
+    /** A merchant: the villager (or the plugin's merchant) its trade events name. */
+    public abstract static class Merchants extends Typed implements MerchantView {
+        Merchant merchant;
+
+        protected Merchants(VPlayer player, VInventory top, Component title) {
+            super(player, top, title);
+        }
+
+        @Override
+        public MerchantInventory getTopInventory() {
+            return (MerchantInventory) top;
+        }
+
+        @Override
+        public Merchant getMerchant() {
+            return merchant;
+        }
+    }
+
+    /**
+     * The crafting grid of a {@code PrepareItemCraftEvent}: the result is the event's (the menu's
+     * result slot is about to be computed), the recipe the one the grid makes; the grid reads the
+     * menu.
+     */
+    public abstract static class PreparedCrafting extends VMenuInventory implements InventorySlots.Crafting {
+        Recipe recipe;
+        ItemStack result;
+
+        protected PreparedCrafting(VPlayer player, String menuType) {
+            super(player, menuType);
+        }
+
+        @Override
+        VItemStack slot(int index) {
+            if (index == 0) {
+                return result == null || result.isEmpty() ? null : VItemStack.of(result);
+            }
+            return super.slot(index);
+        }
+
+        @Override
+        void put(int index, VItemStack stack) {
+            if (index == 0) {
+                result = stack;
+            } else {
+                super.put(index, stack);
+            }
+        }
+
+        @Override
+        public Recipe getRecipe() {
+            return recipe;
         }
     }
 

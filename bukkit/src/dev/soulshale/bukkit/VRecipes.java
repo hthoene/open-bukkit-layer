@@ -145,7 +145,18 @@ final class VRecipes {
                 type = SsRecipes.recipe_type.SHAPED;
                 rec.set(JAVA_INT, SsRecipes.Recipe.category, category(r.getCategory()));
                 str(s, rec, SsRecipes.Recipe.group, r.getGroup());
-                String[] shape = r.getShape();
+                // As Bukkit: a symbol without an ingredient is an empty slot.
+                Map<Character, RecipeChoice> choices = r.getChoiceMap();
+                String[] shape = r.getShape().clone();
+                for (int i = 0; i < shape.length; i++) {
+                    StringBuilder row = new StringBuilder(shape[i]);
+                    for (int j = 0; j < row.length(); j++) {
+                        if (choices.get(row.charAt(j)) == null) {
+                            row.setCharAt(j, ' ');
+                        }
+                    }
+                    shape[i] = row.toString();
+                }
                 MemorySegment rows = s.alloc(Math.max(1, shape.length) * SsCore.Str.SIZE);
                 for (int i = 0; i < shape.length; i++) {
                     MemorySegment.copy(s.str(shape[i]), 0, rows, i * SsCore.Str.SIZE, SsCore.Str.SIZE);
@@ -153,7 +164,7 @@ final class VRecipes {
                 rec.set(ADDRESS, SsRecipes.Recipe.pattern + SsCore.Items.ptr, rows);
                 rec.set(JAVA_LONG, SsRecipes.Recipe.pattern + SsCore.Items.len, shape.length);
                 List<Map.Entry<Character, RecipeChoice>> keys = new ArrayList<>();
-                r.getChoiceMap().forEach((c, choice) -> {
+                choices.forEach((c, choice) -> {
                     if (choice != null) {
                         keys.add(Map.entry(c, choice));
                     }

@@ -283,4 +283,64 @@ public interface NmsHost {
     default long seed(String dimension) {
         return 0;
     }
+
+    /**
+     * Spawns an entity in a world as {@code /summon} does (type, position, SNBT data without
+     * id, position or UUID); null when it failed.
+     */
+    default Entity spawnEntity(String dimension, String type, double x, double y, double z, String snbt) {
+        return null;
+    }
+
+    /** Puts an entity on a vehicle; false when it cannot ride it. */
+    default boolean mount(UUID rider, UUID vehicle) {
+        return false;
+    }
+
+    /** Removes an entity from its world. */
+    default void removeEntity(UUID entity) {}
+
+    /** Moves a player (a plugin teleported its mirror); the server tells the client. */
+    default void teleport(UUID player, String dimension, double x, double y, double z, float yaw, float pitch) {}
+
+    /** The main world's folder ({@code MinecraftServer.storageSource}); null when unknown. */
+    default java.nio.file.Path levelDirectory() {
+        return null;
+    }
+
+    /** The server's average tick time in milliseconds over its last ticks. */
+    default double averageTickMillis() {
+        return 0;
+    }
+
+    /**
+     * The mirrors of a world's entities ({@code ServerLevel.getEntities()}): all, or those whose
+     * boxes touch {@code box} ({@code minX, minY, minZ, maxX, maxY, maxZ}) when it is not null;
+     * null when this thread may not read them now.
+     */
+    default List<Object> entities(String dimension, double[] box) {
+        return null;
+    }
+
+    /**
+     * Whether a chunk is loaded, with the positions {@code {x, y, z, ...}} of its block entities
+     * ({@code ServerLevel.getChunkIfLoaded}); null when it is not loaded or cannot be read now.
+     */
+    default int[] blockEntities(String dimension, int chunkX, int chunkZ) {
+        return null;
+    }
+
+    /**
+     * A plugin put an attribute the entity's type does not have into its mirror's attribute map
+     * (MythicMobs): the entity gets it in Soulshale too ({@code Attributable.registerAttribute}).
+     */
+    default void registerAttribute(UUID entity, String attribute) {}
+
+    /**
+     * A recipe a plugin adds to Mojang's recipe manager ({@code RecipeManager.addRecipe},
+     * Paper): true when Soulshale took it as a Bukkit recipe.
+     */
+    default boolean addRecipe(Object holder) {
+        return false;
+    }
 }

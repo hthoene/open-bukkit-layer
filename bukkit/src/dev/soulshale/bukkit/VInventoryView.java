@@ -27,8 +27,13 @@ public abstract class VInventoryView implements InventoryView {
 
     static VInventoryView create(VPlayer player, VInventory top, Component title) {
         try {
-            return Impl.of(MenuViews.viewClass(top)).getDeclaredConstructor(VPlayer.class, VInventory.class, Component.class)
+            @SuppressWarnings("unchecked")
+            Class<VInventoryView> typed = top instanceof VMenuInventory m ? (Class<VInventoryView>) VMenuViews.viewClass(m.menuType) : null;
+            VInventoryView view = Impl.of(typed != null ? typed : VInventoryView.class)
+                    .getDeclaredConstructor(VPlayer.class, VInventory.class, Component.class)
                     .newInstance(player, top, title);
+            VMenuViews.bind(view);
+            return view;
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException(e);
         }
@@ -95,7 +100,7 @@ public abstract class VInventoryView implements InventoryView {
             if (top.getType() == InventoryType.CRAFTING || top.getType() == InventoryType.WORKBENCH) {
                 return slot == 0 ? InventoryType.SlotType.RESULT : InventoryType.SlotType.CRAFTING;
             }
-            return slot == MenuViews.resultSlot(top.getType()) ? InventoryType.SlotType.RESULT : InventoryType.SlotType.CONTAINER;
+            return slot == VMenuViews.resultSlot(top.getType()) ? InventoryType.SlotType.RESULT : InventoryType.SlotType.CONTAINER;
         }
         int index = convertSlot(slot);
         if (index < 9) {

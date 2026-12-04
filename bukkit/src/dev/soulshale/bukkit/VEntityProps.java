@@ -1,0 +1,283 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package dev.soulshale.bukkit;
+
+import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+
+import dev.soulshale.jvm.Native;
+import dev.soulshale.jvm.abi.SsCore;
+import dev.soulshale.jvm.abi.SsEntities;
+import java.lang.foreign.MemorySegment;
+import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
+import org.bukkit.Location;
+import org.bukkit.damage.DamageSource;
+import org.bukkit.entity.Axolotl;
+import org.bukkit.entity.Bee;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.Ghast;
+import org.bukkit.entity.HumanEntity;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.PigZombie;
+import org.bukkit.entity.Spellcaster;
+import org.bukkit.entity.Strider;
+import org.bukkit.entity.Tameable;
+import org.bukkit.entity.Vex;
+import org.bukkit.entity.Wolf;
+
+/**
+ * The entity properties and calls of entities 2.3 and 2.4 (#550): damage with a source, tame,
+ * playing dead, spells, shivering, charging and the anger of neutral mobs.
+ */
+final class VEntityProps {
+    private VEntityProps() {}
+
+    /** Vanilla's {@code PERSISTENT_ANGER_TIME} of wolves: 20 to 39 seconds. */
+    private static final int ANGER_MIN = 400;
+    private static final int ANGER_MAX = 780;
+
+    /** Paper's {@code PigZombie.setAngry(true)}: 400 ticks of anger. */
+    private static final int PIG_ZOMBIE_ANGER = 400;
+
+    static void register() {
+        VEntityKinds.register(Tameable.class, KTamed.class);
+        VEntityKinds.register(Axolotl.class, KPlayingDead.class);
+        VEntityKinds.register(Spellcaster.class, KSpellcaster.class);
+        VEntityKinds.register(Strider.class, KShivering.class);
+        VEntityKinds.register(Vex.class, KVexCharging.class);
+        VEntityKinds.register(Ghast.class, KGhastCharging.class);
+        VEntityKinds.register(Bee.class, KBeeAnger.class);
+        VEntityKinds.register(PigZombie.class, KPigZombieAnger.class);
+        VEntityKinds.register(Wolf.class, KWolfAnger.class);
+    }
+
+    /** A property of the entity, {@code fallback} when the server has none for it. */
+    static double get(Entity e, int prop, double fallback) {
+        Native.scratch();
+        int[] status = new int[1];
+        double value = Api.prop(e.getUniqueId(), prop, status);
+        return status[0] == SsCore.status.OK ? value : fallback;
+    }
+
+    static boolean flag(Entity e, int prop) {
+        return get(e, prop, 0) != 0;
+    }
+
+    /** Sets a property; off the entity's world (plugin commands, async tasks) its world takes it in its next tick. */
+    static void set(Entity e, int prop, double value, String what) {
+        UUID uuid = e.getUniqueId();
+        Native.scratch();
+        int status = Api.setProp(uuid, prop, value);
+        if (status == SsCore.status.WRONG_OWNER || Ctx.current().address() == 0) {
+            Layer.server.scheduler.onWorld(((VWorld) e.getWorld()).id(), () -> {
+                Native.scratch();
+                Api.setProp(uuid, prop, value);
+            });
+            return;
+        }
+        if (status == SsCore.status.INVALID_ARGUMENT) {
+            throw new IllegalArgumentException(what + ": not possible for this entity or value");
+        }
+        Ctx.check(status, what);
+    }
+
+    /** The ticks left of a neutral mob's anger ({@code getRemainingPersistentAngerTime}). */
+    static int anger(Entity e) {
+        double end = get(e, SsEntities.prop.ANGER_END, -1);
+        if (end < 0) {
+            return 0;
+        }
+        long left = (long) end - e.getWorld().getGameTime();
+        return Math.clamp(left, 0, Integer.MAX_VALUE);
+    }
+
+    /** {@code setRemainingPersistentAngerTime}: angry for {@code ticks} from now, not angry for 0 or less. */
+    static void setAnger(Entity e, int ticks, String what) {
+        double end = ticks > 0 ? (double) (e.getWorld().getGameTime() + ticks) : -1;
+        set(e, SsEntities.prop.ANGER_END, end, what);
+    }
+
+    /**
+     * Paper's {@code damage(amount, source)}: a player hits with {@code player_attack}, another
+     * living entity with {@code mob_attack}, anything else is {@code generic} damage.
+     */
+    static void damage(LivingEntity target, double amount, Entity source) {
+        if (source instanceof HumanEntity) {
+            damage(target, amount, "minecraft:player_attack", source, source, null);
+        } else if (source instanceof LivingEntity) {
+            damage(target, amount, "minecraft:mob_attack", source, source, null);
+        } else {
+            damage(target, amount, "minecraft:generic", null, null, null);
+        }
+    }
+
+    static void damage(LivingEntity target, double amount, DamageSource source) {
+        if (source == null) {
+            throw new IllegalArgumentException("DamageSource cannot be null");
+        }
+        Entity direct = source.getDirectEntity();
+        damage(target, amount, source.getDamageType().getKey().toString(), source.getCausingEntity(),
+                direct != null ? direct : source.getCausingEntity(), source.getDamageLocation());
+    }
+
+    /** {@code hurtServer} on the entity's world, now or (from elsewhere) in its next tick. */
+    private static void damage(LivingEntity target, double amount, String type, Entity causing, Entity direct,
+            Location pos) {
+        UUID uuid = target.getUniqueId();
+        UUID cause = causing != null ? causing.getUniqueId() : null;
+        UUID hit = direct != null ? direct.getUniqueId() : null;
+        double[] at = pos != null ? new double[] {pos.getX(), pos.getY(), pos.getZ()} : null;
+        int status = hurt(uuid, (float) amount, type, cause, hit, at);
+        if (status == SsCore.status.WRONG_OWNER || Ctx.current().address() == 0) {
+            Layer.server.scheduler.onWorld(((VWorld) target.getWorld()).id(),
+                    () -> hurt(uuid, (float) amount, type, cause, hit, at));
+            return;
+        }
+        if (status == SsCore.status.INVALID_ARGUMENT) {
+            throw new IllegalArgumentException("Damageable.damage: the amount or the location is not finite");
+        }
+        Ctx.check(status, "Damageable.damage");
+    }
+
+    private static int hurt(UUID entity, float amount, String type, UUID causing, UUID direct, double[] pos) {
+        int key = Api.key(type);
+        var s = Native.scratch();
+        MemorySegment spec = s.alloc(SsEntities.DamageSpec.SIZE);
+        spec.fill((byte) 0);
+        spec.set(JAVA_INT, SsEntities.DamageSpec.size, (int) SsEntities.DamageSpec.SIZE);
+        spec.set(JAVA_INT, SsEntities.DamageSpec.kind, key);
+        if (causing != null) {
+            MemorySegment.copy(s.uuid(causing), 0, spec, SsEntities.DamageSpec.causing, SsCore.Uuid.SIZE);
+        }
+        if (direct != null) {
+            MemorySegment.copy(s.uuid(direct), 0, spec, SsEntities.DamageSpec.direct, SsCore.Uuid.SIZE);
+        }
+        if (pos != null) {
+            spec.set(JAVA_INT, SsEntities.DamageSpec.has_pos, 1);
+            spec.set(JAVA_DOUBLE, SsEntities.DamageSpec.pos + SsCore.Vec3.x, pos[0]);
+            spec.set(JAVA_DOUBLE, SsEntities.DamageSpec.pos + SsCore.Vec3.y, pos[1]);
+            spec.set(JAVA_DOUBLE, SsEntities.DamageSpec.pos + SsCore.Vec3.z, pos[2]);
+        }
+        MemorySegment out = s.alloc(8);
+        return SsEntities.damage(Ctx.current(), s.uuid(entity), amount, spec, out);
+    }
+
+    public interface KTamed extends Tameable {
+        /** Tame or wild: a wild animal loses its owner, a wolf gets its tame or wild health. */
+        @Override
+        default void setTamed(boolean tame) {
+            set(this, SsEntities.prop.TAMED, tame ? 1 : 0, "Tameable.setTamed");
+        }
+    }
+
+    public interface KPlayingDead extends Axolotl {
+        @Override
+        default boolean isPlayingDead() {
+            return flag(this, SsEntities.prop.PLAYING_DEAD);
+        }
+
+        @Override
+        default void setPlayingDead(boolean dead) {
+            set(this, SsEntities.prop.PLAYING_DEAD, dead ? 1 : 0, "Axolotl.setPlayingDead");
+        }
+    }
+
+    public interface KSpellcaster extends Spellcaster {
+        /** Bukkit's spells are Vanilla's {@code IllagerSpell} ids in order. */
+        @Override
+        default Spellcaster.Spell getSpell() {
+            Spellcaster.Spell[] spells = Spellcaster.Spell.values();
+            int id = (int) VEntityProps.get(this, SsEntities.prop.SPELL, 0);
+            return id >= 0 && id < spells.length ? spells[id] : Spellcaster.Spell.NONE;
+        }
+
+        @Override
+        default void setSpell(Spellcaster.Spell spell) {
+            set(this, SsEntities.prop.SPELL, VEntityKinds.notNull(spell, "Spell").ordinal(), "Spellcaster.setSpell");
+        }
+    }
+
+    public interface KShivering extends Strider {
+        @Override
+        default boolean isShivering() {
+            return flag(this, SsEntities.prop.SHIVERING);
+        }
+
+        @Override
+        default void setShivering(boolean shivering) {
+            set(this, SsEntities.prop.SHIVERING, shivering ? 1 : 0, "Strider.setShivering");
+        }
+    }
+
+    public interface KVexCharging extends Vex {
+        @Override
+        default boolean isCharging() {
+            return flag(this, SsEntities.prop.CHARGING);
+        }
+
+        @Override
+        default void setCharging(boolean charging) {
+            set(this, SsEntities.prop.CHARGING, charging ? 1 : 0, "Vex.setCharging");
+        }
+    }
+
+    public interface KGhastCharging extends Ghast {
+        @Override
+        default boolean isCharging() {
+            return flag(this, SsEntities.prop.CHARGING);
+        }
+
+        @Override
+        default void setCharging(boolean charging) {
+            set(this, SsEntities.prop.CHARGING, charging ? 1 : 0, "Ghast.setCharging");
+        }
+    }
+
+    public interface KBeeAnger extends Bee {
+        @Override
+        default int getAnger() {
+            return anger(this);
+        }
+
+        @Override
+        default void setAnger(int ticks) {
+            VEntityProps.setAnger(this, ticks, "Bee.setAnger");
+        }
+    }
+
+    public interface KPigZombieAnger extends PigZombie {
+        @Override
+        default int getAnger() {
+            return anger(this);
+        }
+
+        @Override
+        default void setAnger(int ticks) {
+            VEntityProps.setAnger(this, ticks, "PigZombie.setAnger");
+        }
+
+        @Override
+        default boolean isAngry() {
+            return anger(this) > 0;
+        }
+
+        @Override
+        default void setAngry(boolean angry) {
+            VEntityProps.setAnger(this, angry ? PIG_ZOMBIE_ANGER : 0, "PigZombie.setAngry");
+        }
+    }
+
+    public interface KWolfAnger extends Wolf {
+        @Override
+        default boolean isAngry() {
+            return anger(this) > 0;
+        }
+
+        /** {@code startPersistentAngerTimer} (20 to 39 seconds) or {@code stopBeingAngry}. */
+        @Override
+        default void setAngry(boolean angry) {
+            int ticks = angry ? ThreadLocalRandom.current().nextInt(ANGER_MIN, ANGER_MAX + 1) : 0;
+            VEntityProps.setAnger(this, ticks, "Wolf.setAngry");
+        }
+    }
+}

@@ -191,6 +191,7 @@ public final class Nms {
         playerIo = io;
         // Paper's MinecraftServer.server: the CraftServer.
         Fields.set(s, MinecraftServer.class, "server", host.bukkitServer());
+        ShadowServerData.install(s, packs, features);
         server = s;
         EntityIds.init();
         for (NmsHost.World w : host.worlds()) {
@@ -260,6 +261,12 @@ public final class Nms {
 
     static NmsHost host() {
         return host;
+    }
+
+    /** Ends the threads of NMS mode (the layer is unloaded): the mirror channels' loop, Mojang's executors. */
+    public static void shutdown() {
+        VirtualChannel.shutdown();
+        net.minecraft.util.Util.shutdownExecutors();
     }
 
     public static boolean running() {
@@ -425,6 +432,11 @@ public final class Nms {
     /** An entity was removed. */
     public static void removed(UUID uuid) {
         Mirrors.removed(uuid);
+    }
+
+    /** The server's average tick time in milliseconds (Paper's tick statistics, {@code TickData}). */
+    public static double averageTickMillis() {
+        return host.averageTickMillis();
     }
 
     /** The {@code Identifier} of a key ({@code CraftNamespacedKey.toMinecraft}). */

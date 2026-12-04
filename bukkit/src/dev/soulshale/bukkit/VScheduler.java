@@ -133,6 +133,14 @@ public abstract class VScheduler implements BukkitScheduler {
         return SsCore.status.OK;
     }
 
+    /** Cancels every task and ends the async threads (the layer is unloaded). */
+    void shutdown() {
+        for (Task t : TASKS.values()) {
+            t.cancel();
+        }
+        async.shutdownNow();
+    }
+
     /** Runs {@code body} on the main thread (the global owner) at the start of the next tick. */
     void onMain(Runnable body) {
         sync(null, body, 0, 0, GLOBAL);

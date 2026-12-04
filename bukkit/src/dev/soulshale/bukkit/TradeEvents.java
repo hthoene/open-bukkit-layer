@@ -61,8 +61,8 @@ final class TradeEvents {
     }
 
     /** The player's merchant view, naming the merchant of the event (a villager, else the one it had). */
-    private static MenuViews.Merchants view(VPlayer p, Entity merchant) {
-        if (!(MenuEvents.view(p, "minecraft:merchant") instanceof MenuViews.Merchants view)) {
+    private static VMenuViews.Merchants view(VPlayer p, Entity merchant) {
+        if (!(MenuEvents.view(p, "minecraft:merchant") instanceof VMenuViews.Merchants view)) {
             return null;
         }
         if (merchant instanceof Merchant m) {
@@ -80,7 +80,7 @@ final class TradeEvents {
         if (p == null || !Events.listens(TradeSelectEvent.class)) {
             return null;
         }
-        MenuViews.Merchants view = view(p, entity(p, e, SsEvents.TradeSelectEvent.merchant));
+        VMenuViews.Merchants view = view(p, entity(p, e, SsEvents.TradeSelectEvent.merchant));
         return view == null ? null : EventStates.Fire.of(e, new TradeSelectEvent(view, e.get(JAVA_INT, SsEvents.TradeSelectEvent.index)));
     }
 
@@ -95,7 +95,7 @@ final class TradeEvents {
             return null;
         }
         Entity who = entity(p, e, SsEvents.PlayerTradeEvent.merchant);
-        Merchant merchant = who instanceof Merchant m ? m : view(p, null) instanceof MenuViews.Merchants v ? v.merchant : null;
+        Merchant merchant = who instanceof Merchant m ? m : view(p, null) instanceof VMenuViews.Merchants v ? v.merchant : null;
         if (merchant == null) {
             return null;
         }

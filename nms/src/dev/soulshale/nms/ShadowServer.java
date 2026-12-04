@@ -52,6 +52,24 @@ final class ShadowServer extends DedicatedServer {
         Nms.host().runOnServer(task);
     }
 
+    private volatile net.minecraft.world.level.levelgen.WorldGenSettings worldGen;
+
+    /**
+     * The overworld's seed (what {@code ServerLevel.getSeed} reads), structures on and no bonus
+     * chest; no dimensions, as Soulshale generates the worlds.
+     */
+    @Override
+    public net.minecraft.world.level.levelgen.WorldGenSettings getWorldGenSettings() {
+        net.minecraft.world.level.levelgen.WorldGenSettings w = worldGen;
+        if (w == null) {
+            w = new net.minecraft.world.level.levelgen.WorldGenSettings(
+                    new net.minecraft.world.level.levelgen.WorldOptions(Nms.host().seed("minecraft:overworld"), true, false),
+                    new net.minecraft.world.level.levelgen.WorldDimensions(new java.util.HashMap<>()));
+            worldGen = w;
+        }
+        return w;
+    }
+
     @Override
     public GameType getDefaultGameType() {
         return GameType.SURVIVAL;

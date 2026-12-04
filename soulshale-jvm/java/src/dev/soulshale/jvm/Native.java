@@ -13,8 +13,11 @@ import java.lang.foreign.ValueLayout;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
+import java.lang.invoke.MutableCallSite;
 import java.nio.charset.StandardCharsets;
+import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
@@ -36,6 +39,8 @@ public final class Native {
     public static MemorySegment host = MemorySegment.NULL;
     /** This plugin's id. */
     public static int plugin;
+    /** How often the Java plugin was loaded: 1 at the start, more after the server reloaded it. */
+    public static int loads;
     /**
      * The read epoch: advanced by every host call that may change a world or call back into
      * plugins (all but the critical, read-only ones) and by every callback into the plugin.
@@ -144,15 +149,50 @@ public final class Native {
         return LINKER.upcallStub(target, descriptor, Arena.global());
     }
 
-    /** An upcall stub for the static method {@code name} of {@code owner}. */
+    /**
+     * A stub of {@link #upcall(Class, String, FunctionDescriptor)} and the call site it calls;
+     * {@code own}: of a class of this library, which is never loaded anew.
+     */
+    private record Site(MutableCallSite site, MemorySegment stub, boolean own) {}
+
+    /** The stubs by owner class name, method name and type. */
+    private static final Map<String, Site> SITES = new ConcurrentHashMap<>();
+
+    /**
+     * An upcall stub for the static method {@code name} of {@code owner}. The stub stays the same
+     * for a class and method of that name: when the Java plugin is loaded anew it calls the new
+     * class's method, so pointers the host still holds stay valid and the old classes can go.
+     */
     public static MemorySegment upcall(Class<?> owner, String name, FunctionDescriptor descriptor) {
+        MethodType type = descriptor.toMethodType();
+        MethodHandle target;
         try {
-            MethodType type = descriptor.toMethodType();
-            return upcall(MethodHandles.privateLookupIn(owner, MethodHandles.lookup()).findStatic(owner, name, type),
-                    descriptor);
+            target = MethodHandles.privateLookupIn(owner, MethodHandles.lookup()).findStatic(owner, name, type);
         } catch (ReflectiveOperationException e) {
             throw new IllegalArgumentException(e);
         }
+        Site site = SITES.computeIfAbsent(owner.getName() + "#" + name + type.toMethodDescriptorString(), k -> {
+            MutableCallSite cs = new MutableCallSite(MethodHandles.empty(type));
+            return new Site(cs, LINKER.upcallStub(cs.dynamicInvoker(), descriptor, Arena.global()),
+                    owner.getClassLoader() == Native.class.getClassLoader());
+        });
+        site.site.setTarget(target);
+        MutableCallSite.syncAll(new MutableCallSite[] {site.site});
+        return site.stub;
+    }
+
+    /**
+     * Points every stub of {@link #upcall(Class, String, FunctionDescriptor)} at a method that
+     * does nothing and returns zero, before the Java plugin's classes are dropped: a call the
+     * host still makes then reaches none of them.
+     */
+    static void releaseUpcalls() {
+        MutableCallSite[] sites = SITES.values().stream().filter(s -> !s.own).map(Site::site)
+                .toArray(MutableCallSite[]::new);
+        for (MutableCallSite site : sites) {
+            site.setTarget(MethodHandles.empty(site.type()));
+        }
+        MutableCallSite.syncAll(sites);
     }
 
     public static RuntimeException rethrow(Throwable t) {

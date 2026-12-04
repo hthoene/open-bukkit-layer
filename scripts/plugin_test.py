@@ -47,7 +47,7 @@ USES = {
     "nexusauctionhouse": ["Vault", "EssentialsX"],
     "nminimap": ["AnvilORM"],
     "deluxemenus": ["PlaceholderAPI"],
-    "autosellchests": ["EconomyShopGUI"],
+    "autosellchests": ["Vault", "EssentialsX", "EconomyShopGUI"],
 }
 # Jars that are no plugins of their own on Paper either: skipped with the reason.
 NOT_PLUGINS = {
@@ -338,7 +338,12 @@ ENVIRONMENT = re.compile(
     # Sleep's functions run /tick, which needs permission level 3 (functions have 2): Vanilla rejects them too
     r"|Failed to load function sleep:app/tick_\S+: Whilst parsing command on line \d+: command\.unknown\.argument"
     # update checks need the internet, which the test servers may not reach
-    r"|cannot check for updates|Failed to check for updates"
+    r"|cannot check for updates|Failed to check for updates|Failed to check for latest release"
+    r"|GitHub returned status code 403|Server returned HTTP response code: 403 for URL: https://api\.github\.com/"
+    # the test servers run in offline mode: Mojang knows no profile of the test players' UUIDs
+    r"|Could not fetch name for uuid: .*api\.minecraftservices\.com/minecraft/profile/lookup"
+    # a Paper method with the plugin's relocated Adventure in its signature: Paper has none either
+    r"|NoSuchMethodError: '[^']*(?<!net\.kyori)\.adventure\.text\.Component"
     # the test runs commands without arguments: a plugin that reads the first one unchecked fails on Paper too
     r"|Unhandled exception executing command '\S+' in plugin .*ArrayIndexOutOfBoundsException: Index 0 out of bounds for length 0")
 # The plugin's own word that it does not support this Minecraft version (it would fail on Paper

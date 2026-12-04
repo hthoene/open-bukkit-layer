@@ -17,4 +17,11 @@ public interface JvmPlugin {
     default int disable(MemorySegment ctx) {
         return 0;
     }
+
+    /**
+     * Called after {@code disable} when the server loads the Java plugin anew (a new instance
+     * from a new class loader replaces this one): end the threads and drop what would keep this
+     * plugin's classes alive.
+     */
+    default void unload() {}
 }

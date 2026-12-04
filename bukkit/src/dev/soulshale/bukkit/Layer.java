@@ -46,13 +46,17 @@ import org.yaml.snakeyaml.Yaml;
 public final class Layer implements JvmPlugin {
     /** The server object of the running layer. */
     public static VServer server;
+    /** The running layer. */
+    static Layer instance;
 
-    private final List<JavaPlugin> plugins = new ArrayList<>();
+    final List<JavaPlugin> plugins = new ArrayList<>();
+    /** Plugins an admin disabled for good ({@link PluginAdmin}): not loaded, by name. */
+    final Map<String, Candidate> parked = new LinkedHashMap<>();
     /** Plugins whose {@code onLoad} needed NMS mode before it ran: they load again at enable. */
     private final List<Deferred> loadAgain = new ArrayList<>();
-    private final TreeSet<Integer> kinds = new TreeSet<>();
+    final TreeSet<Integer> kinds = new TreeSet<>();
     /** Bukkit events of the plugin jars that the layer builds from packets ({@link ServerPackets}). */
-    private final java.util.Set<String> packetEvents = new java.util.HashSet<>();
+    final java.util.Set<String> packetEvents = new java.util.HashSet<>();
 
     public Layer() {}
 
@@ -75,6 +79,7 @@ public final class Layer implements JvmPlugin {
             root.removeHandler(h);
         }
         root.addHandler(handler(""));
+        Log4j.captureStdio();
     }
 
     private static Handler handler(String prefix) {
@@ -121,7 +126,7 @@ public final class Layer implements JvmPlugin {
     }
 
     /** A plugin jar and its description; a Paper plugin's {@code bootstrapper} and {@code loader} classes (null when none). */
-    private record Candidate(File file, PluginDescriptionFile description, boolean paper, String bootstrapper, String loader) {
+    record Candidate(File file, PluginDescriptionFile description, boolean paper, String bootstrapper, String loader) {
         Candidate(File file, PluginDescriptionFile description, boolean paper) {
             this(file, description, paper, null, null);
         }
@@ -130,6 +135,7 @@ public final class Layer implements JvmPlugin {
     @Override
     public void load() throws Exception {
         long start = System.nanoTime();
+        instance = this;
         rootLogger();
         Impl.of(VBridge.class);
         Impl.of(io.papermc.paper.datacomponent.item.SoulshaleItemComponents.class);
@@ -157,6 +163,13 @@ public final class Layer implements JvmPlugin {
             }
         }
         bundled(found);
+        for (String name : PluginAdmin.parkedNames()) {
+            Candidate c = found.remove(name);
+            if (c != null) {
+                parked.put(name, c);
+                Native.log(SsCore.log_level.INFO, "Not loading " + name + ": disabled with /soulshale plugins disable");
+            }
+        }
         Map<File, List<String>> scanned = new LinkedHashMap<>();
         for (Candidate c : found.values()) {
             scanned.put(c.file, replacedInternals(c.description.getName()));
@@ -171,6 +184,9 @@ public final class Layer implements JvmPlugin {
         server = Impl.create(base);
         Bukkit.setServer(server);
         server.init(dir.toFile());
+        for (Candidate c : parked.values()) {
+            server.pluginManager.parked.put(c.description.getName(), c);
+        }
         // As Bukkit: every plugin is created before the first one loads (ViaVersion's add-ons
         // register with ViaVersion in their constructors, before its onLoad).
         List<Created> created = new ArrayList<>();
@@ -220,11 +236,16 @@ public final class Layer implements JvmPlugin {
             Commands.providePermissions();
         }
         Commands.register();
+        PluginAdmin.provide();
         Generators.register();
         WorldEvents.implied(kinds);
         Events.subscribe(kinds);
         NativeHooks.subscribe();
         ServerPackets.install(packetEvents);
+        if (Native.loads > 1) {
+            // Loaded anew while the server runs: Mojang's bootstrap ends here, not in the tick.
+            NmsMode.awaitBootstrap();
+        }
         Native.log(SsCore.log_level.INFO, "Loaded " + plugins.size() + " Bukkit plugin(s) in "
                 + (System.nanoTime() - start) / 1_000_000 + " ms; native events " + kinds);
     }
@@ -266,7 +287,7 @@ public final class Layer implements JvmPlugin {
     }
 
     /** Reads {@code paper-plugin.yml} or {@code plugin.yml} of a jar; null without either. */
-    private Candidate describe(File file) throws Exception {
+    Candidate describe(File file) throws Exception {
         try (JarFile jar = new JarFile(file)) {
             JarEntry paper = jar.getJarEntry("paper-plugin.yml");
             if (paper != null) {
@@ -333,7 +354,7 @@ public final class Layer implements JvmPlugin {
      * reversed, {@code STARTUP} plugins before {@code POSTWORLD} ones; a plugin whose required
      * dependency is missing is skipped. Cycles are broken in file order.
      */
-    private static List<Candidate> order(Map<String, Candidate> found) {
+    static List<Candidate> order(Map<String, Candidate> found) {
         Map<String, String> provided = new HashMap<>();
         for (Candidate c : found.values()) {
             provided.put(c.description.getName(), c.description.getName());
@@ -415,7 +436,7 @@ public final class Layer implements JvmPlugin {
     }
 
     /** A plugin created and registered whose {@code onLoad} has not run yet. */
-    private record Created(Candidate candidate, JavaPlugin plugin, VPluginClassLoader loader) {}
+    record Created(Candidate candidate, JavaPlugin plugin, VPluginClassLoader loader) {}
 
     /**
      * Says that a plugin is also a Java agent ({@code Premain-Class}, as Nova): such plugins
@@ -436,7 +457,7 @@ public final class Layer implements JvmPlugin {
     }
 
     /** Creates a plugin (its class loader and instance) and registers it, its commands and permissions. */
-    private Created create(Candidate c) throws Exception {
+    Created create(Candidate c) throws Exception {
         PluginDescriptionFile description = c.description;
         scan(c.file);
         javaAgent(c);
@@ -494,7 +515,7 @@ public final class Layer implements JvmPlugin {
     }
 
     /** Runs a created plugin's {@code onLoad}. */
-    private void onLoad(Created created) throws Throwable {
+    void onLoad(Created created) throws Throwable {
         Candidate c = created.candidate;
         JavaPlugin plugin = created.plugin;
         VPluginClassLoader loader = created.loader;
@@ -526,7 +547,7 @@ public final class Layer implements JvmPlugin {
     private record Deferred(Candidate candidate, int index) {}
 
     /** Undoes what loading a plugin registered (it loads again later); its place in the load order. */
-    private int forget(JavaPlugin plugin, VPluginClassLoader loader) {
+    int forget(JavaPlugin plugin, VPluginClassLoader loader) {
         String name = plugin.getDescription().getName();
         int index = plugins.indexOf(plugin);
         plugins.remove(plugin);
@@ -536,7 +557,7 @@ public final class Layer implements JvmPlugin {
             server.pluginManager.removePermission(p);
         }
         server.commandMap.getKnownCommands().values().removeIf(
-                command -> command instanceof org.bukkit.command.PluginCommand pc && pc.getPlugin() == plugin);
+                command -> command instanceof org.bukkit.command.PluginIdentifiableCommand pc && pc.getPlugin() == plugin);
         VPluginClassLoader.ALL.remove(loader);
         return index;
     }
@@ -580,7 +601,7 @@ public final class Layer implements JvmPlugin {
      * name prefixes listed in the adapter's {@code META-INF/soulshale/replaces}: they are never
      * loaded, so they do not start NMS mode.
      */
-    private static List<String> replacedInternals(String plugin) {
+    static List<String> replacedInternals(String plugin) {
         String name = plugin.toLowerCase(java.util.Locale.ROOT);
         Path jar = compatJar(name);
         if (BUNDLED.contains(name) || !Files.isRegularFile(jar)) {
@@ -713,34 +734,102 @@ public final class Layer implements JvmPlugin {
                 }
             }
             loadAgain.clear();
+            // Loaded anew while the server runs (soulshale plugins reload): as on Paper after a
+            // reload, the worlds are there before any plugin enables, the online players stay
+            // (no join event) and no world events come again.
+            boolean reload = Native.loads > 1;
+            if (reload) {
+                server.discoverWorlds();
+                adoptOnlinePlayers();
+            }
             List<JavaPlugin> postWorld = new ArrayList<>();
             for (JavaPlugin p : plugins) {
                 if (p.getDescription().getLoad() == PluginLoadOrder.STARTUP) {
-                    server.pluginManager.enablePlugin(p);
+                    enableTimed(p);
                 } else {
                     postWorld.add(p);
                 }
             }
-            server.discoverWorlds();
-            for (org.bukkit.World w : server.getWorlds()) {
-                server.pluginManager.callEvent(new org.bukkit.event.world.WorldInitEvent(w));
-                server.pluginManager.callEvent(new org.bukkit.event.world.WorldLoadEvent(w));
+            if (!reload) {
+                server.discoverWorlds();
+                for (org.bukkit.World w : server.getWorlds()) {
+                    server.pluginManager.callEvent(new org.bukkit.event.world.WorldInitEvent(w));
+                    server.pluginManager.callEvent(new org.bukkit.event.world.WorldLoadEvent(w));
+                }
             }
             for (JavaPlugin p : postWorld) {
-                server.pluginManager.enablePlugin(p);
+                enableTimed(p);
             }
             server.commandMap.registerServerAliases();
             PaperCommands.start();
-            server.pluginManager.callEvent(new org.bukkit.event.server.ServerLoadEvent(
-                    org.bukkit.event.server.ServerLoadEvent.LoadType.STARTUP));
+            server.pluginManager.callEvent(new org.bukkit.event.server.ServerLoadEvent(reload
+                    ? org.bukkit.event.server.ServerLoadEvent.LoadType.RELOAD
+                    : org.bukkit.event.server.ServerLoadEvent.LoadType.STARTUP));
+            if (reload) {
+                server.pluginManager.reportHosted();
+                Commands.updateAll();
+            }
             server.pluginManager.dirtyPermissibles();
             WarmUp.start();
+            NmsMode.collectBootstrapGarbage();
             IdleGc.schedule(server);
+            ClassCache.schedule(server);
             return SsCore.status.OK;
         } finally {
             Ctx.set(previous);
             Native.epoch++;
         }
+    }
+
+    /** Enables a plugin; the time its {@code onEnable} took at debug level (startup profile, #580). */
+    private void enableTimed(JavaPlugin p) {
+        long start = System.nanoTime();
+        server.pluginManager.enablePlugin(p);
+        Native.log(SsCore.log_level.DEBUG, "Enabled " + p.getName() + " in " + (System.nanoTime() - start) / 1_000_000 + " ms");
+    }
+
+    /** The players online when the layer loads anew: they join it without a join event. */
+    private static void adoptOnlinePlayers() {
+        List<java.util.UUID> online = Native.uuids(out -> SsPlayers.online(Native.plugin, out));
+        if (online == null) {
+            return;
+        }
+        for (java.util.UUID id : online) {
+            MemorySegment uuid = Native.scratch().uuid(id);
+            String name = Native.readString(buf -> SsPlayers.name(Native.plugin, uuid, buf));
+            if (name != null) {
+                server.joined(id, name, null).registerChannels();
+            }
+        }
+    }
+
+    /**
+     * After {@link #disable} when the server loads the layer anew: ends the layer's threads,
+     * closes the plugins' class loaders and drops the hooks that would keep the layer's classes.
+     */
+    @Override
+    public void unload() {
+        server.scheduler.shutdown();
+        NmsMode.unload();
+        VFolia.shutdown();
+        ((java.util.concurrent.ExecutorService) ChunkLoads.CHUNK_READS).shutdownNow();
+        for (VPluginClassLoader loader : VPluginClassLoader.ALL) {
+            try {
+                loader.close();
+            } catch (java.io.IOException e) {
+                // the jar stays open until the loader is collected
+            }
+        }
+        VPluginClassLoader.ALL.clear();
+        Logger root = Logger.getLogger("");
+        for (Handler h : root.getHandlers()) {
+            root.removeHandler(h);
+        }
+        Log4j.releaseStdio();
+        org.apache.logging.log4j.LogManager.shutdown();
+        plugins.clear();
+        server = null;
+        instance = null;
     }
 
     @Override

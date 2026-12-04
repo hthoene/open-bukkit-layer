@@ -25,7 +25,6 @@ import org.bukkit.event.inventory.InventoryAction;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCreativeEvent;
 import org.bukkit.event.inventory.InventoryType;
-import org.bukkit.event.inventory.PrepareAnvilEvent;
 import org.bukkit.event.inventory.PrepareGrindstoneEvent;
 import org.bukkit.event.inventory.PrepareInventoryResultEvent;
 import org.bukkit.event.inventory.PrepareItemCraftEvent;
@@ -53,7 +52,6 @@ final class MenuEvents {
         m.put(PrepareSmithingEvent.class, SsEvents.event.PREPARE_RESULT);
         m.put(PrepareGrindstoneEvent.class, SsEvents.event.PREPARE_RESULT);
         m.put(com.destroystokyo.paper.event.inventory.PrepareGrindstoneEvent.class, SsEvents.event.PREPARE_RESULT);
-        m.put(PrepareAnvilEvent.class, SsEvents.event.ANVIL_PREPARE);
         m.put(PrepareItemCraftEvent.class, SsEvents.event.CRAFT_PREPARE);
         m.put(EnchantItemEvent.class, SsEvents.event.ENCHANT_ITEM);
         m.put(PrepareItemEnchantEvent.class, SsEvents.event.ENCHANT_PREPARE);
@@ -66,7 +64,6 @@ final class MenuEvents {
     static Events.State create(int kind, MemorySegment h) {
         return switch (kind) {
             case SsEvents.event.PREPARE_RESULT -> prepare(h.reinterpret(SsEvents.ResultPrepareEvent.SIZE));
-            case SsEvents.event.ANVIL_PREPARE -> anvil(h.reinterpret(SsEvents.AnvilPrepareEvent.SIZE));
             case SsEvents.event.CRAFT_PREPARE -> craft(h.reinterpret(SsEvents.CraftPrepareEvent.SIZE));
             case SsEvents.event.ENCHANT_PREPARE -> offers(h.reinterpret(SsEvents.EnchantPrepareEvent.SIZE));
             case SsEvents.event.ENCHANT_ITEM -> enchant(h.reinterpret(SsEvents.EnchantEvent.SIZE));
@@ -85,14 +82,11 @@ final class MenuEvents {
         }
         VMenuInventory top = VMenuInventory.create(p, menuType);
         VInventoryView open = p.openView;
-        if (open != null && open.top.getType() == top.getType() && MenuViews.viewClass(top).isInstance(open)) {
+        Class<? extends VInventoryView> typed = VMenuViews.viewClass(menuType);
+        if (open != null && open.top.getType() == top.getType() && (typed == null || typed.isInstance(open))) {
             return open;
         }
         return VInventoryView.create(p, top, Component.empty());
-    }
-
-    private static MenuViews.Anvil anvilView(VPlayer p) {
-        return (MenuViews.Anvil) view(p, "minecraft:anvil");
     }
 
     // ----- Clicks
@@ -120,10 +114,10 @@ final class MenuEvents {
                 && current != null && !current.isEmpty() && Events.subscribed.contains(SsEvents.event.CRAFT_ITEM)) {
             return null;
         }
-        if (server && t == InventoryType.SMITHING && slot == MenuViews.resultSlot(t)) {
+        if (server && t == InventoryType.SMITHING && slot == VMenuViews.resultSlot(t)) {
             return key ? new SmithItemEvent(view, slotType, slot, type, action, button) : new SmithItemEvent(view, slotType, slot, type, action);
         }
-        if (server && t == InventoryType.CARTOGRAPHY && slot == MenuViews.resultSlot(t)) {
+        if (server && t == InventoryType.CARTOGRAPHY && slot == VMenuViews.resultSlot(t)) {
             return key ? new CartographyItemEvent(view, slotType, slot, type, action, button)
                     : new CartographyItemEvent(view, slotType, slot, type, action);
         }
@@ -149,28 +143,9 @@ final class MenuEvents {
         return EventStates.Fire.of(e, event, ContainerEvents.stackBack(e, SsEvents.ResultPrepareEvent.result, event::getResult, result));
     }
 
-    /** The result and the repair cost (through the event's {@code AnvilView}); the view keeps the new name. */
-    private static Events.State anvil(MemorySegment e) {
-        VPlayer p = Layer.server.players.get(uuid(e, SsEvents.AnvilPrepareEvent.player));
-        if (p == null || !Events.listens(PrepareAnvilEvent.class)) {
-            return null;
-        }
-        MenuViews.Anvil view = anvilView(p);
-        int cost = e.get(JAVA_INT, SsEvents.AnvilPrepareEvent.cost);
-        view.repairCost = cost;
-        view.renameText = str(e, SsEvents.AnvilPrepareEvent.name);
-        ItemStack result = WorldEvents.stack(e, SsEvents.AnvilPrepareEvent.result);
-        PrepareAnvilEvent event = new PrepareAnvilEvent(view, result);
-        Runnable back = ContainerEvents.stackBack(e, SsEvents.AnvilPrepareEvent.result, event::getResult, result);
-        return EventStates.Fire.of(e, event, () -> {
-            back.run();
-            e.set(JAVA_INT, SsEvents.AnvilPrepareEvent.cost, view.getRepairCost());
-        });
-    }
-
     /** The constructor of the generated crafting grid, made on first use. */
     private static final class Prepared {
-        static final MethodHandle NEW = Impl.constructor(MenuViews.PreparedCrafting.class, VPlayer.class, String.class);
+        static final MethodHandle NEW = Impl.constructor(VMenuViews.PreparedCrafting.class, VPlayer.class, String.class);
     }
 
     /** The grid's result through the event's crafting inventory ({@code getInventory().setResult}). */
@@ -181,9 +156,9 @@ final class MenuEvents {
         }
         VInventoryView open = p.openView;
         boolean table = open != null && open.top.getType() == InventoryType.WORKBENCH && !(open.top instanceof VCustomInventory);
-        MenuViews.PreparedCrafting grid;
+        VMenuViews.PreparedCrafting grid;
         try {
-            grid = (MenuViews.PreparedCrafting) Prepared.NEW.invokeExact(p, table ? "minecraft:crafting" : "minecraft:inventory");
+            grid = (VMenuViews.PreparedCrafting) Prepared.NEW.invokeExact(p, table ? "minecraft:crafting" : "minecraft:inventory");
         } catch (Throwable t) {
             throw Native.rethrow(t);
         }
@@ -225,11 +200,11 @@ final class MenuEvents {
                 offers[i] = new EnchantmentOffer(ench, list.get(JAVA_INT, at + SsEvents.EnchantOffer.level), cost);
             }
         }
-        if (!(view(p, "minecraft:enchantment") instanceof MenuViews.Enchanting view)) {
+        if (!(view(p, "minecraft:enchantment") instanceof VMenuViews.Enchanting view)) {
             return null;
         }
         // The view keeps them: the enchanting event's hint and button.
-        view.offers = offers;
+        view.shown = offers;
         Block table = WorldEvents.block(w, WorldEvents.pos(e, SsEvents.EnchantPrepareEvent.pos));
         PrepareItemEnchantEvent event = new PrepareItemEnchantEvent(p, view, table, WorldEvents.stack(e, SsEvents.EnchantPrepareEvent.item),
                 offers, e.get(JAVA_INT, SsEvents.EnchantPrepareEvent.bonus));
@@ -276,7 +251,7 @@ final class MenuEvents {
         int cost = e.get(JAVA_INT, SsEvents.EnchantEvent.cost);
         Map<Enchantment, Integer> enchants = enchantments(str(e, SsEvents.EnchantEvent.enchantments));
         VInventoryView view = view(p, "minecraft:enchantment");
-        EnchantmentOffer[] shown = view instanceof MenuViews.Enchanting en ? en.offers : new EnchantmentOffer[3];
+        EnchantmentOffer[] shown = view instanceof VMenuViews.Enchanting en ? en.shown : new EnchantmentOffer[3];
         int button = 0;
         Enchantment hint = enchants.isEmpty() ? null : enchants.keySet().iterator().next();
         int hintLevel = hint == null ? 0 : enchants.get(hint);
@@ -325,7 +300,7 @@ final class MenuEvents {
         }
         int[] pos = WorldEvents.pos(e, SsEvents.AnvilDamageEvent.pos);
         int state = Math.max(0, e.get(JAVA_INT, SsEvents.AnvilDamageEvent.state));
-        AnvilDamagedEvent event = new AnvilDamagedEvent(anvilView(p), VBlock.withState(w, pos[0], pos[1], pos[2], state).getBlockData());
+        AnvilDamagedEvent event = new AnvilDamagedEvent(VMenuViews.anvilView(p), VBlock.withState(w, pos[0], pos[1], pos[2], state).getBlockData());
         AnvilDamagedEvent.DamageState[] states = AnvilDamagedEvent.DamageState.values();
         event.setDamageState(states[Math.clamp(e.get(JAVA_INT, SsEvents.AnvilDamageEvent.damage), 0, states.length - 1)]);
         return EventStates.Fire.of(e, event, () -> e.set(JAVA_INT, SsEvents.AnvilDamageEvent.damage, event.getDamageState().ordinal()));

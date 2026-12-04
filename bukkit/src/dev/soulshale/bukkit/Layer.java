@@ -141,7 +141,8 @@ public final class Layer implements JvmPlugin {
         Impl.of(io.papermc.paper.datacomponent.item.SoulshaleItemComponents.class);
         Impl.of(io.papermc.paper.command.brigadier.argument.SoulshaleArguments.class);
         Impl.of(VPluginLoader.class);
-        Path dir = Path.of(System.getProperty("soulshale.jvm.dir")).toAbsolutePath().getParent();
+        // Normalized: plugins compare paths under their data folder with it (InteractionVisualizer's zip check).
+        Path dir = Path.of(System.getProperty("soulshale.jvm.dir")).toAbsolutePath().normalize().getParent();
         List<Path> jars;
         try (var files = Files.list(dir)) {
             jars = files.filter(p -> p.toString().endsWith(".jar")).sorted().toList();

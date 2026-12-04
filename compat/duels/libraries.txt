@@ -1,0 +1,3 @@
+# Compile-time only: the Duels plugin jar the adapter is written against (never shipped).
+# <url> <sha1>
+https://cdn.modrinth.com/data/pQyMZOan/versions/IwSqLejY/Duels-Optimised-8.4.jar 4a98913c15ee0fcd0507259333fd022016a2f85f

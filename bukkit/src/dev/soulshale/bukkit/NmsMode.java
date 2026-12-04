@@ -128,6 +128,12 @@ public final class NmsMode {
     /** takenaka's accessors (shaded under any package; ScreamingBedWars): reflection on Minecraft's classes by mapping. */
     private static final String TAKENAKA_PLATFORMS = "/takenaka/accessor/platform/MapperPlatforms.class";
 
+    /**
+     * LocaleLib's item names (shaded under any package; Quests): {@code CraftMagicNumbers.getItem} and
+     * Mojang's {@code Item.getDescriptionId} by reflection, looked up when the plugin enables.
+     */
+    private static final String LOCALE_LIB = "/localelib/LocaleManager.class";
+
     /** Marks a package in the set of reflective names. */
     private static final String PACKAGE = "package:";
 
@@ -159,7 +165,7 @@ public final class NmsMode {
                     continue;
                 }
                 if (e.getName().endsWith(CLOUD_ARGUMENT_TYPES) || e.getName().endsWith(TAKENAKA_PLATFORMS)
-                        || e.getName().endsWith(LAMP_ARGUMENT_TYPES)) {
+                        || e.getName().endsWith(LAMP_ARGUMENT_TYPES) || e.getName().endsWith(LOCALE_LIB)) {
                     // cloud (shaded under any package) maps Brigadier's argument types through Minecraft's registry
                     return e.getName();
                 }

@@ -24,7 +24,7 @@ import org.bukkit.inventory.InventoryHolder;
 public abstract class VCustomInventory extends VInventory {
     final InventoryType type;
     final InventoryHolder holder;
-    final Component title;
+    volatile Component title;
     private final VItemStack[] items;
     final List<HumanEntity> viewers = new ArrayList<>();
     /** The server's container while players look at it (0: none) and the version of it {@link #items} holds. */
@@ -36,6 +36,14 @@ public abstract class VCustomInventory extends VInventory {
         this.holder = holder;
         this.title = title == null ? type.defaultTitle() : title;
         this.items = new VItemStack[size];
+    }
+
+    /**
+     * Changes the title the next viewer sees (open menus keep theirs), for the layer's plugin
+     * adapters: CraftBukkit plugins set it in the field of the inventory's container (Duels).
+     */
+    public void retitle(Component title) {
+        this.title = title == null ? type.defaultTitle() : title;
     }
 
     static VCustomInventory create(InventoryType type, int size, InventoryHolder holder, Component title) {

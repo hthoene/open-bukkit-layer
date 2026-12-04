@@ -43,6 +43,10 @@ USES = {
     "prefix": ["LuckPerms"],
     "fakeplayerplugin": ["spark"],
     "auctionhouse": ["Vault", "EssentialsX"],
+    "quickshophikari": ["Vault", "EssentialsX"],
+    "nexusauctionhouse": ["Vault", "EssentialsX"],
+    "bentoboxaoneblock": ["BentoBox"],
+    "nminimap": ["AnvilORM"],
 }
 DEFAULT_COMBOS = [
     "LuckPerms,Vault,EssentialsX,PlaceholderAPI",
@@ -152,7 +156,8 @@ def resolve(entry):
     versions = http_json(f"https://api.modrinth.com/v2/project/{entry['id']}/version?{q}")
     if not versions:
         return None
-    v = versions[0]
+    # A Folia-only build refuses other servers: the newest build for Paper or Spigot first.
+    v = next((x for x in versions if set(x.get("loaders", [])) - {"folia"}), versions[0])
     f = next((f for f in v["files"] if f.get("primary")), v["files"][0] if v["files"] else None)
     if f is None:
         return None
@@ -318,6 +323,7 @@ NEEDS_NMS = re.compile(r"Soulshale: (.+?) needs Minecraft's internals")
 ENVIRONMENT = re.compile(
     r"No bot token has been set|Failed to enable geolocation|does not properly support Bukkit plugins that rely on internal"
     r"|Failed to create event \(status \d+\)|\[Essentials\] You are running an unsupported server version"
+    r"|Failed to load a bot\. Please make sure that the token|Tried to enable Dynmap support, Dynmap was not found"
     # a plugin's data pack function for older versions (old game rule names), which Vanilla rejects too
     r"|Failed to load function \S+: Whilst parsing command on line \d+: command\.unknown\.argument at position \d+: gamerule")
 # The plugin's own word that it does not support this Minecraft version (it would fail on Paper
@@ -600,6 +606,7 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--cache", required=True)
     ap.add_argument("--top", type=int, default=100)
+    ap.add_argument("--start", type=int, default=0, help="skip this many catalogue entries (test a later range)")
     ap.add_argument("--jobs", type=int, default=4)
     ap.add_argument("--port", type=int, default=31200)
     ap.add_argument("--only", default="", help="comma separated plugin names (catalogue titles)")
@@ -620,7 +627,12 @@ def main():
         with open(cat_path, "w") as fh:
             json.dump(cat, fh, indent=1)
     with open(cat_path) as fh:
-        cat = json.load(fh)[:args.top]
+        cat = json.load(fh)
+    if len(cat) < args.top:
+        cat = catalogue(args.top)
+        with open(cat_path, "w") as fh:
+            json.dump(cat, fh, indent=1)
+    cat = cat[args.start:args.top]
     if args.only:
         wanted = {norm(x) for x in args.only.split(",")}
         cat = [c for c in cat if norm(c["title"]) in wanted or norm(c["slug"]) in wanted]
@@ -678,6 +690,9 @@ def main():
         try:
             t0 = time.time()
             r = run_case(args, case["name"], case["jars"], port)
+            if any("Address already in use" in e for e in r.get("errors", [])):
+                # Another process holds the port: once more on a port after the range.
+                r = run_case(args, case["name"], case["jars"], port + args.jobs + 50)
             r["seconds"] = round(time.time() - t0)
             case.update(r)
         except Exception as e:  # noqa: BLE001 - a broken run is reported, the others go on

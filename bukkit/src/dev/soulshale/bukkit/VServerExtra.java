@@ -20,11 +20,11 @@ import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 
 /**
- * Server methods that need none of {@link VServer}'s state: tick statistics from the server and
- * the recipes plugins add. Recipes are kept by the layer (plugins can add, find, list and
- * remove them); the server's own crafting does not use them yet.
+ * Server methods that need none of {@link VServer}'s state: tick statistics from the server,
+ * its recipes ({@link VRecipes}) and advancements ({@link VAdvancements}).
  */
 public abstract class VServerExtra implements Server {
+    /** The recipes plugins added, as they added them (also those the server cannot craft). */
     private final Map<NamespacedKey, Recipe> recipes = new LinkedHashMap<>();
     private boolean recipeWarned;
 
@@ -72,19 +72,30 @@ public abstract class VServerExtra implements Server {
         return false;
     }
 
-    // ----- Recipes
+    // ----- Recipes (VRecipes): the server's recipe manager; the recipes plugins added come back as they added them.
 
     @Override
     public synchronized boolean addRecipe(Recipe recipe) {
         if (!(recipe instanceof Keyed keyed) || recipes.containsKey(keyed.getKey())) {
             return false;
         }
-        recipes.put(keyed.getKey(), recipe);
-        if (!recipeWarned) {
+        if (VRecipes.available()) {
+            try {
+                if (!VRecipes.add(recipe)) {
+                    return false;
+                }
+                recipes.put(keyed.getKey(), recipe);
+                return true;
+            } catch (VRecipes.Unsupported e) {
+                Native.log(SsCore.log_level.WARN, "Recipe " + keyed.getKey() + " is kept for its plugin but cannot be crafted: "
+                        + e.getMessage());
+            }
+        } else if (!recipeWarned) {
             recipeWarned = true;
             Native.log(SsCore.log_level.WARN, "Recipes that plugins add (first: " + keyed.getKey() + ") are kept for the "
-                    + "plugins but cannot be crafted on Soulshale yet");
+                    + "plugins but cannot be crafted: the server offers no recipes to plugins");
         }
+        recipes.put(keyed.getKey(), recipe);
         return true;
     }
 
@@ -102,20 +113,24 @@ public abstract class VServerExtra implements Server {
         if (key == null) {
             throw new IllegalArgumentException("NamespacedKey cannot be null");
         }
-        return recipes.get(key);
+        Recipe added = recipes.get(key);
+        return added != null || !VRecipes.available() ? added : VRecipes.get(key);
     }
 
     @Override
     public synchronized boolean hasRecipe(NamespacedKey key) {
-        return recipes.containsKey(key);
+        return key != null && (recipes.containsKey(key) || VRecipes.available() && VRecipes.has(key));
     }
 
+    /** Removes a recipe a plugin added; the data pack recipes stay (false for them). */
     @Override
     public synchronized boolean removeRecipe(NamespacedKey key) {
         if (key == null) {
             throw new IllegalArgumentException("NamespacedKey cannot be null");
         }
-        return recipes.remove(key) != null;
+        boolean kept = recipes.remove(key) != null;
+        boolean removed = VRecipes.available() && VRecipes.remove(key);
+        return kept || removed;
     }
 
     @Override
@@ -128,57 +143,102 @@ public abstract class VServerExtra implements Server {
     }
 
     @Override
+    @SuppressWarnings("deprecation")
     public synchronized List<Recipe> getRecipesFor(ItemStack result) {
         if (result == null) {
             throw new IllegalArgumentException("ItemStack cannot be null");
         }
         List<Recipe> out = new ArrayList<>();
-        for (Recipe r : recipes.values()) {
-            if (r.getResult().getType() == result.getType()) {
+        Iterator<Recipe> it = recipeIterator();
+        while (it.hasNext()) {
+            Recipe r = it.next();
+            ItemStack made = r.getResult();
+            if (made != null && made.getType() == result.getType()
+                    && (result.getDurability() == -1 || result.getDurability() == made.getDurability())) {
                 out.add(r);
             }
         }
         return out;
     }
 
+    /** Every recipe of the server (special recipes without a Bukkit class left out), read as the iterator goes. */
     @Override
     public synchronized Iterator<Recipe> recipeIterator() {
-        Iterator<Recipe> it = new ArrayList<>(recipes.values()).iterator();
+        List<String> all = new ArrayList<>();
+        recipes.keySet().forEach(k -> all.add(k.toString()));
+        if (VRecipes.available()) {
+            for (String id : VRecipes.ids()) {
+                NamespacedKey k = NamespacedKey.fromString(id);
+                if (k != null && !recipes.containsKey(k)) {
+                    all.add(id);
+                }
+            }
+        }
+        Iterator<String> ids = all.iterator();
         return new Iterator<>() {
+            private Recipe next;
             private Recipe last;
 
             @Override
             public boolean hasNext() {
-                return it.hasNext();
+                while (next == null && ids.hasNext()) {
+                    NamespacedKey k = NamespacedKey.fromString(ids.next());
+                    next = k == null ? null : getRecipe(k);
+                }
+                return next != null;
             }
 
             @Override
             public Recipe next() {
-                last = it.next();
+                if (!hasNext()) {
+                    throw new java.util.NoSuchElementException();
+                }
+                last = next;
+                next = null;
                 return last;
             }
 
             @Override
             public void remove() {
-                if (last instanceof Keyed k) {
-                    removeRecipe(k.getKey());
+                if (last instanceof Keyed k && !removeRecipe(k.getKey())) {
+                    throw new UnsupportedOperationException("Soulshale: removing data pack recipes is not implemented yet");
                 }
             }
         };
     }
 
+    /** Clearing would also drop the data pack recipes, which the server keeps. */
     @Override
     public synchronized void clearRecipes() {
-        recipes.clear();
+        throw new UnsupportedOperationException("Soulshale: removing data pack recipes is not implemented yet");
     }
 
+    /** Back to the data pack recipes: every recipe the plugins added goes. */
     @Override
     public synchronized void resetRecipes() {
-        recipes.clear();
+        for (NamespacedKey k : new ArrayList<>(recipes.keySet())) {
+            removeRecipe(k);
+        }
+    }
+
+    /** The server sends recipe changes to every player at the next tick itself. */
+    @Override
+    public void updateRecipes() {}
+
+    // ----- Advancements (VAdvancements)
+
+    @Override
+    public org.bukkit.advancement.Advancement getAdvancement(NamespacedKey key) {
+        if (key == null) {
+            throw new IllegalArgumentException("NamespacedKey cannot be null");
+        }
+        return VAdvancements.get(key);
     }
 
     @Override
-    public void updateRecipes() {}
+    public Iterator<org.bukkit.advancement.Advancement> advancementIterator() {
+        return VAdvancements.iterator();
+    }
 
     private final org.bukkit.ServerTickManager tickManager = Impl.create(VTickManager.class);
 

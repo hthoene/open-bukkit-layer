@@ -1,0 +1,474 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package dev.soulshale.bukkit;
+
+import dev.soulshale.jvm.Native;
+import dev.soulshale.jvm.abi.SsCore;
+import dev.soulshale.jvm.abi.SsScoreboard;
+import io.papermc.paper.scoreboard.numbers.FixedFormat;
+import io.papermc.paper.scoreboard.numbers.NumberFormat;
+import io.papermc.paper.scoreboard.numbers.StyledFormat;
+import java.lang.foreign.MemorySegment;
+import java.lang.invoke.MethodHandle;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.serializer.gson.GsonComponentSerializer;
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
+import org.bukkit.Bukkit;
+import org.bukkit.OfflinePlayer;
+import org.bukkit.entity.Entity;
+import org.bukkit.scoreboard.Criteria;
+import org.bukkit.scoreboard.DisplaySlot;
+import org.bukkit.scoreboard.Objective;
+import org.bukkit.scoreboard.RenderType;
+import org.bukkit.scoreboard.Score;
+import org.bukkit.scoreboard.Scoreboard;
+
+import static java.lang.foreign.ValueLayout.ADDRESS;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static java.lang.foreign.ValueLayout.JAVA_LONG;
+
+/**
+ * The objectives and scores of the server's main scoreboard ({@code soulshale.scoreboard} 2.1):
+ * objectives and scores are live views by name, as CraftBukkit's are, so commands and plugins
+ * see the same values.
+ */
+final class VMainObjectives {
+    private VMainObjectives() {}
+
+    private static final LegacyComponentSerializer LEGACY = LegacyComponentSerializer.legacySection();
+
+    /** An objective as the server reports it. */
+    record Info(String name, String criterion, Component display, int render, NumberFormat format, List<Integer> slots) {}
+
+    /** A score as the server reports it. */
+    record ScoreInfo(String holder, int value, boolean locked, Component display, NumberFormat format) {}
+
+    static boolean available() {
+        return SsScoreboard.available() && SsScoreboard.MINOR >= 1;
+    }
+
+    private static String str(MemorySegment rec, long offset) {
+        return Native.string(rec.asSlice(offset, SsCore.Str.SIZE));
+    }
+
+    private static Component text(String json) {
+        return json == null || json.isEmpty() ? null : GsonComponentSerializer.gson().deserialize(json);
+    }
+
+    static MemorySegment json(Component c) {
+        return Api.text(c == null ? "" : GsonComponentSerializer.gson().serialize(c), true);
+    }
+
+    /** A number format of its kind and value (JSON text). */
+    static NumberFormat format(int kind, String value) {
+        Component c = text(value);
+        return switch (kind) {
+            case SsScoreboard.number_format.BLANK -> NumberFormat.blank();
+            case SsScoreboard.number_format.STYLED -> NumberFormat.styled(c == null ? net.kyori.adventure.text.format.Style.empty() : c.style());
+            case SsScoreboard.number_format.FIXED -> NumberFormat.fixed(c == null ? Component.empty() : c);
+            default -> null;
+        };
+    }
+
+    static int formatKind(NumberFormat f) {
+        if (f == null) {
+            return SsScoreboard.number_format.NONE;
+        }
+        if (f instanceof StyledFormat) {
+            return SsScoreboard.number_format.STYLED;
+        }
+        return f instanceof FixedFormat ? SsScoreboard.number_format.FIXED : SsScoreboard.number_format.BLANK;
+    }
+
+    static Component formatValue(NumberFormat f) {
+        if (f instanceof StyledFormat s) {
+            return Component.empty().style(s.style());
+        }
+        return f instanceof FixedFormat x ? x.component() : null;
+    }
+
+    /** Every objective of the main scoreboard. */
+    static List<Info> objectives() {
+        List<Info> out = new ArrayList<>();
+        Native.forEach(sink -> SsScoreboard.objectives(Native.plugin, sink), rec -> {
+            List<Integer> slots = new ArrayList<>();
+            MemorySegment items = rec.asSlice(SsScoreboard.ObjectiveInfo.slots, SsCore.Items.SIZE);
+            long n = items.get(JAVA_LONG, SsCore.Items.len);
+            if (n > 0) {
+                MemorySegment data = items.get(ADDRESS, SsCore.Items.ptr).reinterpret(n * 4);
+                for (long i = 0; i < n; i++) {
+                    slots.add(data.get(JAVA_INT, i * 4));
+                }
+            }
+            out.add(new Info(str(rec, SsScoreboard.ObjectiveInfo.name), str(rec, SsScoreboard.ObjectiveInfo.criterion),
+                    text(str(rec, SsScoreboard.ObjectiveInfo.display)), rec.get(JAVA_INT, SsScoreboard.ObjectiveInfo.render_type),
+                    format(rec.get(JAVA_INT, SsScoreboard.ObjectiveInfo.number_format), str(rec, SsScoreboard.ObjectiveInfo.format_value)),
+                    slots));
+        });
+        return out;
+    }
+
+    /** An objective by name; null when there is none. */
+    static Info objective(String name) {
+        for (Info i : objectives()) {
+            if (i.name().equals(name)) {
+                return i;
+            }
+        }
+        return null;
+    }
+
+    /** The scores of an objective. */
+    static List<ScoreInfo> scores(String objective) {
+        List<ScoreInfo> out = new ArrayList<>();
+        var s = Native.scratch();
+        Native.forEach(sink -> SsScoreboard.scores(Native.plugin, s.str(objective), sink), rec -> out.add(new ScoreInfo(
+                str(rec, SsScoreboard.ScoreInfo.holder), rec.get(JAVA_INT, SsScoreboard.ScoreInfo.value),
+                rec.get(JAVA_INT, SsScoreboard.ScoreInfo.locked) != 0, text(str(rec, SsScoreboard.ScoreInfo.display)),
+                format(rec.get(JAVA_INT, SsScoreboard.ScoreInfo.number_format), str(rec, SsScoreboard.ScoreInfo.format_value)))));
+        return out;
+    }
+
+    /** Every holder with a score. */
+    static List<String> holders() {
+        List<String> out = Native.strings(sink -> SsScoreboard.holders(Native.plugin, sink));
+        return out == null ? List.of() : out;
+    }
+
+    /** The display slot of a slot id; null for an unknown one. */
+    static DisplaySlot slot(int id) {
+        for (DisplaySlot d : DisplaySlot.values()) {
+            if (VPluginScoreboard.slotId(d) == id) {
+                return d;
+            }
+        }
+        return null;
+    }
+
+    static void check(int status, String what) {
+        if (status == SsCore.status.NOT_FOUND) {
+            throw new IllegalStateException("Unregistered scoreboard component");
+        }
+        if (status != SsCore.status.OK) {
+            throw new IllegalArgumentException(what + " failed with status " + status);
+        }
+    }
+
+    /** Adds an objective. */
+    static Objective register(String name, Criteria criteria, Component display, RenderType render) {
+        if (name == null || name.isEmpty()) {
+            throw new IllegalArgumentException("Objective name cannot be null or empty");
+        }
+        Objects.requireNonNull(criteria, "Criteria cannot be null");
+        if (objective(name) != null) {
+            throw new IllegalArgumentException("An objective of name '" + name + "' already exists");
+        }
+        var s = Native.scratch();
+        check(SsScoreboard.objective_add(Native.plugin, s.str(name), s.str(criteria.getName()),
+                json(display == null ? Component.text(name) : display)), "Objective " + name);
+        VObjective o = VObjective.create(name);
+        if (render != null && render != criteria.getDefaultRenderType()) {
+            o.setRenderType(render);
+        }
+        return o;
+    }
+
+    /** An objective of the main scoreboard by name. */
+    public abstract static class VObjective implements Objective {
+        private static final MethodHandle NEW = Impl.constructor(VObjective.class, String.class);
+        final String name;
+
+        protected VObjective(String name) {
+            this.name = name;
+        }
+
+        static VObjective create(String name) {
+            try {
+                return (VObjective) NEW.invokeExact(name);
+            } catch (Throwable t) {
+                throw Native.rethrow(t);
+            }
+        }
+
+        Info info() {
+            Info i = objective(name);
+            if (i == null) {
+                throw new IllegalStateException("Unregistered scoreboard component");
+            }
+            return i;
+        }
+
+        private void set(Component display, RenderType render) {
+            var s = Native.scratch();
+            check(SsScoreboard.objective_set(Native.plugin, s.str(name), json(display),
+                    render == RenderType.HEARTS ? SsScoreboard.render_type.HEARTS : SsScoreboard.render_type.INTEGER), "Objective " + name);
+        }
+
+        @Override
+        public String getName() {
+            info();
+            return name;
+        }
+
+        @Override
+        public Component displayName() {
+            Component c = info().display();
+            return c == null ? Component.empty() : c;
+        }
+
+        @Override
+        public void displayName(Component c) {
+            set(c == null ? Component.empty() : c, getRenderType());
+        }
+
+        @Override
+        public String getDisplayName() {
+            return LEGACY.serialize(displayName());
+        }
+
+        @Override
+        public void setDisplayName(String s) {
+            displayName(Texts.legacy(s == null ? "" : s));
+        }
+
+        @Override
+        public String getCriteria() {
+            return info().criterion();
+        }
+
+        @Override
+        public Criteria getTrackedCriteria() {
+            return VCriteria.of(info().criterion());
+        }
+
+        @Override
+        public boolean isModifiable() {
+            return !getTrackedCriteria().isReadOnly();
+        }
+
+        @Override
+        public Scoreboard getScoreboard() {
+            info();
+            return VScoreboard.MAIN;
+        }
+
+        @Override
+        public void unregister() {
+            var s = Native.scratch();
+            check(SsScoreboard.objective_remove(Native.plugin, s.str(name)), "Objective " + name);
+        }
+
+        @Override
+        public void setDisplaySlot(DisplaySlot slot) {
+            var s = Native.scratch();
+            if (slot == null) {
+                for (int id : info().slots()) {
+                    check(SsScoreboard.objective_display(Native.plugin, id, s.str("")), "Display slot");
+                }
+                return;
+            }
+            info();
+            check(SsScoreboard.objective_display(Native.plugin, VPluginScoreboard.slotId(slot), s.str(name)), "Display slot");
+        }
+
+        @Override
+        public DisplaySlot getDisplaySlot() {
+            List<Integer> slots = info().slots();
+            return slots.isEmpty() ? null : slot(slots.get(0));
+        }
+
+        @Override
+        public void setRenderType(RenderType type) {
+            Objects.requireNonNull(type, "RenderType cannot be null");
+            set(displayName(), type);
+        }
+
+        @Override
+        public RenderType getRenderType() {
+            return info().render() == SsScoreboard.render_type.HEARTS ? RenderType.HEARTS : RenderType.INTEGER;
+        }
+
+        @Override
+        public Score getScore(OfflinePlayer player) {
+            return getScore(Objects.requireNonNull(player.getName(), "player name"));
+        }
+
+        @Override
+        public Score getScore(String entry) {
+            if (entry == null) {
+                throw new IllegalArgumentException("Entry cannot be null");
+            }
+            info();
+            return new VScore(this, entry);
+        }
+
+        @Override
+        public Score getScoreFor(Entity entity) {
+            return getScore(VScoreboard.entry(entity));
+        }
+
+        /** The server's objectives never update their display name from the criterion. */
+        @Override
+        public boolean willAutoUpdateDisplay() {
+            info();
+            return false;
+        }
+
+        @Override
+        public void setAutoUpdateDisplay(boolean update) {
+            if (update) {
+                throw new UnsupportedOperationException("Soulshale: objectives that update their display are not implemented yet");
+            }
+            info();
+        }
+
+        @Override
+        public NumberFormat numberFormat() {
+            return info().format();
+        }
+
+        @Override
+        public void numberFormat(NumberFormat f) {
+            var s = Native.scratch();
+            check(SsScoreboard.objective_set_format(Native.plugin, s.str(name), formatKind(f), json(formatValue(f))), "Objective " + name);
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            return o instanceof VObjective v && v.name.equals(name);
+        }
+
+        @Override
+        public int hashCode() {
+            return name.hashCode();
+        }
+
+        @Override
+        public String toString() {
+            return "VObjective{name=" + name + "}";
+        }
+    }
+
+    /** A score of an entry on an objective of the main scoreboard: a view, set or not. */
+    static final class VScore implements Score {
+        private final VObjective objective;
+        private final String entry;
+
+        VScore(VObjective objective, String entry) {
+            this.objective = objective;
+            this.entry = entry;
+        }
+
+        private ScoreInfo info() {
+            for (ScoreInfo s : scores(objective.info().name())) {
+                if (s.holder().equals(entry)) {
+                    return s;
+                }
+            }
+            return null;
+        }
+
+        @Override
+        public OfflinePlayer getPlayer() {
+            return Bukkit.getOfflinePlayer(entry);
+        }
+
+        @Override
+        public String getEntry() {
+            return entry;
+        }
+
+        @Override
+        public Objective getObjective() {
+            return objective;
+        }
+
+        @Override
+        public int getScore() {
+            objective.info();
+            var s = Native.scratch();
+            MemorySegment out = s.alloc(4);
+            return SsScoreboard.score(Native.plugin, s.str(objective.name), s.str(entry), out) == SsCore.status.OK
+                    ? out.get(JAVA_INT, 0) : 0;
+        }
+
+        @Override
+        public void setScore(int score) {
+            var s = Native.scratch();
+            check(SsScoreboard.score_set(Native.plugin, s.str(objective.name), s.str(entry), score), "Score");
+        }
+
+        @Override
+        public boolean isScoreSet() {
+            objective.info();
+            var s = Native.scratch();
+            return SsScoreboard.score(Native.plugin, s.str(objective.name), s.str(entry), s.alloc(4)) == SsCore.status.OK;
+        }
+
+        @Override
+        public Scoreboard getScoreboard() {
+            return objective.getScoreboard();
+        }
+
+        @Override
+        public void resetScore() {
+            var s = Native.scratch();
+            check(SsScoreboard.score_reset(Native.plugin, s.str(objective.name), s.str(entry)), "Score");
+        }
+
+        @Override
+        public boolean isTriggerable() {
+            if (!objective.getCriteria().equals("trigger")) {
+                return false;
+            }
+            ScoreInfo i = info();
+            return i != null && !i.locked();
+        }
+
+        @Override
+        public void setTriggerable(boolean triggerable) {
+            if (!objective.getCriteria().equals("trigger")) {
+                throw new IllegalStateException("The objective's criteria is not trigger");
+            }
+            var s = Native.scratch();
+            check(SsScoreboard.score_set_locked(Native.plugin, s.str(objective.name), s.str(entry), triggerable ? 0 : 1), "Score");
+        }
+
+        @Override
+        public Component customName() {
+            ScoreInfo i = info();
+            return i == null ? null : i.display();
+        }
+
+        @Override
+        public void customName(Component name) {
+            var s = Native.scratch();
+            check(SsScoreboard.score_set_display(Native.plugin, s.str(objective.name), s.str(entry), json(name)), "Score");
+        }
+
+        @Override
+        public NumberFormat numberFormat() {
+            ScoreInfo i = info();
+            return i == null ? null : i.format();
+        }
+
+        @Override
+        public void numberFormat(NumberFormat f) {
+            var s = Native.scratch();
+            check(SsScoreboard.score_set_format(Native.plugin, s.str(objective.name), s.str(entry), formatKind(f),
+                    json(formatValue(f))), "Score");
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            return o instanceof VScore v && v.objective.equals(objective) && v.entry.equals(entry);
+        }
+
+        @Override
+        public int hashCode() {
+            return objective.hashCode() * 31 + entry.hashCode();
+        }
+    }
+}

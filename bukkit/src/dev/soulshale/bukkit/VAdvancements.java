@@ -1,0 +1,331 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package dev.soulshale.bukkit;
+
+import dev.soulshale.jvm.Native;
+import dev.soulshale.jvm.abi.SsAdvancements;
+import dev.soulshale.jvm.abi.SsCore;
+import dev.soulshale.jvm.abi.SsPlayers;
+import java.lang.foreign.MemorySegment;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.Date;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.serializer.gson.GsonComponentSerializer;
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
+import org.bukkit.NamespacedKey;
+import org.bukkit.advancement.Advancement;
+import org.bukkit.advancement.AdvancementDisplayType;
+import org.bukkit.advancement.AdvancementProgress;
+import org.bukkit.advancement.AdvancementRequirement;
+import org.bukkit.advancement.AdvancementRequirements;
+import org.bukkit.inventory.ItemStack;
+
+import static java.lang.foreign.ValueLayout.ADDRESS;
+import static java.lang.foreign.ValueLayout.JAVA_FLOAT;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static java.lang.foreign.ValueLayout.JAVA_LONG;
+
+/**
+ * The server's advancements ({@code soulshale.advancements}): each as Bukkit's {@link Advancement}
+ * with its tree, criteria, requirements and display, and a player's progress, which awards and
+ * revokes criteria as {@code /advancement} does.
+ */
+final class VAdvancements {
+    private VAdvancements() {}
+
+    private static String str(MemorySegment rec, long offset) {
+        return Native.string(rec.asSlice(offset, SsCore.Str.SIZE));
+    }
+
+    private static List<String> strs(MemorySegment rec, long offset) {
+        List<String> out = new ArrayList<>();
+        long n = rec.get(JAVA_LONG, offset + SsCore.Items.len);
+        if (n > 0) {
+            MemorySegment data = rec.get(ADDRESS, offset + SsCore.Items.ptr).reinterpret(n * SsCore.Str.SIZE);
+            for (long i = 0; i < n; i++) {
+                out.add(Native.string(data.asSlice(i * SsCore.Str.SIZE, SsCore.Str.SIZE)));
+            }
+        }
+        return out;
+    }
+
+    private static Component text(String json) {
+        return json == null || json.isEmpty() ? Component.empty() : GsonComponentSerializer.gson().deserialize(json);
+    }
+
+    private static NamespacedKey key(String id) {
+        return id == null || id.isEmpty() ? null : NamespacedKey.fromString(id);
+    }
+
+    static boolean available() {
+        return SsAdvancements.available();
+    }
+
+    /** The ids of all advancements. */
+    static List<String> ids() {
+        if (!available()) {
+            return List.of();
+        }
+        List<String> out = Native.strings(sink -> SsAdvancements.list(Native.plugin, sink));
+        return out == null ? List.of() : out;
+    }
+
+    /** An advancement by key; null for an unknown one. */
+    static Advancement get(NamespacedKey key) {
+        if (!available()) {
+            throw new UnsupportedOperationException("Soulshale: the server does not offer advancements to plugins");
+        }
+        var s = Native.scratch();
+        VAdvancement[] out = new VAdvancement[1];
+        int status = Native.forEach(sink -> SsAdvancements.info(Native.plugin, s.str(key.toString()), sink), rec -> {
+            VAdvancementDisplay display = null;
+            if (rec.get(JAVA_INT, SsAdvancements.AdvancementInfo.has_display) != 0) {
+                long d = SsAdvancements.AdvancementInfo.display;
+                long icon = rec.get(JAVA_LONG, d + SsAdvancements.AdvancementDisplay.icon);
+                String iconSnbt = Api.take(icon);
+                int frame = rec.get(JAVA_INT, d + SsAdvancements.AdvancementDisplay.frame);
+                display = new VAdvancementDisplay(text(str(rec, d + SsAdvancements.AdvancementDisplay.title)),
+                        text(str(rec, d + SsAdvancements.AdvancementDisplay.description)), iconSnbt,
+                        key(str(rec, d + SsAdvancements.AdvancementDisplay.background)),
+                        frame == SsAdvancements.advancement_frame.CHALLENGE ? AdvancementDisplayType.CHALLENGE
+                                : frame == SsAdvancements.advancement_frame.GOAL ? AdvancementDisplayType.GOAL : AdvancementDisplayType.TASK,
+                        rec.get(JAVA_INT, d + SsAdvancements.AdvancementDisplay.show_toast) != 0,
+                        rec.get(JAVA_INT, d + SsAdvancements.AdvancementDisplay.announce_to_chat) != 0,
+                        rec.get(JAVA_INT, d + SsAdvancements.AdvancementDisplay.hidden) != 0,
+                        rec.get(JAVA_FLOAT, d + SsAdvancements.AdvancementDisplay.x),
+                        rec.get(JAVA_FLOAT, d + SsAdvancements.AdvancementDisplay.y),
+                        text(str(rec, SsAdvancements.AdvancementInfo.name)));
+            }
+            List<AdvancementRequirement> requirements = new ArrayList<>();
+            long r = SsAdvancements.AdvancementInfo.requirements;
+            long n = rec.get(JAVA_LONG, r + SsCore.Items.len);
+            if (n > 0) {
+                MemorySegment data = rec.get(ADDRESS, r + SsCore.Items.ptr).reinterpret(n * SsAdvancements.AdvancementRequirement.SIZE);
+                for (long i = 0; i < n; i++) {
+                    requirements.add(new VRequirement(List.copyOf(strs(data,
+                            i * SsAdvancements.AdvancementRequirement.SIZE + SsAdvancements.AdvancementRequirement.criteria))));
+                }
+            }
+            out[0] = new VAdvancement(key, key(str(rec, SsAdvancements.AdvancementInfo.parent)),
+                    key(str(rec, SsAdvancements.AdvancementInfo.root)), List.copyOf(strs(rec, SsAdvancements.AdvancementInfo.children)),
+                    List.copyOf(strs(rec, SsAdvancements.AdvancementInfo.criteria)), List.copyOf(requirements), display,
+                    text(str(rec, SsAdvancements.AdvancementInfo.name)));
+        });
+        return status == SsCore.status.OK ? out[0] : null;
+    }
+
+    /** All advancements, read one by one as the iterator goes. */
+    static Iterator<Advancement> iterator() {
+        Iterator<String> ids = ids().iterator();
+        return new Iterator<>() {
+            private Advancement next;
+
+            @Override
+            public boolean hasNext() {
+                while (next == null && ids.hasNext()) {
+                    NamespacedKey k = NamespacedKey.fromString(ids.next());
+                    next = k == null ? null : get(k);
+                }
+                return next != null;
+            }
+
+            @Override
+            public Advancement next() {
+                if (!hasNext()) {
+                    throw new java.util.NoSuchElementException();
+                }
+                Advancement a = next;
+                next = null;
+                return a;
+            }
+        };
+    }
+
+    /** An advancement: its tree by keys, criteria, requirements and display. */
+    record VAdvancement(NamespacedKey getKey, NamespacedKey parent, NamespacedKey root, List<String> children,
+            List<String> getCriteria, List<AdvancementRequirement> requirements, VAdvancementDisplay getDisplay,
+            Component name) implements Advancement {
+        @Override
+        public AdvancementRequirements getRequirements() {
+            return () -> requirements;
+        }
+
+        @Override
+        public Component displayName() {
+            return getDisplay == null ? name : getDisplay.displayName();
+        }
+
+        @Override
+        public Advancement getParent() {
+            return parent == null ? null : get(parent);
+        }
+
+        @Override
+        public Collection<Advancement> getChildren() {
+            List<Advancement> out = new ArrayList<>();
+            for (String c : children) {
+                NamespacedKey k = NamespacedKey.fromString(c);
+                Advancement a = k == null ? null : get(k);
+                if (a != null) {
+                    out.add(a);
+                }
+            }
+            return Collections.unmodifiableList(out);
+        }
+
+        @Override
+        public Advancement getRoot() {
+            return root == null || root.equals(getKey) ? this : get(root);
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            return o instanceof Advancement a && a.getKey().equals(getKey);
+        }
+
+        @Override
+        public int hashCode() {
+            return getKey.hashCode();
+        }
+    }
+
+    /** One list of requirements: any of its criteria completes it. */
+    record VRequirement(List<String> getRequiredCriteria) implements AdvancementRequirement {
+        @Override
+        public boolean isStrict() {
+            return getRequiredCriteria.size() == 1;
+        }
+    }
+
+    /** How an advancement shows, as Paper's and Bukkit's display. */
+    record VAdvancementDisplay(Component title, Component description, String iconSnbt, NamespacedKey backgroundPath,
+            AdvancementDisplayType getType, boolean doesShowToast, boolean doesAnnounceToChat, boolean isHidden, float getX,
+            float getY, Component displayName)
+            implements io.papermc.paper.advancement.AdvancementDisplay, org.bukkit.advancement.AdvancementDisplay {
+        @Override
+        public Frame frame() {
+            return switch (getType) {
+                case CHALLENGE -> Frame.CHALLENGE;
+                case GOAL -> Frame.GOAL;
+                default -> Frame.TASK;
+            };
+        }
+
+        @Override
+        public ItemStack icon() {
+            return iconSnbt.isEmpty() ? ItemStack.empty() : VItemStack.fromSnbt(iconSnbt);
+        }
+
+        @Override
+        public ItemStack getIcon() {
+            return icon();
+        }
+
+        @Override
+        public String getTitle() {
+            return LegacyComponentSerializer.legacySection().serialize(title);
+        }
+
+        @Override
+        public String getDescription() {
+            return LegacyComponentSerializer.legacySection().serialize(description);
+        }
+
+        @Override
+        public boolean shouldShowToast() {
+            return doesShowToast;
+        }
+
+        @Override
+        public boolean shouldAnnounceChat() {
+            return doesAnnounceToChat;
+        }
+    }
+
+    /** A player's progress of an advancement, read when asked. */
+    record VProgress(UUID player, Advancement getAdvancement) implements AdvancementProgress {
+        /** Each criterion: obtained (epoch milliseconds) or not (null). */
+        private Map<String, Long> criteria() {
+            Map<String, Long> out = new LinkedHashMap<>();
+            var s = Native.scratch();
+            Ctx.check(Native.forEach(sink -> SsAdvancements.progress(Ctx.current(), s.uuid(player),
+                    s.str(getAdvancement.getKey().toString()), sink), rec -> out.put(
+                            str(rec, SsAdvancements.CriterionProgress.criterion),
+                            rec.get(JAVA_INT, SsAdvancements.CriterionProgress.done) != 0
+                                    ? rec.get(JAVA_LONG, SsAdvancements.CriterionProgress.obtained) : null)),
+                    "advancement progress");
+            return out;
+        }
+
+        @Override
+        public boolean isDone() {
+            Map<String, Long> c = criteria();
+            List<AdvancementRequirement> all = getAdvancement.getRequirements().getRequirements();
+            if (all.isEmpty()) {
+                // Vanilla: an advancement without requirements is never done.
+                return false;
+            }
+            for (AdvancementRequirement r : all) {
+                if (r.getRequiredCriteria().stream().noneMatch(x -> c.get(x) != null)) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        private boolean set(String criterion, boolean granted) {
+            Map<String, Long> c = criteria();
+            if (!c.containsKey(criterion) || (c.get(criterion) != null) == granted) {
+                return false;
+            }
+            var s = Native.scratch();
+            Ctx.check(SsPlayers.set_advancement(Ctx.current(), s.uuid(player), s.str(getAdvancement.getKey().toString()),
+                    s.str(criterion), granted ? 1 : 0), "advancement criterion");
+            return true;
+        }
+
+        @Override
+        public boolean awardCriteria(String criterion) {
+            return set(criterion, true);
+        }
+
+        @Override
+        public boolean revokeCriteria(String criterion) {
+            return set(criterion, false);
+        }
+
+        @Override
+        public Date getDateAwarded(String criterion) {
+            Long at = criteria().get(criterion);
+            return at == null ? null : new Date(at);
+        }
+
+        @Override
+        public Collection<String> getRemainingCriteria() {
+            List<String> out = new ArrayList<>();
+            criteria().forEach((k, v) -> {
+                if (v == null) {
+                    out.add(k);
+                }
+            });
+            return Collections.unmodifiableList(out);
+        }
+
+        @Override
+        public Collection<String> getAwardedCriteria() {
+            List<String> out = new ArrayList<>();
+            criteria().forEach((k, v) -> {
+                if (v != null) {
+                    out.add(k);
+                }
+            });
+            return Collections.unmodifiableList(out);
+        }
+    }
+}

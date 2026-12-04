@@ -104,7 +104,7 @@ public final class VPluginScoreboard implements Scoreboard {
         }
     }
 
-    private static int slotId(DisplaySlot slot) {
+    static int slotId(DisplaySlot slot) {
         return switch (slot) {
             case PLAYER_LIST -> 0;
             case SIDEBAR -> 1;

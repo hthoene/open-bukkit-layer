@@ -511,12 +511,21 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
     // ----- Properties the server reports per entity (SsEntities.prop)
 
     /**
-     * Changes a property. One the server keeps no state for on this kind of entity (e.g. the
-     * glowing tag of a mob) is left as it is instead of failing the plugin.
+     * Changes a property: now when the running callback owns the entity, else (an event fired
+     * while its world ticks, which only reads it) in its world's next tick. One the server keeps
+     * no state for on this kind of entity (e.g. the glowing tag of a mob) is left as it is
+     * instead of failing the plugin.
      */
     protected void setProp(int prop, double value, String what) {
         Native.scratch();
         int status = Api.setProp(uuid, prop, value);
+        if (status == SsCore.status.WRONG_OWNER && Ctx.current().address() != 0) {
+            Layer.server.scheduler.onWorld(worldId(), () -> {
+                Native.scratch();
+                Api.setProp(uuid, prop, value);
+            });
+            return;
+        }
         if (status != SsCore.status.UNSUPPORTED) {
             Ctx.check(status, what);
         }

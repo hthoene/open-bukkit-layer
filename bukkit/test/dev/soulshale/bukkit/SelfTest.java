@@ -243,6 +243,33 @@ public final class SelfTest {
                 "game modes by their ids");
     }
 
+    /**
+     * The parts of recipes, advancements and the main scoreboard over ABI 2 that need no server
+     * (#529): records, number formats, display slots, requirements. Their calls need the server.
+     */
+    private static void abi2Areas() {
+        var s = dev.soulshale.jvm.Native.scratch();
+        var at = s.alloc(dev.soulshale.jvm.abi.SsRecipes.RecipeIngredient.SIZE);
+        VRecipes.ingredient(s, at, org.bukkit.inventory.RecipeChoice.empty());
+        check(VRecipes.choice(at) == org.bukkit.inventory.RecipeChoice.empty(), "empty recipe ingredient as a record");
+        var styled = io.papermc.paper.scoreboard.numbers.NumberFormat.styled(net.kyori.adventure.text.format.Style.style(
+                net.kyori.adventure.text.format.NamedTextColor.RED));
+        var fixed = io.papermc.paper.scoreboard.numbers.NumberFormat.fixed(net.kyori.adventure.text.Component.text("x"));
+        java.util.function.Function<io.papermc.paper.scoreboard.numbers.NumberFormat, io.papermc.paper.scoreboard.numbers.NumberFormat> trip =
+                f -> VMainObjectives.format(VMainObjectives.formatKind(f), VMainObjectives.formatValue(f) == null ? ""
+                        : net.kyori.adventure.text.serializer.gson.GsonComponentSerializer.gson().serialize(VMainObjectives.formatValue(f)));
+        check(trip.apply(styled).equals(styled) && trip.apply(fixed).equals(fixed)
+                && trip.apply(io.papermc.paper.scoreboard.numbers.NumberFormat.blank()).equals(io.papermc.paper.scoreboard.numbers.NumberFormat.blank())
+                && trip.apply(null) == null, "score number formats as the server's");
+        boolean slots = true;
+        for (org.bukkit.scoreboard.DisplaySlot d : org.bukkit.scoreboard.DisplaySlot.values()) {
+            slots &= VMainObjectives.slot(VPluginScoreboard.slotId(d)) == d;
+        }
+        check(slots, "display slots as the server's ids");
+        check(new VAdvancements.VRequirement(java.util.List.of("a")).isStrict()
+                && !new VAdvancements.VRequirement(java.util.List.of("a", "b")).isStrict(), "advancement requirements");
+    }
+
     /** Item metas of the kinds over item components (#529). */
     private static void itemMetas() {
         var book = (org.bukkit.inventory.meta.BookMeta) VItemMeta.create(org.bukkit.Material.WRITTEN_BOOK);
@@ -668,6 +695,7 @@ public final class SelfTest {
         blockStates();
         trialBlocks();
         eventKinds();
+        abi2Areas();
         itemMetas();
         dataComponents();
         useComponents();

@@ -21,7 +21,7 @@ import org.bukkit.entity.Player;
  * header and footer, fake blocks and block damage, experience and health bars, screens, looking
  * at, chat completions, server links. Each is Vanilla's clientbound packet for this player only.
  */
-public interface VPlayerClient extends Player {
+public interface VPlayerClient extends Player, VPlayerProgress {
     /** The tab list header and footer of each player as Adventure last set them. */
     Map<UUID, Component[]> TAB_LISTS = new ConcurrentHashMap<>();
 

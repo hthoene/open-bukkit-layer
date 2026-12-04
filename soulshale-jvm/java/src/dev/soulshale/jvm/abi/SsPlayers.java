@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.players 2.1: its constants, records and functions. */
+/** Interface soulshale.players 2.3: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SsPlayers {
     private SsPlayers() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 2;
-    public static final int VERSION_MINOR = 1;
+    public static final int VERSION_MINOR = 3;
 
     /** Constants sound_source. */
     public static final class sound_source {
@@ -82,6 +82,26 @@ public final class SsPlayers {
         public static final int TOUCH = 2;
         public static final int GAMEPAD = 3;
         public static final int MOTION_CONTROLLER = 4;
+    }
+
+    /** Constants sign_flag. */
+    public static final class sign_flag {
+        private sign_flag() {}
+        public static final int GLOWING = 1;
+        public static final int HANGING = 2;
+    }
+
+    /** Constants equipment_slot. */
+    public static final class equipment_slot {
+        private equipment_slot() {}
+        public static final int MAINHAND = 0;
+        public static final int OFFHAND = 1;
+        public static final int FEET = 2;
+        public static final int LEGS = 3;
+        public static final int CHEST = 4;
+        public static final int HEAD = 5;
+        public static final int BODY = 6;
+        public static final int SADDLE = 7;
     }
 
     /** Record TitleSpec: layout, size and field offsets. */
@@ -223,10 +243,73 @@ public final class SsPlayers {
             MemoryLayout.paddingLayout(4)).withName("PlayerState");
     }
 
+    /** Record BlockChange: layout, size and field offsets. */
+    public static final class BlockChange {
+        private BlockChange() {}
+        public static final long SIZE = 16;
+        public static final long pos = 0;
+        public static final long state = 12;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SsCore.BlockPos.LAYOUT.withName("pos"),
+            JAVA_INT.withName("state")).withName("BlockChange");
+    }
+
+    /** Record SignSpec: layout, size and field offsets. */
+    public static final class SignSpec {
+        private SignSpec() {}
+        public static final long SIZE = 64;
+        public static final long size = 0;
+        public static final long front = 8;
+        public static final long back = 24;
+        public static final long color = 40;
+        public static final long flags = 56;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            JAVA_INT.withName("size"),
+            MemoryLayout.paddingLayout(4),
+            SsCore.Items.LAYOUT.withName("front"),
+            SsCore.Items.LAYOUT.withName("back"),
+            SsCore.Str.LAYOUT.withName("color"),
+            JAVA_INT.withName("flags"),
+            MemoryLayout.paddingLayout(4)).withName("SignSpec");
+    }
+
+    /** Record EquipmentItem: layout, size and field offsets. */
+    public static final class EquipmentItem {
+        private EquipmentItem() {}
+        public static final long SIZE = 16;
+        public static final long slot = 0;
+        public static final long stack = 8;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            JAVA_INT.withName("slot"),
+            MemoryLayout.paddingLayout(4),
+            JAVA_LONG.withName("stack")).withName("EquipmentItem");
+    }
+
+    /** Record ResourcePackSpec: layout, size and field offsets. */
+    public static final class ResourcePackSpec {
+        private ResourcePackSpec() {}
+        public static final long SIZE = 88;
+        public static final long size = 0;
+        public static final long id = 8;
+        public static final long url = 24;
+        public static final long hash = 40;
+        public static final long prompt = 56;
+        public static final long required = 80;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            JAVA_INT.withName("size"),
+            MemoryLayout.paddingLayout(4),
+            SsCore.Uuid.LAYOUT.withName("id"),
+            SsCore.Str.LAYOUT.withName("url"),
+            SsCore.Str.LAYOUT.withName("hash"),
+            SsCore.Text.LAYOUT.withName("prompt"),
+            JAVA_INT.withName("required"),
+            MemoryLayout.paddingLayout(4)).withName("ResourcePackSpec");
+    }
+
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.players";
     public static final int MAJOR = 2;
-    public static final int MINOR = 1;
+    public static final int MINOR = 3;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, MINOR);
@@ -587,6 +670,201 @@ public final class SsPlayers {
         Native.bump();
         try {
             return (int) H_set_entity_hidden.H.invokeExact(ctx, player, entity, hidden);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_show_dialog {
+        static final MethodHandle H = Native.link(T.TABLE, 192, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, SsCore.Str.LAYOUT), false);
+    }
+    /** players.show_dialog [write(player)] (normal). */
+    public static int show_dialog(MemorySegment ctx, MemorySegment player, MemorySegment dialog) {
+        Native.bump();
+        try {
+            return (int) H_show_dialog.H.invokeExact(ctx, player, dialog);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_clear_dialog {
+        static final MethodHandle H = Native.link(T.TABLE, 200, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT), false);
+    }
+    /** players.clear_dialog [write(player)] (normal). */
+    public static int clear_dialog(MemorySegment ctx, MemorySegment player) {
+        Native.bump();
+        try {
+            return (int) H_clear_dialog.H.invokeExact(ctx, player);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_send_block_changes {
+        static final MethodHandle H = Native.link(T.TABLE, 208, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.Uuid.LAYOUT, SsCore.Items.LAYOUT), false);
+    }
+    /** players.send_block_changes [global] (normal). */
+    public static int send_block_changes(int plugin, MemorySegment player, MemorySegment changes) {
+        Native.bump();
+        try {
+            return (int) H_send_block_changes.H.invokeExact(plugin, player, changes);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_send_sign {
+        static final MethodHandle H = Native.link(T.TABLE, 216, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.Uuid.LAYOUT, SsCore.BlockPos.LAYOUT, ADDRESS), false);
+    }
+    /** players.send_sign [global] (normal). */
+    public static int send_sign(int plugin, MemorySegment player, MemorySegment pos, MemorySegment sign) {
+        Native.bump();
+        try {
+            return (int) H_send_sign.H.invokeExact(plugin, player, pos, sign);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_send_equipment {
+        static final MethodHandle H = Native.link(T.TABLE, 224, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.Uuid.LAYOUT, JAVA_INT, SsCore.Items.LAYOUT), false);
+    }
+    /** players.send_equipment [global] (normal). */
+    public static int send_equipment(int plugin, MemorySegment player, int entity, MemorySegment items) {
+        Native.bump();
+        try {
+            return (int) H_send_equipment.H.invokeExact(plugin, player, entity, items);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_push_resource_pack {
+        static final MethodHandle H = Native.link(T.TABLE, 232, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.Uuid.LAYOUT, ADDRESS), false);
+    }
+    /** players.push_resource_pack [global] (normal). */
+    public static int push_resource_pack(int plugin, MemorySegment player, MemorySegment pack) {
+        Native.bump();
+        try {
+            return (int) H_push_resource_pack.H.invokeExact(plugin, player, pack);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_pop_resource_pack {
+        static final MethodHandle H = Native.link(T.TABLE, 240, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.Uuid.LAYOUT, SsCore.Uuid.LAYOUT, JAVA_INT), false);
+    }
+    /** players.pop_resource_pack [global] (normal). */
+    public static int pop_resource_pack(int plugin, MemorySegment player, MemorySegment id, int all) {
+        Native.bump();
+        try {
+            return (int) H_pop_resource_pack.H.invokeExact(plugin, player, id, all);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_set_list_name {
+        static final MethodHandle H = Native.link(T.TABLE, 248, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.Uuid.LAYOUT, SsCore.Text.LAYOUT), false);
+    }
+    /** players.set_list_name [global] (normal). */
+    public static int set_list_name(int plugin, MemorySegment player, MemorySegment name) {
+        Native.bump();
+        try {
+            return (int) H_set_list_name.H.invokeExact(plugin, player, name);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_set_list_order {
+        static final MethodHandle H = Native.link(T.TABLE, 256, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.Uuid.LAYOUT, JAVA_INT), false);
+    }
+    /** players.set_list_order [global] (normal). */
+    public static int set_list_order(int plugin, MemorySegment player, int order) {
+        Native.bump();
+        try {
+            return (int) H_set_list_order.H.invokeExact(plugin, player, order);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_cooldown {
+        static final MethodHandle H = Native.link(T.TABLE, 264, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, SsCore.Str.LAYOUT, ADDRESS), false);
+    }
+    /** players.cooldown [read(player)] -> i32 (normal). */
+    public static int cooldown(MemorySegment ctx, MemorySegment player, MemorySegment group, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_cooldown.H.invokeExact(ctx, player, group, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_set_cooldown {
+        static final MethodHandle H = Native.link(T.TABLE, 272, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, SsCore.Str.LAYOUT, JAVA_INT), false);
+    }
+    /** players.set_cooldown [write(player)] (normal). */
+    public static int set_cooldown(MemorySegment ctx, MemorySegment player, MemorySegment group, int ticks) {
+        Native.bump();
+        try {
+            return (int) H_set_cooldown.H.invokeExact(ctx, player, group, ticks);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_open_book {
+        static final MethodHandle H = Native.link(T.TABLE, 280, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, JAVA_LONG), false);
+    }
+    /** players.open_book [write(player)] (normal). */
+    public static int open_book(MemorySegment ctx, MemorySegment player, long book) {
+        Native.bump();
+        try {
+            return (int) H_open_book.H.invokeExact(ctx, player, book);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_open_sign {
+        static final MethodHandle H = Native.link(T.TABLE, 288, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, SsCore.BlockPos.LAYOUT, JAVA_INT), false);
+    }
+    /** players.open_sign [write(player)] (normal). */
+    public static int open_sign(MemorySegment ctx, MemorySegment player, MemorySegment pos, int front) {
+        Native.bump();
+        try {
+            return (int) H_open_sign.H.invokeExact(ctx, player, pos, front);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

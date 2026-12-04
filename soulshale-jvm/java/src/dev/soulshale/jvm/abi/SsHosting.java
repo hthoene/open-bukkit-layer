@@ -77,7 +77,7 @@ public final class SsHosting {
     private static final class H_vanilla_server_jar {
         static final MethodHandle H = Native.link(T.TABLE, 16, FunctionDescriptor.of(JAVA_INT, JAVA_INT, ADDRESS), false);
     }
-    /** hosting.vanilla_server_jar [global] -> Str (normal). */
+    /** hosting.vanilla_server_jar [host] -> Str (normal). */
     public static int vanilla_server_jar(int plugin, MemorySegment out) {
         Native.bump();
         try {

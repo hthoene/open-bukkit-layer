@@ -53,6 +53,28 @@ public final class SelfTest {
                 "click actions of empty slots");
     }
 
+    /** Per-player features (#543): the Player methods of players 2.3 are implemented, none left to the stub. */
+    private static void playerFeatures() throws NoSuchMethodException {
+        check(VPlayerFakes.class.isAssignableFrom(VPlayer.class), "players implement the per-player features");
+        Class<?> p = VPlayerFakes.class;
+        java.util.List<java.lang.reflect.Method> methods = java.util.List.of(
+                p.getMethod("sendBlockChange", org.bukkit.Location.class, org.bukkit.block.data.BlockData.class),
+                p.getMethod("sendMultiBlockChange", java.util.Map.class),
+                p.getMethod("sendSignChange", org.bukkit.Location.class, java.util.List.class, org.bukkit.DyeColor.class, boolean.class),
+                p.getMethod("sendSignChange", org.bukkit.Location.class, String[].class, org.bukkit.DyeColor.class, boolean.class),
+                p.getMethod("sendEquipmentChange", org.bukkit.entity.LivingEntity.class, java.util.Map.class),
+                p.getMethod("getCooldown", org.bukkit.Material.class),
+                p.getMethod("setCooldown", org.bukkit.inventory.ItemStack.class, int.class),
+                p.getMethod("getCooldown", net.kyori.adventure.key.Key.class),
+                p.getMethod("openBook", org.bukkit.inventory.ItemStack.class),
+                p.getMethod("openSign", org.bukkit.block.Sign.class, org.bukkit.block.sign.Side.class),
+                p.getMethod("openVirtualSign", io.papermc.paper.math.Position.class, org.bukkit.block.sign.Side.class),
+                VPlayerMore.class.getMethod("addResourcePack", java.util.UUID.class, String.class, byte[].class, String.class, boolean.class));
+        for (java.lang.reflect.Method m : methods) {
+            check(!java.lang.reflect.Modifier.isAbstract(m.getModifiers()), "Player." + m.getName() + " is implemented");
+        }
+    }
+
     /** Plugin scoreboards (#529): objectives, scores, display slots, teams; text as network NBT. */
     private static void scoreboards() {
         check(org.bukkit.scoreboard.Criteria.DUMMY.getName().equals("dummy")
@@ -731,6 +753,7 @@ public final class SelfTest {
         check(Layer.server.getPluginCommand("none") == null, "no commands");
         scoreboards();
         menus();
+        playerFeatures();
         blockStates();
         trialBlocks();
         eventKinds();

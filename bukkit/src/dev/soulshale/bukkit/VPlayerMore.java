@@ -324,7 +324,7 @@ public interface VPlayerMore extends Player, VEntityLiving {
         ClientPackets.send(getUniqueId(), ClientPackets.of("minecraft:store_cookie", b));
     }
 
-    // ----- Resource packs (packets of the configuration the client is in)
+    // ----- Resource packs
 
     private static String hex(byte[] hash) {
         if (hash == null) {
@@ -336,22 +336,35 @@ public interface VPlayerMore extends Player, VEntityLiving {
         return java.util.HexFormat.of().formatHex(hash);
     }
 
+    /** {@code players.push_resource_pack}. */
     private void pushPack(UUID id, String url, byte[] hash, Component prompt, boolean force) {
-        ClientPackets.Buf b = new ClientPackets.Buf().uuid(id).string(url).string(hex(hash)).bool(force).bool(prompt != null);
-        if (prompt != null) {
-            b.component(prompt);
-        }
-        ClientPackets.send(getUniqueId(), ClientPackets.of("minecraft:resource_pack_push", b));
+        java.util.Objects.requireNonNull(id, "id");
+        java.util.Objects.requireNonNull(url, "url");
+        var s = Native.scratch();
+        MemorySegment spec = s.alloc(SsPlayers.ResourcePackSpec.SIZE);
+        spec.set(JAVA_INT, SsPlayers.ResourcePackSpec.size, (int) SsPlayers.ResourcePackSpec.SIZE);
+        MemorySegment.copy(s.uuid(id), 0, spec, SsPlayers.ResourcePackSpec.id, SsCore.Uuid.SIZE);
+        MemorySegment.copy(s.str(url), 0, spec, SsPlayers.ResourcePackSpec.url, SsCore.Str.SIZE);
+        MemorySegment.copy(s.str(hex(hash)), 0, spec, SsPlayers.ResourcePackSpec.hash, SsCore.Str.SIZE);
+        MemorySegment.copy(prompt == null ? s.text("", SsCore.text_format.PLAIN) : EntityApi.json(s, Texts.json(prompt)), 0,
+                spec, SsPlayers.ResourcePackSpec.prompt, SsCore.Text.SIZE);
+        spec.set(JAVA_INT, SsPlayers.ResourcePackSpec.required, force ? 1 : 0);
+        SsPlayers.push_resource_pack(Native.plugin, s.uuid(getUniqueId()), spec);
+    }
+
+    private void popPacks(UUID id, boolean all) {
+        var s = Native.scratch();
+        SsPlayers.pop_resource_pack(Native.plugin, s.uuid(getUniqueId()), s.uuid(id == null ? new UUID(0, 0) : id), all ? 1 : 0);
     }
 
     @Override
     default void removeResourcePack(UUID id) {
-        ClientPackets.send(getUniqueId(), ClientPackets.of("minecraft:resource_pack_pop", new ClientPackets.Buf().bool(true).uuid(id)));
+        popPacks(java.util.Objects.requireNonNull(id, "id"), false);
     }
 
     @Override
     default void removeResourcePacks() {
-        ClientPackets.send(getUniqueId(), ClientPackets.of("minecraft:resource_pack_pop", new ClientPackets.Buf().bool(false)));
+        popPacks(null, true);
     }
 
     @Override

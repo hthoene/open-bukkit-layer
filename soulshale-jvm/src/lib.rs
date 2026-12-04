@@ -123,7 +123,9 @@ idle-gc-delay = 60
 # Class cache (#580): the first start records the Java classes it loads; once nobody is online
 # a separate Java process writes them into cache/ (a few seconds); later starts map them
 # instead of loading them again, which makes them seconds faster. Rewritten when the runtime, the options or a jar
-# change.
+# change. Writing takes about 800 MiB for a while (with a few plugins): it waits until the
+# memory limit leaves that free, and after a failed write it is tried again only when something
+# changes or after 7 days.
 class-cache = true
 # Further options of the JVM (separated by spaces); they win over the ones above. -Xrs is
 # always added: signals stay with the server.
@@ -510,6 +512,9 @@ fn start(host: *const abi::HostRoot, plugin: abi::PluginId) -> Result<(), String
                 Some(class_cache::Use::Record(..)) => {
                     " (class cache: written after this start while nobody is online)"
                 }
+                Some(class_cache::Use::Failed) => {
+                    " (class cache: its last write failed; tried again when the plugins, the layer or the JVM options change, or after 7 days)"
+                }
                 None => "",
             }
         ),
@@ -597,16 +602,10 @@ fn network_tap_installed(plugins: &Path) -> bool {
 /// The heap limit in MiB of `jvm.max-heap = 0`: half of the memory limit (cgroup), else half of
 /// the machine's memory, at most 2048 MiB, never the JVM's 1/4 of a large host.
 fn default_max_heap() -> i64 {
-    let read = |path: &str| std::fs::read_to_string(path).ok();
-    let cgroup = read("/sys/fs/cgroup/memory.max")
-        .or_else(|| read("/sys/fs/cgroup/memory/memory.limit_in_bytes"))
-        .and_then(|v| v.trim().parse::<u64>().ok())
-        // cgroup v1 reports "no limit" as a huge number.
-        .filter(|&v| v < 1 << 50);
-    if let Some(limit) = cgroup {
+    if let Some(limit) = cgroup_memory_limit() {
         return ((limit >> 21) as i64).max(64);
     }
-    let total = read("/proc/meminfo").and_then(|m| {
+    let total = std::fs::read_to_string("/proc/meminfo").ok().and_then(|m| {
         m.lines()
             .find_map(|l| l.strip_prefix("MemTotal:"))
             .and_then(|v| v.trim().trim_end_matches("kB").trim().parse::<u64>().ok())
@@ -615,6 +614,50 @@ fn default_max_heap() -> i64 {
         Some(kib) => ((kib >> 11) as i64).clamp(64, 2048),
         None => 2048,
     }
+}
+
+/// The smallest memory limit in bytes of this process's cgroup and its parents (v2
+/// `memory.max`, v1 `memory.limit_in_bytes`): under systemd the limit (`MemoryMax`) sits on the
+/// service's cgroup, not on the root the mount shows; in a container the mount is the
+/// container's own cgroup. `None` without a limit.
+fn cgroup_memory_limit() -> Option<u64> {
+    let own = std::fs::read_to_string("/proc/self/cgroup").unwrap_or_default();
+    let (root, path, file) = match own.lines().find_map(|l| l.strip_prefix("0::")) {
+        Some(path) if Path::new("/sys/fs/cgroup/cgroup.controllers").exists() => {
+            ("/sys/fs/cgroup", path, "memory.max")
+        }
+        _ => (
+            "/sys/fs/cgroup/memory",
+            own.lines()
+                .find_map(|l| {
+                    let mut parts = l.splitn(3, ':').skip(1);
+                    let (controllers, path) = (parts.next()?, parts.next()?);
+                    controllers
+                        .split(',')
+                        .any(|c| c == "memory")
+                        .then_some(path)
+                })
+                .unwrap_or("/"),
+            "memory.limit_in_bytes",
+        ),
+    };
+    let root = Path::new(root);
+    let mut dir = root.join(path.trim_start_matches('/'));
+    let mut limit: Option<u64> = None;
+    loop {
+        let value = std::fs::read_to_string(dir.join(file))
+            .ok()
+            .and_then(|v| v.trim().parse::<u64>().ok())
+            // cgroup v1 reports "no limit" as a huge number.
+            .filter(|&v| v < 1 << 50);
+        if let Some(v) = value {
+            limit = Some(limit.map_or(v, |l| l.min(v)));
+        }
+        if dir == root || !dir.pop() || !dir.starts_with(root) {
+            break;
+        }
+    }
+    limit
 }
 
 /// The memory options of `[jvm]` (#331, #465), before the admin's `options`: the collector, a

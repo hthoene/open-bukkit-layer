@@ -1008,6 +1008,24 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
             throw new IllegalArgumentException("Cannot spawn an entity of type " + type);
         }
         int kind = Api.key(type.getKey().toString());
+        Spawned spawned = spawnNative(loc, kind, nbt);
+        if (spawned.status == SsCore.status.WRONG_OWNER && Ctx.current().address() != 0) {
+            // An event fired while the world ticks, which only reads it: the entity comes in the
+            // world's next tick, with its UUID chosen now so that the plugin gets it at once.
+            UUID uuid = UUID.randomUUID();
+            String withId = withUuid(nbt, uuid);
+            Layer.server.scheduler.onWorld(id, () -> Ctx.check(spawnNative(loc, kind, withId).status, "World.spawn " + type.getKey()));
+            return VEntity.pending(this, uuid, type, loc);
+        }
+        Ctx.check(spawned.status, "World.spawn " + type.getKey());
+        return VEntity.create(this, spawned.uuid, type);
+    }
+
+    /** A spawn's status and, when it succeeded, the entity's UUID. */
+    private record Spawned(int status, UUID uuid) {}
+
+    /** Spawns an entity of a kind with its data as SNBT. */
+    private Spawned spawnNative(Location loc, int kind, String nbt) {
         var s = Native.scratch();
         MemorySegment spec = s.alloc(SsEntities.SpawnSpec.SIZE);
         spec.set(JAVA_INT, SsEntities.SpawnSpec.size, (int) SsEntities.SpawnSpec.SIZE);
@@ -1019,8 +1037,20 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
         spec.set(JAVA_FLOAT, SsEntities.SpawnSpec.pitch, loc.getPitch());
         MemorySegment.copy(s.str(nbt), 0, spec, SsEntities.SpawnSpec.nbt, SsCore.Str.SIZE);
         MemorySegment out = s.alloc(SsCore.Uuid.SIZE);
-        Ctx.check(SsEntities.spawn(Ctx.current(), Api.world(id), spec, out), "World.spawn " + type.getKey());
-        return VEntity.create(this, Native.uuid(out), type);
+        int status = SsEntities.spawn(Ctx.current(), Api.world(id), spec, out);
+        return new Spawned(status, status == SsCore.status.OK ? Native.uuid(out) : null);
+    }
+
+    /** Entity data as SNBT with its {@code UUID} set (as {@code /summon} takes it). */
+    static String withUuid(String nbt, UUID uuid) {
+        long m = uuid.getMostSignificantBits();
+        long l = uuid.getLeastSignificantBits();
+        String id = "UUID:[I;" + (int) (m >> 32) + "," + (int) m + "," + (int) (l >> 32) + "," + (int) l + "]";
+        String body = nbt == null ? "" : nbt.strip();
+        if (body.isEmpty() || body.equals("{}")) {
+            return "{" + id + "}";
+        }
+        return "{" + id + "," + body.substring(1);
     }
 
     static org.bukkit.entity.EntityType typeOf(Class<?> clazz) {

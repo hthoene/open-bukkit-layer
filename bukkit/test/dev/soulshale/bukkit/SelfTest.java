@@ -559,6 +559,55 @@ public final class SelfTest {
                 && !new VAdvancements.VRequirement(java.util.List.of("a", "b")).isStrict(), "advancement requirements");
     }
 
+    /** What the 0.1.15 plugin run found (#595): parts that need no world. */
+    private static void pluginRun595() throws Exception {
+        // A spawn deferred out of an event hook carries the UUID the plugin got at once.
+        java.util.UUID id = new java.util.UUID(0x0000000100000002L, 0x0000000300000004L);
+        check(VWorld.withUuid("", id).equals("{UUID:[I;1,2,3,4]}")
+                && VWorld.withUuid("{Item:{id:\"minecraft:stone\"}}", id).equals("{UUID:[I;1,2,3,4],Item:{id:\"minecraft:stone\"}}"),
+                "World.spawn from an event hook: the data with the chosen UUID");
+        // Paper's brigadier: CommandNode.removeCommand (Typewriter unregisters its commands).
+        var node = com.mojang.brigadier.builder.LiteralArgumentBuilder.<Object>literal("tw")
+                .then(com.mojang.brigadier.builder.LiteralArgumentBuilder.<Object>literal("a"))
+                .then(com.mojang.brigadier.builder.RequiredArgumentBuilder.<Object, Integer>argument("n",
+                        com.mojang.brigadier.arguments.IntegerArgumentType.integer()))
+                .build();
+        byte[] plainNode;
+        try (InputStream in = SelfTest.class.getClassLoader().getResourceAsStream("com/mojang/brigadier/tree/CommandNode.class")) {
+            plainNode = in.readAllBytes();
+        }
+        check(java.lang.classfile.ClassFile.of().parse(dev.soulshale.bukkit.boot.LayerLoader.withRemoveCommand(plainNode)).methods()
+                .stream().anyMatch(m -> m.methodName().equalsString("removeCommand")), "CommandNode declares removeCommand");
+        if (node.getClass().getClassLoader() instanceof dev.soulshale.bukkit.boot.LayerLoader) {
+            java.lang.reflect.Method remove = com.mojang.brigadier.tree.CommandNode.class.getMethod("removeCommand", String.class);
+            remove.invoke(node, "a");
+            remove.invoke(node, "n");
+            check(node.getChild("a") == null && node.getChild("n") == null && node.getChildren().isEmpty(),
+                    "CommandNode.removeCommand");
+        }
+        // CraftCow.CraftVariant and the like are classes of their own: the name CraftCow is the
+        // generated entity class's in NMS mode (MythicMobs' LinkageError).
+        for (String name : new String[] {"CraftCat$CraftType", "CraftChicken$CraftVariant", "CraftCow$CraftVariant",
+                "CraftFrog$CraftVariant", "CraftPig$CraftVariant", "CraftWolf$CraftVariant"}) {
+            String outer = name.substring(0, name.indexOf('$'));
+            check(SelfTest.class.getClassLoader().getResource("org/bukkit/craftbukkit/entity/" + name + ".class") != null
+                    && SelfTest.class.getClassLoader().getResource("org/bukkit/craftbukkit/entity/" + outer + ".class") == null,
+                    name + " without a class " + outer);
+        }
+        // Paper's feature flag provider is found (Worlds); its data comes from Mojang's registries.
+        boolean provided;
+        try {
+            provided = org.bukkit.entity.EntityType.PIG.requiredFeatures().contains(org.bukkit.FeatureFlag.VANILLA);
+        } catch (UnsupportedOperationException e) {
+            provided = !NmsMode.running();
+        }
+        check(provided, "FeatureDependant.requiredFeatures through the provider");
+        // EssentialsX 2.22 says "unsupported server version" for anything newer than 26.1.2.
+        PluginDescriptionFile essentials = new PluginDescriptionFile("Essentials", "2.22.0-dev+1", "x.Main");
+        check("26.1.2".equals(PretendVersions.of(essentials, java.util.logging.Logger.getAnonymousLogger())),
+                "EssentialsX 2.22 is told Minecraft 26.1.2");
+    }
+
     /**
      * Paper's dialog API without a server (#551): Dialog.create through the service providers,
      * the SNBT definition the server gets, inputs of a custom click, layer callbacks.
@@ -1113,6 +1162,7 @@ public final class SelfTest {
         oldApiNames();
         paperCommands();
         bootstrapEvents();
+        pluginRun595();
         org.bukkit.permissions.Permission node = new org.bukkit.permissions.Permission("test.node",
                 org.bukkit.permissions.PermissionDefault.TRUE);
         Layer.server.getPluginManager().addPermission(node);

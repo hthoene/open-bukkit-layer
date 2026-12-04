@@ -1,0 +1,167 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package dev.soulshale.bukkit;
+
+import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+
+import dev.soulshale.jvm.Native;
+import dev.soulshale.jvm.abi.SsCore;
+import dev.soulshale.jvm.abi.SsData;
+import java.lang.foreign.MemorySegment;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import org.bukkit.NamespacedKey;
+import org.bukkit.Registry;
+import org.bukkit.entity.AreaEffectCloud;
+import org.bukkit.entity.Arrow;
+import org.bukkit.entity.EntityType;
+import org.bukkit.entity.Projectile;
+import org.bukkit.entity.SpawnCategory;
+import org.bukkit.potion.PotionData;
+import org.bukkit.potion.PotionType;
+
+/**
+ * Entity facts from Vanilla's data (#550): spawn categories and attribute defaults, entity
+ * snapshots from SNBT, and the deprecated potion data and bounce of projectiles.
+ */
+final class VEntityCore {
+    private VEntityCore() {}
+
+    private static final Map<EntityType, SpawnCategory> CATEGORIES = new ConcurrentHashMap<>();
+    private static final Map<String, Double> ATTRIBUTE_DEFAULTS = new ConcurrentHashMap<>();
+
+    static void register() {
+        VEntityKinds.register(Projectile.class, KBounce.class);
+        VEntityKinds.register(AreaEffectCloud.class, KCloudPotionData.class);
+        VEntityKinds.register(Arrow.class, KArrowPotionData.class);
+    }
+
+    /** The type's {@code MobCategory} as Paper names it; {@code MISC} for a type the server does not know. */
+    static SpawnCategory spawnCategory(EntityType type) {
+        return CATEGORIES.computeIfAbsent(type, t -> {
+            NamespacedKey key = t.getKey();
+            int kind = key == null ? 0 : Api.key(key.toString());
+            if (kind == 0) {
+                return SpawnCategory.MISC;
+            }
+            var s = Native.scratch();
+            MemorySegment info = s.alloc(SsData.EntityTypeInfo.SIZE);
+            info.set(JAVA_INT, SsData.EntityTypeInfo.size, (int) SsData.EntityTypeInfo.SIZE);
+            if (SsData.entity_type(Native.plugin, kind, info) != SsCore.status.OK) {
+                return SpawnCategory.MISC;
+            }
+            return switch (info.get(JAVA_INT, SsData.EntityTypeInfo.category)) {
+                case SsData.mob_category.MONSTER -> SpawnCategory.MONSTER;
+                case SsData.mob_category.CREATURE -> SpawnCategory.ANIMAL;
+                case SsData.mob_category.AMBIENT -> SpawnCategory.AMBIENT;
+                case SsData.mob_category.AXOLOTLS -> SpawnCategory.AXOLOTL;
+                case SsData.mob_category.UNDERGROUND_WATER_CREATURE -> SpawnCategory.WATER_UNDERGROUND_CREATURE;
+                case SsData.mob_category.WATER_CREATURE -> SpawnCategory.WATER_ANIMAL;
+                case SsData.mob_category.WATER_AMBIENT -> SpawnCategory.WATER_AMBIENT;
+                default -> SpawnCategory.MISC;
+            };
+        });
+    }
+
+    /** The attribute's own default ({@code Attribute.getDefaultValue}). */
+    static double attributeDefault(org.bukkit.attribute.Attribute attribute) {
+        String name = attribute.getKey().toString();
+        Double cached = ATTRIBUTE_DEFAULTS.get(name);
+        if (cached != null) {
+            return cached;
+        }
+        int key = Api.key(name);
+        var s = Native.scratch();
+        MemorySegment info = s.alloc(SsData.AttributeInfo.SIZE);
+        info.set(JAVA_INT, SsData.AttributeInfo.size, (int) SsData.AttributeInfo.SIZE);
+        Ctx.check(key == 0 ? SsCore.status.NOT_FOUND : SsData.attribute(Native.plugin, key, info),
+                "Attribute " + name);
+        double value = info.get(JAVA_DOUBLE, SsData.AttributeInfo.default_value);
+        ATTRIBUTE_DEFAULTS.put(name, value);
+        return value;
+    }
+
+    /** {@code EntityFactory.createEntitySnapshot}: entity SNBT with its {@code id}. */
+    static org.bukkit.entity.EntitySnapshot snapshot(String input) {
+        Map<String, Object> data;
+        try {
+            data = Snbt.compound(input);
+        } catch (RuntimeException e) {
+            throw new IllegalArgumentException("Could not parse Entity: " + input, e);
+        }
+        NamespacedKey key = data != null && data.get("id") instanceof String id ? NamespacedKey.fromString(id) : null;
+        EntityType type = key == null ? null : Registry.ENTITY_TYPE.get(key);
+        if (type == null || type == EntityType.UNKNOWN) {
+            throw new IllegalArgumentException("Could not parse Entity: " + input);
+        }
+        data.remove("Pos");
+        return new VEntityMore.Snapshot(type, Snbt.write(data));
+    }
+
+    /** The deprecated potion data of a base potion: {@code long_} and {@code strong_} potions are extended and upgraded. */
+    @SuppressWarnings("removal")
+    static PotionData potionData(PotionType type) {
+        if (type == null) {
+            return null;
+        }
+        String name = type.name();
+        if (name.startsWith("LONG_")) {
+            return new PotionData(PotionType.valueOf(name.substring(5)), true, false);
+        }
+        if (name.startsWith("STRONG_")) {
+            return new PotionData(PotionType.valueOf(name.substring(7)), false, true);
+        }
+        return new PotionData(type);
+    }
+
+    @SuppressWarnings("removal")
+    static PotionType potionType(PotionData data) {
+        if (data == null) {
+            throw new IllegalArgumentException("PotionData cannot be null");
+        }
+        PotionType type = data.getType();
+        String prefix = data.isExtended() ? "LONG_" : data.isUpgraded() ? "STRONG_" : "";
+        return prefix.isEmpty() ? type : PotionType.valueOf(prefix + type.name());
+    }
+
+    public interface KBounce extends Projectile {
+        /** As Paper: bouncing has no effect any more. */
+        @Override
+        @SuppressWarnings("removal")
+        default boolean doesBounce() {
+            return false;
+        }
+
+        @Override
+        @SuppressWarnings("removal")
+        default void setBounce(boolean bounce) {}
+    }
+
+    public interface KCloudPotionData extends AreaEffectCloud {
+        @Override
+        @SuppressWarnings("removal")
+        default PotionData getBasePotionData() {
+            return potionData(getBasePotionType());
+        }
+
+        @Override
+        @SuppressWarnings("removal")
+        default void setBasePotionData(PotionData data) {
+            setBasePotionType(potionType(data));
+        }
+    }
+
+    public interface KArrowPotionData extends Arrow {
+        @Override
+        @SuppressWarnings("removal")
+        default PotionData getBasePotionData() {
+            return potionData(getBasePotionType());
+        }
+
+        @Override
+        @SuppressWarnings("removal")
+        default void setBasePotionData(PotionData data) {
+            setBasePotionType(potionType(data));
+        }
+    }
+}

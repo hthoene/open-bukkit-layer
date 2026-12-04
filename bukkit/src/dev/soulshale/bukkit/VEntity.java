@@ -1194,6 +1194,11 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         }
     }
 
+    /** As Paper: the maximum health back to the {@code max_health} attribute's own default. */
+    public void resetMaxHealth() {
+        setMaxHealth(VEntityCore.attributeDefault(org.bukkit.attribute.Attribute.MAX_HEALTH));
+    }
+
     public double getAbsorptionAmount() {
         return prop(SsEntities.prop.ABSORPTION, 0);
     }
@@ -1232,6 +1237,29 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
     /** Leashed: Vanilla saves the holder ({@code leash}: an UUID or a knot's position). */
     public boolean isLeashed() {
         return nbt().get("leash") != null;
+    }
+
+    /** The holder of the leash: the entity of the saved UUID or the knot at the saved position (null until it is loaded). */
+    public org.bukkit.entity.Entity getLeashHolder() {
+        Object leash = nbt().get("leash");
+        if (leash == null) {
+            throw new IllegalStateException("Entity not leashed");
+        }
+        if (leash instanceof java.util.Map<?, ?> m) {
+            UUID holder = uuidOf(m.get("UUID"));
+            return holder == null ? null : org.bukkit.Bukkit.getEntity(holder);
+        }
+        if (leash instanceof int[] a && a.length == 3) {
+            var box = new org.bukkit.util.BoundingBox(a[0], a[1], a[2], a[0] + 1, a[1] + 1, a[2] + 1);
+            return world.getNearbyEntities(box, e -> e.getType() == org.bukkit.entity.EntityType.LEASH_KNOT)
+                    .stream().findFirst().orElse(null);
+        }
+        return null;
+    }
+
+    /** The {@code MobCategory} of the entity's type. */
+    public org.bukkit.entity.SpawnCategory getSpawnCategory() {
+        return VEntityCore.spawnCategory(getType());
     }
 
     public boolean addPotionEffect(org.bukkit.potion.PotionEffect effect) {

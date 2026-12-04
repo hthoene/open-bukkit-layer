@@ -262,6 +262,11 @@ public abstract class VServer extends VServerAccess {
     }
 
     @Override
+    public org.bukkit.entity.EntityFactory getEntityFactory() {
+        return VEntityCore::snapshot;
+    }
+
+    @Override
     @SuppressWarnings("deprecation")
     public org.bukkit.UnsafeValues getUnsafe() {
         return VUnsafe.INSTANCE;

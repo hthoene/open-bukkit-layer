@@ -376,6 +376,48 @@ public final class SelfTest {
         check(blockSender.getName().equals("@") && blockSender.hasPermission("any.node"), "command block sender");
     }
 
+    /**
+     * Bootstrap events (#529): registry event types exist (plugins' bootstrappers no longer fail
+     * on RegistryEvents), composed enchantments become data pack JSON, tag events have their own
+     * type per registry, pack metadata is read from a pack folder.
+     */
+    private static void bootstrapEvents() throws Exception {
+        var compose = io.papermc.paper.registry.event.RegistryEvents.ENCHANTMENT.compose();
+        var entryAdd = io.papermc.paper.registry.event.RegistryEvents.ENCHANTMENT.entryAdd();
+        check(compose.name().equals("registry_compose:minecraft:enchantment")
+                && entryAdd.newHandler(e -> { }).filter(k -> true).priority(1) != null, "registry event types");
+        check(io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents.TAGS
+                .preFlatten(io.papermc.paper.registry.RegistryKey.BLOCK).name().equals("tags_pre_flatten:minecraft:block"),
+                "tag event type per registry");
+        var plugin = (org.bukkit.plugin.Plugin) java.lang.reflect.Proxy.newProxyInstance(SelfTest.class.getClassLoader(),
+                new Class<?>[] {org.bukkit.plugin.Plugin.class}, (proxy, m, a) -> m.getName().equals("getName") ? "Test" : null);
+        BootstrapEvents.fire(plugin, compose.name(), event -> {
+            @SuppressWarnings("unchecked")
+            var e = (io.papermc.paper.registry.event.RegistryComposeEvent<org.bukkit.enchantments.Enchantment,
+                    io.papermc.paper.registry.data.EnchantmentRegistryEntry.Builder>) event;
+            e.registry().register(io.papermc.paper.registry.TypedKey.create(io.papermc.paper.registry.RegistryKey.ENCHANTMENT,
+                    "test:zap"), b -> b.description(net.kyori.adventure.text.Component.text("Zap"))
+                    .supportedItems(e.getOrCreateTag(io.papermc.paper.registry.tag.TagKey.create(
+                            io.papermc.paper.registry.RegistryKey.ITEM, "minecraft:enchantable/sword")))
+                    .weight(5).maxLevel(3).anvilCost(2)
+                    .minimumCost(io.papermc.paper.registry.data.EnchantmentRegistryEntry.EnchantmentCost.of(1, 10))
+                    .maximumCost(io.papermc.paper.registry.data.EnchantmentRegistryEntry.EnchantmentCost.of(21, 10))
+                    .activeSlots(org.bukkit.inventory.EquipmentSlotGroup.MAINHAND));
+        });
+        var json = PluginPacks.generated("Test", "data/test/enchantment/zap.json");
+        check(json != null && json.getAsJsonObject().get("supported_items").getAsString().equals("#minecraft:enchantable/sword")
+                && json.getAsJsonObject().get("max_level").getAsInt() == 3
+                && json.getAsJsonObject().get("min_cost").getAsJsonObject().get("per_level_above_first").getAsInt() == 10
+                && json.getAsJsonObject().get("slots").getAsJsonArray().get(0).getAsString().equals("mainhand")
+                && json.getAsJsonObject().has("effects"), "composed enchantment as data pack JSON: " + json);
+        check(PluginPacks.folderName("My Plugin", "Extra Pack").equals("plugin_my_plugin_extra_pack"), "plugin pack folder name");
+        java.nio.file.Path pack = java.nio.file.Files.createTempDirectory("pack");
+        java.nio.file.Files.writeString(pack.resolve("pack.mcmeta"), "{\"pack\":{\"description\":\"d\",\"pack_format\":48}}");
+        check(VDatapacks.meta(pack).getAsJsonObject("pack").get("pack_format").getAsInt() == 48, "pack.mcmeta of a folder");
+        java.nio.file.Files.delete(pack.resolve("pack.mcmeta"));
+        java.nio.file.Files.delete(pack);
+    }
+
     public static void main(String[] args) throws Throwable {
         String packaged = java.nio.file.Files.readAllLines(new File(args[0], "bukkit/plugin.toml").toPath()).stream()
                 .filter(l -> l.startsWith("version = ")).findFirst().orElseThrow().replace("version = ", "").replace("\"", "");
@@ -478,6 +520,7 @@ public final class SelfTest {
         entityKinds((VWorld) world);
         worldParts();
         paperCommands();
+        bootstrapEvents();
         org.bukkit.permissions.Permission node = new org.bukkit.permissions.Permission("test.node",
                 org.bukkit.permissions.PermissionDefault.TRUE);
         Layer.server.getPluginManager().addPermission(node);

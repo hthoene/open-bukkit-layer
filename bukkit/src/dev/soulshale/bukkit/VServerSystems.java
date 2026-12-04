@@ -12,8 +12,42 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.command.FormattedCommandAlias;
 import org.bukkit.entity.Entity;
 
-/** Server methods of the game systems around commands. */
+/** Server methods of the game systems around commands and data packs. */
 public abstract class VServerSystems extends VServerExtra {
+    /** The data packs: Paper's {@link io.papermc.paper.datapack.DatapackManager}. */
+    @Override
+    public io.papermc.paper.datapack.DatapackManager getDatapackManager() {
+        return VDatapacks.INSTANCE;
+    }
+
+    /** {@code initial-enabled-packs} of server.properties: the packs a new world starts with. */
+    @Override
+    public List<String> getInitialEnabledPacks() {
+        return packs("initial-enabled-packs", "vanilla");
+    }
+
+    /** {@code initial-disabled-packs} of server.properties. */
+    @Override
+    public List<String> getInitialDisabledPacks() {
+        return packs("initial-disabled-packs", "");
+    }
+
+    private static List<String> packs(String key, String fallback) {
+        java.util.Properties p = new java.util.Properties();
+        try (var in = java.nio.file.Files.newBufferedReader(java.nio.file.Path.of("server.properties"))) {
+            p.load(in);
+        } catch (java.io.IOException e) {
+            // defaults
+        }
+        List<String> out = new ArrayList<>();
+        for (String id : p.getProperty(key, fallback).split(",")) {
+            if (!id.isBlank()) {
+                out.add(id.trim());
+            }
+        }
+        return out;
+    }
+
     /** Vanilla's entity selector ({@code @e[type=cow,distance=..5]}, a name or a UUID) as {@code sender} runs it. */
     @Override
     public List<Entity> selectEntities(CommandSender sender, String selector) {

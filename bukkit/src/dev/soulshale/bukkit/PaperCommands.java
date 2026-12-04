@@ -45,8 +45,8 @@ import org.bukkit.plugin.Plugin;
  * Bukkit commands of the command map at the same time, so the server's tab completion and
  * permission filter treat them like every Bukkit command; the client gets the Brigadier tree
  * with its argument types ({@link CommandTrees}), a basic command a literal with a greedy
- * argument. Other lifecycle events (tags, datapack discovery) are accepted
- * and never fired. The API finds the event types through
+ * argument. The bootstrap events (tags, datapack discovery, registry composition) fire when a
+ * bootstrapper's handlers are handed over ({@link BootstrapEvents}). The API finds the event types through
  * {@link io.papermc.paper.plugin.lifecycle.event.types.SoulshaleLifecycleEventTypes}.
  */
 public final class PaperCommands {
@@ -113,19 +113,19 @@ public final class PaperCommands {
         return new Type<>(name);
     }
 
-    /** {@code LifecycleEventTypeProvider.tagProvider}: tag events are never fired. */
+    /** {@code LifecycleEventTypeProvider.tagProvider}: tag events of a registry ({@link BootstrapEvents}). */
     public static TagEventTypeProvider tagProvider() {
         return new TagEventTypeProvider() {
             @Override
             public <T> LifecycleEventType.Prioritizable<io.papermc.paper.plugin.bootstrap.BootstrapContext,
                     ReloadableRegistrarEvent<io.papermc.paper.tag.PreFlattenTagRegistrar<T>>> preFlatten(RegistryKey<T> key) {
-                return new Type<>("tags_pre_flatten");
+                return new Type<>(BootstrapEvents.TAGS_PRE + key.key().asString());
             }
 
             @Override
             public <T> LifecycleEventType.Prioritizable<io.papermc.paper.plugin.bootstrap.BootstrapContext,
                     ReloadableRegistrarEvent<io.papermc.paper.tag.PostFlattenTagRegistrar<T>>> postFlatten(RegistryKey<T> key) {
-                return new Type<>("tags_post_flatten");
+                return new Type<>(BootstrapEvents.TAGS_POST + key.key().asString());
             }
         };
     }
@@ -133,6 +133,15 @@ public final class PaperCommands {
     /** A plugin's {@code LifecycleEventManager.registerEventHandler}. */
     static void add(Plugin plugin, Object config) {
         if (!(config instanceof Config<?> c)) {
+            return;
+        }
+        if (BootstrapEvents.handles(c.type)) {
+            if (PluginPacks.finished()) {
+                Native.log(Abi.log_level.WARN, plugin.getName() + " registered a handler of " + c.type
+                        + " after the bootstrap: it never runs");
+            } else {
+                BootstrapEvents.fire(plugin, c.type, c.handler::run);
+            }
             return;
         }
         synchronized (HANDLERS) {

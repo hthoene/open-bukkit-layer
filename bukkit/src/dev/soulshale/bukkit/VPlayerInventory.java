@@ -2,8 +2,7 @@
 package dev.soulshale.bukkit;
 
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.Abi;
-import dev.soulshale.jvm.abi.Host;
+import dev.soulshale.jvm.abi.*;
 import java.lang.invoke.MethodHandle;
 import java.util.List;
 import org.bukkit.entity.HumanEntity;
@@ -54,10 +53,8 @@ public abstract class VPlayerInventory extends VInventory implements PlayerInven
         if (Events.depth == 0) {
             return false;
         }
-        int w = player.worldId();
-        var s = Native.scratch();
-        int status = Host.entity_item_get(Ctx.current(), w, s.uuid(player.getUniqueId()), s.str(SLOTS[0]), Native.sink(s));
-        return status == Abi.status.UNSUPPORTED || status == Abi.status.WRONG_OWNER || status == Abi.status.NOT_FOUND;
+        int status = EntityApi.slot(player.getUniqueId(), SLOTS[0], new String[1]);
+        return status == SsCore.status.UNSUPPORTED || status == SsCore.status.WRONG_OWNER || status == SsCore.status.NOT_FOUND;
     }
 
     /** Runs a change after the running event when the inventory is lent out to it. */
@@ -88,23 +85,20 @@ public abstract class VPlayerInventory extends VInventory implements PlayerInven
     }
 
     private VItemStack read(String slot) {
-        int w = player.worldId();
-        var s = Native.scratch();
-        var sink = Native.sink(s);
-        if (Host.entity_item_get(Ctx.current(), w, s.uuid(player.getUniqueId()), s.str(slot), sink) != Abi.status.OK) {
+        String[] snbt = new String[1];
+        if (EntityApi.slot(player.getUniqueId(), slot, snbt) != SsCore.status.OK) {
             return player.eventSlot(slot);
         }
-        VItemStack v = VItemStack.fromSnbt(Native.sunk());
+        VItemStack v = VItemStack.fromSnbt(snbt[0]);
         return v.isEmpty() ? null : v;
     }
 
     private void write(String slot, VItemStack stack) {
         int w = player.worldId();
         String snbt = stack == null ? "{}" : stack.toSnbt();
-        var s = Native.scratch();
-        int status = Host.entity_item_set(Ctx.current(), w, s.uuid(player.getUniqueId()), s.str(slot), s.str(snbt));
-        if (status != Abi.status.OK && Events.depth > 0 && (status == Abi.status.UNSUPPORTED
-                || status == Abi.status.WRONG_OWNER || status == Abi.status.NOT_FOUND)) {
+        int status = EntityApi.setSlot(player.getUniqueId(), slot, snbt);
+        if (status != SsCore.status.OK && Events.depth > 0 && (status == SsCore.status.UNSUPPORTED
+                || status == SsCore.status.WRONG_OWNER || status == SsCore.status.NOT_FOUND)) {
             Layer.server.scheduler.onWorld(w, () -> write(slot, stack));
             return;
         }
@@ -403,7 +397,7 @@ public abstract class VPlayerInventory extends VInventory implements PlayerInven
 
     @Override
     public int getHeldItemSlot() {
-        return (int) player.get(Abi.player_prop.SELECTED_SLOT);
+        return (int) player.get(SsEntities.prop.PLAYER_SELECTED_SLOT);
     }
 
     @Override
@@ -411,6 +405,6 @@ public abstract class VPlayerInventory extends VInventory implements PlayerInven
         if (slot < 0 || slot > 8) {
             throw new IllegalArgumentException("Slot is not between 0 and 8 inclusive");
         }
-        player.set(Abi.player_prop.SELECTED_SLOT, slot);
+        player.set(SsEntities.prop.PLAYER_SELECTED_SLOT, slot);
     }
 }

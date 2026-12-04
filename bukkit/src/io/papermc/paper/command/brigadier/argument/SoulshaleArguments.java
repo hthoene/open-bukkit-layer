@@ -41,7 +41,7 @@ public abstract class SoulshaleArguments extends VanillaArguments {
     /** An item as Vanilla's {@code item_stack} argument reads it: {@code id[component=value,!component,...]}. */
     @Override
     public ArgumentType<ItemStack> itemStack() {
-        return sent(dev.soulshale.jvm.abi.Abi.arg.ITEM_STACK, false, new ArgumentType<>() {
+        return sent(dev.soulshale.jvm.abi.SsCommands.arg.ITEM_STACK, false, new ArgumentType<>() {
             @Override
             public ItemStack parse(StringReader reader) throws CommandSyntaxException {
                 return readItem(reader);
@@ -150,7 +150,7 @@ public abstract class SoulshaleArguments extends VanillaArguments {
     /** A block state with optional block entity data, as Vanilla's {@code block_state} argument reads it. */
     @Override
     public ArgumentType<BlockState> blockState() {
-        return sent(dev.soulshale.jvm.abi.Abi.arg.BLOCK_STATE, false, new ArgumentType<>() {
+        return sent(dev.soulshale.jvm.abi.SsCommands.arg.BLOCK_STATE, false, new ArgumentType<>() {
             @Override
             public BlockState parse(StringReader reader) throws CommandSyntaxException {
                 int start = reader.getCursor();
@@ -309,7 +309,7 @@ public abstract class SoulshaleArguments extends VanillaArguments {
     /** A chat message (the rest of the line); clients send no signature for plugin commands, so it is a system message. */
     @Override
     public ArgumentType<SignedMessageResolver> signedMessage() {
-        return sent(dev.soulshale.jvm.abi.Abi.arg.GREEDY_STRING, false, new ArgumentType<>() {
+        return sent(dev.soulshale.jvm.abi.SsCommands.arg.GREEDY_STRING, false, new ArgumentType<>() {
             @Override
             public SignedMessageResolver parse(StringReader reader) {
                 String text = reader.getRemaining();

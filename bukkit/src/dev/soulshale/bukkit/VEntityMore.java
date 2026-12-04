@@ -2,8 +2,7 @@
 package dev.soulshale.bukkit;
 
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.Abi;
-import dev.soulshale.jvm.abi.Host;
+import dev.soulshale.jvm.abi.*;
 import java.lang.foreign.MemorySegment;
 import java.util.Collection;
 import java.util.Map;
@@ -82,18 +81,18 @@ public interface VEntityMore extends Entity {
 
     // ----- Collisions with the world
 
-    /** What a box overlaps in the entity's world ({@link Abi.box_hit} bits), the world border included. */
+    /** What a box overlaps in the entity's world ({@link SsWorlds.box_hit} bits), the world border included. */
     private int boxCheck(double minX, double minY, double minZ, double maxX, double maxY, double maxZ) {
         var s = Native.scratch();
-        MemorySegment area = s.alloc(Abi.Aabb.SIZE);
-        area.set(JAVA_DOUBLE, Abi.Aabb.min, minX);
-        area.set(JAVA_DOUBLE, Abi.Aabb.min + 8, minY);
-        area.set(JAVA_DOUBLE, Abi.Aabb.min + 16, minZ);
-        area.set(JAVA_DOUBLE, Abi.Aabb.max, maxX);
-        area.set(JAVA_DOUBLE, Abi.Aabb.max + 8, maxY);
-        area.set(JAVA_DOUBLE, Abi.Aabb.max + 16, maxZ);
+        MemorySegment area = s.alloc(SsCore.Aabb.SIZE);
+        area.set(JAVA_DOUBLE, SsCore.Aabb.min, minX);
+        area.set(JAVA_DOUBLE, SsCore.Aabb.min + 8, minY);
+        area.set(JAVA_DOUBLE, SsCore.Aabb.min + 16, minZ);
+        area.set(JAVA_DOUBLE, SsCore.Aabb.max, maxX);
+        area.set(JAVA_DOUBLE, SsCore.Aabb.max + 8, maxY);
+        area.set(JAVA_DOUBLE, SsCore.Aabb.max + 16, maxZ);
         MemorySegment out = s.alloc(4);
-        Ctx.check(Host.box_check(Ctx.current(), ((VEntity) this).worldId(), area, Abi.collide_flag.BORDER, out),
+        Ctx.check(SsWorlds.box_check(Ctx.current(), Api.world(((VEntity) this).worldId()), area, SsWorlds.collide_flag.BORDER, out),
                 "Entity collision check");
         return out.get(JAVA_INT, 0);
     }
@@ -105,13 +104,13 @@ public interface VEntityMore extends Entity {
         // Vanilla's noCollision of the moved box, shrunk by 1e-7 as it does.
         return (boxCheck(location.getX() - half + 1e-7, location.getY() + 1e-7, location.getZ() - half + 1e-7,
                 location.getX() + half - 1e-7, location.getY() + getHeight() - 1e-7, location.getZ() + half - 1e-7)
-                & Abi.box_hit.COLLISION) != 0;
+                & SsWorlds.box_hit.COLLISION) != 0;
     }
 
     @Override
     default boolean wouldCollideUsing(BoundingBox box) {
         return (boxCheck(box.getMinX() + 1e-7, box.getMinY() + 1e-7, box.getMinZ() + 1e-7, box.getMaxX() - 1e-7,
-                box.getMaxY() - 1e-7, box.getMaxZ() - 1e-7) & Abi.box_hit.COLLISION) != 0;
+                box.getMaxY() - 1e-7, box.getMaxZ() - 1e-7) & SsWorlds.box_hit.COLLISION) != 0;
     }
 
     // ----- Its data: snapshots and copies

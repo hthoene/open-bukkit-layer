@@ -1,36 +1,87 @@
-//! Generates the Java bindings of the plugin ABI from `soulshale_abi::layout`.
+//! Generates the Java bindings of the plugin ABI 2 from its layout data
+//! (`soulshale_abi::v2::UNITS`).
 //!
-//! `cargo run -p soulshale-jvm --bin soulshale-jvm-bindgen -- <java source dir>` writes
-//! `dev/soulshale/jvm/abi/Abi.java` (constants, record layouts and offsets, callback
-//! descriptors) and `dev/soulshale/jvm/abi/Host.java` (one Foreign Function & Memory downcall per
-//! host function). With `--check` it fails when the files on disk differ.
+//! `cargo run -p soulshale-jvm --bin soulshale-jvm-bindgen -- <java source dir>` writes one class
+//! per unit into `dev/soulshale/jvm/abi/`: `SsCore` (the shared records, constants and callback
+//! descriptors) and `Ss<Interface>` (the unit's constants, record layouts with field offsets,
+//! callback descriptors and one Foreign Function & Memory downcall per function of its table).
+//! With `--check` it fails when the files on disk differ.
 
 use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::path::PathBuf;
 
-use soulshale_abi::layout::{self, StructLayout};
+use soulshale_abi::layout::{self, Abi, StructLayout};
+use soulshale_abi::v2;
 
-/// Host functions that only read and never call back into a plugin: linked as "critical"
-/// (no thread state transition). Each also gets a `<name>_transition` variant with a normal
-/// linkage, for measurements.
+/// Functions that only read and never call back into a plugin: linked as "critical" (no thread
+/// state transition). Each also gets a `<name>_transition` variant with a normal linkage, for
+/// measurements.
 const CRITICAL: &[&str] = &[
-    "owner_world",
-    "block_get_id",
-    "block_state_id",
-    "block_state_name",
-    "player_position",
-    "entity_location",
-    "entity_get",
-    "player_get",
-    "entities_in_box",
-    "entity_type_name",
+    "blocks.get",
+    "blocks.state_type",
+    "entities.location",
+    "entities.kind",
+    "entities.get",
+    "players.state",
+];
+
+/// The records of ABI 1 that ABI 2 shares (declared in `SsCore`).
+const SHARED: &[&str] = &[
+    "Str",
+    "Bytes",
+    "StrBuf",
+    "Uuid",
+    "BlockPos",
+    "Vec3",
+    "BlockBox",
+    "Aabb",
+    "EventHeader",
+    "ByteSink",
 ];
 
 const JAVA_KEYWORDS: &[&str] = &[
-    "int", "float", "double", "long", "short", "byte", "char", "boolean", "class", "new",
-    "default", "switch", "case", "final", "static", "public", "private", "native", "package",
+    "int",
+    "float",
+    "double",
+    "long",
+    "short",
+    "byte",
+    "char",
+    "boolean",
+    "class",
+    "new",
+    "default",
+    "switch",
+    "case",
+    "final",
+    "static",
+    "public",
+    "private",
+    "native",
+    "package",
     "import",
+    "interface",
+    "enum",
+    "this",
+    "super",
+    "throw",
+    "try",
+    "catch",
+    "do",
+    "while",
+    "for",
+    "if",
+    "else",
+    "return",
+    "break",
+    "continue",
+    "void",
+    "null",
+    "true",
+    "false",
+    "goto",
+    "const",
 ];
 
 fn ident(name: &str) -> String {
@@ -44,17 +95,18 @@ fn ident(name: &str) -> String {
 /// A type of the ABI as FFM sees it.
 #[derive(Clone, Debug)]
 enum Ty {
-    /// A value layout constant (`JAVA_INT`, ...) and its Java carrier type.
+    /// A value layout constant (`JAVA_INT`, ...), its Java carrier type and size.
     Value(&'static str, &'static str, usize),
-    /// A record by value.
-    Struct(String),
+    /// A record by value: its class and name.
+    Struct(String, String),
     /// A fixed array.
     Array(Box<Ty>, usize),
 }
 
 struct Gen {
     aliases: HashMap<&'static str, String>,
-    structs: HashMap<&'static str, &'static StructLayout>,
+    /// Record name -> (class, layout).
+    structs: HashMap<&'static str, (String, &'static StructLayout)>,
 }
 
 impl Gen {
@@ -67,6 +119,13 @@ impl Gen {
             let (elem, n) = inner.rsplit_once(';').expect("array type");
             return Ty::Array(Box::new(self.ty(elem)), n.parse().expect("array length"));
         }
+        if let Some((name, _)) = t.split_once('<') {
+            return match name {
+                "In" | "Opt" | "InOut" | "ListSink" => Ty::Value("ADDRESS", "MemorySegment", 8),
+                "Items" | "ItemsMut" => Ty::Struct("SsCore".into(), "Items".into()),
+                other => panic!("unknown generic ABI type {other} in {raw:?}"),
+            };
+        }
         match t.as_str() {
             "u8" | "i8" => Ty::Value("JAVA_BYTE", "byte", 1),
             "u16" | "i16" => Ty::Value("JAVA_SHORT", "short", 2),
@@ -74,12 +133,13 @@ impl Gen {
             "u64" | "i64" | "usize" | "isize" => Ty::Value("JAVA_LONG", "long", 8),
             "f32" => Ty::Value("JAVA_FLOAT", "float", 4),
             "f64" => Ty::Value("JAVA_DOUBLE", "double", 8),
+            "Ptr" | "Ctx" => Ty::Value("ADDRESS", "MemorySegment", 8),
             other => {
                 if let Some(alias) = self.aliases.get(other) {
                     return self.ty(alias);
                 }
-                if self.structs.contains_key(other) {
-                    return Ty::Struct(other.to_owned());
+                if let Some((class, _)) = self.structs.get(other) {
+                    return Ty::Struct(class.clone(), other.to_owned());
                 }
                 panic!("unknown ABI type {raw:?}");
             }
@@ -88,8 +148,8 @@ impl Gen {
 
     fn layout(&self, ty: &Ty) -> String {
         match ty {
-            Ty::Value(l, _, _) => l.to_string(),
-            Ty::Struct(name) => format!("{name}.LAYOUT"),
+            Ty::Value(l, _, _) => (*l).to_string(),
+            Ty::Struct(class, name) => format!("{class}.{name}.LAYOUT"),
             Ty::Array(elem, n) => {
                 format!("MemoryLayout.sequenceLayout({n}, {})", self.layout(elem))
             }
@@ -99,12 +159,13 @@ impl Gen {
     fn size(&self, ty: &Ty) -> usize {
         match ty {
             Ty::Value(_, _, size) => *size,
-            Ty::Struct(name) => self.structs[name.as_str()].size,
+            Ty::Struct(_, name) if name == "Items" => 16,
+            Ty::Struct(_, name) => self.structs[name.as_str()].1.size,
             Ty::Array(elem, n) => self.size(elem) * n,
         }
     }
 
-    fn carrier(&self, ty: &Ty) -> &'static str {
+    fn carrier(ty: &Ty) -> &'static str {
         match ty {
             Ty::Value(_, c, _) => c,
             _ => "MemorySegment",
@@ -158,7 +219,7 @@ impl Gen {
         (params, ret)
     }
 
-    fn descriptor(&self, params: &[Ty], ret: &Option<Ty>) -> String {
+    fn descriptor(&self, params: &[Ty], ret: Option<&Ty>) -> String {
         let args = params
             .iter()
             .map(|p| self.layout(p))
@@ -170,66 +231,8 @@ impl Gen {
             None => format!("FunctionDescriptor.ofVoid({args})"),
         }
     }
-}
 
-fn header(out: &mut String) {
-    let _ = writeln!(
-        out,
-        "// Generated by soulshale-jvm-bindgen from soulshale-abi {}.{}. Do not edit.\n\
-         // SPDX-License-Identifier: Apache-2.0\n\
-         package dev.soulshale.jvm.abi;\n\n\
-         import java.lang.foreign.*;\n\
-         import java.lang.invoke.MethodHandle;\n\
-         import static java.lang.foreign.ValueLayout.*;\n",
-        soulshale_abi::ABI_MAJOR,
-        soulshale_abi::ABI_MINOR
-    );
-}
-
-fn abi_java(g: &Gen) -> String {
-    let mut out = String::new();
-    header(&mut out);
-    out.push_str(
-        "/** The plugin ABI: constants, record layouts with field offsets, callback descriptors. */\n\
-         @SuppressWarnings({\"unused\", \"checkstyle:all\"})\npublic final class Abi {\n    private Abi() {}\n\n",
-    );
-    let _ = writeln!(
-        out,
-        "    public static final int ABI_MAJOR = {};\n    public static final int ABI_MINOR = {};\n",
-        soulshale_abi::ABI_MAJOR,
-        soulshale_abi::ABI_MINOR
-    );
-    // Constant groups in declaration order.
-    let mut groups: Vec<(&str, Vec<&layout::ConstLayout>)> = Vec::new();
-    for c in layout::CONSTS {
-        let (group, _) = c.name.split_once("::").expect("group::NAME");
-        match groups.iter_mut().find(|(g, _)| *g == group) {
-            Some((_, list)) => list.push(c),
-            None => groups.push((group, vec![c])),
-        }
-    }
-    for (group, consts) in groups {
-        let _ = writeln!(
-            out,
-            "    /** Constants {group}. */\n    public static final class {group} {{\n        private {group}() {{}}"
-        );
-        for c in consts {
-            let (_, name) = c.name.split_once("::").expect("group::NAME");
-            let carrier = g.carrier(&g.ty(c.ty));
-            let suffix = if carrier == "long" { "L" } else { "" };
-            let value = if carrier == "int" {
-                (c.value as i32).to_string()
-            } else {
-                c.value.to_string()
-            };
-            let _ = writeln!(
-                out,
-                "        public static final {carrier} {name} = {value}{suffix};"
-            );
-        }
-        out.push_str("    }\n\n");
-    }
-    for s in layout::STRUCTS {
+    fn record(&self, out: &mut String, s: &StructLayout) {
         let _ = writeln!(
             out,
             "    /** Record {}: layout, size and field offsets. */\n    public static final class {} {{\n        private {}() {{}}\n        public static final long SIZE = {};",
@@ -241,9 +244,9 @@ fn abi_java(g: &Gen) -> String {
             if f.offset > at {
                 members.push(format!("MemoryLayout.paddingLayout({})", f.offset - at));
             }
-            let ty = g.ty(f.ty);
-            members.push(format!("{}.withName(\"{}\")", g.layout(&ty), f.name));
-            at = f.offset + g.size(&ty);
+            let ty = self.ty(f.ty);
+            members.push(format!("{}.withName(\"{}\")", self.layout(&ty), f.name));
+            at = f.offset + self.size(&ty);
             let _ = writeln!(
                 out,
                 "        public static final long {} = {};",
@@ -261,92 +264,200 @@ fn abi_java(g: &Gen) -> String {
             s.name
         );
     }
-    out.push_str("    /** Descriptors of the callback types (for upcall stubs). */\n    public static final class Fn {\n        private Fn() {}\n");
-    for t in layout::TYPES {
-        let def: String = t
-            .definition
-            .chars()
-            .filter(|c| !c.is_whitespace())
-            .collect();
-        if def.contains("fn(") {
-            let (params, ret) = g.signature(t.definition);
+
+    /// Constants, records and callback descriptors of a unit.
+    fn declarations(&self, out: &mut String, unit: &Abi) {
+        let mut groups: Vec<(&str, Vec<&layout::ConstLayout>)> = Vec::new();
+        for c in unit.consts {
+            let (group, _) = c.name.split_once("::").expect("group::NAME");
+            match groups.iter_mut().find(|(g, _)| *g == group) {
+                Some((_, list)) => list.push(c),
+                None => groups.push((group, vec![c])),
+            }
+        }
+        for (group, consts) in groups {
             let _ = writeln!(
                 out,
-                "        public static final FunctionDescriptor {} = {};",
-                t.name,
-                g.descriptor(&params, &ret)
+                "    /** Constants {group}. */\n    public static final class {group} {{\n        private {group}() {{}}"
             );
+            for c in consts {
+                let (_, name) = c.name.split_once("::").expect("group::NAME");
+                let carrier = Self::carrier(&self.ty(c.ty));
+                let suffix = if carrier == "long" { "L" } else { "" };
+                let value = match carrier {
+                    #[allow(
+                        clippy::cast_possible_truncation,
+                        reason = "the constant is a u32 or i32"
+                    )]
+                    "int" => (c.value as i32).to_string(),
+                    _ => c.value.to_string(),
+                };
+                let _ = writeln!(
+                    out,
+                    "        public static final {carrier} {name} = {value}{suffix};"
+                );
+            }
+            out.push_str("    }\n\n");
+        }
+        for s in unit.structs {
+            self.record(out, s);
+        }
+        let fns: Vec<_> = unit
+            .types
+            .iter()
+            .filter(|t| t.definition.replace(' ', "").contains("fn("))
+            .collect();
+        if !fns.is_empty() {
+            out.push_str("    /** Descriptors of the callback types (for upcall stubs). */\n    public static final class Fn {\n        private Fn() {}\n");
+            for t in fns {
+                let (params, ret) = self.signature(t.definition);
+                let _ = writeln!(
+                    out,
+                    "        public static final FunctionDescriptor {} = {};",
+                    t.name,
+                    self.descriptor(&params, ret.as_ref())
+                );
+            }
+            out.push_str("    }\n\n");
         }
     }
-    out.push_str("    }\n}\n");
+
+    /// The C type of a function's `out` parameter.
+    fn out_param(result: &str) -> Ty {
+        let _ = result;
+        Ty::Value("ADDRESS", "MemorySegment", 8)
+    }
+
+    /// The downcalls of an interface.
+    fn functions(&self, out: &mut String, area: &str, i: &layout::InterfaceLayout) {
+        let _ = writeln!(
+            out,
+            "    /** The interface's name, major and minor version. */\n    public static final String NAME = \"{}\";\n    public static final int MAJOR = {};\n    public static final int MINOR = {};\n\n    private static final class T {{\n        static final MemorySegment TABLE = Native.table(NAME, MAJOR, MINOR);\n    }}\n\n    /** Whether the server has this interface (at least this minor version). */\n    public static boolean available() {{\n        return !T.TABLE.equals(MemorySegment.NULL);\n    }}\n",
+            i.name, i.major, i.minor
+        );
+        for f in i.functions {
+            let mut params: Vec<Ty> = f.params.iter().map(|p| self.ty(p.ty)).collect();
+            if let Some(r) = f.result {
+                params.push(Self::out_param(r));
+            }
+            let ret = Ty::Value("JAVA_INT", "int", 4);
+            let desc = self.descriptor(&params, Some(&ret));
+            let critical = CRITICAL.contains(&format!("{area}.{}", f.name).as_str());
+            let mut variants = vec![(f.name.to_owned(), critical)];
+            if critical {
+                variants.push((format!("{}_transition", f.name), false));
+            }
+            let mut names: Vec<String> = f.params.iter().map(|p| ident(p.name)).collect();
+            if f.result.is_some() {
+                names.push("out".to_owned());
+            }
+            for (name, crit) in variants {
+                let _ = writeln!(
+                    out,
+                    "    private static final class H_{name} {{\n        static final MethodHandle H = Native.link(T.TABLE, {}, {desc}, {crit});\n    }}",
+                    f.offset
+                );
+                let decl = params
+                    .iter()
+                    .zip(&names)
+                    .map(|(p, n)| format!("{} {n}", Self::carrier(p)))
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                let pass = names.join(", ");
+                // A call that may change the world or call back into plugins starts and ends a
+                // new epoch: values read from the host before it are stale afterwards.
+                let (enter, leave) = if crit {
+                    ("", "")
+                } else {
+                    (
+                        "Native.bump();\n        ",
+                        " finally {\n            Native.bump();\n        }",
+                    )
+                };
+                let result = f
+                    .result
+                    .map_or(String::new(), |r| format!(" -> {}", r.replace(" ", "")));
+                let _ = writeln!(
+                    out,
+                    "    /** {area}.{} [{}]{result} ({}). */\n    public static int {}({decl}) {{\n        {enter}try {{\n            return (int) H_{name}.H.invokeExact({pass});\n        }} catch (Throwable t) {{\n            throw Native.rethrow(t);\n        }}{leave}\n    }}\n",
+                    f.name,
+                    f.owner,
+                    if crit { "critical" } else { "normal" },
+                    ident(&name)
+                );
+            }
+        }
+    }
+}
+
+fn header(out: &mut String, class: &str, doc: &str, unit: &Abi) {
+    let _ = writeln!(
+        out,
+        "// Generated by soulshale-jvm-bindgen from soulshale-abi {}.{}. Do not edit.\n\
+         // SPDX-License-Identifier: Apache-2.0\n\
+         package dev.soulshale.jvm.abi;\n\n\
+         import dev.soulshale.jvm.Native;\n\
+         import java.lang.foreign.*;\n\
+         import java.lang.invoke.MethodHandle;\n\
+         import static java.lang.foreign.ValueLayout.*;\n\n\
+         /** {doc} */\n\
+         @SuppressWarnings({{\"unused\", \"checkstyle:all\"}})\n\
+         public final class {class} {{\n    private {class}() {{}}\n\n    /** The unit's version. */\n    public static final int VERSION_MAJOR = {};\n    public static final int VERSION_MINOR = {};\n",
+        v2::ABI_MAJOR,
+        v2::ABI_MINOR,
+        unit.major,
+        unit.minor
+    );
+}
+
+fn core_java(g: &Gen, core: &Abi) -> String {
+    let mut out = String::new();
+    header(
+        &mut out,
+        "SsCore",
+        "The plugin ABI 2: shared records, constants and callback descriptors.",
+        core,
+    );
+    let _ = writeln!(
+        out,
+        "    public static final int ABI_MAJOR = {};\n    public static final int ABI_MINOR = {};\n",
+        v2::ABI_MAJOR,
+        v2::ABI_MINOR
+    );
+    for name in SHARED {
+        let s = layout::STRUCTS
+            .iter()
+            .find(|s| s.name == *name)
+            .expect("shared record");
+        g.record(&mut out, s);
+    }
+    out.push_str(
+        "    /** Record Items (and ItemsMut): an array the caller passes. */\n    public static final class Items {\n        private Items() {}\n        public static final long SIZE = 16;\n        public static final long ptr = 0;\n        public static final long len = 8;\n        public static final StructLayout LAYOUT = MemoryLayout.structLayout(\n            ADDRESS.withName(\"ptr\"),\n            JAVA_LONG.withName(\"len\")).withName(\"Items\");\n    }\n\n\
+         /** Record ListSink: receives a list one element after another. */\n    public static final class ListSink {\n        private ListSink() {}\n        public static final long SIZE = 24;\n        public static final long size = 0;\n        public static final long state = 8;\n        public static final long push = 16;\n        public static final StructLayout LAYOUT = MemoryLayout.structLayout(\n            JAVA_INT.withName(\"size\"),\n            MemoryLayout.paddingLayout(4),\n            ADDRESS.withName(\"state\"),\n            ADDRESS.withName(\"push\")).withName(\"ListSink\");\n        /** {@code push(state, item)}. */\n        public static final FunctionDescriptor PUSH = FunctionDescriptor.ofVoid(ADDRESS, ADDRESS);\n    }\n\n\
+         /** Descriptor of a byte sink's {@code write(state, bytes)}. */\n    public static final FunctionDescriptor BYTE_SINK_WRITE = FunctionDescriptor.ofVoid(ADDRESS, Bytes.LAYOUT);\n\n",
+    );
+    g.declarations(&mut out, core);
+    out.push_str("}\n");
     out
 }
 
-fn host_java(g: &Gen) -> String {
+fn unit_java(g: &Gen, area: &str, unit: &Abi) -> (String, String) {
+    let i = unit.interfaces.first().expect("an interface per unit");
+    let class = format!("Ss{}", i.table);
     let mut out = String::new();
-    header(&mut out);
-    out.push_str(
-        "import dev.soulshale.jvm.Native;\nimport dev.soulshale.jvm.abi.Abi.*;\n\n\
-         /** The host functions of the plugin ABI as Java methods (one downcall each). */\n\
-         @SuppressWarnings({\"unused\", \"checkstyle:all\"})\npublic final class Host {\n    private Host() {}\n\n",
+    header(
+        &mut out,
+        &class,
+        &format!(
+            "Interface {} {}.{}: its constants, records and functions.",
+            i.name, i.major, i.minor
+        ),
+        unit,
     );
-    let host = g.structs["HostApi"];
-    for f in host.fields {
-        let def: String = f.ty.chars().filter(|c| !c.is_whitespace()).collect();
-        if !def.contains("fn(") {
-            continue;
-        }
-        let (params, ret) = g.signature(f.ty);
-        let desc = g.descriptor(&params, &ret);
-        let critical = CRITICAL.contains(&f.name);
-        let mut variants = vec![(f.name.to_owned(), critical)];
-        if critical {
-            variants.push((format!("{}_transition", f.name), false));
-        }
-        for (name, crit) in variants {
-            let _ = writeln!(
-                out,
-                "    private static final class H_{name} {{\n        static final MethodHandle H = Native.link(Abi.HostApi.{}, {desc}, {crit});\n    }}",
-                ident(f.name)
-            );
-            let decl = params
-                .iter()
-                .enumerate()
-                .map(|(i, p)| format!("{} a{i}", g.carrier(p)))
-                .collect::<Vec<_>>()
-                .join(", ");
-            let pass = (0..params.len())
-                .map(|i| format!("a{i}"))
-                .collect::<Vec<_>>()
-                .join(", ");
-            let (rt, call) = match &ret {
-                Some(r) => (
-                    g.carrier(r),
-                    format!("return ({}) H_{name}.H.invokeExact({pass});", g.carrier(r)),
-                ),
-                None => ("void", format!("H_{name}.H.invokeExact({pass});")),
-            };
-            // A call that may change the world or call back into plugins starts and ends a new
-            // epoch: values read from the host before it are stale afterwards.
-            let (enter, leave) = if critical {
-                ("", "")
-            } else {
-                (
-                    "Native.bump();\n        ",
-                    " finally {\n            Native.bump();\n        }",
-                )
-            };
-            let _ = writeln!(
-                out,
-                "    /** Host function {} ({}). */\n    public static {rt} {}({decl}) {{\n        {enter}try {{\n            {call}\n        }} catch (Throwable t) {{\n            throw Native.rethrow(t);\n        }}{leave}\n    }}\n",
-                f.name,
-                if crit { "critical" } else { "normal" },
-                ident(&name)
-            );
-        }
-    }
+    g.declarations(&mut out, unit);
+    g.functions(&mut out, area, i);
     out.push_str("}\n");
-    out
+    (class, out)
 }
 
 fn main() {
@@ -363,17 +474,47 @@ fn main() {
     let dir = dir
         .expect("usage: soulshale-jvm-bindgen [--check] <java source dir>")
         .join("dev/soulshale/jvm/abi");
-    let g = Gen {
-        aliases: layout::TYPES
+    let mut aliases: HashMap<&'static str, String> = layout::TYPES
+        .iter()
+        .map(|t| (t.name, t.definition.to_owned()))
+        .collect();
+    let mut structs: HashMap<&'static str, (String, &'static StructLayout)> = HashMap::new();
+    for name in SHARED {
+        let s = layout::STRUCTS
             .iter()
-            .map(|t| (t.name, t.definition.to_owned()))
-            .collect(),
-        structs: layout::STRUCTS.iter().map(|s| (s.name, s)).collect(),
-    };
-    let files = [("Abi.java", abi_java(&g)), ("Host.java", host_java(&g))];
+            .find(|s| s.name == *name)
+            .expect("shared record");
+        structs.insert(s.name, ("SsCore".to_owned(), s));
+    }
+    for (area, unit) in v2::UNITS {
+        let class = match unit.interfaces.first() {
+            Some(i) => format!("Ss{}", i.table),
+            None => "SsCore".to_owned(),
+        };
+        for t in unit.types {
+            aliases.insert(t.name, t.definition.to_owned());
+        }
+        for s in unit.structs {
+            let old = structs.insert(s.name, (class.clone(), s));
+            assert!(
+                old.is_none() || SHARED.contains(&s.name),
+                "record {} declared twice ({area})",
+                s.name
+            );
+        }
+    }
+    let g = Gen { aliases, structs };
+    let mut files = Vec::new();
+    for (area, unit) in v2::UNITS {
+        if unit.interfaces.is_empty() {
+            files.push(("SsCore".to_owned(), core_java(&g, unit)));
+        } else {
+            files.push(unit_java(&g, area, unit));
+        }
+    }
     let mut stale = false;
-    for (name, text) in files {
-        let path = dir.join(name);
+    for (class, text) in files {
+        let path = dir.join(format!("{class}.java"));
         if check {
             if std::fs::read_to_string(&path).ok().as_deref() != Some(text.as_str()) {
                 eprintln!("{} is out of date: run scripts/bindgen.sh", path.display());

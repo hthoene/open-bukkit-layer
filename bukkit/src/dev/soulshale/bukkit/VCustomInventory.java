@@ -48,19 +48,15 @@ public abstract class VCustomInventory extends VInventory {
         };
     }
 
-    /** The items as the SNBT list with {@code Slot} that opening a menu takes. */
-    String itemsSnbt() {
-        StringBuilder b = new StringBuilder("[");
+    /** The SNBT of each item that is not empty, by slot. */
+    java.util.SortedMap<Integer, String> itemsBySlot() {
+        java.util.SortedMap<Integer, String> out = new java.util.TreeMap<>();
         for (int i = 0; i < items.length; i++) {
             if (items[i] != null && !items[i].isEmpty()) {
-                String s = items[i].toSnbt();
-                if (b.length() > 1) {
-                    b.append(',');
-                }
-                b.append("{Slot:").append(i).append("b,").append(s, 1, s.length());
+                out.put(i, items[i].toSnbt());
             }
         }
-        return b.append(']').toString();
+        return out;
     }
 
     @Override

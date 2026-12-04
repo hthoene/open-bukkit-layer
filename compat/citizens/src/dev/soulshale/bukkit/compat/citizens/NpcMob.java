@@ -76,7 +76,7 @@ public abstract class NpcMob extends VEntity implements NPCHolder {
 
     @Override
     public boolean isValid() {
-        return spawned && Npcs.get(this, dev.soulshale.jvm.abi.Abi.entity_prop.NETWORK_ID, -1) > 0;
+        return spawned && Npcs.get(this, dev.soulshale.jvm.abi.SsEntities.prop.NETWORK_ID, -1) > 0;
     }
 
     @Override
@@ -86,7 +86,7 @@ public abstract class NpcMob extends VEntity implements NPCHolder {
 
     /** The height of its eyes above its feet: Vanilla's default of 85 % of its height. */
     public double getEyeHeight() {
-        return Npcs.get(this, dev.soulshale.jvm.abi.Abi.entity_prop.HEIGHT, 1.8) * 0.85;
+        return Npcs.get(this, dev.soulshale.jvm.abi.SsEntities.prop.HEIGHT, 1.8) * 0.85;
     }
 
     public double getEyeHeight(boolean ignorePose) {
@@ -96,7 +96,7 @@ public abstract class NpcMob extends VEntity implements NPCHolder {
     public Location getEyeLocation() {
         Location at = getLocation();
         at.setY(at.getY() + getEyeHeight());
-        at.setYaw((float) Npcs.get(this, dev.soulshale.jvm.abi.Abi.entity_prop.HEAD_YAW, at.getYaw()));
+        at.setYaw((float) Npcs.get(this, dev.soulshale.jvm.abi.SsEntities.prop.HEAD_YAW, at.getYaw()));
         return at;
     }
 

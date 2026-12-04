@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package dev.soulshale.bukkit;
 
-import dev.soulshale.jvm.abi.Abi;
+import dev.soulshale.jvm.abi.*;
 import java.util.Date;
 import java.util.UUID;
 
 /**
  * A ban on the server's ban lists ({@code banned-players.json}, {@code banned-ips.json}) as
  * {@code /ban} and {@code /ban-ip} write it: a player or an address with a reason. The server
- * keeps permanent bans only; a ban with an expiry is refused.
+ * adds permanent bans only; a ban with an expiry is refused (one the list file holds is shown).
  */
 final class VBanEntry<T> implements org.bukkit.BanEntry<T> {
     private final T target;
@@ -18,6 +18,7 @@ final class VBanEntry<T> implements org.bukkit.BanEntry<T> {
     private Date created = new Date();
     private String source;
     private String reason;
+    private Date expires;
 
     private VBanEntry(T target, int list, UUID uuid, String name, String reason, String source) {
         this.target = target;
@@ -38,16 +39,27 @@ final class VBanEntry<T> implements org.bukkit.BanEntry<T> {
     static VBanEntry<com.destroystokyo.paper.profile.PlayerProfile> player(UUID uuid, String name, String reason, Date expires,
             String source) {
         permanent(expires);
-        var entry = new VBanEntry<>(VProfile.create(uuid, name), Abi.access_list.BAN, uuid, name == null ? "" : name, reason,
+        var entry = new VBanEntry<>(VProfile.create(uuid, name), SsServer.access_list.BAN, uuid, name == null ? "" : name, reason,
                 source);
         entry.save();
+        return entry;
+    }
+
+    /** An entry as the server's list file holds it (nothing is saved). */
+    static <T> VBanEntry<T> listed(T target, int list, UUID uuid, String name, String reason, String source, Date created,
+            Date expires) {
+        var entry = new VBanEntry<>(target, list, uuid, name, reason, source);
+        if (created != null) {
+            entry.created = created;
+        }
+        entry.expires = expires;
         return entry;
     }
 
     /** Bans an address. */
     static VBanEntry<java.net.InetAddress> ip(java.net.InetAddress address, String reason, Date expires, String source) {
         permanent(expires);
-        var entry = new VBanEntry<>(address, Abi.access_list.IP_BAN, new UUID(0, 0), address.getHostAddress(), reason, source);
+        var entry = new VBanEntry<>(address, SsServer.access_list.IP_BAN, new UUID(0, 0), address.getHostAddress(), reason, source);
         entry.save();
         return entry;
     }
@@ -84,7 +96,7 @@ final class VBanEntry<T> implements org.bukkit.BanEntry<T> {
 
     @Override
     public Date getExpiration() {
-        return null;
+        return expires == null ? null : (Date) expires.clone();
     }
 
     @Override

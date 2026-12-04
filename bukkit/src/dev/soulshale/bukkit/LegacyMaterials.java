@@ -2,7 +2,7 @@
 package dev.soulshale.bukkit;
 
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.Abi;
+import dev.soulshale.jvm.abi.*;
 import java.io.IOException;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
@@ -86,11 +86,11 @@ public final class LegacyMaterials {
             Path tmp = Files.createTempFile(dir, "legacy-materials", ".tmp");
             Files.write(tmp, lines, StandardCharsets.UTF_8);
             Files.move(tmp, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-            Native.log(Abi.log_level.INFO, "Legacy material support: converted the pre-1.13 materials with Minecraft's data fixers in "
+            Native.log(SsCore.log_level.INFO, "Legacy material support: converted the pre-1.13 materials with Minecraft's data fixers in "
                     + (System.nanoTime() - start) / 1_000_000 + " ms (once per Minecraft version)");
             return parse(lines);
         } catch (Throwable e) {
-            Native.log(Abi.log_level.WARN, "Legacy material support without Minecraft's data fixers (legacy materials map by name only): "
+            Native.log(SsCore.log_level.WARN, "Legacy material support without Minecraft's data fixers (legacy materials map by name only): "
                     + e);
             return parse(List.of());
         }

@@ -2,7 +2,7 @@
 package dev.soulshale.bukkit;
 
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.Abi;
+import dev.soulshale.jvm.abi.*;
 import java.lang.foreign.MemorySegment;
 
 /**
@@ -38,13 +38,13 @@ public final class Ctx {
 
     /** Throws for a failed owner-bound call. */
     public static void check(int status, String what) {
-        if (status == Abi.status.OK) {
+        if (status == SsCore.status.OK) {
             return;
         }
         throw switch (status) {
-            case Abi.status.WRONG_OWNER -> new IllegalStateException(
+            case SsCore.status.WRONG_OWNER -> new IllegalStateException(
                     what + ": not allowed from this thread or task (the world is owned by another task)");
-            case Abi.status.NOT_FOUND -> new IllegalStateException(what + ": not loaded or not found");
+            case SsCore.status.NOT_FOUND -> new IllegalStateException(what + ": not loaded or not found");
             default -> new IllegalStateException(what + " failed with status " + status);
         };
     }

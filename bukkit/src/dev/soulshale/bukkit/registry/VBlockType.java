@@ -3,8 +3,7 @@ package dev.soulshale.bukkit.registry;
 
 import dev.soulshale.bukkit.Impl;
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.Abi;
-import dev.soulshale.jvm.abi.Host;
+import dev.soulshale.jvm.abi.*;
 import java.lang.foreign.MemorySegment;
 import java.lang.invoke.MethodHandle;
 import java.util.Locale;
@@ -19,7 +18,7 @@ import org.bukkit.inventory.ItemType;
 import static java.lang.foreign.ValueLayout.JAVA_FLOAT;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 
-/** A block type with its Vanilla facts, read once from the server ({@code block_type_info}). */
+/** A block type with its Vanilla facts, read once from the server ({@code data.block_type}). */
 public abstract class VBlockType implements BlockType.Typed<BlockData> {
     private static final MethodHandle NEW = Impl.constructor(VBlockType.class, NamespacedKey.class, MemorySegment.class);
 
@@ -32,19 +31,23 @@ public abstract class VBlockType implements BlockType.Typed<BlockData> {
 
     protected VBlockType(NamespacedKey key, MemorySegment info) {
         this.key = key;
-        this.defaultState = info.get(JAVA_INT, Abi.BlockTypeInfo.default_state);
-        this.flags = info.get(JAVA_INT, Abi.BlockTypeInfo.flags);
-        this.hardness = info.get(JAVA_FLOAT, Abi.BlockTypeInfo.hardness);
-        this.blastResistance = info.get(JAVA_FLOAT, Abi.BlockTypeInfo.blast_resistance);
-        this.friction = info.get(JAVA_FLOAT, Abi.BlockTypeInfo.friction);
+        this.defaultState = info.get(JAVA_INT, SsData.BlockTypeInfo.default_state);
+        this.flags = info.get(JAVA_INT, SsData.BlockTypeInfo.flags);
+        this.hardness = info.get(JAVA_FLOAT, SsData.BlockTypeInfo.hardness);
+        this.blastResistance = info.get(JAVA_FLOAT, SsData.BlockTypeInfo.blast_resistance);
+        this.friction = info.get(JAVA_FLOAT, SsData.BlockTypeInfo.friction);
     }
 
     /** The block type {@code key}, null for a block the server does not know. */
     static BlockType create(NamespacedKey key) {
+        int kind = dev.soulshale.bukkit.Api.key(key.toString());
+        if (kind == SsCore.key.NONE) {
+            return null;
+        }
         var s = Native.scratch();
-        MemorySegment info = s.alloc(Abi.BlockTypeInfo.SIZE);
-        info.set(JAVA_INT, Abi.BlockTypeInfo.size, (int) Abi.BlockTypeInfo.SIZE);
-        if (Host.block_type_info(Native.plugin, s.str(key.toString()), info) != Abi.status.OK) {
+        MemorySegment info = s.alloc(SsData.BlockTypeInfo.SIZE);
+        info.set(JAVA_INT, SsData.BlockTypeInfo.size, (int) SsData.BlockTypeInfo.SIZE);
+        if (SsData.block_type(Native.plugin, kind, info) != SsCore.status.OK) {
             return null;
         }
         try {
@@ -60,7 +63,7 @@ public abstract class VBlockType implements BlockType.Typed<BlockData> {
 
     /** Whether the block has a block entity. */
     public boolean hasBlockEntity() {
-        return has(Abi.block_type_flag.BLOCK_ENTITY);
+        return has(SsData.block_type_flag.BLOCK_ENTITY);
     }
 
     /** The default block state id. */
@@ -86,7 +89,7 @@ public abstract class VBlockType implements BlockType.Typed<BlockData> {
 
     @Override
     public boolean hasItemType() {
-        return has(Abi.block_type_flag.ITEM);
+        return has(SsData.block_type_flag.ITEM);
     }
 
     @Override
@@ -100,27 +103,27 @@ public abstract class VBlockType implements BlockType.Typed<BlockData> {
 
     @Override
     public boolean isSolid() {
-        return has(Abi.block_type_flag.SOLID);
+        return has(SsData.block_type_flag.SOLID);
     }
 
     @Override
     public boolean isFlammable() {
-        return has(Abi.block_type_flag.FLAMMABLE);
+        return has(SsData.block_type_flag.FLAMMABLE);
     }
 
     @Override
     public boolean isBurnable() {
-        return has(Abi.block_type_flag.BURNABLE);
+        return has(SsData.block_type_flag.BURNABLE);
     }
 
     @Override
     public boolean isOccluding() {
-        return has(Abi.block_type_flag.OCCLUDING);
+        return has(SsData.block_type_flag.OCCLUDING);
     }
 
     @Override
     public boolean hasGravity() {
-        return has(Abi.block_type_flag.GRAVITY);
+        return has(SsData.block_type_flag.GRAVITY);
     }
 
     @Override
@@ -140,7 +143,7 @@ public abstract class VBlockType implements BlockType.Typed<BlockData> {
 
     @Override
     public boolean isAir() {
-        return has(Abi.block_type_flag.AIR);
+        return has(SsData.block_type_flag.AIR);
     }
 
     @Override

@@ -145,6 +145,73 @@ public final class SelfTest {
                 "other block entities");
     }
 
+    /** Vaults, trial spawners and conduits over their block entity data (#529). */
+    private static void trialBlocks() throws Throwable {
+        VWorld world = (VWorld) VWorld.NEW.invokeExact(0, "minecraft:overworld");
+        var vault = (org.bukkit.block.Vault) VTileKinds.of(world, 0, 64, 0, 1, Snbt.compound(
+                "{id:\"minecraft:vault\",config:{activation_range:3.0d,deactivation_range:5.0d,loot_table:\"minecraft:a\"},"
+                        + "server_data:{rewarded_players:[[I;1,2,3,4]],state_updating_resumes_at:7L}}"));
+        java.util.UUID alex = new java.util.UUID(5, 6);
+        check(vault.getActivationRange() == 3 && vault.getDeactivationRange() == 5 && vault.getNextStateUpdateTime() == 7
+                && vault.hasRewardedPlayer(new java.util.UUID(1L << 32 | 2, 3L << 32 | 4)), "vault config and server data");
+        check(vault.addRewardedPlayer(alex) && !vault.addRewardedPlayer(alex) && vault.getRewardedPlayers().size() == 2
+                && vault.removeRewardedPlayer(alex) && !vault.hasRewardedPlayer(alex), "vault rewarded players");
+        vault.setDeactivationRange(6);
+        try {
+            vault.setActivationRange(7);
+            check(false, "vault activation range above the deactivation range throws");
+        } catch (IllegalArgumentException e) {
+            check(vault.getActivationRange() == 3 && vault.getDeactivationRange() == 6, "vault ranges stay ordered");
+        }
+        var plain = (org.bukkit.block.Vault) VTileKinds.of(world, 0, 64, 0, 1, Snbt.compound("{id:\"minecraft:vault\"}"));
+        check(plain.getActivationRange() == 4 && plain.getDeactivationRange() == 4.5 && plain.getConnectedPlayers().isEmpty(),
+                "vault without config has Vanilla's default");
+        var copy = vault.copy();
+        check(copy instanceof org.bukkit.block.Vault v && v.getDeactivationRange() == 6 && !copy.isPlaced() && !copy.update(true),
+                "a copied state is unplaced");
+        var spawner = (org.bukkit.block.TrialSpawner) VTileKinds.of(world, 0, 64, 0, 1, Snbt.compound(
+                "{id:\"minecraft:trial_spawner\",normal_config:{total_mobs:10.0f,ticks_between_spawn:20},cooldown_ends_at:5L}"));
+        var normal = spawner.getNormalConfiguration();
+        normal.setBaseSimultaneousEntities(3);
+        check(spawner.getCooldownEnd() == 5 && spawner.getRequiredPlayerRange() == 14 && spawner.getCooldownLength() == 36000
+                && normal.getBaseSpawnsBeforeCooldown() == 10 && normal.getBaseSimultaneousEntities() == 3
+                && normal.getAdditionalSimultaneousEntities() == 1 && normal.getDelay() == 20,
+                "trial spawner timing and inline configuration");
+        var conduit = (org.bukkit.block.Conduit) VTileKinds.of(world, 0, 64, 0, 1, Snbt.compound("{id:\"minecraft:conduit\"}"));
+        check(!conduit.setTarget(null) && conduit.getHuntingArea().getMinY() == 56 && conduit.getHuntingArea().getMaxX() == 9,
+                "conduit target and hunting area");
+        check(VTrialBlocks.nbtOf(com.google.gson.JsonParser.parseString("{\"a\":1,\"b\":1.5,\"c\":[2.0]}"))
+                .equals(java.util.Map.of("a", 1, "b", 1.5, "c", java.util.List.of(2.0))), "data pack JSON as NBT");
+    }
+
+    /** The native events the layer delivers as Bukkit events (#529): each class maps to its kind. */
+    private static void eventKinds() {
+        java.util.Map<Class<?>, Integer> expected = java.util.Map.of(
+                org.bukkit.event.player.PlayerToggleSneakEvent.class, dev.soulshale.jvm.abi.SsEvents.event.PLAYER_TOGGLE_SNEAK,
+                org.bukkit.event.player.PlayerBedEnterEvent.class, dev.soulshale.jvm.abi.SsEvents.event.PLAYER_BED_ENTER,
+                org.bukkit.event.entity.ProjectileHitEvent.class, dev.soulshale.jvm.abi.SsEvents.event.PROJECTILE_HIT,
+                org.bukkit.event.vehicle.VehicleEnterEvent.class, dev.soulshale.jvm.abi.SsEvents.event.VEHICLE_ENTER,
+                org.bukkit.event.block.BlockGrowEvent.class, dev.soulshale.jvm.abi.SsEvents.event.BLOCK_GROW,
+                org.bukkit.event.world.ChunkLoadEvent.class, dev.soulshale.jvm.abi.SsEvents.event.CHUNK_LOAD,
+                org.bukkit.event.weather.ThunderChangeEvent.class, dev.soulshale.jvm.abi.SsEvents.event.WEATHER_CHANGE,
+                org.bukkit.event.inventory.FurnaceSmeltEvent.class, dev.soulshale.jvm.abi.SsEvents.event.FURNACE_SMELT,
+                org.bukkit.event.inventory.CraftItemEvent.class, dev.soulshale.jvm.abi.SsEvents.event.CRAFT_ITEM,
+                org.bukkit.event.block.BlockPlaceEvent.class, dev.soulshale.jvm.abi.SsEvents.event.BLOCK_PLACE);
+        boolean all = true;
+        for (var e : expected.entrySet()) {
+            all &= e.getValue().equals(Events.KINDS.get(e.getKey().getName().replace('.', '/')));
+        }
+        check(all, "Bukkit event classes map to their native events");
+        check(PlayerEvents.statisticOf("minecraft:custom:minecraft:jump") == org.bukkit.Statistic.JUMP
+                && PlayerEvents.statisticOf("minecraft:mined:minecraft:stone") == null
+                && PlayerEvents.statisticOf("minecraft:nothing") == null, "statistics by their ids");
+        check(BlockEvents.tree(org.bukkit.Material.SPRUCE_SAPLING) == org.bukkit.TreeType.REDWOOD
+                && BlockEvents.tree(org.bukkit.Material.OAK_SAPLING) == org.bukkit.TreeType.TREE
+                && BlockEvents.tree(org.bukkit.Material.CRIMSON_FUNGUS) == org.bukkit.TreeType.CRIMSON_FUNGUS, "tree types of saplings");
+        check(PlayerEvents.gameMode(3) == org.bukkit.GameMode.SPECTATOR && PlayerEvents.gameMode(0) == org.bukkit.GameMode.SURVIVAL,
+                "game modes by their ids");
+    }
+
     /** Item metas of the kinds over item components (#529). */
     private static void itemMetas() {
         var book = (org.bukkit.inventory.meta.BookMeta) VItemMeta.create(org.bukkit.Material.WRITTEN_BOOK);
@@ -312,7 +379,7 @@ public final class SelfTest {
         } finally {
             VEntityKinds.DETACHED.remove(id);
         }
-        var input = new VPlayerMore.Input(dev.soulshale.jvm.abi.Abi.input_key.FORWARD | dev.soulshale.jvm.abi.Abi.input_key.SHIFT);
+        var input = new VPlayerMore.Input(dev.soulshale.jvm.abi.SsPlayers.input_key.FORWARD | dev.soulshale.jvm.abi.SsPlayers.input_key.SHIFT);
         check(input.isForward() && input.isSneak() && !input.isJump() && !input.isBackward(), "player input keys");
     }
 
@@ -373,21 +440,21 @@ public final class SelfTest {
                 .build();
         var nodes = CommandTrees.of("give2", root, "p");
         check(nodes != null && nodes.size() == 9, "Brigadier tree has 9 native nodes: " + nodes);
-        check(nodes.get(0).kind() == dev.soulshale.jvm.abi.Abi.node.LITERAL && !nodes.get(0).executes()
+        check(nodes.get(0).kind() == dev.soulshale.jvm.abi.SsCommands.node.LITERAL && !nodes.get(0).executes()
                 && nodes.get(0).permission().equals("p"), "root literal with the command's permission");
-        check(nodes.get(1).argType() == dev.soulshale.jvm.abi.Abi.arg.PLAYER && nodes.get(1).suggests() == 0
+        check(nodes.get(1).argType() == dev.soulshale.jvm.abi.SsCommands.arg.PLAYER && nodes.get(1).suggests() == 0
                 && nodes.get(1).parent() == 0, "player argument is native, client suggests");
-        check(nodes.get(2).argType() == dev.soulshale.jvm.abi.Abi.arg.INTEGER && nodes.get(2).min() == 1
+        check(nodes.get(2).argType() == dev.soulshale.jvm.abi.SsCommands.arg.INTEGER && nodes.get(2).min() == 1
                 && nodes.get(2).max() == 64 && nodes.get(2).executes() && nodes.get(2).parent() == 1, "integer bounds, runs");
-        check(nodes.get(3).argType() == dev.soulshale.jvm.abi.Abi.arg.GREEDY_STRING && nodes.get(3).executes()
+        check(nodes.get(3).argType() == dev.soulshale.jvm.abi.SsCommands.arg.GREEDY_STRING && nodes.get(3).executes()
                 && nodes.get(3).suggests() > Commands.PROVIDERS, "column position falls back to a greedy rest");
         check(nodes.get(4).name().equals("admin") && nodes.get(4).permission().startsWith(CommandTrees.REQUIREMENT)
                 && nodes.get(1).permission().isEmpty(), "requirement as a permission node");
-        check(nodes.get(5).argType() == dev.soulshale.jvm.abi.Abi.arg.IDENTIFIER && nodes.get(5).suggests() > 0,
+        check(nodes.get(5).argType() == dev.soulshale.jvm.abi.SsCommands.arg.IDENTIFIER && nodes.get(5).suggests() > 0,
                 "registry key: identifier with server suggestions");
-        check(nodes.get(7).parent() == 6 && nodes.get(7).argType() == dev.soulshale.jvm.abi.Abi.arg.GREEDY_STRING,
+        check(nodes.get(7).parent() == 6 && nodes.get(7).argType() == dev.soulshale.jvm.abi.SsCommands.arg.GREEDY_STRING,
                 "redirect: greedy rest");
-        check(nodes.get(8).argType() == dev.soulshale.jvm.abi.Abi.arg.INTEGER && nodes.get(8).suggests() > 0
+        check(nodes.get(8).argType() == dev.soulshale.jvm.abi.SsCommands.arg.INTEGER && nodes.get(8).suggests() > 0
                 && !nodes.get(8).executes(), "custom argument: its native type, server suggestions");
         var message = io.papermc.paper.command.brigadier.argument.ArgumentTypes.signedMessage()
                 .parse(new com.mojang.brigadier.StringReader("hello there"));
@@ -562,6 +629,8 @@ public final class SelfTest {
         check(Layer.server.getPluginCommand("none") == null, "no commands");
         scoreboards();
         blockStates();
+        trialBlocks();
+        eventKinds();
         itemMetas();
         dataComponents();
         useComponents();
@@ -570,6 +639,7 @@ public final class SelfTest {
         entityKinds((VWorld) world);
         entityMore((VWorld) world);
         worldParts();
+        worldServerAccess(world);
         legacyMaterials(args.length > 1 ? args[1] : null);
         oldApiNames();
         paperCommands();
@@ -979,6 +1049,25 @@ public final class SelfTest {
         return java.util.Objects.equals(a, b);
     }
 
+    /** World chunk queries and the server's ban lists and settings (#550), without a server. */
+    private static void worldServerAccess(World world) {
+        check(world.getIntersectingChunks(new org.bukkit.util.BoundingBox(0, 0, -1, 16, 10, 31)).size() == 2 * 3,
+                "World.getIntersectingChunks: the chunks a box touches");
+        check(Layer.server.getBanList(org.bukkit.BanList.Type.IP) instanceof org.bukkit.ban.IpBanList
+                && Layer.server.getBanList(org.bukkit.BanList.Type.PROFILE) instanceof org.bukkit.ban.ProfileBanList
+                && Layer.server.getBanList(io.papermc.paper.ban.BanListType.PROFILE) == Layer.server.getBanList(org.bukkit.BanList.Type.NAME),
+                "Server.getBanList: profile and IP lists");
+        check(VBanList.IPS.parse("example.invalid") == null && VBanList.IPS.parse("10.1.2.3") != null
+                && VBanList.IPS.parse("::1") != null, "IP ban list takes address literals only (no name lookup)");
+        java.util.Date expires = new java.util.Date(4_000_000_000_000L);
+        var listed = VBanEntry.listed(VBanList.IPS.parse("10.1.2.3"), dev.soulshale.jvm.abi.SsServer.access_list.IP_BAN,
+                new UUID(0, 0), "10.1.2.3", "spam", "Console", null, expires);
+        check(expires.equals(listed.getExpiration()) && listed.getTarget().equals("10.1.2.3") && "spam".equals(listed.getReason()),
+                "listed ban entry keeps the list file's expiry, target and reason");
+        check(Layer.server.getServerResourcePack() == null || !Layer.server.getResourcePack().isEmpty(),
+                "Server.getServerResourcePack: none without resource-pack");
+    }
+
     /** NMS mode starts for plugins that reach Minecraft's internals in ways the class scan does not see (#521). */
     private static void nmsDetection() throws Exception {
         java.util.function.Function<java.util.Map<String, String>, String> scan = entries -> {
@@ -1006,6 +1095,8 @@ public final class SelfTest {
                 "the CommandAPI library starts NMS mode (Freecam)");
         check(scan.apply(java.util.Map.of("a/Loader.class", "io/papermc/paper/plugin/loader/PluginLoader\0org.incendo:cloud-paper:2.0.1"))
                 != null, "a Paper plugin loader that adds cloud starts NMS mode (Networks)");
+        check(scan.apply(java.util.Map.of("x/lib/takenaka/accessor/platform/MapperPlatforms.class", "")) != null,
+                "takenaka's accessors start NMS mode (ScreamingBedWars)");
         legacyBytecode();
     }
 
@@ -1021,6 +1112,16 @@ public final class SelfTest {
         check(org.bukkit.craftbukkit.entity.CraftEntity.class.getDeclaredMethod("getPersistentDataContainer").getReturnType()
                 == org.bukkit.craftbukkit.persistence.CraftPersistentDataContainer.class, "CraftEntity's container descriptor (BetterModel)");
         check(VServerExtra.class.getMethod("syncCommands") != null, "CraftServer.syncCommands (PlugManX)");
+        check(LegacyNames.renamedId("minecraft:grass", "org/bukkit/Material").equals("minecraft:short_grass")
+                && LegacyNames.renamedId("minecraft:stone", "org/bukkit/Material").equals("minecraft:stone"),
+                "WorldEdit's DataFixer renames old block ids (FAWE's minecraft:grass)");
+        check(LegacyNames.renamedId("minecraft:cobblestone_wall[east=false,up=true,west=true]", "org/bukkit/Material")
+                .equals("minecraft:cobblestone_wall[east=none,up=true,west=low]"), "WorldEdit's DataFixer converts old wall sides (FAWE)");
+        boolean[] none = new boolean[1];
+        PaperBootstrap.withoutServer(() -> none[0] = org.bukkit.Bukkit.getServer() == null);
+        check(none[0] && org.bukkit.Bukkit.getServer() != null, "bootstrappers run before the server exists (CommandAPI)");
+        check(org.bukkit.craftbukkit.entity.CraftLivingEntity.class.isAssignableFrom(
+                Class.forName("org.bukkit.craftbukkit.entity.CraftCreature")), "CraftCreature loads without Mojang's classes (LagFixer)");
     }
 
     /** The API gaps the plugin test found (#521) that need no server. */

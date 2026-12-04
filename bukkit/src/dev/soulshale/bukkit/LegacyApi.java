@@ -2,7 +2,7 @@
 package dev.soulshale.bukkit;
 
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.Abi;
+import dev.soulshale.jvm.abi.*;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
@@ -359,7 +359,7 @@ final class LegacyApi {
             out = classFile.transformClass(model, transform);
         } catch (RuntimeException e) {
             if (warned.putIfAbsent(name, true) == null) {
-                Native.log(Abi.log_level.WARN, plugin + ": class " + name + " could not be adapted to the current API ("
+                Native.log(SsCore.log_level.WARN, plugin + ": class " + name + " could not be adapted to the current API ("
                         + e + "); it is loaded as it is");
             }
             return bytes;

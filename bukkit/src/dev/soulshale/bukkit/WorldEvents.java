@@ -2,9 +2,10 @@
 package dev.soulshale.bukkit;
 
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.Abi;
-import dev.soulshale.jvm.abi.Host;
+import dev.soulshale.jvm.abi.*;
+import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
+import java.lang.invoke.MethodHandle;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -60,7 +61,9 @@ import org.bukkit.inventory.ItemStack;
 import static dev.soulshale.bukkit.Events.location;
 import static dev.soulshale.bukkit.Events.str;
 import static dev.soulshale.bukkit.Events.uuid;
+import static dev.soulshale.bukkit.Events.world;
 import static java.lang.foreign.ValueLayout.ADDRESS;
+import static java.lang.foreign.ValueLayout.JAVA_BYTE;
 import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
 import static java.lang.foreign.ValueLayout.JAVA_FLOAT;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
@@ -73,7 +76,7 @@ import static java.lang.foreign.ValueLayout.JAVA_LONG;
 final class WorldEvents {
     private WorldEvents() {}
 
-    private static final UUID NIL = new UUID(0, 0);
+    static final UUID NIL = new UUID(0, 0);
 
     /** The layer's Bukkit event classes (internal names) → native kinds, with these added. */
     @SafeVarargs
@@ -82,89 +85,117 @@ final class WorldEvents {
         for (var e : base) {
             m.put(e.getKey(), e.getValue());
         }
-        m.put("org/bukkit/event/block/BlockPlaceEvent", Abi.event.BLOCK_PLACE);
-        m.put("org/bukkit/event/player/PlayerInteractEvent", Abi.event.PLAYER_INTERACT);
-        m.put("org/bukkit/event/player/PlayerInteractEntityEvent", Abi.event.PLAYER_INTERACT_ENTITY);
-        m.put("org/bukkit/event/player/PlayerInteractAtEntityEvent", Abi.event.PLAYER_INTERACT_ENTITY);
-        m.put("org/bukkit/event/entity/EntityDamageEvent", Abi.event.ENTITY_DAMAGE);
-        m.put("org/bukkit/event/entity/EntityDamageByEntityEvent", Abi.event.ENTITY_DAMAGE);
-        m.put("org/bukkit/event/entity/PlayerDeathEvent", Abi.event.PLAYER_DEATH);
-        m.put("org/bukkit/event/entity/EntityDeathEvent", Abi.event.ENTITY_DROPS);
-        m.put("org/bukkit/event/entity/EntityExplodeEvent", Abi.event.ENTITY_EXPLODE);
-        m.put("org/bukkit/event/block/BlockExplodeEvent", Abi.event.ENTITY_EXPLODE);
-        m.put("org/bukkit/event/block/BlockPistonExtendEvent", Abi.event.BLOCK_PISTON);
-        m.put("org/bukkit/event/block/BlockPistonRetractEvent", Abi.event.BLOCK_PISTON);
-        m.put("org/bukkit/event/block/BlockFromToEvent", Abi.event.BLOCK_FLUID_FLOW);
-        m.put("org/bukkit/event/entity/EntityTargetEvent", Abi.event.ENTITY_TARGET);
-        m.put("org/bukkit/event/entity/EntityTargetLivingEntityEvent", Abi.event.ENTITY_TARGET);
-        m.put("org/bukkit/event/entity/CreatureSpawnEvent", Abi.event.ENTITY_SPAWN);
-        m.put("org/bukkit/event/entity/EntitySpawnEvent", Abi.event.ENTITY_SPAWN);
-        m.put("org/bukkit/event/player/PlayerMoveEvent", Abi.event.PLAYER_MOVE);
-        m.put("org/bukkit/event/block/BlockIgniteEvent", Abi.event.BLOCK_IGNITE);
-        m.put("org/bukkit/event/block/BlockBurnEvent", Abi.event.BLOCK_BURN);
-        m.put("org/bukkit/event/inventory/InventoryOpenEvent", Abi.event.INVENTORY_OPEN);
-        m.put("org/bukkit/event/inventory/InventoryClickEvent", Abi.event.INVENTORY_CLICK);
-        m.put("org/bukkit/event/inventory/InventoryDragEvent", Abi.event.INVENTORY_DRAG);
-        m.put("org/bukkit/event/inventory/InventoryCloseEvent", Abi.event.INVENTORY_CLOSE);
+        m.put("org/bukkit/event/block/BlockPlaceEvent", SsEvents.event.BLOCK_PLACE);
+        m.put("org/bukkit/event/player/PlayerInteractEvent", SsEvents.event.PLAYER_INTERACT);
+        m.put("org/bukkit/event/player/PlayerInteractEntityEvent", SsEvents.event.PLAYER_INTERACT_ENTITY);
+        m.put("org/bukkit/event/player/PlayerInteractAtEntityEvent", SsEvents.event.PLAYER_INTERACT_ENTITY);
+        m.put("org/bukkit/event/entity/EntityDamageEvent", SsEvents.event.ENTITY_DAMAGE);
+        m.put("org/bukkit/event/entity/EntityDamageByEntityEvent", SsEvents.event.ENTITY_DAMAGE);
+        m.put("org/bukkit/event/entity/PlayerDeathEvent", SsEvents.event.PLAYER_DEATH);
+        m.put("org/bukkit/event/entity/EntityDeathEvent", SsEvents.event.ENTITY_DROPS);
+        m.put("org/bukkit/event/entity/EntityExplodeEvent", SsEvents.event.ENTITY_EXPLODE);
+        m.put("org/bukkit/event/block/BlockExplodeEvent", SsEvents.event.ENTITY_EXPLODE);
+        m.put("org/bukkit/event/block/BlockPistonExtendEvent", SsEvents.event.BLOCK_PISTON);
+        m.put("org/bukkit/event/block/BlockPistonRetractEvent", SsEvents.event.BLOCK_PISTON);
+        m.put("org/bukkit/event/block/BlockFromToEvent", SsEvents.event.BLOCK_FLUID_FLOW);
+        m.put("org/bukkit/event/entity/EntityTargetEvent", SsEvents.event.ENTITY_TARGET);
+        m.put("org/bukkit/event/entity/EntityTargetLivingEntityEvent", SsEvents.event.ENTITY_TARGET);
+        m.put("org/bukkit/event/entity/CreatureSpawnEvent", SsEvents.event.ENTITY_SPAWN);
+        m.put("org/bukkit/event/entity/EntitySpawnEvent", SsEvents.event.ENTITY_SPAWN);
+        m.put("org/bukkit/event/player/PlayerMoveEvent", SsEvents.event.PLAYER_MOVE);
+        m.put("org/bukkit/event/block/BlockIgniteEvent", SsEvents.event.BLOCK_IGNITE);
+        m.put("org/bukkit/event/block/BlockBurnEvent", SsEvents.event.BLOCK_BURN);
+        m.put("org/bukkit/event/inventory/InventoryOpenEvent", SsEvents.event.INVENTORY_OPEN);
+        m.put("org/bukkit/event/inventory/InventoryClickEvent", SsEvents.event.INVENTORY_CLICK);
+        m.put("org/bukkit/event/inventory/InventoryDragEvent", SsEvents.event.INVENTORY_DRAG);
+        m.put("org/bukkit/event/inventory/InventoryCloseEvent", SsEvents.event.INVENTORY_CLOSE);
+        EventStates.kinds(m);
         return Map.copyOf(m);
     }
 
     /** Native kinds a listened kind needs as well (menus: open and close keep the views). */
     static void implied(java.util.Set<Integer> kinds) {
-        if (kinds.contains(Abi.event.INVENTORY_CLICK) || kinds.contains(Abi.event.INVENTORY_DRAG)
-                || kinds.contains(Abi.event.INVENTORY_OPEN) || kinds.contains(Abi.event.INVENTORY_CLOSE)) {
-            kinds.add(Abi.event.INVENTORY_OPEN);
-            kinds.add(Abi.event.INVENTORY_CLOSE);
-            kinds.add(Abi.event.INVENTORY_CLICK);
+        if (kinds.contains(SsEvents.event.INVENTORY_CLICK) || kinds.contains(SsEvents.event.INVENTORY_DRAG)
+                || kinds.contains(SsEvents.event.INVENTORY_OPEN) || kinds.contains(SsEvents.event.INVENTORY_CLOSE)) {
+            kinds.add(SsEvents.event.INVENTORY_OPEN);
+            kinds.add(SsEvents.event.INVENTORY_CLOSE);
+            kinds.add(SsEvents.event.INVENTORY_CLICK);
         }
         // Death events: a player's death (message, inventory) comes before its drops; the
         // listeners of both share one handler list.
-        if (kinds.contains(Abi.event.PLAYER_DEATH) || kinds.contains(Abi.event.ENTITY_DROPS)) {
-            kinds.add(Abi.event.PLAYER_DEATH);
-            kinds.add(Abi.event.ENTITY_DROPS);
+        if (kinds.contains(SsEvents.event.PLAYER_DEATH) || kinds.contains(SsEvents.event.ENTITY_DROPS)) {
+            kinds.add(SsEvents.event.PLAYER_DEATH);
+            kinds.add(SsEvents.event.ENTITY_DROPS);
         }
     }
 
     static Events.State create(int kind, MemorySegment header) {
         return switch (kind) {
-            case Abi.event.BLOCK_PLACE -> Place.of(header.reinterpret(Abi.BlockEvent.SIZE));
-            case Abi.event.PLAYER_INTERACT -> Interact.of(header.reinterpret(Abi.InteractEvent.SIZE));
-            case Abi.event.ENTITY_DAMAGE -> Damage.of(header.reinterpret(Abi.EntityDamageEvent.SIZE));
-            case Abi.event.PLAYER_DEATH -> PlayerDeath.of(header.reinterpret(Abi.PlayerDeathEvent.SIZE));
-            case Abi.event.ENTITY_DROPS -> Drops.of(game(header));
-            case Abi.event.ENTITY_EXPLODE -> Explode.of(game(header));
-            case Abi.event.BLOCK_PISTON -> Piston.of(game(header));
-            case Abi.event.BLOCK_FLUID_FLOW -> Simple.flow(game(header));
-            case Abi.event.ENTITY_SPAWN -> Spawn.of(game(header));
-            case Abi.event.ENTITY_TARGET -> Target.of(game(header));
-            case Abi.event.PLAYER_INTERACT_ENTITY -> InteractEntity.of(game(header));
-            case Abi.event.PLAYER_MOVE -> Move.of(game(header));
-            case Abi.event.BLOCK_IGNITE -> Simple.ignite(game(header));
-            case Abi.event.BLOCK_BURN -> Simple.burn(game(header));
-            case Abi.event.INVENTORY_OPEN -> MenuOpen.of(game(header));
-            case Abi.event.INVENTORY_CLICK -> Click.of(game(header));
-            case Abi.event.INVENTORY_DRAG -> Drag.of(game(header));
-            case Abi.event.INVENTORY_CLOSE -> MenuClose.of(game(header));
-            default -> null;
+            case SsEvents.event.BLOCK_PLACE -> Place.of(header.reinterpret(SsEvents.PlayerBlockEvent.SIZE));
+            case SsEvents.event.PLAYER_INTERACT -> Interact.of(header.reinterpret(SsEvents.InteractEvent.SIZE));
+            case SsEvents.event.ENTITY_DAMAGE -> Damage.of(header.reinterpret(SsEvents.EntityDamageEvent.SIZE));
+            case SsEvents.event.PLAYER_DEATH -> PlayerDeath.of(header.reinterpret(SsEvents.PlayerDeathEvent.SIZE));
+            case SsEvents.event.ENTITY_DROPS -> Drops.of(header.reinterpret(SsEvents.EntityDropsEvent.SIZE));
+            case SsEvents.event.ENTITY_EXPLODE -> Explode.of(header.reinterpret(SsEvents.ExplodeEvent.SIZE));
+            case SsEvents.event.BLOCK_PISTON -> Piston.of(header.reinterpret(SsEvents.PistonEvent.SIZE));
+            case SsEvents.event.BLOCK_FLUID_FLOW -> Simple.flow(header.reinterpret(SsEvents.FluidFlowEvent.SIZE));
+            case SsEvents.event.ENTITY_SPAWN -> Spawn.of(header.reinterpret(SsEvents.EntitySpawnEvent.SIZE));
+            case SsEvents.event.ENTITY_TARGET -> Target.of(header.reinterpret(SsEvents.EntityTargetEvent.SIZE));
+            case SsEvents.event.PLAYER_INTERACT_ENTITY -> InteractEntity.of(header.reinterpret(SsEvents.InteractEntityEvent.SIZE));
+            case SsEvents.event.PLAYER_MOVE -> Move.of(header.reinterpret(SsEvents.PlayerMoveEvent.SIZE));
+            case SsEvents.event.BLOCK_IGNITE -> Simple.ignite(header.reinterpret(SsEvents.IgniteEvent.SIZE));
+            case SsEvents.event.BLOCK_BURN -> Simple.burn(header.reinterpret(SsEvents.BlockChangeEvent.SIZE));
+            case SsEvents.event.INVENTORY_OPEN -> MenuOpen.of(header.reinterpret(SsEvents.MenuEvent.SIZE));
+            case SsEvents.event.INVENTORY_CLICK -> Click.of(header.reinterpret(SsEvents.ClickEvent.SIZE));
+            case SsEvents.event.INVENTORY_DRAG -> Drag.of(header.reinterpret(SsEvents.DragEvent.SIZE));
+            case SsEvents.event.INVENTORY_CLOSE -> MenuClose.of(header.reinterpret(SsEvents.MenuEvent.SIZE));
+            default -> EventStates.create(kind, header);
         };
-    }
-
-    private static MemorySegment game(MemorySegment header) {
-        return header.reinterpret(Abi.GameEvent.SIZE);
     }
 
     // ----- Helpers
 
-    private static VWorld world(MemorySegment e, long offset) {
-        return Layer.server.world(e.get(JAVA_INT, offset));
+    /** The world of the current context (the event's world); null outside a world. */
+    static VWorld contextWorld() {
+        MemorySegment owner = Native.scratchKept().alloc(SsCore.Owner.SIZE);
+        if (SsScheduler.current(Ctx.current(), owner) != SsCore.status.OK) {
+            return null;
+        }
+        int kind = owner.get(JAVA_INT, SsCore.Owner.kind);
+        if (kind != SsCore.owner.WORLD && kind != SsCore.owner.REGION && kind != SsCore.owner.ENTITY) {
+            return null;
+        }
+        return world(owner, SsCore.Owner.world);
     }
 
-    private static int[] pos(MemorySegment e, long offset) {
-        return new int[] {e.get(JAVA_INT, offset + Abi.BlockPos.x), e.get(JAVA_INT, offset + Abi.BlockPos.y),
-            e.get(JAVA_INT, offset + Abi.BlockPos.z)};
+    /** The name of a {@code Key} field, e.g. {@code minecraft:zombie}; empty for none. */
+    static String key(MemorySegment e, long offset) {
+        String name = Api.keyName(e.get(JAVA_INT, offset));
+        return name == null ? "" : name;
     }
 
-    private static Block block(VWorld w, int[] p) {
+    /** The stack of a borrowed item stack handle (an empty stack for none). */
+    static ItemStack stack(MemorySegment e, long offset) {
+        return VItemStack.fromSnbt(Api.snbt(e.get(JAVA_LONG, offset)));
+    }
+
+    /** The entries of an {@code Items} field: its address, sized for {@code count} entries of {@code size} bytes. */
+    static MemorySegment items(MemorySegment e, long offset, long size) {
+        long len = e.get(JAVA_LONG, offset + SsCore.Items.len);
+        return len == 0 ? MemorySegment.NULL : e.get(ADDRESS, offset + SsCore.Items.ptr).reinterpret(len * size);
+    }
+
+    /** The number of entries of an {@code Items} field. */
+    static int count(MemorySegment e, long offset) {
+        return (int) e.get(JAVA_LONG, offset + SsCore.Items.len);
+    }
+
+    static int[] pos(MemorySegment e, long offset) {
+        return new int[] {e.get(JAVA_INT, offset + SsCore.BlockPos.x), e.get(JAVA_INT, offset + SsCore.BlockPos.y),
+            e.get(JAVA_INT, offset + SsCore.BlockPos.z)};
+    }
+
+    static Block block(VWorld w, int[] p) {
         return w.getBlockAt(p[0], p[1], p[2]);
     }
 
@@ -192,7 +223,7 @@ final class WorldEvents {
         return VEntity.create(w, id, type);
     }
 
-    private static BlockFace face(int index) {
+    static BlockFace face(int index) {
         return switch (index) {
             case 0 -> BlockFace.DOWN;
             case 1 -> BlockFace.UP;
@@ -204,34 +235,15 @@ final class WorldEvents {
         };
     }
 
-    /** The blocks of a position list {@code x,y,z;x,y,z}. */
-    private static List<Block> blocks(VWorld w, String text) {
-        List<Block> out = new ArrayList<>();
-        if (text == null || text.isEmpty()) {
-            return out;
-        }
-        for (String p : text.split(";")) {
-            String[] c = p.split(",");
-            if (c.length == 3) {
-                try {
-                    out.add(w.getBlockAt(Integer.parseInt(c[0].trim()), Integer.parseInt(c[1].trim()), Integer.parseInt(c[2].trim())));
-                } catch (NumberFormatException e) {
-                    // skipped
-                }
-            }
+    /** The blocks of an {@code Items<BlockPos>} field. */
+    static List<Block> blocks(VWorld w, MemorySegment e, long offset) {
+        int n = count(e, offset);
+        List<Block> out = new ArrayList<>(n);
+        MemorySegment list = items(e, offset, SsCore.BlockPos.SIZE);
+        for (int i = 0; i < n; i++) {
+            out.add(block(w, pos(list, i * SsCore.BlockPos.SIZE)));
         }
         return out;
-    }
-
-    private static String positions(List<Block> blocks) {
-        StringBuilder b = new StringBuilder();
-        for (Block block : blocks) {
-            if (b.length() > 0) {
-                b.append(';');
-            }
-            b.append(block.getX()).append(',').append(block.getY()).append(',').append(block.getZ());
-        }
-        return b.toString();
     }
 
     /** A stack of one item of a type key such as {@code minecraft:stone}; null for air or none. */
@@ -242,7 +254,7 @@ final class WorldEvents {
     }
 
     /** A cancellable Bukkit event whose cancel state is the native one. */
-    private abstract static class Cancellable extends Events.State {
+    abstract static class Cancellable extends Events.State {
         final Event event;
 
         Cancellable(MemorySegment header, Event event) {
@@ -272,13 +284,13 @@ final class WorldEvents {
         }
 
         static Place of(MemorySegment e) {
-            VPlayer player = Layer.server.players.get(uuid(e, Abi.BlockEvent.player));
-            VWorld w = world(e, Abi.BlockEvent.world);
+            VPlayer player = Layer.server.players.get(uuid(e, SsEvents.PlayerBlockEvent.player));
+            VWorld w = world(e, SsEvents.PlayerBlockEvent.world);
             if (player == null || w == null || !Events.listens(BlockPlaceEvent.class)) {
                 return null;
             }
-            int[] p = pos(e, Abi.BlockEvent.pos);
-            int placed = NativeAccess.stateId(str(e, Abi.BlockEvent.state));
+            int[] p = pos(e, SsEvents.PlayerBlockEvent.pos);
+            int placed = e.get(JAVA_INT, SsEvents.PlayerBlockEvent.state);
             int now = NativeAccess.state(w, p[0], p[1], p[2]);
             Block block = VBlock.withState(w, p[0], p[1], p[2], Math.max(placed, 0));
             ItemStack item = itemOf(block.getType().getKey().toString());
@@ -309,24 +321,27 @@ final class WorldEvents {
         }
 
         static Interact of(MemorySegment e) {
-            VPlayer player = Layer.server.players.get(uuid(e, Abi.InteractEvent.player));
-            VWorld w = world(e, Abi.InteractEvent.world);
+            VPlayer player = Layer.server.players.get(uuid(e, SsEvents.InteractEvent.player));
+            VWorld w = world(e, SsEvents.InteractEvent.world);
             if (player == null || w == null || !Events.listens(PlayerInteractEvent.class)) {
                 return null;
             }
-            int a = e.get(JAVA_INT, Abi.InteractEvent.action);
-            boolean off = e.get(JAVA_INT, Abi.InteractEvent.hand) == Abi.hand.OFF;
+            int a = e.get(JAVA_INT, SsEvents.InteractEvent.action);
+            boolean off = e.get(JAVA_INT, SsEvents.InteractEvent.hand) == SsCore.hand.OFF;
             Action action = switch (a) {
-                case Abi.interact.USE_ON_BLOCK -> Action.RIGHT_CLICK_BLOCK;
-                case Abi.interact.USE_ITEM -> Action.RIGHT_CLICK_AIR;
-                case Abi.interact.LEFT_CLICK_BLOCK -> Action.LEFT_CLICK_BLOCK;
-                case Abi.interact.LEFT_CLICK_AIR -> Action.LEFT_CLICK_AIR;
+                case SsEvents.interact.USE_ON_BLOCK -> Action.RIGHT_CLICK_BLOCK;
+                case SsEvents.interact.USE_ITEM -> Action.RIGHT_CLICK_AIR;
+                case SsEvents.interact.LEFT_CLICK_BLOCK -> Action.LEFT_CLICK_BLOCK;
+                case SsEvents.interact.LEFT_CLICK_AIR -> Action.LEFT_CLICK_AIR;
                 default -> Action.PHYSICAL;
             };
             boolean onBlock = action == Action.RIGHT_CLICK_BLOCK || action == Action.LEFT_CLICK_BLOCK || action == Action.PHYSICAL;
-            Block block = onBlock ? block(w, pos(e, Abi.InteractEvent.pos)) : null;
-            ItemStack item = action == Action.PHYSICAL ? null : itemOf(str(e, Abi.InteractEvent.item));
-            BlockFace face = onBlock && action != Action.PHYSICAL ? face(e.get(JAVA_INT, Abi.InteractEvent.face)) : BlockFace.SELF;
+            Block block = onBlock ? block(w, pos(e, SsEvents.InteractEvent.pos)) : null;
+            ItemStack item = action == Action.PHYSICAL ? null : stack(e, SsEvents.InteractEvent.item);
+            if (item != null && item.isEmpty()) {
+                item = null;
+            }
+            BlockFace face = onBlock && action != Action.PHYSICAL ? face(e.get(JAVA_INT, SsEvents.InteractEvent.face)) : BlockFace.SELF;
             var event = new PlayerInteractEvent(player, action, item, block, face, off ? EquipmentSlot.OFF_HAND : EquipmentSlot.HAND);
             if (action != Action.PHYSICAL) {
                 // The inventory is lent out to the interaction: its hand reads see the event's item.
@@ -356,14 +371,14 @@ final class WorldEvents {
         }
 
         static Piston of(MemorySegment e) {
-            VWorld w = world(e, Abi.GameEvent.world);
+            VWorld w = world(e, SsEvents.PistonEvent.world);
             if (w == null) {
                 return null;
             }
-            Block piston = block(w, pos(e, Abi.GameEvent.pos));
-            BlockFace dir = face((int) e.get(JAVA_LONG, Abi.GameEvent.value));
-            List<Block> moved = blocks(w, str(e, Abi.GameEvent.text));
-            boolean extend = e.get(JAVA_INT, Abi.GameEvent.cause) == 1;
+            Block piston = block(w, pos(e, SsEvents.PistonEvent.pos));
+            BlockFace dir = face(e.get(JAVA_INT, SsEvents.PistonEvent.facing));
+            List<Block> moved = blocks(w, e, SsEvents.PistonEvent.moved);
+            boolean extend = e.get(JAVA_INT, SsEvents.PistonEvent.extending) != 0;
             if (extend ? !Events.listens(BlockPistonExtendEvent.class) : !Events.listens(BlockPistonRetractEvent.class)) {
                 return null;
             }
@@ -377,41 +392,40 @@ final class WorldEvents {
         }
 
         static Simple flow(MemorySegment e) {
-            VWorld w = world(e, Abi.GameEvent.world);
+            VWorld w = world(e, SsEvents.FluidFlowEvent.world);
             if (w == null || !Events.listens(BlockFromToEvent.class)) {
                 return null;
             }
-            Location from = location(e, Abi.GameEvent.from);
-            Block source = w.getBlockAt(from.getBlockX(), from.getBlockY(), from.getBlockZ());
-            return new Simple(e, new BlockFromToEvent(source, block(w, pos(e, Abi.GameEvent.pos))));
+            Block source = block(w, pos(e, SsEvents.FluidFlowEvent.from));
+            return new Simple(e, new BlockFromToEvent(source, block(w, pos(e, SsEvents.FluidFlowEvent.pos))));
         }
 
         static Simple ignite(MemorySegment e) {
-            VWorld w = world(e, Abi.GameEvent.world);
+            VWorld w = world(e, SsEvents.IgniteEvent.world);
             if (w == null || !Events.listens(BlockIgniteEvent.class)) {
                 return null;
             }
-            BlockIgniteEvent.IgniteCause cause = switch (e.get(JAVA_INT, Abi.GameEvent.cause)) {
-                case Abi.ignite_cause.FLINT_AND_STEEL -> BlockIgniteEvent.IgniteCause.FLINT_AND_STEEL;
-                case Abi.ignite_cause.LAVA -> BlockIgniteEvent.IgniteCause.LAVA;
-                case Abi.ignite_cause.LIGHTNING -> BlockIgniteEvent.IgniteCause.LIGHTNING;
-                case Abi.ignite_cause.SPREAD -> BlockIgniteEvent.IgniteCause.SPREAD;
-                case Abi.ignite_cause.FIREBALL -> BlockIgniteEvent.IgniteCause.FIREBALL;
-                case Abi.ignite_cause.EXPLOSION -> BlockIgniteEvent.IgniteCause.EXPLOSION;
-                case Abi.ignite_cause.ARROW -> BlockIgniteEvent.IgniteCause.ARROW;
+            BlockIgniteEvent.IgniteCause cause = switch (e.get(JAVA_INT, SsEvents.IgniteEvent.cause)) {
+                case SsEvents.ignite_cause.FLINT_AND_STEEL -> BlockIgniteEvent.IgniteCause.FLINT_AND_STEEL;
+                case SsEvents.ignite_cause.LAVA -> BlockIgniteEvent.IgniteCause.LAVA;
+                case SsEvents.ignite_cause.LIGHTNING -> BlockIgniteEvent.IgniteCause.LIGHTNING;
+                case SsEvents.ignite_cause.SPREAD -> BlockIgniteEvent.IgniteCause.SPREAD;
+                case SsEvents.ignite_cause.FIREBALL -> BlockIgniteEvent.IgniteCause.FIREBALL;
+                case SsEvents.ignite_cause.EXPLOSION -> BlockIgniteEvent.IgniteCause.EXPLOSION;
+                case SsEvents.ignite_cause.ARROW -> BlockIgniteEvent.IgniteCause.ARROW;
                 default -> BlockIgniteEvent.IgniteCause.FLINT_AND_STEEL;
             };
-            UUID who = uuid(e, Abi.GameEvent.player);
-            Entity igniter = entity(w, who.equals(NIL) ? uuid(e, Abi.GameEvent.entity) : who, null);
-            return new Simple(e, new BlockIgniteEvent(block(w, pos(e, Abi.GameEvent.pos)), cause, igniter));
+            UUID who = uuid(e, SsEvents.IgniteEvent.player);
+            Entity igniter = entity(w, who.equals(NIL) ? uuid(e, SsEvents.IgniteEvent.entity) : who, null);
+            return new Simple(e, new BlockIgniteEvent(block(w, pos(e, SsEvents.IgniteEvent.pos)), cause, igniter));
         }
 
         static Simple burn(MemorySegment e) {
-            VWorld w = world(e, Abi.GameEvent.world);
+            VWorld w = world(e, SsEvents.BlockChangeEvent.world);
             if (w == null || !Events.listens(BlockBurnEvent.class)) {
                 return null;
             }
-            return new Simple(e, new BlockBurnEvent(block(w, pos(e, Abi.GameEvent.pos)), null));
+            return new Simple(e, new BlockBurnEvent(block(w, pos(e, SsEvents.BlockChangeEvent.pos)), null));
         }
     }
 
@@ -428,38 +442,50 @@ final class WorldEvents {
         }
 
         static Explode of(MemorySegment e) {
-            VWorld w = world(e, Abi.GameEvent.world);
+            VWorld w = world(e, SsEvents.ExplodeEvent.world);
             if (w == null) {
                 return null;
             }
-            float radius = (float) e.get(JAVA_DOUBLE, Abi.GameEvent.amount);
-            List<Block> list = blocks(w, str(e, Abi.GameEvent.text));
-            ExplosionResult result = (e.get(JAVA_INT, Abi.GameEvent.flags) & Abi.explode_flag.BREAK_BLOCKS) != 0
+            float radius = e.get(JAVA_FLOAT, SsEvents.ExplodeEvent.radius);
+            List<Block> list = blocks(w, e, SsEvents.ExplodeEvent.blocks);
+            ExplosionResult result = (e.get(JAVA_INT, SsEvents.ExplodeEvent.flags) & SsWorlds.explode_flag.BREAK_BLOCKS) != 0
                     ? ExplosionResult.DESTROY : ExplosionResult.KEEP;
             float yield = radius > 0 ? 1.0f / radius : 1.0f;
-            Entity source = entity(w, uuid(e, Abi.GameEvent.entity), str(e, Abi.GameEvent.entity_type));
+            Entity source = entity(w, uuid(e, SsEvents.ExplodeEvent.source), null);
             Event event;
             if (source != null) {
                 if (!Events.listens(EntityExplodeEvent.class)) {
                     return null;
                 }
-                event = new EntityExplodeEvent(source, location(e, Abi.GameEvent.to), list, yield, result);
+                long c = SsEvents.ExplodeEvent.center;
+                Location center = new Location(w, e.get(JAVA_DOUBLE, c + SsCore.Vec3.x), e.get(JAVA_DOUBLE, c + SsCore.Vec3.y),
+                        e.get(JAVA_DOUBLE, c + SsCore.Vec3.z));
+                event = new EntityExplodeEvent(source, center, list, yield, result);
             } else {
                 if (!Events.listens(BlockExplodeEvent.class)) {
                     return null;
                 }
-                int[] p = pos(e, Abi.GameEvent.pos);
-                int state = NativeAccess.stateId(str(e, Abi.GameEvent.state));
+                int[] p = pos(e, SsEvents.ExplodeEvent.source_pos);
+                int state = e.get(JAVA_INT, SsEvents.ExplodeEvent.source_state);
                 event = new BlockExplodeEvent(block(w, p), VBlockState.create(w, p[0], p[1], p[2], Math.max(state, 0)), list,
                         yield, result);
             }
             return new Explode(e, event, list);
         }
 
+        /**
+         * Blocks plugins removed from the list are kept: their entries of {@code destroy} become 0
+         * (the native explosion only takes away; blocks plugins add are not blown up).
+         */
         @Override
         void after() {
-            if (!list.equals(original)) {
-                Events.setText(header.get(ADDRESS, Abi.GameEvent.text_out), positions(list), Abi.text_format.PLAIN);
+            if (list.equals(original)) {
+                return;
+            }
+            MemorySegment destroy = items(header, SsEvents.ExplodeEvent.destroy, 1);
+            int n = Math.min(original.size(), count(header, SsEvents.ExplodeEvent.destroy));
+            for (int i = 0; i < n; i++) {
+                destroy.set(JAVA_BYTE, i, list.contains(original.get(i)) ? (byte) 1 : (byte) 0);
             }
         }
     }
@@ -522,15 +548,15 @@ final class WorldEvents {
             if (!Events.listens(EntityDamageEvent.class) && !Events.listens(EntityDamageByEntityEvent.class)) {
                 return null;
             }
-            VWorld w = world(e, Abi.EntityDamageEvent.world);
-            Entity victim = entity(w, uuid(e, Abi.EntityDamageEvent.entity), str(e, Abi.EntityDamageEvent.entity_type));
+            VWorld w = world(e, SsEvents.EntityDamageEvent.world);
+            Entity victim = entity(w, uuid(e, SsEvents.EntityDamageEvent.entity), key(e, SsEvents.EntityDamageEvent.kind));
             if (victim == null) {
                 return null;
             }
-            String typeKey = str(e, Abi.EntityDamageEvent.damage_type);
-            double amount = e.get(JAVA_FLOAT, Abi.EntityDamageEvent.amount);
-            UUID attackerId = uuid(e, Abi.EntityDamageEvent.attacker);
-            UUID directId = uuid(e, Abi.EntityDamageEvent.direct);
+            String typeKey = key(e, SsEvents.EntityDamageEvent.damage_type);
+            double amount = e.get(JAVA_FLOAT, SsEvents.EntityDamageEvent.amount);
+            UUID attackerId = uuid(e, SsEvents.EntityDamageEvent.attacker);
+            UUID directId = uuid(e, SsEvents.EntityDamageEvent.direct);
             Entity attacker = entity(w, attackerId, null);
             Entity direct = directId.equals(attackerId) ? attacker : entity(w, directId, null);
             NamespacedKey k = NamespacedKey.fromString(typeKey);
@@ -565,7 +591,7 @@ final class WorldEvents {
             cancel(event.isCancelled());
             if (event.getDamage() != damage) {
                 damage = event.getDamage();
-                header.set(JAVA_FLOAT, Abi.EntityDamageEvent.amount, (float) damage);
+                header.set(JAVA_FLOAT, SsEvents.EntityDamageEvent.amount, (float) damage);
             }
         }
     }
@@ -597,40 +623,54 @@ final class WorldEvents {
         return source.build();
     }
 
-    /** Item stacks of an SNBT list (bad entries skipped). */
-    private static List<ItemStack> items(String snbt) {
-        List<ItemStack> out = new ArrayList<>();
-        if (snbt == null || snbt.isBlank()) {
-            return out;
-        }
-        try {
-            if (Snbt.parse(snbt) instanceof List<?> list) {
-                for (Object o : list) {
-                    VItemStack stack = VItemStack.fromSnbt(Snbt.write(o));
-                    if (stack != null && !stack.getType().isAir()) {
-                        out.add(stack);
-                    }
-                }
+    /** The stacks of an {@code Items<ItemStack>} field (empty stacks skipped). */
+    private static List<ItemStack> stacks(MemorySegment e, long offset) {
+        int n = count(e, offset);
+        List<ItemStack> out = new ArrayList<>(n);
+        MemorySegment list = items(e, offset, JAVA_LONG.byteSize());
+        for (int i = 0; i < n; i++) {
+            VItemStack stack = VItemStack.fromSnbt(Api.snbt(list.getAtIndex(JAVA_LONG, i)));
+            if (stack != null && !stack.getType().isAir()) {
+                out.add(stack);
             }
-        } catch (RuntimeException ex) {
-            // left empty
         }
         return out;
     }
 
-    /** Item stacks as an SNBT list. */
-    private static String itemsSnbt(List<ItemStack> stacks) {
-        StringBuilder b = new StringBuilder("[");
-        for (ItemStack stack : stacks) {
-            if (stack == null || stack.getType().isAir() || stack.getAmount() <= 0) {
-                continue;
-            }
-            if (b.length() > 1) {
-                b.append(',');
-            }
-            b.append(VItemStack.snbt(stack));
+    private static final Map<Long, MethodHandle> ITEMS_SETTERS = new HashMap<>();
+
+    /** Writes a list of stacks through a native {@code ItemsOut} (the host copies them). */
+    static void setStacks(MemorySegment out, List<ItemStack> stacks) {
+        if (out.equals(MemorySegment.NULL)) {
+            return;
         }
-        return b.append(']').toString();
+        MemorySegment rec = out.reinterpret(SsCore.ItemsOut.SIZE);
+        long fn = rec.get(ADDRESS, SsCore.ItemsOut.set).address();
+        MethodHandle set = ITEMS_SETTERS.computeIfAbsent(fn,
+                a -> Native.LINKER.downcallHandle(MemorySegment.ofAddress(a), SsCore.Fn.ItemsSetFn));
+        List<Long> handles = new ArrayList<>(stacks.size());
+        try (Arena arena = Arena.ofConfined()) {
+            for (ItemStack stack : stacks) {
+                if (stack != null && !stack.getType().isAir() && stack.getAmount() > 0) {
+                    long h = Api.stack(VItemStack.snbt(stack));
+                    if (h != SsCore.item_stack.EMPTY) {
+                        handles.add(h);
+                    }
+                }
+            }
+            MemorySegment array = arena.allocate(JAVA_LONG, Math.max(1, handles.size()));
+            for (int i = 0; i < handles.size(); i++) {
+                array.setAtIndex(JAVA_LONG, i, handles.get(i));
+            }
+            MemorySegment list = arena.allocate(SsCore.Items.LAYOUT);
+            list.set(ADDRESS, SsCore.Items.ptr, array);
+            list.set(JAVA_LONG, SsCore.Items.len, handles.size());
+            set.invokeExact(rec.get(ADDRESS, SsCore.ItemsOut.state), list);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            handles.forEach(Api::release);
+        }
     }
 
     /** The drops and experience a player's death event decided, for its drops event. */
@@ -661,7 +701,7 @@ final class WorldEvents {
         }
 
         static PlayerDeath of(MemorySegment e) {
-            VPlayer player = Layer.server.players.get(uuid(e, Abi.PlayerDeathEvent.player));
+            VPlayer player = Layer.server.players.get(uuid(e, SsEvents.PlayerDeathEvent.player));
             if (player == null) {
                 return null;
             }
@@ -669,11 +709,11 @@ final class WorldEvents {
             if (!Events.listens(EntityDeathEvent.class)) {
                 return null;
             }
-            VWorld w = world(e, Abi.PlayerDeathEvent.world);
-            Entity killer = entity(w, uuid(e, Abi.PlayerDeathEvent.killer), null);
-            String json = str(e, Abi.PlayerDeathEvent.message);
+            VWorld w = world(e, SsEvents.PlayerDeathEvent.world);
+            Entity killer = entity(w, uuid(e, SsEvents.PlayerDeathEvent.killer), null);
+            String json = str(e, SsEvents.PlayerDeathEvent.message);
             Component message = json.isEmpty() ? null : GsonComponentSerializer.gson().deserialize(json);
-            boolean keep = e.get(JAVA_INT, Abi.PlayerDeathEvent.keep_inventory) != 0;
+            boolean keep = e.get(JAVA_INT, SsEvents.PlayerDeathEvent.keep_inventory) != 0;
             // What `dropAllDeathLoot` drops: the inventory without Curse of Vanishing, and
             // `getBaseExperienceReward`.
             List<ItemStack> drops = new ArrayList<>();
@@ -686,8 +726,9 @@ final class WorldEvents {
                 }
                 exp = Math.min(player.getLevel() * 7, 100);
             }
-            lastDamage(player, str(e, Abi.PlayerDeathEvent.damage_type), killer);
-            var event = new PlayerDeathEvent(player, source(str(e, Abi.PlayerDeathEvent.damage_type), killer), drops, exp,
+            String damageType = key(e, SsEvents.PlayerDeathEvent.damage_type);
+            lastDamage(player, damageType, killer);
+            var event = new PlayerDeathEvent(player, source(damageType, killer), drops, exp,
                     0, 0, 0, message, message != null, keep);
             event.setKeepInventory(keep);
             event.setKeepLevel(keep);
@@ -710,11 +751,11 @@ final class WorldEvents {
             }
             Component now = event.getShowDeathMessages() ? event.deathMessage() : null;
             if (!java.util.Objects.equals(now, message)) {
-                Events.setText(header.get(ADDRESS, Abi.PlayerDeathEvent.message_out), now == null ? "" : Texts.json(now),
-                        Abi.text_format.JSON);
+                Events.setText(header.get(ADDRESS, SsEvents.PlayerDeathEvent.message_out), now == null ? "" : Texts.json(now),
+                        SsCore.text_format.JSON);
             }
             // One native switch keeps inventory and level together.
-            header.set(JAVA_INT, Abi.PlayerDeathEvent.keep_inventory, event.getKeepInventory() ? 1 : 0);
+            header.set(JAVA_INT, SsEvents.PlayerDeathEvent.keep_inventory, event.getKeepInventory() ? 1 : 0);
         }
 
         @Override
@@ -744,7 +785,7 @@ final class WorldEvents {
         }
 
         static Drops of(MemorySegment e) {
-            UUID id = uuid(e, Abi.GameEvent.entity);
+            UUID id = uuid(e, SsEvents.EntityDropsEvent.entity);
             if (Layer.server.players.get(id) != null) {
                 PendingDrops pending = PENDING_DROPS.remove(id);
                 if (pending != null) {
@@ -755,24 +796,24 @@ final class WorldEvents {
             if (!Events.listens(EntityDeathEvent.class)) {
                 return null;
             }
-            VWorld w = world(e, Abi.GameEvent.world);
-            if (!(entity(w, id, str(e, Abi.GameEvent.entity_type)) instanceof LivingEntity victim)) {
+            VWorld w = world(e, SsEvents.EntityDropsEvent.world);
+            if (!(entity(w, id, key(e, SsEvents.EntityDropsEvent.kind)) instanceof LivingEntity victim)) {
                 return null;
             }
-            Entity killer = entity(w, uuid(e, Abi.GameEvent.other), null);
-            long value = e.get(JAVA_LONG, Abi.GameEvent.value);
-            int exp = (int) Math.max(0, Math.min(value, Integer.MAX_VALUE));
-            lastDamage(victim, str(e, Abi.GameEvent.key), killer);
-            return new Drops(e, new EntityDeathEvent(victim, source(str(e, Abi.GameEvent.key), killer),
-                    items(str(e, Abi.GameEvent.item)), exp));
+            Entity killer = entity(w, uuid(e, SsEvents.EntityDropsEvent.killer), null);
+            int exp = Math.max(0, e.get(JAVA_INT, SsEvents.EntityDropsEvent.experience));
+            String damageType = key(e, SsEvents.EntityDropsEvent.damage_type);
+            lastDamage(victim, damageType, killer);
+            return new Drops(e, new EntityDeathEvent(victim, source(damageType, killer),
+                    stacks(e, SsEvents.EntityDropsEvent.drops), exp));
         }
 
         private static void write(MemorySegment e, List<ItemStack> drops, List<ItemStack> original, int exp, int originalExp) {
             if (!drops.equals(original)) {
-                Events.setText(e.get(ADDRESS, Abi.GameEvent.item_out), itemsSnbt(drops), Abi.text_format.PLAIN);
+                setStacks(e.get(ADDRESS, SsEvents.EntityDropsEvent.drops_out), drops);
             }
             if (exp != originalExp) {
-                e.set(JAVA_LONG, Abi.GameEvent.value, Math.max(0, exp));
+                e.set(JAVA_INT, SsEvents.EntityDropsEvent.experience, Math.max(0, exp));
             }
         }
 
@@ -787,21 +828,21 @@ final class WorldEvents {
 
     private static CreatureSpawnEvent.SpawnReason reason(int r) {
         String name = switch (r) {
-            case Abi.spawn_reason.NATURAL -> "NATURAL";
-            case Abi.spawn_reason.CHUNK_GENERATION -> "CHUNK_GEN";
-            case Abi.spawn_reason.SPAWNER -> "SPAWNER";
-            case Abi.spawn_reason.BREEDING -> "BREEDING";
-            case Abi.spawn_reason.JOCKEY -> "JOCKEY";
-            case Abi.spawn_reason.EVENT -> "RAID";
-            case Abi.spawn_reason.REINFORCEMENT -> "REINFORCEMENTS";
-            case Abi.spawn_reason.TRIGGERED -> "TRAP";
-            case Abi.spawn_reason.BUCKET -> "BUCKET";
-            case Abi.spawn_reason.SPAWN_ITEM_USE -> "SPAWNER_EGG";
-            case Abi.spawn_reason.COMMAND -> "COMMAND";
-            case Abi.spawn_reason.DISPENSER -> "DISPENSE_EGG";
-            case Abi.spawn_reason.PATROL -> "PATROL";
-            case Abi.spawn_reason.TRIAL_SPAWNER -> "TRIAL_SPAWNER";
-            case Abi.spawn_reason.PLUGIN -> "CUSTOM";
+            case SsEvents.spawn_reason.NATURAL -> "NATURAL";
+            case SsEvents.spawn_reason.CHUNK_GENERATION -> "CHUNK_GEN";
+            case SsEvents.spawn_reason.SPAWNER -> "SPAWNER";
+            case SsEvents.spawn_reason.BREEDING -> "BREEDING";
+            case SsEvents.spawn_reason.JOCKEY -> "JOCKEY";
+            case SsEvents.spawn_reason.EVENT -> "RAID";
+            case SsEvents.spawn_reason.REINFORCEMENT -> "REINFORCEMENTS";
+            case SsEvents.spawn_reason.TRIGGERED -> "TRAP";
+            case SsEvents.spawn_reason.BUCKET -> "BUCKET";
+            case SsEvents.spawn_reason.SPAWN_ITEM_USE -> "SPAWNER_EGG";
+            case SsEvents.spawn_reason.COMMAND -> "COMMAND";
+            case SsEvents.spawn_reason.DISPENSER -> "DISPENSE_EGG";
+            case SsEvents.spawn_reason.PATROL -> "PATROL";
+            case SsEvents.spawn_reason.TRIAL_SPAWNER -> "TRIAL_SPAWNER";
+            case SsEvents.spawn_reason.PLUGIN -> "CUSTOM";
             default -> "DEFAULT";
         };
         try {
@@ -817,21 +858,17 @@ final class WorldEvents {
         }
 
         static Spawn of(MemorySegment e) {
-            VWorld w = world(e, Abi.GameEvent.world);
-            if (w == null) {
+            Location at = location(e, SsEvents.EntitySpawnEvent.at);
+            if (!(at.getWorld() instanceof VWorld w)) {
                 return null;
             }
-            EntityType type = VEntity.typeOf(str(e, Abi.GameEvent.entity_type));
-            Location at = location(e, Abi.GameEvent.to);
-            if (at.getWorld() == null) {
-                at.setWorld(w);
-            }
-            Entity entity = VEntity.pending(w, uuid(e, Abi.GameEvent.entity), type, at);
+            EntityType type = VEntity.typeOf(key(e, SsEvents.EntitySpawnEvent.kind));
+            Entity entity = VEntity.pending(w, uuid(e, SsEvents.EntitySpawnEvent.entity), type, at);
             if (entity instanceof LivingEntity living) {
                 if (!Events.listens(CreatureSpawnEvent.class) && !Events.listens(EntitySpawnEvent.class)) {
                     return null;
                 }
-                return new Spawn(e, new CreatureSpawnEvent(living, reason(e.get(JAVA_INT, Abi.GameEvent.cause))));
+                return new Spawn(e, new CreatureSpawnEvent(living, reason(e.get(JAVA_INT, SsEvents.EntitySpawnEvent.reason))));
             }
             return Events.listens(EntitySpawnEvent.class) ? new Spawn(e, new EntitySpawnEvent(entity)) : null;
         }
@@ -841,13 +878,13 @@ final class WorldEvents {
 
     private static EntityTargetEvent.TargetReason targetReason(int r) {
         return switch (r) {
-            case Abi.target_reason.CLOSEST_PLAYER -> EntityTargetEvent.TargetReason.CLOSEST_PLAYER;
-            case Abi.target_reason.CLOSEST_ENTITY -> EntityTargetEvent.TargetReason.CLOSEST_ENTITY;
-            case Abi.target_reason.RETALIATE -> EntityTargetEvent.TargetReason.TARGET_ATTACKED_ENTITY;
-            case Abi.target_reason.OWNER -> EntityTargetEvent.TargetReason.OWNER_ATTACKED_TARGET;
-            case Abi.target_reason.DEFEND_VILLAGE -> EntityTargetEvent.TargetReason.DEFEND_VILLAGE;
-            case Abi.target_reason.FORGET -> EntityTargetEvent.TargetReason.FORGOT_TARGET;
-            case Abi.target_reason.PLUGIN -> EntityTargetEvent.TargetReason.CUSTOM;
+            case SsEvents.target_reason.CLOSEST_PLAYER -> EntityTargetEvent.TargetReason.CLOSEST_PLAYER;
+            case SsEvents.target_reason.CLOSEST_ENTITY -> EntityTargetEvent.TargetReason.CLOSEST_ENTITY;
+            case SsEvents.target_reason.RETALIATE -> EntityTargetEvent.TargetReason.TARGET_ATTACKED_ENTITY;
+            case SsEvents.target_reason.OWNER -> EntityTargetEvent.TargetReason.OWNER_ATTACKED_TARGET;
+            case SsEvents.target_reason.DEFEND_VILLAGE -> EntityTargetEvent.TargetReason.DEFEND_VILLAGE;
+            case SsEvents.target_reason.FORGET -> EntityTargetEvent.TargetReason.FORGOT_TARGET;
+            case SsEvents.target_reason.PLUGIN -> EntityTargetEvent.TargetReason.CUSTOM;
             default -> EntityTargetEvent.TargetReason.UNKNOWN;
         };
     }
@@ -873,14 +910,14 @@ final class WorldEvents {
             if (!Events.listens(EntityTargetEvent.class)) {
                 return null;
             }
-            VWorld w = world(e, Abi.GameEvent.world);
-            UUID mob = uuid(e, Abi.GameEvent.entity);
-            Entity entity = entity(w, mob, str(e, Abi.GameEvent.entity_type));
-            if (entity == null) {
+            VWorld w = contextWorld();
+            UUID mob = uuid(e, SsEvents.EntityTargetEvent.entity);
+            Entity entity = entity(w, mob, null);
+            if (w == null || entity == null) {
                 return null;
             }
-            Entity target = entity(w, uuid(e, Abi.GameEvent.other), str(e, Abi.GameEvent.other_type));
-            EntityTargetEvent.TargetReason reason = targetReason(e.get(JAVA_INT, Abi.GameEvent.cause));
+            Entity target = entity(w, uuid(e, SsEvents.EntityTargetEvent.target), null);
+            EntityTargetEvent.TargetReason reason = targetReason(e.get(JAVA_INT, SsEvents.EntityTargetEvent.reason));
             EntityTargetEvent event = target == null || target instanceof LivingEntity
                     ? new EntityTargetLivingEntityEvent(entity, (LivingEntity) target, reason)
                     : new EntityTargetEvent(entity, target, reason);
@@ -911,7 +948,7 @@ final class WorldEvents {
             UUID to = targetId((EntityTargetEvent) event);
             Layer.server.scheduler.onWorld(world, () -> {
                 var s = Native.scratch();
-                Host.mob_set_target(Ctx.current(), world, s.uuid(mob), s.uuid(to));
+                SsAi.set_target(Ctx.current(), s.uuid(mob), s.uuid(to));
             });
         }
     }
@@ -940,23 +977,25 @@ final class WorldEvents {
             if (!plain && !atEntity) {
                 return null;
             }
-            VPlayer player = Layer.server.players.get(uuid(e, Abi.GameEvent.entity));
-            VWorld w = world(e, Abi.GameEvent.world);
+            VPlayer player = Layer.server.players.get(uuid(e, SsEvents.InteractEntityEvent.player));
+            VWorld w = contextWorld();
             if (player == null || w == null) {
                 return null;
             }
-            Entity clicked = entity(w, uuid(e, Abi.GameEvent.other), str(e, Abi.GameEvent.other_type));
+            Entity clicked = entity(w, uuid(e, SsEvents.InteractEntityEvent.entity), null);
             if (clicked == null) {
                 return null;
             }
-            EquipmentSlot hand = e.get(JAVA_INT, Abi.GameEvent.cause) == Abi.hand.OFF ? EquipmentSlot.OFF_HAND
+            EquipmentSlot hand = e.get(JAVA_INT, SsEvents.InteractEntityEvent.hand) == SsCore.hand.OFF ? EquipmentSlot.OFF_HAND
                     : EquipmentSlot.HAND;
             org.bukkit.event.player.PlayerInteractAtEntityEvent at = null;
             if (atEntity) {
-                Location to = location(e, Abi.GameEvent.to);
+                long point = SsEvents.InteractEntityEvent.point;
                 Location base = clicked.getLocation();
                 at = new org.bukkit.event.player.PlayerInteractAtEntityEvent(player, clicked, new org.bukkit.util.Vector(
-                        to.getX() - base.getX(), to.getY() - base.getY(), to.getZ() - base.getZ()), hand);
+                        e.get(JAVA_DOUBLE, point + SsCore.Vec3.x) - base.getX(),
+                        e.get(JAVA_DOUBLE, point + SsCore.Vec3.y) - base.getY(),
+                        e.get(JAVA_DOUBLE, point + SsCore.Vec3.z) - base.getZ()), hand);
             }
             return new InteractEntity(e, new org.bukkit.event.player.PlayerInteractEntityEvent(player, clicked, hand), at);
         }
@@ -979,14 +1018,14 @@ final class WorldEvents {
 
         private Move(MemorySegment e, VPlayer player) {
             super(e);
-            to = location(e, Abi.GameEvent.to);
+            to = location(e, SsEvents.PlayerMoveEvent.to);
             player.cacheLocation(to);
-            event = new PlayerMoveEvent(player, location(e, Abi.GameEvent.from), to.clone());
+            event = new PlayerMoveEvent(player, location(e, SsEvents.PlayerMoveEvent.from), to.clone());
             event.setCancelled(cancelled());
         }
 
         static Move of(MemorySegment e) {
-            VPlayer player = Layer.server.players.get(uuid(e, Abi.GameEvent.entity));
+            VPlayer player = Layer.server.players.get(uuid(e, SsEvents.PlayerMoveEvent.player));
             return player == null || !Events.listens(PlayerMoveEvent.class) ? null : new Move(e, player);
         }
 
@@ -999,7 +1038,7 @@ final class WorldEvents {
             cancel(event.isCancelled());
             if (!event.getTo().equals(to)) {
                 to = event.getTo().clone();
-                Events.writeLocation(header, Abi.GameEvent.to, to);
+                Events.writeLocation(header, SsEvents.PlayerMoveEvent.to, to);
             }
         }
     }
@@ -1007,9 +1046,8 @@ final class WorldEvents {
     // ----- Menus
 
     /** The view of a player's menu event: the plugin's when it opened it, else the server menu's. */
-    private static VInventoryView view(VPlayer player, MemorySegment e) {
-        String key = str(e, Abi.GameEvent.key);
-        boolean plugin = (e.get(JAVA_INT, Abi.GameEvent.flags) & Abi.menu_flag.PLUGIN) != 0;
+    private static VInventoryView view(VPlayer player, String key, int flags, String title) {
+        boolean plugin = (flags & SsEvents.menu_flag.PLUGIN) != 0;
         if (key.equals("minecraft:inventory")) {
             return (VInventoryView) player.getOpenInventory();
         }
@@ -1019,8 +1057,13 @@ final class WorldEvents {
         if (player.openView != null) {
             return player.openView;
         }
-        Component title = Events.fromJson(str(e, Abi.GameEvent.text));
-        return VInventoryView.create(player, VMenuInventory.create(player, key), title);
+        return VInventoryView.create(player, VMenuInventory.create(player, key), Events.fromJson(title));
+    }
+
+    /** The view of a {@code MenuEvent}. */
+    private static VInventoryView menuView(VPlayer player, MemorySegment e) {
+        return view(player, str(e, SsEvents.MenuEvent.menu_type), e.get(JAVA_INT, SsEvents.MenuEvent.flags),
+                str(e, SsEvents.MenuEvent.title));
     }
 
     private abstract static class Menu extends Events.State {
@@ -1060,11 +1103,11 @@ final class WorldEvents {
         }
 
         static MenuOpen of(MemorySegment e) {
-            VPlayer player = Layer.server.players.get(uuid(e, Abi.GameEvent.entity));
+            VPlayer player = Layer.server.players.get(uuid(e, SsEvents.MenuEvent.player));
             if (player == null) {
                 return null;
             }
-            return new MenuOpen(e, player, view(player, e));
+            return new MenuOpen(e, player, menuView(player, e));
         }
 
         @Override
@@ -1090,8 +1133,8 @@ final class WorldEvents {
         }
 
         static MenuClose of(MemorySegment e) {
-            VPlayer player = Layer.server.players.get(uuid(e, Abi.GameEvent.entity));
-            return player == null ? null : new MenuClose(e, player, view(player, e));
+            VPlayer player = Layer.server.players.get(uuid(e, SsEvents.MenuEvent.player));
+            return player == null ? null : new MenuClose(e, player, menuView(player, e));
         }
 
         @Override
@@ -1104,12 +1147,12 @@ final class WorldEvents {
 
     static ClickType clickType(int click, int button, int slot) {
         return switch (click) {
-            case Abi.click.QUICK_MOVE -> button == 1 ? ClickType.SHIFT_RIGHT : ClickType.SHIFT_LEFT;
-            case Abi.click.SWAP -> button == 40 ? ClickType.SWAP_OFFHAND : ClickType.NUMBER_KEY;
-            case Abi.click.CLONE -> ClickType.MIDDLE;
-            case Abi.click.THROW -> slot == -999 ? (button == 1 ? ClickType.RIGHT : ClickType.LEFT)
+            case SsEvents.click.QUICK_MOVE -> button == 1 ? ClickType.SHIFT_RIGHT : ClickType.SHIFT_LEFT;
+            case SsEvents.click.SWAP -> button == 40 ? ClickType.SWAP_OFFHAND : ClickType.NUMBER_KEY;
+            case SsEvents.click.CLONE -> ClickType.MIDDLE;
+            case SsEvents.click.THROW -> slot == -999 ? (button == 1 ? ClickType.RIGHT : ClickType.LEFT)
                     : button == 1 ? ClickType.CONTROL_DROP : ClickType.DROP;
-            case Abi.click.PICKUP_ALL -> ClickType.DOUBLE_CLICK;
+            case SsEvents.click.PICKUP_ALL -> ClickType.DOUBLE_CLICK;
             default -> slot == -999 ? (button == 1 ? ClickType.WINDOW_BORDER_RIGHT : ClickType.WINDOW_BORDER_LEFT)
                     : button == 1 ? ClickType.RIGHT : ClickType.LEFT;
         };
@@ -1145,17 +1188,17 @@ final class WorldEvents {
         }
 
         static Click of(MemorySegment e) {
-            VPlayer player = Layer.server.players.get(uuid(e, Abi.GameEvent.entity));
+            VPlayer player = Layer.server.players.get(uuid(e, SsEvents.ClickEvent.player));
             if (player == null) {
                 return null;
             }
-            VInventoryView view = view(player, e);
-            int slot = (int) e.get(JAVA_LONG, Abi.GameEvent.value);
-            int button = (int) e.get(JAVA_LONG, Abi.GameEvent.extra);
-            ClickType type = clickType(e.get(JAVA_INT, Abi.GameEvent.cause), button, slot);
-            ItemStack cursor = VItemStack.fromSnbt(str(e, Abi.GameEvent.other_item));
+            VInventoryView view = view(player, str(e, SsEvents.ClickEvent.menu_type), e.get(JAVA_INT, SsEvents.ClickEvent.flags), "");
+            int slot = e.get(JAVA_INT, SsEvents.ClickEvent.slot);
+            int button = e.get(JAVA_INT, SsEvents.ClickEvent.button);
+            ClickType type = clickType(e.get(JAVA_INT, SsEvents.ClickEvent.click), button, slot);
+            ItemStack cursor = stack(e, SsEvents.ClickEvent.cursor);
             view.cursor(cursor);
-            ItemStack current = slot < 0 ? null : VItemStack.fromSnbt(str(e, Abi.GameEvent.item));
+            ItemStack current = slot < 0 ? null : stack(e, SsEvents.ClickEvent.item);
             InventoryType.SlotType slotType = view.getSlotType(slot);
             InventoryAction action = action(type, current, cursor, slot);
             InventoryClickEvent event = type == ClickType.NUMBER_KEY
@@ -1187,29 +1230,27 @@ final class WorldEvents {
         }
 
         static Drag of(MemorySegment e) {
-            VPlayer player = Layer.server.players.get(uuid(e, Abi.GameEvent.entity));
+            VPlayer player = Layer.server.players.get(uuid(e, SsEvents.DragEvent.player));
             if (player == null || !Events.listens(InventoryDragEvent.class)) {
                 return null;
             }
-            VInventoryView view = view(player, e);
-            ItemStack cursor = VItemStack.fromSnbt(str(e, Abi.GameEvent.other_item));
+            VInventoryView view = view(player, str(e, SsEvents.DragEvent.menu_type), e.get(JAVA_INT, SsEvents.DragEvent.flags), "");
+            ItemStack cursor = stack(e, SsEvents.DragEvent.cursor);
             Map<Integer, ItemStack> slots = new LinkedHashMap<>();
-            String text = str(e, Abi.GameEvent.text).replaceAll("[\\[\\]\\s]", "");
-            String[] parts = text.isEmpty() ? new String[0] : text.split(",");
-            int type = (int) e.get(JAVA_LONG, Abi.GameEvent.extra);
-            int each = parts.length == 0 ? 0 : type == 1 ? 1 : type == 2 ? cursor.getMaxStackSize() : Math.max(1, cursor.getAmount() / parts.length);
-            for (String p : parts) {
-                try {
-                    ItemStack s = cursor.clone();
-                    s.setAmount(each);
-                    slots.put(Integer.parseInt(p), s);
-                } catch (NumberFormatException ex) {
-                    // skipped
-                }
+            int n = count(e, SsEvents.DragEvent.slots);
+            MemorySegment list = items(e, SsEvents.DragEvent.slots, JAVA_INT.byteSize());
+            int type = e.get(JAVA_INT, SsEvents.DragEvent.drag);
+            int each = n == 0 ? 0 : type == SsEvents.drag_type.ONE_EACH ? 1
+                    : type == SsEvents.drag_type.CLONE ? cursor.getMaxStackSize() : Math.max(1, cursor.getAmount() / n);
+            for (int i = 0; i < n; i++) {
+                ItemStack s = cursor.clone();
+                s.setAmount(each);
+                slots.put(list.getAtIndex(JAVA_INT, i), s);
             }
             ItemStack left = cursor.clone();
-            left.setAmount(Math.max(0, cursor.getAmount() - (type == 2 ? 0 : each * slots.size())));
-            return new Drag(e, new InventoryDragEvent(view, left.isEmpty() ? null : left, cursor, type == 1, slots));
+            left.setAmount(Math.max(0, cursor.getAmount() - (type == SsEvents.drag_type.CLONE ? 0 : each * slots.size())));
+            return new Drag(e, new InventoryDragEvent(view, left.isEmpty() ? null : left, cursor,
+                    type == SsEvents.drag_type.ONE_EACH, slots));
         }
     }
 }

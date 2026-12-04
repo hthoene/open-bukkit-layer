@@ -226,7 +226,7 @@ public final class LegacyMaterialCalls {
         try {
             return cf.transformClass(model, transform);
         } catch (RuntimeException e) {
-            dev.soulshale.jvm.Native.log(dev.soulshale.jvm.abi.Abi.log_level.WARN, "Class " + model.thisClass().asInternalName()
+            dev.soulshale.jvm.Native.log(dev.soulshale.jvm.abi.SsCore.log_level.WARN, "Class " + model.thisClass().asInternalName()
                     + " could not be adapted to legacy materials (" + e + "); it is loaded as it is");
             return bytes;
         }

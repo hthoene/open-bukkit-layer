@@ -2,8 +2,7 @@
 package dev.soulshale.bukkit;
 
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.Abi;
-import dev.soulshale.jvm.abi.Host;
+import dev.soulshale.jvm.abi.*;
 import java.lang.foreign.FunctionDescriptor;
 import java.lang.foreign.Linker;
 import java.lang.foreign.MemorySegment;
@@ -69,7 +68,7 @@ final class Diagnostics {
         for (String line : lines) {
             sender.sendMessage(line);
             if (sender != server().console) {
-                Native.log(Abi.log_level.INFO, line);
+                Native.log(SsCore.log_level.INFO, line);
             }
         }
     }
@@ -169,21 +168,22 @@ final class Diagnostics {
             VWorld world = server().world(0);
             VBlock block = (VBlock) world.getBlockAt(0, 64, 0);
             var s = Native.scratch();
-            MemorySegment pos = s.alloc(Abi.BlockPos.SIZE);
-            pos.set(JAVA_INT, Abi.BlockPos.x, 0);
-            pos.set(JAVA_INT, Abi.BlockPos.y, 64);
-            pos.set(JAVA_INT, Abi.BlockPos.z, 0);
+            MemorySegment pos = s.alloc(SsCore.BlockPos.SIZE);
+            pos.set(JAVA_INT, SsCore.BlockPos.x, 0);
+            pos.set(JAVA_INT, SsCore.BlockPos.y, 64);
+            pos.set(JAVA_INT, SsCore.BlockPos.z, 0);
             MemorySegment id = s.alloc(4);
-            int status = Host.block_get_id(Ctx.current(), 0, pos, id);
-            out.add("block_get_id status " + status + " (0 = loaded, 3 = not loaded)");
-            out.add(String.format("host block_get_id, critical: %.1f ns", measure(5_000_000, n -> timed(n, k -> {
+            MemorySegment handle = Api.world(0);
+            int status = SsBlocks.get(Ctx.current(), handle, pos, id);
+            out.add("blocks.get status " + status + " (0 = loaded, 3 = not loaded)");
+            out.add(String.format("host blocks.get, critical: %.1f ns", measure(5_000_000, n -> timed(n, k -> {
                 for (long i = 0; i < k; i++) {
-                    Host.block_get_id(Ctx.current(), 0, pos, id);
+                    SsBlocks.get(Ctx.current(), handle, pos, id);
                 }
             }))));
-            out.add(String.format("host block_get_id, with thread transition: %.1f ns", measure(5_000_000, n -> timed(n, k -> {
+            out.add(String.format("host blocks.get, with thread transition: %.1f ns", measure(5_000_000, n -> timed(n, k -> {
                 for (long i = 0; i < k; i++) {
-                    Host.block_get_id_transition(Ctx.current(), 0, pos, id);
+                    SsBlocks.get_transition(Ctx.current(), handle, pos, id);
                 }
             }))));
             out.add(String.format("Block.getType (Bukkit, cached Block): %.1f ns", measure(5_000_000, n -> timed(n, k -> {
@@ -195,7 +195,7 @@ final class Diagnostics {
             }))));
         } catch (Throwable t) {
             out.add("bench failed: " + t);
-            Native.log(Abi.log_level.ERROR, Native.trace(t));
+            Native.log(SsCore.log_level.ERROR, Native.trace(t));
         }
         return out;
     }
@@ -250,7 +250,7 @@ final class Diagnostics {
                 }
             }
             ticker.cancel();
-            Native.log(Abi.log_level.INFO, "gc stress done: " + (gcCount() - count) + " collections, "
+            Native.log(SsCore.log_level.INFO, "gc stress done: " + (gcCount() - count) + " collections, "
                     + (gcTime() - before) + " ms total pause");
         }, "vjvm-gc-stress");
         t.setDaemon(true);

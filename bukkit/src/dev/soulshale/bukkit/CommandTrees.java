@@ -14,7 +14,7 @@ import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.tree.ArgumentCommandNode;
 import com.mojang.brigadier.tree.CommandNode;
 import com.mojang.brigadier.tree.LiteralCommandNode;
-import dev.soulshale.jvm.abi.Abi;
+import dev.soulshale.jvm.abi.*;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.argument.CustomArgumentType;
 import java.lang.foreign.MemorySegment;
@@ -59,7 +59,7 @@ public final class CommandTrees {
 
     /** An argument type of the layer that is sent to clients as a native argument type. */
     public interface NativeArgument {
-        /** One of {@link Abi.arg}. */
+        /** One of {@link SsCommands.arg}. */
         int nativeKind();
 
         /** Whether the server answers the client's suggestions (the client has none of its own). */
@@ -85,7 +85,7 @@ public final class CommandTrees {
             return null;
         }
         List<Node> nodes = new ArrayList<>();
-        nodes.add(new Node(-1, Abi.node.LITERAL, label, 0, null, null, root.getCommand() != null, 0, permission));
+        nodes.add(new Node(-1, SsCommands.node.LITERAL, label, 0, null, null, root.getCommand() != null, 0, permission));
         int mark = NUMBERED.size();
         if (!add(nodes, label, root, 0, new ArrayList<>())) {
             NUMBERED.subList(mark, NUMBERED.size()).clear();
@@ -110,18 +110,18 @@ public final class CommandTrees {
             if (child instanceof ArgumentCommandNode<CommandSourceStack, ?> arg) {
                 Kind kind = kind(arg.getType());
                 if (kind == null) {
-                    nodes.add(new Node(index, Abi.node.ARGUMENT, name, Abi.arg.GREEDY_STRING, null, null, true,
+                    nodes.add(new Node(index, SsCommands.node.ARGUMENT, name, SsCommands.arg.GREEDY_STRING, null, null, true,
                             number(new Provider(label, List.copyOf(path))), permission));
                     continue;
                 }
                 boolean ask = kind.ask() || arg.getCustomSuggestions() != null;
-                nodes.add(new Node(index, Abi.node.ARGUMENT, name, kind.type(), kind.min(), kind.max(), runs,
+                nodes.add(new Node(index, SsCommands.node.ARGUMENT, name, kind.type(), kind.min(), kind.max(), runs,
                         ask ? number(new Provider(label, List.copyOf(path))) : 0, permission));
-                if (kind.type() == Abi.arg.GREEDY_STRING) {
+                if (kind.type() == SsCommands.arg.GREEDY_STRING) {
                     continue;
                 }
             } else {
-                nodes.add(new Node(index, Abi.node.LITERAL, name, 0, null, null, runs, 0, permission));
+                nodes.add(new Node(index, SsCommands.node.LITERAL, name, 0, null, null, runs, 0, permission));
             }
             path.add(child);
             boolean ok = add(nodes, label, child, at, path);
@@ -138,7 +138,7 @@ public final class CommandTrees {
         if (nodes.size() >= MAX_NODES) {
             return false;
         }
-        nodes.add(new Node(index, Abi.node.ARGUMENT, "args", Abi.arg.GREEDY_STRING, null, null, true,
+        nodes.add(new Node(index, SsCommands.node.ARGUMENT, "args", SsCommands.arg.GREEDY_STRING, null, null, true,
                 number(new Provider(label, List.copyOf(path))), ""));
         return true;
     }
@@ -157,19 +157,19 @@ public final class CommandTrees {
 
     private static Kind kind(ArgumentType<?> type) {
         return switch (type) {
-            case BoolArgumentType b -> new Kind(Abi.arg.BOOL, null, null, false);
-            case IntegerArgumentType i -> new Kind(Abi.arg.INTEGER, i.getMinimum() == Integer.MIN_VALUE ? null
+            case BoolArgumentType b -> new Kind(SsCommands.arg.BOOL, null, null, false);
+            case IntegerArgumentType i -> new Kind(SsCommands.arg.INTEGER, i.getMinimum() == Integer.MIN_VALUE ? null
                     : (double) i.getMinimum(), i.getMaximum() == Integer.MAX_VALUE ? null : (double) i.getMaximum(), false);
-            case LongArgumentType l -> new Kind(Abi.arg.LONG, l.getMinimum() == Long.MIN_VALUE ? null
+            case LongArgumentType l -> new Kind(SsCommands.arg.LONG, l.getMinimum() == Long.MIN_VALUE ? null
                     : (double) l.getMinimum(), l.getMaximum() == Long.MAX_VALUE ? null : (double) l.getMaximum(), false);
-            case FloatArgumentType f -> new Kind(Abi.arg.FLOAT, f.getMinimum() == -Float.MAX_VALUE ? null
+            case FloatArgumentType f -> new Kind(SsCommands.arg.FLOAT, f.getMinimum() == -Float.MAX_VALUE ? null
                     : (double) f.getMinimum(), f.getMaximum() == Float.MAX_VALUE ? null : (double) f.getMaximum(), false);
-            case DoubleArgumentType d -> new Kind(Abi.arg.DOUBLE, d.getMinimum() == -Double.MAX_VALUE ? null
+            case DoubleArgumentType d -> new Kind(SsCommands.arg.DOUBLE, d.getMinimum() == -Double.MAX_VALUE ? null
                     : d.getMinimum(), d.getMaximum() == Double.MAX_VALUE ? null : d.getMaximum(), false);
             case StringArgumentType s -> new Kind(switch (s.getType()) {
-                case SINGLE_WORD -> Abi.arg.WORD;
-                case QUOTABLE_PHRASE -> Abi.arg.STRING;
-                case GREEDY_PHRASE -> Abi.arg.GREEDY_STRING;
+                case SINGLE_WORD -> SsCommands.arg.WORD;
+                case QUOTABLE_PHRASE -> SsCommands.arg.STRING;
+                case GREEDY_PHRASE -> SsCommands.arg.GREEDY_STRING;
             }, null, null, false);
             case NativeArgument n -> new Kind(n.nativeKind(), null, null, n.serverSuggests());
             case CustomArgumentType<?, ?> c -> {
@@ -204,10 +204,10 @@ public final class CommandTrees {
             return null;
         }
         StringBuilder line = new StringBuilder(p.label());
-        long count = request.get(JAVA_LONG, Abi.SuggestRequest.arg_count);
-        long stride = request.get(JAVA_LONG, Abi.SuggestRequest.arg_stride);
+        long count = request.get(JAVA_LONG, SsCommands.SuggestRequest.args + SsCore.Items.len);
+        long stride = SsCommands.CommandArg.SIZE;
         MemorySegment args = count == 0 ? MemorySegment.NULL
-                : request.get(ADDRESS, Abi.SuggestRequest.args).reinterpret(count * stride);
+                : request.get(ADDRESS, SsCommands.SuggestRequest.args + SsCore.Items.ptr).reinterpret(count * stride);
         int arg = 0;
         for (CommandNode<CommandSourceStack> node : p.before()) {
             line.append(' ');
@@ -243,35 +243,35 @@ public final class CommandTrees {
 
     /** An argument the server parsed, as text the layer's dispatcher reads again. */
     private static String text(Kind kind, MemorySegment arg) {
-        int type = kind == null ? Abi.arg.GREEDY_STRING : kind.type();
+        int type = kind == null ? SsCommands.arg.GREEDY_STRING : kind.type();
         return switch (type) {
-            case Abi.arg.BOOL -> arg.get(JAVA_LONG, Abi.CommandArg.int_) != 0 ? "true" : "false";
-            case Abi.arg.INTEGER, Abi.arg.LONG -> Long.toString(arg.get(JAVA_LONG, Abi.CommandArg.int_));
-            case Abi.arg.FLOAT, Abi.arg.DOUBLE -> plain(arg.get(JAVA_DOUBLE, Abi.CommandArg.float_));
-            case Abi.arg.STRING -> StringArgumentType.escapeIfRequired(Events.str(arg, Abi.CommandArg.text));
-            case Abi.arg.GAME_MODE -> {
-                GameMode mode = GameMode.getByValue((int) arg.get(JAVA_LONG, Abi.CommandArg.int_));
+            case SsCommands.arg.BOOL -> arg.get(JAVA_LONG, SsCommands.CommandArg.integer) != 0 ? "true" : "false";
+            case SsCommands.arg.INTEGER, SsCommands.arg.LONG -> Long.toString(arg.get(JAVA_LONG, SsCommands.CommandArg.integer));
+            case SsCommands.arg.FLOAT, SsCommands.arg.DOUBLE -> plain(arg.get(JAVA_DOUBLE, SsCommands.CommandArg.number));
+            case SsCommands.arg.STRING -> StringArgumentType.escapeIfRequired(Events.str(arg, SsCommands.CommandArg.text));
+            case SsCommands.arg.GAME_MODE -> {
+                GameMode mode = GameMode.getByValue((int) arg.get(JAVA_LONG, SsCommands.CommandArg.integer));
                 yield mode == null ? "survival" : mode.name().toLowerCase(Locale.ROOT);
             }
-            case Abi.arg.TIME -> arg.get(JAVA_LONG, Abi.CommandArg.int_) + "t";
-            case Abi.arg.PLAYER, Abi.arg.PLAYERS, Abi.arg.ENTITY, Abi.arg.ENTITIES -> {
-                long n = arg.get(JAVA_LONG, Abi.CommandArg.player_count);
+            case SsCommands.arg.TIME -> arg.get(JAVA_LONG, SsCommands.CommandArg.integer) + "t";
+            case SsCommands.arg.PLAYER, SsCommands.arg.PLAYERS, SsCommands.arg.ENTITY, SsCommands.arg.ENTITIES -> {
+                long n = arg.get(JAVA_LONG, SsCommands.CommandArg.entities + SsCore.Items.len);
                 if (n == 1) {
-                    MemorySegment uuids = arg.get(ADDRESS, Abi.CommandArg.players).reinterpret(Abi.Uuid.SIZE);
+                    MemorySegment uuids = arg.get(ADDRESS, SsCommands.CommandArg.entities + SsCore.Items.ptr).reinterpret(SsCore.Uuid.SIZE);
                     UUID u = dev.soulshale.jvm.Native.uuid(uuids);
                     yield u.toString();
                 }
-                yield type == Abi.arg.PLAYER || type == Abi.arg.PLAYERS ? "@a" : "@e";
+                yield type == SsCommands.arg.PLAYER || type == SsCommands.arg.PLAYERS ? "@a" : "@e";
             }
-            case Abi.arg.BLOCK_POS -> arg.get(JAVA_INT, Abi.CommandArg.pos + Abi.BlockPos.x) + " "
-                    + arg.get(JAVA_INT, Abi.CommandArg.pos + Abi.BlockPos.y) + " "
-                    + arg.get(JAVA_INT, Abi.CommandArg.pos + Abi.BlockPos.z);
-            case Abi.arg.VEC3 -> plain(arg.get(JAVA_DOUBLE, Abi.CommandArg.vec + Abi.Vec3.x)) + " "
-                    + plain(arg.get(JAVA_DOUBLE, Abi.CommandArg.vec + Abi.Vec3.y)) + " "
-                    + plain(arg.get(JAVA_DOUBLE, Abi.CommandArg.vec + Abi.Vec3.z));
-            case Abi.arg.ROTATION -> plain(arg.get(JAVA_DOUBLE, Abi.CommandArg.vec + Abi.Vec3.x)) + " "
-                    + plain(arg.get(JAVA_DOUBLE, Abi.CommandArg.vec + Abi.Vec3.y));
-            default -> Events.str(arg, Abi.CommandArg.text);
+            case SsCommands.arg.BLOCK_POS -> arg.get(JAVA_INT, SsCommands.CommandArg.pos + SsCore.BlockPos.x) + " "
+                    + arg.get(JAVA_INT, SsCommands.CommandArg.pos + SsCore.BlockPos.y) + " "
+                    + arg.get(JAVA_INT, SsCommands.CommandArg.pos + SsCore.BlockPos.z);
+            case SsCommands.arg.VEC3 -> plain(arg.get(JAVA_DOUBLE, SsCommands.CommandArg.vec + SsCore.Vec3.x)) + " "
+                    + plain(arg.get(JAVA_DOUBLE, SsCommands.CommandArg.vec + SsCore.Vec3.y)) + " "
+                    + plain(arg.get(JAVA_DOUBLE, SsCommands.CommandArg.vec + SsCore.Vec3.z));
+            case SsCommands.arg.ROTATION -> plain(arg.get(JAVA_DOUBLE, SsCommands.CommandArg.vec + SsCore.Vec3.x)) + " "
+                    + plain(arg.get(JAVA_DOUBLE, SsCommands.CommandArg.vec + SsCore.Vec3.y));
+            default -> Events.str(arg, SsCommands.CommandArg.text);
         };
     }
 

@@ -2,8 +2,7 @@
 package dev.soulshale.bukkit;
 
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.Abi;
-import dev.soulshale.jvm.abi.Host;
+import dev.soulshale.jvm.abi.*;
 import io.papermc.paper.plugin.configuration.PluginMeta;
 import java.io.File;
 import java.lang.foreign.MemorySegment;
@@ -141,15 +140,15 @@ public abstract class VPluginManager implements org.bukkit.plugin.PluginManager 
             return;
         }
         try {
-            Native.log(Abi.log_level.INFO, "Enabling " + plugin.getPluginMeta().getDisplayName());
+            Native.log(SsCore.log_level.INFO, "Enabling " + plugin.getPluginMeta().getDisplayName());
             SET_ENABLED.invoke(java, true);
             if (plugin.isEnabled()) {
                 callEvent(new org.bukkit.event.server.PluginEnableEvent(plugin));
             }
         } catch (java.lang.reflect.InvocationTargetException e) {
-            Native.log(Abi.log_level.ERROR, "Error enabling " + plugin.getName() + ": " + Native.trace(e.getCause()));
+            Native.log(SsCore.log_level.ERROR, "Error enabling " + plugin.getName() + ": " + Native.trace(e.getCause()));
         } catch (Throwable t) {
-            Native.log(Abi.log_level.ERROR, "Error enabling " + plugin.getName() + ": " + Native.trace(t));
+            Native.log(SsCore.log_level.ERROR, "Error enabling " + plugin.getName() + ": " + Native.trace(t));
         }
         reportHosted();
         if (!Commands.register()) {
@@ -165,16 +164,17 @@ public abstract class VPluginManager implements org.bukkit.plugin.PluginManager 
         try {
             SET_ENABLED.invoke(java, false);
         } catch (java.lang.reflect.InvocationTargetException e) {
-            Native.log(Abi.log_level.ERROR, "Error disabling " + plugin.getName() + ": " + Native.trace(e.getCause()));
+            Native.log(SsCore.log_level.ERROR, "Error disabling " + plugin.getName() + ": " + Native.trace(e.getCause()));
         } catch (Throwable t) {
-            Native.log(Abi.log_level.ERROR, "Error disabling " + plugin.getName() + ": " + Native.trace(t));
+            Native.log(SsCore.log_level.ERROR, "Error disabling " + plugin.getName() + ": " + Native.trace(t));
         }
         try {
             callEvent(new org.bukkit.event.server.PluginDisableEvent(plugin));
         } catch (Throwable t) {
-            Native.log(Abi.log_level.ERROR, "Error passing PluginDisableEvent of " + plugin.getName() + ": " + Native.trace(t));
+            Native.log(SsCore.log_level.ERROR, "Error passing PluginDisableEvent of " + plugin.getName() + ": " + Native.trace(t));
         }
         Layer.server.scheduler.cancelTasks(plugin);
+        ChunkLoads.dropPlugin(null, plugin);
         Layer.server.services.unregisterAll(plugin);
         HandlerList.unregisterAll(plugin);
         Layer.server.messenger.unregisterIncomingPluginChannel(plugin);
@@ -185,35 +185,30 @@ public abstract class VPluginManager implements org.bukkit.plugin.PluginManager 
 
     /**
      * Tells the server the plugins and their state for {@code /plugins}, {@code /version <plugin>}
-     * and Query, in the {@code Bukkit} or {@code Paper} group as on Paper. Servers older than ABI
-     * 1.11 do not list them.
+     * and Query, in the {@code Bukkit} or {@code Paper} group as on Paper.
      */
     synchronized void reportHosted() {
         Plugin[] list = plugins.values().toArray(Plugin[]::new);
-        int count = Math.min(list.length, Abi.limits.MAX_HOSTED_PLUGINS);
+        int count = Math.min(list.length, SsHosting.hosting_limits.MAX_HOSTED_PLUGINS);
         Native.Scratch s = Native.scratch();
-        MemorySegment records = s.alloc(Math.max(1, count) * Abi.HostedPlugin.SIZE);
+        MemorySegment records = s.alloc(Math.max(1, count) * SsHosting.HostedPlugin.SIZE);
         for (int i = 0; i < count; i++) {
             Plugin p = list[i];
             PluginMeta meta = p.getPluginMeta();
-            MemorySegment r = records.asSlice(i * Abi.HostedPlugin.SIZE, Abi.HostedPlugin.SIZE);
-            r.set(JAVA_INT, Abi.HostedPlugin.size, (int) Abi.HostedPlugin.SIZE);
-            r.set(JAVA_INT, Abi.HostedPlugin.enabled, p.isEnabled() ? 1 : 0);
+            MemorySegment r = records.asSlice(i * SsHosting.HostedPlugin.SIZE, SsHosting.HostedPlugin.SIZE);
+            r.set(JAVA_INT, SsHosting.HostedPlugin.size, (int) SsHosting.HostedPlugin.SIZE);
+            r.set(JAVA_INT, SsHosting.HostedPlugin.enabled, p.isEnabled() ? 1 : 0);
             String group = paperPlugins.contains(p.getName()) ? "Paper" : "Bukkit";
-            hostedStr(s, r, Abi.HostedPlugin.group, group, 256);
-            hostedStr(s, r, Abi.HostedPlugin.name, p.getName(), 256);
-            hostedStr(s, r, Abi.HostedPlugin.version, meta.getVersion(), 256);
-            hostedStr(s, r, Abi.HostedPlugin.description, meta.getDescription(), 4096);
-            hostedStr(s, r, Abi.HostedPlugin.authors, String.join(", ", meta.getAuthors()), 4096);
-            hostedStr(s, r, Abi.HostedPlugin.website, meta.getWebsite(), 256);
+            hostedStr(s, r, SsHosting.HostedPlugin.group, group, 256);
+            hostedStr(s, r, SsHosting.HostedPlugin.name, p.getName(), 256);
+            hostedStr(s, r, SsHosting.HostedPlugin.version, meta.getVersion(), 256);
+            hostedStr(s, r, SsHosting.HostedPlugin.description, meta.getDescription(), 4096);
+            hostedStr(s, r, SsHosting.HostedPlugin.authors, String.join(", ", meta.getAuthors()), 4096);
+            hostedStr(s, r, SsHosting.HostedPlugin.website, meta.getWebsite(), 256);
         }
-        try {
-            int status = Host.set_hosted_plugins(Native.plugin, records, count, Abi.HostedPlugin.SIZE);
-            if (status != Abi.status.OK) {
-                Native.log(Abi.log_level.WARN, "The server refused the plugin list (status " + status + ")");
-            }
-        } catch (UnsupportedOperationException e) {
-            // The server predates ABI 1.11: /plugins lists only its own plugins.
+        int status = SsHosting.set_hosted(Native.plugin, s.items(records, count));
+        if (status != SsCore.status.OK) {
+            Native.log(SsCore.log_level.WARN, "The server refused the plugin list (status " + status + ")");
         }
     }
 
@@ -228,7 +223,7 @@ public abstract class VPluginManager implements org.bukkit.plugin.PluginManager 
             }
             t = new String(bytes, 0, end, java.nio.charset.StandardCharsets.UTF_8);
         }
-        record.asSlice(offset, Abi.Str.SIZE).copyFrom(s.str(t));
+        record.asSlice(offset, SsCore.Str.SIZE).copyFrom(s.str(t));
     }
 
     @Override
@@ -350,7 +345,7 @@ public abstract class VPluginManager implements org.bukkit.plugin.PluginManager 
             try {
                 listener.callEvent(event);
             } catch (Throwable t) {
-                Native.log(Abi.log_level.ERROR, "Could not pass event " + event.getEventName() + " to "
+                Native.log(SsCore.log_level.ERROR, "Could not pass event " + event.getEventName() + " to "
                         + listener.getPlugin().getPluginMeta().getDisplayName() + ": " + Native.trace(t));
             }
         }

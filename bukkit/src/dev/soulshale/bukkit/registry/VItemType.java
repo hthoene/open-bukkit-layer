@@ -3,8 +3,7 @@ package dev.soulshale.bukkit.registry;
 
 import dev.soulshale.bukkit.Impl;
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.Abi;
-import dev.soulshale.jvm.abi.Host;
+import dev.soulshale.jvm.abi.*;
 import org.bukkit.inventory.ItemRarity;
 import java.lang.foreign.MemorySegment;
 import java.lang.invoke.MethodHandle;
@@ -19,7 +18,7 @@ import org.bukkit.inventory.meta.ItemMeta;
 
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 
-/** An item type with its Vanilla facts, read once from the server ({@code item_type_info}). */
+/** An item type with its Vanilla facts, read once from the server ({@code data.item_type}). */
 public abstract class VItemType implements ItemType.Typed<ItemMeta> {
     private static final MethodHandle NEW = Impl.constructor(VItemType.class, NamespacedKey.class, MemorySegment.class);
 
@@ -32,19 +31,23 @@ public abstract class VItemType implements ItemType.Typed<ItemMeta> {
 
     protected VItemType(NamespacedKey key, MemorySegment info) {
         this.key = key;
-        this.maxStack = info.get(JAVA_INT, Abi.ItemTypeInfo.max_stack_size);
-        this.maxDamage = info.get(JAVA_INT, Abi.ItemTypeInfo.max_damage);
-        this.blockState = info.get(JAVA_INT, Abi.ItemTypeInfo.block_state);
-        this.flags = info.get(JAVA_INT, Abi.ItemTypeInfo.flags);
-        this.rarity = info.get(JAVA_INT, Abi.ItemTypeInfo.rarity);
+        this.maxStack = info.get(JAVA_INT, SsData.ItemTypeInfo.max_stack_size);
+        this.maxDamage = info.get(JAVA_INT, SsData.ItemTypeInfo.max_damage);
+        this.blockState = info.get(JAVA_INT, SsData.ItemTypeInfo.block_state);
+        this.flags = info.get(JAVA_INT, SsData.ItemTypeInfo.flags);
+        this.rarity = info.get(JAVA_INT, SsData.ItemTypeInfo.rarity);
     }
 
     /** The item type {@code key}, null for an item the server does not know. */
     static ItemType create(NamespacedKey key) {
+        int kind = dev.soulshale.bukkit.Api.key(key.toString());
+        if (kind == SsCore.key.NONE) {
+            return null;
+        }
         var s = Native.scratch();
-        MemorySegment info = s.alloc(Abi.ItemTypeInfo.SIZE);
-        info.set(JAVA_INT, Abi.ItemTypeInfo.size, (int) Abi.ItemTypeInfo.SIZE);
-        if (Host.item_type_info(Native.plugin, s.str(key.toString()), info) != Abi.status.OK) {
+        MemorySegment info = s.alloc(SsData.ItemTypeInfo.SIZE);
+        info.set(JAVA_INT, SsData.ItemTypeInfo.size, (int) SsData.ItemTypeInfo.SIZE);
+        if (SsData.item_type(Native.plugin, kind, info) != SsCore.status.OK) {
             return null;
         }
         try {
@@ -102,12 +105,11 @@ public abstract class VItemType implements ItemType.Typed<ItemMeta> {
         if (!hasBlockType()) {
             throw new IllegalStateException(key + " has no corresponding BlockType");
         }
-        var s = Native.scratch();
-        MemorySegment buf = s.strBuf(256);
-        if (Host.block_state_name(Native.plugin, blockState, buf) != Abi.status.OK) {
+        Native.scratch();
+        String name = Native.readString(buf -> SsBlocks.state_text(Native.plugin, blockState, buf));
+        if (name == null) {
             throw new IllegalStateException(key + " has no corresponding BlockType");
         }
-        String name = Native.string(buf, true);
         int props = name.indexOf('[');
         return Registry.BLOCK.get(NamespacedKey.fromString(props < 0 ? name : name.substring(0, props)));
     }
@@ -124,17 +126,17 @@ public abstract class VItemType implements ItemType.Typed<ItemMeta> {
 
     @Override
     public boolean isEdible() {
-        return (flags & Abi.item_type_flag.EDIBLE) != 0;
+        return (flags & SsData.item_type_flag.EDIBLE) != 0;
     }
 
     @Override
     public boolean isRecord() {
-        return (flags & Abi.item_type_flag.RECORD) != 0;
+        return (flags & SsData.item_type_flag.RECORD) != 0;
     }
 
     @Override
     public boolean isCompostable() {
-        return (flags & Abi.item_type_flag.COMPOSTABLE) != 0;
+        return (flags & SsData.item_type_flag.COMPOSTABLE) != 0;
     }
 
     @Override

@@ -2,8 +2,7 @@
 package dev.soulshale.bukkit;
 
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.Abi;
-import dev.soulshale.jvm.abi.Host;
+import dev.soulshale.jvm.abi.*;
 import java.lang.foreign.MemorySegment;
 import java.util.Arrays;
 import java.util.Locale;
@@ -49,10 +48,8 @@ public final class Materials {
     }
 
     private static synchronized Material slow(int state) {
-        var s = Native.scratch();
-        MemorySegment buf = s.strBuf(256);
-        Host.block_state_name(Native.plugin, state, buf);
-        String name = Native.string(buf, true);
+        Native.scratch();
+        String name = Native.readString(buf -> SsBlocks.state_text(Native.plugin, state, buf));
         if (name == null) {
             return Material.AIR;
         }
@@ -79,7 +76,7 @@ public final class Materials {
         Material block = m.isLegacy() ? LegacyMaterials.modern(m, 0, false) : m;
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
-        Ctx.check(Host.block_state_id(Native.plugin, s.str(block.getKey().toString()), out), "block state of " + m);
+        Ctx.check(SsBlocks.parse_state(Native.plugin, s.str(block.getKey().toString()), out), "block state of " + m);
         id = out.get(JAVA_INT, 0);
         STATE[m.ordinal()] = id;
         return id;

@@ -2,8 +2,7 @@
 package dev.soulshale.bukkit;
 
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.Abi;
-import dev.soulshale.jvm.abi.Host;
+import dev.soulshale.jvm.abi.*;
 import java.lang.foreign.MemorySegment;
 import java.lang.invoke.MethodHandle;
 import java.nio.charset.StandardCharsets;
@@ -19,11 +18,12 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 
 import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
+import static java.lang.foreign.ValueLayout.JAVA_FLOAT;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
 /** A Soulshale world (dimension) as a Bukkit {@link World}: a thin wrapper around its id. */
-public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implements World {
+public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implements VWorldMore {
     static final MethodHandle NEW = Impl.constructor(VWorld.class, int.class, String.class);
 
     final int id;
@@ -73,9 +73,9 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
     public Location getSpawnLocation() {
         if (!Ctx.current().equals(MemorySegment.NULL)) {
             var s = Native.scratch();
-            MemorySegment out = s.alloc(Abi.Location.SIZE);
+            MemorySegment out = s.alloc(SsCore.Location.SIZE);
             try {
-                if (Host.world_spawn(Ctx.current(), id, out) == Abi.status.OK) {
+                if (SsWorlds.spawn(Ctx.current(), Api.world(id), out) == SsCore.status.OK) {
                     Location at = Events.location(out, 0);
                     at.setWorld(this);
                     return at;
@@ -92,11 +92,10 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
         if (location == null || (location.getWorld() != null && location.getWorld() != this)) {
             return false;
         }
-        var s = Native.scratch();
-        MemorySegment at = s.alloc(Abi.Location.SIZE);
-        Events.writeLocation(at, 0, location);
+        Native.scratch();
+        MemorySegment at = WorldApi.location(id, location);
         try {
-            return Host.world_set_spawn(Ctx.current(), id, at) == Abi.status.OK;
+            return SsWorlds.set_spawn(Ctx.current(), Api.world(id), at) == SsCore.status.OK;
         } catch (UnsupportedOperationException e) {
             return false;
         }
@@ -156,16 +155,14 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
 
     /** The environment of an extra world as the server reports it. */
     private Environment hostEnvironment() {
-        var s = Native.scratch();
-        MemorySegment details = s.alloc(Abi.WorldDetails.SIZE);
-        details.set(JAVA_INT, Abi.WorldDetails.size, (int) Abi.WorldDetails.SIZE);
-        if (Host.world_info(Native.plugin, id, details, s.strBuf(1024)) != Abi.status.OK) {
+        WorldApi.Info info = WorldApi.info(id);
+        if (info == null) {
             return Environment.NORMAL;
         }
-        return switch (details.get(JAVA_INT, Abi.WorldDetails.environment)) {
-            case Abi.environment.NETHER -> Environment.NETHER;
-            case Abi.environment.THE_END -> Environment.THE_END;
-            case Abi.environment.CUSTOM -> Environment.CUSTOM;
+        return switch (info.environment()) {
+            case SsWorlds.environment.NETHER -> Environment.NETHER;
+            case SsWorlds.environment.THE_END -> Environment.THE_END;
+            case SsWorlds.environment.CUSTOM -> Environment.CUSTOM;
             default -> Environment.NORMAL;
         };
     }
@@ -193,7 +190,7 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
 
     @Override
     public boolean isChunkLoaded(int x, int z) {
-        return VChunk.state(this, x, z) != Abi.chunk_state.UNLOADED;
+        return VChunk.state(this, x, z) != SsChunks.chunk_state.UNLOADED;
     }
 
     @Override
@@ -324,7 +321,7 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
     public long getFullTime() {
         var s = Native.scratch();
         MemorySegment out = s.alloc(8);
-        Ctx.check(Host.world_time(Native.plugin, id, out), "World.getFullTime");
+        Ctx.check(SsWorlds.time(Native.plugin, Api.world(id), out), "World.getFullTime");
         return out.get(JAVA_LONG, 0);
     }
 
@@ -335,7 +332,8 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
 
     @Override
     public void setFullTime(long time) {
-        Ctx.check(Host.world_set_time(Native.plugin, id, time), "World.setFullTime");
+        Native.scratch();
+        Ctx.check(SsWorlds.set_time(Native.plugin, Api.world(id), time), "World.setFullTime");
     }
 
     @Override
@@ -431,32 +429,16 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
     /** The entities whose bounding box meets a box (each side at most 2048 blocks). */
     private void inBox(double x0, double y0, double z0, double x1, double y1, double z1,
             java.util.function.Consumer<Entity> sink) {
-        var s = Native.scratch();
-        MemorySegment min = s.alloc(Abi.Vec3.SIZE);
-        min.set(JAVA_DOUBLE, Abi.Vec3.x, x0);
-        min.set(JAVA_DOUBLE, Abi.Vec3.y, y0);
-        min.set(JAVA_DOUBLE, Abi.Vec3.z, z0);
-        MemorySegment max = s.alloc(Abi.Vec3.SIZE);
-        max.set(JAVA_DOUBLE, Abi.Vec3.x, x1);
-        max.set(JAVA_DOUBLE, Abi.Vec3.y, y1);
-        max.set(JAVA_DOUBLE, Abi.Vec3.z, z1);
-        MemorySegment empty = s.str("");
-        MemorySegment count = s.alloc(8);
-        int cap = 64;
-        while (true) {
-            MemorySegment out = s.alloc(Abi.EntityInfo.SIZE * cap);
-            Ctx.check(Host.entities_in_box(Ctx.current(), id, min, max, empty, out, cap, count), "getNearbyEntities");
-            long n = count.get(JAVA_LONG, 0);
-            if (n > cap) {
-                cap = (int) Math.min(n, 1 << 20);
-                continue;
-            }
-            for (long i = 0; i < n; i++) {
-                UUID uuid = Native.uuid(out.asSlice(i * Abi.EntityInfo.SIZE + Abi.EntityInfo.uuid, Abi.Uuid.SIZE));
-                VPlayer player = Layer.server.players.get(uuid);
-                sink.accept(player != null ? player : VEntity.create(this, uuid));
-            }
-            return;
+        Native.scratch();
+        MemorySegment area = WorldApi.aabb(x0, y0, z0, x1, y1, z1);
+        MemorySegment world = Api.world(id);
+        List<UUID> found = new ArrayList<>();
+        Ctx.check(Native.forEach(each -> SsEntities.in_box(Ctx.current(), world, area, SsCore.key.NONE, each),
+                item -> found.add(Native.uuid(item.asSlice(SsEntities.EntityInfo.uuid, SsCore.Uuid.SIZE)))),
+                "getNearbyEntities");
+        for (UUID uuid : found) {
+            VPlayer player = Layer.server.players.get(uuid);
+            sink.accept(player != null ? player : VEntity.create(this, uuid));
         }
     }
 
@@ -473,12 +455,11 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
     /** The world's folder as the server reports it (relative to the server directory). */
     @Override
     public java.io.File getWorldFolder() {
-        var s = Native.scratch();
-        MemorySegment details = s.alloc(Abi.WorldDetails.SIZE);
-        details.set(JAVA_INT, Abi.WorldDetails.size, (int) Abi.WorldDetails.SIZE);
-        MemorySegment folder = s.strBuf(1024);
-        Ctx.check(Host.world_info(Native.plugin, id, details, folder), "World.getWorldFolder");
-        return new java.io.File(Native.string(folder, true));
+        WorldApi.Info info = WorldApi.info(id);
+        if (info == null) {
+            throw new IllegalStateException("World.getWorldFolder: not loaded or not found");
+        }
+        return new java.io.File(info.folder());
     }
 
     @Override
@@ -514,7 +495,7 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
     @Override
     public void setDifficulty(org.bukkit.Difficulty value) {
         var s = Native.scratch();
-        Ctx.check(Host.run_command(Native.plugin, s.str("difficulty " + value.name().toLowerCase(java.util.Locale.ROOT))),
+        Ctx.check(SsCommands.run_console(Native.plugin, s.str("difficulty " + value.name().toLowerCase(java.util.Locale.ROOT))),
                 "World.setDifficulty");
         difficulty = value;
     }
@@ -545,16 +526,17 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
     @Override
     public void setPVP(boolean pvp) {
         var s = Native.scratch();
-        Ctx.check(Host.game_rule_set(Native.plugin, s.str("pvp"), s.str(Boolean.toString(pvp))), "World.setPVP");
+        Ctx.check(SsWorlds.set_game_rule(Native.plugin, Api.world(id), s.str("pvp"), s.str(Boolean.toString(pvp))),
+                "World.setPVP");
     }
 
     @Override
     public long getSeed() {
-        var s = Native.scratch();
-        MemorySegment details = s.alloc(Abi.WorldDetails.SIZE);
-        details.set(JAVA_INT, Abi.WorldDetails.size, (int) Abi.WorldDetails.SIZE);
-        Ctx.check(Host.world_info(Native.plugin, id, details, s.strBuf(1024)), "World.getSeed");
-        return details.get(JAVA_LONG, Abi.WorldDetails.seed);
+        WorldApi.Info info = WorldApi.info(id);
+        if (info == null) {
+            throw new IllegalStateException("World.getSeed: not loaded or not found");
+        }
+        return info.seed();
     }
 
     @Override
@@ -573,11 +555,15 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
             return player.getWorld() == this ? player : null;
         }
         var s = Native.scratch();
-        MemorySegment buf = s.strBuf(128);
-        if (Host.entity_type(Ctx.current(), id, s.uuid(uuid), buf) != Abi.status.OK) {
+        MemorySegment entity = s.uuid(uuid);
+        MemorySegment at = s.alloc(SsCore.Location.SIZE);
+        MemorySegment kind = s.alloc(4);
+        if (SsEntities.location(Ctx.current(), entity, at) != SsCore.status.OK
+                || at.get(JAVA_INT, SsCore.Location.world + SsCore.WorldHandle.index) != id
+                || SsEntities.kind(Ctx.current(), entity, kind) != SsCore.status.OK) {
             return null;
         }
-        return VEntity.create(this, uuid, VEntity.typeOf(Native.string(buf, true)));
+        return VEntity.create(this, uuid, VEntity.typeOf(Api.keyName(kind.get(JAVA_INT, 0))));
     }
 
     @Override
@@ -589,13 +575,13 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
     @Override
     public void save() {
         var s = Native.scratch();
-        Host.run_command(Native.plugin, s.str("save-all"));
+        SsCommands.run_console(Native.plugin, s.str("save-all"));
     }
 
     @Override
     public void save(boolean flush) {
         var s = Native.scratch();
-        Host.run_command(Native.plugin, s.str(flush ? "save-all flush" : "save-all"));
+        SsCommands.run_console(Native.plugin, s.str(flush ? "save-all flush" : "save-all"));
     }
 
     @Override
@@ -692,20 +678,20 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
     /** The server's weather record (the same for every world, as in Vanilla). */
     private MemorySegment weather() {
         var s = Native.scratch();
-        MemorySegment out = s.alloc(Abi.WeatherInfo.SIZE);
-        out.set(JAVA_INT, Abi.WeatherInfo.size, (int) Abi.WeatherInfo.SIZE);
-        Ctx.check(Host.world_weather(Native.plugin, id, out), "World weather");
+        MemorySegment out = s.alloc(SsWorlds.WeatherInfo.SIZE);
+        out.set(JAVA_INT, SsWorlds.WeatherInfo.size, (int) SsWorlds.WeatherInfo.SIZE);
+        Ctx.check(SsWorlds.weather(Native.plugin, Api.world(id), out), "World weather");
         return out;
     }
 
     @Override
     public boolean hasStorm() {
-        return weather().get(JAVA_INT, Abi.WeatherInfo.weather) != Abi.weather.CLEAR;
+        return weather().get(JAVA_INT, SsWorlds.WeatherInfo.weather) != SsWorlds.weather.CLEAR;
     }
 
     @Override
     public boolean isThundering() {
-        return weather().get(JAVA_INT, Abi.WeatherInfo.weather) == Abi.weather.THUNDER;
+        return weather().get(JAVA_INT, SsWorlds.WeatherInfo.weather) == SsWorlds.weather.THUNDER;
     }
 
     @Override
@@ -715,35 +701,40 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
 
     @Override
     public int getWeatherDuration() {
-        return weather().get(JAVA_INT, Abi.WeatherInfo.rain_time);
+        return weather().get(JAVA_INT, SsWorlds.WeatherInfo.rain_time);
     }
 
     @Override
     public int getThunderDuration() {
-        return weather().get(JAVA_INT, Abi.WeatherInfo.thunder_time);
+        return weather().get(JAVA_INT, SsWorlds.WeatherInfo.thunder_time);
     }
 
     @Override
     public int getClearWeatherDuration() {
-        return weather().get(JAVA_INT, Abi.WeatherInfo.clear_time);
+        return weather().get(JAVA_INT, SsWorlds.WeatherInfo.clear_time);
     }
 
     @Override
     public void setClearWeatherDuration(int duration) {
-        Ctx.check(Host.world_set_weather(Native.plugin, Abi.weather.CLEAR, Math.max(duration, 0)),
+        Ctx.check(setWeather(SsWorlds.weather.CLEAR, Math.max(duration, 0)),
                 "World.setClearWeatherDuration");
     }
 
     @Override
     public void setStorm(boolean storm) {
-        Ctx.check(Host.world_set_weather(Native.plugin, storm ? Abi.weather.RAIN : Abi.weather.CLEAR, -1), "World.setStorm");
+        Ctx.check(setWeather(storm ? SsWorlds.weather.RAIN : SsWorlds.weather.CLEAR, -1), "World.setStorm");
     }
 
     /** Thunder off clears the weather: the host sets rain, thunder and clear as {@code /weather} does. */
     @Override
     public void setThundering(boolean thundering) {
-        Ctx.check(Host.world_set_weather(Native.plugin, thundering ? Abi.weather.THUNDER : Abi.weather.CLEAR, -1),
+        Ctx.check(setWeather(thundering ? SsWorlds.weather.THUNDER : SsWorlds.weather.CLEAR, -1),
                 "World.setThundering");
+    }
+
+    private int setWeather(int weather, int duration) {
+        Native.scratch();
+        return SsWorlds.set_weather(Native.plugin, Api.world(id), weather, duration);
     }
 
     private static String ruleName(org.bukkit.GameRule<?> rule) {
@@ -752,11 +743,9 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
 
     private String ruleText(String name) {
         var s = Native.scratch();
-        MemorySegment buf = s.strBuf(256);
-        if (Host.game_rule_get(Native.plugin, s.str(name), buf) != Abi.status.OK) {
-            return null;
-        }
-        return Native.string(buf, true);
+        MemorySegment world = Api.world(id);
+        MemorySegment rule = s.str(name);
+        return Native.readString(buf -> SsWorlds.game_rule(Native.plugin, world, rule, buf));
     }
 
     @Override
@@ -785,7 +774,8 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
             return setGameRuleValue(ruleName(legacy.modern), String.valueOf(legacy.toModern(value)));
         }
         var s = Native.scratch();
-        return Host.game_rule_set(Native.plugin, s.str(ruleName(rule)), s.str(String.valueOf(value))) == Abi.status.OK;
+        return SsWorlds.set_game_rule(Native.plugin, Api.world(id), s.str(ruleName(rule)), s.str(String.valueOf(value)))
+                == SsCore.status.OK;
     }
 
     @Override
@@ -795,7 +785,7 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
             return false;
         }
         var s = Native.scratch();
-        return Host.game_rule_set(Native.plugin, s.str(rule), s.str(value)) == Abi.status.OK;
+        return SsWorlds.set_game_rule(Native.plugin, Api.world(id), s.str(rule), s.str(value)) == SsCore.status.OK;
     }
 
     @Override
@@ -824,19 +814,20 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
         if (type == null || !type.isSpawnable() || type == org.bukkit.entity.EntityType.PLAYER) {
             throw new IllegalArgumentException("Cannot spawn an entity of type " + type);
         }
+        int kind = Api.key(type.getKey().toString());
         var s = Native.scratch();
-        MemorySegment at = s.alloc(Abi.Vec3.SIZE);
-        at.set(JAVA_DOUBLE, Abi.Vec3.x, loc.getX());
-        at.set(JAVA_DOUBLE, Abi.Vec3.y, loc.getY());
-        at.set(JAVA_DOUBLE, Abi.Vec3.z, loc.getZ());
-        MemorySegment out = s.alloc(Abi.Uuid.SIZE);
-        Ctx.check(Host.entity_spawn(Ctx.current(), id, s.str(type.getKey().toString()), at, s.str(nbt), out),
-                "World.spawn " + type.getKey());
-        Entity entity = VEntity.create(this, Native.uuid(out), type);
-        if (loc.getYaw() != 0 || loc.getPitch() != 0) {
-            entity.teleport(loc);
-        }
-        return entity;
+        MemorySegment spec = s.alloc(SsEntities.SpawnSpec.SIZE);
+        spec.set(JAVA_INT, SsEntities.SpawnSpec.size, (int) SsEntities.SpawnSpec.SIZE);
+        spec.set(JAVA_INT, SsEntities.SpawnSpec.kind, kind);
+        spec.set(JAVA_DOUBLE, SsEntities.SpawnSpec.pos + SsCore.Vec3.x, loc.getX());
+        spec.set(JAVA_DOUBLE, SsEntities.SpawnSpec.pos + SsCore.Vec3.y, loc.getY());
+        spec.set(JAVA_DOUBLE, SsEntities.SpawnSpec.pos + SsCore.Vec3.z, loc.getZ());
+        spec.set(JAVA_FLOAT, SsEntities.SpawnSpec.yaw, loc.getYaw());
+        spec.set(JAVA_FLOAT, SsEntities.SpawnSpec.pitch, loc.getPitch());
+        MemorySegment.copy(s.str(nbt), 0, spec, SsEntities.SpawnSpec.nbt, SsCore.Str.SIZE);
+        MemorySegment out = s.alloc(SsCore.Uuid.SIZE);
+        Ctx.check(SsEntities.spawn(Ctx.current(), Api.world(id), spec, out), "World.spawn " + type.getKey());
+        return VEntity.create(this, Native.uuid(out), type);
     }
 
     private static org.bukkit.entity.EntityType typeOf(Class<?> clazz) {
@@ -895,13 +886,17 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
 
     private boolean explode(double x, double y, double z, float power, boolean fire, boolean breakBlocks, Entity source) {
         var s = Native.scratch();
-        MemorySegment at = s.alloc(Abi.Vec3.SIZE);
-        at.set(JAVA_DOUBLE, Abi.Vec3.x, x);
-        at.set(JAVA_DOUBLE, Abi.Vec3.y, y);
-        at.set(JAVA_DOUBLE, Abi.Vec3.z, z);
-        int flags = (breakBlocks ? Abi.explode_flag.BREAK_BLOCKS : 0) | (fire ? Abi.explode_flag.FIRE : 0);
-        MemorySegment who = s.uuid(source == null ? new UUID(0, 0) : source.getUniqueId());
-        return Host.explode(Ctx.current(), id, at, power, flags, who) == Abi.status.OK;
+        MemorySegment spec = s.alloc(SsWorlds.ExplosionSpec.SIZE);
+        spec.set(JAVA_INT, SsWorlds.ExplosionSpec.size, (int) SsWorlds.ExplosionSpec.SIZE);
+        spec.set(JAVA_DOUBLE, SsWorlds.ExplosionSpec.center + SsCore.Vec3.x, x);
+        spec.set(JAVA_DOUBLE, SsWorlds.ExplosionSpec.center + SsCore.Vec3.y, y);
+        spec.set(JAVA_DOUBLE, SsWorlds.ExplosionSpec.center + SsCore.Vec3.z, z);
+        spec.set(JAVA_FLOAT, SsWorlds.ExplosionSpec.radius, power);
+        spec.set(JAVA_INT, SsWorlds.ExplosionSpec.flags,
+                (breakBlocks ? SsWorlds.explode_flag.BREAK_BLOCKS : 0) | (fire ? SsWorlds.explode_flag.FIRE : 0));
+        MemorySegment.copy(s.uuid(source == null ? new UUID(0, 0) : source.getUniqueId()), 0, spec,
+                SsWorlds.ExplosionSpec.source, SsCore.Uuid.SIZE);
+        return SsWorlds.explode(Ctx.current(), Api.world(id), spec) == SsCore.status.OK;
     }
 
     @Override
@@ -932,28 +927,29 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
             java.util.function.Predicate<? super Block> canCollide) {
         org.bukkit.util.Vector dir = direction.clone().normalize().multiply(maxDistance);
         var s = Native.scratch();
-        MemorySegment from = s.alloc(Abi.Vec3.SIZE);
-        from.set(JAVA_DOUBLE, Abi.Vec3.x, start.x());
-        from.set(JAVA_DOUBLE, Abi.Vec3.y, start.y());
-        from.set(JAVA_DOUBLE, Abi.Vec3.z, start.z());
-        MemorySegment to = s.alloc(Abi.Vec3.SIZE);
-        to.set(JAVA_DOUBLE, Abi.Vec3.x, start.x() + dir.getX());
-        to.set(JAVA_DOUBLE, Abi.Vec3.y, start.y() + dir.getY());
-        to.set(JAVA_DOUBLE, Abi.Vec3.z, start.z() + dir.getZ());
-        int flags = Abi.raytrace_flag.BLOCKS
+        MemorySegment ray = s.alloc(SsWorlds.RaySpec.SIZE);
+        ray.fill((byte) 0);
+        ray.set(JAVA_INT, SsWorlds.RaySpec.size, (int) SsWorlds.RaySpec.SIZE);
+        ray.set(JAVA_DOUBLE, SsWorlds.RaySpec.from + SsCore.Vec3.x, start.x());
+        ray.set(JAVA_DOUBLE, SsWorlds.RaySpec.from + SsCore.Vec3.y, start.y());
+        ray.set(JAVA_DOUBLE, SsWorlds.RaySpec.from + SsCore.Vec3.z, start.z());
+        ray.set(JAVA_DOUBLE, SsWorlds.RaySpec.to + SsCore.Vec3.x, start.x() + dir.getX());
+        ray.set(JAVA_DOUBLE, SsWorlds.RaySpec.to + SsCore.Vec3.y, start.y() + dir.getY());
+        ray.set(JAVA_DOUBLE, SsWorlds.RaySpec.to + SsCore.Vec3.z, start.z() + dir.getZ());
+        ray.set(JAVA_INT, SsWorlds.RaySpec.flags, SsWorlds.raytrace_flag.BLOCKS
                 | (fluidCollisionMode == null || fluidCollisionMode == org.bukkit.FluidCollisionMode.NEVER ? 0
-                        : Abi.raytrace_flag.FLUIDS);
-        MemorySegment hit = s.alloc(Abi.RayHit.SIZE);
-        hit.set(JAVA_INT, Abi.RayHit.size, (int) Abi.RayHit.SIZE);
-        Ctx.check(Host.raytrace(Ctx.current(), id, from, to, flags, s.uuid(new UUID(0, 0)), hit), "World.rayTraceBlocks");
-        if (hit.get(JAVA_INT, Abi.RayHit.kind) != Abi.ray_hit.BLOCK) {
+                        : SsWorlds.raytrace_flag.FLUIDS));
+        MemorySegment hit = s.alloc(SsWorlds.RayHit.SIZE);
+        hit.set(JAVA_INT, SsWorlds.RayHit.size, (int) SsWorlds.RayHit.SIZE);
+        Ctx.check(SsWorlds.raytrace(Ctx.current(), Api.world(id), ray, hit), "World.rayTraceBlocks");
+        if (hit.get(JAVA_INT, SsWorlds.RayHit.kind) != SsWorlds.ray_hit.BLOCK) {
             return null;
         }
-        org.bukkit.util.Vector point = new org.bukkit.util.Vector(hit.get(JAVA_DOUBLE, Abi.RayHit.pos + Abi.Vec3.x),
-                hit.get(JAVA_DOUBLE, Abi.RayHit.pos + Abi.Vec3.y), hit.get(JAVA_DOUBLE, Abi.RayHit.pos + Abi.Vec3.z));
-        Block block = getBlockAt(hit.get(JAVA_INT, Abi.RayHit.block + Abi.BlockPos.x),
-                hit.get(JAVA_INT, Abi.RayHit.block + Abi.BlockPos.y), hit.get(JAVA_INT, Abi.RayHit.block + Abi.BlockPos.z));
-        org.bukkit.block.BlockFace face = switch (hit.get(JAVA_INT, Abi.RayHit.face)) {
+        org.bukkit.util.Vector point = new org.bukkit.util.Vector(hit.get(JAVA_DOUBLE, SsWorlds.RayHit.pos + SsCore.Vec3.x),
+                hit.get(JAVA_DOUBLE, SsWorlds.RayHit.pos + SsCore.Vec3.y), hit.get(JAVA_DOUBLE, SsWorlds.RayHit.pos + SsCore.Vec3.z));
+        Block block = getBlockAt(hit.get(JAVA_INT, SsWorlds.RayHit.block + SsCore.BlockPos.x),
+                hit.get(JAVA_INT, SsWorlds.RayHit.block + SsCore.BlockPos.y), hit.get(JAVA_INT, SsWorlds.RayHit.block + SsCore.BlockPos.z));
+        org.bukkit.block.BlockFace face = switch (hit.get(JAVA_INT, SsWorlds.RayHit.face)) {
             case 0 -> org.bukkit.block.BlockFace.DOWN;
             case 1 -> org.bukkit.block.BlockFace.UP;
             case 2 -> org.bukkit.block.BlockFace.NORTH;
@@ -1342,7 +1338,7 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
     /** An entry of a data-driven registry as its JSON; empty when the server does not have it. */
     static com.google.gson.JsonObject registryEntry(String registry, String key) {
         var s = Native.scratch();
-        if (Host.registry_entry(Native.plugin, s.str(registry), s.str(key), Native.sink(s)) == Abi.status.OK
+        if (SsData.registry_entry(Native.plugin, s.str(registry), s.str(key), Native.sink(s)) == SsCore.status.OK
                 && com.google.gson.JsonParser.parseString(Native.sunk()) instanceof com.google.gson.JsonObject o) {
             return o;
         }
@@ -1448,6 +1444,13 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
             }
         }
         return out;
+    }
+
+    /** The base temperature of the biome at a position (its data pack entry), without height effects. */
+    @Override
+    public double getTemperature(int x, int y, int z) {
+        com.google.gson.JsonElement e = registryEntry("minecraft:worldgen/biome", getBiome(x, y, z).getKey().toString()).get("temperature");
+        return e != null && e.isJsonPrimitive() ? e.getAsDouble() : 0;
     }
 
     /** The downfall of the biome at a position (its data pack entry). */

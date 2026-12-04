@@ -2,8 +2,7 @@
 package dev.soulshale.bukkit;
 
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.Abi;
-import dev.soulshale.jvm.abi.Host;
+import dev.soulshale.jvm.abi.*;
 import java.lang.foreign.MemorySegment;
 import java.lang.invoke.MethodHandle;
 import org.bukkit.Location;
@@ -36,14 +35,14 @@ public abstract class VWorldBorder implements WorldBorder {
 
     private MemorySegment read() {
         var s = Native.scratch();
-        MemorySegment info = s.alloc(Abi.BorderInfo.SIZE);
+        MemorySegment info = s.alloc(SsWorlds.BorderInfo.SIZE);
         if (Ctx.current().equals(MemorySegment.NULL)) {
             byte[] b = last != null ? last : readOnMain();
             MemorySegment.copy(b, 0, info, java.lang.foreign.ValueLayout.JAVA_BYTE, 0, b.length);
             return info;
         }
-        info.set(JAVA_INT, Abi.BorderInfo.size, (int) Abi.BorderInfo.SIZE);
-        Ctx.check(Host.border_get(Ctx.current(), world.id, info), "WorldBorder");
+        info.set(JAVA_INT, SsWorlds.BorderInfo.size, (int) SsWorlds.BorderInfo.SIZE);
+        Ctx.check(SsWorlds.border(Ctx.current(), Api.world(world.id), info), "WorldBorder");
         last = info.toArray(java.lang.foreign.ValueLayout.JAVA_BYTE);
         return info;
     }
@@ -76,47 +75,47 @@ public abstract class VWorldBorder implements WorldBorder {
 
     @Override
     public double getSize() {
-        return read().get(JAVA_DOUBLE, Abi.BorderInfo.diameter);
+        return read().get(JAVA_DOUBLE, SsWorlds.BorderInfo.diameter);
     }
 
     @Override
     public Location getCenter() {
         MemorySegment info = read();
-        return new Location(world, info.get(JAVA_DOUBLE, Abi.BorderInfo.center_x), 0,
-                info.get(JAVA_DOUBLE, Abi.BorderInfo.center_z));
+        return new Location(world, info.get(JAVA_DOUBLE, SsWorlds.BorderInfo.center_x), 0,
+                info.get(JAVA_DOUBLE, SsWorlds.BorderInfo.center_z));
     }
 
     @Override
     public double getDamageBuffer() {
-        return read().get(JAVA_DOUBLE, Abi.BorderInfo.safe_zone);
+        return read().get(JAVA_DOUBLE, SsWorlds.BorderInfo.safe_zone);
     }
 
     @Override
     public double getDamageAmount() {
-        return read().get(JAVA_DOUBLE, Abi.BorderInfo.damage_per_block);
+        return read().get(JAVA_DOUBLE, SsWorlds.BorderInfo.damage_per_block);
     }
 
     @Override
     public int getWarningDistance() {
-        return read().get(JAVA_INT, Abi.BorderInfo.warning_blocks);
+        return read().get(JAVA_INT, SsWorlds.BorderInfo.warning_blocks);
     }
 
     @Override
     public int getWarningTimeTicks() {
-        return read().get(JAVA_INT, Abi.BorderInfo.warning_time) * 20;
+        return read().get(JAVA_INT, SsWorlds.BorderInfo.warning_time) * 20;
     }
 
     @Override
     public int getWarningTime() {
-        return read().get(JAVA_INT, Abi.BorderInfo.warning_time);
+        return read().get(JAVA_INT, SsWorlds.BorderInfo.warning_time);
     }
 
     @Override
     public boolean isInside(Location location) {
         MemorySegment info = read();
-        double half = info.get(JAVA_DOUBLE, Abi.BorderInfo.diameter) / 2;
-        double cx = info.get(JAVA_DOUBLE, Abi.BorderInfo.center_x);
-        double cz = info.get(JAVA_DOUBLE, Abi.BorderInfo.center_z);
+        double half = info.get(JAVA_DOUBLE, SsWorlds.BorderInfo.diameter) / 2;
+        double cx = info.get(JAVA_DOUBLE, SsWorlds.BorderInfo.center_x);
+        double cz = info.get(JAVA_DOUBLE, SsWorlds.BorderInfo.center_z);
         // WorldBorder.isWithinBounds: min inclusive, max exclusive.
         return location.getWorld() == world
                 && location.getX() >= cx - half && location.getX() < cx + half
@@ -128,12 +127,12 @@ public abstract class VWorldBorder implements WorldBorder {
     /** Changes the border (on the world's owner): the current values, changed by {@code change}, set at once. */
     private void change(java.util.function.Consumer<MemorySegment> change) {
         MemorySegment info = read();
-        MemorySegment next = Native.scratch().alloc(Abi.BorderInfo.SIZE);
-        MemorySegment.copy(info, 0, next, 0, Abi.BorderInfo.SIZE);
-        next.set(JAVA_INT, Abi.BorderInfo.size, (int) Abi.BorderInfo.SIZE);
+        MemorySegment next = Native.scratch().alloc(SsWorlds.BorderInfo.SIZE);
+        MemorySegment.copy(info, 0, next, 0, SsWorlds.BorderInfo.SIZE);
+        next.set(JAVA_INT, SsWorlds.BorderInfo.size, (int) SsWorlds.BorderInfo.SIZE);
         change.accept(next);
-        int status = Host.border_set(Ctx.current(), world.id, next);
-        if (status == Abi.status.INVALID_ARGUMENT) {
+        int status = SsWorlds.set_border(Ctx.current(), Api.world(world.id), next);
+        if (status == SsCore.status.INVALID_ARGUMENT) {
             throw new IllegalArgumentException("WorldBorder: a value is outside the border's limits");
         }
         Ctx.check(status, "WorldBorder");
@@ -142,9 +141,9 @@ public abstract class VWorldBorder implements WorldBorder {
 
     /** A size that stays (no movement). */
     private static void fixedSize(MemorySegment info, double size) {
-        info.set(JAVA_DOUBLE, Abi.BorderInfo.diameter, size);
-        info.set(JAVA_DOUBLE, Abi.BorderInfo.target, size);
-        info.set(java.lang.foreign.ValueLayout.JAVA_LONG, Abi.BorderInfo.lerp_ticks, 0L);
+        info.set(JAVA_DOUBLE, SsWorlds.BorderInfo.diameter, size);
+        info.set(JAVA_DOUBLE, SsWorlds.BorderInfo.target, size);
+        info.set(java.lang.foreign.ValueLayout.JAVA_LONG, SsWorlds.BorderInfo.lerp_ticks, 0L);
     }
 
     @Override
@@ -165,8 +164,8 @@ public abstract class VWorldBorder implements WorldBorder {
             return;
         }
         change(i -> {
-            i.set(JAVA_DOUBLE, Abi.BorderInfo.target, size);
-            i.set(java.lang.foreign.ValueLayout.JAVA_LONG, Abi.BorderInfo.lerp_ticks, ticks);
+            i.set(JAVA_DOUBLE, SsWorlds.BorderInfo.target, size);
+            i.set(java.lang.foreign.ValueLayout.JAVA_LONG, SsWorlds.BorderInfo.lerp_ticks, ticks);
         });
     }
 
@@ -182,8 +181,8 @@ public abstract class VWorldBorder implements WorldBorder {
             throw new IllegalArgumentException("The border's center must be within 29999984 blocks");
         }
         change(i -> {
-            i.set(JAVA_DOUBLE, Abi.BorderInfo.center_x, x);
-            i.set(JAVA_DOUBLE, Abi.BorderInfo.center_z, z);
+            i.set(JAVA_DOUBLE, SsWorlds.BorderInfo.center_x, x);
+            i.set(JAVA_DOUBLE, SsWorlds.BorderInfo.center_z, z);
         });
     }
 
@@ -194,36 +193,36 @@ public abstract class VWorldBorder implements WorldBorder {
 
     @Override
     public void setDamageBuffer(double blocks) {
-        change(i -> i.set(JAVA_DOUBLE, Abi.BorderInfo.safe_zone, blocks));
+        change(i -> i.set(JAVA_DOUBLE, SsWorlds.BorderInfo.safe_zone, blocks));
     }
 
     @Override
     public void setDamageAmount(double damage) {
-        change(i -> i.set(JAVA_DOUBLE, Abi.BorderInfo.damage_per_block, damage));
+        change(i -> i.set(JAVA_DOUBLE, SsWorlds.BorderInfo.damage_per_block, damage));
     }
 
     @Override
     public void setWarningDistance(int distance) {
-        change(i -> i.set(JAVA_INT, Abi.BorderInfo.warning_blocks, distance));
+        change(i -> i.set(JAVA_INT, SsWorlds.BorderInfo.warning_blocks, distance));
     }
 
     /** The warning time; the server keeps whole seconds. */
     @Override
     public void setWarningTimeTicks(int ticks) {
-        change(i -> i.set(JAVA_INT, Abi.BorderInfo.warning_time, Math.max(0, ticks) / 20));
+        change(i -> i.set(JAVA_INT, SsWorlds.BorderInfo.warning_time, Math.max(0, ticks) / 20));
     }
 
     /** Vanilla's border of a new world. */
     @Override
     public void reset() {
         change(i -> {
-            i.set(JAVA_DOUBLE, Abi.BorderInfo.center_x, 0);
-            i.set(JAVA_DOUBLE, Abi.BorderInfo.center_z, 0);
+            i.set(JAVA_DOUBLE, SsWorlds.BorderInfo.center_x, 0);
+            i.set(JAVA_DOUBLE, SsWorlds.BorderInfo.center_z, 0);
             fixedSize(i, getMaxSize());
-            i.set(JAVA_DOUBLE, Abi.BorderInfo.damage_per_block, 0.2);
-            i.set(JAVA_DOUBLE, Abi.BorderInfo.safe_zone, 5);
-            i.set(JAVA_INT, Abi.BorderInfo.warning_blocks, 5);
-            i.set(JAVA_INT, Abi.BorderInfo.warning_time, 15);
+            i.set(JAVA_DOUBLE, SsWorlds.BorderInfo.damage_per_block, 0.2);
+            i.set(JAVA_DOUBLE, SsWorlds.BorderInfo.safe_zone, 5);
+            i.set(JAVA_INT, SsWorlds.BorderInfo.warning_blocks, 5);
+            i.set(JAVA_INT, SsWorlds.BorderInfo.warning_time, 15);
         });
     }
 

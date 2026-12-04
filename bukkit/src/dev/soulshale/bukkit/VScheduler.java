@@ -2,8 +2,7 @@
 package dev.soulshale.bukkit;
 
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.Abi;
-import dev.soulshale.jvm.abi.Host;
+import dev.soulshale.jvm.abi.*;
 import java.lang.foreign.MemorySegment;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -26,7 +25,7 @@ import static java.lang.foreign.ValueLayout.JAVA_LONG;
 public abstract class VScheduler implements BukkitScheduler {
     /** The world index that stands for the global owner in {@link #sync}. */
     static final int GLOBAL = -1;
-    private static final MemorySegment RUN = Native.upcall(VScheduler.class, "run", dev.soulshale.jvm.abi.Abi.Fn.TaskFn);
+    private static final MemorySegment RUN = Native.upcall(VScheduler.class, "run", SsScheduler.Fn.TaskFn);
     private static final AtomicInteger IDS = new AtomicInteger();
     static final Map<Integer, Task> TASKS = new ConcurrentHashMap<>();
     private final ExecutorService async = Executors.newCachedThreadPool(AsyncThread::new);
@@ -107,7 +106,7 @@ public abstract class VScheduler implements BukkitScheduler {
             cancelled = true;
             TASKS.remove(id);
             if (sync) {
-                Host.cancel_task(Native.plugin, nativeId);
+                SsScheduler.cancel(Native.plugin, nativeId);
             }
         }
     }
@@ -115,7 +114,7 @@ public abstract class VScheduler implements BukkitScheduler {
     private static int run(MemorySegment user, MemorySegment ctx) {
         Task task = TASKS.get((int) user.address());
         if (task == null || task.cancelled) {
-            return Abi.status.OK;
+            return SsCore.status.OK;
         }
         MemorySegment previous = Ctx.current();
         Ctx.set(ctx);
@@ -123,7 +122,7 @@ public abstract class VScheduler implements BukkitScheduler {
         try {
             task.body.run();
         } catch (Throwable t) {
-            Native.log(Abi.log_level.WARN, "Task #" + task.id + " of " + (task.plugin == null ? "the layer" : task.plugin.getName()) + " threw: " + Native.trace(t));
+            Native.log(SsCore.log_level.WARN, "Task #" + task.id + " of " + (task.plugin == null ? "the layer" : task.plugin.getName()) + " threw: " + Native.trace(t));
         } finally {
             Ctx.set(previous);
             Native.epoch++;
@@ -131,7 +130,7 @@ public abstract class VScheduler implements BukkitScheduler {
                 TASKS.remove(task.id);
             }
         }
-        return Abi.status.OK;
+        return SsCore.status.OK;
     }
 
     /** Runs {@code body} on the main thread (the global owner) at the start of the next tick. */
@@ -152,17 +151,21 @@ public abstract class VScheduler implements BukkitScheduler {
         Task task = new Task(plugin, body, true, period > 0);
         TASKS.put(task.id, task);
         var s = Native.scratch();
-        MemorySegment spec = s.alloc(Abi.TaskSpec.SIZE);
+        MemorySegment spec = s.alloc(SsScheduler.TaskSpec.SIZE);
         spec.fill((byte) 0);
-        spec.set(JAVA_INT, Abi.TaskSpec.size, (int) Abi.TaskSpec.SIZE);
-        spec.set(JAVA_INT, Abi.TaskSpec.owner + Abi.Owner.kind, world == GLOBAL ? Abi.owner.GLOBAL : Abi.owner.WORLD);
-        spec.set(JAVA_INT, Abi.TaskSpec.owner + Abi.Owner.world, Math.max(world, 0));
-        spec.set(JAVA_LONG, Abi.TaskSpec.delay, Math.max(delay, 0));
-        spec.set(JAVA_LONG, Abi.TaskSpec.period, Math.max(period, 0));
-        spec.set(ADDRESS, Abi.TaskSpec.run, RUN);
-        spec.set(ADDRESS, Abi.TaskSpec.user, MemorySegment.ofAddress(task.id));
+        spec.set(JAVA_INT, SsScheduler.TaskSpec.size, (int) SsScheduler.TaskSpec.SIZE);
+        spec.set(JAVA_INT, SsScheduler.TaskSpec.owner + SsCore.Owner.kind, world == GLOBAL ? SsCore.owner.GLOBAL : SsCore.owner.WORLD);
+        if (world != GLOBAL) {
+            long handle = Api.handle(world);
+            spec.set(JAVA_INT, SsScheduler.TaskSpec.owner + SsCore.Owner.world + SsCore.WorldHandle.index, (int) handle);
+            spec.set(JAVA_INT, SsScheduler.TaskSpec.owner + SsCore.Owner.world + SsCore.WorldHandle.generation, (int) (handle >>> 32));
+        }
+        spec.set(JAVA_LONG, SsScheduler.TaskSpec.delay_ticks, Math.max(delay, 0));
+        spec.set(JAVA_LONG, SsScheduler.TaskSpec.period_ticks, Math.max(period, 0));
+        spec.set(ADDRESS, SsScheduler.TaskSpec.run, RUN);
+        spec.set(ADDRESS, SsScheduler.TaskSpec.user, MemorySegment.ofAddress(task.id));
         MemorySegment out = s.alloc(8);
-        Ctx.check(Host.schedule(Native.plugin, spec, out), "schedule");
+        Ctx.check(SsScheduler.schedule(Native.plugin, spec, out), "schedule");
         task.nativeId = out.get(JAVA_LONG, 0);
         return task;
     }

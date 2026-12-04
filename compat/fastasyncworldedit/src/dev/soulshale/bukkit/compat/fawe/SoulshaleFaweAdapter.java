@@ -34,8 +34,7 @@ import dev.soulshale.bukkit.NativeAccess;
 import dev.soulshale.bukkit.VBlockData;
 import dev.soulshale.bukkit.VWorld;
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.Abi;
-import dev.soulshale.jvm.abi.Host;
+import dev.soulshale.jvm.abi.*;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -338,11 +337,9 @@ public final class SoulshaleFaweAdapter extends CachedBukkitAdapter implements B
     private BiomeType[] biomes() {
         BiomeType[] table = biomes;
         if (table == null) {
-            var s = Native.scratch();
-            List<String> keys = List.of();
-            if (Host.registry_entries(Native.plugin, s.str("minecraft:worldgen/biome"), Native.sink(s)) == Abi.status.OK) {
-                keys = Native.sunk().lines().filter(l -> !l.isEmpty()).toList();
-            }
+            java.lang.foreign.MemorySegment registry = Native.scratch().str("minecraft:worldgen/biome");
+            List<String> entries = Native.strings(sink -> SsData.registry_entries(Native.plugin, registry, sink));
+            List<String> keys = entries == null ? List.of() : entries.stream().filter(l -> !l.isEmpty()).toList();
             Map<String, Integer> ids = new HashMap<>();
             table = new BiomeType[keys.size()];
             for (int i = 0; i < table.length; i++) {
@@ -555,8 +552,23 @@ public final class SoulshaleFaweAdapter extends CachedBukkitAdapter implements B
 
     @Override
     public DataFixer getDataFixer() {
-        return null;
+        return FIXER;
     }
+
+    /** Old block, item and biome ids under their current names (FAWE's {@code minecraft:grass}); other data as it is. */
+    private static final DataFixer FIXER = new DataFixer() {
+        @Override
+        @SuppressWarnings("unchecked")
+        public <T> T fixUp(DataFixer.FixType<T> type, T original, int srcVer) {
+            if (type == DataFixer.FixTypes.BLOCK_STATE || type == DataFixer.FixTypes.ITEM_TYPE) {
+                return (T) dev.soulshale.bukkit.LegacyNames.renamedId((String) original, "org/bukkit/Material");
+            }
+            if (type == DataFixer.FixTypes.BIOME) {
+                return (T) dev.soulshale.bukkit.LegacyNames.renamedId((String) original, "org/bukkit/block/Biome");
+            }
+            return original;
+        }
+    };
 
     @Override
     public void sendFakeNBT(Player player, BlockVector3 pos, com.sk89q.worldedit.blocks.TileEntityBlock block,

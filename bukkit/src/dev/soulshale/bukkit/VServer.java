@@ -5,8 +5,7 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.Abi;
-import dev.soulshale.jvm.abi.Host;
+import dev.soulshale.jvm.abi.*;
 import java.io.File;
 import java.lang.foreign.MemorySegment;
 import java.nio.file.Files;
@@ -41,7 +40,7 @@ import org.bukkit.plugin.messaging.StandardMessenger;
 import org.bukkit.scheduler.BukkitScheduler;
 
 /** Soulshale as a Bukkit {@link Server} (its generated class is {@code org.bukkit.craftbukkit.CraftServer}). */
-public abstract class VServer extends VServerSystems {
+public abstract class VServer extends VServerAccess {
     final Map<UUID, VPlayer> players = new ConcurrentHashMap<>();
     /** Players between login and join. */
     private final Map<UUID, VPlayer> pending = new ConcurrentHashMap<>();
@@ -61,10 +60,10 @@ public abstract class VServer extends VServerSystems {
                 org.bukkit.plugin.Plugin plugin, String channel, org.bukkit.plugin.messaging.PluginMessageListener listener) {
             var registration = super.registerIncomingPluginChannel(plugin, channel, listener);
             String id = validateAndCorrectChannel(channel);
-            int status = dev.soulshale.jvm.abi.Host.register_channel(dev.soulshale.jvm.Native.plugin,
+            int status = dev.soulshale.jvm.abi.SsNetwork.register_channel(dev.soulshale.jvm.Native.plugin,
                     dev.soulshale.jvm.Native.scratch().str(id));
-            if (status != dev.soulshale.jvm.abi.Abi.status.OK) {
-                dev.soulshale.jvm.Native.log(dev.soulshale.jvm.abi.Abi.log_level.WARN, "Plugin messages on " + id + " of "
+            if (status != dev.soulshale.jvm.abi.SsCore.status.OK) {
+                dev.soulshale.jvm.Native.log(dev.soulshale.jvm.abi.SsCore.log_level.WARN, "Plugin messages on " + id + " of "
                         + plugin.getName() + " will not arrive: the server did not accept the channel (status " + status + ")");
             }
             return registration;
@@ -98,16 +97,27 @@ public abstract class VServer extends VServerSystems {
     /** Reads the worlds from the host (once the worlds exist). */
     void discoverWorlds() {
         worlds.clear();
-        for (int id = 0; id < 64; id++) {
+        Api.refreshWorlds();
+        List<Long> handles = new ArrayList<>();
+        Native.forEach(sink -> SsWorlds.list(Native.plugin, sink), item -> handles.add(Native.handle(item, 0)));
+        for (long handle : handles) {
             var s = Native.scratch();
-            MemorySegment buf = s.strBuf(256);
-            if (Host.world_name(Native.plugin, id, buf) != Abi.status.OK) {
-                break;
+            String[] name = {null};
+            Native.forEach(sink -> SsWorlds.info(Native.plugin, s.world(handle), sink), info -> {
+                if ((info.get(JAVA_INT, SsWorlds.WorldInfo.flags) & SsWorlds.world_flag.LOADED) != 0) {
+                    name[0] = Native.string(info.asSlice(SsWorlds.WorldInfo.dimension, SsCore.Str.SIZE));
+                }
+            });
+            int id = Native.index(handle);
+            while (worlds.size() <= id) {
+                worlds.add(null);
             }
-            try {
-                worlds.add((VWorld) VWorld.NEW.invokeExact(id, Native.string(buf, true)));
-            } catch (Throwable t) {
-                throw Native.rethrow(t);
+            if (name[0] != null) {
+                try {
+                    worlds.set(id, (VWorld) VWorld.NEW.invokeExact(id, name[0]));
+                } catch (Throwable t) {
+                    throw Native.rethrow(t);
+                }
             }
         }
     }
@@ -154,6 +164,11 @@ public abstract class VServer extends VServerSystems {
 
     private String property(String key, String fallback) {
         return properties.getProperty(key, fallback).strip();
+    }
+
+    @Override
+    String setting(String key, String fallback) {
+        return property(key, fallback);
     }
 
     /** {@code level-name}: the name of the main world, as on Paper. */
@@ -452,7 +467,7 @@ public abstract class VServer extends VServerSystems {
     public void motd(Component motd) {
         Component m = motd == null ? Component.empty() : motd;
         var s = Native.scratch();
-        Ctx.check(Host.server_set_motd(Native.plugin, s.str(Texts.json(m)), Abi.text_format.JSON), "Server.motd");
+        Ctx.check(SsServer.set_motd(Native.plugin, s.text(Texts.json(m), SsCore.text_format.JSON)), "Server.motd");
         this.motd = m;
     }
 
@@ -503,9 +518,8 @@ public abstract class VServer extends VServerSystems {
     /** Switches the whitelist on or off, as {@code /whitelist on|off}. */
     @Override
     public void setWhitelist(boolean on) {
-        var s = Native.scratch();
-        Ctx.check(Host.access_set(Native.plugin, Abi.access_list.WHITELIST_ON, s.uuid(new UUID(0, 0)), s.str(""), on ? 1 : 0, s.str("")),
-                "Server.setWhitelist");
+        Native.scratch();
+        Ctx.check(Api.accessSet(SsServer.access_list.WHITELIST_ON, new UUID(0, 0), "", on, ""), "Server.setWhitelist");
         whitelist = on;
     }
 
@@ -558,12 +572,12 @@ public abstract class VServer extends VServerSystems {
     @Override
     public int getCurrentTick() {
         var s = Native.scratch();
-        MemorySegment out = s.alloc(Abi.ServerStats.SIZE);
-        out.set(JAVA_INT, Abi.ServerStats.size, (int) Abi.ServerStats.SIZE);
-        if (Host.server_stats(Native.plugin, out) != Abi.status.OK) {
+        MemorySegment out = s.alloc(SsServer.ServerStats.SIZE);
+        out.set(JAVA_INT, SsServer.ServerStats.size, (int) SsServer.ServerStats.SIZE);
+        if (SsServer.stats(Native.plugin, out) != SsCore.status.OK) {
             return 0;
         }
-        return (int) out.get(JAVA_LONG, Abi.ServerStats.tick);
+        return (int) out.get(JAVA_LONG, SsServer.ServerStats.tick);
     }
 
     @Override
@@ -574,7 +588,7 @@ public abstract class VServer extends VServerSystems {
     @Override
     public void shutdown() {
         var s = Native.scratch();
-        Host.run_command(Native.plugin, s.str("stop"));
+        SsCommands.run_console(Native.plugin, s.str("stop"));
     }
 
     // ----- Players
@@ -761,23 +775,24 @@ public abstract class VServer extends VServerSystems {
             };
         }
         int environment = switch (creator.environment()) {
-            case NETHER -> Abi.environment.NETHER;
-            case THE_END -> Abi.environment.THE_END;
-            default -> Abi.environment.NORMAL;
+            case NETHER -> SsWorlds.environment.NETHER;
+            case THE_END -> SsWorlds.environment.THE_END;
+            default -> SsWorlds.environment.NORMAL;
         };
         var s = Native.scratch();
-        MemorySegment spec = s.alloc(Abi.WorldCreate.SIZE);
+        MemorySegment spec = s.alloc(SsWorlds.WorldCreate.SIZE);
         spec.fill((byte) 0);
-        spec.set(java.lang.foreign.ValueLayout.JAVA_INT, Abi.WorldCreate.size, (int) Abi.WorldCreate.SIZE);
-        MemorySegment.copy(s.str(creator.name()), 0, spec, Abi.WorldCreate.name, Abi.Str.SIZE);
-        spec.set(java.lang.foreign.ValueLayout.JAVA_INT, Abi.WorldCreate.environment, environment);
-        MemorySegment.copy(s.str(generator), 0, spec, Abi.WorldCreate.generator, Abi.Str.SIZE);
-        spec.set(java.lang.foreign.ValueLayout.JAVA_LONG, Abi.WorldCreate.seed, creator.seed());
-        spec.set(java.lang.foreign.ValueLayout.JAVA_INT, Abi.WorldCreate.flags,
-                Abi.world_create_flag.SEED | (creator.generateStructures() ? 0 : Abi.world_create_flag.NO_STRUCTURES));
-        MemorySegment out = s.alloc(4);
+        spec.set(java.lang.foreign.ValueLayout.JAVA_INT, SsWorlds.WorldCreate.size, (int) SsWorlds.WorldCreate.SIZE);
+        MemorySegment.copy(s.str(creator.name()), 0, spec, SsWorlds.WorldCreate.name, SsCore.Str.SIZE);
+        spec.set(java.lang.foreign.ValueLayout.JAVA_INT, SsWorlds.WorldCreate.environment, environment);
+        MemorySegment.copy(s.str(generator), 0, spec, SsWorlds.WorldCreate.generator, SsCore.Str.SIZE);
+        spec.set(java.lang.foreign.ValueLayout.JAVA_LONG, SsWorlds.WorldCreate.seed, creator.seed());
+        spec.set(java.lang.foreign.ValueLayout.JAVA_INT, SsWorlds.WorldCreate.flags,
+                SsWorlds.world_create_flag.SEED | (creator.generateStructures() ? 0 : SsWorlds.world_create_flag.NO_STRUCTURES));
+        MemorySegment out = s.alloc(SsCore.WorldHandle.SIZE);
         Ctx.check(openWorld(spec, out), "Server.createWorld");
-        int id = out.get(java.lang.foreign.ValueLayout.JAVA_INT, 0);
+        int id = Native.index(Native.handle(out, 0));
+        Api.refreshWorlds();
         try {
             VWorld world = (VWorld) VWorld.NEW.invokeExact(id, "minecraft:" + creator.name().toLowerCase(Locale.ROOT));
             world.worldType = creator.type();
@@ -794,18 +809,14 @@ public abstract class VServer extends VServerSystems {
 
     /**
      * Opens a world at once on the main thread (the global owner may use it right away, as
-     * Bukkit's createWorld returns a loaded world); elsewhere, and on servers before ABI 1.17,
-     * it loads at the start of the next tick.
+     * Bukkit's createWorld returns a loaded world); elsewhere it loads at the start of the next
+     * tick.
      */
     private static int openWorld(MemorySegment spec, MemorySegment out) {
         if (!Ctx.current().equals(MemorySegment.NULL)) {
-            try {
-                return Host.world_open(Ctx.current(), spec, out);
-            } catch (UnsupportedOperationException e) {
-                // An older server.
-            }
+            return SsWorlds.open(Ctx.current(), spec, out);
         }
-        return Host.world_create(Native.plugin, spec, out);
+        return SsWorlds.create(Native.plugin, spec, out);
     }
 
     @Override
@@ -818,10 +829,12 @@ public abstract class VServer extends VServerSystems {
         if (!(world instanceof VWorld w) || world(w.id) != w) {
             return false;
         }
-        if (Host.world_unload(Native.plugin, w.id, save ? 1 : 0) != Abi.status.OK) {
+        Native.scratch();
+        if (SsWorlds.unload(Native.plugin, Api.world(w.id), save ? 1 : 0) != SsCore.status.OK) {
             return false;
         }
         worlds.set(w.id, null);
+        Api.refreshWorlds();
         return true;
     }
 
@@ -871,14 +884,14 @@ public abstract class VServer extends VServerSystems {
     @Override
     public int broadcastMessage(String message) {
         var s = Native.scratch();
-        Host.broadcast_message(Native.plugin, s.str(Texts.legacyJson(message)), Abi.text_format.JSON);
+        SsServer.broadcast(Native.plugin, s.text(Texts.legacyJson(message), SsCore.text_format.JSON));
         return players.size();
     }
 
     @Override
     public int broadcast(Component message) {
         var s = Native.scratch();
-        Host.broadcast_message(Native.plugin, s.str(Texts.json(message)), Abi.text_format.JSON);
+        SsServer.broadcast(Native.plugin, s.text(Texts.json(message), SsCore.text_format.JSON));
         return players.size();
     }
 
@@ -914,7 +927,7 @@ public abstract class VServer extends VServerSystems {
             return true;
         }
         var s = Native.scratch();
-        return Host.run_command(Native.plugin, s.str(line)) == Abi.status.OK;
+        return SsCommands.run_console(Native.plugin, s.str(line)) == SsCore.status.OK;
     }
 
     /**
@@ -924,7 +937,7 @@ public abstract class VServer extends VServerSystems {
     @Override
     public void reloadData() {
         var s = Native.scratch();
-        Host.run_command(Native.plugin, s.str("reload"));
+        SsCommands.run_console(Native.plugin, s.str("reload"));
         PaperCommands.reload();
     }
 
@@ -944,7 +957,7 @@ public abstract class VServer extends VServerSystems {
                     aliases: {}
                     """);
         } catch (java.io.IOException e) {
-            Native.log(Abi.log_level.WARN, "Could not write commands.yml: " + e);
+            Native.log(SsCore.log_level.WARN, "Could not write commands.yml: " + e);
         }
     }
 

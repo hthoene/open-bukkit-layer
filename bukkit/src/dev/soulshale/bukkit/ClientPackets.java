@@ -7,8 +7,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.Abi;
-import dev.soulshale.jvm.abi.Host;
+import dev.soulshale.jvm.abi.*;
 import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
@@ -39,8 +38,8 @@ final class ClientPackets {
         return IDS.computeIfAbsent(name, n -> {
             var s = Native.scratch();
             MemorySegment out = s.alloc(4);
-            return Host.packet_id(Native.plugin, Abi.packet_state.PLAY, Abi.packet_direction.CLIENTBOUND, s.str(n), out)
-                    == Abi.status.OK ? out.get(JAVA_INT, 0) : -1;
+            return SsNetwork.packet_id(Native.plugin, SsNetwork.packet_state.PLAY, SsNetwork.packet_direction.CLIENTBOUND, s.str(n), out)
+                    == SsCore.status.OK ? out.get(JAVA_INT, 0) : -1;
         });
     }
 
@@ -68,10 +67,10 @@ final class ClientPackets {
         byte[] b = packet.body;
         MemorySegment data = s.alloc(b.length);
         MemorySegment.copy(b, 0, data, java.lang.foreign.ValueLayout.JAVA_BYTE, 0, b.length);
-        MemorySegment bytes = s.alloc(Abi.Bytes.SIZE);
-        bytes.set(java.lang.foreign.ValueLayout.ADDRESS, Abi.Bytes.ptr, data);
-        bytes.set(java.lang.foreign.ValueLayout.JAVA_LONG, Abi.Bytes.len, b.length);
-        return Host.packet_send(Native.plugin, s.uuid(player), bytes, 0) == Abi.status.OK;
+        MemorySegment bytes = s.alloc(SsCore.Bytes.SIZE);
+        bytes.set(java.lang.foreign.ValueLayout.ADDRESS, SsCore.Bytes.ptr, data);
+        bytes.set(java.lang.foreign.ValueLayout.JAVA_LONG, SsCore.Bytes.len, b.length);
+        return SsNetwork.send(Native.plugin, s.uuid(player), bytes, 0) == SsCore.status.OK;
     }
 
     /** Packet fields in the protocol's encoding. */

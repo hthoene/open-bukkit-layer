@@ -3,8 +3,8 @@ package dev.soulshale.bukkit.registry;
 
 import com.google.common.collect.Iterators;
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.Abi;
-import dev.soulshale.jvm.abi.Host;
+import dev.soulshale.jvm.abi.*;
+import java.lang.foreign.MemorySegment;
 import io.papermc.paper.registry.RegistryKey;
 import io.papermc.paper.registry.tag.Tag;
 import io.papermc.paper.registry.tag.TagKey;
@@ -135,12 +135,13 @@ final class VRegistry<T extends Keyed> implements Registry<T> {
     }
 
     private Set<NamespacedKey> load() {
-        var s = Native.scratch();
-        if (Host.registry_entries(Native.plugin, s.str(key.key().asString()), Native.sink(s)) != Abi.status.OK) {
+        MemorySegment registry = Native.scratch().str(key.key().asString());
+        List<String> entries = Native.strings(sink -> SsData.registry_entries(Native.plugin, registry, sink));
+        if (entries == null) {
             return Set.of();
         }
         Set<NamespacedKey> out = new LinkedHashSet<>();
-        for (String line : Native.sunk().split("\n")) {
+        for (String line : entries) {
             NamespacedKey k = line.isEmpty() ? null : NamespacedKey.fromString(line);
             if (k != null) {
                 out.add(k);

@@ -2,8 +2,7 @@
 package dev.soulshale.bukkit;
 
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.Abi;
-import dev.soulshale.jvm.abi.Host;
+import dev.soulshale.jvm.abi.*;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import org.bukkit.ChunkSnapshot;
@@ -12,13 +11,12 @@ import org.bukkit.NamespacedKey;
 import org.bukkit.block.Biome;
 import org.bukkit.block.data.BlockData;
 
-import static java.lang.foreign.ValueLayout.ADDRESS;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_SHORT;
 
 /**
  * A chunk's blocks and biomes as they were when it was taken ({@code Chunk.getChunkSnapshot}):
- * every section read at once from the server ({@code chunk_read}), then readable from any thread.
+ * every section read at once from the server ({@code SsChunks.read}), then readable from any thread.
  * Light is not part of it.
  */
 public abstract class VChunkSnapshot implements ChunkSnapshot {
@@ -60,12 +58,16 @@ public abstract class VChunkSnapshot implements ChunkSnapshot {
     static GenBiomes biomeIds() {
         GenBiomes b = ids;
         if (b == null) {
-            var s = Native.scratch();
-            String[] keys = Host.registry_entries(Native.plugin, s.str("minecraft:worldgen/biome"), Native.sink(s)) == Abi.status.OK
-                    ? Native.sunk().split("\n") : new String[0];
-            ids = b = new GenBiomes(keys);
+            ids = b = new GenBiomes(registryEntries("minecraft:worldgen/biome"));
         }
         return b;
+    }
+
+    /** The entries of a registry, in the server's order; none when the registry is unknown. */
+    static String[] registryEntries(String registry) {
+        MemorySegment name = Native.scratch().str(registry);
+        java.util.List<String> entries = Native.strings(sink -> SsData.registry_entries(Native.plugin, name, sink));
+        return entries == null ? new String[0] : entries.toArray(String[]::new);
     }
 
     /** Takes a chunk with its blocks and biomes, loading it when needed. */
@@ -73,34 +75,27 @@ public abstract class VChunkSnapshot implements ChunkSnapshot {
         int minSection = world.getMinHeight() >> 4;
         int count = (world.getMaxHeight() - world.getMinHeight()) >> 4;
         try (Arena arena = Arena.ofConfined()) {
-            MemorySegment sections = arena.allocate(Abi.ChunkSection.SIZE * count, 8);
+            MemorySegment sections = arena.allocate(SsChunks.ChunkSection.SIZE * count, 8);
             MemorySegment[] palette = new MemorySegment[count];
             MemorySegment[] index = new MemorySegment[count];
             MemorySegment[] biome = new MemorySegment[count];
             for (int i = 0; i < count; i++) {
-                MemorySegment sec = sections.asSlice(Abi.ChunkSection.SIZE * i, Abi.ChunkSection.SIZE);
+                MemorySegment sec = sections.asSlice(SsChunks.ChunkSection.SIZE * i, SsChunks.ChunkSection.SIZE);
                 palette[i] = arena.allocate(4L * 4096, 4);
                 index[i] = arena.allocate(2L * 4096, 2);
                 biome[i] = arena.allocate(4L * 64, 4);
-                sec.set(JAVA_INT, Abi.ChunkSection.y, minSection + i);
-                sec.set(ADDRESS, Abi.ChunkSection.palette, palette[i]);
-                sec.set(ADDRESS, Abi.ChunkSection.indices, index[i]);
-                sec.set(ADDRESS, Abi.ChunkSection.biomes, biome[i]);
+                WorldApi.section(sec, minSection + i, palette[i], index[i], biome[i]);
             }
-            MemorySegment req = arena.allocate(Abi.ChunkData.SIZE, 8);
-            req.set(JAVA_INT, Abi.ChunkData.size, (int) Abi.ChunkData.SIZE);
-            req.set(JAVA_INT, Abi.ChunkData.x, x);
-            req.set(JAVA_INT, Abi.ChunkData.z, z);
-            req.set(JAVA_INT, Abi.ChunkData.flags, Abi.batch_flag.LOAD);
-            req.set(ADDRESS, Abi.ChunkData.sections, sections);
-            req.set(JAVA_INT, Abi.ChunkData.section_count, count);
-            req.set(JAVA_INT, Abi.ChunkData.section_stride, (int) Abi.ChunkSection.SIZE);
-            Ctx.check(Host.chunk_read(Native.plugin, Ctx.current(), world.id, req), "Chunk.getChunkSnapshot");
+            MemorySegment req = arena.allocate(SsChunks.ChunkData.SIZE, 8);
+            WorldApi.chunkData(req, x, z, SsChunks.batch_flag.LOAD);
+            WorldApi.items(req, SsChunks.ChunkData.sections, sections, count);
+            Native.scratch();
+            Ctx.check(WorldApi.read(world.id, req), "Chunk.getChunkSnapshot");
             int[][] palettes = new int[count][];
             short[][] indices = new short[count][];
             int[][] biomes = new int[count][];
             for (int i = 0; i < count; i++) {
-                int len = sections.get(JAVA_INT, Abi.ChunkSection.SIZE * i + Abi.ChunkSection.palette_len);
+                int len = sections.get(JAVA_INT, SsChunks.ChunkSection.SIZE * i + SsChunks.ChunkSection.palette_len);
                 palettes[i] = palette[i].asSlice(0, 4L * len).toArray(JAVA_INT);
                 indices[i] = len == 1 ? null : index[i].toArray(JAVA_SHORT);
                 biomes[i] = biome[i].toArray(JAVA_INT);

@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.soulshale.jvm;
 
-import dev.soulshale.jvm.abi.Abi;
-import dev.soulshale.jvm.abi.Host;
+import dev.soulshale.jvm.abi.SsCore;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintWriter;
 import java.io.StringWriter;
@@ -10,16 +9,20 @@ import java.lang.foreign.Arena;
 import java.lang.foreign.FunctionDescriptor;
 import java.lang.foreign.Linker;
 import java.lang.foreign.MemorySegment;
+import java.lang.foreign.ValueLayout;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
+import java.util.function.Consumer;
+import java.util.function.Function;
 
 import static java.lang.foreign.ValueLayout.ADDRESS;
 import static java.lang.foreign.ValueLayout.JAVA_BYTE;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
+import static java.lang.foreign.ValueLayout.JAVA_SHORT;
 
 /**
  * Access to the host: the function table, the plugin id, linking of downcalls and upcalls, and
@@ -29,7 +32,7 @@ public final class Native {
     private Native() {}
 
     public static final Linker LINKER = Linker.nativeLinker();
-    /** The host's function table. */
+    /** The host's root table ({@code HostRoot}); empty without a host (tests). */
     public static MemorySegment host = MemorySegment.NULL;
     /** This plugin's id. */
     public static int plugin;
@@ -65,19 +68,75 @@ public final class Native {
         plugin = id;
     }
 
-    /** Links the host function at {@code offset} of the host table. */
-    public static MethodHandle link(long offset, FunctionDescriptor descriptor, boolean critical) {
-        if (offset + 8 > host.byteSize()) {
+    private static final class Root {
+        static final MethodHandle INTERFACE = LINKER.downcallHandle(
+                host.get(ADDRESS, SsCore.HostRoot.interface_),
+                FunctionDescriptor.of(ADDRESS, JAVA_INT, SsCore.Str.LAYOUT, JAVA_SHORT, JAVA_SHORT, ADDRESS));
+        static final MethodHandle LOG = LINKER.downcallHandle(
+                host.get(ADDRESS, SsCore.HostRoot.log),
+                FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT, SsCore.Str.LAYOUT));
+        static final MethodHandle LAST_ERROR = LINKER.downcallHandle(
+                host.get(ADDRESS, SsCore.HostRoot.last_error), FunctionDescriptor.of(JAVA_INT, ADDRESS));
+    }
+
+    /**
+     * The table of interface {@code name} with at least {@code minor}, sized by its {@code size}
+     * field; {@link MemorySegment#NULL} when the server has none (or there is no host).
+     */
+    public static MemorySegment table(String name, int major, int minor) {
+        if (host.byteSize() == 0) {
+            return MemorySegment.NULL;
+        }
+        try (Arena arena = Arena.ofConfined()) {
+            byte[] bytes = name.getBytes(StandardCharsets.UTF_8);
+            MemorySegment data = arena.allocate(bytes.length);
+            MemorySegment.copy(bytes, 0, data, JAVA_BYTE, 0, bytes.length);
+            MemorySegment str = arena.allocate(SsCore.Str.LAYOUT);
+            str.set(ADDRESS, SsCore.Str.ptr, data);
+            str.set(JAVA_LONG, SsCore.Str.len, bytes.length);
+            MemorySegment found = arena.allocate(2);
+            MemorySegment table = (MemorySegment) Root.INTERFACE.invokeExact(
+                    plugin, str, (short) major, (short) minor, found);
+            if (table.equals(MemorySegment.NULL)) {
+                return MemorySegment.NULL;
+            }
+            long size = Integer.toUnsignedLong(table.reinterpret(4).get(JAVA_INT, 0));
+            return table.reinterpret(size);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
+    /**
+     * Links the function at {@code offset} of an interface table; a function the server's
+     * table does not have (or a missing table) throws when it is called.
+     */
+    public static MethodHandle link(MemorySegment table, long offset, FunctionDescriptor descriptor, boolean critical) {
+        if (offset + 8 > table.byteSize()) {
             MethodHandle fail = MethodHandles.throwException(
                     descriptor.toMethodType().returnType(), UnsupportedOperationException.class);
             fail = MethodHandles.foldArguments(fail, MethodHandles.constant(UnsupportedOperationException.class,
                     new UnsupportedOperationException("the server's plugin API is too old for this call")));
             return MethodHandles.dropArguments(fail, 0, descriptor.toMethodType().parameterList());
         }
-        MemorySegment fn = host.get(ADDRESS, offset);
+        MemorySegment fn = table.get(ADDRESS, offset);
         return critical
                 ? LINKER.downcallHandle(fn, descriptor, Linker.Option.critical(false))
                 : LINKER.downcallHandle(fn, descriptor);
+    }
+
+    /** The message of this thread's last failed host call, or null. */
+    public static String lastError() {
+        if (host.byteSize() == 0) {
+            return null;
+        }
+        return readString(buf -> {
+            try {
+                return (int) Root.LAST_ERROR.invokeExact(buf);
+            } catch (Throwable t) {
+                throw rethrow(t);
+            }
+        });
     }
 
     /** An upcall stub for {@code target}; it lives as long as the JVM. */
@@ -143,27 +202,83 @@ public final class Native {
             byte[] bytes = s.getBytes(StandardCharsets.UTF_8);
             MemorySegment data = alloc(Math.max(bytes.length, 1));
             MemorySegment.copy(bytes, 0, data, JAVA_BYTE, 0, bytes.length);
-            MemorySegment rec = alloc(Abi.Str.SIZE);
-            rec.set(ADDRESS, Abi.Str.ptr, data);
-            rec.set(JAVA_LONG, Abi.Str.len, bytes.length);
+            MemorySegment rec = alloc(SsCore.Str.SIZE);
+            rec.set(ADDRESS, SsCore.Str.ptr, data);
+            rec.set(JAVA_LONG, SsCore.Str.len, bytes.length);
             return rec;
         }
 
         /** A {@code Uuid} record by value. */
         public MemorySegment uuid(UUID id) {
-            MemorySegment rec = alloc(Abi.Uuid.SIZE);
-            rec.set(JAVA_LONG, Abi.Uuid.hi, id.getMostSignificantBits());
-            rec.set(JAVA_LONG, Abi.Uuid.lo, id.getLeastSignificantBits());
+            MemorySegment rec = alloc(SsCore.Uuid.SIZE);
+            rec.set(JAVA_LONG, SsCore.Uuid.hi, id.getMostSignificantBits());
+            rec.set(JAVA_LONG, SsCore.Uuid.lo, id.getLeastSignificantBits());
             return rec;
         }
 
         /** A {@code StrBuf} record with {@code cap} bytes. */
         public MemorySegment strBuf(long cap) {
             MemorySegment data = alloc(cap);
-            MemorySegment rec = alloc(Abi.StrBuf.SIZE);
-            rec.set(ADDRESS, Abi.StrBuf.ptr, data);
-            rec.set(JAVA_LONG, Abi.StrBuf.cap, cap);
-            rec.set(JAVA_LONG, Abi.StrBuf.len, 0);
+            MemorySegment rec = alloc(SsCore.StrBuf.SIZE);
+            rec.set(ADDRESS, SsCore.StrBuf.ptr, data);
+            rec.set(JAVA_LONG, SsCore.StrBuf.cap, cap);
+            rec.set(JAVA_LONG, SsCore.StrBuf.len, 0);
+            return rec;
+        }
+
+        /** A {@code Text} record: {@code text} in {@code format} ({@code SsCore.text_format}). */
+        public MemorySegment text(String text, int format) {
+            MemorySegment str = str(text);
+            MemorySegment rec = alloc(SsCore.Text.SIZE);
+            MemorySegment.copy(str, 0, rec, SsCore.Text.text, SsCore.Str.SIZE);
+            rec.set(JAVA_INT, SsCore.Text.format, format);
+            return rec;
+        }
+
+        /** A {@code WorldHandle} record of a world handle packed by {@link Native#handle}. */
+        public MemorySegment world(long handle) {
+            MemorySegment rec = alloc(SsCore.WorldHandle.SIZE);
+            rec.set(JAVA_INT, SsCore.WorldHandle.index, (int) handle);
+            rec.set(JAVA_INT, SsCore.WorldHandle.generation, (int) (handle >>> 32));
+            return rec;
+        }
+
+        /** A {@code Vec3} record. */
+        public MemorySegment vec3(double x, double y, double z) {
+            MemorySegment rec = alloc(SsCore.Vec3.SIZE);
+            rec.set(ValueLayout.JAVA_DOUBLE, SsCore.Vec3.x, x);
+            rec.set(ValueLayout.JAVA_DOUBLE, SsCore.Vec3.y, y);
+            rec.set(ValueLayout.JAVA_DOUBLE, SsCore.Vec3.z, z);
+            return rec;
+        }
+
+        /** A {@code BlockPos} record. */
+        public MemorySegment pos(int x, int y, int z) {
+            MemorySegment rec = alloc(SsCore.BlockPos.SIZE);
+            rec.set(JAVA_INT, SsCore.BlockPos.x, x);
+            rec.set(JAVA_INT, SsCore.BlockPos.y, y);
+            rec.set(JAVA_INT, SsCore.BlockPos.z, z);
+            return rec;
+        }
+
+        /** A {@code Location} record. */
+        public MemorySegment location(long world, double x, double y, double z, float yaw, float pitch) {
+            MemorySegment rec = alloc(SsCore.Location.SIZE);
+            rec.set(JAVA_INT, SsCore.Location.world + SsCore.WorldHandle.index, (int) world);
+            rec.set(JAVA_INT, SsCore.Location.world + SsCore.WorldHandle.generation, (int) (world >>> 32));
+            rec.set(ValueLayout.JAVA_DOUBLE, SsCore.Location.pos + SsCore.Vec3.x, x);
+            rec.set(ValueLayout.JAVA_DOUBLE, SsCore.Location.pos + SsCore.Vec3.y, y);
+            rec.set(ValueLayout.JAVA_DOUBLE, SsCore.Location.pos + SsCore.Vec3.z, z);
+            rec.set(ValueLayout.JAVA_FLOAT, SsCore.Location.yaw, yaw);
+            rec.set(ValueLayout.JAVA_FLOAT, SsCore.Location.pitch, pitch);
+            return rec;
+        }
+
+        /** An {@code Items} record of {@code count} elements at {@code data}. */
+        public MemorySegment items(MemorySegment data, long count) {
+            MemorySegment rec = alloc(SsCore.Items.SIZE);
+            rec.set(ADDRESS, SsCore.Items.ptr, data);
+            rec.set(JAVA_LONG, SsCore.Items.len, count);
             return rec;
         }
     }
@@ -174,9 +289,9 @@ public final class Native {
     private static volatile MemorySegment sinkWrite;
 
     private static void sinkWrite(MemorySegment state, MemorySegment bytes) {
-        long len = bytes.get(JAVA_LONG, Abi.Bytes.len);
+        long len = bytes.get(JAVA_LONG, SsCore.Bytes.len);
         if (len > 0) {
-            SINK.get().write(bytes.get(ADDRESS, Abi.Bytes.ptr).reinterpret(len).toArray(JAVA_BYTE), 0, (int) len);
+            SINK.get().write(bytes.get(ADDRESS, SsCore.Bytes.ptr).reinterpret(len).toArray(JAVA_BYTE), 0, (int) len);
         }
     }
 
@@ -184,14 +299,14 @@ public final class Native {
     public static MemorySegment sink(Scratch s) {
         MemorySegment fn = sinkWrite;
         if (fn == null) {
-            fn = upcall(Native.class, "sinkWrite", FunctionDescriptor.ofVoid(ADDRESS, Abi.Bytes.LAYOUT));
+            fn = upcall(Native.class, "sinkWrite", FunctionDescriptor.ofVoid(ADDRESS, SsCore.Bytes.LAYOUT));
             sinkWrite = fn;
         }
         SINK.get().reset();
-        MemorySegment rec = s.alloc(Abi.ByteSink.SIZE);
-        rec.set(JAVA_INT, Abi.ByteSink.size, (int) Abi.ByteSink.SIZE);
-        rec.set(ADDRESS, Abi.ByteSink.state, MemorySegment.NULL);
-        rec.set(ADDRESS, Abi.ByteSink.write, fn);
+        MemorySegment rec = s.alloc(SsCore.ByteSink.SIZE);
+        rec.set(JAVA_INT, SsCore.ByteSink.size, (int) SsCore.ByteSink.SIZE);
+        rec.set(ADDRESS, SsCore.ByteSink.state, MemorySegment.NULL);
+        rec.set(ADDRESS, SsCore.ByteSink.write, fn);
         return rec;
     }
 
@@ -220,28 +335,28 @@ public final class Native {
 
     /** Reads a {@code Str} record. */
     public static String string(MemorySegment str) {
-        long len = str.get(JAVA_LONG, Abi.Str.len);
+        long len = str.get(JAVA_LONG, SsCore.Str.len);
         if (len == 0) {
             return "";
         }
-        MemorySegment data = str.get(ADDRESS, Abi.Str.ptr).reinterpret(len);
+        MemorySegment data = str.get(ADDRESS, SsCore.Str.ptr).reinterpret(len);
         return new String(data.toArray(JAVA_BYTE), StandardCharsets.UTF_8);
     }
 
     /** Reads a {@code StrBuf} filled by the host; null when it was too small. */
     public static String string(MemorySegment strBuf, boolean exact) {
-        long len = strBuf.get(JAVA_LONG, Abi.StrBuf.len);
-        long cap = strBuf.get(JAVA_LONG, Abi.StrBuf.cap);
+        long len = strBuf.get(JAVA_LONG, SsCore.StrBuf.len);
+        long cap = strBuf.get(JAVA_LONG, SsCore.StrBuf.cap);
         if (len > cap) {
             return null;
         }
-        MemorySegment data = strBuf.get(ADDRESS, Abi.StrBuf.ptr).reinterpret(len);
+        MemorySegment data = strBuf.get(ADDRESS, SsCore.StrBuf.ptr).reinterpret(len);
         return new String(data.toArray(JAVA_BYTE), StandardCharsets.UTF_8);
     }
 
     /** Reads a {@code Uuid} record. */
     public static UUID uuid(MemorySegment rec) {
-        return new UUID(rec.get(JAVA_LONG, Abi.Uuid.hi), rec.get(JAVA_LONG, Abi.Uuid.lo));
+        return new UUID(rec.get(JAVA_LONG, SsCore.Uuid.hi), rec.get(JAVA_LONG, SsCore.Uuid.lo));
     }
 
     /** Logs through the host. */
@@ -250,6 +365,86 @@ public final class Native {
             System.err.println(message);
             return;
         }
-        Host.log(plugin, level, scratch().str(message));
+        try {
+            Root.LOG.invokeExact(plugin, level, scratch().str(message));
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
+    /** Packs a world handle record into a long (index in the low half, generation in the high one). */
+    public static long handle(MemorySegment rec, long offset) {
+        return Integer.toUnsignedLong(rec.get(JAVA_INT, offset + SsCore.WorldHandle.index))
+                | (Integer.toUnsignedLong(rec.get(JAVA_INT, offset + SsCore.WorldHandle.generation)) << 32);
+    }
+
+    /** The world index of a packed world handle. */
+    public static int index(long handle) {
+        return (int) handle;
+    }
+
+    /**
+     * Reads a string result: {@code call} gets a {@code StrBuf} and returns a status; a buffer
+     * that was too small is grown once to the size the host asked for. Null on failure.
+     */
+    public static String readString(Function<MemorySegment, Integer> call) {
+        Scratch s = scratchKept();
+        MemorySegment buf = s.strBuf(256);
+        int status = call.apply(buf);
+        if (status == SsCore.status.BUFFER_TOO_SMALL) {
+            buf = s.strBuf(buf.get(JAVA_LONG, SsCore.StrBuf.len));
+            status = call.apply(buf);
+        }
+        return status == SsCore.status.OK ? string(buf, true) : null;
+    }
+
+    // ----- List sinks: the host pushes the elements of a list result one after another.
+
+    private static final ThreadLocal<Consumer<MemorySegment>> EACH = new ThreadLocal<>();
+    private static volatile MemorySegment eachPush;
+
+    private static void eachPush(MemorySegment state, MemorySegment item) {
+        Consumer<MemorySegment> f = EACH.get();
+        if (f != null) {
+            f.accept(item.reinterpret(Long.MAX_VALUE));
+        }
+    }
+
+    /**
+     * Runs a call with a list result: {@code call} gets a {@code ListSink} that hands each
+     * element to {@code f} while the host pushes it (what the element borrows, such as its
+     * strings, is valid only during {@code f}). Returns the call's status.
+     */
+    public static int forEach(Function<MemorySegment, Integer> call, Consumer<MemorySegment> f) {
+        MemorySegment fn = eachPush;
+        if (fn == null) {
+            fn = upcall(Native.class, "eachPush", SsCore.ListSink.PUSH);
+            eachPush = fn;
+        }
+        Consumer<MemorySegment> previous = EACH.get();
+        EACH.set(f);
+        try {
+            MemorySegment rec = scratchKept().alloc(SsCore.ListSink.SIZE);
+            rec.set(JAVA_INT, SsCore.ListSink.size, (int) SsCore.ListSink.SIZE);
+            rec.set(ADDRESS, SsCore.ListSink.state, MemorySegment.NULL);
+            rec.set(ADDRESS, SsCore.ListSink.push, fn);
+            return call.apply(rec);
+        } finally {
+            EACH.set(previous);
+        }
+    }
+
+    /** The strings of a list result of {@code Str} elements. */
+    public static java.util.List<String> strings(Function<MemorySegment, Integer> call) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        int status = forEach(call, item -> out.add(string(item)));
+        return status == SsCore.status.OK ? out : null;
+    }
+
+    /** The UUIDs of a list result of {@code Uuid} elements. */
+    public static java.util.List<UUID> uuids(Function<MemorySegment, Integer> call) {
+        java.util.List<UUID> out = new java.util.ArrayList<>();
+        int status = forEach(call, item -> out.add(uuid(item)));
+        return status == SsCore.status.OK ? out : null;
     }
 }

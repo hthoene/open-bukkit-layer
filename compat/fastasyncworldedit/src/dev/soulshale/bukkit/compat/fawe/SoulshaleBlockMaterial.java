@@ -5,7 +5,7 @@ import com.fastasyncworldedit.core.nbt.FaweCompoundTag;
 import com.sk89q.worldedit.world.registry.BlockMaterial;
 import org.enginehub.linbus.tree.LinCompoundTag;
 
-/** A block type's material facts from the server ({@code block_type_info}), for FAWE. */
+/** A block type's material facts from the server ({@code data.block_type}), for FAWE. */
 record SoulshaleBlockMaterial(String id, int flags, float hardness, float resistance, float friction) implements BlockMaterial {
     private static final int AIR = 1;
     private static final int SOLID = 2;

@@ -3,8 +3,7 @@ package dev.soulshale.bukkit;
 
 import dev.soulshale.bukkit.boot.LayerLoader;
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.Abi;
-import dev.soulshale.jvm.abi.Host;
+import dev.soulshale.jvm.abi.*;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
@@ -105,6 +104,9 @@ public final class NmsMode {
     /** cloud's class that reads Minecraft's argument types (AdvancedServerList); always linked when cloud registers commands. */
     private static final String CLOUD_ARGUMENT_TYPES = "/cloud/bukkit/internal/MinecraftArgumentTypes.class";
 
+    /** takenaka's accessors (shaded under any package; ScreamingBedWars): reflection on Minecraft's classes by mapping. */
+    private static final String TAKENAKA_PLATFORMS = "/takenaka/accessor/platform/MapperPlatforms.class";
+
     /** Marks a package in the set of reflective names. */
     private static final String PACKAGE = "package:";
 
@@ -134,7 +136,7 @@ public final class NmsMode {
                     // plugin's adapter replaces: the layer brings its own
                     continue;
                 }
-                if (e.getName().endsWith(CLOUD_ARGUMENT_TYPES)) {
+                if (e.getName().endsWith(CLOUD_ARGUMENT_TYPES) || e.getName().endsWith(TAKENAKA_PLATFORMS)) {
                     // cloud (shaded under any package) maps Brigadier's argument types through Minecraft's registry
                     return e.getName();
                 }
@@ -272,7 +274,7 @@ public final class NmsMode {
         }
         if (!(NmsMode.class.getClassLoader() instanceof LayerLoader loader)) {
             off = "the layer runs from the JVM's class path (jvm.class-path); NMS mode needs the default";
-            Native.log(Abi.log_level.WARN, "NMS mode is off: " + off);
+            Native.log(SsCore.log_level.WARN, "NMS mode is off: " + off);
             return;
         }
         long start = System.nanoTime();
@@ -294,10 +296,10 @@ public final class NmsMode {
             attached = true;
         } catch (Throwable t) {
             off = "Mojang's classes could not be loaded: " + t;
-            Native.log(Abi.log_level.ERROR, "NMS mode is off: " + Native.trace(t));
+            Native.log(SsCore.log_level.ERROR, "NMS mode is off: " + Native.trace(t));
             return;
         }
-        Native.log(Abi.log_level.INFO, "NMS mode for " + String.join(", ", reasons) + ": Mojang's classes attached in "
+        Native.log(SsCore.log_level.INFO, "NMS mode for " + String.join(", ", reasons) + ": Mojang's classes attached in "
                 + (System.nanoTime() - start) / 1_000_000 + " ms; bootstrapping in the background");
         bootstrap = CompletableFuture.runAsync(NmsBridge::bootstrap, r -> {
             Thread t = new Thread(r, "Soulshale NMS bootstrap");
@@ -330,7 +332,7 @@ public final class NmsMode {
             // enable() reports it
             return;
         }
-        Native.log(Abi.log_level.INFO, "NMS mode: " + jar.getName() + " waited " + (System.nanoTime() - start) / 1_000_000
+        Native.log(SsCore.log_level.INFO, "NMS mode: " + jar.getName() + " waited " + (System.nanoTime() - start) / 1_000_000
                 + " ms for Mojang's bootstrap (PacketEvents reads the server while it loads)");
     }
 
@@ -347,18 +349,18 @@ public final class NmsMode {
             List<String> differences = NmsBridge.start();
             if (!differences.isEmpty()) {
                 off = "Mojang's registries differ from Soulshale's: " + String.join("; ", differences);
-                Native.log(Abi.log_level.ERROR, "NMS mode is off: " + off);
+                Native.log(SsCore.log_level.ERROR, "NMS mode is off: " + off);
                 return;
             }
             running = true;
             // The bootstrap leaves much garbage (data pack parsing): collect it once so the heap
             // shrinks back instead of staying at its peak.
             System.gc();
-            Native.log(Abi.log_level.INFO, "NMS mode: shadow server ready in " + (System.nanoTime() - start) / 1_000_000
+            Native.log(SsCore.log_level.INFO, "NMS mode: shadow server ready in " + (System.nanoTime() - start) / 1_000_000
                     + " ms (waited " + (booted - start) / 1_000_000 + " ms for the bootstrap)");
         } catch (Throwable t) {
             off = "the shadow server failed to start: " + t;
-            Native.log(Abi.log_level.ERROR, "NMS mode is off: " + Native.trace(t));
+            Native.log(SsCore.log_level.ERROR, "NMS mode is off: " + Native.trace(t));
         }
     }
 
@@ -514,7 +516,7 @@ public final class NmsMode {
             try {
                 NmsBridge.joined(player);
             } catch (Throwable t) {
-                Native.log(Abi.log_level.ERROR, "NMS mode: no mirror for player " + player + ": " + Native.trace(t));
+                Native.log(SsCore.log_level.ERROR, "NMS mode: no mirror for player " + player + ": " + Native.trace(t));
             }
         }
     }
@@ -547,7 +549,7 @@ public final class NmsMode {
                         }).orElse(null);
             }
         } catch (Exception e) {
-            Native.log(Abi.log_level.WARN, "No " + path + " from Minecraft's server jar: " + e);
+            Native.log(SsCore.log_level.WARN, "No " + path + " from Minecraft's server jar: " + e);
             return null;
         }
     }
@@ -557,8 +559,8 @@ public final class NmsMode {
         Path dir = Path.of(System.getProperty("soulshale.jvm.dir")).toAbsolutePath().normalize();
         var s = Native.scratch();
         MemorySegment buf = s.strBuf(4096);
-        int status = Host.vanilla_server_jar(Native.plugin, buf);
-        if (status != Abi.status.OK) {
+        int status = SsHosting.vanilla_server_jar(Native.plugin, buf);
+        if (status != SsCore.status.OK) {
             throw new IOException("the server has no Minecraft server jar (status " + status + ")");
         }
         Path jar = Path.of(Native.string(buf, true));

@@ -2,7 +2,7 @@
 package dev.soulshale.bukkit.compat.citizens;
 
 import dev.soulshale.bukkit.Npcs;
-import dev.soulshale.jvm.abi.Abi;
+import dev.soulshale.jvm.abi.*;
 import java.util.ArrayList;
 import java.util.List;
 import net.citizensnpcs.api.ai.NavigatorParameters;
@@ -71,7 +71,7 @@ final class Navigators {
                 }
                 return false;
             }
-            double nav = Npcs.get(entity, Abi.entity_prop.NAVIGATING, -1);
+            double nav = Npcs.get(entity, SsEntities.prop.NAVIGATING, -1);
             return nav == 0;
         }
     }
@@ -131,7 +131,7 @@ final class Navigators {
 
         @Override
         public void update() {
-            if (++ticks >= REPATH_TICKS || Npcs.get(entity, Abi.entity_prop.NAVIGATING, 0) == 0) {
+            if (++ticks >= REPATH_TICKS || Npcs.get(entity, SsEntities.prop.NAVIGATING, 0) == 0) {
                 setPath();
             }
         }

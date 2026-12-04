@@ -2,8 +2,7 @@
 package dev.soulshale.bukkit;
 
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.Abi;
-import dev.soulshale.jvm.abi.Host;
+import dev.soulshale.jvm.abi.*;
 import java.lang.foreign.MemorySegment;
 import java.lang.invoke.MethodHandle;
 import org.bukkit.Location;
@@ -51,10 +50,10 @@ public abstract class VBlock implements Block {
     }
 
     private MemorySegment pos(Native.Scratch s) {
-        MemorySegment pos = s.alloc(Abi.BlockPos.SIZE);
-        pos.set(JAVA_INT, Abi.BlockPos.x, x);
-        pos.set(JAVA_INT, Abi.BlockPos.y, y);
-        pos.set(JAVA_INT, Abi.BlockPos.z, z);
+        MemorySegment pos = s.alloc(SsCore.BlockPos.SIZE);
+        pos.set(JAVA_INT, SsCore.BlockPos.x, x);
+        pos.set(JAVA_INT, SsCore.BlockPos.y, y);
+        pos.set(JAVA_INT, SsCore.BlockPos.z, z);
         return pos;
     }
 
@@ -65,11 +64,13 @@ public abstract class VBlock implements Block {
         }
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
-        int status = Host.block_get_id(Ctx.current(), world.id, pos(s), out);
-        if (status == Abi.status.NOT_FOUND && NativeAccess.loadChunk(world.id, x >> 4, z >> 4)) {
-            status = Host.block_get_id(Ctx.current(), world.id, pos(s), out);
+        int status = SsBlocks.get(Ctx.current(), Api.world(world.id), pos(s), out);
+        if (status == SsCore.status.NOT_LOADED && NativeAccess.loadChunk(world.id, x >> 4, z >> 4)) {
+            s = Native.scratch();
+            out = s.alloc(4);
+            status = SsBlocks.get(Ctx.current(), Api.world(world.id), pos(s), out);
         }
-        if (status == Abi.status.NOT_FOUND) {
+        if (status == SsCore.status.NOT_LOADED || status == SsCore.status.NOT_FOUND) {
             return 0;
         }
         Ctx.check(status, "Block.getType");
@@ -88,9 +89,7 @@ public abstract class VBlock implements Block {
 
     @Override
     public void setType(Material type, boolean applyPhysics) {
-        int state = Materials.state(type);
-        Ctx.check(Host.block_set_id(Ctx.current(), world.id, pos(Native.scratch()), state,
-                applyPhysics ? Abi.set_mode.UPDATE : Abi.set_mode.NO_PHYSICS), "Block.setType");
+        set(Materials.state(type), applyPhysics, "Block.setType");
     }
 
     @Override
@@ -105,8 +104,14 @@ public abstract class VBlock implements Block {
 
     @Override
     public void setBlockData(org.bukkit.block.data.BlockData data, boolean applyPhysics) {
-        Ctx.check(Host.block_set_id(Ctx.current(), world.id, pos(Native.scratch()), ((VBlockData) data).state,
-                applyPhysics ? Abi.set_mode.UPDATE : Abi.set_mode.NO_PHYSICS), "Block.setBlockData");
+        set(((VBlockData) data).state, applyPhysics, "Block.setBlockData");
+    }
+
+    private void set(int state, boolean applyPhysics, String what) {
+        var s = Native.scratch();
+        MemorySegment changed = s.alloc(4);
+        Ctx.check(SsBlocks.set(Ctx.current(), Api.world(world.id), pos(s), state,
+                applyPhysics ? SsBlocks.set_mode.UPDATE : SsBlocks.set_mode.NO_PHYSICS, changed), what);
     }
 
     @Override
@@ -218,14 +223,13 @@ public abstract class VBlock implements Block {
     /** {@code {sky, block}} light here. */
     private int[] light() {
         var s = Native.scratch();
-        MemorySegment sky = s.alloc(4);
-        MemorySegment block = s.alloc(4);
-        int status = Host.light_get(Ctx.current(), world.id, pos(s), sky, block);
-        if (status == Abi.status.NOT_FOUND) {
+        MemorySegment out = s.alloc(SsBlocks.Light.SIZE);
+        int status = SsBlocks.light(Ctx.current(), Api.world(world.id), pos(s), out);
+        if (status == SsCore.status.NOT_LOADED || status == SsCore.status.NOT_FOUND) {
             return new int[] {0, 0};
         }
         Ctx.check(status, "Block light");
-        return new int[] {sky.get(JAVA_INT, 0), block.get(JAVA_INT, 0)};
+        return new int[] {out.get(JAVA_INT, SsBlocks.Light.sky), out.get(JAVA_INT, SsBlocks.Light.block)};
     }
 
     @Override
@@ -236,6 +240,11 @@ public abstract class VBlock implements Block {
     @Override
     public byte getLightFromBlocks() {
         return (byte) light()[1];
+    }
+
+    @Override
+    public double getHumidity() {
+        return world.getHumidity(x, y, z);
     }
 
     @Override
@@ -251,7 +260,7 @@ public abstract class VBlock implements Block {
     @Override
     public boolean isReplaceable() {
         int[] info = NativeAccess.blockType(getType().getKey().toString());
-        return info != null && (info[3] & Abi.block_type_flag.REPLACEABLE) != 0;
+        return info != null && (info[3] & SsData.block_type_flag.REPLACEABLE) != 0;
     }
 
     @Override
@@ -334,33 +343,39 @@ public abstract class VBlock implements Block {
     @Override
     public org.bukkit.util.BoundingBox getBoundingBox() {
         var s = Native.scratch();
-        MemorySegment area = s.alloc(Abi.Aabb.SIZE);
-        setVec(area, Abi.Aabb.min, x + 1e-7, y + 1e-7, z + 1e-7);
-        setVec(area, Abi.Aabb.max, x + 1 - 1e-7, y + 1 - 1e-7, z + 1 - 1e-7);
-        int cap = 16;
-        MemorySegment boxes = s.alloc(Abi.Aabb.SIZE * cap);
-        MemorySegment count = s.alloc(8);
-        int status = Host.collision_boxes(Ctx.current(), world.id, area, 0, boxes, cap, count);
-        long n = status == Abi.status.OK ? Math.min(cap, count.get(java.lang.foreign.ValueLayout.JAVA_LONG, 0)) : 0;
+        MemorySegment area = s.alloc(SsCore.Aabb.SIZE);
+        setVec(area, SsCore.Aabb.min, x + 1e-7, y + 1e-7, z + 1e-7);
+        setVec(area, SsCore.Aabb.max, x + 1 - 1e-7, y + 1 - 1e-7, z + 1 - 1e-7);
+        MemorySegment handle = Api.world(world.id);
+        java.util.List<double[]> found = new java.util.ArrayList<>();
+        int status = Native.forEach(sink -> SsWorlds.collision_boxes(Ctx.current(), handle, area, 0, sink), item -> {
+            double[] box = new double[6];
+            for (int a = 0; a < 3; a++) {
+                box[a] = item.get(JAVA_DOUBLE, SsCore.Aabb.min + a * 8L);
+                box[3 + a] = item.get(JAVA_DOUBLE, SsCore.Aabb.max + a * 8L);
+            }
+            found.add(box);
+        });
+        if (status != SsCore.status.OK) {
+            found.clear();
+        }
         double[] cell = {x, y, z};
         double[] lo = {Double.MAX_VALUE, Double.MAX_VALUE, Double.MAX_VALUE};
         double[] hi = {-Double.MAX_VALUE, -Double.MAX_VALUE, -Double.MAX_VALUE};
         boolean any = false;
-        for (long i = 0; i < n; i++) {
-            long base = i * Abi.Aabb.SIZE;
+        for (double[] box : found) {
             boolean own = true;
             for (int a = 0; a < 3; a++) {
-                double min = boxes.get(JAVA_DOUBLE, base + Abi.Aabb.min + a * 8L);
                 // A box of this block starts in its cell (a fence below reaches in from outside).
-                own &= min >= cell[a] - 1e-7 && min < cell[a] + 1;
+                own &= box[a] >= cell[a] - 1e-7 && box[a] < cell[a] + 1;
             }
             if (!own) {
                 continue;
             }
             any = true;
             for (int a = 0; a < 3; a++) {
-                lo[a] = Math.min(lo[a], boxes.get(JAVA_DOUBLE, base + Abi.Aabb.min + a * 8L));
-                hi[a] = Math.max(hi[a], boxes.get(JAVA_DOUBLE, base + Abi.Aabb.max + a * 8L));
+                lo[a] = Math.min(lo[a], box[a]);
+                hi[a] = Math.max(hi[a], box[3 + a]);
             }
         }
         return any ? new org.bukkit.util.BoundingBox(lo[0], lo[1], lo[2], hi[0], hi[1], hi[2])
@@ -368,9 +383,9 @@ public abstract class VBlock implements Block {
     }
 
     private static void setVec(MemorySegment seg, long offset, double vx, double vy, double vz) {
-        seg.set(JAVA_DOUBLE, offset + Abi.Vec3.x, vx);
-        seg.set(JAVA_DOUBLE, offset + Abi.Vec3.y, vy);
-        seg.set(JAVA_DOUBLE, offset + Abi.Vec3.z, vz);
+        seg.set(JAVA_DOUBLE, offset + SsCore.Vec3.x, vx);
+        seg.set(JAVA_DOUBLE, offset + SsCore.Vec3.y, vy);
+        seg.set(JAVA_DOUBLE, offset + SsCore.Vec3.z, vz);
     }
 
     @Override

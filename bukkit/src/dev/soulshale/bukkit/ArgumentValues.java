@@ -2,8 +2,7 @@
 package dev.soulshale.bukkit;
 
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.Abi;
-import dev.soulshale.jvm.abi.Host;
+import dev.soulshale.jvm.abi.*;
 import io.papermc.paper.command.brigadier.argument.predicate.BlockInWorldPredicate;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -150,9 +149,14 @@ public final class ArgumentValues {
 
     /** The effective value of a data component of an item (its own or its type's); null without one. */
     public static Object component(ItemStack item, String component) {
-        var s = Native.scratch();
-        int status = Host.item_component(Native.plugin, s.str(VItemStack.snbt(item)), s.str(component), Native.sink(s));
-        return status == Abi.status.OK ? Snbt.parse(Native.sunk()) : null;
+        long stack = Api.stack(VItemStack.snbt(item));
+        String value;
+        try {
+            value = Native.readString(buf -> SsItems.component(Native.plugin, stack, Native.scratchKept().str(component), buf));
+        } finally {
+            Api.release(stack);
+        }
+        return value != null ? Snbt.parse(value) : null;
     }
 
     /** Whether an item is of type {@code id} or in item tag {@code id}. */

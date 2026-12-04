@@ -610,7 +610,9 @@ final class Events {
                 String commandLine = line.startsWith("/") ? line.substring(1) : line;
                 String label = commandLine.split(" ", 2)[0].toLowerCase(Locale.ROOT);
                 Command command = Layer.server.commandMap.getCommand(label);
-                if (command != null) {
+                // A command the player may not use is not in its tree, as on Paper: the server
+                // answers it as an unknown command.
+                if (command != null && command.testPermissionSilent(player)) {
                     cancel(true);
                     Commands.runAsPlayer(player, commandLine);
                 }

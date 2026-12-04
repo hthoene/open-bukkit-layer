@@ -115,6 +115,18 @@ public abstract class VTileState extends VBlockState implements TileState {
         return data;
     }
 
+    /** Whether a plugin read the persistent data (and may have changed it). */
+    final boolean persistentDataChanged() {
+        return data != null;
+    }
+
+    /** The persistent data as written to {@code PublicBukkitValues}. */
+    final Map<String, Object> persistentData() {
+        Map<String, Object> values = new LinkedHashMap<>(foreign);
+        values.putAll(data.toNbt());
+        return values;
+    }
+
     @Override
     public boolean isSnapshot() {
         return true;
@@ -130,9 +142,7 @@ public abstract class VTileState extends VBlockState implements TileState {
             merge.put(k, nbt.get(k));
         }
         if (data != null) {
-            Map<String, Object> values = new LinkedHashMap<>(foreign);
-            values.putAll(data.toNbt());
-            merge.put(KEY, values);
+            merge.put(KEY, persistentData());
         }
         if (!merge.isEmpty()) {
             NativeAccess.mergeBlockEntity(world, x, y, z, Snbt.write(merge));

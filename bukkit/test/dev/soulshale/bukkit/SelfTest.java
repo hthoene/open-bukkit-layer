@@ -144,6 +144,66 @@ public final class SelfTest {
                 "other block entities");
     }
 
+    /** Item metas of the kinds over item components (#529). */
+    private static void itemMetas() {
+        var book = (org.bukkit.inventory.meta.BookMeta) VItemMeta.create(org.bukkit.Material.WRITTEN_BOOK);
+        book.setTitle("Story");
+        book.setAuthor("Alex");
+        book.addPages(net.kyori.adventure.text.Component.text("one"), net.kyori.adventure.text.Component.text("two"));
+        book.setGeneration(org.bukkit.inventory.meta.BookMeta.Generation.COPY_OF_COPY);
+        var copy = book.clone();
+        check(copy.getTitle().equals("Story") && copy.getAuthor().equals("Alex") && copy.getPageCount() == 2
+                && copy.getPage(2).equals("two") && copy.getGeneration() == org.bukkit.inventory.meta.BookMeta.Generation.COPY_OF_COPY
+                && copy.equals(book), "written book meta");
+        var writable = (org.bukkit.inventory.meta.WritableBookMeta) VItemMeta.create(org.bukkit.Material.WRITABLE_BOOK);
+        writable.addPage("draft");
+        check(writable.getPages().equals(java.util.List.of("draft")) && !((org.bukkit.inventory.meta.BookMeta) writable).hasTitle(),
+                "writable book meta");
+        var bottle = (org.bukkit.inventory.meta.OminousBottleMeta) VItemMeta.create(org.bukkit.Material.OMINOUS_BOTTLE);
+        bottle.setAmplifier(3);
+        var stand = (com.destroystokyo.paper.inventory.meta.ArmorStandMeta) VItemMeta.create(org.bukkit.Material.ARMOR_STAND);
+        stand.setSmall(true);
+        var map = (org.bukkit.inventory.meta.MapMeta) VItemMeta.create(org.bukkit.Material.FILLED_MAP);
+        map.setMapId(7);
+        map.setScaling(true);
+        var recipes = (org.bukkit.inventory.meta.KnowledgeBookMeta) VItemMeta.create(org.bukkit.Material.KNOWLEDGE_BOOK);
+        recipes.addRecipe(org.bukkit.NamespacedKey.minecraft("stick"));
+        var axolotl = (org.bukkit.inventory.meta.AxolotlBucketMeta) VItemMeta.create(org.bukkit.Material.AXOLOTL_BUCKET);
+        axolotl.setVariant(org.bukkit.entity.Axolotl.Variant.BLUE);
+        check(bottle.getAmplifier() == 3 && stand.isSmall() && !stand.isMarker() && map.getMapId() == 7 && map.isScaling()
+                && recipes.getRecipes().equals(java.util.List.of(org.bukkit.NamespacedKey.minecraft("stick")))
+                && axolotl.getVariant() == org.bukkit.entity.Axolotl.Variant.BLUE
+                && VItemMeta.create(org.bukkit.Material.SHIELD) instanceof org.bukkit.inventory.meta.ShieldMeta
+                && VItemMeta.create(org.bukkit.Material.SHIELD) instanceof org.bukkit.inventory.meta.BlockStateMeta
+                && !(VItemMeta.create(org.bukkit.Material.WHITE_BANNER) instanceof org.bukkit.inventory.meta.ShieldMeta),
+                "item meta kinds over their components");
+    }
+
+    /** Paper's data component values over Vanilla's components (#529): built, written and read back. */
+    private static void dataComponents() {
+        Impl.of(io.papermc.paper.datacomponent.item.SoulshaleItemComponents.class);
+        var food = io.papermc.paper.datacomponent.item.FoodProperties.food().nutrition(4).saturation(2.5f).canAlwaysEat(true).build();
+        check(VMoreComponents.read(io.papermc.paper.datacomponent.item.FoodProperties.class, VMoreComponents.write(food)).equals(food)
+                && food.toBuilder().nutrition(6).build().nutrition() == 6, "food component");
+        var book = io.papermc.paper.datacomponent.item.WrittenBookContent.writtenBookContent("Title", "Alex")
+                .addPage(net.kyori.adventure.text.Component.text("page")).generation(1).build();
+        var back = (io.papermc.paper.datacomponent.item.WrittenBookContent) VMoreComponents.read(
+                io.papermc.paper.datacomponent.item.WrittenBookContent.class, VMoreComponents.write(book));
+        check(back.title().raw().equals("Title") && back.author().equals("Alex") && back.generation() == 1
+                && back.pages().getFirst().raw().equals(net.kyori.adventure.text.Component.text("page")), "written book component");
+        var equip = io.papermc.paper.datacomponent.item.Equippable.equippable(org.bukkit.inventory.EquipmentSlot.HEAD)
+                .assetId(net.kyori.adventure.key.Key.key("test:hat")).build();
+        @SuppressWarnings("unchecked")
+        java.util.Map<String, Object> nbt = (java.util.Map<String, Object>) VMoreComponents.write(equip);
+        check(nbt.get("slot").equals("head") && nbt.get("asset_id").equals("test:hat") && Boolean.TRUE.equals(nbt.get("swappable"))
+                && VMoreComponents.read(io.papermc.paper.datacomponent.item.Equippable.class, nbt).equals(equip), "equippable component");
+        var weapon = io.papermc.paper.datacomponent.item.Weapon.weapon().itemDamagePerAttack(2).build();
+        var cooldown = io.papermc.paper.datacomponent.item.UseCooldown.useCooldown(1.5f).build();
+        check(VMoreComponents.read(io.papermc.paper.datacomponent.item.Weapon.class, VMoreComponents.write(weapon)).equals(weapon)
+                && VMoreComponents.read(io.papermc.paper.datacomponent.item.UseCooldown.class, VMoreComponents.write(cooldown)).equals(cooldown),
+                "weapon and cooldown components");
+    }
+
     public static void main(String[] args) throws Throwable {
         String packaged = java.nio.file.Files.readAllLines(new File(args[0], "bukkit/plugin.toml").toPath()).stream()
                 .filter(l -> l.startsWith("version = ")).findFirst().orElseThrow().replace("version = ", "").replace("\"", "");
@@ -221,6 +281,8 @@ public final class SelfTest {
         check(Layer.server.getPluginCommand("none") == null, "no commands");
         scoreboards();
         blockStates();
+        itemMetas();
+        dataComponents();
         org.bukkit.permissions.Permission node = new org.bukkit.permissions.Permission("test.node",
                 org.bukkit.permissions.PermissionDefault.TRUE);
         Layer.server.getPluginManager().addPermission(node);

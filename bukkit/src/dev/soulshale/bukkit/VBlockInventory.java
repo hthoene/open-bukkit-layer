@@ -200,6 +200,6 @@ public abstract class VBlockInventory extends VInventory {
 
     @Override
     public org.bukkit.Location getLocation() {
-        return new org.bukkit.Location(world, x, y, z);
+        return world == null ? null : new org.bukkit.Location(world, x, y, z);
     }
 }

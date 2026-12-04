@@ -164,6 +164,20 @@ public abstract class VSkullMeta extends VItemMeta implements SkullMeta {
     }
 
     @Override
+    public org.bukkit.NamespacedKey getNoteBlockSound() {
+        return unhandledTags.get("minecraft:note_block_sound") instanceof String s ? org.bukkit.NamespacedKey.fromString(s) : null;
+    }
+
+    @Override
+    public void setNoteBlockSound(org.bukkit.NamespacedKey sound) {
+        if (sound == null) {
+            unhandledTags.remove("minecraft:note_block_sound");
+        } else {
+            unhandledTags.put("minecraft:note_block_sound", sound.toString());
+        }
+    }
+
+    @Override
     public VSkullMeta clone() {
         return (VSkullMeta) super.clone();
     }

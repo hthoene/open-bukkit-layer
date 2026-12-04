@@ -196,6 +196,10 @@ public final class VComponents {
             return new Trim(new ArmorTrim(registered(Registry.TRIM_MATERIAL, m.get("material")),
                     registered(Registry.TRIM_PATTERN, m.get("pattern"))));
         }
+        Object more = VMoreComponents.read(c, v);
+        if (more != null) {
+            return more;
+        }
         throw unsupported(id);
     }
 
@@ -270,7 +274,13 @@ public final class VComponents {
                 m.put("pattern", t.armorTrim().getPattern().getKey().toString());
                 yield m;
             }
-            default -> throw unsupported(id);
+            default -> {
+                Object more = VMoreComponents.write(value);
+                if (more == null) {
+                    throw unsupported(id);
+                }
+                yield more;
+            }
         };
     }
 

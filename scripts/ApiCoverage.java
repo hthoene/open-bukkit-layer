@@ -7,7 +7,8 @@
 //   implemented: a layer class that serves the interface has it and the method can return;
 //   throws:      every such method always throws (a stub naming the method);
 //   missing:     no layer class has it (the layer's generated classes throw for it).
-// A layer class serves an interface when it implements it, and a family base (an abstract class
+// A layer class (or a layer interface with default methods) serves an interface when it implements
+// (extends) it, and a family base (an abstract class
 // whose generated subclasses take the subinterfaces of its interface at run time, e.g. every
 // entity interface for VEntity) serves the family's subinterfaces too.
 // Usage: java scripts/ApiCoverage.java <paper-api.jar> <layer classes dir> <out dir>
@@ -127,10 +128,11 @@ public class ApiCoverage {
             work.addAll(subinterfaces.getOrDefault(n, Set.of()));
         }
 
-        // Layer classes serving each interface.
+        // Layer types serving each interface (also the layer's interfaces whose default methods the
+        // generated classes take, e.g. an inventory kind's named slots).
         Map<String, List<Type>> serving = new HashMap<>();
         for (Type t : types.values()) {
-            if (t.api || t.isInterface()) {
+            if (t.api) {
                 continue;
             }
             for (String s : supertypes(types, t.name)) {

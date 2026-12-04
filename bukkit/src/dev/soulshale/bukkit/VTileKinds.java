@@ -20,7 +20,6 @@ import org.bukkit.Registry;
 import org.bukkit.SkullType;
 import org.bukkit.block.BlockFace;
 import org.bukkit.block.banner.Pattern;
-import org.bukkit.block.banner.PatternType;
 import org.bukkit.block.sign.Side;
 import org.bukkit.block.sign.SignSide;
 import org.bukkit.block.structure.Mirror;
@@ -128,6 +127,99 @@ final class VTileKinds {
             return s;
         } catch (Throwable t) {
             throw dev.soulshale.jvm.Native.rethrow(t);
+        }
+    }
+
+    // ----- Block states of items (BlockStateMeta)
+
+    static final String BLOCK_ENTITY_DATA = "minecraft:block_entity_data";
+    static final String CONTAINER = "minecraft:container";
+
+    /** The block entity type of a block item: its data's id, else the type by the block's name and tags. */
+    static String blockEntityId(Material type, Map<String, Object> components) {
+        if (components.get(BLOCK_ENTITY_DATA) instanceof Map<?, ?> d && d.get("id") instanceof String id) {
+            return id;
+        }
+        String n = type.getKey().getKey();
+        if (org.bukkit.Tag.SHULKER_BOXES.isTagged(type)) {
+            return "minecraft:shulker_box";
+        } else if (org.bukkit.Tag.ALL_HANGING_SIGNS.isTagged(type)) {
+            return "minecraft:hanging_sign";
+        } else if (org.bukkit.Tag.ALL_SIGNS.isTagged(type)) {
+            return "minecraft:sign";
+        } else if (org.bukkit.Tag.BEDS.isTagged(type)) {
+            return "minecraft:bed";
+        } else if (org.bukkit.Tag.BANNERS.isTagged(type)) {
+            return "minecraft:banner";
+        } else if (org.bukkit.Tag.CAMPFIRES.isTagged(type)) {
+            return "minecraft:campfire";
+        } else if (org.bukkit.Tag.BEEHIVES.isTagged(type)) {
+            return "minecraft:beehive";
+        } else if (n.endsWith("_head") || n.endsWith("_skull")) {
+            return "minecraft:skull";
+        } else if (n.startsWith("suspicious_")) {
+            return "minecraft:brushable_block";
+        } else if (n.endsWith("command_block")) {
+            return "minecraft:command_block";
+        }
+        return n.equals("spawner") ? "minecraft:mob_spawner" : "minecraft:" + n;
+    }
+
+    /** The block state an item would place, from its components; null for an item without a block entity. */
+    static VTileState ofItem(Material type, Map<String, Object> components) {
+        if (!(type.asBlockType() instanceof dev.soulshale.bukkit.registry.VBlockType t) || !t.hasBlockEntity()) {
+            return null;
+        }
+        Map<String, Object> nbt = new LinkedHashMap<>();
+        if (components.get(BLOCK_ENTITY_DATA) instanceof Map<?, ?> d) {
+            d.forEach((k, v) -> nbt.put(k.toString(), v));
+        }
+        nbt.put("id", blockEntityId(type, components));
+        List<Object> items = new ArrayList<>();
+        for (Object o : VTileState.list(components.get(CONTAINER))) {
+            if (o instanceof Map<?, ?> m && m.get("slot") instanceof Number slot && m.get("item") instanceof Map<?, ?> item) {
+                Map<String, Object> entry = new LinkedHashMap<>();
+                entry.put("Slot", (byte) slot.intValue());
+                item.forEach((k, v) -> entry.put(k.toString(), v));
+                items.add(entry);
+            }
+        }
+        if (!items.isEmpty()) {
+            nbt.put("Items", items);
+        }
+        return of(null, 0, 0, 0, Materials.state(type), nbt);
+    }
+
+    /** Stores a block state into an item's components: its items as the container, the rest as block entity data. */
+    static void toItem(VTileState state, Map<String, Object> components) {
+        Map<String, Object> nbt = new LinkedHashMap<>(state.nbt());
+        List<Object> container = new ArrayList<>();
+        for (Object o : VTileState.list(nbt.remove("Items"))) {
+            if (o instanceof Map<?, ?> m && m.get("Slot") instanceof Number slot) {
+                Map<String, Object> item = new LinkedHashMap<>();
+                m.forEach((k, v) -> item.put(k.toString(), v));
+                item.remove("Slot");
+                Map<String, Object> entry = new LinkedHashMap<>();
+                entry.put("slot", slot.intValue());
+                entry.put("item", item);
+                container.add(entry);
+            }
+        }
+        nbt.remove("x");
+        nbt.remove("y");
+        nbt.remove("z");
+        if (state.persistentDataChanged()) {
+            nbt.put(VTileState.KEY, state.persistentData());
+        }
+        if (container.isEmpty()) {
+            components.remove(CONTAINER);
+        } else {
+            components.put(CONTAINER, container);
+        }
+        if (nbt.size() <= 1) {
+            components.remove(BLOCK_ENTITY_DATA);
+        } else {
+            components.put(BLOCK_ENTITY_DATA, nbt);
         }
     }
 
@@ -1351,30 +1443,12 @@ final class VTileKinds {
 
         @Override
         public List<Pattern> getPatterns() {
-            List<Pattern> out = new ArrayList<>();
-            for (Object o : list(get("patterns"))) {
-                if (o instanceof Map<?, ?> m && m.get("color") instanceof String c) {
-                    NamespacedKey k = key(m.get("pattern"));
-                    PatternType type = k == null ? null : Registry.BANNER_PATTERN.get(k);
-                    DyeColor color = VBannerState.dye(c);
-                    if (type != null && color != null) {
-                        out.add(new Pattern(color, type));
-                    }
-                }
-            }
-            return out;
+            return VBannerState.patterns(get("patterns"));
         }
 
         @Override
         public void setPatterns(List<Pattern> patterns) {
-            List<Object> out = new ArrayList<>();
-            for (Pattern p : patterns) {
-                Map<String, Object> m = new LinkedHashMap<>();
-                m.put("pattern", p.getPattern().getKey().toString());
-                m.put("color", p.getColor().name().toLowerCase(Locale.ROOT));
-                out.add(m);
-            }
-            put("patterns", out);
+            put("patterns", VBannerState.patternsNbt(patterns));
         }
 
         @Override

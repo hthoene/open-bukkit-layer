@@ -62,7 +62,7 @@ source = "git+https://github.com/hthoene/soulshale?rev=0a5ca7f82544b6b2f97177f90
 
 [[package]]
 name = "soulshale-jvm"
-version = "0.1.13"
+version = "0.1.14"
 dependencies = [
  "jni-sys",
  "libloading",

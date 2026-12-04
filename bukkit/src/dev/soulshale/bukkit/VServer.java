@@ -143,6 +143,7 @@ public abstract class VServer extends VServerExtra {
 
     void left(VPlayer player) {
         players.remove(player.getUniqueId(), player);
+        player.leaveScoreboard();
         NmsMode.quit(player.getUniqueId());
         if (players.isEmpty()) {
             IdleGc.schedule(this);
@@ -206,6 +207,11 @@ public abstract class VServer extends VServerExtra {
     @Override
     public org.bukkit.scoreboard.ScoreboardManager getScoreboardManager() {
         return VScoreboard.MANAGER;
+    }
+
+    @Override
+    public org.bukkit.scoreboard.Criteria getScoreboardCriteria(String name) {
+        return VCriteria.of(name);
     }
 
     @Override

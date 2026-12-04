@@ -425,9 +425,41 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
         return java.util.Locale.US;
     }
 
+    /** The plugin scoreboard this player sees; null for the server's main scoreboard. */
+    private VPluginScoreboard scoreboard;
+
     @Override
-    public org.bukkit.scoreboard.Scoreboard getScoreboard() {
-        return Layer.server.getScoreboardManager().getMainScoreboard();
+    public synchronized org.bukkit.scoreboard.Scoreboard getScoreboard() {
+        return scoreboard == null ? VScoreboard.MAIN : scoreboard;
+    }
+
+    @Override
+    public synchronized void setScoreboard(org.bukkit.scoreboard.Scoreboard board) {
+        if (board == null) {
+            throw new IllegalArgumentException("Scoreboard cannot be null");
+        }
+        if (!(board instanceof VPluginScoreboard) && board != VScoreboard.MAIN) {
+            throw new IllegalArgumentException("Unknown scoreboard " + board);
+        }
+        VPluginScoreboard next = board instanceof VPluginScoreboard p ? p : null;
+        if (next == scoreboard) {
+            return;
+        }
+        if (scoreboard != null) {
+            scoreboard.hide(getUniqueId(), true);
+        }
+        scoreboard = next;
+        if (next != null) {
+            next.show(getUniqueId());
+        }
+    }
+
+    /** The player left: its plugin scoreboard no longer sends to it. */
+    synchronized void leaveScoreboard() {
+        if (scoreboard != null) {
+            scoreboard.hide(getUniqueId(), false);
+            scoreboard = null;
+        }
     }
 
     @Override

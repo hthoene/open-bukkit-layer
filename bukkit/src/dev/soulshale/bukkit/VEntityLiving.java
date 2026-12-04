@@ -184,12 +184,16 @@ public interface VEntityLiving extends LivingEntity {
         return hasLineOfSight(to);
     }
 
-    /** The server gives every living entity the attributes of its type; others cannot be added yet. */
+    /** An attribute the entity's type does not have, at the attribute's default (MythicMobs; ABI 2.1). */
     @Override
     default void registerAttribute(org.bukkit.attribute.Attribute attribute) {
-        if (getAttribute(attribute) == null) {
-            throw new UnsupportedOperationException("Soulshale: attributes a type does not have (registerAttribute)");
+        if (getAttribute(attribute) != null) {
+            return;
         }
+        int key = Api.key(attribute.getKey().toString());
+        var s = Native.scratch();
+        Ctx.check(SsEntities.register_attribute(Ctx.current(), s.uuid(getUniqueId()), key, s.alloc(4)),
+                "Attributable.registerAttribute");
     }
 
     // ----- State kept in the entity's data

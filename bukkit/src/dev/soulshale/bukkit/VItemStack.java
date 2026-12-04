@@ -525,8 +525,8 @@ public class VItemStack extends ItemStack {
     @Override
     public Component effectiveName() {
         pull();
-        if (meta != null && meta.displayName != null) {
-            return meta.displayName;
+        if (meta != null && meta.displayName() != null) {
+            return meta.displayName();
         }
         if (meta != null && meta.itemName != null) {
             return meta.itemName;

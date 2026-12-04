@@ -1336,6 +1336,58 @@ public final class SelfTest {
         org.bukkit.entity.Creeper creeper = (org.bukkit.entity.Creeper) VEntity.create((VWorld) world, UUID.randomUUID(),
                 org.bukkit.entity.EntityType.CREEPER);
         check(creeper.getIgniter() == null, "Creeper.getIgniter");
+        batch6(world);
+    }
+
+    /** The gaps of the 300-plugin run (#548). */
+    private static void batch6(World world) {
+        try {
+            batch6Checks(world);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    private static void batch6Checks(World world) throws ReflectiveOperationException {
+        // BentoBox and Quests name banner patterns and effects as before 1.20.5 (the registries need a server).
+        check("RHOMBUS".equals(LegacyNames.newName("org/bukkit/block/banner/PatternType", "RHOMBUS_MIDDLE"))
+                && "SMALL_STRIPES".equals(LegacyNames.newName("org/bukkit/block/banner/PatternType", "STRIPE_SMALL"))
+                && "JUMP_BOOST".equals(LegacyNames.newName("org/bukkit/potion/PotionEffectType", "JUMP")), "old PatternType and effect names");
+        // DeluxeHub, Duels and ItemEdit look for Spigot's configuration class.
+        check(Class.forName("org.spigotmc.SpigotConfig").getField("bungee").getType() == boolean.class, "org.spigotmc.SpigotConfig");
+        // UberEnchant asks the console whether it is in a conversation.
+        org.bukkit.command.ConsoleCommandSender console = Layer.server.getConsoleSender();
+        String[] got = new String[1];
+        org.bukkit.conversations.Conversation talk = new org.bukkit.conversations.Conversation(null, console,
+                new org.bukkit.conversations.StringPrompt() {
+                    @Override
+                    public String getPromptText(org.bukkit.conversations.ConversationContext context) {
+                        return "Name?";
+                    }
+
+                    @Override
+                    public org.bukkit.conversations.Prompt acceptInput(org.bukkit.conversations.ConversationContext context, String input) {
+                        got[0] = input;
+                        return END_OF_CONVERSATION;
+                    }
+                });
+        check(!console.isConversing(), "console not in a conversation");
+        talk.begin();
+        check(console.isConversing(), "console in a conversation");
+        console.acceptConversationInput("Steve");
+        check("Steve".equals(got[0]) && !console.isConversing(), "conversation takes the input and ends");
+        // MinerTrack calls the Folia schedulers' methods by reflection.
+        check(java.lang.reflect.Modifier.isPublic(Layer.server.getGlobalRegionScheduler().getClass().getModifiers())
+                && java.lang.reflect.Modifier.isPublic(Layer.server.getAsyncScheduler().getClass().getModifiers()),
+                "Folia schedulers are public classes");
+        // triumph-gui (NexusAuctionHouse) reads CraftMetaItem's displayName and lore fields.
+        check(org.bukkit.craftbukkit.inventory.CraftMetaItem.class.getDeclaredField("displayName") != null
+                && org.bukkit.craftbukkit.inventory.CraftMetaItem.class.getDeclaredField("lore") != null, "CraftMetaItem fields");
+        // Dream Displays reads a command node's requirement directly (public in Paper's Brigadier).
+        check(java.lang.reflect.Modifier.isPublic(com.mojang.brigadier.tree.CommandNode.class.getDeclaredField("requirement").getModifiers())
+                || !(SelfTest.class.getClassLoader() instanceof dev.soulshale.bukkit.boot.LayerLoader),
+                "CommandNode.requirement is public in the layer");
+        check(Layer.server.getResourcePack().isEmpty() && Layer.server.getServerResourcePack() == null, "no server resource pack");
     }
 
     private interface SyntaxCall {

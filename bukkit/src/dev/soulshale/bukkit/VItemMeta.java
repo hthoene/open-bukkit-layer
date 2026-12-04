@@ -45,9 +45,7 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
     private static final String BUKKIT_VALUES = "PublicBukkitValues";
 
     Material type = Material.STONE;
-    Component displayName;
     Component itemName;
-    List<Component> lore;
     final Map<Enchantment, Integer> enchants = new LinkedHashMap<>();
     final Set<ItemFlag> flags = EnumSet.noneOf(ItemFlag.class);
     boolean unbreakable;
@@ -74,7 +72,7 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
         Class<?>[] extra = kind(type);
         try {
             VItemMeta m = type == Material.PLAYER_HEAD
-                    ? Impl.of(VSkullMeta.class).getDeclaredConstructor().newInstance()
+                    ? (NmsMode.attached() ? Impl.of(VSkullMetaHandle.class) : Impl.of(VSkullMeta.class)).getDeclaredConstructor().newInstance()
                     : extra.length == 1 && extra[0] == org.bukkit.inventory.meta.PotionMeta.class
                     ? Impl.of(VPotionMeta.class).getDeclaredConstructor().newInstance()
                     : extra.length == 1 && extra[0] == org.bukkit.inventory.meta.FireworkMeta.class

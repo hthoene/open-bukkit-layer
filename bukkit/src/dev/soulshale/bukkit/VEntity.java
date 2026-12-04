@@ -1564,29 +1564,24 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         mergeNbt("{CanPickUpLoot:" + pickup + "}");
     }
 
-    /** Vanilla's invulnerability after a hit is 20 ticks for every living entity. */
+    /** The ticks of invulnerability a full hit gives (Vanilla's 20, ABI 2.1). */
     public int getMaximumNoDamageTicks() {
-        return 20;
+        return (int) prop(SsEntities.prop.MAX_NO_DAMAGE_TICKS, 20);
     }
 
     public void setMaximumNoDamageTicks(int ticks) {
-        if (ticks != 20) {
-            throw new UnsupportedOperationException("Soulshale: LivingEntity.setMaximumNoDamageTicks is not implemented yet"
-                    + " (only Vanilla's 20 ticks)");
-        }
+        setProp(SsEntities.prop.MAX_NO_DAMAGE_TICKS, ticks, "LivingEntity.setMaximumNoDamageTicks");
     }
 
-    /** Every entity is shown to every player that tracks it (per-player hiding is not there yet). */
+    /** Whether players see the entity unless a plugin shows or hides it for one (ABI 2.1). */
     @Override
     public boolean isVisibleByDefault() {
-        return true;
+        return prop(SsEntities.prop.VISIBLE_BY_DEFAULT, 1) != 0;
     }
 
     @Override
     public void setVisibleByDefault(boolean visible) {
-        if (!visible) {
-            throw new UnsupportedOperationException("Soulshale: Entity.setVisibleByDefault(false) is not implemented yet");
-        }
+        setProp(SsEntities.prop.VISIBLE_BY_DEFAULT, visible ? 1 : 0, "Entity.setVisibleByDefault");
     }
 
     // ----- Creepers (NBT powered, Fuse, ExplosionRadius, ignited)

@@ -553,7 +553,7 @@ public final class NmsMode {
     }
 
     /** Mojang's server jar unpacked into {@code libraries/minecraft/<sha1>/} (once). */
-    private static Path unpacked() throws Exception {
+    static Path unpacked() throws Exception {
         Path dir = Path.of(System.getProperty("soulshale.jvm.dir")).toAbsolutePath().normalize();
         var s = Native.scratch();
         MemorySegment buf = s.strBuf(4096);
@@ -577,6 +577,17 @@ public final class NmsMode {
             }
         }
         return out;
+    }
+
+    /** The jars of an unpacked server jar: the inner server jar first, then its libraries. */
+    static URL[] jarsOf(Path unpacked) throws IOException {
+        List<URL> urls = new ArrayList<>();
+        try (var files = Files.walk(unpacked)) {
+            for (Path p : files.filter(p -> p.toString().endsWith(".jar")).sorted().toList()) {
+                urls.add(p.toString().contains("versions") ? 0 : urls.size(), p.toUri().toURL());
+            }
+        }
+        return urls.toArray(URL[]::new);
     }
 
     /**

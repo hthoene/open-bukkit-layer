@@ -1156,16 +1156,17 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
     @Override
     @SuppressWarnings("deprecation")
     public org.bukkit.entity.FallingBlock spawnFallingBlock(Location location, org.bukkit.material.MaterialData data) {
-        return spawnFallingBlock(location, data.getItemType().createBlockData());
+        return spawnFallingBlock(location, data.getItemType(), data.getData());
     }
 
     @Override
     @SuppressWarnings("deprecation")
     public org.bukkit.entity.FallingBlock spawnFallingBlock(Location location, org.bukkit.Material material, byte data) {
-        if (material == null || !material.isBlock()) {
+        org.bukkit.block.data.BlockData block = material == null ? null : LegacyMaterials.blockData(material, data);
+        if (block == null) {
             throw new IllegalArgumentException("Material must be a block, was " + material);
         }
-        return spawnFallingBlock(location, material.createBlockData());
+        return spawnFallingBlock(location, block);
     }
 
     /** An arrow shot as Vanilla shoots projectiles: the direction with a random spread, times the speed. */

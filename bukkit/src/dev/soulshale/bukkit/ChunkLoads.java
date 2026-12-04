@@ -23,11 +23,13 @@ import java.util.concurrent.atomic.AtomicBoolean;
 /**
  * The chunk loads of {@code World.getChunkAtAsync} in one world, without blocking it: a chunk
  * ticket lets the server load or generate the chunk in its parallel chunk pipeline, like the
- * chunks of its players, and a task on the world's owner runs the callbacks of the chunks that
+ * chunks of its players, and a task on the global owner runs the callbacks of the chunks that
  * are loaded once per tick. Chunk pregenerators such as Chunky so use every core. A server
  * without chunk tickets loads each chunk synchronously instead.
  *
- * <p>Requests may come from any thread; everything else runs on the world's owner. The layer
+ * <p>Requests may come from any thread; everything else runs on the global owner (the server
+ * thread between the worlds' ticks, with every world lent), which also runs while an empty
+ * server pauses: a new ticket resumes it, and waiting loads keep it from pausing. The layer
  * holds one server ticket per chunk for all its plugins, so the plugin tickets of
  * {@link VChunk#addPluginChunkTicket} are counted here too: a load never removes a ticket a
  * plugin holds, and a plugin removing its ticket never ends a load.
@@ -44,12 +46,15 @@ final class ChunkLoads {
 
     private record Request(int x, int z, Runnable done) {}
 
+    private record StateCheck(int x, int z, CompletableFuture<ChunkGenerationState> result) {}
+
     private final int world;
     private final ConcurrentLinkedQueue<Request> inbox = new ConcurrentLinkedQueue<>();
+    private final ConcurrentLinkedQueue<StateCheck> checks = new ConcurrentLinkedQueue<>();
     private final AtomicBoolean scheduled = new AtomicBoolean();
-    /** Chunks waiting for their load with the callbacks to run (the world's owner only). */
+    /** Chunks waiting for their load with the callbacks to run (the global owner, or the world while it ticks). */
     private final Map<Long, List<Runnable>> waiting = new HashMap<>();
-    /** Chunks with plugin tickets (the world's owner only). */
+    /** Chunks with plugin tickets (the global owner, or the world while it ticks). */
     private final Set<Long> pluginTickets = new HashSet<>();
 
     private ChunkLoads(int world) {
@@ -64,7 +69,7 @@ final class ChunkLoads {
         return ((long) x << 32) | (z & 0xFFFFFFFFL);
     }
 
-    /** Loads (generating if needed) a chunk and runs {@code done} on the world's owner once it is loaded. */
+    /** Loads (generating if needed) a chunk and runs {@code done} on the global owner once it is loaded. */
     static void request(VWorld world, int x, int z, Runnable done) {
         ChunkLoads loads = of(world.id);
         loads.inbox.add(new Request(x, z, done));
@@ -94,32 +99,43 @@ final class ChunkLoads {
 
     private void schedule() {
         if (scheduled.compareAndSet(false, true)) {
-            ((VServer) org.bukkit.Bukkit.getServer()).scheduler.onWorld(world, this::pump);
+            ((VServer) org.bukkit.Bukkit.getServer()).scheduler.onMain(this::pump);
         }
     }
 
-    /** Runs on the world's owner once per tick while loads wait. */
+    /** Runs on the global owner once per tick while loads wait. */
     private void pump() {
         scheduled.set(false);
         finishLoaded();
-        for (Request r; (r = inbox.poll()) != null; ) {
-            start(r);
+        for (StateCheck c; (c = checks.poll()) != null; ) {
+            check(c);
         }
-        if (!waiting.isEmpty() || !inbox.isEmpty()) {
+        boolean asked = false;
+        for (Request r; (r = inbox.poll()) != null; ) {
+            asked |= start(r);
+        }
+        if (!asked && !waiting.isEmpty()) {
+            // Asking again for a chunk this layer already holds changes nothing but tells an
+            // empty server that chunk work is going on, so it does not pause meanwhile.
+            long key = waiting.keySet().iterator().next();
+            ticket(world, (int) (key >> 32), (int) key, true);
+        }
+        if (!waiting.isEmpty() || !inbox.isEmpty() || !checks.isEmpty()) {
             schedule();
         }
     }
 
-    private void start(Request r) {
+    /** Starts a load; whether it asked the server for a ticket. */
+    private boolean start(Request r) {
         long key = key(r.x, r.z);
         List<Runnable> callbacks = waiting.get(key);
         if (callbacks != null) {
             callbacks.add(r.done);
-            return;
+            return false;
         }
         if (loaded(r.x, r.z)) {
             run(r.done);
-            return;
+            return false;
         }
         boolean ticketed;
         try {
@@ -131,11 +147,12 @@ final class ChunkLoads {
             // A server without chunk tickets: the world waits for the chunk.
             NativeAccess.loadChunk(world, r.x, r.z);
             run(r.done);
-            return;
+            return false;
         }
         callbacks = new ArrayList<>(1);
         callbacks.add(r.done);
         waiting.put(key, callbacks);
+        return true;
     }
 
     /** Runs the callbacks of the chunks that are loaded now and lets their tickets go. */
@@ -176,19 +193,32 @@ final class ChunkLoads {
      */
     static CompletableFuture<ChunkGenerationState> generationState(VWorld world, int x, int z) {
         var result = new CompletableFuture<ChunkGenerationState>();
-        ((VServer) org.bukkit.Bukkit.getServer()).scheduler.onWorld(world.id, () -> {
-            if (loaded(world.id, x, z)) {
-                result.complete(ChunkGenerationState.GENERATED);
-                return;
-            }
-            long handle = NativeAccess.chunkCapture(world, x, z);
-            if (handle == 0) {
-                result.complete(ChunkGenerationState.NOT_GENERATED);
-                return;
-            }
-            CHUNK_READS.execute(() -> result.complete(state(NativeAccess.chunkCaptureNbt(handle))));
-        });
+        ChunkLoads loads = of(world.id);
+        loads.checks.add(new StateCheck(x, z, result));
+        loads.schedule();
         return result;
+    }
+
+    private void check(StateCheck c) {
+        if (loaded(c.x, c.z)) {
+            c.result.complete(ChunkGenerationState.GENERATED);
+            return;
+        }
+        long handle = capture(world, c.x, c.z);
+        if (handle == 0) {
+            c.result.complete(ChunkGenerationState.NOT_GENERATED);
+            return;
+        }
+        CHUNK_READS.execute(() -> c.result.complete(state(NativeAccess.chunkCaptureNbt(handle))));
+    }
+
+    private static long capture(int world, int x, int z) {
+        var s = dev.soulshale.jvm.Native.scratch();
+        MemorySegment out = s.alloc(8);
+        if (Host.chunk_capture(Ctx.current(), world, x, z, out) != Abi.status.OK) {
+            return 0;
+        }
+        return out.get(java.lang.foreign.ValueLayout.JAVA_LONG, 0);
     }
 
     /** {@link #generationState} for a caller that waits: on the world's owner it reads the record itself. */

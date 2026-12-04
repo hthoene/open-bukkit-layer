@@ -221,8 +221,27 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
 
     @Override
     public void sendPluginMessage(Plugin source, String channel, byte[] message) {
-        org.bukkit.plugin.messaging.StandardMessenger.validatePluginMessage(Layer.server.getMessenger(), source, channel, message);
+        validateOutgoing(source, channel, message);
         sendPayload(channel, message);
+    }
+
+    /**
+     * As Bukkit's check of an outgoing plugin message, but a channel the plugin never registered
+     * is registered for it with a warning (Paper refuses the message; plugins ported from mods
+     * such as TPS HUD forget it).
+     */
+    static void validateOutgoing(Plugin source, String channel, byte[] message) {
+        var messenger = Layer.server.getMessenger();
+        if (source != null && channel != null && source.isEnabled() && !messenger.isOutgoingChannelRegistered(source, channel)) {
+            try {
+                messenger.registerOutgoingPluginChannel(source, channel);
+                source.getLogger().warning("sends on plugin channel " + channel + " without registering it: "
+                        + "Soulshale registers it (Paper would refuse the message)");
+            } catch (RuntimeException e) {
+                // an invalid or reserved channel: the check below reports it
+            }
+        }
+        org.bukkit.plugin.messaging.StandardMessenger.validatePluginMessage(messenger, source, channel, message);
     }
 
     /** Sends a custom payload (the client ignores channels it does not know). */

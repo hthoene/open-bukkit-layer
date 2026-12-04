@@ -132,6 +132,10 @@ nms = "auto"
 # (NBT-API's self-test does at start); it takes about 250 MiB of heap and a few seconds to build
 # again. 0: it stays for good.
 data-fixer-keep = 60
+# Unofficial compatibility for plugins that refuse Minecraft versions newer than the ones they
+# know: the Minecraft version such a plugin is told ("Name=26.2, Other=off"). Some known plugins
+# get one by default (the server log names them); "off" tells a plugin the real version.
+pretend-versions = ""
 "#;
 
 /// The default of `[jvm]` key `jvm.<name>` from [`DEFAULT_CONFIG`].

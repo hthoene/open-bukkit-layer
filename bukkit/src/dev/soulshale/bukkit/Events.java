@@ -391,9 +391,27 @@ final class Events {
 
         @Override
         void stage(EventPriority p) {
-            if (p == EventPriority.LOWEST) {
-                Layer.server.getMessenger().dispatchIncomingMessage(player, channel, data);
+            if (p != EventPriority.LOWEST) {
+                return;
             }
+            boolean register = channel.equals("minecraft:register");
+            if (register || channel.equals("minecraft:unregister")) {
+                // As CraftBukkit: the client names the channels it listens on, NUL-separated.
+                for (String c : new String(data, java.nio.charset.StandardCharsets.UTF_8).split("\0")) {
+                    if (c.isEmpty() || !(player instanceof org.bukkit.craftbukkit.entity.CraftPlayer cp)) {
+                        continue;
+                    }
+                    if (register) {
+                        cp.addChannel(c);
+                        Layer.server.pluginManager.callEvent(new org.bukkit.event.player.PlayerRegisterChannelEvent(player, c));
+                    } else {
+                        cp.removeChannel(c);
+                        Layer.server.pluginManager.callEvent(new org.bukkit.event.player.PlayerUnregisterChannelEvent(player, c));
+                    }
+                }
+                return;
+            }
+            Layer.server.getMessenger().dispatchIncomingMessage(player, channel, data);
         }
     }
 

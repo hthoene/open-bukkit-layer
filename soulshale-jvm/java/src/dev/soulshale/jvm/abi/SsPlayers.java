@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.players 2.6: its constants, records and functions. */
+/** Interface soulshale.players 2.7: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SsPlayers {
     private SsPlayers() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 2;
-    public static final int VERSION_MINOR = 6;
+    public static final int VERSION_MINOR = 7;
 
     /** Constants sound_source. */
     public static final class sound_source {
@@ -328,7 +328,7 @@ public final class SsPlayers {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.players";
     public static final int MAJOR = 2;
-    public static final int MINOR = 6;
+    public static final int MINOR = 7;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, MINOR);
@@ -929,6 +929,21 @@ public final class SsPlayers {
         Native.bump();
         try {
             return (int) H_set_profile.H.invokeExact(ctx, player, name, properties);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_open_merchant {
+        static final MethodHandle H = Native.link(T.TABLE, 320, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, SsCore.Uuid.LAYOUT, JAVA_INT), false);
+    }
+    /** players.open_merchant [write(player)] (normal). */
+    public static int open_merchant(MemorySegment ctx, MemorySegment player, MemorySegment merchant, int force) {
+        Native.bump();
+        try {
+            return (int) H_open_merchant.H.invokeExact(ctx, player, merchant, force);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

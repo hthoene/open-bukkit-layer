@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.worlds 2.5: its constants, records and functions. */
+/** Interface soulshale.worlds 2.6: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SsWorlds {
     private SsWorlds() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 2;
-    public static final int VERSION_MINOR = 5;
+    public static final int VERSION_MINOR = 6;
 
     /** Constants weather. */
     public static final class weather {
@@ -403,10 +403,43 @@ public final class SsWorlds {
             SsCore.Vec3.LAYOUT.withName("movement")).withName("MoveResult");
     }
 
+    /** Record BiomeSearch: layout, size and field offsets. */
+    public static final class BiomeSearch {
+        private BiomeSearch() {}
+        public static final long SIZE = 48;
+        public static final long size = 0;
+        public static final long from = 4;
+        public static final long biomes = 16;
+        public static final long radius = 32;
+        public static final long horizontal_step = 36;
+        public static final long vertical_step = 40;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            JAVA_INT.withName("size"),
+            SsCore.BlockPos.LAYOUT.withName("from"),
+            SsCore.Str.LAYOUT.withName("biomes"),
+            JAVA_INT.withName("radius"),
+            JAVA_INT.withName("horizontal_step"),
+            JAVA_INT.withName("vertical_step"),
+            MemoryLayout.paddingLayout(4)).withName("BiomeSearch");
+    }
+
+    /** Record BiomeHit: layout, size and field offsets. */
+    public static final class BiomeHit {
+        private BiomeHit() {}
+        public static final long SIZE = 20;
+        public static final long size = 0;
+        public static final long pos = 4;
+        public static final long biome = 16;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            JAVA_INT.withName("size"),
+            SsCore.BlockPos.LAYOUT.withName("pos"),
+            JAVA_INT.withName("biome")).withName("BiomeHit");
+    }
+
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.worlds";
     public static final int MAJOR = 2;
-    public static final int MINOR = 5;
+    public static final int MINOR = 6;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, MINOR);
@@ -1010,6 +1043,21 @@ public final class SsWorlds {
         Native.bump();
         try {
             return (int) H_dragon_fight_act.H.invokeExact(ctx, world, action, arg, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_locate_biome {
+        static final MethodHandle H = Native.link(T.TABLE, 328, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.WorldHandle.LAYOUT, ADDRESS, ADDRESS), false);
+    }
+    /** worlds.locate_biome [read(world)] -> BiomeHit (normal). */
+    public static int locate_biome(MemorySegment ctx, MemorySegment world, MemorySegment search, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_locate_biome.H.invokeExact(ctx, world, search, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

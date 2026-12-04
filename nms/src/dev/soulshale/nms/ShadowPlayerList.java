@@ -24,9 +24,17 @@ final class ShadowPlayerList extends DedicatedPlayerList {
         return new ServerStatsCounter(getServer(), Path.of("/nonexistent/soulshale-nms-stats.json"));
     }
 
+    /** Empty and without listeners: criteria triggers a plugin sets off on a mirror (mounting a seat) do nothing. */
     @Override
     public PlayerAdvancements getPlayerAdvancements(ServerPlayer player) {
-        return Fields.allocate(PlayerAdvancements.class);
+        PlayerAdvancements advancements = Fields.allocate(PlayerAdvancements.class);
+        Fields.set(advancements, PlayerAdvancements.class, "activeTriggers", new java.util.HashMap<>());
+        Fields.set(advancements, PlayerAdvancements.class, "progress", new java.util.LinkedHashMap<>());
+        Fields.set(advancements, PlayerAdvancements.class, "visible", new java.util.HashSet<>());
+        Fields.set(advancements, PlayerAdvancements.class, "progressChanged", new java.util.HashSet<>());
+        Fields.set(advancements, PlayerAdvancements.class, "rootsToUpdate", new java.util.HashSet<>());
+        Fields.set(advancements, PlayerAdvancements.class, "player", player);
+        return advancements;
     }
 
     @Override

@@ -40,7 +40,7 @@ import org.bukkit.plugin.messaging.StandardMessenger;
 import org.bukkit.scheduler.BukkitScheduler;
 
 /** Soulshale as a Bukkit {@link Server} (its generated class is {@code org.bukkit.craftbukkit.CraftServer}). */
-public abstract class VServer extends VServerSystems {
+public abstract class VServer extends VServerAccess {
     final Map<UUID, VPlayer> players = new ConcurrentHashMap<>();
     /** Players between login and join. */
     private final Map<UUID, VPlayer> pending = new ConcurrentHashMap<>();
@@ -153,6 +153,7 @@ public abstract class VServer extends VServerSystems {
 
     void left(VPlayer player) {
         players.remove(player.getUniqueId(), player);
+        VPlayerViews.forget(player.getUniqueId());
         player.leaveScoreboard();
         NmsMode.quit(player.getUniqueId());
         if (players.isEmpty()) {
@@ -164,6 +165,11 @@ public abstract class VServer extends VServerSystems {
 
     private String property(String key, String fallback) {
         return properties.getProperty(key, fallback).strip();
+    }
+
+    @Override
+    String setting(String key, String fallback) {
+        return property(key, fallback);
     }
 
     /** {@code level-name}: the name of the main world, as on Paper. */
@@ -925,11 +931,15 @@ public abstract class VServer extends VServerSystems {
         return SsCommands.run_console(Native.plugin, s.str(line)) == SsCore.status.OK;
     }
 
-    /** Reloads the data packs as {@code /reload} does (CraftServer.reloadData). */
+    /**
+     * Reloads the data packs as {@code /reload} does and fires the plugins' {@code COMMANDS}
+     * lifecycle handlers again (CraftServer.reloadData).
+     */
     @Override
     public void reloadData() {
         var s = Native.scratch();
         SsCommands.run_console(Native.plugin, s.str("reload"));
+        PaperCommands.reload();
     }
 
     private static final File COMMANDS_YML = new File("commands.yml");

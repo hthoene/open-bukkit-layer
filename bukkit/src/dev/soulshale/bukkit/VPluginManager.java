@@ -174,6 +174,7 @@ public abstract class VPluginManager implements org.bukkit.plugin.PluginManager 
             Native.log(SsCore.log_level.ERROR, "Error passing PluginDisableEvent of " + plugin.getName() + ": " + Native.trace(t));
         }
         Layer.server.scheduler.cancelTasks(plugin);
+        ChunkLoads.dropPlugin(null, plugin);
         Layer.server.services.unregisterAll(plugin);
         HandlerList.unregisterAll(plugin);
         Layer.server.messenger.unregisterIncomingPluginChannel(plugin);

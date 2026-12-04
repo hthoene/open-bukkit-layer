@@ -3,7 +3,7 @@ id = "bukkit"
 name = "Bukkit layer"
 version = "0.1.11"
 # Plugin API (ABI) version the library needs.
-api = "1.10"
+api = "2.0"
 # Base name of the library: libsoulshale_jvm.so
 library = "soulshale_jvm"
 # Bukkit plugins expect one main thread: every call into the layer is serialized.

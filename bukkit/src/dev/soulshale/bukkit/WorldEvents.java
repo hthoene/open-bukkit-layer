@@ -76,7 +76,7 @@ import static java.lang.foreign.ValueLayout.JAVA_LONG;
 final class WorldEvents {
     private WorldEvents() {}
 
-    private static final UUID NIL = new UUID(0, 0);
+    static final UUID NIL = new UUID(0, 0);
 
     /** The layer's Bukkit event classes (internal names) → native kinds, with these added. */
     @SafeVarargs
@@ -109,6 +109,7 @@ final class WorldEvents {
         m.put("org/bukkit/event/inventory/InventoryClickEvent", SsEvents.event.INVENTORY_CLICK);
         m.put("org/bukkit/event/inventory/InventoryDragEvent", SsEvents.event.INVENTORY_DRAG);
         m.put("org/bukkit/event/inventory/InventoryCloseEvent", SsEvents.event.INVENTORY_CLOSE);
+        EventStates.kinds(m);
         return Map.copyOf(m);
     }
 
@@ -148,14 +149,14 @@ final class WorldEvents {
             case SsEvents.event.INVENTORY_CLICK -> Click.of(header.reinterpret(SsEvents.ClickEvent.SIZE));
             case SsEvents.event.INVENTORY_DRAG -> Drag.of(header.reinterpret(SsEvents.DragEvent.SIZE));
             case SsEvents.event.INVENTORY_CLOSE -> MenuClose.of(header.reinterpret(SsEvents.MenuEvent.SIZE));
-            default -> null;
+            default -> EventStates.create(kind, header);
         };
     }
 
     // ----- Helpers
 
     /** The world of the current context (the event's world); null outside a world. */
-    private static VWorld contextWorld() {
+    static VWorld contextWorld() {
         MemorySegment owner = Native.scratchKept().alloc(SsCore.Owner.SIZE);
         if (SsScheduler.current(Ctx.current(), owner) != SsCore.status.OK) {
             return null;
@@ -168,33 +169,33 @@ final class WorldEvents {
     }
 
     /** The name of a {@code Key} field, e.g. {@code minecraft:zombie}; empty for none. */
-    private static String key(MemorySegment e, long offset) {
+    static String key(MemorySegment e, long offset) {
         String name = Api.keyName(e.get(JAVA_INT, offset));
         return name == null ? "" : name;
     }
 
     /** The stack of a borrowed item stack handle (an empty stack for none). */
-    private static ItemStack stack(MemorySegment e, long offset) {
+    static ItemStack stack(MemorySegment e, long offset) {
         return VItemStack.fromSnbt(Api.snbt(e.get(JAVA_LONG, offset)));
     }
 
     /** The entries of an {@code Items} field: its address, sized for {@code count} entries of {@code size} bytes. */
-    private static MemorySegment items(MemorySegment e, long offset, long size) {
+    static MemorySegment items(MemorySegment e, long offset, long size) {
         long len = e.get(JAVA_LONG, offset + SsCore.Items.len);
         return len == 0 ? MemorySegment.NULL : e.get(ADDRESS, offset + SsCore.Items.ptr).reinterpret(len * size);
     }
 
     /** The number of entries of an {@code Items} field. */
-    private static int count(MemorySegment e, long offset) {
+    static int count(MemorySegment e, long offset) {
         return (int) e.get(JAVA_LONG, offset + SsCore.Items.len);
     }
 
-    private static int[] pos(MemorySegment e, long offset) {
+    static int[] pos(MemorySegment e, long offset) {
         return new int[] {e.get(JAVA_INT, offset + SsCore.BlockPos.x), e.get(JAVA_INT, offset + SsCore.BlockPos.y),
             e.get(JAVA_INT, offset + SsCore.BlockPos.z)};
     }
 
-    private static Block block(VWorld w, int[] p) {
+    static Block block(VWorld w, int[] p) {
         return w.getBlockAt(p[0], p[1], p[2]);
     }
 
@@ -222,7 +223,7 @@ final class WorldEvents {
         return VEntity.create(w, id, type);
     }
 
-    private static BlockFace face(int index) {
+    static BlockFace face(int index) {
         return switch (index) {
             case 0 -> BlockFace.DOWN;
             case 1 -> BlockFace.UP;
@@ -235,7 +236,7 @@ final class WorldEvents {
     }
 
     /** The blocks of an {@code Items<BlockPos>} field. */
-    private static List<Block> blocks(VWorld w, MemorySegment e, long offset) {
+    static List<Block> blocks(VWorld w, MemorySegment e, long offset) {
         int n = count(e, offset);
         List<Block> out = new ArrayList<>(n);
         MemorySegment list = items(e, offset, SsCore.BlockPos.SIZE);
@@ -253,7 +254,7 @@ final class WorldEvents {
     }
 
     /** A cancellable Bukkit event whose cancel state is the native one. */
-    private abstract static class Cancellable extends Events.State {
+    abstract static class Cancellable extends Events.State {
         final Event event;
 
         Cancellable(MemorySegment header, Event event) {
@@ -639,7 +640,7 @@ final class WorldEvents {
     private static final Map<Long, MethodHandle> ITEMS_SETTERS = new HashMap<>();
 
     /** Writes a list of stacks through a native {@code ItemsOut} (the host copies them). */
-    private static void setStacks(MemorySegment out, List<ItemStack> stacks) {
+    static void setStacks(MemorySegment out, List<ItemStack> stacks) {
         if (out.equals(MemorySegment.NULL)) {
             return;
         }

@@ -1163,6 +1163,11 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         return true;
     }
 
+    /** Leashed: Vanilla saves the holder ({@code leash}: an UUID or a knot's position). */
+    public boolean isLeashed() {
+        return nbt().get("leash") != null;
+    }
+
     public boolean addPotionEffect(org.bukkit.potion.PotionEffect effect) {
         int key = Api.key(effect.getType().getKey().toString());
         if (key == 0) {

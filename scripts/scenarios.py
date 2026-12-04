@@ -1,0 +1,177 @@
+# SPDX-License-Identifier: Apache-2.0
+"""The scenarios of scripts/scenario_test.py: per plugin its core features as players and admins
+use them. Step syntax: see scenario_test.py. Bot a (pt00000) is op, bot b (pt00001) is not; both
+are in creative mode on a smooth stone platform at y 199 from (-4, -4) to (8, 4), a at
+(0.5, 200, 0.5), b at (3.5, 200, 0.5). Plugin names as on Hangar or Modrinth (catalogue titles).
+"mask": regular expressions replaced by "#" in recorded texts (random or timing values).
+"needs_v2": a difference is listed as needing the layer on ABI 2.0 (menus, scoreboards).
+"""
+
+NUMBERS = [r"\d+(\.\d+)?"]
+
+SKRIPT = """command /sktest [<text>]:
+\ttrigger:
+\t\tsend "hello %player% arg %arg-1%" to player
+\t\tadd 1 to {scen::count}
+\t\tsend "count %{scen::count}%" to player
+\t\tgive player 3 diamond
+\t\tset block at location(5, 205, 0, world "world") to gold block
+
+on break of stone:
+\tsend "no breaking %event-block%" to player
+\tcancel event
+"""
+
+SCENARIOS = [
+    {"name": "Baseline (no plugins)", "plugins": [], "steps": [
+        "a /give pt00001 diamond 5", "a /tp pt00001 6.5 200 2.5", "wait 1",
+        "probe give player pt00001", "b hello from b", "chat chat",
+        "con setblock 2 200 2 stone", "b !dig 2 200 2", "wait 1", "probe dig blocks world 2 200 2 2 200 2",
+        "run list list", "chat end",
+    ]},
+    {"name": "EssentialsX", "plugins": ["EssentialsX", "Vault"], "steps": [
+        "a /sethome base", "con tp pt00000 20.5 200 20.5", "a /home base", "wait 2",
+        "probe home player pt00000", "chat homes",
+        "con eco give pt00001 100", "wait 1", "probe bal_b bal pt00001",
+        "b /pay pt00000 25", "wait 1", "probe bal_a bal pt00000", "probe bal_b2 bal pt00001",
+        "run balance balance pt00001", "chat pay",
+        "a /give pt00001 diamond 5", "a /i iron_ingot 3", "wait 1",
+        "probe inv_b player pt00001", "probe inv_a player pt00000", "chat give",
+        "b /msg pt00000 hello there", "a /r back to you", "chat msg",
+        "a /gamemode survival", "a /fly", "a /heal", "wait 1", "probe gm player pt00000", "chat gm",
+        "a /tphere pt00001", "wait 1", "probe tphere player pt00001", "chat tphere",
+        "b /sethome", "b /balance", "chat nonop",
+        "a /nick Tester", "wait 1", "probe nick player pt00000", "chat nick",
+        "a /broadcast Hello everyone", "chat broadcast",
+        "run seen seen pt00001",
+    ]},
+    {"name": "EssentialsX Chat", "plugins": ["EssentialsX", "EssentialsX Chat", "Vault", "LuckPerms"], "steps": [
+        "con lp group default meta setprefix 1 [Member]", "wait 2",
+        "b hello world", "wait 1", "chat format",
+        "a /me waves", "chat me",
+    ]},
+    {"name": "LuckPerms", "plugins": ["LuckPerms"], "steps": [
+        "con lp creategroup vip", "con lp group vip permission set scen.node true",
+        "con lp user pt00001 parent add vip", "wait 2",
+        "probe perm_node perm pt00001 scen.node", "probe perm_other perm pt00001 scen.other",
+        "con lp group vip permission set scen.other true", "wait 2", "probe perm_other2 perm pt00001 scen.other",
+        "con lp user pt00001 permission set scen.denied false", "wait 1",
+        "probe perm_denied perm pt00001 scen.denied",
+        "con lp group default permission set scen.wild.* true", "wait 2", "probe perm_wild perm pt00001 scen.wild.x",
+        "run groups lp listgroups", "run info lp user pt00001 permission info",
+        "b /lp", "chat nonop",
+        "a /lp user pt00001 meta setprefix 10 [VIP]", "wait 2", "chat op_lp",
+        "run meta lp user pt00001 meta info",
+    ]},
+    {"name": "WorldEdit", "plugins": ["WorldEdit"], "steps": [
+        "a //pos1 0,205,5", "a //pos2 2,207,7", "a //set stone", "wait 1",
+        "probe set blocks world 0 205 5 2 207 7",
+        "a //replace stone oak_planks", "wait 1", "probe replace blocks world 0 205 5 2 207 7",
+        "a //walls glass", "wait 1", "probe walls blocks world 0 205 5 2 207 7",
+        "a //undo", "a //undo", "wait 1", "probe undo blocks world 0 205 5 2 207 7",
+        "a //size", "a //count stone", "chat edits",
+        "a //copy", "con tp pt00000 10.5 200 0.5", "a //paste", "wait 1",
+        "probe paste blocks world 10 205 5 12 207 7", "chat paste",
+        "a //sphere stone 2", "wait 1", "probe sphere blocks world 8 198 -2 12 202 2",
+        "a //wand", "wait 1", "probe wand player pt00000", "chat sphere",
+    ]},
+    {"name": "FastAsyncWorldEdit", "plugins": ["FastAsyncWorldEdit"], "mask": [r"[\d.]+s elapsed .*"], "steps": [
+        "a //pos1 0,205,5", "a //pos2 2,207,7", "a //set stone", "wait 6",
+        "probe set blocks world 0 205 5 2 207 7",
+        "a //replace stone oak_planks", "wait 6", "probe replace blocks world 0 205 5 2 207 7",
+        "a //undo", "wait 6", "probe undo blocks world 0 205 5 2 207 7",
+        "a //size", "chat edits",
+        "a //copy", "wait 3", "con tp pt00000 10.5 200 0.5", "a //paste", "wait 6",
+        "probe paste blocks world 10 205 5 12 207 7", "chat paste",
+    ]},
+    {"name": "WorldGuard", "plugins": ["WorldEdit", "WorldGuard"], "steps": [
+        "con fill 10 200 10 14 200 14 stone",
+        "a //pos1 10,190,10", "a //pos2 14,220,14", "a /rg define scenregion", "wait 1",
+        "con tp pt00001 12.5 201 12.5", "wait 1", "b !dig 11 200 11", "wait 1",
+        "probe denied blocks world 11 200 11 11 200 11", "chat denied",
+        "a /rg addmember scenregion pt00001", "wait 1", "b !dig 13 200 13", "wait 1",
+        "probe member blocks world 13 200 13 13 200 13", "chat member",
+        "a /rg flag scenregion greeting Welcome to the region", "con tp pt00001 20.5 201 20.5", "wait 1",
+        "con tp pt00001 12.5 201 12.5", "wait 2", "chat greeting",
+        "a /rg list", "run info rg info scenregion -w world", "chat list",
+    ]},
+    {"name": "Multiverse-Core", "plugins": ["Multiverse-Core"], "steps": [
+        "con mv create scenworld normal -s 7", "wait 30", "probe worlds worlds",
+        "con mv tp pt00000 scenworld", "wait 3", "probe tp player pt00000",
+        "run list mv list", "a /mv tp world", "wait 2", "probe back player pt00000", "chat tp_chat",
+    ]},
+    {"name": "PlaceholderAPI", "plugins": ["PlaceholderAPI"], "steps": [
+        "con papi ecloud download Player", "wait 10", "con papi reload", "wait 5",
+        "probe player papi pt00000 %player_name%|%player_gamemode%|%player_world%|%player_x%|%player_y%|"
+        "%player_health%|%player_is_op%|%player_food_level%",
+        "run parse papi parse pt00000 %player_name% is in %player_world%", "run list papi list",
+    ]},
+    {"name": "Skript", "plugins": ["Skript"], "files": {"plugins/Skript/scripts/scenario.sk": SKRIPT}, "steps": [
+        "wait 3", "a /sktest foo", "wait 1", "a /sktest bar", "wait 1",
+        "probe inv player pt00000", "probe gold blocks world 5 205 0 5 205 0", "chat command",
+        "con setblock 3 201 2 stone", "b !dig 3 201 2", "wait 1",
+        "probe stone blocks world 3 201 2 3 201 2", "chat event",
+    ]},
+    {"name": "Chunky", "plugins": ["Chunky"], "mask": [r"\d+(\.\d+)?%", r"\d+(\.\d+)? cps", r"ETA: .*"], "steps": [
+        "run world chunky world world", "run center chunky center 1000 1000", "run radius chunky radius 40",
+        "con chunky start", "wait 45", "probe generated generated world 60 60 64 64",
+        "run selection chunky selection",
+    ]},
+    {"name": "GSit", "plugins": ["GSit"], "steps": [
+        "a /sit", "wait 1", "probe sit player pt00000", "chat sit",
+        "b /sit", "wait 1", "probe sit_b player pt00001", "chat sit_b",
+        "a /lay", "wait 1", "probe lay player pt00000", "chat lay",
+    ]},
+    # The default header animates (a typed greeting, time and date in turn): those parts are masked.
+    {"name": "TAB", "plugins": ["TAB"], "mask": NUMBERS + [r">>.*<<", r"\|\| .*"], "steps": [
+        "con tab reload", "wait 5", "chat tab", "probe list player pt00000",
+    ]},
+    {"name": "GriefPrevention", "plugins": ["GriefPrevention"], "steps": [
+        "con fill 15 199 -6 27 199 6 stone", "con acb pt00000 2000",
+        "con tp pt00000 21.5 200 0.5", "wait 1", "a /claim 5", "wait 1",
+        "con tp pt00001 22.5 200 2.5", "wait 1", "b !dig 21 199 1", "wait 1",
+        "probe denied blocks world 21 199 1 21 199 1", "chat denied",
+        "a /trust pt00001", "wait 1", "b !dig 23 199 3", "wait 1",
+        "probe trusted blocks world 23 199 3 23 199 3", "a /claimslist", "chat trusted",
+    ]},
+    {"name": "DecentHolograms", "plugins": ["DecentHolograms"], "steps": [
+        "a /dh create scenholo &aHello World", "wait 1", "a /dh line add scenholo 1 Second line", "wait 1",
+        "run list dh list", "chat out",
+    ]},
+    {"name": "FancyNpcs", "plugins": ["FancyNpcs"], "steps": [
+        "a /npc create scennpc", "wait 1", "a /npc list", "a /npc info scennpc", "chat out",
+    ]},
+    {"name": "HuskHomes", "plugins": ["HuskHomes"], "steps": [
+        "wait 3", "a /sethome h1", "wait 4", "con tp pt00000 30.5 200 0.5", "wait 1", "a /home h1", "wait 6",
+        "probe home player pt00000", "chat home",
+        "a /setwarp w1", "wait 1", "a /warplist", "chat warp",
+        "a /tpa pt00001", "wait 1", "b /tpaccept", "wait 5", "probe tpa player pt00000", "chat tpa",
+    ]},
+    {"name": "ViaVersion", "plugins": ["ViaVersion"], "steps": [
+        "run list viaversion list", "a /viaversion list", "chat out",
+    ]},
+    {"name": "Maintenance", "plugins": ["Maintenance"], "steps": [
+        "con maintenance on", "wait 3", "chat kicked", "motd motd", "run status maintenance status",
+        "con maintenance off",
+    ]},
+    {"name": "LibertyBans", "plugins": ["LibertyBans"], "mask": NUMBERS, "steps": [
+        "wait 3", "con ban pt00001 1h Scenario reason", "wait 3", "chat ban", "run banlist banlist",
+        "run history history pt00001",
+    ]},
+    {"name": "MiniMOTD", "plugins": ["MiniMOTD"], "steps": ["motd motd"]},
+    {"name": "CommandPanels", "plugins": ["CommandPanels"], "needs_v2": True, "steps": [
+        "a /pa open inventory", "wait 2", "probe open player pt00000", "chat open",
+    ]},
+    {"name": "SimpleTPA", "plugins": ["SimpleTPA"], "steps": [
+        "b /tpa pt00000", "wait 1", "chat request", "a /tpaccept pt00001", "wait 5",
+        "probe tpa player pt00001", "chat accept",
+        "a /tpahere pt00001", "wait 1", "b /tpdeny pt00000", "wait 1", "chat deny",
+    ]},
+    {"name": "AxGraves", "plugins": ["AxGraves"], "steps": [
+        "con gamemode survival pt00001", "con give pt00001 diamond 3", "wait 1", "con kill pt00001",
+        "wait 3", "probe grave entities world 3.5 200 0.5 4", "chat death",
+    ]},
+    {"name": "LevelledMobs", "plugins": ["LevelledMobs"], "mask": NUMBERS, "steps": [
+        "wait 3", "con summon zombie 5 200 -2 {NoAI:1b}", "wait 3", "probe mob entities world 5 200 -2 2",
+    ]},
+]

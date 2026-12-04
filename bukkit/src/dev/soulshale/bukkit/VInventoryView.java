@@ -100,11 +100,7 @@ public abstract class VInventoryView implements InventoryView {
             if (top.getType() == InventoryType.CRAFTING || top.getType() == InventoryType.WORKBENCH) {
                 return slot == 0 ? InventoryType.SlotType.RESULT : InventoryType.SlotType.CRAFTING;
             }
-            if ((top.getType() == InventoryType.FURNACE || top.getType() == InventoryType.SMOKER
-                    || top.getType() == InventoryType.BLAST_FURNACE) && slot == 2) {
-                return InventoryType.SlotType.RESULT;
-            }
-            return InventoryType.SlotType.CONTAINER;
+            return slot == VMenuViews.resultSlot(top.getType()) ? InventoryType.SlotType.RESULT : InventoryType.SlotType.CONTAINER;
         }
         int index = convertSlot(slot);
         if (index < 9) {

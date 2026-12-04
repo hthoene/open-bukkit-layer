@@ -20,34 +20,30 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
 
 /** A block type with its Vanilla facts, read once from the server ({@code data.block_type}). */
 public abstract class VBlockType implements BlockType.Typed<BlockData> {
-    private static final MethodHandle NEW = Impl.constructor(VBlockType.class, NamespacedKey.class, MemorySegment.class);
+    private static final MethodHandle NEW = Impl.constructor(VBlockType.class, NamespacedKey.class, Info.class);
 
     private final NamespacedKey key;
-    private final int defaultState;
-    private final int flags;
-    private final float hardness;
-    private final float blastResistance;
-    private final float friction;
+    private volatile Info info;
 
-    protected VBlockType(NamespacedKey key, MemorySegment info) {
+    /** A block's Vanilla facts. */
+    record Info(int defaultState, int flags, float hardness, float blastResistance, float friction) {}
+
+    /** Facts not read yet: the server does not answer them while plugins load. */
+    private static final Info LATER = new Info(0, 0, 0, 0, 0);
+
+    protected VBlockType(NamespacedKey key, Info info) {
         this.key = key;
-        this.defaultState = info.get(JAVA_INT, SsData.BlockTypeInfo.default_state);
-        this.flags = info.get(JAVA_INT, SsData.BlockTypeInfo.flags);
-        this.hardness = info.get(JAVA_FLOAT, SsData.BlockTypeInfo.hardness);
-        this.blastResistance = info.get(JAVA_FLOAT, SsData.BlockTypeInfo.blast_resistance);
-        this.friction = info.get(JAVA_FLOAT, SsData.BlockTypeInfo.friction);
+        this.info = info;
     }
 
-    /** The block type {@code key}, null for a block the server does not know. */
+    /**
+     * The block type {@code key}, null for a block the server does not know. While plugins load
+     * (Bukkit's {@code onLoad}, before the server runs) its facts are read on first use, so the
+     * API's memoised {@code Material.asBlockType()} does not keep a null for a real block.
+     */
     static BlockType create(NamespacedKey key) {
-        int kind = dev.soulshale.bukkit.Api.key(key.toString());
-        if (kind == SsCore.key.NONE) {
-            return null;
-        }
-        var s = Native.scratch();
-        MemorySegment info = s.alloc(SsData.BlockTypeInfo.SIZE);
-        info.set(JAVA_INT, SsData.BlockTypeInfo.size, (int) SsData.BlockTypeInfo.SIZE);
-        if (SsData.block_type(Native.plugin, kind, info) != SsCore.status.OK) {
+        Info info = read(key);
+        if (info == null) {
             return null;
         }
         try {
@@ -57,8 +53,43 @@ public abstract class VBlockType implements BlockType.Typed<BlockData> {
         }
     }
 
+    /** The facts of {@code key}: {@link #LATER} while the server does not answer, null for none. */
+    private static Info read(NamespacedKey key) {
+        int kind = dev.soulshale.bukkit.Api.key(key.toString());
+        if (kind == SsCore.key.NONE) {
+            return null;
+        }
+        var s = Native.scratch();
+        MemorySegment info = s.alloc(SsData.BlockTypeInfo.SIZE);
+        info.set(JAVA_INT, SsData.BlockTypeInfo.size, (int) SsData.BlockTypeInfo.SIZE);
+        int status = SsData.block_type(Native.plugin, kind, info);
+        if (status == SsCore.status.WRONG_PHASE) {
+            return LATER;
+        }
+        if (status != SsCore.status.OK) {
+            return null;
+        }
+        return new Info(info.get(JAVA_INT, SsData.BlockTypeInfo.default_state),
+                info.get(JAVA_INT, SsData.BlockTypeInfo.flags),
+                info.get(JAVA_FLOAT, SsData.BlockTypeInfo.hardness),
+                info.get(JAVA_FLOAT, SsData.BlockTypeInfo.blast_resistance),
+                info.get(JAVA_FLOAT, SsData.BlockTypeInfo.friction));
+    }
+
+    private Info info() {
+        Info i = info;
+        if (i == LATER) {
+            i = read(key);
+            if (i == null || i == LATER) {
+                throw new IllegalStateException("Soulshale: the facts of block " + key + " are not available yet");
+            }
+            info = i;
+        }
+        return i;
+    }
+
     private boolean has(int flag) {
-        return (flags & flag) != 0;
+        return (info().flags() & flag) != 0;
     }
 
     /** Whether the block has a block entity. */
@@ -68,7 +99,7 @@ public abstract class VBlockType implements BlockType.Typed<BlockData> {
 
     /** The default block state id. */
     public int defaultState() {
-        return defaultState;
+        return info().defaultState();
     }
 
     @Override
@@ -101,6 +132,24 @@ public abstract class VBlockType implements BlockType.Typed<BlockData> {
         return item;
     }
 
+    /**
+     * Vanilla's {@code hasCollision}: the server's {@code COLLISION} flag of data 2.2 (a newer
+     * flag than the layer's bindings, so it is read by value).
+     */
+    @Override
+    public boolean hasCollision() {
+        if (!CollisionFlag.KNOWN) {
+            throw new UnsupportedOperationException("Soulshale: BlockType.hasCollision needs a newer server");
+        }
+        return has(CollisionFlag.BIT);
+    }
+
+    /** Whether the server reports the collision flag (data 2.2), read once. */
+    private static final class CollisionFlag {
+        static final int BIT = 1024;
+        static final boolean KNOWN = !Native.table(SsData.NAME, 2, 2).equals(MemorySegment.NULL);
+    }
+
     @Override
     public boolean isSolid() {
         return has(SsData.block_type_flag.SOLID);
@@ -128,17 +177,17 @@ public abstract class VBlockType implements BlockType.Typed<BlockData> {
 
     @Override
     public float getHardness() {
-        return hardness;
+        return info().hardness();
     }
 
     @Override
     public float getBlastResistance() {
-        return blastResistance;
+        return info().blastResistance();
     }
 
     @Override
     public float getSlipperiness() {
-        return friction;
+        return info().friction();
     }
 
     @Override
@@ -181,7 +230,7 @@ public abstract class VBlockType implements BlockType.Typed<BlockData> {
 
     @Override
     public BlockData createBlockData() {
-        return dev.soulshale.bukkit.VBlockData.of(defaultState);
+        return dev.soulshale.bukkit.VBlockData.of(info().defaultState());
     }
 
     @Override

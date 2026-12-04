@@ -25,6 +25,34 @@ public abstract class VUnsafe implements UnsafeValues {
 
     static final VUnsafe INSTANCE = Impl.create(VUnsafe.class);
 
+    /**
+     * Adds an advancement from its JSON, read as a data pack's advancement file; null (logged)
+     * when the server rejects the JSON, as CraftBukkit does.
+     */
+    @Override
+    public org.bukkit.advancement.Advancement loadAdvancement(org.bukkit.NamespacedKey key, String advancement) {
+        if (org.bukkit.Bukkit.getAdvancement(key) != null) {
+            throw new IllegalArgumentException("Advancement " + key + " already exists.");
+        }
+        var s = Native.scratch();
+        MemorySegment out = s.alloc(4);
+        int status = SsAdvancements.load(Native.plugin, s.str(key.toString()), s.str(advancement), out);
+        if (status != SsCore.status.OK || out.get(JAVA_INT, 0) == 0) {
+            org.bukkit.Bukkit.getLogger().warning("Error loading advancement " + key + ": " + Native.lastError());
+            return null;
+        }
+        return org.bukkit.Bukkit.getAdvancement(key);
+    }
+
+    /** Removes an advancement {@link #loadAdvancement} added; false for others and unknown ones. */
+    @Override
+    public boolean removeAdvancement(org.bukkit.NamespacedKey key) {
+        var s = Native.scratch();
+        MemorySegment out = s.alloc(4);
+        return SsAdvancements.remove(Native.plugin, s.str(key.toString()), out) == SsCore.status.OK
+                && out.get(JAVA_INT, 0) != 0;
+    }
+
     @Override
     public Material toLegacy(Material material) {
         return LegacyMaterials.legacy(material, false);

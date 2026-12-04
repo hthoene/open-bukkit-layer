@@ -666,6 +666,32 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
     }
 
     @Override
+    public boolean isInvulnerable() {
+        return prop(SsEntities.prop.INVULNERABLE, 0) != 0;
+    }
+
+    /**
+     * Vanilla's base check ({@code Entity.isInvulnerableToBase}): a removed entity, the
+     * invulnerable tag unless the source bypasses it or comes from a creative player, and fall
+     * damage for the entity types immune to it. Fire immunity of entity types is not part of the
+     * server's data for plugins and is left out.
+     */
+    @Override
+    public boolean isInvulnerableTo(org.bukkit.damage.DamageSource source) {
+        if (!isValid()) {
+            return true;
+        }
+        org.bukkit.damage.DamageType type = source.getDamageType();
+        if (isInvulnerable() && !org.bukkit.tag.DamageTypeTags.BYPASSES_INVULNERABILITY.isTagged(type)
+                && !(source.getCausingEntity() instanceof org.bukkit.entity.HumanEntity h
+                        && h.getGameMode() == org.bukkit.GameMode.CREATIVE)) {
+            return true;
+        }
+        return org.bukkit.tag.DamageTypeTags.IS_FALL.isTagged(type)
+                && org.bukkit.Tag.ENTITY_TYPES_FALL_DAMAGE_IMMUNE.isTagged(getType());
+    }
+
+    @Override
     public boolean isPersistent() {
         return prop(SsEntities.prop.PERSISTENT, 0) != 0;
     }

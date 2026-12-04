@@ -20,34 +20,30 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
 
 /** An item type with its Vanilla facts, read once from the server ({@code data.item_type}). */
 public abstract class VItemType implements ItemType.Typed<ItemMeta> {
-    private static final MethodHandle NEW = Impl.constructor(VItemType.class, NamespacedKey.class, MemorySegment.class);
+    private static final MethodHandle NEW = Impl.constructor(VItemType.class, NamespacedKey.class, Info.class);
 
     private final NamespacedKey key;
-    private final int maxStack;
-    private final int maxDamage;
-    private final int blockState;
-    private final int flags;
-    private final int rarity;
+    private volatile Info info;
 
-    protected VItemType(NamespacedKey key, MemorySegment info) {
+    /** An item's Vanilla facts. */
+    record Info(int maxStack, int maxDamage, int blockState, int flags, int rarity) {}
+
+    /** Facts not read yet: the server does not answer them while plugins load. */
+    private static final Info LATER = new Info(0, 0, -1, 0, 0);
+
+    protected VItemType(NamespacedKey key, Info info) {
         this.key = key;
-        this.maxStack = info.get(JAVA_INT, SsData.ItemTypeInfo.max_stack_size);
-        this.maxDamage = info.get(JAVA_INT, SsData.ItemTypeInfo.max_damage);
-        this.blockState = info.get(JAVA_INT, SsData.ItemTypeInfo.block_state);
-        this.flags = info.get(JAVA_INT, SsData.ItemTypeInfo.flags);
-        this.rarity = info.get(JAVA_INT, SsData.ItemTypeInfo.rarity);
+        this.info = info;
     }
 
-    /** The item type {@code key}, null for an item the server does not know. */
+    /**
+     * The item type {@code key}, null for an item the server does not know. While plugins load
+     * (Bukkit's {@code onLoad}, before the server runs) its facts are read on first use, so the
+     * API's memoised {@code Material.asItemType()} does not keep a null for a real item.
+     */
     static ItemType create(NamespacedKey key) {
-        int kind = dev.soulshale.bukkit.Api.key(key.toString());
-        if (kind == SsCore.key.NONE) {
-            return null;
-        }
-        var s = Native.scratch();
-        MemorySegment info = s.alloc(SsData.ItemTypeInfo.SIZE);
-        info.set(JAVA_INT, SsData.ItemTypeInfo.size, (int) SsData.ItemTypeInfo.SIZE);
-        if (SsData.item_type(Native.plugin, kind, info) != SsCore.status.OK) {
+        Info info = read(key);
+        if (info == null) {
             return null;
         }
         try {
@@ -55,6 +51,41 @@ public abstract class VItemType implements ItemType.Typed<ItemMeta> {
         } catch (Throwable t) {
             throw Native.rethrow(t);
         }
+    }
+
+    /** The facts of {@code key}: {@link #LATER} while the server does not answer, null for none. */
+    private static Info read(NamespacedKey key) {
+        int kind = dev.soulshale.bukkit.Api.key(key.toString());
+        if (kind == SsCore.key.NONE) {
+            return null;
+        }
+        var s = Native.scratch();
+        MemorySegment info = s.alloc(SsData.ItemTypeInfo.SIZE);
+        info.set(JAVA_INT, SsData.ItemTypeInfo.size, (int) SsData.ItemTypeInfo.SIZE);
+        int status = SsData.item_type(Native.plugin, kind, info);
+        if (status == SsCore.status.WRONG_PHASE) {
+            return LATER;
+        }
+        if (status != SsCore.status.OK) {
+            return null;
+        }
+        return new Info(info.get(JAVA_INT, SsData.ItemTypeInfo.max_stack_size),
+                info.get(JAVA_INT, SsData.ItemTypeInfo.max_damage),
+                info.get(JAVA_INT, SsData.ItemTypeInfo.block_state),
+                info.get(JAVA_INT, SsData.ItemTypeInfo.flags),
+                info.get(JAVA_INT, SsData.ItemTypeInfo.rarity));
+    }
+
+    private Info info() {
+        Info i = info;
+        if (i == LATER) {
+            i = read(key);
+            if (i == null || i == LATER) {
+                throw new IllegalStateException("Soulshale: the facts of item " + key + " are not available yet");
+            }
+            info = i;
+        }
+        return i;
     }
 
     @Override
@@ -97,7 +128,7 @@ public abstract class VItemType implements ItemType.Typed<ItemMeta> {
 
     @Override
     public boolean hasBlockType() {
-        return blockState != -1;
+        return info().blockState() != -1;
     }
 
     @Override
@@ -106,7 +137,7 @@ public abstract class VItemType implements ItemType.Typed<ItemMeta> {
             throw new IllegalStateException(key + " has no corresponding BlockType");
         }
         Native.scratch();
-        String name = Native.readString(buf -> SsBlocks.state_text(Native.plugin, blockState, buf));
+        String name = Native.readString(buf -> SsBlocks.state_text(Native.plugin, info().blockState(), buf));
         if (name == null) {
             throw new IllegalStateException(key + " has no corresponding BlockType");
         }
@@ -116,32 +147,32 @@ public abstract class VItemType implements ItemType.Typed<ItemMeta> {
 
     @Override
     public int getMaxStackSize() {
-        return maxStack;
+        return info().maxStack();
     }
 
     @Override
     public short getMaxDurability() {
-        return (short) maxDamage;
+        return (short) info().maxDamage();
     }
 
     @Override
     public boolean isEdible() {
-        return (flags & SsData.item_type_flag.EDIBLE) != 0;
+        return (info().flags() & SsData.item_type_flag.EDIBLE) != 0;
     }
 
     @Override
     public boolean isRecord() {
-        return (flags & SsData.item_type_flag.RECORD) != 0;
+        return (info().flags() & SsData.item_type_flag.RECORD) != 0;
     }
 
     @Override
     public boolean isCompostable() {
-        return (flags & SsData.item_type_flag.COMPOSTABLE) != 0;
+        return (info().flags() & SsData.item_type_flag.COMPOSTABLE) != 0;
     }
 
     @Override
     public ItemRarity getItemRarity() {
-        return switch (rarity) {
+        return switch (info().rarity()) {
             case 1 -> ItemRarity.UNCOMMON;
             case 2 -> ItemRarity.RARE;
             case 3 -> ItemRarity.EPIC;

@@ -281,6 +281,6 @@ public final class VPluginClassLoader extends URLClassLoader implements Configur
 
     @Override
     public PluginClassLoaderGroup getGroup() {
-        return null;
+        return VClassLoaderStorage.global();
     }
 }

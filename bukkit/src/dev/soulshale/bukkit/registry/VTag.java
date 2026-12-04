@@ -59,6 +59,12 @@ public final class VTag<T extends Keyed> implements Tag<T> {
         return text.isEmpty() ? List.of() : List.of(text.split("\n"));
     }
 
+    /** The entry ids of a server tag ({@code minecraft:block}, {@code minecraft:logs}); empty for an unknown one. */
+    public static List<String> members(String registry, String tag) {
+        List<String> l = lines(registry, tag);
+        return l == null ? List.of() : l;
+    }
+
     private static final Map<String, java.util.Set<String>> MEMBERS = new ConcurrentHashMap<>();
 
     /** Whether a server tag (e.g. {@code minecraft:curse} of {@code minecraft:enchantment}) holds an entry. */

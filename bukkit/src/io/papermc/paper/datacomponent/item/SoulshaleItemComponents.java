@@ -33,6 +33,7 @@ import org.bukkit.inventory.meta.trim.ArmorTrim;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionType;
 import dev.soulshale.bukkit.VMoreComponents;
+import dev.soulshale.bukkit.VUseComponents;
 import io.papermc.paper.text.Filtered;
 import net.kyori.adventure.key.Key;
 import org.bukkit.Location;
@@ -200,7 +201,7 @@ public abstract class SoulshaleItemComponents implements ItemComponentTypesBridg
 
     @Override
     public ResolvableProfile resolvableProfile(PlayerProfile profile) {
-        return new Profile(profile.getId(), profile.getName(), List.copyOf(profile.getProperties()));
+        return new Profile(profile.getId(), profile.getName(), List.copyOf(profile.getProperties()), Skin.EMPTY);
     }
 
     @Override
@@ -209,6 +210,7 @@ public abstract class SoulshaleItemComponents implements ItemComponentTypesBridg
             String name;
             UUID uuid;
             final List<ProfileProperty> props = new ArrayList<>();
+            ResolvableProfile.SkinPatch skin = Skin.EMPTY;
 
             @Override
             public ResolvableProfile.Builder name(String name) {
@@ -236,24 +238,33 @@ public abstract class SoulshaleItemComponents implements ItemComponentTypesBridg
 
             @Override
             public ResolvableProfile.Builder skinPatch(ResolvableProfile.SkinPatch patch) {
+                skin = patch == null ? Skin.EMPTY : patch;
                 return this;
             }
 
             @Override
             public ResolvableProfile.Builder skinPatch(java.util.function.Consumer<ResolvableProfile.SkinPatchBuilder> patch) {
+                ResolvableProfile.SkinPatchBuilder b = new dev.soulshale.bukkit.VComponents.SkinBuilder();
+                patch.accept(b);
+                skin = b.build();
                 return this;
             }
 
             @Override
             public ResolvableProfile build() {
-                return new Profile(uuid, name, List.copyOf(props));
+                return new Profile(uuid, name, List.copyOf(props), skin);
             }
         };
     }
 
     @Override
+    public ResolvableProfile.SkinPatchBuilder skinPatch() {
+        return new dev.soulshale.bukkit.VComponents.SkinBuilder();
+    }
+
+    @Override
     public ResolvableProfile.SkinPatch emptySkinPatch() {
-        return new Skin(null, null, null, null);
+        return Skin.EMPTY;
     }
 
     @Override
@@ -714,5 +725,173 @@ public abstract class SoulshaleItemComponents implements ItemComponentTypesBridg
     @Override
     public Equippable.Builder equippable(EquipmentSlot slot) {
         return new VMoreComponents.EquipBuilder(slot);
+    }
+
+    // ----- Using items (dev.soulshale.bukkit.VUseComponents)
+
+    @Override
+    public ItemAttributeModifiers.Builder modifiers() {
+        return new VUseComponents.ModifiersBuilder();
+    }
+
+    @Override
+    public SuspiciousStewEffects.Builder suspiciousStewEffects() {
+        return new VUseComponents.StewBuilder();
+    }
+
+    @Override
+    public MapDecorations.Builder mapDecorations() {
+        return new VUseComponents.DecorationsBuilder();
+    }
+
+    @Override
+    public MapDecorations.DecorationEntry mapDecorationEntry(org.bukkit.map.MapCursor.Type type, double x, double z, float rotation) {
+        return new VUseComponents.Decoration(type, x, z, rotation);
+    }
+
+    @Override
+    public BlockItemDataProperties.Builder blockItemStateProperties() {
+        return () -> new VUseComponents.BlockStateValue(Map.of());
+    }
+
+    @Override
+    public JukeboxPlayable.Builder jukeboxPlayable(org.bukkit.JukeboxSong song) {
+        return new JukeboxPlayable.Builder() {
+            org.bukkit.JukeboxSong value = song;
+
+            @Override
+            public JukeboxPlayable.Builder jukeboxSong(org.bukkit.JukeboxSong s) {
+                value = s;
+                return this;
+            }
+
+            @Override
+            public JukeboxPlayable build() {
+                return new VUseComponents.Jukebox(value);
+            }
+        };
+    }
+
+    @Override
+    public Tool.Builder tool() {
+        return new VUseComponents.ToolBuilder();
+    }
+
+    @Override
+    public Tool.Rule toolRule(io.papermc.paper.registry.set.RegistryKeySet<org.bukkit.block.BlockType> blocks, Float speed,
+            net.kyori.adventure.util.TriState correctForDrops) {
+        return new VUseComponents.Rule(blocks, speed, correctForDrops);
+    }
+
+    @Override
+    public ItemAdventurePredicate.Builder itemAdventurePredicate() {
+        return new VUseComponents.AdventureBuilder();
+    }
+
+    @Override
+    public MapId mapId(int id) {
+        return new VUseComponents.MapIdValue(id);
+    }
+
+    @Override
+    public UseRemainder useRemainder(ItemStack item) {
+        return new VUseComponents.Remainder(item.clone());
+    }
+
+    @Override
+    public Consumable.Builder consumable() {
+        return new VUseComponents.ConsBuilder();
+    }
+
+    @Override
+    public DamageResistant damageResistant(io.papermc.paper.registry.set.RegistryKeySet<org.bukkit.damage.DamageType> types) {
+        if (!(types instanceof io.papermc.paper.registry.tag.Tag<?>)) {
+            throw new IllegalArgumentException("DamageResistant types must be a tag");
+        }
+        return new VUseComponents.Resistant(types);
+    }
+
+    @Override
+    public Enchantable enchantable(int value) {
+        if (value < 1) {
+            throw new IllegalArgumentException("enchantable must be positive, was " + value);
+        }
+        return new VUseComponents.EnchantableValue(value);
+    }
+
+    @Override
+    public Repairable repairable(io.papermc.paper.registry.set.RegistryKeySet<ItemType> types) {
+        return new VUseComponents.RepairableValue(types);
+    }
+
+    @Override
+    public DeathProtection.Builder deathProtection() {
+        return new VUseComponents.DeathBuilder();
+    }
+
+    @Override
+    public OminousBottleAmplifier ominousBottleAmplifier(int amplifier) {
+        if (amplifier < 0 || amplifier > 4) {
+            throw new IllegalArgumentException("amplifier must be between 0 and 4, was " + amplifier);
+        }
+        return new VUseComponents.Amplifier(amplifier);
+    }
+
+    @Override
+    public BlocksAttacks.Builder blocksAttacks() {
+        return new VUseComponents.BlockingBuilder();
+    }
+
+    @Override
+    public KineticWeapon.Builder kineticWeapon() {
+        return new VUseComponents.KineticBuilder();
+    }
+
+    @Override
+    public KineticWeapon.Condition kineticWeaponCondition(int maxDurationTicks, float minSpeed, float minRelativeSpeed) {
+        if (maxDurationTicks < 0) {
+            throw new IllegalArgumentException("maxDurationTicks must be non-negative, was " + maxDurationTicks);
+        }
+        return new VUseComponents.Condition(maxDurationTicks, minSpeed, minRelativeSpeed);
+    }
+
+    @Override
+    public UseEffects.Builder useEffects() {
+        return new VUseComponents.UseBuilder();
+    }
+
+    @Override
+    public PiercingWeapon.Builder piercingWeapon() {
+        return new VUseComponents.PiercingBuilder();
+    }
+
+    @Override
+    public AttackRange.Builder attackRange() {
+        return new VUseComponents.RangeBuilder();
+    }
+
+    @Override
+    public SwingAnimation.Builder swingAnimation() {
+        return new VUseComponents.SwingBuilder();
+    }
+
+    @Override
+    public SulfurCubeContent sulfurCubeContent(ItemStack item) {
+        return new VUseComponents.SulfurCube(item.clone());
+    }
+
+    @Override
+    public MobVisibility mobVisibility(io.papermc.paper.registry.set.RegistryKeySet<org.bukkit.entity.EntityType> types, float visibility) {
+        return new VUseComponents.Visibility(types, visibility);
+    }
+
+    @Override
+    public VillagerFood villagerFood(int nutrition) {
+        return new VUseComponents.Food(nutrition);
+    }
+
+    @Override
+    public SignText.Builder signText() {
+        return new VUseComponents.SignBuilder();
     }
 }

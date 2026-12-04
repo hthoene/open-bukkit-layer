@@ -1210,7 +1210,7 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
 
     private static final String MODIFIERS = "minecraft:attribute_modifiers";
 
-    private static String operation(org.bukkit.attribute.AttributeModifier.Operation op) {
+    static String operation(org.bukkit.attribute.AttributeModifier.Operation op) {
         return switch (op) {
             case ADD_NUMBER -> "add_value";
             case ADD_SCALAR -> "add_multiplied_base";
@@ -1218,7 +1218,7 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
         };
     }
 
-    private static org.bukkit.attribute.AttributeModifier.Operation operation(Object name) {
+    static org.bukkit.attribute.AttributeModifier.Operation operation(Object name) {
         return switch (String.valueOf(name)) {
             case "add_multiplied_base" -> org.bukkit.attribute.AttributeModifier.Operation.ADD_SCALAR;
             case "add_multiplied_total" -> org.bukkit.attribute.AttributeModifier.Operation.MULTIPLY_SCALAR_1;

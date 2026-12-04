@@ -245,19 +245,19 @@ public final class CommandTrees {
     private static String text(Kind kind, MemorySegment arg) {
         int type = kind == null ? SsCommands.arg.GREEDY_STRING : kind.type();
         return switch (type) {
-            case SsCommands.arg.BOOL -> arg.get(JAVA_LONG, SsCommands.CommandArg.int_) != 0 ? "true" : "false";
-            case SsCommands.arg.INTEGER, SsCommands.arg.LONG -> Long.toString(arg.get(JAVA_LONG, SsCommands.CommandArg.int_));
-            case SsCommands.arg.FLOAT, SsCommands.arg.DOUBLE -> plain(arg.get(JAVA_DOUBLE, SsCommands.CommandArg.float_));
+            case SsCommands.arg.BOOL -> arg.get(JAVA_LONG, SsCommands.CommandArg.integer) != 0 ? "true" : "false";
+            case SsCommands.arg.INTEGER, SsCommands.arg.LONG -> Long.toString(arg.get(JAVA_LONG, SsCommands.CommandArg.integer));
+            case SsCommands.arg.FLOAT, SsCommands.arg.DOUBLE -> plain(arg.get(JAVA_DOUBLE, SsCommands.CommandArg.number));
             case SsCommands.arg.STRING -> StringArgumentType.escapeIfRequired(Events.str(arg, SsCommands.CommandArg.text));
             case SsCommands.arg.GAME_MODE -> {
-                GameMode mode = GameMode.getByValue((int) arg.get(JAVA_LONG, SsCommands.CommandArg.int_));
+                GameMode mode = GameMode.getByValue((int) arg.get(JAVA_LONG, SsCommands.CommandArg.integer));
                 yield mode == null ? "survival" : mode.name().toLowerCase(Locale.ROOT);
             }
-            case SsCommands.arg.TIME -> arg.get(JAVA_LONG, SsCommands.CommandArg.int_) + "t";
+            case SsCommands.arg.TIME -> arg.get(JAVA_LONG, SsCommands.CommandArg.integer) + "t";
             case SsCommands.arg.PLAYER, SsCommands.arg.PLAYERS, SsCommands.arg.ENTITY, SsCommands.arg.ENTITIES -> {
-                long n = arg.get(JAVA_LONG, SsCommands.CommandArg.player_count);
+                long n = arg.get(JAVA_LONG, SsCommands.CommandArg.entities + SsCore.Items.len);
                 if (n == 1) {
-                    MemorySegment uuids = arg.get(ADDRESS, SsCommands.CommandArg.players).reinterpret(SsCore.Uuid.SIZE);
+                    MemorySegment uuids = arg.get(ADDRESS, SsCommands.CommandArg.entities + SsCore.Items.ptr).reinterpret(SsCore.Uuid.SIZE);
                     UUID u = dev.soulshale.jvm.Native.uuid(uuids);
                     yield u.toString();
                 }

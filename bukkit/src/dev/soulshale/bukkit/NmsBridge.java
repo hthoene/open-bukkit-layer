@@ -610,13 +610,7 @@ final class NmsBridge implements NmsHost {
 
     @Override
     public int tickCount() {
-        var s = Native.scratch();
-        MemorySegment out = s.alloc(Abi.ServerStats.SIZE);
-        out.set(JAVA_INT, Abi.ServerStats.size, (int) Abi.ServerStats.SIZE);
-        if (Host.server_stats(Native.plugin, out) != Abi.status.OK) {
-            return 0;
-        }
-        return (int) out.get(JAVA_LONG, Abi.ServerStats.tick);
+        return Layer.server.getCurrentTick();
     }
 
     @Override

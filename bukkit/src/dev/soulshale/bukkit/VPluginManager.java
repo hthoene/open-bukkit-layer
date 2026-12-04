@@ -46,6 +46,8 @@ public abstract class VPluginManager implements org.bukkit.plugin.PluginManager 
     final Map<String, Plugin> plugins = new LinkedHashMap<>();
     /** Names of the plugins loaded from a {@code paper-plugin.yml}. */
     final Set<String> paperPlugins = new HashSet<>();
+    /** Plugins an admin disabled for good: not loaded, listed as disabled. */
+    final Map<String, Layer.Candidate> parked = new LinkedHashMap<>();
     /** The manager plugins see. */
     final SimplePluginManager spm;
 
@@ -188,19 +190,31 @@ public abstract class VPluginManager implements org.bukkit.plugin.PluginManager 
      * and Query, in the {@code Bukkit} or {@code Paper} group as on Paper.
      */
     synchronized void reportHosted() {
-        Plugin[] list = plugins.values().toArray(Plugin[]::new);
-        int count = Math.min(list.length, SsHosting.hosting_limits.MAX_HOSTED_PLUGINS);
+        List<PluginMeta> list = new java.util.ArrayList<>();
+        Set<String> paper = new HashSet<>(paperPlugins);
+        for (Plugin p : plugins.values()) {
+            list.add(p.getPluginMeta());
+        }
+        for (Layer.Candidate c : parked.values()) {
+            if (!plugins.containsKey(c.description().getName())) {
+                list.add(c.description());
+                if (c.paper()) {
+                    paper.add(c.description().getName());
+                }
+            }
+        }
+        int count = Math.min(list.size(), SsHosting.hosting_limits.MAX_HOSTED_PLUGINS);
         Native.Scratch s = Native.scratch();
         MemorySegment records = s.alloc(Math.max(1, count) * SsHosting.HostedPlugin.SIZE);
         for (int i = 0; i < count; i++) {
-            Plugin p = list[i];
-            PluginMeta meta = p.getPluginMeta();
+            PluginMeta meta = list.get(i);
+            Plugin p = plugins.get(meta.getName());
             MemorySegment r = records.asSlice(i * SsHosting.HostedPlugin.SIZE, SsHosting.HostedPlugin.SIZE);
             r.set(JAVA_INT, SsHosting.HostedPlugin.size, (int) SsHosting.HostedPlugin.SIZE);
-            r.set(JAVA_INT, SsHosting.HostedPlugin.enabled, p.isEnabled() ? 1 : 0);
-            String group = paperPlugins.contains(p.getName()) ? "Paper" : "Bukkit";
+            r.set(JAVA_INT, SsHosting.HostedPlugin.enabled, p != null && p.isEnabled() ? 1 : 0);
+            String group = paper.contains(meta.getName()) ? "Paper" : "Bukkit";
             hostedStr(s, r, SsHosting.HostedPlugin.group, group, 256);
-            hostedStr(s, r, SsHosting.HostedPlugin.name, p.getName(), 256);
+            hostedStr(s, r, SsHosting.HostedPlugin.name, meta.getName(), 256);
             hostedStr(s, r, SsHosting.HostedPlugin.version, meta.getVersion(), 256);
             hostedStr(s, r, SsHosting.HostedPlugin.description, meta.getDescription(), 4096);
             hostedStr(s, r, SsHosting.HostedPlugin.authors, String.join(", ", meta.getAuthors()), 4096);

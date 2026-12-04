@@ -78,7 +78,8 @@ public abstract class VMenuInventory extends VInventory {
     static VMenuInventory create(VPlayer player, String menuType) {
         try {
             Class<?> slots = slots(menuType);
-            Class<? extends VMenuInventory> c = slots == null ? Impl.of(VMenuInventory.class) : Impl.of(VMenuInventory.class, slots);
+            Class<? extends VMenuInventory> c = slots == org.bukkit.inventory.AnvilInventory.class ? Impl.of(VMenuViews.AnvilSlots.class)
+                    : slots == null ? Impl.of(VMenuInventory.class) : Impl.of(VMenuInventory.class, slots);
             return c.getDeclaredConstructor(VPlayer.class, String.class).newInstance(player, menuType);
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException(e);

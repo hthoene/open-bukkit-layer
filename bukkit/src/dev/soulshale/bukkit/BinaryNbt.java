@@ -2,7 +2,9 @@
 package dev.soulshale.bukkit;
 
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
+import java.io.DataOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
@@ -10,7 +12,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Reads Vanilla's binary NBT (uncompressed, a named root compound) into the values {@link Snbt} uses. */
+/** Reads and writes Vanilla's binary NBT (uncompressed, a named root compound) as the values {@link Snbt} uses. */
 final class BinaryNbt {
     private BinaryNbt() {}
 
@@ -79,5 +81,89 @@ final class BinaryNbt {
             }
             default -> throw new IllegalArgumentException("Unknown NBT tag type " + type);
         };
+    }
+
+    /** The root compound as binary NBT (an unnamed root). */
+    static byte[] write(Map<String, Object> root) {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (DataOutputStream out = new DataOutputStream(bytes)) {
+            out.writeByte(10);
+            out.writeUTF("");
+            writeCompound(out, root);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        return bytes.toByteArray();
+    }
+
+    private static byte type(Object v) {
+        return switch (v) {
+            case Byte b -> 1;
+            case Boolean b -> 1;
+            case Short sh -> 2;
+            case Integer i -> 3;
+            case Long l -> 4;
+            case Float f -> 5;
+            case Double d -> 6;
+            case byte[] a -> 7;
+            case String str -> 8;
+            case List<?> l -> 9;
+            case Map<?, ?> m -> 10;
+            case int[] a -> 11;
+            case long[] a -> 12;
+            default -> throw new IllegalArgumentException("No NBT value: " + v.getClass().getName());
+        };
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void writeCompound(DataOutputStream out, Map<String, Object> m) throws IOException {
+        for (Map.Entry<String, Object> e : m.entrySet()) {
+            if (e.getValue() == null) {
+                continue;
+            }
+            out.writeByte(type(e.getValue()));
+            out.writeUTF(e.getKey());
+            writeValue(out, e.getValue());
+        }
+        out.writeByte(0);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void writeValue(DataOutputStream out, Object v) throws IOException {
+        switch (v) {
+            case Byte b -> out.writeByte(b);
+            case Boolean b -> out.writeByte(b ? 1 : 0);
+            case Short sh -> out.writeShort(sh);
+            case Integer i -> out.writeInt(i);
+            case Long l -> out.writeLong(l);
+            case Float f -> out.writeFloat(f);
+            case Double d -> out.writeDouble(d);
+            case byte[] a -> {
+                out.writeInt(a.length);
+                out.write(a);
+            }
+            case String str -> out.writeUTF(str);
+            case List<?> l -> {
+                out.writeByte(l.isEmpty() ? 0 : type(l.get(0)));
+                out.writeInt(l.size());
+                for (Object o : l) {
+                    writeValue(out, o);
+                }
+            }
+            case Map<?, ?> m -> writeCompound(out, (Map<String, Object>) m);
+            case int[] a -> {
+                out.writeInt(a.length);
+                for (int i : a) {
+                    out.writeInt(i);
+                }
+            }
+            case long[] a -> {
+                out.writeInt(a.length);
+                for (long l : a) {
+                    out.writeLong(l);
+                }
+            }
+            default -> throw new IllegalArgumentException("No NBT value: " + v.getClass().getName());
+        }
     }
 }

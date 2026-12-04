@@ -42,7 +42,7 @@ final class RegistryEntries {
         if (registry == RegistryKey.ENCHANTMENT) {
             return new EnchantmentBuilder();
         }
-        return null;
+        return RegistryBuilders.of(registry);
     }
 
     /** A key set as JSON: {@code #tag}, one id, or a list of ids. */

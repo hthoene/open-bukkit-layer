@@ -187,6 +187,7 @@ public final class Layer implements JvmPlugin {
                 Native.log(SsCore.log_level.ERROR, "Could not load " + p.candidate.file.getName() + ": " + Native.trace(t));
             }
         }
+        PluginPacks.finish();
         if (!plugins.isEmpty()) {
             kinds.add(SsEvents.event.PLAYER_JOIN);
             kinds.add(SsEvents.event.PLAYER_LEAVE);

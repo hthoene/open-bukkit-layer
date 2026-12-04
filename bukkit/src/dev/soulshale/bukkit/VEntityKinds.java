@@ -45,6 +45,7 @@ public final class VEntityKinds {
         VEntityObjects.register();
         VEntityProjectiles.register();
         VEntityMobs.register();
+        register(org.bukkit.entity.LivingEntity.class, VEntityLiving.class);
     }
 
     /** Adds a mixin for the entity types whose API interface extends {@code api}, except the given ones. */

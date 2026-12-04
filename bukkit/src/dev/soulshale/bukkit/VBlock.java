@@ -217,7 +217,7 @@ public abstract class VBlock implements Block {
     @Override
     @SuppressWarnings("deprecation")
     public byte getData() {
-        return 0;
+        return LegacyMaterials.data(getBlockData()).getData();
     }
 
     /** {@code {sky, block}} light here. */
@@ -240,6 +240,11 @@ public abstract class VBlock implements Block {
     @Override
     public byte getLightFromBlocks() {
         return (byte) light()[1];
+    }
+
+    @Override
+    public double getHumidity() {
+        return world.getHumidity(x, y, z);
     }
 
     @Override

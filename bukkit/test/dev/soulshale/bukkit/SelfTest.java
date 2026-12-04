@@ -5,6 +5,7 @@ import java.io.File;
 import java.io.InputStream;
 import java.util.UUID;
 import java.util.jar.JarFile;
+import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
@@ -142,6 +143,45 @@ public final class SelfTest {
         check(VTileKinds.of(world, 0, 64, 0, 1, nbt.apply("{id:\"minecraft:ender_chest\"}")) instanceof org.bukkit.block.EnderChest
                 && !(VTileKinds.of(world, 0, 64, 0, 1, nbt.apply("{id:\"minecraft:unknown\"}")) instanceof org.bukkit.block.Container),
                 "other block entities");
+    }
+
+    /** Vaults, trial spawners and conduits over their block entity data (#529). */
+    private static void trialBlocks() throws Throwable {
+        VWorld world = (VWorld) VWorld.NEW.invokeExact(0, "minecraft:overworld");
+        var vault = (org.bukkit.block.Vault) VTileKinds.of(world, 0, 64, 0, 1, Snbt.compound(
+                "{id:\"minecraft:vault\",config:{activation_range:3.0d,deactivation_range:5.0d,loot_table:\"minecraft:a\"},"
+                        + "server_data:{rewarded_players:[[I;1,2,3,4]],state_updating_resumes_at:7L}}"));
+        java.util.UUID alex = new java.util.UUID(5, 6);
+        check(vault.getActivationRange() == 3 && vault.getDeactivationRange() == 5 && vault.getNextStateUpdateTime() == 7
+                && vault.hasRewardedPlayer(new java.util.UUID(1L << 32 | 2, 3L << 32 | 4)), "vault config and server data");
+        check(vault.addRewardedPlayer(alex) && !vault.addRewardedPlayer(alex) && vault.getRewardedPlayers().size() == 2
+                && vault.removeRewardedPlayer(alex) && !vault.hasRewardedPlayer(alex), "vault rewarded players");
+        vault.setDeactivationRange(6);
+        try {
+            vault.setActivationRange(7);
+            check(false, "vault activation range above the deactivation range throws");
+        } catch (IllegalArgumentException e) {
+            check(vault.getActivationRange() == 3 && vault.getDeactivationRange() == 6, "vault ranges stay ordered");
+        }
+        var plain = (org.bukkit.block.Vault) VTileKinds.of(world, 0, 64, 0, 1, Snbt.compound("{id:\"minecraft:vault\"}"));
+        check(plain.getActivationRange() == 4 && plain.getDeactivationRange() == 4.5 && plain.getConnectedPlayers().isEmpty(),
+                "vault without config has Vanilla's default");
+        var copy = vault.copy();
+        check(copy instanceof org.bukkit.block.Vault v && v.getDeactivationRange() == 6 && !copy.isPlaced() && !copy.update(true),
+                "a copied state is unplaced");
+        var spawner = (org.bukkit.block.TrialSpawner) VTileKinds.of(world, 0, 64, 0, 1, Snbt.compound(
+                "{id:\"minecraft:trial_spawner\",normal_config:{total_mobs:10.0f,ticks_between_spawn:20},cooldown_ends_at:5L}"));
+        var normal = spawner.getNormalConfiguration();
+        normal.setBaseSimultaneousEntities(3);
+        check(spawner.getCooldownEnd() == 5 && spawner.getRequiredPlayerRange() == 14 && spawner.getCooldownLength() == 36000
+                && normal.getBaseSpawnsBeforeCooldown() == 10 && normal.getBaseSimultaneousEntities() == 3
+                && normal.getAdditionalSimultaneousEntities() == 1 && normal.getDelay() == 20,
+                "trial spawner timing and inline configuration");
+        var conduit = (org.bukkit.block.Conduit) VTileKinds.of(world, 0, 64, 0, 1, Snbt.compound("{id:\"minecraft:conduit\"}"));
+        check(!conduit.setTarget(null) && conduit.getHuntingArea().getMinY() == 56 && conduit.getHuntingArea().getMaxX() == 9,
+                "conduit target and hunting area");
+        check(VTrialBlocks.nbtOf(com.google.gson.JsonParser.parseString("{\"a\":1,\"b\":1.5,\"c\":[2.0]}"))
+                .equals(java.util.Map.of("a", 1, "b", 1.5, "c", java.util.List.of(2.0))), "data pack JSON as NBT");
     }
 
     /** Item metas of the kinds over item components (#529). */
@@ -282,6 +322,36 @@ public final class SelfTest {
                 "attribute modifier display bridge");
     }
 
+    /**
+     * Entity, living entity and player members of #529 that need no server: brain memories and
+     * entity data as Vanilla saves them, and a player's input keys.
+     */
+    private static void entityMore(VWorld world) {
+        UUID id = UUID.randomUUID();
+        java.util.Map<String, Object> data = new java.util.LinkedHashMap<>();
+        VEntityKinds.DETACHED.put(id, data);
+        try {
+            var villager = (org.bukkit.entity.Villager) VEntity.create(world, id, org.bukkit.entity.EntityType.VILLAGER);
+            villager.setMemory(org.bukkit.entity.memory.MemoryKey.LAST_SLEPT, 1200L);
+            villager.setMemory(org.bukkit.entity.memory.MemoryKey.GOLEM_DETECTED_RECENTLY, true);
+            check(Snbt.write(data).equals("{Brain:{memories:{\"minecraft:last_slept\":{value:1200L},"
+                    + "\"minecraft:golem_detected_recently\":{value:1b}}}}")
+                    && villager.getMemory(org.bukkit.entity.memory.MemoryKey.LAST_SLEPT) == 1200L
+                    && villager.getMemory(org.bukkit.entity.memory.MemoryKey.GOLEM_DETECTED_RECENTLY)
+                    && villager.getMemory(org.bukkit.entity.memory.MemoryKey.HOME) == null,
+                    "brain memories as Vanilla saves them: " + Snbt.write(data));
+            villager.setNoDamageTicks(7);
+            check(villager.getNoDamageTicks() == 7 && villager.getInvulnerableTime() == 7, "no damage ticks are the invulnerable time");
+            check(villager.getAsString().startsWith("{id:\"minecraft:villager\",") && !villager.getAsString().contains("UUID")
+                    && villager.createSnapshot().getEntityType() == org.bukkit.entity.EntityType.VILLAGER,
+                    "entity as a summon string: " + villager.getAsString());
+        } finally {
+            VEntityKinds.DETACHED.remove(id);
+        }
+        var input = new VPlayerMore.Input(dev.soulshale.jvm.abi.SsPlayers.input_key.FORWARD | dev.soulshale.jvm.abi.SsPlayers.input_key.SHIFT);
+        check(input.isForward() && input.isSneak() && !input.isJump() && !input.isBackward(), "player input keys");
+    }
+
     /** Particles and level events as Vanilla takes them (#529). */
     private static void worldEffects() {
         String dust = VParticles.text(org.bukkit.Particle.DUST, new org.bukkit.Particle.DustOptions(org.bukkit.Color.RED, 1.5f));
@@ -299,6 +369,123 @@ public final class SelfTest {
         check(missing, "particle without its data is refused");
         check(VParticles.effectData(org.bukkit.Effect.SMOKE, org.bukkit.block.BlockFace.WEST) == 4
                 && VParticles.effectData(org.bukkit.Effect.BONE_MEAL_USE, 15) == 15, "level event data");
+    }
+
+    /**
+     * Paper's Brigadier commands (#529): the native tree keeps argument types, bounds, the nodes
+     * that run, requirements and server suggestions; arguments without a native type and
+     * redirects become a greedy rest; the new argument types and command senders.
+     */
+    private static void paperCommands() throws Exception {
+        Impl.of(io.papermc.paper.command.brigadier.argument.SoulshaleArguments.class);
+        var target = io.papermc.paper.command.brigadier.Commands.literal("x").executes(c -> 1).build();
+        com.mojang.brigadier.arguments.ArgumentType<String> converted =
+                new io.papermc.paper.command.brigadier.argument.CustomArgumentType.Converted<String, Integer>() {
+                    @Override
+                    public String convert(Integer value) {
+                        return "#" + value;
+                    }
+
+                    @Override
+                    public com.mojang.brigadier.arguments.ArgumentType<Integer> getNativeType() {
+                        return com.mojang.brigadier.arguments.IntegerArgumentType.integer();
+                    }
+                };
+        var root = io.papermc.paper.command.brigadier.Commands.literal("give2")
+                .then(io.papermc.paper.command.brigadier.Commands.argument("target",
+                                io.papermc.paper.command.brigadier.argument.ArgumentTypes.player())
+                        .then(io.papermc.paper.command.brigadier.Commands.argument("count",
+                                        com.mojang.brigadier.arguments.IntegerArgumentType.integer(1, 64)).executes(c -> 1)
+                                .then(io.papermc.paper.command.brigadier.Commands.argument("pos",
+                                        io.papermc.paper.command.brigadier.argument.ArgumentTypes.columnBlockPosition())
+                                        .executes(c -> 1)
+                                        .then(io.papermc.paper.command.brigadier.Commands.literal("never")))))
+                .then(io.papermc.paper.command.brigadier.Commands.literal("admin").requires(s -> s.getSender().isOp())
+                        .then(io.papermc.paper.command.brigadier.Commands.argument("key",
+                                io.papermc.paper.command.brigadier.argument.ArgumentTypes.resourceKey(
+                                        io.papermc.paper.registry.RegistryKey.ENCHANTMENT)).executes(c -> 1)))
+                .then(io.papermc.paper.command.brigadier.Commands.literal("alias").redirect(target))
+                .then(io.papermc.paper.command.brigadier.Commands.argument("conv", converted))
+                .build();
+        var nodes = CommandTrees.of("give2", root, "p");
+        check(nodes != null && nodes.size() == 9, "Brigadier tree has 9 native nodes: " + nodes);
+        check(nodes.get(0).kind() == dev.soulshale.jvm.abi.SsCommands.node.LITERAL && !nodes.get(0).executes()
+                && nodes.get(0).permission().equals("p"), "root literal with the command's permission");
+        check(nodes.get(1).argType() == dev.soulshale.jvm.abi.SsCommands.arg.PLAYER && nodes.get(1).suggests() == 0
+                && nodes.get(1).parent() == 0, "player argument is native, client suggests");
+        check(nodes.get(2).argType() == dev.soulshale.jvm.abi.SsCommands.arg.INTEGER && nodes.get(2).min() == 1
+                && nodes.get(2).max() == 64 && nodes.get(2).executes() && nodes.get(2).parent() == 1, "integer bounds, runs");
+        check(nodes.get(3).argType() == dev.soulshale.jvm.abi.SsCommands.arg.GREEDY_STRING && nodes.get(3).executes()
+                && nodes.get(3).suggests() > Commands.PROVIDERS, "column position falls back to a greedy rest");
+        check(nodes.get(4).name().equals("admin") && nodes.get(4).permission().startsWith(CommandTrees.REQUIREMENT)
+                && nodes.get(1).permission().isEmpty(), "requirement as a permission node");
+        check(nodes.get(5).argType() == dev.soulshale.jvm.abi.SsCommands.arg.IDENTIFIER && nodes.get(5).suggests() > 0,
+                "registry key: identifier with server suggestions");
+        check(nodes.get(7).parent() == 6 && nodes.get(7).argType() == dev.soulshale.jvm.abi.SsCommands.arg.GREEDY_STRING,
+                "redirect: greedy rest");
+        check(nodes.get(8).argType() == dev.soulshale.jvm.abi.SsCommands.arg.INTEGER && nodes.get(8).suggests() > 0
+                && !nodes.get(8).executes(), "custom argument: its native type, server suggestions");
+        var message = io.papermc.paper.command.brigadier.argument.ArgumentTypes.signedMessage()
+                .parse(new com.mojang.brigadier.StringReader("hello there"));
+        check(message.content().equals("hello there")
+                && message.resolveSignedMessage("m", null).join().message().equals("hello there"), "signed message argument");
+        check(io.papermc.paper.command.brigadier.argument.ArgumentTypes.objectiveCriteria()
+                .parse(new com.mojang.brigadier.StringReader("dummy rest")) == org.bukkit.scoreboard.Criteria.DUMMY,
+                "criteria argument");
+        try {
+            Layer.server.selectEntities(Layer.server.getConsoleSender(), "@q");
+            check(false, "invalid selector is rejected");
+        } catch (IllegalArgumentException e) {
+            check(true, "invalid selector is rejected");
+        }
+        java.util.List<net.kyori.adventure.text.Component> got = new java.util.ArrayList<>();
+        var sender = Layer.server.createCommandSender(got::add);
+        sender.sendMessage("hi");
+        check(got.size() == 1 && sender.hasPermission("any.node") && sender.isOp(), "feedback-forwarding sender");
+        var blockSender = VSenders.block(null);
+        check(blockSender.getName().equals("@") && blockSender.hasPermission("any.node"), "command block sender");
+    }
+
+    /**
+     * Bootstrap events (#529): registry event types exist (plugins' bootstrappers no longer fail
+     * on RegistryEvents), composed enchantments become data pack JSON, tag events have their own
+     * type per registry, pack metadata is read from a pack folder.
+     */
+    private static void bootstrapEvents() throws Exception {
+        var compose = io.papermc.paper.registry.event.RegistryEvents.ENCHANTMENT.compose();
+        var entryAdd = io.papermc.paper.registry.event.RegistryEvents.ENCHANTMENT.entryAdd();
+        check(compose.name().equals("registry_compose:minecraft:enchantment")
+                && entryAdd.newHandler(e -> { }).filter(k -> true).priority(1) != null, "registry event types");
+        check(io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents.TAGS
+                .preFlatten(io.papermc.paper.registry.RegistryKey.BLOCK).name().equals("tags_pre_flatten:minecraft:block"),
+                "tag event type per registry");
+        var plugin = (org.bukkit.plugin.Plugin) java.lang.reflect.Proxy.newProxyInstance(SelfTest.class.getClassLoader(),
+                new Class<?>[] {org.bukkit.plugin.Plugin.class}, (proxy, m, a) -> m.getName().equals("getName") ? "Test" : null);
+        BootstrapEvents.fire(plugin, compose.name(), event -> {
+            @SuppressWarnings("unchecked")
+            var e = (io.papermc.paper.registry.event.RegistryComposeEvent<org.bukkit.enchantments.Enchantment,
+                    io.papermc.paper.registry.data.EnchantmentRegistryEntry.Builder>) event;
+            e.registry().register(io.papermc.paper.registry.TypedKey.create(io.papermc.paper.registry.RegistryKey.ENCHANTMENT,
+                    "test:zap"), b -> b.description(net.kyori.adventure.text.Component.text("Zap"))
+                    .supportedItems(e.getOrCreateTag(io.papermc.paper.registry.tag.TagKey.create(
+                            io.papermc.paper.registry.RegistryKey.ITEM, "minecraft:enchantable/sword")))
+                    .weight(5).maxLevel(3).anvilCost(2)
+                    .minimumCost(io.papermc.paper.registry.data.EnchantmentRegistryEntry.EnchantmentCost.of(1, 10))
+                    .maximumCost(io.papermc.paper.registry.data.EnchantmentRegistryEntry.EnchantmentCost.of(21, 10))
+                    .activeSlots(org.bukkit.inventory.EquipmentSlotGroup.MAINHAND));
+        });
+        var json = PluginPacks.generated("Test", "data/test/enchantment/zap.json");
+        check(json != null && json.getAsJsonObject().get("supported_items").getAsString().equals("#minecraft:enchantable/sword")
+                && json.getAsJsonObject().get("max_level").getAsInt() == 3
+                && json.getAsJsonObject().get("min_cost").getAsJsonObject().get("per_level_above_first").getAsInt() == 10
+                && json.getAsJsonObject().get("slots").getAsJsonArray().get(0).getAsString().equals("mainhand")
+                && json.getAsJsonObject().has("effects"), "composed enchantment as data pack JSON: " + json);
+        check(PluginPacks.folderName("My Plugin", "Extra Pack").equals("plugin_my_plugin_extra_pack"), "plugin pack folder name");
+        java.nio.file.Path pack = java.nio.file.Files.createTempDirectory("pack");
+        java.nio.file.Files.writeString(pack.resolve("pack.mcmeta"), "{\"pack\":{\"description\":\"d\",\"pack_format\":48}}");
+        check(VDatapacks.meta(pack).getAsJsonObject("pack").get("pack_format").getAsInt() == 48, "pack.mcmeta of a folder");
+        java.nio.file.Files.delete(pack.resolve("pack.mcmeta"));
+        java.nio.file.Files.delete(pack);
     }
 
     /** A player's client-side API (#529): experience as Vanilla counts it, the packets' methods reach players. */
@@ -351,10 +538,10 @@ public final class SelfTest {
         check(player.getSaturatedRegenRate() == 10 && player.getUnsaturatedRegenRate() == 80 && player.getStarvationRate() == 80,
                 "Vanilla food regeneration rates");
         try {
-            player.getAttackCooldown();
+            player.getExpCooldown();
             check(false, "unimplemented method throws");
         } catch (UnsupportedOperationException e) {
-            check(e.getMessage().contains("getAttackCooldown") && e.getMessage().contains("not implemented"),
+            check(e.getMessage().contains("getExpCooldown") && e.getMessage().contains("not implemented"),
                     "unimplemented method throws: " + e.getMessage());
         }
         // Item stacks without Mojang's classes (#383): linking the item classes (verifying their code, as
@@ -411,13 +598,19 @@ public final class SelfTest {
         check(Layer.server.getPluginCommand("none") == null, "no commands");
         scoreboards();
         blockStates();
+        trialBlocks();
         itemMetas();
         dataComponents();
         useComponents();
         worldEffects();
         playerClient();
         entityKinds((VWorld) world);
+        entityMore((VWorld) world);
         worldParts();
+        legacyMaterials(args.length > 1 ? args[1] : null);
+        oldApiNames();
+        paperCommands();
+        bootstrapEvents();
         org.bukkit.permissions.Permission node = new org.bukkit.permissions.Permission("test.node",
                 org.bukkit.permissions.PermissionDefault.TRUE);
         Layer.server.getPluginManager().addPermission(node);
@@ -432,6 +625,130 @@ public final class SelfTest {
             }
         }
         System.out.println("self test passed");
+    }
+
+    /**
+     * Plugins without api-version (#544): legacy materials and data values convert with the table
+     * of Minecraft's data fixers (from the jars on {@code minecraft}, a class path), and such a
+     * plugin's classes see legacy materials.
+     */
+    @SuppressWarnings("deprecation")
+    private static void legacyMaterials(String minecraft) throws Exception {
+        if (minecraft == null) {
+            System.out.println("skipped: legacy materials (no Minecraft jars given)");
+            return;
+        }
+        java.util.List<java.net.URL> urls = new java.util.ArrayList<>();
+        for (String p : minecraft.split(File.pathSeparator)) {
+            urls.add(new File(p).toURI().toURL());
+        }
+        long start = System.nanoTime();
+        LegacyMaterials.useJars(urls.toArray(java.net.URL[]::new));
+        check(true, "legacy material table from Minecraft's data fixers in " + (System.nanoTime() - start) / 1_000_000 + " ms");
+        check(LegacyMaterials.modern(Material.LEGACY_WOOL, 14, true) == Material.RED_WOOL
+                && LegacyMaterials.modern(Material.LEGACY_LOG, 2, false) == Material.BIRCH_LOG
+                && LegacyMaterials.modern(Material.LEGACY_LOG, 6, false) == Material.BIRCH_LOG
+                && LegacyMaterials.modern(Material.LEGACY_STEP, 0, false) == Material.SMOOTH_STONE_SLAB
+                && LegacyMaterials.modern(Material.LEGACY_LONG_GRASS, 1, false) == Material.SHORT_GRASS
+                && LegacyMaterials.modern(Material.LEGACY_INK_SACK, 15, true) == Material.BONE_MEAL
+                && LegacyMaterials.modern(Material.LEGACY_MONSTER_EGG, 50, true) == Material.CREEPER_SPAWN_EGG
+                && LegacyMaterials.modern(Material.LEGACY_SIGN, 0, true) == Material.OAK_SIGN
+                && LegacyMaterials.modern(Material.LEGACY_SKULL_ITEM, 3, true) == Material.PLAYER_HEAD
+                && LegacyMaterials.modern(Material.LEGACY_DIAMOND_SWORD, 5, true) == Material.DIAMOND_SWORD,
+                "legacy materials with data values to today's");
+        check(LegacyMaterials.legacy(Material.RED_WOOL, false) == Material.LEGACY_WOOL
+                && LegacyMaterials.legacy(Material.OAK_SIGN, true) == Material.LEGACY_SIGN
+                && LegacyMaterials.legacy(Material.OAK_SIGN, false) == Material.LEGACY_SIGN_POST
+                && LegacyMaterials.legacy(Material.STONE, false) == Material.LEGACY_STONE
+                && LegacyMaterials.legacy(Material.NETHERITE_INGOT, true) == Material.LEGACY_AIR,
+                "today's materials to legacy ones");
+        var unsafe = org.bukkit.Bukkit.getUnsafe();
+        check(unsafe.fromLegacy(new org.bukkit.material.MaterialData(Material.LEGACY_WOOL, (byte) 14), true) == Material.RED_WOOL
+                && unsafe.toLegacy(Material.RED_WOOL) == Material.LEGACY_WOOL && unsafe.fromLegacy(Material.LEGACY_STONE) == Material.STONE
+                && org.bukkit.UnsafeValues.isLegacyPlugin(plugin(null)) && !org.bukkit.UnsafeValues.isLegacyPlugin(plugin("1.16")),
+                "UnsafeValues legacy conversion and legacy plugins");
+        org.bukkit.material.MaterialData stairs = LegacyMaterials.data(blockData(Material.OAK_STAIRS,
+                "minecraft:oak_stairs[facing=east,half=top,shape=straight,waterlogged=false]"));
+        org.bukkit.material.MaterialData wool = LegacyMaterials.data(blockData(Material.RED_WOOL, "minecraft:red_wool"));
+        check(stairs.getItemType() == Material.LEGACY_WOOD_STAIRS && stairs.getData() == 4
+                && wool.getItemType() == Material.LEGACY_WOOL && wool.getData() == 14, "block states to legacy data values: " + stairs + ", " + wool);
+        // A plugin class rewritten as for a plugin without api-version.
+        Material[] set = new Material[1];
+        Block block = (Block) java.lang.reflect.Proxy.newProxyInstance(SelfTest.class.getClassLoader(), new Class<?>[] {Block.class},
+                (proxy, method, a) -> switch (method.getName()) {
+                    case "getType" -> Material.RED_WOOL;
+                    case "setType" -> {
+                        set[0] = (Material) a[0];
+                        yield null;
+                    }
+                    default -> throw new UnsupportedOperationException(method.getName());
+                });
+        ClassLoader rewriting = new ClassLoader(SelfTest.class.getClassLoader()) {
+            @Override
+            protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
+                if (!name.startsWith(LegacySample.class.getName())) {
+                    return super.loadClass(name, resolve);
+                }
+                synchronized (getClassLoadingLock(name)) {
+                    Class<?> c = findLoadedClass(name);
+                    if (c == null) {
+                        try (InputStream in = getParent().getResourceAsStream(name.replace('.', '/') + ".class")) {
+                            byte[] b = LegacyMaterialCalls.rewrite(in.readAllBytes(), null);
+                            c = defineClass(name, b, 0, b.length);
+                        } catch (java.io.IOException e) {
+                            throw new ClassNotFoundException(name, e);
+                        }
+                    }
+                    return c;
+                }
+            }
+        };
+        String seen = (String) rewriting.loadClass(LegacySample.class.getName()).getMethod("run", Block.class).invoke(null, block);
+        int legacyCount = Material.values().length - LegacyMaterials.FIRST;
+        check(seen.equals("LEGACY_WOOL 3 LEGACY_STONE " + legacyCount + " LEGACY_WOOL LEGACY_WOOL "
+                + (Material.LEGACY_DIRT.ordinal() - LegacyMaterials.FIRST)) && set[0] == Material.STONE,
+                "plugin without api-version sees legacy materials: " + seen + ", set " + set[0]);
+    }
+
+    /** API names older plugins use (#544): renamed constants and InventoryView, a class before 1.21. */
+    private static void oldApiNames() {
+        check("LEAPING".equals(LegacyNames.newName("org/bukkit/potion/PotionType", "JUMP"))
+                && "HIDE_ADDITIONAL_TOOLTIP".equals(LegacyNames.newName("org/bukkit/inventory/ItemFlag", "HIDE_POTION_EFFECTS"))
+                && "SWEEPING_EDGE".equals(LegacyNames.newName("org/bukkit/enchantments/Enchantment", "SWEEPING")),
+                "old PotionType, ItemFlag and Enchantment names");
+        java.lang.constant.ClassDesc view = java.lang.constant.ClassDesc.of("org.bukkit.inventory.InventoryView");
+        byte[] old = java.lang.classfile.ClassFile.of().build(java.lang.constant.ClassDesc.of("old.Menu"), cb -> cb.withMethodBody("title",
+                java.lang.constant.MethodTypeDesc.of(java.lang.constant.ConstantDescs.CD_String, view),
+                java.lang.classfile.ClassFile.ACC_PUBLIC | java.lang.classfile.ClassFile.ACC_STATIC,
+                b -> b.aload(0).invokevirtual(view, "getTitle", java.lang.constant.MethodTypeDesc.of(java.lang.constant.ConstantDescs.CD_String))
+                        .areturn()));
+        boolean iface = java.lang.classfile.ClassFile.of().parse(LegacyNames.rewrite(old, SelfTest.class.getClassLoader(), null)).methods()
+                .stream().flatMap(m -> m.code().orElseThrow().elementList().stream())
+                .anyMatch(e -> e instanceof java.lang.classfile.instruction.InvokeInstruction ii
+                        && ii.opcode() == java.lang.classfile.Opcode.INVOKEINTERFACE && ii.name().equalsString("getTitle"));
+        check(iface, "InventoryView class calls of older plugins become interface calls");
+    }
+
+    private static org.bukkit.block.data.BlockData blockData(Material type, String text) {
+        return (org.bukkit.block.data.BlockData) java.lang.reflect.Proxy.newProxyInstance(SelfTest.class.getClassLoader(),
+                new Class<?>[] {org.bukkit.block.data.BlockData.class}, (proxy, method, a) -> switch (method.getName()) {
+                    case "getMaterial" -> type;
+                    case "getAsString" -> text;
+                    default -> throw new UnsupportedOperationException(method.getName());
+                });
+    }
+
+    /** A plugin of an api-version (none: null), for {@code UnsafeValues.isLegacyPlugin}. */
+    private static org.bukkit.plugin.Plugin plugin(String apiVersion) throws Exception {
+        PluginDescriptionFile d = new PluginDescriptionFile(new java.io.StringReader("name: Old\nversion: '1.0'\nmain: old.Main\n"
+                + (apiVersion != null ? "api-version: '" + apiVersion + "'\n" : "")));
+        return (org.bukkit.plugin.Plugin) java.lang.reflect.Proxy.newProxyInstance(SelfTest.class.getClassLoader(),
+                new Class<?>[] {org.bukkit.plugin.Plugin.class}, (proxy, method, a) -> {
+                    if (method.getName().equals("getDescription")) {
+                        return d;
+                    }
+                    throw new UnsupportedOperationException(method.getName());
+                });
     }
 
     /**

@@ -169,7 +169,7 @@ public class VItemStack extends ItemStack {
     @Override
     public void setType(Material type) {
         pull();
-        this.type = type == null ? Material.AIR : type;
+        this.type = type == null ? Material.AIR : type.isLegacy() ? LegacyMaterials.modern(type, 0, true) : type;
         if (meta != null) {
             VItemMeta m = VItemMeta.create(this.type);
             m.copyFrom(meta);

@@ -19,7 +19,7 @@ import static java.lang.foreign.ValueLayout.JAVA_FLOAT;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 
 /** An entity of a world as a Bukkit {@link Entity}: a wrapper around its UUID. */
-public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity implements Entity {
+public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity implements Entity, VEntityMore {
     private static final MethodHandle NEW = Impl.constructor(VEntity.class, VWorld.class, UUID.class);
 
     protected VWorld world;
@@ -813,6 +813,22 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
     @Override
     public boolean teleport(Entity destination, org.bukkit.event.player.PlayerTeleportEvent.TeleportCause cause) {
         return teleport(destination.getLocation(), cause);
+    }
+
+    /** Turns the entity (a teleport to where it is, riders and vehicle kept). */
+    @Override
+    public void setRotation(float yaw, float pitch) {
+        Location at = getLocation();
+        at.setYaw(yaw);
+        at.setPitch(pitch);
+        teleport(at, org.bukkit.event.player.PlayerTeleportEvent.TeleportCause.PLUGIN,
+                io.papermc.paper.entity.TeleportFlag.EntityState.RETAIN_PASSENGERS,
+                io.papermc.paper.entity.TeleportFlag.EntityState.RETAIN_VEHICLE);
+    }
+
+    @Override
+    public void setRotation(io.papermc.paper.math.Angle yaw, io.papermc.paper.math.Angle pitch) {
+        setRotation(yaw.degrees(), pitch.degrees());
     }
 
     @Override

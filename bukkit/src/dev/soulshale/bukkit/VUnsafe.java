@@ -4,7 +4,6 @@ package dev.soulshale.bukkit;
 import dev.soulshale.jvm.Native;
 import dev.soulshale.jvm.abi.*;
 import java.lang.foreign.MemorySegment;
-import java.util.Locale;
 import org.bukkit.Material;
 import org.bukkit.UnsafeValues;
 import org.bukkit.material.MaterialData;
@@ -14,8 +13,7 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
 
 /**
  * Bukkit's {@link UnsafeValues}, as far as plugins use it without server internals. Legacy
- * (pre-1.13) materials map to the modern material of the same name when there is one; the full
- * legacy conversion table is not there yet.
+ * (pre-1.13) materials convert with {@link LegacyMaterials}.
  */
 @SuppressWarnings("deprecation")
 public abstract class VUnsafe implements UnsafeValues {
@@ -30,30 +28,38 @@ public abstract class VUnsafe implements UnsafeValues {
 
     @Override
     public Material toLegacy(Material material) {
-        if (material == null || material.isLegacy()) {
-            return material;
-        }
-        Material legacy = Material.getMaterial(Material.LEGACY_PREFIX + material.name());
-        return legacy != null ? legacy : material;
+        return LegacyMaterials.legacy(material, false);
     }
 
     @Override
     public Material fromLegacy(Material material) {
-        if (material == null || !material.isLegacy()) {
-            return material;
-        }
-        Material modern = Material.getMaterial(material.name().substring(Material.LEGACY_PREFIX.length()).toUpperCase(Locale.ROOT));
-        return modern != null ? modern : material;
+        return LegacyMaterials.modern(material, 0, false);
     }
 
     @Override
     public Material fromLegacy(MaterialData data) {
-        return fromLegacy(data.getItemType());
+        return fromLegacy(data, false);
     }
 
     @Override
     public Material fromLegacy(MaterialData data, boolean itemPriority) {
-        return fromLegacy(data.getItemType());
+        return LegacyMaterials.modern(data.getItemType(), data.getData(), itemPriority);
+    }
+
+    @Override
+    public org.bukkit.block.data.BlockData fromLegacy(Material material, byte data) {
+        return LegacyMaterials.blockData(material, data);
+    }
+
+    /** A material of a stack serialized by an older version ({@code ItemStack.deserialize}): old names too. */
+    @Override
+    public Material getMaterial(String material, int version) {
+        Material m = Material.getMaterial(material);
+        if (m == null) {
+            String to = LegacyNames.newName("org/bukkit/Material", material);
+            m = to != null ? Material.getMaterial(to) : null;
+        }
+        return m;
     }
 
     @Override
@@ -68,9 +74,10 @@ public abstract class VUnsafe implements UnsafeValues {
         return SsNetwork.protocol_version(Native.plugin, out) == SsCore.status.OK ? out.get(JAVA_INT, 0) : 777;
     }
 
+    /** A plugin without api-version is a legacy one ({@code UnsafeValues.isLegacyPlugin}), as on Paper. */
     @Override
     public boolean isSupportedApiVersion(String apiVersion) {
-        return true;
+        return apiVersion != null && !LegacyApi.older(apiVersion, "1.13");
     }
 
     @Override

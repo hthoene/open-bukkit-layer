@@ -1,0 +1,282 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package dev.soulshale.bukkit;
+
+import com.mojang.brigadier.arguments.ArgumentType;
+import com.mojang.brigadier.arguments.BoolArgumentType;
+import com.mojang.brigadier.arguments.DoubleArgumentType;
+import com.mojang.brigadier.arguments.FloatArgumentType;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.arguments.LongArgumentType;
+import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import com.mojang.brigadier.suggestion.Suggestion;
+import com.mojang.brigadier.suggestion.Suggestions;
+import com.mojang.brigadier.tree.ArgumentCommandNode;
+import com.mojang.brigadier.tree.CommandNode;
+import com.mojang.brigadier.tree.LiteralCommandNode;
+import dev.soulshale.jvm.abi.*;
+import io.papermc.paper.command.brigadier.CommandSourceStack;
+import io.papermc.paper.command.brigadier.argument.CustomArgumentType;
+import java.lang.foreign.MemorySegment;
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Predicate;
+import org.bukkit.GameMode;
+import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Player;
+
+import static java.lang.foreign.ValueLayout.ADDRESS;
+import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static java.lang.foreign.ValueLayout.JAVA_LONG;
+
+/**
+ * The native command trees of Paper's Brigadier commands, as Paper sends them: every literal and
+ * argument with the argument type the client parses and highlights (Brigadier's own types, the
+ * Vanilla types of {@code ArgumentTypes} and the native types of {@link CustomArgumentType}s),
+ * the nodes that run, the server's suggestions where the plugin or the type provides them and the
+ * nodes' requirements, checked per player through the permission provider. An argument with no
+ * native counterpart and a redirect become a greedy argument that takes the rest of the line;
+ * the layer's dispatcher parses the whole line when the command runs.
+ */
+public final class CommandTrees {
+    private CommandTrees() {}
+
+    /** The server's limit of nodes per command tree. */
+    private static final int MAX_NODES = 4096;
+    /** Permission node prefix of a Brigadier node's requirement: the provider answers it for the node after it. */
+    static final String REQUIREMENT = "soulshale-bukkit.node:";
+    /** Brigadier's default requirement (everyone), shared by all builders. */
+    private static final Predicate<?> ANYONE = LiteralArgumentBuilder.literal("x").getRequirement();
+    /** How many providers and requirements fit above {@link Commands#PROVIDERS} (numbers stay below 65536). */
+    private static final int LIMIT = 65_535 - Commands.PROVIDERS - 1;
+    /** Suggestion providers and requirements by their number minus one. */
+    private static final List<Object> NUMBERED = new ArrayList<>();
+
+    /** An argument type of the layer that is sent to clients as a native argument type. */
+    public interface NativeArgument {
+        /** One of {@link SsCommands.arg}. */
+        int nativeKind();
+
+        /** Whether the server answers the client's suggestions (the client has none of its own). */
+        boolean serverSuggests();
+    }
+
+    /** One node of a native tree. */
+    record Node(int parent, int kind, String name, int argType, Double min, Double max, boolean executes,
+            int suggests, String permission) {}
+
+    /** A suggestion provider: the root's label and the nodes typed before the suggested argument. */
+    private record Provider(String label, List<CommandNode<CommandSourceStack>> before) {}
+
+    /** The native type of an argument type; null when it has none. */
+    private record Kind(int type, Double min, Double max, boolean ask) {}
+
+    /**
+     * The native nodes of a Brigadier command under {@code label}; null when the tree cannot be
+     * sent (too large, a name the server refuses), so the caller sends a greedy argument.
+     */
+    static synchronized List<Node> of(String label, LiteralCommandNode<CommandSourceStack> root, String permission) {
+        if (NUMBERED.size() > LIMIT - 2 * MAX_NODES) {
+            return null;
+        }
+        List<Node> nodes = new ArrayList<>();
+        nodes.add(new Node(-1, SsCommands.node.LITERAL, label, 0, null, null, root.getCommand() != null, 0, permission));
+        int mark = NUMBERED.size();
+        if (!add(nodes, label, root, 0, new ArrayList<>())) {
+            NUMBERED.subList(mark, NUMBERED.size()).clear();
+            return null;
+        }
+        return nodes;
+    }
+
+    private static boolean add(List<Node> nodes, String label, CommandNode<CommandSourceStack> parent, int index,
+            List<CommandNode<CommandSourceStack>> path) {
+        if (parent.getRedirect() != null) {
+            return greedy(nodes, label, index, path);
+        }
+        for (CommandNode<CommandSourceStack> child : parent.getChildren()) {
+            String name = child.getName();
+            if (nodes.size() >= MAX_NODES || name.isEmpty() || name.length() > 64 || name.contains(" ")) {
+                return false;
+            }
+            String permission = child.getRequirement() == ANYONE ? "" : REQUIREMENT + number(child);
+            boolean runs = child.getCommand() != null;
+            int at = nodes.size();
+            if (child instanceof ArgumentCommandNode<CommandSourceStack, ?> arg) {
+                Kind kind = kind(arg.getType());
+                if (kind == null) {
+                    nodes.add(new Node(index, SsCommands.node.ARGUMENT, name, SsCommands.arg.GREEDY_STRING, null, null, true,
+                            number(new Provider(label, List.copyOf(path))), permission));
+                    continue;
+                }
+                boolean ask = kind.ask() || arg.getCustomSuggestions() != null;
+                nodes.add(new Node(index, SsCommands.node.ARGUMENT, name, kind.type(), kind.min(), kind.max(), runs,
+                        ask ? number(new Provider(label, List.copyOf(path))) : 0, permission));
+                if (kind.type() == SsCommands.arg.GREEDY_STRING) {
+                    continue;
+                }
+            } else {
+                nodes.add(new Node(index, SsCommands.node.LITERAL, name, 0, null, null, runs, 0, permission));
+            }
+            path.add(child);
+            boolean ok = add(nodes, label, child, at, path);
+            path.removeLast();
+            if (!ok) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** A greedy argument for the rest of the line after a redirect. */
+    private static boolean greedy(List<Node> nodes, String label, int index, List<CommandNode<CommandSourceStack>> path) {
+        if (nodes.size() >= MAX_NODES) {
+            return false;
+        }
+        nodes.add(new Node(index, SsCommands.node.ARGUMENT, "args", SsCommands.arg.GREEDY_STRING, null, null, true,
+                number(new Provider(label, List.copyOf(path))), ""));
+        return true;
+    }
+
+    private static int number(Object o) {
+        NUMBERED.add(o);
+        return Commands.PROVIDERS + NUMBERED.size();
+    }
+
+    private static Object numbered(int number) {
+        int i = number - Commands.PROVIDERS - 1;
+        synchronized (CommandTrees.class) {
+            return i >= 0 && i < NUMBERED.size() ? NUMBERED.get(i) : null;
+        }
+    }
+
+    private static Kind kind(ArgumentType<?> type) {
+        return switch (type) {
+            case BoolArgumentType b -> new Kind(SsCommands.arg.BOOL, null, null, false);
+            case IntegerArgumentType i -> new Kind(SsCommands.arg.INTEGER, i.getMinimum() == Integer.MIN_VALUE ? null
+                    : (double) i.getMinimum(), i.getMaximum() == Integer.MAX_VALUE ? null : (double) i.getMaximum(), false);
+            case LongArgumentType l -> new Kind(SsCommands.arg.LONG, l.getMinimum() == Long.MIN_VALUE ? null
+                    : (double) l.getMinimum(), l.getMaximum() == Long.MAX_VALUE ? null : (double) l.getMaximum(), false);
+            case FloatArgumentType f -> new Kind(SsCommands.arg.FLOAT, f.getMinimum() == -Float.MAX_VALUE ? null
+                    : (double) f.getMinimum(), f.getMaximum() == Float.MAX_VALUE ? null : (double) f.getMaximum(), false);
+            case DoubleArgumentType d -> new Kind(SsCommands.arg.DOUBLE, d.getMinimum() == -Double.MAX_VALUE ? null
+                    : d.getMinimum(), d.getMaximum() == Double.MAX_VALUE ? null : d.getMaximum(), false);
+            case StringArgumentType s -> new Kind(switch (s.getType()) {
+                case SINGLE_WORD -> SsCommands.arg.WORD;
+                case QUOTABLE_PHRASE -> SsCommands.arg.STRING;
+                case GREEDY_PHRASE -> SsCommands.arg.GREEDY_STRING;
+            }, null, null, false);
+            case NativeArgument n -> new Kind(n.nativeKind(), null, null, n.serverSuggests());
+            case CustomArgumentType<?, ?> c -> {
+                Kind inner = kind(c.getNativeType());
+                yield inner == null ? null : new Kind(inner.type(), inner.min(), inner.max(), true);
+            }
+            default -> null;
+        };
+    }
+
+    /** The permission provider's answer for a node's requirement; null when the node is not one of ours. */
+    static Boolean requirement(Player player, String node) {
+        try {
+            int number = Integer.parseInt(node.substring(REQUIREMENT.length()));
+            if (numbered(number) instanceof CommandNode<?> n) {
+                @SuppressWarnings("unchecked")
+                CommandNode<CommandSourceStack> c = (CommandNode<CommandSourceStack>) n;
+                return c.canUse(PaperCommands.Source.of(player));
+            }
+        } catch (NumberFormatException e) {
+            return null;
+        }
+        return null;
+    }
+
+    /**
+     * The suggestions of provider {@code number} for the argument text {@code remaining}, each
+     * the argument's whole new text; null when the number is not a provider of this class.
+     */
+    static List<String> suggest(int number, CommandSender who, String remaining, MemorySegment request) {
+        if (!(numbered(number) instanceof Provider p)) {
+            return null;
+        }
+        StringBuilder line = new StringBuilder(p.label());
+        long count = request.get(JAVA_LONG, SsCommands.SuggestRequest.arg_count);
+        long stride = request.get(JAVA_LONG, SsCommands.SuggestRequest.arg_stride);
+        MemorySegment args = count == 0 ? MemorySegment.NULL
+                : request.get(ADDRESS, SsCommands.SuggestRequest.args).reinterpret(count * stride);
+        int arg = 0;
+        for (CommandNode<CommandSourceStack> node : p.before()) {
+            line.append(' ');
+            if (node instanceof ArgumentCommandNode<CommandSourceStack, ?> a && arg < count) {
+                line.append(text(kind(a.getType()), args.asSlice(arg++ * stride, stride)));
+            } else {
+                line.append(node.getName());
+            }
+        }
+        line.append(' ');
+        int start = line.length();
+        line.append(remaining);
+        String full = line.toString();
+        var parse = PaperCommands.DISPATCHER.parse(full, PaperCommands.Source.of(who));
+        Suggestions found;
+        try {
+            found = PaperCommands.DISPATCHER.getCompletionSuggestions(parse).get(1, TimeUnit.SECONDS);
+        } catch (java.util.concurrent.TimeoutException | java.util.concurrent.ExecutionException e) {
+            return List.of();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return List.of();
+        }
+        List<String> out = new ArrayList<>();
+        for (Suggestion s : found.getList()) {
+            int from = s.getRange().getStart();
+            if (from >= start && from <= full.length()) {
+                out.add(full.substring(start, from) + s.getText());
+            }
+        }
+        return out;
+    }
+
+    /** An argument the server parsed, as text the layer's dispatcher reads again. */
+    private static String text(Kind kind, MemorySegment arg) {
+        int type = kind == null ? SsCommands.arg.GREEDY_STRING : kind.type();
+        return switch (type) {
+            case SsCommands.arg.BOOL -> arg.get(JAVA_LONG, SsCommands.CommandArg.int_) != 0 ? "true" : "false";
+            case SsCommands.arg.INTEGER, SsCommands.arg.LONG -> Long.toString(arg.get(JAVA_LONG, SsCommands.CommandArg.int_));
+            case SsCommands.arg.FLOAT, SsCommands.arg.DOUBLE -> plain(arg.get(JAVA_DOUBLE, SsCommands.CommandArg.float_));
+            case SsCommands.arg.STRING -> StringArgumentType.escapeIfRequired(Events.str(arg, SsCommands.CommandArg.text));
+            case SsCommands.arg.GAME_MODE -> {
+                GameMode mode = GameMode.getByValue((int) arg.get(JAVA_LONG, SsCommands.CommandArg.int_));
+                yield mode == null ? "survival" : mode.name().toLowerCase(Locale.ROOT);
+            }
+            case SsCommands.arg.TIME -> arg.get(JAVA_LONG, SsCommands.CommandArg.int_) + "t";
+            case SsCommands.arg.PLAYER, SsCommands.arg.PLAYERS, SsCommands.arg.ENTITY, SsCommands.arg.ENTITIES -> {
+                long n = arg.get(JAVA_LONG, SsCommands.CommandArg.player_count);
+                if (n == 1) {
+                    MemorySegment uuids = arg.get(ADDRESS, SsCommands.CommandArg.players).reinterpret(SsCore.Uuid.SIZE);
+                    UUID u = dev.soulshale.jvm.Native.uuid(uuids);
+                    yield u.toString();
+                }
+                yield type == SsCommands.arg.PLAYER || type == SsCommands.arg.PLAYERS ? "@a" : "@e";
+            }
+            case SsCommands.arg.BLOCK_POS -> arg.get(JAVA_INT, SsCommands.CommandArg.pos + SsCore.BlockPos.x) + " "
+                    + arg.get(JAVA_INT, SsCommands.CommandArg.pos + SsCore.BlockPos.y) + " "
+                    + arg.get(JAVA_INT, SsCommands.CommandArg.pos + SsCore.BlockPos.z);
+            case SsCommands.arg.VEC3 -> plain(arg.get(JAVA_DOUBLE, SsCommands.CommandArg.vec + SsCore.Vec3.x)) + " "
+                    + plain(arg.get(JAVA_DOUBLE, SsCommands.CommandArg.vec + SsCore.Vec3.y)) + " "
+                    + plain(arg.get(JAVA_DOUBLE, SsCommands.CommandArg.vec + SsCore.Vec3.z));
+            case SsCommands.arg.ROTATION -> plain(arg.get(JAVA_DOUBLE, SsCommands.CommandArg.vec + SsCore.Vec3.x)) + " "
+                    + plain(arg.get(JAVA_DOUBLE, SsCommands.CommandArg.vec + SsCore.Vec3.y));
+            default -> Events.str(arg, SsCommands.CommandArg.text);
+        };
+    }
+
+    /** A number as Brigadier reads it (no exponent). */
+    private static String plain(double v) {
+        return Double.isFinite(v) ? BigDecimal.valueOf(v).toPlainString() : "0";
+    }
+}

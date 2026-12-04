@@ -1,0 +1,443 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package dev.soulshale.bukkit;
+
+import dev.soulshale.jvm.Native;
+import dev.soulshale.jvm.abi.*;
+import java.lang.foreign.MemorySegment;
+import java.util.Collection;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.Predicate;
+import net.kyori.adventure.key.Key;
+import net.kyori.adventure.text.Component;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.World;
+import org.bukkit.block.Block;
+import org.bukkit.block.PistonMoveReaction;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.EntityType;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.util.BoundingBox;
+
+import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+
+/**
+ * What every entity answers besides {@link VEntity}'s members (#529): collisions with the world,
+ * entity events and animations its viewers see, snapshots and copies of its data, sounds and the
+ * places it is in (rain, water, powder snow), as Vanilla's {@code Entity} answers them.
+ */
+public interface VEntityMore extends Entity {
+    // ----- Packets for the entity's viewers
+
+    /** Sends a packet to the players that see the entity, and to the entity itself when it is a player. */
+    static void broadcast(Entity e, ClientPackets.Packet packet, boolean self) {
+        if (packet == null) {
+            return;
+        }
+        for (Player p : e.getTrackedBy()) {
+            ClientPackets.send(p.getUniqueId(), packet);
+        }
+        if (self && e instanceof Player) {
+            ClientPackets.send(e.getUniqueId(), packet);
+        }
+    }
+
+    static ClientPackets.Packet entityEvent(Entity e, int event) {
+        return ClientPackets.of("minecraft:entity_event", new ClientPackets.Buf().i32(e.getEntityId()).u8(event & 0xFF));
+    }
+
+    @Override
+    default void playEffect(org.bukkit.EntityEffect effect) {
+        if (!effect.isApplicableTo(this)) {
+            throw new IllegalArgumentException(effect + " does not apply to " + getType());
+        }
+        broadcast(this, entityEvent(this, effect.getData()), true);
+    }
+
+    @Override
+    default void broadcastHurtAnimation(Collection<Player> players) {
+        // Vanilla's hurt direction of the entity is not known to the layer: straight ahead.
+        ClientPackets.Packet packet = ClientPackets.of("minecraft:hurt_animation",
+                new ClientPackets.Buf().varInt(getEntityId()).f32(0));
+        for (Player p : players) {
+            ClientPackets.send(p.getUniqueId(), packet);
+        }
+    }
+
+    @Override
+    default Set<Player> getTrackedPlayers() {
+        return getTrackedBy();
+    }
+
+    @Override
+    default boolean isTrackedBy(Player player) {
+        return player != null && getTrackedBy().contains(player);
+    }
+
+    // ----- Collisions with the world
+
+    /** What a box overlaps in the entity's world ({@link SsWorlds.box_hit} bits), the world border included. */
+    private int boxCheck(double minX, double minY, double minZ, double maxX, double maxY, double maxZ) {
+        var s = Native.scratch();
+        MemorySegment area = s.alloc(SsCore.Aabb.SIZE);
+        area.set(JAVA_DOUBLE, SsCore.Aabb.min, minX);
+        area.set(JAVA_DOUBLE, SsCore.Aabb.min + 8, minY);
+        area.set(JAVA_DOUBLE, SsCore.Aabb.min + 16, minZ);
+        area.set(JAVA_DOUBLE, SsCore.Aabb.max, maxX);
+        area.set(JAVA_DOUBLE, SsCore.Aabb.max + 8, maxY);
+        area.set(JAVA_DOUBLE, SsCore.Aabb.max + 16, maxZ);
+        MemorySegment out = s.alloc(4);
+        Ctx.check(SsWorlds.box_check(Ctx.current(), Api.world(((VEntity) this).worldId()), area, SsWorlds.collide_flag.BORDER, out),
+                "Entity collision check");
+        return out.get(JAVA_INT, 0);
+    }
+
+    @Override
+    default boolean collidesAt(Location location) {
+        VEntityKinds.sameWorld(this, location);
+        double half = getWidth() / 2;
+        // Vanilla's noCollision of the moved box, shrunk by 1e-7 as it does.
+        return (boxCheck(location.getX() - half + 1e-7, location.getY() + 1e-7, location.getZ() - half + 1e-7,
+                location.getX() + half - 1e-7, location.getY() + getHeight() - 1e-7, location.getZ() + half - 1e-7)
+                & SsWorlds.box_hit.COLLISION) != 0;
+    }
+
+    @Override
+    default boolean wouldCollideUsing(BoundingBox box) {
+        return (boxCheck(box.getMinX() + 1e-7, box.getMinY() + 1e-7, box.getMinZ() + 1e-7, box.getMaxX() - 1e-7,
+                box.getMaxY() - 1e-7, box.getMaxZ() - 1e-7) & SsWorlds.box_hit.COLLISION) != 0;
+    }
+
+    // ----- Its data: snapshots and copies
+
+    /** The entity's data as {@code /summon} takes it (without its UUID); null for a player. */
+    private Map<String, Object> summonData() {
+        if (this instanceof Player) {
+            return null;
+        }
+        Map<String, Object> data = new java.util.LinkedHashMap<>(VEntityKinds.nbt(this));
+        data.remove("UUID");
+        return data;
+    }
+
+    @Override
+    default String getAsString() {
+        Map<String, Object> data = summonData();
+        if (data == null) {
+            return null;
+        }
+        Map<String, Object> out = new java.util.LinkedHashMap<>();
+        out.put("id", getType().getKey().toString());
+        out.putAll(data);
+        return Snbt.write(out);
+    }
+
+    @Override
+    default org.bukkit.entity.EntitySnapshot createSnapshot() {
+        Map<String, Object> data = summonData();
+        if (data == null) {
+            return null;
+        }
+        data.remove("Pos");
+        return new Snapshot(getType(), Snbt.write(data));
+    }
+
+    /** An entity's type and data, to spawn copies of it. */
+    record Snapshot(EntityType type, String snbt) implements org.bukkit.entity.EntitySnapshot {
+        @Override
+        public EntityType getEntityType() {
+            return type;
+        }
+
+        @Override
+        public String getAsString() {
+            return snbt;
+        }
+
+        @Override
+        public Entity createEntity(World world) {
+            throw new UnsupportedOperationException("Soulshale: an entity outside a world (EntitySnapshot.createEntity(World))");
+        }
+
+        @Override
+        public Entity createEntity(Location to) {
+            if (to.getWorld() == null) {
+                throw new IllegalArgumentException("Location has no world");
+            }
+            Entity e = NativeAccess.spawn(to.getWorld(), type.getKey().toString(), to.getX(), to.getY(), to.getZ(), snbt);
+            if (e == null) {
+                throw new IllegalArgumentException("Could not spawn " + type + " at " + to);
+            }
+            return e;
+        }
+    }
+
+    @Override
+    default Entity copy(Location to) {
+        org.bukkit.entity.EntitySnapshot snapshot = createSnapshot();
+        if (snapshot == null) {
+            throw new IllegalArgumentException("Players cannot be copied");
+        }
+        return snapshot.createEntity(to);
+    }
+
+    @Override
+    default int getInvulnerableTime() {
+        if (this instanceof org.bukkit.entity.LivingEntity l) {
+            return l.getNoDamageTicks();
+        }
+        return VEntityKinds.integer(this, "invulnerable_time", 0);
+    }
+
+    @Override
+    default void setInvulnerableTime(int ticks) {
+        if (this instanceof org.bukkit.entity.LivingEntity l) {
+            l.setNoDamageTicks(ticks);
+            return;
+        }
+        VEntityKinds.merge(this, "invulnerable_time", ticks);
+    }
+
+    @Override
+    default boolean isMarkedInvulnerable() {
+        return isInvulnerable();
+    }
+
+    // ----- What the entity is and how it sounds
+
+    /**
+     * The item a player picks for the entity in creative mode: its spawn egg, else the item of
+     * the same name (armor stands, boats, minecarts, paintings, ...); empty for none.
+     */
+    @Override
+    default ItemStack getPickItemStack() {
+        String key = getType().getKey().getKey();
+        Material m = Material.matchMaterial(key + "_spawn_egg");
+        if (m == null || !m.isItem()) {
+            m = Material.matchMaterial(key);
+        }
+        return m == null || !m.isItem() || m.isAir() ? ItemStack.empty() : new ItemStack(m);
+    }
+
+    /** Vanilla's push reaction: decorations, markers and clouds ignore pistons, spectators too. */
+    @Override
+    default PistonMoveReaction getPistonMoveReaction() {
+        return switch (getType()) {
+            case AREA_EFFECT_CLOUD, MARKER, ITEM_FRAME, GLOW_ITEM_FRAME, PAINTING, LEASH_KNOT, BLOCK_DISPLAY, ITEM_DISPLAY,
+                    TEXT_DISPLAY, INTERACTION -> PistonMoveReaction.IGNORE;
+            case PLAYER -> ((Player) this).getGameMode() == org.bukkit.GameMode.SPECTATOR ? PistonMoveReaction.IGNORE
+                    : PistonMoveReaction.MOVE;
+            default -> PistonMoveReaction.MOVE;
+        };
+    }
+
+    @Override
+    default org.bukkit.SoundCategory getSoundCategory() {
+        if (this instanceof Player) {
+            return org.bukkit.SoundCategory.PLAYERS;
+        }
+        return this instanceof org.bukkit.entity.Enemy ? org.bukkit.SoundCategory.HOSTILE : org.bukkit.SoundCategory.NEUTRAL;
+    }
+
+    /** A sound event by key, null when the server has none of that name. */
+    static org.bukkit.Sound sound(String key) {
+        return io.papermc.paper.registry.RegistryAccess.registryAccess()
+                .getRegistry(io.papermc.paper.registry.RegistryKey.SOUND_EVENT).get(NamespacedKey.minecraft(key));
+    }
+
+    /** The prefix of the entity's swim and fall sounds: players', hostile mobs' or the generic ones. */
+    private String soundGroup() {
+        if (this instanceof Player) {
+            return "entity.player.";
+        }
+        return this instanceof org.bukkit.entity.Monster ? "entity.hostile." : "entity.generic.";
+    }
+
+    @Override
+    default org.bukkit.Sound getSwimSound() {
+        return getType() == EntityType.DOLPHIN ? sound("entity.dolphin.swim") : sound(soundGroup() + "swim");
+    }
+
+    @Override
+    default org.bukkit.Sound getSwimSplashSound() {
+        return getType() == EntityType.DOLPHIN ? sound("entity.dolphin.splash") : sound(soundGroup() + "splash");
+    }
+
+    @Override
+    default org.bukkit.Sound getSwimHighSpeedSplashSound() {
+        if (this instanceof Player) {
+            return sound("entity.player.splash.high_speed");
+        }
+        return getSwimSplashSound();
+    }
+
+    // ----- Where the entity is
+
+    @Override
+    default boolean isInPowderedSnow() {
+        return getLocation().getBlock().getType() == Material.POWDER_SNOW;
+    }
+
+    /** Vanilla's {@code isRainingAt}: rain falls on the block (no block above it, a biome where it rains). */
+    private static boolean rainAt(World world, int x, int y, int z) {
+        if (!world.hasStorm() || world.getHighestBlockYAt(x, z, org.bukkit.HeightMap.MOTION_BLOCKING) >= y) {
+            return false;
+        }
+        com.google.gson.JsonObject biome = VWorld.registryEntry("minecraft:worldgen/biome", world.getBiome(x, y, z).getKey().toString());
+        com.google.gson.JsonElement precipitation = biome.get("has_precipitation");
+        return precipitation != null && precipitation.getAsBoolean() && world.getTemperature(x, y, z) >= 0.15;
+    }
+
+    /** Rain at the entity's feet or at the top of its box, as Vanilla checks. */
+    @Override
+    default boolean isInRain() {
+        Location at = getLocation();
+        World w = at.getWorld();
+        return rainAt(w, at.getBlockX(), at.getBlockY(), at.getBlockZ())
+                || rainAt(w, at.getBlockX(), (int) Math.floor(at.getY() + getHeight()), at.getBlockZ());
+    }
+
+    /** Whether the entity's eyes are in water (Vanilla's default eyes: 85 % of its height). */
+    @Override
+    default boolean isUnderWater() {
+        Location at = getLocation();
+        double eye = this instanceof org.bukkit.entity.LivingEntity l ? l.getEyeHeight() : getHeight() * 0.85;
+        Block b = at.getWorld().getBlockAt(at.getBlockX(), (int) Math.floor(at.getY() + eye), at.getBlockZ());
+        Material type = b.getType();
+        return type == Material.WATER || type == Material.BUBBLE_COLUMN
+                || b.getBlockData() instanceof org.bukkit.block.data.Waterlogged w && w.isWaterlogged();
+    }
+
+    // ----- Rotation and teleports
+
+    @Override
+    default void lookAt(double x, double y, double z, io.papermc.paper.entity.LookAnchor anchor) {
+        if (this instanceof Player p) {
+            ClientPackets.send(p.getUniqueId(), ClientPackets.of("minecraft:player_look_at",
+                    new ClientPackets.Buf().varInt(anchor.ordinal()).i64(Double.doubleToLongBits(x))
+                            .i64(Double.doubleToLongBits(y)).i64(Double.doubleToLongBits(z)).bool(false)));
+            return;
+        }
+        Location from = anchor == io.papermc.paper.entity.LookAnchor.EYES && this instanceof org.bukkit.entity.LivingEntity l
+                ? l.getEyeLocation() : getLocation();
+        double dx = x - from.getX();
+        double dy = y - from.getY();
+        double dz = z - from.getZ();
+        double flat = Math.sqrt(dx * dx + dz * dz);
+        setRotation((float) Math.toDegrees(Math.atan2(dz, dx)) - 90, (float) -Math.toDegrees(Math.atan2(dy, flat)));
+    }
+
+    /**
+     * A teleport with Paper's flags: an entity carrying passengers moves only when they stay
+     * ({@code RETAIN_PASSENGERS}); a rider leaves its vehicle unless {@code RETAIN_VEHICLE}.
+     */
+    @Override
+    default boolean teleport(Location location, org.bukkit.event.player.PlayerTeleportEvent.TeleportCause cause,
+            io.papermc.paper.entity.TeleportFlag... flags) {
+        Set<io.papermc.paper.entity.TeleportFlag> set = Set.of(flags);
+        if (!set.contains(io.papermc.paper.entity.TeleportFlag.EntityState.RETAIN_PASSENGERS) && !getPassengers().isEmpty()) {
+            return false;
+        }
+        if (!set.contains(io.papermc.paper.entity.TeleportFlag.EntityState.RETAIN_VEHICLE) && isInsideVehicle()) {
+            leaveVehicle();
+        }
+        return teleport(location, cause);
+    }
+
+    // ----- Teams and allies
+
+    @Override
+    default Component teamDisplayName() {
+        org.bukkit.scoreboard.Team team = team(this);
+        Component name = name();
+        if (team == null) {
+            return name;
+        }
+        net.kyori.adventure.text.format.TextColor color = team.hasColor() ? team.color() : null;
+        return Component.empty().append(team.prefix()).append(color == null ? name : name.colorIfAbsent(color)).append(team.suffix());
+    }
+
+    /** The main scoreboard's team of an entity; null for none. */
+    static org.bukkit.scoreboard.Team team(Entity e) {
+        return org.bukkit.Bukkit.getScoreboardManager().getMainScoreboard().getEntryTeam(e.getScoreboardEntryName());
+    }
+
+    /**
+     * Paper's additional allied rules, per entity while it is loaded; entries of entities that
+     * are gone are dropped when the table grows.
+     */
+    Map<UUID, Map<Key, Predicate<Entity>>> ALLIED = new java.util.concurrent.ConcurrentHashMap<>();
+
+    @Override
+    default void addAdditionalAlliedRule(Key key, Predicate<Entity> rule) {
+        if (ALLIED.size() >= 1024 && !ALLIED.containsKey(getUniqueId())) {
+            ALLIED.keySet().removeIf(id -> org.bukkit.Bukkit.getEntity(id) == null);
+        }
+        ALLIED.computeIfAbsent(getUniqueId(), id -> new java.util.concurrent.ConcurrentHashMap<>()).put(key, rule);
+    }
+
+    @Override
+    default void removeAdditionalAlliedRule(Key key) {
+        Map<Key, Predicate<Entity>> rules = ALLIED.get(getUniqueId());
+        if (rules != null) {
+            rules.remove(Key.key(key.namespace(), key.value()));
+            if (rules.isEmpty()) {
+                ALLIED.remove(getUniqueId());
+            }
+        }
+    }
+
+    @Override
+    default void removeAdditionalAlliedRule(net.kyori.adventure.key.Namespaced key) {
+        if (key instanceof Key k) {
+            removeAdditionalAlliedRule(k);
+        } else if (key instanceof NamespacedKey k) {
+            removeAdditionalAlliedRule(Key.key(k.getNamespace(), k.getKey()));
+        }
+    }
+
+    @Override
+    default Map<Key, Predicate<Entity>> getAdditionalAlliedRules() {
+        Map<Key, Predicate<Entity>> rules = ALLIED.get(getUniqueId());
+        return rules == null ? Map.of() : java.util.Collections.unmodifiableMap(rules);
+    }
+
+    /**
+     * Vanilla's {@code isAlliedTo}: on the same team, or the owner of a tamed animal; then
+     * Paper's additional rules.
+     */
+    @Override
+    default boolean isAlliedTo(Entity other) {
+        if (other == null) {
+            return false;
+        }
+        org.bukkit.scoreboard.Team mine = team(this);
+        if (mine != null && mine.equals(team(other))) {
+            return true;
+        }
+        if (this instanceof org.bukkit.entity.Tameable t && t.isTamed()) {
+            UUID owner = t.getOwnerUniqueId();
+            if (other.getUniqueId().equals(owner)) {
+                return true;
+            }
+            Entity o = org.bukkit.Bukkit.getEntity(owner);
+            if (o != null && o != this && o.isAlliedTo(other)) {
+                return true;
+            }
+        }
+        Map<Key, Predicate<Entity>> rules = ALLIED.get(getUniqueId());
+        if (rules != null) {
+            for (Predicate<Entity> rule : rules.values()) {
+                if (rule.test(other)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+}

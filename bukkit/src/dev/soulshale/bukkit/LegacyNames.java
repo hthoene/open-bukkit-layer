@@ -26,7 +26,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * these API classes are looked at, and only references to missing constants are changed.
  *
  * <p>Also as Paper: {@code Material.values()} in a plugin is the materials without the legacy
- * ones ({@link Materials#modernValues}), so a plugin may ask every value for its key.
+ * ones ({@link Materials#modernValues}), so a plugin may ask every value for its key; calls on
+ * {@code InventoryView}, a class before 1.21, are interface calls.
  */
 public final class LegacyNames {
     private LegacyNames() {}
@@ -39,7 +40,12 @@ public final class LegacyNames {
                     "DAMAGE_ALL SHARPNESS", "DAMAGE_UNDEAD SMITE", "DAMAGE_ARTHROPODS BANE_OF_ARTHROPODS",
                     "LOOT_BONUS_MOBS LOOTING", "DIG_SPEED EFFICIENCY", "DURABILITY UNBREAKING", "LOOT_BONUS_BLOCKS FORTUNE",
                     "ARROW_DAMAGE POWER", "ARROW_KNOCKBACK PUNCH", "ARROW_FIRE FLAME", "ARROW_INFINITE INFINITY",
-                    "LUCK LUCK_OF_THE_SEA"),
+                    "LUCK LUCK_OF_THE_SEA", "SWEEPING SWEEPING_EDGE"),
+            // Potions Vanilla renamed in 1.20.5.
+            "org/bukkit/potion/PotionType", pairs(
+                    "JUMP LEAPING", "SPEED SWIFTNESS", "INSTANT_HEAL HEALING", "INSTANT_DAMAGE HARMING", "REGEN REGENERATION"),
+            "org/bukkit/inventory/ItemFlag", pairs("HIDE_POTION_EFFECTS HIDE_ADDITIONAL_TOOLTIP"),
+            "org/bukkit/Statistic", pairs("PLAY_ONE_TICK PLAY_ONE_MINUTE"),
             "org/bukkit/potion/PotionEffectType", pairs(
                     "SLOW SLOWNESS", "FAST_DIGGING HASTE", "SLOW_DIGGING MINING_FATIGUE", "INCREASE_DAMAGE STRENGTH",
                     "HEAL INSTANT_HEALTH", "HARM INSTANT_DAMAGE", "JUMP JUMP_BOOST", "CONFUSION NAUSEA",
@@ -123,6 +129,17 @@ public final class LegacyNames {
     }
 
     private static final byte[] VALUES_TYPE = "()[Lorg/bukkit/Material;".getBytes(StandardCharsets.ISO_8859_1);
+
+    /**
+     * API classes that are interfaces now ({@code InventoryView} since 1.21): an older plugin's
+     * class method calls on them become interface calls, as Paper rewrites them.
+     */
+    private static final String INVENTORY_VIEW = "org/bukkit/inventory/InventoryView";
+    private static final byte[] INVENTORY_VIEW_BYTES = INVENTORY_VIEW.getBytes(StandardCharsets.ISO_8859_1);
+
+    private static boolean formerClass(MethodRefEntry m) {
+        return m.owner().asInternalName().equals(INVENTORY_VIEW);
+    }
     private static final ClassDesc MATERIALS = ClassDesc.of("dev.soulshale.bukkit.Materials");
 
     private static final String BY_NAME_TYPE = "(Ljava/lang/String;)Lorg/bukkit/enchantments/Enchantment;";
@@ -190,14 +207,15 @@ public final class LegacyNames {
      * types are not loaded yet); types nobody knows count as plain classes.
      */
     static byte[] rewrite(byte[] bytes, ClassLoader api, VPluginClassLoader plugin) {
-        if (!mentionsOwner(bytes) && indexOf(bytes, VALUES_TYPE) < 0) {
+        if (!mentionsOwner(bytes) && indexOf(bytes, VALUES_TYPE) < 0 && indexOf(bytes, INVENTORY_VIEW_BYTES) < 0) {
             return bytes;
         }
         ClassModel model = ClassFile.of().parse(bytes);
         boolean any = false;
         for (PoolEntry e : model.constantPool()) {
             if ((e instanceof FieldRefEntry f && !rename(f, api).isEmpty())
-                    || (e instanceof MethodRefEntry m && (materialValues(m) || enchantmentByName(m) || enumValueOf(m)))) {
+                    || (e instanceof MethodRefEntry m && (materialValues(m) || enchantmentByName(m) || enumValueOf(m)
+                            || formerClass(m)))) {
                 any = true;
                 break;
             }
@@ -212,6 +230,14 @@ public final class LegacyNames {
                     cob.getstatic(fi.owner().asSymbol(), to, fi.typeSymbol());
                     return;
                 }
+            }
+            if (ce instanceof InvokeInstruction ii && ii.method() instanceof MethodRefEntry m && formerClass(m)) {
+                switch (ii.opcode()) {
+                    case INVOKEVIRTUAL -> cob.invokeinterface(ii.owner().asSymbol(), ii.name().stringValue(), ii.typeSymbol());
+                    case INVOKESTATIC -> cob.invokestatic(ii.owner().asSymbol(), ii.name().stringValue(), ii.typeSymbol(), true);
+                    default -> cob.with(ce);
+                }
+                return;
             }
             if (ce instanceof InvokeInstruction ii && ii.opcode() == Opcode.INVOKESTATIC
                     && ii.method() instanceof MethodRefEntry m && materialValues(m)) {
@@ -247,7 +273,7 @@ public final class LegacyNames {
         return false;
     }
 
-    private static int indexOf(byte[] a, byte[] b) {
+    static int indexOf(byte[] a, byte[] b) {
         outer:
         for (int i = 0, end = a.length - b.length; i <= end; i++) {
             for (int j = 0; j < b.length; j++) {

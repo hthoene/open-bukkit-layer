@@ -17,13 +17,14 @@ import org.bukkit.command.CommandSender;
 
 import static java.lang.foreign.ValueLayout.ADDRESS;
 import static java.lang.foreign.ValueLayout.JAVA_BYTE;
+import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
 /**
  * Bukkit commands on Soulshale. Every label of the command map (aliases, {@code plugin:label}
  * forms and WorldEdit's {@code /set}) gets a native command tree (a literal with one greedy
- * argument) for the console, command blocks and the client's command list and tab completion,
+ * argument; Paper's Brigadier commands their own tree, {@link CommandTrees}) for the console, command blocks and the client's command list and tab completion,
  * as Paper does; labels the server already has (Vanilla's commands) keep the native tree.
  * Labels that appear later (commands registered in {@code onEnable}) are added after each plugin
  * is enabled; the server then sends every player its tree again. A tree is shown to the players
@@ -37,6 +38,8 @@ final class Commands {
 
     /** Number of the layer's own diagnostics command. */
     static final int DIAG = 65_535;
+    /** Numbers above this one are {@link CommandTrees}' suggestion providers; labels have the numbers below. */
+    static final int PROVIDERS = 32_768;
     /** Permission node prefix of the trees: the provider answers it for the label after it. */
     private static final String NODE = "soulshale-bukkit.command:";
     private static final List<String> LABELS = new ArrayList<>();
@@ -60,7 +63,7 @@ final class Commands {
         }
         Map<String, Integer> trees = new java.util.LinkedHashMap<>();
         for (String label : Layer.server.commandMap.getKnownCommands().keySet()) {
-            if (LABELS.size() < DIAG - 1 && label.length() <= 64 && !label.isEmpty()
+            if (LABELS.size() < PROVIDERS - 1 && label.length() <= 64 && !label.isEmpty()
                     && label.chars().noneMatch(Character::isWhitespace) && KNOWN.add(label)) {
                 LABELS.add(label);
                 trees.put(label, LABELS.size());
@@ -75,14 +78,24 @@ final class Commands {
                 int number = tree.getValue();
                 int level = number == DIAG ? 4 : 0;
                 String permission = number == DIAG ? "" : NODE + tree.getKey();
+                var brigadier = number == DIAG ? null : PaperCommands.brigadier(command(tree.getKey()));
+                List<CommandTrees.Node> shape = brigadier == null ? null
+                        : CommandTrees.of(tree.getKey(), brigadier, permission);
+                if (shape == null) {
+                    shape = List.of(
+                            new CommandTrees.Node(-1, SsCommands.node.LITERAL, tree.getKey(), 0, null, null, true, 0, permission),
+                            new CommandTrees.Node(0, SsCommands.node.ARGUMENT, "args", SsCommands.arg.GREEDY_STRING, null, null,
+                                    true, number, ""));
+                }
                 long stride = SsCommands.CommandNode.SIZE;
-                MemorySegment nodes = arena.allocate(stride * 2, 8);
-                node(arena, nodes, -1, SsCommands.node.LITERAL, tree.getKey(), number, level, 0, permission);
-                node(arena, nodes.asSlice(stride), 0, SsCommands.node.ARGUMENT, "args", number, level, number, "");
+                MemorySegment nodes = arena.allocate(stride * shape.size(), 8);
+                for (int i = 0; i < shape.size(); i++) {
+                    node(arena, nodes.asSlice(stride * i), shape.get(i), number, level);
+                }
                 MemorySegment spec = arena.allocate(SsCommands.CommandSpec.LAYOUT);
                 spec.set(JAVA_INT, SsCommands.CommandSpec.size, (int) SsCommands.CommandSpec.SIZE);
                 spec.set(ADDRESS, SsCommands.CommandSpec.nodes + SsCore.Items.ptr, nodes);
-                spec.set(JAVA_LONG, SsCommands.CommandSpec.nodes + SsCore.Items.len, 2);
+                spec.set(JAVA_LONG, SsCommands.CommandSpec.nodes + SsCore.Items.len, shape.size());
                 spec.set(ADDRESS, SsCommands.CommandSpec.execute, execute);
                 spec.set(ADDRESS, SsCommands.CommandSpec.suggest, suggest);
                 spec.set(ADDRESS, SsCommands.CommandSpec.user, MemorySegment.NULL);
@@ -107,31 +120,48 @@ final class Commands {
         }
     }
 
-    private static void node(Arena arena, MemorySegment n, int parent, int kind, String name, int executes, int level,
-            int suggests, String permission) {
+    private static void node(Arena arena, MemorySegment n, CommandTrees.Node node, int executes, int level) {
         n.fill((byte) 0);
-        n.set(JAVA_INT, SsCommands.CommandNode.parent, parent);
-        n.set(JAVA_INT, SsCommands.CommandNode.kind, kind);
-        byte[] bytes = name.getBytes(StandardCharsets.UTF_8);
+        n.set(JAVA_INT, SsCommands.CommandNode.parent, node.parent());
+        n.set(JAVA_INT, SsCommands.CommandNode.kind, node.kind());
+        byte[] bytes = node.name().getBytes(StandardCharsets.UTF_8);
         MemorySegment text = arena.allocateFrom(JAVA_BYTE, bytes);
         n.set(ADDRESS, SsCommands.CommandNode.name + SsCore.Str.ptr, text);
         n.set(JAVA_LONG, SsCommands.CommandNode.name + SsCore.Str.len, bytes.length);
-        n.set(JAVA_INT, SsCommands.CommandNode.arg_type, SsCommands.arg.GREEDY_STRING);
+        n.set(JAVA_INT, SsCommands.CommandNode.arg_type, node.kind() == SsCommands.node.ARGUMENT ? node.argType() : 0);
+        if (node.min() != null) {
+            n.set(JAVA_INT, SsCommands.CommandNode.has_min, 1);
+            n.set(JAVA_DOUBLE, SsCommands.CommandNode.min, node.min());
+        }
+        if (node.max() != null) {
+            n.set(JAVA_INT, SsCommands.CommandNode.has_max, 1);
+            n.set(JAVA_DOUBLE, SsCommands.CommandNode.max, node.max());
+        }
         n.set(JAVA_INT, SsCommands.CommandNode.level, level);
-        n.set(JAVA_INT, SsCommands.CommandNode.executes, executes);
-        n.set(JAVA_INT, SsCommands.CommandNode.suggests, suggests);
+        n.set(JAVA_INT, SsCommands.CommandNode.executes, node.executes() ? executes : 0);
+        n.set(JAVA_INT, SsCommands.CommandNode.suggests, node.suggests());
+        String permission = node.permission();
         if (!permission.isEmpty()) {
-            byte[] node = permission.getBytes(StandardCharsets.UTF_8);
-            n.set(ADDRESS, SsCommands.CommandNode.permission + SsCore.Str.ptr, arena.allocateFrom(JAVA_BYTE, node));
-            n.set(JAVA_LONG, SsCommands.CommandNode.permission + SsCore.Str.len, node.length);
+            byte[] perm = permission.getBytes(StandardCharsets.UTF_8);
+            n.set(ADDRESS, SsCommands.CommandNode.permission + SsCore.Str.ptr, arena.allocateFrom(JAVA_BYTE, perm));
+            n.set(JAVA_LONG, SsCommands.CommandNode.permission + SsCore.Str.len, perm.length);
         }
     }
 
     private static CommandSender sender(MemorySegment rec, long offset) {
-        if (rec.get(JAVA_INT, offset + SsCommands.Sender.kind) == SsCommands.sender.PLAYER) {
+        int kind = rec.get(JAVA_INT, offset + SsCommands.Sender.kind);
+        if (kind == SsCommands.sender.PLAYER) {
             VPlayer p = Layer.server.players.get(Native.uuid(rec.asSlice(offset + SsCommands.Sender.entity, SsCore.Uuid.SIZE)));
             if (p != null) {
                 return p;
+            }
+        } else if (kind == SsCommands.sender.COMMAND_BLOCK) {
+            VWorld world = Layer.server.world(rec.get(JAVA_INT, offset + SsCommands.Sender.world + SsCore.WorldHandle.index));
+            if (world != null) {
+                return VSenders.block(world.getBlockAt(
+                        (int) Math.floor(rec.get(JAVA_DOUBLE, offset + SsCommands.Sender.pos + SsCore.Vec3.x)),
+                        (int) Math.floor(rec.get(JAVA_DOUBLE, offset + SsCommands.Sender.pos + SsCore.Vec3.y)),
+                        (int) Math.floor(rec.get(JAVA_DOUBLE, offset + SsCommands.Sender.pos + SsCore.Vec3.z))));
             }
         }
         return Layer.server.console;
@@ -213,13 +243,19 @@ final class Commands {
         try {
             MemorySegment req = request.reinterpret(SsCommands.SuggestRequest.SIZE);
             int number = req.get(JAVA_INT, SsCommands.SuggestRequest.provider);
-            if (number < 1 || number > LABELS.size()) {
-                return SsCore.status.OK;
-            }
             String remaining = Events.str(req, SsCommands.SuggestRequest.remaining);
             CommandSender who = sender(req, SsCommands.SuggestRequest.sender);
-            String line = LABELS.get(number - 1) + " " + remaining;
-            List<String> found = complete(who, line);
+            List<String> found;
+            String prefix = "";
+            if (number > PROVIDERS) {
+                found = CommandTrees.suggest(number, who, remaining, req);
+            } else if (number >= 1 && number <= LABELS.size()) {
+                found = complete(who, LABELS.get(number - 1) + " " + remaining);
+                int lastSpace = remaining.lastIndexOf(' ');
+                prefix = lastSpace < 0 ? "" : remaining.substring(0, lastSpace + 1);
+            } else {
+                return SsCore.status.OK;
+            }
             if (found == null || found.isEmpty()) {
                 return SsCore.status.OK;
             }
@@ -228,8 +264,6 @@ final class Commands {
             MethodHandle add = ADDERS.computeIfAbsent(fn,
                     a -> Native.LINKER.downcallHandle(MemorySegment.ofAddress(a), SsCore.ListSink.PUSH));
             MemorySegment state = s.get(ADDRESS, SsCore.ListSink.state);
-            int lastSpace = remaining.lastIndexOf(' ');
-            String prefix = lastSpace < 0 ? "" : remaining.substring(0, lastSpace + 1);
             try (Arena arena = Arena.ofConfined()) {
                 for (String option : found) {
                     byte[] bytes = (prefix + option).getBytes(StandardCharsets.UTF_8);
@@ -285,7 +319,10 @@ final class Commands {
             VPlayer p = Layer.server.players.get(Native.uuid(uuid));
             if (p != null) {
                 String name = Native.string(node).toLowerCase(Locale.ROOT);
-                if (name.startsWith(NODE)) {
+                Boolean required = name.startsWith(CommandTrees.REQUIREMENT) ? CommandTrees.requirement(p, name) : null;
+                if (required != null) {
+                    answer = required ? SsCommands.permission.ALLOW : SsCommands.permission.DENY;
+                } else if (name.startsWith(NODE)) {
                     answer = mayUse(p, name.substring(NODE.length())) ? SsCommands.permission.ALLOW : SsCommands.permission.DENY;
                 } else if (p.isPermissionSet(name)) {
                     answer = p.hasPermission(name) ? SsCommands.permission.ALLOW : SsCommands.permission.DENY;

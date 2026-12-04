@@ -19,6 +19,8 @@ public abstract class VBlockState extends org.bukkit.craftbukkit.block.CraftBloc
     final int y;
     final int z;
     int state;
+    /** A copy ({@link #copy}): it has a location but is not placed, so it updates nothing. */
+    boolean unplaced;
 
     protected VBlockState(VWorld world, int x, int y, int z, int state) {
         this.world = world;
@@ -67,6 +69,34 @@ public abstract class VBlockState extends org.bukkit.craftbukkit.block.CraftBloc
     }
 
     @Override
+    @SuppressWarnings("deprecation")
+    public org.bukkit.material.MaterialData getData() {
+        return LegacyMaterials.data(getBlockData());
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public void setData(org.bukkit.material.MaterialData data) {
+        org.bukkit.block.data.BlockData b = LegacyMaterials.blockData(data.getItemType(), data.getData());
+        if (b == null) {
+            throw new IllegalArgumentException("Material " + data.getItemType() + " is not a block");
+        }
+        setBlockData(b);
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public byte getRawData() {
+        return getData().getData();
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public void setRawData(byte data) {
+        setData(getData().getItemType().getNewData(data));
+    }
+
+    @Override
     public Block getBlock() {
         return world.getBlockAt(x, y, z);
     }
@@ -109,7 +139,38 @@ public abstract class VBlockState extends org.bukkit.craftbukkit.block.CraftBloc
 
     @Override
     public boolean isPlaced() {
-        return world != null;
+        return world != null && !unplaced;
+    }
+
+    @Override
+    public org.bukkit.Chunk getChunk() {
+        return world.getChunkAt(x >> 4, z >> 4);
+    }
+
+    @Override
+    public BlockState copy() {
+        return copyTo(world, x, y, z);
+    }
+
+    @Override
+    public BlockState copy(Location location) {
+        return copyTo((VWorld) location.getWorld(), location.getBlockX(), location.getBlockY(), location.getBlockZ());
+    }
+
+    /** An unplaced copy of this state at a position, with a copy of a block entity's data. */
+    private BlockState copyTo(VWorld w, int bx, int by, int bz) {
+        VBlockState copy;
+        if (this instanceof VTileState t) {
+            copy = VTileKinds.of(w, bx, by, bz, state, Snbt.compound(Snbt.write(t.nbt())));
+        } else {
+            try {
+                copy = (VBlockState) NEW.invokeExact(w, bx, by, bz, state);
+            } catch (Throwable e) {
+                throw Native.rethrow(e);
+            }
+        }
+        copy.unplaced = true;
+        return copy;
     }
 
     @Override
@@ -124,8 +185,8 @@ public abstract class VBlockState extends org.bukkit.craftbukkit.block.CraftBloc
 
     @Override
     public boolean update(boolean force, boolean applyPhysics) {
-        if (world == null) {
-            // The state of an item (BlockStateMeta): setBlockState stores it.
+        if (world == null || unplaced) {
+            // A copy, or the state of an item (BlockStateMeta): setBlockState stores it.
             return false;
         }
         if (!force && NativeAccess.state(world, x, y, z) != state

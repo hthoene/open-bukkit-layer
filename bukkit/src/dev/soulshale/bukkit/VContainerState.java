@@ -218,6 +218,53 @@ public abstract class VContainerState extends VTileState implements Container {
         public boolean hasRecipeUsedCount(NamespacedKey key) {
             return recipesUsed().containsKey(key.toString());
         }
+
+        @Override
+        public Map<org.bukkit.inventory.CookingRecipe<?>, Integer> getRecipesUsed() {
+            Map<org.bukkit.inventory.CookingRecipe<?>, Integer> used = new java.util.LinkedHashMap<>();
+            recipesUsed().forEach((k, v) -> {
+                NamespacedKey key = NamespacedKey.fromString(String.valueOf(k));
+                if (key != null && v instanceof Number n
+                        && org.bukkit.Bukkit.getRecipe(key) instanceof org.bukkit.inventory.CookingRecipe<?> r) {
+                    used.put(r, n.intValue());
+                }
+            });
+            return java.util.Collections.unmodifiableMap(used);
+        }
+
+        @Override
+        public void setRecipeUsedCount(org.bukkit.inventory.CookingRecipe<?> recipe, int count) {
+            Map<String, Object> used = new java.util.LinkedHashMap<>();
+            recipesUsed().forEach((k, v) -> used.put(String.valueOf(k), v));
+            if (count > 0) {
+                used.put(recipe.getKey().toString(), count);
+            } else {
+                used.remove(recipe.getKey().toString());
+            }
+            putRecipesUsed(used);
+        }
+
+        @Override
+        public void setRecipesUsed(Map<org.bukkit.inventory.CookingRecipe<?>, Integer> recipes) {
+            Map<String, Object> used = new java.util.LinkedHashMap<>();
+            recipes.forEach((r, n) -> {
+                if (n != null && n > 0) {
+                    used.put(r.getKey().toString(), n);
+                }
+            });
+            putRecipesUsed(used);
+        }
+
+        /** Writes the used recipes; a merge into the block entity cannot drop a recipe it has. */
+        private void putRecipesUsed(Map<String, Object> used) {
+            Map<?, ?> stored = recipesUsed();
+            for (Object k : stored.keySet()) {
+                if (!used.containsKey(String.valueOf(k)) && isPlaced()) {
+                    throw new UnsupportedOperationException("Soulshale: removing a used recipe from a furnace is not implemented yet");
+                }
+            }
+            put("RecipesUsed", used);
+        }
     }
 
     /** A brewing stand. */

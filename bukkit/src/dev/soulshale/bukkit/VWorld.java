@@ -1152,16 +1152,17 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
     @Override
     @SuppressWarnings("deprecation")
     public org.bukkit.entity.FallingBlock spawnFallingBlock(Location location, org.bukkit.material.MaterialData data) {
-        return spawnFallingBlock(location, data.getItemType().createBlockData());
+        return spawnFallingBlock(location, data.getItemType(), data.getData());
     }
 
     @Override
     @SuppressWarnings("deprecation")
     public org.bukkit.entity.FallingBlock spawnFallingBlock(Location location, org.bukkit.Material material, byte data) {
-        if (material == null || !material.isBlock()) {
+        org.bukkit.block.data.BlockData block = material == null ? null : LegacyMaterials.blockData(material, data);
+        if (block == null) {
             throw new IllegalArgumentException("Material must be a block, was " + material);
         }
-        return spawnFallingBlock(location, material.createBlockData());
+        return spawnFallingBlock(location, block);
     }
 
     /** An arrow shot as Vanilla shoots projectiles: the direction with a random spread, times the speed. */
@@ -1443,6 +1444,13 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
             }
         }
         return out;
+    }
+
+    /** The base temperature of the biome at a position (its data pack entry), without height effects. */
+    @Override
+    public double getTemperature(int x, int y, int z) {
+        com.google.gson.JsonElement e = registryEntry("minecraft:worldgen/biome", getBiome(x, y, z).getKey().toString()).get("temperature");
+        return e != null && e.isJsonPrimitive() ? e.getAsDouble() : 0;
     }
 
     /** The downfall of the biome at a position (its data pack entry). */

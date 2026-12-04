@@ -72,9 +72,11 @@ public final class Materials {
         if (id >= 0) {
             return id;
         }
+        // A legacy material (a plugin without api-version): today's block.
+        Material block = m.isLegacy() ? LegacyMaterials.modern(m, 0, false) : m;
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
-        Ctx.check(SsBlocks.parse_state(Native.plugin, s.str(m.getKey().toString()), out), "block state of " + m);
+        Ctx.check(SsBlocks.parse_state(Native.plugin, s.str(block.getKey().toString()), out), "block state of " + m);
         id = out.get(JAVA_INT, 0);
         STATE[m.ordinal()] = id;
         return id;

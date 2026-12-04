@@ -90,6 +90,12 @@ final class ShadowServer extends DedicatedServer {
         return Nms.resources().getRecipeManager();
     }
 
+    /** Mojang's command dispatcher of the full server resources (BetterHud registers its commands there while it loads). */
+    @Override
+    public net.minecraft.commands.Commands getCommands() {
+        return Nms.resources().getCommands();
+    }
+
     @Override
     public net.minecraft.server.ReloadableServerRegistries.Holder reloadableRegistries() {
         return Nms.fullRegistries();

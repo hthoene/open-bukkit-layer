@@ -2,7 +2,9 @@
 package dev.soulshale.bukkit;
 
 import java.util.Locale;
+import java.util.function.UnaryOperator;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.event.HoverEvent;
 import org.bukkit.Color;
 import org.bukkit.Material;
 import org.bukkit.entity.EntityType;
@@ -89,9 +91,22 @@ public abstract class VItemFactory implements ItemFactory {
         return type == null ? null : Material.getMaterial(type.name() + "_SPAWN_EGG");
     }
 
+    /** As Vanilla's {@code ItemStack.getDisplayName()}: the name in square brackets, italic when renamed, with the item as hover. */
     @Override
     public Component displayName(ItemStack itemStack) {
-        return VItemStack.of(itemStack).effectiveName();
+        VItemStack v = VItemStack.of(itemStack);
+        Component name = Component.empty().append(v.effectiveName());
+        if (v.hasItemMeta() && v.getItemMeta().hasDisplayName()) {
+            name = name.decorate(net.kyori.adventure.text.format.TextDecoration.ITALIC);
+        }
+        Component bracketed = Component.translatable("chat.square_brackets", name);
+        return v.isEmpty() ? bracketed : bracketed.hoverEvent(asHoverEvent(v, UnaryOperator.identity()));
+    }
+
+    /** The item's id and count; its data components are not part of the hover. */
+    @Override
+    public HoverEvent<HoverEvent.ShowItem> asHoverEvent(ItemStack item, UnaryOperator<HoverEvent.ShowItem> op) {
+        return HoverEvent.showItem(op.apply(HoverEvent.ShowItem.showItem(item.getType().getKey(), item.getAmount())));
     }
 
     @Override

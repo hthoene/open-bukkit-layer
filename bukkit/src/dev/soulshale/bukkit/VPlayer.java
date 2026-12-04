@@ -29,7 +29,7 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
 /** An online player as a Bukkit {@link Player}. Permissions go through its {@code perm} permissible. */
-public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer implements Player, VPlayerClient, VPlayerFakes, VPlayerMore, VPlayerViews {
+public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer implements Player, VPlayerClient, VPlayerFakes, VPlayerMore, VPlayerViews, VPlayerDialogs {
     static final MethodHandle NEW = Impl.constructor(VPlayer.class, VWorld.class, UUID.class, String.class);
 
     private final String name;
@@ -221,8 +221,27 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
 
     @Override
     public void sendPluginMessage(Plugin source, String channel, byte[] message) {
-        org.bukkit.plugin.messaging.StandardMessenger.validatePluginMessage(Layer.server.getMessenger(), source, channel, message);
+        validateOutgoing(source, channel, message);
         sendPayload(channel, message);
+    }
+
+    /**
+     * As Bukkit's check of an outgoing plugin message, but a channel the plugin never registered
+     * is registered for it with a warning (Paper refuses the message; plugins ported from mods
+     * such as TPS HUD forget it).
+     */
+    static void validateOutgoing(Plugin source, String channel, byte[] message) {
+        var messenger = Layer.server.getMessenger();
+        if (source != null && channel != null && source.isEnabled() && !messenger.isOutgoingChannelRegistered(source, channel)) {
+            try {
+                messenger.registerOutgoingPluginChannel(source, channel);
+                source.getLogger().warning("sends on plugin channel " + channel + " without registering it: "
+                        + "Soulshale registers it (Paper would refuse the message)");
+            } catch (RuntimeException e) {
+                // an invalid or reserved channel: the check below reports it
+            }
+        }
+        org.bukkit.plugin.messaging.StandardMessenger.validatePluginMessage(messenger, source, channel, message);
     }
 
     /** Sends a custom payload (the client ignores channels it does not know). */
@@ -347,9 +366,15 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
         return Layer.server.dispatchCommand(this, command);
     }
 
+    /** As Paper: a command line runs as the player's command, other text is said in chat. */
     @Override
     public void chat(String message) {
-        throw new UnsupportedOperationException("Soulshale: Player.chat is not implemented yet (org.bukkit.entity.Player)");
+        if (message.startsWith("/")) {
+            performCommand(message.substring(1));
+            return;
+        }
+        var s = Native.scratch();
+        Ctx.check(SsPlayers.chat(Ctx.current(), s.uuid(getUniqueId()), s.str(message)), "Player.chat");
     }
 
     /** The address while online, kept for the quit handlers that ask after the player left (CraftBukkit keeps it too). */

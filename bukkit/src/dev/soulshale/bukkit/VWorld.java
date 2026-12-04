@@ -801,6 +801,17 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
         return (org.bukkit.entity.LightningStrike) spawnType(loc, org.bukkit.entity.EntityType.LIGHTNING_BOLT);
     }
 
+    /** A bolt that only flashes and sounds: no fire, no damage ({@code LightningBolt.setVisualOnly}). */
+    @Override
+    public org.bukkit.entity.LightningStrike strikeLightningEffect(Location loc) {
+        var s = Native.scratch();
+        MemorySegment out = s.alloc(SsCore.Uuid.SIZE);
+        Ctx.check(SsWorlds.strike_lightning(Ctx.current(), Api.world(id), s.vec3(loc.getX(), loc.getY(), loc.getZ()),
+                SsWorlds.lightning_flag.VISUAL_ONLY, out), "World.strikeLightningEffect");
+        return (org.bukkit.entity.LightningStrike) VEntity.create(this, Native.uuid(out),
+                org.bukkit.entity.EntityType.LIGHTNING_BOLT);
+    }
+
     // ----- Spawning. The host adds an entity at once: a plugin's function runs on the entity
     // just after it entered the world, not before as on Paper.
 
@@ -1378,6 +1389,11 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
     private boolean attributeFlag(String name, boolean fallback) {
         com.google.gson.JsonElement e = attribute(name);
         return e != null && e.isJsonPrimitive() ? e.getAsBoolean() : fallback;
+    }
+
+    /** Piglins and hoglins turn into zombies here (the {@code piglins_zombify} attribute). */
+    boolean piglinsZombify() {
+        return attributeFlag("minecraft:gameplay/piglins_zombify", true);
     }
 
     @Override

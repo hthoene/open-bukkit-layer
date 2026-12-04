@@ -22,6 +22,17 @@ public final class SelfTest {
         System.out.println("ok: " + what);
     }
 
+    /** Block facts (#550): faces as the plugin ABI numbers them, collision shapes relative to the block. */
+    private static void blockFacts() {
+        check(BlockFacts.face(org.bukkit.block.BlockFace.DOWN) == 0 && BlockFacts.face(org.bukkit.block.BlockFace.EAST) == 5
+                && BlockFacts.face(org.bukkit.block.BlockFace.SELF) == -1, "block faces in Vanilla's direction order");
+        var shape = new BlockFacts.Shape(java.util.List.of(new org.bukkit.util.BoundingBox(0, 0, 0, 1, 0.5, 1)));
+        check(shape.overlaps(new org.bukkit.util.BoundingBox(0.2, 0.2, 0.2, 0.4, 0.4, 0.4))
+                && !shape.overlaps(new org.bukkit.util.BoundingBox(0.2, 0.6, 0.2, 0.4, 0.9, 0.4)), "collision shape overlaps");
+        shape.getBoundingBoxes().iterator().next().expand(1);
+        check(shape.getBoundingBoxes().iterator().next().getMaxY() == 0.5, "collision shape hands out copies");
+    }
+
     /**
      * Plugin menus (#549): the window type of each inventory type and the click types and
      * actions as Paper derives them (the inventory types themselves need the server's registries).
@@ -53,7 +64,31 @@ public final class SelfTest {
                 "click actions of empty slots");
     }
 
-    /** Per-player features (#543): the Player methods of players 2.3 are implemented, none left to the stub. */
+    /** Map canvases (#550): unset pixels show what earlier renderers drew; text draws pixels. */
+    private static void mapCanvases() {
+        VMapCanvas canvas = new VMapCanvas(null);
+        canvas.setPixel(1, 0, (byte) 34);
+        byte[] image = new byte[128 * 128];
+        image[0] = 12;
+        canvas.drawOnto(image);
+        check(image[0] == 12 && image[1] == 34 && canvas.getPixel(0, 0) == -1, "map canvas draws only its own pixels");
+        canvas.drawText(0, 10, org.bukkit.map.MinecraftFont.Font, "Hi");
+        int drawn = 0;
+        for (int y = 10; y < 20; y++) {
+            for (int x = 0; x < 20; x++) {
+                drawn += canvas.getPixel(x, y) == org.bukkit.map.MapPalette.DARK_GRAY ? 1 : 0;
+            }
+        }
+        check(drawn > 5, "map canvas draws text");
+        java.util.Map<String, Object> components = new java.util.LinkedHashMap<>();
+        components.put("minecraft:lore", java.util.List.of());
+        VUnsafe.parseComponents("[custom_name='{\"text\":\"x\"}', !lore, minecraft:max_stack_size=5]", components);
+        check(components.get("minecraft:max_stack_size").equals(5) && components.containsKey("!minecraft:lore")
+                && !components.containsKey("minecraft:lore") && components.containsKey("minecraft:custom_name"),
+                "item components in the item argument's syntax");
+    }
+
+    /** Per-player features (#543): the Player methods of players 2.4 are implemented, none left to the stub. */
     private static void playerFeatures() throws NoSuchMethodException {
         check(VPlayerFakes.class.isAssignableFrom(VPlayer.class), "players implement the per-player features");
         Class<?> p = VPlayerFakes.class;
@@ -292,6 +327,60 @@ public final class SelfTest {
                 && !new VAdvancements.VRequirement(java.util.List.of("a", "b")).isStrict(), "advancement requirements");
     }
 
+    /**
+     * Paper's dialog API without a server (#551): Dialog.create through the service providers,
+     * the SNBT definition the server gets, inputs of a custom click, layer callbacks.
+     */
+    private static void dialogs() {
+        io.papermc.paper.dialog.Dialog dialog = io.papermc.paper.dialog.Dialog.create(b -> b.empty()
+                .base(io.papermc.paper.registry.data.dialog.DialogBase.builder(net.kyori.adventure.text.Component.text("Settings"))
+                        .body(java.util.List.of(io.papermc.paper.registry.data.dialog.body.DialogBody.plainMessage(
+                                net.kyori.adventure.text.Component.text("Hello"))))
+                        .inputs(java.util.List.of(
+                                io.papermc.paper.registry.data.dialog.input.DialogInput.text("name", net.kyori.adventure.text.Component.text("Name")).maxLength(16).build(),
+                                io.papermc.paper.registry.data.dialog.input.DialogInput.bool("sort", net.kyori.adventure.text.Component.text("Sort")).initial(true).build()))
+                        .build())
+                .type(io.papermc.paper.registry.data.dialog.type.DialogType.multiAction(java.util.List.of(
+                        io.papermc.paper.registry.data.dialog.ActionButton.builder(net.kyori.adventure.text.Component.text("Save"))
+                                .action(io.papermc.paper.registry.data.dialog.action.DialogAction.customClick(
+                                        net.kyori.adventure.key.Key.key("test:save"),
+                                        net.kyori.adventure.nbt.api.BinaryTagHolder.binaryTagHolder("{page:2}"))).build(),
+                        io.papermc.paper.registry.data.dialog.ActionButton.builder(net.kyori.adventure.text.Component.text("Help"))
+                                .action(io.papermc.paper.registry.data.dialog.action.DialogAction.staticAction(
+                                        net.kyori.adventure.text.event.ClickEvent.openUrl("https://example.org"))).build()))
+                        .columns(1).build()));
+        var def = (java.util.Map<?, ?>) Snbt.parse(VDialogs.spec(dialog));
+        var actions = (java.util.List<?>) def.get("actions");
+        var save = (java.util.Map<?, ?>) ((java.util.Map<?, ?>) actions.get(0)).get("action");
+        var help = (java.util.Map<?, ?>) ((java.util.Map<?, ?>) actions.get(1)).get("action");
+        var inputs = (java.util.List<?>) def.get("inputs");
+        check("minecraft:multi_action".equals(def.get("type")) && ((Number) def.get("columns")).intValue() == 1
+                && "minecraft:dynamic/custom".equals(save.get("type")) && "test:save".equals(save.get("id"))
+                && ((Number) ((java.util.Map<?, ?>) save.get("additions")).get("page")).intValue() == 2
+                && "minecraft:open_url".equals(help.get("type")) && "https://example.org".equals(help.get("url"))
+                && "minecraft:text".equals(((java.util.Map<?, ?>) inputs.get(0)).get("type"))
+                && ((Number) ((java.util.Map<?, ?>) inputs.get(0)).get("max_length")).intValue() == 16
+                && "minecraft:plain_message".equals(((java.util.Map<?, ?>) ((java.util.List<?>) def.get("body")).get(0)).get("type"))
+                && "close".equals(def.get("after_action")), "dialog as Vanilla's SNBT definition");
+        var view = new VDialogs.Response("{name:\"Steve\",sort:1b,amount:2.5f}");
+        check("Steve".equals(view.getText("name")) && Boolean.TRUE.equals(view.getBoolean("sort"))
+                && view.getFloat("amount") == 2.5f && view.getText("none") == null, "dialog response view");
+        String[] got = new String[1];
+        var callback = io.papermc.paper.registry.data.dialog.action.DialogAction.customClick((r, a) -> got[0] = r.getText("name"),
+                        net.kyori.adventure.text.event.ClickCallback.Options.builder().uses(1).build());
+        String id = callback.id().asString();
+        boolean ran = VDialogs.runCallback(id, "{name:\"Alex\"}", net.kyori.adventure.audience.Audience.empty());
+        got[0] = "Alex".equals(got[0]) ? "first" : null;
+        VDialogs.runCallback(id, "{name:\"Again\"}", net.kyori.adventure.audience.Audience.empty());
+        check(ran && "first".equals(got[0]) && !VDialogs.runCallback("test:save", "", net.kyori.adventure.audience.Audience.empty()),
+                "dialog callbacks: run once, other ids are no callbacks");
+        check(new VDialogs.Notice(null).action().width() == 150 && VDialogs.spec(
+                io.papermc.paper.dialog.Dialog.create(b -> b.empty().base(io.papermc.paper.registry.data.dialog.DialogBase
+                        .builder(net.kyori.adventure.text.Component.text("x")).build())
+                        .type(io.papermc.paper.registry.data.dialog.type.DialogType.notice()))).contains("minecraft:notice"),
+                "notice dialog with Vanilla's default button");
+    }
+
     /** Item metas of the kinds over item components (#529). */
     private static void itemMetas() {
         var book = (org.bukkit.inventory.meta.BookMeta) VItemMeta.create(org.bukkit.Material.WRITTEN_BOOK);
@@ -354,7 +443,7 @@ public final class SelfTest {
 
         var map = (org.bukkit.inventory.meta.MapMeta) VItemMeta.create(org.bukkit.Material.FILLED_MAP);
         check(!map.hasMapView() && map.getMapView() == null, "map without a view");
-        map.setMapView(VMetaKinds.VMapView.of(9));
+        map.setMapView(VMapView.of(9));
         check(map.hasMapView() && map.getMapId() == 9 && map.getMapView().getId() == 9 && !map.getMapView().isVirtual(),
                 "map view by id");
 
@@ -503,6 +592,11 @@ public final class SelfTest {
         } finally {
             VEntityKinds.DETACHED.remove(id);
         }
+        var zombie = (org.bukkit.entity.Zombie) VEntity.create(world, UUID.randomUUID(), org.bukkit.entity.EntityType.ZOMBIE);
+        var pathfinder = zombie.getPathfinder();
+        check(pathfinder.getEntity() == zombie && pathfinder.findPath(new org.bukkit.Location(world, 0, 64, 0)) == null
+                && Layer.server.getMobGoals() == VMobGoals.INSTANCE,
+                "mob pathfinder and mob goals (off a callback: no path)");
         var input = new VPlayerMore.Input(dev.soulshale.jvm.abi.SsPlayers.input_key.FORWARD | dev.soulshale.jvm.abi.SsPlayers.input_key.SHIFT);
         check(input.isForward() && input.isSneak() && !input.isJump() && !input.isBackward(), "player input keys");
     }
@@ -752,12 +846,15 @@ public final class SelfTest {
                 "Server.getCurrentTick is implemented");
         check(Layer.server.getPluginCommand("none") == null, "no commands");
         scoreboards();
+        blockFacts();
         menus();
+        mapCanvases();
         playerFeatures();
         blockStates();
         trialBlocks();
         eventKinds();
         abi2Areas();
+        dialogs();
         itemMetas();
         itemMetasMore();
         dataComponents();
@@ -920,7 +1017,7 @@ public final class SelfTest {
     private static void entityKinds(VWorld world) throws Exception {
         check(VEntityKinds.conflicts().isEmpty(), "entity mixins do not collide: " + VEntityKinds.conflicts());
         // setYield: a large fireball keeps whole powers; setLastDamage: the server keeps it (checked below and in game).
-        java.util.Set<String> skip = java.util.Set.of("setJumpStrength", "setAnger", "setYield", "setLastDamage");
+        java.util.Set<String> skip = java.util.Set.of("setJumpStrength", "setAnger", "setYield", "setLastDamage", "setBodyYaw", "setSaddle");
         int pairs = 0;
         int types = 0;
         for (org.bukkit.entity.EntityType type : org.bukkit.entity.EntityType.values()) {
@@ -1200,6 +1297,20 @@ public final class SelfTest {
     private static void worldServerAccess(World world) {
         check(world.getIntersectingChunks(new org.bukkit.util.BoundingBox(0, 0, -1, 16, 10, 31)).size() == 2 * 3,
                 "World.getIntersectingChunks: the chunks a box touches");
+        // Chunk pregenerators (Chunky) ask these; a generated stub throws, and Chunky counts a chunk
+        // whose check fails as done, so a fresh world "finished" without generating anything (#564).
+        for (var m : new Object[][] {{"getChunkGenerationStateAsync", int.class, int.class},
+                {"getChunkGenerationState", int.class, int.class}, {"isChunkGenerated", int.class, int.class},
+                {"getChunkAtAsync", int.class, int.class, boolean.class, boolean.class, java.util.function.Consumer.class},
+                {"isChunkLoaded", int.class, int.class}, {"getChunkAt", int.class, int.class}}) {
+            Class<?>[] params = java.util.Arrays.copyOfRange(m, 1, m.length, Class[].class);
+            try {
+                check(world.getClass().getMethod((String) m[0], params).getDeclaringClass() != world.getClass(),
+                        "World." + m[0] + " is implemented (chunk pregenerators)");
+            } catch (NoSuchMethodException e) {
+                check(false, "World." + m[0] + " exists");
+            }
+        }
         check(Layer.server.getBanList(org.bukkit.BanList.Type.IP) instanceof org.bukkit.ban.IpBanList
                 && Layer.server.getBanList(org.bukkit.BanList.Type.PROFILE) instanceof org.bukkit.ban.ProfileBanList
                 && Layer.server.getBanList(io.papermc.paper.ban.BanListType.PROFILE) == Layer.server.getBanList(org.bukkit.BanList.Type.NAME),

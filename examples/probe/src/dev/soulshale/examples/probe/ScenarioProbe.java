@@ -143,6 +143,9 @@ final class ScenarioProbe implements CommandExecutor {
             }
             String name = s.hasItemMeta() && s.getItemMeta().hasDisplayName()
                     ? " '" + PLAIN.serialize(s.getItemMeta().displayName()) + "'" : "";
+            if (s.hasItemMeta() && s.getItemMeta().hasLore()) {
+                name += " " + s.getItemMeta().lore().stream().map(PLAIN::serialize).toList();
+            }
             out.put(String.valueOf(i), s.getType().name() + " x" + s.getAmount() + name);
         }
         return out;

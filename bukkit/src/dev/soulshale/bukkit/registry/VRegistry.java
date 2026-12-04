@@ -148,7 +148,13 @@ final class VRegistry<T extends Keyed> implements Registry<T> {
     private Set<NamespacedKey> load() {
         MemorySegment registry = Native.scratch().str(key.key().asString());
         int[] status = {SsCore.status.OK};
-        List<String> entries = Native.strings(sink -> status[0] = SsData.registry_entries(Native.plugin, registry, sink));
+        List<String> entries;
+        try {
+            entries = Native.strings(sink -> status[0] = SsData.registry_entries(Native.plugin, registry, sink));
+        } catch (UnsupportedOperationException e) {
+            // No server (the self test) or one without the call: every key is taken as known.
+            return Set.of();
+        }
         if (entries == null) {
             return status[0] == SsCore.status.WRONG_PHASE ? null : Set.of();
         }

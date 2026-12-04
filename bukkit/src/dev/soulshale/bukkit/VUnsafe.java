@@ -26,31 +26,22 @@ public abstract class VUnsafe implements UnsafeValues {
     static final VUnsafe INSTANCE = Impl.create(VUnsafe.class);
 
     /**
-     * Adds an advancement from its JSON, read as a data pack's advancement file; null (logged)
-     * when the server rejects the JSON, as CraftBukkit does.
+     * Adds an advancement from its JSON; it stays over {@code /reload}, not over a restart (Bukkit
+     * writes it to a data pack). Null when the server rejects it or the key is in use.
      */
     @Override
     public org.bukkit.advancement.Advancement loadAdvancement(org.bukkit.NamespacedKey key, String advancement) {
-        if (org.bukkit.Bukkit.getAdvancement(key) != null) {
-            throw new IllegalArgumentException("Advancement " + key + " already exists.");
-        }
-        var s = Native.scratch();
-        MemorySegment out = s.alloc(4);
-        int status = SsAdvancements.load(Native.plugin, s.str(key.toString()), s.str(advancement), out);
-        if (status != SsCore.status.OK || out.get(JAVA_INT, 0) == 0) {
-            org.bukkit.Bukkit.getLogger().warning("Error loading advancement " + key + ": " + Native.lastError());
+        try {
+            return VAdvancements.load(key, advancement);
+        } catch (IllegalArgumentException e) {
+            dev.soulshale.jvm.Native.log(SsCore.log_level.WARN, "Could not load advancement " + key + ": " + e.getMessage());
             return null;
         }
-        return org.bukkit.Bukkit.getAdvancement(key);
     }
 
-    /** Removes an advancement {@link #loadAdvancement} added; false for others and unknown ones. */
     @Override
     public boolean removeAdvancement(org.bukkit.NamespacedKey key) {
-        var s = Native.scratch();
-        MemorySegment out = s.alloc(4);
-        return SsAdvancements.remove(Native.plugin, s.str(key.toString()), out) == SsCore.status.OK
-                && out.get(JAVA_INT, 0) != 0;
+        return VAdvancements.remove(key);
     }
 
     @Override
@@ -124,6 +115,76 @@ public abstract class VUnsafe implements UnsafeValues {
             b.append(",components:").append(c);
         }
         return VItemStack.fromSnbt(b.append('}').toString());
+    }
+
+    /**
+     * Applies item components in the item argument's syntax ({@code [name=value,!removed]}, as
+     * {@code /give} takes them after the item) to {@code stack} and returns it.
+     */
+    @Override
+    @SuppressWarnings("unchecked")
+    public org.bukkit.inventory.ItemStack modifyItemStack(org.bukkit.inventory.ItemStack stack, String arguments) {
+        java.util.Map<String, Object> item = Snbt.compound(VItemStack.snbt(stack));
+        java.util.Map<String, Object> components = item.get("components") instanceof java.util.Map<?, ?> m
+                ? new java.util.LinkedHashMap<>((java.util.Map<String, Object>) m) : new java.util.LinkedHashMap<>();
+        parseComponents(arguments.strip(), components);
+        item.put("components", components);
+        stack.setItemMeta(VItemStack.fromSnbt(Snbt.write(item)).getItemMeta());
+        return stack;
+    }
+
+    /** {@code [name=value,...]} into item SNBT components; {@code !name} removes a default component. */
+    static void parseComponents(String text, java.util.Map<String, Object> out) {
+        if (text.isEmpty()) {
+            return;
+        }
+        if (text.charAt(0) != '[') {
+            throw new IllegalArgumentException("expected '[' at the start of " + text);
+        }
+        int i = 1;
+        int[] end = new int[1];
+        while (true) {
+            i = skipSpace(text, i);
+            if (i < text.length() && text.charAt(i) == ']') {
+                return;
+            }
+            boolean remove = i < text.length() && text.charAt(i) == '!';
+            int start = remove ? i + 1 : i;
+            int stop = start;
+            while (stop < text.length() && "=,]".indexOf(text.charAt(stop)) < 0) {
+                stop++;
+            }
+            String name = text.substring(start, stop).strip();
+            if (name.isEmpty() || stop >= text.length()) {
+                throw new IllegalArgumentException("malformed item components: " + text);
+            }
+            String key = name.contains(":") ? name : "minecraft:" + name;
+            if (remove) {
+                out.remove(key);
+                out.put("!" + key, new java.util.LinkedHashMap<>());
+                i = stop;
+            } else {
+                if (text.charAt(stop) != '=') {
+                    throw new IllegalArgumentException("expected '=' after " + name);
+                }
+                out.remove("!" + key);
+                out.put(key, Snbt.parsePrefix(text, stop + 1, end));
+                i = end[0];
+            }
+            i = skipSpace(text, i);
+            if (i < text.length() && text.charAt(i) == ',') {
+                i++;
+            } else if (i >= text.length() || text.charAt(i) != ']') {
+                throw new IllegalArgumentException("expected ',' or ']' in " + text);
+            }
+        }
+    }
+
+    private static int skipSpace(String text, int i) {
+        while (i < text.length() && Character.isWhitespace(text.charAt(i))) {
+            i++;
+        }
+        return i;
     }
 
     /** The current name of a constant the API renamed ({@code EntityType}, {@code ENDER_CRYSTAL}); the name itself otherwise. */

@@ -63,6 +63,7 @@ final class PlayerEvents {
         m.put(PlayerChangedWorldEvent.class, SsEvents.event.PLAYER_CHANGE_WORLD);
         m.put(PlayerGameModeChangeEvent.class, SsEvents.event.PLAYER_GAME_MODE_CHANGE);
         m.put(PlayerAdvancementDoneEvent.class, SsEvents.event.PLAYER_ADVANCEMENT_DONE);
+        m.put(io.papermc.paper.event.player.PlayerCustomClickEvent.class, SsEvents.event.PLAYER_CUSTOM_CLICK);
     }
 
     private static VPlayer player(MemorySegment e, long offset) {
@@ -86,6 +87,7 @@ final class PlayerEvents {
             case SsEvents.event.PLAYER_CHANGE_WORLD -> changeWorld(h.reinterpret(SsEvents.PlayerWorldEvent.SIZE));
             case SsEvents.event.PLAYER_GAME_MODE_CHANGE -> gameMode(h.reinterpret(SsEvents.GameModeEvent.SIZE));
             case SsEvents.event.PLAYER_ADVANCEMENT_DONE -> advancement(h.reinterpret(SsEvents.AdvancementEvent.SIZE));
+            case SsEvents.event.PLAYER_CUSTOM_CLICK -> customClick(h.reinterpret(SsEvents.CustomClickEvent.SIZE));
             default -> null;
         };
     }
@@ -272,6 +274,38 @@ final class PlayerEvents {
         }
         var a = VAdvancements.get(key);
         return a == null ? null : EventStates.Fire.of(e, new PlayerAdvancementDoneEvent(p, a));
+    }
+
+    /** A dialog's custom action: a callback of the layer's, or {@code PlayerCustomClickEvent}. */
+    private static Events.State customClick(MemorySegment e) {
+        VPlayer p = player(e, SsEvents.CustomClickEvent.player);
+        String id = str(e, SsEvents.CustomClickEvent.id);
+        String payload = str(e, SsEvents.CustomClickEvent.payload);
+        if (p == null || VDialogs.runCallback(id, payload, p) || !Events.listens(io.papermc.paper.event.player.PlayerCustomClickEvent.class)) {
+            return null;
+        }
+        net.kyori.adventure.key.Key key = net.kyori.adventure.key.Key.key(id);
+        return EventStates.Fire.of(e, new CustomClick(key, VGameConnection.of(p), payload));
+    }
+
+    /** Paper's custom click event with the action's payload. */
+    static final class CustomClick extends io.papermc.paper.event.player.PlayerCustomClickEvent {
+        private final String payload;
+
+        CustomClick(net.kyori.adventure.key.Key id, io.papermc.paper.connection.PlayerCommonConnection connection, String payload) {
+            super(id, connection);
+            this.payload = payload;
+        }
+
+        @Override
+        public net.kyori.adventure.nbt.api.BinaryTagHolder getTag() {
+            return payload.isEmpty() ? null : net.kyori.adventure.nbt.api.BinaryTagHolder.binaryTagHolder(payload);
+        }
+
+        @Override
+        public io.papermc.paper.dialog.DialogResponseView getDialogResponseView() {
+            return payload.isEmpty() ? null : new VDialogs.Response(payload);
+        }
     }
 
     /** The action of a player who falls asleep: the server fires the event only when sleeping is allowed. */

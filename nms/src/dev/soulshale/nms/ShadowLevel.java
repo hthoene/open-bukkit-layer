@@ -63,6 +63,8 @@ final class ShadowLevel extends ServerLevel {
         Fields.set(level, ServerLevel.class, "server", server);
         Fields.set(level, ServerLevel.class, "players", new CopyOnWriteArrayList<ServerPlayer>());
         Fields.set(level, ServerLevel.class, "dragonParts", new it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap<>());
+        // Entities plugins add (a sit plugin's seat) register as waypoints.
+        Fields.set(level, ServerLevel.class, "waypointManager", new net.minecraft.server.waypoints.ServerWaypointManager());
         ShadowTracking.install(level);
         // Mobs read it while they are created (a villager's brain schedule); only the dimension's static
         // layers: the shadow level has no clocks or weather of its own.
@@ -127,6 +129,46 @@ final class ShadowLevel extends ServerLevel {
     public BlockState getBlockState(BlockPos pos) {
         int id = Nms.host().blockState(dimensionName, pos.getX(), pos.getY(), pos.getZ());
         return id < 0 ? Blocks.VOID_AIR.defaultBlockState() : Block.stateById(id);
+    }
+
+    @Override
+    public net.minecraft.world.level.material.FluidState getFluidState(BlockPos pos) {
+        return getBlockState(pos).getFluidState();
+    }
+
+    /**
+     * Collision checks (a sit plugin's seat, entity moves) read Soulshale's blocks: the shadow
+     * level has no chunks.
+     */
+    @Override
+    public net.minecraft.world.level.BlockGetter getChunkForCollisions(int chunkX, int chunkZ) {
+        ShadowLevel level = this;
+        return new net.minecraft.world.level.BlockGetter() {
+            @Override
+            public net.minecraft.world.level.block.entity.BlockEntity getBlockEntity(BlockPos pos) {
+                return null;
+            }
+
+            @Override
+            public BlockState getBlockState(BlockPos pos) {
+                return level.getBlockState(pos);
+            }
+
+            @Override
+            public net.minecraft.world.level.material.FluidState getFluidState(BlockPos pos) {
+                return level.getFluidState(pos);
+            }
+
+            @Override
+            public int getHeight() {
+                return level.getHeight();
+            }
+
+            @Override
+            public int getMinY() {
+                return level.getMinY();
+            }
+        };
     }
 
     @Override

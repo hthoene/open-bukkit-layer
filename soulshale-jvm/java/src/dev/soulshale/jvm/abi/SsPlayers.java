@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.players 2.3: its constants, records and functions. */
+/** Interface soulshale.players 2.4: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SsPlayers {
     private SsPlayers() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 2;
-    public static final int VERSION_MINOR = 3;
+    public static final int VERSION_MINOR = 4;
 
     /** Constants sound_source. */
     public static final class sound_source {
@@ -309,7 +309,7 @@ public final class SsPlayers {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.players";
     public static final int MAJOR = 2;
-    public static final int MINOR = 3;
+    public static final int MINOR = 4;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, MINOR);
@@ -707,8 +707,23 @@ public final class SsPlayers {
         }
     }
 
+    private static final class H_chat {
+        static final MethodHandle H = Native.link(T.TABLE, 208, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, SsCore.Str.LAYOUT), false);
+    }
+    /** players.chat [write(player)] (normal). */
+    public static int chat(MemorySegment ctx, MemorySegment player, MemorySegment text) {
+        Native.bump();
+        try {
+            return (int) H_chat.H.invokeExact(ctx, player, text);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
     private static final class H_send_block_changes {
-        static final MethodHandle H = Native.link(T.TABLE, 208, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.Uuid.LAYOUT, SsCore.Items.LAYOUT), false);
+        static final MethodHandle H = Native.link(T.TABLE, 216, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.Uuid.LAYOUT, SsCore.Items.LAYOUT), false);
     }
     /** players.send_block_changes [global] (normal). */
     public static int send_block_changes(int plugin, MemorySegment player, MemorySegment changes) {
@@ -723,7 +738,7 @@ public final class SsPlayers {
     }
 
     private static final class H_send_sign {
-        static final MethodHandle H = Native.link(T.TABLE, 216, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.Uuid.LAYOUT, SsCore.BlockPos.LAYOUT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, 224, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.Uuid.LAYOUT, SsCore.BlockPos.LAYOUT, ADDRESS), false);
     }
     /** players.send_sign [global] (normal). */
     public static int send_sign(int plugin, MemorySegment player, MemorySegment pos, MemorySegment sign) {
@@ -738,7 +753,7 @@ public final class SsPlayers {
     }
 
     private static final class H_send_equipment {
-        static final MethodHandle H = Native.link(T.TABLE, 224, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.Uuid.LAYOUT, JAVA_INT, SsCore.Items.LAYOUT), false);
+        static final MethodHandle H = Native.link(T.TABLE, 232, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.Uuid.LAYOUT, JAVA_INT, SsCore.Items.LAYOUT), false);
     }
     /** players.send_equipment [global] (normal). */
     public static int send_equipment(int plugin, MemorySegment player, int entity, MemorySegment items) {
@@ -753,7 +768,7 @@ public final class SsPlayers {
     }
 
     private static final class H_push_resource_pack {
-        static final MethodHandle H = Native.link(T.TABLE, 232, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.Uuid.LAYOUT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, 240, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.Uuid.LAYOUT, ADDRESS), false);
     }
     /** players.push_resource_pack [global] (normal). */
     public static int push_resource_pack(int plugin, MemorySegment player, MemorySegment pack) {
@@ -768,7 +783,7 @@ public final class SsPlayers {
     }
 
     private static final class H_pop_resource_pack {
-        static final MethodHandle H = Native.link(T.TABLE, 240, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.Uuid.LAYOUT, SsCore.Uuid.LAYOUT, JAVA_INT), false);
+        static final MethodHandle H = Native.link(T.TABLE, 248, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.Uuid.LAYOUT, SsCore.Uuid.LAYOUT, JAVA_INT), false);
     }
     /** players.pop_resource_pack [global] (normal). */
     public static int pop_resource_pack(int plugin, MemorySegment player, MemorySegment id, int all) {
@@ -783,7 +798,7 @@ public final class SsPlayers {
     }
 
     private static final class H_set_list_name {
-        static final MethodHandle H = Native.link(T.TABLE, 248, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.Uuid.LAYOUT, SsCore.Text.LAYOUT), false);
+        static final MethodHandle H = Native.link(T.TABLE, 256, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.Uuid.LAYOUT, SsCore.Text.LAYOUT), false);
     }
     /** players.set_list_name [global] (normal). */
     public static int set_list_name(int plugin, MemorySegment player, MemorySegment name) {
@@ -798,7 +813,7 @@ public final class SsPlayers {
     }
 
     private static final class H_set_list_order {
-        static final MethodHandle H = Native.link(T.TABLE, 256, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.Uuid.LAYOUT, JAVA_INT), false);
+        static final MethodHandle H = Native.link(T.TABLE, 264, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.Uuid.LAYOUT, JAVA_INT), false);
     }
     /** players.set_list_order [global] (normal). */
     public static int set_list_order(int plugin, MemorySegment player, int order) {
@@ -813,7 +828,7 @@ public final class SsPlayers {
     }
 
     private static final class H_cooldown {
-        static final MethodHandle H = Native.link(T.TABLE, 264, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, SsCore.Str.LAYOUT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, 272, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, SsCore.Str.LAYOUT, ADDRESS), false);
     }
     /** players.cooldown [read(player)] -> i32 (normal). */
     public static int cooldown(MemorySegment ctx, MemorySegment player, MemorySegment group, MemorySegment out) {
@@ -828,7 +843,7 @@ public final class SsPlayers {
     }
 
     private static final class H_set_cooldown {
-        static final MethodHandle H = Native.link(T.TABLE, 272, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, SsCore.Str.LAYOUT, JAVA_INT), false);
+        static final MethodHandle H = Native.link(T.TABLE, 280, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, SsCore.Str.LAYOUT, JAVA_INT), false);
     }
     /** players.set_cooldown [write(player)] (normal). */
     public static int set_cooldown(MemorySegment ctx, MemorySegment player, MemorySegment group, int ticks) {
@@ -843,7 +858,7 @@ public final class SsPlayers {
     }
 
     private static final class H_open_book {
-        static final MethodHandle H = Native.link(T.TABLE, 280, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, JAVA_LONG), false);
+        static final MethodHandle H = Native.link(T.TABLE, 288, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, JAVA_LONG), false);
     }
     /** players.open_book [write(player)] (normal). */
     public static int open_book(MemorySegment ctx, MemorySegment player, long book) {
@@ -858,7 +873,7 @@ public final class SsPlayers {
     }
 
     private static final class H_open_sign {
-        static final MethodHandle H = Native.link(T.TABLE, 288, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, SsCore.BlockPos.LAYOUT, JAVA_INT), false);
+        static final MethodHandle H = Native.link(T.TABLE, 296, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, SsCore.BlockPos.LAYOUT, JAVA_INT), false);
     }
     /** players.open_sign [write(player)] (normal). */
     public static int open_sign(MemorySegment ctx, MemorySegment player, MemorySegment pos, int front) {

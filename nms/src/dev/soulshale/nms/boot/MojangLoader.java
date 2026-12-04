@@ -28,9 +28,9 @@ import java.util.function.Consumer;
  * <p>When a class is defined, members that Paper adds to Mojang's classes and that plugins call
  * ({@code Entity.getBukkitEntity()}, {@code ServerLevel.getWorld()}, ...) are added in memory
  * ({@link #ADDITIONS}): new members whose bodies call {@code dev.soulshale.nms.PaperBridge}, and
- * the access of a few fields Paper makes public. Every class and field of {@code net.minecraft} is
- * public ({@link Opened}): Spigot and Paper open many of them, and plugins compiled against those
- * servers read them directly. Mojang's existing code is never changed (except
+ * the access of a few fields Paper makes public. Every class, field and method of {@code net.minecraft}
+ * is public ({@link Opened}): Spigot and Paper open many of them, and plugins compiled against those
+ * servers use them directly. Mojang's existing code is never changed (except
  * that {@code DataFixers} builds its fixer on demand, {@link #dataFixers}) and
  * nothing is written to disk.
  */
@@ -530,6 +530,7 @@ public final class MojangLoader extends URLClassLoader {
             dataFixers());
 
     private final ClassLoader shared;
+    private final Opened opener = new Opened(this::classFile);
 
     /**
      * @param urls this module's jar, Mojang's inner server jar and the libraries of the bundler
@@ -601,11 +602,24 @@ public final class MojangLoader extends URLClassLoader {
             }
             byte[] bytes = addition == null ? original : add(original, addition, this);
             if (path.startsWith("net/minecraft/")) {
-                bytes = Opened.open(bytes);
+                bytes = opener.open(path, bytes);
             }
             return defineClass(name, bytes, 0, bytes.length, source);
         } catch (IOException e) {
             throw new ClassNotFoundException(name, e);
+        }
+    }
+
+    /** The unchanged class file of {@code path} (internal name); null when there is none. */
+    private byte[] classFile(String path) {
+        URL url = findResource(path + ".class");
+        if (url == null) {
+            return null;
+        }
+        try (InputStream in = url.openStream()) {
+            return in.readAllBytes();
+        } catch (IOException e) {
+            return null;
         }
     }
 

@@ -581,6 +581,7 @@ public class PacketType implements Serializable, Cloneable, Comparable<PacketTyp
             private static final Sender SENDER = Sender.CLIENT;
             private static final Client INSTANCE = new Client();
             public static final PacketType TELEPORT_ACCEPT = new PacketType(PROTOCOL, SENDER, "accept_teleportation", "TELEPORT_ACCEPT");
+            public static final PacketType ATTACK = new PacketType(PROTOCOL, SENDER, "attack", "ATTACK");
             public static final PacketType TILE_NBT_QUERY = new PacketType(PROTOCOL, SENDER, "block_entity_tag_query", "TILE_NBT_QUERY");
             public static final PacketType SELECT_BUNDLE_ITEM = new PacketType(PROTOCOL, SENDER, "bundle_item_selected", "SELECT_BUNDLE_ITEM");
             public static final PacketType DIFFICULTY_CHANGE = new PacketType(PROTOCOL, SENDER, "change_difficulty", "DIFFICULTY_CHANGE");

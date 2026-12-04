@@ -1,0 +1,141 @@
+//! The class cache (`jvm.class-cache`, #580): a dynamic CDS archive of the classes a start
+//! loads (the layer's, the plugins' and Mojang's), so later starts map them instead of loading,
+//! parsing and verifying them again.
+//!
+//! A start without a valid archive records (`-XX:+RecordDynamicDumpInfo`) and tells the Java
+//! side where to write the archive (`soulshale.jvm.class-cache`); it writes it once nobody is
+//! online and then turns the pending key into the archive's key. A start whose key equals the
+//! archive's maps it. The key holds everything the archive depends on: the JVM, its options and
+//! every jar of the layer and the plugins.
+
+use std::fmt::Write as _;
+use std::path::{Path, PathBuf};
+use std::time::UNIX_EPOCH;
+
+/// What the class cache adds to the JVM's options.
+pub(crate) enum Use {
+    /// Maps the archive.
+    Map(PathBuf),
+    /// Records this start; the Java side writes the archive.
+    Record(PathBuf),
+}
+
+impl Use {
+    /// The JVM options of this use.
+    pub(crate) fn options(&self) -> Vec<String> {
+        // CDS reports the classes it leaves out of an archive (warnings) and that the runtime's
+        // own archive was made without the layer's `--enable-native-access` (it then only stops
+        // mapping the module graph): nothing for the server log; a missing archive shows in
+        // the layer's own line.
+        let quiet = "-Xlog:cds=off".to_owned();
+        match self {
+            Use::Map(archive) => vec![
+                format!("-XX:SharedArchiveFile={}", archive.display()),
+                quiet,
+            ],
+            Use::Record(archive) => vec![
+                "-XX:+RecordDynamicDumpInfo".to_owned(),
+                format!("-Dsoulshale.jvm.class-cache={}", archive.display()),
+                quiet,
+            ],
+        }
+    }
+}
+
+/// Whether the admin's options manage class sharing themselves.
+fn own_sharing(options: &[String]) -> bool {
+    options.iter().any(|o| {
+        o.starts_with("-Xshare")
+            || o.starts_with("-XX:SharedArchiveFile")
+            || o.starts_with("-XX:ArchiveClassesAtExit")
+            || o.starts_with("-XX:AOTCache")
+            || o.starts_with("-XX:AOTMode")
+            || o.contains("AutoCreateSharedArchive")
+    })
+}
+
+/// Whether the runtime has a CDS base archive (`lib/server/classes*.jsa`): without one (a build
+/// without CDS) a dynamic archive can be neither written nor mapped.
+fn has_base_archive(libjvm: &Path) -> bool {
+    libjvm
+        .parent()
+        .and_then(|d| std::fs::read_dir(d).ok())
+        .is_some_and(|entries| {
+            entries.flatten().any(|e| {
+                let name = e.file_name().to_string_lossy().into_owned();
+                name.starts_with("classes") && name.ends_with(".jsa")
+            })
+        })
+}
+
+/// Appends `path size mtime` of `path` and, for a directory, of every jar below it.
+fn stamp(path: &Path, jars_only: bool, out: &mut String) {
+    let Ok(meta) = std::fs::metadata(path) else {
+        return;
+    };
+    if meta.is_dir() {
+        let Ok(read) = std::fs::read_dir(path) else {
+            return;
+        };
+        let mut paths: Vec<PathBuf> = read.filter_map(|e| e.ok().map(|e| e.path())).collect();
+        paths.sort();
+        for p in paths {
+            stamp(&p, true, out);
+        }
+        return;
+    }
+    if jars_only && path.extension().is_none_or(|e| e != "jar") {
+        return;
+    }
+    let mtime = meta
+        .modified()
+        .ok()
+        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+        .map_or(0, |d| d.as_nanos());
+    let _ = writeln!(out, "{} {} {mtime}", path.display(), meta.len());
+}
+
+/// The archive's key: the JVM library, the options and the jars of the layer (`dir`, with the
+/// libraries and Mojang's unpacked server) and of the plugins (`dir`'s parent).
+fn key(libjvm: &Path, options: &[String], dir: &Path) -> String {
+    let mut out = String::from("soulshale class cache 1\n");
+    stamp(libjvm, false, &mut out);
+    for o in options {
+        out.push_str(o);
+        out.push('\n');
+    }
+    stamp(dir, true, &mut out);
+    if let Some(plugins) = dir.parent()
+        && let Ok(read) = std::fs::read_dir(plugins)
+    {
+        let mut jars: Vec<PathBuf> = read
+            .filter_map(|e| e.ok().map(|e| e.path()))
+            .filter(|p| p.is_file())
+            .collect();
+        jars.sort();
+        for jar in jars {
+            stamp(&jar, true, &mut out);
+        }
+    }
+    out
+}
+
+/// How this start uses the class cache in `dir/cache`; `None` when it is off, the admin's
+/// options manage class sharing, or the runtime cannot share classes.
+pub(crate) fn decide(enabled: bool, libjvm: &Path, options: &[String], dir: &Path) -> Option<Use> {
+    if !enabled || own_sharing(options) || !has_base_archive(libjvm) {
+        return None;
+    }
+    let cache = dir.join("cache");
+    let archive = cache.join("jvm-classes.jsa");
+    let key_file = cache.join("jvm-classes.key");
+    let key = key(libjvm, options, dir);
+    if archive.is_file() && std::fs::read_to_string(&key_file).is_ok_and(|k| k == key) {
+        return Some(Use::Map(archive));
+    }
+    let _ = std::fs::remove_file(&key_file);
+    let _ = std::fs::remove_file(&archive);
+    std::fs::create_dir_all(&cache).ok()?;
+    std::fs::write(cache.join("jvm-classes.key.pending"), key).ok()?;
+    Some(Use::Record(archive))
+}

@@ -173,6 +173,52 @@ public final class PaperBridge {
         d.set(a, d.get(a), true);
     }
 
+    /**
+     * Paper's {@code Ingredient.ofStacks(stacks)}: an ingredient of the stacks' items that keeps
+     * the stacks ({@code soulshaleStacks}), so a recipe made of it reaches Soulshale with exact
+     * choices ({@link #addRecipe}).
+     */
+    @SuppressWarnings("unchecked")
+    public static Object ofStacks(Object stacks) {
+        List<ItemStack> list = (List<ItemStack>) stacks;
+        net.minecraft.world.item.crafting.Ingredient ingredient = net.minecraft.world.item.crafting.Ingredient.of(
+                net.minecraft.core.HolderSet.direct(list.stream().map(ItemStack::typeHolder).distinct().toList()));
+        Stacks.FIELD.set(ingredient, list.stream().map(ItemStack::copy).toList());
+        return ingredient;
+    }
+
+    /** The stacks of an ingredient made by {@link #ofStacks}; null for any other. */
+    @SuppressWarnings("unchecked")
+    public static List<ItemStack> stacks(net.minecraft.world.item.crafting.Ingredient ingredient) {
+        return (List<ItemStack>) Stacks.FIELD.get(ingredient);
+    }
+
+    private static final class Stacks {
+        static final java.lang.invoke.VarHandle FIELD;
+
+        static {
+            try {
+                FIELD = java.lang.invoke.MethodHandles.publicLookup().findVarHandle(
+                        net.minecraft.world.item.crafting.Ingredient.class, "soulshaleStacks", List.class);
+            } catch (ReflectiveOperationException e) {
+                throw new ExceptionInInitializerError(e);
+            }
+        }
+    }
+
+    /**
+     * Paper's {@code RecipeManager.addRecipe(holder)}: Soulshale takes the recipe as a Bukkit
+     * recipe where it can (CustomCrafting's smithing recipes); the shadow server keeps no
+     * recipes of its own.
+     */
+    public static void addRecipe(Object manager, Object holder) {
+        if (!Nms.host().addRecipe(holder)) {
+            Nms.host().log(NmsHost.WARN, "RecipeManager.addRecipe: " + ((net.minecraft.world.item.crafting.RecipeHolder<?>) holder)
+                    .value().getClass().getSimpleName() + " recipes are not taken yet ("
+                    + ((net.minecraft.world.item.crafting.RecipeHolder<?>) holder).id().identifier() + ")");
+        }
+    }
+
     /** {@code Player.getInventory()} is about to return a player's inventory. */
     public static void inventory(Object player) {
         ShadowInventories.touch((net.minecraft.world.entity.player.Player) player, false);

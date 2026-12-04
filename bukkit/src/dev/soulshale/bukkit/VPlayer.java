@@ -29,7 +29,7 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
 /** An online player as a Bukkit {@link Player}. Permissions go through its {@code perm} permissible. */
-public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer implements Player, VPlayerClient, VPlayerFakes, VPlayerMore, VPlayerViews {
+public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer implements Player, VPlayerClient, VPlayerFakes, VPlayerMore, VPlayerViews, VPlayerDialogs {
     static final MethodHandle NEW = Impl.constructor(VPlayer.class, VWorld.class, UUID.class, String.class);
 
     private final String name;
@@ -37,7 +37,7 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
     private Component displayComponent;
     private String listName;
     private PlayerTeleportEvent.TeleportCause teleportCause;
-    private long firstPlayed = System.currentTimeMillis();
+    private final long joined = System.currentTimeMillis();
 
     @SuppressWarnings("this-escape")
     protected VPlayer(VWorld world, UUID uuid, String name) {
@@ -184,22 +184,26 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
 
     @Override
     public boolean hasPlayedBefore() {
-        return true;
+        long[] t = VOfflinePlayer.playTimes(uuid);
+        return t == null || t[0] != 0;
     }
 
     @Override
     public long getFirstPlayed() {
-        return firstPlayed;
+        long[] t = VOfflinePlayer.playTimes(uuid);
+        return t == null ? joined : t[1];
     }
 
     @Override
     public long getLastPlayed() {
-        return System.currentTimeMillis();
+        long[] t = VOfflinePlayer.playTimes(uuid);
+        return t == null ? 0 : t[2];
     }
 
     @Override
     public long getLastLogin() {
-        return firstPlayed;
+        long[] t = VOfflinePlayer.playTimes(uuid);
+        return t == null ? joined : t[3];
     }
 
     @Override
@@ -221,8 +225,27 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
 
     @Override
     public void sendPluginMessage(Plugin source, String channel, byte[] message) {
-        org.bukkit.plugin.messaging.StandardMessenger.validatePluginMessage(Layer.server.getMessenger(), source, channel, message);
+        validateOutgoing(source, channel, message);
         sendPayload(channel, message);
+    }
+
+    /**
+     * As Bukkit's check of an outgoing plugin message, but a channel the plugin never registered
+     * is registered for it with a warning (Paper refuses the message; plugins ported from mods
+     * such as TPS HUD forget it).
+     */
+    static void validateOutgoing(Plugin source, String channel, byte[] message) {
+        var messenger = Layer.server.getMessenger();
+        if (source != null && channel != null && source.isEnabled() && !messenger.isOutgoingChannelRegistered(source, channel)) {
+            try {
+                messenger.registerOutgoingPluginChannel(source, channel);
+                source.getLogger().warning("sends on plugin channel " + channel + " without registering it: "
+                        + "Soulshale registers it (Paper would refuse the message)");
+            } catch (RuntimeException e) {
+                // an invalid or reserved channel: the check below reports it
+            }
+        }
+        org.bukkit.plugin.messaging.StandardMessenger.validatePluginMessage(messenger, source, channel, message);
     }
 
     /** Sends a custom payload (the client ignores channels it does not know). */
@@ -597,7 +620,10 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
 
     void eventHand(String slot, org.bukkit.inventory.ItemStack item) {
         eventHandSlot = slot;
-        eventHandItem = item == null || item.isEmpty() ? null : VItemStack.of(item);
+        // The event's item mirrors the hand, as Paper's does: its changes are written after the event.
+        eventHandItem = item == null || item.isEmpty() ? null
+                : VItemStack.of(item).mirror((VPlayerInventory) getInventory(),
+                        "weapon.offhand".equals(slot) ? 40 : VPlayerInventory.MAIN_HAND);
     }
 
     /** The item of a slot the core lent out to the running interaction, or null. */
@@ -683,41 +709,58 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
         set(SsEntities.prop.NO_DAMAGE_TICKS, ticks);
     }
 
-    // Food regeneration and starvation run at Vanilla's fixed rates (FoodData): 10 ticks per heal
-    // when saturated, 80 ticks otherwise and 80 ticks per starvation hit; other rates are not there yet.
+    // Food regeneration and starvation rates (soulshale.entities 2.3); a server without them runs
+    // Vanilla's fixed 10, 80 and 80 ticks.
+
+    /**
+     * Whether the server keeps per-player food rates (asked once the first rate is used), and
+     * their properties (soulshale.entities 2.3, newer than the generated bindings).
+     */
+    private static final class FoodRates {
+        static final boolean ON = !Native.table(SsEntities.NAME, SsEntities.MAJOR, 3).equals(MemorySegment.NULL);
+        static final int SATURATED = 80;
+        static final int UNSATURATED = 81;
+        static final int STARVATION = 82;
+    }
 
     @Override
     public int getSaturatedRegenRate() {
-        return 10;
+        return foodRate(FoodRates.SATURATED, 10);
     }
 
     @Override
     public void setSaturatedRegenRate(int ticks) {
-        vanillaRate(ticks, 10, "HumanEntity.setSaturatedRegenRate");
+        setFoodRate(FoodRates.SATURATED, ticks, 10, "HumanEntity.setSaturatedRegenRate");
     }
 
     @Override
     public int getUnsaturatedRegenRate() {
-        return 80;
+        return foodRate(FoodRates.UNSATURATED, 80);
     }
 
     @Override
     public void setUnsaturatedRegenRate(int ticks) {
-        vanillaRate(ticks, 80, "HumanEntity.setUnsaturatedRegenRate");
+        setFoodRate(FoodRates.UNSATURATED, ticks, 80, "HumanEntity.setUnsaturatedRegenRate");
     }
 
     @Override
     public int getStarvationRate() {
-        return 80;
+        return foodRate(FoodRates.STARVATION, 80);
     }
 
     @Override
     public void setStarvationRate(int ticks) {
-        vanillaRate(ticks, 80, "HumanEntity.setStarvationRate");
+        setFoodRate(FoodRates.STARVATION, ticks, 80, "HumanEntity.setStarvationRate");
     }
 
-    private static void vanillaRate(int ticks, int vanilla, String what) {
-        if (ticks != vanilla) {
+    private int foodRate(int prop, int vanilla) {
+        return FoodRates.ON ? (int) get(prop) : vanilla;
+    }
+
+    private void setFoodRate(int prop, int ticks, int vanilla, String what) {
+        if (FoodRates.ON) {
+            set(prop, Math.max(ticks, 0));
+        } else if (ticks != vanilla) {
             throw new UnsupportedOperationException("Soulshale: " + what + " is not implemented yet (only Vanilla's "
                     + vanilla + " ticks)");
         }
@@ -1073,9 +1116,10 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
             lastProps.put(prop, v);
             return v;
         }
-        // INVALID_ARGUMENT: in the event of its own action the player is not readable as a player.
-        if ((Events.depth > 0 || leaving || !isOnline()) && (status[0] == SsCore.status.NOT_FOUND || status[0] == SsCore.status.WRONG_OWNER
-                || status[0] == SsCore.status.INVALID_ARGUMENT)) {
+        // INVALID_ARGUMENT: in the event of its own action (a move, a click) the player is not
+        // readable as a player.
+        if (status[0] == SsCore.status.INVALID_ARGUMENT
+                || (Events.depth > 0 || leaving || !isOnline()) && (status[0] == SsCore.status.NOT_FOUND || status[0] == SsCore.status.WRONG_OWNER)) {
             return lastProp(prop);
         }
         if (status[0] == SsCore.status.WRONG_OWNER || Ctx.current().address() == 0) {
@@ -1247,9 +1291,10 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
         if (value < 0) {
             throw new IllegalArgumentException("Value must be greater than or equal to 0");
         }
-        var s = Native.scratch();
-        Ctx.check(SsPlayers.set_statistic(Ctx.current(), s.uuid(uuid), s.str(criteria), value),
-                "Player statistic " + criteria);
+        write(() -> {
+            var s = Native.scratch();
+            return SsPlayers.set_statistic(Ctx.current(), s.uuid(uuid), s.str(criteria), value);
+        }, "Player statistic " + criteria);
     }
 
     private void add(String criteria, int amount) {

@@ -383,9 +383,6 @@ public final class NmsMode {
                 return;
             }
             running = true;
-            // The bootstrap leaves much garbage (data pack parsing): collect it once so the heap
-            // shrinks back instead of staying at its peak.
-            System.gc();
             Native.log(SsCore.log_level.INFO, "NMS mode: shadow server ready in " + (System.nanoTime() - start) / 1_000_000
                     + " ms (waited " + (booted - start) / 1_000_000 + " ms for the bootstrap)");
         } catch (Throwable t) {
@@ -399,6 +396,20 @@ public final class NmsMode {
         if (running) {
             NmsBridge.removed(uuid);
         }
+    }
+
+    /**
+     * The bootstrap leaves much garbage (data pack parsing): collected once after the start so
+     * the heap shrinks back instead of staying at its peak. On a daemon thread, after the
+     * plugins are enabled: the start does not wait for the collection (#580).
+     */
+    static void collectBootstrapGarbage() {
+        if (!running) {
+            return;
+        }
+        Thread thread = new Thread(System::gc, "Bukkit layer startup GC");
+        thread.setDaemon(true);
+        thread.start();
     }
 
     /** The mirror of an entity ({@code CraftEntity.getHandle()}). */

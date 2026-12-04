@@ -6,10 +6,12 @@ import com.mojang.authlib.GameProfile;
 import com.mojang.authlib.properties.Property;
 import com.mojang.authlib.properties.PropertyMap;
 import io.netty.channel.ChannelPipeline;
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.PacketFlow;
@@ -22,6 +24,9 @@ import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.ai.attributes.Attribute;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeMap;
 import net.minecraft.world.level.GameType;
 
 /**
@@ -95,6 +100,50 @@ final class Mirrors {
         return m != null ? m.player : ENTITIES.get(uuid);
     }
 
+    /**
+     * Has an attribute a plugin puts into a living mirror's attribute map (MythicMobs registers
+     * attributes the entity's type lacks this way, then reads them through Bukkit) registered
+     * on Soulshale's entity too.
+     */
+    @SuppressWarnings("unchecked")
+    private static void watchAttributes(Entity e) {
+        if (e instanceof net.minecraft.world.entity.LivingEntity living) {
+            var map = living.getAttributes();
+            var attributes = (Map<Holder<Attribute>, AttributeInstance>) Fields.get(map, AttributeMap.class, "attributes");
+            Fields.set(map, AttributeMap.class, "attributes", new WatchedAttributes(e.getUUID(), attributes));
+        }
+    }
+
+    /** {@code AttributeMap.attributes} of a living mirror: a new attribute is registered on Soulshale's entity. */
+    private static final class WatchedAttributes extends Object2ObjectOpenHashMap<Holder<Attribute>, AttributeInstance> {
+        private final transient UUID entity;
+
+        WatchedAttributes(UUID entity, Map<Holder<Attribute>, AttributeInstance> from) {
+            super(from);
+            this.entity = entity;
+        }
+
+        @Override
+        public AttributeInstance put(Holder<Attribute> key, AttributeInstance value) {
+            AttributeInstance old = super.put(key, value);
+            if (old == null) {
+                key.unwrapKey().ifPresent(k -> Nms.host().registerAttribute(entity, k.identifier().toString()));
+            }
+            return old;
+        }
+    }
+
+    /** The mirrors that exist of a level's entities and players. */
+    static List<Entity> in(ShadowLevel level) {
+        List<Entity> out = new java.util.ArrayList<>();
+        for (Entity e : BY_ID.values()) {
+            if (e.level() == level) {
+                out.add(e);
+            }
+        }
+        return out;
+    }
+
     /** The mirror of a non-player entity; null for a type Mojang's code cannot create here. */
     static Entity entity(NmsHost.Entity info) {
         Entity e = ENTITIES.get(info.uuid());
@@ -106,6 +155,7 @@ final class Mirrors {
             }
             e.setUUID(info.uuid());
             e.setId(info.entityId());
+            watchAttributes(e);
             Entity old = ENTITIES.putIfAbsent(info.uuid(), e);
             if (old != null) {
                 e = old;
@@ -145,6 +195,7 @@ final class Mirrors {
         ShadowLevel level = Nms.level(info.dimension());
         ServerPlayer p = new ServerPlayer(Nms.server(), level, profile(info), ClientInformation.createDefault());
         p.setId(info.entityId());
+        watchAttributes(p);
         ShadowListener listener = Fields.allocate(ShadowListener.class);
         Fields.set(listener, ServerCommonPacketListenerImpl.class, "server", Nms.server());
         Fields.set(listener, ServerGamePacketListenerImpl.class, "player", p);

@@ -52,6 +52,10 @@ final class ShadowTracking {
         ServerChunkCache cache = Fields.allocate(ServerChunkCache.class);
         Fields.set(cache, ServerChunkCache.class, "chunkMap", map);
         Fields.set(cache, ServerChunkCache.class, "level", level);
+        // Soulshale lights its own chunks: the light engine is a shell for Paper's relight call
+        // (starlight$serverRelightChunks, Axiom after an edit), which does nothing here.
+        Fields.set(cache, ServerChunkCache.class, "lightEngine",
+                Fields.allocate(net.minecraft.server.level.ThreadedLevelLightEngine.class));
         Fields.set(level, ServerLevel.class, "chunkSource", cache);
         LevelDebugSynchronizers debug = Fields.allocate(LevelDebugSynchronizers.class);
         Fields.set(debug, LevelDebugSynchronizers.class, "level", level);

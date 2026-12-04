@@ -1,71 +1,98 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.soulshale.nms;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.ProblemReporter;
+import java.util.function.Consumer;
+import net.minecraft.util.AbortableIterationConsumer;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.level.entity.EntityInLevelCallback;
+import net.minecraft.world.level.entity.EntityTypeTest;
+import net.minecraft.world.level.entity.LevelEntityGetter;
 import net.minecraft.world.level.entity.PersistentEntitySectionManager;
-import net.minecraft.world.level.storage.TagValueOutput;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.phys.AABB;
 
 /**
- * {@code ServerLevel.entityManager} of a shadow level, created without its constructor: an entity
- * a plugin adds ({@code addFreshEntity}, or {@code entityManager.addNewEntity} directly like a sit
- * plugin's seat) is spawned in Soulshale's world with its data and riders, and the plugin's object
- * becomes the mirror of the new entity; removing it removes Soulshale's. Players are not added.
+ * The entities of a shadow level as plugins and Mojang's code list them
+ * ({@code level.entityManager.getEntityGetter()}, {@code ServerLevel.getEntities()}): the mirrors
+ * of Soulshale's entities in that world. Lookups by id or UUID find the mirrors that exist;
+ * listing all asks Soulshale for the world's entities (or, where this thread may not read them,
+ * the mirrors that exist).
  */
-final class ShadowEntities extends PersistentEntitySectionManager<Entity> {
-    private ShadowEntities() {
-        super(null, null, null);
-        throw new AssertionError("allocated, never constructed");
+final class ShadowEntities implements LevelEntityGetter<Entity> {
+    private final ShadowLevel level;
+
+    private ShadowEntities(ShadowLevel level) {
+        this.level = level;
     }
 
-    static ShadowEntities create() {
-        return Fields.allocate(ShadowEntities.class);
+    /** Gives a new shadow level its entity manager shell whose getter is this. */
+    static void install(ShadowLevel level) {
+        PersistentEntitySectionManager<?> manager = ShadowEntityManager.create();
+        Fields.set(manager, PersistentEntitySectionManager.class, "entityGetter", new ShadowEntities(level));
+        Fields.set(level, ServerLevel.class, "entityManager", manager);
     }
 
-    @Override
-    public boolean addNewEntity(Entity entity) {
-        if (entity instanceof ServerPlayer || entity.isRemoved() || !(entity.level() instanceof ShadowLevel level)) {
-            return false;
-        }
-        TagValueOutput out = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
-        entity.saveWithoutId(out);
-        CompoundTag tag = out.buildResult();
-        tag.remove("UUID");
-        tag.remove("Pos");
-        tag.remove("Passengers");
-        String type = EntityType.getKey(entity.getType()).toString();
-        NmsHost.Entity info = Nms.host().spawnEntity(level.dimensionName(), type, entity.getX(), entity.getY(),
-                entity.getZ(), tag.toString());
-        if (info == null) {
-            return false;
-        }
-        Mirrors.adopt(entity, info);
-        entity.setLevelCallback(new Callback(info.uuid()));
-        for (Entity rider : entity.getPassengers()) {
-            Nms.host().mount(rider.getUUID(), info.uuid());
-        }
-        return true;
+    private Entity here(Entity e) {
+        return e != null && e.level() == level ? e : null;
     }
 
     @Override
-    public boolean isLoaded(UUID uuid) {
-        return Mirrors.byUuid(uuid) != null;
+    public Entity get(int id) {
+        return here(Mirrors.byNetworkId(id));
     }
 
-    /** The plugin removed the entity: Soulshale's goes too. */
-    private record Callback(UUID uuid) implements EntityInLevelCallback {
-        @Override
-        public void onMove() {}
+    @Override
+    public Entity get(UUID id) {
+        return here(Mirrors.byUuid(id));
+    }
 
-        @Override
-        public void onRemove(Entity.RemovalReason reason) {
-            Mirrors.removed(uuid);
-            Nms.host().removeEntity(uuid);
+    @Override
+    public Iterable<Entity> getAll() {
+        return list(null);
+    }
+
+    /** The world's entities, or those near a box (Soulshale finds them: no mirror is made for the others). */
+    private List<Entity> list(AABB bb) {
+        List<Object> all = Nms.host().entities(level.dimensionName(),
+                bb == null ? null : new double[] {bb.minX, bb.minY, bb.minZ, bb.maxX, bb.maxY, bb.maxZ});
+        if (all == null) {
+            return Mirrors.in(level);
+        }
+        List<Entity> out = new ArrayList<>(all.size());
+        for (Object e : all) {
+            out.add((Entity) e);
+        }
+        return out;
+    }
+
+    @Override
+    public <U extends Entity> void get(EntityTypeTest<Entity, U> type, AbortableIterationConsumer<U> consumer) {
+        for (Entity e : getAll()) {
+            U u = type.tryCast(e);
+            if (u != null && consumer.accept(u).shouldAbort()) {
+                return;
+            }
+        }
+    }
+
+    @Override
+    public void get(AABB bb, Consumer<Entity> output) {
+        for (Entity e : list(bb)) {
+            if (e.getBoundingBox().intersects(bb)) {
+                output.accept(e);
+            }
+        }
+    }
+
+    @Override
+    public <U extends Entity> void get(EntityTypeTest<Entity, U> type, AABB bb, AbortableIterationConsumer<U> consumer) {
+        for (Entity e : list(bb)) {
+            U u = type.tryCast(e);
+            if (u != null && e.getBoundingBox().intersects(bb) && consumer.accept(u).shouldAbort()) {
+                return;
+            }
         }
     }
 }

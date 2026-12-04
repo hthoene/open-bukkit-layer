@@ -10,6 +10,8 @@
 //! Without this plugin installed no Java code, no JVM and no Java library is part of the
 //! server process.
 
+mod class_cache;
+
 use std::ffi::{CString, c_void};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -116,6 +118,11 @@ heap-free = 40
 # hands the heap that the plugins no longer use back to the system (only while nobody is
 # online); 0: never.
 idle-gc-delay = 60
+# Class cache (#580): the first start writes the Java classes it loaded into cache/ (once
+# nobody is online, a pause of a few seconds); later starts map them instead of loading them
+# again, which makes them seconds faster. Rewritten when the runtime, the options or a jar
+# change.
+class-cache = true
 # Further options of the JVM (separated by spaces); they win over the ones above. -Xrs is
 # always added: signals stay with the server.
 options = ""
@@ -132,6 +139,10 @@ nms = "auto"
 # (NBT-API's self-test does at start); it takes about 250 MiB of heap and a few seconds to build
 # again. 0: it stays for good.
 data-fixer-keep = 60
+# Unofficial compatibility for plugins that refuse Minecraft versions newer than the ones they
+# know: the Minecraft version such a plugin is told ("Name=26.2, Other=off"). Some known plugins
+# get one by default (the server log names them); "off" tells a plugin the real version.
+pretend-versions = ""
 "#;
 
 /// The default of `[jvm]` key `jvm.<name>` from [`DEFAULT_CONFIG`].
@@ -425,6 +436,10 @@ fn start(host: *const abi::HostRoot, plugin: abi::PluginId) -> Result<(), String
     if let Ok(extra) = std::env::var("SOULSHALE_JVM_OPTIONS") {
         options.extend(extra.split_whitespace().map(str::to_owned));
     }
+    let class_cache = class_cache::decide(config_bool("jvm.class-cache"), &libjvm, &options, &dir);
+    if let Some(cache) = &class_cache {
+        options.extend(cache.options());
+    }
     let strings = options
         .iter()
         .map(|o| CString::new(o.as_str()).map_err(|_| format!("bad JVM option {o:?}")))
@@ -461,9 +476,16 @@ fn start(host: *const abi::HostRoot, plugin: abi::PluginId) -> Result<(), String
         plugin,
         abi::log_level::INFO,
         &format!(
-            "JVM from {} started in {} ms",
+            "JVM from {} started in {} ms{}",
             home.display(),
-            started.elapsed().as_millis()
+            started.elapsed().as_millis(),
+            match class_cache {
+                Some(class_cache::Use::Map(_)) => " (class cache in use)",
+                Some(class_cache::Use::Record(_)) => {
+                    " (class cache: written after this start while nobody is online)"
+                }
+                None => "",
+            }
         ),
     );
     result

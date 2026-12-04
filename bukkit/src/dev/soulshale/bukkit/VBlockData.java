@@ -117,10 +117,58 @@ public abstract class VBlockData extends BlockProperties implements BlockData {
         return getAsString();
     }
 
+    /** A detached block state of this data (no world), with an empty block entity where it has one. */
+    @Override
+    public org.bukkit.block.BlockState createBlockState() {
+        return ArgumentValues.blockState(getAsString(), java.util.Map.of());
+    }
+
     /** Vanilla's {@code canOcclude}, a fact of the block. */
     @Override
     public boolean isOccluding() {
         return getMaterial().asBlockType().isOccluding();
+    }
+
+    @Override
+    public org.bukkit.SoundGroup getSoundGroup() {
+        return BlockFacts.of(state).sound();
+    }
+
+    @Override
+    public org.bukkit.block.PistonMoveReaction getPistonMoveReaction() {
+        return BlockFacts.pistonReaction(state);
+    }
+
+    @Override
+    public int getLightEmission() {
+        return BlockFacts.of(state).lightEmission();
+    }
+
+    @Override
+    public org.bukkit.Color getMapColor() {
+        return BlockFacts.mapColor(state);
+    }
+
+    @Override
+    public boolean isRandomlyTicked() {
+        return BlockFacts.of(state).has(dev.soulshale.jvm.abi.SsData.block_state_flag.RANDOM_TICKS);
+    }
+
+    @Override
+    public boolean requiresCorrectToolForDrops() {
+        return BlockFacts.of(state).has(dev.soulshale.jvm.abi.SsData.block_state_flag.REQUIRES_TOOL);
+    }
+
+    @Override
+    public boolean isPreferredTool(org.bukkit.inventory.ItemStack tool) {
+        return BlockFacts.preferredTool(tool, state);
+    }
+
+    /** Replaceable when placing a block, a fact of the block type. */
+    @Override
+    public boolean isReplaceable() {
+        int[] info = NativeAccess.blockType(getMaterial().getKey().toString());
+        return info != null && (info[3] & dev.soulshale.jvm.abi.SsData.block_type_flag.REPLACEABLE) != 0;
     }
 
     @Override

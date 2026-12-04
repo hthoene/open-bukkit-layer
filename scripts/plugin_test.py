@@ -47,7 +47,7 @@ USES = {
     "nexusauctionhouse": ["Vault", "EssentialsX"],
     "nminimap": ["AnvilORM"],
     "deluxemenus": ["PlaceholderAPI"],
-    "autosellchests": ["EconomyShopGUI"],
+    "autosellchests": ["Vault", "EssentialsX", "EconomyShopGUI"],
 }
 # Jars that are no plugins of their own on Paper either: skipped with the reason.
 NOT_PLUGINS = {
@@ -334,7 +334,13 @@ ENVIRONMENT = re.compile(
     # the test servers run in offline mode; a plugin's own web panel on a fixed port another test holds
     r"|Your server is running in offline mode|\[MCPanel\] Failed to start MCPanel: Address already in use"
     # a plugin's data pack function for older versions (old game rule names), which Vanilla rejects too
-    r"|Failed to load function \S+: Whilst parsing command on line \d+: command\.unknown\.argument at position \d+: gamerule")
+    r"|Failed to load function \S+: Whilst parsing command on line \d+: command\.unknown\.argument at position \d+: gamerule"
+    # Sleep's functions run /tick, which needs permission level 3 (functions have 2): Vanilla rejects them too
+    r"|Failed to load function sleep:app/tick_\S+: Whilst parsing command on line \d+: command\.unknown\.argument"
+    # update checks need the internet, which the test servers may not reach
+    r"|cannot check for updates|Failed to check for updates"
+    # the test runs commands without arguments: a plugin that reads the first one unchecked fails on Paper too
+    r"|Unhandled exception executing command '\S+' in plugin .*ArrayIndexOutOfBoundsException: Index 0 out of bounds for length 0")
 # The plugin's own word that it does not support this Minecraft version (it would fail on Paper
 # 26.3 the same way): reported as not-ready, not as the layer's failure.
 NOT_READY = [
@@ -554,9 +560,16 @@ def finish(server, result, work):
         if "/ERROR]" in line or line.startswith("Exception in thread"):
             (notes if ENVIRONMENT.search(line) else errors).append(strip_ansi(line).strip()[:300])
     exceptions = {}
+    # The log line a stack trace belongs to: traces under a line of the test setup are notes.
+    header = ""
     for line in text.splitlines():
+        stripped = line.lstrip()
+        if not stripped.startswith(("at ", "Caused by:", "Suppressed:", "...")) and not EXCEPTION.match(stripped):
+            header = line
+        if ENVIRONMENT.search(header) or ENVIRONMENT.search(line):
+            continue
         m = EXCEPTION.search(strip_ansi(line).strip())
-        if m and not line.lstrip().startswith("at "):
+        if m and not stripped.startswith("at "):
             key = (m.group(1) + (": " + m.group(2) if m.group(2) else ""))[:200]
             exceptions[key] = exceptions.get(key, 0) + 1
     result["errors"] = errors[:20]

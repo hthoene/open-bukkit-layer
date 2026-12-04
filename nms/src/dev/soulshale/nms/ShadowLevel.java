@@ -66,7 +66,7 @@ final class ShadowLevel extends ServerLevel {
         // Entities plugins add (a sit plugin's seat) register as waypoints.
         Fields.set(level, ServerLevel.class, "waypointManager", new net.minecraft.server.waypoints.ServerWaypointManager());
         ShadowTracking.install(level);
-        Fields.set(level, ServerLevel.class, "entityManager", ShadowEntities.create());
+        ShadowEntities.install(level);
         // Mobs read it while they are created (a villager's brain schedule); only the dimension's static
         // layers: the shadow level has no clocks or weather of its own.
         Fields.set(level, ServerLevel.class, "environmentAttributes",
@@ -110,6 +110,11 @@ final class ShadowLevel extends ServerLevel {
     @Override
     public void gameEvent(Holder<net.minecraft.world.level.gameevent.GameEvent> event, net.minecraft.world.phys.Vec3 pos,
             net.minecraft.world.level.gameevent.GameEvent.Context context) {}
+
+    /** Paper's {@code getChunkIfLoaded}: Soulshale's chunk when it is loaded ({@link ShadowChunk}), else null. */
+    public net.minecraft.world.level.chunk.LevelChunk getChunkIfLoaded(int x, int z) {
+        return ShadowChunk.of(this, x, z);
+    }
 
     @Override
     public FeatureFlagSet enabledFeatures() {

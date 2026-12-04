@@ -602,6 +602,103 @@ final class NmsBridge implements NmsHost {
     }
 
     @Override
+    public Path levelDirectory() {
+        return Layer.server.getLevelDirectory();
+    }
+
+    @Override
+    public double averageTickMillis() {
+        return Layer.server.getAverageTickTime();
+    }
+
+    @Override
+    public List<Object> entities(String dimension, double[] box) {
+        java.util.Collection<org.bukkit.entity.Entity> all;
+        try {
+            VWorld w = world(dimension);
+            all = box == null ? w.getEntities()
+                    : w.getNearbyEntities(new org.bukkit.util.BoundingBox(box[0], box[1], box[2], box[3], box[4], box[5]));
+        } catch (IllegalStateException e) {
+            return null;
+        }
+        List<Object> out = new ArrayList<>(all.size());
+        for (org.bukkit.entity.Entity e : all) {
+            try {
+                out.add(handle((VEntity) e));
+            } catch (UnsupportedOperationException | IllegalStateException noMirror) {
+                // A type Mojang's code cannot create here, or a player who just left.
+            }
+        }
+        return out;
+    }
+
+    @Override
+    public int[] blockEntities(String dimension, int chunkX, int chunkZ) {
+        VWorld w = world(dimension);
+        try {
+            if (!w.isChunkLoaded(chunkX, chunkZ)) {
+                return null;
+            }
+            org.bukkit.block.BlockState[] states = w.getChunkAt(chunkX, chunkZ).getTileEntities();
+            int[] out = new int[states.length * 3];
+            for (int i = 0; i < states.length; i++) {
+                out[i * 3] = states[i].getX();
+                out[i * 3 + 1] = states[i].getY();
+                out[i * 3 + 2] = states[i].getZ();
+            }
+            return out;
+        } catch (IllegalStateException e) {
+            // Loaded (the plugin asked about a loaded chunk), but not readable from this thread now.
+            return new int[0];
+        }
+    }
+
+    @Override
+    public void registerAttribute(UUID entity, String attribute) {
+        org.bukkit.attribute.Attribute a = org.bukkit.Registry.ATTRIBUTE.get(org.bukkit.NamespacedKey.fromString(attribute));
+        if (a != null && Layer.server.getEntity(entity) instanceof org.bukkit.entity.LivingEntity living) {
+            living.registerAttribute(a);
+        }
+    }
+
+    @Override
+    public boolean addRecipe(Object holder) {
+        var h = (net.minecraft.world.item.crafting.RecipeHolder<?>) holder;
+        if (!(h.value() instanceof net.minecraft.world.item.crafting.SmithingTransformRecipe r)) {
+            return false;
+        }
+        net.minecraft.world.item.ItemStackTemplate result;
+        try {
+            result = (net.minecraft.world.item.ItemStackTemplate)
+                    net.minecraft.world.item.crafting.SmithingTransformRecipe.class.getField("result").get(r);
+        } catch (ReflectiveOperationException e) {
+            return false;
+        }
+        org.bukkit.NamespacedKey key = org.bukkit.NamespacedKey.fromString(h.id().identifier().toString());
+        Layer.server.removeRecipe(key);
+        return Layer.server.addRecipe(new org.bukkit.inventory.SmithingTransformRecipe(key, toBukkit(result.create(), false),
+                choice(r.templateIngredient()), choice(java.util.Optional.of(r.baseIngredient())),
+                choice(r.additionIngredient())));
+    }
+
+    /** A recipe choice of a Mojang ingredient: its exact stacks ({@code Ingredient.ofStacks}), else its items. */
+    private static org.bukkit.inventory.RecipeChoice choice(
+            java.util.Optional<net.minecraft.world.item.crafting.Ingredient> ingredient) {
+        if (ingredient.isEmpty()) {
+            return org.bukkit.inventory.RecipeChoice.empty();
+        }
+        List<ItemStack> stacks = dev.soulshale.nms.PaperBridge.stacks(ingredient.get());
+        if (stacks != null && !stacks.isEmpty()) {
+            return new org.bukkit.inventory.RecipeChoice.ExactChoice(stacks.stream().map(st -> toBukkit(st, false)).toList());
+        }
+        List<org.bukkit.Material> materials = ingredient.get().items()
+                .map(item -> item.unwrapKey().map(k -> org.bukkit.Material.matchMaterial(k.identifier().toString())).orElse(null))
+                .filter(java.util.Objects::nonNull).toList();
+        return materials.isEmpty() ? org.bukkit.inventory.RecipeChoice.empty()
+                : new org.bukkit.inventory.RecipeChoice.MaterialChoice(materials);
+    }
+
+    @Override
     public long seed(String dimension) {
         try {
             return world(dimension).getSeed();

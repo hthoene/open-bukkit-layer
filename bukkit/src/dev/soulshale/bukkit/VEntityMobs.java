@@ -319,6 +319,42 @@ final class VEntityMobs {
         default void setLeftHanded(boolean left) {
             merge(this, "LeftHanded", b(left));
         }
+
+        @Override
+        default com.destroystokyo.paper.entity.Pathfinder getPathfinder() {
+            return new VPathfinder(this);
+        }
+
+        @Override
+        default void lookAt(org.bukkit.Location at) {
+            lookAt(at.getX(), at.getY(), at.getZ());
+        }
+
+        @Override
+        default void lookAt(org.bukkit.Location at, float yawSpeed, float pitchMax) {
+            lookAt(at.getX(), at.getY(), at.getZ(), yawSpeed, pitchMax);
+        }
+
+        @Override
+        default void lookAt(org.bukkit.entity.Entity at) {
+            lookAt(at, -1, -1);
+        }
+
+        @Override
+        default void lookAt(org.bukkit.entity.Entity at, float yawSpeed, float pitchMax) {
+            org.bukkit.Location l = at instanceof org.bukkit.entity.LivingEntity e ? e.getEyeLocation() : at.getLocation();
+            lookAt(l.getX(), l.getY(), l.getZ(), yawSpeed, pitchMax);
+        }
+
+        @Override
+        default void lookAt(double x, double y, double z) {
+            lookAt(x, y, z, -1, -1);
+        }
+
+        @Override
+        default void lookAt(double x, double y, double z, float yawSpeed, float pitchMax) {
+            VPathfinder.lookAt(this, x, y, z, yawSpeed, pitchMax);
+        }
     }
 
     // ----- Variants

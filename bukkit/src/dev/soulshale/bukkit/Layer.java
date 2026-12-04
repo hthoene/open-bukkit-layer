@@ -161,6 +161,7 @@ public final class Layer implements JvmPlugin {
         for (Candidate c : found.values()) {
             scanned.put(c.file, replacedInternals(c.description.getName()));
         }
+        PretendVersions.configure(setting("bukkit.pretend-versions"));
         NmsMode.load(scanned, setting("bukkit.nms"),
                 settingInt("bukkit.data-fixer-keep", 60));
         // Without NMS mode the server class names no Mojang type: plugins that look up its
@@ -180,9 +181,25 @@ public final class Layer implements JvmPlugin {
                 Native.log(SsCore.log_level.ERROR, "Could not load " + c.file.getName() + ": " + Native.trace(t));
             }
         }
+        // Names (and provided names) of plugins that load again later: a plugin that needs one
+        // loads again after it, as its classes come only then.
+        Set<String> later = new HashSet<>();
         for (Created p : created) {
             try {
-                onLoad(p);
+                PluginDescriptionFile d = p.candidate.description;
+                String needed = java.util.stream.Stream.concat(d.getDepend().stream(), d.getSoftDepend().stream())
+                        .filter(later::contains).findFirst().orElse(null);
+                int before = loadAgain.size();
+                if (needed != null) {
+                    Native.log(SsCore.log_level.INFO, d.getName() + " needs " + needed + "; it loads again after it");
+                    loadAgain.add(new Deferred(p.candidate, forget(p.plugin, p.loader)));
+                } else {
+                    onLoad(p);
+                }
+                if (loadAgain.size() > before) {
+                    later.add(d.getName());
+                    later.addAll(d.getProvides());
+                }
             } catch (Throwable t) {
                 Native.log(SsCore.log_level.ERROR, "Could not load " + p.candidate.file.getName() + ": " + Native.trace(t));
             }
@@ -194,6 +211,8 @@ public final class Layer implements JvmPlugin {
             kinds.add(SsEvents.event.PLAYER_LOGIN);
             kinds.add(SsEvents.event.PLAYER_COMMAND);
             kinds.add(SsEvents.event.PLAYER_PLUGIN_MESSAGE);
+            // Dialog callbacks (DialogAction.customClick) need the clicks without a listener.
+            kinds.add(SsEvents.event.PLAYER_CUSTOM_CLICK);
             // The channels clients listen on (Player.getListeningPluginChannels).
             for (String c : List.of("minecraft:register", "minecraft:unregister")) {
                 dev.soulshale.jvm.abi.SsNetwork.register_channel(Native.plugin, Native.scratch().str(c));
@@ -398,10 +417,29 @@ public final class Layer implements JvmPlugin {
     /** A plugin created and registered whose {@code onLoad} has not run yet. */
     private record Created(Candidate candidate, JavaPlugin plugin, VPluginClassLoader loader) {}
 
+    /**
+     * Says that a plugin is also a Java agent ({@code Premain-Class}, as Nova): such plugins
+     * rewrite Paper's server classes when the JVM starts, and Soulshale's game does not run in
+     * those classes, so the agent cannot work here even when started with {@code -javaagent}.
+     */
+    private static void javaAgent(Candidate c) {
+        try (java.util.jar.JarFile jar = new java.util.jar.JarFile(c.file)) {
+            java.util.jar.Manifest manifest = jar.getManifest();
+            if (manifest != null && manifest.getMainAttributes().getValue("Premain-Class") != null) {
+                Native.log(SsCore.log_level.WARN, c.description.getFullName() + " is a Java agent that rewrites Paper's "
+                        + "server code: Soulshale's game does not run in that code, so the plugin cannot work on Soulshale "
+                        + "(also not with -javaagent)");
+            }
+        } catch (java.io.IOException e) {
+            // read by describe already; a broken jar fails there
+        }
+    }
+
     /** Creates a plugin (its class loader and instance) and registers it, its commands and permissions. */
     private Created create(Candidate c) throws Exception {
         PluginDescriptionFile description = c.description;
         scan(c.file);
+        javaAgent(c);
         NmsMode.beforeLoad(c.file);
         ClassLoader libraries = null;
         File data = new File(c.file.getParentFile(), description.getName());
@@ -678,7 +716,7 @@ public final class Layer implements JvmPlugin {
             List<JavaPlugin> postWorld = new ArrayList<>();
             for (JavaPlugin p : plugins) {
                 if (p.getDescription().getLoad() == PluginLoadOrder.STARTUP) {
-                    server.pluginManager.enablePlugin(p);
+                    enableTimed(p);
                 } else {
                     postWorld.add(p);
                 }
@@ -689,7 +727,7 @@ public final class Layer implements JvmPlugin {
                 server.pluginManager.callEvent(new org.bukkit.event.world.WorldLoadEvent(w));
             }
             for (JavaPlugin p : postWorld) {
-                server.pluginManager.enablePlugin(p);
+                enableTimed(p);
             }
             server.commandMap.registerServerAliases();
             PaperCommands.start();
@@ -697,12 +735,21 @@ public final class Layer implements JvmPlugin {
                     org.bukkit.event.server.ServerLoadEvent.LoadType.STARTUP));
             server.pluginManager.dirtyPermissibles();
             WarmUp.start();
+            NmsMode.collectBootstrapGarbage();
             IdleGc.schedule(server);
+            ClassCache.schedule(server);
             return SsCore.status.OK;
         } finally {
             Ctx.set(previous);
             Native.epoch++;
         }
+    }
+
+    /** Enables a plugin; the time its {@code onEnable} took at debug level (startup profile, #580). */
+    private void enableTimed(JavaPlugin p) {
+        long start = System.nanoTime();
+        server.pluginManager.enablePlugin(p);
+        Native.log(SsCore.log_level.DEBUG, "Enabled " + p.getName() + " in " + (System.nanoTime() - start) / 1_000_000 + " ms");
     }
 
     @Override

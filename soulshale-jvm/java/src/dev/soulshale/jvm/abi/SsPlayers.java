@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.players 2.4: its constants, records and functions. */
+/** Interface soulshale.players 2.5: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SsPlayers {
     private SsPlayers() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 2;
-    public static final int VERSION_MINOR = 4;
+    public static final int VERSION_MINOR = 5;
 
     /** Constants sound_source. */
     public static final class sound_source {
@@ -306,10 +306,29 @@ public final class SsPlayers {
             MemoryLayout.paddingLayout(4)).withName("ResourcePackSpec");
     }
 
+    /** Record PlayTimes: layout, size and field offsets. */
+    public static final class PlayTimes {
+        private PlayTimes() {}
+        public static final long SIZE = 40;
+        public static final long size = 0;
+        public static final long played_before = 4;
+        public static final long first_played = 8;
+        public static final long last_played = 16;
+        public static final long last_login = 24;
+        public static final long last_seen = 32;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            JAVA_INT.withName("size"),
+            JAVA_INT.withName("played_before"),
+            JAVA_LONG.withName("first_played"),
+            JAVA_LONG.withName("last_played"),
+            JAVA_LONG.withName("last_login"),
+            JAVA_LONG.withName("last_seen")).withName("PlayTimes");
+    }
+
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.players";
     public static final int MAJOR = 2;
-    public static final int MINOR = 4;
+    public static final int MINOR = 5;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, MINOR);
@@ -880,6 +899,21 @@ public final class SsPlayers {
         Native.bump();
         try {
             return (int) H_open_sign.H.invokeExact(ctx, player, pos, front);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_play_times {
+        static final MethodHandle H = Native.link(T.TABLE, 304, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.Uuid.LAYOUT, ADDRESS), false);
+    }
+    /** players.play_times [global] -> PlayTimes (normal). */
+    public static int play_times(int plugin, MemorySegment player, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_play_times.H.invokeExact(plugin, player, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

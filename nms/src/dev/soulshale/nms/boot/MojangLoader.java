@@ -43,7 +43,8 @@ public final class MojangLoader extends URLClassLoader {
     public static final List<String> OWN = List.of(
             "net.minecraft.", "com.mojang.authlib.", "com.mojang.datafixers.", "com.mojang.serialization.",
             "com.mojang.logging.", "com.mojang.jtracy.", "com.mojang.math.", "com.mojang.blaze3d.", "io.netty.",
-            "io.papermc.paper.network.", "io.papermc.paper.connection.", "dev.soulshale.nms.");
+            "io.papermc.paper.network.", "io.papermc.paper.connection.", "ca.spottedleaf.moonrise.common.time.",
+            "dev.soulshale.nms.");
 
     private static final String BRIDGE = "dev/soulshale/nms/PaperBridge";
     private static final ClassDesc OBJECT = ClassDesc.of("java.lang.Object");
@@ -412,6 +413,27 @@ public final class MojangLoader extends URLClassLoader {
                         .areturn());
     }
 
+    /** Paper's {@code ThreadedLevelLightEngine.starlight$serverRelightChunks}: Soulshale lights its chunks itself, 0 relit here. */
+    private static Member relight() {
+        return new Member("starlight$serverRelightChunks",
+                "(Ljava/util/Collection;Ljava/util/function/Consumer;Ljava/util/function/IntConsumer;)I", ClassFile.ACC_PUBLIC,
+                code -> code.iconst_0().ireturn());
+    }
+
+    private static final String INGREDIENT = "net/minecraft/world/item/crafting/Ingredient";
+
+    /** Paper's {@code Ingredient.ofStacks(List)}: {@code PaperBridge.ofStacks}. */
+    private static Member ofStacks() {
+        return new Member("ofStacks", "(Ljava/util/List;)L" + INGREDIENT + ";", ClassFile.ACC_PUBLIC | ClassFile.ACC_STATIC,
+                code -> code
+                        .aload(0)
+                        .invokestatic(ClassDesc.ofInternalName(BRIDGE), "ofStacks", MethodTypeDesc.of(OBJECT, OBJECT))
+                        .checkcast(ClassDesc.ofInternalName(INGREDIENT))
+                        .areturn());
+    }
+
+    private static final String TICK_DATA = "Lca/spottedleaf/moonrise/common/time/TickData;";
+
     /** Paper's additions by internal class name. */
     private static final Map<String, Addition> ADDITIONS = Map.ofEntries(
             add("net/minecraft/world/entity/Entity", List.of(
@@ -498,11 +520,20 @@ public final class MojangLoader extends URLClassLoader {
             add("net/minecraft/server/MinecraftServer", List.of(
                     bridge("getServer", "net/minecraft/server/MinecraftServer", "server", true)),
                     List.of(new Field("SERVER", "Lnet/minecraft/server/MinecraftServer;", ClassFile.ACC_STATIC),
-                            new Field("server", "Lorg/bukkit/craftbukkit/CraftServer;"))),
+                            new Field("server", "Lorg/bukkit/craftbukkit/CraftServer;"),
+                            new Field("tickTimes5s", TICK_DATA), new Field("tickTimes15s", TICK_DATA),
+                            new Field("tickTimes1m", TICK_DATA))),
+            add("net/minecraft/server/level/ThreadedLevelLightEngine", List.of(relight()), List.of()),
+            add(INGREDIENT, List.of(ofStacks()), List.of(new Field("soulshaleStacks", "Ljava/util/List;"))),
+            add("net/minecraft/world/item/crafting/RecipeManager", List.of(
+                    call("addRecipe", "(Lnet/minecraft/world/item/crafting/RecipeHolder;)V", "addRecipe")),
+                    List.of()),
             add("net/minecraft/network/syncher/SynchedEntityData", List.of(markDirty()), List.of()),
+            // getEntities(): public on Paper (Axiom lists a level's entities with it).
             add("net/minecraft/server/level/ServerLevel", List.of(
                     nothing("getChunkIfLoaded", "(II)Lnet/minecraft/world/level/chunk/LevelChunk;")),
-                    List.of(new Field("serverLevelData", "Lio/papermc/paper/world/saveddata/PaperLevelOverrides;"))),
+                    List.of(new Field("serverLevelData", "Lio/papermc/paper/world/saveddata/PaperLevelOverrides;")),
+                    List.of("getEntities")),
             add("net/minecraft/server/level/ChunkMap", List.of(), List.of(open("entityMap"))),
             add(TRACKED_ENTITY, List.of(), List.of(open("seenBy"), open("serverEntity"))),
             add("net/minecraft/network/Connection", List.of(), List.of(open("channel"), open("address"))),

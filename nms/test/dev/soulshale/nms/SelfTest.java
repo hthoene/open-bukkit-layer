@@ -135,6 +135,29 @@ public final class SelfTest {
         check(!level.noCollision(new net.minecraft.world.phys.AABB(0.2, 64.2, 0.2, 0.8, 64.8, 0.8)),
                 "collision checks read Soulshale's blocks (sit plugins)");
         check(level.getWaypointManager() != null, "the shadow level has a waypoint manager (sit plugins)");
+        check(Nms.server().getWorldData().enabledFeatures().contains(net.minecraft.world.flag.FeatureFlags.VANILLA),
+                "MinecraftServer.getWorldData() (Worlds)");
+        check(((net.minecraft.world.level.entity.LevelEntityGetter<?>) ServerLevel.class.getMethod("getEntities").invoke(level))
+                .get(42) == player, "ServerLevel.getEntities() finds the mirrors (InteractionVisualizer)");
+        check(Nms.server().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).normalize().endsWith("selftest-world"),
+                "MinecraftServer.getWorldPath (Voxy)");
+        var chunks = ServerLevel.class.getMethod("getChunkIfLoaded", int.class, int.class);
+        check(chunks.invoke(level, 0, 0) instanceof net.minecraft.world.level.chunk.LevelChunk chunk && chunk.getBlockEntities().isEmpty()
+                && chunks.invoke(level, 5, 5) == null, "Paper's ServerLevel.getChunkIfLoaded (InteractionVisualizer)");
+        Object relit = level.getChunkSource().getLightEngine().getClass().getMethod("starlight$serverRelightChunks",
+                java.util.Collection.class, java.util.function.Consumer.class, java.util.function.IntConsumer.class)
+                .invoke(level.getChunkSource().getLightEngine(), List.of(), null, null);
+        check(Integer.valueOf(0).equals(relit), "Paper's starlight$serverRelightChunks (Axiom)");
+        Object tickData = net.minecraft.server.MinecraftServer.class.getField("tickTimes5s").get(Nms.server());
+        check(tickData != null && Nms.server().tickRateManager().nanosecondsPerTick() > 0, "Paper's tick times (TabTPS)");
+        Object ingredient = net.minecraft.world.item.crafting.Ingredient.class.getMethod("ofStacks", List.class)
+                .invoke(null, List.of(new ItemStack(net.minecraft.world.item.Items.DIAMOND_SWORD)));
+        check(((net.minecraft.world.item.crafting.Ingredient) ingredient).test(new ItemStack(net.minecraft.world.item.Items.DIAMOND_SWORD))
+                && PaperBridge.stacks((net.minecraft.world.item.crafting.Ingredient) ingredient).size() == 1,
+                "Paper's Ingredient.ofStacks (CustomCrafting)");
+        var attributes = (java.util.Map<?, ?>) Fields.get(player.getAttributes(),
+                net.minecraft.world.entity.ai.attributes.AttributeMap.class, "attributes");
+        check(attributes.getClass().getSimpleName().equals("WatchedAttributes"), "attribute map of a mirror is watched (MythicMobs)");
         channelListeners();
         System.gc();
         System.out.printf("NMS self test passed; heap now +%d MiB, classes %d%n", (used() - heap0) >> 20,
@@ -218,6 +241,16 @@ public final class SelfTest {
             int first = nextId;
             nextId += count;
             return first;
+        }
+
+        @Override
+        public Path levelDirectory() {
+            return Path.of("selftest-world");
+        }
+
+        @Override
+        public int[] blockEntities(String dimension, int chunkX, int chunkZ) {
+            return chunkX == 0 && chunkZ == 0 ? new int[0] : null;
         }
 
         @Override

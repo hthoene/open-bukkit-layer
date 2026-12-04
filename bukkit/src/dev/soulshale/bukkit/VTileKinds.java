@@ -1067,6 +1067,39 @@ final class VTileKinds {
             Ctx.check(dev.soulshale.jvm.abi.SsBlocks.ring_bell(Ctx.current(), Api.world(world.id), pos, who, face, out), "Bell.ring");
             return out.get(java.lang.foreign.ValueLayout.JAVA_INT, 0) != 0;
         }
+
+        /** The bell's state now ({@code BellBlockEntity}, blocks 2.3 {@code bell}). */
+        private java.lang.foreign.MemorySegment bellState() {
+            var s = dev.soulshale.jvm.Native.scratch();
+            java.lang.foreign.MemorySegment pos = s.alloc(dev.soulshale.jvm.abi.SsCore.BlockPos.SIZE);
+            pos.set(java.lang.foreign.ValueLayout.JAVA_INT, dev.soulshale.jvm.abi.SsCore.BlockPos.x, x);
+            pos.set(java.lang.foreign.ValueLayout.JAVA_INT, dev.soulshale.jvm.abi.SsCore.BlockPos.y, y);
+            pos.set(java.lang.foreign.ValueLayout.JAVA_INT, dev.soulshale.jvm.abi.SsCore.BlockPos.z, z);
+            java.lang.foreign.MemorySegment out = s.alloc(dev.soulshale.jvm.abi.SsBlocks.BellState.SIZE);
+            Ctx.check(dev.soulshale.jvm.abi.SsBlocks.bell(Ctx.current(), Api.world(world.id), pos, out), "Bell");
+            return out;
+        }
+
+        @Override
+        public boolean isShaking() {
+            return bellState().get(java.lang.foreign.ValueLayout.JAVA_INT, dev.soulshale.jvm.abi.SsBlocks.BellState.shaking) != 0;
+        }
+
+        @Override
+        public int getShakingTicks() {
+            return bellState().get(java.lang.foreign.ValueLayout.JAVA_INT, dev.soulshale.jvm.abi.SsBlocks.BellState.shaking_ticks);
+        }
+
+        @Override
+        public boolean isResonating() {
+            return bellState().get(java.lang.foreign.ValueLayout.JAVA_INT, dev.soulshale.jvm.abi.SsBlocks.BellState.resonating) != 0;
+        }
+
+        @Override
+        public int getResonatingTicks() {
+            return bellState().get(java.lang.foreign.ValueLayout.JAVA_INT,
+                    dev.soulshale.jvm.abi.SsBlocks.BellState.resonating_ticks);
+        }
     }
 
     /** A beehive or bee nest: its flower and bees. */
@@ -1110,6 +1143,50 @@ final class VTileKinds {
         @Override
         public boolean isFull() {
             return getEntityCount() >= getMaxEntities();
+        }
+
+        private java.lang.foreign.MemorySegment hivePos(dev.soulshale.jvm.Native.Scratch s) {
+            java.lang.foreign.MemorySegment pos = s.alloc(dev.soulshale.jvm.abi.SsCore.BlockPos.SIZE);
+            pos.set(java.lang.foreign.ValueLayout.JAVA_INT, dev.soulshale.jvm.abi.SsCore.BlockPos.x, x);
+            pos.set(java.lang.foreign.ValueLayout.JAVA_INT, dev.soulshale.jvm.abi.SsCore.BlockPos.y, y);
+            pos.set(java.lang.foreign.ValueLayout.JAVA_INT, dev.soulshale.jvm.abi.SsCore.BlockPos.z, z);
+            return pos;
+        }
+
+        /** Paper's {@code releaseBees(state, BEE_RELEASED, true)} on the placed hive (also at night, in rain, blocked). */
+        @Override
+        public List<org.bukkit.entity.Bee> releaseEntities() {
+            List<java.util.UUID> ids = dev.soulshale.jvm.Native.uuids(sink -> {
+                var s = dev.soulshale.jvm.Native.scratchKept();
+                return dev.soulshale.jvm.abi.SsBlocks.release_bees(Ctx.current(), Api.world(world.id), hivePos(s), sink);
+            });
+            if (ids == null) {
+                throw new IllegalStateException("Beehive.releaseEntities: not loaded or no beehive");
+            }
+            List<org.bukkit.entity.Bee> bees = new java.util.ArrayList<>();
+            for (java.util.UUID id : ids) {
+                if (VEntityKinds.entity(id) instanceof org.bukkit.entity.Bee bee) {
+                    bees.add(bee);
+                }
+            }
+            return bees;
+        }
+
+        /** {@code addOccupant(bee)} on the placed hive at once (Paper adds it to the snapshot). */
+        @Override
+        public void addEntity(org.bukkit.entity.Bee entity) {
+            VEntityKinds.notNull(entity, "Entity");
+            var s = dev.soulshale.jvm.Native.scratch();
+            java.lang.foreign.MemorySegment pos = hivePos(s);
+            java.lang.foreign.MemorySegment out = s.alloc(4);
+            Ctx.check(dev.soulshale.jvm.abi.SsBlocks.add_bee(Ctx.current(), Api.world(world.id), pos,
+                    s.uuid(entity.getUniqueId()), out), "Beehive.addEntity");
+        }
+
+        /** Paper's {@code clearBees}: the snapshot's bees go. */
+        @Override
+        public void clearEntities() {
+            put("bees", new java.util.ArrayList<>());
         }
 
         /**

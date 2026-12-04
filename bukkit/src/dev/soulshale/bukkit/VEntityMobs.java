@@ -266,6 +266,11 @@ final class VEntityMobs {
 
     public interface KLeashable extends io.papermc.paper.entity.Leashable {
         @Override
+        default boolean setLeashHolder(Entity holder) {
+            return VEntity.leash(this, holder);
+        }
+
+        @Override
         default boolean isLeashed() {
             return nbt(this).get("leash") != null;
         }

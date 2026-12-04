@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.recipes 2.0: its constants, records and functions. */
+/** Interface soulshale.recipes 2.1: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SsRecipes {
     private SsRecipes() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 2;
-    public static final int VERSION_MINOR = 0;
+    public static final int VERSION_MINOR = 1;
 
     /** Constants recipe_type. */
     public static final class recipe_type {
@@ -123,7 +123,7 @@ public final class SsRecipes {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.recipes";
     public static final int MAJOR = 2;
-    public static final int MINOR = 0;
+    public static final int MINOR = 1;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, MINOR);
@@ -217,6 +217,21 @@ public final class SsRecipes {
         Native.bump();
         try {
             return (int) H_discovered.H.invokeExact(ctx, player, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_clear {
+        static final MethodHandle H = Native.link(T.TABLE, 56, FunctionDescriptor.of(JAVA_INT, JAVA_INT), false);
+    }
+    /** recipes.clear [global] (normal). */
+    public static int clear(int plugin) {
+        Native.bump();
+        try {
+            return (int) H_clear.H.invokeExact(plugin);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

@@ -1436,5 +1436,29 @@ final class VEntityObjects {
         default void setWeatheringState(io.papermc.paper.world.WeatheringCopperState state) {
             merge(this, "weather_state", VEntityKinds.name(VEntityKinds.notNull(state, "State")));
         }
+
+        /** {@code nextWeatheringTick}: -2 waxed, -1 not yet rolled, else the game time it weathers next. */
+        @Override
+        default org.bukkit.entity.CopperGolem.Oxidizing getOxidizing() {
+            long next = VEntityKinds.longOf(this, "next_weather_age", -1);
+            if (next == -2) {
+                return org.bukkit.entity.CopperGolem.Oxidizing.waxed();
+            }
+            return next == -1 ? org.bukkit.entity.CopperGolem.Oxidizing.unset() : org.bukkit.entity.CopperGolem.Oxidizing.atTime(next);
+        }
+
+        @Override
+        default void setOxidizing(org.bukkit.entity.CopperGolem.Oxidizing oxidizing) {
+            VEntityKinds.notNull(oxidizing, "Oxidizing");
+            long next;
+            if (oxidizing instanceof org.bukkit.entity.CopperGolem.Oxidizing.AtTime at) {
+                next = at.time();
+            } else if (oxidizing instanceof org.bukkit.entity.CopperGolem.Oxidizing.Waxed) {
+                next = -2;
+            } else {
+                next = -1;
+            }
+            merge(this, "next_weather_age", next);
+        }
     }
 }

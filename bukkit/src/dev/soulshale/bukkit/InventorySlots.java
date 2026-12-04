@@ -18,6 +18,22 @@ final class InventorySlots {
         return type.isInstance(h) ? type.cast(h) : null;
     }
 
+
+    /** The recipe the result of the player's open crafting or smithing menu comes from, null for none. */
+    static org.bukkit.inventory.Recipe menuRecipe(Inventory inv) {
+        if (!(inv instanceof VMenuInventory m)) {
+            return null;
+        }
+        java.lang.foreign.MemorySegment out = dev.soulshale.jvm.Native.scratch().alloc(4);
+        int status = dev.soulshale.jvm.abi.SsInventories.menu_recipe(Ctx.current(), dev.soulshale.jvm.Native.scratch().uuid(m.player.getUniqueId()), out);
+        if (status != dev.soulshale.jvm.abi.SsCore.status.OK) {
+            return null;
+        }
+        String key = Api.keyName(out.get(java.lang.foreign.ValueLayout.JAVA_INT, 0));
+        org.bukkit.NamespacedKey k = key == null ? null : org.bukkit.NamespacedKey.fromString(key);
+        return k == null ? null : org.bukkit.Bukkit.getRecipe(k);
+    }
+
     /** Smelting 0, fuel 1, result 2. */
     interface Furnace extends org.bukkit.inventory.FurnaceInventory {
         @Override
@@ -53,6 +69,90 @@ final class InventorySlots {
         @Override
         default org.bukkit.block.Furnace getHolder() {
             return holder(this, org.bukkit.block.Furnace.class);
+        }
+
+        /** Whether the item burns in a furnace ({@code FuelValues}). */
+        @Override
+        default boolean isFuel(ItemStack item) {
+            if (item == null || item.isEmpty()) {
+                return false;
+            }
+            long stack = Api.stack(VItemStack.snbt(item));
+            try {
+                java.lang.foreign.MemorySegment out = dev.soulshale.jvm.Native.scratch().alloc(4);
+                Ctx.check(dev.soulshale.jvm.abi.SsItems.fuel_ticks(dev.soulshale.jvm.Native.plugin, stack, out), "FurnaceInventory.isFuel");
+                return out.get(java.lang.foreign.ValueLayout.JAVA_INT, 0) > 0;
+            } finally {
+                Api.release(stack);
+            }
+        }
+
+        /** Whether a recipe of this furnace's kind (smelting, blasting, smoking) takes the item. */
+        @Override
+        default boolean canSmelt(ItemStack item) {
+            if (item == null || item.isEmpty()) {
+                return false;
+            }
+            Class<? extends org.bukkit.inventory.CookingRecipe<?>> kind = switch (getType()) {
+                case BLAST_FURNACE -> org.bukkit.inventory.BlastingRecipe.class;
+                case SMOKER -> org.bukkit.inventory.SmokingRecipe.class;
+                default -> org.bukkit.inventory.FurnaceRecipe.class;
+            };
+            for (java.util.Iterator<org.bukkit.inventory.Recipe> it = org.bukkit.Bukkit.recipeIterator(); it.hasNext();) {
+                if (it.next() instanceof org.bukkit.inventory.CookingRecipe<?> r && kind.isInstance(r) && r.getInputChoice().test(item)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+    }
+
+    /** A merchant menu: the merchant it trades with and the offer the player picked. */
+    interface Merchant extends org.bukkit.inventory.MerchantInventory {
+        /** The open merchant menu's state, null when the player has none open. */
+        private java.lang.foreign.MemorySegment info() {
+            VPlayer p = ((VMenuInventory) this).player;
+            var s = dev.soulshale.jvm.Native.scratch();
+            java.lang.foreign.MemorySegment out = s.alloc(dev.soulshale.jvm.abi.SsInventories.MerchantMenuInfo.SIZE);
+            out.set(java.lang.foreign.ValueLayout.JAVA_INT, dev.soulshale.jvm.abi.SsInventories.MerchantMenuInfo.size,
+                    (int) dev.soulshale.jvm.abi.SsInventories.MerchantMenuInfo.SIZE);
+            int status = dev.soulshale.jvm.abi.SsInventories.merchant(Ctx.current(), s.uuid(p.getUniqueId()), out);
+            if (status == dev.soulshale.jvm.abi.SsCore.status.NOT_FOUND) {
+                return null;
+            }
+            Ctx.check(status, "MerchantInventory");
+            return out;
+        }
+
+        @Override
+        default org.bukkit.inventory.Merchant getMerchant() {
+            VMenuInventory self = (VMenuInventory) this;
+            if (self.merchant != null) {
+                return self.merchant;
+            }
+            if (self.player.openView instanceof VMenuViews.Merchants m && m.merchant != null) {
+                return m.merchant;
+            }
+            java.lang.foreign.MemorySegment info = info();
+            if (info == null) {
+                return null;
+            }
+            java.util.UUID id = dev.soulshale.jvm.Native.uuid(info.asSlice(dev.soulshale.jvm.abi.SsInventories.MerchantMenuInfo.entity,
+                    dev.soulshale.jvm.abi.SsCore.Uuid.SIZE));
+            return VEntityKinds.entity(id) instanceof org.bukkit.inventory.Merchant m ? m : null;
+        }
+
+        @Override
+        default int getSelectedRecipeIndex() {
+            java.lang.foreign.MemorySegment info = info();
+            return info == null ? -1 : info.get(java.lang.foreign.ValueLayout.JAVA_INT, dev.soulshale.jvm.abi.SsInventories.MerchantMenuInfo.selected);
+        }
+
+        @Override
+        default org.bukkit.inventory.MerchantRecipe getSelectedRecipe() {
+            int index = getSelectedRecipeIndex();
+            org.bukkit.inventory.Merchant merchant = getMerchant();
+            return index < 0 || merchant == null || index >= merchant.getRecipeCount() ? null : merchant.getRecipe(index);
         }
     }
 
@@ -139,6 +239,11 @@ final class InventorySlots {
     /** Result 0, then the grid (a crafting table's nine slots, the player's own four). */
     interface Crafting extends org.bukkit.inventory.CraftingInventory {
         @Override
+        default org.bukkit.inventory.Recipe getRecipe() {
+            return menuRecipe(this);
+        }
+
+        @Override
         default ItemStack getResult() {
             return getItem(0);
         }
@@ -206,6 +311,11 @@ final class InventorySlots {
 
     /** Template 0, base 1, addition 2, result 3. */
     interface Smithing extends org.bukkit.inventory.SmithingInventory {
+        @Override
+        default org.bukkit.inventory.Recipe getRecipe() {
+            return menuRecipe(this);
+        }
+
         @Override
         default ItemStack getResult() {
             return getItem(3);

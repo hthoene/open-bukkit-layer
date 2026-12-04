@@ -19,7 +19,7 @@ import org.bukkit.util.BoundingBox;
  * World methods around chunk tickets, chunk loads, weather durations and collision queries, on
  * top of {@link VWorld} (which implements this interface).
  */
-interface VWorldMore extends World {
+interface VWorldMore extends VWorldGaps {
     private VWorld self() {
         return (VWorld) this;
     }

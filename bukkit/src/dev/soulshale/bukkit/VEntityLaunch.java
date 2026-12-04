@@ -16,6 +16,7 @@ import org.bukkit.entity.Egg;
 import org.bukkit.entity.EnderPearl;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Fireball;
+import org.bukkit.entity.FishHook;
 import org.bukkit.entity.Firework;
 import org.bukkit.entity.LingeringPotion;
 import org.bukkit.entity.LivingEntity;
@@ -30,6 +31,7 @@ import org.bukkit.entity.ThrownExpBottle;
 import org.bukkit.entity.ThrownPotion;
 import org.bukkit.entity.Trident;
 import org.bukkit.entity.WitherSkull;
+import org.bukkit.event.entity.ProjectileLaunchEvent;
 import org.bukkit.util.Vector;
 
 /**
@@ -38,7 +40,9 @@ import org.bukkit.util.Vector;
  * ({@code shootFromRotation}: the throw's power and spread of the item that throws it, plus the
  * thrower's own movement), fireballs, spit, bullets and rockets from the eyes. The projectile is
  * added as {@code /summon} adds it, owned by the entity; a given velocity replaces the throw's.
- * The plugin's function runs just after it entered the world, as for {@code World.spawn}.
+ * The plugin's function runs just after it entered the world, as for {@code World.spawn}; then
+ * {@link ProjectileLaunchEvent} fires as Paper's {@code addFreshEntity} fires it, and a cancelled
+ * launch removes the projectile again. Players also cast a fishing hook as a fishing rod does.
  */
 public interface VEntityLaunch extends LivingEntity {
     /** Degrees to radians as Vanilla's {@code Mth.DEG_TO_RAD}. */
@@ -102,6 +106,10 @@ public interface VEntityLaunch extends LivingEntity {
             type = EntityType.FIREWORK_ROCKET;
             at = eye;
             motion = new Vector();
+        } else if (FishHook.class.isAssignableFrom(projectile) && this instanceof Player) {
+            type = EntityType.FISHING_BOBBER;
+            at = hookStart(eye, yaw, pitch);
+            motion = hookThrow(yaw, pitch);
         } else {
             throw new IllegalArgumentException("Projectile (" + projectile.getName() + ") not supported");
         }
@@ -115,7 +123,47 @@ public interface VEntityLaunch extends LivingEntity {
         if (function != null) {
             function.accept(launched);
         }
+        fireLaunch(launched);
         return launched;
+    }
+
+    /** {@link ProjectileLaunchEvent} of a projectile a plugin launched; a cancelled launch removes it. */
+    static void fireLaunch(Projectile launched) {
+        if (Events.listens(ProjectileLaunchEvent.class) && launched.isValid()) {
+            ProjectileLaunchEvent event = new ProjectileLaunchEvent(launched);
+            org.bukkit.Bukkit.getPluginManager().callEvent(event);
+            if (event.isCancelled()) {
+                launched.remove();
+            }
+        }
+    }
+
+    /** Where {@code FishingHook}'s constructor puts a player's hook: 0.3 blocks aside of the eyes along the yaw. */
+    private Location hookStart(Location eye, float yaw, float pitch) {
+        float cos = (float) Math.cos(-yaw * DEG_TO_RAD - (float) Math.PI);
+        float sin = (float) Math.sin(-yaw * DEG_TO_RAD - (float) Math.PI);
+        Location at = eye.clone();
+        at.setX(eye.getX() - sin * 0.3);
+        at.setZ(eye.getZ() - cos * 0.3);
+        return at;
+    }
+
+    /** The motion {@code FishingHook}'s constructor gives a player's hook: 0.6 along the look plus a triangular spread. */
+    private static Vector hookThrow(float yaw, float pitch) {
+        float cos = (float) Math.cos(-yaw * DEG_TO_RAD - (float) Math.PI);
+        float sin = (float) Math.sin(-yaw * DEG_TO_RAD - (float) Math.PI);
+        float pitchCos = -(float) Math.cos(-pitch * DEG_TO_RAD);
+        float pitchSin = (float) Math.sin(-pitch * DEG_TO_RAD);
+        Vector d = new Vector(-sin, Math.clamp(-(pitchSin / pitchCos), -5.0f, 5.0f), -cos);
+        double len = d.length();
+        Random r = ThreadLocalRandom.current();
+        return new Vector(d.getX() * (0.6 / len + triangle(r)), d.getY() * (0.6 / len + triangle(r)),
+                d.getZ() * (0.6 / len + triangle(r)));
+    }
+
+    /** {@code RandomSource.triangle(0.5, 0.0103365)}. */
+    private static double triangle(Random r) {
+        return 0.5 + 0.0103365 * (r.nextDouble() - r.nextDouble());
     }
 
     /**

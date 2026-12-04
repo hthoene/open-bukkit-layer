@@ -38,6 +38,19 @@ public final class VPluginClassLoader extends URLClassLoader implements Configur
     /** The Minecraft version this plugin is told ({@link PretendVersions}); null: the real one. */
     private volatile String pretendVersion;
 
+    /** A class of this plugin as the layer loads it: rewritten for the current API ({@code UnsafeValues.processClass}). */
+    byte[] process(String name, byte[] bytes) {
+        if (legacyMaterials) {
+            bytes = LegacyMaterialCalls.rewrite(bytes, this);
+        }
+        bytes = LegacyNames.rewrite(bytes, getParent(), this);
+        bytes = Detached.rewrite(bytes);
+        if (legacy != null) {
+            bytes = legacy.rewrite(name, bytes);
+        }
+        return bytes;
+    }
+
     VPluginClassLoader(File file, PluginDescriptionFile description, File dataFolder, Logger logger, ClassLoader parent,
             ClassLoader libraries) throws java.net.MalformedURLException {
         super(description.getName(), new URL[] {file.toURI().toURL()}, parent);
@@ -93,14 +106,7 @@ public final class VPluginClassLoader extends URLClassLoader implements Configur
                     // defined concurrently
                 }
             }
-            if (legacyMaterials) {
-                bytes = LegacyMaterialCalls.rewrite(bytes, this);
-            }
-            bytes = LegacyNames.rewrite(bytes, getParent(), this);
-            bytes = Detached.rewrite(bytes);
-            if (legacy != null) {
-                bytes = legacy.rewrite(name, bytes);
-            }
+            bytes = process(name, bytes);
             return defineClass(name, bytes, 0, bytes.length, new java.security.CodeSource(source, signers));
         } catch (java.io.IOException e) {
             throw new ClassNotFoundException(name, e);

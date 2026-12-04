@@ -207,10 +207,11 @@ public abstract class VServerExtra implements Server {
         };
     }
 
-    /** Clearing would also drop the data pack recipes, which the server keeps. */
+    /** Every recipe goes, the data packs' too, until the next reload (Bukkit's). */
     @Override
     public synchronized void clearRecipes() {
-        throw new UnsupportedOperationException("Soulshale: removing data pack recipes is not implemented yet");
+        recipes.clear();
+        Ctx.check(SsRecipes.clear(Native.plugin), "Server.clearRecipes");
     }
 
     /** Back to the data pack recipes: every recipe the plugins added goes. */
@@ -269,9 +270,202 @@ public abstract class VServerExtra implements Server {
             command(frozen ? "tick freeze" : "tick unfreeze");
         }
 
+        private static int state() {
+            MemorySegment out = Native.scratch().alloc(4);
+            Ctx.check(SsServer.tick_state(Native.plugin, out), "ServerTickManager");
+            return out.get(java.lang.foreign.ValueLayout.JAVA_INT, 0);
+        }
+
+        @Override
+        public boolean isFrozen() {
+            return (state() & SsServer.tick_flag.FROZEN) != 0;
+        }
+
+        @Override
+        public boolean isSprinting() {
+            return (state() & SsServer.tick_flag.SPRINTING) != 0;
+        }
+
+        @Override
+        public boolean isStepping() {
+            return (state() & SsServer.tick_flag.STEPPING) != 0;
+        }
+
+        /** {@code TickRateManager.runsNormally}: not frozen, or stepping. */
+        @Override
+        public boolean isRunningNormally() {
+            int st = state();
+            return (st & SsServer.tick_flag.FROZEN) == 0 || (st & SsServer.tick_flag.STEPPING) != 0;
+        }
+
+        /** {@code isEntityFrozen}: while the game does not run normally, all but players and what they ride. */
+        @Override
+        public boolean isFrozen(org.bukkit.entity.Entity entity) {
+            VEntityKinds.notNull(entity, "Entity");
+            if (isRunningNormally() || entity instanceof org.bukkit.entity.Player) {
+                return false;
+            }
+            for (org.bukkit.entity.Entity p : entity.getPassengers()) {
+                if (p instanceof org.bukkit.entity.Player) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        /** As {@code /tick sprint}; whether it ended a running sprint. */
+        @Override
+        public boolean requestGameToSprint(int ticks) {
+            boolean running = isSprinting();
+            command("tick sprint " + ticks);
+            return running;
+        }
+
+        @Override
+        public boolean stopSprinting() {
+            if (!isSprinting()) {
+                return false;
+            }
+            command("tick sprint stop");
+            return true;
+        }
+
+        /** As {@code /tick step}: only while frozen. */
+        @Override
+        public boolean stepGameIfFrozen(int ticks) {
+            if (!isFrozen()) {
+                return false;
+            }
+            command("tick step " + ticks);
+            return true;
+        }
+
+        @Override
+        public boolean stopStepping() {
+            if (!isStepping()) {
+                return false;
+            }
+            command("tick step stop");
+            return true;
+        }
+
         private static void command(String line) {
             var s = Native.scratch();
             Ctx.check(SsCommands.run_console(Native.plugin, s.str(line)), "ServerTickManager");
         }
+    }
+
+    // ----- Server settings of #588 (server 2.1)
+
+    /** The plugins that keep the server from pausing while empty. */
+    private final java.util.Set<String> noPausing = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /** Paper's: the server pauses when empty only while no plugin forbids it. */
+    @Override
+    public void allowPausing(org.bukkit.plugin.Plugin plugin, boolean value) {
+        VEntityKinds.notNull(plugin, "Plugin");
+        if (value) {
+            noPausing.remove(plugin.getName());
+        } else {
+            noPausing.add(plugin.getName());
+        }
+        Ctx.check(SsServer.set_pause_allowed(Native.plugin, noPausing.isEmpty() ? 1 : 0), "Server.allowPausing");
+    }
+
+    /** Saves every online player's data now. */
+    @Override
+    public void savePlayers() {
+        Ctx.check(SsServer.save_players(Native.plugin), "Server.savePlayers");
+    }
+
+    @Override
+    public void setWhitelistEnforced(boolean value) {
+        Ctx.check(SsServer.set_whitelist_enforced(Native.plugin, value ? 1 : 0), "Server.setWhitelistEnforced");
+    }
+
+    /** The spawn protection radius ({@code spawn-protection}), changed for this run. */
+    @Override
+    public void setSpawnRadius(int value) {
+        Ctx.check(SsServer.set_spawn_protection(Native.plugin, value), "Server.setSpawnRadius");
+    }
+
+    /** The world players respawn in without a bed or anchor (the dimension of the world spawn). */
+    @Override
+    public org.bukkit.World getRespawnWorld() {
+        MemorySegment out = Native.scratch().alloc(SsCore.WorldHandle.SIZE);
+        if (SsServer.respawn_world(Native.plugin, out) != SsCore.status.OK) {
+            return getWorlds().getFirst();
+        }
+        org.bukkit.World w = Events.world(out, 0);
+        return w != null ? w : getWorlds().getFirst();
+    }
+
+    @Override
+    public org.bukkit.inventory.Merchant createMerchant() {
+        return new VMerchant(null);
+    }
+
+    @Override
+    public org.bukkit.inventory.Merchant createMerchant(net.kyori.adventure.text.Component title) {
+        return new VMerchant(title);
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public org.bukkit.inventory.Merchant createMerchant(String title) {
+        return new VMerchant(title == null ? null : net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.legacySection().deserialize(title));
+    }
+
+    // ----- Explorer maps
+
+    /**
+     * {@code MapItem.create} at scale 2 around the structure found, tracking positions without a
+     * limit, with the target's decoration ({@code map_decorations} key "+") on the structure found
+     * as a cartographer's map finds it; null when there is none in reach. The biome preview of
+     * Vanilla's explorer maps is not drawn: the map fills in as it is explored.
+     */
+    private org.bukkit.inventory.ItemStack explorerMap(org.bukkit.World world, org.bukkit.Location location, org.bukkit.Location target,
+            org.bukkit.map.MapCursor.Type cursor) {
+        if (target == null) {
+            return null;
+        }
+        MemorySegment out = Native.scratch().alloc(4);
+        Ctx.check(SsMaps.create(Native.plugin, Api.key(((VWorld) world).dimensionKey()), target.getBlockX(), target.getBlockZ(), 2,
+                SsMaps.map_flag.TRACKING_POSITION | SsMaps.map_flag.UNLIMITED_TRACKING, out), "Server.createExplorerMap");
+        int id = out.get(java.lang.foreign.ValueLayout.JAVA_INT, 0);
+        String type = cursor.getKey().toString();
+        String snbt = "{id:\"minecraft:filled_map\",count:1,components:{\"minecraft:map_id\":" + id
+                + ",\"minecraft:map_decorations\":{\"+\":{type:\"" + type + "\",x:" + target.getBlockX() + "d,z:"
+                + target.getBlockZ() + "d,rotation:180.0f}}}}";
+        return VItemStack.fromSnbt(snbt);
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public org.bukkit.inventory.ItemStack createExplorerMap(org.bukkit.World world, org.bukkit.Location location,
+            org.bukkit.StructureType structureType, int radius, boolean findUnexplored) {
+        VEntityKinds.notNull(world, "World");
+        VEntityKinds.notNull(location, "Location");
+        org.bukkit.Location target = world.locateNearestStructure(location, structureType, radius, findUnexplored);
+        return explorerMap(world, location, target, org.bukkit.map.MapCursor.Type.RED_X);
+    }
+
+    @Override
+    public org.bukkit.inventory.ItemStack createExplorerMap(org.bukkit.World world, org.bukkit.Location location,
+            org.bukkit.generator.structure.StructureType structureType, org.bukkit.map.MapCursor.Type mapIcon, int radius,
+            boolean findUnexplored) {
+        VEntityKinds.notNull(world, "World");
+        VEntityKinds.notNull(location, "Location");
+        org.bukkit.util.StructureSearchResult r = world.locateNearestStructure(location, structureType, radius, findUnexplored);
+        return explorerMap(world, location, r == null ? null : r.getLocation(), mapIcon);
+    }
+
+    @Override
+    public org.bukkit.inventory.ItemStack createExplorerMap(org.bukkit.World world, org.bukkit.Location location,
+            org.bukkit.generator.structure.Structure structure, org.bukkit.map.MapCursor.Type mapIcon, int radius, boolean findUnexplored) {
+        VEntityKinds.notNull(world, "World");
+        VEntityKinds.notNull(location, "Location");
+        org.bukkit.util.StructureSearchResult r = world.locateNearestStructure(location, structure, radius, findUnexplored);
+        return explorerMap(world, location, r == null ? null : r.getLocation(), mapIcon);
     }
 }

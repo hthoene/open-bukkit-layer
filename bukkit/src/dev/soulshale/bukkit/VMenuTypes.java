@@ -52,6 +52,7 @@ public final class VMenuTypes {
             case "smithing" -> "container.upgrade";
             case "loom" -> "container.loom";
             case "cartography_table" -> "container.cartography_table";
+            case "enchantment" -> "container.enchant";
             default -> null;
         };
     }
@@ -193,13 +194,21 @@ public final class VMenuTypes {
                 VCustomInventory inv = VCustomInventory.create((InventoryType) storage[0], (int) storage[1], null, title);
                 return VInventoryView.create(player, inv, inv.title);
             }
+            if (path.equals("merchant")) {
+                return VMerchant.view(player, merchant, title);
+            }
             String defaultTitle = workstation(path);
             if (defaultTitle == null || merchant != null) {
                 throw new UnsupportedOperationException("Soulshale: plugin menus of type " + type.key);
             }
-            // The server's workstation works without its block (as Paper's without a location).
+            // With a location whose reach is checked, the menu belongs to the block there (an anvil
+            // wears, the enchanting table counts its bookshelves); else it works without a block.
             Component t = title != null ? title : Component.translatable(defaultTitle);
-            return VInventoryView.create(player, VMenuInventory.create(player, type.key.toString()), t);
+            VMenuInventory inv = VMenuInventory.create(player, type.key.toString());
+            if (location != null && checkReachable) {
+                inv.bound = location.getBlock().getLocation();
+            }
+            return VInventoryView.create(player, inv, t);
         }
     }
 

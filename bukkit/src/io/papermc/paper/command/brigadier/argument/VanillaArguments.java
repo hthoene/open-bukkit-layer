@@ -674,10 +674,22 @@ abstract class VanillaArguments implements VanillaArgumentProvider {
 
     @Override
     public ArgumentType<AngleResolver> angle() {
-        return type(r -> {
-            Coord c = readCoord(r, false);
-            return source -> (float) c.resolve(source.getLocation().getYaw());
-        }, p -> List.of("~"), "0", "~", "~-5");
+        return type(r -> new Angle(readCoord(r, false)), p -> List.of("~"), "0", "~", "~-5");
+    }
+
+    /** {@code AngleArgument.SingleAngle}: degrees, relative to the source's yaw with {@code ~}, wrapped to -180..180. */
+    private record Angle(Coord coord) implements AngleResolver {
+        @Override
+        public float resolve(io.papermc.paper.command.brigadier.CommandSourceStack source) {
+            float angle = (float) coord.resolve(source.getLocation().getYaw()) % 360.0f;
+            if (angle >= 180.0f) {
+                angle -= 360.0f;
+            }
+            if (angle < -180.0f) {
+                angle += 360.0f;
+            }
+            return angle;
+        }
     }
 
     @Override

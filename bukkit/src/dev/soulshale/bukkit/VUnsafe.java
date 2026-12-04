@@ -198,4 +198,15 @@ public abstract class VUnsafe implements UnsafeValues {
     public <B extends org.bukkit.Keyed> B get(io.papermc.paper.registry.RegistryKey<B> registry, org.bukkit.NamespacedKey key) {
         return io.papermc.paper.registry.RegistryAccess.registryAccess().getRegistry(registry).get(key);
     }
+
+    /** The class as the layer would load it for that plugin; unchanged for a plugin it did not load. */
+    @Override
+    public byte[] processClass(org.bukkit.plugin.PluginDescriptionFile pdf, String path, byte[] clazz) {
+        org.bukkit.plugin.Plugin plugin = org.bukkit.Bukkit.getPluginManager().getPlugin(pdf.getName());
+        if (plugin != null && plugin.getClass().getClassLoader() instanceof VPluginClassLoader loader) {
+            String name = path.endsWith(".class") ? path.substring(0, path.length() - 6) : path;
+            return loader.process(name.replace('/', '.'), clazz);
+        }
+        return clazz;
+    }
 }

@@ -606,6 +606,18 @@ final class VEntityMobs {
             int v = integer(this, "Variant", 0);
             merge(this, "Variant", v & 0xff | VEntityKinds.notNull(style, "Style").ordinal() << 8);
         }
+
+        /** A horse never carries a chest (Paper: false). */
+        @Override
+        default boolean isCarryingChest() {
+            return false;
+        }
+
+        /** As on Paper: only donkeys, mules and llamas carry chests. */
+        @Override
+        default void setCarryingChest(boolean chest) {
+            throw new UnsupportedOperationException("Not supported.");
+        }
     }
 
     public interface KChestedHorse extends ChestedHorse {

@@ -60,4 +60,27 @@ public interface VPlayerStations extends Player {
     default InventoryView openStonecutter(Location location, boolean force) {
         return openStation("stonecutter", Set.of(Material.STONECUTTER), location, force);
     }
+
+    @Override
+    default InventoryView openEnchanting(Location location, boolean force) {
+        return openStation("enchantment", Set.of(Material.ENCHANTING_TABLE), location, force);
+    }
+
+    /**
+     * A plugin's merchant ({@code Server.createMerchant}) trades with this player; null when it
+     * trades with another one already, unless {@code force} closes that one's menu first.
+     */
+    @Override
+    default InventoryView openMerchant(org.bukkit.inventory.Merchant merchant, boolean force) {
+        VEntityKinds.notNull(merchant, "merchant");
+        if (merchant.isTrading()) {
+            if (!force) {
+                return null;
+            }
+            merchant.getTrader().closeInventory();
+        }
+        InventoryView view = new VMenuTypes.Builder(new VMenuTypes.Type(NamespacedKey.minecraft("merchant"))).merchant(merchant).build(this);
+        openInventory(view);
+        return view;
+    }
 }

@@ -61,9 +61,18 @@ final class VEntityProjectiles {
             VEntityKinds.noRemove(e, key, what);
             return;
         }
-        if (!(source instanceof Entity owner)) {
-            throw new UnsupportedOperationException("Soulshale: a block as " + what + " is not implemented yet");
+        if (source instanceof org.bukkit.projectiles.BlockProjectileSource block) {
+            if (VEntityKinds.nbt(e).containsKey(key)) {
+                // The nil UUID names no entity: the projectile has no entity owner any more.
+                merge(e, key, VEntityKinds.uuidNbt(new java.util.UUID(0, 0)));
+            }
+            VBlockSources.setShooter(e.getUniqueId(), block);
+            return;
         }
+        if (!(source instanceof Entity owner)) {
+            throw new IllegalArgumentException("Unknown " + what + ": " + source);
+        }
+        VBlockSources.setShooter(e.getUniqueId(), null);
         merge(e, key, VEntityKinds.uuidNbt(owner.getUniqueId()));
     }
 
@@ -134,6 +143,33 @@ final class VEntityProjectiles {
         @Override
         default boolean isInBlock() {
             return bool(this, "inGround");
+        }
+
+        /** The blocks a stuck arrow is in: those whose collision shape meets its box grown by 0.06. */
+        @Override
+        default List<org.bukkit.block.Block> getAttachedBlocks() {
+            if (!isInBlock()) {
+                return List.of();
+            }
+            org.bukkit.util.BoundingBox box = getBoundingBox().expand(0.06);
+            List<org.bukkit.block.Block> blocks = new java.util.ArrayList<>();
+            for (int x = (int) Math.floor(box.getMinX()); x <= (int) Math.floor(box.getMaxX()); x++) {
+                for (int y = (int) Math.floor(box.getMinY()); y <= (int) Math.floor(box.getMaxY()); y++) {
+                    for (int z = (int) Math.floor(box.getMinZ()); z <= (int) Math.floor(box.getMaxZ()); z++) {
+                        org.bukkit.block.Block block = getWorld().getBlockAt(x, y, z);
+                        if (block.getCollisionShape().overlaps(box.clone().shift(-x, -y, -z))) {
+                            blocks.add(block);
+                        }
+                    }
+                }
+            }
+            return blocks;
+        }
+
+        @Override
+        default org.bukkit.block.Block getAttachedBlock() {
+            List<org.bukkit.block.Block> blocks = getAttachedBlocks();
+            return blocks.isEmpty() ? null : blocks.getFirst();
         }
 
         @Override
@@ -394,6 +430,13 @@ final class VEntityProjectiles {
     }
 
     public interface KFirework extends Firework {
+        /** The entity that used the rocket: its owner, as the server sets it when a player or crossbow launches it. */
+        @Override
+        default java.util.UUID getSpawningEntity() {
+            java.util.UUID owner = VEntityKinds.uuid(nbt(this).get("Owner"));
+            return owner == null || owner.getMostSignificantBits() == 0 && owner.getLeastSignificantBits() == 0 ? null : owner;
+        }
+
         @Override
         default ItemStack getItem() {
             ItemStack item = VEntityKinds.item(nbt(this).get("FireworksItem"));

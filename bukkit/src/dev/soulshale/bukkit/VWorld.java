@@ -169,8 +169,13 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
 
     @Override
     public org.bukkit.Chunk[] getLoadedChunks() {
-        // The server does not list its loaded chunks to plugins; callers ask per chunk.
-        return new org.bukkit.Chunk[0];
+        long[] keys = loadedChunkKeys();
+        org.bukkit.Chunk[] out = new org.bukkit.Chunk[keys.length];
+        for (int i = 0; i < keys.length; i++) {
+            // ChunkPos.toLong: x in the low 32 bits, z in the high ones.
+            out[i] = VChunk.create(this, (int) keys[i], (int) (keys[i] >> 32));
+        }
+        return out;
     }
 
     @Override
@@ -712,12 +717,12 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
 
     @Override
     public boolean getAllowAnimals() {
-        return true;
+        return (spawnFlags() & SsWorlds.spawn_flag.ANIMALS) != 0;
     }
 
     @Override
     public boolean getAllowMonsters() {
-        return true;
+        return (spawnFlags() & SsWorlds.spawn_flag.MONSTERS) != 0;
     }
 
     @Override
@@ -1018,7 +1023,7 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
         return VEntity.create(this, Native.uuid(out), type);
     }
 
-    private static org.bukkit.entity.EntityType typeOf(Class<?> clazz) {
+    static org.bukkit.entity.EntityType typeOf(Class<?> clazz) {
         org.bukkit.entity.EntityType fallback = null;
         for (org.bukkit.entity.EntityType t : org.bukkit.entity.EntityType.values()) {
             Class<?> c = t.getEntityClass();

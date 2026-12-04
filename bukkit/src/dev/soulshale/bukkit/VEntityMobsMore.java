@@ -273,6 +273,24 @@ final class VEntityMobsMore {
         }
 
         @Override
+        default org.bukkit.Color getColor() {
+            return contents().get("custom_color") instanceof Number c ? org.bukkit.Color.fromARGB(c.intValue()) : null;
+        }
+
+        @Override
+        default void setColor(org.bukkit.Color color) {
+            Map<String, Object> c = contents();
+            if (color == null) {
+                if (c.containsKey("custom_color")) {
+                    throw new UnsupportedOperationException("Soulshale: an arrow's color cannot be cleared yet");
+                }
+                return;
+            }
+            c.put("custom_color", color.asARGB());
+            write(c);
+        }
+
+        @Override
         default boolean addCustomEffect(PotionEffect effect, boolean overwrite) {
             Map<String, Object> c = contents();
             boolean changed = addEffect(c, effect, overwrite);
@@ -325,6 +343,23 @@ final class VEntityMobsMore {
     // ----- Villager offers ({@code Offers.Recipes}, Vanilla's MerchantOffer)
 
     public interface KVillagerOffers extends AbstractVillager {
+        @Override
+        default org.bukkit.inventory.Inventory getInventory() {
+            return VMobInventory.create(this);
+        }
+
+        /**
+         * Paper's {@code offers = null}: the offers go and the merchant makes its offers anew as
+         * Vanilla's {@code getOffers} does without any ({@code updateTrades}, of the current level).
+         */
+        @Override
+        default void resetOffers() {
+            merge(this, "Offers", Map.of("Recipes", List.of()));
+            // A wandering trader has no levels: the server refuses the call, its offers stay empty.
+            VEntityActions.act(this, dev.soulshale.jvm.abi.SsEntities.entity_action.VILLAGER_ADD_TRADES, 1, null, null,
+                    dev.soulshale.jvm.Native.scratch().alloc(dev.soulshale.jvm.abi.SsCore.Value.SIZE));
+        }
+
         @Override
         default List<MerchantRecipe> getRecipes() {
             List<MerchantRecipe> out = new ArrayList<>();

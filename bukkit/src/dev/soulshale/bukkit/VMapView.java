@@ -305,6 +305,24 @@ public abstract class VMapView implements MapView {
         }
     }
 
+    /** {@code Player.sendMap}: the whole map as the renderers draw it for {@code player}, at once. */
+    void sendTo(Player player) {
+        boolean locked = false;
+        byte scale = 0;
+        int[] info = info(id);
+        if (info != null) {
+            locked = (info[0] & SsMaps.map_flag.LOCKED) != 0;
+            scale = (byte) info[1];
+        }
+        worldColors = null;
+        byte[] image = render(player);
+        sent.put(player.getUniqueId(), image);
+        ClientPackets.Packet packet = patch(null, image, scale, locked);
+        if (packet != null) {
+            ClientPackets.send(player.getUniqueId(), packet);
+        }
+    }
+
     /** Every renderer in order on its canvas for {@code player}, composed: a later one draws over. */
     private byte[] render(Player player) {
         byte[] image = new byte[VMapCanvas.SIZE * VMapCanvas.SIZE];

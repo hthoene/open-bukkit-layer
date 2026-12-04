@@ -7,14 +7,22 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.server 2.0: its constants, records and functions. */
+/** Interface soulshale.server 2.1: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SsServer {
     private SsServer() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 2;
-    public static final int VERSION_MINOR = 0;
+    public static final int VERSION_MINOR = 1;
+
+    /** Constants tick_flag. */
+    public static final class tick_flag {
+        private tick_flag() {}
+        public static final int FROZEN = 1;
+        public static final int SPRINTING = 2;
+        public static final int STEPPING = 4;
+    }
 
     /** Constants access_list. */
     public static final class access_list {
@@ -68,7 +76,7 @@ public final class SsServer {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.server";
     public static final int MAJOR = 2;
-    public static final int MINOR = 0;
+    public static final int MINOR = 1;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, MINOR);
@@ -162,6 +170,126 @@ public final class SsServer {
         Native.bump();
         try {
             return (int) H_access_list.H.invokeExact(plugin, list, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_tick_state {
+        static final MethodHandle H = Native.link(T.TABLE, 56, FunctionDescriptor.of(JAVA_INT, JAVA_INT, ADDRESS), false);
+    }
+    /** server.tick_state [global] -> u32 (normal). */
+    public static int tick_state(int plugin, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_tick_state.H.invokeExact(plugin, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_set_pause_allowed {
+        static final MethodHandle H = Native.link(T.TABLE, 64, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_INT), false);
+    }
+    /** server.set_pause_allowed [global] (normal). */
+    public static int set_pause_allowed(int plugin, int allowed) {
+        Native.bump();
+        try {
+            return (int) H_set_pause_allowed.H.invokeExact(plugin, allowed);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_save_players {
+        static final MethodHandle H = Native.link(T.TABLE, 72, FunctionDescriptor.of(JAVA_INT, JAVA_INT), false);
+    }
+    /** server.save_players [global] (normal). */
+    public static int save_players(int plugin) {
+        Native.bump();
+        try {
+            return (int) H_save_players.H.invokeExact(plugin);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_whitelist_enforced {
+        static final MethodHandle H = Native.link(T.TABLE, 80, FunctionDescriptor.of(JAVA_INT, JAVA_INT, ADDRESS), false);
+    }
+    /** server.whitelist_enforced [global] -> Bool (normal). */
+    public static int whitelist_enforced(int plugin, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_whitelist_enforced.H.invokeExact(plugin, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_set_whitelist_enforced {
+        static final MethodHandle H = Native.link(T.TABLE, 88, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_INT), false);
+    }
+    /** server.set_whitelist_enforced [global] (normal). */
+    public static int set_whitelist_enforced(int plugin, int enforced) {
+        Native.bump();
+        try {
+            return (int) H_set_whitelist_enforced.H.invokeExact(plugin, enforced);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_spawn_protection {
+        static final MethodHandle H = Native.link(T.TABLE, 96, FunctionDescriptor.of(JAVA_INT, JAVA_INT, ADDRESS), false);
+    }
+    /** server.spawn_protection [global] -> i32 (normal). */
+    public static int spawn_protection(int plugin, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_spawn_protection.H.invokeExact(plugin, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_set_spawn_protection {
+        static final MethodHandle H = Native.link(T.TABLE, 104, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_INT), false);
+    }
+    /** server.set_spawn_protection [global] (normal). */
+    public static int set_spawn_protection(int plugin, int radius) {
+        Native.bump();
+        try {
+            return (int) H_set_spawn_protection.H.invokeExact(plugin, radius);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_respawn_world {
+        static final MethodHandle H = Native.link(T.TABLE, 112, FunctionDescriptor.of(JAVA_INT, JAVA_INT, ADDRESS), false);
+    }
+    /** server.respawn_world [global] -> WorldHandle (normal). */
+    public static int respawn_world(int plugin, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_respawn_world.H.invokeExact(plugin, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

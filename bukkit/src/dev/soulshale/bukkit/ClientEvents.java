@@ -417,9 +417,12 @@ final class ClientEvents {
         }
         MemorySegment e = login.header;
         Component message = login.cancelled() ? fromJson(str(e, SsEvents.LoginEvent.message)) : null;
-        var event = new PlayerConnectionValidateLoginEvent(new VConfigConnection(profile, address), message);
+        VLoginConnection connection = new VLoginConnection(profile, address);
+        var event = new PlayerConnectionValidateLoginEvent(connection, message);
         Layer.server.pluginManager.callEvent(event);
-        if (event.isAllowed()) {
+        if (connection.kick() != null) {
+            refuse(login, connection.kick());
+        } else if (event.isAllowed()) {
             login.cancel(false);
         } else if (event.getKickMessage() != message) {
             refuse(login, event.getKickMessage());

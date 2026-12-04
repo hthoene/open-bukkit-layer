@@ -79,13 +79,13 @@ public final class Boot {
             Native.log(SsCore.log_level.WARN, "soulshale-jvm: unloading the Java plugin failed: " + Native.trace(t));
         }
         Native.releaseUpcalls();
+        Leftovers.clear(main, Boot.class.getClassLoader());
         try {
             main.close();
         } catch (java.io.IOException e) {
             // the jar stays open until the loader is collected
         }
         main = null;
-        Thread.currentThread().setContextClassLoader(Boot.class.getClassLoader());
     }
 
     private static int enable(MemorySegment ctx) {

@@ -69,6 +69,10 @@ public final class Bootstrap implements JvmPlugin {
 
     @Override
     public int enable(MemorySegment ctx) {
+        if (loader != null) {
+            // As at the start, when the server thread loaded the layer.
+            Thread.currentThread().setContextClassLoader(loader);
+        }
         return layer.enable(ctx);
     }
 
@@ -84,16 +88,6 @@ public final class Bootstrap implements JvmPlugin {
         } finally {
             layer = null;
             if (loader != null) {
-                // JDBC drivers of the layer's libraries registered with DriverManager at load.
-                for (Driver d : java.util.Collections.list(java.sql.DriverManager.getDrivers())) {
-                    if (d.getClass().getClassLoader() == loader) {
-                        try {
-                            java.sql.DriverManager.deregisterDriver(d);
-                        } catch (java.sql.SQLException e) {
-                            // stays registered
-                        }
-                    }
-                }
                 try {
                     loader.close();
                 } catch (IOException e) {

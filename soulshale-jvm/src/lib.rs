@@ -379,6 +379,15 @@ fn start(host: *const abi::HostRoot, plugin: abi::PluginId) -> Result<(), String
         format!("-Djava.class.path={class_path}"),
         "-Xrs".to_owned(),
         "--enable-native-access=ALL-UNNAMED".to_owned(),
+        // To stop the threads an unloaded Java plugin left running (`soulshale plugins reload`).
+        "--add-opens=java.base/java.lang=ALL-UNNAMED".to_owned(),
+        "--add-opens=java.base/java.util=ALL-UNNAMED".to_owned(),
+        "--add-opens=java.base/java.util.concurrent=ALL-UNNAMED".to_owned(),
+        "--add-opens=java.sql/java.sql=ALL-UNNAMED".to_owned(),
+        "--add-opens=java.base/java.lang.ref=ALL-UNNAMED".to_owned(),
+        "--add-opens=java.base/jdk.internal.ref=ALL-UNNAMED".to_owned(),
+        "--add-opens=java.desktop/sun.awt=ALL-UNNAMED".to_owned(),
+        "--add-opens=java.desktop/java.awt=ALL-UNNAMED".to_owned(),
         format!("-Dsoulshale.jvm.dir={}", dir.display()),
         format!(
             "-Dsoulshale.jvm.main-jar={}",

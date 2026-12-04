@@ -366,6 +366,29 @@ public final class NmsMode {
                 + " ms for Mojang's bootstrap (PacketEvents reads the server while it loads)");
     }
 
+    /** Waits for Mojang's bootstrap: when the layer loads anew, off the server thread before enable. */
+    static void awaitBootstrap() {
+        if (attached && bootstrap != null) {
+            try {
+                bootstrap.join();
+            } catch (Throwable t) {
+                // enable() reports it
+            }
+        }
+    }
+
+    /** Ends NMS mode's threads (the layer is unloaded). */
+    static void unload() {
+        if (attached) {
+            awaitBootstrap();
+            try {
+                dev.soulshale.nms.Nms.shutdown();
+            } catch (Throwable t) {
+                Native.log(SsCore.log_level.WARN, "NMS mode did not stop cleanly: " + t);
+            }
+        }
+    }
+
     /** Starts the shadow server at enable (before any plugin's {@code onEnable}). */
     static void enable() {
         if (!attached) {

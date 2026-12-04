@@ -470,6 +470,22 @@ public abstract class VBlock implements Block {
         return out.get(JAVA_INT, 0);
     }
 
+    /** Vanilla's {@code canSurvive} of {@code data} here: whether it would stay on its support. */
+    @Override
+    public boolean canPlace(org.bukkit.block.data.BlockData data) {
+        if (data == null) {
+            throw new IllegalArgumentException("Data cannot be null");
+        }
+        var s = Native.scratch();
+        MemorySegment out = s.alloc(4);
+        int status = SsBlocks.can_survive(Ctx.current(), Api.world(world.id), pos(s), ((VBlockData) data).stateId(), out);
+        if (status == SsCore.status.NOT_LOADED) {
+            return false;
+        }
+        Ctx.check(status, "Block.canPlace");
+        return out.get(JAVA_INT, 0) != 0;
+    }
+
     private static int face(BlockFace face) {
         int f = BlockFacts.face(face);
         if (f < 0) {

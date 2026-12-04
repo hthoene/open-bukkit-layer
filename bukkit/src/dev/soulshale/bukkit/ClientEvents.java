@@ -1,0 +1,453 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package dev.soulshale.bukkit;
+
+import com.destroystokyo.paper.ClientOption;
+import com.destroystokyo.paper.event.player.PlayerClientOptionsChangeEvent;
+import com.destroystokyo.paper.event.player.PlayerConnectionCloseEvent;
+import com.destroystokyo.paper.event.player.PlayerUseUnknownEntityEvent;
+import com.destroystokyo.paper.event.profile.ProfileWhitelistVerifyEvent;
+import com.destroystokyo.paper.profile.PlayerProfile;
+import dev.soulshale.jvm.abi.SsCore;
+import dev.soulshale.jvm.abi.SsEvents;
+import io.papermc.paper.event.connection.PlayerConnectionValidateLoginEvent;
+import io.papermc.paper.event.connection.configuration.PlayerConnectionInitialConfigureEvent;
+import io.papermc.paper.event.player.AsyncPlayerSpawnLocationEvent;
+import io.papermc.paper.event.player.PlayerArmSwingEvent;
+import io.papermc.paper.event.player.PlayerClientLoadedWorldEvent;
+import java.lang.foreign.MemorySegment;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.util.IdentityHashMap;
+import java.util.Map;
+import java.util.UUID;
+import net.kyori.adventure.text.Component;
+import org.bukkit.Location;
+import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.Player;
+import org.bukkit.event.Event;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.command.UnknownCommandEvent;
+import org.bukkit.event.player.PlayerAnimationEvent;
+import org.bukkit.event.player.PlayerChangedMainHandEvent;
+import org.bukkit.event.player.PlayerHideEntityEvent;
+import org.bukkit.event.player.PlayerInputEvent;
+import org.bukkit.event.player.PlayerPreLoginEvent;
+import org.bukkit.event.player.PlayerRecipeBookSettingsChangeEvent;
+import org.bukkit.event.player.PlayerShowEntityEvent;
+import org.bukkit.event.server.RemoteServerCommandEvent;
+import org.bukkit.event.server.ServerCommandEvent;
+import org.bukkit.inventory.MainHand;
+import org.bukkit.util.Vector;
+import org.spigotmc.event.player.PlayerSpawnLocationEvent;
+
+import static dev.soulshale.bukkit.Events.fromJson;
+import static dev.soulshale.bukkit.Events.setText;
+import static dev.soulshale.bukkit.Events.str;
+import static dev.soulshale.bukkit.Events.uuid;
+import static java.lang.foreign.ValueLayout.ADDRESS;
+import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+
+/**
+ * Native events of connections, clients and commands → Bukkit and Paper events: client options
+ * and the main hand, the loaded world, movement keys, arm swings, unknown entities, recipe book
+ * settings, closed connections, spawn locations, console and unknown commands; the events of
+ * the login that come from {@code PLAYER_LOGIN} (pre-login, whitelist, validation, the start of
+ * the configuration); entity visibility changes. Keeps each player's last client options.
+ */
+final class ClientEvents {
+    private ClientEvents() {}
+
+    /** Events the layer fires itself, without a native event. */
+    static final java.util.Set<Class<? extends Event>> FIRED = java.util.Set.of(PlayerHideEntityEvent.class,
+            PlayerShowEntityEvent.class);
+
+    static void kinds(Map<Class<? extends Event>, Integer> m) {
+        m.put(PlayerClientOptionsChangeEvent.class, SsEvents.event.PLAYER_CLIENT_OPTIONS);
+        m.put(PlayerChangedMainHandEvent.class, SsEvents.event.PLAYER_CLIENT_OPTIONS);
+        m.put(PlayerClientLoadedWorldEvent.class, SsEvents.event.PLAYER_CLIENT_LOADED);
+        m.put(PlayerInputEvent.class, SsEvents.event.PLAYER_INPUT);
+        m.put(PlayerArmSwingEvent.class, SsEvents.event.PLAYER_ARM_SWING);
+        m.put(PlayerAnimationEvent.class, SsEvents.event.PLAYER_ARM_SWING);
+        m.put(PlayerUseUnknownEntityEvent.class, SsEvents.event.PLAYER_USE_UNKNOWN_ENTITY);
+        m.put(PlayerRecipeBookSettingsChangeEvent.class, SsEvents.event.PLAYER_RECIPE_BOOK_SETTINGS);
+        m.put(PlayerConnectionCloseEvent.class, SsEvents.event.PLAYER_CONNECTION_CLOSE);
+        m.put(AsyncPlayerSpawnLocationEvent.class, SsEvents.event.PLAYER_SPAWN_LOCATION);
+        m.put(PlayerSpawnLocationEvent.class, SsEvents.event.PLAYER_SPAWN_LOCATION);
+        m.put(ServerCommandEvent.class, SsEvents.event.SERVER_COMMAND);
+        m.put(RemoteServerCommandEvent.class, SsEvents.event.SERVER_COMMAND);
+        m.put(UnknownCommandEvent.class, SsEvents.event.UNKNOWN_COMMAND);
+        m.put(PlayerPreLoginEvent.class, SsEvents.event.PLAYER_LOGIN);
+        m.put(ProfileWhitelistVerifyEvent.class, SsEvents.event.PLAYER_LOGIN);
+        m.put(PlayerConnectionValidateLoginEvent.class, SsEvents.event.PLAYER_LOGIN);
+        m.put(PlayerConnectionInitialConfigureEvent.class, SsEvents.event.PLAYER_LOGIN);
+    }
+
+    static Events.State create(int kind, MemorySegment h) {
+        return switch (kind) {
+            case SsEvents.event.PLAYER_CLIENT_OPTIONS -> options(h.reinterpret(SsEvents.ClientOptionsEvent.SIZE));
+            case SsEvents.event.PLAYER_CLIENT_LOADED -> loaded(h.reinterpret(SsEvents.ClientLoadedEvent.SIZE));
+            case SsEvents.event.PLAYER_INPUT -> input(h.reinterpret(SsEvents.InputEvent.SIZE));
+            case SsEvents.event.PLAYER_ARM_SWING -> swing(h.reinterpret(SsEvents.ArmSwingEvent.SIZE));
+            case SsEvents.event.PLAYER_USE_UNKNOWN_ENTITY -> unknownEntity(h.reinterpret(SsEvents.UnknownEntityEvent.SIZE));
+            case SsEvents.event.PLAYER_RECIPE_BOOK_SETTINGS -> recipeBook(h.reinterpret(SsEvents.RecipeBookSettingsEvent.SIZE));
+            case SsEvents.event.PLAYER_CONNECTION_CLOSE -> close(h.reinterpret(SsEvents.ConnectionCloseEvent.SIZE));
+            case SsEvents.event.PLAYER_SPAWN_LOCATION -> SpawnLocation.of(h.reinterpret(SsEvents.SpawnLocationEvent.SIZE));
+            case SsEvents.event.SERVER_COMMAND -> serverCommand(h.reinterpret(SsEvents.ServerCommandEvent.SIZE));
+            case SsEvents.event.UNKNOWN_COMMAND -> unknownCommand(h.reinterpret(SsEvents.UnknownCommandEvent.SIZE));
+            default -> null;
+        };
+    }
+
+    private static VPlayer player(MemorySegment e, long offset) {
+        return Layer.server.players.get(uuid(e, offset));
+    }
+
+    private static boolean flag(MemorySegment e, long offset) {
+        return e.get(JAVA_INT, offset) != 0;
+    }
+
+    private static InetAddress inet(String address) {
+        try {
+            return InetAddress.getByName(address.isEmpty() ? "127.0.0.1" : address);
+        } catch (java.net.UnknownHostException ex) {
+            return InetAddress.getLoopbackAddress();
+        }
+    }
+
+    // ----- Client options
+
+    /** What a player's client last reported in {@code client_information}. */
+    record Options(String locale, int viewDistance, int chatVisibility, boolean chatColors, int skinParts,
+            MainHand mainHand, boolean textFiltering, boolean listings, int particles) {
+        /** Vanilla's {@code ClientInformation.createDefault()}: what the server knows before the client says. */
+        static final Options DEFAULT = new Options("en_us", 2, 0, true, 0, MainHand.RIGHT, false, false, 0);
+
+        /** The value of a client option (Paper's {@code Player.getClientOption}). */
+        Object value(ClientOption<?> option) {
+            if (option == ClientOption.LOCALE) {
+                return locale;
+            } else if (option == ClientOption.VIEW_DISTANCE) {
+                return viewDistance;
+            } else if (option == ClientOption.CHAT_VISIBILITY) {
+                return switch (chatVisibility) {
+                    case 0 -> ClientOption.ChatVisibility.FULL;
+                    case 1 -> ClientOption.ChatVisibility.SYSTEM;
+                    case 2 -> ClientOption.ChatVisibility.HIDDEN;
+                    default -> ClientOption.ChatVisibility.UNKNOWN;
+                };
+            } else if (option == ClientOption.CHAT_COLORS_ENABLED) {
+                return chatColors;
+            } else if (option == ClientOption.SKIN_PARTS) {
+                return new VSkinParts(skinParts);
+            } else if (option == ClientOption.MAIN_HAND) {
+                return mainHand;
+            } else if (option == ClientOption.TEXT_FILTERING_ENABLED) {
+                return textFiltering;
+            } else if (option == ClientOption.ALLOW_SERVER_LISTINGS) {
+                return listings;
+            } else if (option == ClientOption.PARTICLE_VISIBILITY) {
+                return switch (particles) {
+                    case 1 -> ClientOption.ParticleVisibility.DECREASED;
+                    case 2 -> ClientOption.ParticleVisibility.MINIMAL;
+                    default -> ClientOption.ParticleVisibility.ALL;
+                };
+            }
+            throw new IllegalArgumentException("Unknown client option " + option);
+        }
+
+        Map<ClientOption<?>, ?> map() {
+            Map<ClientOption<?>, Object> m = new IdentityHashMap<>();
+            for (ClientOption<?> o : new ClientOption<?>[] {ClientOption.LOCALE, ClientOption.VIEW_DISTANCE,
+                    ClientOption.CHAT_VISIBILITY, ClientOption.CHAT_COLORS_ENABLED, ClientOption.SKIN_PARTS,
+                    ClientOption.MAIN_HAND, ClientOption.TEXT_FILTERING_ENABLED, ClientOption.ALLOW_SERVER_LISTINGS,
+                    ClientOption.PARTICLE_VISIBILITY}) {
+                m.put(o, value(o));
+            }
+            return m;
+        }
+    }
+
+    /** The options a player's client reported: the events see the old ones on the player, which gets the new ones after them. */
+    private static Events.State options(MemorySegment e) {
+        UUID id = uuid(e, SsEvents.ClientOptionsEvent.player);
+        VPlayer p = Layer.server.joining(id);
+        if (p == null) {
+            return null;
+        }
+        Options o = new Options(str(e, SsEvents.ClientOptionsEvent.locale),
+                e.get(JAVA_INT, SsEvents.ClientOptionsEvent.view_distance),
+                e.get(JAVA_INT, SsEvents.ClientOptionsEvent.chat_visibility),
+                flag(e, SsEvents.ClientOptionsEvent.chat_colors),
+                e.get(JAVA_INT, SsEvents.ClientOptionsEvent.skin_parts),
+                e.get(JAVA_INT, SsEvents.ClientOptionsEvent.main_hand) == 0 ? MainHand.LEFT : MainHand.RIGHT,
+                flag(e, SsEvents.ClientOptionsEvent.text_filtering),
+                flag(e, SsEvents.ClientOptionsEvent.server_listings),
+                e.get(JAVA_INT, SsEvents.ClientOptionsEvent.particle_status));
+        java.util.List<Event> events = new java.util.ArrayList<>();
+        if (Events.listens(PlayerClientOptionsChangeEvent.class)) {
+            events.add(new PlayerClientOptionsChangeEvent(p, o.map()));
+        }
+        if (o.mainHand() != p.getMainHand() && Events.listens(PlayerChangedMainHandEvent.class)) {
+            events.add(new PlayerChangedMainHandEvent(p, o.mainHand()));
+        }
+        if (events.isEmpty()) {
+            p.clientOptions = o;
+            return null;
+        }
+        return new Events.State(e) {
+            @Override
+            void stage(EventPriority priority) {
+                for (Event event : events) {
+                    Layer.server.pluginManager.call(event, priority);
+                }
+            }
+
+            @Override
+            void done() {
+                p.clientOptions = o;
+            }
+        };
+    }
+
+    // ----- Player client events
+
+    private static Events.State loaded(MemorySegment e) {
+        VPlayer p = player(e, SsEvents.ClientLoadedEvent.player);
+        if (p == null || !Events.listens(PlayerClientLoadedWorldEvent.class)) {
+            return null;
+        }
+        return EventStates.Fire.of(e, new PlayerClientLoadedWorldEvent(p, flag(e, SsEvents.ClientLoadedEvent.timed_out)));
+    }
+
+    private static Events.State input(MemorySegment e) {
+        VPlayer p = player(e, SsEvents.InputEvent.player);
+        if (p == null || !Events.listens(PlayerInputEvent.class)) {
+            return null;
+        }
+        return EventStates.Fire.of(e, new PlayerInputEvent(p, new VPlayerMore.Input(e.get(JAVA_INT, SsEvents.InputEvent.keys))));
+    }
+
+    private static Events.State swing(MemorySegment e) {
+        VPlayer p = player(e, SsEvents.ArmSwingEvent.player);
+        if (p == null || !EventStates.listens(PlayerArmSwingEvent.class, PlayerAnimationEvent.class)) {
+            return null;
+        }
+        return EventStates.Fire.of(e, new PlayerArmSwingEvent(p, PlayerEvents.hand(e.get(JAVA_INT, SsEvents.ArmSwingEvent.hand))));
+    }
+
+    private static Events.State unknownEntity(MemorySegment e) {
+        VPlayer p = player(e, SsEvents.UnknownEntityEvent.player);
+        if (p == null || !Events.listens(PlayerUseUnknownEntityEvent.class)) {
+            return null;
+        }
+        long point = SsEvents.UnknownEntityEvent.point;
+        Vector at = new Vector(e.get(JAVA_DOUBLE, point + SsCore.Vec3.x), e.get(JAVA_DOUBLE, point + SsCore.Vec3.y),
+                e.get(JAVA_DOUBLE, point + SsCore.Vec3.z));
+        return EventStates.Fire.of(e, new PlayerUseUnknownEntityEvent(p, e.get(JAVA_INT, SsEvents.UnknownEntityEvent.entity_id),
+                flag(e, SsEvents.UnknownEntityEvent.attack), PlayerEvents.hand(e.get(JAVA_INT, SsEvents.UnknownEntityEvent.hand)), at));
+    }
+
+    private static Events.State recipeBook(MemorySegment e) {
+        VPlayer p = player(e, SsEvents.RecipeBookSettingsEvent.player);
+        var types = PlayerRecipeBookSettingsChangeEvent.RecipeBookType.values();
+        int book = e.get(JAVA_INT, SsEvents.RecipeBookSettingsEvent.book);
+        if (p == null || book < 0 || book >= types.length || !Events.listens(PlayerRecipeBookSettingsChangeEvent.class)) {
+            return null;
+        }
+        return EventStates.Fire.of(e, new PlayerRecipeBookSettingsChangeEvent(p, types[book],
+                flag(e, SsEvents.RecipeBookSettingsEvent.open), flag(e, SsEvents.RecipeBookSettingsEvent.filtering)));
+    }
+
+    // ----- Connections
+
+    private static Events.State close(MemorySegment e) {
+        if (!Events.listens(PlayerConnectionCloseEvent.class)) {
+            return null;
+        }
+        InetAddress address = inet(str(e, SsEvents.ConnectionCloseEvent.address));
+        return EventStates.Fire.of(e, new PlayerConnectionCloseEvent(uuid(e, SsEvents.ConnectionCloseEvent.player),
+                str(e, SsEvents.ConnectionCloseEvent.name), new InetSocketAddress(address, 0), true));
+    }
+
+    /**
+     * Where a joining player appears: Paper's {@code AsyncPlayerSpawnLocationEvent} first, whole (the
+     * configuration comes before the join), then Spigot's {@code PlayerSpawnLocationEvent} per priority
+     * with its result; the place goes back after each stage.
+     */
+    private static final class SpawnLocation extends Events.State {
+        private final PlayerSpawnLocationEvent spigot;
+        private Location written;
+
+        private SpawnLocation(MemorySegment e, PlayerSpawnLocationEvent spigot, Location written) {
+            super(e);
+            this.spigot = spigot;
+            this.written = written;
+        }
+
+        static SpawnLocation of(MemorySegment e) {
+            UUID id = uuid(e, SsEvents.SpawnLocationEvent.player);
+            String name = str(e, SsEvents.SpawnLocationEvent.name);
+            Location at = Events.location(e, SsEvents.SpawnLocationEvent.location);
+            if (at.getWorld() == null) {
+                return null;
+            }
+            Location start = at.clone();
+            if (Events.listens(AsyncPlayerSpawnLocationEvent.class)) {
+                var connection = new VConfigConnection(VProfile.create(id, name), InetAddress.getLoopbackAddress());
+                var async = new AsyncPlayerSpawnLocationEvent(connection, at, flag(e, SsEvents.SpawnLocationEvent.new_player));
+                Layer.server.pluginManager.callEvent(async);
+                if (async.getSpawnLocation() != null && async.getSpawnLocation().getWorld() != null) {
+                    at = async.getSpawnLocation();
+                }
+            }
+            VPlayer p = Layer.server.joining(id);
+            PlayerSpawnLocationEvent spigot = p != null && Events.listens(PlayerSpawnLocationEvent.class)
+                    ? new PlayerSpawnLocationEvent(p, at) : null;
+            SpawnLocation s = new SpawnLocation(e, spigot, start);
+            s.write(at);
+            return s;
+        }
+
+        private void write(Location at) {
+            if (at != null && at.getWorld() != null && !at.equals(written)) {
+                Events.writeLocation(header, SsEvents.SpawnLocationEvent.location, at);
+                written = at.clone();
+            }
+        }
+
+        @Override
+        void stage(EventPriority p) {
+            if (spigot == null) {
+                return;
+            }
+            Layer.server.pluginManager.call(spigot, p);
+            if (p != EventPriority.MONITOR) {
+                write(spigot.getSpawnLocation());
+            }
+        }
+    }
+
+    // ----- Commands
+
+    private static Events.State serverCommand(MemorySegment e) {
+        boolean remote = e.get(JAVA_INT, SsEvents.ServerCommandEvent.sender) == SsEvents.command_sender.RCON;
+        if (!Events.listens(remote ? RemoteServerCommandEvent.class : ServerCommandEvent.class)) {
+            return null;
+        }
+        String command = str(e, SsEvents.ServerCommandEvent.command);
+        CommandSender sender = Layer.server.getConsoleSender();
+        ServerCommandEvent event = remote ? new RemoteServerCommandEvent(sender, command) : new ServerCommandEvent(sender, command);
+        return EventStates.Fire.of(e, event, () -> {
+            if (!event.getCommand().equals(command)) {
+                setText(e.get(ADDRESS, SsEvents.ServerCommandEvent.command_out), event.getCommand(), SsCore.text_format.PLAIN);
+            }
+        });
+    }
+
+    private static Events.State unknownCommand(MemorySegment e) {
+        if (!Events.listens(UnknownCommandEvent.class)) {
+            return null;
+        }
+        UUID id = uuid(e, SsEvents.UnknownCommandEvent.player);
+        CommandSender sender = id.equals(WorldEvents.NIL) ? Layer.server.getConsoleSender() : Layer.server.players.get(id);
+        if (sender == null) {
+            return null;
+        }
+        Component message = fromJson(str(e, SsEvents.UnknownCommandEvent.message));
+        UnknownCommandEvent event = new UnknownCommandEvent(PaperCommands.Source.of(sender),
+                str(e, SsEvents.UnknownCommandEvent.command), message);
+        return EventStates.Fire.of(e, event, () -> {
+            Component now = event.message();
+            if (now != message) {
+                setText(e.get(ADDRESS, SsEvents.UnknownCommandEvent.message_out), now == null ? "" : Texts.json(now),
+                        SsCore.text_format.JSON);
+            }
+        });
+    }
+
+    // ----- The login (from PLAYER_LOGIN)
+
+    /** Bukkit's deprecated {@code PlayerPreLoginEvent} after {@code AsyncPlayerPreLoginEvent}. */
+    static void preLogin(Events.State login, String name, InetAddress address, UUID id) {
+        if (login.cancelled() || !Events.listens(PlayerPreLoginEvent.class)) {
+            return;
+        }
+        @SuppressWarnings("deprecation")
+        PlayerPreLoginEvent pre = new PlayerPreLoginEvent(name, address, id);
+        Layer.server.pluginManager.callEvent(pre);
+        if (pre.getResult() != PlayerPreLoginEvent.Result.ALLOWED) {
+            refuse(login, pre.kickMessage());
+        }
+    }
+
+    /**
+     * Paper's {@code ProfileWhitelistVerifyEvent} while the whitelist is on: a plugin may let in a
+     * player who is not on it, or keep out one who is.
+     */
+    static void whitelist(Events.State login, PlayerProfile profile) {
+        if (!Layer.server.hasWhitelist() || !Events.listens(ProfileWhitelistVerifyEvent.class)) {
+            return;
+        }
+        MemorySegment e = login.header;
+        int reason = e.get(JAVA_INT, SsEvents.LoginEvent.reason);
+        boolean refused = login.cancelled() && reason == SsEvents.login_reason.NOT_WHITELISTED;
+        if (login.cancelled() && !refused) {
+            return;
+        }
+        Component message = refused ? fromJson(str(e, SsEvents.LoginEvent.message))
+                : Component.translatable("multiplayer.disconnect.not_whitelisted");
+        boolean op = profile.getId() != null && Layer.server.getOfflinePlayer(profile.getId()).isOp();
+        var event = new ProfileWhitelistVerifyEvent(profile, true, !refused, op, message);
+        Layer.server.pluginManager.callEvent(event);
+        if (event.isWhitelisted() == refused) {
+            if (event.isWhitelisted()) {
+                login.cancel(false);
+            } else {
+                refuse(login, event.kickMessage() == null ? message : event.kickMessage());
+            }
+        }
+    }
+
+    /** Paper's {@code PlayerConnectionValidateLoginEvent} with the server's (and earlier listeners') verdict. */
+    static void validate(Events.State login, PlayerProfile profile, InetAddress address) {
+        if (!Events.listens(PlayerConnectionValidateLoginEvent.class)) {
+            return;
+        }
+        MemorySegment e = login.header;
+        Component message = login.cancelled() ? fromJson(str(e, SsEvents.LoginEvent.message)) : null;
+        var event = new PlayerConnectionValidateLoginEvent(new VConfigConnection(profile, address), message);
+        Layer.server.pluginManager.callEvent(event);
+        if (event.isAllowed()) {
+            login.cancel(false);
+        } else if (event.getKickMessage() != message) {
+            refuse(login, event.getKickMessage());
+        }
+    }
+
+    /** Paper's {@code PlayerConnectionInitialConfigureEvent}: the admitted player's configuration starts. */
+    static void initialConfigure(PlayerProfile profile, InetAddress address) {
+        if (Events.listens(PlayerConnectionInitialConfigureEvent.class)) {
+            Layer.server.pluginManager.callEvent(new PlayerConnectionInitialConfigureEvent(new VConfigConnection(profile, address)));
+        }
+    }
+
+    private static void refuse(Events.State login, Component message) {
+        login.cancel(true);
+        setText(login.header.get(ADDRESS, SsEvents.LoginEvent.message_out),
+                Texts.json(message == null ? Component.translatable("multiplayer.disconnect.generic") : message),
+                SsCore.text_format.JSON);
+    }
+
+    // ----- Entity visibility
+
+    /** Bukkit's {@code PlayerHideEntityEvent} and {@code PlayerShowEntityEvent} after a plugin changed what a player sees. */
+    static void visibility(Player player, Entity entity, boolean hidden) {
+        if (hidden && Events.listens(PlayerHideEntityEvent.class)) {
+            Layer.server.pluginManager.callEvent(new PlayerHideEntityEvent(player, entity));
+        } else if (!hidden && Events.listens(PlayerShowEntityEvent.class)) {
+            Layer.server.pluginManager.callEvent(new PlayerShowEntityEvent(player, entity));
+        }
+    }
+}

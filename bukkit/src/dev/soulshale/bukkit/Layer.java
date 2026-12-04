@@ -229,6 +229,8 @@ public final class Layer implements JvmPlugin {
             kinds.add(SsEvents.event.PLAYER_PLUGIN_MESSAGE);
             // Dialog callbacks (DialogAction.customClick) need the clicks without a listener.
             kinds.add(SsEvents.event.PLAYER_CUSTOM_CLICK);
+            // The players' client options (Player.getLocale, getClientOption).
+            kinds.add(SsEvents.event.PLAYER_CLIENT_OPTIONS);
             // The channels clients listen on (Player.getListeningPluginChannels).
             for (String c : List.of("minecraft:register", "minecraft:unregister")) {
                 dev.soulshale.jvm.abi.SsNetwork.register_channel(Native.plugin, Native.scratch().str(c));
@@ -709,6 +711,16 @@ public final class Layer implements JvmPlugin {
                     }
                 }
             }
+            // A handler that only passes its event on names the event in its descriptor alone
+            // (EssentialsX's PaperRecipeBookListener).
+            for (var method : model.methods()) {
+                var params = method.methodTypeSymbol().parameterList();
+                String d = params.size() == 1 ? params.getFirst().descriptorString() : "";
+                Integer kind = d.startsWith("L") ? Events.KINDS.get(d.substring(1, d.length() - 1)) : null;
+                if (kind != null) {
+                    kinds.add(kind);
+                }
+            }
         }
     }
 
@@ -768,7 +780,11 @@ public final class Layer implements JvmPlugin {
             if (reload) {
                 server.pluginManager.reportHosted();
                 Commands.updateAll();
+            } else {
+                // Paper too: the server is initialized, its regions (here: the one main thread) start ticking
+                server.pluginManager.callEvent(new io.papermc.paper.threadedregions.RegionizedServerInitEvent());
             }
+            Events.reportUndelivered();
             server.pluginManager.dirtyPermissibles();
             WarmUp.start();
             NmsMode.collectBootstrapGarbage();

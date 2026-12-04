@@ -58,11 +58,11 @@ dependencies = [
 [[package]]
 name = "soulshale-abi"
 version = "0.1.0-beta.8"
-source = "git+https://github.com/hthoene/soulshale?rev=21ef683c33c0267b70671b77b6dbbcc17f84c5e2#21ef683c33c0267b70671b77b6dbbcc17f84c5e2"
+source = "git+https://github.com/hthoene/soulshale?rev=68d043d33660a31cd48159f186ca277684ba4c95#68d043d33660a31cd48159f186ca277684ba4c95"
 
 [[package]]
 name = "soulshale-jvm"
-version = "0.1.13"
+version = "0.1.14"
 dependencies = [
  "jni-sys",
  "libloading",

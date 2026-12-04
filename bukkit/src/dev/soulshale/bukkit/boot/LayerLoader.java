@@ -92,12 +92,14 @@ public final class LayerLoader extends URLClassLoader {
     /**
      * The superclasses of the CraftBukkit entity classes that declare their members naming Mojang's
      * types. Without NMS mode those members are left out, so that {@code getMethod("getHandle")}
-     * on a player's class fails with {@link NoSuchMethodException} (WorldGuard falls back on it)
+     * on a player's or world's class fails with {@link NoSuchMethodException} (WorldGuard, Orbital
+     * Strike Cannon fall back on it)
      * instead of a {@link NoClassDefFoundError}.
      */
     private static final java.util.Set<String> MOJANG_MEMBERS = java.util.Set.of(
             "org.bukkit.craftbukkit.entity.CraftEntityHandle", "org.bukkit.craftbukkit.entity.CraftLivingEntityHandle",
-            "org.bukkit.craftbukkit.entity.CraftHumanEntityHandle", "org.bukkit.craftbukkit.entity.CraftPlayerHandle");
+            "org.bukkit.craftbukkit.entity.CraftHumanEntityHandle", "org.bukkit.craftbukkit.entity.CraftPlayerHandle",
+            "org.bukkit.craftbukkit.CraftWorld");
 
     @Override
     protected Class<?> findClass(String name) throws ClassNotFoundException {

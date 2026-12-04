@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.advancements 2.0: its constants, records and functions. */
+/** Interface soulshale.advancements 2.1: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SsAdvancements {
     private SsAdvancements() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 2;
-    public static final int VERSION_MINOR = 0;
+    public static final int VERSION_MINOR = 1;
 
     /** Constants advancement_frame. */
     public static final class advancement_frame {
@@ -109,7 +109,7 @@ public final class SsAdvancements {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.advancements";
     public static final int MAJOR = 2;
-    public static final int MINOR = 0;
+    public static final int MINOR = 1;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, MINOR);
@@ -158,6 +158,36 @@ public final class SsAdvancements {
         Native.bump();
         try {
             return (int) H_progress.H.invokeExact(ctx, player, key, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_load {
+        static final MethodHandle H = Native.link(T.TABLE, 32, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.Str.LAYOUT, SsCore.Str.LAYOUT, ADDRESS), false);
+    }
+    /** advancements.load [global] -> Bool (normal). */
+    public static int load(int plugin, MemorySegment key, MemorySegment json, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_load.H.invokeExact(plugin, key, json, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_remove {
+        static final MethodHandle H = Native.link(T.TABLE, 40, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.Str.LAYOUT, ADDRESS), false);
+    }
+    /** advancements.remove [global] -> Bool (normal). */
+    public static int remove(int plugin, MemorySegment key, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_remove.H.invokeExact(plugin, key, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

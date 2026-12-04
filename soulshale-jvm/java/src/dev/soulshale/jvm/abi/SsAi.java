@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.ai 2.0: its constants, records and functions. */
+/** Interface soulshale.ai 2.1: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SsAi {
     private SsAi() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 2;
-    public static final int VERSION_MINOR = 0;
+    public static final int VERSION_MINOR = 1;
 
     /** Constants goal_flag. */
     public static final class goal_flag {
@@ -40,6 +40,21 @@ public final class SsAi {
         private goal_clear() {}
         public static final int GOALS = 1;
         public static final int TARGETS = 2;
+    }
+
+    /** Constants nav_flag. */
+    public static final class nav_flag {
+        private nav_flag() {}
+        public static final int OPEN_DOORS = 1;
+        public static final int PASS_DOORS = 2;
+        public static final int FLOAT = 4;
+    }
+
+    /** Constants path_point. */
+    public static final class path_point {
+        private path_point() {}
+        public static final int NEXT = 1;
+        public static final int REACHES = 2;
     }
 
     /** Constants npc_flag. */
@@ -156,18 +171,87 @@ public final class SsAi {
             MemoryLayout.paddingLayout(4)).withName("NpcSpec");
     }
 
+    /** Record ContextGoalSpec: layout, size and field offsets. */
+    public static final class ContextGoalSpec {
+        private ContextGoalSpec() {}
+        public static final long SIZE = 80;
+        public static final long size = 0;
+        public static final long priority = 4;
+        public static final long flags = 8;
+        public static final long target = 12;
+        public static final long key = 16;
+        public static final long can_use = 24;
+        public static final long can_continue = 32;
+        public static final long start = 40;
+        public static final long stop = 48;
+        public static final long tick = 56;
+        public static final long drop = 64;
+        public static final long user = 72;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            JAVA_INT.withName("size"),
+            JAVA_INT.withName("priority"),
+            JAVA_INT.withName("flags"),
+            JAVA_INT.withName("target"),
+            JAVA_INT.withName("key"),
+            MemoryLayout.paddingLayout(4),
+            ADDRESS.withName("can_use"),
+            ADDRESS.withName("can_continue"),
+            ADDRESS.withName("start"),
+            ADDRESS.withName("stop"),
+            ADDRESS.withName("tick"),
+            ADDRESS.withName("drop"),
+            ADDRESS.withName("user")).withName("ContextGoalSpec");
+    }
+
+    /** Record GoalInfo: layout, size and field offsets. */
+    public static final class GoalInfo {
+        private GoalInfo() {}
+        public static final long SIZE = 32;
+        public static final long size = 0;
+        public static final long key = 4;
+        public static final long id = 8;
+        public static final long priority = 16;
+        public static final long flags = 20;
+        public static final long running = 24;
+        public static final long target = 28;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            JAVA_INT.withName("size"),
+            JAVA_INT.withName("key"),
+            JAVA_LONG.withName("id"),
+            JAVA_INT.withName("priority"),
+            JAVA_INT.withName("flags"),
+            JAVA_INT.withName("running"),
+            JAVA_INT.withName("target")).withName("GoalInfo");
+    }
+
+    /** Record PathPoint: layout, size and field offsets. */
+    public static final class PathPoint {
+        private PathPoint() {}
+        public static final long SIZE = 20;
+        public static final long size = 0;
+        public static final long flags = 4;
+        public static final long pos = 8;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            JAVA_INT.withName("size"),
+            JAVA_INT.withName("flags"),
+            SsCore.BlockPos.LAYOUT.withName("pos")).withName("PathPoint");
+    }
+
     /** Descriptors of the callback types (for upcall stubs). */
     public static final class Fn {
         private Fn() {}
         public static final FunctionDescriptor GoalCheckFn = FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS);
         public static final FunctionDescriptor GoalFn = FunctionDescriptor.ofVoid(ADDRESS, ADDRESS);
         public static final FunctionDescriptor GoalTickFn = FunctionDescriptor.ofVoid(ADDRESS, ADDRESS, ADDRESS);
+        public static final FunctionDescriptor ContextGoalCheckFn = FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, ADDRESS);
+        public static final FunctionDescriptor ContextGoalFn = FunctionDescriptor.ofVoid(ADDRESS, ADDRESS, ADDRESS);
+        public static final FunctionDescriptor ContextGoalTickFn = FunctionDescriptor.ofVoid(ADDRESS, ADDRESS, ADDRESS, ADDRESS);
     }
 
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.ai";
     public static final int MAJOR = 2;
-    public static final int MINOR = 0;
+    public static final int MINOR = 1;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, MINOR);
@@ -321,6 +405,126 @@ public final class SsAi {
         Native.bump();
         try {
             return (int) H_set_npc_profile.H.invokeExact(ctx, npc, name, properties);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_add_context_goal {
+        static final MethodHandle H = Native.link(T.TABLE, 88, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, ADDRESS, ADDRESS), false);
+    }
+    /** ai.add_context_goal [write(mob)] -> u64 (normal). */
+    public static int add_context_goal(MemorySegment ctx, MemorySegment mob, MemorySegment goal, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_add_context_goal.H.invokeExact(ctx, mob, goal, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_goals {
+        static final MethodHandle H = Native.link(T.TABLE, 96, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, ADDRESS), false);
+    }
+    /** ai.goals [read(mob)] -> Each<GoalInfo> (normal). */
+    public static int goals(MemorySegment ctx, MemorySegment mob, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_goals.H.invokeExact(ctx, mob, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_remove_vanilla_goals {
+        static final MethodHandle H = Native.link(T.TABLE, 104, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, JAVA_INT), false);
+    }
+    /** ai.remove_vanilla_goals [write(mob)] (normal). */
+    public static int remove_vanilla_goals(MemorySegment ctx, MemorySegment mob, int key) {
+        Native.bump();
+        try {
+            return (int) H_remove_vanilla_goals.H.invokeExact(ctx, mob, key);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_find_path {
+        static final MethodHandle H = Native.link(T.TABLE, 112, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, SsCore.Vec3.LAYOUT, JAVA_INT, ADDRESS), false);
+    }
+    /** ai.find_path [write(mob)] -> Each<PathPoint> (normal). */
+    public static int find_path(MemorySegment ctx, MemorySegment mob, MemorySegment to, int reach, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_find_path.H.invokeExact(ctx, mob, to, reach, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_path {
+        static final MethodHandle H = Native.link(T.TABLE, 120, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, ADDRESS), false);
+    }
+    /** ai.path [read(mob)] -> Each<PathPoint> (normal). */
+    public static int path(MemorySegment ctx, MemorySegment mob, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_path.H.invokeExact(ctx, mob, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_nav_flags {
+        static final MethodHandle H = Native.link(T.TABLE, 128, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, ADDRESS), false);
+    }
+    /** ai.nav_flags [read(mob)] -> u32 (normal). */
+    public static int nav_flags(MemorySegment ctx, MemorySegment mob, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_nav_flags.H.invokeExact(ctx, mob, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_set_nav_flags {
+        static final MethodHandle H = Native.link(T.TABLE, 136, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, JAVA_INT), false);
+    }
+    /** ai.set_nav_flags [write(mob)] (normal). */
+    public static int set_nav_flags(MemorySegment ctx, MemorySegment mob, int flags) {
+        Native.bump();
+        try {
+            return (int) H_set_nav_flags.H.invokeExact(ctx, mob, flags);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_look_at {
+        static final MethodHandle H = Native.link(T.TABLE, 144, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, SsCore.Vec3.LAYOUT, JAVA_FLOAT, JAVA_FLOAT), false);
+    }
+    /** ai.look_at [write(mob)] (normal). */
+    public static int look_at(MemorySegment ctx, MemorySegment mob, MemorySegment at, float yaw_speed, float pitch_max) {
+        Native.bump();
+        try {
+            return (int) H_look_at.H.invokeExact(ctx, mob, at, yaw_speed, pitch_max);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

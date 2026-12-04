@@ -155,6 +155,13 @@ final class Commands {
             if (p != null) {
                 return p;
             }
+        } else if (kind == SsCommands.sender.ENTITY) {
+            // `/execute as` a non-player entity: the original sender is not known here.
+            org.bukkit.entity.Entity e = Layer.server.getEntity(
+                    Native.uuid(rec.asSlice(offset + SsCommands.Sender.entity, SsCore.Uuid.SIZE)));
+            if (e != null) {
+                return VSenders.proxied(Layer.server.console, e);
+            }
         } else if (kind == SsCommands.sender.COMMAND_BLOCK) {
             VWorld world = Layer.server.world(rec.get(JAVA_INT, offset + SsCommands.Sender.world + SsCore.WorldHandle.index));
             if (world != null) {

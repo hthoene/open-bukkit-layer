@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.events 2.8: its constants, records and functions. */
+/** Interface soulshale.events 2.9: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SsEvents {
     private SsEvents() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 2;
-    public static final int VERSION_MINOR = 8;
+    public static final int VERSION_MINOR = 9;
 
     /** Constants event. */
     public static final class event {
@@ -225,11 +225,19 @@ public final class SsEvents {
         public static final int BORDER_SIZE_FINISH = 1808;
         public static final int BORDER_CENTER_CHANGE = 1809;
         public static final int LIGHTNING_STRIKE = 1810;
+        public static final int WORLD_PREGEN_START = 1811;
+        public static final int WORLD_PREGEN_FINISH = 1812;
         public static final int RAID_TRIGGER = 2049;
         public static final int RAID_SPAWN_WAVE = 2050;
         public static final int RAID_FINISH = 2051;
         public static final int RAID_STOP = 2052;
         public static final int BEDROCK_FORM_RESPONSE = 2305;
+        public static final int SERVER_MAINTENANCE = 2561;
+        public static final int SERVER_RESTART_SCHEDULE = 2562;
+        public static final int SERVER_RESTART_CANCEL = 2563;
+        public static final int SERVER_BACKUP_START = 2564;
+        public static final int SERVER_BACKUP_FINISH = 2565;
+        public static final int PLAYER_VANISH = 2566;
         public static final int FIRST_CUSTOM = 65536;
     }
 
@@ -255,6 +263,7 @@ public final class SsEvents {
         public static final int NOT_WHITELISTED = 2;
         public static final int FULL = 3;
         public static final int PLUGIN = 4;
+        public static final int MAINTENANCE = 5;
     }
 
     /** Constants interact. */
@@ -3896,6 +3905,84 @@ public final class SsEvents {
             ADDRESS.withName("message_out")).withName("UnknownCommandEvent");
     }
 
+    /** Record MaintenanceEvent: layout, size and field offsets. */
+    public static final class MaintenanceEvent {
+        private MaintenanceEvent() {}
+        public static final long SIZE = 32;
+        public static final long header = 0;
+        public static final long on = 12;
+        public static final long reason = 16;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SsCore.EventHeader.LAYOUT.withName("header"),
+            JAVA_INT.withName("on"),
+            SsCore.Str.LAYOUT.withName("reason")).withName("MaintenanceEvent");
+    }
+
+    /** Record RestartEvent: layout, size and field offsets. */
+    public static final class RestartEvent {
+        private RestartEvent() {}
+        public static final long SIZE = 32;
+        public static final long header = 0;
+        public static final long seconds = 12;
+        public static final long reason = 16;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SsCore.EventHeader.LAYOUT.withName("header"),
+            JAVA_INT.withName("seconds"),
+            SsCore.Str.LAYOUT.withName("reason")).withName("RestartEvent");
+    }
+
+    /** Record BackupEvent: layout, size and field offsets. */
+    public static final class BackupEvent {
+        private BackupEvent() {}
+        public static final long SIZE = 40;
+        public static final long header = 0;
+        public static final long path = 16;
+        public static final long ok = 32;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SsCore.EventHeader.LAYOUT.withName("header"),
+            MemoryLayout.paddingLayout(4),
+            SsCore.Str.LAYOUT.withName("path"),
+            JAVA_INT.withName("ok"),
+            MemoryLayout.paddingLayout(4)).withName("BackupEvent");
+    }
+
+    /** Record PregenEvent: layout, size and field offsets. */
+    public static final class PregenEvent {
+        private PregenEvent() {}
+        public static final long SIZE = 48;
+        public static final long header = 0;
+        public static final long world = 12;
+        public static final long center_x = 20;
+        public static final long center_z = 24;
+        public static final long radius = 28;
+        public static final long chunks = 32;
+        public static final long finished = 40;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SsCore.EventHeader.LAYOUT.withName("header"),
+            SsCore.WorldHandle.LAYOUT.withName("world"),
+            JAVA_INT.withName("center_x"),
+            JAVA_INT.withName("center_z"),
+            JAVA_INT.withName("radius"),
+            JAVA_LONG.withName("chunks"),
+            JAVA_INT.withName("finished"),
+            MemoryLayout.paddingLayout(4)).withName("PregenEvent");
+    }
+
+    /** Record VanishEvent: layout, size and field offsets. */
+    public static final class VanishEvent {
+        private VanishEvent() {}
+        public static final long SIZE = 40;
+        public static final long header = 0;
+        public static final long player = 16;
+        public static final long vanished = 32;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SsCore.EventHeader.LAYOUT.withName("header"),
+            MemoryLayout.paddingLayout(4),
+            SsCore.Uuid.LAYOUT.withName("player"),
+            JAVA_INT.withName("vanished"),
+            MemoryLayout.paddingLayout(4)).withName("VanishEvent");
+    }
+
     /** Descriptors of the callback types (for upcall stubs). */
     public static final class Fn {
         private Fn() {}
@@ -3905,7 +3992,7 @@ public final class SsEvents {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.events";
     public static final int MAJOR = 2;
-    public static final int MINOR = 8;
+    public static final int MINOR = 9;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, MINOR);

@@ -432,7 +432,7 @@ final class ClientEvents {
     /** Paper's {@code PlayerConnectionInitialConfigureEvent}: the admitted player's configuration starts. */
     static void initialConfigure(PlayerProfile profile, InetAddress address) {
         // with the network tap, the connection's configuration fires it with its Mojang listener
-        if (!NmsBridge.tapping && Events.listens(PlayerConnectionInitialConfigureEvent.class)) {
+        if ((!NmsMode.attached() || !NmsBridge.tapping) && Events.listens(PlayerConnectionInitialConfigureEvent.class)) {
             Layer.server.pluginManager.callEvent(new PlayerConnectionInitialConfigureEvent(new VConfigConnection(profile, address)));
         }
     }

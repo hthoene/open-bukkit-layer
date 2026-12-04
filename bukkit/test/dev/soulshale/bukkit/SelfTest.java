@@ -22,6 +22,47 @@ public final class SelfTest {
         System.out.println("ok: " + what);
     }
 
+    /** Part D of #550: player borders, enchantment levels, and the new block data, boss bar and piston methods. */
+    private static void apiPartD() throws ReflectiveOperationException {
+        var border = new VPlayerBorders.Virtual();
+        check(border.getWorld() == null && border.getSize() == border.getMaxSize() && border.getWarningTimeTicks() == 300
+                && border.getWarningTime() == 15 && border.getDamageAmount() == 0.2, "a player border starts as Vanilla's");
+        border.setCenter(10, -10);
+        border.setSize(20);
+        check(border.isInside(new org.bukkit.Location(null, 0, 64, -10)) && !border.isInside(new org.bukkit.Location(null, 20, 64, -10))
+                && border.getCenter().getX() == 10, "a player border: min inclusive, max exclusive, in every world");
+        boolean refused = false;
+        try {
+            border.setSize(0.5);
+        } catch (IllegalArgumentException e) {
+            refused = true;
+        }
+        border.reset();
+        check(refused && border.getSize() == border.getMaxSize() && border.getCenter().getX() == 0, "a player border's limits and reset");
+        var json = com.google.gson.JsonParser.parseString(
+                "[{\"type\":\"minecraft:levels_squared\",\"added\":1},{\"type\":\"linear\",\"base\":2,\"per_level_above_first\":3},"
+                + "{\"type\":\"minecraft:clamped\",\"value\":{\"type\":\"linear\",\"base\":1,\"per_level_above_first\":4},\"min\":0,\"max\":6},"
+                + "{\"type\":\"minecraft:lookup\",\"values\":[1,5],\"fallback\":9},4]").getAsJsonArray();
+        check(BlockFacts.levelValue(json.get(0), 3) == 10 && BlockFacts.levelValue(json.get(1), 3) == 8
+                && BlockFacts.levelValue(json.get(2), 3) == 6 && BlockFacts.levelValue(json.get(3), 2) == 5
+                && BlockFacts.levelValue(json.get(3), 3) == 9 && BlockFacts.levelValue(json.get(4), 7) == 4,
+                "Vanilla's level-based values (Efficiency's mining speed)");
+        check(BlockFacts.destroySpeed(null, 0, true) == 1.0f, "no tool breaks at speed 1");
+        Class<?> data = VBlockData.class;
+        for (String m : new String[] {"isFaceSturdy", "isSupported", "getCollisionShape", "getDestroySpeed"}) {
+            check(java.util.Arrays.stream(data.getDeclaredMethods()).anyMatch(x -> x.getName().equals(m)
+                    && !java.lang.reflect.Modifier.isAbstract(x.getModifiers())), "BlockData." + m + " is implemented");
+        }
+        check(VEntityMobs.KWither.class.getMethod("getBossBar").isDefault()
+                && VEntityState.KEnderDragon.class.getMethod("getBossBar").isDefault(), "Boss.getBossBar of withers and dragons");
+        check(io.papermc.paper.block.MovingPiston.class.isAssignableFrom(VMovingPiston.class)
+                && !java.lang.reflect.Modifier.isAbstract(VMovingPiston.class.getMethod("getDirection").getModifiers()),
+                "moving pistons are block states");
+        check(!java.lang.reflect.Modifier.isAbstract(BlockProperties.class.getMethod("getInstrument").getModifiers())
+                && !java.lang.reflect.Modifier.isAbstract(BlockProperties.class.getMethod("getPotentSulfurState").getModifiers()),
+                "note block instruments and potent sulfur states");
+    }
+
     /** Block facts (#550): faces as the plugin ABI numbers them, collision shapes relative to the block. */
     private static void blockFacts() {
         check(BlockFacts.face(org.bukkit.block.BlockFace.DOWN) == 0 && BlockFacts.face(org.bukkit.block.BlockFace.EAST) == 5
@@ -1042,6 +1083,7 @@ public final class SelfTest {
         mapCanvases();
         menuViews();
         structures();
+        apiPartD();
         menuTypes(player);
         registryBuilders();
         playerFeatures();

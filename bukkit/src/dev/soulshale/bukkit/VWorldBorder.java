@@ -226,6 +226,20 @@ public abstract class VWorldBorder implements WorldBorder {
         });
     }
 
+    /** {@code initialize_border} with this border as the server has it now (a player's own border removed). */
+    ClientPackets.Packet initializePacket() {
+        MemorySegment info = read();
+        return ClientPackets.of("minecraft:initialize_border", new ClientPackets.Buf()
+                .f64(info.get(JAVA_DOUBLE, SsWorlds.BorderInfo.center_x))
+                .f64(info.get(JAVA_DOUBLE, SsWorlds.BorderInfo.center_z))
+                .f64(info.get(JAVA_DOUBLE, SsWorlds.BorderInfo.diameter))
+                .f64(info.get(JAVA_DOUBLE, SsWorlds.BorderInfo.target))
+                .varLong(info.get(java.lang.foreign.ValueLayout.JAVA_LONG, SsWorlds.BorderInfo.lerp_ticks))
+                .varInt(Layer.server.getMaxWorldSize())
+                .varInt(info.get(JAVA_INT, SsWorlds.BorderInfo.warning_blocks))
+                .varInt(info.get(JAVA_INT, SsWorlds.BorderInfo.warning_time) * 20));
+    }
+
     @Override
     public double getMaxSize() {
         return 5.9999968E7;

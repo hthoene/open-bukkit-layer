@@ -60,6 +60,11 @@ final class ClientPackets {
 
     /** Sends a packet to a player; false when the player is not online. */
     static boolean send(UUID player, Packet packet) {
+        return send(player, packet, 0);
+    }
+
+    /** Sends a packet to a player with {@code packet_send} flags; false when the player is not online. */
+    static boolean send(UUID player, Packet packet, int flags) {
         if (packet == null) {
             return false;
         }
@@ -70,7 +75,7 @@ final class ClientPackets {
         MemorySegment bytes = s.alloc(SsCore.Bytes.SIZE);
         bytes.set(java.lang.foreign.ValueLayout.ADDRESS, SsCore.Bytes.ptr, data);
         bytes.set(java.lang.foreign.ValueLayout.JAVA_LONG, SsCore.Bytes.len, b.length);
-        return SsNetwork.send(Native.plugin, s.uuid(player), bytes, 0) == SsCore.status.OK;
+        return SsNetwork.send(Native.plugin, s.uuid(player), bytes, flags) == SsCore.status.OK;
     }
 
     /** Packet fields in the protocol's encoding. */
@@ -84,6 +89,15 @@ final class ClientPackets {
                 value >>>= 7;
             }
             out.write(value);
+            return this;
+        }
+
+        Buf varLong(long value) {
+            while ((value & ~0x7FL) != 0) {
+                out.write((int) ((value & 0x7F) | 0x80));
+                value >>>= 7;
+            }
+            out.write((int) value);
             return this;
         }
 

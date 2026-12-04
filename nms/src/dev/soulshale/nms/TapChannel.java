@@ -74,8 +74,8 @@ final class TapChannel extends AbstractChannel {
     /** Packets the handlers passed on before the fed serverbound packet itself (a translator's). */
     private boolean extraBefore;
     /**
-     * Serverbound packets went to Soulshale's queue outside a fed serverbound packet (a
-     * translator's own tick task, its answers while a clientbound packet passed): Soulshale may
+     * Serverbound packets went to Soulshale's queue (a translator's own tick task, its answers
+     * while a clientbound packet passed, a handler's replacement of a fed packet): Soulshale may
      * not have taken them yet, so the next fed packet goes behind them.
      */
     private boolean queued;
@@ -212,9 +212,11 @@ final class TapChannel extends AbstractChannel {
                         byte[] body = new byte[buf.readableBytes()];
                         buf.getBytes(buf.readerIndex(), body);
                         if (Nms.host().receiveConnection(id, body)) {
-                            if (fed == null || !fedServerbound) {
-                                queued = true;
-                            } else if (captured == null) {
+                            // Soulshale may not have taken it when the next fed packet comes
+                            // back (PacketEvents' replacement of a dropped movement): that one
+                            // goes behind it.
+                            queued = true;
+                            if (fed != null && fedServerbound && captured == null) {
                                 extraBefore = true;
                             }
                         }

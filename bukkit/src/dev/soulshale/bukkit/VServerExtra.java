@@ -2,8 +2,7 @@
 package dev.soulshale.bukkit;
 
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.Abi;
-import dev.soulshale.jvm.abi.Host;
+import dev.soulshale.jvm.abi.*;
 import java.lang.foreign.MemorySegment;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -31,12 +30,12 @@ public abstract class VServerExtra implements Server {
 
     protected VServerExtra() {}
 
-    /** The server's tick statistics ({@code Abi.ServerStats}); zeros when the server does not answer. */
+    /** The server's tick statistics ({@code SsServer.ServerStats}); zeros when the server does not answer. */
     private static MemorySegment stats() {
         var s = Native.scratch();
-        MemorySegment out = s.alloc(Abi.ServerStats.SIZE);
-        out.set(JAVA_INT, Abi.ServerStats.size, (int) Abi.ServerStats.SIZE);
-        if (Host.server_stats(Native.plugin, out) != Abi.status.OK) {
+        MemorySegment out = s.alloc(SsServer.ServerStats.SIZE);
+        out.set(JAVA_INT, SsServer.ServerStats.size, (int) SsServer.ServerStats.SIZE);
+        if (SsServer.stats(Native.plugin, out) != SsCore.status.OK) {
             out.fill((byte) 0);
         }
         return out;
@@ -45,13 +44,13 @@ public abstract class VServerExtra implements Server {
     /** Ticks per second; the server measures the last 100 ticks, so all three averages are that value. */
     @Override
     public double[] getTPS() {
-        double tps = stats().get(JAVA_DOUBLE, Abi.ServerStats.tps);
+        double tps = stats().get(JAVA_DOUBLE, SsServer.ServerStats.tps);
         return new double[] {tps, tps, tps};
     }
 
     @Override
     public double getAverageTickTime() {
-        return stats().get(JAVA_DOUBLE, Abi.ServerStats.mspt);
+        return stats().get(JAVA_DOUBLE, SsServer.ServerStats.mspt);
     }
 
     /** The last 100 tick times in nanoseconds: the server reports their average, so every entry is it. */
@@ -83,7 +82,7 @@ public abstract class VServerExtra implements Server {
         recipes.put(keyed.getKey(), recipe);
         if (!recipeWarned) {
             recipeWarned = true;
-            Native.log(Abi.log_level.WARN, "Recipes that plugins add (first: " + keyed.getKey() + ") are kept for the "
+            Native.log(SsCore.log_level.WARN, "Recipes that plugins add (first: " + keyed.getKey() + ") are kept for the "
                     + "plugins but cannot be crafted on Soulshale yet");
         }
         return true;
@@ -194,7 +193,7 @@ public abstract class VServerExtra implements Server {
 
         @Override
         public float getTickRate() {
-            return (float) stats().get(JAVA_DOUBLE, Abi.ServerStats.tick_rate);
+            return (float) stats().get(JAVA_DOUBLE, SsServer.ServerStats.tick_rate);
         }
 
         @Override
@@ -212,7 +211,7 @@ public abstract class VServerExtra implements Server {
 
         private static void command(String line) {
             var s = Native.scratch();
-            Ctx.check(Host.run_command(Native.plugin, s.str(line)), "ServerTickManager");
+            Ctx.check(SsCommands.run_console(Native.plugin, s.str(line)), "ServerTickManager");
         }
     }
 }

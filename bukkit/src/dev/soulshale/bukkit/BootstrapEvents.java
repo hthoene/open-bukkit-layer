@@ -5,7 +5,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.Abi;
+import dev.soulshale.jvm.abi.*;
 import io.papermc.paper.datapack.DatapackRegistrar;
 import io.papermc.paper.plugin.lifecycle.event.LifecycleEvent;
 import io.papermc.paper.plugin.lifecycle.event.registrar.RegistrarEvent;
@@ -98,7 +98,7 @@ final class BootstrapEvents {
         try {
             handler.accept(event);
         } catch (Throwable t) {
-            Native.log(Abi.log_level.ERROR, "Lifecycle event " + type + " of " + plugin.getName() + " failed: "
+            Native.log(SsCore.log_level.ERROR, "Lifecycle event " + type + " of " + plugin.getName() + " failed: "
                     + Native.trace(t));
         }
     }

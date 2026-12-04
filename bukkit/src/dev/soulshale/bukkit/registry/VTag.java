@@ -2,8 +2,8 @@
 package dev.soulshale.bukkit.registry;
 
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.Abi;
-import dev.soulshale.jvm.abi.Host;
+import dev.soulshale.jvm.abi.*;
+import java.lang.foreign.MemorySegment;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashSet;
@@ -52,11 +52,12 @@ public final class VTag<T extends Keyed> implements Tag<T> {
 
     private static List<String> lines(String registry, String tag) {
         var s = Native.scratch();
-        if (Host.registry_tag(Native.plugin, s.str(registry), s.str(tag), Native.sink(s)) != Abi.status.OK) {
-            return null;
+        MemorySegment registryName = s.str(registry);
+        if (tag.isEmpty()) {
+            return Native.strings(sink -> SsData.registry_tags(Native.plugin, registryName, sink));
         }
-        String text = Native.sunk();
-        return text.isEmpty() ? List.of() : List.of(text.split("\n"));
+        MemorySegment tagName = s.str(tag);
+        return Native.strings(sink -> SsData.tag_entries(Native.plugin, registryName, tagName, sink));
     }
 
     /** The entry ids of a server tag ({@code minecraft:block}, {@code minecraft:logs}); empty for an unknown one. */

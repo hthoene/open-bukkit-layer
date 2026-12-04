@@ -348,7 +348,7 @@ public final class SelfTest {
         } finally {
             VEntityKinds.DETACHED.remove(id);
         }
-        var input = new VPlayerMore.Input(dev.soulshale.jvm.abi.Abi.input_key.FORWARD | dev.soulshale.jvm.abi.Abi.input_key.SHIFT);
+        var input = new VPlayerMore.Input(dev.soulshale.jvm.abi.SsPlayers.input_key.FORWARD | dev.soulshale.jvm.abi.SsPlayers.input_key.SHIFT);
         check(input.isForward() && input.isSneak() && !input.isJump() && !input.isBackward(), "player input keys");
     }
 
@@ -409,21 +409,21 @@ public final class SelfTest {
                 .build();
         var nodes = CommandTrees.of("give2", root, "p");
         check(nodes != null && nodes.size() == 9, "Brigadier tree has 9 native nodes: " + nodes);
-        check(nodes.get(0).kind() == dev.soulshale.jvm.abi.Abi.node.LITERAL && !nodes.get(0).executes()
+        check(nodes.get(0).kind() == dev.soulshale.jvm.abi.SsCommands.node.LITERAL && !nodes.get(0).executes()
                 && nodes.get(0).permission().equals("p"), "root literal with the command's permission");
-        check(nodes.get(1).argType() == dev.soulshale.jvm.abi.Abi.arg.PLAYER && nodes.get(1).suggests() == 0
+        check(nodes.get(1).argType() == dev.soulshale.jvm.abi.SsCommands.arg.PLAYER && nodes.get(1).suggests() == 0
                 && nodes.get(1).parent() == 0, "player argument is native, client suggests");
-        check(nodes.get(2).argType() == dev.soulshale.jvm.abi.Abi.arg.INTEGER && nodes.get(2).min() == 1
+        check(nodes.get(2).argType() == dev.soulshale.jvm.abi.SsCommands.arg.INTEGER && nodes.get(2).min() == 1
                 && nodes.get(2).max() == 64 && nodes.get(2).executes() && nodes.get(2).parent() == 1, "integer bounds, runs");
-        check(nodes.get(3).argType() == dev.soulshale.jvm.abi.Abi.arg.GREEDY_STRING && nodes.get(3).executes()
+        check(nodes.get(3).argType() == dev.soulshale.jvm.abi.SsCommands.arg.GREEDY_STRING && nodes.get(3).executes()
                 && nodes.get(3).suggests() > Commands.PROVIDERS, "column position falls back to a greedy rest");
         check(nodes.get(4).name().equals("admin") && nodes.get(4).permission().startsWith(CommandTrees.REQUIREMENT)
                 && nodes.get(1).permission().isEmpty(), "requirement as a permission node");
-        check(nodes.get(5).argType() == dev.soulshale.jvm.abi.Abi.arg.IDENTIFIER && nodes.get(5).suggests() > 0,
+        check(nodes.get(5).argType() == dev.soulshale.jvm.abi.SsCommands.arg.IDENTIFIER && nodes.get(5).suggests() > 0,
                 "registry key: identifier with server suggestions");
-        check(nodes.get(7).parent() == 6 && nodes.get(7).argType() == dev.soulshale.jvm.abi.Abi.arg.GREEDY_STRING,
+        check(nodes.get(7).parent() == 6 && nodes.get(7).argType() == dev.soulshale.jvm.abi.SsCommands.arg.GREEDY_STRING,
                 "redirect: greedy rest");
-        check(nodes.get(8).argType() == dev.soulshale.jvm.abi.Abi.arg.INTEGER && nodes.get(8).suggests() > 0
+        check(nodes.get(8).argType() == dev.soulshale.jvm.abi.SsCommands.arg.INTEGER && nodes.get(8).suggests() > 0
                 && !nodes.get(8).executes(), "custom argument: its native type, server suggestions");
         var message = io.papermc.paper.command.brigadier.argument.ArgumentTypes.signedMessage()
                 .parse(new com.mojang.brigadier.StringReader("hello there"));

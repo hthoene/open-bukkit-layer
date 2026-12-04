@@ -1,8 +1,8 @@
 //! `soulshale-jvm`: hosts a Java virtual machine inside Soulshale as an ordinary native plugin.
 //!
-//! The library talks to the server only through the public plugin ABI (`soulshale-abi`). On
+//! The library talks to the server only through the public plugin ABI 2 (`soulshale-abi`). On
 //! `load` it opens `libjvm` of a Java runtime, starts a JVM in the server process and hands the
-//! host's function table to `dev.soulshale.jvm.Boot`. From there on Java calls the host
+//! host's root table to `dev.soulshale.jvm.Boot`, which fetches the interface tables from it. From there on Java calls the host
 //! directly through the Foreign Function & Memory API with bindings generated from the ABI's
 //! layout data (`soulshale-jvm-bindgen`), and the host calls Java through upcall stubs. Nothing
 //! of this library knows Bukkit: which Java code runs is configured in `config.toml`.
@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use jni_sys::{JNI_OK, JNIEnv, JavaVM, JavaVMInitArgs, JavaVMOption, jint, jvalue};
-use soulshale_abi::{self as abi, Status, status};
+use soulshale_abi::v2::{self as abi, Status, data, lifecycle, server, status};
 
 /// The ABI version and target this library was built for.
 struct Info(abi::PluginInfo);
@@ -23,9 +23,9 @@ struct Info(abi::PluginInfo);
 // SAFETY: the record only holds pointers to static strings and functions.
 unsafe impl Sync for Info {}
 
-/// The oldest host ABI minor version this library runs on. Java checks the host table's size
-/// before it links a function, so newer functions fail only when they are called.
-const MIN_ABI_MINOR: u16 = 5;
+/// The oldest root table minor version this library runs on. Java checks each interface
+/// table's size before it links a function, so newer functions fail only when they are called.
+const MIN_ABI_MINOR: u16 = 0;
 
 const TARGET: &str = env!("SOULSHALE_JVM_TARGET");
 const VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -44,6 +44,9 @@ static INFO: Info = Info(abi::PluginInfo {
         ptr: TARGET.as_ptr(),
         len: TARGET.len(),
     },
+    // The Bukkit main thread may touch every world: `enable`, `disable` and the layer's main
+    // thread tasks run on the exclusive owner.
+    flags: abi::plugin_flag::EXCLUSIVE_LIFECYCLE,
     load,
     enable,
     disable,
@@ -145,12 +148,12 @@ fn default_config(key: &str) -> &'static str {
         .unwrap_or("")
 }
 
-/// The host table, kept for logging.
+/// The host's root table, kept for logging.
 static HOST: AtomicUsize = AtomicUsize::new(0);
 
 fn log(plugin: abi::PluginId, level: u32, message: &str) {
-    let host = HOST.load(Ordering::Relaxed) as *const abi::HostApi;
-    // SAFETY: the host table outlives the plugin.
+    let host = HOST.load(Ordering::Relaxed) as *const abi::HostRoot;
+    // SAFETY: the root table outlives the plugin.
     if let Some(host) = unsafe { host.as_ref() } {
         // SAFETY: the string is valid for the call.
         unsafe { (host.log)(plugin, level, str(message)) };
@@ -247,7 +250,7 @@ static LIBJVM: std::sync::OnceLock<libloading::Library> = std::sync::OnceLock::n
 type CreateJavaVm =
     unsafe extern "system" fn(*mut *mut JavaVM, *mut *mut c_void, *mut c_void) -> jint;
 
-unsafe extern "C" fn load(host: *const abi::HostApi, plugin: abi::PluginId) -> Status {
+unsafe extern "C" fn load(host: *const abi::HostRoot, plugin: abi::PluginId) -> Status {
     match std::panic::catch_unwind(|| start(host, plugin)) {
         Ok(Ok(())) => status::OK,
         Ok(Err(message)) => {
@@ -258,10 +261,43 @@ unsafe extern "C" fn load(host: *const abi::HostApi, plugin: abi::PluginId) -> S
     }
 }
 
-fn start(host: *const abi::HostApi, plugin: abi::PluginId) -> Result<(), String> {
-    // SAFETY: the host passes a valid table that outlives the plugin.
-    let api = unsafe { host.as_ref() }.ok_or("no host table")?;
+/// The table of interface `T` from the root table, or an error naming it.
+///
+/// # Safety
+/// `root` must be the host's root table and `T` the table type of `name`.
+unsafe fn table<T>(
+    root: &abi::HostRoot,
+    plugin: abi::PluginId,
+    name: &str,
+    major: u16,
+    minor: u16,
+) -> Result<&'static T, String> {
+    let mut found = 0u16;
+    // SAFETY: a valid string and out pointer for the call; tables are static in the host.
+    let table = unsafe { (root.interface)(plugin, str(name), major, minor, &mut found) };
+    // SAFETY: the host hands out a table of this interface or null.
+    unsafe { table.cast::<T>().as_ref() }
+        .ok_or_else(|| format!("the server has no plugin interface {name} {major}.{minor}"))
+}
+
+fn start(host: *const abi::HostRoot, plugin: abi::PluginId) -> Result<(), String> {
+    // SAFETY: the host passes a valid root table that outlives the plugin.
+    let root = unsafe { host.as_ref() }.ok_or("no host table")?;
     HOST.store(host as usize, Ordering::Relaxed);
+    // SAFETY: the names and types of the interfaces match.
+    let (api, life, srv) = unsafe {
+        (
+            table::<data::Data>(root, plugin, data::Data::NAME, data::Data::MAJOR, 0)?,
+            table::<lifecycle::Lifecycle>(
+                root,
+                plugin,
+                lifecycle::Lifecycle::NAME,
+                lifecycle::Lifecycle::MAJOR,
+                0,
+            )?,
+            table::<server::Server>(root, plugin, server::Server::NAME, server::Server::MAJOR, 0)?,
+        )
+    };
     // SAFETY: valid strings for the calls.
     unsafe { (api.config_load)(plugin, str(DEFAULT_CONFIG)) };
     // A key missing from an existing config.toml takes its default.
@@ -286,7 +322,7 @@ fn start(host: *const abi::HostApi, plugin: abi::PluginId) -> Result<(), String>
         }
     };
     let dir = PathBuf::from(
-        read_string(|out| unsafe { (api.data_dir)(plugin, out) }).ok_or("no data directory")?,
+        read_string(|out| unsafe { (life.data_dir)(plugin, out) }).ok_or("no data directory")?,
     );
     let home = java_home(&config("jvm.java-home"), &dir).ok_or(
         "no Java runtime found: set jvm.java-home in config.toml or JAVA_HOME, or unpack a Java 25 runtime into runtime/",
@@ -347,8 +383,8 @@ fn start(host: *const abi::HostApi, plugin: abi::PluginId) -> Result<(), String>
                         &format!("jvm.gc = {other:?} unknown, using \"auto\""),
                     );
                 }
-                let mut stats = abi::ServerStats {
-                    size: size_of::<abi::ServerStats>() as u32,
+                let mut stats = server::ServerStats {
+                    size: size_of::<server::ServerStats>() as u32,
                     tick: 0,
                     mspt: 0.0,
                     tps: 0.0,
@@ -357,7 +393,7 @@ fn start(host: *const abi::HostApi, plugin: abi::PluginId) -> Result<(), String>
                     max_players: 0,
                 };
                 // SAFETY: a valid out pointer for the call.
-                let max_players = match unsafe { (api.server_stats)(plugin, &mut stats) } {
+                let max_players = match unsafe { (srv.stats)(plugin, &mut stats) } {
                     status::OK => stats.max_players,
                     _ => 0,
                 };
@@ -548,7 +584,7 @@ fn jars(dir: &Path, out: &mut Vec<PathBuf>) {
 /// Calls `dev.soulshale.jvm.Boot.load(host, plugin, calls)`.
 unsafe fn call_boot(
     env: *mut JNIEnv,
-    host: *const abi::HostApi,
+    host: *const abi::HostRoot,
     plugin: abi::PluginId,
 ) -> Result<(), String> {
     // SAFETY: `env` is valid; the JNI table is filled by the JVM.
@@ -583,9 +619,9 @@ unsafe fn call_boot(
     Ok(())
 }
 
-type Lifecycle = unsafe extern "C" fn(*mut abi::Context) -> Status;
+type Lifecycle = unsafe extern "C" fn(abi::Ctx) -> Status;
 
-unsafe fn call(slot: usize, ctx: *mut abi::Context) -> Status {
+unsafe fn call(slot: usize, ctx: abi::Ctx) -> Status {
     let f = CALLS[slot].load(Ordering::Acquire);
     if f == 0 {
         return status::OK;
@@ -594,12 +630,12 @@ unsafe fn call(slot: usize, ctx: *mut abi::Context) -> Status {
     unsafe { std::mem::transmute::<usize, Lifecycle>(f)(ctx) }
 }
 
-unsafe extern "C" fn enable(ctx: *mut abi::Context) -> Status {
+unsafe extern "C" fn enable(ctx: abi::Ctx) -> Status {
     // SAFETY: forwards the callback's context.
     unsafe { call(0, ctx) }
 }
 
-unsafe extern "C" fn disable(ctx: *mut abi::Context) -> Status {
+unsafe extern "C" fn disable(ctx: abi::Ctx) -> Status {
     // SAFETY: forwards the callback's context.
     unsafe { call(1, ctx) }
 }

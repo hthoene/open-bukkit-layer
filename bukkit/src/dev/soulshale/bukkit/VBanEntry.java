@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package dev.soulshale.bukkit;
 
-import dev.soulshale.jvm.abi.Abi;
+import dev.soulshale.jvm.abi.*;
 import java.util.Date;
 import java.util.UUID;
 
@@ -38,7 +38,7 @@ final class VBanEntry<T> implements org.bukkit.BanEntry<T> {
     static VBanEntry<com.destroystokyo.paper.profile.PlayerProfile> player(UUID uuid, String name, String reason, Date expires,
             String source) {
         permanent(expires);
-        var entry = new VBanEntry<>(VProfile.create(uuid, name), Abi.access_list.BAN, uuid, name == null ? "" : name, reason,
+        var entry = new VBanEntry<>(VProfile.create(uuid, name), SsServer.access_list.BAN, uuid, name == null ? "" : name, reason,
                 source);
         entry.save();
         return entry;
@@ -47,7 +47,7 @@ final class VBanEntry<T> implements org.bukkit.BanEntry<T> {
     /** Bans an address. */
     static VBanEntry<java.net.InetAddress> ip(java.net.InetAddress address, String reason, Date expires, String source) {
         permanent(expires);
-        var entry = new VBanEntry<>(address, Abi.access_list.IP_BAN, new UUID(0, 0), address.getHostAddress(), reason, source);
+        var entry = new VBanEntry<>(address, SsServer.access_list.IP_BAN, new UUID(0, 0), address.getHostAddress(), reason, source);
         entry.save();
         return entry;
     }

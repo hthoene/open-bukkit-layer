@@ -2,8 +2,7 @@
 package dev.soulshale.bukkit;
 
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.Abi;
-import dev.soulshale.jvm.abi.Host;
+import dev.soulshale.jvm.abi.*;
 import java.util.Map;
 import org.bukkit.entity.Entity;
 import org.bukkit.inventory.EntityEquipment;
@@ -44,17 +43,14 @@ public abstract class VEquipment implements EntityEquipment {
 
     @Override
     public ItemStack getItem(EquipmentSlot slot) {
-        var s = Native.scratch();
-        Ctx.check(Host.entity_item_get(Ctx.current(), entity.worldId(), s.uuid(entity.getUniqueId()), s.str(names(slot)[0]),
-                Native.sink(s)), "EntityEquipment.getItem");
-        return VItemStack.fromSnbt(Native.sunk());
+        String[] snbt = new String[1];
+        Ctx.check(EntityApi.slot(entity.getUniqueId(), names(slot)[0], snbt), "EntityEquipment.getItem");
+        return VItemStack.fromSnbt(snbt[0]);
     }
 
     @Override
     public void setItem(EquipmentSlot slot, ItemStack item) {
-        var s = Native.scratch();
-        Ctx.check(Host.entity_item_set(Ctx.current(), entity.worldId(), s.uuid(entity.getUniqueId()), s.str(names(slot)[0]),
-                s.str(VItemStack.snbt(item))), "EntityEquipment.setItem");
+        Ctx.check(EntityApi.setSlot(entity.getUniqueId(), names(slot)[0], VItemStack.snbt(item)), "EntityEquipment.setItem");
     }
 
     @Override
@@ -197,7 +193,7 @@ public abstract class VEquipment implements EntityEquipment {
     @Override
     public void setDropChance(EquipmentSlot slot, float chance) {
         var s = Native.scratch();
-        Ctx.check(Host.entity_nbt_merge(Ctx.current(), entity.worldId(), s.uuid(entity.getUniqueId()),
+        Ctx.check(SsEntities.merge_nbt(Ctx.current(), s.uuid(entity.getUniqueId()),
                 s.str("{drop_chances:{" + names(slot)[1] + ":" + chance + "f}}")), "EntityEquipment.setDropChance");
     }
 

@@ -2,8 +2,7 @@
 package dev.soulshale.bukkit;
 
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.Abi;
-import dev.soulshale.jvm.abi.Host;
+import dev.soulshale.jvm.abi.*;
 import java.lang.foreign.MemorySegment;
 import java.lang.invoke.MethodHandle;
 import java.util.Map;
@@ -71,32 +70,30 @@ public abstract class VOfflinePlayer implements OfflinePlayer {
 
     @Override
     public boolean isBanned() {
-        return onList(Abi.access_list.BAN, uuid, name);
+        return onList(SsServer.access_list.BAN, uuid, name);
     }
 
     @Override
     public boolean isWhitelisted() {
-        return onList(Abi.access_list.WHITELIST, uuid, name);
+        return onList(SsServer.access_list.WHITELIST, uuid, name);
     }
 
     @Override
     public void setWhitelisted(boolean value) {
-        setOnList(Abi.access_list.WHITELIST, uuid, getName(), value, "");
+        setOnList(SsServer.access_list.WHITELIST, uuid, getName(), value, "");
     }
 
-    /** Whether a player is on one of the server's access lists ({@link Abi.access_list}). */
+    /** Whether a player is on one of the server's access lists ({@link SsServer.access_list}). */
     static boolean onList(int list, UUID uuid, String name) {
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
-        return Host.access_get(Native.plugin, list, s.uuid(uuid), s.str(name == null ? "" : name), out) == Abi.status.OK
+        return SsServer.access_get(Native.plugin, list, s.uuid(uuid), s.str(name == null ? "" : name), out) == SsCore.status.OK
                 && out.get(JAVA_INT, 0) != 0;
     }
 
     /** Adds a player (or an address, by name) to an access list or removes it, as the server's commands do. */
     static void setOnList(int list, UUID uuid, String name, boolean on, String reason) {
-        var s = Native.scratch();
-        Ctx.check(Host.access_set(Native.plugin, list, s.uuid(uuid), s.str(name == null ? "" : name), on ? 1 : 0, s.str(reason)),
-                "access list");
+        Ctx.check(Api.accessSet(list, uuid, name, on, reason), "access list");
     }
 
     @SuppressWarnings("unchecked")
@@ -131,7 +128,7 @@ public abstract class VOfflinePlayer implements OfflinePlayer {
             return online.getLastDeathLocation();
         }
         var s = Native.scratch();
-        if (Host.player_data_load(Native.plugin, s.uuid(uuid), Native.sink(s)) != Abi.status.OK) {
+        if (SsPlayers.saved_data(Native.plugin, s.uuid(uuid), Native.sink(s)) != SsCore.status.OK) {
             return null;
         }
         return BinaryNbt.read(Native.sunkBytes()).get("LastDeathLocation") instanceof Map<?, ?> m ? VEntityLiving.globalPos(m) : null;

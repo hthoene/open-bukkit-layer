@@ -2,8 +2,7 @@
 package dev.soulshale.bukkit;
 
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.Abi;
-import dev.soulshale.jvm.abi.Host;
+import dev.soulshale.jvm.abi.*;
 import java.lang.foreign.MemorySegment;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -37,9 +36,9 @@ public interface VPlayerMore extends Player, VEntityLiving {
     /** The player's state record; null when the player is not on the calling thread's world or gone. */
     private MemorySegment state() {
         var s = Native.scratch();
-        MemorySegment out = s.alloc(Abi.PlayerState.SIZE);
-        out.set(JAVA_INT, Abi.PlayerState.size, (int) Abi.PlayerState.SIZE);
-        return Host.player_state(Ctx.current(), ((VEntity) this).worldId(), s.uuid(getUniqueId()), out) == Abi.status.OK
+        MemorySegment out = s.alloc(SsPlayers.PlayerState.SIZE);
+        out.set(JAVA_INT, SsPlayers.PlayerState.size, (int) SsPlayers.PlayerState.SIZE);
+        return SsPlayers.state(Ctx.current(), s.uuid(getUniqueId()), out) == SsCore.status.OK
                 ? out : null;
     }
 
@@ -47,7 +46,7 @@ public interface VPlayerMore extends Player, VEntityLiving {
     @Override
     default float getAttackCooldown() {
         MemorySegment st = state();
-        return st == null ? 1 : st.get(JAVA_FLOAT, Abi.PlayerState.attack_strength);
+        return st == null ? 1 : st.get(JAVA_FLOAT, SsPlayers.PlayerState.attack_strength);
     }
 
     /** Vanilla's {@code getCurrentItemAttackStrengthDelay}: the ticks to charge an attack. */
@@ -73,44 +72,44 @@ public interface VPlayerMore extends Player, VEntityLiving {
     @Override
     default org.bukkit.Input getCurrentInput() {
         MemorySegment st = state();
-        return new Input(st == null ? 0 : st.get(JAVA_INT, Abi.PlayerState.input));
+        return new Input(st == null ? 0 : st.get(JAVA_INT, SsPlayers.PlayerState.input));
     }
 
-    /** The keys of a player's input packet ({@link Abi.input_key} bits). */
+    /** The keys of a player's input packet ({@link SsPlayers.input_key} bits). */
     record Input(int keys) implements org.bukkit.Input {
         @Override
         public boolean isForward() {
-            return (keys & Abi.input_key.FORWARD) != 0;
+            return (keys & SsPlayers.input_key.FORWARD) != 0;
         }
 
         @Override
         public boolean isBackward() {
-            return (keys & Abi.input_key.BACKWARD) != 0;
+            return (keys & SsPlayers.input_key.BACKWARD) != 0;
         }
 
         @Override
         public boolean isLeft() {
-            return (keys & Abi.input_key.LEFT) != 0;
+            return (keys & SsPlayers.input_key.LEFT) != 0;
         }
 
         @Override
         public boolean isRight() {
-            return (keys & Abi.input_key.RIGHT) != 0;
+            return (keys & SsPlayers.input_key.RIGHT) != 0;
         }
 
         @Override
         public boolean isJump() {
-            return (keys & Abi.input_key.JUMP) != 0;
+            return (keys & SsPlayers.input_key.JUMP) != 0;
         }
 
         @Override
         public boolean isSneak() {
-            return (keys & Abi.input_key.SHIFT) != 0;
+            return (keys & SsPlayers.input_key.SHIFT) != 0;
         }
 
         @Override
         public boolean isSprint() {
-            return (keys & Abi.input_key.SPRINT) != 0;
+            return (keys & SsPlayers.input_key.SPRINT) != 0;
         }
     }
 
@@ -279,7 +278,7 @@ public interface VPlayerMore extends Player, VEntityLiving {
 
     private static void command(String line) {
         var s = Native.scratch();
-        Ctx.check(Host.run_command(Native.plugin, s.str(line)), line);
+        Ctx.check(SsCommands.run_console(Native.plugin, s.str(line)), line);
     }
 
     // ----- The connection
@@ -292,14 +291,11 @@ public interface VPlayerMore extends Player, VEntityLiving {
     @Override
     default String getClientBrandName() {
         var s = Native.scratch();
-        MemorySegment info = s.alloc(Abi.ClientInfo.SIZE);
-        info.set(JAVA_INT, Abi.ClientInfo.size, (int) Abi.ClientInfo.SIZE);
-        MemorySegment brand = s.strBuf(256);
-        if (Host.client_info(Native.plugin, s.uuid(getUniqueId()), info, MemorySegment.NULL, brand) != Abi.status.OK) {
-            return null;
-        }
-        String b = Native.string(brand, false);
-        return b == null || b.isEmpty() ? null : b;
+        String[] brand = new String[1];
+        int status = Native.forEach(sink -> SsPlayers.client(Native.plugin, s.uuid(getUniqueId()), sink),
+                info -> brand[0] = Native.string(info.asSlice(SsPlayers.ClientInfo.brand, SsCore.Str.SIZE)));
+        String b = brand[0];
+        return status != SsCore.status.OK || b == null || b.isEmpty() ? null : b;
     }
 
     /** The server's view distance: every player has it. */
@@ -386,7 +382,7 @@ public interface VPlayerMore extends Player, VEntityLiving {
 
     @Override
     default void setWhitelisted(boolean value) {
-        VOfflinePlayer.setOnList(Abi.access_list.WHITELIST, getUniqueId(), getName(), value, "");
+        VOfflinePlayer.setOnList(SsServer.access_list.WHITELIST, getUniqueId(), getName(), value, "");
     }
 
     @Override

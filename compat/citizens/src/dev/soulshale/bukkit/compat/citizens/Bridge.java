@@ -5,7 +5,7 @@ import com.mojang.authlib.GameProfile;
 import com.mojang.authlib.GameProfileRepository;
 import com.mojang.authlib.properties.Property;
 import dev.soulshale.bukkit.Npcs;
-import dev.soulshale.jvm.abi.Abi;
+import dev.soulshale.jvm.abi.*;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -174,7 +174,7 @@ public final class Bridge {
                 boolean ai = npc.useMinecraftAI();
                 if (ai != mob.ai) {
                     mob.ai = ai;
-                    Npcs.set(mob, Abi.entity_prop.NPC_AI, ai ? 1 : 0);
+                    Npcs.set(mob, SsEntities.prop.NPC_AI, ai ? 1 : 0);
                 }
                 npc.update();
             } catch (RuntimeException | LinkageError e) {
@@ -261,7 +261,7 @@ public final class Bridge {
     public static void pose(Entity entity, String name) {
         int id = POSES.indexOf(name);
         if (id >= 0) {
-            Npcs.set(entity, Abi.entity_prop.POSE, id);
+            Npcs.set(entity, SsEntities.prop.POSE, id);
         }
     }
 

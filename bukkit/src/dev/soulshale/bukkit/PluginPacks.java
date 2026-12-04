@@ -4,7 +4,7 @@ package dev.soulshale.bukkit;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.Abi;
+import dev.soulshale.jvm.abi.*;
 import io.papermc.paper.datapack.Datapack;
 import io.papermc.paper.datapack.DatapackRegistrar;
 import io.papermc.paper.datapack.DatapackSource;
@@ -253,7 +253,7 @@ final class PluginPacks {
                 Files.writeString(target.resolve(MARKER), GsonComponentSerializer.gson().serialize(Component.text(g.plugin())));
                 PROVIDED.add(name);
             } catch (IOException e) {
-                Native.log(Abi.log_level.ERROR, "Could not write the data pack of " + g.plugin() + ": " + e);
+                Native.log(SsCore.log_level.ERROR, "Could not write the data pack of " + g.plugin() + ": " + e);
             }
         }
         GENERATED.clear();
@@ -263,13 +263,13 @@ final class PluginPacks {
         try (var files = Files.list(folder)) {
             for (Path p : files.toList()) {
                 if (Files.isRegularFile(p.resolve(MARKER)) && !PROVIDED.contains(p.getFileName().toString())) {
-                    Native.log(Abi.log_level.INFO, "Removing the data pack of a plugin that no longer provides it: "
+                    Native.log(SsCore.log_level.INFO, "Removing the data pack of a plugin that no longer provides it: "
                             + p.getFileName());
                     delete(p);
                 }
             }
         } catch (IOException e) {
-            Native.log(Abi.log_level.WARN, "Could not list the data packs: " + e);
+            Native.log(SsCore.log_level.WARN, "Could not list the data packs: " + e);
         }
     }
 
@@ -294,7 +294,7 @@ final class PluginPacks {
                 Files.delete(p);
             }
         } catch (IOException e) {
-            Native.log(Abi.log_level.WARN, "Could not remove " + dir + ": " + e);
+            Native.log(SsCore.log_level.WARN, "Could not remove " + dir + ": " + e);
         }
     }
 }

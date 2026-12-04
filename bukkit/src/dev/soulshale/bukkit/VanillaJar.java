@@ -5,8 +5,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.Abi;
-import dev.soulshale.jvm.abi.Host;
+import dev.soulshale.jvm.abi.*;
 import java.io.IOException;
 import java.io.InputStream;
 import java.lang.foreign.MemorySegment;
@@ -34,7 +33,7 @@ final class VanillaJar {
         Map<String, byte[]> out = new HashMap<>();
         var s = Native.scratch();
         MemorySegment buf = s.strBuf(4096);
-        if (Host.vanilla_server_jar(Native.plugin, buf) != Abi.status.OK) {
+        if (SsHosting.vanilla_server_jar(Native.plugin, buf) != SsCore.status.OK) {
             return out;
         }
         try (ZipFile jar = new ZipFile(Native.string(buf, true))) {
@@ -59,7 +58,7 @@ final class VanillaJar {
                 }
             }
         } catch (IOException e) {
-            Native.log(Abi.log_level.WARN, "Could not read the Minecraft server jar: " + e);
+            Native.log(SsCore.log_level.WARN, "Could not read the Minecraft server jar: " + e);
         }
         return out;
     }

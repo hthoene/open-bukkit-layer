@@ -2,7 +2,7 @@
 package dev.soulshale.bukkit;
 
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.Abi;
+import dev.soulshale.jvm.abi.*;
 import java.lang.invoke.MethodHandle;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
@@ -53,9 +53,9 @@ public abstract class VAttribute implements AttributeInstance {
 
     private static int operation(AttributeModifier.Operation op) {
         return switch (op) {
-            case ADD_NUMBER -> Abi.attribute_op.ADD_VALUE;
-            case ADD_SCALAR -> Abi.attribute_op.ADD_MULTIPLIED_BASE;
-            case MULTIPLY_SCALAR_1 -> Abi.attribute_op.ADD_MULTIPLIED_TOTAL;
+            case ADD_NUMBER -> SsEntities.attribute_op.ADD_VALUE;
+            case ADD_SCALAR -> SsEntities.attribute_op.ADD_MULTIPLIED_BASE;
+            case MULTIPLY_SCALAR_1 -> SsEntities.attribute_op.ADD_MULTIPLIED_TOTAL;
         };
     }
 
@@ -63,18 +63,17 @@ public abstract class VAttribute implements AttributeInstance {
     @Override
     public java.util.Collection<AttributeModifier> getModifiers() {
         java.util.List<AttributeModifier> out = new java.util.ArrayList<>();
-        for (var e : com.google.gson.JsonParser.parseString(entity.attributeModifiers(attribute)).getAsJsonArray()) {
-            var o = e.getAsJsonObject();
-            org.bukkit.NamespacedKey key = org.bukkit.NamespacedKey.fromString(o.get("id").getAsString());
+        for (VEntity.Modifier m : entity.attributeModifiers(attribute)) {
+            org.bukkit.NamespacedKey key = org.bukkit.NamespacedKey.fromString(m.id());
             if (key == null) {
                 continue;
             }
-            AttributeModifier.Operation op = switch (o.get("operation").getAsInt()) {
-                case Abi.attribute_op.ADD_MULTIPLIED_BASE -> AttributeModifier.Operation.ADD_SCALAR;
-                case Abi.attribute_op.ADD_MULTIPLIED_TOTAL -> AttributeModifier.Operation.MULTIPLY_SCALAR_1;
+            AttributeModifier.Operation op = switch (m.operation()) {
+                case SsEntities.attribute_op.ADD_MULTIPLIED_BASE -> AttributeModifier.Operation.ADD_SCALAR;
+                case SsEntities.attribute_op.ADD_MULTIPLIED_TOTAL -> AttributeModifier.Operation.MULTIPLY_SCALAR_1;
                 default -> AttributeModifier.Operation.ADD_NUMBER;
             };
-            out.add(new AttributeModifier(key, o.get("amount").getAsDouble(), op, org.bukkit.inventory.EquipmentSlotGroup.ANY));
+            out.add(new AttributeModifier(key, m.amount(), op, org.bukkit.inventory.EquipmentSlotGroup.ANY));
         }
         return out;
     }

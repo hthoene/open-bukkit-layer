@@ -3,7 +3,7 @@ package dev.soulshale.bukkit.boot;
 
 import dev.soulshale.jvm.JvmPlugin;
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.Abi;
+import dev.soulshale.jvm.abi.*;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
@@ -60,7 +60,7 @@ public final class Bootstrap implements JvmPlugin {
         // would only look for them in the system class loader by itself.
         ServiceLoader.load(Driver.class, loader).stream().forEach(ServiceLoader.Provider::get);
         layer = (JvmPlugin) Class.forName("dev.soulshale.bukkit.Layer", true, loader).getConstructor().newInstance();
-        Native.log(Abi.log_level.INFO, "Bukkit layer classes ready in " + (System.nanoTime() - start) / 1_000_000 + " ms");
+        Native.log(SsCore.log_level.INFO, "Bukkit layer classes ready in " + (System.nanoTime() - start) / 1_000_000 + " ms");
         layer.load();
     }
 
@@ -113,7 +113,7 @@ public final class Bootstrap implements JvmPlugin {
             HttpResponse<Path> response = http.send(request, HttpResponse.BodyHandlers.ofFile(tmp));
             if (response.statusCode() == 200 && sha1(tmp).equals(parts[1])) {
                 Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING);
-                Native.log(Abi.log_level.INFO, "Downloaded " + parts[0] + " from " + repo);
+                Native.log(SsCore.log_level.INFO, "Downloaded " + parts[0] + " from " + repo);
                 return file;
             }
             Files.deleteIfExists(tmp);

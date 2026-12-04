@@ -5,7 +5,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.Host;
+import dev.soulshale.jvm.abi.*;
 import io.papermc.paper.datapack.Datapack;
 import io.papermc.paper.datapack.DatapackManager;
 import io.papermc.paper.datapack.DatapackSource;
@@ -15,7 +15,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -41,23 +40,17 @@ final class VDatapacks implements DatapackManager {
 
     /** The world's {@code datapacks} folder: the server's, else the main world's by {@code level-name}. */
     static Path folder() {
-        var s = Native.scratch();
-        var dir = s.strBuf(4096);
-        if (Host.data_packs(Native.plugin, dir, Native.sink(s)) == dev.soulshale.jvm.abi.Abi.status.OK) {
-            return Path.of(Native.string(dir, true));
+        String dir = Native.readString(buf -> dev.soulshale.jvm.abi.SsData.data_pack_dir(Native.plugin, buf));
+        if (dir != null && !dir.isEmpty()) {
+            return Path.of(dir);
         }
         return Layer.server.getLevelDirectory().resolve("datapacks");
     }
 
     /** The selected packs in load order. */
     static List<String> selected() {
-        var s = Native.scratch();
-        var dir = s.strBuf(4096);
-        if (Host.data_packs(Native.plugin, dir, Native.sink(s)) != dev.soulshale.jvm.abi.Abi.status.OK) {
-            return List.of();
-        }
-        String ids = Native.sunk();
-        return ids.isEmpty() ? List.of() : Arrays.asList(ids.split("\n"));
+        List<String> ids = Native.strings(sink -> dev.soulshale.jvm.abi.SsData.data_packs(Native.plugin, sink));
+        return ids == null ? List.of() : ids;
     }
 
     @Override
@@ -282,7 +275,7 @@ final class VDatapacks implements DatapackManager {
                 return;
             }
             var s = Native.scratch();
-            Host.run_command(Native.plugin, s.str("datapack " + (enabled ? "enable " : "disable ")
+            dev.soulshale.jvm.abi.SsCommands.run_console(Native.plugin, s.str("datapack " + (enabled ? "enable " : "disable ")
                     + com.mojang.brigadier.arguments.StringArgumentType.escapeIfRequired(name)));
         }
 

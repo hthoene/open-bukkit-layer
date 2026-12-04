@@ -8,8 +8,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.Abi;
-import dev.soulshale.jvm.abi.Host;
+import dev.soulshale.jvm.abi.*;
 import java.io.ByteArrayOutputStream;
 import java.lang.foreign.MemorySegment;
 import java.lang.invoke.MethodHandle;
@@ -72,41 +71,41 @@ final class ServerPackets {
     /** Installs the packet listeners for the event classes the plugin jars refer to. */
     static void install(Set<String> referred) {
         if (referred.contains("org/bukkit/event/player/PlayerCommandSendEvent")) {
-            listen(Abi.packet_state.PLAY, Abi.packet_direction.CLIENTBOUND, "minecraft:commands", ServerPackets::commands);
+            listen(SsNetwork.packet_state.PLAY, SsNetwork.packet_direction.CLIENTBOUND, "minecraft:commands", ServerPackets::commands);
         }
         if (referred.contains("io/papermc/paper/event/player/PlayerTrackEntityEvent")) {
-            listen(Abi.packet_state.PLAY, Abi.packet_direction.CLIENTBOUND, "minecraft:add_entity", ServerPackets::track);
+            listen(SsNetwork.packet_state.PLAY, SsNetwork.packet_direction.CLIENTBOUND, "minecraft:add_entity", ServerPackets::track);
         }
         if (referred.contains("org/bukkit/event/server/ServerListPingEvent")
                 || referred.contains("com/destroystokyo/paper/event/server/PaperServerListPingEvent")) {
-            listen(Abi.packet_state.HANDSHAKE, Abi.packet_direction.SERVERBOUND, "minecraft:intention", ServerPackets::hello);
-            listen(Abi.packet_state.STATUS, Abi.packet_direction.CLIENTBOUND, "minecraft:status_response", ServerPackets::status);
+            listen(SsNetwork.packet_state.HANDSHAKE, SsNetwork.packet_direction.SERVERBOUND, "minecraft:intention", ServerPackets::hello);
+            listen(SsNetwork.packet_state.STATUS, SsNetwork.packet_direction.CLIENTBOUND, "minecraft:status_response", ServerPackets::status);
         }
     }
 
     private static void listen(int state, int direction, String name, Handler handler) {
         var s = Native.scratch();
         MemorySegment idOut = s.alloc(4);
-        if (Host.packet_id(Native.plugin, state, direction, s.str(name), idOut) != Abi.status.OK) {
-            Native.log(Abi.log_level.WARN, "The server has no packet " + name + "; its Bukkit event is not delivered");
+        if (SsNetwork.packet_id(Native.plugin, state, direction, s.str(name), idOut) != SsCore.status.OK) {
+            Native.log(SsCore.log_level.WARN, "The server has no packet " + name + "; its Bukkit event is not delivered");
             return;
         }
         int id = idOut.get(JAVA_INT, 0);
         HANDLERS.add(handler);
-        MemorySegment spec = s.alloc(Abi.PacketSpec.SIZE);
+        MemorySegment spec = s.alloc(SsNetwork.PacketSpec.SIZE);
         spec.fill((byte) 0);
-        spec.set(JAVA_INT, Abi.PacketSpec.size, (int) Abi.PacketSpec.SIZE);
-        spec.set(JAVA_INT, Abi.PacketSpec.direction, direction);
-        spec.set(JAVA_INT, Abi.PacketSpec.state, state);
-        spec.set(JAVA_INT, Abi.PacketSpec.id, id);
-        spec.set(JAVA_INT, Abi.PacketSpec.priority, Abi.priority.NORMAL);
-        spec.set(JAVA_INT, Abi.PacketSpec.flags, 0);
-        spec.set(ADDRESS, Abi.PacketSpec.run, Native.upcall(ServerPackets.class, "run", Abi.Fn.PacketFn));
-        spec.set(ADDRESS, Abi.PacketSpec.drop, MemorySegment.NULL);
-        spec.set(ADDRESS, Abi.PacketSpec.user, MemorySegment.ofAddress(HANDLERS.size()));
-        int status = Host.packet_subscribe(Native.plugin, spec, s.alloc(8));
-        if (status != Abi.status.OK) {
-            Native.log(Abi.log_level.ERROR, "Could not listen to " + name + " (status " + status + ")");
+        spec.set(JAVA_INT, SsNetwork.PacketSpec.size, (int) SsNetwork.PacketSpec.SIZE);
+        spec.set(JAVA_INT, SsNetwork.PacketSpec.direction, direction);
+        spec.set(JAVA_INT, SsNetwork.PacketSpec.state, state);
+        spec.set(JAVA_INT, SsNetwork.PacketSpec.id, id);
+        spec.set(JAVA_INT, SsNetwork.PacketSpec.priority, SsCore.priority.NORMAL);
+        spec.set(JAVA_INT, SsNetwork.PacketSpec.flags, 0);
+        spec.set(ADDRESS, SsNetwork.PacketSpec.run, Native.upcall(ServerPackets.class, "run", SsNetwork.Fn.PacketFn));
+        spec.set(ADDRESS, SsNetwork.PacketSpec.drop, MemorySegment.NULL);
+        spec.set(ADDRESS, SsNetwork.PacketSpec.user, MemorySegment.ofAddress(HANDLERS.size()));
+        int status = SsNetwork.subscribe(Native.plugin, spec, s.alloc(8));
+        if (status != SsCore.status.OK) {
+            Native.log(SsCore.log_level.ERROR, "Could not listen to " + name + " (status " + status + ")");
         }
     }
 
@@ -118,82 +117,79 @@ final class ServerPackets {
         try {
             int index = (int) user.address() - 1;
             if (index < 0 || index >= HANDLERS.size()) {
-                return Abi.status.OK;
+                return SsCore.status.OK;
             }
-            MemorySegment ev = event.reinterpret(Abi.PacketEvent.SIZE);
-            if (ev.get(JAVA_INT, Abi.PacketEvent.cancelled) != 0) {
-                return Abi.status.OK;
+            MemorySegment ev = event.reinterpret(SsNetwork.PacketEvent.SIZE);
+            if (ev.get(JAVA_INT, SsNetwork.PacketEvent.cancelled) != 0) {
+                return SsCore.status.OK;
             }
-            long len = ev.get(JAVA_LONG, Abi.PacketEvent.body + Abi.Bytes.len);
-            byte[] body = ev.get(ADDRESS, Abi.PacketEvent.body + Abi.Bytes.ptr).reinterpret(len).toArray(JAVA_BYTE);
-            UUID player = Native.uuid(ev.asSlice(Abi.PacketEvent.player, Abi.Uuid.SIZE));
-            long connection = ev.get(JAVA_LONG, Abi.PacketEvent.connection);
-            // The address is there since ABI 1.15.
-            String address = ev.get(JAVA_INT, Abi.PacketEvent.size) >= Abi.PacketEvent.SIZE
-                    ? Native.string(ev.asSlice(Abi.PacketEvent.address, Abi.Str.SIZE))
-                    : "";
+            long len = ev.get(JAVA_LONG, SsNetwork.PacketEvent.body + SsCore.Bytes.len);
+            byte[] body = ev.get(ADDRESS, SsNetwork.PacketEvent.body + SsCore.Bytes.ptr).reinterpret(len).toArray(JAVA_BYTE);
+            UUID player = Native.uuid(ev.asSlice(SsNetwork.PacketEvent.player, SsCore.Uuid.SIZE));
+            long connection = ev.get(JAVA_LONG, SsNetwork.PacketEvent.connection);
+            String address = Native.string(ev.asSlice(SsNetwork.PacketEvent.address, SsCore.Str.SIZE));
             byte[] out = HANDLERS.get(index).handle(connection, player, address, body);
             if (out == CANCEL) {
-                ev.set(JAVA_INT, Abi.PacketEvent.cancelled, 1);
+                ev.set(JAVA_INT, SsNetwork.PacketEvent.cancelled, 1);
             } else if (out != null) {
                 replace(ev, out);
             }
         } catch (Throwable t) {
-            Native.log(Abi.log_level.ERROR, "A Bukkit network event failed: " + Native.trace(t));
+            Native.log(SsCore.log_level.ERROR, "A Bukkit network event failed: " + Native.trace(t));
         } finally {
             Ctx.set(previous);
             Native.epoch++;
         }
-        return Abi.status.OK;
+        return SsCore.status.OK;
     }
 
     static void replace(MemorySegment ev, byte[] body) throws Throwable {
-        MemorySegment out = ev.get(ADDRESS, Abi.PacketEvent.out).reinterpret(Abi.PacketOut.SIZE);
-        long fn = out.get(ADDRESS, Abi.PacketOut.set).address();
+        MemorySegment out = ev.get(ADDRESS, SsNetwork.PacketEvent.out).reinterpret(SsNetwork.PacketOut.SIZE);
+        long fn = out.get(ADDRESS, SsNetwork.PacketOut.set).address();
         SetBody cached = setBody;
         if (cached == null || cached.address != fn) {
-            cached = new SetBody(fn, Native.LINKER.downcallHandle(MemorySegment.ofAddress(fn), Abi.Fn.PacketSetFn));
+            cached = new SetBody(fn, Native.LINKER.downcallHandle(MemorySegment.ofAddress(fn), SsNetwork.Fn.PacketSetFn));
             setBody = cached;
         }
         MethodHandle set = cached.handle;
         var s = Native.scratch();
         MemorySegment data = s.alloc(Math.max(body.length, 1));
         MemorySegment.copy(body, 0, data, JAVA_BYTE, 0, body.length);
-        MemorySegment bytes = s.alloc(Abi.Bytes.SIZE);
-        bytes.set(ADDRESS, Abi.Bytes.ptr, data);
-        bytes.set(JAVA_LONG, Abi.Bytes.len, body.length);
-        int status = (int) set.invokeExact(out.get(ADDRESS, Abi.PacketOut.state), bytes);
-        if (status != Abi.status.OK) {
-            Native.log(Abi.log_level.WARN, "The server refused a changed packet (status " + status + ")");
+        MemorySegment bytes = s.alloc(SsCore.Bytes.SIZE);
+        bytes.set(ADDRESS, SsCore.Bytes.ptr, data);
+        bytes.set(JAVA_LONG, SsCore.Bytes.len, body.length);
+        int status = (int) set.invokeExact(out.get(ADDRESS, SsNetwork.PacketOut.state), bytes);
+        if (status != SsCore.status.OK) {
+            Native.log(SsCore.log_level.WARN, "The server refused a changed packet (status " + status + ")");
         }
     }
 
     private static volatile SetBody insertBody;
 
     /**
-     * Sends {@code body} right before or after the packet of {@code ev} ({@code PacketOut.insert},
-     * ABI 1.28); false where the server cannot (older server, not a clientbound play packet).
+     * Sends {@code body} right before or after the packet of {@code ev} ({@code PacketOut.insert});
+     * false where the server cannot (not a clientbound play packet).
      */
     static boolean insert(MemorySegment ev, boolean after, byte[] body) {
-        MemorySegment out = ev.get(ADDRESS, Abi.PacketEvent.out).reinterpret(Abi.PacketOut.SIZE);
-        if (out.get(JAVA_INT, Abi.PacketOut.size) < Abi.PacketOut.SIZE) {
+        MemorySegment out = ev.get(ADDRESS, SsNetwork.PacketEvent.out).reinterpret(SsNetwork.PacketOut.SIZE);
+        long fn = out.get(ADDRESS, SsNetwork.PacketOut.insert).address();
+        if (fn == 0) {
             return false;
         }
-        long fn = out.get(ADDRESS, Abi.PacketOut.insert).address();
         SetBody cached = insertBody;
         if (cached == null || cached.address != fn) {
-            cached = new SetBody(fn, Native.LINKER.downcallHandle(MemorySegment.ofAddress(fn), Abi.Fn.PacketInsertFn));
+            cached = new SetBody(fn, Native.LINKER.downcallHandle(MemorySegment.ofAddress(fn), SsNetwork.Fn.PacketInsertFn));
             insertBody = cached;
         }
         var s = Native.scratch();
         MemorySegment data = s.alloc(Math.max(body.length, 1));
         MemorySegment.copy(body, 0, data, JAVA_BYTE, 0, body.length);
-        MemorySegment bytes = s.alloc(Abi.Bytes.SIZE);
-        bytes.set(ADDRESS, Abi.Bytes.ptr, data);
-        bytes.set(JAVA_LONG, Abi.Bytes.len, body.length);
+        MemorySegment bytes = s.alloc(SsCore.Bytes.SIZE);
+        bytes.set(ADDRESS, SsCore.Bytes.ptr, data);
+        bytes.set(JAVA_LONG, SsCore.Bytes.len, body.length);
         try {
-            return (int) cached.handle.invokeExact(out.get(ADDRESS, Abi.PacketOut.state),
-                    after ? Abi.packet_place.AFTER : Abi.packet_place.BEFORE, bytes) == Abi.status.OK;
+            return (int) cached.handle.invokeExact(out.get(ADDRESS, SsNetwork.PacketOut.state),
+                    after ? SsNetwork.packet_place.AFTER : SsNetwork.packet_place.BEFORE, bytes) == SsCore.status.OK;
         } catch (Throwable t) {
             return false;
         }

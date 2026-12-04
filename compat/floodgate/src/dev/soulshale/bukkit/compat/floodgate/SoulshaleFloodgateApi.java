@@ -2,9 +2,7 @@
 package dev.soulshale.bukkit.compat.floodgate;
 
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.Abi;
-import dev.soulshale.jvm.abi.Host;
-import java.lang.foreign.MemorySegment;
+import dev.soulshale.jvm.abi.*;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -23,13 +21,11 @@ import org.geysermc.floodgate.api.FloodgateApi;
 import org.geysermc.floodgate.api.player.FloodgatePlayer;
 import org.geysermc.floodgate.api.unsafe.Unsafe;
 
-import static java.lang.foreign.ValueLayout.JAVA_SHORT;
-
-/** {@link FloodgateApi} on the server's Bedrock frontend (plugin ABI 1.22). */
+/** {@link FloodgateApi} on the server's Bedrock frontend. */
 final class SoulshaleFloodgateApi implements FloodgateApi {
     static final SoulshaleFloodgateApi INSTANCE = new SoulshaleFloodgateApi();
-    /** Whether the server reports Bedrock players (plugin ABI 1.22). */
-    static final boolean SUPPORTED = Native.host.get(JAVA_SHORT, Abi.HostApi.abi_minor) >= 22;
+    /** Whether the server reports Bedrock players (its {@code soulshale.bedrock} interface). */
+    static final boolean SUPPORTED = SsBedrock.available();
 
     /** Online players looked up so far: the Bedrock player, or empty for a Java player. */
     private final Map<UUID, Optional<BedrockPlayer>> players = new ConcurrentHashMap<>();
@@ -46,9 +42,7 @@ final class SoulshaleFloodgateApi implements FloodgateApi {
         String p = prefix;
         if (p == null) {
             var s = Native.scratch();
-            MemorySegment buf = s.strBuf(256);
-            String rule = Host.server_rule(Native.plugin, s.str("bedrock.name-prefix"), buf) == Abi.status.OK
-                    ? Native.string(buf, true) : null;
+            String rule = Native.readString(buf -> SsData.server_rule(Native.plugin, s.str("bedrock.name-prefix"), buf));
             p = rule == null ? "." : rule.strip();
             if (p.length() >= 2 && p.startsWith("\"") && p.endsWith("\"")) {
                 p = p.substring(1, p.length() - 1);

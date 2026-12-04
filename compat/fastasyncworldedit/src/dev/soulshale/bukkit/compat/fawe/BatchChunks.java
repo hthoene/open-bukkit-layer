@@ -8,17 +8,17 @@ import static java.lang.foreign.ValueLayout.JAVA_LONG;
 import static java.lang.foreign.ValueLayout.JAVA_SHORT;
 
 import com.sk89q.worldedit.world.block.BlockTypesCache;
+import dev.soulshale.bukkit.Api;
 import dev.soulshale.bukkit.Ctx;
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.Abi;
-import dev.soulshale.jvm.abi.Host;
+import dev.soulshale.jvm.abi.*;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 
 /**
- * Whole chunk sections through the server's batch block functions ({@code chunk_read},
- * {@code chunk_write}): FAWE's threads call them directly, the server runs them on the world's
- * owner between its ticks; a callback that owns the world runs them at once.
+ * Whole chunk sections through the server's batch block functions ({@code soulshale.chunks}
+ * {@code read} and {@code write}): FAWE's threads call their queued forms, the server runs them
+ * on the world's owner between its ticks; a callback that owns the world runs them at once.
  */
 final class BatchChunks {
     private BatchChunks() {}
@@ -38,7 +38,7 @@ final class BatchChunks {
         MemorySegment palettes;
         MemorySegment indices;
         MemorySegment biomes;
-        MemorySegment data = arena.allocate(Abi.ChunkData.SIZE, 8);
+        MemorySegment data = arena.allocate(SsChunks.ChunkData.SIZE, 8);
         final short[] index = new short[VOLUME];
         final int[] palette = new int[VOLUME];
 
@@ -47,14 +47,14 @@ final class BatchChunks {
                 return;
             }
             sections = count;
-            records = arena.allocate(Abi.ChunkSection.SIZE * count, 8);
+            records = arena.allocate(SsChunks.ChunkSection.SIZE * count, 8);
             palettes = arena.allocate(4L * VOLUME * count, 8);
             indices = arena.allocate(2L * VOLUME * count, 8);
             biomes = arena.allocate(4L * BIOMES * count, 8);
         }
 
         MemorySegment record(int i) {
-            return records.asSlice(i * Abi.ChunkSection.SIZE, Abi.ChunkSection.SIZE);
+            return records.asSlice(i * SsChunks.ChunkSection.SIZE, SsChunks.ChunkSection.SIZE);
         }
     }
 
@@ -63,29 +63,37 @@ final class BatchChunks {
     private static MemorySegment header(Buffers b, int x, int z, int flags, int count) {
         MemorySegment d = b.data;
         d.fill((byte) 0);
-        d.set(JAVA_INT, Abi.ChunkData.size, (int) Abi.ChunkData.SIZE);
-        d.set(JAVA_INT, Abi.ChunkData.x, x);
-        d.set(JAVA_INT, Abi.ChunkData.z, z);
-        d.set(JAVA_INT, Abi.ChunkData.flags, flags);
-        d.set(ADDRESS, Abi.ChunkData.sections, b.records);
-        d.set(JAVA_INT, Abi.ChunkData.section_count, count);
-        d.set(JAVA_INT, Abi.ChunkData.section_stride, (int) Abi.ChunkSection.SIZE);
+        d.set(JAVA_INT, SsChunks.ChunkData.size, (int) SsChunks.ChunkData.SIZE);
+        d.set(JAVA_INT, SsChunks.ChunkData.x, x);
+        d.set(JAVA_INT, SsChunks.ChunkData.z, z);
+        d.set(JAVA_INT, SsChunks.ChunkData.flags, flags);
+        items(d, SsChunks.ChunkData.sections, b.records, count);
         return d;
     }
 
-    /**
-     * Calls a batch function: from FAWE's own threads without a context, from the callback
-     * thread (the host refuses a call without context there) with the callback's context.
-     */
-    private interface Call {
-        int run(MemorySegment ctx);
+    /** Sets an {@code Items} field: {@code len} elements at {@code data}, empty for {@code NULL}. */
+    private static void items(MemorySegment rec, long offset, MemorySegment data, long len) {
+        boolean none = data.equals(MemorySegment.NULL);
+        rec.set(ADDRESS, offset + SsCore.Items.ptr, data);
+        rec.set(JAVA_LONG, offset + SsCore.Items.len, none ? 0 : len);
     }
 
-    private static int call(Call call) {
-        int status = call.run(MemorySegment.NULL);
+    /** Fills the size and the section Y of a section record. */
+    private static void section(MemorySegment r, int y) {
+        r.set(JAVA_INT, SsChunks.ChunkSection.size, (int) SsChunks.ChunkSection.SIZE);
+        r.set(JAVA_INT, SsChunks.ChunkSection.y, y);
+    }
+
+    /**
+     * Calls a batch function: queued from FAWE's own threads, from the callback thread (the host
+     * refuses a queued call there) with the callback's context.
+     */
+    private static int call(boolean write, int world, MemorySegment d) {
+        MemorySegment handle = Api.world(world);
+        int status = write ? SsChunks.write_queued(Native.plugin, handle, d) : SsChunks.read_queued(Native.plugin, handle, d);
         MemorySegment ctx = Ctx.current();
-        if (status == Abi.status.WRONG_OWNER && !ctx.equals(MemorySegment.NULL)) {
-            status = call.run(ctx);
+        if (status == SsCore.status.WRONG_OWNER && !ctx.equals(MemorySegment.NULL)) {
+            status = write ? SsChunks.write(ctx, handle, d) : SsChunks.read(ctx, handle, d);
         }
         return status;
     }
@@ -98,7 +106,7 @@ final class BatchChunks {
         Buffers b = BUFFERS.get();
         b.ensure(1);
         MemorySegment d = header(b, 0, 0, 0, 0);
-        return Host.chunk_read(Native.plugin, MemorySegment.NULL, 0, d) == Abi.status.WRONG_OWNER;
+        return SsChunks.read_queued(Native.plugin, Api.world(0), d) == SsCore.status.WRONG_OWNER;
     }
 
     /** Reads every section of a chunk; null when it is not loaded (and {@code load} is false). */
@@ -108,30 +116,30 @@ final class BatchChunks {
         b.ensure(count);
         for (int i = 0; i < count; i++) {
             MemorySegment r = b.record(i);
-            r.set(JAVA_INT, Abi.ChunkSection.y, minSection + i);
-            r.set(JAVA_INT, Abi.ChunkSection.palette_len, 0);
-            r.set(ADDRESS, Abi.ChunkSection.palette, b.palettes.asSlice(4L * VOLUME * i));
-            r.set(ADDRESS, Abi.ChunkSection.indices, b.indices.asSlice(2L * VOLUME * i));
-            r.set(ADDRESS, Abi.ChunkSection.biomes, b.biomes.asSlice(4L * BIOMES * i));
+            section(r, minSection + i);
+            items(r, SsChunks.ChunkSection.palette, b.palettes.asSlice(4L * VOLUME * i), VOLUME);
+            r.set(JAVA_INT, SsChunks.ChunkSection.palette_len, 0);
+            items(r, SsChunks.ChunkSection.indices, b.indices.asSlice(2L * VOLUME * i), VOLUME);
+            items(r, SsChunks.ChunkSection.biomes, b.biomes.asSlice(4L * BIOMES * i), BIOMES);
         }
         var s = Native.scratch();
-        MemorySegment d = header(b, x, z, load ? Abi.batch_flag.LOAD : 0, count);
+        MemorySegment d = header(b, x, z, load ? SsChunks.batch_flag.LOAD : 0, count);
         if (blockEntities) {
-            d.set(ADDRESS, Abi.ChunkData.block_entities_out, Native.sink(s));
+            d.set(ADDRESS, SsChunks.ChunkData.block_entities_out, Native.sink(s));
         }
-        int status = call(ctx -> Host.chunk_read(Native.plugin, ctx, world, d));
-        if (status == Abi.status.NOT_FOUND) {
+        int status = call(false, world, d);
+        if (status == SsCore.status.NOT_LOADED || status == SsCore.status.NOT_FOUND) {
             return null;
         }
-        if (status != Abi.status.OK) {
-            throw new IllegalStateException("chunk_read failed with status " + status);
+        if (status != SsCore.status.OK) {
+            throw new IllegalStateException("chunks.read failed with status " + status);
         }
         char[][] blocks = new char[count][];
         boolean[] nonEmpty = new boolean[count];
         int[][] biomes = new int[count][];
         int[] toOrdinal = adapter.idToOrdinal();
         for (int i = 0; i < count; i++) {
-            int len = b.record(i).get(JAVA_INT, Abi.ChunkSection.palette_len);
+            int len = b.record(i).get(JAVA_INT, SsChunks.ChunkSection.palette_len);
             MemorySegment.copy(b.palettes, JAVA_INT, 4L * VOLUME * i, b.palette, 0, len);
             char[] ordinals = new char[len];
             for (int p = 0; p < len; p++) {
@@ -173,7 +181,7 @@ final class BatchChunks {
         }
         for (int i = 0; i < count; i++) {
             MemorySegment r = b.record(i);
-            r.set(JAVA_INT, Abi.ChunkSection.y, ys[i]);
+            section(r, ys[i]);
             char[] section = blocks[i];
             int len = 0;
             if (section != null) {
@@ -194,30 +202,32 @@ final class BatchChunks {
                 MemorySegment.copy(b.palette, 0, b.palettes, JAVA_INT, 4L * VOLUME * i, len);
                 MemorySegment.copy(b.index, 0, b.indices, JAVA_SHORT, 2L * VOLUME * i, VOLUME);
             }
-            r.set(JAVA_INT, Abi.ChunkSection.palette_len, len);
-            r.set(ADDRESS, Abi.ChunkSection.palette, b.palettes.asSlice(4L * VOLUME * i));
-            r.set(ADDRESS, Abi.ChunkSection.indices, section == null ? MemorySegment.NULL : b.indices.asSlice(2L * VOLUME * i));
+            items(r, SsChunks.ChunkSection.palette, b.palettes.asSlice(4L * VOLUME * i), len);
+            r.set(JAVA_INT, SsChunks.ChunkSection.palette_len, len);
+            items(r, SsChunks.ChunkSection.indices, section == null ? MemorySegment.NULL : b.indices.asSlice(2L * VOLUME * i),
+                    VOLUME);
             int[] cells = biomes == null ? null : biomes[i];
             if (cells != null) {
                 MemorySegment.copy(cells, 0, b.biomes, JAVA_INT, 4L * BIOMES * i, BIOMES);
             }
-            r.set(ADDRESS, Abi.ChunkSection.biomes, cells == null ? MemorySegment.NULL : b.biomes.asSlice(4L * BIOMES * i));
+            items(r, SsChunks.ChunkSection.biomes, cells == null ? MemorySegment.NULL : b.biomes.asSlice(4L * BIOMES * i),
+                    BIOMES);
         }
         var s = Native.scratch();
-        MemorySegment d = header(b, x, z, Abi.batch_flag.LOAD | (update ? Abi.batch_flag.UPDATE : 0), count);
+        MemorySegment d = header(b, x, z, SsChunks.batch_flag.LOAD | (update ? SsChunks.batch_flag.UPDATE : 0), count);
         if (blockEntities != null && blockEntities.length > 0) {
             MemorySegment bytes = s.alloc(blockEntities.length);
             MemorySegment.copy(blockEntities, 0, bytes, JAVA_BYTE, 0, blockEntities.length);
-            d.set(ADDRESS, Abi.ChunkData.block_entities_in + Abi.Bytes.ptr, bytes);
-            d.set(JAVA_LONG, Abi.ChunkData.block_entities_in + Abi.Bytes.len, blockEntities.length);
+            d.set(ADDRESS, SsChunks.ChunkData.block_entities_in + SsCore.Bytes.ptr, bytes);
+            d.set(JAVA_LONG, SsChunks.ChunkData.block_entities_in + SsCore.Bytes.len, blockEntities.length);
         }
-        int status = call(ctx -> Host.chunk_write(Native.plugin, ctx, world, d));
-        if (status == Abi.status.NOT_FOUND) {
+        int status = call(true, world, d);
+        if (status == SsCore.status.NOT_LOADED || status == SsCore.status.NOT_FOUND) {
             return -1;
         }
-        if (status != Abi.status.OK) {
-            throw new IllegalStateException("chunk_write failed with status " + status);
+        if (status != SsCore.status.OK) {
+            throw new IllegalStateException("chunks.write failed with status " + status);
         }
-        return d.get(JAVA_INT, Abi.ChunkData.changed);
+        return d.get(JAVA_INT, SsChunks.ChunkData.changed);
     }
 }

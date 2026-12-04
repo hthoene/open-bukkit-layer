@@ -2,8 +2,7 @@
 package dev.soulshale.bukkit;
 
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.Abi;
-import dev.soulshale.jvm.abi.Host;
+import dev.soulshale.jvm.abi.*;
 import io.papermc.paper.registry.RegistryAccess;
 import io.papermc.paper.registry.RegistryKey;
 import java.lang.reflect.Method;
@@ -158,8 +157,8 @@ public final class VEntityKinds {
             return;
         }
         var s = Native.scratch();
-        int status = Host.entity_nbt_merge(Ctx.current(), ((VEntity) e).worldId(), s.uuid(e.getUniqueId()), s.str(Snbt.write(values)));
-        if (status != Abi.status.NOT_FOUND) {
+        int status = SsEntities.merge_nbt(Ctx.current(), s.uuid(e.getUniqueId()), s.str(Snbt.write(values)));
+        if (status != SsCore.status.NOT_FOUND) {
             Ctx.check(status, "Entity data");
         }
     }

@@ -8,7 +8,7 @@ import com.mojang.brigadier.suggestion.Suggestion;
 import com.mojang.brigadier.tree.CommandNode;
 import com.mojang.brigadier.tree.LiteralCommandNode;
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.Abi;
+import dev.soulshale.jvm.abi.*;
 import io.papermc.paper.command.brigadier.BasicCommand;
 import io.papermc.paper.command.brigadier.CommandRegistrationFlag;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
@@ -137,7 +137,7 @@ public final class PaperCommands {
         }
         if (BootstrapEvents.handles(c.type)) {
             if (PluginPacks.finished()) {
-                Native.log(Abi.log_level.WARN, plugin.getName() + " registered a handler of " + c.type
+                Native.log(SsCore.log_level.WARN, plugin.getName() + " registered a handler of " + c.type
                         + " after the bootstrap: it never runs");
             } else {
                 BootstrapEvents.fire(plugin, c.type, c.handler::run);
@@ -184,7 +184,7 @@ public final class PaperCommands {
             try {
                 r.config.handler.run(event);
             } catch (Throwable t) {
-                Native.log(Abi.log_level.ERROR, "Command registration of " + r.plugin.getName() + " failed: "
+                Native.log(SsCore.log_level.ERROR, "Command registration of " + r.plugin.getName() + " failed: "
                         + Native.trace(t));
             }
         }

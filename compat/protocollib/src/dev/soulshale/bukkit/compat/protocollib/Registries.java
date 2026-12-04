@@ -2,8 +2,7 @@
 package dev.soulshale.bukkit.compat.protocollib;
 
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.Abi;
-import dev.soulshale.jvm.abi.Host;
+import dev.soulshale.jvm.abi.*;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -23,8 +22,10 @@ final class Registries {
     record Table(List<String> names, Map<String, Integer> ids) {
         static Table load(String registry) {
             var s = Native.scratch();
-            int status = Host.registry_entries(Native.plugin, s.str(registry), Native.sink(s));
-            List<String> names = status == Abi.status.OK ? Native.sunk().lines().toList() : List.of();
+            List<String> names = Native.strings(sink -> SsData.registry_entries(Native.plugin, s.str(registry), sink));
+            if (names == null) {
+                names = List.of();
+            }
             Map<String, Integer> ids = new HashMap<>();
             for (int i = 0; i < names.size(); i++) {
                 ids.put(names.get(i), i);

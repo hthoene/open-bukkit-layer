@@ -2,7 +2,7 @@
 package dev.soulshale.bukkit;
 
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.Host;
+import dev.soulshale.jvm.abi.SsPlayers;
 import java.util.Collection;
 import java.util.Map;
 import java.util.UUID;
@@ -383,7 +383,7 @@ public interface VPlayerClient extends Player {
     @Override
     default void transfer(String host, int port) {
         var s = Native.scratch();
-        Host.player_transfer(Native.plugin, s.uuid(getUniqueId()), s.str(host), port);
+        SsPlayers.transfer(Native.plugin, s.uuid(getUniqueId()), s.str(host), port);
     }
 
     @Override
@@ -437,6 +437,6 @@ public interface VPlayerClient extends Player {
         if (total < 0) {
             throw new IllegalArgumentException("total must be non-negative, was " + total);
         }
-        ((VPlayer) this).set(dev.soulshale.jvm.abi.Abi.player_prop.XP_TOTAL, total);
+        ((VPlayer) this).set(dev.soulshale.jvm.abi.SsEntities.prop.PLAYER_XP_TOTAL, total);
     }
 }

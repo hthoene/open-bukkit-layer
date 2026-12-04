@@ -3,7 +3,7 @@ package dev.soulshale.bukkit.compat.worldedit;
 
 import com.sk89q.worldedit.world.registry.BlockMaterial;
 
-/** A block type's material facts from the server ({@code block_type_info}). */
+/** A block type's material facts from the server ({@code data.block_type}). */
 record SoulshaleBlockMaterial(int flags, float hardness, float resistance, float friction) implements BlockMaterial {
     private static final int AIR = 1;
     private static final int SOLID = 2;

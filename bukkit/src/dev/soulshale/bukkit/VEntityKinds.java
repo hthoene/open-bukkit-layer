@@ -45,6 +45,7 @@ public final class VEntityKinds {
         VEntityObjects.register();
         VEntityProjectiles.register();
         VEntityMobs.register();
+        VEntityMobsMore.register();
         register(org.bukkit.entity.LivingEntity.class, VEntityLiving.class);
     }
 

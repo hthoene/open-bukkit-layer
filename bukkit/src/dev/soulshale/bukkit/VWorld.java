@@ -23,7 +23,7 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
 /** A Soulshale world (dimension) as a Bukkit {@link World}: a thin wrapper around its id. */
-public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implements World {
+public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implements VWorldMore {
     static final MethodHandle NEW = Impl.constructor(VWorld.class, int.class, String.class);
 
     final int id;

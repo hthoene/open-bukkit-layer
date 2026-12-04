@@ -118,8 +118,24 @@ final class PaperBootstrap {
         PluginBootstrap bootstrapper = Class.forName(bootstrapClass, true, loader).asSubclass(PluginBootstrap.class)
                 .getDeclaredConstructor().newInstance();
         Context context = context(jar, description, data);
-        bootstrapper.bootstrap(context);
+        withoutServer(() -> bootstrapper.bootstrap(context));
         return new PaperBootstrap(bootstrapper, context);
+    }
+
+    /**
+     * Runs a bootstrapper as Paper does, before the server exists: {@code Bukkit.getServer()} is
+     * null meanwhile. Plugins tell the bootstrap from the plugin phase by it (the CommandAPI).
+     */
+    static void withoutServer(Runnable body) throws ReflectiveOperationException {
+        java.lang.reflect.Field field = org.bukkit.Bukkit.class.getDeclaredField("server");
+        field.setAccessible(true);
+        Object server = field.get(null);
+        field.set(null, null);
+        try {
+            body.run();
+        } finally {
+            field.set(null, server);
+        }
     }
 
     /** The plugin as the bootstrapper creates it; null for the default (its main class). */

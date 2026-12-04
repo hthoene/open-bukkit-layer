@@ -184,6 +184,34 @@ public final class SelfTest {
                 .equals(java.util.Map.of("a", 1, "b", 1.5, "c", java.util.List.of(2.0))), "data pack JSON as NBT");
     }
 
+    /** The native events the layer delivers as Bukkit events (#529): each class maps to its kind. */
+    private static void eventKinds() {
+        java.util.Map<Class<?>, Integer> expected = java.util.Map.of(
+                org.bukkit.event.player.PlayerToggleSneakEvent.class, dev.soulshale.jvm.abi.SsEvents.event.PLAYER_TOGGLE_SNEAK,
+                org.bukkit.event.player.PlayerBedEnterEvent.class, dev.soulshale.jvm.abi.SsEvents.event.PLAYER_BED_ENTER,
+                org.bukkit.event.entity.ProjectileHitEvent.class, dev.soulshale.jvm.abi.SsEvents.event.PROJECTILE_HIT,
+                org.bukkit.event.vehicle.VehicleEnterEvent.class, dev.soulshale.jvm.abi.SsEvents.event.VEHICLE_ENTER,
+                org.bukkit.event.block.BlockGrowEvent.class, dev.soulshale.jvm.abi.SsEvents.event.BLOCK_GROW,
+                org.bukkit.event.world.ChunkLoadEvent.class, dev.soulshale.jvm.abi.SsEvents.event.CHUNK_LOAD,
+                org.bukkit.event.weather.ThunderChangeEvent.class, dev.soulshale.jvm.abi.SsEvents.event.WEATHER_CHANGE,
+                org.bukkit.event.inventory.FurnaceSmeltEvent.class, dev.soulshale.jvm.abi.SsEvents.event.FURNACE_SMELT,
+                org.bukkit.event.inventory.CraftItemEvent.class, dev.soulshale.jvm.abi.SsEvents.event.CRAFT_ITEM,
+                org.bukkit.event.block.BlockPlaceEvent.class, dev.soulshale.jvm.abi.SsEvents.event.BLOCK_PLACE);
+        boolean all = true;
+        for (var e : expected.entrySet()) {
+            all &= e.getValue().equals(Events.KINDS.get(e.getKey().getName().replace('.', '/')));
+        }
+        check(all, "Bukkit event classes map to their native events");
+        check(PlayerEvents.statisticOf("minecraft:custom:minecraft:jump") == org.bukkit.Statistic.JUMP
+                && PlayerEvents.statisticOf("minecraft:mined:minecraft:stone") == null
+                && PlayerEvents.statisticOf("minecraft:nothing") == null, "statistics by their ids");
+        check(BlockEvents.tree(org.bukkit.Material.SPRUCE_SAPLING) == org.bukkit.TreeType.REDWOOD
+                && BlockEvents.tree(org.bukkit.Material.OAK_SAPLING) == org.bukkit.TreeType.TREE
+                && BlockEvents.tree(org.bukkit.Material.CRIMSON_FUNGUS) == org.bukkit.TreeType.CRIMSON_FUNGUS, "tree types of saplings");
+        check(PlayerEvents.gameMode(3) == org.bukkit.GameMode.SPECTATOR && PlayerEvents.gameMode(0) == org.bukkit.GameMode.SURVIVAL,
+                "game modes by their ids");
+    }
+
     /** Item metas of the kinds over item components (#529). */
     private static void itemMetas() {
         var book = (org.bukkit.inventory.meta.BookMeta) VItemMeta.create(org.bukkit.Material.WRITTEN_BOOK);
@@ -599,6 +627,7 @@ public final class SelfTest {
         scoreboards();
         blockStates();
         trialBlocks();
+        eventKinds();
         itemMetas();
         dataComponents();
         useComponents();
@@ -607,6 +636,7 @@ public final class SelfTest {
         entityKinds((VWorld) world);
         entityMore((VWorld) world);
         worldParts();
+        worldServerAccess(world);
         legacyMaterials(args.length > 1 ? args[1] : null);
         oldApiNames();
         paperCommands();
@@ -758,7 +788,8 @@ public final class SelfTest {
      */
     private static void entityKinds(VWorld world) throws Exception {
         check(VEntityKinds.conflicts().isEmpty(), "entity mixins do not collide: " + VEntityKinds.conflicts());
-        java.util.Set<String> skip = java.util.Set.of("setJumpStrength", "setAnger");
+        // setYield: a large fireball keeps whole powers; setLastDamage: the server keeps it (checked below and in game).
+        java.util.Set<String> skip = java.util.Set.of("setJumpStrength", "setAnger", "setYield", "setLastDamage");
         int pairs = 0;
         int types = 0;
         for (org.bukkit.entity.EntityType type : org.bukkit.entity.EntityType.values()) {
@@ -851,6 +882,7 @@ public final class SelfTest {
                 "villager reputation as gossips");
         villager.clearReputations();
         check(villager.getReputations().isEmpty(), "villager reputations cleared");
+        entityKindsMore(world, data);
         data.clear();
         var display = (org.bukkit.entity.ItemDisplay) VEntity.create(world, id, org.bukkit.entity.EntityType.ITEM_DISPLAY);
         display.setTransformationMatrix(new org.joml.Matrix4f().translation(1, 2, 3).scale(2));
@@ -868,6 +900,23 @@ public final class SelfTest {
         } catch (UnsupportedOperationException ex) {
             check(ex.getMessage().startsWith("Soulshale:"), "clearing a saved value throws: " + ex.getMessage());
         }
+        VEntityKinds.DETACHED.remove(id);
+    }
+
+    /** More entity kinds (#550): explosion powers as Vanilla saves them (whole ones on a large fireball). */
+    private static void entityKindsMore(VWorld world, java.util.Map<String, Object> data) {
+        UUID id = UUID.randomUUID();
+        VEntityKinds.DETACHED.put(id, data);
+        data.clear();
+        var tnt = (org.bukkit.entity.TNTPrimed) VEntity.create(world, id, org.bukkit.entity.EntityType.TNT);
+        check(tnt.getYield() == 4.0f, "TNT's default yield is Vanilla's explosion power");
+        tnt.setYield(2.5f);
+        check(tnt.getYield() == 2.5f && Float.valueOf(2.5f).equals(data.get("explosion_power")), "TNT yield as explosion_power");
+        data.clear();
+        var fireball = (org.bukkit.entity.LargeFireball) VEntity.create(world, id, org.bukkit.entity.EntityType.FIREBALL);
+        check(fireball.getYield() == 1, "a large fireball's default yield");
+        fireball.setYield(3.7f);
+        check(fireball.getYield() == 3 && Byte.valueOf((byte) 3).equals(data.get("ExplosionPower")), "fireball yield as ExplosionPower");
         VEntityKinds.DETACHED.remove(id);
     }
 
@@ -1016,6 +1065,25 @@ public final class SelfTest {
         return java.util.Objects.equals(a, b);
     }
 
+    /** World chunk queries and the server's ban lists and settings (#550), without a server. */
+    private static void worldServerAccess(World world) {
+        check(world.getIntersectingChunks(new org.bukkit.util.BoundingBox(0, 0, -1, 16, 10, 31)).size() == 2 * 3,
+                "World.getIntersectingChunks: the chunks a box touches");
+        check(Layer.server.getBanList(org.bukkit.BanList.Type.IP) instanceof org.bukkit.ban.IpBanList
+                && Layer.server.getBanList(org.bukkit.BanList.Type.PROFILE) instanceof org.bukkit.ban.ProfileBanList
+                && Layer.server.getBanList(io.papermc.paper.ban.BanListType.PROFILE) == Layer.server.getBanList(org.bukkit.BanList.Type.NAME),
+                "Server.getBanList: profile and IP lists");
+        check(VBanList.IPS.parse("example.invalid") == null && VBanList.IPS.parse("10.1.2.3") != null
+                && VBanList.IPS.parse("::1") != null, "IP ban list takes address literals only (no name lookup)");
+        java.util.Date expires = new java.util.Date(4_000_000_000_000L);
+        var listed = VBanEntry.listed(VBanList.IPS.parse("10.1.2.3"), dev.soulshale.jvm.abi.SsServer.access_list.IP_BAN,
+                new UUID(0, 0), "10.1.2.3", "spam", "Console", null, expires);
+        check(expires.equals(listed.getExpiration()) && listed.getTarget().equals("10.1.2.3") && "spam".equals(listed.getReason()),
+                "listed ban entry keeps the list file's expiry, target and reason");
+        check(Layer.server.getServerResourcePack() == null || !Layer.server.getResourcePack().isEmpty(),
+                "Server.getServerResourcePack: none without resource-pack");
+    }
+
     /** NMS mode starts for plugins that reach Minecraft's internals in ways the class scan does not see (#521). */
     private static void nmsDetection() throws Exception {
         java.util.function.Function<java.util.Map<String, String>, String> scan = entries -> {
@@ -1043,6 +1111,8 @@ public final class SelfTest {
                 "the CommandAPI library starts NMS mode (Freecam)");
         check(scan.apply(java.util.Map.of("a/Loader.class", "io/papermc/paper/plugin/loader/PluginLoader\0org.incendo:cloud-paper:2.0.1"))
                 != null, "a Paper plugin loader that adds cloud starts NMS mode (Networks)");
+        check(scan.apply(java.util.Map.of("x/lib/takenaka/accessor/platform/MapperPlatforms.class", "")) != null,
+                "takenaka's accessors start NMS mode (ScreamingBedWars)");
         legacyBytecode();
     }
 
@@ -1058,6 +1128,16 @@ public final class SelfTest {
         check(org.bukkit.craftbukkit.entity.CraftEntity.class.getDeclaredMethod("getPersistentDataContainer").getReturnType()
                 == org.bukkit.craftbukkit.persistence.CraftPersistentDataContainer.class, "CraftEntity's container descriptor (BetterModel)");
         check(VServerExtra.class.getMethod("syncCommands") != null, "CraftServer.syncCommands (PlugManX)");
+        check(LegacyNames.renamedId("minecraft:grass", "org/bukkit/Material").equals("minecraft:short_grass")
+                && LegacyNames.renamedId("minecraft:stone", "org/bukkit/Material").equals("minecraft:stone"),
+                "WorldEdit's DataFixer renames old block ids (FAWE's minecraft:grass)");
+        check(LegacyNames.renamedId("minecraft:cobblestone_wall[east=false,up=true,west=true]", "org/bukkit/Material")
+                .equals("minecraft:cobblestone_wall[east=none,up=true,west=low]"), "WorldEdit's DataFixer converts old wall sides (FAWE)");
+        boolean[] none = new boolean[1];
+        PaperBootstrap.withoutServer(() -> none[0] = org.bukkit.Bukkit.getServer() == null);
+        check(none[0] && org.bukkit.Bukkit.getServer() != null, "bootstrappers run before the server exists (CommandAPI)");
+        check(org.bukkit.craftbukkit.entity.CraftLivingEntity.class.isAssignableFrom(
+                Class.forName("org.bukkit.craftbukkit.entity.CraftCreature")), "CraftCreature loads without Mojang's classes (LagFixer)");
     }
 
     /** The API gaps the plugin test found (#521) that need no server. */

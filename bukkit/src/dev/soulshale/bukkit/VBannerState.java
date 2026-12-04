@@ -69,6 +69,35 @@ public abstract class VBannerState implements Banner {
         }
     }
 
+    /** The patterns of a {@code minecraft:banner_patterns} list (unknown ones left out). */
+    static List<Pattern> patterns(Object list) {
+        List<Pattern> out = new ArrayList<>();
+        if (list instanceof List<?> l) {
+            for (Object o : l) {
+                if (o instanceof Map<?, ?> m && m.get("pattern") instanceof String p && m.get("color") instanceof String c) {
+                    PatternType type = Registry.BANNER_PATTERN.get(NamespacedKey.fromString(p));
+                    DyeColor color = dye(c);
+                    if (type != null && color != null) {
+                        out.add(new Pattern(color, type));
+                    }
+                }
+            }
+        }
+        return out;
+    }
+
+    /** Patterns as a {@code minecraft:banner_patterns} list. */
+    static List<Object> patternsNbt(List<Pattern> patterns) {
+        List<Object> list = new ArrayList<>();
+        for (Pattern p : patterns) {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("pattern", p.getPattern().getKey().toString());
+            m.put("color", p.getColor().name().toLowerCase(java.util.Locale.ROOT));
+            list.add(m);
+        }
+        return list;
+    }
+
     static DyeColor dye(String name) {
         try {
             return DyeColor.valueOf(name.toUpperCase(java.util.Locale.ROOT));

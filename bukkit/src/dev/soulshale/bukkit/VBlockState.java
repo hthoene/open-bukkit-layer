@@ -109,7 +109,7 @@ public abstract class VBlockState extends org.bukkit.craftbukkit.block.CraftBloc
 
     @Override
     public boolean isPlaced() {
-        return true;
+        return world != null;
     }
 
     @Override
@@ -124,6 +124,10 @@ public abstract class VBlockState extends org.bukkit.craftbukkit.block.CraftBloc
 
     @Override
     public boolean update(boolean force, boolean applyPhysics) {
+        if (world == null) {
+            // The state of an item (BlockStateMeta): setBlockState stores it.
+            return false;
+        }
         if (!force && NativeAccess.state(world, x, y, z) != state
                 && Materials.of(NativeAccess.state(world, x, y, z)) != getType()) {
             return false;

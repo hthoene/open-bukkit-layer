@@ -85,7 +85,7 @@ final class VTileKinds {
             Map.entry("minecraft:enchanting_table", new Kind(VTileState.class, org.bukkit.block.EnchantingTable.class)),
             Map.entry("minecraft:ender_chest", new Kind(VTileState.class, org.bukkit.block.EnderChest.class)),
             Map.entry("minecraft:conduit", new Kind(VTrialBlocks.VConduit.class)),
-            Map.entry("minecraft:bell", new Kind(VTileState.class, org.bukkit.block.Bell.class)),
+            Map.entry("minecraft:bell", new Kind(VBell.class)),
             Map.entry("minecraft:jigsaw", new Kind(VTileState.class, org.bukkit.block.Jigsaw.class)),
             Map.entry("minecraft:sculk_catalyst", new Kind(VTileState.class, org.bukkit.block.SculkCatalyst.class)),
             Map.entry("minecraft:trial_spawner", new Kind(VTrialBlocks.VTrialSpawner.class)),
@@ -1024,6 +1024,31 @@ final class VTileKinds {
         @Override
         public void setColor(DyeColor color) {
             throw new UnsupportedOperationException("Must set block type to appropriate bed colour");
+        }
+    }
+
+    /** A bell, rung as Vanilla's {@code attemptToRing}. */
+    public abstract static class VBell extends VTileState implements org.bukkit.block.Bell {
+        protected VBell(VWorld world, int x, int y, int z, int state) {
+            super(world, x, y, z, state);
+        }
+
+        /** Rings it from {@code direction} (null: its facing) by {@code entity} (may be null). */
+        @Override
+        public boolean ring(org.bukkit.entity.Entity entity, org.bukkit.block.BlockFace direction) {
+            int face = direction == null ? -1 : BlockFacts.face(direction);
+            if (direction != null && face < 0) {
+                throw new IllegalArgumentException("Direction must be cartesian, was " + direction);
+            }
+            var s = dev.soulshale.jvm.Native.scratch();
+            java.lang.foreign.MemorySegment pos = s.alloc(dev.soulshale.jvm.abi.SsCore.BlockPos.SIZE);
+            pos.set(java.lang.foreign.ValueLayout.JAVA_INT, dev.soulshale.jvm.abi.SsCore.BlockPos.x, x);
+            pos.set(java.lang.foreign.ValueLayout.JAVA_INT, dev.soulshale.jvm.abi.SsCore.BlockPos.y, y);
+            pos.set(java.lang.foreign.ValueLayout.JAVA_INT, dev.soulshale.jvm.abi.SsCore.BlockPos.z, z);
+            java.lang.foreign.MemorySegment who = s.uuid(entity == null ? new java.util.UUID(0, 0) : entity.getUniqueId());
+            java.lang.foreign.MemorySegment out = s.alloc(4);
+            Ctx.check(dev.soulshale.jvm.abi.SsBlocks.ring_bell(Ctx.current(), Api.world(world.id), pos, who, face, out), "Bell.ring");
+            return out.get(java.lang.foreign.ValueLayout.JAVA_INT, 0) != 0;
         }
     }
 

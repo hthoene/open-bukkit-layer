@@ -195,6 +195,8 @@ public final class Layer implements JvmPlugin {
             kinds.add(SsEvents.event.PLAYER_LOGIN);
             kinds.add(SsEvents.event.PLAYER_COMMAND);
             kinds.add(SsEvents.event.PLAYER_PLUGIN_MESSAGE);
+            // Dialog callbacks (DialogAction.customClick) need the clicks without a listener.
+            kinds.add(SsEvents.event.PLAYER_CUSTOM_CLICK);
             // The channels clients listen on (Player.getListeningPluginChannels).
             for (String c : List.of("minecraft:register", "minecraft:unregister")) {
                 dev.soulshale.jvm.abi.SsNetwork.register_channel(Native.plugin, Native.scratch().str(c));

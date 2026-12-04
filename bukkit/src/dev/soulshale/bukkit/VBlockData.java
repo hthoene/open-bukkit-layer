@@ -124,6 +124,48 @@ public abstract class VBlockData extends BlockProperties implements BlockData {
     }
 
     @Override
+    public org.bukkit.SoundGroup getSoundGroup() {
+        return BlockFacts.of(state).sound();
+    }
+
+    @Override
+    public org.bukkit.block.PistonMoveReaction getPistonMoveReaction() {
+        return BlockFacts.pistonReaction(state);
+    }
+
+    @Override
+    public int getLightEmission() {
+        return BlockFacts.of(state).lightEmission();
+    }
+
+    @Override
+    public org.bukkit.Color getMapColor() {
+        return BlockFacts.mapColor(state);
+    }
+
+    @Override
+    public boolean isRandomlyTicked() {
+        return BlockFacts.of(state).has(dev.soulshale.jvm.abi.SsData.block_state_flag.RANDOM_TICKS);
+    }
+
+    @Override
+    public boolean requiresCorrectToolForDrops() {
+        return BlockFacts.of(state).has(dev.soulshale.jvm.abi.SsData.block_state_flag.REQUIRES_TOOL);
+    }
+
+    @Override
+    public boolean isPreferredTool(org.bukkit.inventory.ItemStack tool) {
+        return BlockFacts.preferredTool(tool, state);
+    }
+
+    /** Replaceable when placing a block, a fact of the block type. */
+    @Override
+    public boolean isReplaceable() {
+        int[] info = NativeAccess.blockType(getMaterial().getKey().toString());
+        return info != null && (info[3] & dev.soulshale.jvm.abi.SsData.block_type_flag.REPLACEABLE) != 0;
+    }
+
+    @Override
     public boolean matches(BlockData data) {
         return data instanceof VBlockData d && d.state == state;
     }

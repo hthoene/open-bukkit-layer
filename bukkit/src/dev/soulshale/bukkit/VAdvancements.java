@@ -120,6 +120,38 @@ final class VAdvancements {
         return status == SsCore.status.OK ? out[0] : null;
     }
 
+    /**
+     * Adds an advancement from its JSON ({@code UnsafeValues.loadAdvancement}): the server parses
+     * it as a data pack's and keeps it over {@code /reload}; every online player gets the new
+     * tree. Throws for JSON the server rejects and for a key in use.
+     */
+    static Advancement load(NamespacedKey key, String json) {
+        if (!available()) {
+            throw new UnsupportedOperationException("Soulshale: the server does not offer advancements to plugins");
+        }
+        var s = Native.scratch();
+        MemorySegment out = s.alloc(4);
+        int status = SsAdvancements.load(Native.plugin, s.str(key.toString()), s.str(json), out);
+        if (status == SsCore.status.INVALID_ARGUMENT) {
+            throw new IllegalArgumentException("The server rejects the advancement " + key + ": " + Native.lastError());
+        }
+        Ctx.check(status, "load advancement");
+        if (out.get(JAVA_INT, 0) == 0) {
+            throw new IllegalArgumentException("An advancement " + key + " exists already");
+        }
+        return get(key);
+    }
+
+    /** Removes an advancement {@link #load} added; false for others. */
+    static boolean remove(NamespacedKey key) {
+        if (!available()) {
+            return false;
+        }
+        var s = Native.scratch();
+        MemorySegment out = s.alloc(4);
+        return SsAdvancements.remove(Native.plugin, s.str(key.toString()), out) == SsCore.status.OK && out.get(JAVA_INT, 0) != 0;
+    }
+
     /** All advancements, read one by one as the iterator goes. */
     static Iterator<Advancement> iterator() {
         Iterator<String> ids = ids().iterator();

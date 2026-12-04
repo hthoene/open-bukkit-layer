@@ -228,6 +228,73 @@ public final class NmsMode {
                 .filter(n -> !n.startsWith(PACKAGE)).findFirst().orElseThrow() : null;
     }
 
+    /**
+     * The results of {@link #usesInternals(File, List)} of earlier starts ({@code
+     * cache/nms-scan.txt}), by jar, its size and time, the replaced prefixes and the layer's own
+     * jar (whose rules decide): a start with unchanged jars reads no class of them.
+     */
+    private static final class ScanCache {
+        private static final String NONE = "-";
+        private final Path file;
+        private final String layer;
+        private final java.util.Map<String, String> known = new java.util.concurrent.ConcurrentHashMap<>();
+        private final java.util.Map<String, String> used = new java.util.concurrent.ConcurrentHashMap<>();
+
+        private ScanCache(Path file, String layer) {
+            this.file = file;
+            this.layer = layer;
+        }
+
+        static ScanCache read() {
+            Path dir = Path.of(System.getProperty("soulshale.jvm.dir", ".")).toAbsolutePath().normalize();
+            ScanCache cache = new ScanCache(dir.resolve("cache").resolve("nms-scan.txt"),
+                    stamp(new File(System.getProperty("soulshale.jvm.main-jar", ""))));
+            try {
+                for (String line : Files.readAllLines(cache.file, StandardCharsets.UTF_8)) {
+                    int tab = line.indexOf('\t');
+                    if (tab > 0) {
+                        cache.known.put(line.substring(0, tab), line.substring(tab + 1));
+                    }
+                }
+            } catch (IOException e) {
+                // first start or no cache: every jar is read
+            }
+            return cache;
+        }
+
+        private static String stamp(File file) {
+            return file.getAbsolutePath() + " " + file.length() + " " + file.lastModified();
+        }
+
+        String usesInternals(File jar, List<String> replaced) {
+            String key = (stamp(jar) + " " + replaced + " " + layer).replace('\t', ' ').replace('\n', ' ');
+            String hit = known.get(key);
+            if (hit == null) {
+                String found = NmsMode.usesInternals(jar, replaced);
+                hit = found == null ? NONE : found.replace('\t', ' ').replace('\n', ' ');
+            }
+            used.put(key, hit);
+            return hit.equals(NONE) ? null : hit;
+        }
+
+        /** Keeps the results of this start's jars (removed jars drop out). */
+        void write() {
+            if (used.equals(known)) {
+                return;
+            }
+            StringBuilder out = new StringBuilder();
+            used.forEach((k, v) -> out.append(k).append('\t').append(v).append('\n'));
+            try {
+                Files.createDirectories(file.getParent());
+                Path tmp = file.resolveSibling(file.getFileName() + ".tmp");
+                Files.writeString(tmp, out, StandardCharsets.UTF_8);
+                Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING);
+            } catch (IOException e) {
+                // the next start reads the jars again
+            }
+        }
+    }
+
     /** Where WorldEdit and FastAsyncWorldEdit keep their adapters per Minecraft version. */
     private static final String OWN_ADAPTERS = "com/sk89q/worldedit/bukkit/adapter/";
 
@@ -313,9 +380,17 @@ public final class NmsMode {
         }
         List<String> reasons = new ArrayList<>();
         if (mode.equals("auto")) {
-            for (var j : jars.entrySet()) {
-                File jar = j.getKey();
-                String hit = usesInternals(jar, j.getValue());
+            ScanCache cache = ScanCache.read();
+            // Side by side: reading every class of the plugin jars took a third of a second of
+            // the start before Mojang's bootstrap could begin (#594); unchanged jars come from
+            // the cache.
+            List<String> hits = jars.entrySet().parallelStream()
+                    .map(j -> cache.usesInternals(j.getKey(), j.getValue()))
+                    .toList();
+            cache.write();
+            int i = 0;
+            for (File jar : jars.keySet()) {
+                String hit = hits.get(i++);
                 if (hit != null) {
                     reasons.add(jar.getName() + " (" + hit + ")");
                 }
@@ -448,16 +523,27 @@ public final class NmsMode {
         }
     }
 
+    /** How long after the start the bootstrap's garbage is collected. */
+    private static final long STARTUP_GC_DELAY_MS = 5_000;
+
     /**
      * The bootstrap leaves much garbage (data pack parsing): collected once after the start so
-     * the heap shrinks back instead of staying at its peak. On a daemon thread, after the
-     * plugins are enabled: the start does not wait for the collection (#580).
+     * the heap shrinks back instead of staying at its peak. On a daemon thread a few seconds
+     * after the plugins are enabled: a full collection stops every thread that runs Java code,
+     * also the server thread while it still enables the layer (#580, #594).
      */
     static void collectBootstrapGarbage() {
         if (!running) {
             return;
         }
-        Thread thread = new Thread(System::gc, "Bukkit layer startup GC");
+        Thread thread = new Thread(() -> {
+            try {
+                Thread.sleep(STARTUP_GC_DELAY_MS);
+            } catch (InterruptedException e) {
+                return;
+            }
+            System.gc();
+        }, "Bukkit layer startup GC");
         thread.setDaemon(true);
         thread.start();
     }

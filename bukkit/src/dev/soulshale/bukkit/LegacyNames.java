@@ -139,8 +139,6 @@ public final class LegacyNames {
         return Map.copyOf(m);
     }
 
-    private static final byte[] VALUES_TYPE = "()[Lorg/bukkit/Material;".getBytes(StandardCharsets.ISO_8859_1);
-
     /**
      * API classes that are interfaces now ({@code InventoryView} since 1.21): an older plugin's
      * class method calls on them become interface calls, as Paper rewrites them.
@@ -253,7 +251,8 @@ public final class LegacyNames {
      * types are not loaded yet); types nobody knows count as plain classes.
      */
     static byte[] rewrite(byte[] bytes, ClassLoader api, VPluginClassLoader plugin) {
-        if (!mentionsOwner(bytes) && indexOf(bytes, VALUES_TYPE) < 0 && indexOf(bytes, INVENTORY_VIEW_BYTES) < 0) {
+        // Material.values() ("()[Lorg/bukkit/Material;") names Material, one of the owners.
+        if (!containsAny(bytes, BUKKIT_PREFIX, NEEDLES)) {
             return bytes;
         }
         ClassModel model = ClassFile.of().parse(bytes);
@@ -320,13 +319,49 @@ public final class LegacyNames {
         return cf.transformClass(model, ClassTransform.transformingMethodBodies(code));
     }
 
-    private static boolean mentionsOwner(byte[] bytes) {
-        for (byte[] owner : OWNERS) {
-            if (indexOf(bytes, owner) >= 0) {
-                return true;
+    /** What every name {@link #rewrite} looks for starts with. */
+    private static final byte[] BUKKIT_PREFIX = "org/bukkit/".getBytes(StandardCharsets.ISO_8859_1);
+
+    /** The owners of renamed constants and the former classes. */
+    private static final byte[][] NEEDLES = java.util.stream.Stream.concat(java.util.Arrays.stream(OWNERS),
+            java.util.stream.Stream.of(INVENTORY_VIEW_BYTES)).toArray(byte[][]::new);
+
+    /**
+     * Whether {@code bytes} contain one of {@code needles}, which all start with {@code prefix}:
+     * one pass over a class file for all of them, where one search per name cost a tenth of a
+     * second of every start with a few plugins (#594).
+     */
+    static boolean containsAny(byte[] bytes, byte[] prefix, byte[][] needles) {
+        for (int at = indexOf(bytes, prefix, 0); at >= 0; at = indexOf(bytes, prefix, at + 1)) {
+            for (byte[] needle : needles) {
+                if (startsWith(bytes, at, needle)) {
+                    return true;
+                }
             }
         }
         return false;
+    }
+
+    private static boolean startsWith(byte[] a, int at, byte[] b) {
+        if (at + b.length > a.length) {
+            return false;
+        }
+        for (int j = 0; j < b.length; j++) {
+            if (a[at + j] != b[j]) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static int indexOf(byte[] a, byte[] b, int from) {
+        byte first = b[0];
+        for (int i = from, end = a.length - b.length; i <= end; i++) {
+            if (a[i] == first && startsWith(a, i, b)) {
+                return i;
+            }
+        }
+        return -1;
     }
 
     static int indexOf(byte[] a, byte[] b) {

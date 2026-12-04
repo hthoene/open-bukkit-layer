@@ -136,6 +136,7 @@ public final class Layer implements JvmPlugin {
     public void load() throws Exception {
         long start = System.nanoTime();
         instance = this;
+        java.util.concurrent.CompletableFuture<Void> drivers = jdbcDrivers();
         rootLogger();
         Impl.of(VBridge.class);
         Impl.of(io.papermc.paper.datacomponent.item.SoulshaleItemComponents.class);
@@ -189,6 +190,7 @@ public final class Layer implements JvmPlugin {
             server.pluginManager.parked.put(c.description.getName(), c);
         }
         server.pluginManager.found.putAll(found);
+        drivers.join();
         // As Bukkit: every plugin is created before the first one loads (ViaVersion's add-ons
         // register with ViaVersion in their constructors, before its onLoad).
         List<Created> created = new ArrayList<>();
@@ -254,6 +256,28 @@ public final class Layer implements JvmPlugin {
         }
         Native.log(SsCore.log_level.INFO, "Loaded " + plugins.size() + " Bukkit plugin(s) in "
                 + (System.nanoTime() - start) / 1_000_000 + " ms; native events " + kinds);
+    }
+
+    /**
+     * JDBC drivers (as on Paper's class path) register with DriverManager when loaded; it would
+     * only look for them in the system class loader by itself. Loaded beside the layer's start
+     * (a quarter of a second, #594), done before the first plugin is created.
+     */
+    private static java.util.concurrent.CompletableFuture<Void> jdbcDrivers() {
+        ClassLoader loader = Layer.class.getClassLoader();
+        return java.util.concurrent.CompletableFuture.runAsync(() -> {
+            try {
+                java.util.ServiceLoader.load(java.sql.Driver.class, loader).stream()
+                        .forEach(java.util.ServiceLoader.Provider::get);
+            } catch (Throwable t) {
+                Native.log(SsCore.log_level.WARN, "JDBC drivers: " + t);
+            }
+        }, r -> {
+            Thread t = new Thread(r, "Bukkit layer JDBC drivers");
+            t.setDaemon(true);
+            t.setContextClassLoader(loader);
+            t.start();
+        });
     }
 
     /**

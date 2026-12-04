@@ -72,7 +72,6 @@ final class Log4j {
         }
     }
 
-    /** Logs a JUL record through Log4j (its root logger's filters and the appender). */
     /** The process's own streams while {@link #captureStdio} is in effect. */
     private static java.io.PrintStream stdout, stderr;
 
@@ -167,6 +166,7 @@ final class Log4j {
         }
     }
 
+    /** Logs a JUL record through Log4j (its root logger's filters and the appender). */
     static void log(String logger, java.util.logging.Level julLevel, String message, Throwable thrown) {
         int v = julLevel.intValue();
         Level level = v >= java.util.logging.Level.SEVERE.intValue() ? Level.ERROR

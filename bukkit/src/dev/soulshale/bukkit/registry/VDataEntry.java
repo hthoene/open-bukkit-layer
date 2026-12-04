@@ -63,6 +63,12 @@ public abstract class VDataEntry {
         if (type == MapCursor.Type.class) {
             return k -> new VMapDecoration(k, registry);
         }
+        if (type == org.bukkit.damage.DamageType.class) {
+            return k -> new VDamageType(k, registry);
+        }
+        if (type == org.bukkit.inventory.MenuType.class) {
+            return dev.soulshale.bukkit.VMenuTypes::create;
+        }
         return null;
     }
 
@@ -237,6 +243,45 @@ public abstract class VDataEntry {
         @Override
         public int compareTo(Sound other) {
             return order(other);
+        }
+    }
+
+    /** A damage type's definition ({@code message_id}, {@code scaling}, {@code exhaustion}, {@code effects}, {@code death_message_type}). */
+    static final class VDamageType extends VDataEntry implements org.bukkit.damage.DamageType {
+        VDamageType(NamespacedKey key, String registry) {
+            super(key, registry);
+        }
+
+        private String string(String field, String fallback) {
+            JsonElement e = definition().get(field);
+            return e != null && e.isJsonPrimitive() ? e.getAsString() : fallback;
+        }
+
+        /** As CraftBukkit: the message id, which death messages are translated by. */
+        @Override
+        public String getTranslationKey() {
+            return string("message_id", key.getKey());
+        }
+
+        @Override
+        public org.bukkit.damage.DamageScaling getDamageScaling() {
+            return org.bukkit.damage.DamageScaling.valueOf(string("scaling", "never").toUpperCase(Locale.ROOT));
+        }
+
+        @Override
+        public org.bukkit.damage.DamageEffect getDamageEffect() {
+            return dev.soulshale.bukkit.VBridge.damageEffect(string("effects", "hurt"));
+        }
+
+        @Override
+        public org.bukkit.damage.DeathMessageType getDeathMessageType() {
+            return org.bukkit.damage.DeathMessageType.valueOf(string("death_message_type", "default").toUpperCase(Locale.ROOT));
+        }
+
+        @Override
+        public float getExhaustion() {
+            JsonElement e = definition().get("exhaustion");
+            return e != null && e.isJsonPrimitive() ? e.getAsFloat() : 0.0F;
         }
     }
 

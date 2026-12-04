@@ -42,6 +42,33 @@ public abstract class VBridge implements InternalAPIBridge {
         return LegacyGameRule.create(rule, fromLegacy, toLegacy, legacyClass);
     }
 
+    /** Vanilla's damage effects ({@code DamageEffects}) and the sound each plays. */
+    private static final java.util.Map<String, String> DAMAGE_SOUNDS = java.util.Map.of(
+            "hurt", "entity.player.hurt", "thorns", "enchant.thorns.hit", "drowning", "entity.player.hurt_drown",
+            "burning", "entity.player.hurt_on_fire", "poking", "entity.player.hurt_sweet_berry_bush",
+            "freezing", "entity.player.hurt_freeze");
+    private static final java.util.Map<String, VDamageEffect> DAMAGE_EFFECTS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** A damage effect by its data pack name ({@code hurt}, {@code thorns}, ...). */
+    public record VDamageEffect(String key) implements org.bukkit.damage.DamageEffect {
+        @Override
+        public org.bukkit.Sound getSound() {
+            return org.bukkit.Registry.SOUNDS.get(org.bukkit.NamespacedKey.minecraft(DAMAGE_SOUNDS.get(key)));
+        }
+    }
+
+    public static VDamageEffect damageEffect(String key) {
+        if (!DAMAGE_SOUNDS.containsKey(key)) {
+            throw new IllegalArgumentException("Unknown damage effect " + key);
+        }
+        return DAMAGE_EFFECTS.computeIfAbsent(key, VDamageEffect::new);
+    }
+
+    @Override
+    public org.bukkit.damage.DamageEffect getDamageEffect(String key) {
+        return damageEffect(key);
+    }
+
     @Override
     public DamageSource.Builder createDamageSourceBuilder(DamageType type) {
         return new DamageSource.Builder() {

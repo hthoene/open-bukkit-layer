@@ -74,6 +74,7 @@ final class VTileKinds {
             Map.entry("minecraft:decorated_pot", new Kind(VDecoratedPot.class)),
             Map.entry("minecraft:chiseled_bookshelf", new Kind(VBookshelf.class)),
             Map.entry("minecraft:brushable_block", new Kind(VBrushable.class)),
+            Map.entry("minecraft:piston", new Kind(VMovingPiston.class)),
             Map.entry("minecraft:sculk_sensor", new Kind(VSculkSensor.class)),
             Map.entry("minecraft:calibrated_sculk_sensor", new Kind(VSculkSensor.class, org.bukkit.block.CalibratedSculkSensor.class)),
             Map.entry("minecraft:sculk_shrieker", new Kind(VSculkShrieker.class)),

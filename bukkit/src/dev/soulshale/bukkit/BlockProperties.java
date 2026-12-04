@@ -906,6 +906,59 @@ public abstract class BlockProperties extends org.bukkit.craftbukkit.block.data.
         integer("note", note.getId());
     }
 
+    /**
+     * The note block's {@code instrument}: the Bukkit instrument whose sound is the property's
+     * ({@code block.note_block.<value>} or {@code block.note_block.imitate.<value>}); the one
+     * without a sound for a value with none ({@code custom_head}).
+     */
+    public org.bukkit.Instrument getInstrument() {
+        String value = prop("instrument");
+        org.bukkit.Instrument soundless = null;
+        for (org.bukkit.Instrument i : org.bukkit.Instrument.values()) {
+            String v = instrumentValue(i);
+            if (v == null) {
+                soundless = i;
+            } else if (v.equals(value)) {
+                return i;
+            }
+        }
+        if (soundless != null && values("instrument").contains(value)) {
+            return soundless;
+        }
+        throw new IllegalStateException("Unknown note block instrument " + value);
+    }
+
+    public void setInstrument(org.bukkit.Instrument instrument) {
+        String v = instrumentValue(instrument);
+        if (v == null) {
+            java.util.Set<String> known = new java.util.HashSet<>();
+            for (org.bukkit.Instrument i : org.bukkit.Instrument.values()) {
+                known.add(instrumentValue(i));
+            }
+            v = values("instrument").stream().filter(x -> !known.contains(x)).findFirst()
+                    .orElseThrow(() -> new IllegalArgumentException("No instrument value for " + instrument));
+        }
+        set("instrument", v);
+    }
+
+    /** The {@code instrument} value of an instrument, from its sound's key; null without a sound. */
+    private static String instrumentValue(org.bukkit.Instrument instrument) {
+        org.bukkit.Sound sound = instrument.getSound();
+        if (sound == null) {
+            return null;
+        }
+        String path = org.bukkit.Registry.SOUNDS.getKeyOrThrow(sound).getKey();
+        return path.substring(path.lastIndexOf('.') + 1);
+    }
+
+    public org.bukkit.block.data.type.PotentSulfur.State getPotentSulfurState() {
+        return enumValue("potent_sulfur_state", org.bukkit.block.data.type.PotentSulfur.State.class);
+    }
+
+    public void setPotentSulfurState(org.bukkit.block.data.type.PotentSulfur.State state) {
+        enumValue("potent_sulfur_state", state);
+    }
+
     public boolean isExtended() {
         return bool("extended");
     }

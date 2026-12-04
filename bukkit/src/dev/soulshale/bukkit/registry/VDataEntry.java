@@ -66,6 +66,9 @@ public abstract class VDataEntry {
         if (type == org.bukkit.damage.DamageType.class) {
             return k -> new VDamageType(k, registry);
         }
+        if (type == io.papermc.paper.world.Timeline.class) {
+            return k -> new VTimeline(k, registry);
+        }
         if (type == org.bukkit.inventory.MenuType.class) {
             return dev.soulshale.bukkit.VMenuTypes::create;
         }
@@ -322,6 +325,27 @@ public abstract class VDataEntry {
         @Override
         public int getComparatorOutput() {
             return integer("comparator_output");
+        }
+    }
+
+    /** A timeline ({@code minecraft:timeline}): its world clock and period from its definition. */
+    static final class VTimeline extends VDataEntry implements io.papermc.paper.world.Timeline {
+        VTimeline(NamespacedKey key, String registry) {
+            super(key, registry);
+        }
+
+        @Override
+        public io.papermc.paper.world.WorldClock clock() {
+            JsonElement e = definition().get("clock");
+            NamespacedKey k = e != null && e.isJsonPrimitive() ? NamespacedKey.fromString(e.getAsString()) : null;
+            return k == null ? null : io.papermc.paper.registry.RegistryAccess.registryAccess()
+                    .getRegistry(io.papermc.paper.registry.RegistryKey.WORLD_CLOCK).get(k);
+        }
+
+        @Override
+        public java.util.OptionalInt periodTicks() {
+            JsonElement e = definition().get("period_ticks");
+            return e != null && e.isJsonPrimitive() ? java.util.OptionalInt.of(e.getAsInt()) : java.util.OptionalInt.empty();
         }
     }
 

@@ -169,4 +169,39 @@ public abstract class VServerExtra implements Server {
 
     @Override
     public void updateRecipes() {}
+
+    private final org.bukkit.ServerTickManager tickManager = Impl.create(VTickManager.class);
+
+    @Override
+    public org.bukkit.ServerTickManager getServerTickManager() {
+        return tickManager;
+    }
+
+    /** The server's tick rate ({@code /tick}): the rate from the server's statistics, changes as the command. */
+    public abstract static class VTickManager implements org.bukkit.ServerTickManager {
+        protected VTickManager() {}
+
+        @Override
+        public float getTickRate() {
+            return (float) stats().get(JAVA_DOUBLE, Abi.ServerStats.tick_rate);
+        }
+
+        @Override
+        public void setTickRate(float rate) {
+            if (rate < 1 || rate > 10000) {
+                throw new IllegalArgumentException("The tick rate must be between 1 and 10000");
+            }
+            command("tick rate " + rate);
+        }
+
+        @Override
+        public void setFrozen(boolean frozen) {
+            command(frozen ? "tick freeze" : "tick unfreeze");
+        }
+
+        private static void command(String line) {
+            var s = Native.scratch();
+            Ctx.check(Host.run_command(Native.plugin, s.str(line)), "ServerTickManager");
+        }
+    }
 }

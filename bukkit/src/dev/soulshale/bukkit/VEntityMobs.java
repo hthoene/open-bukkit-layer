@@ -36,7 +36,7 @@ import org.bukkit.potion.PotionEffectType;
 
 /**
  * The entity kinds of mobs: breeding, taming, sitting, collars, leashes and buckets, then each
- * mob type's own data (variants, villager data, conversions, anger, bee and fox data, ...), all
+ * mob type's own data (variants, villager data, conversions, bee and fox data, ...), all
  * as Vanilla saves it.
  */
 final class VEntityMobs {
@@ -128,16 +128,6 @@ final class VEntityMobs {
 
     static void putVariant(Entity e, String key, Keyed value) {
         merge(e, key, VEntityKinds.key(VEntityKinds.notNull(value, "Variant")));
-    }
-
-    /** Ticks of anger left: Vanilla saves the game time the anger ends. */
-    static int anger(Entity e) {
-        long end = VEntityKinds.longOf(e, "anger_end_time", -1);
-        return end < 0 ? 0 : (int) Math.max(0, Math.min(Integer.MAX_VALUE, end - VEntityKinds.gameTime(e)));
-    }
-
-    static void setAnger(Entity e, int ticks) {
-        merge(e, "anger_end_time", ticks <= 0 ? -1L : VEntityKinds.gameTime(e) + ticks);
     }
 
     static void setPos(Entity e, String key, Location at, String what) {
@@ -352,11 +342,6 @@ final class VEntityMobs {
         @Override
         default void setSoundVariant(Wolf.SoundVariant v) {
             putVariant(this, "sound_variant", v);
-        }
-
-        @Override
-        default boolean isAngry() {
-            return anger(this) > 0;
         }
     }
 
@@ -914,21 +899,6 @@ final class VEntityMobs {
     /** Zombified piglins do not convert (as on Paper, the conversion time is not supported). */
     public interface KPigZombie extends PigZombie, KZombie {
         @Override
-        default int getAnger() {
-            return anger(this);
-        }
-
-        @Override
-        default void setAnger(int ticks) {
-            VEntityMobs.setAnger(this, ticks);
-        }
-
-        @Override
-        default boolean isAngry() {
-            return anger(this) > 0;
-        }
-
-        @Override
         default boolean isConverting() {
             return false;
         }
@@ -1132,16 +1102,6 @@ final class VEntityMobs {
         @Override
         default void setHasStung(boolean stung) {
             merge(this, "HasStung", b(stung));
-        }
-
-        @Override
-        default int getAnger() {
-            return anger(this);
-        }
-
-        @Override
-        default void setAnger(int ticks) {
-            VEntityMobs.setAnger(this, ticks);
         }
 
         @Override

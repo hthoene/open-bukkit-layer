@@ -1405,6 +1405,16 @@ final class VEntityObjects {
         }
 
         @Override
+        default com.destroystokyo.paper.SkinParts.Mutable getSkinParts() {
+            return VSkinParts.mutable(VSkinParts.fromHidden(nbt(this).get("hidden_layers") instanceof List<?> l ? l : List.of()));
+        }
+
+        @Override
+        default void setSkinParts(com.destroystokyo.paper.SkinParts parts) {
+            merge(this, "hidden_layers", VSkinParts.hidden(VEntityKinds.notNull(parts, "Skin parts").getRaw()));
+        }
+
+        @Override
         default MainHand getMainHand() {
             return "left".equals(VEntityKinds.string(this, "main_hand")) ? MainHand.LEFT : MainHand.RIGHT;
         }

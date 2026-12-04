@@ -342,11 +342,6 @@ public final class VEntityKinds {
         return value.name().toLowerCase(Locale.ROOT);
     }
 
-    /** The current game time of the entity's world (anger ends are stored as game times). */
-    static long gameTime(Entity e) {
-        return e.getWorld().getGameTime();
-    }
-
     static <T> T notNull(T v, String what) {
         if (v == null) {
             throw new IllegalArgumentException(what + " cannot be null");

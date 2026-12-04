@@ -1421,6 +1421,23 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
                 Abi.text_format.JSON);
     }
 
+    // ----- Adventure's boss bars (VBossBars sends them)
+
+    @Override
+    public void showBossBar(net.kyori.adventure.bossbar.BossBar bar) {
+        VBossBars.show(uuid, VEntityKinds.notNull(bar, "Boss bar"));
+    }
+
+    @Override
+    public void hideBossBar(net.kyori.adventure.bossbar.BossBar bar) {
+        VBossBars.hide(uuid, VEntityKinds.notNull(bar, "Boss bar"));
+    }
+
+    @Override
+    public Iterable<? extends net.kyori.adventure.bossbar.BossBar> activeBossBars() {
+        return VBossBars.shownTo(uuid);
+    }
+
     @Override
     public void sendActionBar(Component message) {
         var s = Native.scratch();

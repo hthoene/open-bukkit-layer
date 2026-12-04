@@ -21,6 +21,11 @@ public abstract class VBridge implements InternalAPIBridge {
     public VBridge() {}
 
     @Override
+    public com.destroystokyo.paper.SkinParts.Mutable allSkinParts() {
+        return VSkinParts.mutable(VSkinParts.ALL);
+    }
+
+    @Override
     public LifecycleEventManager<Plugin> createPluginLifecycleEventManager(JavaPlugin plugin, BooleanSupplier valid) {
         return new LifecycleEventManager<>() {
             @Override

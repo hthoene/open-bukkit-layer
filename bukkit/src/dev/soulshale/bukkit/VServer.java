@@ -200,6 +200,12 @@ public abstract class VServer extends VServerExtra {
     }
 
     @Override
+    public org.bukkit.boss.BossBar createBossBar(String title, org.bukkit.boss.BarColor color, org.bukkit.boss.BarStyle style,
+            org.bukkit.boss.BarFlag... flags) {
+        return new VBossBars.PluginBar(title, color, style, flags);
+    }
+
+    @Override
     public boolean removeBossBar(org.bukkit.NamespacedKey key) {
         return VBossBar.remove(key);
     }
@@ -401,14 +407,34 @@ public abstract class VServer extends VServerExtra {
         }
     }
 
+    /** The message of the day a plugin set, null while it is the configured one. */
+    private volatile Component motd;
+
     @Override
     public String getMotd() {
-        return property("motd", "A Minecraft Server");
+        Component m = motd;
+        return m != null ? net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.legacySection().serialize(m)
+                : property("motd", "A Minecraft Server");
     }
 
     @Override
     public Component motd() {
-        return Component.text(getMotd());
+        Component m = motd;
+        return m != null ? m : Texts.legacy(property("motd", "A Minecraft Server"));
+    }
+
+    @Override
+    public void setMotd(String motd) {
+        motd(Texts.legacy(motd == null ? "" : motd));
+    }
+
+    /** Replaces the server list's message of the day (until the restart). */
+    @Override
+    public void motd(Component motd) {
+        Component m = motd == null ? Component.empty() : motd;
+        var s = Native.scratch();
+        Ctx.check(Host.server_set_motd(Native.plugin, s.str(Texts.json(m)), Abi.text_format.JSON), "Server.motd");
+        this.motd = m;
     }
 
     @Override
@@ -446,9 +472,27 @@ public abstract class VServer extends VServerExtra {
         return true;
     }
 
+    /** Whether the whitelist is on as a plugin set it, null while it is as configured. */
+    private volatile Boolean whitelist;
+
     @Override
     public boolean hasWhitelist() {
-        return Boolean.parseBoolean(property("white-list", "false"));
+        Boolean w = whitelist;
+        return w != null ? w : Boolean.parseBoolean(property("white-list", "false"));
+    }
+
+    /** Switches the whitelist on or off, as {@code /whitelist on|off}. */
+    @Override
+    public void setWhitelist(boolean on) {
+        var s = Native.scratch();
+        Ctx.check(Host.access_set(Native.plugin, Abi.access_list.WHITELIST_ON, s.uuid(new UUID(0, 0)), s.str(""), on ? 1 : 0, s.str("")),
+                "Server.setWhitelist");
+        whitelist = on;
+    }
+
+    @Override
+    public boolean isWhitelistEnforced() {
+        return Boolean.parseBoolean(property("enforce-whitelist", "false"));
     }
 
     @Override

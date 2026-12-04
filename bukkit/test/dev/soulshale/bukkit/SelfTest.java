@@ -284,6 +284,7 @@ public final class SelfTest {
         itemMetas();
         dataComponents();
         entityKinds((VWorld) world);
+        worldParts();
         org.bukkit.permissions.Permission node = new org.bukkit.permissions.Permission("test.node",
                 org.bukkit.permissions.PermissionDefault.TRUE);
         Layer.server.getPluginManager().addPermission(node);
@@ -418,6 +419,72 @@ public final class SelfTest {
             check(ex.getMessage().startsWith("Soulshale:"), "clearing a saved value throws: " + ex.getMessage());
         }
         VEntityKinds.DETACHED.remove(id);
+    }
+
+    /** Boss bars without a key, binary NBT of chunk reads, slime chunks (#529). */
+    private static void worldParts() {
+        var bar = (VBossBars.PluginBar) Layer.server.createBossBar("§cBoss", org.bukkit.boss.BarColor.RED,
+                org.bukkit.boss.BarStyle.SEGMENTED_10, org.bukkit.boss.BarFlag.DARKEN_SKY);
+        bar.setProgress(0.5);
+        bar.addFlag(org.bukkit.boss.BarFlag.CREATE_FOG);
+        bar.removeFlag(org.bukkit.boss.BarFlag.DARKEN_SKY);
+        try {
+            bar.setProgress(2);
+            check(false, "boss bar progress above 1 is refused");
+        } catch (IllegalArgumentException e) {
+            check(bar.getProgress() == 0.5, "boss bar progress above 1 is refused");
+        }
+        UUID id = new UUID(1, 2);
+        byte[] add = VBossBars.fields(id, VBossBars.ADD, bar.look()).out.toByteArray();
+        // UUID, operation ADD, name (NBT), progress 0.5f, color RED (2), overlay NOTCHED_10 (2), flags fog (4).
+        check(add.length > 16 + 1 + 4 + 3 && add[15] == 2 && add[16] == VBossBars.ADD
+                && java.util.Arrays.equals(java.util.Arrays.copyOfRange(add, add.length - 7, add.length),
+                        new byte[] {0x3f, 0, 0, 0, 2, 2, 4}),
+                "boss bar add packet fields");
+        byte[] style = VBossBars.fields(id, VBossBars.STYLE, bar.look()).out.toByteArray();
+        check(style.length == 19 && style[16] == VBossBars.STYLE && style[17] == 2 && style[18] == 2, "boss bar style packet fields");
+        check(bar.isVisible() && bar.getPlayers().isEmpty() && bar.hasFlag(org.bukkit.boss.BarFlag.CREATE_FOG)
+                && bar.getTitle().equals("§cBoss"), "boss bar without a key keeps its state");
+        // A compound {block_entities:[{x:1,y:-2,z:3,id:"minecraft:chest"}]} as a region file frames it.
+        java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+        try (java.io.DataOutputStream out = new java.io.DataOutputStream(bytes)) {
+            out.writeByte(10);
+            out.writeUTF("");
+            out.writeByte(9);
+            out.writeUTF("block_entities");
+            out.writeByte(10);
+            out.writeInt(1);
+            for (String k : new String[] {"x", "y", "z"}) {
+                out.writeByte(3);
+                out.writeUTF(k);
+                out.writeInt(k.equals("x") ? 1 : k.equals("y") ? -2 : 3);
+            }
+            out.writeByte(8);
+            out.writeUTF("id");
+            out.writeUTF("minecraft:chest");
+            out.writeByte(0);
+            out.writeByte(0);
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+        check(Snbt.write(BinaryNbt.read(bytes.toByteArray())).equals("{block_entities:[{x:1,y:-2,z:3,id:\"minecraft:chest\"}]}"),
+                "binary NBT of a chunk's block entities");
+        Impl.of(VBridge.class); // the service class, generated before its first use as Layer.load does
+        var parts = com.destroystokyo.paper.SkinParts.allParts();
+        parts.setCapeEnabled(false);
+        parts.setHatsEnabled(false);
+        var frozen = parts.immutableCopy();
+        parts.setCapeEnabled(true);
+        check(frozen.getRaw() == 0x3e && !frozen.hasCapeEnabled() && frozen.hasJacketEnabled() && parts.getRaw() == 0x3f
+                && VSkinParts.hidden(frozen.getRaw()).equals(java.util.List.of("cape", "hat"))
+                && VSkinParts.fromHidden(java.util.List.of("cape", "hat")) == 0x3e, "skin parts and hidden layers");
+        int slimes = 0;
+        for (int x = -50; x < 50; x++) {
+            for (int z = -50; z < 50; z++) {
+                slimes += VChunk.slime(12345L, x, z) ? 1 : 0;
+            }
+        }
+        check(slimes > 900 && slimes < 1100, "about one chunk in ten is a slime chunk: " + slimes);
     }
 
     /** The getter of a setter in the mixins: get, is or has with the setter's type. */

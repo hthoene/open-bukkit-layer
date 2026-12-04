@@ -23,6 +23,9 @@ import java.util.function.Function;
  * 26.3 has one: {@code WitherBoss.rotlerp} and {@code Mob.rotlerp}). Synthetic methods (lambda
  * bodies, whose names repeat across classes) and the private methods of interfaces (they would
  * become default methods) keep their access as well; plugins do not call them.
+ *
+ * <p>The fields of {@link #KEEP_FIELDS} keep their access: plugins find them by it (SCore takes
+ * the first private {@code List} of {@code ServerConnectionListener} as its channels).
  */
 final class Opened {
     private static final int PUBLIC = 0x0001;
@@ -31,6 +34,8 @@ final class Opened {
     private static final int STATIC = 0x0008;
     private static final int INTERFACE = 0x0200;
     private static final int SYNTHETIC = 0x1000;
+    /** Classes whose fields stay as they are (Paper does not open them either). */
+    private static final Set<String> KEEP_FIELDS = Set.of("net/minecraft/server/network/ServerConnectionListener");
 
     /**
      * Per class: its superclass, its package and the instance methods it widens (name and
@@ -56,8 +61,10 @@ final class Opened {
             }
             Info info = info(self, l);
             widen(b, l.access);
-            for (int f : l.fields) {
-                widen(b, f);
+            if (!KEEP_FIELDS.contains(self)) {
+                for (int f : l.fields) {
+                    widen(b, f);
+                }
             }
             boolean iface = (u2(b, l.access) & INTERFACE) != 0;
             for (int m : l.methods) {

@@ -150,7 +150,8 @@ public final class NmsMode {
         java.util.Set<String> reflected = new java.util.TreeSet<>();
         try (JarFile file = new JarFile(jar)) {
             // A jar that brings Netty itself does not need the server's.
-            boolean ownNetty = file.getEntry(NETTY + "Channel.class") != null;
+            boolean ownNetty = file.getEntry(NETTY + "Channel.class") != null
+                    || file.getEntry(NETTY_CONCURRENT + "DefaultThreadFactory.class") != null;
             for (JarEntry e : java.util.Collections.list(file.entries())) {
                 if (e.getName().startsWith(OWN_ADAPTERS) || replaced.stream().anyMatch(e.getName()::startsWith)) {
                     // WorldEdit's and FAWE's adapters per Minecraft version and the classes a
@@ -231,9 +232,11 @@ public final class NmsMode {
      * them in fallbacks Paper never uses.
      */
     private static final String NETTY = "io/netty/channel/";
+    /** Netty's executors and thread factories, which plugins take from the server as well (ajLeaderboards). */
+    private static final String NETTY_CONCURRENT = "io/netty/util/concurrent/";
 
-    private static final String[] MARKERS = {"net/minecraft/", "org/bukkit/craftbukkit/", NETTY, "net.minecraft.",
-        "org.bukkit.craftbukkit."};
+    private static final String[] MARKERS = {"net/minecraft/", "org/bukkit/craftbukkit/", NETTY, NETTY_CONCURRENT,
+        "net.minecraft.", "org.bukkit.craftbukkit."};
 
     /**
      * The first internal class a class file links to, null without one; reflective names go to
@@ -242,7 +245,7 @@ public final class NmsMode {
     private static String scan(byte[] cls, java.util.Set<String> reflected, boolean ownNetty) {
         String text = new String(cls, StandardCharsets.ISO_8859_1);
         for (String marker : MARKERS) {
-            if (ownNetty && marker.equals(NETTY)) {
+            if (ownNetty && (marker.equals(NETTY) || marker.equals(NETTY_CONCURRENT))) {
                 continue;
             }
             boolean dotted = marker.indexOf('/') < 0;
@@ -461,6 +464,17 @@ public final class NmsMode {
     /** The shadow level of a world ({@code CraftWorld.getHandle()}). */
     public static Object level(Object world) {
         return NmsBridge.level((VWorld) world);
+    }
+
+    /** One of Mojang's play packets as Soulshale's protocol carries it: its name, direction and wire body. */
+    public record WirePacket(String name, boolean clientbound, byte[] body) {}
+
+    /**
+     * A Mojang packet object as wire bytes ({@code PacketContainer.fromPacket}); null outside NMS
+     * mode, for anything else than a packet and for a packet the play protocol cannot encode.
+     */
+    public static WirePacket wire(Object packet) {
+        return attached() && packet != null ? NmsBridge.wire(packet) : null;
     }
 
     /** The shadow server ({@code CraftServer.getServer()}). */

@@ -58,9 +58,18 @@ public final class Taps {
 
     @ChannelHandler.Sharable
     private static final class Acceptor extends ChannelInboundHandlerAdapter {
+        /**
+         * As in Netty's {@code ServerBootstrapAcceptor}: plugins read it to set up channels of
+         * their own (Geyser) or wrap it (Spigot-style injectors).
+         */
+        private volatile ChannelHandler childHandler = new LocalRelay();
+
         @Override
         public void channelRead(ChannelHandlerContext ctx, Object msg) {
             // The child is registered by open(), after the plugins' handlers saw it.
+            if (msg instanceof io.netty.channel.Channel child) {
+                child.pipeline().addLast(childHandler);
+            }
         }
     }
 

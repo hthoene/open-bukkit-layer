@@ -117,7 +117,7 @@ public class PacketContainer extends AbstractStructure implements Serializable {
         } else if (handle instanceof byte[] b) {
             this.body = b;
         } else {
-            throw new IllegalArgumentException("Soulshale: packets have no Minecraft handle objects");
+            this.body = wire(handle).body();
         }
     }
 
@@ -137,11 +137,23 @@ public class PacketContainer extends AbstractStructure implements Serializable {
         return new PacketContainer(type, body);
     }
 
+    /** A packet container of a Mojang play packet object (NMS mode): the packet as wire bytes. */
     public static PacketContainer fromPacket(Object packet) {
         if (packet instanceof PacketContainer p) {
             return p;
         }
-        throw new IllegalArgumentException("Soulshale: packets have no Minecraft handle objects");
+        dev.soulshale.bukkit.NmsMode.WirePacket w = wire(packet);
+        return new PacketContainer(PacketType.byVanillaName(PacketType.Protocol.PLAY,
+                w.clientbound() ? PacketType.Sender.SERVER : PacketType.Sender.CLIENT, w.name()), w.body());
+    }
+
+    private static dev.soulshale.bukkit.NmsMode.WirePacket wire(Object packet) {
+        dev.soulshale.bukkit.NmsMode.WirePacket w = dev.soulshale.bukkit.NmsMode.wire(packet);
+        if (w == null) {
+            throw new IllegalArgumentException("Soulshale: " + (packet == null ? "null" : packet.getClass().getName())
+                    + " is no Minecraft play packet Soulshale can encode");
+        }
+        return w;
     }
 
     private void decode() {

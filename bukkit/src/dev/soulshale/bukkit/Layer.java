@@ -690,6 +690,16 @@ public final class Layer implements JvmPlugin {
                     }
                 }
             }
+            // A handler that only passes its event on names the event in its descriptor alone
+            // (EssentialsX's PaperRecipeBookListener).
+            for (var method : model.methods()) {
+                var params = method.methodTypeSymbol().parameterList();
+                String d = params.size() == 1 ? params.getFirst().descriptorString() : "";
+                Integer kind = d.startsWith("L") ? Events.KINDS.get(d.substring(1, d.length() - 1)) : null;
+                if (kind != null) {
+                    kinds.add(kind);
+                }
+            }
         }
     }
 

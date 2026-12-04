@@ -29,7 +29,7 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
 /** An online player as a Bukkit {@link Player}. Permissions go through its {@code perm} permissible. */
-public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer implements Player, VPlayerClient, VPlayerMore, VPlayerViews {
+public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer implements Player, VPlayerClient, VPlayerFakes, VPlayerMore, VPlayerViews {
     static final MethodHandle NEW = Impl.constructor(VPlayer.class, VWorld.class, UUID.class, String.class);
 
     private final String name;
@@ -121,6 +121,29 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
     @Override
     public void setPlayerListName(String name) {
         listName = name;
+        sendListName(name == null ? null : Texts.legacyJson(name));
+    }
+
+    /** {@code players.set_list_name}: everyone's player list shows it (null: the name). */
+    private void sendListName(String json) {
+        var s = Native.scratch();
+        SsPlayers.set_list_name(Native.plugin, s.uuid(uuid), json == null ? s.text("", SsCore.text_format.PLAIN) : EntityApi.json(s, json));
+    }
+
+    private int listOrder;
+
+    @Override
+    public int getPlayerListOrder() {
+        return listOrder;
+    }
+
+    @Override
+    public void setPlayerListOrder(int order) {
+        if (order < 0) {
+            throw new IllegalArgumentException("order cannot be negative");
+        }
+        listOrder = order;
+        SsPlayers.set_list_order(Native.plugin, Native.scratch().uuid(uuid), order);
     }
 
     @Override
@@ -131,6 +154,7 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
     @Override
     public void playerListName(Component name) {
         listName = name == null ? null : LegacyComponentSerializer.legacySection().serialize(name);
+        sendListName(name == null ? null : Texts.json(name));
     }
 
     @Override
@@ -269,6 +293,36 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
     @Override
     public void sendRawMessage(String message) {
         sendMessage(message);
+    }
+
+    final VConversations conversations = new VConversations();
+
+    // ----- Conversations (VConversations)
+
+    @Override
+    public boolean isConversing() {
+        return conversations.isConversing();
+    }
+
+    @Override
+    public void acceptConversationInput(String input) {
+        conversations.accept(input);
+    }
+
+    @Override
+    public boolean beginConversation(org.bukkit.conversations.Conversation conversation) {
+        return conversations.begin(conversation);
+    }
+
+    @Override
+    public void abandonConversation(org.bukkit.conversations.Conversation conversation) {
+        conversations.remove(conversation);
+    }
+
+    @Override
+    public void abandonConversation(org.bukkit.conversations.Conversation conversation,
+            org.bukkit.conversations.ConversationAbandonedEvent details) {
+        conversations.abandon(conversation, details);
     }
 
     @Override
@@ -982,6 +1036,11 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
     }
 
     /**
+     * Set when the quit event starts: the world has let the player go while the quit handlers run,
+     * and tasks on other threads (AuthMe's restore after quit) still see the player online.
+     */
+    volatile boolean leaving;
+    /**
      * The last value read per property. While the player's own action fires an event (breaking,
      * placing, using), the core lends the player out and its properties cannot be read; handlers
      * then see the last known value (Vanilla's defaults before the first read).
@@ -1015,7 +1074,7 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
             return v;
         }
         // INVALID_ARGUMENT: in the event of its own action the player is not readable as a player.
-        if ((Events.depth > 0 || !isOnline()) && (status[0] == SsCore.status.NOT_FOUND || status[0] == SsCore.status.WRONG_OWNER
+        if ((Events.depth > 0 || leaving || !isOnline()) && (status[0] == SsCore.status.NOT_FOUND || status[0] == SsCore.status.WRONG_OWNER
                 || status[0] == SsCore.status.INVALID_ARGUMENT)) {
             return lastProp(prop);
         }
@@ -1049,7 +1108,7 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
             });
             return;
         }
-        if (status == SsCore.status.NOT_FOUND && (!isOnline() || Events.depth > 0)) {
+        if (status == SsCore.status.NOT_FOUND && (leaving || !isOnline() || Events.depth > 0)) {
             // A player that left or is leaving (AuthMe restores its flight in the quit event or a
             // task after it): the change is kept for the getters, as Paper's player object keeps it.
             lastProps.put(prop, value);

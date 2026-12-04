@@ -2,16 +2,23 @@
 package org.bukkit.craftbukkit.inventory;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import net.kyori.adventure.text.Component;
 import org.bukkit.inventory.meta.ItemMeta;
 
 /**
  * Compatibility name of item meta, the base of the layer's {@link ItemMeta}: libraries such as
- * NBT-API look this class and its {@code unhandledTags} up by name.
+ * NBT-API look this class and its {@code unhandledTags}, {@code displayName} and {@code lore} up
+ * by name.
  */
 public abstract class CraftMetaItem implements ItemMeta {
     /** The components the layer does not model, by id, as parsed SNBT (they survive a round trip). */
     protected Map<String, Object> unhandledTags = new LinkedHashMap<>();
+    /** The custom name; here by this name because GUI libraries (triumph-gui) look the field up. */
+    protected Component displayName;
+    /** The lore lines; here by this name for the same libraries. */
+    protected List<Component> lore;
 
     protected CraftMetaItem() {}
 

@@ -197,6 +197,9 @@ public final class VComponents {
                     registered(Registry.TRIM_PATTERN, m.get("pattern"))));
         }
         Object more = VMoreComponents.read(c, v);
+        if (more == null) {
+            more = VUseComponents.read(c, v);
+        }
         if (more != null) {
             return more;
         }
@@ -277,6 +280,9 @@ public final class VComponents {
             default -> {
                 Object more = VMoreComponents.write(value);
                 if (more == null) {
+                    more = VUseComponents.write(value);
+                }
+                if (more == null) {
                     throw unsupported(id);
                 }
                 yield more;
@@ -346,18 +352,37 @@ public final class VComponents {
         Map<?, ?> m = (Map<?, ?>) v;
         List<PotionEffect> effects = new ArrayList<>();
         for (Object x : list(m.get("custom_effects"))) {
-            Map<?, ?> e = (Map<?, ?>) x;
-            PotionEffectType type = registered(Registry.MOB_EFFECT, e.get("id"));
-            if (type != null) {
-                effects.add(new PotionEffect(type, e.get("duration") instanceof Number n ? n.intValue() : 0,
-                        e.get("amplifier") instanceof Number n ? n.intValue() : 0, flag(e.get("ambient")),
-                        !e.containsKey("show_particles") || flag(e.get("show_particles")),
-                        e.containsKey("show_icon") ? flag(e.get("show_icon")) : !e.containsKey("show_particles") || flag(e.get("show_particles"))));
+            PotionEffect e = effect((Map<?, ?>) x);
+            if (e != null) {
+                effects.add(e);
             }
         }
         return new Potion(registered(Registry.POTION, m.get("potion")),
                 m.get("custom_color") instanceof Number n ? Color.fromRGB(n.intValue() & 0xFFFFFF) : null, List.copyOf(effects),
                 m.get("custom_name") instanceof String s ? s : null);
+    }
+
+    /** A mob effect instance ({@code {id, amplifier, duration, ...}}); null for an unknown effect. */
+    static PotionEffect effect(Map<?, ?> e) {
+        PotionEffectType type = registered(Registry.MOB_EFFECT, e.get("id"));
+        if (type == null) {
+            return null;
+        }
+        boolean particles = !e.containsKey("show_particles") || flag(e.get("show_particles"));
+        return new PotionEffect(type, e.get("duration") instanceof Number n ? n.intValue() : 0,
+                e.get("amplifier") instanceof Number n ? n.intValue() : 0, flag(e.get("ambient")), particles,
+                e.containsKey("show_icon") ? flag(e.get("show_icon")) : particles);
+    }
+
+    static Map<String, Object> effectNbt(PotionEffect e) {
+        Map<String, Object> x = new LinkedHashMap<>();
+        x.put("id", e.getType().getKey().toString());
+        x.put("amplifier", (byte) e.getAmplifier());
+        x.put("duration", e.getDuration());
+        x.put("ambient", e.isAmbient());
+        x.put("show_particles", e.hasParticles());
+        x.put("show_icon", e.hasIcon());
+        return x;
     }
 
     static Map<String, Object> potion(PotionContents p) {
@@ -370,14 +395,7 @@ public final class VComponents {
         }
         List<Object> effects = new ArrayList<>();
         for (PotionEffect e : p.customEffects()) {
-            Map<String, Object> x = new LinkedHashMap<>();
-            x.put("id", e.getType().getKey().toString());
-            x.put("amplifier", (byte) e.getAmplifier());
-            x.put("duration", e.getDuration());
-            x.put("ambient", e.isAmbient());
-            x.put("show_particles", e.hasParticles());
-            x.put("show_icon", e.hasIcon());
-            effects.add(x);
+            effects.add(effectNbt(e));
         }
         putList(m, "custom_effects", effects);
         if (p.customName() != null) {
@@ -390,7 +408,7 @@ public final class VComponents {
 
     private static Profile profile(Object v) {
         if (v instanceof String name) {
-            return new Profile(null, name, List.of());
+            return new Profile(null, name, List.of(), Skin.EMPTY);
         }
         Map<?, ?> m = (Map<?, ?>) v;
         List<ProfileProperty> props = new ArrayList<>();
@@ -401,7 +419,18 @@ public final class VComponents {
         }
         UUID id = m.get("id") instanceof int[] a && a.length == 4
                 ? new UUID((long) a[0] << 32 | (a[1] & 0xffffffffL), (long) a[2] << 32 | (a[3] & 0xffffffffL)) : null;
-        return new Profile(id, m.get("name") instanceof String s ? s : null, List.copyOf(props));
+        return new Profile(id, m.get("name") instanceof String s ? s : null, List.copyOf(props), skin(m));
+    }
+
+    /** The skin patch of a profile component ({@code texture, cape, elytra, model}). */
+    private static Skin skin(Map<?, ?> m) {
+        org.bukkit.profile.PlayerTextures.SkinModel model = switch (String.valueOf(m.get("model"))) {
+            case "slim" -> org.bukkit.profile.PlayerTextures.SkinModel.SLIM;
+            case "wide" -> org.bukkit.profile.PlayerTextures.SkinModel.CLASSIC;
+            default -> null;
+        };
+        return new Skin(m.get("texture") instanceof String t ? Key.key(t) : null, m.get("cape") instanceof String c ? Key.key(c) : null,
+                m.get("elytra") instanceof String e ? Key.key(e) : null, model);
     }
 
     private static Map<String, Object> profile(ResolvableProfile p) {
@@ -425,6 +454,19 @@ public final class VComponents {
             props.add(x);
         }
         putList(m, "properties", props);
+        ResolvableProfile.SkinPatch skin = p.skinPatch();
+        if (skin.body() != null) {
+            m.put("texture", skin.body().asString());
+        }
+        if (skin.cape() != null) {
+            m.put("cape", skin.cape().asString());
+        }
+        if (skin.elytra() != null) {
+            m.put("elytra", skin.elytra().asString());
+        }
+        if (skin.model() != null) {
+            m.put("model", skin.model() == org.bukkit.profile.PlayerTextures.SkinModel.SLIM ? "slim" : "wide");
+        }
         return m;
     }
 
@@ -470,9 +512,48 @@ public final class VComponents {
     }
 
     public record Skin(Key body, Key cape, Key elytra, org.bukkit.profile.PlayerTextures.SkinModel model)
-            implements ResolvableProfile.SkinPatch {}
+            implements ResolvableProfile.SkinPatch {
+        public static final Skin EMPTY = new Skin(null, null, null, null);
+    }
 
-    public record Profile(UUID uuid, String name, Collection<ProfileProperty> properties) implements ResolvableProfile {
+    /** The builder of {@link Skin}. */
+    public static final class SkinBuilder implements ResolvableProfile.SkinPatchBuilder {
+        private Key body;
+        private Key cape;
+        private Key elytra;
+        private org.bukkit.profile.PlayerTextures.SkinModel model;
+
+        @Override
+        public ResolvableProfile.SkinPatchBuilder body(Key k) {
+            body = k;
+            return this;
+        }
+
+        @Override
+        public ResolvableProfile.SkinPatchBuilder cape(Key k) {
+            cape = k;
+            return this;
+        }
+
+        @Override
+        public ResolvableProfile.SkinPatchBuilder elytra(Key k) {
+            elytra = k;
+            return this;
+        }
+
+        @Override
+        public ResolvableProfile.SkinPatchBuilder model(org.bukkit.profile.PlayerTextures.SkinModel m) {
+            model = m;
+            return this;
+        }
+
+        @Override
+        public Skin build() {
+            return new Skin(body, cape, elytra, model);
+        }
+    }
+
+    public record Profile(UUID uuid, String name, Collection<ProfileProperty> properties, SkinPatch skinPatch) implements ResolvableProfile {
         @Override
         public boolean dynamic() {
             return uuid == null && properties.isEmpty();
@@ -483,11 +564,6 @@ public final class VComponents {
             PlayerProfile p = VProfile.create(uuid, name);
             p.setProperties(properties);
             return CompletableFuture.completedFuture(p);
-        }
-
-        @Override
-        public SkinPatch skinPatch() {
-            return new Skin(null, null, null, null);
         }
 
         @Override

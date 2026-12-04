@@ -204,6 +204,84 @@ public final class SelfTest {
                 "weapon and cooldown components");
     }
 
+    /** Paper's components for using items (#529): built through the bridges, written as Vanilla's and read back. */
+    private static void useComponents() {
+        Impl.of(io.papermc.paper.datacomponent.item.SoulshaleItemComponents.class);
+        java.util.function.BiFunction<Class<?>, Object, Object> round = (c, v) -> VUseComponents.read(c, Snbt.parse(Snbt.write(VUseComponents.write(v))));
+        var block = io.papermc.paper.registry.TypedKey.create(io.papermc.paper.registry.RegistryKey.BLOCK, net.kyori.adventure.key.Key.key("stone"));
+        var tag = io.papermc.paper.registry.tag.TagKey.create(io.papermc.paper.registry.RegistryKey.DAMAGE_TYPE, "is_fire");
+        var fire = new VUseComponents.TagSet<>(tag);
+        var tool = io.papermc.paper.datacomponent.item.Tool.tool().damagePerBlock(2).defaultMiningSpeed(1.5f)
+                .addRule(io.papermc.paper.datacomponent.item.Tool.rule(io.papermc.paper.registry.set.RegistrySet.keySet(
+                        io.papermc.paper.registry.RegistryKey.BLOCK, block), 8f, net.kyori.adventure.util.TriState.TRUE)).build();
+        check(round.apply(io.papermc.paper.datacomponent.item.Tool.class, tool).equals(tool), "tool component");
+        var consumable = io.papermc.paper.datacomponent.item.Consumable.consumable().consumeSeconds(0.8f)
+                .animation(io.papermc.paper.datacomponent.item.consumable.ItemUseAnimation.DRINK)
+                .addEffect(io.papermc.paper.datacomponent.item.consumable.ConsumeEffect.teleportRandomlyEffect(8))
+                .addEffect(io.papermc.paper.datacomponent.item.consumable.ConsumeEffect.clearAllStatusEffects())
+                .addEffect(io.papermc.paper.datacomponent.item.consumable.ConsumeEffect.playSoundConsumeEffect(net.kyori.adventure.key.Key.key("entity.cat.ambient")))
+                .build();
+        @SuppressWarnings("unchecked")
+        var nbt = (java.util.Map<String, Object>) VUseComponents.write(consumable);
+        check("drink".equals(nbt.get("animation")) && round.apply(io.papermc.paper.datacomponent.item.Consumable.class, consumable).equals(consumable)
+                && consumable.toBuilder().consumeSeconds(2).build().consumeSeconds() == 2, "consumable component");
+        var death = io.papermc.paper.datacomponent.item.DeathProtection.deathProtection(
+                java.util.List.of(io.papermc.paper.datacomponent.item.consumable.ConsumeEffect.clearAllStatusEffects()));
+        check(round.apply(io.papermc.paper.datacomponent.item.DeathProtection.class, death).equals(death), "death protection component");
+        var blocking = io.papermc.paper.datacomponent.item.BlocksAttacks.blocksAttacks().blockDelaySeconds(0.25f)
+                .addDamageReduction(io.papermc.paper.datacomponent.item.blocksattacks.DamageReduction.damageReduction().base(1).factor(0.5f).build())
+                .itemDamage(io.papermc.paper.datacomponent.item.blocksattacks.ItemDamageFunction.itemDamageFunction().threshold(3).base(1).factor(1).build())
+                .bypassedBy(fire).blockSound(net.kyori.adventure.key.Key.key("item.shield.block")).build();
+        @SuppressWarnings("unchecked")
+        var blockingNbt = (java.util.Map<String, Object>) VUseComponents.write(blocking);
+        check("#minecraft:is_fire".equals(blockingNbt.get("bypassed_by"))
+                && round.apply(io.papermc.paper.datacomponent.item.BlocksAttacks.class, blocking).equals(blocking)
+                && blocking.itemDamage().damageToApply(2) == 0 && blocking.itemDamage().damageToApply(4.5f) == 5, "blocks attacks component");
+        var kinetic = io.papermc.paper.datacomponent.item.KineticWeapon.kineticWeapon().delayTicks(5)
+                .damageConditions(io.papermc.paper.datacomponent.item.KineticWeapon.condition(20, 0.5f, 0.1f)).damageMultiplier(1.5f).build();
+        var piercing = io.papermc.paper.datacomponent.item.PiercingWeapon.piercingWeapon().dismounts(true).build();
+        var range = io.papermc.paper.datacomponent.item.AttackRange.attackRange().maxReach(4).build();
+        var swing = io.papermc.paper.datacomponent.item.SwingAnimation.swingAnimation()
+                .type(io.papermc.paper.datacomponent.item.SwingAnimation.Animation.STAB).duration(10).build();
+        var use = io.papermc.paper.datacomponent.item.UseEffects.useEffects().canSprint(true).speedMultiplier(0.5f).build();
+        check(round.apply(io.papermc.paper.datacomponent.item.KineticWeapon.class, kinetic).equals(kinetic)
+                && round.apply(io.papermc.paper.datacomponent.item.PiercingWeapon.class, piercing).equals(piercing)
+                && round.apply(io.papermc.paper.datacomponent.item.AttackRange.class, range).equals(range)
+                && round.apply(io.papermc.paper.datacomponent.item.SwingAnimation.class, swing).equals(swing)
+                && round.apply(io.papermc.paper.datacomponent.item.UseEffects.class, use).equals(use), "weapon components");
+        var resistant = io.papermc.paper.datacomponent.item.DamageResistant.damageResistant(fire);
+        var enchantable = io.papermc.paper.datacomponent.item.Enchantable.enchantable(15);
+        var visibility = io.papermc.paper.datacomponent.item.MobVisibility.mobVisibility(io.papermc.paper.registry.set.RegistrySet.keySet(
+                io.papermc.paper.registry.RegistryKey.ENTITY_TYPE, io.papermc.paper.registry.TypedKey.create(
+                        io.papermc.paper.registry.RegistryKey.ENTITY_TYPE, net.kyori.adventure.key.Key.key("zombie"))), 0.5f);
+        check(round.apply(io.papermc.paper.datacomponent.item.DamageResistant.class, resistant).equals(resistant)
+                && round.apply(io.papermc.paper.datacomponent.item.Enchantable.class, enchantable).equals(enchantable)
+                && round.apply(io.papermc.paper.datacomponent.item.MobVisibility.class, visibility).equals(visibility)
+                && round.apply(io.papermc.paper.datacomponent.item.VillagerFood.class, io.papermc.paper.datacomponent.item.VillagerFood.villagerFood(4))
+                        .equals(io.papermc.paper.datacomponent.item.VillagerFood.villagerFood(4))
+                && round.apply(io.papermc.paper.datacomponent.item.MapId.class, io.papermc.paper.datacomponent.item.MapId.mapId(7))
+                        .equals(io.papermc.paper.datacomponent.item.MapId.mapId(7)), "number and set components");
+        var sign = io.papermc.paper.datacomponent.item.SignText.signText().line(1, net.kyori.adventure.text.Component.text("Hi"))
+                .color(org.bukkit.DyeColor.RED).hasGlowingText(true).build();
+        check(round.apply(io.papermc.paper.datacomponent.item.SignText.class, sign).equals(sign)
+                && sign.lines().get(1).equals(net.kyori.adventure.text.Component.text("Hi")), "sign text component");
+        var predicate = io.papermc.paper.datacomponent.item.ItemAdventurePredicate.itemAdventurePredicate().addPredicate(
+                io.papermc.paper.block.BlockPredicate.predicate().blocks(io.papermc.paper.registry.set.RegistrySet.keySet(
+                        io.papermc.paper.registry.RegistryKey.BLOCK, block)).build()).build();
+        var predicateBack = (io.papermc.paper.datacomponent.item.ItemAdventurePredicate) round.apply(
+                io.papermc.paper.datacomponent.item.ItemAdventurePredicate.class, predicate);
+        check(predicateBack.predicates().getFirst().blocks().contains(block), "adventure predicate component");
+        var skin = io.papermc.paper.datacomponent.item.ResolvableProfile.resolvableProfile().name("Alex")
+                .skinPatch(p -> p.body(net.kyori.adventure.key.Key.key("entity/player/wide/alex")).model(org.bukkit.profile.PlayerTextures.SkinModel.SLIM))
+                .build();
+        var skinBack = (io.papermc.paper.datacomponent.item.ResolvableProfile) VComponents.read("minecraft:profile",
+                Snbt.parse(Snbt.write(VComponents.write("minecraft:profile", skin))));
+        check(skinBack.skinPatch().model() == org.bukkit.profile.PlayerTextures.SkinModel.SLIM
+                && skinBack.skinPatch().body().asString().equals("minecraft:entity/player/wide/alex"), "profile skin patch");
+        check(io.papermc.paper.datacomponent.item.attribute.AttributeModifierDisplay.hidden() == VUseComponents.Display.HIDDEN,
+                "attribute modifier display bridge");
+    }
+
     public static void main(String[] args) throws Throwable {
         String packaged = java.nio.file.Files.readAllLines(new File(args[0], "bukkit/plugin.toml").toPath()).stream()
                 .filter(l -> l.startsWith("version = ")).findFirst().orElseThrow().replace("version = ", "").replace("\"", "");
@@ -283,6 +361,7 @@ public final class SelfTest {
         blockStates();
         itemMetas();
         dataComponents();
+        useComponents();
         entityKinds((VWorld) world);
         worldParts();
         org.bukkit.permissions.Permission node = new org.bukkit.permissions.Permission("test.node",

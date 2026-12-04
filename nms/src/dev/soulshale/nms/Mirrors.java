@@ -120,12 +120,25 @@ final class Mirrors {
         return e;
     }
 
-    /** Forgets an entity that was removed. */
+    /** Forgets an entity that was removed; its riders' mirrors no longer ride it. */
     static void removed(UUID uuid) {
         Entity e = ENTITIES.remove(uuid);
         if (e != null) {
             BY_ID.remove(e.getId(), e);
+            for (Entity rider : e.getPassengers()) {
+                Fields.set(rider, Entity.class, "vehicle", null);
+            }
+            Fields.set(e, Entity.class, "passengers", com.google.common.collect.ImmutableList.of());
         }
+    }
+
+    /** A plugin's entity that Soulshale spawned ({@link ShadowEntities}) becomes the mirror of the new entity. */
+    static void adopt(Entity e, NmsHost.Entity info) {
+        BY_ID.remove(e.getId(), e);
+        e.setUUID(info.uuid());
+        e.setId(info.entityId());
+        ENTITIES.put(info.uuid(), e);
+        BY_ID.put(info.entityId(), e);
     }
 
     private static ServerPlayer create(NmsHost.Player info) {

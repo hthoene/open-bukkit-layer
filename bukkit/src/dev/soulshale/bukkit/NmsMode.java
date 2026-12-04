@@ -394,6 +394,13 @@ public final class NmsMode {
         }
     }
 
+    /** A plugin removed an entity: its mirror (if any) is forgotten, riders' mirrors leave it. */
+    static void removed(java.util.UUID uuid) {
+        if (running) {
+            NmsBridge.removed(uuid);
+        }
+    }
+
     /** The mirror of an entity ({@code CraftEntity.getHandle()}). */
     public static Object handle(Object entity) {
         return NmsBridge.handle((VEntity) entity);

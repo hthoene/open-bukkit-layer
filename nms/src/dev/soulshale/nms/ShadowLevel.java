@@ -66,6 +66,7 @@ final class ShadowLevel extends ServerLevel {
         // Entities plugins add (a sit plugin's seat) register as waypoints.
         Fields.set(level, ServerLevel.class, "waypointManager", new net.minecraft.server.waypoints.ServerWaypointManager());
         ShadowTracking.install(level);
+        Fields.set(level, ServerLevel.class, "entityManager", ShadowEntities.create());
         // Mobs read it while they are created (a villager's brain schedule); only the dimension's static
         // layers: the shadow level has no clocks or weather of its own.
         Fields.set(level, ServerLevel.class, "environmentAttributes",

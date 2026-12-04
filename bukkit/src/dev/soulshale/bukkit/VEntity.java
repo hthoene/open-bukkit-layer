@@ -116,6 +116,16 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         lastPitch = at.getPitch();
     }
 
+    private static final java.util.Map<Integer, EntityType> BY_KIND = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** The API type of an entity type's key id ({@code EntityInfo.kind}). */
+    static EntityType typeOfKind(int kind) {
+        return BY_KIND.computeIfAbsent(kind, k -> {
+            String name = Api.keyName(k);
+            return name == null ? EntityType.UNKNOWN : typeOf(name);
+        });
+    }
+
     /** The API type of an entity type key such as {@code minecraft:zombie}. */
     static EntityType typeOf(String key) {
         NamespacedKey k = NamespacedKey.fromString(key);
@@ -844,6 +854,7 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
     public void remove() {
         var s = Native.scratch();
         Ctx.check(SsEntities.remove(Ctx.current(), s.uuid(uuid)), "Entity.remove");
+        NmsMode.removed(uuid);
     }
 
     @Override

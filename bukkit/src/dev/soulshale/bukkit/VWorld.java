@@ -433,12 +433,18 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
         MemorySegment area = WorldApi.aabb(x0, y0, z0, x1, y1, z1);
         MemorySegment world = Api.world(id);
         List<UUID> found = new ArrayList<>();
+        List<Integer> kinds = new ArrayList<>();
         Ctx.check(Native.forEach(each -> SsEntities.in_box(Ctx.current(), world, area, SsCore.key.NONE, each),
-                item -> found.add(Native.uuid(item.asSlice(SsEntities.EntityInfo.uuid, SsCore.Uuid.SIZE)))),
+                item -> {
+                    found.add(Native.uuid(item.asSlice(SsEntities.EntityInfo.uuid, SsCore.Uuid.SIZE)));
+                    kinds.add(item.get(JAVA_INT, SsEntities.EntityInfo.kind));
+                }),
                 "getNearbyEntities");
-        for (UUID uuid : found) {
+        for (int i = 0; i < found.size(); i++) {
+            UUID uuid = found.get(i);
             VPlayer player = Layer.server.players.get(uuid);
-            sink.accept(player != null ? player : VEntity.create(this, uuid));
+            // Typed (an item is an Item), so plugins' instanceof checks work.
+            sink.accept(player != null ? player : VEntity.create(this, uuid, VEntity.typeOfKind(kinds.get(i))));
         }
     }
 

@@ -2,9 +2,12 @@
 package dev.soulshale.nms;
 
 import io.netty.channel.ChannelFutureListener;
+import java.util.Set;
 import net.minecraft.network.DisconnectionDetails;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import net.minecraft.world.entity.PositionMoveRotation;
+import net.minecraft.world.entity.Relative;
 
 /**
  * A player mirror's {@code connection} ({@code ServerGamePacketListenerImpl}), created without
@@ -31,4 +34,18 @@ final class ShadowListener extends ServerGamePacketListenerImpl {
 
     @Override
     public void tick() {}
+
+    /**
+     * Soulshale moves the player and sends the position with its own teleport id (a mirror's id
+     * would not match what the client confirms); the mirror takes the new position at once.
+     */
+    @Override
+    public void teleport(PositionMoveRotation pos, Set<Relative> relatives) {
+        PositionMoveRotation to = PositionMoveRotation.calculateAbsolute(PositionMoveRotation.of(player), pos, relatives);
+        player.teleportSetPosition(pos, relatives);
+        if (player.level() instanceof ShadowLevel level) {
+            Nms.host().teleport(player.getUUID(), level.dimensionName(), to.position().x, to.position().y,
+                    to.position().z, to.yRot(), to.xRot());
+        }
+    }
 }

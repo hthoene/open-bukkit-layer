@@ -283,4 +283,23 @@ public interface NmsHost {
     default long seed(String dimension) {
         return 0;
     }
+
+    /**
+     * Spawns an entity in a world as {@code /summon} does (type, position, SNBT data without
+     * id, position or UUID); null when it failed.
+     */
+    default Entity spawnEntity(String dimension, String type, double x, double y, double z, String snbt) {
+        return null;
+    }
+
+    /** Puts an entity on a vehicle; false when it cannot ride it. */
+    default boolean mount(UUID rider, UUID vehicle) {
+        return false;
+    }
+
+    /** Removes an entity from its world. */
+    default void removeEntity(UUID entity) {}
+
+    /** Moves a player (a plugin teleported its mirror); the server tells the client. */
+    default void teleport(UUID player, String dimension, double x, double y, double z, float yaw, float pitch) {}
 }

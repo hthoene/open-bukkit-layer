@@ -34,7 +34,7 @@ import org.bukkit.plugin.RegisteredServiceProvider;
  * Scenario queries of scripts/scenario-test.sh, the same on Paper and on Soulshale: the console
  * command {@code ssprobe <id> <query> <args...>} appends one JSON line {@code {"id", "result"}}
  * to {@code out.jsonl} in the probe's data folder. Queries: {@code player <name>},
- * {@code perm <name> <node>},
+ * {@code thread_pos <name>} (getLocation on a plugin's thread), {@code perm <name> <node>},
  * {@code blocks <world> <x1 y1 z1> <x2 y2 z2>}, {@code entities <world> <x y z> <radius>},
  * {@code bal <name>} (Vault), {@code papi <name> <text>} (PlaceholderAPI), {@code worlds},
  * {@code generated <world> <cx1 cz1> <cx2 cz2>} (generated chunks).
@@ -75,6 +75,7 @@ final class ScenarioProbe implements CommandExecutor {
     private Object query(String kind, String[] a) throws ReflectiveOperationException {
         return switch (kind) {
             case "player" -> player(a[0]);
+            case "thread_pos" -> THREAD_POSITIONS.get(a[0]);
             case "perm" -> {
                 Player p = Bukkit.getPlayerExact(a[0]);
                 yield p == null ? null : p.hasPermission(a[1]);
@@ -102,6 +103,35 @@ final class ScenarioProbe implements CommandExecutor {
             }
             default -> Map.of("error", "unknown query " + kind);
         };
+    }
+
+    /**
+     * Player positions as a plugin's own thread reads them: voice chat plugins look up the players
+     * in range on their UDP thread for every packet. This thread reads every online player each
+     * 50 ms; {@code thread_pos} answers its last read.
+     */
+    private static final Map<String, Object> THREAD_POSITIONS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    static void startPositionReader() {
+        Thread reader = new Thread(() -> {
+            while (true) {
+                for (Player p : Bukkit.getOnlinePlayers()) {
+                    try {
+                        Location l = p.getLocation();
+                        THREAD_POSITIONS.put(p.getName(), List.of(l.getWorld().getName(), round(l.getX()), round(l.getY()), round(l.getZ())));
+                    } catch (RuntimeException e) {
+                        THREAD_POSITIONS.put(p.getName(), String.valueOf(e));
+                    }
+                }
+                try {
+                    Thread.sleep(50);
+                } catch (InterruptedException e) {
+                    return;
+                }
+            }
+        }, "probe position reader");
+        reader.setDaemon(true);
+        reader.start();
     }
 
     private static Object player(String name) {

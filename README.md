@@ -23,6 +23,9 @@ Soulshale documentation.
 - Commands with tab completion, permissions, the common events, plugin world generators and
   plugins built for older API versions.
 - API methods that are not done yet fail with a clear message that names them.
+- Proximity voice chat (Simple Voice Chat, Plasmo Voice): open the plugin's UDP port (Simple
+  Voice Chat: `24454`; Plasmo Voice: the server's port number) in the firewall, in Docker
+  publish it as UDP (`-p 24454:24454/udp`).
 
 Some plugins reach into a server's internals. For those the layer ships its own compatibility
 adapters (`plugins/bukkit/compat/soulshale-compat-<plugin>.jar`). They are made by Soulshale,

@@ -52,6 +52,8 @@ SCENARIOS = [
         "con setblock 2 200 2 stone", "b !dig 2 200 2", "wait 1", "probe dig blocks world 2 200 2 2 200 2",
         # Paper lists the players newest first, Vanilla (and Soulshale) in join order.
         "run list list", "chat end",
+        # A plugin's own thread reads positions (voice chat plugins on their UDP thread).
+        "probe near thread_pos pt00001", "con tp pt00001 300.5 200 0.5", "wait 1", "probe far thread_pos pt00001",
     ], "mask": [r"(?<=online: ).*"]},
     {"name": "EssentialsX", "plugins": ["EssentialsX", "Vault"], "mask": [r"\d+ seconds?"], "steps": [
         "a /sethome base", "con tp pt00000 20.5 200 20.5", "a /home base", "wait 2",

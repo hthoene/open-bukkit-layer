@@ -32,6 +32,10 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
     private float lastYaw;
     private float lastPitch;
     private long lastEpoch = -1;
+    /** Whether threads outside the layer's callbacks read the position ({@link OffThreadReads}). */
+    volatile boolean readElsewhere;
+    /** The position for those threads, refreshed every tick while they read it; null before the first refresh. */
+    volatile Location published;
 
     protected VEntity(VWorld world, UUID uuid) {
         this.world = world;
@@ -259,6 +263,10 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
             into.setPitch(lastPitch);
             return into;
         }
+        if (!mine && this instanceof VPlayer player && OffThreadReads.location(player, into)) {
+            // Another thread (a voice chat's UDP thread): where the player's world last put it.
+            return into;
+        }
         var s = Native.scratch();
         MemorySegment out = s.alloc(SsCore.Location.SIZE);
         int status = SsEntities.location(Ctx.current(), s.uuid(uuid), out);
@@ -294,6 +302,9 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
             lastYaw = into.getYaw();
             lastPitch = into.getPitch();
             lastEpoch = Native.epoch;
+            if (readElsewhere) {
+                published = into.clone();
+            }
         }
         return into;
     }

@@ -1155,6 +1155,7 @@ public final class SelfTest {
         playerClient();
         entityKinds((VWorld) world);
         wardenAnger((VWorld) world);
+        offThreadLocation((VWorld) world);
         entityMore((VWorld) world);
         worldParts();
         worldServerAccess(world);
@@ -1301,6 +1302,23 @@ public final class SelfTest {
                     }
                     throw new UnsupportedOperationException(method.getName());
                 });
+    }
+
+    /**
+     * A player's position read by a thread outside the layer's callbacks (#613, Simple Voice Chat's
+     * UDP thread): the one its world published, not a position cached at some earlier read.
+     */
+    private static void offThreadLocation(VWorld world) throws InterruptedException {
+        VPlayer player = VPlayer.create(world, UUID.randomUUID(), "Steve");
+        player.cacheLocation(new org.bukkit.Location(world, 0.5, 64, 0.5));
+        ((VEntity) player).published = new org.bukkit.Location(world, 300.5, 150, 0.5, 90, 10);
+        org.bukkit.Location[] seen = new org.bukkit.Location[1];
+        Thread reader = new Thread(() -> seen[0] = player.getLocation(), "voice reader");
+        reader.start();
+        reader.join();
+        check(seen[0] != null && seen[0].getWorld() == world && seen[0].getX() == 300.5 && seen[0].getY() == 150
+                && seen[0].getYaw() == 90 && seen[0].getPitch() == 10,
+                "another thread reads a player's published position: " + seen[0]);
     }
 
     /** A warden's anger as AngerManagement keeps it (#587): per suspect, at most 150, the level by the highest. */

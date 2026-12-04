@@ -166,6 +166,7 @@ public abstract class VServer extends VServerAccess {
 
     void left(VPlayer player) {
         players.remove(player.getUniqueId(), player);
+        OffThreadReads.forget(player);
         VPlayerViews.forget(player.getUniqueId());
         VPlayerBorders.forget(player.getUniqueId());
         ServerPackets.forget(player.getUniqueId());

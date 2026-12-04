@@ -204,10 +204,10 @@ public final class CommandTrees {
             return null;
         }
         StringBuilder line = new StringBuilder(p.label());
-        long count = request.get(JAVA_LONG, SsCommands.SuggestRequest.arg_count);
-        long stride = request.get(JAVA_LONG, SsCommands.SuggestRequest.arg_stride);
+        long count = request.get(JAVA_LONG, SsCommands.SuggestRequest.args + SsCore.Items.len);
+        long stride = SsCommands.CommandArg.SIZE;
         MemorySegment args = count == 0 ? MemorySegment.NULL
-                : request.get(ADDRESS, SsCommands.SuggestRequest.args).reinterpret(count * stride);
+                : request.get(ADDRESS, SsCommands.SuggestRequest.args + SsCore.Items.ptr).reinterpret(count * stride);
         int arg = 0;
         for (CommandNode<CommandSourceStack> node : p.before()) {
             line.append(' ');

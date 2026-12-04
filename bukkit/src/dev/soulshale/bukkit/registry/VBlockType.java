@@ -64,7 +64,7 @@ public abstract class VBlockType implements BlockType.Typed<BlockData> {
         info.set(JAVA_INT, SsData.BlockTypeInfo.size, (int) SsData.BlockTypeInfo.SIZE);
         int status = SsData.block_type(Native.plugin, kind, info);
         if (status == SsCore.status.WRONG_PHASE) {
-            return LATER;
+            return apiBlock(key) ? LATER : null;
         }
         if (status != SsCore.status.OK) {
             return null;
@@ -75,6 +75,22 @@ public abstract class VBlockType implements BlockType.Typed<BlockData> {
                 info.get(JAVA_FLOAT, SsData.BlockTypeInfo.blast_resistance),
                 info.get(JAVA_FLOAT, SsData.BlockTypeInfo.friction),
                 info.get(JAVA_INT, SsData.BlockTypeInfo.state_count));
+    }
+
+    /**
+     * Whether the API names {@code key} as a block ({@code BlockType}'s constants): while the server
+     * does not answer, an item such as {@code blaze_rod} is no block. Other namespaces may be blocks.
+     */
+    private static boolean apiBlock(NamespacedKey key) {
+        if (!key.getNamespace().equals(NamespacedKey.MINECRAFT)) {
+            return true;
+        }
+        try {
+            BlockType.class.getField(key.getKey().toUpperCase(Locale.ROOT));
+            return true;
+        } catch (NoSuchFieldException e) {
+            return false;
+        }
     }
 
     private Info info() {
@@ -121,7 +137,8 @@ public abstract class VBlockType implements BlockType.Typed<BlockData> {
 
     @Override
     public boolean hasItemType() {
-        return has(SsData.block_type_flag.ITEM);
+        // a block whose item has another key (wall_torch: torch) has none here until the server names it
+        return has(SsData.block_type_flag.ITEM) && Registry.ITEM.get(key) != null;
     }
 
     @Override

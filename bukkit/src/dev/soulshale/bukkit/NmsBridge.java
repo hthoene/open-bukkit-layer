@@ -406,6 +406,8 @@ final class NmsBridge implements NmsHost {
      */
     private static final int CONCURRENT = SsNetwork.packet_listen.CONCURRENT;
     private static final long[] tapHandles = new long[TAPPED.length];
+    /** Whether the tap listens: it fires {@code PlayerConnectionInitialConfigureEvent} with the real connection. */
+    static volatile boolean tapping;
     private static MemorySegment tapUpcall;
 
     @Override
@@ -417,6 +419,7 @@ final class NmsBridge implements NmsHost {
                     tapHandles[i] = 0;
                 }
             }
+            tapping = false;
             return true;
         }
         if (tapUpcall == null) {
@@ -444,6 +447,7 @@ final class NmsBridge implements NmsHost {
             }
             tapHandles[i] = handle.get(JAVA_LONG, 0);
         }
+        tapping = true;
         return true;
     }
 

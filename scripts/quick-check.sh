@@ -3,6 +3,7 @@
 # compiles without warnings.
 # SPDX-License-Identifier: Apache-2.0
 source "$(dirname "$0")/env.sh"
+python3 scripts/provenance.py headers
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo run -q -p soulshale-jvm --bin soulshale-jvm-bindgen -- --check soulshale-jvm/java/src

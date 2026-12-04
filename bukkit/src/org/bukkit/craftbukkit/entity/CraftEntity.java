@@ -21,18 +21,23 @@ public abstract class CraftEntity extends CraftEntityHandle {
     protected CraftEntity() {}
 
     private static PermissibleBase getPermissibleBase() {
-        if (perm == null) {
-            perm = new PermissibleBase(new ServerOperator() {
-                @Override
-                public boolean isOp() {
-                    return false;
-                }
-
-                @Override
-                public void setOp(boolean value) {}
-            });
+        PermissibleBase shared = perm;
+        if (shared == null) {
+            shared = new PermissibleBase(new NeverOperator());
+            perm = shared;
         }
-        return perm;
+        return shared;
+    }
+
+    /** Entities are never operators; making one an operator does nothing. */
+    private static final class NeverOperator implements ServerOperator {
+        @Override
+        public boolean isOp() {
+            return false;
+        }
+
+        @Override
+        public void setOp(boolean value) {}
     }
 
     /** The permissions of entities that are not players (see the class comment). */

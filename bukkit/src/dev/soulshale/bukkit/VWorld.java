@@ -612,19 +612,75 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
         autoSave = value;
     }
 
+    /** The world's view distance, the server's configured one before worlds 2.3. */
     @Override
     public int getViewDistance() {
+        var s = Native.scratch();
+        MemorySegment out = s.alloc(4);
+        try {
+            if (SsWorlds.view_distance(Native.plugin, Api.world(id), out) == SsCore.status.OK) {
+                return out.get(JAVA_INT, 0);
+            }
+        } catch (UnsupportedOperationException e) {
+            // An older server: the configured distance.
+        }
         return Layer.server.getViewDistance();
     }
 
     @Override
+    public void setViewDistance(int viewDistance) {
+        checkDistance(viewDistance, "View");
+        Ctx.check(SsWorlds.set_view_distance(Native.plugin, Api.world(id), viewDistance), "World.setViewDistance");
+    }
+
+    /**
+     * The distance a plugin set for sending chunks, -1 for the view distance. The server sends
+     * the view distance; the value is kept for the plugin to read.
+     */
+    private volatile int sendViewDistance = -1;
+
+    @Override
     public int getSendViewDistance() {
-        return getViewDistance();
+        int send = sendViewDistance;
+        return send < 0 ? getViewDistance() : send;
     }
 
     @Override
+    public void setSendViewDistance(int viewDistance) {
+        if (viewDistance != -1) {
+            checkDistance(viewDistance, "Send view");
+        }
+        sendViewDistance = viewDistance;
+    }
+
+    /** The world's simulation distance, the server's configured one before worlds 2.3. */
+    @Override
     public int getSimulationDistance() {
+        var s = Native.scratch();
+        MemorySegment out = s.alloc(4);
+        try {
+            if (SsWorlds.simulation_distance(Native.plugin, Api.world(id), out) == SsCore.status.OK) {
+                return out.get(JAVA_INT, 0);
+            }
+        } catch (UnsupportedOperationException e) {
+            // An older server: the configured distance.
+        }
         return Layer.server.getSimulationDistance();
+    }
+
+    @Override
+    public void setSimulationDistance(int simulationDistance) {
+        checkDistance(simulationDistance, "Simulation");
+        Ctx.check(SsWorlds.set_simulation_distance(Native.plugin, Api.world(id), simulationDistance),
+                "World.setSimulationDistance");
+    }
+
+    /** Paper's range of the distances. */
+    private static void checkDistance(int distance, String what) {
+        if (distance < SsWorlds.distance_limits.MIN || distance > SsWorlds.distance_limits.MAX) {
+            throw new IllegalArgumentException(what + " distance " + distance + " is out of range of "
+                    + SsWorlds.distance_limits.MIN + " to " + SsWorlds.distance_limits.MAX);
+        }
     }
 
     // ----- Blocks by position

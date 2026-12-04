@@ -164,6 +164,9 @@ SCENARIOS = [
     ]},
     {"name": "FancyNpcs", "plugins": ["FancyNpcs"], "steps": [
         "a /npc create scennpc", "wait 1", "a /npc list", "a /npc info scennpc", "chat out",
+        "a /give pt00000 diamond_chestplate", "wait 1", "a /npc equipment scennpc set chest @hand", "wait 1",
+        "con tp pt00000 2.5 200 2.5", "wait 1", "a /npc move_here scennpc", "wait 1",
+        "a /npc rotate scennpc 90 10", "a /npc turn_to_player scennpc true", "wait 2", "chat edit",
     ]},
     {"name": "HuskHomes", "plugins": ["HuskHomes"], "steps": [
         "wait 3", "a /sethome h1", "wait 4", "con tp pt00000 30.5 200 0.5", "wait 1", "a /home h1", "wait 6",

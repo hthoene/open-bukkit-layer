@@ -117,6 +117,12 @@ public abstract class VBlockData extends BlockProperties implements BlockData {
         return getAsString();
     }
 
+    /** A detached block state of this data (no world), with an empty block entity where it has one. */
+    @Override
+    public org.bukkit.block.BlockState createBlockState() {
+        return ArgumentValues.blockState(getAsString(), java.util.Map.of());
+    }
+
     /** Vanilla's {@code canOcclude}, a fact of the block. */
     @Override
     public boolean isOccluding() {

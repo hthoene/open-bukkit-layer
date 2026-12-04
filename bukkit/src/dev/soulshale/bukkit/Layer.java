@@ -181,9 +181,25 @@ public final class Layer implements JvmPlugin {
                 Native.log(SsCore.log_level.ERROR, "Could not load " + c.file.getName() + ": " + Native.trace(t));
             }
         }
+        // Names (and provided names) of plugins that load again later: a plugin that needs one
+        // loads again after it, as its classes come only then.
+        Set<String> later = new HashSet<>();
         for (Created p : created) {
             try {
-                onLoad(p);
+                PluginDescriptionFile d = p.candidate.description;
+                String needed = java.util.stream.Stream.concat(d.getDepend().stream(), d.getSoftDepend().stream())
+                        .filter(later::contains).findFirst().orElse(null);
+                int before = loadAgain.size();
+                if (needed != null) {
+                    Native.log(SsCore.log_level.INFO, d.getName() + " needs " + needed + "; it loads again after it");
+                    loadAgain.add(new Deferred(p.candidate, forget(p.plugin, p.loader)));
+                } else {
+                    onLoad(p);
+                }
+                if (loadAgain.size() > before) {
+                    later.add(d.getName());
+                    later.addAll(d.getProvides());
+                }
             } catch (Throwable t) {
                 Native.log(SsCore.log_level.ERROR, "Could not load " + p.candidate.file.getName() + ": " + Native.trace(t));
             }
@@ -700,7 +716,7 @@ public final class Layer implements JvmPlugin {
             List<JavaPlugin> postWorld = new ArrayList<>();
             for (JavaPlugin p : plugins) {
                 if (p.getDescription().getLoad() == PluginLoadOrder.STARTUP) {
-                    server.pluginManager.enablePlugin(p);
+                    enableTimed(p);
                 } else {
                     postWorld.add(p);
                 }
@@ -711,7 +727,7 @@ public final class Layer implements JvmPlugin {
                 server.pluginManager.callEvent(new org.bukkit.event.world.WorldLoadEvent(w));
             }
             for (JavaPlugin p : postWorld) {
-                server.pluginManager.enablePlugin(p);
+                enableTimed(p);
             }
             server.commandMap.registerServerAliases();
             PaperCommands.start();
@@ -719,12 +735,21 @@ public final class Layer implements JvmPlugin {
                     org.bukkit.event.server.ServerLoadEvent.LoadType.STARTUP));
             server.pluginManager.dirtyPermissibles();
             WarmUp.start();
+            NmsMode.collectBootstrapGarbage();
             IdleGc.schedule(server);
+            ClassCache.schedule(server);
             return SsCore.status.OK;
         } finally {
             Ctx.set(previous);
             Native.epoch++;
         }
+    }
+
+    /** Enables a plugin; the time its {@code onEnable} took at debug level (startup profile, #580). */
+    private void enableTimed(JavaPlugin p) {
+        long start = System.nanoTime();
+        server.pluginManager.enablePlugin(p);
+        Native.log(SsCore.log_level.DEBUG, "Enabled " + p.getName() + " in " + (System.nanoTime() - start) / 1_000_000 + " ms");
     }
 
     @Override

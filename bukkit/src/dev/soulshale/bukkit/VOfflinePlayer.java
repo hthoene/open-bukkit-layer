@@ -11,6 +11,7 @@ import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
 
 import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
 /** A player who is not online (known by UUID, maybe by name). */
 public abstract class VOfflinePlayer implements OfflinePlayer {
@@ -65,7 +66,8 @@ public abstract class VOfflinePlayer implements OfflinePlayer {
 
     @Override
     public boolean hasPlayedBefore() {
-        return name != null;
+        long[] t = playTimes(uuid);
+        return t != null && t[0] != 0;
     }
 
     @Override
@@ -142,22 +144,48 @@ public abstract class VOfflinePlayer implements OfflinePlayer {
 
     @Override
     public long getFirstPlayed() {
-        return 0;
+        return playTime(uuid, 1);
     }
 
     @Override
     public long getLastPlayed() {
-        return 0;
+        return playTime(uuid, 2);
     }
 
     @Override
     public long getLastLogin() {
-        return 0;
+        return playTime(uuid, 3);
     }
 
     @Override
     public long getLastSeen() {
-        return 0;
+        return playTime(uuid, 4);
+    }
+
+    /**
+     * When a player played ({@code players.play_times}): played before (0 or 1), first played, last played, last login,
+     * last seen in milliseconds; null for a player that never played.
+     */
+    static long[] playTimes(UUID uuid) {
+        var s = Native.scratch();
+        MemorySegment out = s.alloc(SsPlayers.PlayTimes.SIZE);
+        out.set(JAVA_INT, SsPlayers.PlayTimes.size, (int) SsPlayers.PlayTimes.SIZE);
+        if (SsPlayers.play_times(Native.plugin, s.uuid(uuid), out) != SsCore.status.OK) {
+            return null;
+        }
+        return new long[] {
+            out.get(JAVA_INT, SsPlayers.PlayTimes.played_before),
+            out.get(JAVA_LONG, SsPlayers.PlayTimes.first_played),
+            out.get(JAVA_LONG, SsPlayers.PlayTimes.last_played),
+            out.get(JAVA_LONG, SsPlayers.PlayTimes.last_login),
+            out.get(JAVA_LONG, SsPlayers.PlayTimes.last_seen),
+        };
+    }
+
+    /** One of {@link #playTimes}, 0 for a player that never played. */
+    static long playTime(UUID uuid, int index) {
+        long[] t = playTimes(uuid);
+        return t == null ? 0 : t[index];
     }
 
     @Override

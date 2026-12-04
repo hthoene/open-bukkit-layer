@@ -269,8 +269,18 @@ public final class Impl {
         byte[] bytes = ClassFile.of().build(self, cb -> {
             cb.withFlags(ClassFile.ACC_PUBLIC | (open != null ? 0 : ClassFile.ACC_FINAL) | ClassFile.ACC_SUPER | ClassFile.ACC_SYNTHETIC);
             cb.withSuperclass(parent);
-            if (!extra.isEmpty()) {
-                cb.withInterfaceSymbols(extra.stream().map(i -> ClassDesc.of(i.getName())).toList());
+            // The base's API interfaces declared again, as CraftBukkit's classes declare them
+            // (CraftPlayer implements Player): AxAPI files a placeholder value under the direct
+            // interfaces of its class (AxPlayerWarps).
+            Set<Class<?>> declared = new java.util.LinkedHashSet<>();
+            for (Class<?> i : base.getInterfaces()) {
+                if (Modifier.isPublic(i.getModifiers()) && !i.getName().startsWith("dev.soulshale.")) {
+                    declared.add(i);
+                }
+            }
+            declared.addAll(extra);
+            if (!declared.isEmpty()) {
+                cb.withInterfaceSymbols(declared.stream().map(i -> ClassDesc.of(i.getName())).toList());
             }
             for (Class<?> c = base; c != null; c = c.getSuperclass()) {
                 if (facade(c)) {

@@ -85,6 +85,9 @@ public final class SsEntities {
         public static final int PLAYER_TIME = 77;
         public static final int PLAYER_TIME_FIXED = 78;
         public static final int PLAYER_WEATHER = 79;
+        public static final int PLAYER_SATURATED_REGEN_RATE = 80;
+        public static final int PLAYER_UNSATURATED_REGEN_RATE = 81;
+        public static final int PLAYER_STARVATION_RATE = 82;
     }
 
     /** Constants item_use_end. */

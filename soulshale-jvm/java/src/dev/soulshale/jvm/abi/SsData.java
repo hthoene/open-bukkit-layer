@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.data 2.1: its constants, records and functions. */
+/** Interface soulshale.data 2.2: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SsData {
     private SsData() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 2;
-    public static final int VERSION_MINOR = 1;
+    public static final int VERSION_MINOR = 2;
 
     /** Constants block_type_flag. */
     public static final class block_type_flag {
@@ -29,6 +29,7 @@ public final class SsData {
         public static final int REPLACEABLE = 128;
         public static final int LIQUID = 256;
         public static final int ITEM = 512;
+        public static final int COLLISION = 1024;
     }
 
     /** Constants item_type_flag. */
@@ -141,7 +142,7 @@ public final class SsData {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.data";
     public static final int MAJOR = 2;
-    public static final int MINOR = 1;
+    public static final int MINOR = 2;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, MINOR);

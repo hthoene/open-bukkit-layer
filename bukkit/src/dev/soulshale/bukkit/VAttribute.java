@@ -104,6 +104,21 @@ public abstract class VAttribute implements AttributeInstance {
         entity.attributeModifier(attribute, modifier.getKey(), 0, 0, false);
     }
 
+    /** Paper's key of a modifier known by UUID (the old API): {@code minecraft:<uuid>}. */
+    private static org.bukkit.NamespacedKey key(java.util.UUID uuid) {
+        return org.bukkit.NamespacedKey.minecraft(uuid.toString());
+    }
+
+    @Override
+    public AttributeModifier getModifier(java.util.UUID uuid) {
+        return getModifier(key(uuid));
+    }
+
+    @Override
+    public void removeModifier(java.util.UUID uuid) {
+        removeModifier(key(uuid));
+    }
+
     @Override
     public void removeModifier(net.kyori.adventure.key.Key key) {
         entity.attributeModifier(attribute, new org.bukkit.NamespacedKey(key.namespace(), key.value()), 0, 0, false);

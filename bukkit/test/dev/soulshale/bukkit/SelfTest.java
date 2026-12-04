@@ -282,6 +282,36 @@ public final class SelfTest {
                 "attribute modifier display bridge");
     }
 
+    /**
+     * Entity, living entity and player members of #529 that need no server: brain memories and
+     * entity data as Vanilla saves them, and a player's input keys.
+     */
+    private static void entityMore(VWorld world) {
+        UUID id = UUID.randomUUID();
+        java.util.Map<String, Object> data = new java.util.LinkedHashMap<>();
+        VEntityKinds.DETACHED.put(id, data);
+        try {
+            var villager = (org.bukkit.entity.Villager) VEntity.create(world, id, org.bukkit.entity.EntityType.VILLAGER);
+            villager.setMemory(org.bukkit.entity.memory.MemoryKey.LAST_SLEPT, 1200L);
+            villager.setMemory(org.bukkit.entity.memory.MemoryKey.GOLEM_DETECTED_RECENTLY, true);
+            check(Snbt.write(data).equals("{Brain:{memories:{\"minecraft:last_slept\":{value:1200L},"
+                    + "\"minecraft:golem_detected_recently\":{value:1b}}}}")
+                    && villager.getMemory(org.bukkit.entity.memory.MemoryKey.LAST_SLEPT) == 1200L
+                    && villager.getMemory(org.bukkit.entity.memory.MemoryKey.GOLEM_DETECTED_RECENTLY)
+                    && villager.getMemory(org.bukkit.entity.memory.MemoryKey.HOME) == null,
+                    "brain memories as Vanilla saves them: " + Snbt.write(data));
+            villager.setNoDamageTicks(7);
+            check(villager.getNoDamageTicks() == 7 && villager.getInvulnerableTime() == 7, "no damage ticks are the invulnerable time");
+            check(villager.getAsString().startsWith("{id:\"minecraft:villager\",") && !villager.getAsString().contains("UUID")
+                    && villager.createSnapshot().getEntityType() == org.bukkit.entity.EntityType.VILLAGER,
+                    "entity as a summon string: " + villager.getAsString());
+        } finally {
+            VEntityKinds.DETACHED.remove(id);
+        }
+        var input = new VPlayerMore.Input(dev.soulshale.jvm.abi.Abi.input_key.FORWARD | dev.soulshale.jvm.abi.Abi.input_key.SHIFT);
+        check(input.isForward() && input.isSneak() && !input.isJump() && !input.isBackward(), "player input keys");
+    }
+
     /** Particles and level events as Vanilla takes them (#529). */
     private static void worldEffects() {
         String dust = VParticles.text(org.bukkit.Particle.DUST, new org.bukkit.Particle.DustOptions(org.bukkit.Color.RED, 1.5f));
@@ -351,10 +381,10 @@ public final class SelfTest {
         check(player.getSaturatedRegenRate() == 10 && player.getUnsaturatedRegenRate() == 80 && player.getStarvationRate() == 80,
                 "Vanilla food regeneration rates");
         try {
-            player.getAttackCooldown();
+            player.getExpCooldown();
             check(false, "unimplemented method throws");
         } catch (UnsupportedOperationException e) {
-            check(e.getMessage().contains("getAttackCooldown") && e.getMessage().contains("not implemented"),
+            check(e.getMessage().contains("getExpCooldown") && e.getMessage().contains("not implemented"),
                     "unimplemented method throws: " + e.getMessage());
         }
         // Item stacks without Mojang's classes (#383): linking the item classes (verifying their code, as
@@ -417,6 +447,7 @@ public final class SelfTest {
         worldEffects();
         playerClient();
         entityKinds((VWorld) world);
+        entityMore((VWorld) world);
         worldParts();
         org.bukkit.permissions.Permission node = new org.bukkit.permissions.Permission("test.node",
                 org.bukkit.permissions.PermissionDefault.TRUE);

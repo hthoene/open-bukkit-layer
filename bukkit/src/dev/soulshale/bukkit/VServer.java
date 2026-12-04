@@ -917,11 +917,15 @@ public abstract class VServer extends VServerSystems {
         return Host.run_command(Native.plugin, s.str(line)) == Abi.status.OK;
     }
 
-    /** Reloads the data packs as {@code /reload} does (CraftServer.reloadData). */
+    /**
+     * Reloads the data packs as {@code /reload} does and fires the plugins' {@code COMMANDS}
+     * lifecycle handlers again (CraftServer.reloadData).
+     */
     @Override
     public void reloadData() {
         var s = Native.scratch();
         Host.run_command(Native.plugin, s.str("reload"));
+        PaperCommands.reload();
     }
 
     private static final File COMMANDS_YML = new File("commands.yml");

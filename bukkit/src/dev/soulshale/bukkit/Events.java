@@ -38,6 +38,7 @@ import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerLoginEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
 
@@ -69,7 +70,8 @@ final class Events {
             Map.entry("io/papermc/paper/event/player/AsyncChatEvent", Abi.event.PLAYER_CHAT),
             Map.entry("org/bukkit/event/player/PlayerCommandPreprocessEvent", Abi.event.PLAYER_COMMAND),
             Map.entry("org/bukkit/event/player/PlayerTeleportEvent", Abi.event.PLAYER_TELEPORT),
-            Map.entry("org/bukkit/event/player/PlayerRespawnEvent", Abi.event.PLAYER_RESPAWN));
+            Map.entry("org/bukkit/event/player/PlayerRespawnEvent", Abi.event.PLAYER_RESPAWN),
+            Map.entry("org/bukkit/event/player/PlayerChangedWorldEvent", Abi.event.PLAYER_CHANGE_WORLD));
 
     /** True while Bukkit listeners of a menu event run: menu changes they make wait for the next tick. */
     static boolean inMenuEvent;
@@ -197,6 +199,7 @@ final class Events {
             case Abi.event.BLOCK_BREAK -> BreakBlock.of(header.reinterpret(Abi.BlockEvent.SIZE));
             case Abi.event.PLAYER_TELEPORT -> Teleport.of(header.reinterpret(Abi.GameEvent.SIZE));
             case Abi.event.PLAYER_RESPAWN -> Respawn.of(header.reinterpret(Abi.PlayerWorldEvent.SIZE));
+            case Abi.event.PLAYER_CHANGE_WORLD -> ChangedWorld.of(header.reinterpret(Abi.PlayerWorldEvent.SIZE));
             case Abi.event.PLAYER_PLUGIN_MESSAGE -> PluginMessage.of(header.reinterpret(Abi.PluginMessageEvent.SIZE));
             default -> WorldEvents.create(kind, header);
         };
@@ -699,6 +702,34 @@ final class Events {
             if (!event.getRespawnLocation().equals(at)) {
                 player.teleport(event.getRespawnLocation(), PlayerTeleportEvent.TeleportCause.PLUGIN);
             }
+        }
+    }
+
+    /** A player arrived in another world (portal or teleport); world plugins apply its settings here. */
+    private static final class ChangedWorld extends State {
+        private final PlayerChangedWorldEvent event;
+
+        private ChangedWorld(MemorySegment e, PlayerChangedWorldEvent event) {
+            super(e);
+            this.event = event;
+        }
+
+        static ChangedWorld of(MemorySegment e) {
+            VPlayer player = Layer.server.players.get(uuid(e, Abi.PlayerWorldEvent.player));
+            VWorld from = Layer.server.world(e.get(JAVA_INT, Abi.PlayerWorldEvent.from));
+            if (player == null || from == null) {
+                return null;
+            }
+            VWorld world = Layer.server.world(e.get(JAVA_INT, Abi.PlayerWorldEvent.world));
+            if (world != null) {
+                player.world = world;
+            }
+            return new ChangedWorld(e, new PlayerChangedWorldEvent(player, from));
+        }
+
+        @Override
+        void stage(EventPriority p) {
+            Layer.server.pluginManager.call(event, p);
         }
     }
 }

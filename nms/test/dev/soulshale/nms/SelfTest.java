@@ -129,6 +129,9 @@ public final class SelfTest {
         check(tracker != null, "Paper's ServerEntity(..., Set)");
         npc.getClass().getField("listName").set(npc, Component.literal("npc"));
         check(true, "Paper's ServerPlayer.listName");
+        ArmorStand seat = new ArmorStand(EntityTypes.ARMOR_STAND, level);
+        check(player.startRiding(seat, true, true) && player.getVehicle() == seat, "player mounts a packet-only seat (sit plugins)");
+        player.stopRiding();
         channelListeners();
         System.gc();
         System.out.printf("NMS self test passed; heap now +%d MiB, classes %d%n", (used() - heap0) >> 20,

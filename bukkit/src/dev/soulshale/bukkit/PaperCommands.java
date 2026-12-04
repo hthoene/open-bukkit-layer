@@ -148,7 +148,7 @@ public final class PaperCommands {
             HANDLERS.add(new Registered(plugin, c));
         }
         if (started && COMMANDS.equals(c.type)) {
-            fire(List.of(new Registered(plugin, c)));
+            fire(List.of(new Registered(plugin, c)), ReloadableRegistrarEvent.Cause.INITIAL);
         }
     }
 
@@ -159,10 +159,25 @@ public final class PaperCommands {
         synchronized (HANDLERS) {
             commands = HANDLERS.stream().filter(r -> COMMANDS.equals(r.config.type)).toList();
         }
-        fire(commands);
+        fire(commands, ReloadableRegistrarEvent.Cause.INITIAL);
     }
 
-    private static void fire(List<Registered> handlers) {
+    /**
+     * Fires {@code COMMANDS} again with cause {@code RELOAD} ({@code Bukkit.reloadData}, as on
+     * Paper): Skript registers the commands of scripts loaded after the start this way.
+     */
+    static void reload() {
+        if (!started) {
+            return;
+        }
+        List<Registered> commands;
+        synchronized (HANDLERS) {
+            commands = HANDLERS.stream().filter(r -> COMMANDS.equals(r.config.type)).toList();
+        }
+        fire(commands, ReloadableRegistrarEvent.Cause.RELOAD);
+    }
+
+    private static void fire(List<Registered> handlers, ReloadableRegistrarEvent.Cause cause) {
         List<Registered> sorted = new ArrayList<>(handlers);
         sorted.sort(Comparator.comparingInt(r -> r.config.priority));
         for (Registered r : sorted) {
@@ -178,7 +193,7 @@ public final class PaperCommands {
 
                 @Override
                 public Cause cause() {
-                    return Cause.INITIAL;
+                    return cause;
                 }
             };
             try {

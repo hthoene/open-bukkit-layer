@@ -204,6 +204,88 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
         getChunkAt(x, z).setForceLoaded(forced);
     }
 
+    /** Whether a chunk is force-loaded ({@code /forceload}). */
+    @Override
+    public boolean isChunkForceLoaded(int x, int z) {
+        var s = Native.scratch();
+        MemorySegment out = s.alloc(4);
+        Ctx.check(SsChunks.is_force_loaded(Ctx.current(), Api.world(id), x, z, out), "World.isChunkForceLoaded");
+        return out.get(JAVA_INT, 0) != 0;
+    }
+
+    /** The force-loaded chunks ({@code /forceload}). */
+    @Override
+    public Collection<org.bukkit.Chunk> getForceLoadedChunks() {
+        Native.scratch();
+        List<org.bukkit.Chunk> out = new ArrayList<>();
+        List<Long> packed = new ArrayList<>();
+        Ctx.check(Native.forEach(sink -> SsChunks.force_loaded(Ctx.current(), Api.world(id), sink),
+                item -> packed.add(item.get(JAVA_LONG, 0))), "World.getForceLoadedChunks");
+        for (long p : packed) {
+            out.add(getChunkAt((int) p, (int) (p >> 32)));
+        }
+        return out;
+    }
+
+    /**
+     * Unloads a chunk within the next two ticks (its entities and block entities written back
+     * first); without {@code save} its block changes since the last save are not saved. False
+     * while players see it, it is force-loaded or a plugin holds a ticket on it.
+     */
+    @Override
+    public boolean unloadChunk(int x, int z, boolean save) {
+        var s = Native.scratch();
+        MemorySegment out = s.alloc(4);
+        Ctx.check(SsChunks.unload(Ctx.current(), Api.world(id), x, z, save ? 1 : 0, out), "World.unloadChunk");
+        return out.get(JAVA_INT, 0) != 0;
+    }
+
+    /** Queues a chunk for unloading, as {@link #unloadChunk(int, int, boolean)} with saving. */
+    @Override
+    public boolean unloadChunkRequest(int x, int z) {
+        return unloadChunk(x, z, true);
+    }
+
+    /** Sends a loaded chunk again to the players that see it, with their next chunk batch. */
+    @Override
+    public boolean refreshChunk(int x, int z) {
+        var s = Native.scratch();
+        MemorySegment out = s.alloc(4);
+        Ctx.check(SsChunks.refresh(Ctx.current(), Api.world(id), x, z, out), "World.refreshChunk");
+        return out.get(JAVA_INT, 0) != 0;
+    }
+
+    /** Grows Vanilla's tree of {@code type} at {@code location} as a sapling would (it needs soil and room). */
+    @Override
+    public boolean generateTree(Location location, org.bukkit.TreeType type) {
+        return !Trees.place(this, location, null, type, false).isEmpty();
+    }
+
+    @Override
+    public boolean generateTree(Location location, org.bukkit.TreeType type, org.bukkit.BlockChangeDelegate delegate) {
+        return Trees.place(this, location, type, delegate);
+    }
+
+    /** The tree with a random seeded from {@code random} (Paper draws from it directly: the trees differ). */
+    @Override
+    public boolean generateTree(Location location, java.util.Random random, org.bukkit.TreeType type) {
+        return !Trees.place(this, location, random, type, false).isEmpty();
+    }
+
+    @Override
+    @SuppressWarnings("overloads") // Paper's own pair of overloads
+    public boolean generateTree(Location location, java.util.Random random, org.bukkit.TreeType type,
+            java.util.function.Consumer<? super org.bukkit.block.BlockState> stateConsumer) {
+        return Trees.place(this, location, random, type, stateConsumer, null);
+    }
+
+    @Override
+    @SuppressWarnings("overloads") // Paper's own pair of overloads
+    public boolean generateTree(Location location, java.util.Random random, org.bukkit.TreeType type,
+            java.util.function.Predicate<? super org.bukkit.block.BlockState> statePredicate) {
+        return Trees.place(this, location, random, type, null, statePredicate);
+    }
+
     @Override
     public boolean isChunkLoaded(org.bukkit.Chunk chunk) {
         return chunk.getWorld() == this && isChunkLoaded(chunk.getX(), chunk.getZ());
@@ -1019,28 +1101,75 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
     }
 
     /**
-     * A ray through the blocks (their collision shapes; with {@code ALWAYS} or {@code
-     * SOURCE_ONLY} also fluids). The host knows no block filter: {@code canCollide} and {@code
-     * ignorePassableBlocks} are not applied.
+     * A ray through the blocks: their collision shapes, with {@code ignorePassableBlocks} off
+     * their outline shapes (also blocks without collision, such as grass); with {@code ALWAYS}
+     * also fluids, with {@code SOURCE_ONLY} fluid sources. Blocks {@code canCollide} refuses
+     * are passed through.
      */
     @Override
     public org.bukkit.util.RayTraceResult rayTraceBlocks(io.papermc.paper.math.Position start, org.bukkit.util.Vector direction,
             double maxDistance, org.bukkit.FluidCollisionMode fluidCollisionMode, boolean ignorePassableBlocks,
             java.util.function.Predicate<? super Block> canCollide) {
-        org.bukkit.util.Vector dir = direction.clone().normalize().multiply(maxDistance);
+        if (maxDistance <= 0 || direction.lengthSquared() == 0) {
+            return null;
+        }
+        org.bukkit.util.Vector dir = direction.clone().normalize();
+        int flags = SsWorlds.raytrace_flag.BLOCKS | (ignorePassableBlocks ? 0 : SsWorlds.raytrace_flag.OUTLINE);
+        if (fluidCollisionMode == org.bukkit.FluidCollisionMode.ALWAYS) {
+            flags |= SsWorlds.raytrace_flag.FLUIDS;
+        } else if (fluidCollisionMode == org.bukkit.FluidCollisionMode.SOURCE_ONLY) {
+            flags |= SsWorlds.raytrace_flag.FLUIDS | SsWorlds.raytrace_flag.SOURCE_FLUIDS;
+        }
+        double x = start.x();
+        double y = start.y();
+        double z = start.z();
+        double left = maxDistance;
+        // Each refused block is left at its far side and the ray goes on from there.
+        for (int i = 0; i < 4096 && left > 0; i++) {
+            org.bukkit.util.RayTraceResult hit = rayTraceOnce(x, y, z, dir, left, flags);
+            if (hit == null || canCollide == null || canCollide.test(hit.getHitBlock())) {
+                return hit;
+            }
+            Block b = hit.getHitBlock();
+            double exit = cellExit(x, y, z, dir, b.getX(), b.getY(), b.getZ());
+            double step = (exit == Double.MAX_VALUE ? 1.0e-3 : exit) + 1.0e-7;
+            x += dir.getX() * step;
+            y += dir.getY() * step;
+            z += dir.getZ() * step;
+            left -= step;
+        }
+        return null;
+    }
+
+    /** How far along {@code dir} (normalized) from the point the ray leaves the block cell at {@code bx, by, bz}. */
+    static double cellExit(double x, double y, double z, org.bukkit.util.Vector dir, int bx, int by, int bz) {
+        double t = Double.MAX_VALUE;
+        t = Math.min(t, axisExit(x, dir.getX(), bx));
+        t = Math.min(t, axisExit(y, dir.getY(), by));
+        t = Math.min(t, axisExit(z, dir.getZ(), bz));
+        return t;
+    }
+
+    private static double axisExit(double p, double d, int b) {
+        double t = d > 0 ? (b + 1 - p) / d : d < 0 ? (b - p) / d : Double.MAX_VALUE;
+        // A hit outside its cell (a fence's top) may be past the plane already.
+        return t > 0 ? t : Double.MAX_VALUE;
+    }
+
+    /** One ray of the host from a point along a normalized direction. */
+    private org.bukkit.util.RayTraceResult rayTraceOnce(double x, double y, double z, org.bukkit.util.Vector dir, double length,
+            int flags) {
         var s = Native.scratch();
         MemorySegment ray = s.alloc(SsWorlds.RaySpec.SIZE);
         ray.fill((byte) 0);
         ray.set(JAVA_INT, SsWorlds.RaySpec.size, (int) SsWorlds.RaySpec.SIZE);
-        ray.set(JAVA_DOUBLE, SsWorlds.RaySpec.from + SsCore.Vec3.x, start.x());
-        ray.set(JAVA_DOUBLE, SsWorlds.RaySpec.from + SsCore.Vec3.y, start.y());
-        ray.set(JAVA_DOUBLE, SsWorlds.RaySpec.from + SsCore.Vec3.z, start.z());
-        ray.set(JAVA_DOUBLE, SsWorlds.RaySpec.to + SsCore.Vec3.x, start.x() + dir.getX());
-        ray.set(JAVA_DOUBLE, SsWorlds.RaySpec.to + SsCore.Vec3.y, start.y() + dir.getY());
-        ray.set(JAVA_DOUBLE, SsWorlds.RaySpec.to + SsCore.Vec3.z, start.z() + dir.getZ());
-        ray.set(JAVA_INT, SsWorlds.RaySpec.flags, SsWorlds.raytrace_flag.BLOCKS
-                | (fluidCollisionMode == null || fluidCollisionMode == org.bukkit.FluidCollisionMode.NEVER ? 0
-                        : SsWorlds.raytrace_flag.FLUIDS));
+        ray.set(JAVA_DOUBLE, SsWorlds.RaySpec.from + SsCore.Vec3.x, x);
+        ray.set(JAVA_DOUBLE, SsWorlds.RaySpec.from + SsCore.Vec3.y, y);
+        ray.set(JAVA_DOUBLE, SsWorlds.RaySpec.from + SsCore.Vec3.z, z);
+        ray.set(JAVA_DOUBLE, SsWorlds.RaySpec.to + SsCore.Vec3.x, x + dir.getX() * length);
+        ray.set(JAVA_DOUBLE, SsWorlds.RaySpec.to + SsCore.Vec3.y, y + dir.getY() * length);
+        ray.set(JAVA_DOUBLE, SsWorlds.RaySpec.to + SsCore.Vec3.z, z + dir.getZ() * length);
+        ray.set(JAVA_INT, SsWorlds.RaySpec.flags, flags);
         MemorySegment hit = s.alloc(SsWorlds.RayHit.SIZE);
         hit.set(JAVA_INT, SsWorlds.RayHit.size, (int) SsWorlds.RayHit.SIZE);
         Ctx.check(SsWorlds.raytrace(Ctx.current(), Api.world(id), ray, hit), "World.rayTraceBlocks");

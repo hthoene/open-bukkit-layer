@@ -43,11 +43,22 @@ import static java.lang.foreign.ValueLayout.JAVA_LONG;
 final class ServerPackets {
     private ServerPackets() {}
 
+    /** Paper's {@code PlayerUntrackEntityEvent} (internal name). */
+    private static final String UNTRACK = "io/papermc/paper/event/player/PlayerUntrackEntityEvent";
+    /** Paper's {@code PlayerCodeOfConductSendEvent} (internal name). */
+    private static final String CONDUCT = "io/papermc/paper/event/connection/configuration/PlayerCodeOfConductSendEvent";
+
+    /** Paper's {@code AsyncPlayerSendCommandsEvent} (internal name). */
+    private static final String SEND_COMMANDS = "com/destroystokyo/paper/event/brigadier/AsyncPlayerSendCommandsEvent";
+
     /** Event classes (internal names) whose packets the layer listens to. */
     static final Set<String> CLASSES = Set.of(
             "org/bukkit/event/player/PlayerCommandSendEvent",
+            SEND_COMMANDS,
             "org/bukkit/event/server/ServerListPingEvent",
             "io/papermc/paper/event/player/PlayerTrackEntityEvent",
+            UNTRACK,
+            CONDUCT,
             "com/destroystokyo/paper/event/server/PaperServerListPingEvent");
 
     private interface Handler {
@@ -70,11 +81,20 @@ final class ServerPackets {
 
     /** Installs the packet listeners for the event classes the plugin jars refer to. */
     static void install(Set<String> referred) {
-        if (referred.contains("org/bukkit/event/player/PlayerCommandSendEvent")) {
+        if (referred.contains("org/bukkit/event/player/PlayerCommandSendEvent") || referred.contains(SEND_COMMANDS)) {
             listen(SsNetwork.packet_state.PLAY, SsNetwork.packet_direction.CLIENTBOUND, "minecraft:commands", ServerPackets::commands);
         }
-        if (referred.contains("io/papermc/paper/event/player/PlayerTrackEntityEvent")) {
+        boolean track = referred.contains("io/papermc/paper/event/player/PlayerTrackEntityEvent");
+        recordTracked = referred.contains(UNTRACK);
+        if (track || recordTracked) {
             listen(SsNetwork.packet_state.PLAY, SsNetwork.packet_direction.CLIENTBOUND, "minecraft:add_entity", ServerPackets::track);
+        }
+        if (recordTracked) {
+            listen(SsNetwork.packet_state.PLAY, SsNetwork.packet_direction.CLIENTBOUND, "minecraft:remove_entities", ServerPackets::untrack);
+        }
+        if (referred.contains(CONDUCT)) {
+            listen(SsNetwork.packet_state.CONFIGURATION, SsNetwork.packet_direction.CLIENTBOUND, "minecraft:code_of_conduct",
+                    ServerPackets::conduct);
         }
         if (referred.contains("org/bukkit/event/server/ServerListPingEvent")
                 || referred.contains("com/destroystokyo/paper/event/server/PaperServerListPingEvent")) {
@@ -208,14 +228,83 @@ final class ServerPackets {
         }
         Reader r = new Reader(body);
         r.varInt();
-        r.varInt();
+        int networkId = r.varInt();
         UUID id = new UUID(r.u64(), r.u64());
         org.bukkit.entity.Entity entity = Layer.server.getEntity(id);
         if (entity == null) {
             return null;
         }
-        var event = new io.papermc.paper.event.player.PlayerTrackEntityEvent(player, entity);
-        return event.callEvent() ? null : CANCEL;
+        if (Events.listens(io.papermc.paper.event.player.PlayerTrackEntityEvent.class)
+                && !new io.papermc.paper.event.player.PlayerTrackEntityEvent(player, entity).callEvent()) {
+            return CANCEL;
+        }
+        if (recordTracked) {
+            Map<Integer, UUID> seen = TRACKED.computeIfAbsent(uuid, k -> new ConcurrentHashMap<>());
+            if (seen.size() >= MAX_TRACKED) {
+                // Entities the client forgot without a removal (respawn, world change).
+                seen.clear();
+            }
+            seen.put(networkId, id);
+        }
+        return null;
+    }
+
+    // ----- PlayerUntrackEntityEvent
+
+    /** Whether a plugin refers to {@code PlayerUntrackEntityEvent}: the spawns sent are remembered. */
+    private static volatile boolean recordTracked;
+    /** Per player: the network ids of the entities it was sent → their UUIDs. */
+    private static final Map<UUID, Map<Integer, UUID>> TRACKED = new ConcurrentHashMap<>();
+    private static final int MAX_TRACKED = 1 << 16;
+
+    /** Paper's {@code PlayerUntrackEntityEvent} from the entity removals a player is sent. */
+    private static byte[] untrack(long connection, UUID uuid, String address, byte[] body) {
+        Player player = Bukkit.getPlayer(uuid);
+        Map<Integer, UUID> seen = TRACKED.get(uuid);
+        if (player == null || seen == null) {
+            return null;
+        }
+        Reader r = new Reader(body);
+        r.varInt();
+        int count = r.varInt();
+        for (int i = 0; i < count; i++) {
+            UUID id = seen.remove(r.varInt());
+            org.bukkit.entity.Entity entity = id == null ? null : Layer.server.getEntity(id);
+            if (entity != null) {
+                new io.papermc.paper.event.player.PlayerUntrackEntityEvent(player, entity).callEvent();
+            }
+        }
+        return null;
+    }
+
+    /** Forgets what a player who left was sent. */
+    static void forget(UUID player) {
+        TRACKED.remove(player);
+    }
+
+    // ----- PlayerCodeOfConductSendEvent
+
+    /** Paper's {@code PlayerCodeOfConductSendEvent}: plugins may change the code of conduct a configuring player is sent. */
+    private static byte[] conduct(long connection, UUID uuid, String address, byte[] body) {
+        Reader r = new Reader(body);
+        int packetId = r.varInt();
+        String text = r.string(1 << 18);
+        VPlayer p = Layer.server.joining(uuid);
+        var profile = VProfile.create(uuid, p == null ? null : p.getName());
+        InetSocketAddress socket = address(address);
+        var connectionView = new VConfigConnection(profile, socket == null ? java.net.InetAddress.getLoopbackAddress() : socket.getAddress());
+        var event = new io.papermc.paper.event.connection.configuration.PlayerCodeOfConductSendEvent(connectionView, text);
+        event.callEvent();
+        String now = event.getCodeOfConduct();
+        if (now == null || now.equals(text)) {
+            return null;
+        }
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        writeVarInt(out, packetId);
+        byte[] bytes = now.getBytes(StandardCharsets.UTF_8);
+        writeVarInt(out, bytes.length);
+        out.writeBytes(bytes);
+        return out.toByteArray();
     }
 
     // ----- PlayerCommandSendEvent
@@ -279,6 +368,20 @@ final class ServerPackets {
         }
         Set<String> before = Set.copyOf(commands);
         Bukkit.getPluginManager().callEvent(new PlayerCommandSendEvent(player, commands));
+        if (Events.listens(com.destroystokyo.paper.event.brigadier.AsyncPlayerSendCommandsEvent.class)) {
+            // Paper's tree event, with the top-level commands (their arguments are not given): the
+            // commands a plugin removes from it are not sent
+            var root = new com.mojang.brigadier.tree.RootCommandNode<io.papermc.paper.command.brigadier.CommandSourceStack>();
+            for (String c : commands) {
+                root.addChild(com.mojang.brigadier.builder.LiteralArgumentBuilder
+                        .<io.papermc.paper.command.brigadier.CommandSourceStack>literal(c).build());
+            }
+            Bukkit.getPluginManager().callEvent(
+                    new com.destroystokyo.paper.event.brigadier.AsyncPlayerSendCommandsEvent<>(player, root, false));
+            Set<String> kept = new java.util.HashSet<>();
+            root.getChildren().forEach(n -> kept.add(n.getName()));
+            commands.retainAll(kept);
+        }
         if (commands.containsAll(before)) {
             return null;
         }

@@ -23,7 +23,6 @@ import org.bukkit.block.Lectern;
 import org.bukkit.block.banner.PatternType;
 import org.bukkit.event.Event;
 import org.bukkit.event.player.PlayerRecipeBookClickEvent;
-import org.bukkit.event.player.PlayerRecipeBookSettingsChangeEvent;
 import org.bukkit.event.player.PlayerRecipeDiscoverEvent;
 import org.bukkit.event.player.PlayerTakeLecternBookEvent;
 import org.bukkit.inventory.ItemStack;
@@ -51,7 +50,6 @@ final class PlayerMenuEvents {
     static void kinds(Map<Class<? extends Event>, Integer> m) {
         m.put(PlayerRecipeBookClickEvent.class, SsEvents.event.PLAYER_RECIPE_BOOK_CLICK);
         m.put(com.destroystokyo.paper.event.player.PlayerRecipeBookClickEvent.class, SsEvents.event.PLAYER_RECIPE_BOOK_CLICK);
-        m.put(PlayerRecipeBookSettingsChangeEvent.class, SsEvents.event.RECIPE_BOOK_SETTINGS);
         m.put(PlayerRecipeDiscoverEvent.class, SsEvents.event.RECIPE_DISCOVER);
         m.put(PlayerInventorySlotChangeEvent.class, SsEvents.event.INVENTORY_SLOT_CHANGE);
         m.put(PlayerArmorChangeEvent.class, SsEvents.event.ARMOR_CHANGE);
@@ -67,7 +65,6 @@ final class PlayerMenuEvents {
     static Events.State create(int kind, MemorySegment h) {
         return switch (kind) {
             case SsEvents.event.PLAYER_RECIPE_BOOK_CLICK -> bookClick(h.reinterpret(SsEvents.RecipeBookClickEvent.SIZE));
-            case SsEvents.event.RECIPE_BOOK_SETTINGS -> bookSettings(h.reinterpret(SsEvents.RecipeBookSettingsEvent.SIZE));
             case SsEvents.event.RECIPE_DISCOVER -> discover(h.reinterpret(SsEvents.RecipeDiscoverEvent.SIZE));
             case SsEvents.event.INVENTORY_SLOT_CHANGE, SsEvents.event.ARMOR_CHANGE -> slot(kind, h.reinterpret(SsEvents.SlotChangeEvent.SIZE));
             case SsEvents.event.MENU_SELECT -> select(h.reinterpret(SsEvents.MenuSelectEvent.SIZE));
@@ -137,21 +134,6 @@ final class PlayerMenuEvents {
             }
             e.set(JAVA_INT, SsEvents.RecipeBookClickEvent.make_all, now[0] ? 1 : 0);
         });
-    }
-
-    private static Events.State bookSettings(MemorySegment e) {
-        VPlayer p = player(e, SsEvents.RecipeBookSettingsEvent.player);
-        if (p == null || !Events.listens(PlayerRecipeBookSettingsChangeEvent.class)) {
-            return null;
-        }
-        var type = switch (e.get(JAVA_INT, SsEvents.RecipeBookSettingsEvent.book)) {
-            case SsEvents.recipe_book.FURNACE -> PlayerRecipeBookSettingsChangeEvent.RecipeBookType.FURNACE;
-            case SsEvents.recipe_book.BLAST_FURNACE -> PlayerRecipeBookSettingsChangeEvent.RecipeBookType.BLAST_FURNACE;
-            case SsEvents.recipe_book.SMOKER -> PlayerRecipeBookSettingsChangeEvent.RecipeBookType.SMOKER;
-            default -> PlayerRecipeBookSettingsChangeEvent.RecipeBookType.CRAFTING;
-        };
-        return EventStates.Fire.of(e, new PlayerRecipeBookSettingsChangeEvent(p, type, on(e, SsEvents.RecipeBookSettingsEvent.open),
-                on(e, SsEvents.RecipeBookSettingsEvent.filtering)));
     }
 
     private static Events.State discover(MemorySegment e) {

@@ -29,6 +29,9 @@ final class EventStates {
         BlockEvents.kinds(k);
         ContainerEvents.kinds(k);
         WorldStateEvents.kinds(k);
+        LivingEvents.kinds(k);
+        PlayerActionEvents.kinds(k);
+        ClientEvents.kinds(k);
         VehicleEvents.kinds(k);
         MenuEvents.kinds(k);
         PlayerMenuEvents.kinds(k);
@@ -51,6 +54,15 @@ final class EventStates {
         }
         if (s == null) {
             s = BlockEvents.create(kind, header);
+        }
+        if (s == null) {
+            s = LivingEvents.create(kind, header);
+        }
+        if (s == null) {
+            s = PlayerActionEvents.create(kind, header);
+        }
+        if (s == null) {
+            s = ClientEvents.create(kind, header);
         }
         if (s == null) {
             s = ContainerEvents.create(kind, header);

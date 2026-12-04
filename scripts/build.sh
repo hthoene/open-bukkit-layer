@@ -54,7 +54,7 @@ cp "target/release/$LIBRARY" "$DIST/bukkit/"
 "$JAR" --create --file "$DIST/bukkit/nms.jar" -C "$BUILD/classes/nms" .
 mkdir -p "$DIST/bukkit/compat"
 for compat in "$BUILD"/classes/compat/*/; do
-    "$JAR" --create --file "$DIST/bukkit/compat/$(basename "$compat").jar" -C "$compat" .
+    "$JAR" --create --file "$DIST/bukkit/compat/soulshale-compat-$(basename "$compat").jar" -C "$compat" .
 done
 "$JAR" --create --file "$DIST/HelloBukkit.jar" -C "$BUILD/classes/hello" .
 "$JAR" --create --file "$DIST/VBench.jar" -C "$BUILD/classes/bench" .

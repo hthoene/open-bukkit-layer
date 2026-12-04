@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.entities 2.6: its constants, records and functions. */
+/** Interface soulshale.entities 2.8: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SsEntities {
     private SsEntities() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 2;
-    public static final int VERSION_MINOR = 6;
+    public static final int VERSION_MINOR = 8;
 
     /** Constants prop. */
     public static final class prop {
@@ -69,6 +69,16 @@ public final class SsEntities {
         public static final int SHIVERING = 48;
         public static final int CHARGING = 49;
         public static final int ANGER_END = 50;
+        public static final int COLLIDABLE = 51;
+        public static final int AWARE = 52;
+        public static final int INCENDIARY = 53;
+        public static final int MAX_AIR = 54;
+        public static final int MAX_DOMESTICATION = 55;
+        public static final int MOB_PICKUP = 56;
+        public static final int ARMOR_STAND_TICKS = 57;
+        public static final int ARMOR_STAND_MOVES = 58;
+        public static final int MINECART_MAX_SPEED = 59;
+        public static final int MINECART_SLOW_WHEN_EMPTY = 60;
         public static final int PLAYER_FOOD = 64;
         public static final int PLAYER_SATURATION = 65;
         public static final int PLAYER_EXHAUSTION = 66;
@@ -88,6 +98,12 @@ public final class SsEntities {
         public static final int PLAYER_SATURATED_REGEN_RATE = 80;
         public static final int PLAYER_UNSATURATED_REGEN_RATE = 81;
         public static final int PLAYER_STARVATION_RATE = 82;
+        public static final int MINECART_DERAILED_X = 96;
+        public static final int MINECART_DERAILED_Y = 97;
+        public static final int MINECART_DERAILED_Z = 98;
+        public static final int MINECART_FLYING_X = 99;
+        public static final int MINECART_FLYING_Y = 100;
+        public static final int MINECART_FLYING_Z = 101;
         public static final int HOOK_STATE = 128;
         public static final int HOOK_OPEN_WATER = 129;
         public static final int HOOK_HOOKED = 130;
@@ -98,6 +114,50 @@ public final class SsEntities {
         public static final int EYE_LIFE = 135;
         public static final int EYE_DROP = 136;
         public static final int BOAT_STATUS = 137;
+        public static final int SPAWN_REASON = 150;
+        public static final int ORIGIN = 151;
+        public static final int ORIGIN_WORLD = 152;
+        public static final int NO_PHYSICS = 153;
+        public static final int DEFAULT_GRAVITY = 154;
+        public static final int JUMPING = 155;
+        public static final int RIPTIDING = 156;
+        public static final int NO_ACTION_TICKS = 157;
+        public static final int AGGRESSIVE = 158;
+        public static final int KILLER = 159;
+        public static final int HEAD_ROT_SPEED = 160;
+        public static final int MAX_HEAD_PITCH = 161;
+        public static final int PANDA_EATING = 162;
+        public static final int PANDA_ON_BACK = 163;
+        public static final int PANDA_ROLLING = 164;
+        public static final int PANDA_SNEEZING = 165;
+        public static final int PANDA_SCARED = 166;
+        public static final int ENDERMAN_SCREAMING = 167;
+        public static final int ENDERMAN_STARED_AT = 168;
+        public static final int CAMEL_DASHING = 169;
+        public static final int DANCING = 170;
+        public static final int DANCE_TICKS = 171;
+        public static final int ALLAY_JUKEBOX = 172;
+        public static final int HOOK_MIN_WAIT = 173;
+        public static final int HOOK_MAX_WAIT = 174;
+        public static final int HOOK_MIN_LURE_ANGLE = 175;
+        public static final int HOOK_MAX_LURE_ANGLE = 176;
+        public static final int HOOK_APPLY_LURE = 177;
+        public static final int LIGHTNING_CAUSE = 178;
+        public static final int VEHICLE_DAMAGE = 179;
+        public static final int PLAYER_EXP_COOLDOWN = 180;
+        public static final int PLAYER_IDLE_MILLIS = 181;
+        public static final int PLAYER_TRANSFERRED = 182;
+        public static final int PLAYER_DEATH_SCORE = 183;
+        public static final int PLAYER_FLYING_FALL_DAMAGE = 184;
+        public static final int PLAYER_VIEW_DISTANCE = 185;
+        public static final int PLAYER_SIMULATION_DISTANCE = 186;
+        public static final int PLAYER_FISHING = 187;
+        public static final int DRAGON_PODIUM = 188;
+        public static final int TRADING_PLAYER = 189;
+        public static final int CAN_EXPLODE = 190;
+        public static final int POSE_FIXED = 191;
+        public static final int HOOK_MIN_LURE_TIME = 192;
+        public static final int HOOK_MAX_LURE_TIME = 193;
     }
 
     /** Constants item_use_end. */
@@ -122,11 +182,26 @@ public final class SsEntities {
         public static final int VILLAGER_WAKE_UP = 9;
         public static final int VILLAGER_SLEEP = 10;
         public static final int VILLAGER_ZOMBIFY = 11;
+        public static final int COLLIDABLE_EXEMPT = 12;
         public static final int LEASH = 32;
         public static final int PLAYER_SLEEP = 33;
         public static final int PLAYER_WAKE_UP = 34;
         public static final int HOOK_PULL = 35;
         public static final int DRAGON_PART = 36;
+        public static final int WARDEN_DISTURB = 40;
+        public static final int ENDERMAN_TELEPORT = 41;
+        public static final int ENDERMAN_TELEPORT_TOWARDS = 42;
+        public static final int EXPLODE = 43;
+        public static final int RANGED_ATTACK = 44;
+        public static final int SHOULDER = 45;
+        public static final int SET_SHOULDER = 46;
+        public static final int RELEASE_SHOULDER = 47;
+        public static final int BREAK_BLOCK = 48;
+        public static final int SET_LAST_DEATH = 49;
+        public static final int FIREWORK_ATTACH = 50;
+        public static final int ALLAY_DUPLICATE = 51;
+        public static final int HANGING_REFRESH = 52;
+        public static final int CAN_USE_SLOT = 53;
     }
 
     /** Constants effect_flag. */
@@ -271,7 +346,7 @@ public final class SsEntities {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.entities";
     public static final int MAJOR = 2;
-    public static final int MINOR = 6;
+    public static final int MINOR = 8;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, MINOR);

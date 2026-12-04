@@ -598,6 +598,15 @@ public abstract class VServer extends VServerSystems {
         return players.get(id);
     }
 
+    /** A loot table of the loaded data packs; unknown ones roll nothing, like Vanilla's empty table. */
+    @Override
+    public org.bukkit.loot.LootTable getLootTable(org.bukkit.NamespacedKey key) {
+        if (key == null) {
+            throw new IllegalArgumentException("NamespacedKey cannot be null");
+        }
+        return new VLootTable(key);
+    }
+
     @Override
     public org.bukkit.entity.Entity getEntity(UUID id) {
         VPlayer player = players.get(id);

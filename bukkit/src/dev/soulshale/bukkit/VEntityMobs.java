@@ -1571,6 +1571,18 @@ final class VEntityMobs {
     // ----- Raiders and other monsters
 
     public interface KRaider extends Raider {
+        /** The raid of the raider's {@code RaidId}, null without one. */
+        @Override
+        default org.bukkit.Raid getRaid() {
+            int id = integer(this, "RaidId", -1);
+            return id < 0 || !(getWorld() instanceof VWorld world) ? null : VRaid.byId(world, id);
+        }
+
+        @Override
+        default void setRaid(org.bukkit.Raid raid) {
+            throw new UnsupportedOperationException("Raider.setRaid is not supported by this server");
+        }
+
         @Override
         default boolean isPatrolLeader() {
             return bool(this, "PatrolLeader");

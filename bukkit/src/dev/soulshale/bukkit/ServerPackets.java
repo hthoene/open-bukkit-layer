@@ -61,12 +61,12 @@ final class ServerPackets {
             CONDUCT,
             "com/destroystokyo/paper/event/server/PaperServerListPingEvent");
 
-    private interface Handler {
+    interface Handler {
         /** A replacement body, {@link #CANCEL}, or null to leave the packet as it is. */
         byte[] handle(long connection, UUID player, String address, byte[] body) throws Exception;
     }
 
-    private static final byte[] CANCEL = new byte[0];
+    static final byte[] CANCEL = new byte[0];
     private static final List<Handler> HANDLERS = new ArrayList<>();
     /** The linked {@code PacketOut.set} (also used by the tap on network threads). */
     private record SetBody(long address, MethodHandle handle) {}
@@ -103,7 +103,7 @@ final class ServerPackets {
         }
     }
 
-    private static void listen(int state, int direction, String name, Handler handler) {
+    static void listen(int state, int direction, String name, Handler handler) {
         var s = Native.scratch();
         MemorySegment idOut = s.alloc(4);
         if (SsNetwork.packet_id(Native.plugin, state, direction, s.str(name), idOut) != SsCore.status.OK) {
@@ -547,7 +547,7 @@ final class ServerPackets {
 
     // ----- Wire format
 
-    private static final class Reader {
+    static final class Reader {
         final byte[] b;
         int at;
 

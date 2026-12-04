@@ -231,6 +231,8 @@ public final class Layer implements JvmPlugin {
             kinds.add(SsEvents.event.PLAYER_CUSTOM_CLICK);
             // The players' client options (Player.getLocale, getClientOption).
             kinds.add(SsEvents.event.PLAYER_CLIENT_OPTIONS);
+            // The status of the players' resource packs (Player.getResourcePackStatus).
+            kinds.add(SsEvents.event.PLAYER_RESOURCE_PACK);
             // The channels clients listen on (Player.getListeningPluginChannels).
             for (String c : List.of("minecraft:register", "minecraft:unregister")) {
                 dev.soulshale.jvm.abi.SsNetwork.register_channel(Native.plugin, Native.scratch().str(c));

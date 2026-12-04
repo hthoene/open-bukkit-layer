@@ -186,7 +186,8 @@ public interface VEntityMore extends Entity {
 
         @Override
         public Entity createEntity(World world) {
-            throw new UnsupportedOperationException("Soulshale: an entity outside a world (EntitySnapshot.createEntity(World))");
+            VEntityKinds.notNull(world, "World");
+            return VWorldGaps.Unspawned.create((VWorld) world, type, new Location(world, 0, 0, 0), Snbt.compound(snbt));
         }
 
         @Override

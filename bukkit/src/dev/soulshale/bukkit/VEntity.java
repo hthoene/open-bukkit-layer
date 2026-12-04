@@ -351,7 +351,7 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
 
     @Override
     public boolean isValid() {
-        return true;
+        return !VWorldGaps.Unspawned.isUnspawned(this);
     }
 
     // ----- What the API interfaces of entity kinds ask often (Tameable, Projectile, Ageable,
@@ -432,8 +432,8 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
 
     public org.bukkit.projectiles.ProjectileSource getShooter() {
         UUID owner = uuidOf(data().get("Owner"));
-        if (owner == null) {
-            return null;
+        if (owner == null || owner.getMostSignificantBits() == 0 && owner.getLeastSignificantBits() == 0) {
+            return VBlockSources.shooter(getUniqueId());
         }
         Entity e = WorldEvents.entity(world, owner, null);
         return e instanceof org.bukkit.projectiles.ProjectileSource ps ? ps : null;
@@ -836,7 +836,18 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
 
     @Override
     public boolean isInWorld() {
-        return true;
+        return !VWorldGaps.Unspawned.isUnspawned(this);
+    }
+
+    /** Adds an entity a plugin created ({@code createEntity}) to the location's world; false once it is in one. */
+    @Override
+    public boolean spawnAt(Location location, org.bukkit.event.entity.CreatureSpawnEvent.SpawnReason reason) {
+        VEntityKinds.notNull(location, "Location");
+        VEntityKinds.notNull(reason, "Spawn reason");
+        if (location.getWorld() == null) {
+            throw new IllegalArgumentException("Location has no world");
+        }
+        return VWorldGaps.Unspawned.isUnspawned(this) && VWorldGaps.Unspawned.spawn(this, location, location.getWorld()) != null;
     }
 
     @Override

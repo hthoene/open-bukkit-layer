@@ -26,10 +26,10 @@ public abstract class VBlockType implements BlockType.Typed<BlockData> {
     private volatile Info info;
 
     /** A block's Vanilla facts. */
-    record Info(int defaultState, int flags, float hardness, float blastResistance, float friction) {}
+    record Info(int defaultState, int flags, float hardness, float blastResistance, float friction, int stateCount) {}
 
     /** Facts not read yet: the server does not answer them while plugins load. */
-    private static final Info LATER = new Info(0, 0, 0, 0, 0);
+    private static final Info LATER = new Info(0, 0, 0, 0, 0, 0);
 
     protected VBlockType(NamespacedKey key, Info info) {
         this.key = key;
@@ -73,7 +73,8 @@ public abstract class VBlockType implements BlockType.Typed<BlockData> {
                 info.get(JAVA_INT, SsData.BlockTypeInfo.flags),
                 info.get(JAVA_FLOAT, SsData.BlockTypeInfo.hardness),
                 info.get(JAVA_FLOAT, SsData.BlockTypeInfo.blast_resistance),
-                info.get(JAVA_FLOAT, SsData.BlockTypeInfo.friction));
+                info.get(JAVA_FLOAT, SsData.BlockTypeInfo.friction),
+                info.get(JAVA_INT, SsData.BlockTypeInfo.state_count));
     }
 
     private Info info() {
@@ -231,6 +232,22 @@ public abstract class VBlockType implements BlockType.Typed<BlockData> {
     @Override
     public BlockData createBlockData() {
         return dev.soulshale.bukkit.VBlockData.of(info().defaultState());
+    }
+
+    /** Every state of the block, in state id order (a block's ids are consecutive, as Vanilla numbers them). */
+    @Override
+    public java.util.Collection<BlockData> createBlockDataStates() {
+        org.bukkit.Material material = asMaterial();
+        int first = info().defaultState();
+        while (first > 0 && dev.soulshale.bukkit.VBlockData.of(first - 1).getMaterial() == material) {
+            first--;
+        }
+        int count = Math.max(1, info().stateCount());
+        java.util.List<BlockData> states = new java.util.ArrayList<>(count);
+        for (int i = 0; i < count; i++) {
+            states.add(dev.soulshale.bukkit.VBlockData.of(first + i));
+        }
+        return states;
     }
 
     @Override

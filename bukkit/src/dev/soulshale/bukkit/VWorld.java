@@ -936,7 +936,7 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
         return VEntity.create(this, Native.uuid(out), type);
     }
 
-    private static org.bukkit.entity.EntityType typeOf(Class<?> clazz) {
+    static org.bukkit.entity.EntityType typeOf(Class<?> clazz) {
         org.bukkit.entity.EntityType fallback = null;
         for (org.bukkit.entity.EntityType t : org.bukkit.entity.EntityType.values()) {
             Class<?> c = t.getEntityClass();

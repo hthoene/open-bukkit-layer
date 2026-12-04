@@ -214,6 +214,25 @@ final class PluginAdmin {
         warnOnce(who);
         List<JavaPlugin> chain = new ArrayList<>(dependents(plugin));
         chain.addFirst(plugin);
+        reloadChain(chain, who);
+    }
+
+    /**
+     * {@code Server.reload}: every plugin disabled (dependents first), loaded anew from its jar
+     * and enabled again in load order.
+     */
+    static void reloadAll(CommandSender who) {
+        List<JavaPlugin> chain = new ArrayList<>();
+        for (Plugin p : manager().getPlugins()) {
+            if (p instanceof JavaPlugin j) {
+                chain.add(j);
+            }
+        }
+        reloadChain(chain, who);
+    }
+
+    /** Disables the plugins (in reverse order), forgets them and loads and enables their jars again in order. */
+    private static void reloadChain(List<JavaPlugin> chain, CommandSender who) {
         for (JavaPlugin p : chain.reversed()) {
             manager().disablePlugin(p);
         }

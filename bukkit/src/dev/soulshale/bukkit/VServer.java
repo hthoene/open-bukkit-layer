@@ -1062,6 +1062,17 @@ public abstract class VServer extends VServerAccess {
     }
 
     /**
+     * Bukkit's {@code /reload}: every plugin disabled, loaded anew from its jar and enabled, the
+     * data packs reloaded, then {@code ServerLoadEvent} of type {@code RELOAD}.
+     */
+    @Override
+    public void reload() {
+        PluginAdmin.reloadAll(getConsoleSender());
+        reloadData();
+        getPluginManager().callEvent(new org.bukkit.event.server.ServerLoadEvent(org.bukkit.event.server.ServerLoadEvent.LoadType.RELOAD));
+    }
+
+    /**
      * Reloads the data packs as {@code /reload} does and fires the plugins' {@code COMMANDS}
      * lifecycle handlers again (CraftServer.reloadData).
      */

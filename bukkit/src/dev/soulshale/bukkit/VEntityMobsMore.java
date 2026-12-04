@@ -273,6 +273,24 @@ final class VEntityMobsMore {
         }
 
         @Override
+        default org.bukkit.Color getColor() {
+            return contents().get("custom_color") instanceof Number c ? org.bukkit.Color.fromARGB(c.intValue()) : null;
+        }
+
+        @Override
+        default void setColor(org.bukkit.Color color) {
+            Map<String, Object> c = contents();
+            if (color == null) {
+                if (c.containsKey("custom_color")) {
+                    throw new UnsupportedOperationException("Soulshale: an arrow's color cannot be cleared yet");
+                }
+                return;
+            }
+            c.put("custom_color", color.asARGB());
+            write(c);
+        }
+
+        @Override
         default boolean addCustomEffect(PotionEffect effect, boolean overwrite) {
             Map<String, Object> c = contents();
             boolean changed = addEffect(c, effect, overwrite);

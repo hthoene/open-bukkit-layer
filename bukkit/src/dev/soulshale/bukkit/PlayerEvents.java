@@ -176,7 +176,7 @@ final class PlayerEvents {
 
     private static Events.State pack(MemorySegment e) {
         VPlayer p = player(e, SsEvents.ResourcePackEvent.player);
-        if (p == null || !Events.listens(PlayerResourcePackStatusEvent.class)) {
+        if (p == null) {
             return null;
         }
         PlayerResourcePackStatusEvent.Status status = switch (e.get(JAVA_INT, SsEvents.ResourcePackEvent.status)) {
@@ -189,6 +189,10 @@ final class PlayerEvents {
             case SsEvents.resource_pack_status.FAILED_RELOAD -> PlayerResourcePackStatusEvent.Status.FAILED_RELOAD;
             default -> PlayerResourcePackStatusEvent.Status.DISCARDED;
         };
+        p.resourcePackStatus = status;
+        if (!Events.listens(PlayerResourcePackStatusEvent.class)) {
+            return null;
+        }
         return EventStates.Fire.of(e, new PlayerResourcePackStatusEvent(p, uuid(e, SsEvents.ResourcePackEvent.pack), status));
     }
 

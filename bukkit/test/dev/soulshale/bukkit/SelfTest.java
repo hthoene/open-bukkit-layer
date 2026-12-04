@@ -179,6 +179,31 @@ public final class SelfTest {
                 "item meta kinds over their components");
     }
 
+    /** Paper's data component values over Vanilla's components (#529): built, written and read back. */
+    private static void dataComponents() {
+        Impl.of(io.papermc.paper.datacomponent.item.SoulshaleItemComponents.class);
+        var food = io.papermc.paper.datacomponent.item.FoodProperties.food().nutrition(4).saturation(2.5f).canAlwaysEat(true).build();
+        check(VMoreComponents.read(io.papermc.paper.datacomponent.item.FoodProperties.class, VMoreComponents.write(food)).equals(food)
+                && food.toBuilder().nutrition(6).build().nutrition() == 6, "food component");
+        var book = io.papermc.paper.datacomponent.item.WrittenBookContent.writtenBookContent("Title", "Alex")
+                .addPage(net.kyori.adventure.text.Component.text("page")).generation(1).build();
+        var back = (io.papermc.paper.datacomponent.item.WrittenBookContent) VMoreComponents.read(
+                io.papermc.paper.datacomponent.item.WrittenBookContent.class, VMoreComponents.write(book));
+        check(back.title().raw().equals("Title") && back.author().equals("Alex") && back.generation() == 1
+                && back.pages().getFirst().raw().equals(net.kyori.adventure.text.Component.text("page")), "written book component");
+        var equip = io.papermc.paper.datacomponent.item.Equippable.equippable(org.bukkit.inventory.EquipmentSlot.HEAD)
+                .assetId(net.kyori.adventure.key.Key.key("test:hat")).build();
+        @SuppressWarnings("unchecked")
+        java.util.Map<String, Object> nbt = (java.util.Map<String, Object>) VMoreComponents.write(equip);
+        check(nbt.get("slot").equals("head") && nbt.get("asset_id").equals("test:hat") && Boolean.TRUE.equals(nbt.get("swappable"))
+                && VMoreComponents.read(io.papermc.paper.datacomponent.item.Equippable.class, nbt).equals(equip), "equippable component");
+        var weapon = io.papermc.paper.datacomponent.item.Weapon.weapon().itemDamagePerAttack(2).build();
+        var cooldown = io.papermc.paper.datacomponent.item.UseCooldown.useCooldown(1.5f).build();
+        check(VMoreComponents.read(io.papermc.paper.datacomponent.item.Weapon.class, VMoreComponents.write(weapon)).equals(weapon)
+                && VMoreComponents.read(io.papermc.paper.datacomponent.item.UseCooldown.class, VMoreComponents.write(cooldown)).equals(cooldown),
+                "weapon and cooldown components");
+    }
+
     public static void main(String[] args) throws Throwable {
         String packaged = java.nio.file.Files.readAllLines(new File(args[0], "bukkit/plugin.toml").toPath()).stream()
                 .filter(l -> l.startsWith("version = ")).findFirst().orElseThrow().replace("version = ", "").replace("\"", "");
@@ -257,6 +282,7 @@ public final class SelfTest {
         scoreboards();
         blockStates();
         itemMetas();
+        dataComponents();
         org.bukkit.permissions.Permission node = new org.bukkit.permissions.Permission("test.node",
                 org.bukkit.permissions.PermissionDefault.TRUE);
         Layer.server.getPluginManager().addPermission(node);

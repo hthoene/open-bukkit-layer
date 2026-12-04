@@ -34,6 +34,10 @@ final class ConfigurationConnection extends PaperCommonConnection<ServerConfigur
         this.channel = channel;
     }
 
+    ServerConfigurationPacketListenerImpl listener() {
+        return packetListener;
+    }
+
     private static UnsupportedOperationException unsupported(String what) {
         return new UnsupportedOperationException("PlayerConfigurationConnection." + what
                 + " is not supported on Soulshale yet");

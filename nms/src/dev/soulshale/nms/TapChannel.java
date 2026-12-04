@@ -21,6 +21,7 @@ import io.papermc.paper.network.ChannelInitializeListenerHolder;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.UUID;
 import net.minecraft.network.Connection;
@@ -66,6 +67,17 @@ final class TapChannel extends AbstractChannel {
     /** Paper's connection object while plugins configure the connection ({@link Configuration}). */
     volatile ConfigurationConnection configuration;
     volatile long lastPacket = System.nanoTime();
+    /**
+     * From the end of the configuration ({@link Configuration#finish}) until a clientbound play
+     * packet passes the handlers: a handler may hold the play packets until the player joined
+     * (PacketEvents does on Paper) and write them later, outside a fed packet. They wait in
+     * {@link #early} and go right before the next clientbound packet, in their place: sent at
+     * once they would queue behind Soulshale's packets written since (the client would get the
+     * world before its login).
+     */
+    volatile boolean gate;
+    /** Frames written outside a fed packet while {@link #gate} is up (on the loop only). */
+    private final ArrayList<byte[]> early = new ArrayList<>();
     /** Closed by Soulshale (the player left, the tap stopped): no kick back. */
     volatile boolean quiet;
     private volatile boolean open = true;
@@ -138,6 +150,9 @@ final class TapChannel extends AbstractChannel {
             if (!isActive()) {
                 return null;
             }
+            if (!serverbound && !early.isEmpty()) {
+                sendEarly(around);
+            }
             ChannelHandlerContext start = pipeline().context(serverbound ? "splitter" : "encoder");
             if (start == null && !serverbound) {
                 start = pipeline().context("outbound_config");
@@ -167,6 +182,9 @@ final class TapChannel extends AbstractChannel {
                 if (out == null || out.length == 0) {
                     return Taps.CANCEL;
                 }
+                if (!serverbound) {
+                    gate = false;
+                }
                 if ((extraBefore || behind) && Nms.host().receiveConnection(id, out)) {
                     // Behind the packets that came before it (ViaBackwards ends the client's
                     // previous tick before a movement, or from its tick task).
@@ -179,6 +197,21 @@ final class TapChannel extends AbstractChannel {
                 this.around = null;
             }
         });
+    }
+
+    /** The frames held since the configuration ended, right before the clientbound packet being fed. */
+    private void sendEarly(Taps.Around before) {
+        UUID p = player;
+        EntityIds.check();
+        for (byte[] body : early) {
+            if (before != null && before.insert(false, body)) {
+                continue;
+            }
+            if (p != null) {
+                Nms.host().sendPacket(p, body, true);
+            }
+        }
+        early.clear();
     }
 
     /**
@@ -353,6 +386,10 @@ final class TapChannel extends AbstractChannel {
             // Before the player is in play (a translator answering in the server's place, a
             // configuration task): to the connection, after the packet that passes.
             Nms.host().sendConnection(id, body);
+            return;
+        }
+        if (gate && fed == null) {
+            early.add(body);
             return;
         }
         EntityIds.check();

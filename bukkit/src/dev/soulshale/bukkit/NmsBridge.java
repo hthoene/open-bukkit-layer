@@ -390,6 +390,25 @@ final class NmsBridge implements NmsHost {
     }
 
     @Override
+    public boolean validatesConfiguration() {
+        return io.papermc.paper.event.connection.PlayerConnectionValidateLoginEvent.getHandlerList()
+                .getRegisteredListeners().length > 0;
+    }
+
+    @Override
+    public String validateConfiguration(Object connection) {
+        var event = new io.papermc.paper.event.connection.PlayerConnectionValidateLoginEvent(
+                (io.papermc.paper.connection.PlayerConnection) connection, null);
+        Layer.server.pluginManager.callEvent(event);
+        if (event.isAllowed()) {
+            return null;
+        }
+        net.kyori.adventure.text.Component message = event.getKickMessage();
+        return Texts.json(message == null ? net.kyori.adventure.text.Component.translatable("multiplayer.disconnect.generic")
+                : message);
+    }
+
+    @Override
     public void configurationMessage(Object connection, String channel, byte[] data) {
         Layer.server.getMessenger().dispatchIncomingMessage((io.papermc.paper.connection.PlayerConnection) connection,
                 channel, data);

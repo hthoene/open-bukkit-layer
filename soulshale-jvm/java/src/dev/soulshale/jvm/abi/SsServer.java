@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.server 2.1: its constants, records and functions. */
+/** Interface soulshale.server 2.2: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SsServer {
     private SsServer() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 2;
-    public static final int VERSION_MINOR = 1;
+    public static final int VERSION_MINOR = 2;
 
     /** Constants tick_flag. */
     public static final class tick_flag {
@@ -76,7 +76,7 @@ public final class SsServer {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.server";
     public static final int MAJOR = 2;
-    public static final int MINOR = 1;
+    public static final int MINOR = 2;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, MINOR);
@@ -290,6 +290,141 @@ public final class SsServer {
         Native.bump();
         try {
             return (int) H_respawn_world.H.invokeExact(plugin, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_maintenance {
+        static final MethodHandle H = Native.link(T.TABLE, 120, FunctionDescriptor.of(JAVA_INT, JAVA_INT, ADDRESS), false);
+    }
+    /** server.maintenance [global] -> Bool (normal). */
+    public static int maintenance(int plugin, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_maintenance.H.invokeExact(plugin, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_set_maintenance {
+        static final MethodHandle H = Native.link(T.TABLE, 128, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_INT, SsCore.Str.LAYOUT), false);
+    }
+    /** server.set_maintenance [global] (normal). */
+    public static int set_maintenance(int plugin, int on, MemorySegment reason) {
+        Native.bump();
+        try {
+            return (int) H_set_maintenance.H.invokeExact(plugin, on, reason);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_schedule_restart {
+        static final MethodHandle H = Native.link(T.TABLE, 136, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_INT, SsCore.Str.LAYOUT), false);
+    }
+    /** server.schedule_restart [global] (normal). */
+    public static int schedule_restart(int plugin, int seconds, MemorySegment reason) {
+        Native.bump();
+        try {
+            return (int) H_schedule_restart.H.invokeExact(plugin, seconds, reason);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_cancel_restart {
+        static final MethodHandle H = Native.link(T.TABLE, 144, FunctionDescriptor.of(JAVA_INT, JAVA_INT, ADDRESS), false);
+    }
+    /** server.cancel_restart [global] -> Bool (normal). */
+    public static int cancel_restart(int plugin, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_cancel_restart.H.invokeExact(plugin, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_start_backup {
+        static final MethodHandle H = Native.link(T.TABLE, 152, FunctionDescriptor.of(JAVA_INT, JAVA_INT), false);
+    }
+    /** server.start_backup [global] (normal). */
+    public static int start_backup(int plugin) {
+        Native.bump();
+        try {
+            return (int) H_start_backup.H.invokeExact(plugin);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_start_pregen {
+        static final MethodHandle H = Native.link(T.TABLE, 160, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.WorldHandle.LAYOUT, JAVA_INT, JAVA_INT, JAVA_INT), false);
+    }
+    /** server.start_pregen [global] (normal). */
+    public static int start_pregen(int plugin, MemorySegment world, int center_x, int center_z, int radius) {
+        Native.bump();
+        try {
+            return (int) H_start_pregen.H.invokeExact(plugin, world, center_x, center_z, radius);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_cancel_pregen {
+        static final MethodHandle H = Native.link(T.TABLE, 168, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.WorldHandle.LAYOUT, ADDRESS), false);
+    }
+    /** server.cancel_pregen [global] -> Bool (normal). */
+    public static int cancel_pregen(int plugin, MemorySegment world, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_cancel_pregen.H.invokeExact(plugin, world, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_vanished {
+        static final MethodHandle H = Native.link(T.TABLE, 176, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.Uuid.LAYOUT, ADDRESS), false);
+    }
+    /** server.vanished [global] -> Bool (normal). */
+    public static int vanished(int plugin, MemorySegment player, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_vanished.H.invokeExact(plugin, player, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_set_vanished {
+        static final MethodHandle H = Native.link(T.TABLE, 184, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.Uuid.LAYOUT, JAVA_INT), false);
+    }
+    /** server.set_vanished [global] (normal). */
+    public static int set_vanished(int plugin, MemorySegment player, int vanished) {
+        Native.bump();
+        try {
+            return (int) H_set_vanished.H.invokeExact(plugin, player, vanished);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

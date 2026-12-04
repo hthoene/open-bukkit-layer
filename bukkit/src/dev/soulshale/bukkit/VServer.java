@@ -1066,8 +1066,7 @@ public abstract class VServer extends VServerAccess {
         if (Commands.dispatch(sender, line)) {
             return true;
         }
-        var s = Native.scratch();
-        return SsCommands.run_console(Native.plugin, s.str(line)) == SsCore.status.OK;
+        return VanillaDispatch.run(sender, line);
     }
 
     /**

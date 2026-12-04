@@ -73,6 +73,12 @@ final class TapChannel extends AbstractChannel {
     private boolean fedServerbound;
     /** Packets the handlers passed on before the fed serverbound packet itself (a translator's). */
     private boolean extraBefore;
+    /**
+     * Serverbound packets went to Soulshale's queue outside a fed serverbound packet (a
+     * translator's own tick task, its answers while a clientbound packet passed): Soulshale may
+     * not have taken them yet, so the next fed packet goes behind them.
+     */
+    private boolean queued;
     private byte[] captured;
     /** While a clientbound packet is fed: where the frames plugins send meanwhile go. */
     private Taps.Around around;
@@ -139,6 +145,10 @@ final class TapChannel extends AbstractChannel {
             if (start == null) {
                 return null;
             }
+            boolean behind = serverbound && queued;
+            if (serverbound) {
+                queued = false;
+            }
             ByteBuf buf = Unpooled.buffer(body.length).writeBytes(body);
             fed = buf;
             fedServerbound = serverbound;
@@ -157,9 +167,9 @@ final class TapChannel extends AbstractChannel {
                 if (out == null || out.length == 0) {
                     return Taps.CANCEL;
                 }
-                if (extraBefore && Nms.host().receiveConnection(id, out)) {
+                if ((extraBefore || behind) && Nms.host().receiveConnection(id, out)) {
                     // Behind the packets that came before it (ViaBackwards ends the client's
-                    // previous tick before a movement).
+                    // previous tick before a movement, or from its tick task).
                     return Taps.CANCEL;
                 }
                 return Arrays.equals(out, body) ? null : out;
@@ -201,8 +211,12 @@ final class TapChannel extends AbstractChannel {
                     if (buf.isReadable()) {
                         byte[] body = new byte[buf.readableBytes()];
                         buf.getBytes(buf.readerIndex(), body);
-                        if (Nms.host().receiveConnection(id, body) && fedServerbound && fed != null && captured == null) {
-                            extraBefore = true;
+                        if (Nms.host().receiveConnection(id, body)) {
+                            if (fed == null || !fedServerbound) {
+                                queued = true;
+                            } else if (captured == null) {
+                                extraBefore = true;
+                            }
                         }
                     }
                     ReferenceCountUtil.release(msg);

@@ -303,6 +303,30 @@ public final class LegacyNames {
         });
     }
 
+    /**
+     * A block, item or biome id ({@code minecraft:grass}, also with block states) under its
+     * current name ({@code minecraft:short_grass}), as the renamed constants of {@code owner}
+     * ({@code org/bukkit/Material} or {@code org/bukkit/block/Biome}) say; others unchanged. The
+     * DataFixer of the layer's WorldEdit and FAWE adapters.
+     */
+    public static String renamedId(String id, String owner) {
+        if (id == null || !id.startsWith("minecraft:")) {
+            return id;
+        }
+        int end = id.indexOf('[');
+        String path = id.substring("minecraft:".length(), end < 0 ? id.length() : end);
+        String to = newName(owner, path.toUpperCase(java.util.Locale.ROOT));
+        String states = end < 0 ? "" : id.substring(end);
+        if (path.endsWith("_wall") && !states.isEmpty()) {
+            // walls before 1.16: boolean sides, now none/low/tall
+            states = OLD_WALL_SIDE.matcher(states).replaceAll(r -> r.group(1) + ("true".equals(r.group(2)) ? "low" : "none"));
+        }
+        return "minecraft:" + (to == null ? path : to.toLowerCase(java.util.Locale.ROOT)) + states;
+    }
+
+    private static final java.util.regex.Pattern OLD_WALL_SIDE =
+            java.util.regex.Pattern.compile("\\b((?:east|west|north|south)=)(true|false)\\b");
+
     /** The current name of a constant the API renamed; null when it knows none. */
     static String newName(String owner, String name) {
         Map<String, String> table = RENAMED.get(owner);

@@ -982,7 +982,7 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
             lastProps.put(prop, v);
             return v;
         }
-        if (Events.depth > 0 && (status[0] == SsCore.status.NOT_FOUND || status[0] == SsCore.status.WRONG_OWNER)) {
+        if ((Events.depth > 0 || !isOnline()) && (status[0] == SsCore.status.NOT_FOUND || status[0] == SsCore.status.WRONG_OWNER)) {
             return lastProp(prop);
         }
         if (status[0] == SsCore.status.WRONG_OWNER || Ctx.current().address() == 0) {
@@ -1013,6 +1013,12 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
                     pendingProps.remove(prop, mine);
                 }
             });
+            return;
+        }
+        if (status == SsCore.status.NOT_FOUND && (!isOnline() || Events.depth > 0)) {
+            // A player that left or is leaving (AuthMe restores its flight in the quit event or a
+            // task after it): the change is kept for the getters, as Paper's player object keeps it.
+            lastProps.put(prop, value);
             return;
         }
         Ctx.check(status, "Player property " + prop);

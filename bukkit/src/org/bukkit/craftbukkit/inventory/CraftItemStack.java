@@ -73,4 +73,19 @@ public final class CraftItemStack extends VItemStack {
         NmsMode.require("CraftItemStack.unwrap");
         return (net.minecraft.world.item.ItemStack) NmsMode.handle(stack);
     }
+
+    /** CraftBukkit's meta of a Mojang stack (AxRewards, AxVaults): a copy, as there. */
+    public static org.bukkit.inventory.meta.ItemMeta getItemMeta(net.minecraft.world.item.ItemStack stack) {
+        return asCraftMirror(stack).getItemMeta();
+    }
+
+    /** CraftBukkit's {@code hasItemMeta} of a Mojang stack. */
+    public static boolean hasItemMeta(net.minecraft.world.item.ItemStack stack) {
+        return asCraftMirror(stack).hasItemMeta();
+    }
+
+    /** CraftBukkit's {@code setItemMeta} of a Mojang stack: written into that stack (a mirror shares it). */
+    public static boolean setItemMeta(net.minecraft.world.item.ItemStack stack, org.bukkit.inventory.meta.ItemMeta meta) {
+        return asCraftMirror(stack).setItemMeta(meta);
+    }
 }

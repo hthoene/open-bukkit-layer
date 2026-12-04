@@ -115,6 +115,7 @@ final class WorldEvents {
 
     /** Native kinds a listened kind needs as well (menus: open and close keep the views). */
     static void implied(java.util.Set<Integer> kinds) {
+        EventStates.implied(kinds);
         if (kinds.contains(SsEvents.event.INVENTORY_CLICK) || kinds.contains(SsEvents.event.INVENTORY_DRAG)
                 || kinds.contains(SsEvents.event.INVENTORY_OPEN) || kinds.contains(SsEvents.event.INVENTORY_CLOSE)) {
             kinds.add(SsEvents.event.INVENTORY_OPEN);
@@ -1203,9 +1204,11 @@ final class WorldEvents {
             ItemStack current = slot < 0 ? null : stack(e, SsEvents.ClickEvent.item);
             InventoryType.SlotType slotType = view.getSlotType(slot);
             InventoryAction action = action(type, current, cursor, slot);
-            InventoryClickEvent event = type == ClickType.NUMBER_KEY
-                    ? new InventoryClickEvent(view, slotType, slot, type, action, button)
-                    : new InventoryClickEvent(view, slotType, slot, type, action);
+            // The result slot of a smithing or cartography table: Paper's special click events.
+            InventoryClickEvent event = MenuEvents.click(view, slotType, slot, type, action, button, current);
+            if (event == null) {
+                return null;
+            }
             if (slot < 0) {
                 event.setCurrentItem(current);
             } else if (!(view.top instanceof VCustomInventory) || slot >= view.top.getSize()) {

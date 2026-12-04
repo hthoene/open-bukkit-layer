@@ -145,6 +145,45 @@ public final class SelfTest {
                 "other block entities");
     }
 
+    /** Vaults, trial spawners and conduits over their block entity data (#529). */
+    private static void trialBlocks() throws Throwable {
+        VWorld world = (VWorld) VWorld.NEW.invokeExact(0, "minecraft:overworld");
+        var vault = (org.bukkit.block.Vault) VTileKinds.of(world, 0, 64, 0, 1, Snbt.compound(
+                "{id:\"minecraft:vault\",config:{activation_range:3.0d,deactivation_range:5.0d,loot_table:\"minecraft:a\"},"
+                        + "server_data:{rewarded_players:[[I;1,2,3,4]],state_updating_resumes_at:7L}}"));
+        java.util.UUID alex = new java.util.UUID(5, 6);
+        check(vault.getActivationRange() == 3 && vault.getDeactivationRange() == 5 && vault.getNextStateUpdateTime() == 7
+                && vault.hasRewardedPlayer(new java.util.UUID(1L << 32 | 2, 3L << 32 | 4)), "vault config and server data");
+        check(vault.addRewardedPlayer(alex) && !vault.addRewardedPlayer(alex) && vault.getRewardedPlayers().size() == 2
+                && vault.removeRewardedPlayer(alex) && !vault.hasRewardedPlayer(alex), "vault rewarded players");
+        vault.setDeactivationRange(6);
+        try {
+            vault.setActivationRange(7);
+            check(false, "vault activation range above the deactivation range throws");
+        } catch (IllegalArgumentException e) {
+            check(vault.getActivationRange() == 3 && vault.getDeactivationRange() == 6, "vault ranges stay ordered");
+        }
+        var plain = (org.bukkit.block.Vault) VTileKinds.of(world, 0, 64, 0, 1, Snbt.compound("{id:\"minecraft:vault\"}"));
+        check(plain.getActivationRange() == 4 && plain.getDeactivationRange() == 4.5 && plain.getConnectedPlayers().isEmpty(),
+                "vault without config has Vanilla's default");
+        var copy = vault.copy();
+        check(copy instanceof org.bukkit.block.Vault v && v.getDeactivationRange() == 6 && !copy.isPlaced() && !copy.update(true),
+                "a copied state is unplaced");
+        var spawner = (org.bukkit.block.TrialSpawner) VTileKinds.of(world, 0, 64, 0, 1, Snbt.compound(
+                "{id:\"minecraft:trial_spawner\",normal_config:{total_mobs:10.0f,ticks_between_spawn:20},cooldown_ends_at:5L}"));
+        var normal = spawner.getNormalConfiguration();
+        normal.setBaseSimultaneousEntities(3);
+        check(spawner.getCooldownEnd() == 5 && spawner.getRequiredPlayerRange() == 14 && spawner.getCooldownLength() == 36000
+                && normal.getBaseSpawnsBeforeCooldown() == 10 && normal.getBaseSimultaneousEntities() == 3
+                && normal.getAdditionalSimultaneousEntities() == 1 && normal.getDelay() == 20,
+                "trial spawner timing and inline configuration");
+        var conduit = (org.bukkit.block.Conduit) VTileKinds.of(world, 0, 64, 0, 1, Snbt.compound("{id:\"minecraft:conduit\"}"));
+        check(!conduit.setTarget(null) && conduit.getHuntingArea().getMinY() == 56 && conduit.getHuntingArea().getMaxX() == 9,
+                "conduit target and hunting area");
+        check(VTrialBlocks.nbtOf(com.google.gson.JsonParser.parseString("{\"a\":1,\"b\":1.5,\"c\":[2.0]}"))
+                .equals(java.util.Map.of("a", 1, "b", 1.5, "c", java.util.List.of(2.0))), "data pack JSON as NBT");
+    }
+
     /** Item metas of the kinds over item components (#529). */
     private static void itemMetas() {
         var book = (org.bukkit.inventory.meta.BookMeta) VItemMeta.create(org.bukkit.Material.WRITTEN_BOOK);
@@ -559,6 +598,7 @@ public final class SelfTest {
         check(Layer.server.getPluginCommand("none") == null, "no commands");
         scoreboards();
         blockStates();
+        trialBlocks();
         itemMetas();
         dataComponents();
         useComponents();

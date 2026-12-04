@@ -239,6 +239,11 @@ public abstract class VBlock implements Block {
     }
 
     @Override
+    public double getHumidity() {
+        return world.getHumidity(x, y, z);
+    }
+
+    @Override
     public boolean isSolid() {
         return getType().isSolid();
     }

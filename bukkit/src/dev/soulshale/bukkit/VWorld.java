@@ -1450,6 +1450,13 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
         return out;
     }
 
+    /** The base temperature of the biome at a position (its data pack entry), without height effects. */
+    @Override
+    public double getTemperature(int x, int y, int z) {
+        com.google.gson.JsonElement e = registryEntry("minecraft:worldgen/biome", getBiome(x, y, z).getKey().toString()).get("temperature");
+        return e != null && e.isJsonPrimitive() ? e.getAsDouble() : 0;
+    }
+
     /** The downfall of the biome at a position (its data pack entry). */
     @Override
     public double getHumidity(int x, int y, int z) {

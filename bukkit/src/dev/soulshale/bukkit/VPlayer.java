@@ -29,7 +29,7 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
 /** An online player as a Bukkit {@link Player}. Permissions go through its {@code perm} permissible. */
-public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer implements Player, VPlayerClient, VPlayerMore {
+public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer implements Player, VPlayerClient, VPlayerMore, VPlayerViews {
     static final MethodHandle NEW = Impl.constructor(VPlayer.class, VWorld.class, UUID.class, String.class);
 
     private final String name;
@@ -449,17 +449,6 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
             }
         }
         return null;
-    }
-
-    @Override
-    public boolean canSee(Player player) {
-        // Hiding players (hidePlayer) is not supported yet: everyone sees everyone.
-        return true;
-    }
-
-    @Override
-    public boolean canSee(org.bukkit.entity.Entity entity) {
-        return true;
     }
 
     @Override

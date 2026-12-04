@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.events 2.7: its constants, records and functions. */
+/** Interface soulshale.events 2.8: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SsEvents {
     private SsEvents() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 2;
-    public static final int VERSION_MINOR = 7;
+    public static final int VERSION_MINOR = 8;
 
     /** Constants event. */
     public static final class event {
@@ -90,6 +90,7 @@ public final class SsEvents {
         public static final int ENTITY_PORTAL_ENTER = 576;
         public static final int ENTITY_PORTAL_READY = 577;
         public static final int ENTITY_PORTAL_EXIT = 578;
+        public static final int EQUIPMENT_CHANGE = 579;
         public static final int ENTITY_REGAIN_HEALTH = 528;
         public static final int ENTITY_COMBUST = 529;
         public static final int ENTITY_SHOOT_BOW = 530;
@@ -1810,6 +1811,37 @@ public final class SsEvents {
             SsCore.Uuid.LAYOUT.withName("shooter"),
             SsCore.Items.LAYOUT.withName("entities"),
             SsCore.Items.LAYOUT.withName("intensities")).withName("PotionSplashEvent");
+    }
+
+    /** Record EquipmentChange: layout, size and field offsets. */
+    public static final class EquipmentChange {
+        private EquipmentChange() {}
+        public static final long SIZE = 24;
+        public static final long slot = 0;
+        public static final long old_item = 8;
+        public static final long new_item = 16;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            JAVA_INT.withName("slot"),
+            MemoryLayout.paddingLayout(4),
+            JAVA_LONG.withName("old_item"),
+            JAVA_LONG.withName("new_item")).withName("EquipmentChange");
+    }
+
+    /** Record EquipmentChangeEvent: layout, size and field offsets. */
+    public static final class EquipmentChangeEvent {
+        private EquipmentChangeEvent() {}
+        public static final long SIZE = 56;
+        public static final long header = 0;
+        public static final long entity = 16;
+        public static final long kind = 32;
+        public static final long changes = 40;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SsCore.EventHeader.LAYOUT.withName("header"),
+            MemoryLayout.paddingLayout(4),
+            SsCore.Uuid.LAYOUT.withName("entity"),
+            JAVA_INT.withName("kind"),
+            MemoryLayout.paddingLayout(4),
+            SsCore.Items.LAYOUT.withName("changes")).withName("EquipmentChangeEvent");
     }
 
     /** Record ExhaustionEvent: layout, size and field offsets. */
@@ -3873,7 +3905,7 @@ public final class SsEvents {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.events";
     public static final int MAJOR = 2;
-    public static final int MINOR = 7;
+    public static final int MINOR = 8;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, MINOR);

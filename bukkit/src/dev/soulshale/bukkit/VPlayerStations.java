@@ -67,12 +67,16 @@ public interface VPlayerStations extends Player {
     }
 
     /**
-     * A plugin's merchant ({@code Server.createMerchant}) trades with this player; null when it
-     * trades with another one already, unless {@code force} closes that one's menu first.
+     * A plugin's merchant ({@code Server.createMerchant}) or a villager or wandering trader of
+     * the player's world trades with this player; null when it trades with another one already,
+     * unless {@code force} closes that one's menu first.
      */
     @Override
     default InventoryView openMerchant(org.bukkit.inventory.Merchant merchant, boolean force) {
         VEntityKinds.notNull(merchant, "merchant");
+        if (merchant instanceof org.bukkit.entity.AbstractVillager villager) {
+            return openTrader(villager, force);
+        }
         if (merchant.isTrading()) {
             if (!force) {
                 return null;
@@ -81,6 +85,32 @@ public interface VPlayerStations extends Player {
         }
         InventoryView view = new VMenuTypes.Builder(new VMenuTypes.Type(NamespacedKey.minecraft("merchant"))).merchant(merchant).build(this);
         openInventory(view);
+        return view;
+    }
+
+    /**
+     * The server opens the villager's own trading screen with its offers ({@code
+     * players.open_merchant}, as Paper's {@code setTradingPlayer} and {@code
+     * openTradingScreen}); its open event re-enters this plugin call and is dropped, so the
+     * view is made here.
+     */
+    private InventoryView openTrader(org.bukkit.entity.AbstractVillager villager, boolean force) {
+        VPlayer self = (VPlayer) this;
+        if (!villager.getWorld().equals(getWorld())) {
+            return null;
+        }
+        var s = dev.soulshale.jvm.Native.scratch();
+        int status = dev.soulshale.jvm.abi.SsPlayers.open_merchant(Ctx.current(), s.uuid(getUniqueId()),
+                s.uuid(villager.getUniqueId()), force ? 1 : 0);
+        if (status == dev.soulshale.jvm.abi.SsCore.status.DENIED) {
+            return null;
+        }
+        Ctx.check(status, "HumanEntity.openMerchant");
+        VInventoryView view = VInventoryView.create(self, VMenuInventory.create(self, "minecraft:merchant"), villager.name());
+        if (view instanceof VMenuViews.Merchants m) {
+            m.merchant = villager;
+        }
+        self.openView = view;
         return view;
     }
 }

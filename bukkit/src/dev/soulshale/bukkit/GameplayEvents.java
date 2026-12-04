@@ -6,6 +6,7 @@ import com.destroystokyo.paper.event.entity.PreCreatureSpawnEvent;
 import com.destroystokyo.paper.event.entity.PreSpawnerSpawnEvent;
 import dev.soulshale.jvm.abi.SsEvents;
 import io.papermc.paper.event.entity.EntityDamageItemEvent;
+import io.papermc.paper.event.entity.EntityEquipmentChangedEvent;
 import io.papermc.paper.event.entity.EntityToggleSitEvent;
 import java.lang.foreign.MemorySegment;
 import java.util.Map;
@@ -60,6 +61,7 @@ final class GameplayEvents {
         m.put(PreCreatureSpawnEvent.class, SsEvents.event.PRE_CREATURE_SPAWN);
         m.put(PreSpawnerSpawnEvent.class, SsEvents.event.PRE_CREATURE_SPAWN);
         m.put(PlayerFishEvent.class, SsEvents.event.PLAYER_FISH);
+        m.put(EntityEquipmentChangedEvent.class, SsEvents.event.EQUIPMENT_CHANGE);
     }
 
     static Events.State create(int kind, MemorySegment h) {
@@ -74,12 +76,47 @@ final class GameplayEvents {
             case SsEvents.event.ENTITY_MERGE -> merge(h.reinterpret(SsEvents.MergeEvent.SIZE));
             case SsEvents.event.PRE_CREATURE_SPAWN -> preSpawn(h.reinterpret(SsEvents.PreSpawnEvent.SIZE));
             case SsEvents.event.PLAYER_FISH -> fish(h.reinterpret(SsEvents.FishEvent.SIZE));
+            case SsEvents.event.EQUIPMENT_CHANGE -> equipment(h.reinterpret(SsEvents.EquipmentChangeEvent.SIZE));
             default -> null;
         };
     }
 
     private static Entity entity(MemorySegment e, long offset) {
         return EntityEvents.entity(e, offset);
+    }
+
+    /** One slot of an {@code EntityEquipmentChangedEvent}. */
+    private record Change(ItemStack oldItem, ItemStack newItem) implements EntityEquipmentChangedEvent.EquipmentChange {}
+
+    /** The changed slots in {@code EquipmentSlot} order, the stacks as copies. */
+    private static Events.State equipment(MemorySegment e) {
+        if (!Events.listens(EntityEquipmentChangedEvent.class)
+                || !(entity(e, SsEvents.EquipmentChangeEvent.entity) instanceof LivingEntity who)) {
+            return null;
+        }
+        long size = SsEvents.EquipmentChange.SIZE;
+        int n = WorldEvents.count(e, SsEvents.EquipmentChangeEvent.changes);
+        MemorySegment list = WorldEvents.items(e, SsEvents.EquipmentChangeEvent.changes, size);
+        Map<EquipmentSlot, EntityEquipmentChangedEvent.EquipmentChange> changes = new java.util.LinkedHashMap<>();
+        for (int i = 0; i < n; i++) {
+            MemorySegment c = list.asSlice(i * size, size);
+            EquipmentSlot slot = switch (c.get(JAVA_INT, SsEvents.EquipmentChange.slot)) {
+                case 0 -> EquipmentSlot.HAND;
+                case 1 -> EquipmentSlot.OFF_HAND;
+                case 2 -> EquipmentSlot.FEET;
+                case 3 -> EquipmentSlot.LEGS;
+                case 4 -> EquipmentSlot.CHEST;
+                case 5 -> EquipmentSlot.HEAD;
+                case 6 -> EquipmentSlot.BODY;
+                case 7 -> EquipmentSlot.SADDLE;
+                default -> null;
+            };
+            if (slot != null) {
+                changes.put(slot, new Change(WorldEvents.stack(c, SsEvents.EquipmentChange.old_item),
+                        WorldEvents.stack(c, SsEvents.EquipmentChange.new_item)));
+            }
+        }
+        return changes.isEmpty() ? null : EventStates.Fire.of(e, new EntityEquipmentChangedEvent(who, changes));
     }
 
     private static Events.State exhaustion(MemorySegment e) {

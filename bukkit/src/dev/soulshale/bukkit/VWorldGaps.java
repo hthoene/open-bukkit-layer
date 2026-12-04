@@ -400,6 +400,53 @@ interface VWorldGaps extends World {
         return new StructureResult(found, at);
     }
 
+    /** A biome {@code locateNearestBiome} found. */
+    record BiomeHit(org.bukkit.block.Biome getBiome, Location getLocation) implements org.bukkit.util.BiomeSearchResult {}
+
+    /**
+     * {@code /locate biome}'s search ({@code findClosestBiome3d}) with the given radius and
+     * sampling intervals; the radius at most {@code /locate}'s 6400 blocks.
+     */
+    @Override
+    default org.bukkit.util.BiomeSearchResult locateNearestBiome(Location origin, int radius, int horizontalInterval,
+            int verticalInterval, org.bukkit.block.Biome... biomes) {
+        VEntityKinds.notNull(origin, "Origin");
+        StringBuilder ids = new StringBuilder();
+        for (org.bukkit.block.Biome b : biomes) {
+            org.bukkit.NamespacedKey k = b == null ? null : b.getKey();
+            if (k != null) {
+                ids.append(ids.isEmpty() ? "" : " ").append(k);
+            }
+        }
+        if (ids.isEmpty()) {
+            return null;
+        }
+        var s = Native.scratch();
+        MemorySegment search = s.alloc(SsWorlds.BiomeSearch.SIZE);
+        search.fill((byte) 0);
+        search.set(JAVA_INT, SsWorlds.BiomeSearch.size, (int) SsWorlds.BiomeSearch.SIZE);
+        search.set(JAVA_INT, SsWorlds.BiomeSearch.from + SsCore.BlockPos.x, origin.getBlockX());
+        search.set(JAVA_INT, SsWorlds.BiomeSearch.from + SsCore.BlockPos.y, origin.getBlockY());
+        search.set(JAVA_INT, SsWorlds.BiomeSearch.from + SsCore.BlockPos.z, origin.getBlockZ());
+        MemorySegment.copy(s.str(ids.toString()), 0, search, SsWorlds.BiomeSearch.biomes, SsCore.Str.SIZE);
+        search.set(JAVA_INT, SsWorlds.BiomeSearch.radius, radius);
+        search.set(JAVA_INT, SsWorlds.BiomeSearch.horizontal_step, horizontalInterval);
+        search.set(JAVA_INT, SsWorlds.BiomeSearch.vertical_step, verticalInterval);
+        MemorySegment out = s.alloc(SsWorlds.BiomeHit.SIZE);
+        out.set(JAVA_INT, SsWorlds.BiomeHit.size, (int) SsWorlds.BiomeHit.SIZE);
+        int status = SsWorlds.locate_biome(Ctx.current(), Api.world(self().id), search, out);
+        if (status == SsCore.status.NOT_FOUND) {
+            return null;
+        }
+        Ctx.check(status, "World.locateNearestBiome");
+        long p = SsWorlds.BiomeHit.pos;
+        Location at = new Location(this, out.get(JAVA_INT, p + SsCore.BlockPos.x), out.get(JAVA_INT, p + SsCore.BlockPos.y),
+                out.get(JAVA_INT, p + SsCore.BlockPos.z));
+        String key = Api.keyName(out.get(JAVA_INT, SsWorlds.BiomeHit.biome));
+        org.bukkit.block.Biome found = key == null ? null : org.bukkit.Registry.BIOME.get(org.bukkit.NamespacedKey.fromString(key));
+        return found == null ? null : new BiomeHit(found, at);
+    }
+
     /** The nearest of several searches, by horizontal distance to the origin. */
     private StructureResult nearest(Location origin, java.util.List<String> structures, int radius, boolean findUnexplored) {
         StructureResult best = null;

@@ -104,6 +104,9 @@ public final class NmsMode {
     /** cloud's class that reads Minecraft's argument types (AdvancedServerList); always linked when cloud registers commands. */
     private static final String CLOUD_ARGUMENT_TYPES = "/cloud/bukkit/internal/MinecraftArgumentTypes.class";
 
+    /** takenaka's accessors (shaded under any package; ScreamingBedWars): reflection on Minecraft's classes by mapping. */
+    private static final String TAKENAKA_PLATFORMS = "/takenaka/accessor/platform/MapperPlatforms.class";
+
     /** Marks a package in the set of reflective names. */
     private static final String PACKAGE = "package:";
 
@@ -133,7 +136,7 @@ public final class NmsMode {
                     // plugin's adapter replaces: the layer brings its own
                     continue;
                 }
-                if (e.getName().endsWith(CLOUD_ARGUMENT_TYPES)) {
+                if (e.getName().endsWith(CLOUD_ARGUMENT_TYPES) || e.getName().endsWith(TAKENAKA_PLATFORMS)) {
                     // cloud (shaded under any package) maps Brigadier's argument types through Minecraft's registry
                     return e.getName();
                 }

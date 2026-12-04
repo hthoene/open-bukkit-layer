@@ -53,6 +53,10 @@ name = "mojang"
 minecraft = "nms/minecraft.txt"
 
 [[allow]]
+path = "scripts/provenance.py"
+rule = "*"
+reason = "The search patterns of this check."
+[[allow]]
 path = "LICENSE"
 rule = "*"
 reason = "Our licence text (GPL-3.0)."

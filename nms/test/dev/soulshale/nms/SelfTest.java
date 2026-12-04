@@ -129,11 +129,56 @@ public final class SelfTest {
         check(tracker != null, "Paper's ServerEntity(..., Set)");
         npc.getClass().getField("listName").set(npc, Component.literal("npc"));
         check(true, "Paper's ServerPlayer.listName");
+        channelListeners();
         System.gc();
         System.out.printf("NMS self test passed; heap now +%d MiB, classes %d%n", (used() - heap0) >> 20,
                 ManagementFactory.getClassLoadingMXBean().getLoadedClassCount());
         Nms.quit(uuid);
         System.exit(0);
+    }
+
+    /**
+     * Paper's channel listeners (ViaVersion's way in): a registered one starts the tap, its
+     * handlers get the connection's packets, and a handshake they give another protocol version
+     * keeps the client's.
+     */
+    private static void channelListeners() {
+        List<String> seen = new CopyOnWriteArrayList<>();
+        net.kyori.adventure.key.Key key = net.kyori.adventure.key.Key.key("selftest", "injector");
+        io.papermc.paper.network.ChannelInitializeListenerHolder.addListener(key, channel -> {
+            if (((java.net.InetSocketAddress) channel.remoteAddress()).getPort() == 5002) {
+                // translates as ViaVersion does: the fed buffer is released, a new one goes on
+                channel.pipeline().addBefore("decoder", "selftest-copy",
+                        new io.netty.handler.codec.MessageToMessageDecoder<io.netty.buffer.ByteBuf>() {
+                            @Override
+                            protected void decode(io.netty.channel.ChannelHandlerContext ctx, io.netty.buffer.ByteBuf msg,
+                                    List<Object> out) {
+                                out.add(io.netty.buffer.Unpooled.copiedBuffer(msg));
+                            }
+                        });
+            }
+            channel.pipeline().addBefore("decoder", "selftest-decoder", new io.netty.channel.ChannelInboundHandlerAdapter() {
+                @Override
+                public void channelRead(io.netty.channel.ChannelHandlerContext ctx, Object msg) {
+                    io.netty.buffer.ByteBuf buf = (io.netty.buffer.ByteBuf) msg;
+                    seen.add(ctx.channel().remoteAddress() + " " + Taps.protocol(io.netty.buffer.ByteBufUtil.getBytes(buf)));
+                    if (((java.net.InetSocketAddress) ctx.channel().remoteAddress()).getPort() == 5001) {
+                        buf.setByte(buf.readerIndex() + 1, 5);
+                    }
+                    ctx.fireChannelRead(msg);
+                }
+            });
+        });
+        Taps.check();
+        // id 0, protocol 128, address "", port 25565, intent login
+        byte[] handshake = {0, (byte) 0x80, 0x01, 0, 0x63, (byte) 0xdd, 2};
+        check(Taps.packet(Taps.SERVERBOUND, Taps.HANDSHAKE, 7, null, "127.0.0.1:5000", handshake, null) == null
+                && seen.equals(List.of("/127.0.0.1:5000 128")), "Paper's ChannelInitializeListener sees the handshake " + seen);
+        check(Taps.packet(Taps.SERVERBOUND, Taps.HANDSHAKE, 8, null, "127.0.0.1:5001", handshake.clone(), null) == null
+                && seen.size() == 2, "a handshake keeps the client's protocol version " + seen);
+        check(Taps.packet(Taps.SERVERBOUND, Taps.HANDSHAKE, 9, null, "127.0.0.1:5002", handshake.clone(), null) == null
+                && seen.size() == 3, "a handler that passes a new buffer on keeps the packet " + seen);
+        io.papermc.paper.network.ChannelInitializeListenerHolder.removeListener(key);
     }
 
     private static long used() {
@@ -176,6 +221,11 @@ public final class SelfTest {
 
         @Override
         public void kick(UUID player, String reasonJson) {}
+
+        @Override
+        public boolean packetTap(boolean on) {
+            return true;
+        }
 
         @Override
         public List<World> worlds() {

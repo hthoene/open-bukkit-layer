@@ -43,7 +43,7 @@ public final class MojangLoader extends URLClassLoader {
     public static final List<String> OWN = List.of(
             "net.minecraft.", "com.mojang.authlib.", "com.mojang.datafixers.", "com.mojang.serialization.",
             "com.mojang.logging.", "com.mojang.jtracy.", "com.mojang.math.", "com.mojang.blaze3d.", "io.netty.",
-            "dev.soulshale.nms.");
+            "io.papermc.paper.network.", "dev.soulshale.nms.");
 
     private static final String BRIDGE = "dev/soulshale/nms/PaperBridge";
     private static final ClassDesc OBJECT = ClassDesc.of("java.lang.Object");

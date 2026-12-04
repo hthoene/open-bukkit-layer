@@ -45,8 +45,11 @@ USES = {
     "auctionhouse": ["Vault", "EssentialsX"],
     "quickshophikari": ["Vault", "EssentialsX"],
     "nexusauctionhouse": ["Vault", "EssentialsX"],
-    "bentoboxaoneblock": ["BentoBox"],
     "nminimap": ["AnvilORM"],
+}
+# Jars that are no plugins of their own on Paper either: skipped with the reason.
+NOT_PLUGINS = {
+    "bentoboxaoneblock": "a BentoBox addon (BentoBox moves it to its addons folder and loads it there)",
 }
 DEFAULT_COMBOS = [
     "LuckPerms,Vault,EssentialsX,PlaceholderAPI",
@@ -324,6 +327,8 @@ ENVIRONMENT = re.compile(
     r"No bot token has been set|Failed to enable geolocation|does not properly support Bukkit plugins that rely on internal"
     r"|Failed to create event \(status \d+\)|\[Essentials\] You are running an unsupported server version"
     r"|Failed to load a bot\. Please make sure that the token|Tried to enable Dynmap support, Dynmap was not found"
+    # mclo.gs shares the log with its internet service, which the test does not reach
+    r"|An error occurred when uploading your log|gs\.mclo\.api\.APIException"
     # a plugin's data pack function for older versions (old game rule names), which Vanilla rejects too
     r"|Failed to load function \S+: Whilst parsing command on line \d+: command\.unknown\.argument at position \d+: gamerule")
 # The plugin's own word that it does not support this Minecraft version (it would fail on Paper
@@ -649,6 +654,7 @@ def main():
             case["skip"] = got["skip"]
         else:
             jars, why = store.closure(got)
+            why = NOT_PLUGINS.get(norm(got["meta"]["name"]), why)
             case.update(version=got["version"], plugin=got["meta"]["name"], tested=[got["meta"]["name"]])
             if why:
                 case["skip"] = why

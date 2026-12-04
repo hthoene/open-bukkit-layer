@@ -346,6 +346,9 @@ public final class SelfTest {
                 Snbt.parse(Snbt.write(VComponents.write("minecraft:profile", skin))));
         check(skinBack.skinPatch().model() == org.bukkit.profile.PlayerTextures.SkinModel.SLIM
                 && skinBack.skinPatch().body().asString().equals("minecraft:entity/player/wide/alex"), "profile skin patch");
+        var byName = VProfile.create(null, "ProfileTest");
+        check(byName.completeFromCache(false, false) && byName.getId().equals(java.util.UUID.nameUUIDFromBytes(
+                "OfflinePlayer:ProfileTest".getBytes(java.nio.charset.StandardCharsets.UTF_8))), "profile completes from the cache (offline UUID)");
         check(io.papermc.paper.datacomponent.item.attribute.AttributeModifierDisplay.hidden() == VUseComponents.Display.HIDDEN,
                 "attribute modifier display bridge");
     }

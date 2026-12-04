@@ -1,0 +1,598 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Scenario test: the core features of the most used plugins, the same steps on Paper and on
+Soulshale, and what players and admins would see compared.
+
+Started by scripts/scenario-test.sh (which builds the layer and the probe plugin and downloads
+Paper). Per scenario (scripts/scenarios.py) two servers start at the same time, one Paper 26.3 and
+one Soulshale with the layer, each with the scenario's plugins, the probe plugin and the same world
+seed. Bots (the Soulshale load bot with --log-chat) join, the steps run in both, and every
+recorded result is compared: the chat, titles, action bar, tab list and kicks the bots got, and
+the probe's answers (player state, blocks, entities, permissions, balances, placeholders, the
+output of console commands). Report in <out>/report.md and report.json.
+
+Step syntax (strings):
+  con <command>            a console command (server stdin)
+  a <text> / b <text>      bot a (pt00000, op) or b (pt00001) says <text>: chat, /command, or
+                           !dig x y z, !use x y z [face], !slot n (load bot actions)
+  wait <seconds>
+  until <a|b> <regex> [s]  waits until the bot got a matching chat line (at most s seconds, 20)
+  chat <label>             records the chat the bots got since the last chat step
+  probe <label> <query>    records a probe answer (ssprobe queries: player, perm, blocks, ...)
+  run <label> <command>    records what a console command prints to the log
+  motd <label>             records the server list entries of 8 requests (description, players)
+"""
+
+import argparse
+import concurrent.futures
+import json
+import os
+import re
+import shutil
+import socket
+import struct
+import subprocess
+import sys
+import threading
+import time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import plugin_test as pt  # noqa: E402
+import scenarios as sc  # noqa: E402
+
+BOTS = {"a": "pt00000", "b": "pt00001"}
+STEP_PAUSE = 1.2
+PAPER_PROPERTIES_EXTRA = ""
+
+
+def log(*a):
+    print(*a, file=sys.stderr, flush=True)
+
+
+# ---------------------------------------------------------------- text
+
+def render(c):
+    """Plain text of a component in JSON form; translatable parts as key(args)."""
+    if c is None:
+        return ""
+    if isinstance(c, str):
+        return c
+    if isinstance(c, list):
+        return "".join(render(x) for x in c)
+    if not isinstance(c, dict):
+        return str(c)
+    out = c.get("text", "")
+    if "translate" in c:
+        args = c.get("with") or c.get("args") or []
+        out += c["translate"] + ("(" + ", ".join(render(a) for a in args) + ")" if args else "")
+    elif "selector" in c:
+        out += c["selector"]
+    elif "keybind" in c:
+        out += c["keybind"]
+    return out + "".join(render(x) for x in c.get("extra", []))
+
+
+MASKS = [
+    (re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"), "<uuid>"),
+    (re.compile(r"\b\d{4}-\d\d-\d\d\b"), "<date>"),
+    (re.compile(r"\b\d\d?:\d\d(:\d\d)?( ?[AP]M)?\b"), "<time>"),
+    (re.compile(r"\b\d+(\.\d+)?\s?(ms|milliseconds?)\b"), "<ms>"),
+    (re.compile(r"§[0-9a-fk-orx]", re.I), ""),
+    (re.compile(r"[ \t]+"), " "),
+]
+
+
+def mask(text, extra=()):
+    for rx, to in MASKS:
+        text = rx.sub(to, text)
+    for rx in extra:
+        text = re.sub(rx, "#", text)
+    return text.strip()
+
+
+# ---------------------------------------------------------------- servers and bots
+
+class Bots:
+    """The load bot with --log-chat: two bots, their chat lines by bot name."""
+
+    def __init__(self, binary, port, logpath, count):
+        self.lines = []
+        self.joined = 0
+        self.lock = threading.Lock()
+        self.err = open(logpath, "w")
+        self.proc = subprocess.Popen([binary, "--host", "127.0.0.1", "--port", str(port), "--prefix", "pt",
+                                      "--movement", "still", "--chat-interval", "0", "--view-distance", "3",
+                                      "--log-chat", "--join-rate", "1"],
+                                     stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self.err, text=True)
+        threading.Thread(target=self._read, daemon=True).start()
+        self.send(f"target {count}")
+
+    def _read(self):
+        for line in self.proc.stdout:
+            try:
+                m = json.loads(line)
+            except ValueError:
+                continue
+            if "kind" in m:
+                with self.lock:
+                    self.lines.append(m)
+            else:
+                self.joined = max(self.joined, m.get("joined", 0))
+
+    def send(self, line):
+        try:
+            self.proc.stdin.write(line + "\n")
+            self.proc.stdin.flush()
+        except (BrokenPipeError, OSError):
+            pass
+
+    def take(self):
+        with self.lock:
+            out, self.lines = self.lines, []
+        return out
+
+    def quit(self):
+        self.send("quit")
+        try:
+            self.proc.wait(10)
+        except subprocess.TimeoutExpired:
+            self.proc.kill()
+        self.err.close()
+
+
+def chat_text(m):
+    text = render(m.get("json"))
+    if m["kind"] == "player":
+        text = f"<{render(m.get('name'))}> {text}"
+    elif m["kind"] == "tablist":
+        text = f"{text} || {render(m.get('name'))}"
+    return f"{m['kind']}: {text}"
+
+
+def server_list(port):
+    """The server list entry (status request) as {description, max, online}."""
+    try:
+        with socket.create_connection(("127.0.0.1", port), timeout=10) as s:
+            def varint(v):
+                out = b""
+                while True:
+                    b = v & 0x7F
+                    v >>= 7
+                    out += bytes([b | (0x80 if v else 0)])
+                    if not v:
+                        return out
+
+            def packet(body):
+                return varint(len(body)) + body
+
+            host = b"127.0.0.1"
+            s.sendall(packet(b"\x00" + varint(775) + varint(len(host)) + host + struct.pack(">H", port) + b"\x01"))
+            s.sendall(packet(b"\x00"))
+            f = s.makefile("rb")
+
+            def read_varint():
+                v, shift = 0, 0
+                while True:
+                    b = f.read(1)[0]
+                    v |= (b & 0x7F) << shift
+                    shift += 7
+                    if not b & 0x80:
+                        return v
+            read_varint()
+            read_varint()
+            n = read_varint()
+            d = json.loads(f.read(n))
+            return {"description": render(d.get("description")), "max": d.get("players", {}).get("max"),
+                    "online": d.get("players", {}).get("online")}
+    except (OSError, ValueError, IndexError) as e:
+        return {"error": str(e)}
+
+
+class Side:
+    """One server of a scenario (Paper or Soulshale), its bots and its recorded results."""
+
+    def __init__(self, kind, args, scenario, jars, port):
+        self.kind, self.args, self.scenario, self.port = kind, args, scenario, port
+        self.work = os.path.join(args.out, "run", scenario["name"], kind)
+        self.results = {}
+        self.error = None
+        self.seq = 0
+        self.server = None
+        self.bots = None
+        self.prepare(jars)
+
+    def prepare(self, jars):
+        shutil.rmtree(self.work, ignore_errors=True)
+        plugins = os.path.join(self.work, "plugins")
+        os.makedirs(plugins)
+        template = self.args.paper_template if self.kind == "paper" else self.args.soulshale_template
+        for entry in os.listdir(template):
+            src = os.path.join(template, entry)
+            if entry.startswith("world"):
+                shutil.copytree(src, os.path.join(self.work, entry), symlinks=True)
+            elif entry in ("libraries", "versions", "cache", "paper.jar"):
+                os.symlink(os.path.abspath(src), os.path.join(self.work, entry))
+        if self.kind == "soulshale":
+            layer = os.path.join(plugins, "bukkit")
+            os.makedirs(layer)
+            libraries = os.path.join(layer, "libraries")
+            os.makedirs(libraries)
+            shared = os.path.join(template, "layer-libraries")
+            if os.path.isdir(shared):
+                for entry in os.listdir(shared):
+                    if entry != "minecraft":
+                        os.symlink(os.path.abspath(os.path.join(shared, entry)), os.path.join(libraries, entry))
+            for f in os.listdir(self.args.layer):
+                src = os.path.join(self.args.layer, f)
+                if os.path.isdir(src):
+                    shutil.copytree(src, os.path.join(layer, f))
+                else:
+                    shutil.copy2(src, layer)
+            with open(os.path.join(self.work, "soulshale.toml"), "w") as fh:
+                # Paper's rules (the default of new servers), the local layer as it is.
+                fh.write('profile = "paper"\n\n[plugins.bukkit]\nauto-update = false\n')
+        shutil.copy2(self.args.probe, plugins)
+        for j in jars:
+            shutil.copy2(j, plugins)
+        for path, content in self.scenario.get("files", {}).items():
+            full = os.path.join(self.work, path)
+            os.makedirs(os.path.dirname(full), exist_ok=True)
+            with open(full, "w") as fh:
+                fh.write(content)
+        with open(os.path.join(self.work, "server.properties"), "w") as fh:
+            fh.write(pt.PROPERTIES.format(port=self.port) + "gamemode=survival\nwhite-list=false\nenforce-whitelist=false\n")
+        with open(os.path.join(self.work, "eula.txt"), "w") as fh:
+            fh.write("eula=true\n")
+
+    def start(self):
+        if self.kind == "paper":
+            cmd = [os.path.join(self.args.java_home, "bin", "java"), "-Xmx1G", "-jar", "paper.jar", "--nogui"]
+        else:
+            cmd = [self.args.server]
+        self.server = pt.Server.__new__(pt.Server)
+        self.server.workdir, self.server.port = self.work, self.port
+        self.server.logpath = os.path.join(self.work, "server.log")
+        self.server.logfile = open(self.server.logpath, "w")
+        self.server.proc = subprocess.Popen(cmd, cwd=self.work, stdin=subprocess.PIPE, stdout=self.server.logfile,
+                                            stderr=subprocess.STDOUT, text=True)
+
+    def ready(self):
+        if not self.server.wait_for(r"Done \(", self.args.start_timeout):
+            self.error = "server did not start"
+            return False
+        self.bots = Bots(self.args.loadbot, self.port, os.path.join(self.work, "bot.log"),
+                         self.scenario.get("bots", 2))
+        end = time.time() + 60
+        while self.bots.joined < self.scenario.get("bots", 2) and time.time() < end:
+            time.sleep(0.5)
+        if self.bots.joined < self.scenario.get("bots", 2):
+            self.error = f"bots did not join ({self.bots.joined})"
+            return False
+        return True
+
+    def probe(self, query, timeout=20):
+        self.seq += 1
+        qid = f"q{self.seq}"
+        out = os.path.join(self.work, "plugins", "SoulshaleProbe", "out.jsonl")
+        self.server.send(f"ssprobe {qid} {query}")
+        end = time.time() + timeout
+        while time.time() < end:
+            if os.path.exists(out):
+                with open(out, errors="replace") as fh:
+                    for line in fh:
+                        try:
+                            m = json.loads(line)
+                        except ValueError:
+                            continue
+                        if m.get("id") == qid:
+                            return m.get("result")
+            if self.server.proc.poll() is not None:
+                return {"error": "server stopped"}
+            time.sleep(0.3)
+        return {"error": "no probe answer"}
+
+    def stop(self):
+        if self.bots:
+            self.bots.quit()
+        if self.server:
+            if self.server.proc.poll() is None:
+                self.server.stop()
+            else:
+                self.server.logfile.close()
+
+
+def step(side, s, masks):
+    """Runs one step on one side; returns (label, value) for recording steps."""
+    word, _, rest = s.partition(" ")
+    if word == "con":
+        side.server.send(rest)
+        time.sleep(STEP_PAUSE)
+    elif word in BOTS:
+        side.bots.send(f"say @{BOTS[word]} {rest}")
+        time.sleep(STEP_PAUSE)
+    elif word == "wait":
+        time.sleep(float(rest))
+    elif word == "until":
+        who, _, more = rest.partition(" ")
+        m = re.match(r"(.*?)(?: (\d+))?$", more)
+        rx, limit = re.compile(m.group(1)), float(m.group(2) or 20)
+        end = time.time() + limit
+        while time.time() < end:
+            with side.bots.lock:
+                if any(l["bot"] == BOTS[who] and rx.search(chat_text(l)) for l in side.bots.lines):
+                    break
+            time.sleep(0.3)
+    elif word == "chat":
+        lines = side.bots.take()
+        got = {}
+        for l in lines:
+            if l["kind"] == "tablist":
+                # Only the newest header and footer: how often they are sent is timing.
+                got[l["bot"]] = [x for x in got.get(l["bot"], []) if not x.startswith("tablist:")]
+            got.setdefault(l["bot"], []).append(mask(chat_text(l), masks))
+        return "chat:" + rest, got
+    elif word == "probe":
+        label, _, query = rest.partition(" ")
+        return label, side.probe(query)
+    elif word == "run":
+        label, _, command = rest.partition(" ")
+        start = len(side.server.text())
+        side.server.send(command)
+        time.sleep(RUN_WAIT)
+        return "console:" + label, console_lines(side.server.text()[start:], masks)
+    elif word == "motd":
+        # Several requests: plugins may pick one of their entries at random.
+        entries = [server_list(side.port) for _ in range(8)]
+        return "motd:" + rest, sorted({json.dumps(e, sort_keys=True) for e in entries})
+    else:
+        raise ValueError(f"unknown step {s!r}")
+    return None
+
+
+# Console output lines: the log prefix of either server (time, thread, level, the layer's logger
+# name) is cut; lines of logins, chat, commands of players and stack frames are left out.
+LOG_PREFIX = re.compile(r"^\[\d\d:\d\d:\d\d(?: [A-Z]+)?\](?: \[[^\]]*/[A-Z]+\])?: (?:\[bukkit\] )?(?:System chat: )?")
+LOG_NOISE = re.compile(r"issued server command|logged in|lost connection|UUID of player|Can't keep up|\[Not Secure\]"
+                       r"|^\s+at |^\s*$|moved too quickly|Disconnecting|dropped \d+s after joining")
+RUN_WAIT = 4.0
+
+
+def console_lines(text, masks):
+    out = []
+    for line in pt.strip_ansi(text).splitlines():
+        line = LOG_PREFIX.sub("", line)
+        if not LOG_NOISE.search(line):
+            out.append(mask(line, masks))
+    return out
+
+
+PRELUDE = [
+    "con op pt00000",
+    "con gamemode creative pt00000",
+    "con gamemode creative pt00001",
+    "con tp pt00000 0.5 200 0.5",
+    "con tp pt00001 3.5 200 0.5",
+    "wait 3",
+    "con fill -4 199 -4 8 199 4 smooth_stone",
+    "con effect give @a minecraft:saturation 1 20 true",
+    "wait 5",
+    "chat _prelude",
+]
+
+
+def run_side(side):
+    """Starts the server, runs the prelude and the steps; the recorded results by label."""
+    try:
+        side.start()
+        if not side.ready():
+            return
+        masks = side.scenario.get("mask", [])
+        for s in PRELUDE + side.scenario["steps"] + ["chat _end"]:
+            if side.server.proc.poll() is not None:
+                side.error = "server stopped"
+                return
+            r = step(side, s, masks)
+            if r and not r[0].split(":")[-1].startswith("_"):
+                side.results[r[0]] = r[1]
+    except Exception as e:  # noqa: BLE001 - a broken run is reported, the others go on
+        side.error = f"harness: {e}"
+    finally:
+        side.stop()
+        text = side.server.text() if side.server else ""
+        side.errors = [pt.strip_ansi(l).strip()[:300] for l in text.splitlines()
+                       if "/ERROR]" in l or "ERROR]:" in l or l.startswith("Exception in thread")][:10]
+
+
+def compare(paper, soul):
+    """Labels whose results differ: {label: (paper, soulshale)}."""
+    diffs = {}
+    for label in paper.results.keys() | soul.results.keys():
+        a, b = paper.results.get(label), soul.results.get(label)
+        if a != b:
+            diffs[label] = (a, b)
+    return diffs
+
+
+def run_scenario(args, scenario, jars, port):
+    paper = Side("paper", args, scenario, jars, port)
+    soul = Side("soulshale", args, scenario, jars, port + 1)
+    threads = [threading.Thread(target=run_side, args=(s,)) for s in (paper, soul)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    out = {"name": scenario["name"], "plugins": scenario["plugins"], "paper_error": paper.error,
+           "soulshale_error": soul.error, "paper_errors": paper.errors, "soulshale_errors": soul.errors,
+           "paper": paper.results, "soulshale": soul.results}
+    if paper.error:
+        out["status"] = "broken"
+    elif soul.error:
+        out["status"] = "differs"
+        out["diffs"] = {"_run": (None, soul.error)}
+    else:
+        out["diffs"] = compare(paper, soul)
+        out["status"] = "differs" if out["diffs"] else "pass"
+    if scenario.get("needs_v2") and out["status"] == "differs":
+        out["status"] = "needs-2.0"
+    return out
+
+
+# ---------------------------------------------------------------- templates
+
+def paper_template(args):
+    """A Paper directory after one start: its libraries, patched jar and generated world."""
+    template = os.path.join(args.out, "paper-template")
+    if os.path.isdir(os.path.join(template, "world")):
+        return template
+    log("first Paper run: unpacking Paper and generating the world ...")
+    shutil.rmtree(template, ignore_errors=True)
+    os.makedirs(os.path.join(template, "plugins"))
+    shutil.copy2(args.paper, os.path.join(template, "paper.jar"))
+    with open(os.path.join(template, "server.properties"), "w") as fh:
+        fh.write(pt.PROPERTIES.format(port=args.port) + "gamemode=survival\nwhite-list=false\nenforce-whitelist=false\n")
+    with open(os.path.join(template, "eula.txt"), "w") as fh:
+        fh.write("eula=true\n")
+    with open(os.path.join(template, "server.log"), "w") as logf:
+        p = subprocess.Popen([os.path.join(args.java_home, "bin", "java"), "-Xmx1G", "-jar", "paper.jar", "--nogui"],
+                             cwd=template, stdin=subprocess.PIPE, stdout=logf, stderr=subprocess.STDOUT, text=True)
+        end = time.time() + 600
+        while time.time() < end and p.poll() is None:
+            with open(os.path.join(template, "server.log"), errors="replace") as fh:
+                if re.search(r"Done \(", fh.read()):
+                    break
+            time.sleep(1)
+        p.stdin.write("stop\n")
+        p.stdin.flush()
+        p.wait(120)
+    if not os.path.isdir(os.path.join(template, "world")):
+        sys.exit(f"the Paper template run failed, see {template}/server.log")
+    return template
+
+
+def soulshale_template(args):
+    """The plugin test's template (world, Vanilla data, layer libraries) in this layout."""
+    ns = argparse.Namespace(server=args.server, loadbot=args.loadbot, layer=args.layer, probe=args.probe,
+                            out=os.path.join(args.out, "soulshale"), port=args.port, start_timeout=args.start_timeout,
+                            max_commands=0)
+    os.makedirs(ns.out, exist_ok=True)
+    pt.prepare_template(ns)
+    template = os.path.join(args.out, "soulshale-template")
+    if not os.path.isdir(template):
+        os.makedirs(template)
+        os.symlink(os.path.abspath(ns.world), os.path.join(template, "world"))
+        os.symlink(os.path.abspath(ns.server_cache), os.path.join(template, "cache"))
+        os.symlink(os.path.abspath(ns.libraries), os.path.join(template, "layer-libraries"))
+    return template
+
+
+# ---------------------------------------------------------------- main
+
+def resolve_jars(args, store, catalogue, names):
+    jars = []
+    for n in names:
+        entry = next((c for c in catalogue if pt.norm(c["title"]) == pt.norm(n) or pt.norm(c["slug"]) == pt.norm(n)),
+                     None) or pt.find_by_name(n)
+        got = store.fetch(entry) if entry else {"skip": "not found"}
+        if "jar" not in got:
+            return None, f"{n}: {got['skip']}"
+        more, why = store.closure(got)
+        if why:
+            return None, f"{n}: {why}"
+        jars += [j for j in more if j not in jars]
+    return jars, None
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--server", required=True)
+    ap.add_argument("--loadbot", required=True)
+    ap.add_argument("--layer", required=True)
+    ap.add_argument("--probe", required=True)
+    ap.add_argument("--paper", required=True, help="the Paper server jar")
+    ap.add_argument("--java-home", required=True)
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--cache", required=True)
+    ap.add_argument("--catalogue", default="", help="catalogue.json of the plugin test (else searched by name)")
+    ap.add_argument("--jobs", type=int, default=3, help="scenarios at the same time (two servers each)")
+    ap.add_argument("--port", type=int, default=30900)
+    ap.add_argument("--only", default="", help="comma separated scenario names")
+    ap.add_argument("--start-timeout", type=int, default=240)
+    args = ap.parse_args()
+    pt.CACHE_DIR = args.cache
+    os.makedirs(args.out, exist_ok=True)
+    catalogue = []
+    if args.catalogue and os.path.exists(args.catalogue):
+        with open(args.catalogue) as fh:
+            catalogue = json.load(fh)
+    scenarios = sc.SCENARIOS
+    if args.only:
+        wanted = {pt.norm(x) for x in args.only.split(",")}
+        scenarios = [s for s in scenarios if pt.norm(s["name"]) in wanted]
+    args.paper_template = paper_template(args)
+    args.soulshale_template = soulshale_template(args)
+    store = pt.Store(os.path.join(args.cache, "plugin-test"))
+    results = []
+    todo = []
+    for s in scenarios:
+        jars, why = resolve_jars(args, store, catalogue, s["plugins"])
+        if why:
+            results.append({"name": s["name"], "plugins": s["plugins"], "status": "skip", "skip": why})
+        else:
+            todo.append((s, jars))
+    log(f"running {len(todo)} scenarios, {args.jobs} at a time ...")
+    ports = [args.port + 2 + 2 * i for i in range(args.jobs)]
+    lock = threading.Lock()
+
+    def one(item):
+        s, jars = item
+        with lock:
+            port = ports.pop()
+        try:
+            r = run_scenario(args, s, jars, port)
+        finally:
+            with lock:
+                ports.append(port)
+        log(f"{r['status']:>10}  {s['name']}")
+        return r
+
+    with concurrent.futures.ThreadPoolExecutor(args.jobs) as ex:
+        results += list(ex.map(one, todo))
+    order = {s["name"]: i for i, s in enumerate(sc.SCENARIOS)}
+    results.sort(key=lambda r: order.get(r["name"], 999))
+    report(args, results)
+
+
+def short(v, n=300):
+    s = json.dumps(v, ensure_ascii=False) if not isinstance(v, str) else v
+    return (s if len(s) <= n else s[:n] + " ...").replace("|", "\\|").replace("\n", " ")
+
+
+def report(args, results):
+    with open(os.path.join(args.out, "report.json"), "w") as fh:
+        json.dump(results, fh, indent=1, ensure_ascii=False)
+    count = {}
+    for r in results:
+        count[r["status"]] = count.get(r["status"], 0) + 1
+    lines = ["# Scenario test (Paper 26.3 vs. Soulshale)", "",
+             ", ".join(f"{v} {k}" for k, v in sorted(count.items())), "",
+             "| Scenario | Plugins | Status | Differences |", "|---|---|---|---|"]
+    for r in results:
+        if r["status"] == "skip":
+            detail = r["skip"]
+        elif r["status"] == "broken":
+            detail = f"Paper run failed: {r['paper_error']}"
+        else:
+            detail = ", ".join(sorted(r.get("diffs", {})))
+        lines.append(f"| {r['name']} | {', '.join(r['plugins'])} | {r['status']} | {short(detail)} |")
+    lines += ["", "## Differences", ""]
+    for r in results:
+        for label, (a, b) in sorted(r.get("diffs", {}).items()):
+            lines += [f"### {r['name']}: {label}", "", f"- Paper: `{short(a, 1500)}`",
+                      f"- Soulshale: `{short(b, 1500)}`", ""]
+    with open(os.path.join(args.out, "report.md"), "w") as fh:
+        fh.write("\n".join(lines) + "\n")
+    print("\n".join(lines[:3]))
+    print(f"report: {os.path.join(args.out, 'report.md')}")
+
+
+if __name__ == "__main__":
+    main()

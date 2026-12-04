@@ -301,6 +301,21 @@ public final class SelfTest {
                 && VParticles.effectData(org.bukkit.Effect.BONE_MEAL_USE, 15) == 15, "level event data");
     }
 
+    /** A player's client-side API (#529): experience as Vanilla counts it, the packets' methods reach players. */
+    private static void playerClient() throws NoSuchMethodException {
+        boolean levels = true;
+        for (int level = 0; level < 60; level++) {
+            levels &= VPlayerClient.pointsBelow(level + 1) - VPlayerClient.pointsBelow(level) == VPlayerClient.pointsForLevel(level);
+        }
+        check(levels && VPlayerClient.pointsBelow(30) == 1395, "experience levels");
+        for (String name : new String[] {"showDemoScreen", "showWinScreen", "resetTitle", "hideTitle", "clearTitle"}) {
+            check(VPlayerClient.class.getDeclaredMethod(name).isDefault() && VPlayerClient.class.isAssignableFrom(VPlayer.class),
+                    "Player." + name + " is the client packet");
+        }
+        byte[] b = new ClientPackets.Buf().f64(1.5).out.toByteArray();
+        check(b.length == 8 && b[0] == 0x3F && b[1] == (byte) 0xF8, "double field");
+    }
+
     public static void main(String[] args) throws Throwable {
         String packaged = java.nio.file.Files.readAllLines(new File(args[0], "bukkit/plugin.toml").toPath()).stream()
                 .filter(l -> l.startsWith("version = ")).findFirst().orElseThrow().replace("version = ", "").replace("\"", "");
@@ -399,6 +414,7 @@ public final class SelfTest {
         dataComponents();
         useComponents();
         worldEffects();
+        playerClient();
         entityKinds((VWorld) world);
         worldParts();
         org.bukkit.permissions.Permission node = new org.bukkit.permissions.Permission("test.node",

@@ -130,6 +130,46 @@ final class ShadowLevel extends ServerLevel {
     }
 
     @Override
+    public net.minecraft.world.level.material.FluidState getFluidState(BlockPos pos) {
+        return getBlockState(pos).getFluidState();
+    }
+
+    /**
+     * Collision checks (a sit plugin's seat, entity moves) read Soulshale's blocks: the shadow
+     * level has no chunks.
+     */
+    @Override
+    public net.minecraft.world.level.BlockGetter getChunkForCollisions(int chunkX, int chunkZ) {
+        ShadowLevel level = this;
+        return new net.minecraft.world.level.BlockGetter() {
+            @Override
+            public net.minecraft.world.level.block.entity.BlockEntity getBlockEntity(BlockPos pos) {
+                return null;
+            }
+
+            @Override
+            public BlockState getBlockState(BlockPos pos) {
+                return level.getBlockState(pos);
+            }
+
+            @Override
+            public net.minecraft.world.level.material.FluidState getFluidState(BlockPos pos) {
+                return level.getFluidState(pos);
+            }
+
+            @Override
+            public int getHeight() {
+                return level.getHeight();
+            }
+
+            @Override
+            public int getMinY() {
+                return level.getMinY();
+            }
+        };
+    }
+
+    @Override
     public boolean setBlock(BlockPos pos, BlockState state, int updateFlags, int updateLimit) {
         Nms.host().setBlockState(dimensionName, pos.getX(), pos.getY(), pos.getZ(), Block.getId(state));
         return true;

@@ -132,6 +132,8 @@ public final class SelfTest {
         ArmorStand seat = new ArmorStand(EntityTypes.ARMOR_STAND, level);
         check(player.startRiding(seat, true, true) && player.getVehicle() == seat, "player mounts a packet-only seat (sit plugins)");
         player.stopRiding();
+        check(!level.noCollision(new net.minecraft.world.phys.AABB(0.2, 64.2, 0.2, 0.8, 64.8, 0.8)),
+                "collision checks read Soulshale's blocks (sit plugins)");
         channelListeners();
         System.gc();
         System.out.printf("NMS self test passed; heap now +%d MiB, classes %d%n", (used() - heap0) >> 20,

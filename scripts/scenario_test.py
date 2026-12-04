@@ -13,10 +13,12 @@ output of console commands). Report in <out>/report.md and report.json.
 Step syntax (strings):
   con <command>            a console command (server stdin)
   a <text> / b <text>      bot a (pt00000, op) or b (pt00001) says <text>: chat, /command, or
-                           !dig x y z, !use x y z [face], !slot n (load bot actions)
+                           !dig x y z, !use x y z [face], !slot n, !click slot [button], !close
+                           (load bot actions; the clicks go to the menu opened last)
   wait <seconds>
   until <a|b> <regex> [s]  waits until the bot got a matching chat line (at most s seconds, 20)
-  chat <label>             records the chat the bots got since the last chat step
+  chat <label>             records the chat the bots got since the last chat step (and the
+                           titles of the menus they opened: "screen: <title>")
   probe <label> <query>    records a probe answer (ssprobe queries: player, perm, blocks, ...)
   run <label> <command>    records what a console command prints to the log
   motd <label>             records the server list entries of 8 requests (description, players)
@@ -192,7 +194,8 @@ class Side:
 
     def __init__(self, kind, args, scenario, jars, port):
         self.kind, self.args, self.scenario, self.port = kind, args, scenario, port
-        self.work = os.path.join(args.out, "run", scenario["name"], kind)
+        # Paper refuses directories with ! or + in their path (InvSee++, ClearLag++).
+        self.work = os.path.join(args.out, "run", re.sub(r"[^\w.-]", "_", scenario["name"]), kind)
         self.results = {}
         self.error = None
         self.seq = 0
@@ -300,7 +303,7 @@ class Side:
                 self.server.logfile.close()
 
 
-def step(side, s, masks):
+def step(side, s, masks, drop=()):
     """Runs one step on one side; returns (label, value) for recording steps."""
     word, _, rest = s.partition(" ")
     if word == "con":
@@ -328,7 +331,9 @@ def step(side, s, masks):
             if l["kind"] == "tablist":
                 # Only the newest header and footer: how often they are sent is timing.
                 got[l["bot"]] = [x for x in got.get(l["bot"], []) if not x.startswith("tablist:")]
-            got.setdefault(l["bot"], []).append(mask(chat_text(l), masks))
+            text = chat_text(l)
+            if not any(re.search(rx, text) for rx in drop):
+                got.setdefault(l["bot"], []).append(mask(text, masks))
         return "chat:" + rest, got
     elif word == "probe":
         label, _, query = rest.partition(" ")
@@ -338,7 +343,7 @@ def step(side, s, masks):
         start = len(side.server.text())
         side.server.send(command)
         time.sleep(RUN_WAIT)
-        return "console:" + label, console_lines(side.server.text()[start:], masks)
+        return "console:" + label, console_lines(side.server.text()[start:], masks, drop)
     elif word == "motd":
         # Several requests: plugins may pick one of their entries at random.
         entries = [server_list(side.port) for _ in range(8)]
@@ -352,15 +357,16 @@ def step(side, s, masks):
 # name) is cut; lines of logins, chat, commands of players and stack frames are left out.
 LOG_PREFIX = re.compile(r"^\[\d\d:\d\d:\d\d(?: [A-Z]+)?\](?: \[[^\]]*/[A-Z]+\])?: (?:\[bukkit\] )?(?:System chat: )?")
 LOG_NOISE = re.compile(r"issued server command|logged in|lost connection|UUID of player|Can't keep up|\[Not Secure\]"
-                       r"|^\s+at |^\s*$|moved too quickly|Disconnecting|dropped \d+s after joining")
+                       r"|^\s+at |^\s*$|moved too quickly|Disconnecting|dropped \d+s after joining"
+                       r"|synchronous chunk loads blocked the tick")
 RUN_WAIT = 4.0
 
 
-def console_lines(text, masks):
+def console_lines(text, masks, drop=()):
     out = []
     for line in pt.strip_ansi(text).splitlines():
         line = LOG_PREFIX.sub("", line)
-        if not LOG_NOISE.search(line):
+        if not LOG_NOISE.search(line) and not any(re.search(rx, line) for rx in drop):
             out.append(mask(line, masks))
     return out
 
@@ -386,11 +392,12 @@ def run_side(side):
         if not side.ready():
             return
         masks = side.scenario.get("mask", [])
+        drop = side.scenario.get("drop", [])
         for s in PRELUDE + side.scenario["steps"] + ["chat _end"]:
             if side.server.proc.poll() is not None:
                 side.error = "server stopped"
                 return
-            r = step(side, s, masks)
+            r = step(side, s, masks, drop)
             if r and not r[0].split(":")[-1].startswith("_"):
                 side.results[r[0]] = r[1]
     except Exception as e:  # noqa: BLE001 - a broken run is reported, the others go on

@@ -555,8 +555,23 @@ public final class SoulshaleFaweAdapter extends CachedBukkitAdapter implements B
 
     @Override
     public DataFixer getDataFixer() {
-        return null;
+        return FIXER;
     }
+
+    /** Old block, item and biome ids under their current names (FAWE's {@code minecraft:grass}); other data as it is. */
+    private static final DataFixer FIXER = new DataFixer() {
+        @Override
+        @SuppressWarnings("unchecked")
+        public <T> T fixUp(DataFixer.FixType<T> type, T original, int srcVer) {
+            if (type == DataFixer.FixTypes.BLOCK_STATE || type == DataFixer.FixTypes.ITEM_TYPE) {
+                return (T) dev.soulshale.bukkit.LegacyNames.renamedId((String) original, "org/bukkit/Material");
+            }
+            if (type == DataFixer.FixTypes.BIOME) {
+                return (T) dev.soulshale.bukkit.LegacyNames.renamedId((String) original, "org/bukkit/block/Biome");
+            }
+            return original;
+        }
+    };
 
     @Override
     public void sendFakeNBT(Player player, BlockVector3 pos, com.sk89q.worldedit.blocks.TileEntityBlock block,

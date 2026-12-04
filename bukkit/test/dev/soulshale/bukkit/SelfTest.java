@@ -1043,6 +1043,8 @@ public final class SelfTest {
                 "the CommandAPI library starts NMS mode (Freecam)");
         check(scan.apply(java.util.Map.of("a/Loader.class", "io/papermc/paper/plugin/loader/PluginLoader\0org.incendo:cloud-paper:2.0.1"))
                 != null, "a Paper plugin loader that adds cloud starts NMS mode (Networks)");
+        check(scan.apply(java.util.Map.of("x/lib/takenaka/accessor/platform/MapperPlatforms.class", "")) != null,
+                "takenaka's accessors start NMS mode (ScreamingBedWars)");
         legacyBytecode();
     }
 
@@ -1058,6 +1060,16 @@ public final class SelfTest {
         check(org.bukkit.craftbukkit.entity.CraftEntity.class.getDeclaredMethod("getPersistentDataContainer").getReturnType()
                 == org.bukkit.craftbukkit.persistence.CraftPersistentDataContainer.class, "CraftEntity's container descriptor (BetterModel)");
         check(VServerExtra.class.getMethod("syncCommands") != null, "CraftServer.syncCommands (PlugManX)");
+        check(LegacyNames.renamedId("minecraft:grass", "org/bukkit/Material").equals("minecraft:short_grass")
+                && LegacyNames.renamedId("minecraft:stone", "org/bukkit/Material").equals("minecraft:stone"),
+                "WorldEdit's DataFixer renames old block ids (FAWE's minecraft:grass)");
+        check(LegacyNames.renamedId("minecraft:cobblestone_wall[east=false,up=true,west=true]", "org/bukkit/Material")
+                .equals("minecraft:cobblestone_wall[east=none,up=true,west=low]"), "WorldEdit's DataFixer converts old wall sides (FAWE)");
+        boolean[] none = new boolean[1];
+        PaperBootstrap.withoutServer(() -> none[0] = org.bukkit.Bukkit.getServer() == null);
+        check(none[0] && org.bukkit.Bukkit.getServer() != null, "bootstrappers run before the server exists (CommandAPI)");
+        check(org.bukkit.craftbukkit.entity.CraftLivingEntity.class.isAssignableFrom(
+                Class.forName("org.bukkit.craftbukkit.entity.CraftCreature")), "CraftCreature loads without Mojang's classes (LagFixer)");
     }
 
     /** The API gaps the plugin test found (#521) that need no server. */

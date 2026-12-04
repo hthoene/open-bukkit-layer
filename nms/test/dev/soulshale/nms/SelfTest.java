@@ -134,6 +134,7 @@ public final class SelfTest {
         player.stopRiding();
         check(!level.noCollision(new net.minecraft.world.phys.AABB(0.2, 64.2, 0.2, 0.8, 64.8, 0.8)),
                 "collision checks read Soulshale's blocks (sit plugins)");
+        check(level.getWaypointManager() != null, "the shadow level has a waypoint manager (sit plugins)");
         channelListeners();
         System.gc();
         System.out.printf("NMS self test passed; heap now +%d MiB, classes %d%n", (used() - heap0) >> 20,

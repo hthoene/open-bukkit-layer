@@ -358,7 +358,7 @@ def step(side, s, masks, drop=()):
 LOG_PREFIX = re.compile(r"^\[\d\d:\d\d:\d\d(?: [A-Z]+)?\](?: \[[^\]]*/[A-Z]+\])?: (?:\[bukkit\] )?(?:System chat: )?")
 LOG_NOISE = re.compile(r"issued server command|logged in|lost connection|UUID of player|Can't keep up|\[Not Secure\]"
                        r"|^\s+at |^\s*$|moved too quickly|Disconnecting|dropped \d+s after joining"
-                       r"|synchronous chunk loads blocked the tick")
+                       r"|synchronous chunk loads blocked the tick|stopped every world for")
 RUN_WAIT = 4.0
 
 

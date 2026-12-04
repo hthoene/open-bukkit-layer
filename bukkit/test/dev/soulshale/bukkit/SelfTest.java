@@ -1170,7 +1170,8 @@ public final class SelfTest {
         // setKnockbackStrength: as on Paper, it does nothing.
         java.util.Set<String> skip = java.util.Set.of("setJumpStrength", "setAnger", "setYield", "setLastDamage", "setBodyYaw", "setSaddle",
                 "setGliding", "setSwimming", "setTamed", "setPlayingDead", "setSpell", "setShivering", "setCharging", "setAngry",
-                "setKnockbackStrength");
+                // A boat's wood is its entity type: Paper throws for a change.
+                "setWoodType", "setBoatType", "setKnockbackStrength");
         int pairs = 0;
         int types = 0;
         for (org.bukkit.entity.EntityType type : org.bukkit.entity.EntityType.values()) {

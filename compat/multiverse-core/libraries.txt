@@ -1,0 +1,3 @@
+# Compile-time only: the Multiverse-Core plugin jar the adapter is written against (never shipped).
+# <url> <sha1>
+https://cdn.modrinth.com/data/3wmN97b8/versions/de7TbcZG/multiverse-core-5.8.2.jar 6000662f674e585647fe0eda7375f0521ee8297d

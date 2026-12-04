@@ -21,3 +21,6 @@ path = "src/bin/bindgen.rs"
 soulshale-abi = { git = "https://github.com/hthoene/soulshale", rev = "dd98f05805093227131b1a5c56902f30a83165b8" }
 libloading = "0.8"
 jni-sys = "0.4"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"

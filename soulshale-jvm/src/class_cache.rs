@@ -1,12 +1,16 @@
-//! The class cache (`jvm.class-cache`, #580): a dynamic CDS archive of the classes a start
-//! loads (the layer's, the plugins' and Mojang's), so later starts map them instead of loading,
-//! parsing and verifying them again.
+//! The class cache (`jvm.class-cache`, #580): a CDS archive of the classes a start loads (the
+//! layer's, the plugins' and Mojang's), so later starts map them instead of loading, parsing and
+//! verifying them again.
 //!
-//! A start without a valid archive records (`-XX:+RecordDynamicDumpInfo`) and tells the Java
-//! side where to write the archive (`soulshale.jvm.class-cache`); it writes it once nobody is
-//! online and then turns the pending key into the archive's key. A start whose key equals the
-//! archive's maps it. The key holds everything the archive depends on: the JVM, its options and
-//! every jar of the layer and the plugins.
+//! A start without a valid archive records the classes it loads (`-XX:DumpLoadedClassList`),
+//! writes its JVM options next to it and tells the Java side where the archive belongs
+//! (`soulshale.jvm.class-cache`). Once nobody is online the Java side writes the archive in a
+//! separate `java -Xshare:dump` process with these options, and then turns the pending key into
+//! the archive's key. The running JVM never dumps itself: after `VM.cds dynamic_dump` HotSpot
+//! (25) keeps a lambda proxy table pointing into the freed dump buffer and crashes at the next
+//! lambda it links (#603). A start whose key equals the archive's maps it. The key holds
+//! everything the archive depends on: the JVM, its options and every jar of the layer and the
+//! plugins.
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -16,8 +20,9 @@ use std::time::UNIX_EPOCH;
 pub(crate) enum Use {
     /// Maps the archive.
     Map(PathBuf),
-    /// Records this start; the Java side writes the archive.
-    Record(PathBuf),
+    /// Records this start's classes (`.0`: the archive, `.1`: the class list); the Java side
+    /// writes the archive.
+    Record(PathBuf, PathBuf),
 }
 
 impl Use {
@@ -33,8 +38,8 @@ impl Use {
                 format!("-XX:SharedArchiveFile={}", archive.display()),
                 quiet,
             ],
-            Use::Record(archive) => vec![
-                "-XX:+RecordDynamicDumpInfo".to_owned(),
+            Use::Record(archive, list) => vec![
+                format!("-XX:DumpLoadedClassList={}", list.display()),
                 format!("-Dsoulshale.jvm.class-cache={}", archive.display()),
                 quiet,
             ],
@@ -55,7 +60,7 @@ fn own_sharing(options: &[String]) -> bool {
 }
 
 /// Whether the runtime has a CDS base archive (`lib/server/classes*.jsa`): without one (a build
-/// without CDS) a dynamic archive can be neither written nor mapped.
+/// without CDS) the runtime cannot share classes.
 fn has_base_archive(libjvm: &Path) -> bool {
     libjvm
         .parent()
@@ -98,7 +103,7 @@ fn stamp(path: &Path, jars_only: bool, out: &mut String) {
 /// The archive's key: the JVM library, the options and the jars of the layer (`dir`, with the
 /// libraries and Mojang's unpacked server) and of the plugins (`dir`'s parent).
 fn key(libjvm: &Path, options: &[String], dir: &Path) -> String {
-    let mut out = String::from("soulshale class cache 1\n");
+    let mut out = String::from("soulshale class cache 2\n");
     stamp(libjvm, false, &mut out);
     for o in options {
         out.push_str(o);
@@ -136,6 +141,13 @@ pub(crate) fn decide(enabled: bool, libjvm: &Path, options: &[String], dir: &Pat
     let _ = std::fs::remove_file(&key_file);
     let _ = std::fs::remove_file(&archive);
     std::fs::create_dir_all(&cache).ok()?;
+    // The dump process runs with the same options, one per line, so the archive fits this JVM.
+    let mut args = String::new();
+    for o in options {
+        args.push_str(o);
+        args.push('\n');
+    }
+    std::fs::write(cache.join("jvm-classes.args"), args).ok()?;
     std::fs::write(cache.join("jvm-classes.key.pending"), key).ok()?;
-    Some(Use::Record(archive))
+    Some(Use::Record(archive, cache.join("jvm-classes.classlist")))
 }

@@ -11,6 +11,8 @@
 //! server process.
 
 mod class_cache;
+#[cfg(unix)]
+mod signals;
 
 use std::ffi::{CString, c_void};
 use std::path::{Path, PathBuf};
@@ -118,9 +120,9 @@ heap-free = 40
 # hands the heap that the plugins no longer use back to the system (only while nobody is
 # online); 0: never.
 idle-gc-delay = 60
-# Class cache (#580): the first start writes the Java classes it loaded into cache/ (once
-# nobody is online, a pause of a few seconds); later starts map them instead of loading them
-# again, which makes them seconds faster. Rewritten when the runtime, the options or a jar
+# Class cache (#580): the first start records the Java classes it loads; once nobody is online
+# a separate Java process writes them into cache/ (a few seconds); later starts map them
+# instead of loading them again, which makes them seconds faster. Rewritten when the runtime, the options or a jar
 # change.
 class-cache = true
 # Further options of the JVM (separated by spaces); they win over the ones above. -Xrs is
@@ -477,8 +479,12 @@ fn start(host: *const abi::HostRoot, plugin: abi::PluginId) -> Result<(), String
     let mut vm: *mut JavaVM = std::ptr::null_mut();
     let mut env: *mut c_void = std::ptr::null_mut();
     let started = std::time::Instant::now();
+    #[cfg(unix)]
+    let saved = signals::before_jvm();
     // SAFETY: valid arguments for the call.
     let rc = unsafe { create(&mut vm, &mut env, (&raw mut args).cast()) };
+    #[cfg(unix)]
+    signals::after_jvm(&saved);
     if rc != JNI_OK {
         return Err(format!(
             "JNI_CreateJavaVM failed ({rc}), options {options:?}"
@@ -499,7 +505,7 @@ fn start(host: *const abi::HostRoot, plugin: abi::PluginId) -> Result<(), String
             started.elapsed().as_millis(),
             match class_cache {
                 Some(class_cache::Use::Map(_)) => " (class cache in use)",
-                Some(class_cache::Use::Record(_)) => {
+                Some(class_cache::Use::Record(..)) => {
                     " (class cache: written after this start while nobody is online)"
                 }
                 None => "",

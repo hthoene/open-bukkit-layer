@@ -4,12 +4,10 @@ package dev.soulshale.bukkit;
 import static java.lang.foreign.ValueLayout.JAVA_BYTE;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
-import static java.lang.foreign.ValueLayout.JAVA_SHORT;
 import static java.lang.foreign.ValueLayout.ADDRESS;
 
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.Abi;
-import dev.soulshale.jvm.abi.Host;
+import dev.soulshale.jvm.abi.*;
 import dev.soulshale.nms.Items;
 import dev.soulshale.nms.Nms;
 import dev.soulshale.nms.NmsHost;
@@ -48,15 +46,13 @@ final class NmsBridge implements NmsHost {
 
     static List<String> start() throws Exception {
         serverThread = Thread.currentThread();
-        var s = Native.scratch();
-        MemorySegment dir = s.strBuf(4096);
-        int status = Host.data_packs(Native.plugin, dir, Native.sink(s));
-        if (status != Abi.status.OK) {
-            return List.of("the server does not list its data packs (status " + status + ")");
+        Native.scratch();
+        String dir = Native.readString(buf -> SsData.data_pack_dir(Native.plugin, buf));
+        List<String> packs = Native.strings(sink -> SsData.data_packs(Native.plugin, sink));
+        if (dir == null || packs == null) {
+            return List.of("the server does not list its data packs");
         }
-        String ids = Native.sunk();
-        List<String> packs = ids.isEmpty() ? List.of() : Arrays.asList(ids.split("\n"));
-        return Nms.start(Path.of(Native.string(dir, true)), packs);
+        return Nms.start(Path.of(dir), packs);
     }
 
     static Object handle(VEntity entity) {
@@ -301,7 +297,7 @@ final class NmsBridge implements NmsHost {
 
     @Override
     public void log(int level, String message) {
-        Native.log(level == ERROR ? Abi.log_level.ERROR : level == WARN ? Abi.log_level.WARN : Abi.log_level.INFO,
+        Native.log(level == ERROR ? SsCore.log_level.ERROR : level == WARN ? SsCore.log_level.WARN : SsCore.log_level.INFO,
                 "[NMS] " + message);
     }
 
@@ -314,7 +310,7 @@ final class NmsBridge implements NmsHost {
     public int reserveEntityIds(int count) {
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
-        Ctx.check(Host.entity_ids_reserve(Native.plugin, count, out), "entity_ids_reserve");
+        Ctx.check(SsHosting.reserve_entity_ids(Native.plugin, count, out), "reserve_entity_ids");
         return out.get(JAVA_INT, 0);
     }
 
@@ -326,12 +322,45 @@ final class NmsBridge implements NmsHost {
     @Override
     public void sendPacket(UUID player, byte[] body, boolean skipListeners) {
         var s = Native.scratch();
+        SsNetwork.send(Native.plugin, s.uuid(player), bytes(s, body), skipListeners ? SsNetwork.packet_send.SKIP_LISTENERS : 0);
+    }
+
+    private static MemorySegment bytes(Native.Scratch s, byte[] body) {
         MemorySegment data = s.alloc(Math.max(body.length, 1));
         MemorySegment.copy(body, 0, data, JAVA_BYTE, 0, body.length);
-        MemorySegment bytes = s.alloc(Abi.Bytes.SIZE);
-        bytes.set(ADDRESS, Abi.Bytes.ptr, data);
-        bytes.set(JAVA_LONG, Abi.Bytes.len, body.length);
-        Host.packet_send(Native.plugin, s.uuid(player), bytes, skipListeners ? Abi.packet_send.SKIP_LISTENERS : 0);
+        MemorySegment bytes = s.alloc(SsCore.Bytes.SIZE);
+        bytes.set(ADDRESS, SsCore.Bytes.ptr, data);
+        bytes.set(JAVA_LONG, SsCore.Bytes.len, body.length);
+        return bytes;
+    }
+
+    @Override
+    public boolean connections() {
+        return SsNetwork.available();
+    }
+
+    @Override
+    public boolean sendConnection(long connection, byte[] body) {
+        return connections()
+                && SsNetwork.send_connection(Native.plugin, connection, bytes(Native.scratch(), body), 0) == SsCore.status.OK;
+    }
+
+    @Override
+    public boolean receiveConnection(long connection, byte[] body) {
+        return connections()
+                && SsNetwork.receive_connection(Native.plugin, connection, bytes(Native.scratch(), body), 0) == SsCore.status.OK;
+    }
+
+    @Override
+    public boolean holdConfiguration(long connection) {
+        return connections() && SsNetwork.hold_configuration(Native.plugin, connection) == SsCore.status.OK;
+    }
+
+    @Override
+    public void releaseConfiguration(long connection) {
+        if (connections()) {
+            SsNetwork.release_configuration(Native.plugin, connection);
+        }
     }
 
     @Override
@@ -354,23 +383,23 @@ final class NmsBridge implements NmsHost {
 
     /** The states and directions of the network tap: every packet a connection has. */
     private static final int[][] TAPPED = {
-        {Abi.packet_state.HANDSHAKE, Abi.packet_direction.SERVERBOUND},
-        {Abi.packet_state.STATUS, Abi.packet_direction.SERVERBOUND},
-        {Abi.packet_state.STATUS, Abi.packet_direction.CLIENTBOUND},
-        {Abi.packet_state.LOGIN, Abi.packet_direction.SERVERBOUND},
-        {Abi.packet_state.LOGIN, Abi.packet_direction.CLIENTBOUND},
-        {Abi.packet_state.CONFIGURATION, Abi.packet_direction.SERVERBOUND},
-        {Abi.packet_state.CONFIGURATION, Abi.packet_direction.CLIENTBOUND},
-        {Abi.packet_state.PLAY, Abi.packet_direction.SERVERBOUND},
-        {Abi.packet_state.PLAY, Abi.packet_direction.CLIENTBOUND},
+        {SsNetwork.packet_state.HANDSHAKE, SsNetwork.packet_direction.SERVERBOUND},
+        {SsNetwork.packet_state.STATUS, SsNetwork.packet_direction.SERVERBOUND},
+        {SsNetwork.packet_state.STATUS, SsNetwork.packet_direction.CLIENTBOUND},
+        {SsNetwork.packet_state.LOGIN, SsNetwork.packet_direction.SERVERBOUND},
+        {SsNetwork.packet_state.LOGIN, SsNetwork.packet_direction.CLIENTBOUND},
+        {SsNetwork.packet_state.CONFIGURATION, SsNetwork.packet_direction.SERVERBOUND},
+        {SsNetwork.packet_state.CONFIGURATION, SsNetwork.packet_direction.CLIENTBOUND},
+        {SsNetwork.packet_state.PLAY, SsNetwork.packet_direction.SERVERBOUND},
+        {SsNetwork.packet_state.PLAY, SsNetwork.packet_direction.CLIENTBOUND},
     };
     /**
-     * {@code packet_listen::CONCURRENT} (ABI 1.29): the tap runs outside the layer's lock, on
+     * {@code packet_listen::CONCURRENT}: the tap runs outside the layer's lock, on
      * the network threads in parallel with the world threads, as Netty handlers do on Paper.
      * The tap is safe for that: each connection's pipeline has its own loop lock
      * ({@code InlineLoop}), it sets no {@link Ctx} and leaves {@link Native#epoch} alone.
      */
-    private static final int CONCURRENT = Abi.packet_listen.CONCURRENT;
+    private static final int CONCURRENT = SsNetwork.packet_listen.CONCURRENT;
     private static final long[] tapHandles = new long[TAPPED.length];
     private static MemorySegment tapUpcall;
 
@@ -379,33 +408,31 @@ final class NmsBridge implements NmsHost {
         if (!on) {
             for (int i = 0; i < tapHandles.length; i++) {
                 if (tapHandles[i] != 0) {
-                    Host.packet_unsubscribe(Native.plugin, tapHandles[i]);
+                    SsNetwork.unsubscribe(Native.plugin, tapHandles[i]);
                     tapHandles[i] = 0;
                 }
             }
             return true;
         }
         if (tapUpcall == null) {
-            tapUpcall = Native.upcall(NmsBridge.class, "tap", Abi.Fn.PacketFn);
+            tapUpcall = Native.upcall(NmsBridge.class, "tap", SsNetwork.Fn.PacketFn);
         }
-        // Older servers run it under the lock.
-        int concurrent = Native.host.get(JAVA_SHORT, Abi.HostApi.abi_minor) >= 29 ? CONCURRENT : 0;
         var s = Native.scratch();
-        MemorySegment spec = s.alloc(Abi.PacketSpec.SIZE);
+        MemorySegment spec = s.alloc(SsNetwork.PacketSpec.SIZE);
         MemorySegment handle = s.alloc(8);
         for (int i = 0; i < TAPPED.length; i++) {
             spec.fill((byte) 0);
-            spec.set(JAVA_INT, Abi.PacketSpec.size, (int) Abi.PacketSpec.SIZE);
-            spec.set(JAVA_INT, Abi.PacketSpec.state, TAPPED[i][0]);
-            spec.set(JAVA_INT, Abi.PacketSpec.direction, TAPPED[i][1]);
-            spec.set(JAVA_INT, Abi.PacketSpec.id, Abi.packet_id.ANY);
-            spec.set(JAVA_INT, Abi.PacketSpec.priority, Abi.priority.NORMAL);
-            spec.set(JAVA_INT, Abi.PacketSpec.flags, Abi.packet_listen.IGNORE_CANCELLED | concurrent);
-            spec.set(ADDRESS, Abi.PacketSpec.run, tapUpcall);
-            spec.set(ADDRESS, Abi.PacketSpec.drop, MemorySegment.NULL);
-            spec.set(ADDRESS, Abi.PacketSpec.user, MemorySegment.NULL);
-            int status = Host.packet_subscribe(Native.plugin, spec, handle);
-            if (status != Abi.status.OK) {
+            spec.set(JAVA_INT, SsNetwork.PacketSpec.size, (int) SsNetwork.PacketSpec.SIZE);
+            spec.set(JAVA_INT, SsNetwork.PacketSpec.state, TAPPED[i][0]);
+            spec.set(JAVA_INT, SsNetwork.PacketSpec.direction, TAPPED[i][1]);
+            spec.set(JAVA_INT, SsNetwork.PacketSpec.id, SsNetwork.packet_id.ANY);
+            spec.set(JAVA_INT, SsNetwork.PacketSpec.priority, SsCore.priority.NORMAL);
+            spec.set(JAVA_INT, SsNetwork.PacketSpec.flags, SsNetwork.packet_listen.IGNORE_CANCELLED | CONCURRENT);
+            spec.set(ADDRESS, SsNetwork.PacketSpec.run, tapUpcall);
+            spec.set(ADDRESS, SsNetwork.PacketSpec.drop, MemorySegment.NULL);
+            spec.set(ADDRESS, SsNetwork.PacketSpec.user, MemorySegment.NULL);
+            int status = SsNetwork.subscribe(Native.plugin, spec, handle);
+            if (status != SsCore.status.OK) {
                 log(ERROR, "The network tap cannot listen to the server's packets (status " + status + ")");
                 packetTap(false);
                 return false;
@@ -423,31 +450,31 @@ final class NmsBridge implements NmsHost {
     @SuppressWarnings("unused")
     private static int tap(MemorySegment user, MemorySegment ctx, MemorySegment event) {
         try {
-            MemorySegment ev = event.reinterpret(Abi.PacketEvent.SIZE);
-            if (ev.get(JAVA_INT, Abi.PacketEvent.size) < Abi.PacketEvent.SIZE) {
-                return Abi.status.OK;
+            MemorySegment ev = event.reinterpret(SsNetwork.PacketEvent.SIZE);
+            if (ev.get(JAVA_INT, SsNetwork.PacketEvent.size) < SsNetwork.PacketEvent.SIZE) {
+                return SsCore.status.OK;
             }
-            long len = ev.get(JAVA_LONG, Abi.PacketEvent.body + Abi.Bytes.len);
-            byte[] body = ev.get(ADDRESS, Abi.PacketEvent.body + Abi.Bytes.ptr).reinterpret(len).toArray(JAVA_BYTE);
-            UUID player = Native.uuid(ev.asSlice(Abi.PacketEvent.player, Abi.Uuid.SIZE));
+            long len = ev.get(JAVA_LONG, SsNetwork.PacketEvent.body + SsCore.Bytes.len);
+            byte[] body = ev.get(ADDRESS, SsNetwork.PacketEvent.body + SsCore.Bytes.ptr).reinterpret(len).toArray(JAVA_BYTE);
+            UUID player = Native.uuid(ev.asSlice(SsNetwork.PacketEvent.player, SsCore.Uuid.SIZE));
             if (player.getMostSignificantBits() == 0 && player.getLeastSignificantBits() == 0) {
                 player = null;
             }
-            int direction = ev.get(JAVA_INT, Abi.PacketEvent.direction);
-            int state = ev.get(JAVA_INT, Abi.PacketEvent.state);
-            dev.soulshale.nms.Taps.Around around = direction == Abi.packet_direction.CLIENTBOUND
-                    && state == Abi.packet_state.PLAY ? (after, b) -> ServerPackets.insert(ev, after, b) : null;
-            byte[] out = dev.soulshale.nms.Taps.packet(direction, state, ev.get(JAVA_LONG, Abi.PacketEvent.connection),
-                    player, Native.string(ev.asSlice(Abi.PacketEvent.address, Abi.Str.SIZE)), body, around);
+            int direction = ev.get(JAVA_INT, SsNetwork.PacketEvent.direction);
+            int state = ev.get(JAVA_INT, SsNetwork.PacketEvent.state);
+            dev.soulshale.nms.Taps.Around around = direction == SsNetwork.packet_direction.CLIENTBOUND
+                    && state == SsNetwork.packet_state.PLAY ? (after, b) -> ServerPackets.insert(ev, after, b) : null;
+            byte[] out = dev.soulshale.nms.Taps.packet(direction, state, ev.get(JAVA_LONG, SsNetwork.PacketEvent.connection),
+                    player, Native.string(ev.asSlice(SsNetwork.PacketEvent.address, SsCore.Str.SIZE)), body, around);
             if (out == dev.soulshale.nms.Taps.CANCEL) {
-                ev.set(JAVA_INT, Abi.PacketEvent.cancelled, 1);
+                ev.set(JAVA_INT, SsNetwork.PacketEvent.cancelled, 1);
             } else if (out != null) {
                 ServerPackets.replace(ev, out);
             }
         } catch (Throwable t) {
-            Native.log(Abi.log_level.ERROR, "A Netty handler of a plugin failed: " + Native.trace(t));
+            Native.log(SsCore.log_level.ERROR, "A Netty handler of a plugin failed: " + Native.trace(t));
         }
-        return Abi.status.OK;
+        return SsCore.status.OK;
     }
 
     @Override
@@ -468,7 +495,7 @@ final class NmsBridge implements NmsHost {
     @Override
     public void kick(UUID player, String reasonJson) {
         var s = Native.scratch();
-        Host.player_kick(Native.plugin, s.uuid(player), s.str(reasonJson), Abi.text_format.JSON);
+        SsPlayers.kick(Native.plugin, s.uuid(player), s.text(reasonJson, SsCore.text_format.JSON));
     }
 
     @Override
@@ -631,21 +658,13 @@ final class NmsBridge implements NmsHost {
     @Override
     public List<String> registryEntries(String registry) {
         var s = Native.scratch();
-        if (Host.registry_entries(Native.plugin, s.str(registry), Native.sink(s)) != Abi.status.OK) {
-            return null;
-        }
-        String text = Native.sunk();
-        return text.isEmpty() ? List.of() : Arrays.asList(text.split("\n"));
+        return Native.strings(sink -> SsData.registry_entries(Native.plugin, s.str(registry), sink));
     }
 
     @Override
     public String blockStateName(int id) {
-        var s = Native.scratch();
-        MemorySegment buf = s.strBuf(512);
-        if (Host.block_state_name(Native.plugin, id, buf) != Abi.status.OK) {
-            return null;
-        }
-        return Native.string(buf, true);
+        Native.scratch();
+        return Native.readString(buf -> SsBlocks.state_text(Native.plugin, id, buf));
     }
 
     @Override
@@ -662,25 +681,9 @@ final class NmsBridge implements NmsHost {
 
     @Override
     public List<UUID> viewers(String dimension, UUID entity) {
-        int world = world(dimension).id;
-        int cap = 64;
-        while (true) {
-            var s = Native.scratch();
-            MemorySegment out = s.alloc(Abi.Uuid.SIZE * cap);
-            MemorySegment count = s.alloc(8);
-            if (Host.entity_viewers(Ctx.current(), world, s.uuid(entity), out, cap, count) != Abi.status.OK) {
-                return List.of();
-            }
-            long n = count.get(java.lang.foreign.ValueLayout.JAVA_LONG, 0);
-            if (n <= cap) {
-                List<UUID> result = new ArrayList<>((int) n);
-                for (long i = 0; i < n; i++) {
-                    result.add(Native.uuid(out.asSlice(i * Abi.Uuid.SIZE, Abi.Uuid.SIZE)));
-                }
-                return result;
-            }
-            cap = (int) Math.min(n, 1 << 16);
-        }
+        var s = Native.scratch();
+        List<UUID> viewers = Native.uuids(sink -> SsEntities.viewers(Ctx.current(), s.uuid(entity), sink));
+        return viewers == null ? List.of() : viewers;
     }
 
     @Override
@@ -707,11 +710,11 @@ final class NmsBridge implements NmsHost {
     @Override
     public byte[] playerData(UUID player) {
         var s = Native.scratch();
-        int status = Host.player_data_load(Native.plugin, s.uuid(player), Native.sink(s));
-        if (status == Abi.status.NOT_FOUND) {
+        int status = SsPlayers.saved_data(Native.plugin, s.uuid(player), Native.sink(s));
+        if (status == SsCore.status.NOT_FOUND) {
             return null;
         }
-        Ctx.check(status, "player_data_load");
+        Ctx.check(status, "saved_data");
         return Native.sunkBytes();
     }
 
@@ -720,14 +723,14 @@ final class NmsBridge implements NmsHost {
         var s = Native.scratch();
         MemorySegment data = s.alloc(Math.max(nbt.length, 1));
         MemorySegment.copy(nbt, 0, data, JAVA_BYTE, 0, nbt.length);
-        MemorySegment bytes = s.alloc(Abi.Bytes.SIZE);
-        bytes.set(ADDRESS, Abi.Bytes.ptr, data);
-        bytes.set(JAVA_LONG, Abi.Bytes.len, nbt.length);
-        int status = Host.player_data_save(Native.plugin, s.uuid(player), bytes);
-        if (status == Abi.status.WRONG_PHASE) {
+        MemorySegment bytes = s.alloc(SsCore.Bytes.SIZE);
+        bytes.set(ADDRESS, SsCore.Bytes.ptr, data);
+        bytes.set(JAVA_LONG, SsCore.Bytes.len, nbt.length);
+        int status = SsPlayers.save_data(Native.plugin, s.uuid(player), bytes);
+        if (status == SsCore.status.WRONG_PHASE) {
             return false;
         }
-        Ctx.check(status, "player_data_save");
+        Ctx.check(status, "save_data");
         return true;
     }
 
@@ -740,10 +743,11 @@ final class NmsBridge implements NmsHost {
             return null;
         }
         var s = Native.scratch();
-        if (Host.entity_item_get(Ctx.current(), p.worldId(), s.uuid(player), s.str(slot), Native.sink(s)) != Abi.status.OK) {
+        MemorySegment out = s.alloc(8);
+        if (SsInventories.slot(Ctx.current(), s.uuid(player), s.str(slot), out) != SsCore.status.OK) {
             return null;
         }
-        return Native.sunk();
+        return Api.take(out.get(JAVA_LONG, 0));
     }
 
     @Override
@@ -753,7 +757,12 @@ final class NmsBridge implements NmsHost {
             return false;
         }
         var s = Native.scratch();
-        return Host.entity_item_set(Ctx.current(), p.worldId(), s.uuid(player), s.str(slot), s.str(snbt)) == Abi.status.OK;
+        long stack = Api.stack(snbt);
+        try {
+            return SsInventories.set_slot(Ctx.current(), s.uuid(player), s.str(slot), stack) == SsCore.status.OK;
+        } finally {
+            Api.release(stack);
+        }
     }
 
     private static VScheduler.Task tickTask;
@@ -774,28 +783,28 @@ final class NmsBridge implements NmsHost {
 
     @Override
     public synchronized boolean listenMenus() {
-        MemorySegment upcall = Native.upcall(NmsBridge.class, "menuPacket", Abi.Fn.PacketFn);
+        MemorySegment upcall = Native.upcall(NmsBridge.class, "menuPacket", SsNetwork.Fn.PacketFn);
         var s = Native.scratch();
-        MemorySegment spec = s.alloc(Abi.PacketSpec.SIZE);
+        MemorySegment spec = s.alloc(SsNetwork.PacketSpec.SIZE);
         MemorySegment id = s.alloc(4);
         MemorySegment handle = s.alloc(8);
         for (String name : MENU_PACKETS) {
-            if (Host.packet_id(Native.plugin, Abi.packet_state.PLAY, Abi.packet_direction.SERVERBOUND, s.str(name), id)
-                    != Abi.status.OK) {
+            if (SsNetwork.packet_id(Native.plugin, SsNetwork.packet_state.PLAY, SsNetwork.packet_direction.SERVERBOUND, s.str(name), id)
+                    != SsCore.status.OK) {
                 log(WARN, "The server has no packet " + name + " for plugin menus");
                 continue;
             }
             spec.fill((byte) 0);
-            spec.set(JAVA_INT, Abi.PacketSpec.size, (int) Abi.PacketSpec.SIZE);
-            spec.set(JAVA_INT, Abi.PacketSpec.state, Abi.packet_state.PLAY);
-            spec.set(JAVA_INT, Abi.PacketSpec.direction, Abi.packet_direction.SERVERBOUND);
-            spec.set(JAVA_INT, Abi.PacketSpec.id, id.get(JAVA_INT, 0));
-            spec.set(JAVA_INT, Abi.PacketSpec.priority, Abi.priority.HIGH);
-            spec.set(JAVA_INT, Abi.PacketSpec.flags, Abi.packet_listen.IGNORE_CANCELLED);
-            spec.set(ADDRESS, Abi.PacketSpec.run, upcall);
-            spec.set(ADDRESS, Abi.PacketSpec.drop, MemorySegment.NULL);
-            spec.set(ADDRESS, Abi.PacketSpec.user, MemorySegment.NULL);
-            if (Host.packet_subscribe(Native.plugin, spec, handle) != Abi.status.OK) {
+            spec.set(JAVA_INT, SsNetwork.PacketSpec.size, (int) SsNetwork.PacketSpec.SIZE);
+            spec.set(JAVA_INT, SsNetwork.PacketSpec.state, SsNetwork.packet_state.PLAY);
+            spec.set(JAVA_INT, SsNetwork.PacketSpec.direction, SsNetwork.packet_direction.SERVERBOUND);
+            spec.set(JAVA_INT, SsNetwork.PacketSpec.id, id.get(JAVA_INT, 0));
+            spec.set(JAVA_INT, SsNetwork.PacketSpec.priority, SsCore.priority.HIGH);
+            spec.set(JAVA_INT, SsNetwork.PacketSpec.flags, SsNetwork.packet_listen.IGNORE_CANCELLED);
+            spec.set(ADDRESS, SsNetwork.PacketSpec.run, upcall);
+            spec.set(ADDRESS, SsNetwork.PacketSpec.drop, MemorySegment.NULL);
+            spec.set(ADDRESS, SsNetwork.PacketSpec.user, MemorySegment.NULL);
+            if (SsNetwork.subscribe(Native.plugin, spec, handle) != SsCore.status.OK) {
                 return false;
             }
         }
@@ -806,23 +815,23 @@ final class NmsBridge implements NmsHost {
     @SuppressWarnings("unused")
     private static int menuPacket(MemorySegment user, MemorySegment ctx, MemorySegment event) {
         try {
-            MemorySegment ev = event.reinterpret(Abi.PacketEvent.SIZE);
-            if (ev.get(JAVA_INT, Abi.PacketEvent.size) < Abi.PacketEvent.SIZE) {
-                return Abi.status.OK;
+            MemorySegment ev = event.reinterpret(SsNetwork.PacketEvent.SIZE);
+            if (ev.get(JAVA_INT, SsNetwork.PacketEvent.size) < SsNetwork.PacketEvent.SIZE) {
+                return SsCore.status.OK;
             }
-            UUID player = Native.uuid(ev.asSlice(Abi.PacketEvent.player, Abi.Uuid.SIZE));
+            UUID player = Native.uuid(ev.asSlice(SsNetwork.PacketEvent.player, SsCore.Uuid.SIZE));
             if (player.getMostSignificantBits() == 0 && player.getLeastSignificantBits() == 0) {
-                return Abi.status.OK;
+                return SsCore.status.OK;
             }
-            long len = ev.get(JAVA_LONG, Abi.PacketEvent.body + Abi.Bytes.len);
-            byte[] body = ev.get(ADDRESS, Abi.PacketEvent.body + Abi.Bytes.ptr).reinterpret(len).toArray(JAVA_BYTE);
+            long len = ev.get(JAVA_LONG, SsNetwork.PacketEvent.body + SsCore.Bytes.len);
+            byte[] body = ev.get(ADDRESS, SsNetwork.PacketEvent.body + SsCore.Bytes.ptr).reinterpret(len).toArray(JAVA_BYTE);
             if (Nms.menuPacket(player, body)) {
-                ev.set(JAVA_INT, Abi.PacketEvent.cancelled, 1);
+                ev.set(JAVA_INT, SsNetwork.PacketEvent.cancelled, 1);
             }
         } catch (Throwable t) {
-            Native.log(Abi.log_level.ERROR, "A packet of a plugin menu failed: " + Native.trace(t));
+            Native.log(SsCore.log_level.ERROR, "A packet of a plugin menu failed: " + Native.trace(t));
         }
-        return Abi.status.OK;
+        return SsCore.status.OK;
     }
 
     @Override
@@ -832,7 +841,7 @@ final class NmsBridge implements NmsHost {
             return;
         }
         // The server's own menu closes (its close event cannot reach the plugins inside this call).
-        Host.menu_close(Ctx.current(), p.worldId(), Native.scratch().uuid(player));
+        SsInventories.close_menu(Ctx.current(), Native.scratch().uuid(player));
         p.menuClosed();
     }
 

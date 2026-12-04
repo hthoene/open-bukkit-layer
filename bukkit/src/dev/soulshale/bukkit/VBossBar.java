@@ -1,12 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package dev.soulshale.bukkit;
 
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.Abi;
-import dev.soulshale.jvm.abi.Host;
+import dev.soulshale.jvm.abi.*;
+import java.lang.foreign.MemorySegment;
 import java.lang.invoke.MethodHandle;
 import java.util.ArrayList;
 import java.util.EnumSet;
@@ -25,6 +22,10 @@ import org.bukkit.boss.BarFlag;
 import org.bukkit.boss.BarStyle;
 import org.bukkit.boss.KeyedBossBar;
 import org.bukkit.entity.Player;
+
+import static java.lang.foreign.ValueLayout.ADDRESS;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
 /**
  * A custom boss bar of the server ({@code /bossbar}) by key: a live view of Soulshale's boss bar,
@@ -50,14 +51,13 @@ public abstract class VBossBar implements KeyedBossBar {
 
     /** The boss bars of the server ({@code Server.getBossBars}). */
     static Iterator<KeyedBossBar> all() {
-        String json = VScoreboard.read((s, buf) -> Host.bossbar_list(Native.plugin, buf));
+        Native.scratch();
+        List<String> keys = Native.strings(sink -> SsBossBars.list(Native.plugin, sink));
         List<KeyedBossBar> bars = new ArrayList<>();
-        if (json != null) {
-            for (JsonElement e : JsonParser.parseString(json).getAsJsonArray()) {
-                NamespacedKey k = NamespacedKey.fromString(e.getAsString());
-                if (k != null) {
-                    bars.add(create(k));
-                }
+        for (String name : keys == null ? List.<String>of() : keys) {
+            NamespacedKey k = NamespacedKey.fromString(name);
+            if (k != null) {
+                bars.add(create(k));
             }
         }
         return bars.iterator();
@@ -71,9 +71,9 @@ public abstract class VBossBar implements KeyedBossBar {
     /** Creates a boss bar ({@code Server.createBossBar}). */
     static KeyedBossBar create(NamespacedKey key, String title, BarColor color, BarStyle style, BarFlag... flags) {
         var s = Native.scratch();
-        int st = Host.bossbar_create(Native.plugin, s.str(key.toString()), s.str(Texts.legacyJson(title == null ? "" : title)),
-                Abi.text_format.JSON);
-        if (st != Abi.status.OK) {
+        int st = SsBossBars.create(Native.plugin, s.str(key.toString()),
+                s.text(Texts.legacyJson(title == null ? "" : title), SsCore.text_format.JSON));
+        if (st != SsCore.status.OK) {
             throw new IllegalArgumentException("Boss bar " + key + " already exists");
         }
         Set<BarFlag> set = java.util.Collections.synchronizedSet(EnumSet.noneOf(BarFlag.class));
@@ -89,30 +89,57 @@ public abstract class VBossBar implements KeyedBossBar {
     static boolean remove(NamespacedKey key) {
         FLAGS.remove(key);
         var s = Native.scratch();
-        return Host.bossbar_remove(Native.plugin, s.str(key.toString())) == Abi.status.OK;
+        return SsBossBars.remove(Native.plugin, s.str(key.toString())) == SsCore.status.OK;
     }
 
-    private static JsonObject info(NamespacedKey key) {
-        String json = VScoreboard.read((s, buf) -> Host.bossbar_info(Native.plugin, s.str(key.toString()), buf));
-        return json == null ? null : JsonParser.parseString(json).getAsJsonObject();
+    /** A boss bar's name (JSON text), state and players, as the server reports them. */
+    private record Info(String name, int value, int max, int color, int style, boolean visible, List<UUID> players) {}
+
+    private static Info info(NamespacedKey key) {
+        var s = Native.scratch();
+        Info[] out = new Info[1];
+        int status = Native.forEach(sink -> SsBossBars.info(Native.plugin, s.str(key.toString()), sink), rec -> {
+            long state = SsBossBars.BossBarInfo.state;
+            MemorySegment items = rec.asSlice(SsBossBars.BossBarInfo.players, SsCore.Items.SIZE);
+            long n = items.get(JAVA_LONG, SsCore.Items.len);
+            MemorySegment data = n == 0 ? MemorySegment.NULL : items.get(ADDRESS, SsCore.Items.ptr).reinterpret(n * SsCore.Uuid.SIZE);
+            List<UUID> players = new ArrayList<>((int) n);
+            for (long i = 0; i < n; i++) {
+                players.add(Native.uuid(data.asSlice(i * SsCore.Uuid.SIZE, SsCore.Uuid.SIZE)));
+            }
+            out[0] = new Info(Native.string(rec.asSlice(SsBossBars.BossBarInfo.name, SsCore.Str.SIZE)),
+                    rec.get(JAVA_INT, state + SsBossBars.BossBarState.value),
+                    rec.get(JAVA_INT, state + SsBossBars.BossBarState.max),
+                    rec.get(JAVA_INT, state + SsBossBars.BossBarState.color),
+                    rec.get(JAVA_INT, state + SsBossBars.BossBarState.style),
+                    rec.get(JAVA_INT, state + SsBossBars.BossBarState.visible) != 0, players);
+        });
+        return status == SsCore.status.OK ? out[0] : null;
     }
 
-    private JsonObject info() {
-        JsonObject o = info(key);
+    private Info info() {
+        Info o = info(key);
         if (o == null) {
             throw new IllegalStateException("Boss bar " + key + " was removed");
         }
         return o;
     }
 
-    private void set(int prop, long value) {
+    /** Changes the state: {@code change} gets the current {@code BossBarState} record to edit. */
+    private void set(java.util.function.Consumer<MemorySegment> change) {
         var s = Native.scratch();
-        Host.bossbar_set(Native.plugin, s.str(key.toString()), prop, value);
+        MemorySegment state = s.alloc(SsBossBars.BossBarState.SIZE);
+        state.set(JAVA_INT, SsBossBars.BossBarState.size, (int) SsBossBars.BossBarState.SIZE);
+        if (SsBossBars.get(Native.plugin, s.str(key.toString()), state) != SsCore.status.OK) {
+            throw new IllegalStateException("Boss bar " + key + " was removed");
+        }
+        change.accept(state);
+        SsBossBars.set(Native.plugin, s.str(key.toString()), state);
     }
 
     private void player(UUID player, boolean show) {
         var s = Native.scratch();
-        Host.bossbar_player(Native.plugin, s.str(key.toString()), s.uuid(player), show ? 1 : 0);
+        SsBossBars.show(Native.plugin, s.str(key.toString()), s.uuid(player), show ? 1 : 0);
     }
 
     @Override
@@ -122,35 +149,34 @@ public abstract class VBossBar implements KeyedBossBar {
 
     @Override
     public String getTitle() {
-        return LegacyComponentSerializer.legacySection()
-                .serialize(GsonComponentSerializer.gson().deserializeFromTree(info().get("name")));
+        return LegacyComponentSerializer.legacySection().serialize(GsonComponentSerializer.gson().deserialize(info().name()));
     }
 
     @Override
     public void setTitle(String title) {
         var s = Native.scratch();
-        Host.bossbar_set_name(Native.plugin, s.str(key.toString()), s.str(Texts.legacyJson(title == null ? "" : title)),
-                Abi.text_format.JSON);
+        SsBossBars.set_name(Native.plugin, s.str(key.toString()),
+                s.text(Texts.legacyJson(title == null ? "" : title), SsCore.text_format.JSON));
     }
 
     @Override
     public BarColor getColor() {
-        return BarColor.values()[info().get("color").getAsInt()];
+        return BarColor.values()[info().color()];
     }
 
     @Override
     public void setColor(BarColor color) {
-        set(Abi.bossbar_prop.COLOR, color.ordinal());
+        set(state -> state.set(JAVA_INT, SsBossBars.BossBarState.color, color.ordinal()));
     }
 
     @Override
     public BarStyle getStyle() {
-        return BarStyle.values()[info().get("style").getAsInt()];
+        return BarStyle.values()[info().style()];
     }
 
     @Override
     public void setStyle(BarStyle style) {
-        set(Abi.bossbar_prop.STYLE, style.ordinal());
+        set(state -> state.set(JAVA_INT, SsBossBars.BossBarState.style, style.ordinal()));
     }
 
     private Set<BarFlag> flags() {
@@ -174,8 +200,8 @@ public abstract class VBossBar implements KeyedBossBar {
 
     @Override
     public double getProgress() {
-        JsonObject o = info();
-        return o.get("value").getAsDouble() / Math.max(1, o.get("max").getAsInt());
+        Info o = info();
+        return (double) o.value() / Math.max(1, o.max());
     }
 
     @Override
@@ -183,7 +209,8 @@ public abstract class VBossBar implements KeyedBossBar {
         if (progress < 0.0 || progress > 1.0) {
             throw new IllegalArgumentException("Progress must be between 0.0 and 1.0 (" + progress + ")");
         }
-        set(Abi.bossbar_prop.VALUE, Math.round(progress * Math.max(1, info().get("max").getAsInt())));
+        set(state -> state.set(JAVA_INT, SsBossBars.BossBarState.value,
+                (int) Math.round(progress * Math.max(1, state.get(JAVA_INT, SsBossBars.BossBarState.max)))));
     }
 
     @Override
@@ -197,11 +224,7 @@ public abstract class VBossBar implements KeyedBossBar {
     }
 
     private List<UUID> shown() {
-        List<UUID> out = new ArrayList<>();
-        for (JsonElement e : info().getAsJsonArray("players")) {
-            out.add(UUID.fromString(e.getAsString()));
-        }
-        return out;
+        return info().players();
     }
 
     @Override
@@ -225,12 +248,12 @@ public abstract class VBossBar implements KeyedBossBar {
 
     @Override
     public boolean isVisible() {
-        return info().get("visible").getAsBoolean();
+        return info().visible();
     }
 
     @Override
     public void setVisible(boolean visible) {
-        set(Abi.bossbar_prop.VISIBLE, visible ? 1 : 0);
+        set(state -> state.set(JAVA_INT, SsBossBars.BossBarState.visible, visible ? 1 : 0));
     }
 
     @Override

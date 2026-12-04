@@ -2,8 +2,7 @@
 package dev.soulshale.bukkit;
 
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.Abi;
-import dev.soulshale.jvm.abi.Host;
+import dev.soulshale.jvm.abi.*;
 import java.lang.foreign.MemorySegment;
 import java.lang.invoke.MethodHandle;
 import org.bukkit.Chunk;
@@ -34,11 +33,11 @@ public abstract class VChunk implements Chunk {
         }
     }
 
-    /** The load state ({@code Abi.chunk_state}) of a chunk of a world. */
+    /** The load state ({@code SsChunks.chunk_state}) of a chunk of a world. */
     static int state(VWorld world, int x, int z) {
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
-        Ctx.check(Host.chunk_state(Ctx.current(), world.id, x, z, out), "Chunk state");
+        Ctx.check(SsChunks.state(Ctx.current(), Api.world(world.id), x, z, out), "Chunk state");
         return out.get(JAVA_INT, 0);
     }
 
@@ -64,7 +63,7 @@ public abstract class VChunk implements Chunk {
 
     @Override
     public boolean isLoaded() {
-        return state(world, x, z) != Abi.chunk_state.UNLOADED;
+        return state(world, x, z) != SsChunks.chunk_state.UNLOADED;
     }
 
     /**
@@ -83,7 +82,7 @@ public abstract class VChunk implements Chunk {
 
     @Override
     public boolean isEntitiesLoaded() {
-        return state(world, x, z) == Abi.chunk_state.ENTITY_TICKING;
+        return state(world, x, z) == SsChunks.chunk_state.ENTITY_TICKING;
     }
 
     @Override
@@ -105,21 +104,23 @@ public abstract class VChunk implements Chunk {
     /** Loads the chunk now, generating it when it never was. */
     @Override
     public boolean load() {
-        return Host.chunk_load(Ctx.current(), world.id, x, z) == Abi.status.OK;
+        Native.scratch();
+        return SsChunks.load(Ctx.current(), Api.world(world.id), x, z) == SsCore.status.OK;
     }
 
     /** Force-loads the chunk or ends it, as {@code /forceload} (saved with the world). */
     @Override
     public void setForceLoaded(boolean forced) {
-        Ctx.check(Host.chunk_force_load(Ctx.current(), world.id, x, z, forced ? 1 : 0), "Chunk.setForceLoaded");
+        Native.scratch();
+        Ctx.check(SsChunks.set_force_loaded(Ctx.current(), Api.world(world.id), x, z, forced ? 1 : 0), "Chunk.setForceLoaded");
     }
 
     @Override
     public LoadLevel getLoadLevel() {
         return switch (state(world, x, z)) {
-            case Abi.chunk_state.FULL -> LoadLevel.BORDER;
-            case Abi.chunk_state.BLOCK_TICKING -> LoadLevel.TICKING;
-            case Abi.chunk_state.ENTITY_TICKING -> LoadLevel.ENTITY_TICKING;
+            case SsChunks.chunk_state.FULL -> LoadLevel.BORDER;
+            case SsChunks.chunk_state.BLOCK_TICKING -> LoadLevel.TICKING;
+            case SsChunks.chunk_state.ENTITY_TICKING -> LoadLevel.ENTITY_TICKING;
             default -> LoadLevel.UNLOADED;
         };
     }
@@ -144,19 +145,15 @@ public abstract class VChunk implements Chunk {
         return getTileEntities(b -> true, useSnapshot).toArray(org.bukkit.block.BlockState[]::new);
     }
 
-    /** The block entities of the chunk (read with its blocks, as {@code chunk_read} lists them). */
+    /** The block entities of the chunk (read with its blocks, as {@code SsChunks.read} lists them). */
     @Override
     public java.util.Collection<org.bukkit.block.BlockState> getTileEntities(java.util.function.Predicate<? super Block> filter,
             boolean useSnapshot) {
         var s = Native.scratch();
-        MemorySegment req = s.alloc(Abi.ChunkData.SIZE);
-        req.set(JAVA_INT, Abi.ChunkData.size, (int) Abi.ChunkData.SIZE);
-        req.set(JAVA_INT, Abi.ChunkData.x, x);
-        req.set(JAVA_INT, Abi.ChunkData.z, z);
-        req.set(JAVA_INT, Abi.ChunkData.flags, Abi.batch_flag.LOAD);
-        req.set(JAVA_INT, Abi.ChunkData.section_stride, (int) Abi.ChunkSection.SIZE);
-        req.set(java.lang.foreign.ValueLayout.ADDRESS, Abi.ChunkData.block_entities_out, Native.sink(s));
-        Ctx.check(Host.chunk_read(Native.plugin, Ctx.current(), world.id, req), "Chunk.getTileEntities");
+        MemorySegment req = s.alloc(SsChunks.ChunkData.SIZE);
+        WorldApi.chunkData(req, x, z, SsChunks.batch_flag.LOAD);
+        req.set(java.lang.foreign.ValueLayout.ADDRESS, SsChunks.ChunkData.block_entities_out, Native.sink(s));
+        Ctx.check(WorldApi.read(world.id, req), "Chunk.getTileEntities");
         java.util.List<org.bukkit.block.BlockState> out = new java.util.ArrayList<>();
         if (BinaryNbt.read(Native.sunkBytes()).get("block_entities") instanceof java.util.List<?> list) {
             for (Object o : list) {

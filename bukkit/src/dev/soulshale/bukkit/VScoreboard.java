@@ -5,8 +5,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.Abi;
-import dev.soulshale.jvm.abi.Host;
+import dev.soulshale.jvm.abi.*;
 import java.lang.foreign.MemorySegment;
 import java.lang.invoke.MethodHandle;
 import java.util.ArrayList;
@@ -30,6 +29,10 @@ import org.bukkit.scoreboard.NameTagVisibility;
 import org.bukkit.scoreboard.Scoreboard;
 import org.bukkit.scoreboard.ScoreboardManager;
 import org.bukkit.scoreboard.Team;
+
+import static java.lang.foreign.ValueLayout.ADDRESS;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
 /**
  * The server's main scoreboard as far as plugins use it so far: its teams (all of their options
@@ -61,22 +64,22 @@ public abstract class VScoreboard extends org.bukkit.craftbukkit.scoreboard.Craf
         while (true) {
             Native.Scratch s = Native.scratch();
             MemorySegment buf = s.strBuf(cap);
-            if (c.call(s, buf) != Abi.status.OK) {
+            if (c.call(s, buf) != SsCore.status.OK) {
                 return null;
             }
             String out = Native.string(buf, true);
             if (out != null) {
                 return out;
             }
-            cap = buf.get(java.lang.foreign.ValueLayout.JAVA_LONG, Abi.StrBuf.len);
+            cap = buf.get(JAVA_LONG, SsCore.StrBuf.len);
         }
     }
 
     private static void check(int status, String what) {
-        if (status == Abi.status.NOT_FOUND) {
+        if (status == SsCore.status.NOT_FOUND) {
             throw new IllegalStateException("Unregistered scoreboard component");
         }
-        if (status != Abi.status.OK) {
+        if (status != SsCore.status.OK) {
             throw new IllegalArgumentException(what + " failed with status " + status);
         }
     }
@@ -91,7 +94,7 @@ public abstract class VScoreboard extends org.bukkit.craftbukkit.scoreboard.Craf
         if (entry == null || entry.isEmpty()) {
             throw new IllegalArgumentException("Entry cannot be null or empty");
         }
-        String name = read((s, buf) -> Host.team_of(Native.plugin, s.str(entry), buf));
+        String name = read((s, buf) -> SsScoreboard.team_of(Native.plugin, s.str(entry), buf));
         return name == null ? null : VTeam.create(name);
     }
 
@@ -116,12 +119,11 @@ public abstract class VScoreboard extends org.bukkit.craftbukkit.scoreboard.Craf
 
     @Override
     public Set<Team> getTeams() {
-        String json = read((s, buf) -> Host.team_list(Native.plugin, buf));
+        Native.scratch();
+        List<String> names = Native.strings(sink -> SsScoreboard.teams(Native.plugin, sink));
         Set<Team> teams = new LinkedHashSet<>();
-        if (json != null) {
-            for (JsonElement e : JsonParser.parseString(json).getAsJsonArray()) {
-                teams.add(VTeam.create(e.getAsString()));
-            }
+        for (String name : names == null ? List.<String>of() : names) {
+            teams.add(VTeam.create(name));
         }
         return teams;
     }
@@ -132,7 +134,7 @@ public abstract class VScoreboard extends org.bukkit.craftbukkit.scoreboard.Craf
             throw new IllegalArgumentException("Team name cannot be null or empty");
         }
         var s = Native.scratch();
-        if (Host.team_add(Native.plugin, s.str(name)) != Abi.status.OK) {
+        if (SsScoreboard.team_add(Native.plugin, s.str(name)) != SsCore.status.OK) {
             throw new IllegalArgumentException("Team name '" + name + "' is already in use or invalid");
         }
         return VTeam.create(name);
@@ -144,7 +146,7 @@ public abstract class VScoreboard extends org.bukkit.craftbukkit.scoreboard.Craf
             throw new IllegalArgumentException("Entry cannot be null or empty");
         }
         var s = Native.scratch();
-        Host.score_reset(Native.plugin, s.str(""), s.str(entry));
+        SsScoreboard.score_reset(Native.plugin, s.str(""), s.str(entry));
     }
 
     @Override
@@ -182,10 +184,62 @@ public abstract class VScoreboard extends org.bukkit.craftbukkit.scoreboard.Craf
             }
         }
 
-        /** The team as {@code team_info} reports it; null when it does not exist. */
+        /**
+         * The team as {@code scoreboard.team} reports it, with the option names of {@code /team
+         * modify} as keys (texts as JSON trees) and its members as {@code players}; null when it
+         * does not exist.
+         */
         static JsonObject info(String name) {
-            String json = read((s, buf) -> Host.team_info(Native.plugin, s.str(name), buf));
-            return json == null ? null : JsonParser.parseString(json).getAsJsonObject();
+            var s = Native.scratch();
+            JsonObject[] out = new JsonObject[1];
+            int status = Native.forEach(sink -> SsScoreboard.team(Native.plugin, s.str(name), sink), rec -> {
+                JsonObject o = new JsonObject();
+                o.add("displayName", jsonText(str(rec, SsScoreboard.TeamInfo.display_name)));
+                o.add("prefix", jsonText(str(rec, SsScoreboard.TeamInfo.prefix)));
+                o.add("suffix", jsonText(str(rec, SsScoreboard.TeamInfo.suffix)));
+                o.addProperty("color", str(rec, SsScoreboard.TeamInfo.color));
+                o.addProperty("friendlyFire", rec.get(JAVA_INT, SsScoreboard.TeamInfo.friendly_fire) != 0);
+                o.addProperty("seeFriendlyInvisibles", rec.get(JAVA_INT, SsScoreboard.TeamInfo.see_friendly_invisibles) != 0);
+                o.addProperty("nametagVisibility", str(rec, SsScoreboard.TeamInfo.nametag_visibility));
+                o.addProperty("deathMessageVisibility", str(rec, SsScoreboard.TeamInfo.death_message_visibility));
+                o.addProperty("collisionRule", str(rec, SsScoreboard.TeamInfo.collision_rule));
+                com.google.gson.JsonArray players = new com.google.gson.JsonArray();
+                MemorySegment members = rec.asSlice(SsScoreboard.TeamInfo.members, SsCore.Items.SIZE);
+                long n = members.get(JAVA_LONG, SsCore.Items.len);
+                if (n > 0) {
+                    MemorySegment data = members.get(ADDRESS, SsCore.Items.ptr).reinterpret(n * SsCore.Str.SIZE);
+                    for (long i = 0; i < n; i++) {
+                        players.add(Native.string(data.asSlice(i * SsCore.Str.SIZE, SsCore.Str.SIZE)));
+                    }
+                }
+                o.add("players", players);
+                out[0] = o;
+            });
+            return status == SsCore.status.OK ? out[0] : null;
+        }
+
+        private static String str(MemorySegment rec, long offset) {
+            return Native.string(rec.asSlice(offset, SsCore.Str.SIZE));
+        }
+
+        private static JsonElement jsonText(String json) {
+            return json.isEmpty() ? new com.google.gson.JsonPrimitive("") : JsonParser.parseString(json);
+        }
+
+        /** {@code SsScoreboard.team_option} by the name {@code /team modify} gives the option. */
+        private static int option(String name) {
+            return switch (name) {
+                case "displayName" -> SsScoreboard.team_option.DISPLAY_NAME;
+                case "color" -> SsScoreboard.team_option.COLOR;
+                case "prefix" -> SsScoreboard.team_option.PREFIX;
+                case "suffix" -> SsScoreboard.team_option.SUFFIX;
+                case "friendlyFire" -> SsScoreboard.team_option.FRIENDLY_FIRE;
+                case "seeFriendlyInvisibles" -> SsScoreboard.team_option.SEE_FRIENDLY_INVISIBLES;
+                case "nametagVisibility" -> SsScoreboard.team_option.NAMETAG_VISIBILITY;
+                case "deathMessageVisibility" -> SsScoreboard.team_option.DEATH_MESSAGE_VISIBILITY;
+                case "collisionRule" -> SsScoreboard.team_option.COLLISION_RULE;
+                default -> throw new IllegalArgumentException("Unknown team option " + name);
+            };
         }
 
         private JsonObject info() {
@@ -202,7 +256,7 @@ public abstract class VScoreboard extends org.bukkit.craftbukkit.scoreboard.Craf
 
         private void modify(String option, String value) {
             var s = Native.scratch();
-            check(Host.team_modify(Native.plugin, s.str(name), s.str(option), s.str(value)), "Team option " + option);
+            check(SsScoreboard.team_set(Native.plugin, s.str(name), option(option), s.str(value)), "Team option " + option);
         }
 
         private Component orEmpty(Component c) {
@@ -419,7 +473,7 @@ public abstract class VScoreboard extends org.bukkit.craftbukkit.scoreboard.Craf
                 throw new IllegalArgumentException("Entry cannot be null or empty");
             }
             var s = Native.scratch();
-            check(Host.team_join(Native.plugin, s.str(name), s.str(entry)), "Team join");
+            check(SsScoreboard.team_join(Native.plugin, s.str(name), s.str(entry)), "Team join");
         }
 
         @Override
@@ -456,7 +510,7 @@ public abstract class VScoreboard extends org.bukkit.craftbukkit.scoreboard.Craf
                 return false;
             }
             var s = Native.scratch();
-            return Host.team_leave(Native.plugin, s.str(entry)) == Abi.status.OK;
+            return SsScoreboard.team_leave(Native.plugin, s.str(entry)) == SsCore.status.OK;
         }
 
         @Override
@@ -491,7 +545,7 @@ public abstract class VScoreboard extends org.bukkit.craftbukkit.scoreboard.Craf
         @Override
         public void unregister() {
             var s = Native.scratch();
-            check(Host.team_remove(Native.plugin, s.str(name)), "Team unregister");
+            check(SsScoreboard.team_remove(Native.plugin, s.str(name)), "Team unregister");
         }
 
         @Override

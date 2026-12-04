@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.soulshale.jvm;
 
-import dev.soulshale.jvm.abi.Abi;
+import dev.soulshale.jvm.abi.SsCore;
 import java.io.File;
 import java.lang.foreign.MemorySegment;
 import java.lang.invoke.MethodHandles;
@@ -21,11 +21,11 @@ public final class Boot {
     /**
      * Called through JNI by the native library.
      *
-     * @param host the host's function table ({@code HostApi})
+     * @param host the host's root table ({@code HostRoot})
      * @param id the plugin id
      * @param calls the native call table: enable and disable (written here), then two
      *     functions for measurements
-     * @return a status of {@link Abi.status}
+     * @return a status of {@link SsCore.status}
      */
     public static int load(long host, int id, long calls) {
         try {
@@ -33,8 +33,8 @@ public final class Boot {
             MemorySegment table = MemorySegment.ofAddress(calls).reinterpret(4 * 8);
             var lookup = MethodHandles.lookup();
             var type = MethodType.methodType(int.class, MemorySegment.class);
-            table.set(ADDRESS, 0, Native.upcall(lookup.findStatic(Boot.class, "enable", type), Abi.Fn.LifecycleFn));
-            table.set(ADDRESS, 8, Native.upcall(lookup.findStatic(Boot.class, "disable", type), Abi.Fn.LifecycleFn));
+            table.set(ADDRESS, 0, Native.upcall(lookup.findStatic(Boot.class, "enable", type), SsCore.Fn.LifecycleFn));
+            table.set(ADDRESS, 8, Native.upcall(lookup.findStatic(Boot.class, "disable", type), SsCore.Fn.LifecycleFn));
             Native.noop = table.get(JAVA_LONG, 16);
             Native.upcallLoop = table.get(JAVA_LONG, 24);
             // The expanded class path, e.g. for the training run of an AOT cache.
@@ -47,10 +47,10 @@ public final class Boot {
             Thread.currentThread().setContextClassLoader(loader);
             plugin = (JvmPlugin) Class.forName(main, true, loader).getConstructor().newInstance();
             plugin.load();
-            return Abi.status.OK;
+            return SsCore.status.OK;
         } catch (Throwable t) {
-            Native.log(Abi.log_level.ERROR, "soulshale-jvm: the Java plugin failed to load: " + Native.trace(t));
-            return Abi.status.ERROR;
+            Native.log(SsCore.log_level.ERROR, "soulshale-jvm: the Java plugin failed to load: " + Native.trace(t));
+            return SsCore.status.ERROR;
         }
     }
 
@@ -58,8 +58,8 @@ public final class Boot {
         try {
             return plugin.enable(ctx);
         } catch (Throwable t) {
-            Native.log(Abi.log_level.ERROR, "enable failed: " + Native.trace(t));
-            return Abi.status.ERROR;
+            Native.log(SsCore.log_level.ERROR, "enable failed: " + Native.trace(t));
+            return SsCore.status.ERROR;
         }
     }
 
@@ -67,8 +67,8 @@ public final class Boot {
         try {
             return plugin.disable(ctx);
         } catch (Throwable t) {
-            Native.log(Abi.log_level.ERROR, "disable failed: " + Native.trace(t));
-            return Abi.status.ERROR;
+            Native.log(SsCore.log_level.ERROR, "disable failed: " + Native.trace(t));
+            return SsCore.status.ERROR;
         }
     }
 }

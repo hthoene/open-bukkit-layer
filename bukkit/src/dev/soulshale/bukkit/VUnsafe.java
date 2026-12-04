@@ -2,8 +2,7 @@
 package dev.soulshale.bukkit;
 
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.Abi;
-import dev.soulshale.jvm.abi.Host;
+import dev.soulshale.jvm.abi.*;
 import java.lang.foreign.MemorySegment;
 import java.util.Locale;
 import org.bukkit.Material;
@@ -66,7 +65,7 @@ public abstract class VUnsafe implements UnsafeValues {
     public int getProtocolVersion() {
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
-        return Host.protocol_version(Native.plugin, out) == Abi.status.OK ? out.get(JAVA_INT, 0) : 777;
+        return SsNetwork.protocol_version(Native.plugin, out) == SsCore.status.OK ? out.get(JAVA_INT, 0) : 777;
     }
 
     @Override

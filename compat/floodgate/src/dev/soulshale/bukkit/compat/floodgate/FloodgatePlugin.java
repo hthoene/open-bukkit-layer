@@ -2,7 +2,7 @@
 package dev.soulshale.bukkit.compat.floodgate;
 
 import dev.soulshale.bukkit.NativeHooks;
-import dev.soulshale.jvm.abi.Abi;
+import dev.soulshale.jvm.abi.*;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -21,7 +21,7 @@ public final class FloodgatePlugin extends JavaPlugin implements Listener {
     public void onLoad() {
         InstanceHolder.set(SoulshaleFloodgateApi.INSTANCE, NoLinks.INSTANCE);
         if (SoulshaleFloodgateApi.SUPPORTED) {
-            NativeHooks.hook(Abi.event.BEDROCK_FORM_RESPONSE, Forms::answer);
+            NativeHooks.hook(SsEvents.event.BEDROCK_FORM_RESPONSE, Forms::answer);
         }
     }
 
@@ -30,7 +30,7 @@ public final class FloodgatePlugin extends JavaPlugin implements Listener {
         getServer().getPluginManager().registerEvents(this, this);
         getLogger().info(SoulshaleFloodgateApi.SUPPORTED
                 ? "Floodgate API " + getPluginMeta().getVersion() + " on Soulshale's Bedrock frontend"
-                : "Floodgate API without Bedrock players: the server is older than plugin ABI 1.22");
+                : "Floodgate API without Bedrock players: the server has no Bedrock interface");
     }
 
     @EventHandler(priority = EventPriority.MONITOR)

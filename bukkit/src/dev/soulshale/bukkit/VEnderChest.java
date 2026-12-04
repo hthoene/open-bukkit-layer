@@ -2,8 +2,7 @@
 package dev.soulshale.bukkit;
 
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.Abi;
-import dev.soulshale.jvm.abi.Host;
+import dev.soulshale.jvm.abi.*;
 import java.lang.invoke.MethodHandle;
 import java.util.List;
 import org.bukkit.entity.HumanEntity;
@@ -30,20 +29,18 @@ public abstract class VEnderChest extends VInventory {
 
     @Override
     VItemStack slot(int index) {
-        var s = Native.scratch();
-        if (Host.entity_item_get(Ctx.current(), player.worldId(), s.uuid(player.getUniqueId()), s.str("enderchest." + index),
-                Native.sink(s)) != Abi.status.OK) {
+        String[] snbt = new String[1];
+        if (EntityApi.slot(player.getUniqueId(), "enderchest." + index, snbt) != SsCore.status.OK) {
             return null;
         }
-        VItemStack v = VItemStack.fromSnbt(Native.sunk());
+        VItemStack v = VItemStack.fromSnbt(snbt[0]);
         return v.isEmpty() ? null : v;
     }
 
     @Override
     void put(int index, VItemStack stack) {
-        var s = Native.scratch();
-        Ctx.check(Host.entity_item_set(Ctx.current(), player.worldId(), s.uuid(player.getUniqueId()), s.str("enderchest." + index),
-                s.str(stack == null ? "{}" : stack.toSnbt())), "Inventory.setItem");
+        Ctx.check(EntityApi.setSlot(player.getUniqueId(), "enderchest." + index, stack == null ? "{}" : stack.toSnbt()),
+                "Inventory.setItem");
     }
 
     @Override

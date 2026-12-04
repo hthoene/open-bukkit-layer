@@ -3,8 +3,7 @@ package dev.soulshale.bukkit;
 
 import com.destroystokyo.paper.profile.PlayerProfile;
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.Abi;
-import dev.soulshale.jvm.abi.Host;
+import dev.soulshale.jvm.abi.*;
 import io.papermc.paper.chat.ChatRenderer;
 import io.papermc.paper.event.player.AsyncChatEvent;
 import java.lang.foreign.Arena;
@@ -46,7 +45,6 @@ import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
 import static java.lang.foreign.ValueLayout.JAVA_FLOAT;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
-import static java.lang.foreign.ValueLayout.JAVA_SHORT;
 
 /**
  * Native events → Bukkit events. Every native kind some plugin may listen to is subscribed once
@@ -60,16 +58,16 @@ final class Events {
 
     /** Bukkit event class (internal name) → native kind. */
     static final Map<String, Integer> KINDS = WorldEvents.withKinds(
-            Map.entry("org/bukkit/event/player/PlayerJoinEvent", Abi.event.PLAYER_JOIN),
-            Map.entry("org/bukkit/event/player/PlayerQuitEvent", Abi.event.PLAYER_LEAVE),
-            Map.entry("org/bukkit/event/block/BlockBreakEvent", Abi.event.BLOCK_BREAK),
-            Map.entry("org/bukkit/event/player/AsyncPlayerPreLoginEvent", Abi.event.PLAYER_LOGIN),
-            Map.entry("org/bukkit/event/player/PlayerLoginEvent", Abi.event.PLAYER_LOGIN),
-            Map.entry("org/bukkit/event/player/AsyncPlayerChatEvent", Abi.event.PLAYER_CHAT),
-            Map.entry("io/papermc/paper/event/player/AsyncChatEvent", Abi.event.PLAYER_CHAT),
-            Map.entry("org/bukkit/event/player/PlayerCommandPreprocessEvent", Abi.event.PLAYER_COMMAND),
-            Map.entry("org/bukkit/event/player/PlayerTeleportEvent", Abi.event.PLAYER_TELEPORT),
-            Map.entry("org/bukkit/event/player/PlayerRespawnEvent", Abi.event.PLAYER_RESPAWN));
+            Map.entry("org/bukkit/event/player/PlayerJoinEvent", SsEvents.event.PLAYER_JOIN),
+            Map.entry("org/bukkit/event/player/PlayerQuitEvent", SsEvents.event.PLAYER_LEAVE),
+            Map.entry("org/bukkit/event/block/BlockBreakEvent", SsEvents.event.BLOCK_BREAK),
+            Map.entry("org/bukkit/event/player/AsyncPlayerPreLoginEvent", SsEvents.event.PLAYER_LOGIN),
+            Map.entry("org/bukkit/event/player/PlayerLoginEvent", SsEvents.event.PLAYER_LOGIN),
+            Map.entry("org/bukkit/event/player/AsyncPlayerChatEvent", SsEvents.event.PLAYER_CHAT),
+            Map.entry("io/papermc/paper/event/player/AsyncChatEvent", SsEvents.event.PLAYER_CHAT),
+            Map.entry("org/bukkit/event/player/PlayerCommandPreprocessEvent", SsEvents.event.PLAYER_COMMAND),
+            Map.entry("org/bukkit/event/player/PlayerTeleportEvent", SsEvents.event.PLAYER_TELEPORT),
+            Map.entry("org/bukkit/event/player/PlayerRespawnEvent", SsEvents.event.PLAYER_RESPAWN));
 
     /** True while Bukkit listeners of a menu event run: menu changes they make wait for the next tick. */
     static boolean inMenuEvent;
@@ -87,42 +85,48 @@ final class Events {
     static void listened(Class<?> type) {
         Integer kind = KINDS.get(type.getName().replace('.', '/'));
         if (kind != null && !subscribed.contains(kind) && warned.add(type)) {
-            Native.log(Abi.log_level.WARN, type.getSimpleName() + " listeners registered at run time get no events: "
+            Native.log(SsCore.log_level.WARN, type.getSimpleName() + " listeners registered at run time get no events: "
                     + "the event was not found in any plugin jar at load");
         } else if (kind == null && !ServerPackets.CLASSES.contains(type.getName().replace('.', '/'))
                 && warned.add(type) && !type.getName().startsWith("org.bukkit.event.server")
                 && type != org.bukkit.event.world.WorldInitEvent.class && type != org.bukkit.event.world.WorldLoadEvent.class
                 && (type.getName().startsWith("org.bukkit.") || type.getName().startsWith("io.papermc.")
                         || type.getName().startsWith("com.destroystokyo."))) {
-            Native.log(Abi.log_level.INFO, "Event " + type.getName() + " is not delivered by Soulshale yet");
+            Native.log(SsCore.log_level.INFO, "Event " + type.getName() + " is not delivered by Soulshale yet");
         }
     }
 
     static void subscribe(Set<Integer> kinds) {
-        var upcall = Native.upcall(Events.class, "event", Abi.Fn.EventFn);
-        // Events fired by a plugin's own action (spawning, an explosion) reach the listeners at
-        // once, nested, as in Bukkit; hosts before ABI 1.21 drop them.
-        boolean nested = Native.host.get(JAVA_SHORT, Abi.HostApi.abi_minor) >= 21;
-        for (int kind : kinds) {
-            for (EventPriority p : PRIORITIES) {
-                MemorySegment user = MemorySegment.ofAddress(p.ordinal());
-                Ctx.check(nested
-                        ? Host.subscribe_flags(Native.plugin, kind, nativePriority(p), Abi.subscribe_flag.NESTED, upcall, user)
-                        : Host.subscribe(Native.plugin, kind, nativePriority(p), upcall, user),
-                        "subscribe");
+        var upcall = Native.upcall(Events.class, "event", SsEvents.Fn.EventFn);
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment spec = arena.allocate(SsEvents.SubscribeSpec.LAYOUT);
+            MemorySegment out = arena.allocate(JAVA_LONG);
+            spec.set(JAVA_INT, SsEvents.SubscribeSpec.size, (int) SsEvents.SubscribeSpec.SIZE);
+            // Events fired by a plugin's own action (spawning, an explosion) reach the listeners
+            // at once, nested, as in Bukkit.
+            spec.set(JAVA_INT, SsEvents.SubscribeSpec.flags, SsEvents.subscribe_flag.NESTED);
+            spec.set(ADDRESS, SsEvents.SubscribeSpec.run, upcall);
+            spec.set(ADDRESS, SsEvents.SubscribeSpec.drop, MemorySegment.NULL);
+            for (int kind : kinds) {
+                spec.set(JAVA_INT, SsEvents.SubscribeSpec.kind, kind);
+                for (EventPriority p : PRIORITIES) {
+                    spec.set(JAVA_INT, SsEvents.SubscribeSpec.priority, nativePriority(p));
+                    spec.set(ADDRESS, SsEvents.SubscribeSpec.user, MemorySegment.ofAddress(p.ordinal()));
+                    Ctx.check(SsEvents.subscribe(Native.plugin, spec, out), "subscribe");
+                }
+                subscribed.add(kind);
             }
-            subscribed.add(kind);
         }
     }
 
     private static int nativePriority(EventPriority p) {
         return switch (p) {
-            case LOWEST -> Abi.priority.LOWEST;
-            case LOW -> Abi.priority.LOW;
-            case NORMAL -> Abi.priority.NORMAL;
-            case HIGH -> Abi.priority.HIGH;
-            case HIGHEST -> Abi.priority.HIGHEST;
-            case MONITOR -> Abi.priority.MONITOR;
+            case LOWEST -> SsCore.priority.LOWEST;
+            case LOW -> SsCore.priority.LOW;
+            case NORMAL -> SsCore.priority.NORMAL;
+            case HIGH -> SsCore.priority.HIGH;
+            case HIGHEST -> SsCore.priority.HIGHEST;
+            case MONITOR -> SsCore.priority.MONITOR;
         };
     }
 
@@ -141,11 +145,11 @@ final class Events {
         void done() {}
 
         boolean cancelled() {
-            return header.get(JAVA_INT, Abi.EventHeader.cancelled) != 0;
+            return header.get(JAVA_INT, SsCore.EventHeader.cancelled) != 0;
         }
 
         void cancel(boolean on) {
-            header.set(JAVA_INT, Abi.EventHeader.cancelled, on ? 1 : 0);
+            header.set(JAVA_INT, SsCore.EventHeader.cancelled, on ? 1 : 0);
         }
     }
 
@@ -162,11 +166,11 @@ final class Events {
             State state = STATES.get(key);
             if (state == null) {
                 if (priority != EventPriority.LOWEST) {
-                    return Abi.status.OK;
+                    return SsCore.status.OK;
                 }
                 state = create(header);
                 if (state == null) {
-                    return Abi.status.OK;
+                    return SsCore.status.OK;
                 }
                 STATES.put(key, state);
             }
@@ -177,27 +181,27 @@ final class Events {
             }
         } catch (Throwable t) {
             STATES.remove(key);
-            Native.log(Abi.log_level.ERROR, "Event dispatch failed: " + Native.trace(t));
+            Native.log(SsCore.log_level.ERROR, "Event dispatch failed: " + Native.trace(t));
         } finally {
             depth--;
             Ctx.set(previous);
             Native.epoch++;
         }
-        return Abi.status.OK;
+        return SsCore.status.OK;
     }
 
     private static State create(MemorySegment header) {
-        int kind = header.reinterpret(Abi.EventHeader.SIZE).get(JAVA_INT, Abi.EventHeader.kind);
+        int kind = header.reinterpret(SsCore.EventHeader.SIZE).get(JAVA_INT, SsCore.EventHeader.kind);
         return switch (kind) {
-            case Abi.event.PLAYER_LOGIN -> new Login(header.reinterpret(Abi.LoginEvent.SIZE));
-            case Abi.event.PLAYER_JOIN -> new Join(header.reinterpret(Abi.PlayerEvent.SIZE));
-            case Abi.event.PLAYER_LEAVE -> Quit.of(header.reinterpret(Abi.PlayerEvent.SIZE));
-            case Abi.event.PLAYER_CHAT -> Chat.of(header.reinterpret(Abi.PlayerTextEvent.SIZE));
-            case Abi.event.PLAYER_COMMAND -> CommandLine.of(header.reinterpret(Abi.PlayerTextEvent.SIZE));
-            case Abi.event.BLOCK_BREAK -> BreakBlock.of(header.reinterpret(Abi.BlockEvent.SIZE));
-            case Abi.event.PLAYER_TELEPORT -> Teleport.of(header.reinterpret(Abi.GameEvent.SIZE));
-            case Abi.event.PLAYER_RESPAWN -> Respawn.of(header.reinterpret(Abi.PlayerWorldEvent.SIZE));
-            case Abi.event.PLAYER_PLUGIN_MESSAGE -> PluginMessage.of(header.reinterpret(Abi.PluginMessageEvent.SIZE));
+            case SsEvents.event.PLAYER_LOGIN -> new Login(header.reinterpret(SsEvents.LoginEvent.SIZE));
+            case SsEvents.event.PLAYER_JOIN -> new Join(header.reinterpret(SsEvents.PlayerJoinEvent.SIZE));
+            case SsEvents.event.PLAYER_LEAVE -> Quit.of(header.reinterpret(SsEvents.PlayerJoinEvent.SIZE));
+            case SsEvents.event.PLAYER_CHAT -> Chat.of(header.reinterpret(SsEvents.PlayerTextEvent.SIZE));
+            case SsEvents.event.PLAYER_COMMAND -> CommandLine.of(header.reinterpret(SsEvents.PlayerTextEvent.SIZE));
+            case SsEvents.event.BLOCK_BREAK -> BreakBlock.of(header.reinterpret(SsEvents.PlayerBlockEvent.SIZE));
+            case SsEvents.event.PLAYER_TELEPORT -> Teleport.of(header.reinterpret(SsEvents.PlayerTeleportEvent.SIZE));
+            case SsEvents.event.PLAYER_RESPAWN -> Respawn.of(header.reinterpret(SsEvents.PlayerWorldEvent.SIZE));
+            case SsEvents.event.PLAYER_PLUGIN_MESSAGE -> PluginMessage.of(header.reinterpret(SsEvents.PluginMessageEvent.SIZE));
             default -> WorldEvents.create(kind, header);
         };
     }
@@ -205,11 +209,11 @@ final class Events {
     // ----- Helpers
 
     static String str(MemorySegment rec, long offset) {
-        return Native.string(rec.asSlice(offset, Abi.Str.SIZE));
+        return Native.string(rec.asSlice(offset, SsCore.Str.SIZE));
     }
 
     static UUID uuid(MemorySegment rec, long offset) {
-        return Native.uuid(rec.asSlice(offset, Abi.Uuid.SIZE));
+        return Native.uuid(rec.asSlice(offset, SsCore.Uuid.SIZE));
     }
 
     private static final Map<Long, MethodHandle> TEXT_SETTERS = new HashMap<>();
@@ -219,16 +223,16 @@ final class Events {
         if (out.equals(MemorySegment.NULL)) {
             return;
         }
-        MemorySegment rec = out.reinterpret(Abi.TextOut.SIZE);
-        long fn = rec.get(ADDRESS, Abi.TextOut.set).address();
+        MemorySegment rec = out.reinterpret(SsCore.TextOut.SIZE);
+        long fn = rec.get(ADDRESS, SsCore.TextOut.set).address();
         MethodHandle set = TEXT_SETTERS.computeIfAbsent(fn,
-                a -> Native.LINKER.downcallHandle(MemorySegment.ofAddress(a), Abi.Fn.TextSetFn));
+                a -> Native.LINKER.downcallHandle(MemorySegment.ofAddress(a), SsCore.Fn.TextSetFn));
         try (Arena arena = Arena.ofConfined()) {
             byte[] bytes = text.getBytes(java.nio.charset.StandardCharsets.UTF_8);
-            MemorySegment str = arena.allocate(Abi.Str.LAYOUT);
-            str.set(ADDRESS, Abi.Str.ptr, arena.allocateFrom(java.lang.foreign.ValueLayout.JAVA_BYTE, bytes));
-            str.set(JAVA_LONG, Abi.Str.len, bytes.length);
-            set.invokeExact(rec.get(ADDRESS, Abi.TextOut.state), str, format);
+            MemorySegment str = arena.allocate(SsCore.Str.LAYOUT);
+            str.set(ADDRESS, SsCore.Str.ptr, arena.allocateFrom(java.lang.foreign.ValueLayout.JAVA_BYTE, bytes));
+            str.set(JAVA_LONG, SsCore.Str.len, bytes.length);
+            set.invokeExact(rec.get(ADDRESS, SsCore.TextOut.state), str, format);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         }
@@ -249,23 +253,35 @@ final class Events {
         return LegacyComponentSerializer.legacySection().serialize(c);
     }
 
+    /** The world index of a {@code WorldHandle} field. */
+    static int worldIndex(MemorySegment rec, long offset) {
+        return rec.get(JAVA_INT, offset + SsCore.WorldHandle.index);
+    }
+
+    /** The world of a {@code WorldHandle} field; null when it is not loaded. */
+    static VWorld world(MemorySegment rec, long offset) {
+        return Layer.server.world(worldIndex(rec, offset));
+    }
+
     static Location location(MemorySegment loc, long offset) {
-        VWorld world = Layer.server.world(loc.get(JAVA_INT, offset + Abi.Location.world));
+        VWorld world = world(loc, offset + SsCore.Location.world);
         return new Location(world,
-                loc.get(JAVA_DOUBLE, offset + Abi.Location.pos + Abi.Vec3.x),
-                loc.get(JAVA_DOUBLE, offset + Abi.Location.pos + Abi.Vec3.y),
-                loc.get(JAVA_DOUBLE, offset + Abi.Location.pos + Abi.Vec3.z),
-                loc.get(JAVA_FLOAT, offset + Abi.Location.yaw),
-                loc.get(JAVA_FLOAT, offset + Abi.Location.pitch));
+                loc.get(JAVA_DOUBLE, offset + SsCore.Location.pos + SsCore.Vec3.x),
+                loc.get(JAVA_DOUBLE, offset + SsCore.Location.pos + SsCore.Vec3.y),
+                loc.get(JAVA_DOUBLE, offset + SsCore.Location.pos + SsCore.Vec3.z),
+                loc.get(JAVA_FLOAT, offset + SsCore.Location.yaw),
+                loc.get(JAVA_FLOAT, offset + SsCore.Location.pitch));
     }
 
     static void writeLocation(MemorySegment rec, long offset, Location l) {
-        rec.set(JAVA_INT, offset + Abi.Location.world, l.getWorld() instanceof VWorld w ? w.id : 0);
-        rec.set(JAVA_DOUBLE, offset + Abi.Location.pos + Abi.Vec3.x, l.getX());
-        rec.set(JAVA_DOUBLE, offset + Abi.Location.pos + Abi.Vec3.y, l.getY());
-        rec.set(JAVA_DOUBLE, offset + Abi.Location.pos + Abi.Vec3.z, l.getZ());
-        rec.set(JAVA_FLOAT, offset + Abi.Location.yaw, l.getYaw());
-        rec.set(JAVA_FLOAT, offset + Abi.Location.pitch, l.getPitch());
+        long handle = Api.handle(l.getWorld() instanceof VWorld w ? w.id : 0);
+        rec.set(JAVA_INT, offset + SsCore.Location.world + SsCore.WorldHandle.index, Native.index(handle));
+        rec.set(JAVA_INT, offset + SsCore.Location.world + SsCore.WorldHandle.generation, (int) (handle >>> 32));
+        rec.set(JAVA_DOUBLE, offset + SsCore.Location.pos + SsCore.Vec3.x, l.getX());
+        rec.set(JAVA_DOUBLE, offset + SsCore.Location.pos + SsCore.Vec3.y, l.getY());
+        rec.set(JAVA_DOUBLE, offset + SsCore.Location.pos + SsCore.Vec3.z, l.getZ());
+        rec.set(JAVA_FLOAT, offset + SsCore.Location.yaw, l.getYaw());
+        rec.set(JAVA_FLOAT, offset + SsCore.Location.pitch, l.getPitch());
     }
 
     static boolean listens(Class<? extends Event> type) {
@@ -279,9 +295,9 @@ final class Events {
 
         Login(MemorySegment e) {
             super(e);
-            UUID id = uuid(e, Abi.LoginEvent.player);
-            String name = str(e, Abi.LoginEvent.name);
-            String address = str(e, Abi.LoginEvent.address);
+            UUID id = uuid(e, SsEvents.LoginEvent.player);
+            String name = str(e, SsEvents.LoginEvent.name);
+            String address = str(e, SsEvents.LoginEvent.address);
             InetAddress inet;
             try {
                 inet = InetAddress.getByName(address.isEmpty() ? "127.0.0.1" : address);
@@ -294,20 +310,20 @@ final class Events {
                 Layer.server.pluginManager.callEvent(pre);
                 if (pre.getLoginResult() != AsyncPlayerPreLoginEvent.Result.ALLOWED) {
                     cancel(true);
-                    setText(e.get(ADDRESS, Abi.LoginEvent.message_out), Texts.json(pre.kickMessage()), Abi.text_format.JSON);
+                    setText(e.get(ADDRESS, SsEvents.LoginEvent.message_out), Texts.json(pre.kickMessage()), SsCore.text_format.JSON);
                 }
             }
             VPlayer player = Layer.server.pending(id, name);
             login = new PlayerLoginEvent(player, address, inet, inet);
             if (cancelled()) {
-                int reason = e.get(JAVA_INT, Abi.LoginEvent.reason);
+                int reason = e.get(JAVA_INT, SsEvents.LoginEvent.reason);
                 PlayerLoginEvent.Result result = switch (reason) {
-                    case Abi.login_reason.BANNED -> PlayerLoginEvent.Result.KICK_BANNED;
-                    case Abi.login_reason.NOT_WHITELISTED -> PlayerLoginEvent.Result.KICK_WHITELIST;
-                    case Abi.login_reason.FULL -> PlayerLoginEvent.Result.KICK_FULL;
+                    case SsEvents.login_reason.BANNED -> PlayerLoginEvent.Result.KICK_BANNED;
+                    case SsEvents.login_reason.NOT_WHITELISTED -> PlayerLoginEvent.Result.KICK_WHITELIST;
+                    case SsEvents.login_reason.FULL -> PlayerLoginEvent.Result.KICK_FULL;
                     default -> PlayerLoginEvent.Result.KICK_OTHER;
                 };
-                login.disallow(result, fromJson(str(e, Abi.LoginEvent.message)));
+                login.disallow(result, fromJson(str(e, SsEvents.LoginEvent.message)));
             }
         }
 
@@ -320,7 +336,7 @@ final class Events {
             if (allowed != wasAllowed || (!allowed && !before.equals(login.kickMessage()))) {
                 cancel(!allowed);
                 if (!allowed) {
-                    setText(header.get(ADDRESS, Abi.LoginEvent.message_out), Texts.json(login.kickMessage()), Abi.text_format.JSON);
+                    setText(header.get(ADDRESS, SsEvents.LoginEvent.message_out), Texts.json(login.kickMessage()), SsCore.text_format.JSON);
                 }
             }
         }
@@ -341,15 +357,15 @@ final class Events {
 
         Join(MemorySegment e) {
             super(e);
-            UUID id = uuid(e, Abi.PlayerEvent.player);
-            VWorld world = Layer.server.world(e.get(JAVA_INT, Abi.PlayerEvent.world));
-            VPlayer player = Layer.server.joined(id, str(e, Abi.PlayerEvent.name), world);
+            UUID id = uuid(e, SsEvents.PlayerJoinEvent.player);
+            VWorld world = world(e, SsEvents.PlayerJoinEvent.world);
+            VPlayer player = Layer.server.joined(id, str(e, SsEvents.PlayerJoinEvent.name), world);
             try {
                 player.getLocation();
             } catch (RuntimeException ex) {
                 // not readable here; the first move tells it
             }
-            message = fromJson(str(e, Abi.PlayerEvent.message));
+            message = fromJson(str(e, SsEvents.PlayerJoinEvent.message));
             event = new PlayerJoinEvent(player, message);
             player.registerChannels();
         }
@@ -360,7 +376,7 @@ final class Events {
             Component now = event.joinMessage();
             if (now != message) {
                 message = now;
-                setText(header.get(ADDRESS, Abi.PlayerEvent.message_out), now == null ? "" : Texts.json(now), Abi.text_format.JSON);
+                setText(header.get(ADDRESS, SsEvents.PlayerJoinEvent.message_out), now == null ? "" : Texts.json(now), SsCore.text_format.JSON);
             }
         }
     }
@@ -379,14 +395,14 @@ final class Events {
         }
 
         static PluginMessage of(MemorySegment e) {
-            Player player = Layer.server.getPlayer(uuid(e, Abi.PluginMessageEvent.player));
+            Player player = Layer.server.getPlayer(uuid(e, SsEvents.PluginMessageEvent.player));
             if (player == null) {
                 return null;
             }
-            MemorySegment bytes = e.asSlice(Abi.PluginMessageEvent.data, Abi.Bytes.SIZE);
-            long len = bytes.get(JAVA_LONG, Abi.Bytes.len);
-            byte[] data = bytes.get(ADDRESS, Abi.Bytes.ptr).reinterpret(len).toArray(java.lang.foreign.ValueLayout.JAVA_BYTE);
-            return new PluginMessage(e, player, str(e, Abi.PluginMessageEvent.channel), data);
+            MemorySegment bytes = e.asSlice(SsEvents.PluginMessageEvent.data, SsCore.Bytes.SIZE);
+            long len = bytes.get(JAVA_LONG, SsCore.Bytes.len);
+            byte[] data = bytes.get(ADDRESS, SsCore.Bytes.ptr).reinterpret(len).toArray(java.lang.foreign.ValueLayout.JAVA_BYTE);
+            return new PluginMessage(e, player, str(e, SsEvents.PluginMessageEvent.channel), data);
         }
 
         @Override
@@ -423,12 +439,12 @@ final class Events {
         private Quit(MemorySegment e, VPlayer player) {
             super(e);
             this.player = player;
-            message = fromJson(str(e, Abi.PlayerEvent.message));
+            message = fromJson(str(e, SsEvents.PlayerJoinEvent.message));
             event = new PlayerQuitEvent(player, message, PlayerQuitEvent.QuitReason.DISCONNECTED);
         }
 
         static Quit of(MemorySegment e) {
-            VPlayer player = Layer.server.players.get(uuid(e, Abi.PlayerEvent.player));
+            VPlayer player = Layer.server.players.get(uuid(e, SsEvents.PlayerJoinEvent.player));
             return player == null ? null : new Quit(e, player);
         }
 
@@ -438,7 +454,7 @@ final class Events {
             Component now = event.quitMessage();
             if (now != message) {
                 message = now;
-                setText(header.get(ADDRESS, Abi.PlayerEvent.message_out), now == null ? "" : Texts.json(now), Abi.text_format.JSON);
+                setText(header.get(ADDRESS, SsEvents.PlayerJoinEvent.message_out), now == null ? "" : Texts.json(now), SsCore.text_format.JSON);
             }
         }
 
@@ -461,7 +477,7 @@ final class Events {
         private Chat(MemorySegment e, VPlayer player) {
             super(e);
             this.player = player;
-            String text = str(e, Abi.PlayerTextEvent.text);
+            String text = str(e, SsEvents.PlayerTextEvent.text);
             Component message = Component.text(text);
             if (listens(AsyncPlayerChatEvent.class)) {
                 Set<Player> recipients = new LinkedHashSet<>(Layer.server.players.values());
@@ -486,7 +502,7 @@ final class Events {
         }
 
         static Chat of(MemorySegment e) {
-            VPlayer player = Layer.server.players.get(uuid(e, Abi.PlayerTextEvent.player));
+            VPlayer player = Layer.server.players.get(uuid(e, SsEvents.PlayerTextEvent.player));
             return player == null ? null : new Chat(e, player);
         }
 
@@ -515,7 +531,7 @@ final class Events {
             if (!rendered && legacyLine == null) {
                 // Only the text changed: the server shows it in the player's own chat line.
                 cancel(false);
-                setText(header.get(ADDRESS, Abi.PlayerTextEvent.text_out), Texts.json(event.message()), Abi.text_format.JSON);
+                setText(header.get(ADDRESS, SsEvents.PlayerTextEvent.text_out), Texts.json(event.message()), SsCore.text_format.JSON);
                 return;
             }
             cancel(true);
@@ -528,7 +544,7 @@ final class Events {
                         ? event.renderer().render(player, player.displayName(), event.message(), viewer)
                         : LegacyComponentSerializer.legacySection().deserialize(legacyLine);
                 if (viewer instanceof VConsole) {
-                    Native.log(Abi.log_level.INFO, PlainTextComponentSerializer.plainText().serialize(line));
+                    Native.log(SsCore.log_level.INFO, PlainTextComponentSerializer.plainText().serialize(line));
                 } else {
                     viewer.sendMessage(line);
                 }
@@ -547,13 +563,13 @@ final class Events {
         private CommandLine(MemorySegment e, VPlayer player) {
             super(e);
             this.player = player;
-            line = "/" + str(e, Abi.PlayerTextEvent.text);
+            line = "/" + str(e, SsEvents.PlayerTextEvent.text);
             event = new PlayerCommandPreprocessEvent(player, line, new HashSet<>(Layer.server.players.values()));
             event.setCancelled(cancelled());
         }
 
         static CommandLine of(MemorySegment e) {
-            VPlayer player = Layer.server.players.get(uuid(e, Abi.PlayerTextEvent.player));
+            VPlayer player = Layer.server.players.get(uuid(e, SsEvents.PlayerTextEvent.player));
             return player == null ? null : new CommandLine(e, player);
         }
 
@@ -569,8 +585,8 @@ final class Events {
             }
             if (!event.getMessage().equals(line)) {
                 line = event.getMessage();
-                setText(header.get(ADDRESS, Abi.PlayerTextEvent.text_out), line.startsWith("/") ? line.substring(1) : line,
-                        Abi.text_format.PLAIN);
+                setText(header.get(ADDRESS, SsEvents.PlayerTextEvent.text_out), line.startsWith("/") ? line.substring(1) : line,
+                        SsCore.text_format.PLAIN);
             }
             if (p == EventPriority.HIGHEST) {
                 String commandLine = line.startsWith("/") ? line.substring(1) : line;
@@ -596,14 +612,14 @@ final class Events {
         }
 
         static BreakBlock of(MemorySegment e) {
-            VPlayer player = Layer.server.players.get(uuid(e, Abi.BlockEvent.player));
-            VWorld world = Layer.server.world(e.get(JAVA_INT, Abi.BlockEvent.world));
+            VPlayer player = Layer.server.players.get(uuid(e, SsEvents.PlayerBlockEvent.player));
+            VWorld world = world(e, SsEvents.PlayerBlockEvent.world);
             if (player == null || world == null) {
                 return null;
             }
-            Block block = world.getBlockAt(e.get(JAVA_INT, Abi.BlockEvent.pos + Abi.BlockPos.x),
-                    e.get(JAVA_INT, Abi.BlockEvent.pos + Abi.BlockPos.y),
-                    e.get(JAVA_INT, Abi.BlockEvent.pos + Abi.BlockPos.z));
+            Block block = world.getBlockAt(e.get(JAVA_INT, SsEvents.PlayerBlockEvent.pos + SsCore.BlockPos.x),
+                    e.get(JAVA_INT, SsEvents.PlayerBlockEvent.pos + SsCore.BlockPos.y),
+                    e.get(JAVA_INT, SsEvents.PlayerBlockEvent.pos + SsCore.BlockPos.z));
             return new BreakBlock(e, new BlockBreakEvent(block, player));
         }
 
@@ -624,16 +640,16 @@ final class Events {
 
         private Teleport(MemorySegment e, VPlayer player) {
             super(e);
-            Location from = location(e, Abi.GameEvent.from);
-            to = location(e, Abi.GameEvent.to);
-            PlayerTeleportEvent.TeleportCause cause = switch (e.get(JAVA_INT, Abi.GameEvent.cause)) {
-                case Abi.teleport_cause.COMMAND -> PlayerTeleportEvent.TeleportCause.COMMAND;
-                case Abi.teleport_cause.PLUGIN -> PlayerTeleportEvent.TeleportCause.PLUGIN;
-                case Abi.teleport_cause.ENDER_PEARL -> PlayerTeleportEvent.TeleportCause.ENDER_PEARL;
-                case Abi.teleport_cause.CONSUMABLE -> PlayerTeleportEvent.TeleportCause.CONSUMABLE_EFFECT;
-                case Abi.teleport_cause.SPECTATE -> PlayerTeleportEvent.TeleportCause.SPECTATE;
-                case Abi.teleport_cause.END_GATEWAY -> PlayerTeleportEvent.TeleportCause.END_GATEWAY;
-                case Abi.teleport_cause.DISMOUNT -> PlayerTeleportEvent.TeleportCause.DISMOUNT;
+            Location from = location(e, SsEvents.PlayerTeleportEvent.from);
+            to = location(e, SsEvents.PlayerTeleportEvent.to);
+            PlayerTeleportEvent.TeleportCause cause = switch (e.get(JAVA_INT, SsEvents.PlayerTeleportEvent.cause)) {
+                case SsEvents.teleport_cause.COMMAND -> PlayerTeleportEvent.TeleportCause.COMMAND;
+                case SsEvents.teleport_cause.PLUGIN -> PlayerTeleportEvent.TeleportCause.PLUGIN;
+                case SsEvents.teleport_cause.ENDER_PEARL -> PlayerTeleportEvent.TeleportCause.ENDER_PEARL;
+                case SsEvents.teleport_cause.CONSUMABLE -> PlayerTeleportEvent.TeleportCause.CONSUMABLE_EFFECT;
+                case SsEvents.teleport_cause.SPECTATE -> PlayerTeleportEvent.TeleportCause.SPECTATE;
+                case SsEvents.teleport_cause.END_GATEWAY -> PlayerTeleportEvent.TeleportCause.END_GATEWAY;
+                case SsEvents.teleport_cause.DISMOUNT -> PlayerTeleportEvent.TeleportCause.DISMOUNT;
                 default -> PlayerTeleportEvent.TeleportCause.UNKNOWN;
             };
             PlayerTeleportEvent.TeleportCause pending = player.takeTeleportCause();
@@ -649,7 +665,7 @@ final class Events {
         }
 
         static Teleport of(MemorySegment e) {
-            VPlayer player = Layer.server.players.get(uuid(e, Abi.GameEvent.entity));
+            VPlayer player = Layer.server.players.get(uuid(e, SsEvents.PlayerTeleportEvent.player));
             return player == null ? null : new Teleport(e, player);
         }
 
@@ -662,7 +678,7 @@ final class Events {
             cancel(event.isCancelled());
             if (!event.getTo().equals(to)) {
                 to = event.getTo().clone();
-                writeLocation(header, Abi.GameEvent.to, to);
+                writeLocation(header, SsEvents.PlayerTeleportEvent.to, to);
             }
         }
     }
@@ -675,7 +691,7 @@ final class Events {
         private Respawn(MemorySegment e, VPlayer player) {
             super(e);
             this.player = player;
-            VWorld world = Layer.server.world(e.get(JAVA_INT, Abi.PlayerWorldEvent.world));
+            VWorld world = world(e, SsEvents.PlayerWorldEvent.to + SsCore.Location.world);
             if (world != null) {
                 player.world = world;
             }
@@ -685,7 +701,7 @@ final class Events {
         }
 
         static Respawn of(MemorySegment e) {
-            VPlayer player = Layer.server.players.get(uuid(e, Abi.PlayerWorldEvent.player));
+            VPlayer player = Layer.server.players.get(uuid(e, SsEvents.PlayerWorldEvent.player));
             return player == null ? null : new Respawn(e, player);
         }
 

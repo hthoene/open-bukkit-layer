@@ -2,7 +2,7 @@
 package dev.soulshale.bukkit;
 
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.Abi;
+import dev.soulshale.jvm.abi.*;
 import org.apache.logging.log4j.Level;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.core.LogEvent;
@@ -62,8 +62,8 @@ final class Log4j {
         @Override
         public void append(LogEvent event) {
             Level level = event.getLevel();
-            int out = level.isMoreSpecificThan(Level.ERROR) ? Abi.log_level.ERROR
-                    : level.isMoreSpecificThan(Level.WARN) ? Abi.log_level.WARN : Abi.log_level.INFO;
+            int out = level.isMoreSpecificThan(Level.ERROR) ? SsCore.log_level.ERROR
+                    : level.isMoreSpecificThan(Level.WARN) ? SsCore.log_level.WARN : SsCore.log_level.INFO;
             String text = event.getMessage() == null ? "" : event.getMessage().getFormattedMessage();
             if (event.getThrown() != null) {
                 text += "\n" + Native.trace(event.getThrown());

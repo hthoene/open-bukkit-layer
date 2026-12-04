@@ -136,10 +136,11 @@ final class KeyedClasses {
             if (d == null) {
                 d = new com.google.gson.JsonObject();
                 var s = Native.scratch();
+                java.lang.foreign.MemorySegment registry = s.str("minecraft:enchantment");
+                java.lang.foreign.MemorySegment entry = s.str(key.toString());
                 try {
-                    if (dev.soulshale.jvm.abi.Host.registry_entry(Native.plugin, s.str("minecraft:enchantment"), s.str(key.toString()),
-                            Native.sink(s)) == dev.soulshale.jvm.abi.Abi.status.OK
-                            && com.google.gson.JsonParser.parseString(Native.sunk()) instanceof com.google.gson.JsonObject o) {
+                    String json = Native.readString(buf -> dev.soulshale.jvm.abi.SsData.registry_entry(Native.plugin, registry, entry, buf));
+                    if (json != null && com.google.gson.JsonParser.parseString(json) instanceof com.google.gson.JsonObject o) {
                         d = o;
                     }
                 } catch (RuntimeException e) {
@@ -320,10 +321,9 @@ final class KeyedClasses {
         @Override
         @SuppressWarnings("unchecked")
         public Class<T> getType() {
-            var s = Native.scratch();
-            java.lang.foreign.MemorySegment buf = s.strBuf(256);
-            String value = dev.soulshale.jvm.abi.Host.game_rule_get(Native.plugin, s.str(key.getKey()), buf)
-                    == dev.soulshale.jvm.abi.Abi.status.OK ? Native.string(buf, true).strip() : "";
+            java.util.List<org.bukkit.World> worlds = org.bukkit.Bukkit.getWorlds();
+            String text = worlds.isEmpty() ? null : worlds.get(0).getGameRuleValue(key.getKey());
+            String value = text == null ? "" : text.strip();
             return (Class<T>) (value.equals("true") || value.equals("false") ? Boolean.class : Integer.class);
         }
 

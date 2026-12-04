@@ -1,12 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package dev.soulshale.bukkit.compat.floodgate;
 
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.Abi;
-import dev.soulshale.jvm.abi.Host;
+import dev.soulshale.jvm.abi.*;
 import java.lang.foreign.MemorySegment;
 import java.util.Map;
 import java.util.UUID;
@@ -17,6 +13,8 @@ import org.geysermc.floodgate.util.DeviceOs;
 import org.geysermc.floodgate.util.InputMode;
 import org.geysermc.floodgate.util.LinkedPlayer;
 import org.geysermc.floodgate.util.UiProfile;
+
+import static java.lang.foreign.ValueLayout.JAVA_INT;
 
 /** A player of Soulshale's Bedrock frontend, from what the frontend learnt at the login. */
 final class BedrockPlayer implements FloodgatePlayer {
@@ -31,41 +29,29 @@ final class BedrockPlayer implements FloodgatePlayer {
     private final InputMode inputMode;
     private final Map<String, Object> properties = new ConcurrentHashMap<>();
 
-    private BedrockPlayer(UUID uuid, JsonObject facts) {
+    private BedrockPlayer(UUID uuid, MemorySegment facts) {
         this.uuid = uuid;
-        javaName = text(facts, "javaName");
-        username = text(facts, "username");
-        xuid = text(facts, "xuid");
-        version = text(facts, "version");
-        language = text(facts, "language");
-        deviceOs = DeviceOs.fromId(number(facts, "deviceOs"));
-        uiProfile = UiProfile.fromId(number(facts, "uiProfile"));
-        inputMode = InputMode.fromId(number(facts, "inputMode"));
+        javaName = text(facts, SsBedrock.BedrockPlayer.java_name);
+        username = text(facts, SsBedrock.BedrockPlayer.username);
+        xuid = text(facts, SsBedrock.BedrockPlayer.xuid);
+        version = text(facts, SsBedrock.BedrockPlayer.version);
+        language = text(facts, SsBedrock.BedrockPlayer.language);
+        deviceOs = DeviceOs.fromId(facts.get(JAVA_INT, SsBedrock.BedrockPlayer.device_os));
+        uiProfile = UiProfile.fromId(facts.get(JAVA_INT, SsBedrock.BedrockPlayer.ui_profile));
+        inputMode = InputMode.fromId(facts.get(JAVA_INT, SsBedrock.BedrockPlayer.input_mode));
     }
 
     /** The frontend's facts about a player; null for a Java player or one not online. */
     static BedrockPlayer lookup(UUID uuid) {
         var s = Native.scratch();
-        MemorySegment buf = s.strBuf(4096);
-        if (Host.bedrock_player(Native.plugin, s.uuid(uuid), buf) != Abi.status.OK) {
-            return null;
-        }
-        String json = Native.string(buf, true);
-        if (json == null) {
-            return null;
-        }
-        JsonElement facts = JsonParser.parseString(json);
-        return facts.isJsonObject() ? new BedrockPlayer(uuid, facts.getAsJsonObject()) : null;
+        BedrockPlayer[] out = new BedrockPlayer[1];
+        int status = Native.forEach(sink -> SsBedrock.player(Native.plugin, s.uuid(uuid), sink),
+                facts -> out[0] = new BedrockPlayer(uuid, facts));
+        return status == SsCore.status.OK ? out[0] : null;
     }
 
-    private static String text(JsonObject o, String key) {
-        JsonElement e = o.get(key);
-        return e != null && e.isJsonPrimitive() ? e.getAsString() : "";
-    }
-
-    private static int number(JsonObject o, String key) {
-        JsonElement e = o.get(key);
-        return e != null && e.isJsonPrimitive() && e.getAsJsonPrimitive().isNumber() ? e.getAsInt() : 0;
+    private static String text(MemorySegment rec, long offset) {
+        return Native.string(rec.asSlice(offset, SsCore.Str.SIZE));
     }
 
     @Override

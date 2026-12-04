@@ -1237,11 +1237,17 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
      */
     public static com.google.common.collect.Multimap<org.bukkit.attribute.Attribute, org.bukkit.attribute.AttributeModifier>
             defaultModifiers(NamespacedKey item, org.bukkit.inventory.EquipmentSlot slot) {
-        var s = dev.soulshale.jvm.Native.scratch();
-        int status = dev.soulshale.jvm.abi.Host.item_component(dev.soulshale.jvm.Native.plugin,
-                s.str("{id:" + Snbt.quote(item.toString()) + ",count:1}"), s.str(MODIFIERS), dev.soulshale.jvm.Native.sink(s));
+        dev.soulshale.jvm.Native.scratch();
+        long stack = Api.stack("{id:" + Snbt.quote(item.toString()) + ",count:1}");
+        String component;
+        try {
+            component = dev.soulshale.jvm.Native.readString(buf -> dev.soulshale.jvm.abi.SsItems.component(
+                    dev.soulshale.jvm.Native.plugin, stack, dev.soulshale.jvm.Native.scratchKept().str(MODIFIERS), buf));
+        } finally {
+            Api.release(stack);
+        }
         List<Map.Entry<org.bukkit.attribute.Attribute, org.bukkit.attribute.AttributeModifier>> all =
-                status == dev.soulshale.jvm.abi.Abi.status.OK ? modifiers(Snbt.parse(dev.soulshale.jvm.Native.sunk())) : new ArrayList<>();
+                component != null ? modifiers(Snbt.parse(component)) : new ArrayList<>();
         if (slot != null) {
             all.removeIf(e -> !e.getValue().getSlotGroup().test(slot));
         }

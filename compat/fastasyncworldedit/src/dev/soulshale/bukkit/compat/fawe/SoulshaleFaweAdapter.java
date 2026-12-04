@@ -34,8 +34,7 @@ import dev.soulshale.bukkit.NativeAccess;
 import dev.soulshale.bukkit.VBlockData;
 import dev.soulshale.bukkit.VWorld;
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.Abi;
-import dev.soulshale.jvm.abi.Host;
+import dev.soulshale.jvm.abi.*;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -338,11 +337,9 @@ public final class SoulshaleFaweAdapter extends CachedBukkitAdapter implements B
     private BiomeType[] biomes() {
         BiomeType[] table = biomes;
         if (table == null) {
-            var s = Native.scratch();
-            List<String> keys = List.of();
-            if (Host.registry_entries(Native.plugin, s.str("minecraft:worldgen/biome"), Native.sink(s)) == Abi.status.OK) {
-                keys = Native.sunk().lines().filter(l -> !l.isEmpty()).toList();
-            }
+            java.lang.foreign.MemorySegment registry = Native.scratch().str("minecraft:worldgen/biome");
+            List<String> entries = Native.strings(sink -> SsData.registry_entries(Native.plugin, registry, sink));
+            List<String> keys = entries == null ? List.of() : entries.stream().filter(l -> !l.isEmpty()).toList();
             Map<String, Integer> ids = new HashMap<>();
             table = new BiomeType[keys.size()];
             for (int i = 0; i < table.length; i++) {

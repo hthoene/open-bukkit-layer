@@ -2,8 +2,7 @@
 package dev.soulshale.bukkit;
 
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.Abi;
-import dev.soulshale.jvm.abi.Host;
+import dev.soulshale.jvm.abi.*;
 import java.lang.foreign.MemorySegment;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -33,10 +32,9 @@ public final class NativeHooks {
         if (HOOKS.isEmpty()) {
             return;
         }
-        MemorySegment upcall = Native.upcall(NativeHooks.class, "run", Abi.Fn.EventFn);
+        MemorySegment upcall = Native.upcall(NativeHooks.class, "run", SsEvents.Fn.EventFn);
         for (int kind : HOOKS.keySet()) {
-            Ctx.check(Host.subscribe(Native.plugin, kind, Abi.priority.NORMAL, upcall, MemorySegment.ofAddress(kind)),
-                    "subscribe");
+            Api.subscribe(kind, SsCore.priority.NORMAL, 0, upcall, MemorySegment.ofAddress(kind));
         }
     }
 
@@ -51,11 +49,11 @@ public final class NativeHooks {
                 hook.handle(header);
             }
         } catch (Throwable t) {
-            Native.log(Abi.log_level.ERROR, "Native event hook failed: " + Native.trace(t));
+            Native.log(SsCore.log_level.ERROR, "Native event hook failed: " + Native.trace(t));
         } finally {
             Ctx.set(previous);
             Native.epoch++;
         }
-        return Abi.status.OK;
+        return SsCore.status.OK;
     }
 }

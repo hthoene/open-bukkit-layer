@@ -2,8 +2,7 @@
 package dev.soulshale.bukkit;
 
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.Abi;
-import dev.soulshale.jvm.abi.Host;
+import dev.soulshale.jvm.abi.*;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.lang.invoke.MethodHandle;
@@ -44,7 +43,7 @@ final class Commands {
     private static final java.util.Set<String> KNOWN = new java.util.HashSet<>();
     private static MemorySegment execute;
     private static MemorySegment suggest;
-    /** False once the server refused a late tree (a server older than ABI 1.12). */
+    /** False once the server refused a late tree. */
     private static boolean late = true;
 
     /**
@@ -53,8 +52,8 @@ final class Commands {
      */
     static synchronized boolean register() {
         if (execute == null) {
-            execute = Native.upcall(Commands.class, "execute", Abi.Fn.CommandFn);
-            suggest = Native.upcall(Commands.class, "suggest", Abi.Fn.SuggestFn);
+            execute = Native.upcall(Commands.class, "execute", SsCommands.Fn.CommandFn);
+            suggest = Native.upcall(Commands.class, "suggest", SsCommands.Fn.SuggestFn);
         }
         if (!late) {
             return false;
@@ -76,25 +75,24 @@ final class Commands {
                 int number = tree.getValue();
                 int level = number == DIAG ? 4 : 0;
                 String permission = number == DIAG ? "" : NODE + tree.getKey();
-                long stride = Abi.CommandNode.SIZE;
+                long stride = SsCommands.CommandNode.SIZE;
                 MemorySegment nodes = arena.allocate(stride * 2, 8);
-                node(arena, nodes, -1, Abi.node.LITERAL, tree.getKey(), number, level, 0, permission);
-                node(arena, nodes.asSlice(stride), 0, Abi.node.ARGUMENT, "args", number, level, number, "");
-                MemorySegment spec = arena.allocate(Abi.CommandSpec.LAYOUT);
-                spec.set(JAVA_INT, Abi.CommandSpec.size, (int) Abi.CommandSpec.SIZE);
-                spec.set(ADDRESS, Abi.CommandSpec.nodes, nodes);
-                spec.set(JAVA_LONG, Abi.CommandSpec.count, 2);
-                spec.set(JAVA_LONG, Abi.CommandSpec.stride, stride);
-                spec.set(ADDRESS, Abi.CommandSpec.execute, execute);
-                spec.set(ADDRESS, Abi.CommandSpec.suggest, suggest);
-                spec.set(ADDRESS, Abi.CommandSpec.user, MemorySegment.NULL);
-                int status = Host.register_command(Native.plugin, spec);
-                if (status == Abi.status.WRONG_PHASE) {
+                node(arena, nodes, -1, SsCommands.node.LITERAL, tree.getKey(), number, level, 0, permission);
+                node(arena, nodes.asSlice(stride), 0, SsCommands.node.ARGUMENT, "args", number, level, number, "");
+                MemorySegment spec = arena.allocate(SsCommands.CommandSpec.LAYOUT);
+                spec.set(JAVA_INT, SsCommands.CommandSpec.size, (int) SsCommands.CommandSpec.SIZE);
+                spec.set(ADDRESS, SsCommands.CommandSpec.nodes + SsCore.Items.ptr, nodes);
+                spec.set(JAVA_LONG, SsCommands.CommandSpec.nodes + SsCore.Items.len, 2);
+                spec.set(ADDRESS, SsCommands.CommandSpec.execute, execute);
+                spec.set(ADDRESS, SsCommands.CommandSpec.suggest, suggest);
+                spec.set(ADDRESS, SsCommands.CommandSpec.user, MemorySegment.NULL);
+                int status = SsCommands.add(Native.plugin, spec);
+                if (status == SsCore.status.WRONG_PHASE) {
                     late = false;
-                    Native.log(Abi.log_level.WARN, "The server takes no commands after the start (ABI < 1.12): "
+                    Native.log(SsCore.log_level.WARN, "The server takes no commands after the start: "
                             + "commands registered in onEnable work but are not in the players' command list");
                     break;
-                } else if (status == Abi.status.OK) {
+                } else if (status == SsCore.status.OK) {
                     added++;
                 }
             }
@@ -112,26 +110,26 @@ final class Commands {
     private static void node(Arena arena, MemorySegment n, int parent, int kind, String name, int executes, int level,
             int suggests, String permission) {
         n.fill((byte) 0);
-        n.set(JAVA_INT, Abi.CommandNode.parent, parent);
-        n.set(JAVA_INT, Abi.CommandNode.kind, kind);
+        n.set(JAVA_INT, SsCommands.CommandNode.parent, parent);
+        n.set(JAVA_INT, SsCommands.CommandNode.kind, kind);
         byte[] bytes = name.getBytes(StandardCharsets.UTF_8);
         MemorySegment text = arena.allocateFrom(JAVA_BYTE, bytes);
-        n.set(ADDRESS, Abi.CommandNode.name + Abi.Str.ptr, text);
-        n.set(JAVA_LONG, Abi.CommandNode.name + Abi.Str.len, bytes.length);
-        n.set(JAVA_INT, Abi.CommandNode.arg_type, Abi.arg.GREEDY_STRING);
-        n.set(JAVA_INT, Abi.CommandNode.level, level);
-        n.set(JAVA_INT, Abi.CommandNode.executes, executes);
-        n.set(JAVA_INT, Abi.CommandNode.suggests, suggests);
+        n.set(ADDRESS, SsCommands.CommandNode.name + SsCore.Str.ptr, text);
+        n.set(JAVA_LONG, SsCommands.CommandNode.name + SsCore.Str.len, bytes.length);
+        n.set(JAVA_INT, SsCommands.CommandNode.arg_type, SsCommands.arg.GREEDY_STRING);
+        n.set(JAVA_INT, SsCommands.CommandNode.level, level);
+        n.set(JAVA_INT, SsCommands.CommandNode.executes, executes);
+        n.set(JAVA_INT, SsCommands.CommandNode.suggests, suggests);
         if (!permission.isEmpty()) {
             byte[] node = permission.getBytes(StandardCharsets.UTF_8);
-            n.set(ADDRESS, Abi.CommandNode.permission + Abi.Str.ptr, arena.allocateFrom(JAVA_BYTE, node));
-            n.set(JAVA_LONG, Abi.CommandNode.permission + Abi.Str.len, node.length);
+            n.set(ADDRESS, SsCommands.CommandNode.permission + SsCore.Str.ptr, arena.allocateFrom(JAVA_BYTE, node));
+            n.set(JAVA_LONG, SsCommands.CommandNode.permission + SsCore.Str.len, node.length);
         }
     }
 
     private static CommandSender sender(MemorySegment rec, long offset) {
-        if (rec.get(JAVA_INT, offset + Abi.Sender.kind) == Abi.sender.PLAYER) {
-            VPlayer p = Layer.server.players.get(Native.uuid(rec.asSlice(offset + Abi.Sender.player, Abi.Uuid.SIZE)));
+        if (rec.get(JAVA_INT, offset + SsCommands.Sender.kind) == SsCommands.sender.PLAYER) {
+            VPlayer p = Layer.server.players.get(Native.uuid(rec.asSlice(offset + SsCommands.Sender.entity, SsCore.Uuid.SIZE)));
             if (p != null) {
                 return p;
             }
@@ -144,10 +142,10 @@ final class Commands {
         Ctx.set(ctx);
         Native.epoch++;
         try {
-            MemorySegment inv = invocation.reinterpret(Abi.CommandInvocation.SIZE);
-            int number = inv.get(JAVA_INT, Abi.CommandInvocation.command);
-            String line = Events.str(inv, Abi.CommandInvocation.line).strip();
-            CommandSender who = sender(inv, Abi.CommandInvocation.sender);
+            MemorySegment inv = invocation.reinterpret(SsCommands.CommandInvocation.SIZE);
+            int number = inv.get(JAVA_INT, SsCommands.CommandInvocation.command);
+            String line = Events.str(inv, SsCommands.CommandInvocation.line).strip();
+            CommandSender who = sender(inv, SsCommands.CommandInvocation.sender);
             boolean ok;
             if (number == DIAG) {
                 String[] words = line.split(" +");
@@ -163,18 +161,23 @@ final class Commands {
             }
             result.reinterpret(4).set(JAVA_INT, 0, ok ? 1 : 0);
         } catch (Throwable t) {
-            Native.log(Abi.log_level.ERROR, "Command failed: " + Native.trace(t));
-            return Abi.status.ERROR;
+            Native.log(SsCore.log_level.ERROR, "Command failed: " + Native.trace(t));
+            return SsCore.status.ERROR;
         } finally {
             Ctx.set(previous);
             Native.epoch++;
         }
-        return Abi.status.OK;
+        return SsCore.status.OK;
     }
 
     /** Whether a callback's context is a world's (not the global owner's). */
     private static boolean ownsWorld(MemorySegment ctx) {
-        return Host.owner_world(ctx, Native.scratch().alloc(4)) == Abi.status.OK;
+        MemorySegment owner = Native.scratch().alloc(SsCore.Owner.SIZE);
+        if (SsScheduler.current(ctx, owner) != SsCore.status.OK) {
+            return false;
+        }
+        int kind = owner.get(JAVA_INT, SsCore.Owner.kind);
+        return kind == SsCore.owner.WORLD || kind == SsCore.owner.REGION || kind == SsCore.owner.ENTITY;
     }
 
     /** Runs a command line of the command map; false when it has no such command. */
@@ -182,7 +185,7 @@ final class Commands {
         try {
             return Layer.server.commandMap.dispatch(who, line);
         } catch (org.bukkit.command.CommandException e) {
-            Native.log(Abi.log_level.ERROR, e.getMessage() + ": " + Native.trace(e.getCause() != null ? e.getCause() : e));
+            Native.log(SsCore.log_level.ERROR, e.getMessage() + ": " + Native.trace(e.getCause() != null ? e.getCause() : e));
             who.sendMessage("§cAn internal error occurred while attempting to perform this command");
             return false;
         }
@@ -208,41 +211,41 @@ final class Commands {
         Ctx.set(ctx);
         Native.epoch++;
         try {
-            MemorySegment req = request.reinterpret(Abi.SuggestRequest.SIZE);
-            int number = req.get(JAVA_INT, Abi.SuggestRequest.provider);
+            MemorySegment req = request.reinterpret(SsCommands.SuggestRequest.SIZE);
+            int number = req.get(JAVA_INT, SsCommands.SuggestRequest.provider);
             if (number < 1 || number > LABELS.size()) {
-                return Abi.status.OK;
+                return SsCore.status.OK;
             }
-            String remaining = Events.str(req, Abi.SuggestRequest.remaining);
-            CommandSender who = sender(req, Abi.SuggestRequest.sender);
+            String remaining = Events.str(req, SsCommands.SuggestRequest.remaining);
+            CommandSender who = sender(req, SsCommands.SuggestRequest.sender);
             String line = LABELS.get(number - 1) + " " + remaining;
             List<String> found = complete(who, line);
             if (found == null || found.isEmpty()) {
-                return Abi.status.OK;
+                return SsCore.status.OK;
             }
-            MemorySegment s = sink.reinterpret(Abi.SuggestSink.SIZE);
-            long fn = s.get(ADDRESS, Abi.SuggestSink.add).address();
+            MemorySegment s = sink.reinterpret(SsCore.ListSink.SIZE);
+            long fn = s.get(ADDRESS, SsCore.ListSink.push).address();
             MethodHandle add = ADDERS.computeIfAbsent(fn,
-                    a -> Native.LINKER.downcallHandle(MemorySegment.ofAddress(a), Abi.Fn.SuggestAddFn));
-            MemorySegment state = s.get(ADDRESS, Abi.SuggestSink.state);
+                    a -> Native.LINKER.downcallHandle(MemorySegment.ofAddress(a), SsCore.ListSink.PUSH));
+            MemorySegment state = s.get(ADDRESS, SsCore.ListSink.state);
             int lastSpace = remaining.lastIndexOf(' ');
             String prefix = lastSpace < 0 ? "" : remaining.substring(0, lastSpace + 1);
             try (Arena arena = Arena.ofConfined()) {
                 for (String option : found) {
                     byte[] bytes = (prefix + option).getBytes(StandardCharsets.UTF_8);
-                    MemorySegment str = arena.allocate(Abi.Str.LAYOUT);
-                    str.set(ADDRESS, Abi.Str.ptr, arena.allocateFrom(JAVA_BYTE, bytes));
-                    str.set(JAVA_LONG, Abi.Str.len, bytes.length);
+                    MemorySegment str = arena.allocate(SsCore.Str.LAYOUT);
+                    str.set(ADDRESS, SsCore.Str.ptr, arena.allocateFrom(JAVA_BYTE, bytes));
+                    str.set(JAVA_LONG, SsCore.Str.len, bytes.length);
                     add.invokeExact(state, str);
                 }
             }
         } catch (Throwable t) {
-            Native.log(Abi.log_level.WARN, "Tab completion failed: " + Native.trace(t));
+            Native.log(SsCore.log_level.WARN, "Tab completion failed: " + Native.trace(t));
         } finally {
             Ctx.set(previous);
             Native.epoch++;
         }
-        return Abi.status.OK;
+        return SsCore.status.OK;
     }
 
     /**
@@ -268,31 +271,31 @@ final class Commands {
 
     /** The native permission provider: Bukkit's permissibles (with permission plugins) decide set nodes. */
     static void providePermissions() {
-        var fn = Native.upcall(Commands.class, "permission", Abi.Fn.PermissionFn);
-        int status = Host.set_permission_provider(Native.plugin, fn, MemorySegment.NULL);
-        if (status != Abi.status.OK) {
-            Native.log(Abi.log_level.WARN, "Another plugin provides permissions (" + status
+        var fn = Native.upcall(Commands.class, "permission", SsSlots.Fn.PermissionFn);
+        int status = SsSlots.permissions(Native.plugin, fn, MemorySegment.NULL);
+        if (status != SsCore.status.OK) {
+            Native.log(SsCore.log_level.WARN, "Another plugin provides permissions (" + status
                     + "): server commands do not see Bukkit permissions");
         }
     }
 
     private static int permission(MemorySegment user, MemorySegment uuid, MemorySegment node, MemorySegment out) {
-        int answer = Abi.permission.UNDEFINED;
+        int answer = SsCommands.permission.UNDEFINED;
         try {
             VPlayer p = Layer.server.players.get(Native.uuid(uuid));
             if (p != null) {
                 String name = Native.string(node).toLowerCase(Locale.ROOT);
                 if (name.startsWith(NODE)) {
-                    answer = mayUse(p, name.substring(NODE.length())) ? Abi.permission.ALLOW : Abi.permission.DENY;
+                    answer = mayUse(p, name.substring(NODE.length())) ? SsCommands.permission.ALLOW : SsCommands.permission.DENY;
                 } else if (p.isPermissionSet(name)) {
-                    answer = p.hasPermission(name) ? Abi.permission.ALLOW : Abi.permission.DENY;
+                    answer = p.hasPermission(name) ? SsCommands.permission.ALLOW : SsCommands.permission.DENY;
                 }
             }
         } catch (Throwable t) {
-            Native.log(Abi.log_level.WARN, "Permission check failed: " + Native.trace(t));
+            Native.log(SsCore.log_level.WARN, "Permission check failed: " + Native.trace(t));
         }
         out.reinterpret(4).set(JAVA_INT, 0, answer);
-        return Abi.status.OK;
+        return SsCore.status.OK;
     }
 
     /** Paper's {@code canUse} of a Bukkit command tree: known, its plugin enabled, permitted. */

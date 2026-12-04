@@ -2,8 +2,7 @@
 package dev.soulshale.bukkit.compat.floodgate;
 
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.Abi;
-import dev.soulshale.jvm.abi.Host;
+import dev.soulshale.jvm.abi.*;
 import java.lang.foreign.MemorySegment;
 import java.util.HashMap;
 import java.util.Map;
@@ -35,7 +34,7 @@ final class Forms {
         }
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
-        if (Host.bedrock_send_form(Native.plugin, s.uuid(player), s.str(json), out) != Abi.status.OK) {
+        if (SsBedrock.send_form(Native.plugin, s.uuid(player), s.str(json), out) != SsCore.status.OK) {
             return false;
         }
         PENDING.put(out.get(JAVA_INT, 0), new Pending(player, answer));
@@ -43,9 +42,9 @@ final class Forms {
     }
 
     static void answer(MemorySegment header) {
-        MemorySegment e = header.reinterpret(Abi.BedrockFormEvent.SIZE);
-        int id = e.get(JAVA_INT, Abi.BedrockFormEvent.form);
-        UUID player = Native.uuid(e.asSlice(Abi.BedrockFormEvent.player, Abi.Uuid.SIZE));
+        MemorySegment e = header.reinterpret(SsEvents.FormResponseEvent.SIZE);
+        int id = e.get(JAVA_INT, SsEvents.FormResponseEvent.form);
+        UUID player = Native.uuid(e.asSlice(SsEvents.FormResponseEvent.player, SsCore.Uuid.SIZE));
         Pending pending;
         synchronized (Forms.class) {
             pending = PENDING.get(id);
@@ -54,12 +53,12 @@ final class Forms {
             }
             PENDING.remove(id);
         }
-        String data = e.get(JAVA_INT, Abi.BedrockFormEvent.closed) != 0 ? "null"
-                : Native.string(e.asSlice(Abi.BedrockFormEvent.data, Abi.Str.SIZE));
+        String data = e.get(JAVA_INT, SsEvents.FormResponseEvent.closed) != 0 ? "null"
+                : Native.string(e.asSlice(SsEvents.FormResponseEvent.data, SsCore.Str.SIZE));
         try {
             pending.answer.accept(data);
         } catch (Throwable t) {
-            Native.log(Abi.log_level.ERROR, "[floodgate] A form handler failed: " + Native.trace(t));
+            Native.log(SsCore.log_level.ERROR, "[floodgate] A form handler failed: " + Native.trace(t));
         }
     }
 

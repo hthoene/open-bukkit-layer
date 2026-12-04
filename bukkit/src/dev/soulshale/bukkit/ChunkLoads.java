@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package dev.soulshale.bukkit;
 
-import dev.soulshale.jvm.abi.Abi;
-import dev.soulshale.jvm.abi.Host;
+import dev.soulshale.jvm.abi.*;
 import io.papermc.paper.world.chunk.ChunkGenerationState;
 import java.io.ByteArrayInputStream;
 import java.io.DataInputStream;
@@ -81,7 +80,7 @@ final class ChunkLoads {
         ChunkLoads loads = of(world.id);
         long key = key(x, z);
         if (add) {
-            boolean ok = loads.waiting.containsKey(key) || ticket(world.id, x, z, true) == Abi.status.OK;
+            boolean ok = loads.waiting.containsKey(key) || ticket(world.id, x, z, true) == SsCore.status.OK;
             if (ok) {
                 loads.pluginTickets.add(key);
             }
@@ -90,11 +89,12 @@ final class ChunkLoads {
         if (!loads.pluginTickets.remove(key)) {
             return true;
         }
-        return loads.waiting.containsKey(key) || ticket(world.id, x, z, false) == Abi.status.OK;
+        return loads.waiting.containsKey(key) || ticket(world.id, x, z, false) == SsCore.status.OK;
     }
 
     private static int ticket(int world, int x, int z, boolean add) {
-        return Host.chunk_ticket(Ctx.current(), world, x, z, add ? 1 : 0);
+        dev.soulshale.jvm.Native.scratch();
+        return SsChunks.set_ticket(Ctx.current(), Api.world(world), x, z, add ? 1 : 0);
     }
 
     private void schedule() {
@@ -139,7 +139,7 @@ final class ChunkLoads {
         }
         boolean ticketed;
         try {
-            ticketed = pluginTickets.contains(key) || ticket(world, r.x, r.z, true) == Abi.status.OK;
+            ticketed = pluginTickets.contains(key) || ticket(world, r.x, r.z, true) == SsCore.status.OK;
         } catch (UnsupportedOperationException e) {
             ticketed = false;
         }
@@ -182,8 +182,8 @@ final class ChunkLoads {
     private static boolean loaded(int world, int x, int z) {
         var s = dev.soulshale.jvm.Native.scratch();
         MemorySegment out = s.alloc(4);
-        return Host.chunk_state(Ctx.current(), world, x, z, out) == Abi.status.OK
-                && out.get(java.lang.foreign.ValueLayout.JAVA_INT, 0) != Abi.chunk_state.UNLOADED;
+        return SsChunks.state(Ctx.current(), Api.world(world), x, z, out) == SsCore.status.OK
+                && out.get(java.lang.foreign.ValueLayout.JAVA_INT, 0) != SsChunks.chunk_state.UNLOADED;
     }
 
     /**
@@ -215,7 +215,7 @@ final class ChunkLoads {
     private static long capture(int world, int x, int z) {
         var s = dev.soulshale.jvm.Native.scratch();
         MemorySegment out = s.alloc(8);
-        if (Host.chunk_capture(Ctx.current(), world, x, z, out) != Abi.status.OK) {
+        if (SsChunks.capture(Ctx.current(), Api.world(world), x, z, out) != SsCore.status.OK) {
             return 0;
         }
         return out.get(java.lang.foreign.ValueLayout.JAVA_LONG, 0);
@@ -299,7 +299,7 @@ final class ChunkLoads {
         try {
             done.run();
         } catch (Throwable t) {
-            dev.soulshale.jvm.Native.log(Abi.log_level.WARN, "A chunk load callback threw: " + dev.soulshale.jvm.Native.trace(t));
+            dev.soulshale.jvm.Native.log(SsCore.log_level.WARN, "A chunk load callback threw: " + dev.soulshale.jvm.Native.trace(t));
         }
     }
 }

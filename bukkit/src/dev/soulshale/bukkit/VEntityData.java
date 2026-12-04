@@ -40,6 +40,14 @@ public abstract class VEntityData extends org.bukkit.craftbukkit.persistence.Cra
 
     @Override
     public <P, C> void set(NamespacedKey key, PersistentDataType<P, C> type, C value) {
+        if (Ctx.asyncTask()) {
+            // An async task (LevelledMobs' spawn queue): Paper writes there; the entity's world does.
+            entity.onOwner(() -> {
+                set(key, type, value);
+                return null;
+            }, null);
+            return;
+        }
         Object p = type.toPrimitive(value, this);
         int kind;
         byte[] bytes;
@@ -145,9 +153,9 @@ public abstract class VEntityData extends org.bukkit.craftbukkit.persistence.Cra
 
     /** The stored primitive value of a key; null when there is none. */
     private Object read(NamespacedKey key) {
-        if (Ctx.current().address() == 0 && Thread.currentThread() instanceof VScheduler.AsyncThread) {
+        if (Ctx.asyncTask()) {
             // An async task (LevelledMobs' nametags): Paper reads there; the entity's world answers.
-            return Layer.server.scheduler.onWorldAndWait(entity.worldId(), () -> read(key));
+            return entity.onOwner(() -> read(key), null);
         }
         var s = Native.scratch();
         int[] kind = new int[1];
@@ -226,6 +234,13 @@ public abstract class VEntityData extends org.bukkit.craftbukkit.persistence.Cra
 
     @Override
     public void remove(NamespacedKey key) {
+        if (Ctx.asyncTask()) {
+            entity.onOwner(() -> {
+                remove(key);
+                return null;
+            }, null);
+            return;
+        }
         var s = Native.scratch();
         int status = SsEntities.remove_data(Ctx.current(), s.uuid(entity.getUniqueId()), s.str(key.toString()));
         if (!deferred(status, () -> remove(key))) {
@@ -235,6 +250,9 @@ public abstract class VEntityData extends org.bukkit.craftbukkit.persistence.Cra
 
     @Override
     public Set<NamespacedKey> getKeys() {
+        if (Ctx.asyncTask()) {
+            return entity.onOwner(this::getKeys, Set.of());
+        }
         var s = Native.scratch();
         java.util.List<String> names = new java.util.ArrayList<>();
         Ctx.check(Native.forEach(sink -> SsEntities.data_keys(Ctx.current(), s.uuid(entity.getUniqueId()), sink),

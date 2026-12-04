@@ -84,6 +84,11 @@ final class NmsBridge implements NmsHost {
         return mirror;
     }
 
+    /** An entity a plugin removed: its mirror is forgotten. */
+    static void removed(UUID uuid) {
+        Nms.removed(uuid);
+    }
+
     static Object level(VWorld world) {
         return Nms.level(world.dimensionKey());
     }
@@ -774,6 +779,38 @@ final class NmsBridge implements NmsHost {
         }
         // An entity a plugin created in a shadow level only (not in Soulshale's world) has none.
         return world(e.level().dimension().identifier().toString()).getEntity(uuid);
+    }
+
+    @Override
+    public NmsHost.Entity spawnEntity(String dimension, String type, double x, double y, double z, String snbt) {
+        org.bukkit.entity.Entity e = NativeAccess.spawn(world(dimension), type, x, y, z, snbt);
+        if (e == null) {
+            return null;
+        }
+        Location at = e.getLocation();
+        return new NmsHost.Entity(e.getUniqueId(), type, e.getEntityId(), dimension, at.getX(), at.getY(), at.getZ(),
+                at.getYaw(), at.getPitch());
+    }
+
+    @Override
+    public boolean mount(UUID rider, UUID vehicle) {
+        var s = Native.scratch();
+        return SsEntities.mount(Ctx.current(), s.uuid(rider), s.uuid(vehicle)) == SsCore.status.OK;
+    }
+
+    @Override
+    public void removeEntity(UUID entity) {
+        var s = Native.scratch();
+        SsEntities.remove(Ctx.current(), s.uuid(entity));
+    }
+
+    @Override
+    public void teleport(UUID player, String dimension, double x, double y, double z, float yaw, float pitch) {
+        VPlayer p = Layer.server.players.get(player);
+        if (p != null) {
+            p.teleport(new Location(world(dimension), x, y, z, yaw, pitch),
+                    org.bukkit.event.player.PlayerTeleportEvent.TeleportCause.UNKNOWN);
+        }
     }
 
     @Override

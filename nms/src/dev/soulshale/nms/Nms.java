@@ -263,6 +263,12 @@ public final class Nms {
         return host;
     }
 
+    /** Ends the threads of NMS mode (the layer is unloaded): the mirror channels' loop, Mojang's executors. */
+    public static void shutdown() {
+        VirtualChannel.shutdown();
+        net.minecraft.util.Util.shutdownExecutors();
+    }
+
     public static boolean running() {
         return server != null;
     }

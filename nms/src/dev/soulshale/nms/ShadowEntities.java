@@ -29,7 +29,7 @@ final class ShadowEntities implements LevelEntityGetter<Entity> {
 
     /** Gives a new shadow level its entity manager shell whose getter is this. */
     static void install(ShadowLevel level) {
-        PersistentEntitySectionManager<?> manager = Fields.allocate(PersistentEntitySectionManager.class);
+        PersistentEntitySectionManager<?> manager = ShadowEntityManager.create();
         Fields.set(manager, PersistentEntitySectionManager.class, "entityGetter", new ShadowEntities(level));
         Fields.set(level, ServerLevel.class, "entityManager", manager);
     }

@@ -36,6 +36,14 @@ final class VirtualChannel extends AbstractChannel {
         this.remote = InetSocketAddress.createUnresolved(address == null ? "0.0.0.0" : address, 0);
     }
 
+    /** Ends the shared event loop, if it runs. */
+    static synchronized void shutdown() {
+        if (loop != null) {
+            loop.shutdownGracefully(0, 1, java.util.concurrent.TimeUnit.SECONDS);
+            loop = null;
+        }
+    }
+
     /** The shared event loop. */
     static EventLoop loop() {
         DefaultEventLoop l = loop;

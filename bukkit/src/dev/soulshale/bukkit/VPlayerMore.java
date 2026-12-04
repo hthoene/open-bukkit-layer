@@ -298,15 +298,15 @@ public interface VPlayerMore extends Player, VEntityLiving {
         return status != SsCore.status.OK || b == null || b.isEmpty() ? null : b;
     }
 
-    /** The server's view distance: every player has it. */
+    /** The view distance of the player's world: every player in it has it. */
     @Override
     default int getViewDistance() {
-        return org.bukkit.Bukkit.getViewDistance();
+        return getWorld().getViewDistance();
     }
 
     @Override
     default int getSendViewDistance() {
-        return getViewDistance();
+        return getWorld().getSendViewDistance();
     }
 
     /**
@@ -320,7 +320,7 @@ public interface VPlayerMore extends Player, VEntityLiving {
 
     @Override
     default int getSimulationDistance() {
-        return org.bukkit.Bukkit.getSimulationDistance();
+        return getWorld().getSimulationDistance();
     }
 
     @Override

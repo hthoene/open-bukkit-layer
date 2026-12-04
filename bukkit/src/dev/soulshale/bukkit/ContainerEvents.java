@@ -13,6 +13,7 @@ import org.bukkit.block.Block;
 import org.bukkit.block.Container;
 import org.bukkit.entity.Entity;
 import org.bukkit.event.Event;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.inventory.BrewEvent;
 import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.CraftItemEvent;
@@ -21,6 +22,7 @@ import org.bukkit.event.inventory.FurnaceExtractEvent;
 import org.bukkit.event.inventory.FurnaceSmeltEvent;
 import org.bukkit.event.inventory.InventoryMoveItemEvent;
 import org.bukkit.event.inventory.InventoryType;
+import org.bukkit.event.inventory.PrepareAnvilEvent;
 import org.bukkit.inventory.BrewerInventory;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
@@ -50,6 +52,7 @@ final class ContainerEvents {
         m.put(BrewEvent.class, SsEvents.event.BREW);
         m.put(InventoryMoveItemEvent.class, SsEvents.event.INVENTORY_MOVE_ITEM);
         m.put(CraftItemEvent.class, SsEvents.event.CRAFT_ITEM);
+        m.put(PrepareAnvilEvent.class, SsEvents.event.ANVIL_PREPARE);
     }
 
     static Events.State create(int kind, MemorySegment h) {
@@ -60,6 +63,7 @@ final class ContainerEvents {
             case SsEvents.event.BREW -> brew(h.reinterpret(SsEvents.BrewEvent.SIZE));
             case SsEvents.event.INVENTORY_MOVE_ITEM -> move(h.reinterpret(SsEvents.ItemMoveEvent.SIZE));
             case SsEvents.event.CRAFT_ITEM -> craft(h.reinterpret(SsEvents.CraftEvent.SIZE));
+            case SsEvents.event.ANVIL_PREPARE -> AnvilPrepare.of(h.reinterpret(SsEvents.AnvilPrepareEvent.SIZE));
             default -> null;
         };
     }
@@ -189,5 +193,46 @@ final class ContainerEvents {
         CraftItemEvent event = new CraftItemEvent(recipe, view, InventoryType.SlotType.RESULT, 0, click,
                 WorldEvents.action(click, result, p.getItemOnCursor(), 0));
         return EventStates.Fire.of(e, event);
+    }
+
+    /**
+     * {@code PrepareAnvilEvent}: the anvil view's cost and name are the event's while it runs;
+     * the result and cost go back to the anvil.
+     */
+    private static final class AnvilPrepare extends Events.State {
+        private final VMenuViews.Anvil view;
+        private final PrepareAnvilEvent event;
+        private final Runnable result;
+
+        private AnvilPrepare(MemorySegment e, VMenuViews.Anvil view, ItemStack result) {
+            super(e);
+            this.view = view;
+            this.event = new PrepareAnvilEvent(view, result);
+            this.result = stackBack(e, SsEvents.AnvilPrepareEvent.result, event::getResult, result);
+        }
+
+        static AnvilPrepare of(MemorySegment e) {
+            VPlayer p = Layer.server.players.get(uuid(e, SsEvents.AnvilPrepareEvent.player));
+            if (p == null || !Events.listens(PrepareAnvilEvent.class)) {
+                return null;
+            }
+            return new AnvilPrepare(e, VMenuViews.anvilView(p), WorldEvents.stack(e, SsEvents.AnvilPrepareEvent.result));
+        }
+
+        @Override
+        void stage(EventPriority p) {
+            boolean was = Events.inMenuEvent;
+            Events.inMenuEvent = true;
+            view.event = header;
+            try {
+                Layer.server.pluginManager.call(event, p);
+            } finally {
+                view.event = null;
+                Events.inMenuEvent = was;
+            }
+            if (p != EventPriority.MONITOR) {
+                result.run();
+            }
+        }
     }
 }

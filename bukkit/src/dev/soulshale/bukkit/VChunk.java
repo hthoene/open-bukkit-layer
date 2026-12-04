@@ -35,6 +35,10 @@ public abstract class VChunk implements Chunk {
 
     /** The load state ({@code SsChunks.chunk_state}) of a chunk of a world. */
     static int state(VWorld world, int x, int z) {
+        if (Ctx.asyncTask()) {
+            // An async task (Homestead's border particles): Paper answers there; the world does.
+            return Layer.server.scheduler.onWorldAndWait(world.id, () -> state(world, x, z));
+        }
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
         Ctx.check(SsChunks.state(Ctx.current(), Api.world(world.id), x, z, out), "Chunk state");

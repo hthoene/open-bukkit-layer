@@ -47,7 +47,7 @@ USES = {
     "nexusauctionhouse": ["Vault", "EssentialsX"],
     "nminimap": ["AnvilORM"],
     "deluxemenus": ["PlaceholderAPI"],
-    "autosellchests": ["EconomyShopGUI"],
+    "autosellchests": ["Vault", "EssentialsX", "EconomyShopGUI"],
 }
 # Jars that are no plugins of their own on Paper either: skipped with the reason.
 NOT_PLUGINS = {

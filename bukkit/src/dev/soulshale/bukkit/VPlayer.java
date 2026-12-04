@@ -1092,9 +1092,10 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
             lastProps.put(prop, v);
             return v;
         }
-        // INVALID_ARGUMENT: in the event of its own action the player is not readable as a player.
-        if ((Events.depth > 0 || leaving || !isOnline()) && (status[0] == SsCore.status.NOT_FOUND || status[0] == SsCore.status.WRONG_OWNER
-                || status[0] == SsCore.status.INVALID_ARGUMENT)) {
+        // INVALID_ARGUMENT: in the event of its own action the player is not readable as a player
+        // (FurnitureLib reads the health in the move event).
+        if (status[0] == SsCore.status.INVALID_ARGUMENT
+                || (Events.depth > 0 || leaving || !isOnline()) && (status[0] == SsCore.status.NOT_FOUND || status[0] == SsCore.status.WRONG_OWNER)) {
             return lastProp(prop);
         }
         if (status[0] == SsCore.status.WRONG_OWNER || Ctx.current().address() == 0) {

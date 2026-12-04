@@ -130,6 +130,51 @@ public final class NativeAccess {
         return new int[] {def, first, count, flags};
     }
 
+    /** Spawn categories of the entity types, read once (Vanilla's mob categories). */
+    private static volatile java.util.Map<org.bukkit.entity.EntityType, org.bukkit.entity.SpawnCategory> categories;
+
+    /**
+     * The spawn category of an entity type ({@code CraftSpawnCategory.toBukkit} of its mob
+     * category); null for {@code UNKNOWN} and types the server does not know.
+     */
+    public static org.bukkit.entity.SpawnCategory spawnCategory(org.bukkit.entity.EntityType type) {
+        var map = categories;
+        if (map == null) {
+            map = new java.util.EnumMap<>(org.bukkit.entity.EntityType.class);
+            for (org.bukkit.entity.EntityType t : org.bukkit.entity.EntityType.values()) {
+                org.bukkit.entity.SpawnCategory c = t == org.bukkit.entity.EntityType.UNKNOWN ? null : readCategory(t);
+                if (c != null) {
+                    map.put(t, c);
+                }
+            }
+            categories = map;
+        }
+        return map.get(type);
+    }
+
+    private static org.bukkit.entity.SpawnCategory readCategory(org.bukkit.entity.EntityType type) {
+        int key = Api.key(type.getKey().toString());
+        if (key == 0) {
+            return null;
+        }
+        var s = Native.scratch();
+        MemorySegment info = s.alloc(SsData.EntityTypeInfo.SIZE);
+        info.set(JAVA_INT, SsData.EntityTypeInfo.size, (int) SsData.EntityTypeInfo.SIZE);
+        if (SsData.entity_type(Native.plugin, key, info) != SsCore.status.OK) {
+            return null;
+        }
+        return switch (info.get(JAVA_INT, SsData.EntityTypeInfo.category)) {
+            case SsData.mob_category.MONSTER -> org.bukkit.entity.SpawnCategory.MONSTER;
+            case SsData.mob_category.CREATURE -> org.bukkit.entity.SpawnCategory.ANIMAL;
+            case SsData.mob_category.AMBIENT -> org.bukkit.entity.SpawnCategory.AMBIENT;
+            case SsData.mob_category.AXOLOTLS -> org.bukkit.entity.SpawnCategory.AXOLOTL;
+            case SsData.mob_category.UNDERGROUND_WATER_CREATURE -> org.bukkit.entity.SpawnCategory.WATER_UNDERGROUND_CREATURE;
+            case SsData.mob_category.WATER_CREATURE -> org.bukkit.entity.SpawnCategory.WATER_ANIMAL;
+            case SsData.mob_category.WATER_AMBIENT -> org.bukkit.entity.SpawnCategory.WATER_AMBIENT;
+            default -> org.bukkit.entity.SpawnCategory.MISC;
+        };
+    }
+
     /** The {@code BlockTypeInfo} of a block type in the thread's scratch; null for an unknown block. */
     private static MemorySegment blockTypeInfo(String key) {
         int block = Api.key(key);

@@ -494,6 +494,10 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
 
     @Override
     public void setDifficulty(org.bukkit.Difficulty value) {
+        if (value == getDifficulty()) {
+            // as on Paper: nothing changes, nothing is said
+            return;
+        }
         var s = Native.scratch();
         Ctx.check(SsCommands.run_console(Native.plugin, s.str("difficulty " + value.name().toLowerCase(java.util.Locale.ROOT))),
                 "World.setDifficulty");

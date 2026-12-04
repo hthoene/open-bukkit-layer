@@ -695,6 +695,9 @@ public final class Layer implements JvmPlugin {
             PaperCommands.start();
             server.pluginManager.callEvent(new org.bukkit.event.server.ServerLoadEvent(
                     org.bukkit.event.server.ServerLoadEvent.LoadType.STARTUP));
+            // Paper too: the server is initialized, its regions (here: the one main thread) start ticking
+            server.pluginManager.callEvent(new io.papermc.paper.threadedregions.RegionizedServerInitEvent());
+            Events.reportUndelivered();
             server.pluginManager.dirtyPermissibles();
             WarmUp.start();
             IdleGc.schedule(server);

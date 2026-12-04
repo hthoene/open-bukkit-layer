@@ -43,9 +43,13 @@ import static java.lang.foreign.ValueLayout.JAVA_LONG;
 final class ServerPackets {
     private ServerPackets() {}
 
+    /** Paper's {@code AsyncPlayerSendCommandsEvent} (internal name). */
+    private static final String SEND_COMMANDS = "com/destroystokyo/paper/event/brigadier/AsyncPlayerSendCommandsEvent";
+
     /** Event classes (internal names) whose packets the layer listens to. */
     static final Set<String> CLASSES = Set.of(
             "org/bukkit/event/player/PlayerCommandSendEvent",
+            SEND_COMMANDS,
             "org/bukkit/event/server/ServerListPingEvent",
             "io/papermc/paper/event/player/PlayerTrackEntityEvent",
             "com/destroystokyo/paper/event/server/PaperServerListPingEvent");
@@ -70,7 +74,7 @@ final class ServerPackets {
 
     /** Installs the packet listeners for the event classes the plugin jars refer to. */
     static void install(Set<String> referred) {
-        if (referred.contains("org/bukkit/event/player/PlayerCommandSendEvent")) {
+        if (referred.contains("org/bukkit/event/player/PlayerCommandSendEvent") || referred.contains(SEND_COMMANDS)) {
             listen(SsNetwork.packet_state.PLAY, SsNetwork.packet_direction.CLIENTBOUND, "minecraft:commands", ServerPackets::commands);
         }
         if (referred.contains("io/papermc/paper/event/player/PlayerTrackEntityEvent")) {
@@ -279,6 +283,20 @@ final class ServerPackets {
         }
         Set<String> before = Set.copyOf(commands);
         Bukkit.getPluginManager().callEvent(new PlayerCommandSendEvent(player, commands));
+        if (Events.listens(com.destroystokyo.paper.event.brigadier.AsyncPlayerSendCommandsEvent.class)) {
+            // Paper's tree event, with the top-level commands (their arguments are not given): the
+            // commands a plugin removes from it are not sent
+            var root = new com.mojang.brigadier.tree.RootCommandNode<io.papermc.paper.command.brigadier.CommandSourceStack>();
+            for (String c : commands) {
+                root.addChild(com.mojang.brigadier.builder.LiteralArgumentBuilder
+                        .<io.papermc.paper.command.brigadier.CommandSourceStack>literal(c).build());
+            }
+            Bukkit.getPluginManager().callEvent(
+                    new com.destroystokyo.paper.event.brigadier.AsyncPlayerSendCommandsEvent<>(player, root, false));
+            Set<String> kept = new java.util.HashSet<>();
+            root.getChildren().forEach(n -> kept.add(n.getName()));
+            commands.retainAll(kept);
+        }
         if (commands.containsAll(before)) {
             return null;
         }

@@ -64,6 +64,9 @@ final class Events {
             Map.entry("org/bukkit/event/block/BlockBreakEvent", SsEvents.event.BLOCK_BREAK),
             Map.entry("org/bukkit/event/player/AsyncPlayerPreLoginEvent", SsEvents.event.PLAYER_LOGIN),
             Map.entry("org/bukkit/event/player/PlayerLoginEvent", SsEvents.event.PLAYER_LOGIN),
+            Map.entry("io/papermc/paper/event/player/PlayerServerFullCheckEvent", SsEvents.event.PLAYER_LOGIN),
+            Map.entry("io/papermc/paper/event/connection/configuration/AsyncPlayerConnectionConfigureEvent",
+                    SsEvents.event.PLAYER_LOGIN),
             Map.entry("org/bukkit/event/player/AsyncPlayerChatEvent", SsEvents.event.PLAYER_CHAT),
             Map.entry("io/papermc/paper/event/player/AsyncChatEvent", SsEvents.event.PLAYER_CHAT),
             Map.entry("org/bukkit/event/player/PlayerCommandPreprocessEvent", SsEvents.event.PLAYER_COMMAND),
@@ -83,6 +86,15 @@ final class Events {
 
     private static final EventPriority[] PRIORITIES = EventPriority.values();
 
+    /** Events the layer fires itself, without a native event of their own. */
+    private static final Set<Class<?>> LAYER_FIRED = Set.of(
+            org.bukkit.event.world.WorldInitEvent.class,
+            org.bukkit.event.world.WorldLoadEvent.class,
+            org.bukkit.event.player.PlayerRegisterChannelEvent.class,
+            org.bukkit.event.player.PlayerUnregisterChannelEvent.class,
+            com.destroystokyo.paper.event.server.AsyncTabCompleteEvent.class,
+            io.papermc.paper.threadedregions.RegionizedServerInitEvent.class);
+
     /** A plugin registered a listener: warn once when its native event was not subscribed. */
     static void listened(Class<?> type) {
         Integer kind = KINDS.get(type.getName().replace('.', '/'));
@@ -90,11 +102,23 @@ final class Events {
             Native.log(SsCore.log_level.WARN, type.getSimpleName() + " listeners registered at run time get no events: "
                     + "the event was not found in any plugin jar at load");
         } else if (kind == null && !ServerPackets.CLASSES.contains(type.getName().replace('.', '/'))
-                && warned.add(type) && !type.getName().startsWith("org.bukkit.event.server")
-                && type != org.bukkit.event.world.WorldInitEvent.class && type != org.bukkit.event.world.WorldLoadEvent.class
+                && warned.add(type) && !type.getName().startsWith("org.bukkit.event.server") && !LAYER_FIRED.contains(type)
                 && (type.getName().startsWith("org.bukkit.") || type.getName().startsWith("io.papermc.")
                         || type.getName().startsWith("com.destroystokyo."))) {
-            Native.log(SsCore.log_level.INFO, "Event " + type.getName() + " is not delivered by Soulshale yet");
+            Native.log(SsCore.log_level.DEBUG, "Event " + type.getName() + " is not delivered by Soulshale yet");
+            undelivered++;
+        }
+    }
+
+    /** How many event classes plugins listen to that the layer does not deliver (names at debug level). */
+    private static int undelivered;
+
+    /** Once the plugins are enabled: one line for the events they listen to that never come. */
+    static void reportUndelivered() {
+        if (undelivered > 0) {
+            Native.log(SsCore.log_level.INFO, undelivered + " event type(s) the plugins listen to are not delivered by "
+                    + "Soulshale yet (names at debug level)");
+            undelivered = 0;
         }
     }
 
@@ -295,6 +319,8 @@ final class Events {
 
     private static final class Login extends State {
         private final PlayerLoginEvent login;
+        private final PlayerProfile profile;
+        private final InetAddress inet;
 
         Login(MemorySegment e) {
             super(e);
@@ -307,13 +333,25 @@ final class Events {
             } catch (java.net.UnknownHostException ex) {
                 inet = InetAddress.getLoopbackAddress();
             }
+            this.inet = inet;
+            profile = VProfile.create(id, name);
             if (listens(AsyncPlayerPreLoginEvent.class)) {
-                PlayerProfile profile = VProfile.create(id, name);
                 AsyncPlayerPreLoginEvent pre = new AsyncPlayerPreLoginEvent(name, inet, inet, id, false, profile);
                 Layer.server.pluginManager.callEvent(pre);
                 if (pre.getLoginResult() != AsyncPlayerPreLoginEvent.Result.ALLOWED) {
                     cancel(true);
                     setText(e.get(ADDRESS, SsEvents.LoginEvent.message_out), Texts.json(pre.kickMessage()), SsCore.text_format.JSON);
+                }
+            }
+            if (cancelled() && e.get(JAVA_INT, SsEvents.LoginEvent.reason) == SsEvents.login_reason.FULL
+                    && listens(io.papermc.paper.event.player.PlayerServerFullCheckEvent.class)) {
+                var full = new io.papermc.paper.event.player.PlayerServerFullCheckEvent(profile,
+                        fromJson(str(e, SsEvents.LoginEvent.message)), true);
+                Layer.server.pluginManager.callEvent(full);
+                if (full.isAllowed()) {
+                    cancel(false);
+                } else {
+                    setText(e.get(ADDRESS, SsEvents.LoginEvent.message_out), Texts.json(full.kickMessage()), SsCore.text_format.JSON);
                 }
             }
             VPlayer player = Layer.server.pending(id, name);
@@ -335,6 +373,16 @@ final class Events {
             boolean wasAllowed = login.getResult() == PlayerLoginEvent.Result.ALLOWED;
             Component before = login.kickMessage();
             Layer.server.pluginManager.call(login, p);
+            if (p == EventPriority.HIGHEST && login.getResult() == PlayerLoginEvent.Result.ALLOWED
+                    && listens(io.papermc.paper.event.connection.configuration.AsyncPlayerConnectionConfigureEvent.class)) {
+                // Paper's configuration phase comes after the login, before the join
+                VConfigConnection connection = new VConfigConnection(profile, inet);
+                Layer.server.pluginManager.callEvent(
+                        new io.papermc.paper.event.connection.configuration.AsyncPlayerConnectionConfigureEvent(connection));
+                if (connection.kick != null) {
+                    login.disallow(PlayerLoginEvent.Result.KICK_OTHER, connection.kick);
+                }
+            }
             boolean allowed = login.getResult() == PlayerLoginEvent.Result.ALLOWED;
             if (allowed != wasAllowed || (!allowed && !before.equals(login.kickMessage()))) {
                 cancel(!allowed);

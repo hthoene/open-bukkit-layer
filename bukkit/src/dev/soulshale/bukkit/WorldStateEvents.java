@@ -12,6 +12,7 @@ import org.bukkit.event.weather.ThunderChangeEvent;
 import org.bukkit.event.weather.WeatherChangeEvent;
 import org.bukkit.event.world.ChunkLoadEvent;
 import org.bukkit.event.world.ChunkUnloadEvent;
+import org.bukkit.event.world.PortalCreateEvent;
 import org.bukkit.event.world.WorldSaveEvent;
 import org.bukkit.event.world.WorldUnloadEvent;
 
@@ -32,6 +33,7 @@ final class WorldStateEvents {
         m.put(WeatherChangeEvent.class, SsEvents.event.WEATHER_CHANGE);
         m.put(ThunderChangeEvent.class, SsEvents.event.WEATHER_CHANGE);
         m.put(WorldUnloadEvent.class, SsEvents.event.WORLD_UNLOAD);
+        m.put(PortalCreateEvent.class, SsEvents.event.PORTAL_CREATE);
     }
 
     static Events.State create(int kind, MemorySegment h) {
@@ -39,6 +41,7 @@ final class WorldStateEvents {
             case SsEvents.event.CHUNK_LOAD, SsEvents.event.CHUNK_UNLOAD -> chunk(kind, h.reinterpret(SsEvents.ChunkEvent.SIZE));
             case SsEvents.event.WORLD_SAVE, SsEvents.event.WORLD_UNLOAD -> worldEvent(kind, h.reinterpret(SsEvents.WorldEvent.SIZE));
             case SsEvents.event.WEATHER_CHANGE -> weather(h.reinterpret(SsEvents.WeatherChangeEvent.SIZE));
+            case SsEvents.event.PORTAL_CREATE -> portal(h.reinterpret(SsEvents.PortalCreateEvent.SIZE));
             default -> null;
         };
     }
@@ -52,6 +55,24 @@ final class WorldStateEvents {
         var chunk = w.getChunkAt(e.get(JAVA_INT, SsEvents.ChunkEvent.x), e.get(JAVA_INT, SsEvents.ChunkEvent.z));
         return EventStates.Fire.of(e, load ? new ChunkLoadEvent(chunk, e.get(JAVA_INT, SsEvents.ChunkEvent.generated) != 0)
                 : new ChunkUnloadEvent(chunk, true));
+    }
+
+    /**
+     * A nether portal is about to be lit (by fire, or for a traveller's way back): its blocks are
+     * given as the portal block at its lowest corner, which tells plugins the portal's kind.
+     */
+    private static Events.State portal(MemorySegment e) {
+        VWorld w = world(e, SsEvents.PortalCreateEvent.world);
+        if (w == null || !Events.listens(PortalCreateEvent.class)) {
+            return null;
+        }
+        java.util.UUID id = Events.uuid(e, SsEvents.PortalCreateEvent.entity);
+        org.bukkit.entity.Entity entity = id.getMostSignificantBits() == 0 && id.getLeastSignificantBits() == 0 ? null
+                : WorldEvents.entity(w, id, null);
+        org.bukkit.block.BlockState corner = WorldEvents.block(w, WorldEvents.pos(e, SsEvents.PortalCreateEvent.pos)).getState();
+        corner.setType(org.bukkit.Material.NETHER_PORTAL);
+        return EventStates.Fire.of(e, new PortalCreateEvent(new java.util.ArrayList<>(java.util.List.of(corner)), w, entity,
+                entity == null ? PortalCreateEvent.CreateReason.FIRE : PortalCreateEvent.CreateReason.NETHER_PAIR));
     }
 
     private static Events.State worldEvent(int kind, MemorySegment e) {

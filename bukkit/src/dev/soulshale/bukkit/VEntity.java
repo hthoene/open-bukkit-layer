@@ -267,6 +267,13 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         return into;
     }
 
+    /** Its type's mob category ({@code CraftSpawnCategory.toBukkit}). */
+    @Override
+    public org.bukkit.entity.SpawnCategory getSpawnCategory() {
+        org.bukkit.entity.SpawnCategory c = NativeAccess.spawnCategory(getType());
+        return c == null ? org.bukkit.entity.SpawnCategory.MISC : c;
+    }
+
     @Override
     public EntityType getType() {
         if (knownType != null) {

@@ -215,8 +215,8 @@ public final class NmsMode {
             boolean dotted = marker.indexOf('/') < 0;
             for (int at = text.indexOf(marker); at >= 0; at = text.indexOf(marker, at + 1)) {
                 int end = at + marker.length();
-                while (end < text.length() && (Character.isJavaIdentifierPart(text.charAt(end))
-                        || text.charAt(end) == (dotted ? '.' : '/') || text.charAt(end) == '$')) {
+                while (end < text.length() && (nameChar(text.charAt(end))
+                        || text.charAt(end) == (dotted ? '.' : '/'))) {
                     end++;
                 }
                 String name = text.substring(at, end).replace('.', '/');
@@ -243,6 +243,16 @@ public final class NmsMode {
             }
         }
         return null;
+    }
+
+    /**
+     * Whether {@code c} continues a class or package name in a class file. Only ASCII letters,
+     * digits, {@code _} and {@code $}: the constant pool's length and tag bytes that follow a
+     * string are identifier-ignorable for {@link Character#isJavaIdentifierPart}, which glued
+     * neighbouring strings into made-up package names (Adventure's shaded {@code MinecraftReflection}).
+     */
+    private static boolean nameChar(char c) {
+        return c < 128 && (Character.isLetterOrDigit(c) || c == '_' || c == '$');
     }
 
     /**

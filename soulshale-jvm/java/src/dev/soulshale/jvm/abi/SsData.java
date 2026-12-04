@@ -29,6 +29,7 @@ public final class SsData {
         public static final int REPLACEABLE = 128;
         public static final int LIQUID = 256;
         public static final int ITEM = 512;
+        public static final int COLLISION = 1024;
     }
 
     /** Constants item_type_flag. */

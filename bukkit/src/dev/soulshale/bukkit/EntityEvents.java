@@ -51,6 +51,8 @@ final class EntityEvents {
 
     static void kinds(Map<Class<? extends Event>, Integer> m) {
         m.put(EntityPickupItemEvent.class, SsEvents.event.ENTITY_PICKUP_ITEM);
+        m.put(org.bukkit.event.player.PlayerAttemptPickupItemEvent.class, SsEvents.event.ENTITY_PICKUP_ITEM);
+        m.put(legacyPickupClass(), SsEvents.event.ENTITY_PICKUP_ITEM);
         m.put(EntityTameEvent.class, SsEvents.event.ENTITY_TAME);
         m.put(EntityBreedEvent.class, SsEvents.event.ENTITY_BREED);
         m.put(EntityPortalEvent.class, SsEvents.event.ENTITY_PORTAL);
@@ -67,7 +69,7 @@ final class EntityEvents {
     }
 
     /** An entity of the event's world (the context's), a player wherever it is; null for none. */
-    private static Entity entity(MemorySegment e, long offset) {
+    static Entity entity(MemorySegment e, long offset) {
         UUID id = uuid(e, offset);
         if (id.equals(WorldEvents.NIL)) {
             return null;
@@ -97,14 +99,40 @@ final class EntityEvents {
     }
 
     private static Events.State pickup(MemorySegment e) {
-        if (!Events.listens(EntityPickupItemEvent.class)
+        boolean attempt = Events.listens(org.bukkit.event.player.PlayerAttemptPickupItemEvent.class);
+        @SuppressWarnings("deprecation")
+        boolean legacy = Events.listens(org.bukkit.event.player.PlayerPickupItemEvent.class);
+        if (!Events.listens(EntityPickupItemEvent.class) && !attempt && !legacy
                 || !(entity(e, SsEvents.PickupEvent.entity) instanceof LivingEntity who)
                 || !(entity(e, SsEvents.PickupEvent.item_entity) instanceof Item item)) {
             return null;
         }
         int count = e.get(JAVA_INT, SsEvents.PickupEvent.count);
         int remaining = Math.max(0, WorldEvents.stack(e, SsEvents.PickupEvent.item).getAmount() - count);
-        return EventStates.Fire.of(e, new EntityPickupItemEvent(who, item, remaining));
+        // Paper: a player's attempt first, then the old player event and the entity event.
+        List<Event> events = new ArrayList<>();
+        if (who instanceof Player p) {
+            if (attempt) {
+                events.add(new org.bukkit.event.player.PlayerAttemptPickupItemEvent(p, item, remaining));
+            }
+            if (legacy) {
+                events.add(legacyPickup(p, item, remaining));
+            }
+        }
+        if (Events.listens(EntityPickupItemEvent.class)) {
+            events.add(new EntityPickupItemEvent(who, item, remaining));
+        }
+        return events.isEmpty() ? null : new EventStates.Fire(e, events, null);
+    }
+
+    @SuppressWarnings("deprecation")
+    private static Class<? extends Event> legacyPickupClass() {
+        return org.bukkit.event.player.PlayerPickupItemEvent.class;
+    }
+
+    @SuppressWarnings("deprecation")
+    private static Event legacyPickup(Player p, Item item, int remaining) {
+        return new org.bukkit.event.player.PlayerPickupItemEvent(p, item, remaining);
     }
 
     private static Events.State tame(MemorySegment e) {

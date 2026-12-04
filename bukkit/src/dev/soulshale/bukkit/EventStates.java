@@ -28,6 +28,7 @@ final class EventStates {
         WorldStateEvents.kinds(k);
         LivingEvents.kinds(k);
         PlayerActionEvents.kinds(k);
+        GameplayEvents.kinds(k);
         k.forEach((c, kind) -> m.put(c.getName().replace('.', '/'), kind));
     }
 
@@ -36,7 +37,10 @@ final class EventStates {
         if (kind >= SsEvents.event.CHUNK_LOAD && kind <= SsEvents.event.WORLD_UNLOAD) {
             return WorldStateEvents.create(kind, header);
         }
-        Events.State s = PlayerEvents.create(kind, header);
+        Events.State s = GameplayEvents.create(kind, header);
+        if (s == null) {
+            s = PlayerEvents.create(kind, header);
+        }
         if (s == null) {
             s = EntityEvents.create(kind, header);
         }

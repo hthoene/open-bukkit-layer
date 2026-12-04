@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.events 2.2: its constants, records and functions. */
+/** Interface soulshale.events 2.3: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SsEvents {
     private SsEvents() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 2;
-    public static final int VERSION_MINOR = 2;
+    public static final int VERSION_MINOR = 3;
 
     /** Constants event. */
     public static final class event {
@@ -79,6 +79,15 @@ public final class SsEvents {
         public static final int ENTITY_COMBUST = 529;
         public static final int ENTITY_SHOOT_BOW = 530;
         public static final int ENTITY_CHANGE_BLOCK = 531;
+        public static final int ENTITY_EXHAUSTION = 532;
+        public static final int ITEM_DAMAGE = 533;
+        public static final int ITEM_BREAK = 534;
+        public static final int PLAYER_ITEM_MEND = 535;
+        public static final int PLAYER_LEVEL_CHANGE = 536;
+        public static final int ENTITY_TOGGLE = 537;
+        public static final int ITEM_DESPAWN = 538;
+        public static final int ENTITY_MERGE = 539;
+        public static final int PRE_CREATURE_SPAWN = 540;
         public static final int PROJECTILE_LAUNCH = 769;
         public static final int PROJECTILE_HIT = 770;
         public static final int POTION_SPLASH = 771;
@@ -287,6 +296,33 @@ public final class SsEvents {
         public static final int OTHER = 0;
         public static final int ENTITY = 1;
         public static final int BLOCK = 2;
+    }
+
+    /** Constants exhaustion_reason. */
+    public static final class exhaustion_reason {
+        private exhaustion_reason() {}
+        public static final int UNKNOWN = 0;
+        public static final int BLOCK_MINED = 1;
+        public static final int HUNGER_EFFECT = 2;
+        public static final int DAMAGED = 3;
+        public static final int ATTACK = 4;
+        public static final int JUMP_SPRINT = 5;
+        public static final int JUMP = 6;
+        public static final int SWIM = 7;
+        public static final int WALK_UNDERWATER = 8;
+        public static final int WALK_ON_WATER = 9;
+        public static final int CROUCH = 10;
+        public static final int WALK = 11;
+        public static final int REGEN = 12;
+        public static final int SPRINT = 13;
+    }
+
+    /** Constants toggle_kind. */
+    public static final class toggle_kind {
+        private toggle_kind() {}
+        public static final int GLIDE = 0;
+        public static final int SWIM = 1;
+        public static final int SIT = 2;
     }
 
     /** Constants ignite_cause. */
@@ -695,16 +731,26 @@ public final class SsEvents {
     /** Record FishEvent: layout, size and field offsets. */
     public static final class FishEvent {
         private FishEvent() {}
-        public static final long SIZE = 40;
+        public static final long SIZE = 88;
         public static final long header = 0;
         public static final long player = 16;
         public static final long state = 32;
+        public static final long hook = 40;
+        public static final long caught = 56;
+        public static final long hand = 72;
+        public static final long experience = 76;
+        public static final long item = 80;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             SsCore.EventHeader.LAYOUT.withName("header"),
             MemoryLayout.paddingLayout(4),
             SsCore.Uuid.LAYOUT.withName("player"),
             JAVA_INT.withName("state"),
-            MemoryLayout.paddingLayout(4)).withName("FishEvent");
+            MemoryLayout.paddingLayout(4),
+            SsCore.Uuid.LAYOUT.withName("hook"),
+            SsCore.Uuid.LAYOUT.withName("caught"),
+            JAVA_INT.withName("hand"),
+            JAVA_INT.withName("experience"),
+            JAVA_LONG.withName("item")).withName("FishEvent");
     }
 
     /** Record PlayerBlockEvent: layout, size and field offsets. */
@@ -1433,6 +1479,155 @@ public final class SsEvents {
             SsCore.Items.LAYOUT.withName("intensities")).withName("PotionSplashEvent");
     }
 
+    /** Record ExhaustionEvent: layout, size and field offsets. */
+    public static final class ExhaustionEvent {
+        private ExhaustionEvent() {}
+        public static final long SIZE = 40;
+        public static final long header = 0;
+        public static final long player = 16;
+        public static final long reason = 32;
+        public static final long amount = 36;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SsCore.EventHeader.LAYOUT.withName("header"),
+            MemoryLayout.paddingLayout(4),
+            SsCore.Uuid.LAYOUT.withName("player"),
+            JAVA_INT.withName("reason"),
+            JAVA_FLOAT.withName("amount")).withName("ExhaustionEvent");
+    }
+
+    /** Record ItemDamageEvent: layout, size and field offsets. */
+    public static final class ItemDamageEvent {
+        private ItemDamageEvent() {}
+        public static final long SIZE = 56;
+        public static final long header = 0;
+        public static final long entity = 16;
+        public static final long kind = 32;
+        public static final long item = 40;
+        public static final long damage = 48;
+        public static final long original = 52;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SsCore.EventHeader.LAYOUT.withName("header"),
+            MemoryLayout.paddingLayout(4),
+            SsCore.Uuid.LAYOUT.withName("entity"),
+            JAVA_INT.withName("kind"),
+            MemoryLayout.paddingLayout(4),
+            JAVA_LONG.withName("item"),
+            JAVA_INT.withName("damage"),
+            JAVA_INT.withName("original")).withName("ItemDamageEvent");
+    }
+
+    /** Record EntityItemEvent: layout, size and field offsets. */
+    public static final class EntityItemEvent {
+        private EntityItemEvent() {}
+        public static final long SIZE = 48;
+        public static final long header = 0;
+        public static final long entity = 16;
+        public static final long kind = 32;
+        public static final long item = 40;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SsCore.EventHeader.LAYOUT.withName("header"),
+            MemoryLayout.paddingLayout(4),
+            SsCore.Uuid.LAYOUT.withName("entity"),
+            JAVA_INT.withName("kind"),
+            MemoryLayout.paddingLayout(4),
+            JAVA_LONG.withName("item")).withName("EntityItemEvent");
+    }
+
+    /** Record ItemMendEvent: layout, size and field offsets. */
+    public static final class ItemMendEvent {
+        private ItemMendEvent() {}
+        public static final long SIZE = 72;
+        public static final long header = 0;
+        public static final long player = 16;
+        public static final long item = 32;
+        public static final long slot = 40;
+        public static final long orb = 48;
+        public static final long repair = 64;
+        public static final long experience = 68;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SsCore.EventHeader.LAYOUT.withName("header"),
+            MemoryLayout.paddingLayout(4),
+            SsCore.Uuid.LAYOUT.withName("player"),
+            JAVA_LONG.withName("item"),
+            JAVA_INT.withName("slot"),
+            MemoryLayout.paddingLayout(4),
+            SsCore.Uuid.LAYOUT.withName("orb"),
+            JAVA_INT.withName("repair"),
+            JAVA_INT.withName("experience")).withName("ItemMendEvent");
+    }
+
+    /** Record LevelChangeEvent: layout, size and field offsets. */
+    public static final class LevelChangeEvent {
+        private LevelChangeEvent() {}
+        public static final long SIZE = 40;
+        public static final long header = 0;
+        public static final long player = 16;
+        public static final long old_level = 32;
+        public static final long new_level = 36;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SsCore.EventHeader.LAYOUT.withName("header"),
+            MemoryLayout.paddingLayout(4),
+            SsCore.Uuid.LAYOUT.withName("player"),
+            JAVA_INT.withName("old_level"),
+            JAVA_INT.withName("new_level")).withName("LevelChangeEvent");
+    }
+
+    /** Record EntityToggleEvent: layout, size and field offsets. */
+    public static final class EntityToggleEvent {
+        private EntityToggleEvent() {}
+        public static final long SIZE = 48;
+        public static final long header = 0;
+        public static final long entity = 16;
+        public static final long kind = 32;
+        public static final long toggle = 36;
+        public static final long on = 40;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SsCore.EventHeader.LAYOUT.withName("header"),
+            MemoryLayout.paddingLayout(4),
+            SsCore.Uuid.LAYOUT.withName("entity"),
+            JAVA_INT.withName("kind"),
+            JAVA_INT.withName("toggle"),
+            JAVA_INT.withName("on"),
+            MemoryLayout.paddingLayout(4)).withName("EntityToggleEvent");
+    }
+
+    /** Record MergeEvent: layout, size and field offsets. */
+    public static final class MergeEvent {
+        private MergeEvent() {}
+        public static final long SIZE = 56;
+        public static final long header = 0;
+        public static final long entity = 16;
+        public static final long kind = 32;
+        public static final long target = 40;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SsCore.EventHeader.LAYOUT.withName("header"),
+            MemoryLayout.paddingLayout(4),
+            SsCore.Uuid.LAYOUT.withName("entity"),
+            JAVA_INT.withName("kind"),
+            MemoryLayout.paddingLayout(4),
+            SsCore.Uuid.LAYOUT.withName("target")).withName("MergeEvent");
+    }
+
+    /** Record PreSpawnEvent: layout, size and field offsets. */
+    public static final class PreSpawnEvent {
+        private PreSpawnEvent() {}
+        public static final long SIZE = 80;
+        public static final long header = 0;
+        public static final long kind = 12;
+        public static final long at = 16;
+        public static final long reason = 56;
+        public static final long spawner = 60;
+        public static final long abort = 72;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SsCore.EventHeader.LAYOUT.withName("header"),
+            JAVA_INT.withName("kind"),
+            SsCore.Location.LAYOUT.withName("at"),
+            JAVA_INT.withName("reason"),
+            SsCore.BlockPos.LAYOUT.withName("spawner"),
+            JAVA_INT.withName("abort"),
+            MemoryLayout.paddingLayout(4)).withName("PreSpawnEvent");
+    }
+
     /** Record BlockDropEvent: layout, size and field offsets. */
     public static final class BlockDropEvent {
         private BlockDropEvent() {}
@@ -2005,7 +2200,7 @@ public final class SsEvents {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.events";
     public static final int MAJOR = 2;
-    public static final int MINOR = 2;
+    public static final int MINOR = 3;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, MINOR);

@@ -283,6 +283,12 @@ public abstract class VBlock implements Block {
         return getType().isSolid();
     }
 
+    /** Vanilla's {@code hasCollision} of the block's type. */
+    @Override
+    public boolean isCollidable() {
+        return getType().asBlockType().hasCollision();
+    }
+
     @Override
     public boolean isBurnable() {
         return getType().isBurnable();

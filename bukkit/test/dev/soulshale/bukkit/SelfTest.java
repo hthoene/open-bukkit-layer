@@ -1099,6 +1099,7 @@ public final class SelfTest {
         worldEffects();
         playerClient();
         entityKinds((VWorld) world);
+        wardenAnger((VWorld) world);
         entityMore((VWorld) world);
         worldParts();
         worldServerAccess(world);
@@ -1246,6 +1247,33 @@ public final class SelfTest {
                 });
     }
 
+    /** A warden's anger as AngerManagement keeps it (#587): per suspect, at most 150, the level by the highest. */
+    private static void wardenAnger(VWorld world) {
+        UUID id = UUID.randomUUID();
+        UUID other = UUID.randomUUID();
+        VEntityKinds.DETACHED.put(id, new java.util.LinkedHashMap<>());
+        VEntityKinds.DETACHED.put(other, new java.util.LinkedHashMap<>());
+        var warden = (org.bukkit.entity.Warden) VEntity.create(world, id, org.bukkit.entity.EntityType.WARDEN);
+        var suspect = VEntity.create(world, other, org.bukkit.entity.EntityType.PIG);
+        warden.setAnger(suspect, 90);
+        check(warden.getAnger(suspect) == 90 && warden.getHighestAnger() == 90
+                && warden.getAngerLevel() == org.bukkit.entity.Warden.AngerLevel.ANGRY, "Warden.setAnger");
+        warden.increaseAnger(suspect, 100);
+        check(warden.getAnger(suspect) == 150, "Warden.increaseAnger stops at 150");
+        warden.clearAnger(suspect);
+        check(warden.getAnger(suspect) == 0 && warden.getAngerLevel() == org.bukkit.entity.Warden.AngerLevel.CALM, "Warden.clearAnger");
+        VEntityKinds.DETACHED.remove(id);
+        VEntityKinds.DETACHED.remove(other);
+    }
+
+    /**
+     * Setters of the #587 mixins without a detached round trip: former variants (cats, zombie
+     * villagers) are entity types, so Paper refuses a change; a fireball's acceleration and
+     * direction are its movement, which the server keeps.
+     */
+    private static final java.util.Set<String> SKIP_GAPS = java.util.Set.of("setCatType", "setVillager", "setAcceleration",
+            "setDirection", "setPower");
+
     /**
      * Entity kinds (#529): every entity type's class implements its mixins without two of them
      * colliding, and each setter of a mixin, given a value, makes its getter answer that value
@@ -1287,7 +1315,8 @@ public final class SelfTest {
                 }
             }
             for (java.lang.reflect.Method set : defaults.values()) {
-                if (!set.getName().startsWith("set") || set.getParameterCount() != 1 || skip.contains(set.getName())) {
+                if (!set.getName().startsWith("set") || set.getParameterCount() != 1 || skip.contains(set.getName())
+                        || SKIP_GAPS.contains(set.getName())) {
                     continue;
                 }
                 java.lang.reflect.Method get = getter(defaults, set);

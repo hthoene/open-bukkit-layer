@@ -438,6 +438,23 @@ final class VTileKinds {
         }
 
         @Override
+        public io.papermc.paper.datacomponent.item.ResolvableProfile getProfile() {
+            Object p = get("profile");
+            return p == null ? null : (io.papermc.paper.datacomponent.item.ResolvableProfile) VComponents.read("minecraft:profile", p);
+        }
+
+        @Override
+        public void setProfile(io.papermc.paper.datacomponent.item.ResolvableProfile profile) {
+            if (profile == null) {
+                if (get("profile") != null) {
+                    throw new UnsupportedOperationException("Soulshale: clearing a head's profile is not implemented yet");
+                }
+                return;
+            }
+            put("profile", VComponents.write("minecraft:profile", profile));
+        }
+
+        @Override
         public org.bukkit.profile.PlayerProfile getOwnerProfile() {
             return getPlayerProfile();
         }

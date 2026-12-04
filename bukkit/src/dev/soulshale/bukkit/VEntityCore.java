@@ -82,6 +82,14 @@ final class VEntityCore {
         return value;
     }
 
+    /** The server's {@code EntityFactory}. */
+    static final class Factory implements org.bukkit.entity.EntityFactory {
+        @Override
+        public org.bukkit.entity.EntitySnapshot createEntitySnapshot(String input) {
+            return snapshot(input);
+        }
+    }
+
     /** {@code EntityFactory.createEntitySnapshot}: entity SNBT with its {@code id}. */
     static org.bukkit.entity.EntitySnapshot snapshot(String input) {
         Map<String, Object> data;

@@ -34,7 +34,7 @@ import org.bukkit.util.Vector;
  * viewers see, as Vanilla's {@code LivingEntity} answers them. A mixin of every living entity
  * type; players have it through {@link VPlayerMore} (their own members win).
  */
-public interface VEntityLiving extends LivingEntity {
+public interface VEntityLiving extends LivingEntity, VEntityLaunch {
     // ----- Eyes and what they see
 
     /** Vanilla's default eye height: 85 % of the entity's height. */

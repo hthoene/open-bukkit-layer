@@ -916,7 +916,7 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
     }
 
     /** Spawns an entity as {@code /summon} does, with its data as SNBT (empty for none). */
-    private Entity spawnType(Location loc, org.bukkit.entity.EntityType type, String nbt) {
+    Entity spawnType(Location loc, org.bukkit.entity.EntityType type, String nbt) {
         if (type == null || !type.isSpawnable() || type == org.bukkit.entity.EntityType.PLAYER) {
             throw new IllegalArgumentException("Cannot spawn an entity of type " + type);
         }

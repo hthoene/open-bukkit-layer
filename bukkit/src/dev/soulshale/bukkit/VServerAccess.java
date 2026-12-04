@@ -269,7 +269,23 @@ public abstract class VServerAccess extends VServerSystems {
     /** {@code settings.deprecated-verbose} of bukkit.yml. */
     @Override
     public org.bukkit.Warning.WarningState getWarningState() {
-        var config = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(new java.io.File("bukkit.yml"));
-        return org.bukkit.Warning.WarningState.value(config.getString("settings.deprecated-verbose", "default"));
+        return org.bukkit.Warning.WarningState.value(bukkitYml().getString("settings.deprecated-verbose", "default"));
+    }
+
+    /** {@code settings.connection-throttle} of bukkit.yml (milliseconds). */
+    @Override
+    public long getConnectionThrottle() {
+        return bukkitYml().getLong("settings.connection-throttle", 4000);
+    }
+
+    /** {@code settings.shutdown-message} of bukkit.yml. */
+    @Override
+    @SuppressWarnings("deprecation")
+    public String getShutdownMessage() {
+        return bukkitYml().getString("settings.shutdown-message", "Server closed");
+    }
+
+    private static org.bukkit.configuration.file.YamlConfiguration bukkitYml() {
+        return org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(new java.io.File("bukkit.yml"));
     }
 }

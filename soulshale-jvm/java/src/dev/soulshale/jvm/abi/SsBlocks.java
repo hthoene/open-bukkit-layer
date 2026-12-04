@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.blocks 2.0: its constants, records and functions. */
+/** Interface soulshale.blocks 2.1: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SsBlocks {
     private SsBlocks() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 2;
-    public static final int VERSION_MINOR = 0;
+    public static final int VERSION_MINOR = 1;
 
     /** Constants set_mode. */
     public static final class set_mode {
@@ -27,6 +27,32 @@ public final class SsBlocks {
     public static final class block_limits {
         private block_limits() {}
         public static final int MAX_BOX_VOLUME = 16777216;
+    }
+
+    /** Constants destroy_flag. */
+    public static final class destroy_flag {
+        private destroy_flag() {}
+        public static final int DROP_ITEMS = 1;
+        public static final int DROP_XP = 2;
+        public static final int EFFECTS = 4;
+        public static final int CHECK_TOOL = 8;
+    }
+
+    /** Constants signal_kind. */
+    public static final class signal_kind {
+        private signal_kind() {}
+        public static final int DIRECT_TO = 0;
+        public static final int NEIGHBOR = 1;
+        public static final int SIGNAL = 2;
+        public static final int DIRECT = 3;
+    }
+
+    /** Constants tick_kind. */
+    public static final class tick_kind {
+        private tick_kind() {}
+        public static final int SCHEDULED = 0;
+        public static final int RANDOM = 1;
+        public static final int FLUID = 2;
     }
 
     /** Record Light: layout, size and field offsets. */
@@ -43,7 +69,7 @@ public final class SsBlocks {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.blocks";
     public static final int MAJOR = 2;
-    public static final int MINOR = 0;
+    public static final int MINOR = 1;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, MINOR);
@@ -251,6 +277,81 @@ public final class SsBlocks {
         Native.bump();
         try {
             return (int) H_light.H.invokeExact(ctx, world, pos, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_destroy {
+        static final MethodHandle H = Native.link(T.TABLE, 104, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.WorldHandle.LAYOUT, SsCore.BlockPos.LAYOUT, JAVA_LONG, SsCore.Uuid.LAYOUT, JAVA_INT, ADDRESS), false);
+    }
+    /** blocks.destroy [write(world, pos)] -> Bool (normal). */
+    public static int destroy(MemorySegment ctx, MemorySegment world, MemorySegment pos, long tool, MemorySegment breaker, int flags, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_destroy.H.invokeExact(ctx, world, pos, tool, breaker, flags, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_drops {
+        static final MethodHandle H = Native.link(T.TABLE, 112, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.WorldHandle.LAYOUT, SsCore.BlockPos.LAYOUT, JAVA_LONG, SsCore.Uuid.LAYOUT, ADDRESS), false);
+    }
+    /** blocks.drops [read(world, pos)] -> Each<ItemStack> (normal). */
+    public static int drops(MemorySegment ctx, MemorySegment world, MemorySegment pos, long tool, MemorySegment breaker, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_drops.H.invokeExact(ctx, world, pos, tool, breaker, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_signal {
+        static final MethodHandle H = Native.link(T.TABLE, 120, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.WorldHandle.LAYOUT, SsCore.BlockPos.LAYOUT, JAVA_INT, JAVA_INT, ADDRESS), false);
+    }
+    /** blocks.signal [read(world, pos)] -> u32 (normal). */
+    public static int signal(MemorySegment ctx, MemorySegment world, MemorySegment pos, int face, int kind, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_signal.H.invokeExact(ctx, world, pos, face, kind, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_bone_meal {
+        static final MethodHandle H = Native.link(T.TABLE, 128, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.WorldHandle.LAYOUT, SsCore.BlockPos.LAYOUT, JAVA_INT, ADDRESS), false);
+    }
+    /** blocks.bone_meal [write(world, pos)] -> Bool (normal). */
+    public static int bone_meal(MemorySegment ctx, MemorySegment world, MemorySegment pos, int face, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_bone_meal.H.invokeExact(ctx, world, pos, face, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_tick_block {
+        static final MethodHandle H = Native.link(T.TABLE, 136, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.WorldHandle.LAYOUT, SsCore.BlockPos.LAYOUT, JAVA_INT), false);
+    }
+    /** blocks.tick_block [write(world, pos)] (normal). */
+    public static int tick_block(MemorySegment ctx, MemorySegment world, MemorySegment pos, int kind) {
+        Native.bump();
+        try {
+            return (int) H_tick_block.H.invokeExact(ctx, world, pos, kind);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

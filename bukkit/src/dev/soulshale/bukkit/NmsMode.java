@@ -93,10 +93,14 @@ public final class NmsMode {
 
     /**
      * Libraries a plugin downloads at load ({@code libraries} in plugin.yml) that always use
-     * Minecraft's internals: the CommandAPI's shaded builds (Freecam).
+     * Minecraft's internals: the CommandAPI's shaded builds (Freecam) and cloud's Paper and
+     * Bukkit modules (Networks), also when a Paper plugin loader adds them.
      */
     private static final java.util.regex.Pattern LIBRARIES_WITH_INTERNALS =
-            java.util.regex.Pattern.compile("dev\\.jorel:commandapi-[\\w-]+");
+            java.util.regex.Pattern.compile("dev\\.jorel:commandapi-[\\w-]+|org\\.incendo:cloud-(?:paper|bukkit)");
+
+    /** Paper's plugin loader interface: a class naming it may add libraries by their coordinates. */
+    private static final String PLUGIN_LOADER = "io/papermc/paper/plugin/loader/PluginLoader";
 
     /** cloud's class that reads Minecraft's argument types (AdvancedServerList); always linked when cloud registers commands. */
     private static final String CLOUD_ARGUMENT_TYPES = "/cloud/bukkit/internal/MinecraftArgumentTypes.class";
@@ -143,7 +147,15 @@ public final class NmsMode {
                     }
                 } else if (e.getName().endsWith(".class")) {
                     try (InputStream in = file.getInputStream(e)) {
-                        String hit = scan(in.readAllBytes(), reflected, ownNetty);
+                        byte[] bytes = in.readAllBytes();
+                        String text = new String(bytes, StandardCharsets.ISO_8859_1);
+                        if (text.contains(PLUGIN_LOADER)) {
+                            var library = LIBRARIES_WITH_INTERNALS.matcher(text);
+                            if (library.find()) {
+                                return e.getName() + " -> library " + library.group();
+                            }
+                        }
+                        String hit = scan(bytes, reflected, ownNetty);
                         if (hit != null) {
                             return e.getName() + " -> " + hit;
                         }

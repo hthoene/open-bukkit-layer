@@ -843,6 +843,23 @@ public final class SelfTest {
                 "cloud's argument types start NMS mode (AdvancedServerList)");
         check(scan.apply(java.util.Map.of("plugin.yml", "name: F\nlibraries:\n  - dev.jorel:commandapi-paper-shade:12.1.0\n")) != null,
                 "the CommandAPI library starts NMS mode (Freecam)");
+        check(scan.apply(java.util.Map.of("a/Loader.class", "io/papermc/paper/plugin/loader/PluginLoader\0org.incendo:cloud-paper:2.0.1"))
+                != null, "a Paper plugin loader that adds cloud starts NMS mode (Networks)");
+        legacyBytecode();
+    }
+
+    /** Classes built against an older API: moved types get their new names, CraftBukkit's descriptors resolve (#521). */
+    private static void legacyBytecode() throws Exception {
+        var mount = java.lang.constant.ClassDesc.of("org.spigotmc.event.entity.EntityMountEvent");
+        byte[] old = java.lang.classfile.ClassFile.of().build(java.lang.constant.ClassDesc.of("a.Listener"), c -> c.withMethodBody("on",
+                java.lang.constant.MethodTypeDesc.of(java.lang.constant.ConstantDescs.CD_void, mount),
+                java.lang.classfile.ClassFile.ACC_PUBLIC | java.lang.classfile.ClassFile.ACC_STATIC, b -> b.return_()));
+        var renamed = java.lang.classfile.ClassFile.of().parse(LegacyApi.rename(old, false, true));
+        check(renamed.methods().getFirst().methodType().stringValue().equals("(Lorg/bukkit/event/entity/EntityMountEvent;)V"),
+                "Spigot's old mount event becomes Bukkit's (Sit, Dominion)");
+        check(org.bukkit.craftbukkit.entity.CraftEntity.class.getDeclaredMethod("getPersistentDataContainer").getReturnType()
+                == org.bukkit.craftbukkit.persistence.CraftPersistentDataContainer.class, "CraftEntity's container descriptor (BetterModel)");
+        check(VServerExtra.class.getMethod("syncCommands") != null, "CraftServer.syncCommands (PlugManX)");
     }
 
     /** The API gaps the plugin test found (#521) that need no server. */

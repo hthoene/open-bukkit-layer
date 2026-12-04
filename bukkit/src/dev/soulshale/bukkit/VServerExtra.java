@@ -62,6 +62,17 @@ public abstract class VServerExtra implements Server {
         return out;
     }
 
+    /** CraftBukkit's {@code syncCommands} (PlugManX after loading a plugin): every online player gets its command tree again. */
+    public void syncCommands() {
+        Commands.updateAll();
+    }
+
+    /** The layer runs plugin code only while the server ticks, so it never sees the server paused. */
+    @Override
+    public boolean isPaused() {
+        return false;
+    }
+
     // ----- Recipes
 
     @Override

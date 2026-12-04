@@ -5,7 +5,7 @@
 # Needs a Soulshale server binary and its load bot (tools/loadbot in the Soulshale repository), and
 # SOULSHALE_EULA=true (you agree to the Minecraft EULA for the test servers):
 #   SOULSHALE_EULA=true SOULSHALE_BIN=<soulshale> LOADBOT_BIN=<loadbot> scripts/plugin-test.sh [options]
-# Options (see scripts/plugin_test.py --help): --top <n> (default 100), --jobs <n> (servers at the
+# Options (see scripts/plugin_test.py --help): --top <n> (default 100), --start <n> (skip the first n), --jobs <n> (servers at the
 # same time, default 4), --only <name,...>, --combo <name,...>, --no-combos, --refresh (read the
 # plugin lists again), --no-build (use the layer of the last build).
 # Plugin jars are downloaded at test time into the cache and are never part of the repository.

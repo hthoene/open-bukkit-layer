@@ -101,8 +101,23 @@ public abstract class VEntityData extends org.bukkit.craftbukkit.persistence.Cra
         MemorySegment rec = s.alloc(Abi.Bytes.SIZE);
         rec.set(ADDRESS, Abi.Bytes.ptr, data);
         rec.set(JAVA_LONG, Abi.Bytes.len, bytes.length);
-        Ctx.check(Host.entity_data_set(Ctx.current(), entity.worldId(), s.uuid(entity.getUniqueId()), s.str(key.toString()), kind,
-                rec), "PersistentDataContainer.set");
+        int status = Host.entity_data_set(Ctx.current(), entity.worldId(), s.uuid(entity.getUniqueId()), s.str(key.toString()),
+                kind, rec);
+        if (!deferred(status, () -> set(key, type, value))) {
+            Ctx.check(status, "PersistentDataContainer.set");
+        }
+    }
+
+    /**
+     * A write the running callback may not make (a {@code CreatureSpawnEvent}, which sees its
+     * world read-only): Paper allows it, so it is made on the world's owner right after.
+     */
+    private boolean deferred(int status, Runnable write) {
+        if (status != Abi.status.WRONG_OWNER || Ctx.current().address() == 0) {
+            return false;
+        }
+        Layer.server.scheduler.onWorld(entity.worldId(), write);
+        return true;
     }
 
     /** A nested container or list as NBT (a compound or a list), as an item's container holds it. */
@@ -206,8 +221,10 @@ public abstract class VEntityData extends org.bukkit.craftbukkit.persistence.Cra
     @Override
     public void remove(NamespacedKey key) {
         var s = Native.scratch();
-        Ctx.check(Host.entity_data_remove(Ctx.current(), entity.worldId(), s.uuid(entity.getUniqueId()), s.str(key.toString())),
-                "PersistentDataContainer.remove");
+        int status = Host.entity_data_remove(Ctx.current(), entity.worldId(), s.uuid(entity.getUniqueId()), s.str(key.toString()));
+        if (!deferred(status, () -> remove(key))) {
+            Ctx.check(status, "PersistentDataContainer.remove");
+        }
     }
 
     @Override

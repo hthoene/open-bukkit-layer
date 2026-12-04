@@ -145,8 +145,17 @@ public final class Impl {
                 || base.getClassLoader() != Impl.class.getClassLoader()) {
             return null;
         }
-        return "org.bukkit.craftbukkit.entity.Craft" + api.getSimpleName();
+        String name = "org.bukkit.craftbukkit.entity.Craft" + api.getSimpleName();
+        // one class per name: two entity types of one API interface (other mixins) or bases keep the other name
+        java.util.List<Class<?>> key = new java.util.ArrayList<>(extra);
+        key.add(0, base);
+        java.util.List<Class<?>> owner = CRAFT_NAMES.putIfAbsent(name, java.util.List.copyOf(key));
+        return owner == null || owner.equals(key) ? name : null;
     }
+
+    /** The CraftBukkit entity class names given out, with the base and interfaces of their class. */
+    private static final java.util.Map<String, java.util.List<Class<?>>> CRAFT_NAMES =
+            new java.util.concurrent.ConcurrentHashMap<>();
 
     /** The one entity API interface among the extra interfaces (the others are the layer's mixins), else null. */
     private static Class<?> entityApi(java.util.List<Class<?>> extra) {

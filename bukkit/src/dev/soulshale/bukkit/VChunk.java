@@ -142,6 +142,23 @@ public abstract class VChunk implements Chunk {
         Ctx.check(SsChunks.set_force_loaded(Ctx.current(), Api.world(world.id), x, z, forced ? 1 : 0), "Chunk.setForceLoaded");
     }
 
+    /** Whether the chunk is force-loaded ({@code /forceload}, {@link #setForceLoaded}). */
+    @Override
+    public boolean isForceLoaded() {
+        return world.isChunkForceLoaded(x, z);
+    }
+
+    /** Unloads the chunk soon, saving it; false while players, a force-load or a plugin ticket keep it loaded. */
+    @Override
+    public boolean unload() {
+        return world.unloadChunk(x, z, true);
+    }
+
+    @Override
+    public boolean unload(boolean save) {
+        return world.unloadChunk(x, z, save);
+    }
+
     @Override
     public LoadLevel getLoadLevel() {
         return switch (state(world, x, z)) {

@@ -74,6 +74,7 @@ final class VTileKinds {
             Map.entry("minecraft:decorated_pot", new Kind(VDecoratedPot.class)),
             Map.entry("minecraft:chiseled_bookshelf", new Kind(VBookshelf.class)),
             Map.entry("minecraft:brushable_block", new Kind(VBrushable.class)),
+            Map.entry("minecraft:piston", new Kind(VMovingPiston.class)),
             Map.entry("minecraft:sculk_sensor", new Kind(VSculkSensor.class)),
             Map.entry("minecraft:calibrated_sculk_sensor", new Kind(VSculkSensor.class, org.bukkit.block.CalibratedSculkSensor.class)),
             Map.entry("minecraft:sculk_shrieker", new Kind(VSculkShrieker.class)),
@@ -434,6 +435,23 @@ final class VTileKinds {
                 throw new IllegalArgumentException("Profile cannot be null");
             }
             put("profile", VSkullMeta.nbt(profile));
+        }
+
+        @Override
+        public io.papermc.paper.datacomponent.item.ResolvableProfile getProfile() {
+            Object p = get("profile");
+            return p == null ? null : (io.papermc.paper.datacomponent.item.ResolvableProfile) VComponents.read("minecraft:profile", p);
+        }
+
+        @Override
+        public void setProfile(io.papermc.paper.datacomponent.item.ResolvableProfile profile) {
+            if (profile == null) {
+                if (get("profile") != null) {
+                    throw new UnsupportedOperationException("Soulshale: clearing a head's profile is not implemented yet");
+                }
+                return;
+            }
+            put("profile", VComponents.write("minecraft:profile", profile));
         }
 
         @Override

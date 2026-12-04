@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.bossbars 2.0: its constants, records and functions. */
+/** Interface soulshale.bossbars 2.1: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SsBossBars {
     private SsBossBars() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 2;
-    public static final int VERSION_MINOR = 0;
+    public static final int VERSION_MINOR = 1;
 
     /** Constants bossbar_color. */
     public static final class bossbar_color {
@@ -36,6 +36,14 @@ public final class SsBossBars {
         public static final int NOTCHED_10 = 2;
         public static final int NOTCHED_12 = 3;
         public static final int NOTCHED_20 = 4;
+    }
+
+    /** Constants bossbar_flag. */
+    public static final class bossbar_flag {
+        private bossbar_flag() {}
+        public static final int DARKEN_SCREEN = 1;
+        public static final int PLAY_MUSIC = 2;
+        public static final int CREATE_FOG = 4;
     }
 
     /** Record BossBarState: layout, size and field offsets. */
@@ -75,10 +83,45 @@ public final class SsBossBars {
             SsCore.Items.LAYOUT.withName("players")).withName("BossBarInfo");
     }
 
+    /** Record EntityBarState: layout, size and field offsets. */
+    public static final class EntityBarState {
+        private EntityBarState() {}
+        public static final long SIZE = 24;
+        public static final long size = 0;
+        public static final long progress = 4;
+        public static final long color = 8;
+        public static final long style = 12;
+        public static final long flags = 16;
+        public static final long visible = 20;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            JAVA_INT.withName("size"),
+            JAVA_FLOAT.withName("progress"),
+            JAVA_INT.withName("color"),
+            JAVA_INT.withName("style"),
+            JAVA_INT.withName("flags"),
+            JAVA_INT.withName("visible")).withName("EntityBarState");
+    }
+
+    /** Record EntityBarInfo: layout, size and field offsets. */
+    public static final class EntityBarInfo {
+        private EntityBarInfo() {}
+        public static final long SIZE = 64;
+        public static final long size = 0;
+        public static final long name = 8;
+        public static final long state = 24;
+        public static final long players = 48;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            JAVA_INT.withName("size"),
+            MemoryLayout.paddingLayout(4),
+            SsCore.Str.LAYOUT.withName("name"),
+            SsBossBars.EntityBarState.LAYOUT.withName("state"),
+            SsCore.Items.LAYOUT.withName("players")).withName("EntityBarInfo");
+    }
+
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.bossbars";
     public static final int MAJOR = 2;
-    public static final int MINOR = 0;
+    public static final int MINOR = 1;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, MINOR);
@@ -202,6 +245,66 @@ public final class SsBossBars {
         Native.bump();
         try {
             return (int) H_info.H.invokeExact(plugin, key, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_entity_bar {
+        static final MethodHandle H = Native.link(T.TABLE, 72, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, ADDRESS), false);
+    }
+    /** bossbars.entity_bar [read(entity)] -> Each<EntityBarInfo> (normal). */
+    public static int entity_bar(MemorySegment ctx, MemorySegment entity, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_entity_bar.H.invokeExact(ctx, entity, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_set_entity_bar {
+        static final MethodHandle H = Native.link(T.TABLE, 80, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, ADDRESS), false);
+    }
+    /** bossbars.set_entity_bar [write(entity)] (normal). */
+    public static int set_entity_bar(MemorySegment ctx, MemorySegment entity, MemorySegment state) {
+        Native.bump();
+        try {
+            return (int) H_set_entity_bar.H.invokeExact(ctx, entity, state);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_set_entity_bar_name {
+        static final MethodHandle H = Native.link(T.TABLE, 88, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, SsCore.Text.LAYOUT), false);
+    }
+    /** bossbars.set_entity_bar_name [write(entity)] (normal). */
+    public static int set_entity_bar_name(MemorySegment ctx, MemorySegment entity, MemorySegment name) {
+        Native.bump();
+        try {
+            return (int) H_set_entity_bar_name.H.invokeExact(ctx, entity, name);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_show_entity_bar {
+        static final MethodHandle H = Native.link(T.TABLE, 96, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, SsCore.Uuid.LAYOUT, JAVA_INT), false);
+    }
+    /** bossbars.show_entity_bar [write(entity)] (normal). */
+    public static int show_entity_bar(MemorySegment ctx, MemorySegment entity, MemorySegment player, int shown) {
+        Native.bump();
+        try {
+            return (int) H_show_entity_bar.H.invokeExact(ctx, entity, player, shown);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

@@ -283,6 +283,12 @@ public abstract class VBlock implements Block {
         return getType().isSolid();
     }
 
+    /** Vanilla's {@code hasCollision} of the block's type. */
+    @Override
+    public boolean isCollidable() {
+        return getType().asBlockType().hasCollision();
+    }
+
     @Override
     public boolean isBurnable() {
         return getType().isBurnable();
@@ -683,5 +689,44 @@ public abstract class VBlock implements Block {
     @Override
     public String toString() {
         return "SoulshaleBlock{world=" + world.getName() + ",x=" + x + ",y=" + y + ",z=" + z + "}";
+    }
+
+    /**
+     * A ray that only this block stops (its outline shape, with {@code ALWAYS} or {@code
+     * SOURCE_ONLY} also its fluid); the blocks before it are passed through.
+     */
+    @Override
+    public org.bukkit.util.RayTraceResult rayTrace(org.bukkit.Location start, org.bukkit.util.Vector direction, double maxDistance,
+            org.bukkit.FluidCollisionMode fluidCollisionMode) {
+        if (maxDistance <= 0 || direction.lengthSquared() == 0) {
+            return null;
+        }
+        org.bukkit.util.Vector dir = direction.clone().normalize();
+        // Start just before the ray enters this block's cell; nothing is hit before it.
+        double enter = 0;
+        double exit = maxDistance;
+        double[] p = {start.getX(), start.getY(), start.getZ()};
+        double[] d = {dir.getX(), dir.getY(), dir.getZ()};
+        int[] b = {x, y, z};
+        for (int i = 0; i < 3; i++) {
+            if (d[i] == 0) {
+                if (p[i] < b[i] || p[i] > b[i] + 1) {
+                    return null;
+                }
+                continue;
+            }
+            double t1 = (b[i] - p[i]) / d[i];
+            double t2 = (b[i] + 1 - p[i]) / d[i];
+            enter = Math.max(enter, Math.min(t1, t2));
+            exit = Math.min(exit, Math.max(t1, t2));
+        }
+        if (enter > exit) {
+            return null;
+        }
+        double from = Math.max(0, enter - 1.0e-4);
+        io.papermc.paper.math.Position at = io.papermc.paper.math.Position.fine(p[0] + d[0] * from, p[1] + d[1] * from,
+                p[2] + d[2] * from);
+        return world.rayTraceBlocks(at, dir, Math.min(maxDistance, exit + 1.0e-4) - from, fluidCollisionMode, false,
+                hit -> hit.getX() == x && hit.getY() == y && hit.getZ() == z);
     }
 }

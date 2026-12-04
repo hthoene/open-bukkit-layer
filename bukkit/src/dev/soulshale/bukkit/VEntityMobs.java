@@ -1808,6 +1808,12 @@ final class VEntityMobs {
     }
 
     public interface KWither extends Wither {
+        /** The wither's boss bar on the server ({@code soulshale.bossbars} 2.1). */
+        @Override
+        default org.bukkit.boss.BossBar getBossBar() {
+            return VEntityBossBar.of(getUniqueId());
+        }
+
         @Override
         default int getInvulnerabilityTicks() {
             return integer(this, "Invul", 0);

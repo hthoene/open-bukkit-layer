@@ -167,6 +167,7 @@ public abstract class VServer extends VServerAccess {
     void left(VPlayer player) {
         players.remove(player.getUniqueId(), player);
         VPlayerViews.forget(player.getUniqueId());
+        VPlayerBorders.forget(player.getUniqueId());
         ServerPackets.forget(player.getUniqueId());
         player.leaveScoreboard();
         NmsMode.quit(player.getUniqueId());
@@ -271,7 +272,7 @@ public abstract class VServer extends VServerAccess {
 
     @Override
     public org.bukkit.entity.EntityFactory getEntityFactory() {
-        return VEntityCore::snapshot;
+        return new VEntityCore.Factory();
     }
 
     @Override

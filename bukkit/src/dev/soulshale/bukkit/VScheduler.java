@@ -18,12 +18,12 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
 /**
- * Bukkit's scheduler on Soulshale's: synchronous tasks are host tasks of the exclusive owner (the
+ * Bukkit's scheduler on Soulshale's: synchronous tasks are host tasks of the global owner (the
  * server thread between ticks, which may use every world: Bukkit's "main thread"), asynchronous
  * ones run on a JVM pool.
  */
 public abstract class VScheduler implements BukkitScheduler {
-    /** The world index that stands for the exclusive owner in {@link #sync}. */
+    /** The world index that stands for the global owner in {@link #sync}. */
     static final int GLOBAL = -1;
     private static final MemorySegment RUN = Native.upcall(VScheduler.class, "run", SsScheduler.Fn.TaskFn);
     private static final AtomicInteger IDS = new AtomicInteger();
@@ -133,7 +133,7 @@ public abstract class VScheduler implements BukkitScheduler {
         return SsCore.status.OK;
     }
 
-    /** Runs {@code body} on the main thread (the exclusive owner) at the start of the next tick. */
+    /** Runs {@code body} on the main thread (the global owner) at the start of the next tick. */
     void onMain(Runnable body) {
         sync(null, body, 0, 0, GLOBAL);
     }
@@ -154,7 +154,7 @@ public abstract class VScheduler implements BukkitScheduler {
         MemorySegment spec = s.alloc(SsScheduler.TaskSpec.SIZE);
         spec.fill((byte) 0);
         spec.set(JAVA_INT, SsScheduler.TaskSpec.size, (int) SsScheduler.TaskSpec.SIZE);
-        spec.set(JAVA_INT, SsScheduler.TaskSpec.owner + SsCore.Owner.kind, world == GLOBAL ? SsCore.owner.EXCLUSIVE : SsCore.owner.WORLD);
+        spec.set(JAVA_INT, SsScheduler.TaskSpec.owner + SsCore.Owner.kind, world == GLOBAL ? SsCore.owner.GLOBAL : SsCore.owner.WORLD);
         if (world != GLOBAL) {
             long handle = Api.handle(world);
             spec.set(JAVA_INT, SsScheduler.TaskSpec.owner + SsCore.Owner.world + SsCore.WorldHandle.index, (int) handle);

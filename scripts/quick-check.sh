@@ -20,5 +20,5 @@ for compat in compat/*/; do
     fi
     compile_java "$BUILD/check/compat-$(basename "$compat")" "$BUILD/check/jvm:$BUILD/check/bukkit:$CLASSPATH_LIBS:$CLASSPATH_COMPAT:$CLASSPATH_MC$STUBS" "$compat/src"
 done
-compile_java "$BUILD/check/examples" "$CLASSPATH_LIBS" examples/hello/src examples/bench/src
+compile_java "$BUILD/check/examples" "$CLASSPATH_LIBS" examples/hello/src examples/bench/src examples/probe/src
 echo "quick check passed"

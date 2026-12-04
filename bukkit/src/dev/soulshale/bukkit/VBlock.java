@@ -212,7 +212,7 @@ public abstract class VBlock implements Block {
     @Override
     @SuppressWarnings("deprecation")
     public byte getData() {
-        return 0;
+        return LegacyMaterials.data(getBlockData()).getData();
     }
 
     /** {@code {sky, block}} light here. */

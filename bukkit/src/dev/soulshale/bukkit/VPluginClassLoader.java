@@ -33,6 +33,8 @@ public final class VPluginClassLoader extends URLClassLoader implements Configur
     private JavaPlugin plugin;
     /** Adapts the classes of a plugin built against an older API; null when it needs nothing. */
     private LegacyApi legacy;
+    /** Built for 1.12 or older (no api-version): sees the legacy materials ({@link LegacyMaterialCalls}). */
+    private boolean legacyMaterials;
 
     VPluginClassLoader(File file, PluginDescriptionFile description, File dataFolder, Logger logger, ClassLoader parent,
             ClassLoader libraries) throws java.net.MalformedURLException {
@@ -84,6 +86,9 @@ public final class VPluginClassLoader extends URLClassLoader implements Configur
                     // defined concurrently
                 }
             }
+            if (legacyMaterials) {
+                bytes = LegacyMaterialCalls.rewrite(bytes, this);
+            }
             bytes = LegacyNames.rewrite(bytes, getParent(), this);
             bytes = Detached.rewrite(bytes);
             if (legacy != null) {
@@ -97,6 +102,12 @@ public final class VPluginClassLoader extends URLClassLoader implements Configur
 
     /** Adapts this plugin's classes to the current API when it is built against an older one. */
     void adaptToApi(String current) {
+        if (description.getAPIVersion() == null) {
+            // As Paper says it.
+            logger.warning("Legacy plugin " + description.getFullName() + " does not specify an api-version.");
+            legacyMaterials = true;
+            LegacyMaterials.prepare();
+        }
         if (LegacyApi.older(description.getAPIVersion(), current)) {
             legacy = LegacyApi.open(file, description, this);
         }

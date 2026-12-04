@@ -5,6 +5,7 @@ import java.io.File;
 import java.io.InputStream;
 import java.util.UUID;
 import java.util.jar.JarFile;
+import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
@@ -401,6 +402,8 @@ public final class SelfTest {
         worldEffects();
         entityKinds((VWorld) world);
         worldParts();
+        legacyMaterials(args.length > 1 ? args[1] : null);
+        oldApiNames();
         org.bukkit.permissions.Permission node = new org.bukkit.permissions.Permission("test.node",
                 org.bukkit.permissions.PermissionDefault.TRUE);
         Layer.server.getPluginManager().addPermission(node);
@@ -415,6 +418,130 @@ public final class SelfTest {
             }
         }
         System.out.println("self test passed");
+    }
+
+    /**
+     * Plugins without api-version (#544): legacy materials and data values convert with the table
+     * of Minecraft's data fixers (from the jars on {@code minecraft}, a class path), and such a
+     * plugin's classes see legacy materials.
+     */
+    @SuppressWarnings("deprecation")
+    private static void legacyMaterials(String minecraft) throws Exception {
+        if (minecraft == null) {
+            System.out.println("skipped: legacy materials (no Minecraft jars given)");
+            return;
+        }
+        java.util.List<java.net.URL> urls = new java.util.ArrayList<>();
+        for (String p : minecraft.split(File.pathSeparator)) {
+            urls.add(new File(p).toURI().toURL());
+        }
+        long start = System.nanoTime();
+        LegacyMaterials.useJars(urls.toArray(java.net.URL[]::new));
+        check(true, "legacy material table from Minecraft's data fixers in " + (System.nanoTime() - start) / 1_000_000 + " ms");
+        check(LegacyMaterials.modern(Material.LEGACY_WOOL, 14, true) == Material.RED_WOOL
+                && LegacyMaterials.modern(Material.LEGACY_LOG, 2, false) == Material.BIRCH_LOG
+                && LegacyMaterials.modern(Material.LEGACY_LOG, 6, false) == Material.BIRCH_LOG
+                && LegacyMaterials.modern(Material.LEGACY_STEP, 0, false) == Material.SMOOTH_STONE_SLAB
+                && LegacyMaterials.modern(Material.LEGACY_LONG_GRASS, 1, false) == Material.SHORT_GRASS
+                && LegacyMaterials.modern(Material.LEGACY_INK_SACK, 15, true) == Material.BONE_MEAL
+                && LegacyMaterials.modern(Material.LEGACY_MONSTER_EGG, 50, true) == Material.CREEPER_SPAWN_EGG
+                && LegacyMaterials.modern(Material.LEGACY_SIGN, 0, true) == Material.OAK_SIGN
+                && LegacyMaterials.modern(Material.LEGACY_SKULL_ITEM, 3, true) == Material.PLAYER_HEAD
+                && LegacyMaterials.modern(Material.LEGACY_DIAMOND_SWORD, 5, true) == Material.DIAMOND_SWORD,
+                "legacy materials with data values to today's");
+        check(LegacyMaterials.legacy(Material.RED_WOOL, false) == Material.LEGACY_WOOL
+                && LegacyMaterials.legacy(Material.OAK_SIGN, true) == Material.LEGACY_SIGN
+                && LegacyMaterials.legacy(Material.OAK_SIGN, false) == Material.LEGACY_SIGN_POST
+                && LegacyMaterials.legacy(Material.STONE, false) == Material.LEGACY_STONE
+                && LegacyMaterials.legacy(Material.NETHERITE_INGOT, true) == Material.LEGACY_AIR,
+                "today's materials to legacy ones");
+        var unsafe = org.bukkit.Bukkit.getUnsafe();
+        check(unsafe.fromLegacy(new org.bukkit.material.MaterialData(Material.LEGACY_WOOL, (byte) 14), true) == Material.RED_WOOL
+                && unsafe.toLegacy(Material.RED_WOOL) == Material.LEGACY_WOOL && unsafe.fromLegacy(Material.LEGACY_STONE) == Material.STONE
+                && org.bukkit.UnsafeValues.isLegacyPlugin(plugin(null)) && !org.bukkit.UnsafeValues.isLegacyPlugin(plugin("1.16")),
+                "UnsafeValues legacy conversion and legacy plugins");
+        org.bukkit.material.MaterialData stairs = LegacyMaterials.data(blockData(Material.OAK_STAIRS,
+                "minecraft:oak_stairs[facing=east,half=top,shape=straight,waterlogged=false]"));
+        org.bukkit.material.MaterialData wool = LegacyMaterials.data(blockData(Material.RED_WOOL, "minecraft:red_wool"));
+        check(stairs.getItemType() == Material.LEGACY_WOOD_STAIRS && stairs.getData() == 4
+                && wool.getItemType() == Material.LEGACY_WOOL && wool.getData() == 14, "block states to legacy data values: " + stairs + ", " + wool);
+        // A plugin class rewritten as for a plugin without api-version.
+        Material[] set = new Material[1];
+        Block block = (Block) java.lang.reflect.Proxy.newProxyInstance(SelfTest.class.getClassLoader(), new Class<?>[] {Block.class},
+                (proxy, method, a) -> switch (method.getName()) {
+                    case "getType" -> Material.RED_WOOL;
+                    case "setType" -> {
+                        set[0] = (Material) a[0];
+                        yield null;
+                    }
+                    default -> throw new UnsupportedOperationException(method.getName());
+                });
+        ClassLoader rewriting = new ClassLoader(SelfTest.class.getClassLoader()) {
+            @Override
+            protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
+                if (!name.startsWith(LegacySample.class.getName())) {
+                    return super.loadClass(name, resolve);
+                }
+                synchronized (getClassLoadingLock(name)) {
+                    Class<?> c = findLoadedClass(name);
+                    if (c == null) {
+                        try (InputStream in = getParent().getResourceAsStream(name.replace('.', '/') + ".class")) {
+                            byte[] b = LegacyMaterialCalls.rewrite(in.readAllBytes(), null);
+                            c = defineClass(name, b, 0, b.length);
+                        } catch (java.io.IOException e) {
+                            throw new ClassNotFoundException(name, e);
+                        }
+                    }
+                    return c;
+                }
+            }
+        };
+        String seen = (String) rewriting.loadClass(LegacySample.class.getName()).getMethod("run", Block.class).invoke(null, block);
+        int legacyCount = Material.values().length - LegacyMaterials.FIRST;
+        check(seen.equals("LEGACY_WOOL 3 LEGACY_STONE " + legacyCount + " LEGACY_WOOL LEGACY_WOOL "
+                + (Material.LEGACY_DIRT.ordinal() - LegacyMaterials.FIRST)) && set[0] == Material.STONE,
+                "plugin without api-version sees legacy materials: " + seen + ", set " + set[0]);
+    }
+
+    /** API names older plugins use (#544): renamed constants and InventoryView, a class before 1.21. */
+    private static void oldApiNames() {
+        check("LEAPING".equals(LegacyNames.newName("org/bukkit/potion/PotionType", "JUMP"))
+                && "HIDE_ADDITIONAL_TOOLTIP".equals(LegacyNames.newName("org/bukkit/inventory/ItemFlag", "HIDE_POTION_EFFECTS"))
+                && "SWEEPING_EDGE".equals(LegacyNames.newName("org/bukkit/enchantments/Enchantment", "SWEEPING")),
+                "old PotionType, ItemFlag and Enchantment names");
+        java.lang.constant.ClassDesc view = java.lang.constant.ClassDesc.of("org.bukkit.inventory.InventoryView");
+        byte[] old = java.lang.classfile.ClassFile.of().build(java.lang.constant.ClassDesc.of("old.Menu"), cb -> cb.withMethodBody("title",
+                java.lang.constant.MethodTypeDesc.of(java.lang.constant.ConstantDescs.CD_String, view),
+                java.lang.classfile.ClassFile.ACC_PUBLIC | java.lang.classfile.ClassFile.ACC_STATIC,
+                b -> b.aload(0).invokevirtual(view, "getTitle", java.lang.constant.MethodTypeDesc.of(java.lang.constant.ConstantDescs.CD_String))
+                        .areturn()));
+        boolean iface = java.lang.classfile.ClassFile.of().parse(LegacyNames.rewrite(old, SelfTest.class.getClassLoader(), null)).methods()
+                .stream().flatMap(m -> m.code().orElseThrow().elementList().stream())
+                .anyMatch(e -> e instanceof java.lang.classfile.instruction.InvokeInstruction ii
+                        && ii.opcode() == java.lang.classfile.Opcode.INVOKEINTERFACE && ii.name().equalsString("getTitle"));
+        check(iface, "InventoryView class calls of older plugins become interface calls");
+    }
+
+    private static org.bukkit.block.data.BlockData blockData(Material type, String text) {
+        return (org.bukkit.block.data.BlockData) java.lang.reflect.Proxy.newProxyInstance(SelfTest.class.getClassLoader(),
+                new Class<?>[] {org.bukkit.block.data.BlockData.class}, (proxy, method, a) -> switch (method.getName()) {
+                    case "getMaterial" -> type;
+                    case "getAsString" -> text;
+                    default -> throw new UnsupportedOperationException(method.getName());
+                });
+    }
+
+    /** A plugin of an api-version (none: null), for {@code UnsafeValues.isLegacyPlugin}. */
+    private static org.bukkit.plugin.Plugin plugin(String apiVersion) throws Exception {
+        PluginDescriptionFile d = new PluginDescriptionFile(new java.io.StringReader("name: Old\nversion: '1.0'\nmain: old.Main\n"
+                + (apiVersion != null ? "api-version: '" + apiVersion + "'\n" : "")));
+        return (org.bukkit.plugin.Plugin) java.lang.reflect.Proxy.newProxyInstance(SelfTest.class.getClassLoader(),
+                new Class<?>[] {org.bukkit.plugin.Plugin.class}, (proxy, method, a) -> {
+                    if (method.getName().equals("getDescription")) {
+                        return d;
+                    }
+                    throw new UnsupportedOperationException(method.getName());
+                });
     }
 
     /**

@@ -208,7 +208,34 @@ public abstract class VChunkData implements ChunkGenerator.ChunkData, ChunkGener
     @Override
     @SuppressWarnings("deprecation")
     public byte getData(int x, int y, int z) {
-        return 0;
+        return getTypeAndData(x, y, z).getData();
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public org.bukkit.material.MaterialData getTypeAndData(int x, int y, int z) {
+        return LegacyMaterials.data(getBlockData(x, y, z));
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public void setBlock(int x, int y, int z, org.bukkit.material.MaterialData data) {
+        setBlock(x, y, z, legacy(data));
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public void setRegion(int xMin, int yMin, int zMin, int xMax, int yMax, int zMax, org.bukkit.material.MaterialData data) {
+        setRegion(xMin, yMin, zMin, xMax, yMax, zMax, legacy(data));
+    }
+
+    @SuppressWarnings("deprecation")
+    private static BlockData legacy(org.bukkit.material.MaterialData data) {
+        BlockData b = LegacyMaterials.blockData(data.getItemType(), data.getData());
+        if (b == null) {
+            throw new IllegalArgumentException("Material " + data.getItemType() + " is not a block");
+        }
+        return b;
     }
 
     /** The highest block that is not air (Vanilla's heightmaps less one), {@code minY - 1} for none. */

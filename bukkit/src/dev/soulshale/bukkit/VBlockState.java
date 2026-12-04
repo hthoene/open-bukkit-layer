@@ -67,6 +67,34 @@ public abstract class VBlockState extends org.bukkit.craftbukkit.block.CraftBloc
     }
 
     @Override
+    @SuppressWarnings("deprecation")
+    public org.bukkit.material.MaterialData getData() {
+        return LegacyMaterials.data(getBlockData());
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public void setData(org.bukkit.material.MaterialData data) {
+        org.bukkit.block.data.BlockData b = LegacyMaterials.blockData(data.getItemType(), data.getData());
+        if (b == null) {
+            throw new IllegalArgumentException("Material " + data.getItemType() + " is not a block");
+        }
+        setBlockData(b);
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public byte getRawData() {
+        return getData().getData();
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public void setRawData(byte data) {
+        setData(getData().getItemType().getNewData(data));
+    }
+
+    @Override
     public Block getBlock() {
         return world.getBlockAt(x, y, z);
     }

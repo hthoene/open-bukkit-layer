@@ -1170,7 +1170,10 @@ public final class SelfTest {
         java.util.Set<String> skip = java.util.Set.of("setJumpStrength", "setAnger", "setYield", "setLastDamage", "setBodyYaw", "setSaddle",
                 "setGliding", "setSwimming", "setTamed", "setPlayingDead", "setSpell", "setShivering", "setCharging", "setAngry",
                 // A boat's wood is its entity type: Paper throws for a change.
-                "setWoodType", "setBoatType");
+                "setWoodType", "setBoatType",
+                // The server's own state of hooks, eyes of ender and leads (entities 2.6): no detached data.
+                "setDropItem", "setDespawnTimer", "setTargetLocation", "setHookedEntity", "setWaitTime", "setTimeUntilBite",
+                "setLeashHolder");
         int pairs = 0;
         int types = 0;
         for (org.bukkit.entity.EntityType type : org.bukkit.entity.EntityType.values()) {

@@ -58,6 +58,7 @@ public abstract class VSkullMeta extends VItemMeta implements SkullMeta {
         } else {
             unhandledTags.put(PROFILE, new LinkedHashMap<>(Map.of("name", owner)));
         }
+        profileChanged();
         return true;
     }
 
@@ -68,7 +69,11 @@ public abstract class VSkullMeta extends VItemMeta implements SkullMeta {
         } else {
             unhandledTags.put(PROFILE, nbt(profile));
         }
+        profileChanged();
     }
+
+    /** The owner changed (NMS mode keeps Paper's profile field current, {@link VSkullMetaHandle}). */
+    void profileChanged() {}
 
     /** A profile as Vanilla's resolvable profile data ({@code name}, {@code id}, {@code properties}). */
     static Map<String, Object> nbt(PlayerProfile profile) {
@@ -157,6 +162,7 @@ public abstract class VSkullMeta extends VItemMeta implements SkullMeta {
     public boolean setOwningPlayer(OfflinePlayer owner) {
         if (owner == null) {
             unhandledTags.remove(PROFILE);
+            profileChanged();
             return true;
         }
         setPlayerProfile(VProfile.create(owner.getUniqueId(), owner.getName()));

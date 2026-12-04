@@ -773,6 +773,14 @@ public final class Layer implements JvmPlugin {
                     server.pluginManager.callEvent(new org.bukkit.event.world.WorldLoadEvent(w));
                 }
             }
+            if (NmsMode.running()) {
+                // Mojang's entity classes need a world: generated once the worlds are there.
+                try {
+                    VEntity.prepareCraftClasses();
+                } catch (RuntimeException e) {
+                    Native.log(SsCore.log_level.WARN, "NMS mode: CraftBukkit entity classes: " + Native.trace(e));
+                }
+            }
             for (JavaPlugin p : postWorld) {
                 enableTimed(p);
             }

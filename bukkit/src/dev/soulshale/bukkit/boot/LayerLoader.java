@@ -104,6 +104,8 @@ public final class LayerLoader extends URLClassLoader {
     /**
      * Fields of the layer's libraries that Paper's builds of them make public, by class: plugins
      * compiled against Paper read them directly (Dream Displays reads a command node's requirement).
+     * Paper's brigadier also has {@code CommandNode.removeCommand(String)} ({@link #withRemoveCommand}),
+     * which plugins call to unregister their commands (Typewriter).
      */
     private static final java.util.Map<String, java.util.Set<String>> OPENED = java.util.Map.of(
             "com.mojang.brigadier.tree.CommandNode", java.util.Set.of("requirement"));
@@ -153,10 +155,34 @@ public final class LayerLoader extends URLClassLoader {
                     cb.with(e);
                 }
             });
+            if (name.equals("com.mojang.brigadier.tree.CommandNode")) {
+                bytes = withRemoveCommand(bytes);
+            }
             return defineClass(name, bytes, 0, bytes.length);
         } catch (java.io.IOException e) {
             throw new ClassNotFoundException(name, e);
         }
+    }
+
+    /**
+     * Brigadier's {@code CommandNode} with Paper's {@code removeCommand(String)}: the child of that
+     * name goes from the node's children, literals and arguments.
+     */
+    public static byte[] withRemoveCommand(byte[] bytes) {
+        java.lang.classfile.ClassFile cf = java.lang.classfile.ClassFile.of();
+        java.lang.constant.ClassDesc node = java.lang.constant.ClassDesc.of("com.mojang.brigadier.tree.CommandNode");
+        java.lang.constant.ClassDesc map = java.lang.constant.ClassDesc.of("java.util.Map");
+        java.lang.constant.MethodTypeDesc remove = java.lang.constant.MethodTypeDesc.of(
+                java.lang.constant.ConstantDescs.CD_Object, java.lang.constant.ConstantDescs.CD_Object);
+        return cf.transformClass(cf.parse(bytes), java.lang.classfile.ClassTransform.endHandler(cb -> cb.withMethodBody(
+                "removeCommand", java.lang.constant.MethodTypeDesc.of(java.lang.constant.ConstantDescs.CD_void,
+                        java.lang.constant.ConstantDescs.CD_String),
+                java.lang.classfile.ClassFile.ACC_PUBLIC, code -> {
+                    for (String field : new String[] {"children", "literals", "arguments"}) {
+                        code.aload(0).getfield(node, field, map).aload(1).invokeinterface(map, "remove", remove).pop();
+                    }
+                    code.return_();
+                })));
     }
 
     /** The class file of a class in {@link #MOJANG_MEMBERS} without the methods whose signature names Mojang's types ({@link #mojangTypes}). */

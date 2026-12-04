@@ -68,7 +68,19 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
                 || !type.getEntityClass().isInterface()) {
             return create(world, uuid);
         }
-        MethodHandle h = TYPED.computeIfAbsent(type, t -> {
+        MethodHandle h = typed(type);
+        try {
+            VEntity e = (VEntity) h.invokeExact(world, uuid);
+            e.knownType = type;
+            return e;
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        }
+    }
+
+    /** The constructor of the class of a type's entities, generated once. */
+    private static MethodHandle typed(EntityType type) {
+        return TYPED.computeIfAbsent(type, t -> {
             try {
                 // NMS mode: living entities are CraftLivingEntity too (plugins cast to it).
                 Class<? extends VEntity> base = NmsMode.running() && org.bukkit.entity.LivingEntity.class.isAssignableFrom(
@@ -81,12 +93,17 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
                 throw new IllegalStateException(e);
             }
         });
-        try {
-            VEntity e = (VEntity) h.invokeExact(world, uuid);
-            e.knownType = type;
-            return e;
-        } catch (Throwable t) {
-            throw Native.rethrow(t);
+    }
+
+    /**
+     * NMS mode: generates the classes of the entity types whose CraftBukkit name has nested
+     * classes plugins use ({@code CraftCow.CraftVariant}), so that the name resolves before the
+     * first such entity exists.
+     */
+    static void prepareCraftClasses() {
+        for (EntityType t : java.util.List.of(EntityType.CAT, EntityType.CHICKEN, EntityType.COW, EntityType.FROG,
+                EntityType.PIG, EntityType.WOLF)) {
+            typed(t);
         }
     }
 
@@ -780,12 +797,13 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
 
     @Override
     public boolean isPersistent() {
-        return prop(SsEntities.prop.PERSISTENT, 0) != 0;
+        return prop(SsEntities.prop.SAVED, 1) != 0;
     }
 
+    /** Whether the entity is saved with its chunk (a mob's despawning is {@code setPersistenceRequired}). */
     @Override
     public void setPersistent(boolean persistent) {
-        setProp(SsEntities.prop.PERSISTENT, persistent ? 1 : 0, "Entity.setPersistent");
+        setProp(SsEntities.prop.SAVED, persistent ? 1 : 0, "Entity.setPersistent");
     }
 
     @Override

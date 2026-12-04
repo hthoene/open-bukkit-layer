@@ -352,6 +352,11 @@ public abstract class VServer extends VServerAccess {
     }
 
     @Override
+    public org.bukkit.potion.PotionBrewer getPotionBrewer() {
+        return VPotionBrewer.INSTANCE;
+    }
+
+    @Override
     public int getSpawnRadius() {
         try {
             return Integer.parseInt(property("spawn-protection", "16"));

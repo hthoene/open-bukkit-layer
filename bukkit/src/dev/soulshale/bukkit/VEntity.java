@@ -511,6 +511,19 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
     // ----- Properties the server reports per entity (SsEntities.prop)
 
     /**
+     * Makes a write now when the running callback owns the entity, else (an event fired while its
+     * world ticks, which only reads it) in its world's next tick, as Paper allows it there.
+     */
+    protected final void write(java.util.function.IntSupplier call, String what) {
+        int status = call.getAsInt();
+        if (status == SsCore.status.WRONG_OWNER && Ctx.current().address() != 0) {
+            Layer.server.scheduler.onWorld(worldId(), call::getAsInt);
+            return;
+        }
+        Ctx.check(status, what);
+    }
+
+    /**
      * Changes a property: now when the running callback owns the entity, else (an event fired
      * while its world ticks, which only reads it) in its world's next tick. One the server keeps
      * no state for on this kind of entity (e.g. the glowing tag of a mob) is left as it is
@@ -758,9 +771,13 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
 
     @Override
     public void setVelocity(org.bukkit.util.Vector velocity) {
-        var s = Native.scratch();
-        MemorySegment v = s.vec3(velocity.getX(), velocity.getY(), velocity.getZ());
-        Ctx.check(SsEntities.set_velocity(Ctx.current(), s.uuid(uuid), v), "Entity.setVelocity");
+        double x = velocity.getX();
+        double y = velocity.getY();
+        double z = velocity.getZ();
+        write(() -> {
+            var s = Native.scratch();
+            return SsEntities.set_velocity(Ctx.current(), s.uuid(uuid), s.vec3(x, y, z));
+        }, "Entity.setVelocity");
     }
 
     @Override
@@ -842,8 +859,7 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
 
     @Override
     public void remove() {
-        var s = Native.scratch();
-        Ctx.check(SsEntities.remove(Ctx.current(), s.uuid(uuid)), "Entity.remove");
+        write(() -> SsEntities.remove(Ctx.current(), Native.scratch().uuid(uuid)), "Entity.remove");
     }
 
     @Override
@@ -971,9 +987,11 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
 
     @Override
     public void customName(net.kyori.adventure.text.Component name) {
-        var s = Native.scratch();
         String json = name == null ? "" : Texts.json(name);
-        Ctx.check(SsEntities.set_name(Ctx.current(), s.uuid(uuid), EntityApi.json(s, json)), "Entity.customName");
+        write(() -> {
+            var s = Native.scratch();
+            return SsEntities.set_name(Ctx.current(), s.uuid(uuid), EntityApi.json(s, json));
+        }, "Entity.customName");
     }
 
     @Override
@@ -1348,8 +1366,8 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
 
     void setAttributeBase(org.bukkit.attribute.Attribute attribute, double value) {
         int key = EntityApi.key(attribute.getKey().toString(), "AttributeInstance.setBaseValue");
-        var s = Native.scratch();
-        Ctx.check(SsEntities.set_attribute_base(Ctx.current(), s.uuid(uuid), key, value), "AttributeInstance.setBaseValue");
+        write(() -> SsEntities.set_attribute_base(Ctx.current(), Native.scratch().uuid(uuid), key, value),
+                "AttributeInstance.setBaseValue");
     }
 
     /** An attribute modifier as the server reports it: id, amount and {@code attribute_op}. */

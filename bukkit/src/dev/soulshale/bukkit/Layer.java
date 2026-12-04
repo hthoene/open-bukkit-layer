@@ -180,9 +180,25 @@ public final class Layer implements JvmPlugin {
                 Native.log(SsCore.log_level.ERROR, "Could not load " + c.file.getName() + ": " + Native.trace(t));
             }
         }
+        // Names (and provided names) of plugins that load again later: a plugin that needs one
+        // loads again after it, as its classes come only then.
+        Set<String> later = new HashSet<>();
         for (Created p : created) {
             try {
-                onLoad(p);
+                PluginDescriptionFile d = p.candidate.description;
+                String needed = java.util.stream.Stream.concat(d.getDepend().stream(), d.getSoftDepend().stream())
+                        .filter(later::contains).findFirst().orElse(null);
+                int before = loadAgain.size();
+                if (needed != null) {
+                    Native.log(SsCore.log_level.INFO, d.getName() + " needs " + needed + "; it loads again after it");
+                    loadAgain.add(new Deferred(p.candidate, forget(p.plugin, p.loader)));
+                } else {
+                    onLoad(p);
+                }
+                if (loadAgain.size() > before) {
+                    later.add(d.getName());
+                    later.addAll(d.getProvides());
+                }
             } catch (Throwable t) {
                 Native.log(SsCore.log_level.ERROR, "Could not load " + p.candidate.file.getName() + ": " + Native.trace(t));
             }

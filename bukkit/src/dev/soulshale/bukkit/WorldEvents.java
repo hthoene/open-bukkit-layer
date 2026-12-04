@@ -102,7 +102,7 @@ final class WorldEvents {
         m.put("org/bukkit/event/entity/EntityTargetLivingEntityEvent", SsEvents.event.ENTITY_TARGET);
         m.put("org/bukkit/event/entity/CreatureSpawnEvent", SsEvents.event.ENTITY_SPAWN);
         m.put("org/bukkit/event/entity/EntitySpawnEvent", SsEvents.event.ENTITY_SPAWN);
-        m.put("com/destroystokyo/paper/event/entity/PreCreatureSpawnEvent", SsEvents.event.ENTITY_SPAWN);
+        m.put("org/bukkit/event/entity/ItemSpawnEvent", SsEvents.event.ENTITY_SPAWN);
         m.put("org/bukkit/event/player/PlayerMoveEvent", SsEvents.event.PLAYER_MOVE);
         m.put("org/bukkit/event/block/BlockIgniteEvent", SsEvents.event.BLOCK_IGNITE);
         m.put("org/bukkit/event/block/BlockBurnEvent", SsEvents.event.BLOCK_BURN);
@@ -117,6 +117,10 @@ final class WorldEvents {
     /** Native kinds a listened kind needs as well (menus: open and close keep the views). */
     static void implied(java.util.Set<Integer> kinds) {
         EventStates.implied(kinds);
+        // PreCreatureSpawnEvent of spawn eggs comes with the spawn event.
+        if (kinds.contains(SsEvents.event.PRE_CREATURE_SPAWN)) {
+            kinds.add(SsEvents.event.ENTITY_SPAWN);
+        }
         if (kinds.contains(SsEvents.event.INVENTORY_CLICK) || kinds.contains(SsEvents.event.INVENTORY_DRAG)
                 || kinds.contains(SsEvents.event.INVENTORY_OPEN) || kinds.contains(SsEvents.event.INVENTORY_CLOSE)) {
             kinds.add(SsEvents.event.INVENTORY_OPEN);
@@ -879,17 +883,22 @@ final class WorldEvents {
                 }
                 return new Spawn(e, new CreatureSpawnEvent(living, reason));
             }
+            if (entity instanceof org.bukkit.entity.Item item) {
+                // Paper fires ItemSpawnEvent for items.
+                return Events.listens(org.bukkit.event.entity.ItemSpawnEvent.class)
+                        ? new Spawn(e, new org.bukkit.event.entity.ItemSpawnEvent(item, at)) : null;
+            }
             return Events.listens(EntitySpawnEvent.class) ? new Spawn(e, new EntitySpawnEvent(entity)) : null;
         }
 
         /**
-         * Paper's {@code PreCreatureSpawnEvent}, whole, before the mob exists: for natural spawns,
-         * spawners and spawn eggs. Whether a plugin stopped the spawn.
+         * Paper's {@code PreCreatureSpawnEvent}, whole, before the mob exists, for spawn eggs
+         * (natural spawns and spawners have their own native event, see {@link GameplayEvents}).
+         * Whether a plugin stopped the spawn.
          */
         private static boolean aborted(Location at, EntityType type, CreatureSpawnEvent.SpawnReason reason) {
             if (!type.isAlive() || !Events.listens(com.destroystokyo.paper.event.entity.PreCreatureSpawnEvent.class)
-                    || (reason != CreatureSpawnEvent.SpawnReason.NATURAL && reason != CreatureSpawnEvent.SpawnReason.SPAWNER
-                            && reason != CreatureSpawnEvent.SpawnReason.SPAWNER_EGG)) {
+                    || reason != CreatureSpawnEvent.SpawnReason.SPAWNER_EGG) {
                 return false;
             }
             var pre = new com.destroystokyo.paper.event.entity.PreCreatureSpawnEvent(at, type, reason);

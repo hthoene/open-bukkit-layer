@@ -31,6 +31,8 @@ final class EventStates {
         WorldStateEvents.kinds(k);
         LivingEvents.kinds(k);
         PlayerActionEvents.kinds(k);
+        GameplayEvents.kinds(k);
+        ActionEvents.kinds(k);
         ClientEvents.kinds(k);
         VehicleEvents.kinds(k);
         MenuEvents.kinds(k);
@@ -48,7 +50,13 @@ final class EventStates {
         if (kind >= SsEvents.event.VEHICLE_CREATE && kind <= SsEvents.event.VEHICLE_ENTITY_COLLISION) {
             return VehicleEvents.create(kind, header);
         }
-        Events.State s = PlayerEvents.create(kind, header);
+        Events.State s = GameplayEvents.create(kind, header);
+        if (s == null) {
+            s = ActionEvents.create(kind, header);
+        }
+        if (s == null) {
+            s = PlayerEvents.create(kind, header);
+        }
         if (s == null) {
             s = EntityEvents.create(kind, header);
         }

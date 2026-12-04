@@ -140,7 +140,7 @@ public abstract class VBlockInventory extends VInventory {
             throw new ArrayIndexOutOfBoundsException(index);
         }
         VItemStack v = all()[index];
-        return v == null || v.isEmpty() ? null : v;
+        return v == null || v.isEmpty() ? null : v.mirror(this, index);
     }
 
     @Override
@@ -158,7 +158,7 @@ public abstract class VBlockInventory extends VInventory {
         VItemStack[] items = all();
         ItemStack[] out = new ItemStack[size];
         for (int i = 0; i < size; i++) {
-            out[i] = items[i] == null || items[i].isEmpty() ? null : items[i];
+            out[i] = items[i] == null || items[i].isEmpty() ? null : items[i].mirror(this, i);
         }
         return out;
     }

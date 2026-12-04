@@ -42,7 +42,7 @@ public abstract class VMountInventory extends VInventory implements AbstractHors
         String[] snbt = new String[1];
         Ctx.check(EntityApi.slot(mount.getUniqueId(), name(index), snbt), "Inventory.getItem");
         VItemStack s = VItemStack.fromSnbt(snbt[0]);
-        return s.isEmpty() ? null : s;
+        return s.isEmpty() ? null : s.mirror(this, index);
     }
 
     @Override

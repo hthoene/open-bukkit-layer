@@ -34,7 +34,7 @@ public abstract class VEnderChest extends VInventory {
             return null;
         }
         VItemStack v = VItemStack.fromSnbt(snbt[0]);
-        return v.isEmpty() ? null : v;
+        return v.isEmpty() ? null : v.mirror(this, index);
     }
 
     @Override

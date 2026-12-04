@@ -361,6 +361,21 @@ public abstract class VServer extends VServerAccess {
     }
 
     @Override
+    public org.bukkit.potion.PotionBrewer getPotionBrewer() {
+        return VPotionBrewer.INSTANCE;
+    }
+
+    private VStructureManager structureManager;
+
+    @Override
+    public synchronized org.bukkit.structure.StructureManager getStructureManager() {
+        if (structureManager == null) {
+            structureManager = new VStructureManager(new File(getWorldContainer(), property("level-name", "world")));
+        }
+        return structureManager;
+    }
+
+    @Override
     public int getSpawnRadius() {
         try {
             return Integer.parseInt(property("spawn-protection", "16"));

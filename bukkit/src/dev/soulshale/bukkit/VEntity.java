@@ -322,6 +322,32 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         return result;
     }
 
+    /** The online players Soulshale shows this entity to (Paper's tracker), none off the world's thread. */
+    @Override
+    public java.util.Set<org.bukkit.entity.Player> getTrackedBy() {
+        int cap = 64;
+        while (true) {
+            var s = Native.scratch();
+            MemorySegment out = s.alloc(Abi.Uuid.SIZE * cap);
+            MemorySegment count = s.alloc(8);
+            if (Host.entity_viewers(Ctx.current(), worldId(), s.uuid(uuid), out, cap, count) != Abi.status.OK) {
+                return java.util.Set.of();
+            }
+            long n = count.get(JAVA_LONG, 0);
+            if (n <= cap) {
+                java.util.Set<org.bukkit.entity.Player> result = new java.util.HashSet<>();
+                for (long i = 0; i < n; i++) {
+                    VPlayer player = Layer.server.players.get(Native.uuid(out.asSlice(i * Abi.Uuid.SIZE, Abi.Uuid.SIZE)));
+                    if (player != null && player != this) {
+                        result.add(player);
+                    }
+                }
+                return result;
+            }
+            cap = (int) Math.min(n, 1 << 16);
+        }
+    }
+
     @Override
     public boolean isEmpty() {
         return getPassengers().isEmpty();

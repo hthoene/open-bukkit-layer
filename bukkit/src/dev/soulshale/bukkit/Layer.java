@@ -193,6 +193,10 @@ public final class Layer implements JvmPlugin {
             kinds.add(Abi.event.PLAYER_LOGIN);
             kinds.add(Abi.event.PLAYER_COMMAND);
             kinds.add(Abi.event.PLAYER_PLUGIN_MESSAGE);
+            // The channels clients listen on (Player.getListeningPluginChannels).
+            for (String c : List.of("minecraft:register", "minecraft:unregister")) {
+                dev.soulshale.jvm.abi.Host.register_channel(Native.plugin, Native.scratch().str(c));
+            }
             Commands.providePermissions();
         }
         Commands.register();

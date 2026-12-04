@@ -42,6 +42,58 @@ public final class PaperBridge {
         }
     }
 
+    /** Paper's {@code ServerGamePacketListenerImpl.getCraftPlayer()}: the player's Bukkit object. */
+    public static Object craftPlayer(Object listener) {
+        return bukkitEntity(((net.minecraft.server.network.ServerGamePacketListenerImpl) listener).player);
+    }
+
+    /**
+     * Paper's {@code DiscardedPayload.codec(id, max)}: the payload of a channel Mojang's code does
+     * not know keeps its bytes ({@code data}, at most {@code max}) where Mojang's skips them, so
+     * plugins send and read custom payloads through Mojang's packets.
+     */
+    public static Object discardedCodec(Object id, int max) {
+        return net.minecraft.network.codec.StreamCodec.<net.minecraft.network.FriendlyByteBuf, Object>of(
+                (buf, payload) -> {
+                    byte[] data = (byte[]) Discarded.DATA.get(payload);
+                    if (data != null) {
+                        buf.writeBytes(data);
+                    }
+                },
+                buf -> {
+                    int n = buf.readableBytes();
+                    if (n > max) {
+                        throw new IllegalArgumentException("Payload may not be larger than " + max + " bytes");
+                    }
+                    byte[] data = new byte[n];
+                    buf.readBytes(data);
+                    try {
+                        return Discarded.NEW.invoke(id, data);
+                    } catch (Throwable t) {
+                        throw new IllegalStateException(t);
+                    }
+                });
+    }
+
+    /** The members {@code dev.soulshale.nms.boot.MojangLoader} adds to {@code DiscardedPayload}. */
+    private static final class Discarded {
+        static final java.lang.invoke.VarHandle DATA;
+        static final java.lang.invoke.MethodHandle NEW;
+
+        static {
+            try {
+                var lookup = java.lang.invoke.MethodHandles.publicLookup();
+                Class<?> type = net.minecraft.network.protocol.common.custom.DiscardedPayload.class;
+                DATA = lookup.findVarHandle(type, "data", byte[].class);
+                NEW = lookup.findConstructor(type, java.lang.invoke.MethodType.methodType(void.class,
+                        net.minecraft.resources.Identifier.class, byte[].class)).asType(
+                        java.lang.invoke.MethodType.methodType(Object.class, Object.class, byte[].class));
+            } catch (ReflectiveOperationException e) {
+                throw new ExceptionInInitializerError(e);
+            }
+        }
+    }
+
     public static Object bukkitWorld(Object level) {
         return Nms.host().bukkitWorld(((Level) level).dimension().identifier().toString());
     }

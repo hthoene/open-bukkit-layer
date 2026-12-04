@@ -89,9 +89,20 @@ public final class LayerLoader extends URLClassLoader {
             "org.bukkit.craftbukkit.entity.CraftHumanEntity", "net/minecraft/world/entity/player/Player",
             "org.bukkit.craftbukkit.entity.CraftPlayer", "net/minecraft/server/level/ServerPlayer");
 
+    /**
+     * The superclasses of the CraftBukkit entity classes that declare their members naming Mojang's
+     * types. Without NMS mode those members are left out, so that {@code getMethod("getHandle")}
+     * on a player's class fails with {@link NoSuchMethodException} (WorldGuard falls back on it)
+     * instead of a {@link NoClassDefFoundError}.
+     */
+    private static final java.util.Set<String> MOJANG_MEMBERS = java.util.Set.of(
+            "org.bukkit.craftbukkit.entity.CraftEntityHandle", "org.bukkit.craftbukkit.entity.CraftLivingEntityHandle",
+            "org.bukkit.craftbukkit.entity.CraftHumanEntityHandle", "org.bukkit.craftbukkit.entity.CraftPlayerHandle");
+
     @Override
     protected Class<?> findClass(String name) throws ClassNotFoundException {
-        if (nms == null || !HANDLES.containsKey(name)) {
+        boolean attached = nms != null;
+        if (attached ? !HANDLES.containsKey(name) : !MOJANG_MEMBERS.contains(name)) {
             return super.findClass(name);
         }
         URL url = findResource(name.replace('.', '/') + ".class");
@@ -99,11 +110,27 @@ public final class LayerLoader extends URLClassLoader {
             throw new ClassNotFoundException(name);
         }
         try (java.io.InputStream in = url.openStream()) {
-            byte[] bytes = declareHandle(name, in.readAllBytes());
+            byte[] bytes = in.readAllBytes();
+            bytes = attached ? declareHandle(name, bytes) : withoutMojangMembers(name, bytes);
             return defineClass(name, bytes, 0, bytes.length);
         } catch (java.io.IOException e) {
             throw new ClassNotFoundException(name, e);
         }
+    }
+
+    /** The class file of a class in {@link #MOJANG_MEMBERS} without the methods whose signature names Mojang's types ({@link #mojangTypes}). */
+    public static byte[] withoutMojangMembers(String name, byte[] bytes) {
+        if (!MOJANG_MEMBERS.contains(name)) {
+            return bytes;
+        }
+        java.lang.classfile.ClassFile cf = java.lang.classfile.ClassFile.of();
+        return cf.transformClass(cf.parse(bytes), java.lang.classfile.ClassTransform.dropping(e ->
+                e instanceof java.lang.classfile.MethodModel m && mojangTypes(m.methodType().stringValue())));
+    }
+
+    /** Whether a signature names a type of Mojang's server jar or its libraries (authlib), absent without NMS mode. */
+    public static boolean mojangTypes(String descriptor) {
+        return descriptor.contains("Lnet/minecraft/") || descriptor.contains("Lcom/mojang/authlib/");
     }
 
     /**

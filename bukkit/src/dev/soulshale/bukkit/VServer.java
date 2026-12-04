@@ -183,20 +183,29 @@ public abstract class VServer extends VServerAccess {
         return "Soulshale";
     }
 
+    /** The Minecraft version the server implements. */
+    static final String MINECRAFT = "26.3";
+
+    // The versions: a plugin that refuses newer ones may be told an older one (PretendVersions).
+
     @Override
     public String getVersion() {
-        return "26.3-soulshale (MC: 26.3)";
+        String pretend = PretendVersions.forCaller();
+        String release = pretend == null ? MINECRAFT : PretendVersions.release(pretend);
+        return release + "-soulshale (MC: " + release + ")";
     }
 
     @Override
     public String getBukkitVersion() {
-        return "26.3-R0.1-SNAPSHOT";
+        String pretend = PretendVersions.forCaller();
+        return (pretend == null ? MINECRAFT : PretendVersions.release(pretend)) + "-R0.1-SNAPSHOT";
     }
 
     @Override
     @Impl.Mirrored
     public String getMinecraftVersion() {
-        return "26.3";
+        String pretend = PretendVersions.forCaller();
+        return pretend == null ? MINECRAFT : pretend;
     }
 
     @Override
@@ -1188,7 +1197,7 @@ public abstract class VServer extends VServerAccess {
 
     @Override
     public void sendPluginMessage(org.bukkit.plugin.Plugin source, String channel, byte[] message) {
-        org.bukkit.plugin.messaging.StandardMessenger.validatePluginMessage(getMessenger(), source, channel, message);
+        VPlayer.validateOutgoing(source, channel, message);
         for (VPlayer p : players.values()) {
             p.sendPayload(channel, message);
         }

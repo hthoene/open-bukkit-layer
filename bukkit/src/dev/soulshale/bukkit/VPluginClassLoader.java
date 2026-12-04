@@ -35,6 +35,8 @@ public final class VPluginClassLoader extends URLClassLoader implements Configur
     private LegacyApi legacy;
     /** Built for 1.12 or older (no api-version): sees the legacy materials ({@link LegacyMaterialCalls}). */
     private boolean legacyMaterials;
+    /** The Minecraft version this plugin is told ({@link PretendVersions}); null: the real one. */
+    private volatile String pretendVersion;
 
     VPluginClassLoader(File file, PluginDescriptionFile description, File dataFolder, Logger logger, ClassLoader parent,
             ClassLoader libraries) throws java.net.MalformedURLException {
@@ -100,8 +102,38 @@ public final class VPluginClassLoader extends URLClassLoader implements Configur
         }
     }
 
+    /** Whether {@link #missingServerClass} has warned for this plugin. */
+    private volatile boolean warnedMissing;
+
+    /**
+     * Says once per plugin that it needs a server class that is not there: one of Mojang's that
+     * Minecraft has no longer (renamed or removed since the version the plugin is built for), or
+     * one of Paper's CraftBukkit internals that Soulshale does not have. What fails next comes from
+     * that. Lookups by name ({@code Class.forName}), the packages of old versions
+     * ({@code net.minecraft.server.Entity}, {@code net.minecraft.server.v1_..},
+     * {@code org.bukkit.craftbukkit.v1_..}) and the client's classes are left out: plugins probe
+     * them to find their version or side.
+     */
+    private void missingServerClass(String name) {
+        boolean mojang = name.startsWith("net.minecraft.");
+        boolean craft = name.startsWith("org.bukkit.craftbukkit.");
+        if (warnedMissing || !(mojang || craft) || name.startsWith("net.minecraft.client.")
+                || name.startsWith("net.minecraft.server.v1_") || name.startsWith("org.bukkit.craftbukkit.v1_")
+                || name.lastIndexOf('.') == "net.minecraft.server".length() || (mojang && !NmsMode.attached())
+                || StackWalker.getInstance().walk(s -> s.anyMatch(f -> f.getClassName().equals("java.lang.Class")))) {
+            return;
+        }
+        warnedMissing = true;
+        logger.warning(mojang
+                ? description.getFullName() + " needs Minecraft's " + name + ", which Minecraft " + VServer.MINECRAFT
+                        + " does not have: the plugin is built for another Minecraft version, and what uses that class fails"
+                : description.getFullName() + " needs Paper's internal " + name + ", which Soulshale does not have: "
+                        + "what uses that class fails");
+    }
+
     /** Adapts this plugin's classes to the current API when it is built against an older one. */
     void adaptToApi(String current) {
+        pretendVersion = PretendVersions.of(description, logger);
         if (description.getAPIVersion() == null) {
             // As Paper says it.
             logger.warning("Legacy plugin " + description.getFullName() + " does not specify an api-version.");
@@ -111,6 +143,11 @@ public final class VPluginClassLoader extends URLClassLoader implements Configur
         if (LegacyApi.older(description.getAPIVersion(), current)) {
             legacy = LegacyApi.open(file, description, this);
         }
+    }
+
+    /** The Minecraft version this plugin is told, null for the real one ({@link PretendVersions}). */
+    String pretendVersion() {
+        return pretendVersion;
     }
 
     /**
@@ -201,6 +238,9 @@ public final class VPluginClassLoader extends URLClassLoader implements Configur
                 }
             }
             if (c == null) {
+                if (checkGlobal) {
+                    missingServerClass(name);
+                }
                 throw new ClassNotFoundException(name);
             }
             if (resolve) {

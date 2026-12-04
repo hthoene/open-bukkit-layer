@@ -161,6 +161,7 @@ public final class Layer implements JvmPlugin {
         for (Candidate c : found.values()) {
             scanned.put(c.file, replacedInternals(c.description.getName()));
         }
+        PretendVersions.configure(setting("bukkit.pretend-versions"));
         NmsMode.load(scanned, setting("bukkit.nms"),
                 settingInt("bukkit.data-fixer-keep", 60));
         // Without NMS mode the server class names no Mojang type: plugins that look up its
@@ -398,10 +399,29 @@ public final class Layer implements JvmPlugin {
     /** A plugin created and registered whose {@code onLoad} has not run yet. */
     private record Created(Candidate candidate, JavaPlugin plugin, VPluginClassLoader loader) {}
 
+    /**
+     * Says that a plugin is also a Java agent ({@code Premain-Class}, as Nova): such plugins
+     * rewrite Paper's server classes when the JVM starts, and Soulshale's game does not run in
+     * those classes, so the agent cannot work here even when started with {@code -javaagent}.
+     */
+    private static void javaAgent(Candidate c) {
+        try (java.util.jar.JarFile jar = new java.util.jar.JarFile(c.file)) {
+            java.util.jar.Manifest manifest = jar.getManifest();
+            if (manifest != null && manifest.getMainAttributes().getValue("Premain-Class") != null) {
+                Native.log(SsCore.log_level.WARN, c.description.getFullName() + " is a Java agent that rewrites Paper's "
+                        + "server code: Soulshale's game does not run in that code, so the plugin cannot work on Soulshale "
+                        + "(also not with -javaagent)");
+            }
+        } catch (java.io.IOException e) {
+            // read by describe already; a broken jar fails there
+        }
+    }
+
     /** Creates a plugin (its class loader and instance) and registers it, its commands and permissions. */
     private Created create(Candidate c) throws Exception {
         PluginDescriptionFile description = c.description;
         scan(c.file);
+        javaAgent(c);
         NmsMode.beforeLoad(c.file);
         ClassLoader libraries = null;
         File data = new File(c.file.getParentFile(), description.getName());

@@ -534,15 +534,34 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
         return null;
     }
 
+    /** What the client last reported in {@code client_information}; null before it said. */
+    volatile ClientEvents.Options clientOptions;
+
+    private ClientEvents.Options options() {
+        ClientEvents.Options o = clientOptions;
+        return o == null ? ClientEvents.Options.DEFAULT : o;
+    }
+
     @Override
     public String getLocale() {
-        // The client's language is not exposed by the server yet.
-        return "en_us";
+        return options().locale();
     }
 
     @Override
     public java.util.Locale locale() {
-        return java.util.Locale.US;
+        java.util.Locale l = net.kyori.adventure.translation.Translator.parseLocale(getLocale());
+        return l == null ? java.util.Locale.US : l;
+    }
+
+    @Override
+    @SuppressWarnings("unchecked")
+    public <T> T getClientOption(com.destroystokyo.paper.ClientOption<T> option) {
+        return (T) options().value(option);
+    }
+
+    @Override
+    public int getClientViewDistance() {
+        return options().viewDistance();
     }
 
     /** The plugin scoreboard this player sees; null for the server's main scoreboard. */
@@ -1541,7 +1560,7 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
 
     @Override
     public org.bukkit.inventory.MainHand getMainHand() {
-        return org.bukkit.inventory.MainHand.RIGHT;
+        return options().mainHand();
     }
 
     @Override

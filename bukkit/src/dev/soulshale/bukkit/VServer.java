@@ -141,6 +141,12 @@ public abstract class VServer extends VServerAccess {
         return p;
     }
 
+    /** An online player, else one who is logging in. */
+    VPlayer joining(UUID id) {
+        VPlayer p = players.get(id);
+        return p != null ? p : pending.get(id);
+    }
+
     void dropPending(UUID id) {
         pending.remove(id);
     }
@@ -161,6 +167,7 @@ public abstract class VServer extends VServerAccess {
     void left(VPlayer player) {
         players.remove(player.getUniqueId(), player);
         VPlayerViews.forget(player.getUniqueId());
+        ServerPackets.forget(player.getUniqueId());
         player.leaveScoreboard();
         NmsMode.quit(player.getUniqueId());
         if (players.isEmpty()) {

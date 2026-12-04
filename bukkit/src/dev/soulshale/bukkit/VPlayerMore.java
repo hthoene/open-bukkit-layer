@@ -309,15 +309,6 @@ public interface VPlayerMore extends Player, VEntityLiving {
         return getViewDistance();
     }
 
-    /**
-     * The view distance the client asked for is not reported by the server: the server's, which
-     * caps what the client receives anyway.
-     */
-    @Override
-    default int getClientViewDistance() {
-        return getViewDistance();
-    }
-
     @Override
     default int getSimulationDistance() {
         return org.bukkit.Bukkit.getSimulationDistance();

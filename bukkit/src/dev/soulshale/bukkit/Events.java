@@ -103,6 +103,7 @@ final class Events {
             Native.log(SsCore.log_level.WARN, type.getSimpleName() + " listeners registered at run time get no events: "
                     + "the event was not found in any plugin jar at load");
         } else if (kind == null && !ServerPackets.CLASSES.contains(type.getName().replace('.', '/'))
+                && !ClientEvents.FIRED.contains(type)
                 && warned.add(type) && !type.getName().startsWith("org.bukkit.event.server") && !LAYER_FIRED.contains(type)
                 && (type.getName().startsWith("org.bukkit.") || type.getName().startsWith("io.papermc.")
                         || type.getName().startsWith("com.destroystokyo."))) {
@@ -343,6 +344,7 @@ final class Events {
             }
             this.inet = inet;
             profile = VProfile.create(id, name);
+            ClientEvents.preLogin(this, name, inet, id);
             if (listens(AsyncPlayerPreLoginEvent.class)) {
                 AsyncPlayerPreLoginEvent pre = new AsyncPlayerPreLoginEvent(name, inet, inet, id, false, profile);
                 Layer.server.pluginManager.callEvent(pre);
@@ -362,6 +364,8 @@ final class Events {
                     setText(e.get(ADDRESS, SsEvents.LoginEvent.message_out), Texts.json(full.kickMessage()), SsCore.text_format.JSON);
                 }
             }
+            ClientEvents.whitelist(this, profile);
+            ClientEvents.validate(this, profile, inet);
             VPlayer player = Layer.server.pending(id, name);
             login = new PlayerLoginEvent(player, address, inet, inet);
             if (cancelled()) {
@@ -381,6 +385,9 @@ final class Events {
             boolean wasAllowed = login.getResult() == PlayerLoginEvent.Result.ALLOWED;
             Component before = login.kickMessage();
             Layer.server.pluginManager.call(login, p);
+            if (p == EventPriority.HIGHEST && login.getResult() == PlayerLoginEvent.Result.ALLOWED) {
+                ClientEvents.initialConfigure(profile, inet);
+            }
             if (p == EventPriority.HIGHEST && login.getResult() == PlayerLoginEvent.Result.ALLOWED
                     && listens(io.papermc.paper.event.connection.configuration.AsyncPlayerConnectionConfigureEvent.class)) {
                 // Paper's configuration phase comes after the login, before the join

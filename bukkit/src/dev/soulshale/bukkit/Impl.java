@@ -140,12 +140,18 @@ public final class Impl {
      * for an {@code Item}), which plugins cast to; null for other generated classes.
      */
     private static String craftEntityName(Class<?> base, java.util.List<Class<?>> extra) {
-        if (!NmsMode.running() || !VEntity.class.isAssignableFrom(base) || extra.size() != 1
-                || base.getClassLoader() != Impl.class.getClassLoader()
-                || !extra.get(0).getName().startsWith("org.bukkit.entity.")) {
+        Class<?> api = entityApi(extra);
+        if (!NmsMode.running() || !VEntity.class.isAssignableFrom(base) || api == null
+                || base.getClassLoader() != Impl.class.getClassLoader()) {
             return null;
         }
-        return "org.bukkit.craftbukkit.entity.Craft" + extra.get(0).getSimpleName();
+        return "org.bukkit.craftbukkit.entity.Craft" + api.getSimpleName();
+    }
+
+    /** The one entity API interface among the extra interfaces (the others are the layer's mixins), else null. */
+    private static Class<?> entityApi(java.util.List<Class<?>> extra) {
+        java.util.List<Class<?>> api = extra.stream().filter(i -> !i.getName().startsWith("dev.soulshale.")).toList();
+        return api.size() == 1 && api.get(0).getName().startsWith("org.bukkit.entity.") ? api.get(0) : null;
     }
 
     private static String key(Method m) {
@@ -238,7 +244,7 @@ public final class Impl {
         }
         ClassDesc self = ClassDesc.of(craft != null ? craft : name.toString());
         // NMS mode: the entity's getHandle() with the type of its mirror (CraftItem.getHandle() is an ItemEntity).
-        Class<?> handle = craft != null ? NmsMode.entityClass(extra.get(0)) : null;
+        Class<?> handle = craft != null ? NmsMode.entityClass(entityApi(extra)) : null;
         ClassDesc parent = ClassDesc.of(base.getName());
         String api = apiName(base);
         byte[] bytes = ClassFile.of().build(self, cb -> {

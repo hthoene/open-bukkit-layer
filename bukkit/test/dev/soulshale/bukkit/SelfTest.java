@@ -283,6 +283,7 @@ public final class SelfTest {
         blockStates();
         itemMetas();
         dataComponents();
+        entityKinds((VWorld) world);
         org.bukkit.permissions.Permission node = new org.bukkit.permissions.Permission("test.node",
                 org.bukkit.permissions.PermissionDefault.TRUE);
         Layer.server.getPluginManager().addPermission(node);
@@ -297,6 +298,205 @@ public final class SelfTest {
             }
         }
         System.out.println("self test passed");
+    }
+
+    /**
+     * Entity kinds (#529): every entity type's class implements its mixins without two of them
+     * colliding, and each setter of a mixin, given a value, makes its getter answer that value
+     * (on entities whose data the layer keeps itself).
+     */
+    private static void entityKinds(VWorld world) throws Exception {
+        check(VEntityKinds.conflicts().isEmpty(), "entity mixins do not collide: " + VEntityKinds.conflicts());
+        java.util.Set<String> skip = java.util.Set.of("setJumpStrength", "setAnger");
+        int pairs = 0;
+        int types = 0;
+        for (org.bukkit.entity.EntityType type : org.bukkit.entity.EntityType.values()) {
+            Class<?> api = type.getEntityClass();
+            if (api == null || !api.isInterface() || type == org.bukkit.entity.EntityType.PLAYER) {
+                continue;
+            }
+            UUID id = UUID.randomUUID();
+            VEntityKinds.DETACHED.put(id, new java.util.LinkedHashMap<>());
+            org.bukkit.entity.Entity e = VEntity.create(world, id, type);
+            check(api.isInstance(e), type + " is a " + api.getSimpleName());
+            types++;
+            // The mixins' own methods (the class's other members name Mojang's types without NMS mode).
+            java.util.Map<String, java.lang.reflect.Method> defaults = new java.util.LinkedHashMap<>();
+            java.util.ArrayDeque<Class<?>> todo = new java.util.ArrayDeque<>(java.util.List.of(VEntityKinds.interfaces(type)));
+            while (!todo.isEmpty()) {
+                Class<?> i = todo.pop();
+                todo.addAll(java.util.List.of(i.getInterfaces()));
+                if (i.getName().startsWith("dev.soulshale.bukkit.VEntity")) {
+                    for (java.lang.reflect.Method m : i.getDeclaredMethods()) {
+                        if (m.isDefault()) {
+                            defaults.putIfAbsent(m.getName() + java.util.Arrays.toString(m.getParameterTypes()), m);
+                        }
+                    }
+                }
+            }
+            for (java.lang.reflect.Method set : defaults.values()) {
+                if (!set.getName().startsWith("set") || set.getParameterCount() != 1 || skip.contains(set.getName())) {
+                    continue;
+                }
+                java.lang.reflect.Method get = getter(defaults, set);
+                if (get == null) {
+                    continue;
+                }
+                for (Object value : values(set.getParameterTypes()[0], world)) {
+                    try {
+                        set.invoke(e, value);
+                    } catch (java.lang.reflect.InvocationTargetException ex) {
+                        if (ex.getCause() instanceof UnsupportedOperationException u && u.getMessage() != null
+                                && (u.getMessage().startsWith("Soulshale:") || u.getMessage().equals("Not supported by this entity."))) {
+                            continue;
+                        }
+                        throw new AssertionError(type + " " + set.getName() + "(" + value + ")", ex.getCause());
+                    }
+                    Object back = get.invoke(e);
+                    if (!same(value, back)) {
+                        throw new AssertionError(type + " " + set.getName() + "(" + value + ") then " + get.getName() + " = " + back);
+                    }
+                    pairs++;
+                }
+            }
+            VEntityKinds.DETACHED.remove(id);
+        }
+        check(types > 100 && pairs > 600, "entity kinds: " + pairs + " setter and getter round trips on " + types + " types");
+        // What the round trips cannot show: the data as Vanilla saves it, and values that are not their own getter's.
+        UUID id = UUID.randomUUID();
+        java.util.Map<String, Object> data = new java.util.LinkedHashMap<>();
+        VEntityKinds.DETACHED.put(id, data);
+        var stand = (org.bukkit.entity.ArmorStand) VEntity.create(world, id, org.bukkit.entity.EntityType.ARMOR_STAND);
+        check(stand.getLeftArmRotations().equals(io.papermc.paper.math.Rotations.ofDegrees(-10, 0, -10)), "armor stand default pose");
+        stand.setHeadRotations(io.papermc.paper.math.Rotations.ofDegrees(45, 0, 0));
+        stand.setDisabledSlots(org.bukkit.inventory.EquipmentSlot.HEAD);
+        stand.addEquipmentLock(org.bukkit.inventory.EquipmentSlot.FEET, org.bukkit.entity.ArmorStand.LockType.ADDING);
+        check(Snbt.write(data).equals("{Pose:{Head:[45.0f,0.0f,0.0f]},DisabledSlots:1183760}")
+                && stand.isSlotDisabled(org.bukkit.inventory.EquipmentSlot.HEAD)
+                && !stand.isSlotDisabled(org.bukkit.inventory.EquipmentSlot.FEET)
+                && stand.hasEquipmentLock(org.bukkit.inventory.EquipmentSlot.FEET, org.bukkit.entity.ArmorStand.LockType.ADDING)
+                && stand.getDisabledSlots().equals(java.util.EnumSet.of(org.bukkit.inventory.EquipmentSlot.HEAD)),
+                "armor stand pose and disabled slots as Vanilla saves them: " + Snbt.write(data));
+        data.clear();
+        var fish = (org.bukkit.entity.TropicalFish) VEntity.create(world, id, org.bukkit.entity.EntityType.TROPICAL_FISH);
+        fish.setPattern(org.bukkit.entity.TropicalFish.Pattern.BETTY);
+        fish.setBodyColor(org.bukkit.DyeColor.LIME);
+        fish.setPatternColor(org.bukkit.DyeColor.BLACK);
+        check(((Number) data.get("Variant")).intValue() == (1 | 4 << 8 | 5 << 16 | 15 << 24), "tropical fish variant packing");
+        data.clear();
+        var horse = (org.bukkit.entity.Horse) VEntity.create(world, id, org.bukkit.entity.EntityType.HORSE);
+        horse.setColor(org.bukkit.entity.Horse.Color.BROWN);
+        horse.setStyle(org.bukkit.entity.Horse.Style.BLACK_DOTS);
+        check(((Number) data.get("Variant")).intValue() == (3 | 4 << 8) && horse.getColor() == org.bukkit.entity.Horse.Color.BROWN,
+                "horse color and style share one variant");
+        data.clear();
+        var villager = (org.bukkit.entity.Villager) VEntity.create(world, id, org.bukkit.entity.EntityType.VILLAGER);
+        UUID friend = UUID.randomUUID();
+        var rep = new com.destroystokyo.paper.entity.villager.Reputation();
+        rep.setReputation(com.destroystokyo.paper.entity.villager.ReputationType.MAJOR_POSITIVE, 20);
+        villager.setReputation(friend, rep);
+        check(villager.getReputation(friend).getReputation(com.destroystokyo.paper.entity.villager.ReputationType.MAJOR_POSITIVE) == 20
+                && villager.getReputations().size() == 1 && data.get("Gossips") instanceof java.util.List<?> g && g.size() == 1,
+                "villager reputation as gossips");
+        villager.clearReputations();
+        check(villager.getReputations().isEmpty(), "villager reputations cleared");
+        data.clear();
+        var display = (org.bukkit.entity.ItemDisplay) VEntity.create(world, id, org.bukkit.entity.EntityType.ITEM_DISPLAY);
+        display.setTransformationMatrix(new org.joml.Matrix4f().translation(1, 2, 3).scale(2));
+        var t = display.getTransformation();
+        check(t.getTranslation().equals(new org.joml.Vector3f(1, 2, 3)) && t.getScale().equals(new org.joml.Vector3f(2, 2, 2)),
+                "display transformation from a matrix");
+        data.clear();
+        var bullet = (org.bukkit.entity.ShulkerBullet) VEntity.create(world, id, org.bukkit.entity.EntityType.SHULKER_BULLET);
+        bullet.setCurrentMovementDirection(org.bukkit.block.BlockFace.WEST);
+        check(((Number) data.get("Dir")).intValue() == 4, "shulker bullet direction as Vanilla's id");
+        data.put("Owner", VEntityKinds.uuidNbt(friend));
+        try {
+            bullet.setShooter(null);
+            check(false, "clearing a saved value throws");
+        } catch (UnsupportedOperationException ex) {
+            check(ex.getMessage().startsWith("Soulshale:"), "clearing a saved value throws: " + ex.getMessage());
+        }
+        VEntityKinds.DETACHED.remove(id);
+    }
+
+    /** The getter of a setter in the mixins: get, is or has with the setter's type. */
+    private static java.lang.reflect.Method getter(java.util.Map<String, java.lang.reflect.Method> defaults, java.lang.reflect.Method set) {
+        String name = set.getName().substring(3);
+        for (String prefix : new String[] {"get", "is", "has"}) {
+            java.lang.reflect.Method m = defaults.get(prefix + name + "[]");
+            if (m != null && m.getReturnType() == set.getParameterTypes()[0]) {
+                return m;
+            }
+        }
+        return null;
+    }
+
+    /** Values to set of a type (none for types the test cannot make without the server). */
+    private static java.util.List<Object> values(Class<?> type, VWorld world) {
+        if (type == boolean.class) {
+            return java.util.List.of(true, false);
+        }
+        if (type == int.class) {
+            return java.util.List.of(1);
+        }
+        if (type == long.class) {
+            return java.util.List.of(7L);
+        }
+        if (type == float.class) {
+            return java.util.List.of(0.5f);
+        }
+        if (type == double.class) {
+            return java.util.List.of(1.5);
+        }
+        if (type == byte.class) {
+            return java.util.List.of((byte) 5);
+        }
+        if (type == String.class) {
+            return java.util.List.of("say hi");
+        }
+        if (type == UUID.class) {
+            return java.util.List.of(UUID.randomUUID());
+        }
+        if (type == org.bukkit.Location.class) {
+            return java.util.List.of(new org.bukkit.Location(world, 1, 2, 3));
+        }
+        if (type == org.bukkit.Color.class) {
+            return java.util.List.of(org.bukkit.Color.fromARGB(0x7f102030));
+        }
+        if (type == org.bukkit.util.Vector.class) {
+            return java.util.List.of(new org.bukkit.util.Vector(1, 2, 3));
+        }
+        if (type == org.bukkit.util.EulerAngle.class) {
+            return java.util.List.of(new org.bukkit.util.EulerAngle(0.5, 0.25, -1));
+        }
+        if (type == io.papermc.paper.math.Rotations.class) {
+            return java.util.List.of(io.papermc.paper.math.Rotations.ofDegrees(10, 20, 30));
+        }
+        if (type == org.bukkit.entity.Display.Brightness.class) {
+            return java.util.List.of(new org.bukkit.entity.Display.Brightness(3, 4));
+        }
+        if (type == org.bukkit.util.Transformation.class) {
+            return java.util.List.of(new org.bukkit.util.Transformation(new org.joml.Vector3f(1, 2, 3),
+                    new org.joml.Quaternionf(0, 0, 0.6f, 0.8f), new org.joml.Vector3f(2, 2, 2), new org.joml.Quaternionf()));
+        }
+        if (type == net.kyori.adventure.text.Component.class) {
+            return java.util.List.of(net.kyori.adventure.text.Component.text("hi"));
+        }
+        if (type.isEnum() && type.getEnumConstants().length > 1) {
+            return java.util.List.of(type.getEnumConstants()[1]);
+        }
+        return java.util.List.of();
+    }
+
+    private static boolean same(Object a, Object b) {
+        if (a instanceof org.bukkit.util.EulerAngle x && b instanceof org.bukkit.util.EulerAngle y) {
+            return Math.abs(x.getX() - y.getX()) < 1e-5 && Math.abs(x.getY() - y.getY()) < 1e-5 && Math.abs(x.getZ() - y.getZ()) < 1e-5;
+        }
+        if (a instanceof org.bukkit.Location x && b instanceof org.bukkit.Location y) {
+            return x.getWorld() == y.getWorld() && x.getX() == y.getX() && x.getY() == y.getY() && x.getZ() == y.getZ();
+        }
+        return java.util.Objects.equals(a, b);
     }
 
     /** The API gaps the plugin test found (#521) that need no server. */

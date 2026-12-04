@@ -133,12 +133,19 @@ final class Events {
             spec.set(JAVA_INT, SsEvents.SubscribeSpec.flags, SsEvents.subscribe_flag.NESTED);
             spec.set(ADDRESS, SsEvents.SubscribeSpec.run, upcall);
             spec.set(ADDRESS, SsEvents.SubscribeSpec.drop, MemorySegment.NULL);
+            kinds:
             for (int kind : kinds) {
                 spec.set(JAVA_INT, SsEvents.SubscribeSpec.kind, kind);
                 for (EventPriority p : PRIORITIES) {
                     spec.set(JAVA_INT, SsEvents.SubscribeSpec.priority, nativePriority(p));
                     spec.set(ADDRESS, SsEvents.SubscribeSpec.user, MemorySegment.ofAddress(p.ordinal()));
-                    Ctx.check(SsEvents.subscribe(Native.plugin, spec, out), "subscribe");
+                    int status = SsEvents.subscribe(Native.plugin, spec, out);
+                    if (status != SsCore.status.OK && p == PRIORITIES[0]) {
+                        // an event of a newer server than this one
+                        Native.log(SsCore.log_level.DEBUG, "The server does not deliver native event " + kind);
+                        continue kinds;
+                    }
+                    Ctx.check(status, "subscribe");
                 }
                 subscribed.add(kind);
             }

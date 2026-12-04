@@ -25,6 +25,25 @@ public abstract class VUnsafe implements UnsafeValues {
 
     static final VUnsafe INSTANCE = Impl.create(VUnsafe.class);
 
+    /**
+     * Adds an advancement from its JSON; it stays over {@code /reload}, not over a restart (Bukkit
+     * writes it to a data pack). Null when the server rejects it or the key is in use.
+     */
+    @Override
+    public org.bukkit.advancement.Advancement loadAdvancement(org.bukkit.NamespacedKey key, String advancement) {
+        try {
+            return VAdvancements.load(key, advancement);
+        } catch (IllegalArgumentException e) {
+            dev.soulshale.jvm.Native.log(SsCore.log_level.WARN, "Could not load advancement " + key + ": " + e.getMessage());
+            return null;
+        }
+    }
+
+    @Override
+    public boolean removeAdvancement(org.bukkit.NamespacedKey key) {
+        return VAdvancements.remove(key);
+    }
+
     @Override
     public Material toLegacy(Material material) {
         return LegacyMaterials.legacy(material, false);

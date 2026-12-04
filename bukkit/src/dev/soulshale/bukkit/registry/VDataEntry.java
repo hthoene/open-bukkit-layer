@@ -1,0 +1,299 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package dev.soulshale.bukkit.registry;
+
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import dev.soulshale.bukkit.LegacyEnums;
+import dev.soulshale.jvm.Native;
+import dev.soulshale.jvm.abi.SsCore;
+import dev.soulshale.jvm.abi.SsData;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
+import net.kyori.adventure.key.Key;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.serializer.gson.GsonComponentSerializer;
+import org.bukkit.Art;
+import org.bukkit.JukeboxSong;
+import org.bukkit.NamespacedKey;
+import org.bukkit.Registry;
+import org.bukkit.Sound;
+import org.bukkit.inventory.meta.trim.TrimMaterial;
+import org.bukkit.inventory.meta.trim.TrimPattern;
+import org.bukkit.map.MapCursor;
+
+/**
+ * A registry entry of an interface type whose facts are the server's: its key, its protocol id
+ * (its index in the server's registry) and, for data-driven registries, its definition as the
+ * data packs give it ({@code data.registry_entry}), read once on first use.
+ */
+public abstract class VDataEntry {
+    /** Entry names of the server's registries, in protocol id order. */
+    private static final Map<String, List<String>> IDS = new ConcurrentHashMap<>();
+
+    final NamespacedKey key;
+    private final String registry;
+    private volatile JsonObject definition;
+
+    VDataEntry(NamespacedKey key, String registry) {
+        this.key = key;
+        this.registry = registry;
+    }
+
+    /** The factory of the entries of an interface type this class implements, else null. */
+    static Function<NamespacedKey, Object> factory(Class<?> type, String registry) {
+        if (type == TrimMaterial.class) {
+            return k -> new VTrimMaterial(k, registry);
+        }
+        if (type == TrimPattern.class) {
+            return k -> new VTrimPattern(k, registry);
+        }
+        if (type == Art.class) {
+            return k -> new VArt(k, registry);
+        }
+        if (type == Sound.class) {
+            return k -> new VSound(k, registry);
+        }
+        if (type == JukeboxSong.class) {
+            return k -> new VJukeboxSong(k, registry);
+        }
+        if (type == MapCursor.Type.class) {
+            return k -> new VMapDecoration(k, registry);
+        }
+        return null;
+    }
+
+    public NamespacedKey getKey() {
+        return key;
+    }
+
+    /** The protocol id: the index among the server's entries, -1 when the server does not list it. */
+    final int id() {
+        List<String> ids = IDS.computeIfAbsent(registry, r -> {
+            var s = Native.scratch();
+            List<String> l = Native.strings(sink -> SsData.registry_entries(Native.plugin, s.str(r), sink));
+            return l == null ? List.of() : List.copyOf(l);
+        });
+        return ids.indexOf(key.toString());
+    }
+
+    /** The entry's definition from the data packs; empty for a built-in (static) registry. */
+    final JsonObject definition() {
+        JsonObject d = definition;
+        if (d == null) {
+            d = new JsonObject();
+            var s = Native.scratch();
+            if (SsData.registry_entry(Native.plugin, s.str(registry), s.str(key.toString()), Native.sink(s)) == SsCore.status.OK
+                    && JsonParser.parseString(Native.sunk()) instanceof JsonObject o) {
+                d = o;
+            }
+            definition = d;
+        }
+        return d;
+    }
+
+    /** A text field of the definition, null when absent. */
+    final Component text(String field) {
+        JsonElement e = definition().get(field);
+        return e == null || e.isJsonNull() ? null : GsonComponentSerializer.gson().deserializeFromTree(e);
+    }
+
+    /** The translation key of a text field ({@code {"translate": ...}}), else one made from the key. */
+    final String translationKey(String field, String kind) {
+        JsonElement e = definition().get(field);
+        JsonElement t = e != null && e.isJsonObject() ? e.getAsJsonObject().get("translate") : null;
+        if (t != null && t.isJsonPrimitive()) {
+            return t.getAsString();
+        }
+        return KeyedStandIn.translationKey(kind, key);
+    }
+
+    final int integer(String field) {
+        JsonElement e = definition().get(field);
+        return e != null && e.isJsonPrimitive() && e.getAsJsonPrimitive().isNumber() ? e.getAsInt() : 0;
+    }
+
+    final Key keyField(String field) {
+        JsonElement e = definition().get(field);
+        return e != null && e.isJsonPrimitive() ? NamespacedKey.fromString(e.getAsString()) : null;
+    }
+
+    // ----- Former enums (OldEnum): name, ordinal and order as LegacyEnums counts them
+
+    public String name() {
+        return key.getKey().toUpperCase(Locale.ROOT).replace('/', '_').replace('.', '_');
+    }
+
+    public int ordinal() {
+        return LegacyEnums.ordinal(this);
+    }
+
+    final int order(Object other) {
+        return LegacyEnums.compareTo(this, other);
+    }
+
+    @Override
+    public final boolean equals(Object o) {
+        return this == o;
+    }
+
+    @Override
+    public final int hashCode() {
+        return key.hashCode();
+    }
+
+    @Override
+    public String toString() {
+        return getClass().getInterfaces()[0].getSimpleName() + "{" + key + "}";
+    }
+
+    /** An armor trim material ({@code minecraft:trim_material}). */
+    static final class VTrimMaterial extends VDataEntry implements TrimMaterial {
+        VTrimMaterial(NamespacedKey key, String registry) {
+            super(key, registry);
+        }
+
+        @Override
+        public Component description() {
+            Component c = text("description");
+            return c != null ? c : Component.translatable(getTranslationKey());
+        }
+
+        @Override
+        public String getTranslationKey() {
+            return translationKey("description", "trim_material");
+        }
+    }
+
+    /** An armor trim pattern ({@code minecraft:trim_pattern}). */
+    static final class VTrimPattern extends VDataEntry implements TrimPattern {
+        VTrimPattern(NamespacedKey key, String registry) {
+            super(key, registry);
+        }
+
+        @Override
+        public Component description() {
+            Component c = text("description");
+            return c != null ? c : Component.translatable(getTranslationKey());
+        }
+
+        @Override
+        public String getTranslationKey() {
+            return translationKey("description", "trim_pattern");
+        }
+    }
+
+    /** A painting variant ({@code minecraft:painting_variant}): its size in blocks, title, author and texture. */
+    static final class VArt extends VDataEntry implements Art {
+        VArt(NamespacedKey key, String registry) {
+            super(key, registry);
+        }
+
+        @Override
+        public int getBlockWidth() {
+            return integer("width");
+        }
+
+        @Override
+        public int getBlockHeight() {
+            return integer("height");
+        }
+
+        @Override
+        public int getId() {
+            return id();
+        }
+
+        @Override
+        public Component title() {
+            return text("title");
+        }
+
+        @Override
+        public Component author() {
+            return text("author");
+        }
+
+        @Override
+        public Key assetId() {
+            return keyField("asset_id");
+        }
+
+        @Override
+        public int compareTo(Art other) {
+            return order(other);
+        }
+    }
+
+    /** A sound event ({@code minecraft:sound_event}). */
+    static final class VSound extends VDataEntry implements Sound {
+        VSound(NamespacedKey key, String registry) {
+            super(key, registry);
+        }
+
+        @Override
+        public int compareTo(Sound other) {
+            return order(other);
+        }
+    }
+
+    /** A jukebox song ({@code minecraft:jukebox_song}): its sound, description, length and comparator output. */
+    static final class VJukeboxSong extends VDataEntry implements JukeboxSong {
+        VJukeboxSong(NamespacedKey key, String registry) {
+            super(key, registry);
+        }
+
+        @Override
+        public String getTranslationKey() {
+            return translationKey("description", "jukebox_song");
+        }
+
+        @Override
+        public Sound getSound() {
+            // A sound event by id, or inline ({"sound_id": ...}).
+            JsonElement e = definition().get("sound_event");
+            if (e != null && e.isJsonObject()) {
+                e = e.getAsJsonObject().get("sound_id");
+            }
+            NamespacedKey k = e != null && e.isJsonPrimitive() ? NamespacedKey.fromString(e.getAsString()) : null;
+            return k == null ? null : Registry.SOUNDS.get(k);
+        }
+
+        @Override
+        public Component getDescription() {
+            Component c = text("description");
+            return c != null ? c : Component.translatable(getTranslationKey());
+        }
+
+        @Override
+        public float getLengthInSeconds() {
+            JsonElement e = definition().get("length_in_seconds");
+            return e != null && e.isJsonPrimitive() ? e.getAsFloat() : 0;
+        }
+
+        @Override
+        public int getComparatorOutput() {
+            return integer("comparator_output");
+        }
+    }
+
+    /** A map decoration type ({@code minecraft:map_decoration_type}); its value is its protocol id. */
+    static final class VMapDecoration extends VDataEntry implements MapCursor.Type {
+        VMapDecoration(NamespacedKey key, String registry) {
+            super(key, registry);
+        }
+
+        @Override
+        public byte getValue() {
+            return (byte) id();
+        }
+
+        @Override
+        public int compareTo(MapCursor.Type other) {
+            return order(other);
+        }
+    }
+}

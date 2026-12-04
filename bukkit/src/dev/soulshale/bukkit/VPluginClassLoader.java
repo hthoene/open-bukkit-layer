@@ -193,7 +193,9 @@ public final class VPluginClassLoader extends URLClassLoader implements Configur
                         continue;
                     }
                     try {
-                        c = other.loadClass(name, false, false, false);
+                        // The libraries of a plugin it depends on, as in Bukkit (CustomCrafting
+                        // uses the Jackson of scafall, its dependency).
+                        c = other.loadClass(name, false, false, dependsOn(other));
                         break;
                     } catch (ClassNotFoundException e) {
                         // try the next plugin
@@ -210,6 +212,44 @@ public final class VPluginClassLoader extends URLClassLoader implements Configur
         }
     }
 
+    /** The names of the plugins this one depends on, directly or through others (hard and soft). */
+    private volatile java.util.Set<String> dependencies;
+
+    private boolean dependsOn(VPluginClassLoader other) {
+        java.util.Set<String> d = dependencies;
+        if (d == null) {
+            d = new java.util.HashSet<>();
+            boolean complete = true;
+            java.util.ArrayDeque<PluginDescriptionFile> todo = new java.util.ArrayDeque<>(List.of(description));
+            while (!todo.isEmpty()) {
+                PluginDescriptionFile next = todo.pop();
+                for (String n : concat(next.getDepend(), next.getSoftDepend())) {
+                    if (d.add(n)) {
+                        boolean found = false;
+                        for (VPluginClassLoader l : ALL) {
+                            if (l.description.getName().equals(n)) {
+                                todo.push(l.description);
+                                found = true;
+                            }
+                        }
+                        complete &= found;
+                    }
+                }
+            }
+            if (complete) {
+                // Kept once every dependency has its loader (one may load later, as NMS plugins do).
+                dependencies = d;
+            }
+        }
+        return d.contains(other.description.getName());
+    }
+
+    private static List<String> concat(List<String> a, List<String> b) {
+        List<String> all = new java.util.ArrayList<>(a);
+        all.addAll(b);
+        return all;
+    }
+
     @Override
     public URL getResource(String name) {
         URL own = findResource(name);
@@ -218,7 +258,14 @@ public final class VPluginClassLoader extends URLClassLoader implements Configur
 
     @Override
     public java.util.Enumeration<URL> getResources(String name) throws java.io.IOException {
-        return super.getResources(name);
+        if (libraries == null) {
+            return super.getResources(name);
+        }
+        // With the libraries' resources, as for classes: services of a library (a JDBC driver's
+        // META-INF/services/java.sql.Driver) are found through the plugin's loader (ChessCraft).
+        java.util.Set<URL> all = new java.util.LinkedHashSet<>(java.util.Collections.list(super.getResources(name)));
+        all.addAll(java.util.Collections.list(libraries.getResources(name)));
+        return java.util.Collections.enumeration(all);
     }
 
     @Override

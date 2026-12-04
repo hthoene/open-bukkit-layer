@@ -24,7 +24,7 @@ import org.bukkit.plugin.Plugin;
  * valid, the asynchronous scheduler on a JVM pool. Plugins that use them on Paper and Folia
  * (PlaceholderAPI, AuthMe, LibsDisguises, ...) run unchanged.
  */
-final class VFolia {
+public final class VFolia {
     private VFolia() {}
 
     private static final ScheduledExecutorService TIMER = Executors.newSingleThreadScheduledExecutor(r -> {
@@ -34,7 +34,7 @@ final class VFolia {
     });
 
     /** A task of one of the schedulers: its state and what cancels it. */
-    static final class FTask implements ScheduledTask {
+    public static final class FTask implements ScheduledTask {
         private final Plugin plugin;
         private final boolean repeating;
         private volatile ExecutionState state = ExecutionState.IDLE;
@@ -137,7 +137,10 @@ final class VFolia {
     }
 
     /** The global region scheduler: tasks on the main thread. */
-    static final GlobalRegionScheduler GLOBAL = new GlobalRegionScheduler() {
+    static final GlobalRegionScheduler GLOBAL = new Global();
+
+    /** Public so that plugins may call its methods by reflection (MinerTrack). */
+    public static final class Global implements GlobalRegionScheduler {
         private final Map<Plugin, java.util.Set<FTask>> tasks = new ConcurrentHashMap<>();
 
         private FTask track(FTask task) {
@@ -175,10 +178,13 @@ final class VFolia {
                 own.forEach(FTask::cancel);
             }
         }
-    };
+    }
 
     /** The region scheduler: tasks on the owner of the location's world. */
-    static final RegionScheduler REGION = new RegionScheduler() {
+    static final RegionScheduler REGION = new Regions();
+
+    /** Public so that plugins may call its methods by reflection (MinerTrack). */
+    public static final class Regions implements RegionScheduler {
         @Override
         public void execute(Plugin plugin, World world, int chunkX, int chunkZ, Runnable run) {
             run(plugin, world, chunkX, chunkZ, t -> run.run());
@@ -202,10 +208,13 @@ final class VFolia {
             checkDelay(periodTicks);
             return onWorld(plugin, worldId(world), task, initialDelayTicks, periodTicks);
         }
-    };
+    }
 
     /** The asynchronous scheduler: tasks on a JVM pool, delays in wall-clock time. */
-    static final AsyncScheduler ASYNC = new AsyncScheduler() {
+    static final AsyncScheduler ASYNC = new Async();
+
+    /** Public so that plugins may call its methods by reflection (MinerTrack). */
+    public static final class Async implements AsyncScheduler {
         private final Map<Plugin, java.util.Set<FTask>> tasks = new ConcurrentHashMap<>();
 
         private FTask schedule(Plugin plugin, Consumer<ScheduledTask> body, long delay, long period, TimeUnit unit) {
@@ -257,57 +266,66 @@ final class VFolia {
                 own.forEach(FTask::cancel);
             }
         }
-    };
+    }
 
     /** An entity's scheduler: tasks on its world's owner while it is valid, else the retired callback. */
     static EntityScheduler entity(Entity entity) {
-        return new EntityScheduler() {
-            @Override
-            public boolean execute(Plugin plugin, Runnable run, Runnable retired, long delay) {
-                if (!entity.isValid()) {
-                    return false;
-                }
-                runDelayed(plugin, t -> run.run(), retired, Math.max(delay, 1));
-                return true;
-            }
+        return new Entities(entity);
+    }
 
-            @Override
-            public ScheduledTask run(Plugin plugin, Consumer<ScheduledTask> task, Runnable retired) {
-                return schedule(plugin, task, retired, 0, 0);
-            }
+    /** An entity's scheduler; public so that plugins may call its methods by reflection. */
+    public static final class Entities implements EntityScheduler {
+        private final Entity entity;
 
-            @Override
-            public ScheduledTask runDelayed(Plugin plugin, Consumer<ScheduledTask> task, Runnable retired, long delayTicks) {
-                checkDelay(delayTicks);
-                return schedule(plugin, task, retired, delayTicks, 0);
-            }
+        Entities(Entity entity) {
+            this.entity = entity;
+        }
 
-            @Override
-            public ScheduledTask runAtFixedRate(Plugin plugin, Consumer<ScheduledTask> task, Runnable retired,
-                    long initialDelayTicks, long periodTicks) {
-                checkDelay(initialDelayTicks);
-                checkDelay(periodTicks);
-                return schedule(plugin, task, retired, initialDelayTicks, periodTicks);
+        @Override
+        public boolean execute(Plugin plugin, Runnable run, Runnable retired, long delay) {
+            if (!entity.isValid()) {
+                return false;
             }
+            runDelayed(plugin, t -> run.run(), retired, Math.max(delay, 1));
+            return true;
+        }
 
-            private ScheduledTask schedule(Plugin plugin, Consumer<ScheduledTask> task, Runnable retired, long delay, long period) {
-                if (!entity.isValid()) {
-                    return null;
-                }
-                FTask[] self = new FTask[1];
-                self[0] = onWorld(plugin, worldId(entity.getWorld()), t -> {
-                    if (entity.isValid()) {
-                        task.accept(t);
-                    } else {
-                        self[0].retire();
-                        if (retired != null) {
-                            retired.run();
-                        }
+        @Override
+        public ScheduledTask run(Plugin plugin, Consumer<ScheduledTask> task, Runnable retired) {
+            return schedule(plugin, task, retired, 0, 0);
+        }
+
+        @Override
+        public ScheduledTask runDelayed(Plugin plugin, Consumer<ScheduledTask> task, Runnable retired, long delayTicks) {
+            checkDelay(delayTicks);
+            return schedule(plugin, task, retired, delayTicks, 0);
+        }
+
+        @Override
+        public ScheduledTask runAtFixedRate(Plugin plugin, Consumer<ScheduledTask> task, Runnable retired,
+                long initialDelayTicks, long periodTicks) {
+            checkDelay(initialDelayTicks);
+            checkDelay(periodTicks);
+            return schedule(plugin, task, retired, initialDelayTicks, periodTicks);
+        }
+
+        private ScheduledTask schedule(Plugin plugin, Consumer<ScheduledTask> task, Runnable retired, long delay, long period) {
+            if (!entity.isValid()) {
+                return null;
+            }
+            FTask[] self = new FTask[1];
+            self[0] = onWorld(plugin, worldId(entity.getWorld()), t -> {
+                if (entity.isValid()) {
+                    task.accept(t);
+                } else {
+                    self[0].retire();
+                    if (retired != null) {
+                        retired.run();
                     }
-                }, delay, period);
-                return self[0];
-            }
-        };
+                }
+            }, delay, period);
+            return self[0];
+        }
     }
 
     private static void checkDelay(long ticks) {

@@ -114,7 +114,7 @@ SCENARIOS = [
     ]},
     {"name": "Chunky", "plugins": ["Chunky"], "mask": [r"\d+(\.\d+)?%", r"\d+(\.\d+)? cps", r"ETA: .*"], "steps": [
         "run world chunky world world", "run center chunky center 1000 1000", "run radius chunky radius 40",
-        "con chunky start", "wait 45", "probe generated generated world 60 60 64 64",
+        "probe before generated world 60 60 64 64", "con chunky start", "wait 45", "probe generated generated world 60 60 64 64",
         "run selection chunky selection",
     ]},
     {"name": "GSit", "plugins": ["GSit"], "steps": [

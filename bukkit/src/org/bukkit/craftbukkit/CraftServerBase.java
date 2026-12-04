@@ -13,11 +13,14 @@ import dev.soulshale.bukkit.VServer;
 public abstract class CraftServerBase extends VServer {
     protected CraftServerBase() {}
 
+    /** Mirrored: plugins look it up as a method of CraftServer itself (SCore, Take It Out). */
+    @dev.soulshale.bukkit.Impl.Mirrored
     public net.minecraft.server.dedicated.DedicatedServer getServer() {
         NmsMode.require("CraftServer.getServer");
         return (net.minecraft.server.dedicated.DedicatedServer) NmsMode.server();
     }
 
+    @dev.soulshale.bukkit.Impl.Mirrored
     public net.minecraft.server.dedicated.DedicatedPlayerList getHandle() {
         return getServer().getPlayerList();
     }

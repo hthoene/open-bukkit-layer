@@ -154,9 +154,12 @@ public final class Taps {
             c.profile = profile(body);
         }
         if (state != c.state) {
+            boolean configured = c.state == CONFIGURATION && state == PLAY;
             c.enter(state);
             if (state == CONFIGURATION) {
                 Configuration.begin(c);
+            } else if (configured) {
+                Configuration.finish(c);
             }
         }
         byte[] out = c.feed(direction == SERVERBOUND, body, direction == SERVERBOUND ? null : around);

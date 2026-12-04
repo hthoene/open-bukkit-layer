@@ -81,6 +81,22 @@ public interface NmsHost {
      */
     default void initialConfigure(Object connection) {}
 
+    /** Whether a plugin listens to {@link #validateConfiguration}. */
+    default boolean validatesConfiguration() {
+        return false;
+    }
+
+    /**
+     * Paper's {@code PlayerConnectionValidateLoginEvent} for a connection that finished its
+     * configuration ({@code connection} is its {@code PlayerConfigurationConnection}), on the
+     * network thread before its first play packet.
+     *
+     * @return the kick message (JSON text) when a plugin refused the connection, else null
+     */
+    default String validateConfiguration(Object connection) {
+        return null;
+    }
+
     /**
      * A plugin message the client sent in configuration, to the plugins' message listeners
      * ({@code connection} is its {@code PlayerConfigurationConnection}).

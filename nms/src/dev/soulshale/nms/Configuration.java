@@ -82,6 +82,42 @@ final class Configuration {
         }
     }
 
+    /** Paper's connection object of {@code c} in configuration, backed by a Mojang configuration listener. */
+    private static ConfigurationConnection connection(TapChannel c, ConcurrentLinkedQueue<ConfigurationTask> tasks) {
+        ServerConfigurationPacketListenerImpl listener = Fields.allocate(ServerConfigurationPacketListenerImpl.class);
+        Fields.set(listener, ServerCommonPacketListenerImpl.class, "server", Nms.server());
+        Fields.set(listener, ServerCommonPacketListenerImpl.class, "connection", c.connection);
+        Fields.set(listener, ServerConfigurationPacketListenerImpl.class, "gameProfile", c.profile);
+        Fields.set(listener, ServerConfigurationPacketListenerImpl.class, "configurationTasks", tasks);
+        Fields.set(listener, ServerConfigurationPacketListenerImpl.class, "clientInformation",
+                ClientInformation.createDefault());
+        ConfigurationConnection api = new ConfigurationConnection(listener, c);
+        Fields.set(listener, ServerConfigurationPacketListenerImpl.class, "soulshaleApiConnection", api);
+        return api;
+    }
+
+    /**
+     * The connection leaves the configuration (on the network thread, before its first play
+     * packet passes the plugins): Paper's {@code PlayerConnectionValidateLoginEvent} with its
+     * configuration connection, as Paper fires it when the client finished the configuration.
+     * PacketEvents holds the play packets from here until the player joined (its player is
+     * known then); the channel puts them back in their place ({@link TapChannel#gate}).
+     */
+    static void finish(TapChannel c) {
+        if (c.profile == null || !Nms.host().validatesConfiguration()) {
+            return;
+        }
+        ConfigurationConnection api = c.configuration;
+        if (api == null) {
+            api = connection(c, new ConcurrentLinkedQueue<>());
+        }
+        c.gate = true;
+        String kick = Nms.host().validateConfiguration(api);
+        if (kick != null && c.player != null) {
+            Nms.host().kick(c.player, kick);
+        }
+    }
+
     /** The connection entered the configuration (on the network thread, before its first packet passes the plugins). */
     static void begin(TapChannel c) {
         GameProfile profile = c.profile;
@@ -89,15 +125,8 @@ final class Configuration {
             return;
         }
         Tasks tasks = new Tasks(c.id);
-        ServerConfigurationPacketListenerImpl listener = Fields.allocate(ServerConfigurationPacketListenerImpl.class);
-        Fields.set(listener, ServerCommonPacketListenerImpl.class, "server", Nms.server());
-        Fields.set(listener, ServerCommonPacketListenerImpl.class, "connection", c.connection);
-        Fields.set(listener, ServerConfigurationPacketListenerImpl.class, "gameProfile", profile);
-        Fields.set(listener, ServerConfigurationPacketListenerImpl.class, "configurationTasks", tasks);
-        Fields.set(listener, ServerConfigurationPacketListenerImpl.class, "clientInformation",
-                ClientInformation.createDefault());
-        ConfigurationConnection api = new ConfigurationConnection(listener, c);
-        Fields.set(listener, ServerConfigurationPacketListenerImpl.class, "soulshaleApiConnection", api);
+        ConfigurationConnection api = connection(c, tasks);
+        ServerConfigurationPacketListenerImpl listener = api.listener();
         c.configuration = api;
         c.loop.call(() -> {
             Fields.set(c.connection, Connection.class, "packetListener", listener);

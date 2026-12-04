@@ -1008,7 +1008,9 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
             lastProps.put(prop, v);
             return v;
         }
-        if ((Events.depth > 0 || !isOnline()) && (status[0] == SsCore.status.NOT_FOUND || status[0] == SsCore.status.WRONG_OWNER)) {
+        // INVALID_ARGUMENT: in the event of its own action the player is not readable as a player.
+        if ((Events.depth > 0 || !isOnline()) && (status[0] == SsCore.status.NOT_FOUND || status[0] == SsCore.status.WRONG_OWNER
+                || status[0] == SsCore.status.INVALID_ARGUMENT)) {
             return lastProp(prop);
         }
         if (status[0] == SsCore.status.WRONG_OWNER || Ctx.current().address() == 0) {

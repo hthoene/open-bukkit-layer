@@ -75,6 +75,21 @@ public final class PaperBridge {
                 });
     }
 
+    /** Paper's {@code new DiscardedPayload(id, data)}: a custom payload Mojang's code does not know. */
+    static net.minecraft.network.protocol.common.custom.CustomPacketPayload discarded(
+            net.minecraft.resources.Identifier id, byte[] data) {
+        try {
+            return (net.minecraft.network.protocol.common.custom.CustomPacketPayload) Discarded.NEW.invoke(id, data);
+        } catch (Throwable t) {
+            throw new IllegalStateException(t);
+        }
+    }
+
+    /** Paper's {@code DiscardedPayload.data()}: the bytes of a custom payload Mojang's code does not know. */
+    static byte[] discardedData(Object payload) {
+        return (byte[]) Discarded.DATA.get(payload);
+    }
+
     /** The members {@code dev.soulshale.nms.boot.MojangLoader} adds to {@code DiscardedPayload}. */
     private static final class Discarded {
         static final java.lang.invoke.VarHandle DATA;

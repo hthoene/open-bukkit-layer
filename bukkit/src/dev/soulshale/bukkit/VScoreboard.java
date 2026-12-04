@@ -35,8 +35,8 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
 /**
- * The server's main scoreboard as far as plugins use it so far: its teams (all of their options
- * and entries) and resetting scores. Teams are live views of Soulshale's teams by name, as
+ * The server's main scoreboard: its teams (all of their options and entries) and its objectives
+ * and scores ({@link VMainObjectives}). Teams are live views of Soulshale's teams by name, as
  * CraftBukkit's are.
  */
 public abstract class VScoreboard extends org.bukkit.craftbukkit.scoreboard.CraftScoreboard implements Scoreboard {
@@ -160,6 +160,125 @@ public abstract class VScoreboard extends org.bukkit.craftbukkit.scoreboard.Craf
     @Override
     public void resetScoresFor(Entity entity) {
         resetScores(entry(entity));
+    }
+
+    // ----- Objectives and scores (VMainObjectives)
+
+    @Override
+    public org.bukkit.scoreboard.Objective registerNewObjective(String name, org.bukkit.scoreboard.Criteria criteria,
+            Component displayName, org.bukkit.scoreboard.RenderType renderType) {
+        return VMainObjectives.register(name, criteria, displayName, renderType);
+    }
+
+    @Override
+    public org.bukkit.scoreboard.Objective registerNewObjective(String name, String criteria, Component displayName,
+            org.bukkit.scoreboard.RenderType renderType) {
+        return VMainObjectives.register(name, VCriteria.of(criteria), displayName, renderType);
+    }
+
+    @Override
+    public org.bukkit.scoreboard.Objective registerNewObjective(String name, String criteria, String displayName,
+            org.bukkit.scoreboard.RenderType renderType) {
+        return VMainObjectives.register(name, VCriteria.of(criteria), displayName == null ? null : Texts.legacy(displayName),
+                renderType);
+    }
+
+    @Override
+    public org.bukkit.scoreboard.Objective getObjective(String name) {
+        if (name == null) {
+            throw new IllegalArgumentException("Objective name cannot be null");
+        }
+        return VMainObjectives.objective(name) == null ? null : VMainObjectives.VObjective.create(name);
+    }
+
+    @Override
+    public org.bukkit.scoreboard.Objective getObjective(org.bukkit.scoreboard.DisplaySlot slot) {
+        int id = VPluginScoreboard.slotId(slot);
+        for (VMainObjectives.Info i : VMainObjectives.objectives()) {
+            if (i.slots().contains(id)) {
+                return VMainObjectives.VObjective.create(i.name());
+            }
+        }
+        return null;
+    }
+
+    @Override
+    public Set<org.bukkit.scoreboard.Objective> getObjectivesByCriteria(String criteria) {
+        if (criteria == null) {
+            throw new IllegalArgumentException("Criteria name cannot be null");
+        }
+        Set<org.bukkit.scoreboard.Objective> out = new LinkedHashSet<>();
+        for (VMainObjectives.Info i : VMainObjectives.objectives()) {
+            if (i.criterion().equals(criteria)) {
+                out.add(VMainObjectives.VObjective.create(i.name()));
+            }
+        }
+        return out;
+    }
+
+    @Override
+    public Set<org.bukkit.scoreboard.Objective> getObjectivesByCriteria(org.bukkit.scoreboard.Criteria criteria) {
+        return getObjectivesByCriteria(criteria.getName());
+    }
+
+    @Override
+    public Set<org.bukkit.scoreboard.Objective> getObjectives() {
+        Set<org.bukkit.scoreboard.Objective> out = new LinkedHashSet<>();
+        for (VMainObjectives.Info i : VMainObjectives.objectives()) {
+            out.add(VMainObjectives.VObjective.create(i.name()));
+        }
+        return out;
+    }
+
+    @Override
+    public void clearSlot(org.bukkit.scoreboard.DisplaySlot slot) {
+        if (slot == null) {
+            throw new IllegalArgumentException("Slot cannot be null");
+        }
+        var s = Native.scratch();
+        VMainObjectives.check(SsScoreboard.objective_display(Native.plugin, VPluginScoreboard.slotId(slot), s.str("")), "Display slot");
+    }
+
+    @Override
+    public Set<org.bukkit.scoreboard.Score> getScores(String entry) {
+        if (entry == null) {
+            throw new IllegalArgumentException("Entry cannot be null");
+        }
+        Set<org.bukkit.scoreboard.Score> out = new LinkedHashSet<>();
+        for (VMainObjectives.Info i : VMainObjectives.objectives()) {
+            for (VMainObjectives.ScoreInfo sc : VMainObjectives.scores(i.name())) {
+                if (sc.holder().equals(entry)) {
+                    out.add(new VMainObjectives.VScore(VMainObjectives.VObjective.create(i.name()), entry));
+                }
+            }
+        }
+        return out;
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public Set<org.bukkit.scoreboard.Score> getScores(OfflinePlayer player) {
+        return player.getName() == null ? Set.of() : getScores(player.getName());
+    }
+
+    @Override
+    public Set<org.bukkit.scoreboard.Score> getScoresFor(Entity entity) {
+        return getScores(entry(entity));
+    }
+
+    @Override
+    public Set<String> getEntries() {
+        return new LinkedHashSet<>(VMainObjectives.holders());
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public Set<OfflinePlayer> getPlayers() {
+        Set<OfflinePlayer> out = new LinkedHashSet<>();
+        for (String e : VMainObjectives.holders()) {
+            out.add(Bukkit.getOfflinePlayer(e));
+        }
+        return out;
     }
 
     /** A team of the main scoreboard by name. */

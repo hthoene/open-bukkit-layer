@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.scoreboard 2.0: its constants, records and functions. */
+/** Interface soulshale.scoreboard 2.1: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SsScoreboard {
     private SsScoreboard() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 2;
-    public static final int VERSION_MINOR = 0;
+    public static final int VERSION_MINOR = 1;
 
     /** Constants display_slot. */
     public static final class display_slot {
@@ -23,6 +23,22 @@ public final class SsScoreboard {
         public static final int SIDEBAR = 1;
         public static final int BELOW_NAME = 2;
         public static final int SIDEBAR_TEAM_BLACK = 3;
+    }
+
+    /** Constants render_type. */
+    public static final class render_type {
+        private render_type() {}
+        public static final int INTEGER = 0;
+        public static final int HEARTS = 1;
+    }
+
+    /** Constants number_format. */
+    public static final class number_format {
+        private number_format() {}
+        public static final int NONE = 0;
+        public static final int BLANK = 1;
+        public static final int STYLED = 2;
+        public static final int FIXED = 3;
     }
 
     /** Constants team_option. */
@@ -71,10 +87,57 @@ public final class SsScoreboard {
             SsCore.Items.LAYOUT.withName("members")).withName("TeamInfo");
     }
 
+    /** Record ObjectiveInfo: layout, size and field offsets. */
+    public static final class ObjectiveInfo {
+        private ObjectiveInfo() {}
+        public static final long SIZE = 96;
+        public static final long size = 0;
+        public static final long name = 8;
+        public static final long criterion = 24;
+        public static final long display = 40;
+        public static final long render_type = 56;
+        public static final long number_format = 60;
+        public static final long format_value = 64;
+        public static final long slots = 80;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            JAVA_INT.withName("size"),
+            MemoryLayout.paddingLayout(4),
+            SsCore.Str.LAYOUT.withName("name"),
+            SsCore.Str.LAYOUT.withName("criterion"),
+            SsCore.Str.LAYOUT.withName("display"),
+            JAVA_INT.withName("render_type"),
+            JAVA_INT.withName("number_format"),
+            SsCore.Str.LAYOUT.withName("format_value"),
+            SsCore.Items.LAYOUT.withName("slots")).withName("ObjectiveInfo");
+    }
+
+    /** Record ScoreInfo: layout, size and field offsets. */
+    public static final class ScoreInfo {
+        private ScoreInfo() {}
+        public static final long SIZE = 72;
+        public static final long size = 0;
+        public static final long holder = 8;
+        public static final long value = 24;
+        public static final long locked = 28;
+        public static final long display = 32;
+        public static final long number_format = 48;
+        public static final long format_value = 56;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            JAVA_INT.withName("size"),
+            MemoryLayout.paddingLayout(4),
+            SsCore.Str.LAYOUT.withName("holder"),
+            JAVA_INT.withName("value"),
+            JAVA_INT.withName("locked"),
+            SsCore.Str.LAYOUT.withName("display"),
+            JAVA_INT.withName("number_format"),
+            MemoryLayout.paddingLayout(4),
+            SsCore.Str.LAYOUT.withName("format_value")).withName("ScoreInfo");
+    }
+
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.scoreboard";
     public static final int MAJOR = 2;
-    public static final int MINOR = 0;
+    public static final int MINOR = 1;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, MINOR);
@@ -288,6 +351,126 @@ public final class SsScoreboard {
         Native.bump();
         try {
             return (int) H_team.H.invokeExact(plugin, name, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_objectives {
+        static final MethodHandle H = Native.link(T.TABLE, 120, FunctionDescriptor.of(JAVA_INT, JAVA_INT, ADDRESS), false);
+    }
+    /** scoreboard.objectives [global] -> Each<ObjectiveInfo> (normal). */
+    public static int objectives(int plugin, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_objectives.H.invokeExact(plugin, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_objective_set {
+        static final MethodHandle H = Native.link(T.TABLE, 128, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.Str.LAYOUT, SsCore.Text.LAYOUT, JAVA_INT), false);
+    }
+    /** scoreboard.objective_set [global] (normal). */
+    public static int objective_set(int plugin, MemorySegment name, MemorySegment display, int render_type) {
+        Native.bump();
+        try {
+            return (int) H_objective_set.H.invokeExact(plugin, name, display, render_type);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_objective_set_format {
+        static final MethodHandle H = Native.link(T.TABLE, 136, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.Str.LAYOUT, JAVA_INT, SsCore.Text.LAYOUT), false);
+    }
+    /** scoreboard.objective_set_format [global] (normal). */
+    public static int objective_set_format(int plugin, MemorySegment name, int format, MemorySegment value) {
+        Native.bump();
+        try {
+            return (int) H_objective_set_format.H.invokeExact(plugin, name, format, value);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_scores {
+        static final MethodHandle H = Native.link(T.TABLE, 144, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.Str.LAYOUT, ADDRESS), false);
+    }
+    /** scoreboard.scores [global] -> Each<ScoreInfo> (normal). */
+    public static int scores(int plugin, MemorySegment objective, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_scores.H.invokeExact(plugin, objective, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_holders {
+        static final MethodHandle H = Native.link(T.TABLE, 152, FunctionDescriptor.of(JAVA_INT, JAVA_INT, ADDRESS), false);
+    }
+    /** scoreboard.holders [global] -> Each<Str> (normal). */
+    public static int holders(int plugin, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_holders.H.invokeExact(plugin, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_score_set_locked {
+        static final MethodHandle H = Native.link(T.TABLE, 160, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.Str.LAYOUT, SsCore.Str.LAYOUT, JAVA_INT), false);
+    }
+    /** scoreboard.score_set_locked [global] (normal). */
+    public static int score_set_locked(int plugin, MemorySegment objective, MemorySegment holder, int locked) {
+        Native.bump();
+        try {
+            return (int) H_score_set_locked.H.invokeExact(plugin, objective, holder, locked);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_score_set_display {
+        static final MethodHandle H = Native.link(T.TABLE, 168, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.Str.LAYOUT, SsCore.Str.LAYOUT, SsCore.Text.LAYOUT), false);
+    }
+    /** scoreboard.score_set_display [global] (normal). */
+    public static int score_set_display(int plugin, MemorySegment objective, MemorySegment holder, MemorySegment display) {
+        Native.bump();
+        try {
+            return (int) H_score_set_display.H.invokeExact(plugin, objective, holder, display);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_score_set_format {
+        static final MethodHandle H = Native.link(T.TABLE, 176, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.Str.LAYOUT, SsCore.Str.LAYOUT, JAVA_INT, SsCore.Text.LAYOUT), false);
+    }
+    /** scoreboard.score_set_format [global] (normal). */
+    public static int score_set_format(int plugin, MemorySegment objective, MemorySegment holder, int format, MemorySegment value) {
+        Native.bump();
+        try {
+            return (int) H_score_set_format.H.invokeExact(plugin, objective, holder, format, value);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.worlds 2.0: its constants, records and functions. */
+/** Interface soulshale.worlds 2.1: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SsWorlds {
     private SsWorlds() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 2;
-    public static final int VERSION_MINOR = 0;
+    public static final int VERSION_MINOR = 1;
 
     /** Constants weather. */
     public static final class weather {
@@ -92,6 +92,12 @@ public final class SsWorlds {
         public static final int COLLIDED_Y = 4;
         public static final int COLLIDED_Z = 8;
         public static final int HORIZONTAL_COLLISION = 16;
+    }
+
+    /** Constants lightning_flag. */
+    public static final class lightning_flag {
+        private lightning_flag() {}
+        public static final int VISUAL_ONLY = 1;
     }
 
     /** Constants query_limits. */
@@ -283,7 +289,7 @@ public final class SsWorlds {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.worlds";
     public static final int MAJOR = 2;
-    public static final int MINOR = 0;
+    public static final int MINOR = 1;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, MINOR);
@@ -602,6 +608,21 @@ public final class SsWorlds {
         Native.bump();
         try {
             return (int) H_collide_move.H.invokeExact(ctx, world, query, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_strike_lightning {
+        static final MethodHandle H = Native.link(T.TABLE, 176, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.WorldHandle.LAYOUT, SsCore.Vec3.LAYOUT, JAVA_INT, ADDRESS), false);
+    }
+    /** worlds.strike_lightning [write(world)] -> Uuid (normal). */
+    public static int strike_lightning(MemorySegment ctx, MemorySegment world, MemorySegment pos, int flags, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_strike_lightning.H.invokeExact(ctx, world, pos, flags, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

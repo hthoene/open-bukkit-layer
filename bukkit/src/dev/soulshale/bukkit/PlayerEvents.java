@@ -13,6 +13,7 @@ import org.bukkit.Statistic;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Entity;
 import org.bukkit.event.Event;
+import org.bukkit.event.player.PlayerAdvancementDoneEvent;
 import org.bukkit.event.player.PlayerBedEnterEvent;
 import org.bukkit.event.player.PlayerBedLeaveEvent;
 import org.bukkit.event.player.PlayerChangedWorldEvent;
@@ -39,7 +40,7 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
 /**
  * Native player events → Bukkit events: sneaking, sprinting, flying, the held slot, eating and
  * drinking, swapping hands, kicks, statistics, resource pack answers, experience from orbs,
- * attacks, beds and respawn points, world and game mode changes.
+ * attacks, beds and respawn points, world and game mode changes, advancements.
  */
 final class PlayerEvents {
     private PlayerEvents() {}
@@ -61,6 +62,7 @@ final class PlayerEvents {
         m.put(PlayerSpawnChangeEvent.class, SsEvents.event.PLAYER_SPAWN_CHANGE);
         m.put(PlayerChangedWorldEvent.class, SsEvents.event.PLAYER_CHANGE_WORLD);
         m.put(PlayerGameModeChangeEvent.class, SsEvents.event.PLAYER_GAME_MODE_CHANGE);
+        m.put(PlayerAdvancementDoneEvent.class, SsEvents.event.PLAYER_ADVANCEMENT_DONE);
     }
 
     private static VPlayer player(MemorySegment e, long offset) {
@@ -83,6 +85,7 @@ final class PlayerEvents {
                     bed(kind, h.reinterpret(SsEvents.PlayerBlockEvent.SIZE));
             case SsEvents.event.PLAYER_CHANGE_WORLD -> changeWorld(h.reinterpret(SsEvents.PlayerWorldEvent.SIZE));
             case SsEvents.event.PLAYER_GAME_MODE_CHANGE -> gameMode(h.reinterpret(SsEvents.GameModeEvent.SIZE));
+            case SsEvents.event.PLAYER_ADVANCEMENT_DONE -> advancement(h.reinterpret(SsEvents.AdvancementEvent.SIZE));
             default -> null;
         };
     }
@@ -259,6 +262,16 @@ final class PlayerEvents {
         }
         return EventStates.Fire.of(e, new PlayerGameModeChangeEvent(p, gameMode(e.get(JAVA_INT, SsEvents.GameModeEvent.to)),
                 PlayerGameModeChangeEvent.Cause.UNKNOWN, null));
+    }
+
+    private static Events.State advancement(MemorySegment e) {
+        VPlayer p = player(e, SsEvents.AdvancementEvent.player);
+        NamespacedKey key = NamespacedKey.fromString(str(e, SsEvents.AdvancementEvent.advancement));
+        if (p == null || key == null || !Events.listens(PlayerAdvancementDoneEvent.class) || !VAdvancements.available()) {
+            return null;
+        }
+        var a = VAdvancements.get(key);
+        return a == null ? null : EventStates.Fire.of(e, new PlayerAdvancementDoneEvent(p, a));
     }
 
     /** The action of a player who falls asleep: the server fires the event only when sleeping is allowed. */

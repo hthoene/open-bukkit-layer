@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.events 2.0: its constants, records and functions. */
+/** Interface soulshale.events 2.1: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SsEvents {
     private SsEvents() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 2;
-    public static final int VERSION_MINOR = 0;
+    public static final int VERSION_MINOR = 1;
 
     /** Constants event. */
     public static final class event {
@@ -52,6 +52,7 @@ public final class SsEvents {
         public static final int PLAYER_GAME_MODE_CHANGE = 287;
         public static final int PLAYER_ADVANCEMENT_DONE = 288;
         public static final int PLAYER_PLUGIN_MESSAGE = 289;
+        public static final int PLAYER_CUSTOM_CLICK = 290;
         public static final int ENTITY_DAMAGE = 513;
         public static final int ENTITY_DEATH = 514;
         public static final int ENTITY_SPAWN = 515;
@@ -768,6 +769,22 @@ public final class SsEvents {
             SsCore.Uuid.LAYOUT.withName("player"),
             SsCore.Str.LAYOUT.withName("channel"),
             SsCore.Bytes.LAYOUT.withName("data")).withName("PluginMessageEvent");
+    }
+
+    /** Record CustomClickEvent: layout, size and field offsets. */
+    public static final class CustomClickEvent {
+        private CustomClickEvent() {}
+        public static final long SIZE = 64;
+        public static final long header = 0;
+        public static final long player = 16;
+        public static final long id = 32;
+        public static final long payload = 48;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SsCore.EventHeader.LAYOUT.withName("header"),
+            MemoryLayout.paddingLayout(4),
+            SsCore.Uuid.LAYOUT.withName("player"),
+            SsCore.Str.LAYOUT.withName("id"),
+            SsCore.Str.LAYOUT.withName("payload")).withName("CustomClickEvent");
     }
 
     /** Record EntityDamageEvent: layout, size and field offsets. */
@@ -1684,7 +1701,7 @@ public final class SsEvents {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.events";
     public static final int MAJOR = 2;
-    public static final int MINOR = 0;
+    public static final int MINOR = 1;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, MINOR);

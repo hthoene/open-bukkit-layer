@@ -414,6 +414,13 @@ public final class NmsMode {
         }
     }
 
+    /** A plugin removed an entity: its mirror (if any) is forgotten, riders' mirrors leave it. */
+    static void removed(java.util.UUID uuid) {
+        if (running) {
+            NmsBridge.removed(uuid);
+        }
+    }
+
     /**
      * The bootstrap leaves much garbage (data pack parsing): collected once after the start so
      * the heap shrinks back instead of staying at its peak. On a daemon thread, after the

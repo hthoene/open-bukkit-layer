@@ -36,6 +36,15 @@ public final class Ctx {
         return Native.owner == Thread.currentThread();
     }
 
+    /**
+     * Whether this thread is one of the layer's async tasks outside any callback: owner-bound
+     * calls, which Paper allows there, run on the world's owner and wait for it
+     * ({@link VScheduler#onWorldAndWait}).
+     */
+    public static boolean asyncTask() {
+        return Thread.currentThread() instanceof VScheduler.AsyncThread && current().address() == 0;
+    }
+
     /** Throws for a failed owner-bound call. */
     public static void check(int status, String what) {
         if (status == SsCore.status.OK) {

@@ -46,6 +46,9 @@ public final class NativeAccess {
 
     /** The block state id at a position, -1 outside loaded chunks. */
     public static int state(World world, int x, int y, int z) {
+        if (Ctx.asyncTask()) {
+            return Layer.server.scheduler.onWorldAndWait(((VWorld) world).id, () -> state(world, x, y, z));
+        }
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
         int status = SsBlocks.get(Ctx.current(), world(s, world), s.pos(x, y, z), out);

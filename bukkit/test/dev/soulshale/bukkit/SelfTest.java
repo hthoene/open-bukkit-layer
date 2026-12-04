@@ -21,6 +21,129 @@ public final class SelfTest {
         System.out.println("ok: " + what);
     }
 
+    /** Plugin scoreboards (#529): objectives, scores, display slots, teams; text as network NBT. */
+    private static void scoreboards() {
+        check(org.bukkit.scoreboard.Criteria.DUMMY.getName().equals("dummy")
+                && org.bukkit.scoreboard.Criteria.HEALTH.isReadOnly()
+                && org.bukkit.scoreboard.Criteria.HEALTH.getDefaultRenderType() == org.bukkit.scoreboard.RenderType.HEARTS
+                && org.bukkit.scoreboard.Criteria.create("dummy") == org.bukkit.scoreboard.Criteria.DUMMY,
+                "scoreboard criteria");
+        org.bukkit.scoreboard.Scoreboard board = Layer.server.getScoreboardManager().getNewScoreboard();
+        check(board != Layer.server.getScoreboardManager().getMainScoreboard()
+                && board != Layer.server.getScoreboardManager().getNewScoreboard(), "new scoreboards are their own");
+        var side = board.registerNewObjective("side", org.bukkit.scoreboard.Criteria.DUMMY,
+                net.kyori.adventure.text.Component.text("Title"));
+        try {
+            board.registerNewObjective("side", "dummy", "again");
+            check(false, "duplicate objective is rejected");
+        } catch (IllegalArgumentException e) {
+            check(true, "duplicate objective is rejected");
+        }
+        side.setDisplaySlot(org.bukkit.scoreboard.DisplaySlot.SIDEBAR);
+        side.getScore("line").setScore(7);
+        side.getScore("other").customName(net.kyori.adventure.text.Component.text("x"));
+        check(board.getObjective(org.bukkit.scoreboard.DisplaySlot.SIDEBAR) == side
+                && side.getDisplaySlot() == org.bukkit.scoreboard.DisplaySlot.SIDEBAR
+                && side.getScore("line").getScore() == 7 && side.getScore("line").isScoreSet()
+                && !side.getScore("none").isScoreSet() && side.getScore("other").getScore() == 0
+                && board.getEntries().equals(java.util.Set.of("line", "other"))
+                && board.getScores("line").size() == 1 && board.getObjectivesByCriteria("dummy").contains(side),
+                "objective scores and display slot");
+        side.setDisplaySlot(org.bukkit.scoreboard.DisplaySlot.BELOW_NAME);
+        board.resetScores("line");
+        check(board.getObjective(org.bukkit.scoreboard.DisplaySlot.SIDEBAR) == null
+                && board.getObjective(org.bukkit.scoreboard.DisplaySlot.BELOW_NAME) == side
+                && !side.getScore("line").isScoreSet(), "display slot moves, scores reset");
+        side.unregister();
+        try {
+            side.getName();
+            check(false, "unregistered objective throws");
+        } catch (IllegalStateException e) {
+            check(board.getObjectives().isEmpty() && board.getObjective(org.bukkit.scoreboard.DisplaySlot.BELOW_NAME) == null,
+                    "unregistered objective throws and leaves its slot");
+        }
+        var red = board.registerNewTeam("red");
+        var blue = board.registerNewTeam("blue");
+        red.addEntry("Alex");
+        blue.addEntry("Alex");
+        red.setOption(org.bukkit.scoreboard.Team.Option.NAME_TAG_VISIBILITY, org.bukkit.scoreboard.Team.OptionStatus.FOR_OTHER_TEAMS);
+        red.setColor(org.bukkit.ChatColor.RED);
+        check(board.getEntryTeam("Alex") == blue && !red.hasEntry("Alex") && blue.getSize() == 1
+                && red.getColor() == org.bukkit.ChatColor.RED
+                && red.getNameTagVisibility() == org.bukkit.scoreboard.NameTagVisibility.HIDE_FOR_OWN_TEAM,
+                "team entries move between teams, options");
+        check(blue.removeEntry("Alex") && !blue.removeEntry("Alex") && board.getEntryTeam("Alex") == null, "team entry removal");
+        ClientPackets.Buf b = new ClientPackets.Buf().component(net.kyori.adventure.text.Component.text("a"));
+        check(java.util.Arrays.equals(b.out.toByteArray(), new byte[] {8, 0, 1, 'a'}), "plain text as an NBT string");
+        b = new ClientPackets.Buf().component(net.kyori.adventure.text.Component.text("a",
+                net.kyori.adventure.text.format.NamedTextColor.RED).append(net.kyori.adventure.text.Component.text("b")));
+        byte[] nbt = b.out.toByteArray();
+        check(nbt[0] == 10 && nbt[nbt.length - 1] == 0 && new String(nbt, java.nio.charset.StandardCharsets.UTF_8).contains("red"),
+                "styled text as an NBT compound");
+    }
+
+    /** Block states of block entities (#529): the kind by block entity type, its data as the snapshot. */
+    private static void blockStates() throws Throwable {
+        VWorld world = (VWorld) VWorld.NEW.invokeExact(0, "minecraft:overworld");
+        java.util.function.Function<String, java.util.Map<String, Object>> nbt = s -> Snbt.compound(s);
+        var sign = VTileKinds.of(world, 0, 64, 0, 1, nbt.apply(
+                "{id:\"minecraft:sign\",front_text:{messages:[\"a\",{text:\"b\"},\"\",\"\"],color:\"red\",has_glowing_text:1b},is_waxed:0b}"));
+        check(sign instanceof org.bukkit.block.Sign s && !(sign instanceof org.bukkit.block.HangingSign)
+                && s.getSide(org.bukkit.block.sign.Side.FRONT).getLine(1).equals("b")
+                && s.getSide(org.bukkit.block.sign.Side.FRONT).isGlowingText()
+                && s.getSide(org.bukkit.block.sign.Side.FRONT).getColor() == org.bukkit.DyeColor.RED
+                && s.getSide(org.bukkit.block.sign.Side.BACK).getLine(0).isEmpty() && !s.isWaxed(), "sign state reads both sides");
+        var front = ((org.bukkit.block.Sign) sign).getSide(org.bukkit.block.sign.Side.FRONT);
+        front.line(3, net.kyori.adventure.text.Component.text("d"));
+        check(front.getLine(3).equals("d") && front.getLine(0).equals("a"), "sign line change keeps the other lines");
+        check(VTileKinds.of(world, 0, 64, 0, 1, nbt.apply("{id:\"minecraft:hanging_sign\"}")) instanceof org.bukkit.block.HangingSign,
+                "hanging sign state");
+        var spawner = (org.bukkit.block.CreatureSpawner) VTileKinds.of(world, 0, 64, 0, 1, nbt.apply(
+                "{id:\"minecraft:mob_spawner\",Delay:20s,MinSpawnDelay:200s,MaxSpawnDelay:800s,SpawnCount:4s}"));
+        spawner.setMaxSpawnDelay(400);
+        spawner.setSpawnCount(2);
+        check(spawner.getMaxSpawnDelay() == 400 && spawner.getSpawnCount() == 2 && spawner.getMinSpawnDelay() == 200,
+                "spawner timing");
+        try {
+            spawner.setMinSpawnDelay(500);
+            check(false, "spawner rejects a minimum above the maximum");
+        } catch (IllegalArgumentException e) {
+            check(true, "spawner rejects a minimum above the maximum");
+        }
+        var chest = VTileKinds.of(world, 0, 64, 0, 1, nbt.apply("{id:\"minecraft:chest\",Items:[]}"));
+        var barrel = VTileKinds.of(world, 0, 64, 0, 1, nbt.apply("{id:\"minecraft:barrel\",Items:[]}"));
+        var furnace = VTileKinds.of(world, 0, 64, 0, 1, nbt.apply("{id:\"minecraft:blast_furnace\",cooking_total_time:100s}"));
+        check(chest instanceof org.bukkit.block.Chest && barrel instanceof org.bukkit.block.Barrel
+                && furnace instanceof org.bukkit.block.BlastFurnace f && f.getCookTimeTotal() == 100,
+                "container states");
+        // The inventories' types need the server's registries (InventoryType names menu types): their
+        // classes are generated here, with each kind's slots.
+        check(org.bukkit.inventory.FurnaceInventory.class.isAssignableFrom(Impl.of(VBlockInventory.class, InventorySlots.Furnace.class))
+                && org.bukkit.inventory.BrewerInventory.class.isAssignableFrom(Impl.of(VBlockInventory.class, InventorySlots.Brewer.class))
+                && org.bukkit.inventory.DoubleChestInventory.class.isAssignableFrom(Impl.of(VContainerState.VDoubleChest.class))
+                && org.bukkit.inventory.CraftingInventory.class.isAssignableFrom(Impl.of(VMenuInventory.class, InventorySlots.Crafting.class)),
+                "block and menu inventory classes");
+        var hopper = (org.bukkit.block.Hopper) VTileKinds.of(world, 0, 64, 0, 1, nbt.apply("{id:\"minecraft:hopper\",TransferCooldown:3}"));
+        hopper.setLock("key");
+        check(hopper.getTransferCooldown() == 3 && hopper.isLocked() && hopper.getLock().equals("key"), "hopper cooldown and lock");
+        var structure = (org.bukkit.block.Structure) VTileKinds.of(world, 0, 64, 0, 1, nbt.apply(
+                "{id:\"minecraft:structure_block\",name:\"a:b\",sizeX:3,sizeY:4,sizeZ:5,mode:\"SAVE\",integrity:0.5f}"));
+        check(structure.getStructureName().equals("a:b") && structure.getStructureSize().getBlockY() == 4
+                && structure.getUsageMode() == org.bukkit.block.structure.UsageMode.SAVE && structure.getIntegrity() == 0.5f,
+                "structure block state");
+        var campfire = (org.bukkit.block.Campfire) VTileKinds.of(world, 0, 64, 0, 1, nbt.apply(
+                "{id:\"minecraft:campfire\",CookingTimes:[I;1,2,3,4],CookingTotalTimes:[I;5,6,7,8]}"));
+        campfire.setCookTime(0, 9);
+        check(campfire.getCookTime(0) == 9 && campfire.getCookTime(3) == 4 && campfire.getCookTimeTotal(1) == 6, "campfire cooking times");
+        var command = (org.bukkit.block.CommandBlock) VTileKinds.of(world, 0, 64, 0, 1, nbt.apply(
+                "{id:\"minecraft:command_block\",Command:\"say hi\",SuccessCount:2}"));
+        check(command.getCommand().equals("say hi") && command.getName().equals("@") && command.getSuccessCount() == 2,
+                "command block state");
+        check(VTileKinds.of(world, 0, 64, 0, 1, nbt.apply("{id:\"minecraft:ender_chest\"}")) instanceof org.bukkit.block.EnderChest
+                && !(VTileKinds.of(world, 0, 64, 0, 1, nbt.apply("{id:\"minecraft:unknown\"}")) instanceof org.bukkit.block.Container),
+                "other block entities");
+    }
+
     public static void main(String[] args) throws Throwable {
         String packaged = java.nio.file.Files.readAllLines(new File(args[0], "bukkit/plugin.toml").toPath()).stream()
                 .filter(l -> l.startsWith("version = ")).findFirst().orElseThrow().replace("version = ", "").replace("\"", "");
@@ -85,6 +208,8 @@ public final class SelfTest {
         check(!java.lang.reflect.Modifier.isAbstract(VServer.class.getDeclaredMethod("getCurrentTick").getModifiers()),
                 "Server.getCurrentTick is implemented");
         check(Layer.server.getPluginCommand("none") == null, "no commands");
+        scoreboards();
+        blockStates();
         org.bukkit.permissions.Permission node = new org.bukkit.permissions.Permission("test.node",
                 org.bukkit.permissions.PermissionDefault.TRUE);
         Layer.server.getPluginManager().addPermission(node);

@@ -69,7 +69,7 @@ public abstract class VBannerState implements Banner {
         }
     }
 
-    private static DyeColor dye(String name) {
+    static DyeColor dye(String name) {
         try {
             return DyeColor.valueOf(name.toUpperCase(java.util.Locale.ROOT));
         } catch (IllegalArgumentException e) {

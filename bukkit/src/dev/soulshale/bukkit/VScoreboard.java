@@ -46,7 +46,7 @@ public abstract class VScoreboard extends org.bukkit.craftbukkit.scoreboard.Craf
 
         @Override
         public Scoreboard getNewScoreboard() {
-            throw new UnsupportedOperationException("Soulshale: ScoreboardManager.getNewScoreboard is not implemented yet");
+            return new VPluginScoreboard();
         }
     };
 
@@ -163,8 +163,9 @@ public abstract class VScoreboard extends org.bukkit.craftbukkit.scoreboard.Craf
     /** A team of the main scoreboard by name. */
     public abstract static class VTeam implements Team {
         private static final MethodHandle NEW = Impl.constructor(VTeam.class, String.class);
-        /** Vanilla's visibility and collision values in the order of {@link Team.OptionStatus}. */
+        /** Vanilla's visibility values in id order (also {@link NameTagVisibility}'s order). */
         private static final List<String> VISIBILITY = List.of("always", "never", "hideForOtherTeams", "hideForOwnTeam");
+        /** Vanilla's collision values in the order of {@link Team.OptionStatus}. */
         private static final List<String> COLLISION = List.of("always", "never", "pushOtherTeams", "pushOwnTeam");
         private static final LegacyComponentSerializer LEGACY = LegacyComponentSerializer.legacySection();
         private final String name;
@@ -352,18 +353,23 @@ public abstract class VScoreboard extends org.bukkit.craftbukkit.scoreboard.Craf
         public OptionStatus getOption(Option option) {
             JsonObject o = info();
             int i = switch (option) {
-                case NAME_TAG_VISIBILITY -> VISIBILITY.indexOf(o.get("nametagVisibility").getAsString());
-                case DEATH_MESSAGE_VISIBILITY -> VISIBILITY.indexOf(o.get("deathMessageVisibility").getAsString());
+                case NAME_TAG_VISIBILITY -> status(VISIBILITY.indexOf(o.get("nametagVisibility").getAsString()));
+                case DEATH_MESSAGE_VISIBILITY -> status(VISIBILITY.indexOf(o.get("deathMessageVisibility").getAsString()));
                 case COLLISION_RULE -> COLLISION.indexOf(o.get("collisionRule").getAsString());
             };
             return OptionStatus.values()[Math.max(i, 0)];
         }
 
+        /** The option status of a Vanilla visibility id (-1: always). */
+        private static int status(int visibility) {
+            return visibility < 0 ? 0 : VPluginScoreboard.VISIBILITY_ID[visibility];
+        }
+
         @Override
         public void setOption(Option option, OptionStatus status) {
             switch (option) {
-                case NAME_TAG_VISIBILITY -> modify("nametagVisibility", VISIBILITY.get(status.ordinal()));
-                case DEATH_MESSAGE_VISIBILITY -> modify("deathMessageVisibility", VISIBILITY.get(status.ordinal()));
+                case NAME_TAG_VISIBILITY -> modify("nametagVisibility", VISIBILITY.get(VPluginScoreboard.VISIBILITY_ID[status.ordinal()]));
+                case DEATH_MESSAGE_VISIBILITY -> modify("deathMessageVisibility", VISIBILITY.get(VPluginScoreboard.VISIBILITY_ID[status.ordinal()]));
                 case COLLISION_RULE -> modify("collisionRule", COLLISION.get(status.ordinal()));
             }
         }

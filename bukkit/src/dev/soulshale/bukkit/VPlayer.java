@@ -29,7 +29,7 @@ import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 
 /** An online player as a Bukkit {@link Player}. Permissions go through its {@code perm} permissible. */
-public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer implements Player, VPlayerMore {
+public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer implements Player, VPlayerClient, VPlayerMore {
     static final MethodHandle NEW = Impl.constructor(VPlayer.class, VWorld.class, UUID.class, String.class);
 
     private final String name;
@@ -400,6 +400,31 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
 
     @Override
     public org.bukkit.Location getRespawnLocation(boolean load) {
+        return null;
+    }
+
+    /**
+     * The player's respawn point (bed, respawn anchor or {@code /spawnpoint}) as saved in its
+     * data ({@code respawn}), without checking that the bed or anchor is still there; null
+     * without one or when its world is not loaded.
+     */
+    @Override
+    public org.bukkit.Location getPotentialRespawnLocation() {
+        String snbt = NativeAccess.entityData(this);
+        if (snbt == null
+                || !(Snbt.compound(snbt).get("respawn") instanceof java.util.Map<?, ?> respawn)
+                || !(respawn.get("dimension") instanceof String dimension)
+                || !(respawn.get("pos") instanceof int[] pos)
+                || pos.length != 3) {
+            return null;
+        }
+        for (org.bukkit.World w : Layer.server.getWorlds()) {
+            if (((VWorld) w).dimensionKey().equals(dimension)) {
+                float yaw = respawn.get("yaw") instanceof Number n ? n.floatValue() : 0;
+                float pitch = respawn.get("pitch") instanceof Number n ? n.floatValue() : 0;
+                return new Location(w, pos[0], pos[1], pos[2], yaw, pitch);
+            }
+        }
         return null;
     }
 

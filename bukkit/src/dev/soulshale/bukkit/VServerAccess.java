@@ -1,0 +1,263 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package dev.soulshale.bukkit;
+
+import dev.soulshale.jvm.Native;
+import dev.soulshale.jvm.abi.*;
+import java.net.InetAddress;
+import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashSet;
+import java.util.Locale;
+import java.util.Set;
+import java.util.UUID;
+import net.kyori.adventure.text.Component;
+import org.bukkit.BanList;
+import org.bukkit.OfflinePlayer;
+
+/**
+ * Server methods around the access lists (bans, whitelist), the server commands that change
+ * settings and the settings of server.properties the server reads.
+ */
+public abstract class VServerAccess extends VServerSystems {
+    protected VServerAccess() {}
+
+    /** A setting of server.properties as the server started with it; {@code fallback} without it. */
+    abstract String setting(String key, String fallback);
+
+    private int intSetting(String key, int fallback) {
+        try {
+            return Integer.parseInt(setting(key, Integer.toString(fallback)));
+        } catch (NumberFormatException e) {
+            return fallback;
+        }
+    }
+
+    private static void console(String line, String what) {
+        var s = Native.scratch();
+        Ctx.check(SsCommands.run_console(Native.plugin, s.str(line)), what);
+    }
+
+    // ----- Ban lists and the whitelist
+
+    @Override
+    @SuppressWarnings("unchecked")
+    public <T extends BanList<?>> T getBanList(BanList.Type type) {
+        return (T) (type == BanList.Type.IP ? VBanList.IPS : VBanList.PROFILES);
+    }
+
+    @Override
+    @SuppressWarnings("unchecked")
+    public <B extends BanList<E>, E> B getBanList(io.papermc.paper.ban.BanListType<B> type) {
+        return (B) (type == io.papermc.paper.ban.BanListType.IP ? VBanList.IPS : VBanList.PROFILES);
+    }
+
+    /** The players on an access list ({@link SsServer.access_list}). */
+    private Set<OfflinePlayer> onList(int list, String what) {
+        Set<UUID> ids = new LinkedHashSet<>();
+        Native.scratch();
+        Ctx.check(Native.forEach(sink -> SsServer.access_list(Native.plugin, list, sink), item -> ids.add(Native.uuid(item))), what);
+        Set<OfflinePlayer> out = new LinkedHashSet<>();
+        for (UUID id : ids) {
+            out.add(getOfflinePlayer(id));
+        }
+        return out;
+    }
+
+    @Override
+    public Set<OfflinePlayer> getBannedPlayers() {
+        return onList(SsServer.access_list.BAN, "Server.getBannedPlayers");
+    }
+
+    @Override
+    public Set<OfflinePlayer> getWhitelistedPlayers() {
+        return onList(SsServer.access_list.WHITELIST, "Server.getWhitelistedPlayers");
+    }
+
+    @Override
+    public void banIP(String address) {
+        VBanList.IPS.addBan(address, null, (java.util.Date) null, null);
+    }
+
+    @Override
+    public void unbanIP(String address) {
+        VBanList.IPS.pardon(address);
+    }
+
+    @Override
+    public void banIP(InetAddress address) {
+        VBanList.IPS.addBan(address, null, (java.util.Date) null, null);
+    }
+
+    @Override
+    public void unbanIP(InetAddress address) {
+        VBanList.IPS.pardon(address);
+    }
+
+    /** Reads the whitelist (and the operators) from their files again, as {@code /whitelist reload}. */
+    @Override
+    public void reloadWhitelist() {
+        console("whitelist reload", "Server.reloadWhitelist");
+    }
+
+    // ----- Settings the server commands change
+
+    /** As {@code /defaultgamemode}. */
+    @Override
+    public void setDefaultGameMode(org.bukkit.GameMode mode) {
+        console("defaultgamemode " + mode.name().toLowerCase(Locale.ROOT), "Server.setDefaultGameMode");
+    }
+
+    /** Minutes before idle players are kicked, as {@code /setidletimeout} (which also writes server.properties). */
+    @Override
+    public void setIdleTimeout(int minutes) {
+        console("setidletimeout " + Math.max(minutes, 0), "Server.setIdleTimeout");
+    }
+
+    /** {@code player-idle-timeout} as server.properties holds it now ({@code /setidletimeout} writes it). */
+    @Override
+    public int getIdleTimeout() {
+        java.util.Properties now = new java.util.Properties();
+        try (var in = java.nio.file.Files.newBufferedReader(java.nio.file.Path.of("server.properties"))) {
+            now.load(in);
+        } catch (java.io.IOException e) {
+            return intSetting("player-idle-timeout", 0);
+        }
+        try {
+            return Integer.parseInt(now.getProperty("player-idle-timeout", "0").strip());
+        } catch (NumberFormatException e) {
+            return 0;
+        }
+    }
+
+    /** A known player's UUID by name: online, seen before, or the offline UUID in offline mode; null otherwise. */
+    @Override
+    public UUID getPlayerUniqueId(String name) {
+        OfflinePlayer known = getOfflinePlayerIfCached(name);
+        if (known != null) {
+            return known.getUniqueId();
+        }
+        if (Boolean.parseBoolean(setting("online-mode", "true"))) {
+            return null;
+        }
+        return UUID.nameUUIDFromBytes(("OfflinePlayer:" + name).getBytes(StandardCharsets.UTF_8));
+    }
+
+    // ----- server.properties
+
+    @Override
+    public boolean getGenerateStructures() {
+        return Boolean.parseBoolean(setting("generate-structures", "true"));
+    }
+
+    @Override
+    public String getWorldType() {
+        return setting("level-type", "minecraft:normal");
+    }
+
+    @Override
+    public int getMaxWorldSize() {
+        return intSetting("max-world-size", 29_999_984);
+    }
+
+    @Override
+    public boolean isLoggingIPs() {
+        return Boolean.parseBoolean(setting("log-ips", "true"));
+    }
+
+    @Override
+    public boolean isEnforcingSecureProfiles() {
+        return Boolean.parseBoolean(setting("enforce-secure-profile", "true"));
+    }
+
+    @Override
+    public boolean isAcceptingTransfers() {
+        return Boolean.parseBoolean(setting("accepts-transfers", "false"));
+    }
+
+    @Override
+    public boolean getHideOnlinePlayers() {
+        return Boolean.parseBoolean(setting("hide-online-players", "false"));
+    }
+
+    /**
+     * Chained neighbour updates before the rest is skipped: the server's own rule
+     * ({@code performance.simulation.max-chained-neighbor-updates}), else server.properties.
+     */
+    @Override
+    public int getMaxChainedNeighborUpdates() {
+        var s = Native.scratch();
+        var rule = s.str("performance.simulation.max-chained-neighbor-updates");
+        String own = Native.readString(buf -> SsData.server_rule(Native.plugin, rule, buf));
+        if (own != null) {
+            try {
+                return Integer.parseInt(own.strip());
+            } catch (NumberFormatException e) {
+                // "vanilla": server.properties
+            }
+        }
+        return intSetting("max-chained-neighbor-updates", 1_000_000);
+    }
+
+    @Override
+    public String getResourcePack() {
+        return setting("resource-pack", "");
+    }
+
+    @Override
+    public String getResourcePackHash() {
+        return setting("resource-pack-sha1", "");
+    }
+
+    /** {@code resource-pack-prompt} (a JSON text) as legacy text. */
+    @Override
+    public String getResourcePackPrompt() {
+        String prompt = setting("resource-pack-prompt", "");
+        if (prompt.isEmpty()) {
+            return "";
+        }
+        Component text;
+        try {
+            text = net.kyori.adventure.text.serializer.gson.GsonComponentSerializer.gson().deserialize(prompt);
+        } catch (RuntimeException e) {
+            text = Component.text(prompt);
+        }
+        return net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.legacySection().serialize(text);
+    }
+
+    @Override
+    public boolean isResourcePackRequired() {
+        return Boolean.parseBoolean(setting("require-resource-pack", "false"));
+    }
+
+    /** The server's resource pack (null without one); its id is {@code resource-pack-id} or derived from the URL, as Vanilla. */
+    @Override
+    public org.bukkit.packs.ResourcePack getServerResourcePack() {
+        String url = getResourcePack();
+        if (url.isEmpty()) {
+            return null;
+        }
+        UUID id;
+        try {
+            String text = setting("resource-pack-id", "");
+            id = text.isEmpty() ? UUID.nameUUIDFromBytes(url.getBytes(StandardCharsets.UTF_8)) : UUID.fromString(text);
+        } catch (IllegalArgumentException e) {
+            id = UUID.nameUUIDFromBytes(url.getBytes(StandardCharsets.UTF_8));
+        }
+        return new Pack(id, url, getResourcePackHash(), getResourcePackPrompt(), isResourcePackRequired());
+    }
+
+    private record Pack(UUID getId, String getUrl, String getHash, String getPrompt, boolean isRequired)
+            implements org.bukkit.packs.ResourcePack {}
+
+    /** What players see when the server stops (Vanilla's message). */
+    @Override
+    public Component shutdownMessage() {
+        return Component.translatable("multiplayer.disconnect.server_shutdown");
+    }
+
+    /** {@code settings.deprecated-verbose} of bukkit.yml. */
+    @Override
+    public org.bukkit.Warning.WarningState getWarningState() {
+        var config = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(new java.io.File("bukkit.yml"));
+        return org.bukkit.Warning.WarningState.value(config.getString("settings.deprecated-verbose", "default"));
+    }
+}

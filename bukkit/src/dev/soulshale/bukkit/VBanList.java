@@ -1,0 +1,316 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package dev.soulshale.bukkit;
+
+import com.destroystokyo.paper.profile.PlayerProfile;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import dev.soulshale.jvm.abi.*;
+import java.net.InetAddress;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.text.ParseException;
+import java.text.SimpleDateFormat;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.UUID;
+import org.bukkit.BanEntry;
+import org.bukkit.BanList;
+
+/**
+ * The server's ban lists as Bukkit's {@link BanList}s: entries as the server keeps them in its
+ * list files ({@code banned-players.json}, {@code banned-ips.json}, written on every change),
+ * bans and pardons through the server as {@code /ban} and {@code /pardon} do. The server keeps
+ * permanent bans only, so a ban with an expiry is refused.
+ */
+abstract class VBanList<T> implements BanList<T> {
+    /** Vanilla's date format of the list files. */
+    private static final String DATE_FORMAT = "yyyy-MM-dd HH:mm:ss Z";
+
+    static final Profiles PROFILES = new Profiles();
+    static final Ips IPS = new Ips();
+
+    private final int list;
+    private final String file;
+
+    private VBanList(int list, String file) {
+        this.list = list;
+        this.file = file;
+    }
+
+    /** The target of a list file entry, null when the entry names none. */
+    abstract VBanEntry<T> entry(JsonObject o, String reason, String source, Date created, Date expires);
+
+    /** The UUID and name (or address) a target is listed under; null for a target this list cannot hold. */
+    abstract String[] key(T target);
+
+    /** A target from its text (a name or UUID, an address); null when the text names none. */
+    abstract T parse(String text);
+
+    abstract VBanEntry<T> ban(T target, String reason, Date expires, String source);
+
+    /** The entries of the list file, in its order; none when it cannot be read. */
+    final List<VBanEntry<T>> read() {
+        List<VBanEntry<T>> out = new ArrayList<>();
+        try {
+            Path path = Path.of(file);
+            if (!Files.isRegularFile(path)) {
+                return out;
+            }
+            for (JsonElement e : JsonParser.parseString(Files.readString(path)).getAsJsonArray()) {
+                if (e instanceof JsonObject o) {
+                    VBanEntry<T> entry = entry(o, text(o, "reason"), text(o, "source"), date(text(o, "created")),
+                            date(text(o, "expires")));
+                    if (entry != null) {
+                        out.add(entry);
+                    }
+                }
+            }
+        } catch (java.io.IOException | RuntimeException e) {
+            // unreadable: as if empty
+        }
+        return out;
+    }
+
+    private static String text(JsonObject o, String key) {
+        JsonElement v = o.get(key);
+        return v == null || !v.isJsonPrimitive() ? null : v.getAsString();
+    }
+
+    /** A date of the list file; null for none, {@code forever} or an unreadable one. */
+    private static Date date(String text) {
+        if (text == null || text.equals("forever")) {
+            return null;
+        }
+        try {
+            return new SimpleDateFormat(DATE_FORMAT, Locale.ROOT).parse(text);
+        } catch (ParseException e) {
+            return null;
+        }
+    }
+
+    private VBanEntry<T> find(T target) {
+        String[] key = target == null ? null : key(target);
+        if (key == null) {
+            return null;
+        }
+        for (VBanEntry<T> e : read()) {
+            String[] other = key(e.getBanTarget());
+            boolean same = key[0] != null && other != null && other[0] != null ? key[0].equals(other[0])
+                    : other != null && key[1] != null && key[1].equalsIgnoreCase(other[1]);
+            if (same) {
+                return e;
+            }
+        }
+        return null;
+    }
+
+    @Override
+    public BanEntry<T> getBanEntry(T target) {
+        return find(target);
+    }
+
+    @Override
+    @SuppressWarnings("unchecked")
+    public <E extends BanEntry<? super T>> E getBanEntry(String target) {
+        return (E) find(parse(target));
+    }
+
+    @Override
+    public BanEntry<T> addBan(T target, String reason, Date expires, String source) {
+        return ban(target, reason, expires, source);
+    }
+
+    @Override
+    public BanEntry<T> addBan(T target, String reason, Instant expires, String source) {
+        return ban(target, reason, expires == null ? null : Date.from(expires), source);
+    }
+
+    @Override
+    public BanEntry<T> addBan(T target, String reason, Duration duration, String source) {
+        return ban(target, reason, duration == null ? null : Date.from(Instant.now().plus(duration)), source);
+    }
+
+    @Override
+    @SuppressWarnings("unchecked")
+    public <E extends BanEntry<? super T>> E addBan(String target, String reason, Date expires, String source) {
+        T t = parse(target);
+        return t == null ? null : (E) ban(t, reason, expires, source);
+    }
+
+    @Override
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public Set<BanEntry> getBanEntries() {
+        return new LinkedHashSet<>(read());
+    }
+
+    @Override
+    @SuppressWarnings("unchecked")
+    public <E extends BanEntry<? super T>> Set<E> getEntries() {
+        Set<E> out = new LinkedHashSet<>();
+        for (VBanEntry<T> e : read()) {
+            out.add((E) e);
+        }
+        return out;
+    }
+
+    @Override
+    public boolean isBanned(T target) {
+        String[] key = target == null ? null : key(target);
+        return key != null && VOfflinePlayer.onList(list, key[0] == null ? new UUID(0, 0) : UUID.fromString(key[0]), key[1]);
+    }
+
+    @Override
+    public boolean isBanned(String target) {
+        return isBanned(parse(target));
+    }
+
+    @Override
+    public void pardon(T target) {
+        String[] key = target == null ? null : key(target);
+        if (key != null) {
+            VOfflinePlayer.setOnList(list, key[0] == null ? new UUID(0, 0) : UUID.fromString(key[0]), key[1], false, "");
+        }
+    }
+
+    @Override
+    public void pardon(String target) {
+        pardon(parse(target));
+    }
+
+    /** Banned players by profile ({@code banned-players.json}, keyed by UUID). */
+    static final class Profiles extends VBanList<PlayerProfile> implements org.bukkit.ban.ProfileBanList {
+        private Profiles() {
+            super(SsServer.access_list.BAN, "banned-players.json");
+        }
+
+        @Override
+        VBanEntry<PlayerProfile> entry(JsonObject o, String reason, String source, Date created, Date expires) {
+            String id = text(o, "uuid");
+            UUID uuid;
+            try {
+                uuid = id == null ? null : UUID.fromString(id);
+            } catch (IllegalArgumentException e) {
+                return null;
+            }
+            String name = text(o, "name");
+            return uuid == null ? null
+                    : VBanEntry.listed(VProfile.create(uuid, name), SsServer.access_list.BAN, uuid, name == null ? "" : name, reason,
+                            source, created, expires);
+        }
+
+        @Override
+        String[] key(PlayerProfile target) {
+            UUID id = target.getId();
+            if (id == null && target.getName() != null) {
+                id = Layer.server.getOfflinePlayer(target.getName()).getUniqueId();
+            }
+            return id == null ? null : new String[] {id.toString(), target.getName()};
+        }
+
+        /** A profile by UUID text or, failing that, by name (the known player of that name). */
+        @Override
+        PlayerProfile parse(String text) {
+            if (text == null || text.isEmpty()) {
+                return null;
+            }
+            try {
+                UUID id = UUID.fromString(text);
+                return VProfile.create(id, Layer.server.getOfflinePlayer(id).getName());
+            } catch (IllegalArgumentException e) {
+                org.bukkit.OfflinePlayer player = Layer.server.getOfflinePlayer(text);
+                return VProfile.create(player.getUniqueId(), player.getName() == null ? text : player.getName());
+            }
+        }
+
+        @Override
+        VBanEntry<PlayerProfile> ban(PlayerProfile target, String reason, Date expires, String source) {
+            String[] key = key(target);
+            if (key == null) {
+                throw new IllegalArgumentException("The profile has neither a UUID nor a name");
+            }
+            return VBanEntry.player(UUID.fromString(key[0]), key[1], reason, expires, source);
+        }
+
+        private PlayerProfile paper(org.bukkit.profile.PlayerProfile target) {
+            return target instanceof PlayerProfile p ? p : VProfile.create(target.getUniqueId(), target.getName());
+        }
+
+        @Override
+        @SuppressWarnings("unchecked")
+        public <E extends BanEntry<? super PlayerProfile>> E addBan(org.bukkit.profile.PlayerProfile target, String reason,
+                Date expires, String source) {
+            return (E) ban(paper(target), reason, expires, source);
+        }
+
+        @Override
+        @SuppressWarnings("unchecked")
+        public <E extends BanEntry<? super PlayerProfile>> E addBan(org.bukkit.profile.PlayerProfile target, String reason,
+                Instant expires, String source) {
+            return (E) ban(paper(target), reason, expires == null ? null : Date.from(expires), source);
+        }
+
+        @Override
+        @SuppressWarnings("unchecked")
+        public <E extends BanEntry<? super PlayerProfile>> E addBan(org.bukkit.profile.PlayerProfile target, String reason,
+                Duration duration, String source) {
+            return (E) ban(paper(target), reason, duration == null ? null : Date.from(Instant.now().plus(duration)), source);
+        }
+
+        @Override
+        @SuppressWarnings("unchecked")
+        public <E extends BanEntry<? super PlayerProfile>> E getBanEntry(org.bukkit.profile.PlayerProfile target) {
+            return (E) getBanEntry(paper(target));
+        }
+
+        @Override
+        public boolean isBanned(org.bukkit.profile.PlayerProfile target) {
+            return isBanned(paper(target));
+        }
+
+        @Override
+        public void pardon(org.bukkit.profile.PlayerProfile target) {
+            pardon(paper(target));
+        }
+    }
+
+    /** Banned addresses ({@code banned-ips.json}). */
+    static final class Ips extends VBanList<InetAddress> implements org.bukkit.ban.IpBanList {
+        private Ips() {
+            super(SsServer.access_list.IP_BAN, "banned-ips.json");
+        }
+
+        @Override
+        VBanEntry<InetAddress> entry(JsonObject o, String reason, String source, Date created, Date expires) {
+            InetAddress address = parse(text(o, "ip"));
+            return address == null ? null
+                    : VBanEntry.listed(address, SsServer.access_list.IP_BAN, new UUID(0, 0), address.getHostAddress(), reason, source,
+                            created, expires);
+        }
+
+        @Override
+        String[] key(InetAddress target) {
+            return new String[] {null, target.getHostAddress()};
+        }
+
+        /** An address literal; null for anything else (no name is looked up). */
+        @Override
+        InetAddress parse(String text) {
+            if (text == null || !com.google.common.net.InetAddresses.isInetAddress(text)) {
+                return null;
+            }
+            return com.google.common.net.InetAddresses.forString(text);
+        }
+
+        @Override
+        VBanEntry<InetAddress> ban(InetAddress target, String reason, Date expires, String source) {
+            return VBanEntry.ip(target, reason, expires, source);
+        }
+    }
+}

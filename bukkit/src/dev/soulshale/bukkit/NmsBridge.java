@@ -97,6 +97,15 @@ final class NmsBridge implements NmsHost {
         return Nms.server();
     }
 
+    static NmsMode.WirePacket wire(Object packet) {
+        if (!(packet instanceof net.minecraft.network.protocol.Packet<?> p)) {
+            return null;
+        }
+        byte[] body = Nms.encode(p);
+        return body == null ? null : new NmsMode.WirePacket(p.type().id().getPath(),
+                p.type().flow() == net.minecraft.network.protocol.PacketFlow.CLIENTBOUND, body);
+    }
+
     static Object commandSource(org.bukkit.command.CommandSender sender) {
         if (sender instanceof VPlayer p) {
             return ((net.minecraft.server.level.ServerPlayer) handle(p)).createCommandSourceStack();

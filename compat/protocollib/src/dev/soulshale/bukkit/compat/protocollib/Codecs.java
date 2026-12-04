@@ -624,6 +624,8 @@ public final class Codecs {
         CLIENTBOUND.put("forget_level_chunk", new Codec(List.of(chunkPos(), chunkPart(false), chunkPart(true))));
         CLIENTBOUND.put("remove_entities", new Codec(List.of(intList())));
         CLIENTBOUND.put("set_entity_data", new Codec(List.of(varInt(), dataValues())));
+        // The slot and item pairs after the entity id stay as they are (kept bytes).
+        CLIENTBOUND.put("set_equipment", new Codec(List.of(varInt())));
         CLIENTBOUND.put("add_entity", new Codec(List.of(varInt(), uuid(), entityType(), f64(), f64(), f64(), lpVec3(), i8(),
                 i8(), i8(), varInt())));
         CLIENTBOUND.put("sound", new Codec(List.of(sound(), soundCategory(), int32(), int32(), int32(), f32(), f32(), i64())));

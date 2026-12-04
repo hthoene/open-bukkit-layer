@@ -316,6 +316,31 @@ public final class Nms {
         return serverbound;
     }
 
+    /**
+     * The wire body (packet id and fields) of one of Mojang's play packets, as Soulshale's
+     * protocol carries it ({@code PacketContainer.fromPacket}); null before the start or for a
+     * packet the play protocol cannot encode.
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public static byte[] encode(net.minecraft.network.protocol.Packet<?> packet) {
+        ProtocolInfo info = packet.type().flow() == net.minecraft.network.protocol.PacketFlow.CLIENTBOUND
+                ? clientbound : serverbound;
+        if (info == null) {
+            return null;
+        }
+        io.netty.buffer.ByteBuf buf = io.netty.buffer.Unpooled.buffer();
+        try {
+            info.codec().encode(buf, packet);
+            byte[] out = new byte[buf.readableBytes()];
+            buf.readBytes(out);
+            return out;
+        } catch (RuntimeException e) {
+            return null;
+        } finally {
+            buf.release();
+        }
+    }
+
     static int maxPlayers() {
         return host.maxPlayers();
     }

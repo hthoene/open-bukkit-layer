@@ -762,6 +762,12 @@ public final class SelfTest {
      * entity data as Vanilla saves them, and a player's input keys.
      */
     private static void entityMore(VWorld world) {
+        // #588: an entity created outside the world keeps its data in the layer until it is added.
+        var created = world.createEntity(new org.bukkit.Location(world, 1, 2, 3), org.bukkit.entity.Zombie.class);
+        check(!created.isInWorld() && !created.isValid() && created.getOrigin() == null
+                && created.getEntitySpawnReason() == org.bukkit.event.entity.CreatureSpawnEvent.SpawnReason.DEFAULT
+                && java.util.List.of(1.0, 2.0, 3.0).equals(VEntityKinds.nbt(created).get("Pos")),
+                "createEntity: outside the world, its data in the layer: " + VEntityKinds.nbt(created));
         UUID id = UUID.randomUUID();
         java.util.Map<String, Object> data = new java.util.LinkedHashMap<>();
         VEntityKinds.DETACHED.put(id, data);
@@ -978,10 +984,10 @@ public final class SelfTest {
         check(player.getSaturatedRegenRate() == 10 && player.getUnsaturatedRegenRate() == 80 && player.getStarvationRate() == 80,
                 "Vanilla food regeneration rates");
         try {
-            player.getExpCooldown();
+            player.getEnderPearls();
             check(false, "unimplemented method throws");
         } catch (UnsupportedOperationException e) {
-            check(e.getMessage().contains("getExpCooldown") && e.getMessage().contains("not implemented"),
+            check(e.getMessage().contains("getEnderPearls") && e.getMessage().contains("not implemented"),
                     "unimplemented method throws: " + e.getMessage());
         }
         // Item stacks without Mojang's classes (#383): linking the item classes (verifying their code, as
@@ -1230,7 +1236,9 @@ public final class SelfTest {
      * direction are its movement, which the server keeps.
      */
     private static final java.util.Set<String> SKIP_GAPS = java.util.Set.of("setCatType", "setVillager", "setAcceleration",
-            "setDirection", "setPower");
+            "setDirection", "setPower",
+            // #588: the waypoint runs /waypoint on the server; a horse never carries a chest (Paper throws).
+            "setWaypointColor", "setWaypointStyle", "setCarryingChest");
 
     /**
      * Entity kinds (#529): every entity type's class implements its mixins without two of them

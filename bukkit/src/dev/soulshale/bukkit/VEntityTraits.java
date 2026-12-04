@@ -141,6 +141,7 @@ final class VEntityTraits {
         VEntityKinds.register(SulfurCube.class, KSulfurCube.class);
         VEntityKinds.register(Hanging.class, KHangingFacing.class);
         VEntityKinds.register(Painting.class, KPaintingArt.class);
+        VEntityKinds.register(org.bukkit.entity.AbstractVillager.class, KTrader.class);
     }
 
     // ----- Reading and setting
@@ -585,6 +586,19 @@ final class VEntityTraits {
         @Override
         default boolean canExplode() {
             return flag(this, CAN_EXPLODE, "SulfurCube.canExplode");
+        }
+    }
+
+    /** The player a villager or wandering trader trades with ({@code tradingPlayer}). */
+    public interface KTrader extends org.bukkit.entity.AbstractVillager {
+        @Override
+        default org.bukkit.entity.HumanEntity getTrader() {
+            return player(uuid(this, TRADING_PLAYER, "Merchant.getTrader"));
+        }
+
+        @Override
+        default boolean isTrading() {
+            return getTrader() != null;
         }
     }
 

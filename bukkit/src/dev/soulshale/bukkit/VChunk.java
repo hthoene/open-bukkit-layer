@@ -129,6 +129,11 @@ public abstract class VChunk implements Chunk {
         return ChunkLoads.generationStateNow(world, x, z) == io.papermc.paper.world.chunk.ChunkGenerationState.GENERATED;
     }
 
+    @Override
+    public java.util.Collection<org.bukkit.entity.Player> getPlayersSeeingChunk() {
+        return world.getPlayersSeeingChunk(x, z);
+    }
+
     /** The ticks players spent in the chunk ({@code InhabitedTime} of its chunk record); 0 for a chunk never saved. */
     @Override
     public long getInhabitedTime() {

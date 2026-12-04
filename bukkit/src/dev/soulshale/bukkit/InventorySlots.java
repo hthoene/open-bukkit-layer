@@ -54,6 +54,25 @@ final class InventorySlots {
         default org.bukkit.block.Furnace getHolder() {
             return holder(this, org.bukkit.block.Furnace.class);
         }
+
+        /** Whether a recipe of this furnace's kind (smelting, blasting, smoking) takes the item. */
+        @Override
+        default boolean canSmelt(ItemStack item) {
+            if (item == null || item.isEmpty()) {
+                return false;
+            }
+            Class<? extends org.bukkit.inventory.CookingRecipe<?>> kind = switch (getType()) {
+                case BLAST_FURNACE -> org.bukkit.inventory.BlastingRecipe.class;
+                case SMOKER -> org.bukkit.inventory.SmokingRecipe.class;
+                default -> org.bukkit.inventory.FurnaceRecipe.class;
+            };
+            for (java.util.Iterator<org.bukkit.inventory.Recipe> it = org.bukkit.Bukkit.recipeIterator(); it.hasNext();) {
+                if (it.next() instanceof org.bukkit.inventory.CookingRecipe<?> r && kind.isInstance(r) && r.getInputChoice().test(item)) {
+                    return true;
+                }
+            }
+            return false;
+        }
     }
 
     /** Bottles 0 to 2, ingredient 3, fuel 4. */

@@ -180,14 +180,19 @@ final class Commands {
             if (number == DIAG) {
                 String[] words = line.split(" +");
                 ok = Diagnostics.run(who, java.util.Arrays.copyOfRange(words, 1, words.length));
-            } else if (ownsWorld(ctx)) {
-                // A world's callback (the console, /execute, command blocks): on the main thread,
-                // which may use every world, as Bukkit commands expect.
+            } else if (usesAllWorlds(ctx)) {
+                ok = dispatch(who, line);
+            } else {
+                // A world's callback (the console, /execute, command blocks) or the server's
+                // command thread (a player's command), which may use no world: on the main
+                // thread, which may use every world, as Bukkit commands expect.
                 String label = line.split(" ", 2)[0];
                 ok = Layer.server.commandMap.getCommand(label) != null;
-                Layer.server.scheduler.onMain(() -> dispatch(who, line));
-            } else {
-                ok = dispatch(who, line);
+                Layer.server.scheduler.onMain(() -> {
+                    if (!(who instanceof VPlayer p) || p.isOnline()) {
+                        dispatch(who, line);
+                    }
+                });
             }
             result.reinterpret(4).set(JAVA_INT, 0, ok ? 1 : 0);
         } catch (Throwable t) {
@@ -200,14 +205,11 @@ final class Commands {
         return SsCore.status.OK;
     }
 
-    /** Whether a callback's context is a world's (not the global owner's). */
-    private static boolean ownsWorld(MemorySegment ctx) {
+    /** Whether a callback's context may use every world (the main thread's). */
+    private static boolean usesAllWorlds(MemorySegment ctx) {
         MemorySegment owner = Native.scratch().alloc(SsCore.Owner.SIZE);
-        if (SsScheduler.current(ctx, owner) != SsCore.status.OK) {
-            return false;
-        }
-        int kind = owner.get(JAVA_INT, SsCore.Owner.kind);
-        return kind == SsCore.owner.WORLD || kind == SsCore.owner.REGION || kind == SsCore.owner.ENTITY;
+        return SsScheduler.current(ctx, owner) == SsCore.status.OK
+                && owner.get(JAVA_INT, SsCore.Owner.kind) == SsCore.owner.EXCLUSIVE;
     }
 
     /** Runs a command line of the command map; false when it has no such command. */

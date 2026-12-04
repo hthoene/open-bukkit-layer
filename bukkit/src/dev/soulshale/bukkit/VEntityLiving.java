@@ -4,6 +4,7 @@ package dev.soulshale.bukkit;
 import dev.soulshale.jvm.Native;
 import dev.soulshale.jvm.abi.SsCore;
 import dev.soulshale.jvm.abi.SsEntities;
+import java.lang.foreign.MemorySegment;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -365,9 +366,114 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
 
     // ----- Damage
 
-    /** The player who hit the entity last (directly or with a projectile), from its last damage. */
+    // ----- Entities 2.8 (#588)
+
+    @Override
+    default boolean isJumping() {
+        return VEntityTraits.flag(this, VEntityTraits.JUMPING, "LivingEntity.isJumping");
+    }
+
+    @Override
+    default void setJumping(boolean jumping) {
+        VEntityTraits.set(this, VEntityTraits.JUMPING, jumping, "LivingEntity.setJumping");
+    }
+
+    @Override
+    default boolean isRiptiding() {
+        return VEntityTraits.flag(this, VEntityTraits.RIPTIDING, "LivingEntity.isRiptiding");
+    }
+
+    @Override
+    default void setRiptiding(boolean riptiding) {
+        VEntityTraits.set(this, VEntityTraits.RIPTIDING, riptiding, "LivingEntity.setRiptiding");
+    }
+
+    @Override
+    default int getNoActionTicks() {
+        return (int) VEntityTraits.number(this, VEntityTraits.NO_ACTION_TICKS, "LivingEntity.getNoActionTicks");
+    }
+
+    @Override
+    default void setNoActionTicks(int ticks) {
+        if (ticks < 0) {
+            throw new IllegalArgumentException("ticks must be >= 0");
+        }
+        VEntityTraits.set(this, VEntityTraits.NO_ACTION_TICKS, ticks, "LivingEntity.setNoActionTicks");
+    }
+
+    /** Paper's: the player counts as the last to hurt the entity for the next 100 ticks (its drops and experience). */
+    @Override
+    default void setKiller(Player killer) {
+        VEntityTraits.need("LivingEntity.setKiller");
+        MemorySegment rec = VEntityGameActs.record(SsCore.value_tag.UUID);
+        if (killer != null) {
+            MemorySegment.copy(Native.scratchKept().uuid(killer.getUniqueId()), 0, rec, SsCore.Value.uuid, SsCore.Uuid.SIZE);
+        }
+        VEntityGameActs.set(this, VEntityTraits.KILLER, rec, "LivingEntity.setKiller");
+    }
+
+    /** Vanilla's {@code canUseSlot} of the entity: the slots it can wear or hold something in. */
+    @Override
+    default boolean canUseEquipmentSlot(EquipmentSlot slot) {
+        VEntityKinds.notNull(slot, "Slot");
+        int id = switch (slot) {
+            case HAND -> 0;
+            case OFF_HAND -> 1;
+            case FEET -> 2;
+            case LEGS -> 3;
+            case CHEST -> 4;
+            case HEAD -> 5;
+            case BODY -> 6;
+            case SADDLE -> 7;
+        };
+        return VEntityTraits.actFlag(this, VEntityTraits.CAN_USE_SLOT, id, null, null, "LivingEntity.canUseEquipmentSlot");
+    }
+
+    /** The colour of the entity on the locator bar ({@code locator_bar_icon}), null for its default. */
+    @Override
+    default org.bukkit.Color getWaypointColor() {
+        return VEntityKinds.nbt(this).get("locator_bar_icon") instanceof Map<?, ?> icon && icon.get("color") instanceof Number c
+                ? org.bukkit.Color.fromRGB(c.intValue() & 0xFFFFFF) : null;
+    }
+
+    /** As {@code /waypoint modify}: a colour, or null for the default. */
+    @Override
+    default void setWaypointColor(org.bukkit.Color color) {
+        waypoint(color == null ? "color reset" : String.format("color hex %06X", color.asRGB()));
+    }
+
+    @Override
+    default net.kyori.adventure.key.Key getWaypointStyle() {
+        String style = VEntityKinds.nbt(this).get("locator_bar_icon") instanceof Map<?, ?> icon && icon.get("style") instanceof String s
+                ? s : "minecraft:default";
+        return net.kyori.adventure.key.Key.key(style);
+    }
+
+    @Override
+    default void setWaypointStyle(net.kyori.adventure.key.Key style) {
+        waypoint(style == null ? "style reset" : "style set " + style.asString());
+    }
+
+    private void waypoint(String change) {
+        var s = Native.scratch();
+        Ctx.check(dev.soulshale.jvm.abi.SsCommands.run_console(Native.plugin, s.str("waypoint modify " + getUniqueId() + " " + change)),
+                "LivingEntity waypoint");
+    }
+
+    /**
+     * The player who hurt the entity last ({@code lastHurtByPlayer}, as Paper's); before entities
+     * 2.8 the player of its last damage.
+     */
     @Override
     default Player getKiller() {
+        if (VEntityTraits.on()) {
+            return VEntityTraits.player(VEntityTraits.uuid(this, VEntityTraits.KILLER, "LivingEntity.getKiller"));
+        }
+        return lastDamager();
+    }
+
+    /** The player who hit the entity last (directly or with a projectile), from its last damage. */
+    private Player lastDamager() {
         if (!(getLastDamageCause() instanceof org.bukkit.event.entity.EntityDamageByEntityEvent hit)) {
             return null;
         }

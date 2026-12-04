@@ -830,7 +830,7 @@ final class WorldEvents {
         }
     }
 
-    private static CreatureSpawnEvent.SpawnReason reason(int r) {
+    static CreatureSpawnEvent.SpawnReason reason(int r) {
         String name = switch (r) {
             case SsEvents.spawn_reason.NATURAL -> "NATURAL";
             case SsEvents.spawn_reason.CHUNK_GENERATION -> "CHUNK_GEN";

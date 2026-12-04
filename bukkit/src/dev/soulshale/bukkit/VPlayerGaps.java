@@ -166,4 +166,174 @@ public interface VPlayerGaps extends Player {
         VMenuViews.setData((VPlayer) this, prop.getId(), value);
         return true;
     }
+
+    // ----- Player state of entities 2.8
+
+    @Override
+    default int getExpCooldown() {
+        return (int) VEntityTraits.number(this, VEntityTraits.PLAYER_EXP_COOLDOWN, "Player.getExpCooldown");
+    }
+
+    @Override
+    default void setExpCooldown(int ticks) {
+        VEntityTraits.set(this, VEntityTraits.PLAYER_EXP_COOLDOWN, ticks, "Player.setExpCooldown");
+    }
+
+    /** Since the player's last action (moving, clicking, chatting), as the idle timeout counts. */
+    @Override
+    default java.time.Duration getIdleDuration() {
+        return java.time.Duration.ofMillis((long) VEntityTraits.number(this, VEntityTraits.PLAYER_IDLE_MILLIS, "Player.getIdleDuration"));
+    }
+
+    @Override
+    default void resetIdleDuration() {
+        VEntityTraits.set(this, VEntityTraits.PLAYER_IDLE_MILLIS, 0, "Player.resetIdleDuration");
+    }
+
+    @Override
+    default boolean isTransferred() {
+        return VEntityTraits.flag(this, VEntityTraits.PLAYER_TRANSFERRED, "Player.isTransferred");
+    }
+
+    @Override
+    default void setDeathScreenScore(int score) {
+        VEntityTraits.set(this, VEntityTraits.PLAYER_DEATH_SCORE, score, "Player.setDeathScreenScore");
+    }
+
+    /** {@code TRUE}: fall damage also while flying; {@code FALSE} and {@code NOT_SET}: Vanilla's (none). */
+    @Override
+    default void setFlyingFallDamage(net.kyori.adventure.util.TriState flyingFallDamage) {
+        Objects.requireNonNull(flyingFallDamage, "flyingFallDamage cannot be null");
+        int v = switch (flyingFallDamage) {
+            case TRUE -> 1;
+            case FALSE -> 0;
+            case NOT_SET -> -1;
+        };
+        VEntityTraits.set(this, VEntityTraits.PLAYER_FLYING_FALL_DAMAGE, v, "Player.setFlyingFallDamage");
+    }
+
+    @Override
+    default net.kyori.adventure.util.TriState hasFlyingFallDamage() {
+        int v = (int) VEntityTraits.number(this, VEntityTraits.PLAYER_FLYING_FALL_DAMAGE, "Player.hasFlyingFallDamage");
+        return v < 0 ? net.kyori.adventure.util.TriState.NOT_SET : net.kyori.adventure.util.TriState.byBoolean(v != 0);
+    }
+
+    @Override
+    default void setViewDistance(int viewDistance) {
+        if (viewDistance < 2 || viewDistance > 32) {
+            throw new IllegalArgumentException("View distance " + viewDistance + " is out of range of [2, 32]");
+        }
+        VEntityTraits.set(this, VEntityTraits.PLAYER_VIEW_DISTANCE, viewDistance, "Player.setViewDistance");
+    }
+
+    @Override
+    default void setSimulationDistance(int simulationDistance) {
+        if (simulationDistance < 2 || simulationDistance > 32) {
+            throw new IllegalArgumentException("Simulation distance " + simulationDistance + " is out of range of [2, 32]");
+        }
+        VEntityTraits.set(this, VEntityTraits.PLAYER_SIMULATION_DISTANCE, simulationDistance, "Player.setSimulationDistance");
+    }
+
+    @Override
+    default org.bukkit.entity.FishHook getFishHook() {
+        UUID id = VEntityTraits.uuid(this, VEntityTraits.PLAYER_FISHING, "HumanEntity.getFishHook");
+        return id != null && VEntityKinds.entity(id) instanceof org.bukkit.entity.FishHook h ? h : null;
+    }
+
+    /** Paper's {@code gameMode.destroyBlock}: breaks the block as this player would (tool, drops, events). */
+    @Override
+    default boolean breakBlock(org.bukkit.block.Block block) {
+        Objects.requireNonNull(block, "Block cannot be null");
+        if (!block.getWorld().equals(getWorld())) {
+            throw new IllegalArgumentException("Cannot break blocks across worlds");
+        }
+        return VEntityTraits.actFlag(this, VEntityTraits.BREAK_BLOCK, 0, null, block.getLocation(), "Player.breakBlock");
+    }
+
+    @Override
+    default void setLastDeathLocation(Location location) {
+        if (location != null && location.getWorld() == null) {
+            throw new IllegalArgumentException("Location has no world");
+        }
+        VEntityTraits.act(this, VEntityTraits.SET_LAST_DEATH, 0, location == null ? null : location.getWorld().getUID(), location,
+                "HumanEntity.setLastDeathLocation");
+    }
+
+    /** Paper's: while gliding, a rocket of the item boosts the player as when it is used; null otherwise. */
+    @Override
+    default org.bukkit.entity.Firework fireworkBoost(org.bukkit.inventory.ItemStack fireworkItemStack) {
+        Objects.requireNonNull(fireworkItemStack, "fireworkItemStack must not be null");
+        if (fireworkItemStack.getType() != org.bukkit.Material.FIREWORK_ROCKET) {
+            throw new IllegalArgumentException("fireworkItemStack must be of type FIREWORK_ROCKET");
+        }
+        if (!isGliding()) {
+            return null;
+        }
+        VEntityTraits.need("HumanEntity.fireworkBoost");
+        Map<String, Object> nbt = new java.util.LinkedHashMap<>();
+        nbt.put("FireworksItem", VEntityKinds.itemNbt(fireworkItemStack));
+        nbt.put("Owner", VEntityKinds.uuidNbt(getUniqueId()));
+        org.bukkit.entity.Firework rocket = (org.bukkit.entity.Firework) ((VWorld) getWorld()).spawnType(getLocation(),
+                org.bukkit.entity.EntityType.FIREWORK_ROCKET, Snbt.write(nbt));
+        VEntityTraits.act(rocket, VEntityTraits.FIREWORK_ATTACH, 0, getUniqueId(), null, "HumanEntity.fireworkBoost");
+        return rocket;
+    }
+
+    // ----- Shoulder entities (parrots): their saved data on the player
+
+    private org.bukkit.entity.Entity shoulder(int side, String what) {
+        java.lang.foreign.MemorySegment v = VEntityTraits.act(this, VEntityTraits.SHOULDER, side, null, null, what);
+        if (v.get(java.lang.foreign.ValueLayout.JAVA_INT, dev.soulshale.jvm.abi.SsCore.Value.tag) != dev.soulshale.jvm.abi.SsCore.value_tag.TEXT) {
+            return null;
+        }
+        String snbt = dev.soulshale.jvm.Native.string(v.asSlice(dev.soulshale.jvm.abi.SsCore.Value.text, dev.soulshale.jvm.abi.SsCore.Str.SIZE));
+        Map<String, Object> nbt = new java.util.LinkedHashMap<>(Snbt.compound(snbt));
+        org.bukkit.NamespacedKey key = nbt.remove("id") instanceof String id ? org.bukkit.NamespacedKey.fromString(id) : null;
+        org.bukkit.entity.EntityType type = key == null ? null : org.bukkit.Registry.ENTITY_TYPE.get(key);
+        if (type == null) {
+            return null;
+        }
+        nbt.remove("Pos");
+        nbt.remove("UUID");
+        return VWorldGaps.Unspawned.create((VWorld) getWorld(), type, getLocation(), nbt);
+    }
+
+    private void setShoulder(int side, org.bukkit.entity.Entity entity, String what) {
+        VEntityTraits.act(this, VEntityTraits.SET_SHOULDER, side, entity == null ? null : entity.getUniqueId(), null, what);
+    }
+
+    private org.bukkit.entity.Entity release(int side, String what) {
+        UUID id = VEntityTraits.actUuid(this, VEntityTraits.RELEASE_SHOULDER, side, null, null, what);
+        return id == null ? null : VEntityKinds.entity(id);
+    }
+
+    @Override
+    default org.bukkit.entity.Entity getShoulderEntityLeft() {
+        return shoulder(0, "HumanEntity.getShoulderEntityLeft");
+    }
+
+    @Override
+    default void setShoulderEntityLeft(org.bukkit.entity.Entity entity) {
+        setShoulder(0, entity, "HumanEntity.setShoulderEntityLeft");
+    }
+
+    @Override
+    default org.bukkit.entity.Entity releaseLeftShoulderEntity() {
+        return release(0, "HumanEntity.releaseLeftShoulderEntity");
+    }
+
+    @Override
+    default org.bukkit.entity.Entity getShoulderEntityRight() {
+        return shoulder(1, "HumanEntity.getShoulderEntityRight");
+    }
+
+    @Override
+    default void setShoulderEntityRight(org.bukkit.entity.Entity entity) {
+        setShoulder(1, entity, "HumanEntity.setShoulderEntityRight");
+    }
+
+    @Override
+    default org.bukkit.entity.Entity releaseRightShoulderEntity() {
+        return release(1, "HumanEntity.releaseRightShoulderEntity");
+    }
 }

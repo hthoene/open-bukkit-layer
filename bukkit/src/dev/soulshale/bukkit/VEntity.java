@@ -642,6 +642,11 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
 
     @Override
     public org.bukkit.entity.Pose getPose() {
+        int pose = (int) prop(SsEntities.prop.POSE, -1);
+        org.bukkit.entity.Pose[] poses = org.bukkit.entity.Pose.values();
+        if (pose >= 0 && pose < poses.length) {
+            return poses[pose];
+        }
         return isSneaking() ? org.bukkit.entity.Pose.SNEAKING : org.bukkit.entity.Pose.STANDING;
     }
 
@@ -837,6 +842,50 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
     @Override
     public boolean isInWorld() {
         return !VWorldGaps.Unspawned.isUnspawned(this);
+    }
+
+    @Override
+    public org.bukkit.event.entity.CreatureSpawnEvent.SpawnReason getEntitySpawnReason() {
+        return VWorldGaps.Unspawned.isUnspawned(this) ? org.bukkit.event.entity.CreatureSpawnEvent.SpawnReason.DEFAULT
+                : VEntityTraits.spawnReason(this);
+    }
+
+    /** Paper's: spawned by a monster spawner (trial spawners are not). */
+    @Override
+    public boolean fromMobSpawner() {
+        return getEntitySpawnReason() == org.bukkit.event.entity.CreatureSpawnEvent.SpawnReason.SPAWNER;
+    }
+
+    /** Where the entity entered the world first (Paper's origin, saved with it); null for one the server did not see spawn. */
+    @Override
+    public Location getOrigin() {
+        return VWorldGaps.Unspawned.isUnspawned(this) ? null : VEntityTraits.origin(this);
+    }
+
+    @Override
+    public double getDefaultGravity() {
+        return VEntityTraits.number(this, VEntityTraits.DEFAULT_GRAVITY, "Entity.getDefaultGravity");
+    }
+
+    @Override
+    public boolean hasNoPhysics() {
+        return VEntityTraits.flag(this, VEntityTraits.NO_PHYSICS, "Entity.hasNoPhysics");
+    }
+
+    @Override
+    public void setNoPhysics(boolean noPhysics) {
+        VEntityTraits.set(this, VEntityTraits.NO_PHYSICS, noPhysics, "Entity.setNoPhysics");
+    }
+
+    /** Paper's: the pose; {@code fixed} keeps the entity's own tick from changing it until a pose is set without. */
+    @Override
+    public void setPose(org.bukkit.entity.Pose pose, boolean fixed) {
+        VEntityKinds.notNull(pose, "Pose");
+        VEntityTraits.set(this, VEntityTraits.POSE_FIXED, true, "Entity.setPose");
+        setProp(SsEntities.prop.POSE, pose.ordinal(), "Entity.setPose");
+        if (!fixed) {
+            VEntityTraits.set(this, VEntityTraits.POSE_FIXED, false, "Entity.setPose");
+        }
     }
 
     /** Adds an entity a plugin created ({@code createEntity}) to the location's world; false once it is in one. */

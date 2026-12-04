@@ -321,10 +321,11 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations {
         return status != SsCore.status.OK || b == null || b.isEmpty() ? null : b;
     }
 
-    /** The view distance of the player's world: every player in it has it. */
+    /** The player's own view distance (Paper's {@code setViewDistance}), else its world's. */
     @Override
     default int getViewDistance() {
-        return getWorld().getViewDistance();
+        int own = VEntityTraits.on() ? (int) VEntityTraits.number(this, VEntityTraits.PLAYER_VIEW_DISTANCE, "Player.getViewDistance") : -1;
+        return own < 0 ? getWorld().getViewDistance() : own;
     }
 
     @Override
@@ -332,9 +333,11 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations {
         return getWorld().getSendViewDistance();
     }
 
+    /** The player's own simulation distance (Paper's {@code setSimulationDistance}), else its world's. */
     @Override
     default int getSimulationDistance() {
-        return getWorld().getSimulationDistance();
+        int own = VEntityTraits.on() ? (int) VEntityTraits.number(this, VEntityTraits.PLAYER_SIMULATION_DISTANCE, "Player.getSimulationDistance") : -1;
+        return own < 0 ? getWorld().getSimulationDistance() : own;
     }
 
     @Override

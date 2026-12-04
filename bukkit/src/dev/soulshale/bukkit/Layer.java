@@ -716,7 +716,7 @@ public final class Layer implements JvmPlugin {
             List<JavaPlugin> postWorld = new ArrayList<>();
             for (JavaPlugin p : plugins) {
                 if (p.getDescription().getLoad() == PluginLoadOrder.STARTUP) {
-                    server.pluginManager.enablePlugin(p);
+                    enableTimed(p);
                 } else {
                     postWorld.add(p);
                 }
@@ -727,7 +727,7 @@ public final class Layer implements JvmPlugin {
                 server.pluginManager.callEvent(new org.bukkit.event.world.WorldLoadEvent(w));
             }
             for (JavaPlugin p : postWorld) {
-                server.pluginManager.enablePlugin(p);
+                enableTimed(p);
             }
             server.commandMap.registerServerAliases();
             PaperCommands.start();
@@ -735,12 +735,21 @@ public final class Layer implements JvmPlugin {
                     org.bukkit.event.server.ServerLoadEvent.LoadType.STARTUP));
             server.pluginManager.dirtyPermissibles();
             WarmUp.start();
+            NmsMode.collectBootstrapGarbage();
             IdleGc.schedule(server);
+            ClassCache.schedule(server);
             return SsCore.status.OK;
         } finally {
             Ctx.set(previous);
             Native.epoch++;
         }
+    }
+
+    /** Enables a plugin; the time its {@code onEnable} took at debug level (startup profile, #580). */
+    private void enableTimed(JavaPlugin p) {
+        long start = System.nanoTime();
+        server.pluginManager.enablePlugin(p);
+        Native.log(SsCore.log_level.DEBUG, "Enabled " + p.getName() + " in " + (System.nanoTime() - start) / 1_000_000 + " ms");
     }
 
     @Override

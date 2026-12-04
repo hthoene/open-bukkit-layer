@@ -6,7 +6,6 @@ import com.destroystokyo.paper.event.entity.EndermanEscapeEvent;
 import com.destroystokyo.paper.event.entity.EntityAddToWorldEvent;
 import com.destroystokyo.paper.event.entity.EntityRemoveFromWorldEvent;
 import com.destroystokyo.paper.event.entity.ThrownEggHatchEvent;
-import com.destroystokyo.paper.event.player.PlayerArmorChangeEvent;
 import com.destroystokyo.paper.event.player.PlayerElytraBoostEvent;
 import com.destroystokyo.paper.event.player.PlayerJumpEvent;
 import com.destroystokyo.paper.event.player.PlayerPickupExperienceEvent;
@@ -69,7 +68,6 @@ final class ActionEventsMore {
             case SsEvents.gameplay_action.PICKUP_EXPERIENCE -> a.entity() instanceof Player p && a.other() instanceof ExperienceOrb o
                     && Events.listens(PlayerPickupExperienceEvent.class)
                     ? EventStates.Fire.of(a.e(), new PlayerPickupExperienceEvent(p, o)) : null;
-            case SsEvents.gameplay_action.ARMOR_CHANGE -> armor(a);
             case SsEvents.gameplay_action.ITEM_COOLDOWN -> cooldown(a);
             case SsEvents.gameplay_action.KNOCKBACK -> knockback(a);
             case SsEvents.gameplay_action.AIR_CHANGE -> {
@@ -137,19 +135,6 @@ final class ActionEventsMore {
                     ? EventStates.Fire.of(a.e(), new PlayerJumpEvent(p, a.from(), a.to())) : null;
             default -> null;
         };
-    }
-
-    private static Events.State armor(ActionEvents.A a) {
-        if (!Events.listens(PlayerArmorChangeEvent.class) || !(a.entity() instanceof Player p)) {
-            return null;
-        }
-        PlayerArmorChangeEvent.SlotType slot = switch (a.cause()) {
-            case 2 -> PlayerArmorChangeEvent.SlotType.FEET;
-            case 3 -> PlayerArmorChangeEvent.SlotType.LEGS;
-            case 4 -> PlayerArmorChangeEvent.SlotType.CHEST;
-            default -> PlayerArmorChangeEvent.SlotType.HEAD;
-        };
-        return EventStates.Fire.of(a.e(), new PlayerArmorChangeEvent(p, slot, a.otherItem(), a.item()));
     }
 
     private static Events.State cooldown(ActionEvents.A a) {

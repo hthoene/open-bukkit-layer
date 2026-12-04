@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.worlds 2.3: its constants, records and functions. */
+/** Interface soulshale.worlds 2.4: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SsWorlds {
     private SsWorlds() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 2;
-    public static final int VERSION_MINOR = 3;
+    public static final int VERSION_MINOR = 4;
 
     /** Constants weather. */
     public static final class weather {
@@ -61,6 +61,15 @@ public final class SsWorlds {
         public static final int BLOCKS = 1;
         public static final int FLUIDS = 2;
         public static final int ENTITIES = 4;
+        public static final int OUTLINE = 8;
+        public static final int SOURCE_FLUIDS = 16;
+    }
+
+    /** Constants feature_flag. */
+    public static final class feature_flag {
+        private feature_flag() {}
+        public static final int SEEDED = 1;
+        public static final int CAPTURE = 2;
     }
 
     /** Constants ray_hit. */
@@ -262,6 +271,37 @@ public final class SsWorlds {
             SsCore.Uuid.LAYOUT.withName("entity")).withName("RayHit");
     }
 
+    /** Record FeatureSpec: layout, size and field offsets. */
+    public static final class FeatureSpec {
+        private FeatureSpec() {}
+        public static final long SIZE = 48;
+        public static final long size = 0;
+        public static final long feature = 8;
+        public static final long origin = 24;
+        public static final long flags = 36;
+        public static final long seed = 40;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            JAVA_INT.withName("size"),
+            MemoryLayout.paddingLayout(4),
+            SsCore.Str.LAYOUT.withName("feature"),
+            SsCore.BlockPos.LAYOUT.withName("origin"),
+            JAVA_INT.withName("flags"),
+            JAVA_LONG.withName("seed")).withName("FeatureSpec");
+    }
+
+    /** Record FeatureBlock: layout, size and field offsets. */
+    public static final class FeatureBlock {
+        private FeatureBlock() {}
+        public static final long SIZE = 20;
+        public static final long size = 0;
+        public static final long pos = 4;
+        public static final long state = 16;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            JAVA_INT.withName("size"),
+            SsCore.BlockPos.LAYOUT.withName("pos"),
+            JAVA_INT.withName("state")).withName("FeatureBlock");
+    }
+
     /** Record MoveQuery: layout, size and field offsets. */
     public static final class MoveQuery {
         private MoveQuery() {}
@@ -296,7 +336,7 @@ public final class SsWorlds {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.worlds";
     public static final int MAJOR = 2;
-    public static final int MINOR = 3;
+    public static final int MINOR = 4;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, MINOR);
@@ -720,6 +760,21 @@ public final class SsWorlds {
         Native.bump();
         try {
             return (int) H_set_simulation_distance.H.invokeExact(plugin, world, distance);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_place_feature {
+        static final MethodHandle H = Native.link(T.TABLE, 232, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.WorldHandle.LAYOUT, ADDRESS, ADDRESS), false);
+    }
+    /** worlds.place_feature [write(world)] -> Each<FeatureBlock> (normal). */
+    public static int place_feature(MemorySegment ctx, MemorySegment world, MemorySegment spec, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_place_feature.H.invokeExact(ctx, world, spec, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

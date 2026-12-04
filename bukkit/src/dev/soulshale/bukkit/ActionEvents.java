@@ -6,7 +6,6 @@ import com.destroystokyo.paper.event.entity.EndermanEscapeEvent;
 import com.destroystokyo.paper.event.entity.EntityAddToWorldEvent;
 import com.destroystokyo.paper.event.entity.EntityRemoveFromWorldEvent;
 import com.destroystokyo.paper.event.entity.ThrownEggHatchEvent;
-import com.destroystokyo.paper.event.player.PlayerArmorChangeEvent;
 import com.destroystokyo.paper.event.player.PlayerElytraBoostEvent;
 import com.destroystokyo.paper.event.player.PlayerJumpEvent;
 import com.destroystokyo.paper.event.player.PlayerPickupExperienceEvent;
@@ -78,7 +77,7 @@ final class ActionEvents {
                 EntityTeleportEvent.class, CreeperPowerEvent.class, SlimeSplitEvent.class,
                 EntityEnterLoveModeEvent.class, PlayerShearEntityEvent.class, PlayerLeashEntityEvent.class,
                 EntityUnleashEvent.class, PlayerUnleashEntityEvent.class, ExpBottleEvent.class,
-                FireworkExplodeEvent.class, PlayerPickupExperienceEvent.class, PlayerArmorChangeEvent.class,
+                FireworkExplodeEvent.class, PlayerPickupExperienceEvent.class,
                 PlayerItemCooldownEvent.class, PlayerItemGroupCooldownEvent.class,
                 io.papermc.paper.event.entity.EntityKnockbackEvent.class,
                 io.papermc.paper.event.entity.EntityPushedByEntityAttackEvent.class,

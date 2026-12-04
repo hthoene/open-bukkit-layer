@@ -70,7 +70,9 @@ public interface VPlayerViews extends Player {
             if (hide && unlisted != null) {
                 unlisted.remove(entity.getUniqueId());
             }
-            setHidden(entity.getUniqueId(), !canSee(entity));
+            boolean hidden = !canSee(entity);
+            setHidden(entity.getUniqueId(), hidden);
+            ClientEvents.visibility((Player) this, entity, hidden);
         }
     }
 

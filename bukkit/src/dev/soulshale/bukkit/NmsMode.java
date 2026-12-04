@@ -87,6 +87,12 @@ public final class NmsMode {
     /** Reflective names (dotted strings) a jar needs before it counts: version checks use a few, NBT-API-like libraries dozens. */
     private static final int REFLECTED = 20;
 
+    /**
+     * Minecraft classes named as strings a jar needs before it counts: a version check names one,
+     * a plugin that reflects on Minecraft's item codec several (Take It Out).
+     */
+    private static final int MINECRAFT_CLASSES = 3;
+
     /** Whole Minecraft packages (strings) a jar needs before it counts: reflection helpers join them with class names. */
     private static final int PACKAGES = 3;
 
@@ -98,11 +104,20 @@ public final class NmsMode {
     private static final java.util.regex.Pattern LIBRARIES_WITH_INTERNALS =
             java.util.regex.Pattern.compile("dev\\.jorel:commandapi-[\\w-]+|org\\.incendo:cloud-(?:paper|bukkit)");
 
+    /** libby (shaded), which downloads libraries at runtime from coordinates in the plugin's code (NobleWhitelist). */
+    private static final String LIBBY = "/alessiodp/libby/";
+
+    /** cloud's Paper and Bukkit modules as an artifact name next to their group (libby's form). */
+    private static final java.util.regex.Pattern CLOUD_ARTIFACT = java.util.regex.Pattern.compile("cloud-(?:paper|bukkit)(?![\\w-])");
+
     /** Paper's plugin loader interface: a class naming it may add libraries by their coordinates. */
     private static final String PLUGIN_LOADER = "io/papermc/paper/plugin/loader/PluginLoader";
 
     /** cloud's class that reads Minecraft's argument types (AdvancedServerList); always linked when cloud registers commands. */
     private static final String CLOUD_ARGUMENT_TYPES = "/cloud/bukkit/internal/MinecraftArgumentTypes.class";
+
+    /** Lamp's Brigadier argument types (shaded; FancyEconomy, AutoTreeChop): Minecraft's argument classes by reflection, created when it loads. */
+    private static final String LAMP_ARGUMENT_TYPES = "/bukkit/brigadier/MinecraftArgumentType.class";
 
     /** takenaka's accessors (shaded under any package; ScreamingBedWars): reflection on Minecraft's classes by mapping. */
     private static final String TAKENAKA_PLATFORMS = "/takenaka/accessor/platform/MapperPlatforms.class";
@@ -136,7 +151,8 @@ public final class NmsMode {
                     // plugin's adapter replaces: the layer brings its own
                     continue;
                 }
-                if (e.getName().endsWith(CLOUD_ARGUMENT_TYPES) || e.getName().endsWith(TAKENAKA_PLATFORMS)) {
+                if (e.getName().endsWith(CLOUD_ARGUMENT_TYPES) || e.getName().endsWith(TAKENAKA_PLATFORMS)
+                        || e.getName().endsWith(LAMP_ARGUMENT_TYPES)) {
                     // cloud (shaded under any package) maps Brigadier's argument types through Minecraft's registry
                     return e.getName();
                 }
@@ -153,6 +169,13 @@ public final class NmsMode {
                         String text = new String(bytes, StandardCharsets.ISO_8859_1);
                         if (text.contains(PLUGIN_LOADER)) {
                             var library = LIBRARIES_WITH_INTERNALS.matcher(text);
+                            if (library.find()) {
+                                return e.getName() + " -> library " + library.group();
+                            }
+                        }
+                        if (text.contains(LIBBY) && text.contains("incendo")) {
+                            // libby downloads cloud at enable (group and artifact as separate strings)
+                            var library = CLOUD_ARTIFACT.matcher(text);
                             if (library.find()) {
                                 return e.getName() + " -> library " + library.group();
                             }
@@ -182,6 +205,10 @@ public final class NmsMode {
         if (packages >= PACKAGES) {
             return packages + " Minecraft packages named for reflection, e.g. "
                     + reflected.stream().filter(n -> n.startsWith(PACKAGE)).findFirst().orElseThrow().substring(PACKAGE.length());
+        }
+        List<String> classes = reflected.stream().filter(n -> n.startsWith("net/minecraft/")).toList();
+        if (classes.size() >= MINECRAFT_CLASSES) {
+            return classes.size() + " Minecraft classes named for reflection, e.g. " + classes.getFirst();
         }
         long names = reflected.size() - packages;
         return names >= REFLECTED ? names + " reflective names, e.g. " + reflected.stream()
@@ -303,6 +330,9 @@ public final class NmsMode {
                 }
             };
             loader.attach(mojang, owned);
+            // The version first, in the loading thread: plugins read it in static initialisers
+            // while they load (ScreamingBedWars), before the background bootstrap ends.
+            Class.forName("net.minecraft.SharedConstants", true, mojang).getMethod("tryDetectVersion").invoke(null);
             attached = true;
         } catch (Throwable t) {
             off = "Mojang's classes could not be loaded: " + t;
@@ -363,15 +393,26 @@ public final class NmsMode {
                 return;
             }
             running = true;
-            // The bootstrap leaves much garbage (data pack parsing): collect it once so the heap
-            // shrinks back instead of staying at its peak.
-            System.gc();
             Native.log(SsCore.log_level.INFO, "NMS mode: shadow server ready in " + (System.nanoTime() - start) / 1_000_000
                     + " ms (waited " + (booted - start) / 1_000_000 + " ms for the bootstrap)");
         } catch (Throwable t) {
             off = "the shadow server failed to start: " + t;
             Native.log(SsCore.log_level.ERROR, "NMS mode is off: " + Native.trace(t));
         }
+    }
+
+    /**
+     * The bootstrap leaves much garbage (data pack parsing): collected once after the start so
+     * the heap shrinks back instead of staying at its peak. On a daemon thread, after the
+     * plugins are enabled: the start does not wait for the collection (#580).
+     */
+    static void collectBootstrapGarbage() {
+        if (!running) {
+            return;
+        }
+        Thread thread = new Thread(System::gc, "Bukkit layer startup GC");
+        thread.setDaemon(true);
+        thread.start();
     }
 
     /** The mirror of an entity ({@code CraftEntity.getHandle()}). */

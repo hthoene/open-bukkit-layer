@@ -518,6 +518,19 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
     // ----- Properties the server reports per entity (SsEntities.prop)
 
     /**
+     * Makes a write now when the running callback owns the entity, else (an event fired while its
+     * world ticks, which only reads it) in its world's next tick, as Paper allows it there.
+     */
+    protected final void write(java.util.function.IntSupplier call, String what) {
+        int status = call.getAsInt();
+        if (status == SsCore.status.WRONG_OWNER && Ctx.current().address() != 0) {
+            Layer.server.scheduler.onWorld(worldId(), call::getAsInt);
+            return;
+        }
+        Ctx.check(status, what);
+    }
+
+    /**
      * Changes a property: now when the running callback owns the entity, else (an event fired
      * while its world ticks, which only reads it) in its world's next tick. One the server keeps
      * no state for on this kind of entity (e.g. the glowing tag of a mob) is left as it is
@@ -673,6 +686,32 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
     }
 
     @Override
+    public boolean isInvulnerable() {
+        return prop(SsEntities.prop.INVULNERABLE, 0) != 0;
+    }
+
+    /**
+     * Vanilla's base check ({@code Entity.isInvulnerableToBase}): a removed entity, the
+     * invulnerable tag unless the source bypasses it or comes from a creative player, and fall
+     * damage for the entity types immune to it. Fire immunity of entity types is not part of the
+     * server's data for plugins and is left out.
+     */
+    @Override
+    public boolean isInvulnerableTo(org.bukkit.damage.DamageSource source) {
+        if (!isValid()) {
+            return true;
+        }
+        org.bukkit.damage.DamageType type = source.getDamageType();
+        if (isInvulnerable() && !org.bukkit.tag.DamageTypeTags.BYPASSES_INVULNERABILITY.isTagged(type)
+                && !(source.getCausingEntity() instanceof org.bukkit.entity.HumanEntity h
+                        && h.getGameMode() == org.bukkit.GameMode.CREATIVE)) {
+            return true;
+        }
+        return org.bukkit.tag.DamageTypeTags.IS_FALL.isTagged(type)
+                && org.bukkit.Tag.ENTITY_TYPES_FALL_DAMAGE_IMMUNE.isTagged(getType());
+    }
+
+    @Override
     public boolean isPersistent() {
         return prop(SsEntities.prop.PERSISTENT, 0) != 0;
     }
@@ -765,9 +804,13 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
 
     @Override
     public void setVelocity(org.bukkit.util.Vector velocity) {
-        var s = Native.scratch();
-        MemorySegment v = s.vec3(velocity.getX(), velocity.getY(), velocity.getZ());
-        Ctx.check(SsEntities.set_velocity(Ctx.current(), s.uuid(uuid), v), "Entity.setVelocity");
+        double x = velocity.getX();
+        double y = velocity.getY();
+        double z = velocity.getZ();
+        write(() -> {
+            var s = Native.scratch();
+            return SsEntities.set_velocity(Ctx.current(), s.uuid(uuid), s.vec3(x, y, z));
+        }, "Entity.setVelocity");
     }
 
     @Override
@@ -849,8 +892,7 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
 
     @Override
     public void remove() {
-        var s = Native.scratch();
-        Ctx.check(SsEntities.remove(Ctx.current(), s.uuid(uuid)), "Entity.remove");
+        write(() -> SsEntities.remove(Ctx.current(), Native.scratch().uuid(uuid)), "Entity.remove");
     }
 
     @Override
@@ -978,9 +1020,11 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
 
     @Override
     public void customName(net.kyori.adventure.text.Component name) {
-        var s = Native.scratch();
         String json = name == null ? "" : Texts.json(name);
-        Ctx.check(SsEntities.set_name(Ctx.current(), s.uuid(uuid), EntityApi.json(s, json)), "Entity.customName");
+        write(() -> {
+            var s = Native.scratch();
+            return SsEntities.set_name(Ctx.current(), s.uuid(uuid), EntityApi.json(s, json));
+        }, "Entity.customName");
     }
 
     @Override
@@ -1355,8 +1399,8 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
 
     void setAttributeBase(org.bukkit.attribute.Attribute attribute, double value) {
         int key = EntityApi.key(attribute.getKey().toString(), "AttributeInstance.setBaseValue");
-        var s = Native.scratch();
-        Ctx.check(SsEntities.set_attribute_base(Ctx.current(), s.uuid(uuid), key, value), "AttributeInstance.setBaseValue");
+        write(() -> SsEntities.set_attribute_base(Ctx.current(), Native.scratch().uuid(uuid), key, value),
+                "AttributeInstance.setBaseValue");
     }
 
     /** An attribute modifier as the server reports it: id, amount and {@code attribute_op}. */
@@ -1571,29 +1615,24 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         mergeNbt("{CanPickUpLoot:" + pickup + "}");
     }
 
-    /** Vanilla's invulnerability after a hit is 20 ticks for every living entity. */
+    /** The ticks of invulnerability a full hit gives (Vanilla's 20, ABI 2.1). */
     public int getMaximumNoDamageTicks() {
-        return 20;
+        return (int) prop(SsEntities.prop.MAX_NO_DAMAGE_TICKS, 20);
     }
 
     public void setMaximumNoDamageTicks(int ticks) {
-        if (ticks != 20) {
-            throw new UnsupportedOperationException("Soulshale: LivingEntity.setMaximumNoDamageTicks is not implemented yet"
-                    + " (only Vanilla's 20 ticks)");
-        }
+        setProp(SsEntities.prop.MAX_NO_DAMAGE_TICKS, ticks, "LivingEntity.setMaximumNoDamageTicks");
     }
 
-    /** Every entity is shown to every player that tracks it (per-player hiding is not there yet). */
+    /** Whether players see the entity unless a plugin shows or hides it for one (ABI 2.1). */
     @Override
     public boolean isVisibleByDefault() {
-        return true;
+        return prop(SsEntities.prop.VISIBLE_BY_DEFAULT, 1) != 0;
     }
 
     @Override
     public void setVisibleByDefault(boolean visible) {
-        if (!visible) {
-            throw new UnsupportedOperationException("Soulshale: Entity.setVisibleByDefault(false) is not implemented yet");
-        }
+        setProp(SsEntities.prop.VISIBLE_BY_DEFAULT, visible ? 1 : 0, "Entity.setVisibleByDefault");
     }
 
     // ----- Creepers (NBT powered, Fuse, ExplosionRadius, ignited)

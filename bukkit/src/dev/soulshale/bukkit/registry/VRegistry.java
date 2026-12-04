@@ -134,6 +134,10 @@ final class VRegistry<T extends Keyed> implements Registry<T> {
                 n = names;
                 if (n == null) {
                     n = load();
+                    if (n == null) {
+                        // The server does not answer while plugins load: ask again later.
+                        return Set.of();
+                    }
                     names = n;
                 }
             }
@@ -143,9 +147,16 @@ final class VRegistry<T extends Keyed> implements Registry<T> {
 
     private Set<NamespacedKey> load() {
         MemorySegment registry = Native.scratch().str(key.key().asString());
-        List<String> entries = Native.strings(sink -> SsData.registry_entries(Native.plugin, registry, sink));
-        if (entries == null) {
+        int[] status = {SsCore.status.OK};
+        List<String> entries;
+        try {
+            entries = Native.strings(sink -> status[0] = SsData.registry_entries(Native.plugin, registry, sink));
+        } catch (UnsupportedOperationException e) {
+            // No server (the self test) or one without the call: every key is taken as known.
             return Set.of();
+        }
+        if (entries == null) {
+            return status[0] == SsCore.status.WRONG_PHASE ? null : Set.of();
         }
         Set<NamespacedKey> out = new LinkedHashSet<>();
         for (String line : entries) {

@@ -36,6 +36,18 @@ public abstract class VServerAccess extends VServerSystems {
         Ctx.check(SsCommands.run_console(Native.plugin, s.str(line)), what);
     }
 
+    // ----- Maps
+
+    @Override
+    public org.bukkit.map.MapView getMap(int id) {
+        return VMapView.existing(id);
+    }
+
+    @Override
+    public org.bukkit.map.MapView createMap(org.bukkit.World world) {
+        return VMapView.create(world);
+    }
+
     // ----- Ban lists and the whitelist
 
     @Override

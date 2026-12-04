@@ -93,6 +93,12 @@ public abstract class VServer extends VServerAccess {
         } catch (java.io.IOException e) {
             // defaults
         }
+        try {
+            // Paper's configuration folder: plugins write their files next to Paper's (Streamotes).
+            Files.createDirectories(Path.of("config"));
+        } catch (java.io.IOException e) {
+            // read-only server folder: the plugin reports it
+        }
     }
 
     /** Reads the worlds from the host (once the worlds exist). */
@@ -184,20 +190,29 @@ public abstract class VServer extends VServerAccess {
         return "Soulshale";
     }
 
+    /** The Minecraft version the server implements. */
+    static final String MINECRAFT = "26.3";
+
+    // The versions: a plugin that refuses newer ones may be told an older one (PretendVersions).
+
     @Override
     public String getVersion() {
-        return "26.3-soulshale (MC: 26.3)";
+        String pretend = PretendVersions.forCaller();
+        String release = pretend == null ? MINECRAFT : PretendVersions.release(pretend);
+        return release + "-soulshale (MC: " + release + ")";
     }
 
     @Override
     public String getBukkitVersion() {
-        return "26.3-R0.1-SNAPSHOT";
+        String pretend = PretendVersions.forCaller();
+        return (pretend == null ? MINECRAFT : PretendVersions.release(pretend)) + "-R0.1-SNAPSHOT";
     }
 
     @Override
     @Impl.Mirrored
     public String getMinecraftVersion() {
-        return "26.3";
+        String pretend = PretendVersions.forCaller();
+        return pretend == null ? MINECRAFT : pretend;
     }
 
     @Override
@@ -347,6 +362,21 @@ public abstract class VServer extends VServerAccess {
     }
 
     @Override
+    public org.bukkit.potion.PotionBrewer getPotionBrewer() {
+        return VPotionBrewer.INSTANCE;
+    }
+
+    private VStructureManager structureManager;
+
+    @Override
+    public synchronized org.bukkit.structure.StructureManager getStructureManager() {
+        if (structureManager == null) {
+            structureManager = new VStructureManager(new File(getWorldContainer(), property("level-name", "world")));
+        }
+        return structureManager;
+    }
+
+    @Override
     public int getSpawnRadius() {
         try {
             return Integer.parseInt(property("spawn-protection", "16"));
@@ -416,6 +446,84 @@ public abstract class VServer extends VServerAccess {
     @Override
     public String getIp() {
         return property("server-ip", "");
+    }
+
+    // ----- The server's resource pack (server.properties, as on Paper)
+
+    @Override
+    public String getResourcePack() {
+        return property("resource-pack", "");
+    }
+
+    @Override
+    public String getResourcePackHash() {
+        return property("resource-pack-sha1", "");
+    }
+
+    /** The prompt as legacy text (the property is a JSON text component). */
+    @Override
+    public String getResourcePackPrompt() {
+        String json = property("resource-pack-prompt", "");
+        if (json.isEmpty()) {
+            return "";
+        }
+        try {
+            return net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.legacySection()
+                    .serialize(net.kyori.adventure.text.serializer.gson.GsonComponentSerializer.gson().deserialize(json));
+        } catch (RuntimeException e) {
+            return json;
+        }
+    }
+
+    @Override
+    public boolean isResourcePackRequired() {
+        return Boolean.parseBoolean(property("require-resource-pack", "false"));
+    }
+
+    @Override
+    public org.bukkit.packs.ResourcePack getServerResourcePack() {
+        String url = getResourcePack();
+        if (url.isEmpty()) {
+            return null;
+        }
+        java.util.UUID id;
+        try {
+            String configured = property("resource-pack-id", "");
+            id = configured.isEmpty() ? java.util.UUID.nameUUIDFromBytes(url.getBytes(java.nio.charset.StandardCharsets.UTF_8))
+                    : java.util.UUID.fromString(configured);
+        } catch (IllegalArgumentException e) {
+            id = java.util.UUID.nameUUIDFromBytes(url.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        }
+        java.util.UUID packId = id;
+        String hash = getResourcePackHash();
+        String prompt = getResourcePackPrompt();
+        boolean required = isResourcePackRequired();
+        return new org.bukkit.packs.ResourcePack() {
+            @Override
+            public java.util.UUID getId() {
+                return packId;
+            }
+
+            @Override
+            public String getUrl() {
+                return url;
+            }
+
+            @Override
+            public String getHash() {
+                return hash;
+            }
+
+            @Override
+            public String getPrompt() {
+                return prompt;
+            }
+
+            @Override
+            public boolean isRequired() {
+                return required;
+            }
+        };
     }
 
     @Override
@@ -1242,7 +1350,7 @@ public abstract class VServer extends VServerAccess {
 
     @Override
     public void sendPluginMessage(org.bukkit.plugin.Plugin source, String channel, byte[] message) {
-        org.bukkit.plugin.messaging.StandardMessenger.validatePluginMessage(getMessenger(), source, channel, message);
+        VPlayer.validateOutgoing(source, channel, message);
         for (VPlayer p : players.values()) {
             p.sendPayload(channel, message);
         }

@@ -809,49 +809,6 @@ final class VMetaKinds {
         }
     }
 
-    /**
-     * A map by its id. Its state (scale, centre, world, tracking, lock) and renderers live in the
-     * map's saved data on the server, which the plugin ABI does not reach yet: those methods throw.
-     */
-    public abstract static class VMapView implements org.bukkit.map.MapView {
-        private static final java.lang.invoke.MethodHandle NEW = Impl.constructor(VMapView.class, int.class);
-
-        private final int id;
-
-        protected VMapView(int id) {
-            this.id = id;
-        }
-
-        static VMapView of(int id) {
-            try {
-                return (VMapView) NEW.invokeExact(id);
-            } catch (Throwable t) {
-                throw dev.soulshale.jvm.Native.rethrow(t);
-            }
-        }
-
-        @Override
-        public int getId() {
-            return id;
-        }
-
-        /** A map of a world, drawn by the server (no plugin renderers). */
-        @Override
-        public boolean isVirtual() {
-            return false;
-        }
-
-        @Override
-        public boolean equals(Object o) {
-            return o instanceof VMapView v && v.id == id;
-        }
-
-        @Override
-        public int hashCode() {
-            return id;
-        }
-    }
-
     // ----- Armor trims
 
     /** Armor that takes trims (the {@code minecraft:trimmable_armor} item tag): its {@code minecraft:trim}. */

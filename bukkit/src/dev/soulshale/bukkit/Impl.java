@@ -168,6 +168,25 @@ public final class Impl {
         return c.getName().startsWith("org.bukkit.craftbukkit.");
     }
 
+    /** The concrete {@link Mirrored} methods of a class, read from its class file. */
+    private static java.util.List<java.lang.classfile.MethodModel> mirroredFromClassFile(Class<?> c) {
+        String resource = "/" + c.getName().replace('.', '/') + ".class";
+        String mirrored = Mirrored.class.descriptorString();
+        try (java.io.InputStream in = c.getResourceAsStream(resource)) {
+            java.util.List<java.lang.classfile.MethodModel> out = new java.util.ArrayList<>();
+            for (var m : ClassFile.of().parse(in.readAllBytes()).methods()) {
+                if ((m.flags().flagsMask() & ClassFile.ACC_ABSTRACT) == 0 && m.findAttribute(
+                        java.lang.classfile.Attributes.runtimeVisibleAnnotations()).map(a -> a.annotations().stream()
+                        .anyMatch(x -> x.className().stringValue().equals(mirrored))).orElse(false)) {
+                    out.add(m);
+                }
+            }
+            return out;
+        } catch (java.io.IOException | NullPointerException e) {
+            return java.util.List.of();
+        }
+    }
+
     private static Set<String> concreteFromClassFile(Class<?> c) {
         String resource = "/" + c.getName().replace('.', '/') + ".class";
         try (java.io.InputStream in = c.getResourceAsStream(resource)) {
@@ -250,8 +269,18 @@ public final class Impl {
         byte[] bytes = ClassFile.of().build(self, cb -> {
             cb.withFlags(ClassFile.ACC_PUBLIC | (open != null ? 0 : ClassFile.ACC_FINAL) | ClassFile.ACC_SUPER | ClassFile.ACC_SYNTHETIC);
             cb.withSuperclass(parent);
-            if (!extra.isEmpty()) {
-                cb.withInterfaceSymbols(extra.stream().map(i -> ClassDesc.of(i.getName())).toList());
+            // The base's API interfaces declared again, as CraftBukkit's classes declare them
+            // (CraftPlayer implements Player): AxAPI files a placeholder value under the direct
+            // interfaces of its class (AxPlayerWarps).
+            Set<Class<?>> declared = new java.util.LinkedHashSet<>();
+            for (Class<?> i : base.getInterfaces()) {
+                if (Modifier.isPublic(i.getModifiers()) && !i.getName().startsWith("dev.soulshale.")) {
+                    declared.add(i);
+                }
+            }
+            declared.addAll(extra);
+            if (!declared.isEmpty()) {
+                cb.withInterfaceSymbols(declared.stream().map(i -> ClassDesc.of(i.getName())).toList());
             }
             for (Class<?> c = base; c != null; c = c.getSuperclass()) {
                 if (facade(c)) {
@@ -265,6 +294,23 @@ public final class Impl {
             }
             for (Class<?> c = base; c != null; c = c.getSuperclass()) {
                 if (facade(c)) {
+                    // Read from the class file: the signatures name Mojang's types (CraftServer.getServer()),
+                    // so only with NMS mode, where reflection over them can load those types.
+                    ClassDesc owner = ClassDesc.of(c.getName());
+                    for (var m : NmsMode.attached() ? mirroredFromClassFile(c) : java.util.List.<java.lang.classfile.MethodModel>of()) {
+                        MethodTypeDesc type = m.methodTypeSymbol();
+                        cb.withMethodBody(m.methodName().stringValue(), type, ClassFile.ACC_PUBLIC, code -> {
+                            code.aload(0);
+                            int slot = 1;
+                            for (ClassDesc p : type.parameterList()) {
+                                var kind = java.lang.classfile.TypeKind.from(p);
+                                code.loadLocal(kind, slot);
+                                slot += kind.slotSize();
+                            }
+                            code.invokespecial(owner, m.methodName().stringValue(), type);
+                            code.return_(java.lang.classfile.TypeKind.from(type.returnType()));
+                        });
+                    }
                     continue;
                 }
                 for (Method m : c.getDeclaredMethods()) {

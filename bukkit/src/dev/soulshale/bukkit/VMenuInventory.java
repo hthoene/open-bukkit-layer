@@ -88,7 +88,7 @@ public abstract class VMenuInventory extends VInventory {
     @Override
     VItemStack slot(int index) {
         VItemStack v = player.menuSlot(index);
-        return v == null || v.isEmpty() ? null : v;
+        return v == null || v.isEmpty() ? null : v.mirror(this, index);
     }
 
     @Override

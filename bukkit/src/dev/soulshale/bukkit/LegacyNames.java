@@ -32,7 +32,12 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class LegacyNames {
     private LegacyNames() {}
 
-    private static final Map<String, Map<String, String>> RENAMED = Map.of(
+    private static final Map<String, Map<String, String>> RENAMED = with(
+            // Banner patterns under their Vanilla ids since 1.20.5.
+            "org/bukkit/block/banner/PatternType", pairs(
+                    "STRIPE_SMALL SMALL_STRIPES", "CIRCLE_MIDDLE CIRCLE", "RHOMBUS_MIDDLE RHOMBUS",
+                    "HALF_VERTICAL_MIRROR HALF_VERTICAL_RIGHT", "HALF_HORIZONTAL_MIRROR HALF_HORIZONTAL_BOTTOM",
+                    "DIAGONAL_LEFT_MIRROR DIAGONAL_UP_LEFT", "DIAGONAL_RIGHT_MIRROR DIAGONAL_RIGHT"), Map.of(
             "org/bukkit/enchantments/Enchantment", pairs(
                     "PROTECTION_ENVIRONMENTAL PROTECTION", "PROTECTION_FIRE FIRE_PROTECTION",
                     "PROTECTION_FALL FEATHER_FALLING", "PROTECTION_EXPLOSIONS BLAST_PROTECTION",
@@ -112,7 +117,13 @@ public final class LegacyNames {
                     "TALL_BIRCH_HILLS OLD_GROWTH_BIRCH_FOREST", "VOID THE_VOID", "WARM_DEEP_OCEAN DEEP_WARM_OCEAN",
                     "WOODED_BADLANDS_PLATEAU WOODED_BADLANDS", "WOODED_HILLS FOREST", "WOODED_MOUNTAINS WINDSWEPT_FOREST"),
             // Attributes lost their GENERIC_/PLAYER_/ZOMBIE_/HORSE_ prefixes (rule in rename()).
-            "org/bukkit/attribute/Attribute", Map.of());
+            "org/bukkit/attribute/Attribute", Map.of()));
+
+    private static Map<String, Map<String, String>> with(String owner, Map<String, String> names, Map<String, Map<String, String>> rest) {
+        Map<String, Map<String, String>> all = new java.util.HashMap<>(rest);
+        all.put(owner, names);
+        return Map.copyOf(all);
+    }
 
     private static final byte[][] OWNERS = RENAMED.keySet().stream()
             .map(o -> o.getBytes(StandardCharsets.ISO_8859_1)).toArray(byte[][]::new);
@@ -163,6 +174,24 @@ public final class LegacyNames {
         return org.bukkit.enchantments.Enchantment.getByName(to != null ? to : name);
     }
 
+    private static final String EFFECT_BY_NAME_TYPE = "(Ljava/lang/String;)Lorg/bukkit/potion/PotionEffectType;";
+
+    /** {@code PotionEffectType.getByName(String)}, which Paper reroutes to know the old names. */
+    private static boolean effectByName(MethodRefEntry m) {
+        return m.owner().asInternalName().equals("org/bukkit/potion/PotionEffectType") && m.name().equalsString("getByName")
+                && m.type().equalsString(EFFECT_BY_NAME_TYPE);
+    }
+
+    /** {@code PotionEffectType.getByName} for plugins: the old names ({@code JUMP}, any case) as Paper answers them, then the current ones. */
+    @SuppressWarnings("deprecation")
+    public static org.bukkit.potion.PotionEffectType potionEffectType(String name) {
+        if (name == null) {
+            return null;
+        }
+        String to = newName("org/bukkit/potion/PotionEffectType", name.toUpperCase(java.util.Locale.ROOT));
+        return org.bukkit.potion.PotionEffectType.getByName(to != null ? to : name);
+    }
+
     /** {@code valueOf(String)} of the renamed enums, which Paper reroutes to know the old names. */
     private static final Map<String, String> VALUE_OF = Map.of(
             "org/bukkit/entity/EntityType", "entityType",
@@ -196,6 +225,23 @@ public final class LegacyNames {
         }
     }
 
+    private static final String PATTERN_TYPE = "org/bukkit/block/banner/PatternType";
+    private static final String PATTERN_VALUE_OF = "(Ljava/lang/String;)Lorg/bukkit/block/banner/PatternType;";
+
+    /** {@code PatternType.valueOf(String)} (an interface's static method), which Paper reroutes to know the old names. */
+    private static boolean patternValueOf(java.lang.classfile.constantpool.MemberRefEntry m) {
+        return m instanceof java.lang.classfile.constantpool.InterfaceMethodRefEntry
+                && m.owner().asInternalName().equals(PATTERN_TYPE) && m.name().equalsString("valueOf")
+                && m.type().equalsString(PATTERN_VALUE_OF);
+    }
+
+    /** {@code PatternType.valueOf} for plugins: the old names ({@code RHOMBUS_MIDDLE}) as Paper answers them, then the current ones. */
+    @SuppressWarnings("removal")
+    public static org.bukkit.block.banner.PatternType patternType(String name) {
+        String to = name == null ? null : newName(PATTERN_TYPE, name.toUpperCase(java.util.Locale.ROOT));
+        return org.bukkit.block.banner.PatternType.valueOf(to != null ? to : name);
+    }
+
     private static boolean materialValues(MethodRefEntry m) {
         return m.owner().asInternalName().equals("org/bukkit/Material") && m.name().equalsString("values")
                 && m.type().equalsString("()[Lorg/bukkit/Material;");
@@ -214,8 +260,9 @@ public final class LegacyNames {
         boolean any = false;
         for (PoolEntry e : model.constantPool()) {
             if ((e instanceof FieldRefEntry f && !rename(f, api).isEmpty())
-                    || (e instanceof MethodRefEntry m && (materialValues(m) || enchantmentByName(m) || enumValueOf(m)
-                            || formerClass(m)))) {
+                    || (e instanceof MethodRefEntry m && (materialValues(m) || enchantmentByName(m) || effectByName(m) || enumValueOf(m)
+                            || formerClass(m)))
+                    || (e instanceof java.lang.classfile.constantpool.InterfaceMethodRefEntry im && patternValueOf(im))) {
                 any = true;
                 break;
             }
@@ -247,6 +294,15 @@ public final class LegacyNames {
             if (ce instanceof InvokeInstruction ii && ii.opcode() == Opcode.INVOKESTATIC
                     && ii.method() instanceof MethodRefEntry m && enchantmentByName(m)) {
                 cob.invokestatic(LEGACY_NAMES, "enchantment", MethodTypeDesc.ofDescriptor(BY_NAME_TYPE));
+                return;
+            }
+            if (ce instanceof InvokeInstruction ii && ii.opcode() == Opcode.INVOKESTATIC
+                    && ii.method() instanceof MethodRefEntry m && effectByName(m)) {
+                cob.invokestatic(LEGACY_NAMES, "potionEffectType", MethodTypeDesc.ofDescriptor(EFFECT_BY_NAME_TYPE));
+                return;
+            }
+            if (ce instanceof InvokeInstruction ii && ii.opcode() == Opcode.INVOKESTATIC && patternValueOf(ii.method())) {
+                cob.invokestatic(LEGACY_NAMES, "patternType", MethodTypeDesc.ofDescriptor(PATTERN_VALUE_OF));
                 return;
             }
             if (ce instanceof InvokeInstruction ii && ii.opcode() == Opcode.INVOKESTATIC

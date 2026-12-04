@@ -1,0 +1,78 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package dev.soulshale.bukkit;
+
+import io.papermc.paper.connection.PlayerGameConnection;
+import java.lang.invoke.MethodHandle;
+import java.net.InetSocketAddress;
+import java.util.Set;
+import net.kyori.adventure.text.Component;
+import org.bukkit.entity.Player;
+import org.bukkit.plugin.Plugin;
+
+/** A player's connection in the play phase, as Paper's connection events hand it out. */
+public abstract class VGameConnection implements PlayerGameConnection {
+    private static final MethodHandle NEW = Impl.constructor(VGameConnection.class, Player.class);
+    private final Player player;
+
+    protected VGameConnection(Player player) {
+        this.player = player;
+    }
+
+    static PlayerGameConnection of(Player player) {
+        try {
+            return (VGameConnection) NEW.invokeExact(player);
+        } catch (Throwable t) {
+            throw dev.soulshale.jvm.Native.rethrow(t);
+        }
+    }
+
+    @Override
+    public Player getPlayer() {
+        return player;
+    }
+
+    @Override
+    public void disconnect(Component reason) {
+        player.kick(reason);
+    }
+
+    @Override
+    public boolean isConnected() {
+        return player.isOnline();
+    }
+
+    @Override
+    public boolean isTransferred() {
+        return player.isTransferred();
+    }
+
+    @Override
+    public InetSocketAddress getAddress() {
+        return player.getAddress();
+    }
+
+    @Override
+    public InetSocketAddress getClientAddress() {
+        return player.getAddress();
+    }
+
+    @Override
+    public void transfer(String host, int port) {
+        player.transfer(host, port);
+    }
+
+    @Override
+    public String getClientBrandName() {
+        return player.getClientBrandName();
+    }
+
+    @Override
+    public void sendPluginMessage(Plugin source, String channel, byte[] message) {
+        player.sendPluginMessage(source, channel, message);
+    }
+
+    @Override
+    public Set<String> getListeningPluginChannels() {
+        return player.getListeningPluginChannels();
+    }
+}

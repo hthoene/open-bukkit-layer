@@ -79,7 +79,7 @@ public interface VItemMetaMore extends BlockDataMeta {
     // ----- BungeeCord chat components (Spigot's forms of the name and lore)
 
     default net.md_5.bungee.api.chat.BaseComponent[] getDisplayNameComponent() {
-        Component name = meta().displayName;
+        Component name = meta().displayName();
         return name == null ? new net.md_5.bungee.api.chat.BaseComponent[0]
                 : net.md_5.bungee.chat.ComponentSerializer.parse(Texts.json(name));
     }
@@ -90,7 +90,7 @@ public interface VItemMetaMore extends BlockDataMeta {
 
     default List<net.md_5.bungee.api.chat.BaseComponent[]> getLoreComponents() {
         List<net.md_5.bungee.api.chat.BaseComponent[]> out = new ArrayList<>();
-        List<Component> lore = meta().lore;
+        List<Component> lore = meta().lore();
         if (lore != null) {
             lore.forEach(line -> out.add(net.md_5.bungee.chat.ComponentSerializer.parse(Texts.json(line))));
         }

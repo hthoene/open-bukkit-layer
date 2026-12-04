@@ -12,6 +12,7 @@ import java.lang.invoke.MethodHandle;
 import java.net.InetAddress;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Locale;
 import java.util.Map;
@@ -497,6 +498,7 @@ final class Events {
         private Quit(MemorySegment e, VPlayer player) {
             super(e);
             this.player = player;
+            player.leaving = true;
             message = fromJson(str(e, SsEvents.PlayerJoinEvent.message));
             event = new PlayerQuitEvent(player, message, PlayerQuitEvent.QuitReason.DISCONNECTED);
         }
@@ -523,19 +525,37 @@ final class Events {
     }
 
     // ----- Chat: AsyncPlayerChatEvent (whole, first), then AsyncChatEvent per priority. A message
-    // whose text, format or recipients plugins changed is sent as system messages to its recipients.
+    // whose format plugins changed stays the player's chat message with the whole line (like Paper)
+    // when every player sees the same line; otherwise it is sent as system messages to its recipients.
 
     private static final class Chat extends State {
+        /** {@code SsEvents.chat_format.CHAT_LINE}: a whole chat line, sent with a raw chat type. */
+        private static final int CHAT_LINE = 2;
+        /** Whether the server knows {@link #CHAT_LINE} (soulshale.events 2.2; older ones ignore it). */
+        private static final boolean CHAT_LINES =
+                !Native.table(SsEvents.NAME, SsEvents.MAJOR, 2).equals(MemorySegment.NULL);
+
         private final VPlayer player;
         private final AsyncChatEvent event;
         private final Component original;
         private Set<Player> legacyRecipients;
         private String legacyLine;
 
+        /** The line is input for the player's conversation: no chat event, nobody sees it (as on Bukkit). */
+        private final boolean conversing;
+
         private Chat(MemorySegment e, VPlayer player) {
             super(e);
             this.player = player;
             String text = str(e, SsEvents.PlayerTextEvent.text);
+            conversing = player.conversations.isConversing();
+            if (conversing) {
+                cancel(true);
+                Layer.server.scheduler.onMain(() -> player.conversations.accept(text));
+                original = null;
+                event = null;
+                return;
+            }
             Component message = Component.text(text);
             if (listens(AsyncPlayerChatEvent.class)) {
                 Set<Player> recipients = new LinkedHashSet<>(Layer.server.players.values());
@@ -566,6 +586,9 @@ final class Events {
 
         @Override
         void stage(EventPriority p) {
+            if (conversing) {
+                return;
+            }
             Layer.server.pluginManager.call(event, p);
             if (p == EventPriority.HIGHEST) {
                 finish();
@@ -592,15 +615,36 @@ final class Events {
                 setText(header.get(ADDRESS, SsEvents.PlayerTextEvent.text_out), Texts.json(event.message()), SsCore.text_format.JSON);
                 return;
             }
-            cancel(true);
             Set<Audience> viewers = new LinkedHashSet<>(event.viewers());
             if (legacyRecipients != null) {
                 viewers.removeIf(v -> v instanceof Player q && !legacyRecipients.contains(q));
             }
+            Map<Audience, Component> lines = new LinkedHashMap<>();
             for (Audience viewer : viewers) {
-                Component line = rendered || legacyLine == null
+                lines.put(viewer, rendered || legacyLine == null
                         ? event.renderer().render(player, player.displayName(), event.message(), viewer)
-                        : LegacyComponentSerializer.legacySection().deserialize(legacyLine);
+                        : LegacyComponentSerializer.legacySection().deserialize(legacyLine));
+            }
+            Set<Component> playerLines = new HashSet<>();
+            int players = 0;
+            for (Map.Entry<Audience, Component> e : lines.entrySet()) {
+                if (e.getKey() instanceof Player) {
+                    players++;
+                    playerLines.add(e.getValue());
+                }
+            }
+            if (CHAT_LINES && players == Layer.server.players.size() && playerLines.size() == 1) {
+                // Every player sees the same line: the server sends it as the player's chat message
+                // (raw chat type, signature kept) and logs it.
+                cancel(false);
+                setText(header.get(ADDRESS, SsEvents.PlayerTextEvent.text_out), Texts.json(playerLines.iterator().next()),
+                        CHAT_LINE);
+                return;
+            }
+            cancel(true);
+            for (Map.Entry<Audience, Component> e : lines.entrySet()) {
+                Audience viewer = e.getKey();
+                Component line = e.getValue();
                 if (viewer instanceof VConsole) {
                     Native.log(SsCore.log_level.INFO, PlainTextComponentSerializer.plainText().serialize(line));
                 } else {
@@ -650,7 +694,9 @@ final class Events {
                 String commandLine = line.startsWith("/") ? line.substring(1) : line;
                 String label = commandLine.split(" ", 2)[0].toLowerCase(Locale.ROOT);
                 Command command = Layer.server.commandMap.getCommand(label);
-                if (command != null) {
+                // A command the player may not use is not in its tree, as on Paper: the server
+                // answers it as an unknown command.
+                if (command != null && command.testPermissionSilent(player)) {
                     cancel(true);
                     Commands.runAsPlayer(player, commandLine);
                 }

@@ -14,6 +14,12 @@ import org.bukkit.entity.Entity;
 
 /** Server methods of the game systems around commands and data packs. */
 public abstract class VServerSystems extends VServerExtra {
+    /** Paper's mob goals: plugin goals and the mobs' Vanilla goals through {@code soulshale.ai}. */
+    @Override
+    public com.destroystokyo.paper.entity.ai.MobGoals getMobGoals() {
+        return VMobGoals.INSTANCE;
+    }
+
     /** The data packs: Paper's {@link io.papermc.paper.datapack.DatapackManager}. */
     @Override
     public io.papermc.paper.datapack.DatapackManager getDatapackManager() {

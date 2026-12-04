@@ -29,8 +29,8 @@ public final class InstanceHolder {
         return link;
     }
 
-    /** Floodgate's event bus is not offered: Bukkit events cover what plugins listen to. */
+    /** Floodgate's event bus: subscriptions are accepted, Soulshale fires no Floodgate events. */
     public static FloodgateEventBus getEventBus() {
-        return null;
+        return FloodgateEventBus.NONE;
     }
 }

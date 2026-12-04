@@ -22,7 +22,7 @@ import org.bukkit.potion.PotionType;
 
 /**
  * Entity facts from Vanilla's data (#550): spawn categories and attribute defaults, entity
- * snapshots from SNBT, and the deprecated potion data and bounce of projectiles.
+ * snapshots from SNBT, the deprecated potion data and bounce of projectiles, and boat woods.
  */
 final class VEntityCore {
     private VEntityCore() {}
@@ -34,6 +34,7 @@ final class VEntityCore {
         VEntityKinds.register(Projectile.class, KBounce.class);
         VEntityKinds.register(AreaEffectCloud.class, KCloudPotionData.class);
         VEntityKinds.register(Arrow.class, KArrowPotionData.class);
+        VEntityKinds.register(org.bukkit.entity.Boat.class, KBoatType.class);
     }
 
     /** The type's {@code MobCategory} as Paper names it; {@code MISC} for a type the server does not know. */
@@ -162,6 +163,62 @@ final class VEntityCore {
         @SuppressWarnings("removal")
         default void setBasePotionData(PotionData data) {
             setBasePotionType(potionType(data));
+        }
+    }
+
+    /** A boat's wood from its entity type ({@code oak_boat}, {@code bamboo_chest_raft}, ...): changing it needs a new entity, as on Paper. */
+    public interface KBoatType extends org.bukkit.entity.Boat {
+        private String wood() {
+            String n = getType().name();
+            for (String suffix : new String[] {"_CHEST_BOAT", "_CHEST_RAFT", "_BOAT", "_RAFT"}) {
+                if (n.endsWith(suffix)) {
+                    return n.substring(0, n.length() - suffix.length());
+                }
+            }
+            return n;
+        }
+
+        @Override
+        @SuppressWarnings("removal")
+        default org.bukkit.entity.Boat.Type getBoatType() {
+            try {
+                return org.bukkit.entity.Boat.Type.valueOf(wood());
+            } catch (IllegalArgumentException e) {
+                throw new EnumConstantNotPresentException(org.bukkit.entity.Boat.Type.class, wood());
+            }
+        }
+
+        @Override
+        @SuppressWarnings("removal")
+        default void setBoatType(org.bukkit.entity.Boat.Type type) {
+            throw new UnsupportedOperationException("Not supported - you must spawn a new entity to change boat type.");
+        }
+
+        @Override
+        @SuppressWarnings({"removal", "deprecation"})
+        default org.bukkit.TreeSpecies getWoodType() {
+            return switch (wood()) {
+                case "SPRUCE" -> org.bukkit.TreeSpecies.REDWOOD;
+                case "BIRCH" -> org.bukkit.TreeSpecies.BIRCH;
+                case "JUNGLE" -> org.bukkit.TreeSpecies.JUNGLE;
+                case "ACACIA" -> org.bukkit.TreeSpecies.ACACIA;
+                case "DARK_OAK" -> org.bukkit.TreeSpecies.DARK_OAK;
+                default -> org.bukkit.TreeSpecies.GENERIC;
+            };
+        }
+
+        @Override
+        @SuppressWarnings({"removal", "deprecation"})
+        default void setWoodType(org.bukkit.TreeSpecies species) {
+            throw new UnsupportedOperationException("Not supported - you must spawn a new entity to change boat type.");
+        }
+
+        /** The item the boat drops: Vanilla names it as the entity type. */
+        @Override
+        default org.bukkit.Material getBoatMaterial() {
+            NamespacedKey key = getType().getKey();
+            org.bukkit.Material m = key == null ? null : org.bukkit.Material.matchMaterial(key.toString());
+            return m != null ? m : org.bukkit.Material.OAK_BOAT;
         }
     }
 }

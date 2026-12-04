@@ -14,7 +14,7 @@ from Minecraft's server jar on the user's machine.
 GPL-3.0-only, like the Bukkit layer it extends. It is Soulshale's own code written against
 Citizens' bridge interface: it contains no code of Citizens (OSL-3.0), and the Citizens jar it
 is compiled against (`libraries.txt`) is never shipped. It is built into its own jar
-(`compat/citizens.jar`), which the layer attaches only to Citizens.
+(`compat/soulshale-compat-citizens.jar`), which the layer attaches only to Citizens.
 
 ## Known gaps
 

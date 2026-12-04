@@ -24,6 +24,10 @@ Soulshale documentation.
   plugins built for older API versions.
 - API methods that are not done yet fail with a clear message that names them.
 
+Some plugins reach into a server's internals. For those the layer ships its own compatibility
+adapters (`plugins/bukkit/compat/soulshale-compat-<plugin>.jar`). They are made by Soulshale,
+not by the plugins' authors: please report problems with them to Soulshale, not to the plugin.
+
 ## Build from source
 
 Needs Rust (stable) and JDK 25.

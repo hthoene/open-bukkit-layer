@@ -403,6 +403,31 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
         return null;
     }
 
+    /**
+     * The player's respawn point (bed, respawn anchor or {@code /spawnpoint}) as saved in its
+     * data ({@code respawn}), without checking that the bed or anchor is still there; null
+     * without one or when its world is not loaded.
+     */
+    @Override
+    public org.bukkit.Location getPotentialRespawnLocation() {
+        String snbt = NativeAccess.entityData(this);
+        if (snbt == null
+                || !(Snbt.compound(snbt).get("respawn") instanceof java.util.Map<?, ?> respawn)
+                || !(respawn.get("dimension") instanceof String dimension)
+                || !(respawn.get("pos") instanceof int[] pos)
+                || pos.length != 3) {
+            return null;
+        }
+        for (org.bukkit.World w : Layer.server.getWorlds()) {
+            if (((VWorld) w).dimensionKey().equals(dimension)) {
+                float yaw = respawn.get("yaw") instanceof Number n ? n.floatValue() : 0;
+                float pitch = respawn.get("pitch") instanceof Number n ? n.floatValue() : 0;
+                return new Location(w, pos[0], pos[1], pos[2], yaw, pitch);
+            }
+        }
+        return null;
+    }
+
     @Override
     public boolean canSee(Player player) {
         // Hiding players (hidePlayer) is not supported yet: everyone sees everyone.

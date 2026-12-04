@@ -1132,6 +1132,20 @@ public final class SelfTest {
     private static void worldServerAccess(World world) {
         check(world.getIntersectingChunks(new org.bukkit.util.BoundingBox(0, 0, -1, 16, 10, 31)).size() == 2 * 3,
                 "World.getIntersectingChunks: the chunks a box touches");
+        // Chunk pregenerators (Chunky) ask these; a generated stub throws, and Chunky counts a chunk
+        // whose check fails as done, so a fresh world "finished" without generating anything (#564).
+        for (var m : new Object[][] {{"getChunkGenerationStateAsync", int.class, int.class},
+                {"getChunkGenerationState", int.class, int.class}, {"isChunkGenerated", int.class, int.class},
+                {"getChunkAtAsync", int.class, int.class, boolean.class, boolean.class, java.util.function.Consumer.class},
+                {"isChunkLoaded", int.class, int.class}, {"getChunkAt", int.class, int.class}}) {
+            Class<?>[] params = java.util.Arrays.copyOfRange(m, 1, m.length, Class[].class);
+            try {
+                check(world.getClass().getMethod((String) m[0], params).getDeclaringClass() != world.getClass(),
+                        "World." + m[0] + " is implemented (chunk pregenerators)");
+            } catch (NoSuchMethodException e) {
+                check(false, "World." + m[0] + " exists");
+            }
+        }
         check(Layer.server.getBanList(org.bukkit.BanList.Type.IP) instanceof org.bukkit.ban.IpBanList
                 && Layer.server.getBanList(org.bukkit.BanList.Type.PROFILE) instanceof org.bukkit.ban.ProfileBanList
                 && Layer.server.getBanList(io.papermc.paper.ban.BanListType.PROFILE) == Layer.server.getBanList(org.bukkit.BanList.Type.NAME),

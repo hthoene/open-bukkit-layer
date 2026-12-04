@@ -77,6 +77,54 @@ public final class LayerLoader extends URLClassLoader {
         return super.loadClass(name, resolve);
     }
 
+    /**
+     * The CraftBukkit entity classes and the Mojang type of their {@code getHandle()}. Without NMS
+     * mode they declare no member that names Mojang's types (plugins reflect over them, LuckPerms);
+     * in NMS mode they declare {@code getHandle()} as on Paper, for plugins that look it up with
+     * {@code getDeclaredMethod} (ViaVersion, LevelledMobs).
+     */
+    private static final java.util.Map<String, String> HANDLES = java.util.Map.of(
+            "org.bukkit.craftbukkit.entity.CraftEntity", "net/minecraft/world/entity/Entity",
+            "org.bukkit.craftbukkit.entity.CraftLivingEntity", "net/minecraft/world/entity/LivingEntity",
+            "org.bukkit.craftbukkit.entity.CraftHumanEntity", "net/minecraft/world/entity/player/Player",
+            "org.bukkit.craftbukkit.entity.CraftPlayer", "net/minecraft/server/level/ServerPlayer");
+
+    @Override
+    protected Class<?> findClass(String name) throws ClassNotFoundException {
+        if (nms == null || !HANDLES.containsKey(name)) {
+            return super.findClass(name);
+        }
+        URL url = findResource(name.replace('.', '/') + ".class");
+        if (url == null) {
+            throw new ClassNotFoundException(name);
+        }
+        try (java.io.InputStream in = url.openStream()) {
+            byte[] bytes = declareHandle(name, in.readAllBytes());
+            return defineClass(name, bytes, 0, bytes.length);
+        } catch (java.io.IOException e) {
+            throw new ClassNotFoundException(name, e);
+        }
+    }
+
+    /**
+     * The class file of a CraftBukkit entity class ({@link #HANDLES}) with its own {@code getHandle()},
+     * which calls its superclass's; other classes unchanged.
+     */
+    public static byte[] declareHandle(String name, byte[] bytes) {
+        String handle = HANDLES.get(name);
+        if (handle == null) {
+            return bytes;
+        }
+        java.lang.classfile.ClassFile cf = java.lang.classfile.ClassFile.of();
+        java.lang.classfile.ClassModel model = cf.parse(bytes);
+        java.lang.constant.ClassDesc owner = model.superclass().orElseThrow().asSymbol();
+        java.lang.constant.MethodTypeDesc type = java.lang.constant.MethodTypeDesc.of(
+                java.lang.constant.ClassDesc.ofInternalName(handle));
+        return cf.transformClass(model, java.lang.classfile.ClassTransform.endHandler(cb -> cb.withMethodBody(
+                "getHandle", type, java.lang.classfile.ClassFile.ACC_PUBLIC,
+                code -> code.aload(0).invokespecial(owner, "getHandle", type).areturn())));
+    }
+
     private URL findResourceOwn(String name) {
         return super.getResource(name);
     }

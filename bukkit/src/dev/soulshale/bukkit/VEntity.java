@@ -1536,6 +1536,59 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         }
     }
 
+    // ----- Creepers (NBT powered, Fuse, ExplosionRadius, ignited)
+
+    public boolean isPowered() {
+        return Boolean.TRUE.equals(nbt().get("powered")) || number(nbt().get("powered")) != 0;
+    }
+
+    public void setPowered(boolean powered) {
+        mergeNbt("{powered:" + powered + "}");
+    }
+
+    public int getMaxFuseTicks() {
+        return (int) number(nbt().get("Fuse"));
+    }
+
+    public void setMaxFuseTicks(int ticks) {
+        if (ticks < 0) {
+            throw new IllegalArgumentException("ticks < 0");
+        }
+        mergeNbt("{Fuse:" + ticks + "s}");
+    }
+
+    public int getExplosionRadius() {
+        return (int) number(nbt().get("ExplosionRadius"));
+    }
+
+    public void setExplosionRadius(int radius) {
+        if (radius < 0) {
+            throw new IllegalArgumentException("radius < 0");
+        }
+        mergeNbt("{ExplosionRadius:" + radius + "b}");
+    }
+
+    public boolean isIgnited() {
+        return Boolean.TRUE.equals(nbt().get("ignited")) || number(nbt().get("ignited")) != 0;
+    }
+
+    public void setIgnited(boolean ignited) {
+        mergeNbt("{ignited:" + ignited + "}");
+    }
+
+    public void ignite() {
+        setIgnited(true);
+    }
+
+    public void ignite(org.bukkit.entity.Entity igniter) {
+        setIgnited(true);
+    }
+
+    /** Who lit the creeper: the server does not record it (as Vanilla), so none. */
+    public org.bukkit.entity.Entity getIgniter() {
+        return null;
+    }
+
     // ----- Firework rockets (NBT Life, LifeTime, FireworksItem, ShotAtAngle)
 
     private void mergeNbt(String snbt) {

@@ -130,6 +130,10 @@ public abstract class VEntityData extends org.bukkit.craftbukkit.persistence.Cra
 
     /** The stored primitive value of a key; null when there is none. */
     private Object read(NamespacedKey key) {
+        if (Ctx.current().address() == 0 && Thread.currentThread() instanceof VScheduler.AsyncThread) {
+            // An async task (LevelledMobs' nametags): Paper reads there; the entity's world answers.
+            return Layer.server.scheduler.onWorldAndWait(entity.worldId(), () -> read(key));
+        }
         var s = Native.scratch();
         MemorySegment kind = s.alloc(4);
         int status = Host.entity_data_get(Ctx.current(), entity.worldId(), s.uuid(entity.getUniqueId()), s.str(key.toString()),

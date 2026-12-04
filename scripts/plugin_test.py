@@ -303,6 +303,11 @@ pause-when-empty-seconds=0
 
 NOT_IMPLEMENTED = re.compile(r"Soulshale: (.+?) (?:is|are) not implemented yet")
 NEEDS_NMS = re.compile(r"Soulshale: (.+?) needs Minecraft's internals")
+# Log errors that come from the test setup, not from the server: a plugin without its account
+# or token, without internet access, or noting what kind of server it runs on. Reported as notes.
+ENVIRONMENT = re.compile(
+    r"No bot token has been set|Failed to enable geolocation|does not properly support Bukkit plugins that rely on internal"
+    r"|Failed to create event \(status \d+\)")
 EXCEPTION = re.compile(r"((?:[a-z][\w$]*\.)+[A-Z][\w$]*(?:Exception|Error))(?::\s*(.*))?$")
 
 
@@ -494,10 +499,11 @@ def finish(server, result, work):
     result["not_needed"] = re.findall(r"\] (\S+) \(\S+\) is not loaded: Soulshale accepts", text)
     result["not_implemented"] = sorted(set(NOT_IMPLEMENTED.findall(text)) | {f"{m} (NMS)" for m in NEEDS_NMS.findall(text)})
     errors = []
+    notes = []
     for line in text.splitlines():
         # Errors only: plugins' own warnings (a dependency of another version) are not failures.
         if "/ERROR]" in line or line.startswith("Exception in thread"):
-            errors.append(strip_ansi(line).strip()[:300])
+            (notes if ENVIRONMENT.search(line) else errors).append(strip_ansi(line).strip()[:300])
     exceptions = {}
     for line in text.splitlines():
         m = EXCEPTION.search(strip_ansi(line).strip())
@@ -505,6 +511,7 @@ def finish(server, result, work):
             key = (m.group(1) + (": " + m.group(2) if m.group(2) else ""))[:200]
             exceptions[key] = exceptions.get(key, 0) + 1
     result["errors"] = errors[:20]
+    result["notes"] = notes[:5]
     result["exceptions"] = sorted(exceptions, key=lambda k: -exceptions[k])[:15]
     return result
 
@@ -655,6 +662,8 @@ def report(args, cases):
         detail = "; ".join(c.get("not_implemented", [])[:6])
         if not detail:
             detail = c.get("skip") or "; ".join((c.get("exceptions") or c.get("errors") or [])[:2])
+        if not detail and c.get("notes"):
+            detail = "note: " + c["notes"][0]
         detail = detail.replace("|", "\\|").replace("\n", " ")[:400]
         lines.append(f"| {i} | {c['name']} | {c.get('version', '')} | {c['status']} | {detail} |")
     hits = {}

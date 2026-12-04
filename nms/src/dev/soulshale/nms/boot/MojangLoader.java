@@ -384,7 +384,9 @@ public final class MojangLoader extends URLClassLoader {
             add("net/minecraft/world/entity/Entity", List.of(
                     bridge("getBukkitEntity", "org/bukkit/craftbukkit/entity/CraftEntity", "bukkitEntity", false),
                     bridge("getBukkitEntityRaw", "org/bukkit/craftbukkit/entity/CraftEntity", "bukkitEntity", false)),
-                    List.of(new Field("bukkitEntity", "Lorg/bukkit/craftbukkit/entity/CraftEntity;")),
+                    // persist: Paper's flag whether the entity is saved (GSit clears it on its seats); the
+                    // server saves by its own rules, so it is only kept for the plugin.
+                    List.of(new Field("bukkitEntity", "Lorg/bukkit/craftbukkit/entity/CraftEntity;"), new Field("persist", "Z")),
                     List.of("getEncodeId", "isInvulnerableToBase")),
             add("net/minecraft/world/entity/LivingEntity", List.of(
                     bridge("getBukkitEntity", "org/bukkit/craftbukkit/entity/CraftLivingEntity", "bukkitEntity", false),

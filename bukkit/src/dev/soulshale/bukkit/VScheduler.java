@@ -29,11 +29,40 @@ public abstract class VScheduler implements BukkitScheduler {
     private static final MemorySegment RUN = Native.upcall(VScheduler.class, "run", dev.soulshale.jvm.abi.Abi.Fn.TaskFn);
     private static final AtomicInteger IDS = new AtomicInteger();
     static final Map<Integer, Task> TASKS = new ConcurrentHashMap<>();
-    private final ExecutorService async = Executors.newCachedThreadPool(r -> {
-        Thread t = new Thread(r, "Soulshale Bukkit async");
-        t.setDaemon(true);
-        return t;
-    });
+    private final ExecutorService async = Executors.newCachedThreadPool(AsyncThread::new);
+
+    /** A thread of the layer's async tasks: it may wait for a world's owner ({@link #onWorldAndWait}). */
+    static final class AsyncThread extends Thread {
+        AsyncThread(Runnable r) {
+            super(r, "Soulshale Bukkit async");
+            setDaemon(true);
+        }
+    }
+
+    /**
+     * Runs {@code body} on a world's owner in its next tick and waits for its result: reads that
+     * Paper allows from async tasks (an entity's persistent data). Only from an {@link AsyncThread}.
+     */
+    <T> T onWorldAndWait(int world, java.util.function.Supplier<T> body) {
+        java.util.concurrent.CompletableFuture<T> result = new java.util.concurrent.CompletableFuture<>();
+        onWorld(world, () -> {
+            try {
+                result.complete(body.get());
+            } catch (RuntimeException | Error e) {
+                result.completeExceptionally(e);
+            }
+        });
+        try {
+            return result.get(10, java.util.concurrent.TimeUnit.SECONDS);
+        } catch (java.util.concurrent.ExecutionException e) {
+            throw e.getCause() instanceof RuntimeException r ? r : new IllegalStateException(e.getCause());
+        } catch (java.util.concurrent.TimeoutException e) {
+            throw new IllegalStateException("Soulshale: the world did not answer within 10 s", e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(e);
+        }
+    }
 
     /** A scheduled task. */
     static final class Task implements BukkitTask {

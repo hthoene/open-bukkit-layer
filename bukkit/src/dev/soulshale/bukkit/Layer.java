@@ -187,6 +187,7 @@ public final class Layer implements JvmPlugin {
         for (Candidate c : parked.values()) {
             server.pluginManager.parked.put(c.description.getName(), c);
         }
+        server.pluginManager.found.putAll(found);
         // As Bukkit: every plugin is created before the first one loads (ViaVersion's add-ons
         // register with ViaVersion in their constructors, before its onLoad).
         List<Created> created = new ArrayList<>();
@@ -779,8 +780,9 @@ public final class Layer implements JvmPlugin {
             server.pluginManager.callEvent(new org.bukkit.event.server.ServerLoadEvent(reload
                     ? org.bukkit.event.server.ServerLoadEvent.LoadType.RELOAD
                     : org.bukkit.event.server.ServerLoadEvent.LoadType.STARTUP));
+            // Also lists the plugins that did not load (red in /plugins) when none enabled.
+            server.pluginManager.reportHosted();
             if (reload) {
-                server.pluginManager.reportHosted();
                 Commands.updateAll();
             } else {
                 // Paper too: the server is initialized, its regions (here: the one main thread) start ticking

@@ -40,6 +40,46 @@ public abstract class VPotionMeta extends VItemMeta implements PotionMeta {
         return contents().potion();
     }
 
+    /** The legacy form of the base potion: the potion without its {@code long_}/{@code strong_} variant and that variant as flags. */
+    @Override
+    @SuppressWarnings({"deprecation", "removal"})
+    public org.bukkit.potion.PotionData getBasePotionData() {
+        PotionType type = getBasePotionType();
+        if (type == null) {
+            return null;
+        }
+        String name = type.getKey().getKey();
+        boolean extended = name.startsWith(LONG);
+        boolean upgraded = name.startsWith(STRONG);
+        PotionType base = extended || upgraded ? byKey(name.substring(name.indexOf('_') + 1)) : null;
+        return base == null ? new org.bukkit.potion.PotionData(type) : new org.bukkit.potion.PotionData(base, extended, upgraded);
+    }
+
+    /** The potion of a legacy form: its {@code long_} or {@code strong_} variant when the flags ask for one. */
+    @Override
+    @SuppressWarnings({"deprecation", "removal"})
+    public void setBasePotionData(org.bukkit.potion.PotionData data) {
+        if (data == null) {
+            setBasePotionType(null);
+            return;
+        }
+        String name = data.getType().getKey().getKey();
+        PotionType variant = data.isExtended() ? byKey(LONG + name) : data.isUpgraded() ? byKey(STRONG + name) : null;
+        setBasePotionType(variant != null ? variant : data.getType());
+    }
+
+    private static final String LONG = "long_";
+    private static final String STRONG = "strong_";
+
+    private static PotionType byKey(String path) {
+        for (PotionType t : PotionType.values()) {
+            if (t.getKey().getKey().equals(path)) {
+                return t;
+            }
+        }
+        return null;
+    }
+
     @Override
     public boolean hasBasePotionType() {
         return contents().potion() != null;
@@ -155,5 +195,50 @@ public abstract class VPotionMeta extends VItemMeta implements PotionMeta {
     @Override
     public VPotionMeta clone() {
         return (VPotionMeta) super.clone();
+    }
+
+    /**
+     * A potion's internal data without NMS mode: whether it has a {@code long_} or {@code strong_}
+     * variant (and so its levels) from the potions there are; its effects need NMS mode.
+     */
+    static final class Variants implements PotionType.InternalPotionData {
+        private final String path;
+
+        Variants(org.bukkit.NamespacedKey key) {
+            this.path = key.getKey();
+        }
+
+        @Override
+        public PotionEffectType getEffectType() {
+            NmsMode.require("PotionType.getEffectType");
+            return null;
+        }
+
+        @Override
+        public List<PotionEffect> getPotionEffects() {
+            NmsMode.require("PotionType.getPotionEffects");
+            return List.of();
+        }
+
+        @Override
+        public boolean isInstant() {
+            NmsMode.require("PotionType.isInstant");
+            return false;
+        }
+
+        @Override
+        public boolean isUpgradeable() {
+            return byKey(STRONG + path) != null;
+        }
+
+        @Override
+        public boolean isExtendable() {
+            return byKey(LONG + path) != null;
+        }
+
+        @Override
+        public int getMaxLevel() {
+            return isUpgradeable() ? 2 : 1;
+        }
     }
 }

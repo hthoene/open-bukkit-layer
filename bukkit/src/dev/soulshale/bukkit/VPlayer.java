@@ -29,7 +29,7 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
 /** An online player as a Bukkit {@link Player}. Permissions go through its {@code perm} permissible. */
-public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer implements Player, VPlayerClient, VPlayerMore, VPlayerViews {
+public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer implements Player, VPlayerClient, VPlayerFakes, VPlayerMore, VPlayerViews {
     static final MethodHandle NEW = Impl.constructor(VPlayer.class, VWorld.class, UUID.class, String.class);
 
     private final String name;
@@ -121,6 +121,29 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
     @Override
     public void setPlayerListName(String name) {
         listName = name;
+        sendListName(name == null ? null : Texts.legacyJson(name));
+    }
+
+    /** {@code players.set_list_name}: everyone's player list shows it (null: the name). */
+    private void sendListName(String json) {
+        var s = Native.scratch();
+        SsPlayers.set_list_name(Native.plugin, s.uuid(uuid), json == null ? s.text("", SsCore.text_format.PLAIN) : EntityApi.json(s, json));
+    }
+
+    private int listOrder;
+
+    @Override
+    public int getPlayerListOrder() {
+        return listOrder;
+    }
+
+    @Override
+    public void setPlayerListOrder(int order) {
+        if (order < 0) {
+            throw new IllegalArgumentException("order cannot be negative");
+        }
+        listOrder = order;
+        SsPlayers.set_list_order(Native.plugin, Native.scratch().uuid(uuid), order);
     }
 
     @Override
@@ -131,6 +154,7 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
     @Override
     public void playerListName(Component name) {
         listName = name == null ? null : LegacyComponentSerializer.legacySection().serialize(name);
+        sendListName(name == null ? null : Texts.json(name));
     }
 
     @Override
@@ -197,8 +221,27 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
 
     @Override
     public void sendPluginMessage(Plugin source, String channel, byte[] message) {
-        org.bukkit.plugin.messaging.StandardMessenger.validatePluginMessage(Layer.server.getMessenger(), source, channel, message);
+        validateOutgoing(source, channel, message);
         sendPayload(channel, message);
+    }
+
+    /**
+     * As Bukkit's check of an outgoing plugin message, but a channel the plugin never registered
+     * is registered for it with a warning (Paper refuses the message; plugins ported from mods
+     * such as TPS HUD forget it).
+     */
+    static void validateOutgoing(Plugin source, String channel, byte[] message) {
+        var messenger = Layer.server.getMessenger();
+        if (source != null && channel != null && source.isEnabled() && !messenger.isOutgoingChannelRegistered(source, channel)) {
+            try {
+                messenger.registerOutgoingPluginChannel(source, channel);
+                source.getLogger().warning("sends on plugin channel " + channel + " without registering it: "
+                        + "Soulshale registers it (Paper would refuse the message)");
+            } catch (RuntimeException e) {
+                // an invalid or reserved channel: the check below reports it
+            }
+        }
+        org.bukkit.plugin.messaging.StandardMessenger.validatePluginMessage(messenger, source, channel, message);
     }
 
     /** Sends a custom payload (the client ignores channels it does not know). */
@@ -271,6 +314,36 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
         sendMessage(message);
     }
 
+    final VConversations conversations = new VConversations();
+
+    // ----- Conversations (VConversations)
+
+    @Override
+    public boolean isConversing() {
+        return conversations.isConversing();
+    }
+
+    @Override
+    public void acceptConversationInput(String input) {
+        conversations.accept(input);
+    }
+
+    @Override
+    public boolean beginConversation(org.bukkit.conversations.Conversation conversation) {
+        return conversations.begin(conversation);
+    }
+
+    @Override
+    public void abandonConversation(org.bukkit.conversations.Conversation conversation) {
+        conversations.remove(conversation);
+    }
+
+    @Override
+    public void abandonConversation(org.bukkit.conversations.Conversation conversation,
+            org.bukkit.conversations.ConversationAbandonedEvent details) {
+        conversations.abandon(conversation, details);
+    }
+
     @Override
     public void kickPlayer(String reason) {
         var s = Native.scratch();
@@ -293,9 +366,15 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
         return Layer.server.dispatchCommand(this, command);
     }
 
+    /** As Paper: a command line runs as the player's command, other text is said in chat. */
     @Override
     public void chat(String message) {
-        throw new UnsupportedOperationException("Soulshale: Player.chat is not implemented yet (org.bukkit.entity.Player)");
+        if (message.startsWith("/")) {
+            performCommand(message.substring(1));
+            return;
+        }
+        var s = Native.scratch();
+        Ctx.check(SsPlayers.chat(Ctx.current(), s.uuid(getUniqueId()), s.str(message)), "Player.chat");
     }
 
     /** The address while online, kept for the quit handlers that ask after the player left (CraftBukkit keeps it too). */
@@ -976,6 +1055,11 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
     }
 
     /**
+     * Set when the quit event starts: the world has let the player go while the quit handlers run,
+     * and tasks on other threads (AuthMe's restore after quit) still see the player online.
+     */
+    volatile boolean leaving;
+    /**
      * The last value read per property. While the player's own action fires an event (breaking,
      * placing, using), the core lends the player out and its properties cannot be read; handlers
      * then see the last known value (Vanilla's defaults before the first read).
@@ -1009,7 +1093,7 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
             return v;
         }
         // INVALID_ARGUMENT: in the event of its own action the player is not readable as a player.
-        if ((Events.depth > 0 || !isOnline()) && (status[0] == SsCore.status.NOT_FOUND || status[0] == SsCore.status.WRONG_OWNER
+        if ((Events.depth > 0 || leaving || !isOnline()) && (status[0] == SsCore.status.NOT_FOUND || status[0] == SsCore.status.WRONG_OWNER
                 || status[0] == SsCore.status.INVALID_ARGUMENT)) {
             return lastProp(prop);
         }
@@ -1043,7 +1127,7 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
             });
             return;
         }
-        if (status == SsCore.status.NOT_FOUND && (!isOnline() || Events.depth > 0)) {
+        if (status == SsCore.status.NOT_FOUND && (leaving || !isOnline() || Events.depth > 0)) {
             // A player that left or is leaving (AuthMe restores its flight in the quit event or a
             // task after it): the change is kept for the getters, as Paper's player object keeps it.
             lastProps.put(prop, value);

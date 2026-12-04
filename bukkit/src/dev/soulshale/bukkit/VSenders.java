@@ -31,6 +31,17 @@ final class VSenders {
         return s;
     }
 
+    /**
+     * A command run as another entity ({@code /execute as}), as Paper's proxied sender: messages
+     * and permissions are the caller's, the name is the callee's.
+     */
+    static org.bukkit.command.ProxiedCommandSender proxied(CommandSender caller, CommandSender callee) {
+        Proxied s = Impl.create(Proxied.class);
+        s.caller = caller;
+        s.callee = callee;
+        return s;
+    }
+
     /** Permissions of the console: everything. */
     abstract static class Trusted implements CommandSender {
         @Override
@@ -130,6 +141,81 @@ final class VSenders {
         @Override
         public void sendMessage(Component message) {
             feedback.accept(message);
+        }
+    }
+
+    abstract static class Proxied implements org.bukkit.command.ProxiedCommandSender {
+        CommandSender caller;
+        CommandSender callee;
+
+        @Override
+        public CommandSender getCaller() {
+            return caller;
+        }
+
+        @Override
+        public CommandSender getCallee() {
+            return callee;
+        }
+
+        @Override
+        public String getName() {
+            return callee.getName();
+        }
+
+        @Override
+        public Component name() {
+            return callee.name();
+        }
+
+        @Override
+        public org.bukkit.Server getServer() {
+            return caller.getServer();
+        }
+
+        @Override
+        public void sendMessage(String message) {
+            caller.sendMessage(message);
+        }
+
+        @Override
+        public void sendMessage(String... messages) {
+            caller.sendMessage(messages);
+        }
+
+        @Override
+        public void sendMessage(Component message) {
+            caller.sendMessage(message);
+        }
+
+        @Override
+        public CommandSender.Spigot spigot() {
+            return caller.spigot();
+        }
+
+        @Override
+        public boolean hasPermission(String node) {
+            return caller.hasPermission(node);
+        }
+
+        @Override
+        public boolean hasPermission(Permission perm) {
+            return caller.hasPermission(perm);
+        }
+
+        @Override
+        public boolean isPermissionSet(String name) {
+            return caller.isPermissionSet(name);
+        }
+
+        @Override
+        public boolean isPermissionSet(Permission perm) {
+            return caller.isPermissionSet(perm);
+        }
+
+        @Override
+        public boolean isOp() {
+            return caller.isOp();
         }
     }
 }

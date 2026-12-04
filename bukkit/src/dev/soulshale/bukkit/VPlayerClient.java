@@ -12,7 +12,6 @@ import net.kyori.adventure.title.Title;
 import net.kyori.adventure.title.TitlePart;
 import net.md_5.bungee.api.chat.BaseComponent;
 import org.bukkit.Location;
-import org.bukkit.block.data.BlockData;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 
@@ -204,34 +203,7 @@ public interface VPlayerClient extends Player, VPlayerProgress {
         sendPlayerListHeaderAndFooter(Texts.bungee(header), Texts.bungee(footer));
     }
 
-    // ----- Fake blocks
-
-    private void blockChange(int x, int y, int z, BlockData data) {
-        packet("minecraft:block_update", buf().i64(position(x, y, z)).varInt(((VBlockData) data).stateId()));
-    }
-
-    @Override
-    default void sendBlockChange(Location at, BlockData data) {
-        blockChange(at.getBlockX(), at.getBlockY(), at.getBlockZ(), data);
-    }
-
-    @Override
-    @SuppressWarnings("deprecation")
-    default void sendBlockChange(Location at, org.bukkit.Material material, byte data) {
-        blockChange(at.getBlockX(), at.getBlockY(), at.getBlockZ(), material.createBlockData());
-    }
-
-    @Override
-    default void sendBlockChanges(Collection<org.bukkit.block.BlockState> blocks) {
-        for (org.bukkit.block.BlockState b : blocks) {
-            blockChange(b.getX(), b.getY(), b.getZ(), b.getBlockData());
-        }
-    }
-
-    @Override
-    default void sendMultiBlockChange(Map<? extends io.papermc.paper.math.Position, BlockData> blocks) {
-        blocks.forEach((p, d) -> blockChange(p.blockX(), p.blockY(), p.blockZ(), d));
-    }
+    // ----- Block damage
 
     /** Block breaking progress (0 to 1; 0 removes it) as seen from a source entity id. */
     @Override

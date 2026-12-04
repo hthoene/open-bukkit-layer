@@ -1,0 +1,27 @@
+# Dependencies (cargo-deny, deny.toml): advisories, licences, bans and sources, on every push and
+# pull request and daily for new RustSec advisories.
+name: deny
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "30 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deny:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      # The pinned toolchain (rust-toolchain.toml).
+      - run: rustup toolchain install --profile minimal
+      - uses: taiki-e/install-action@b581dad4aab2de49d9f6c9a8dfadeeef765c8960 # v2.90.13
+        with:
+          tool: cargo-deny
+      - run: cargo deny --log-level warn --all-features check

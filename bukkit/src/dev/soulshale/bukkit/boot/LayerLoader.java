@@ -101,9 +101,19 @@ public final class LayerLoader extends URLClassLoader {
             "org.bukkit.craftbukkit.entity.CraftHumanEntityHandle", "org.bukkit.craftbukkit.entity.CraftPlayerHandle",
             "org.bukkit.craftbukkit.CraftWorld");
 
+    /**
+     * Fields of the layer's libraries that Paper's builds of them make public, by class: plugins
+     * compiled against Paper read them directly (Dream Displays reads a command node's requirement).
+     */
+    private static final java.util.Map<String, java.util.Set<String>> OPENED = java.util.Map.of(
+            "com.mojang.brigadier.tree.CommandNode", java.util.Set.of("requirement"));
+
     @Override
     protected Class<?> findClass(String name) throws ClassNotFoundException {
         boolean attached = nms != null;
+        if (OPENED.containsKey(name)) {
+            return defineOpened(name);
+        }
         if (attached ? !HANDLES.containsKey(name) : !MOJANG_MEMBERS.contains(name)) {
             return super.findClass(name);
         }
@@ -114,6 +124,35 @@ public final class LayerLoader extends URLClassLoader {
         try (java.io.InputStream in = url.openStream()) {
             byte[] bytes = in.readAllBytes();
             bytes = attached ? declareHandle(name, bytes) : withoutMojangMembers(name, bytes);
+            return defineClass(name, bytes, 0, bytes.length);
+        } catch (java.io.IOException e) {
+            throw new ClassNotFoundException(name, e);
+        }
+    }
+
+    private Class<?> defineOpened(String name) throws ClassNotFoundException {
+        URL url = findResource(name.replace('.', '/') + ".class");
+        if (url == null) {
+            throw new ClassNotFoundException(name);
+        }
+        try (java.io.InputStream in = url.openStream()) {
+            java.util.Set<String> fields = OPENED.get(name);
+            java.lang.classfile.ClassFile cf = java.lang.classfile.ClassFile.of();
+            byte[] bytes = cf.transformClass(cf.parse(in.readAllBytes()), (cb, e) -> {
+                if (e instanceof java.lang.classfile.FieldModel f && fields.contains(f.fieldName().stringValue())) {
+                    int flags = f.flags().flagsMask() & ~(java.lang.classfile.ClassFile.ACC_PRIVATE | java.lang.classfile.ClassFile.ACC_PROTECTED);
+                    cb.withField(f.fieldName(), f.fieldType(), fb -> {
+                        fb.withFlags(flags | java.lang.classfile.ClassFile.ACC_PUBLIC);
+                        f.forEach(fe -> {
+                            if (!(fe instanceof java.lang.classfile.AccessFlags)) {
+                                fb.with(fe);
+                            }
+                        });
+                    });
+                } else {
+                    cb.with(e);
+                }
+            });
             return defineClass(name, bytes, 0, bytes.length);
         } catch (java.io.IOException e) {
             throw new ClassNotFoundException(name, e);

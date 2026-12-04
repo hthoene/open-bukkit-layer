@@ -62,11 +62,13 @@ public interface VPlayerViews extends Player {
             by.remove(plugin);
         }
         if (before != by.isEmpty()) {
-            if (by.isEmpty()) {
-                INVERTED.getOrDefault(getUniqueId(), Map.of()).remove(entity.getUniqueId());
+            var inverted = INVERTED.get(getUniqueId());
+            if (by.isEmpty() && inverted != null) {
+                inverted.remove(entity.getUniqueId());
             }
-            if (hide) {
-                UNLISTED.getOrDefault(getUniqueId(), Set.of()).remove(entity.getUniqueId());
+            var unlisted = UNLISTED.get(getUniqueId());
+            if (hide && unlisted != null) {
+                unlisted.remove(entity.getUniqueId());
             }
             setHidden(entity.getUniqueId(), !canSee(entity));
         }

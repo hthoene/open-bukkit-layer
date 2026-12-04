@@ -184,12 +184,16 @@ public interface VEntityLiving extends LivingEntity {
         return hasLineOfSight(to);
     }
 
-    /** The server gives every living entity the attributes of its type; others cannot be added yet. */
+    /** An attribute the entity's type does not have, at the attribute's default (MythicMobs; ABI 2.1). */
     @Override
     default void registerAttribute(org.bukkit.attribute.Attribute attribute) {
-        if (getAttribute(attribute) == null) {
-            throw new UnsupportedOperationException("Soulshale: attributes a type does not have (registerAttribute)");
+        if (getAttribute(attribute) != null) {
+            return;
         }
+        int key = Api.key(attribute.getKey().toString());
+        var s = Native.scratch();
+        Ctx.check(SsEntities.register_attribute(Ctx.current(), s.uuid(getUniqueId()), key, s.alloc(4)),
+                "Attributable.registerAttribute");
     }
 
     // ----- State kept in the entity's data
@@ -362,6 +366,24 @@ public interface VEntityLiving extends LivingEntity {
         }
         Native.scratch();
         Ctx.check(Api.setProp(getUniqueId(), SsEntities.prop.LAST_DAMAGE, damage), "LivingEntity.setLastDamage");
+    }
+
+    /** Vanilla's {@code yBodyRot}; a player's client turns its own body. */
+    @Override
+    default float getBodyYaw() {
+        Native.scratch();
+        int[] status = new int[1];
+        double value = Api.prop(getUniqueId(), SsEntities.prop.BODY_YAW, status);
+        return status[0] == SsCore.status.OK ? (float) value : getLocation().getYaw();
+    }
+
+    @Override
+    default void setBodyYaw(float yaw) {
+        Native.scratch();
+        int status = Api.setProp(getUniqueId(), SsEntities.prop.BODY_YAW, yaw);
+        if (status != SsCore.status.UNSUPPORTED) {
+            Ctx.check(status, "LivingEntity.setBodyYaw");
+        }
     }
 
     /** Vanilla's {@code knockback}: lessened by the knockback resistance, away from the given direction. */

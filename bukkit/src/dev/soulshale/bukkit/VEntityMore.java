@@ -115,6 +115,31 @@ public interface VEntityMore extends Entity {
 
     // ----- Its data: snapshots and copies
 
+    /** Vanilla's {@code HasVisualFire}: the entity shows as burning without burning. */
+    @Override
+    default boolean isVisualFire() {
+        return VEntityKinds.bool(this, "HasVisualFire");
+    }
+
+    @Override
+    default void setVisualFire(boolean fire) {
+        VEntityKinds.merge(this, "HasVisualFire", VEntityKinds.b(fire));
+    }
+
+    /**
+     * Vanilla knows only "shown" and "not forced": {@code FALSE} cannot hide real fire and is
+     * kept as not set.
+     */
+    @Override
+    default net.kyori.adventure.util.TriState getVisualFire() {
+        return isVisualFire() ? net.kyori.adventure.util.TriState.TRUE : net.kyori.adventure.util.TriState.NOT_SET;
+    }
+
+    @Override
+    default void setVisualFire(net.kyori.adventure.util.TriState fire) {
+        setVisualFire(fire == net.kyori.adventure.util.TriState.TRUE);
+    }
+
     /** The entity's data as {@code /summon} takes it (without its UUID); null for a player. */
     private Map<String, Object> summonData() {
         if (this instanceof Player) {

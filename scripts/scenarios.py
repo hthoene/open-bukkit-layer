@@ -4,6 +4,7 @@ use them. Step syntax: see scenario_test.py. Bot a (pt00000) is op, bot b (pt000
 are in creative mode on a smooth stone platform at y 199 from (-4, -4) to (8, 4), a at
 (0.5, 200, 0.5), b at (3.5, 200, 0.5). Plugin names as on Hangar or Modrinth (catalogue titles).
 "mask": regular expressions replaced by "#" in recorded texts (random or timing values).
+"drop": regular expressions of chat and console lines left out (lines only timing produces).
 "needs_v2": a difference is listed as needing the layer on ABI 2.0 (menus, scoreboards).
 """
 
@@ -22,14 +23,37 @@ on break of stone:
 \tcancel event
 """
 
+PANEL = """title: '&3Scenario Menu'
+type: inventory
+rows: 3
+layout:
+  11:
+    - prize
+  15:
+    - info
+items:
+  prize:
+    material: DIAMOND
+    name: '&bPrize'
+    left-click:
+      commands:
+        - '[console] say clicked in the menu'
+        - '[give] DIAMOND 2'
+        - '[close]'
+  info:
+    material: PAPER
+    name: '&7Info'
+"""
+
 SCENARIOS = [
     {"name": "Baseline (no plugins)", "plugins": [], "steps": [
         "a /give pt00001 diamond 5", "a /tp pt00001 6.5 200 2.5", "wait 1",
         "probe give player pt00001", "b hello from b", "chat chat",
         "con setblock 2 200 2 stone", "b !dig 2 200 2", "wait 1", "probe dig blocks world 2 200 2 2 200 2",
+        # Paper lists the players newest first, Vanilla (and Soulshale) in join order.
         "run list list", "chat end",
-    ]},
-    {"name": "EssentialsX", "plugins": ["EssentialsX", "Vault"], "steps": [
+    ], "mask": [r"(?<=online: ).*"]},
+    {"name": "EssentialsX", "plugins": ["EssentialsX", "Vault"], "mask": [r"\d+ seconds?"], "steps": [
         "a /sethome base", "con tp pt00000 20.5 200 20.5", "a /home base", "wait 2",
         "probe home player pt00000", "chat homes",
         "con eco give pt00001 100", "wait 1", "probe bal_b bal pt00001",
@@ -75,7 +99,7 @@ SCENARIOS = [
         "a //sphere stone 2", "wait 1", "probe sphere blocks world 8 198 -2 12 202 2",
         "a //wand", "wait 1", "probe wand player pt00000", "chat sphere",
     ]},
-    {"name": "FastAsyncWorldEdit", "plugins": ["FastAsyncWorldEdit"], "mask": [r"[\d.]+s elapsed .*"], "steps": [
+    {"name": "FastAsyncWorldEdit", "plugins": ["FastAsyncWorldEdit"], "drop": [r"[\d.]+s elapsed"], "steps": [
         "a //pos1 0,205,5", "a //pos2 2,207,7", "a //set stone", "wait 6",
         "probe set blocks world 0 205 5 2 207 7",
         "a //replace stone oak_planks", "wait 6", "probe replace blocks world 0 205 5 2 207 7",
@@ -84,7 +108,7 @@ SCENARIOS = [
         "a //copy", "wait 3", "con tp pt00000 10.5 200 0.5", "a //paste", "wait 6",
         "probe paste blocks world 10 205 5 12 207 7", "chat paste",
     ]},
-    {"name": "WorldGuard", "plugins": ["WorldEdit", "WorldGuard"], "steps": [
+    {"name": "WorldGuard", "plugins": ["WorldEdit", "WorldGuard"], "drop": [r"background saved"], "steps": [
         "con fill 10 200 10 14 200 14 stone",
         "a //pos1 10,190,10", "a //pos2 14,220,14", "a /rg define scenregion", "wait 1",
         "con tp pt00001 12.5 201 12.5", "wait 1", "b !dig 11 200 11", "wait 1",
@@ -114,7 +138,7 @@ SCENARIOS = [
     ]},
     {"name": "Chunky", "plugins": ["Chunky"], "mask": [r"\d+(\.\d+)?%", r"\d+(\.\d+)? cps", r"ETA: .*"], "steps": [
         "run world chunky world world", "run center chunky center 1000 1000", "run radius chunky radius 40",
-        "con chunky start", "wait 45", "probe generated generated world 60 60 64 64",
+        "probe before generated world 60 60 64 64", "con chunky start", "wait 45", "probe generated generated world 60 60 64 64",
         "run selection chunky selection",
     ]},
     {"name": "GSit", "plugins": ["GSit"], "steps": [
@@ -159,8 +183,13 @@ SCENARIOS = [
         "run history history pt00001",
     ]},
     {"name": "MiniMOTD", "plugins": ["MiniMOTD"], "steps": ["motd motd"]},
-    {"name": "CommandPanels", "plugins": ["CommandPanels"], "needs_v2": True, "steps": [
-        "a /pa open inventory", "wait 2", "probe open player pt00000", "chat open",
+    # A menu: open it, click the item that runs a console command, gives an item and closes the
+    # menu; open it again and close it.
+    {"name": "CommandPanels", "plugins": ["CommandPanels"], "files": {"plugins/CommandPanels/panels/scen.yml": PANEL},
+     "steps": [
+        "a /pa open scen", "wait 2", "probe open player pt00000", "chat open",
+        "a !click 11", "wait 2", "probe clicked player pt00000", "chat clicked",
+        "a /pa open scen", "wait 2", "a !close", "wait 1", "probe closed player pt00000", "chat closed",
     ]},
     {"name": "SimpleTPA", "plugins": ["SimpleTPA"], "steps": [
         "b /tpa pt00000", "wait 1", "chat request", "a /tpaccept pt00001", "wait 5",
@@ -173,5 +202,48 @@ SCENARIOS = [
     ]},
     {"name": "LevelledMobs", "plugins": ["LevelledMobs"], "mask": NUMBERS, "steps": [
         "wait 3", "con summon zombie 5 200 -2 {NoAI:1b}", "wait 3", "probe mob entities world 5 200 -2 2",
+    ]},
+    # More of the most used plugins.
+    {"name": "EssentialsX Spawn", "plugins": ["EssentialsX Spawn", "EssentialsX"], "steps": [
+        "con tp pt00000 6.5 200 -2.5", "wait 1", "a /setspawn", "wait 1", "con tp pt00000 0.5 200 3.5", "wait 1",
+        "a /spawn", "wait 3", "probe spawn player pt00000", "b /spawn", "wait 3", "probe spawn_b player pt00001",
+        "chat spawn",
+    ]},
+    {"name": "InvSee++", "plugins": ["InvSee++"], "steps": [
+        "con give pt00001 iron_ingot 7", "wait 1", "a /invsee pt00001", "wait 2", "probe open player pt00000",
+        "chat open", "a !close", "wait 1", "b /invsee pt00000", "wait 1", "chat nonop",
+    ]},
+    {"name": "Vanish", "plugins": ["Vanish"], "steps": [
+        "a /vanish", "wait 2", "chat vanish", "a /vanish", "wait 2", "chat unvanish", "b /vanish", "wait 1", "chat nonop",
+    ]},
+    {"name": "Just TPA", "plugins": ["Just TPA"], "mask": NUMBERS, "steps": [
+        "b /tpa pt00000", "wait 1", "chat request", "a /tpaccept", "wait 6", "probe tpa player pt00001", "chat accept",
+    ]},
+    {"name": "SetHome", "plugins": ["SetHome"], "steps": [
+        "a /sethome h1", "wait 1", "con tp pt00000 20.5 200 0.5", "wait 1", "a /home h1", "wait 5",
+        "probe home player pt00000", "chat home", "a /listhomes pt00000", "wait 1", "chat list",
+    ]},
+    {"name": "AuthMe", "plugins": ["AuthMe ReReloaded(Fork)"], "drop": [r"Please, register"], "steps": [
+        "b /register Scen4rio!pw Scen4rio!pw", "wait 3", "chat register", "b hello", "wait 1", "chat after",
+        "probe b player pt00001",
+    ]},
+    {"name": "ItemEdit", "plugins": ["ItemEdit"], "steps": [
+        "con give pt00000 diamond_sword 1", "wait 1", "a /ie rename &bScenario Blade", "wait 1",
+        "a /ie lore add &7first line", "wait 1", "probe item player pt00000", "chat edit",
+    ]},
+    {"name": "PlayerKits 2", "plugins": ["PlayerKits 2"], "steps": [
+        "wait 3", "a /kit create scen", "wait 2", "chat create", "b /kit claim scen", "wait 2", "chat claim",
+        "probe kit player pt00001",
+    ]},
+    {"name": "SmartSpawner", "plugins": ["SmartSpawner"], "steps": [
+        "wait 3", "con ss give spawner pt00000 zombie 1", "wait 2", "probe given player pt00000", "chat give",
+    ]},
+    {"name": "ClearLag++", "plugins": ["ClearLag++"], "mask": NUMBERS, "steps": [
+        "con summon item 2 200 -2 {Item:{id:\"minecraft:stone\",count:3}}", "wait 1",
+        "con clearlag clear items", "wait 3", "probe items entities world 2 200 -2 3", "chat clear",
+    ]},
+    {"name": "LifeStealZ", "plugins": ["LifeStealZ"], "steps": [
+        "wait 3", "con gamemode survival pt00001", "con kill pt00001", "wait 3", "chat death",
+        "a /hearts pt00001", "wait 1", "chat hearts",
     ]},
 ]

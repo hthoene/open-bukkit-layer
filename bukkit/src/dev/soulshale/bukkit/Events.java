@@ -442,6 +442,7 @@ final class Events {
         private Quit(MemorySegment e, VPlayer player) {
             super(e);
             this.player = player;
+            player.leaving = true;
             message = fromJson(str(e, SsEvents.PlayerJoinEvent.message));
             event = new PlayerQuitEvent(player, message, PlayerQuitEvent.QuitReason.DISCONNECTED);
         }
@@ -477,10 +478,21 @@ final class Events {
         private Set<Player> legacyRecipients;
         private String legacyLine;
 
+        /** The line is input for the player's conversation: no chat event, nobody sees it (as on Bukkit). */
+        private final boolean conversing;
+
         private Chat(MemorySegment e, VPlayer player) {
             super(e);
             this.player = player;
             String text = str(e, SsEvents.PlayerTextEvent.text);
+            conversing = player.conversations.isConversing();
+            if (conversing) {
+                cancel(true);
+                Layer.server.scheduler.onMain(() -> player.conversations.accept(text));
+                original = null;
+                event = null;
+                return;
+            }
             Component message = Component.text(text);
             if (listens(AsyncPlayerChatEvent.class)) {
                 Set<Player> recipients = new LinkedHashSet<>(Layer.server.players.values());
@@ -511,6 +523,9 @@ final class Events {
 
         @Override
         void stage(EventPriority p) {
+            if (conversing) {
+                return;
+            }
             Layer.server.pluginManager.call(event, p);
             if (p == EventPriority.HIGHEST) {
                 finish();
@@ -595,7 +610,9 @@ final class Events {
                 String commandLine = line.startsWith("/") ? line.substring(1) : line;
                 String label = commandLine.split(" ", 2)[0].toLowerCase(Locale.ROOT);
                 Command command = Layer.server.commandMap.getCommand(label);
-                if (command != null) {
+                // A command the player may not use is not in its tree, as on Paper: the server
+                // answers it as an unknown command.
+                if (command != null && command.testPermissionSilent(player)) {
                     cancel(true);
                     Commands.runAsPlayer(player, commandLine);
                 }

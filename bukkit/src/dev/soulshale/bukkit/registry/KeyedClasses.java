@@ -296,6 +296,25 @@ final class KeyedClasses {
             return -1;
         }
 
+        /** Vanilla's harmful and neutral effects (MobEffectCategory, defined in Mojang's code); the others are beneficial. */
+        private static final java.util.Set<String> HARMFUL = java.util.Set.of("slowness", "mining_fatigue", "instant_damage",
+                "nausea", "blindness", "hunger", "weakness", "poison", "wither", "levitation", "unluck", "darkness",
+                "wind_charged", "weaving", "oozing", "infested");
+        private static final java.util.Set<String> NEUTRAL = java.util.Set.of("glowing", "bad_omen", "trial_omen", "raid_omen");
+
+        @Override
+        public org.bukkit.potion.PotionEffectTypeCategory getCategory() {
+            String path = key.getNamespace().equals(NamespacedKey.MINECRAFT) ? key.getKey() : "";
+            return HARMFUL.contains(path) ? org.bukkit.potion.PotionEffectTypeCategory.HARMFUL
+                    : NEUTRAL.contains(path) ? org.bukkit.potion.PotionEffectTypeCategory.NEUTRAL
+                    : org.bukkit.potion.PotionEffectTypeCategory.BENEFICIAL;
+        }
+
+        @Override
+        public Category getEffectCategory() {
+            return Category.valueOf(getCategory().name());
+        }
+
         @Override
         public boolean isInstant() {
             return key.getNamespace().equals(NamespacedKey.MINECRAFT)

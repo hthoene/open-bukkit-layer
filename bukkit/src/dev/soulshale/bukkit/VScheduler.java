@@ -18,7 +18,7 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
 /**
- * Bukkit's scheduler on Soulshale's: synchronous tasks are host tasks of the global owner (the
+ * Bukkit's scheduler on Soulshale's: synchronous tasks are host tasks of the exclusive owner (the
  * server thread between ticks, which may use every world: Bukkit's "main thread"), asynchronous
  * ones run on a JVM pool.
  */
@@ -154,7 +154,7 @@ public abstract class VScheduler implements BukkitScheduler {
         MemorySegment spec = s.alloc(SsScheduler.TaskSpec.SIZE);
         spec.fill((byte) 0);
         spec.set(JAVA_INT, SsScheduler.TaskSpec.size, (int) SsScheduler.TaskSpec.SIZE);
-        spec.set(JAVA_INT, SsScheduler.TaskSpec.owner + SsCore.Owner.kind, world == GLOBAL ? SsCore.owner.GLOBAL : SsCore.owner.WORLD);
+        spec.set(JAVA_INT, SsScheduler.TaskSpec.owner + SsCore.Owner.kind, world == GLOBAL ? SsCore.owner.EXCLUSIVE : SsCore.owner.WORLD);
         if (world != GLOBAL) {
             long handle = Api.handle(world);
             spec.set(JAVA_INT, SsScheduler.TaskSpec.owner + SsCore.Owner.world + SsCore.WorldHandle.index, (int) handle);

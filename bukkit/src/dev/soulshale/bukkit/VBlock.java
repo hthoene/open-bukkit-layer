@@ -109,11 +109,22 @@ public abstract class VBlock implements Block {
         set(((VBlockData) data).state, applyPhysics, "Block.setBlockData");
     }
 
+    /**
+     * Sets the block: now when the running callback owns its world, else in the world's next tick
+     * (an event fired while the world ticks, which only reads it).
+     */
     private void set(int state, boolean applyPhysics, String what) {
-        var s = Native.scratch();
-        MemorySegment changed = s.alloc(4);
-        Ctx.check(SsBlocks.set(Ctx.current(), Api.world(world.id), pos(s), state,
-                applyPhysics ? SsBlocks.set_mode.UPDATE : SsBlocks.set_mode.NO_PHYSICS, changed), what);
+        int mode = applyPhysics ? SsBlocks.set_mode.UPDATE : SsBlocks.set_mode.NO_PHYSICS;
+        java.util.function.IntSupplier call = () -> {
+            var s = Native.scratch();
+            return SsBlocks.set(Ctx.current(), Api.world(world.id), pos(s), state, mode, s.alloc(4));
+        };
+        int status = call.getAsInt();
+        if (status == SsCore.status.WRONG_OWNER && Ctx.current().address() != 0) {
+            Layer.server.scheduler.onWorld(world.id, call::getAsInt);
+            return;
+        }
+        Ctx.check(status, what);
     }
 
     @Override

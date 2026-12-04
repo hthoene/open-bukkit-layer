@@ -33,6 +33,37 @@ public final class SelfTest {
         check(shape.getBoundingBoxes().iterator().next().getMaxY() == 0.5, "collision shape hands out copies");
     }
 
+    /**
+     * Plugin menus (#549): the window type of each inventory type and the click types and
+     * actions as Paper derives them (the inventory types themselves need the server's registries).
+     */
+    private static void menus() {
+        check(VCustomInventory.menuType("CHEST", 54).equals("minecraft:generic_9x6")
+                && VCustomInventory.menuType("CHEST", 9).equals("minecraft:generic_9x1")
+                && VCustomInventory.menuType("BARREL", 27).equals("minecraft:generic_9x3")
+                && VCustomInventory.menuType("ENDER_CHEST", 27).equals("minecraft:generic_9x3")
+                && VCustomInventory.menuType("PLAYER", 41).equals("minecraft:generic_9x5")
+                && VCustomInventory.menuType("HOPPER", 5).equals("minecraft:hopper")
+                && VCustomInventory.menuType("DROPPER", 9).equals("minecraft:generic_3x3")
+                && VCustomInventory.menuType("SHULKER_BOX", 27).equals("minecraft:shulker_box"),
+                "window type of plugin inventories");
+        check(WorldEvents.clickType(dev.soulshale.jvm.abi.SsEvents.click.PICKUP, 0, 3) == org.bukkit.event.inventory.ClickType.LEFT
+                && WorldEvents.clickType(dev.soulshale.jvm.abi.SsEvents.click.PICKUP, 1, 3) == org.bukkit.event.inventory.ClickType.RIGHT
+                && WorldEvents.clickType(dev.soulshale.jvm.abi.SsEvents.click.PICKUP, 0, -999) == org.bukkit.event.inventory.ClickType.WINDOW_BORDER_LEFT
+                && WorldEvents.clickType(dev.soulshale.jvm.abi.SsEvents.click.QUICK_MOVE, 0, 3) == org.bukkit.event.inventory.ClickType.SHIFT_LEFT
+                && WorldEvents.clickType(dev.soulshale.jvm.abi.SsEvents.click.SWAP, 4, 3) == org.bukkit.event.inventory.ClickType.NUMBER_KEY
+                && WorldEvents.clickType(dev.soulshale.jvm.abi.SsEvents.click.SWAP, 40, 3) == org.bukkit.event.inventory.ClickType.SWAP_OFFHAND
+                && WorldEvents.clickType(dev.soulshale.jvm.abi.SsEvents.click.THROW, 1, 3) == org.bukkit.event.inventory.ClickType.CONTROL_DROP
+                && WorldEvents.clickType(dev.soulshale.jvm.abi.SsEvents.click.PICKUP_ALL, 0, 3) == org.bukkit.event.inventory.ClickType.DOUBLE_CLICK
+                && WorldEvents.clickType(dev.soulshale.jvm.abi.SsEvents.click.CLONE, 2, 3) == org.bukkit.event.inventory.ClickType.MIDDLE,
+                "click types of menu clicks");
+        check(WorldEvents.action(org.bukkit.event.inventory.ClickType.LEFT, null, null, 3) == org.bukkit.event.inventory.InventoryAction.NOTHING
+                && WorldEvents.action(org.bukkit.event.inventory.ClickType.NUMBER_KEY, null, null, 3) == org.bukkit.event.inventory.InventoryAction.HOTBAR_SWAP
+                && WorldEvents.action(org.bukkit.event.inventory.ClickType.SHIFT_LEFT, null, null, 3) == org.bukkit.event.inventory.InventoryAction.NOTHING
+                && WorldEvents.action(org.bukkit.event.inventory.ClickType.DOUBLE_CLICK, null, null, 3) == org.bukkit.event.inventory.InventoryAction.COLLECT_TO_CURSOR,
+                "click actions of empty slots");
+    }
+
     /** Plugin scoreboards (#529): objectives, scores, display slots, teams; text as network NBT. */
     private static void scoreboards() {
         check(org.bukkit.scoreboard.Criteria.DUMMY.getName().equals("dummy")
@@ -223,6 +254,33 @@ public final class SelfTest {
                 "game modes by their ids");
     }
 
+    /**
+     * The parts of recipes, advancements and the main scoreboard over ABI 2 that need no server
+     * (#529): records, number formats, display slots, requirements. Their calls need the server.
+     */
+    private static void abi2Areas() {
+        var s = dev.soulshale.jvm.Native.scratch();
+        var at = s.alloc(dev.soulshale.jvm.abi.SsRecipes.RecipeIngredient.SIZE);
+        VRecipes.ingredient(s, at, org.bukkit.inventory.RecipeChoice.empty());
+        check(VRecipes.choice(at) == org.bukkit.inventory.RecipeChoice.empty(), "empty recipe ingredient as a record");
+        var styled = io.papermc.paper.scoreboard.numbers.NumberFormat.styled(net.kyori.adventure.text.format.Style.style(
+                net.kyori.adventure.text.format.NamedTextColor.RED));
+        var fixed = io.papermc.paper.scoreboard.numbers.NumberFormat.fixed(net.kyori.adventure.text.Component.text("x"));
+        java.util.function.Function<io.papermc.paper.scoreboard.numbers.NumberFormat, io.papermc.paper.scoreboard.numbers.NumberFormat> trip =
+                f -> VMainObjectives.format(VMainObjectives.formatKind(f), VMainObjectives.formatValue(f) == null ? ""
+                        : net.kyori.adventure.text.serializer.gson.GsonComponentSerializer.gson().serialize(VMainObjectives.formatValue(f)));
+        check(trip.apply(styled).equals(styled) && trip.apply(fixed).equals(fixed)
+                && trip.apply(io.papermc.paper.scoreboard.numbers.NumberFormat.blank()).equals(io.papermc.paper.scoreboard.numbers.NumberFormat.blank())
+                && trip.apply(null) == null, "score number formats as the server's");
+        boolean slots = true;
+        for (org.bukkit.scoreboard.DisplaySlot d : org.bukkit.scoreboard.DisplaySlot.values()) {
+            slots &= VMainObjectives.slot(VPluginScoreboard.slotId(d)) == d;
+        }
+        check(slots, "display slots as the server's ids");
+        check(new VAdvancements.VRequirement(java.util.List.of("a")).isStrict()
+                && !new VAdvancements.VRequirement(java.util.List.of("a", "b")).isStrict(), "advancement requirements");
+    }
+
     /** Item metas of the kinds over item components (#529). */
     private static void itemMetas() {
         var book = (org.bukkit.inventory.meta.BookMeta) VItemMeta.create(org.bukkit.Material.WRITTEN_BOOK);
@@ -357,6 +415,9 @@ public final class SelfTest {
                 Snbt.parse(Snbt.write(VComponents.write("minecraft:profile", skin))));
         check(skinBack.skinPatch().model() == org.bukkit.profile.PlayerTextures.SkinModel.SLIM
                 && skinBack.skinPatch().body().asString().equals("minecraft:entity/player/wide/alex"), "profile skin patch");
+        var byName = VProfile.create(null, "ProfileTest");
+        check(byName.completeFromCache(false, false) && byName.getId().equals(java.util.UUID.nameUUIDFromBytes(
+                "OfflinePlayer:ProfileTest".getBytes(java.nio.charset.StandardCharsets.UTF_8))), "profile completes from the cache (offline UUID)");
         check(io.papermc.paper.datacomponent.item.attribute.AttributeModifierDisplay.hidden() == VUseComponents.Display.HIDDEN,
                 "attribute modifier display bridge");
     }
@@ -637,9 +698,11 @@ public final class SelfTest {
         check(Layer.server.getPluginCommand("none") == null, "no commands");
         scoreboards();
         blockFacts();
+        menus();
         blockStates();
         trialBlocks();
         eventKinds();
+        abi2Areas();
         itemMetas();
         dataComponents();
         useComponents();

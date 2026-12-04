@@ -1441,6 +1441,21 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
         return attributeFlag("minecraft:gameplay/can_start_raid", true);
     }
 
+    @Override
+    public java.util.List<org.bukkit.Raid> getRaids() {
+        return VRaid.list(this);
+    }
+
+    @Override
+    public org.bukkit.Raid getRaid(int id) {
+        return VRaid.byId(this, id);
+    }
+
+    @Override
+    public org.bukkit.Raid locateNearestRaid(Location location, int radius) {
+        return VRaid.nearest(this, location, radius);
+    }
+
     /** The blocks fire burns on forever (the block tag the dimension type names). */
     @Override
     public java.util.Set<org.bukkit.Material> getInfiniburn() {

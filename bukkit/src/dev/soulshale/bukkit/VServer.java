@@ -604,6 +604,15 @@ public abstract class VServer extends VServerAccess {
         return players.get(id);
     }
 
+    /** A loot table of the loaded data packs; unknown ones roll nothing, like Vanilla's empty table. */
+    @Override
+    public org.bukkit.loot.LootTable getLootTable(org.bukkit.NamespacedKey key) {
+        if (key == null) {
+            throw new IllegalArgumentException("NamespacedKey cannot be null");
+        }
+        return new VLootTable(key);
+    }
+
     @Override
     public org.bukkit.entity.Entity getEntity(UUID id) {
         VPlayer player = players.get(id);
@@ -931,11 +940,15 @@ public abstract class VServer extends VServerAccess {
         return SsCommands.run_console(Native.plugin, s.str(line)) == SsCore.status.OK;
     }
 
-    /** Reloads the data packs as {@code /reload} does (CraftServer.reloadData). */
+    /**
+     * Reloads the data packs as {@code /reload} does and fires the plugins' {@code COMMANDS}
+     * lifecycle handlers again (CraftServer.reloadData).
+     */
     @Override
     public void reloadData() {
         var s = Native.scratch();
         SsCommands.run_console(Native.plugin, s.str("reload"));
+        PaperCommands.reload();
     }
 
     private static final File COMMANDS_YML = new File("commands.yml");

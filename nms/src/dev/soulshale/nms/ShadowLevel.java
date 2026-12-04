@@ -100,6 +100,14 @@ final class ShadowLevel extends ServerLevel {
         return EntityIds.next();
     }
 
+    /**
+     * No vibrations: the shadow level's entities are not in Soulshale's world (a sit plugin's seat
+     * that a player mounts posts {@code entity_mount} here).
+     */
+    @Override
+    public void gameEvent(Holder<net.minecraft.world.level.gameevent.GameEvent> event, net.minecraft.world.phys.Vec3 pos,
+            net.minecraft.world.level.gameevent.GameEvent.Context context) {}
+
     @Override
     public FeatureFlagSet enabledFeatures() {
         return Nms.features();

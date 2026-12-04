@@ -65,6 +65,13 @@ final class VRegistry<T extends Keyed> implements Registry<T> {
         }
         String kind = registry.key().value();
         String prefix = kind.substring(kind.lastIndexOf('/') + 1);
+        Function<NamespacedKey, Object> data = type.isInterface() ? VDataEntry.factory(type, registry.key().asString()) : null;
+        if (data != null) {
+            return k -> {
+                initialize(type);
+                return (T) data.apply(k);
+            };
+        }
         if (type.isInterface()) {
             Class<?>[][] faces = {standInInterfaces(type)};
             return k -> {

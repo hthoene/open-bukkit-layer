@@ -16,10 +16,16 @@ import static java.lang.foreign.ValueLayout.JAVA_LONG;
 public final class Boot {
     private Boot() {}
 
-    private static JvmPlugin plugin;
+    private static volatile JvmPlugin plugin;
+    /** The class loader of the main jar; a new one for each load. */
+    private static URLClassLoader main;
+    /** Whether the native call table holds this class's enable and disable. */
+    private static boolean linked;
 
     /**
-     * Called through JNI by the native library.
+     * Called through JNI by the native library: when the server starts the plugin, and again
+     * when it loads it anew while it runs ({@code soulshale plugins reload}); then the old Java
+     * plugin, already disabled, is unloaded first and a new one loads from the jar on disk.
      *
      * @param host the host's root table ({@code HostRoot})
      * @param id the plugin id
@@ -29,24 +35,33 @@ public final class Boot {
      */
     public static int load(long host, int id, long calls) {
         try {
+            if (plugin != null) {
+                unload();
+            }
             Native.init(host, id, calls);
-            MemorySegment table = MemorySegment.ofAddress(calls).reinterpret(4 * 8);
-            var lookup = MethodHandles.lookup();
-            var type = MethodType.methodType(int.class, MemorySegment.class);
-            table.set(ADDRESS, 0, Native.upcall(lookup.findStatic(Boot.class, "enable", type), SsCore.Fn.LifecycleFn));
-            table.set(ADDRESS, 8, Native.upcall(lookup.findStatic(Boot.class, "disable", type), SsCore.Fn.LifecycleFn));
-            Native.noop = table.get(JAVA_LONG, 16);
-            Native.upcallLoop = table.get(JAVA_LONG, 24);
+            Native.loads++;
+            if (!linked) {
+                MemorySegment table = MemorySegment.ofAddress(calls).reinterpret(4 * 8);
+                var lookup = MethodHandles.lookup();
+                var type = MethodType.methodType(int.class, MemorySegment.class);
+                table.set(ADDRESS, 0, Native.upcall(lookup.findStatic(Boot.class, "enable", type), SsCore.Fn.LifecycleFn));
+                table.set(ADDRESS, 8, Native.upcall(lookup.findStatic(Boot.class, "disable", type), SsCore.Fn.LifecycleFn));
+                Native.noop = table.get(JAVA_LONG, 16);
+                Native.upcallLoop = table.get(JAVA_LONG, 24);
+                linked = true;
+            }
             // The expanded class path, e.g. for the training run of an AOT cache.
             java.nio.file.Files.writeString(java.nio.file.Path.of(System.getProperty("soulshale.jvm.dir"), "class-path.txt"),
                     System.getProperty("java.class.path"));
             String jar = System.getProperty("soulshale.jvm.main-jar");
             String main = System.getProperty("soulshale.jvm.main-class");
-            ClassLoader loader = new URLClassLoader(
+            URLClassLoader loader = new URLClassLoader(
                     "soulshale-jvm-main", new URL[] {new File(jar).toURI().toURL()}, Boot.class.getClassLoader());
+            Boot.main = loader;
             Thread.currentThread().setContextClassLoader(loader);
-            plugin = (JvmPlugin) Class.forName(main, true, loader).getConstructor().newInstance();
-            plugin.load();
+            JvmPlugin created = (JvmPlugin) Class.forName(main, true, loader).getConstructor().newInstance();
+            plugin = created;
+            created.load();
             return SsCore.status.OK;
         } catch (Throwable t) {
             Native.log(SsCore.log_level.ERROR, "soulshale-jvm: the Java plugin failed to load: " + Native.trace(t));
@@ -54,7 +69,30 @@ public final class Boot {
         }
     }
 
+    /** Drops the old Java plugin (already disabled) and everything that keeps its classes. */
+    private static void unload() {
+        JvmPlugin old = plugin;
+        plugin = null;
+        try {
+            old.unload();
+        } catch (Throwable t) {
+            Native.log(SsCore.log_level.WARN, "soulshale-jvm: unloading the Java plugin failed: " + Native.trace(t));
+        }
+        Native.releaseUpcalls();
+        try {
+            main.close();
+        } catch (java.io.IOException e) {
+            // the jar stays open until the loader is collected
+        }
+        main = null;
+        Thread.currentThread().setContextClassLoader(Boot.class.getClassLoader());
+    }
+
     private static int enable(MemorySegment ctx) {
+        JvmPlugin plugin = Boot.plugin;
+        if (plugin == null) {
+            return SsCore.status.ERROR;
+        }
         try {
             return plugin.enable(ctx);
         } catch (Throwable t) {
@@ -64,6 +102,10 @@ public final class Boot {
     }
 
     private static int disable(MemorySegment ctx) {
+        JvmPlugin plugin = Boot.plugin;
+        if (plugin == null) {
+            return SsCore.status.OK;
+        }
         try {
             return plugin.disable(ctx);
         } catch (Throwable t) {

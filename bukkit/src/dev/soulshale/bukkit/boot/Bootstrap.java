@@ -37,6 +37,8 @@ public final class Bootstrap implements JvmPlugin {
     };
 
     private JvmPlugin layer;
+    /** The layer's own class loader; null when the layer is on the JVM's class path. */
+    private LayerLoader loader;
 
     @Override
     public void load() throws Exception {
@@ -54,6 +56,7 @@ public final class Bootstrap implements JvmPlugin {
                 urls.add(library(dir, line).toUri().toURL());
             }
             loader = new LayerLoader(urls.toArray(URL[]::new), ClassLoader.getSystemClassLoader());
+            this.loader = (LayerLoader) loader;
         }
         Thread.currentThread().setContextClassLoader(loader);
         // JDBC drivers (as on Paper's class path) register with DriverManager when loaded; it
@@ -72,6 +75,33 @@ public final class Bootstrap implements JvmPlugin {
     @Override
     public int disable(MemorySegment ctx) {
         return layer.disable(ctx);
+    }
+
+    @Override
+    public void unload() {
+        try {
+            layer.unload();
+        } finally {
+            layer = null;
+            if (loader != null) {
+                // JDBC drivers of the layer's libraries registered with DriverManager at load.
+                for (Driver d : java.util.Collections.list(java.sql.DriverManager.getDrivers())) {
+                    if (d.getClass().getClassLoader() == loader) {
+                        try {
+                            java.sql.DriverManager.deregisterDriver(d);
+                        } catch (java.sql.SQLException e) {
+                            // stays registered
+                        }
+                    }
+                }
+                try {
+                    loader.close();
+                } catch (IOException e) {
+                    // the jars stay open until the loader is collected
+                }
+                loader = null;
+            }
+        }
     }
 
     private static boolean available(ClassLoader loader, String name) {

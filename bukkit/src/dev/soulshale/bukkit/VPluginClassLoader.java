@@ -49,6 +49,11 @@ public final class VPluginClassLoader extends URLClassLoader implements Configur
         ALL.add(this);
     }
 
+    /** The plugin's jar. */
+    File jar() {
+        return file;
+    }
+
     /** Defines a class of the jar, with renamed API constants replaced ({@link LegacyNames}). */
     @Override
     protected Class<?> findClass(String name) throws ClassNotFoundException {

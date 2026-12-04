@@ -231,7 +231,7 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
     public void getChunkAtAsync(int x, int z, boolean generate, boolean urgent,
             java.util.function.Consumer<? super org.bukkit.Chunk> callback) {
         // With generate, the server loads or generates the chunk in its parallel chunk pipeline
-        // and the callback runs on the world's owner once it is loaded, as on Paper: chunk
+        // and the callback runs on the global owner once it is loaded, as on Paper: chunk
         // pregenerators such as Chunky rely on it. Callable from any thread.
         if (generate) {
             ChunkLoads.request(this, x, z, () -> callback.accept(getChunkAt(x, z)));

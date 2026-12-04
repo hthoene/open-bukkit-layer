@@ -134,7 +134,7 @@ public final class VPluginClassLoader extends URLClassLoader implements Configur
     }
 
     /**
-     * The layer's adapter jar for this plugin ({@code compat/<plugin>.jar}), null without one:
+     * The layer's adapter jar for this plugin ({@code compat/soulshale-compat-<plugin>.jar}), null without one:
      * its classes come first, also those the plugin has itself (a replacement for a class that
      * reaches into Paper's internals, as squaremap's chunk reader).
      */

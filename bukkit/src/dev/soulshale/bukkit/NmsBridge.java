@@ -334,6 +334,24 @@ final class NmsBridge implements NmsHost {
         Host.packet_send(Native.plugin, s.uuid(player), bytes, skipListeners ? Abi.packet_send.SKIP_LISTENERS : 0);
     }
 
+    @Override
+    public boolean configuresConnections() {
+        return io.papermc.paper.event.connection.configuration.PlayerConnectionInitialConfigureEvent.getHandlerList()
+                .getRegisteredListeners().length > 0;
+    }
+
+    @Override
+    public void initialConfigure(Object connection) {
+        Layer.server.pluginManager.callEvent(new io.papermc.paper.event.connection.configuration
+                .PlayerConnectionInitialConfigureEvent((io.papermc.paper.connection.PlayerConfigurationConnection) connection));
+    }
+
+    @Override
+    public void configurationMessage(Object connection, String channel, byte[] data) {
+        Layer.server.getMessenger().dispatchIncomingMessage((io.papermc.paper.connection.PlayerConnection) connection,
+                channel, data);
+    }
+
     /** The states and directions of the network tap: every packet a connection has. */
     private static final int[][] TAPPED = {
         {Abi.packet_state.HANDSHAKE, Abi.packet_direction.SERVERBOUND},

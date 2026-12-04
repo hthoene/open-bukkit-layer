@@ -11,7 +11,11 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
+import io.netty.buffer.ByteBuf;
+import io.netty.buffer.Unpooled;
 import net.minecraft.network.Connection;
+import net.minecraft.network.protocol.login.ClientboundLoginFinishedPacket;
+import net.minecraft.network.protocol.login.LoginProtocols;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerConnectionListener;
 
@@ -29,7 +33,7 @@ public final class Taps {
 
     /** Directions and states as the plugin ABI numbers them. */
     public static final int CLIENTBOUND = 0, SERVERBOUND = 1;
-    public static final int HANDSHAKE = 0, PLAY = 4;
+    public static final int HANDSHAKE = 0, LOGIN = 2, CONFIGURATION = 3, PLAY = 4;
     /** {@link #packet}: the plugins dropped the packet. */
     public static final byte[] CANCEL = new byte[0];
 
@@ -137,18 +141,47 @@ public final class Taps {
             c.player = player;
             BY_PLAYER.put(player, c);
         }
+        if (state == LOGIN && direction == CLIENTBOUND && c.profile == null) {
+            c.profile = profile(body);
+        }
+        if (state != c.state) {
+            c.enter(state);
+            if (state == CONFIGURATION) {
+                Configuration.begin(c);
+            }
+        }
         byte[] out = c.feed(direction == SERVERBOUND, body, direction == SERVERBOUND ? null : around);
-        if (state == HANDSHAKE && out != null && protocol(out) != protocol(body)) {
-            // A plugin that translates the client itself (ViaVersion and its add-ons for a
-            // version Soulshale does not translate) would need to send and receive in the
-            // client's place before the login: not possible through the tap. Soulshale answers
-            // the real version (it translates it or turns the client away).
+        if (state == CONFIGURATION && direction == SERVERBOUND && c.configuration != null && out != CANCEL) {
+            Configuration.received(c, out != null ? out : body);
+        }
+        if (state == HANDSHAKE && out != null && protocol(out) != protocol(body) && Nms.host().connections()) {
+            // A plugin translates the client itself (ViaVersion and its add-ons for a version
+            // Soulshale does not translate): it answers and feeds packets in the client's place
+            // from now on.
+            Nms.host().log(NmsHost.INFO, "A plugin translates a client of protocol " + protocol(body));
+        } else if (state == HANDSHAKE && out != null && protocol(out) != protocol(body)) {
+            // Translating a client needs a server that sends and feeds packets in any state
+            // (NmsHost.connections); without, Soulshale answers the real version (it translates
+            // it or turns the client away).
             Nms.host().log(NmsHost.INFO, "A plugin changed the protocol version of a client's handshake ("
                     + protocol(body) + " -> " + protocol(out) + "); Soulshale keeps the client's version");
             closeQuietly(c);
             return null;
         }
         return out;
+    }
+
+    /** The profile of a login's {@code login_finished} body; null for other bodies. */
+    private static com.mojang.authlib.GameProfile profile(byte[] body) {
+        ByteBuf buf = Unpooled.wrappedBuffer(body);
+        try {
+            if (LoginProtocols.CLIENTBOUND.codec().decode(buf) instanceof ClientboundLoginFinishedPacket p) {
+                return p.gameProfile();
+            }
+        } catch (RuntimeException e) {
+            // not a body Mojang's code reads
+        }
+        return null;
     }
 
     /** The protocol version of a handshake body ({@code VarInt} id, {@code VarInt} version); -1 when unreadable. */

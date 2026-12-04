@@ -211,21 +211,21 @@ public final class Layer implements JvmPlugin {
     }
 
     /**
-     * Plugins the layer implements itself ({@code compat/<name>.jar} with a {@code plugin.yml}),
+     * Plugins the layer implements itself ({@code compat/soulshale-compat-<name>.jar} with a {@code plugin.yml}),
      * loaded when the real plugin is installed or another plugin depends on it: ProtocolLib,
      * whose real jar needs Minecraft's internals, takes the real one's place; the Floodgate API
      * (Bedrock players of Soulshale's own Bedrock frontend) only when no real Floodgate is there.
      */
     private void bundled(Map<String, Candidate> found) {
-        bundled(found, "ProtocolLib", "protocollib.jar", true, "on the server's packet interface");
-        bundled(found, "floodgate", "floodgate.jar", false, "for Soulshale's Bedrock players");
+        bundled(found, "ProtocolLib", "protocollib", true, "on the server's packet interface");
+        bundled(found, "floodgate", "floodgate", false, "for Soulshale's Bedrock players");
     }
 
     /** Jars of {@link #bundled(Map)}: never attached to a real plugin as its adapter. */
     private static final Set<String> BUNDLED = Set.of("protocollib", "floodgate");
 
-    private void bundled(Map<String, Candidate> found, String name, String file, boolean replace, String what) {
-        Path jar = Path.of(System.getProperty("soulshale.jvm.dir"), "compat", file);
+    private void bundled(Map<String, Candidate> found, String name, String compat, boolean replace, String what) {
+        Path jar = compatJar(compat);
         if (!Files.isRegularFile(jar) || (!replace && found.containsKey(name))) {
             return;
         }
@@ -505,11 +505,12 @@ public final class Layer implements JvmPlugin {
 
     /**
      * Plugins that reach into a server's internals get the layer's adapter for them, when it has one
-     * ({@code compat/<plugin>.jar}): it joins the plugin's class path and the plugin is told to use it.
+     * ({@code compat/soulshale-compat-<plugin>.jar}): it joins the plugin's class path and the plugin is
+     * told to use it. Adapters are Soulshale's own, not made or supported by the plugin's authors.
      */
     private static void attachCompat(String plugin, VPluginClassLoader loader) throws java.net.MalformedURLException {
         String name = plugin.toLowerCase(java.util.Locale.ROOT);
-        Path jar = Path.of(System.getProperty("soulshale.jvm.dir"), "compat", name + ".jar");
+        Path jar = compatJar(name);
         if (BUNDLED.contains(name) || !Files.isRegularFile(jar)) {
             return;
         }
@@ -527,17 +528,23 @@ public final class Layer implements JvmPlugin {
                 loader.addLibrary(authlib);
             }
         }
-        Native.log(Abi.log_level.INFO, "Soulshale adapter for " + plugin + " attached");
+        Native.log(Abi.log_level.INFO, "Loaded Soulshale compatibility adapter for " + plugin
+                + " (unofficial: made by Soulshale, not by the plugin's authors, who do not support it)");
+    }
+
+    /** The layer's jar for a plugin ({@code compat/soulshale-compat-<name>.jar}, name in lower case). */
+    private static Path compatJar(String name) {
+        return Path.of(System.getProperty("soulshale.jvm.dir"), "compat", "soulshale-compat-" + name + ".jar");
     }
 
     /**
-     * The classes of a plugin its adapter ({@code compat/<plugin>.jar}) replaces, as internal
+     * The classes of a plugin its adapter ({@code compat/soulshale-compat-<plugin>.jar}) replaces, as internal
      * name prefixes listed in the adapter's {@code META-INF/soulshale/replaces}: they are never
      * loaded, so they do not start NMS mode.
      */
     private static List<String> replacedInternals(String plugin) {
         String name = plugin.toLowerCase(java.util.Locale.ROOT);
-        Path jar = Path.of(System.getProperty("soulshale.jvm.dir"), "compat", name + ".jar");
+        Path jar = compatJar(name);
         if (BUNDLED.contains(name) || !Files.isRegularFile(jar)) {
             return List.of();
         }

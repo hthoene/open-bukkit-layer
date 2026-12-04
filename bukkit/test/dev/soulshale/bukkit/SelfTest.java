@@ -247,6 +247,50 @@ public final class SelfTest {
                 "item meta kinds over their components");
     }
 
+    /** Armor trims, legacy potion data, Spigot's book pages, map views and mount inventories (#550). */
+    private static void itemMetasMore() throws ReflectiveOperationException {
+        var armor = (org.bukkit.inventory.meta.ArmorMeta) Impl.of(VMetaKinds.VArmorMeta.class).getDeclaredConstructor().newInstance();
+        // Trim entries come from the server's registries, which this test has not: the component as read.
+        ((VItemMeta) armor).tags().put("minecraft:trim", new java.util.LinkedHashMap<>(java.util.Map.of(
+                "material", "minecraft:gold", "pattern", "minecraft:coast")));
+        var trim = ((VItemMeta) armor).toComponents().get("minecraft:trim");
+        check(armor.hasTrim() && trim instanceof java.util.Map<?, ?> t && "minecraft:gold".equals(t.get("material"))
+                && "minecraft:coast".equals(t.get("pattern")), "armor trim component");
+        armor.setTrim(null);
+        check(!armor.hasTrim(), "armor trim removed");
+
+        var potion = (org.bukkit.inventory.meta.PotionMeta) VItemMeta.create(org.bukkit.Material.POTION);
+        potion.setBasePotionData(new org.bukkit.potion.PotionData(org.bukkit.potion.PotionType.SWIFTNESS, true, false));
+        // Reading the potion back needs the server's registries: the component as written.
+        check(String.valueOf(((VItemMeta) potion).toComponents().get("minecraft:potion_contents")).contains("minecraft:long_swiftness"),
+                "legacy potion data writes the long_ potion");
+
+        var book = (org.bukkit.inventory.meta.BookMeta) VItemMeta.create(org.bukkit.Material.WRITTEN_BOOK);
+        book.spigot().setPages(new net.md_5.bungee.api.chat.BaseComponent[] {new net.md_5.bungee.api.chat.TextComponent("hi")});
+        book.spigot().addPage(new net.md_5.bungee.api.chat.BaseComponent[] {new net.md_5.bungee.api.chat.TextComponent("there")});
+        check(book.getPageCount() == 2 && book.getPage(2).equals("there")
+                && net.md_5.bungee.api.chat.BaseComponent.toPlainText(book.spigot().getPage(1)).equals("hi"),
+                "Spigot's book pages");
+
+        var map = (org.bukkit.inventory.meta.MapMeta) VItemMeta.create(org.bukkit.Material.FILLED_MAP);
+        check(!map.hasMapView() && map.getMapView() == null, "map without a view");
+        map.setMapView(VMetaKinds.VMapView.of(9));
+        check(map.hasMapView() && map.getMapId() == 9 && map.getMapView().getId() == 9 && !map.getMapView().isVirtual(),
+                "map view by id");
+
+        var egg = (org.bukkit.inventory.meta.SpawnEggMeta) VItemMeta.create(org.bukkit.Material.PIG_SPAWN_EGG);
+        try {
+            egg.getSpawnedType();
+            check(false, "spawn egg type as Paper");
+        } catch (UnsupportedOperationException e) {
+            check(e.getMessage().contains("item type"), "spawn egg type as Paper");
+        }
+        check(!((org.bukkit.inventory.meta.BlockDataMeta) egg).hasBlockData(), "block data meta without block state");
+        check(org.bukkit.inventory.LlamaInventory.class.isAssignableFrom(Impl.of(VMountInventory.VLlamaInventory.class))
+                && org.bukkit.inventory.HorseInventory.class.isAssignableFrom(Impl.of(VMountInventory.VHorseInventory.class)),
+                "mount inventories");
+    }
+
     /** Paper's data component values over Vanilla's components (#529): built, written and read back. */
     private static void dataComponents() {
         Impl.of(io.papermc.paper.datacomponent.item.SoulshaleItemComponents.class);
@@ -629,6 +673,7 @@ public final class SelfTest {
         trialBlocks();
         eventKinds();
         itemMetas();
+        itemMetasMore();
         dataComponents();
         useComponents();
         worldEffects();

@@ -555,12 +555,6 @@ final class VEntityMobs {
             merge(this, "Temper", temper);
         }
 
-        /** Vanilla's maximum temper (horses have no other). */
-        @Override
-        default int getMaxDomestication() {
-            return 100;
-        }
-
         @Override
         default double getJumpStrength() {
             return attribute(this, Attribute.JUMP_STRENGTH).getBaseValue();

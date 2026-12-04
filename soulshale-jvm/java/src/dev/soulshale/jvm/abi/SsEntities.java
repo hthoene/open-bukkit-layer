@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.entities 2.4: its constants, records and functions. */
+/** Interface soulshale.entities 2.6: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SsEntities {
     private SsEntities() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 2;
-    public static final int VERSION_MINOR = 4;
+    public static final int VERSION_MINOR = 6;
 
     /** Constants prop. */
     public static final class prop {
@@ -88,6 +88,16 @@ public final class SsEntities {
         public static final int PLAYER_SATURATED_REGEN_RATE = 80;
         public static final int PLAYER_UNSATURATED_REGEN_RATE = 81;
         public static final int PLAYER_STARVATION_RATE = 82;
+        public static final int HOOK_STATE = 128;
+        public static final int HOOK_OPEN_WATER = 129;
+        public static final int HOOK_HOOKED = 130;
+        public static final int HOOK_LURE_TIME = 131;
+        public static final int HOOK_BITE_TIME = 132;
+        public static final int EYE_TARGET = 133;
+        public static final int EYE_SIGNAL_TO = 134;
+        public static final int EYE_LIFE = 135;
+        public static final int EYE_DROP = 136;
+        public static final int BOAT_STATUS = 137;
     }
 
     /** Constants item_use_end. */
@@ -112,6 +122,11 @@ public final class SsEntities {
         public static final int VILLAGER_WAKE_UP = 9;
         public static final int VILLAGER_SLEEP = 10;
         public static final int VILLAGER_ZOMBIFY = 11;
+        public static final int LEASH = 32;
+        public static final int PLAYER_SLEEP = 33;
+        public static final int PLAYER_WAKE_UP = 34;
+        public static final int HOOK_PULL = 35;
+        public static final int DRAGON_PART = 36;
     }
 
     /** Constants effect_flag. */
@@ -256,7 +271,7 @@ public final class SsEntities {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.entities";
     public static final int MAJOR = 2;
-    public static final int MINOR = 4;
+    public static final int MINOR = 6;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, MINOR);

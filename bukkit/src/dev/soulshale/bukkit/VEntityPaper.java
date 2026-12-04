@@ -13,35 +13,68 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import org.bukkit.entity.AbstractArrow;
+import org.bukkit.entity.AbstractHorse;
+import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Explosive;
+import org.bukkit.entity.Item;
 import org.bukkit.entity.LargeFireball;
+import org.bukkit.entity.Llama;
+import org.bukkit.entity.Minecart;
 import org.bukkit.entity.Mob;
 import org.bukkit.entity.SmallFireball;
 import org.bukkit.entity.TNTPrimed;
+import org.bukkit.util.Vector;
 
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
 /**
  * The entity state Paper adds to Vanilla's, which the server gives its behaviour
- * ({@code soulshale.entities} 2.5, newer than the generated bindings): whether a living entity
- * collides and its exemptions, whether a mob is aware, whether a fireball or primed TNT sets fire,
- * and a living entity's maximum air. A server without them keeps Vanilla's behaviour; setting
- * another value then fails instead of being kept without effect.
+ * ({@code soulshale.entities} 2.5 and 2.6, newer than the generated bindings): whether a living
+ * entity collides and its exemptions, whether a mob is aware, whether a fireball or primed TNT sets
+ * fire, a living entity's maximum air (2.5), a horse's maximum domestication, whether mobs pick an
+ * item up, whether an armor stand ticks and moves, and a minecart's maximum speed and motion
+ * factors (2.6). A server without them keeps Vanilla's behaviour; setting another value then fails
+ * instead of being kept without effect.
  */
 final class VEntityPaper {
     private VEntityPaper() {}
 
-    /** Whether the server has the properties (asked once the first is used). */
+    /** Whether the server has the 2.5 properties (asked once the first is used). */
     private static final class On {
         static final boolean ON = !Native.table(SsEntities.NAME, SsEntities.MAJOR, 5).equals(MemorySegment.NULL);
+    }
+
+    /** Whether the server has the 2.6 properties. */
+    private static final class On6 {
+        static final boolean ON = !Native.table(SsEntities.NAME, SsEntities.MAJOR, 6).equals(MemorySegment.NULL);
+    }
+
+    private static boolean on(int prop) {
+        return prop >= MAX_DOMESTICATION ? On6.ON : On.ON;
     }
 
     static final int COLLIDABLE = 51;
     static final int AWARE = 52;
     static final int INCENDIARY = 53;
     static final int MAX_AIR = 54;
+    static final int MAX_DOMESTICATION = 55;
+    static final int MOB_PICKUP = 56;
+    static final int ARMOR_STAND_TICKS = 57;
+    static final int ARMOR_STAND_MOVES = 58;
+    static final int MINECART_MAX_SPEED = 59;
+    static final int MINECART_SLOW_WHEN_EMPTY = 60;
+    static final int MINECART_DERAILED_X = 96;
+    static final int MINECART_FLYING_X = 99;
     static final int COLLIDABLE_EXEMPT = 12;
+
+    /** An item's pickup delay that keeps players from ever picking it up. */
+    private static final int NO_PICKUP = 32767;
+    /** A minecart's Vanilla derailed velocity factor. */
+    private static final double DERAILED = 0.5;
+    /** A minecart's Vanilla flying velocity factor ({@code getAirDrag}, a float). */
+    private static final double AIR_DRAG = 0.95f;
 
     /** The collidable exemptions plugins set, by entity: the server keeps them, this lists them. */
     private static final Map<UUID, Set<UUID>> EXEMPTIONS = new ConcurrentHashMap<>();
@@ -49,10 +82,15 @@ final class VEntityPaper {
     static void register() {
         VEntityKinds.register(Mob.class, KAware.class);
         VEntityKinds.register(Explosive.class, KIncendiary.class);
+        VEntityKinds.register(AbstractHorse.class, KDomestication.class);
+        VEntityKinds.register(Item.class, KPickup.class);
+        VEntityKinds.register(ArmorStand.class, KStandTick.class);
+        VEntityKinds.register(Minecart.class, KCartMods.class);
+        VEntityKinds.register(AbstractArrow.class, KKnockback.class);
     }
 
     static double get(Entity e, int prop, double vanilla) {
-        if (!On.ON) {
+        if (!on(prop)) {
             return vanilla;
         }
         Native.scratch();
@@ -62,7 +100,7 @@ final class VEntityPaper {
     }
 
     static void set(Entity e, int prop, double value, double vanilla, String what) {
-        if (!On.ON) {
+        if (!on(prop)) {
             if (value != vanilla) {
                 throw new UnsupportedOperationException("Soulshale: " + what + " needs a newer server");
             }
@@ -211,6 +249,156 @@ final class VEntityPaper {
         @Override
         default void setIsIncendiary(boolean incendiary) {
             VEntityPaper.set(this, INCENDIARY, incendiary ? 1 : 0, -1, "Explosive.setIsIncendiary");
+        }
+    }
+
+    /** {@code AbstractHorse.setMaxDomestication}: the cap of feeding and the bound of the taming roll. */
+    public interface KDomestication extends AbstractHorse {
+        @Override
+        default int getMaxDomestication() {
+            return (int) VEntityPaper.get(this, MAX_DOMESTICATION, this instanceof Llama ? 30 : 100);
+        }
+
+        @Override
+        default void setMaxDomestication(int max) {
+            if (max <= 0) {
+                throw new IllegalArgumentException("Max domestication (" + max + ") cannot be zero or less");
+            }
+            VEntityPaper.set(this, MAX_DOMESTICATION, max, this instanceof Llama ? 30 : 100,
+                    "AbstractHorse.setMaxDomestication");
+        }
+    }
+
+    /** {@code Item.setCanMobPickup} (kept by the server) and {@code setCanPlayerPickup} (the pickup delay). */
+    public interface KPickup extends Item {
+        @Override
+        default boolean canMobPickup() {
+            return VEntityPaper.get(this, MOB_PICKUP, 1) != 0;
+        }
+
+        @Override
+        default void setCanMobPickup(boolean pickup) {
+            VEntityPaper.set(this, MOB_PICKUP, pickup ? 1 : 0, 1, "Item.setCanMobPickup");
+        }
+
+        @Override
+        default boolean canPlayerPickup() {
+            return getPickupDelay() != NO_PICKUP;
+        }
+
+        @Override
+        default void setCanPlayerPickup(boolean pickup) {
+            setPickupDelay(pickup ? 0 : NO_PICKUP);
+        }
+    }
+
+    /** {@code ArmorStand.setCanTick} (saved as Paper saves it) and {@code setCanMove}. */
+    public interface KStandTick extends ArmorStand {
+        @Override
+        default boolean canTick() {
+            return VEntityPaper.get(this, ARMOR_STAND_TICKS, 1) != 0;
+        }
+
+        @Override
+        default void setCanTick(boolean tick) {
+            VEntityPaper.set(this, ARMOR_STAND_TICKS, tick ? 1 : 0, 1, "ArmorStand.setCanTick");
+        }
+
+        @Override
+        default boolean canMove() {
+            return VEntityPaper.get(this, ARMOR_STAND_MOVES, 1) != 0;
+        }
+
+        @Override
+        default void setCanMove(boolean move) {
+            VEntityPaper.set(this, ARMOR_STAND_MOVES, move ? 1 : 0, 1, "ArmorStand.setCanMove");
+        }
+    }
+
+    /** A minecart's maximum speed and motion factors (Bukkit's, not saved). */
+    public interface KCartMods extends Minecart {
+        /** The behaviour's {@code getMaxSpeed}: the plugin's speed or Vanilla's, halved in water. */
+        @Override
+        default double getMaxSpeed() {
+            double own = VEntityPaper.get(this, MINECART_MAX_SPEED, -1);
+            double water = isInWater() ? 0.5 : 1.0;
+            if (own >= 0) {
+                return own * water;
+            }
+            // The minecart experiment's rule (only in worlds with it), else the old behaviour's 0.4.
+            String rule = getWorld().getGameRuleValue("max_minecart_speed");
+            if (rule != null) {
+                try {
+                    return Integer.parseInt(rule) * water / 20.0;
+                } catch (NumberFormatException ignored) {
+                    // not a number: the old behaviour's speed
+                }
+            }
+            return 0.4 * water;
+        }
+
+        @Override
+        default void setMaxSpeed(double speed) {
+            if (speed >= 0) {
+                VEntityPaper.set(this, MINECART_MAX_SPEED, speed, -1, "Minecart.setMaxSpeed");
+            }
+        }
+
+        @Override
+        default boolean isSlowWhenEmpty() {
+            return VEntityPaper.get(this, MINECART_SLOW_WHEN_EMPTY, 1) != 0;
+        }
+
+        @Override
+        default void setSlowWhenEmpty(boolean slow) {
+            VEntityPaper.set(this, MINECART_SLOW_WHEN_EMPTY, slow ? 1 : 0, 1, "Minecart.setSlowWhenEmpty");
+        }
+
+        @Override
+        default Vector getDerailedVelocityMod() {
+            return VEntityPaper.vector(this, MINECART_DERAILED_X, DERAILED);
+        }
+
+        @Override
+        default void setDerailedVelocityMod(Vector derailed) {
+            VEntityPaper.setVector(this, MINECART_DERAILED_X, derailed, DERAILED, "Minecart.setDerailedVelocityMod");
+        }
+
+        @Override
+        default Vector getFlyingVelocityMod() {
+            return VEntityPaper.vector(this, MINECART_FLYING_X, AIR_DRAG);
+        }
+
+        @Override
+        default void setFlyingVelocityMod(Vector flying) {
+            VEntityPaper.setVector(this, MINECART_FLYING_X, flying, AIR_DRAG, "Minecart.setFlyingVelocityMod");
+        }
+    }
+
+    static Vector vector(Entity e, int x, double vanilla) {
+        return new Vector(get(e, x, vanilla), get(e, x + 1, vanilla), get(e, x + 2, vanilla));
+    }
+
+    static void setVector(Entity e, int x, Vector v, double vanilla, String what) {
+        Objects.requireNonNull(v, "vector");
+        set(e, x, v.getX(), vanilla, what);
+        set(e, x + 1, v.getY(), vanilla, what);
+        set(e, x + 2, v.getZ(), vanilla, what);
+    }
+
+    /**
+     * {@code AbstractArrow.setKnockbackStrength}: since 1.21 an arrow's knockback comes from its
+     * weapon's enchantments, and Paper keeps no own strength either: setting it does nothing.
+     */
+    public interface KKnockback extends AbstractArrow {
+        @Override
+        default int getKnockbackStrength() {
+            return 0;
+        }
+
+        @Override
+        default void setKnockbackStrength(int strength) {
+            // As Paper: no effect.
         }
     }
 }

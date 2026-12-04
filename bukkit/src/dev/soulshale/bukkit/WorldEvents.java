@@ -102,6 +102,7 @@ final class WorldEvents {
         m.put("org/bukkit/event/entity/EntityTargetLivingEntityEvent", SsEvents.event.ENTITY_TARGET);
         m.put("org/bukkit/event/entity/CreatureSpawnEvent", SsEvents.event.ENTITY_SPAWN);
         m.put("org/bukkit/event/entity/EntitySpawnEvent", SsEvents.event.ENTITY_SPAWN);
+        m.put("com/destroystokyo/paper/event/entity/PreCreatureSpawnEvent", SsEvents.event.ENTITY_SPAWN);
         m.put("org/bukkit/event/player/PlayerMoveEvent", SsEvents.event.PLAYER_MOVE);
         m.put("org/bukkit/event/block/BlockIgniteEvent", SsEvents.event.BLOCK_IGNITE);
         m.put("org/bukkit/event/block/BlockBurnEvent", SsEvents.event.BLOCK_BURN);
@@ -115,6 +116,7 @@ final class WorldEvents {
 
     /** Native kinds a listened kind needs as well (menus: open and close keep the views). */
     static void implied(java.util.Set<Integer> kinds) {
+        EventStates.implied(kinds);
         if (kinds.contains(SsEvents.event.INVENTORY_CLICK) || kinds.contains(SsEvents.event.INVENTORY_DRAG)
                 || kinds.contains(SsEvents.event.INVENTORY_OPEN) || kinds.contains(SsEvents.event.INVENTORY_CLOSE)) {
             kinds.add(SsEvents.event.INVENTORY_OPEN);
@@ -865,14 +867,34 @@ final class WorldEvents {
                 return null;
             }
             EntityType type = VEntity.typeOf(key(e, SsEvents.EntitySpawnEvent.kind));
+            CreatureSpawnEvent.SpawnReason reason = reason(e.get(JAVA_INT, SsEvents.EntitySpawnEvent.reason));
+            if (aborted(at, type, reason)) {
+                e.set(JAVA_INT, SsCore.EventHeader.cancelled, 1);
+                return null;
+            }
             Entity entity = VEntity.pending(w, uuid(e, SsEvents.EntitySpawnEvent.entity), type, at);
             if (entity instanceof LivingEntity living) {
                 if (!Events.listens(CreatureSpawnEvent.class) && !Events.listens(EntitySpawnEvent.class)) {
                     return null;
                 }
-                return new Spawn(e, new CreatureSpawnEvent(living, reason(e.get(JAVA_INT, SsEvents.EntitySpawnEvent.reason))));
+                return new Spawn(e, new CreatureSpawnEvent(living, reason));
             }
             return Events.listens(EntitySpawnEvent.class) ? new Spawn(e, new EntitySpawnEvent(entity)) : null;
+        }
+
+        /**
+         * Paper's {@code PreCreatureSpawnEvent}, whole, before the mob exists: for natural spawns,
+         * spawners and spawn eggs. Whether a plugin stopped the spawn.
+         */
+        private static boolean aborted(Location at, EntityType type, CreatureSpawnEvent.SpawnReason reason) {
+            if (!type.isAlive() || !Events.listens(com.destroystokyo.paper.event.entity.PreCreatureSpawnEvent.class)
+                    || (reason != CreatureSpawnEvent.SpawnReason.NATURAL && reason != CreatureSpawnEvent.SpawnReason.SPAWNER
+                            && reason != CreatureSpawnEvent.SpawnReason.SPAWNER_EGG)) {
+                return false;
+            }
+            var pre = new com.destroystokyo.paper.event.entity.PreCreatureSpawnEvent(at, type, reason);
+            Layer.server.pluginManager.callEvent(pre);
+            return pre.isCancelled() || pre.shouldAbortSpawn();
         }
     }
 
@@ -1203,9 +1225,11 @@ final class WorldEvents {
             ItemStack current = slot < 0 ? null : stack(e, SsEvents.ClickEvent.item);
             InventoryType.SlotType slotType = view.getSlotType(slot);
             InventoryAction action = action(type, current, cursor, slot);
-            InventoryClickEvent event = type == ClickType.NUMBER_KEY
-                    ? new InventoryClickEvent(view, slotType, slot, type, action, button)
-                    : new InventoryClickEvent(view, slotType, slot, type, action);
+            // The result slot of a smithing or cartography table: Paper's special click events.
+            InventoryClickEvent event = MenuEvents.click(view, slotType, slot, type, action, button, current);
+            if (event == null) {
+                return null;
+            }
             if (slot < 0) {
                 event.setCurrentItem(current);
             } else if (!(view.top instanceof VCustomInventory) || slot >= view.top.getSize()) {

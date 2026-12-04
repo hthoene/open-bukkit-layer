@@ -83,6 +83,7 @@ public abstract class VServer extends VServerAccess {
         commandMap = new SimpleCommandMap(this, new HashMap<>());
         pluginManager = VPluginManager.create(this, commandMap);
         writeCommandsYml();
+        writeBukkitYml();
         // CraftItemFactory's registration: item metas in configuration files under "ItemMeta".
         org.bukkit.configuration.serialization.ConfigurationSerialization.registerClass(
                 org.bukkit.craftbukkit.inventory.SerializableMeta.class);
@@ -140,6 +141,12 @@ public abstract class VServer extends VServerAccess {
         return p;
     }
 
+    /** An online player, else one who is logging in. */
+    VPlayer joining(UUID id) {
+        VPlayer p = players.get(id);
+        return p != null ? p : pending.get(id);
+    }
+
     void dropPending(UUID id) {
         pending.remove(id);
     }
@@ -161,6 +168,7 @@ public abstract class VServer extends VServerAccess {
         players.remove(player.getUniqueId(), player);
         VPlayerViews.forget(player.getUniqueId());
         VPlayerBorders.forget(player.getUniqueId());
+        ServerPackets.forget(player.getUniqueId());
         player.leaveScoreboard();
         NmsMode.quit(player.getUniqueId());
         if (players.isEmpty()) {
@@ -1082,6 +1090,59 @@ public abstract class VServer extends VServerAccess {
                     """);
         } catch (java.io.IOException e) {
             Native.log(SsCore.log_level.WARN, "Could not write commands.yml: " + e);
+        }
+    }
+
+    private static final File BUKKIT_YML = new File("bukkit.yml");
+
+    /**
+     * CraftBukkit's {@code bukkit.yml}, written when missing: plugins read it from the server's
+     * folder (Multiverse's default world generators under {@code worlds:}). It has Bukkit's
+     * defaults (the spawn limits are Vanilla's); the server's own settings stay in its configuration.
+     */
+    static void writeBukkitYml() {
+        if (BUKKIT_YML.exists()) {
+            return;
+        }
+        try {
+            Files.writeString(BUKKIT_YML.toPath(), """
+                    # Bukkit's settings file, for plugins that read it. Soulshale's own settings are in
+                    # server.properties and soulshale.toml.
+                    settings:
+                      allow-end: true
+                      warn-on-overload: true
+                      permissions-file: permissions.yml
+                      update-folder: update
+                      plugin-profiling: false
+                      connection-throttle: 4000
+                      query-plugins: true
+                      deprecated-verbose: default
+                      shutdown-message: Server closed
+                      minimum-api: none
+                      use-map-color-cache: true
+                    spawn-limits:
+                      monsters: 70
+                      animals: 10
+                      water-animals: 5
+                      water-ambient: 20
+                      water-underground-creature: 5
+                      axolotls: 5
+                      ambient: 15
+                    chunk-gc:
+                      period-in-ticks: 600
+                    ticks-per:
+                      animal-spawns: 400
+                      monster-spawns: 1
+                      water-spawns: 1
+                      water-ambient-spawns: 1
+                      water-underground-creature-spawns: 1
+                      axolotl-spawns: 1
+                      ambient-spawns: 1
+                      autosave: 6000
+                    aliases: now-in-commands.yml
+                    """);
+        } catch (java.io.IOException e) {
+            Native.log(SsCore.log_level.WARN, "Could not write bukkit.yml: " + e);
         }
     }
 

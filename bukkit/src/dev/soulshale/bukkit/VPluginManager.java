@@ -48,6 +48,8 @@ public abstract class VPluginManager implements org.bukkit.plugin.PluginManager 
     final Set<String> paperPlugins = new HashSet<>();
     /** Plugins an admin disabled for good: not loaded, listed as disabled. */
     final Map<String, Layer.Candidate> parked = new LinkedHashMap<>();
+    /** Every plugin found at start: those that did not load are listed as disabled, as on Paper. */
+    final Map<String, Layer.Candidate> found = new LinkedHashMap<>();
     /** The manager plugins see. */
     final SimplePluginManager spm;
 
@@ -195,11 +197,14 @@ public abstract class VPluginManager implements org.bukkit.plugin.PluginManager 
         for (Plugin p : plugins.values()) {
             list.add(p.getPluginMeta());
         }
-        for (Layer.Candidate c : parked.values()) {
-            if (!plugins.containsKey(c.description().getName())) {
-                list.add(c.description());
-                if (c.paper()) {
-                    paper.add(c.description().getName());
+        Set<String> listed = new HashSet<>(plugins.keySet());
+        for (Map<String, Layer.Candidate> other : List.of(parked, found)) {
+            for (Layer.Candidate c : other.values()) {
+                if (listed.add(c.description().getName())) {
+                    list.add(c.description());
+                    if (c.paper()) {
+                        paper.add(c.description().getName());
+                    }
                 }
             }
         }

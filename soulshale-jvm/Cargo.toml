@@ -17,6 +17,7 @@ name = "soulshale-jvm-bindgen"
 path = "src/bin/bindgen.rs"
 
 [dependencies]
-soulshale-abi = { git = "https://github.com/hthoene/soulshale", branch = "dev" }
+# Pinned by commit; a newer ABI: set rev to that commit of dev.
+soulshale-abi = { git = "https://github.com/hthoene/soulshale", rev = "11a6cb04d013ba6adfb31160efe347d5adc077ae" }
 libloading = "0.8"
 jni-sys = "0.4"

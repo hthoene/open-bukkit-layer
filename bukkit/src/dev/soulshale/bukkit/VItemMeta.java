@@ -28,7 +28,7 @@ import org.bukkit.persistence.PersistentDataContainer;
  * SNBT) so it survives a round trip. Kinds of meta for special items (skulls, potions, ...) are
  * generated subclasses that also implement their interface ({@link #create}).
  */
-public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMetaItem implements Damageable, Repairable {
+public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMetaItem implements Damageable, Repairable, VItemMetaMore {
     private static final String CUSTOM_NAME = "minecraft:custom_name";
     private static final String ITEM_NAME = "minecraft:item_name";
     private static final String LORE = "minecraft:lore";
@@ -63,6 +63,11 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
     Map<String, Object> customData = new LinkedHashMap<>();
 
     protected VItemMeta() {}
+
+    /** The components this meta keeps as they are (for the mixin interfaces of the meta kinds). */
+    final Map<String, Object> tags() {
+        return unhandledTags;
+    }
 
     /** An empty meta of the right kind for an item type. */
     public static VItemMeta create(Material type) {
@@ -121,6 +126,11 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
                 case "TROPICAL_FISH_BUCKET" -> org.bukkit.inventory.meta.TropicalFishBucketMeta.class;
                 default -> null;
             };
+        }
+        if ((k == null || k == org.bukkit.inventory.meta.LeatherArmorMeta.class) && VMetaKinds.VArmorMeta.trimmable(type)) {
+            // Armor that takes trims (the trimmable_armor item tag); dyeable armor is also colourable.
+            return k == null ? new Class<?>[] {org.bukkit.inventory.meta.ArmorMeta.class}
+                    : new Class<?>[] {org.bukkit.inventory.meta.ArmorMeta.class, k, org.bukkit.inventory.meta.ColorableArmorMeta.class};
         }
         return k == null || k == ItemMeta.class ? new Class<?>[0] : new Class<?>[] {k};
     }
@@ -1415,35 +1425,6 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
         unhandledTags.remove(VBannerState.PATTERNS);
         unhandledTags.remove(VTileKinds.BLOCK_ENTITY_DATA);
         unhandledTags.remove(VTileKinds.CONTAINER);
-    }
-
-    // ----- BungeeCord chat components (Spigot's forms of the name and lore)
-
-    public net.md_5.bungee.api.chat.BaseComponent[] getDisplayNameComponent() {
-        return displayName == null ? new net.md_5.bungee.api.chat.BaseComponent[0]
-                : net.md_5.bungee.chat.ComponentSerializer.parse(Texts.json(displayName));
-    }
-
-    public void setDisplayNameComponent(net.md_5.bungee.api.chat.BaseComponent[] component) {
-        displayName(component == null || component.length == 0 ? null : Texts.bungee(component));
-    }
-
-    public java.util.List<net.md_5.bungee.api.chat.BaseComponent[]> getLoreComponents() {
-        java.util.List<net.md_5.bungee.api.chat.BaseComponent[]> out = new ArrayList<>();
-        if (lore != null) {
-            lore.forEach(line -> out.add(net.md_5.bungee.chat.ComponentSerializer.parse(Texts.json(line))));
-        }
-        return out;
-    }
-
-    public void setLoreComponents(java.util.List<net.md_5.bungee.api.chat.BaseComponent[]> lines) {
-        if (lines == null) {
-            lore(null);
-            return;
-        }
-        java.util.List<Component> out = new ArrayList<>();
-        lines.forEach(l -> out.add(Texts.bungee(l)));
-        lore(out);
     }
 
     @Override

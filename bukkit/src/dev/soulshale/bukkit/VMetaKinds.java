@@ -53,7 +53,8 @@ final class VMetaKinds {
             Map.entry(org.bukkit.inventory.meta.AxolotlBucketMeta.class, VAxolotlBucketMeta.class),
             Map.entry(org.bukkit.inventory.meta.TropicalFishBucketMeta.class, VFishBucketMeta.class),
             Map.entry(org.bukkit.inventory.meta.SpawnEggMeta.class, VSpawnEggMeta.class),
-            Map.entry(org.bukkit.inventory.meta.FireworkEffectMeta.class, VFireworkStarMeta.class));
+            Map.entry(org.bukkit.inventory.meta.FireworkEffectMeta.class, VFireworkStarMeta.class),
+            Map.entry(org.bukkit.inventory.meta.ArmorMeta.class, VArmorMeta.class));
 
     private static NamespacedKey key(Object v) {
         return v instanceof String s ? NamespacedKey.fromString(s) : null;
@@ -333,6 +334,48 @@ final class VMetaKinds {
             Map<String, Object> c = content();
             c.put("generation", generation == null ? 0 : generation.ordinal());
             content(c);
+        }
+
+        /** Spigot's BungeeCord forms of the pages. */
+        @Override
+        public BookMeta.Spigot spigot() {
+            return new BookMeta.Spigot() {
+                @Override
+                public net.md_5.bungee.api.chat.BaseComponent[] getPage(int page) {
+                    return net.md_5.bungee.chat.ComponentSerializer.parse(Texts.json(page(page)));
+                }
+
+                @Override
+                public void setPage(int page, net.md_5.bungee.api.chat.BaseComponent... text) {
+                    page(page, Texts.bungee(text));
+                }
+
+                @Override
+                public List<net.md_5.bungee.api.chat.BaseComponent[]> getPages() {
+                    List<net.md_5.bungee.api.chat.BaseComponent[]> out = new ArrayList<>();
+                    pages().forEach(p -> out.add(net.md_5.bungee.chat.ComponentSerializer.parse(Texts.json(p))));
+                    return out;
+                }
+
+                @Override
+                public void setPages(List<net.md_5.bungee.api.chat.BaseComponent[]> pages) {
+                    List<Component> out = new ArrayList<>();
+                    pages.forEach(p -> out.add(Texts.bungee(p)));
+                    pages(out);
+                }
+
+                @Override
+                public void setPages(net.md_5.bungee.api.chat.BaseComponent[]... pages) {
+                    setPages(List.of(pages));
+                }
+
+                @Override
+                public void addPage(net.md_5.bungee.api.chat.BaseComponent[]... pages) {
+                    for (net.md_5.bungee.api.chat.BaseComponent[] p : pages) {
+                        addPages(Texts.bungee(p));
+                    }
+                }
+            };
         }
 
         @Override
@@ -742,8 +785,125 @@ final class VMetaKinds {
         }
 
         @Override
+        public boolean hasMapView() {
+            return hasMapId();
+        }
+
+        @Override
+        public org.bukkit.map.MapView getMapView() {
+            return hasMapId() ? VMapView.of(getMapId()) : null;
+        }
+
+        @Override
+        public void setMapView(org.bukkit.map.MapView map) {
+            if (map == null) {
+                unhandledTags.remove(ID);
+            } else {
+                setMapId(map.getId());
+            }
+        }
+
+        @Override
         public VMapMeta clone() {
             return (VMapMeta) super.clone();
+        }
+    }
+
+    /**
+     * A map by its id. Its state (scale, centre, world, tracking, lock) and renderers live in the
+     * map's saved data on the server, which the plugin ABI does not reach yet: those methods throw.
+     */
+    public abstract static class VMapView implements org.bukkit.map.MapView {
+        private static final java.lang.invoke.MethodHandle NEW = Impl.constructor(VMapView.class, int.class);
+
+        private final int id;
+
+        protected VMapView(int id) {
+            this.id = id;
+        }
+
+        static VMapView of(int id) {
+            try {
+                return (VMapView) NEW.invokeExact(id);
+            } catch (Throwable t) {
+                throw dev.soulshale.jvm.Native.rethrow(t);
+            }
+        }
+
+        @Override
+        public int getId() {
+            return id;
+        }
+
+        /** A map of a world, drawn by the server (no plugin renderers). */
+        @Override
+        public boolean isVirtual() {
+            return false;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            return o instanceof VMapView v && v.id == id;
+        }
+
+        @Override
+        public int hashCode() {
+            return id;
+        }
+    }
+
+    // ----- Armor trims
+
+    /** Armor that takes trims (the {@code minecraft:trimmable_armor} item tag): its {@code minecraft:trim}. */
+    public abstract static class VArmorMeta extends VItemMeta implements org.bukkit.inventory.meta.ArmorMeta {
+        private static final String TRIM = "minecraft:trim";
+        private static volatile java.util.Set<String> trimmable;
+
+        protected VArmorMeta() {}
+
+        /** Whether an item takes trims (the server's item tag, read once). */
+        static boolean trimmable(org.bukkit.Material type) {
+            java.util.Set<String> t = trimmable;
+            if (t == null) {
+                t = java.util.Set.copyOf(dev.soulshale.bukkit.registry.VTag.members("minecraft:item", "minecraft:trimmable_armor"));
+                trimmable = t;
+            }
+            return t.contains(type.getKey().toString());
+        }
+
+        @Override
+        public boolean hasTrim() {
+            return unhandledTags.get(TRIM) instanceof Map<?, ?>;
+        }
+
+        @Override
+        public org.bukkit.inventory.meta.trim.ArmorTrim getTrim() {
+            if (!(unhandledTags.get(TRIM) instanceof Map<?, ?> m)) {
+                return null;
+            }
+            NamespacedKey material = key(m.get("material"));
+            NamespacedKey pattern = key(m.get("pattern"));
+            var mat = material == null ? null : Registry.TRIM_MATERIAL.get(material);
+            var pat = pattern == null ? null : Registry.TRIM_PATTERN.get(pattern);
+            return mat == null || pat == null ? null : new org.bukkit.inventory.meta.trim.ArmorTrim(mat, pat);
+        }
+
+        @Override
+        @SuppressWarnings("deprecation")
+        public void setTrim(org.bukkit.inventory.meta.trim.ArmorTrim trim) {
+            if (trim == null) {
+                unhandledTags.remove(TRIM);
+                return;
+            }
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("material", trim.getMaterial().getKey().toString());
+            m.put("pattern", trim.getPattern().getKey().toString());
+            unhandledTags.put(TRIM, m);
+        }
+
+        @Override
+        public VArmorMeta clone() {
+            return (VArmorMeta) super.clone();
         }
     }
 
@@ -938,6 +1098,17 @@ final class VMetaKinds {
             } else {
                 unhandledTags.put("minecraft:entity_data", d);
             }
+        }
+
+        /** As Paper: an egg spawns the type of its item (or its custom type). */
+        @Override
+        public EntityType getSpawnedType() {
+            throw new UnsupportedOperationException("Must check item type to get spawned type");
+        }
+
+        @Override
+        public void setSpawnedType(EntityType type) {
+            throw new UnsupportedOperationException("Must change item type to set spawned type");
         }
 
         @Override

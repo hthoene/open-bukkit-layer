@@ -19,6 +19,8 @@ import org.bukkit.inventory.PlayerInventory;
 public abstract class VPlayerInventory extends VInventory implements PlayerInventory, org.bukkit.inventory.EntityEquipment {
     private static final MethodHandle NEW = Impl.constructor(VPlayerInventory.class, VPlayer.class);
     private static final String[] SLOTS = new String[41];
+    /** The slot number of the selected hotbar slot ({@code weapon.mainhand}) for mirrors. */
+    static final int MAIN_HAND = -1;
 
     static {
         for (int i = 0; i < 36; i++) {
@@ -84,13 +86,19 @@ public abstract class VPlayerInventory extends VInventory implements PlayerInven
         return super.removeItem(items);
     }
 
-    private VItemStack read(String slot) {
+    private static String name(int index) {
+        return index == MAIN_HAND ? "weapon.mainhand" : SLOTS[index];
+    }
+
+    /** The stack in a slot as a mirror of it ({@link #MAIN_HAND}: the selected one), null when empty. */
+    private VItemStack read(int index) {
+        String slot = name(index);
         String[] snbt = new String[1];
         if (EntityApi.slot(player.getUniqueId(), slot, snbt) != SsCore.status.OK) {
             return player.eventSlot(slot);
         }
         VItemStack v = VItemStack.fromSnbt(snbt[0]);
-        return v.isEmpty() ? null : v;
+        return v.isEmpty() ? null : v.mirror(this, index);
     }
 
     private void write(String slot, VItemStack stack) {
@@ -107,12 +115,22 @@ public abstract class VPlayerInventory extends VInventory implements PlayerInven
 
     @Override
     VItemStack slot(int index) {
-        return read(SLOTS[index]);
+        return read(index);
     }
 
     @Override
     void put(int index, VItemStack stack) {
-        write(SLOTS[index], stack);
+        write(name(index), stack);
+    }
+
+    /** While the inventory is lent out to the running event the change is written after it. */
+    @Override
+    public String writeBack(int index, VItemStack stack, String before) {
+        if (lentOut()) {
+            write(name(index), stack.isEmpty() ? null : stack);
+            return VItemStack.Slots.raw(stack);
+        }
+        return super.writeBack(index, stack, before);
     }
 
     @Override
@@ -365,12 +383,12 @@ public abstract class VPlayerInventory extends VInventory implements PlayerInven
 
     @Override
     public ItemStack getItemInMainHand() {
-        return orAir(read("weapon.mainhand"));
+        return orAir(read(MAIN_HAND));
     }
 
     @Override
     public void setItemInMainHand(ItemStack item) {
-        write("weapon.mainhand", item == null || item.isEmpty() ? null : VItemStack.of(item));
+        write(name(MAIN_HAND), item == null || item.isEmpty() ? null : VItemStack.of(item));
     }
 
     @Override

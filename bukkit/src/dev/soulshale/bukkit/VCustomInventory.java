@@ -134,7 +134,18 @@ public abstract class VCustomInventory extends VInventory {
         if (container != 0) {
             refresh();
         }
-        return items[index];
+        VItemStack v = items[index];
+        return v == null ? null : v.mirror(this, index);
+    }
+
+    /** The slots hold the stacks themselves: a mirror writes through while it is still in its slot. */
+    @Override
+    public String writeBack(int index, VItemStack stack, String before) {
+        if (slot(index) != stack) {
+            return null;
+        }
+        put(index, stack.isEmpty() ? null : stack);
+        return "";
     }
 
     @Override

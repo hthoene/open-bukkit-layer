@@ -597,7 +597,10 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
 
     void eventHand(String slot, org.bukkit.inventory.ItemStack item) {
         eventHandSlot = slot;
-        eventHandItem = item == null || item.isEmpty() ? null : VItemStack.of(item);
+        // The event's item mirrors the hand, as Paper's does: its changes are written after the event.
+        eventHandItem = item == null || item.isEmpty() ? null
+                : VItemStack.of(item).mirror((VPlayerInventory) getInventory(),
+                        "weapon.offhand".equals(slot) ? 40 : VPlayerInventory.MAIN_HAND);
     }
 
     /** The item of a slot the core lent out to the running interaction, or null. */

@@ -31,6 +31,30 @@ public class VItemStack extends ItemStack {
     private VItemMeta meta;
     /** NMS mode: what {@code handle} was when the layer last read or wrote it. */
     Object handleSeen;
+    /** The slots whose stack this one mirrors (as Paper's {@code CraftItemStack} mirrors), null for a copy. */
+    private Slots owner;
+    private int ownerSlot;
+    /** The mirrored slot's stack ({@link #rawSnbt}) before this stack's first change since it was last written. */
+    private String before;
+
+    /**
+     * Slots of a server inventory whose stacks the layer hands out as mirrors: a change of such a
+     * stack writes through into its slot, as with Paper's {@code CraftItemStack.asCraftMirror}.
+     */
+    interface Slots {
+        /**
+         * Writes a mirror's change into its slot when the slot still holds the stack the mirror
+         * held before the change ({@code before}); otherwise the mirror is detached, as a Paper
+         * mirror whose stack left the slot. Returns the slot's stack afterwards ({@link
+         * #rawSnbt}), null for a detached mirror.
+         */
+        String writeBack(int slot, VItemStack stack, String before);
+
+        /** The {@link #rawSnbt} form of a slot's stack, {@code {}} for an empty one. */
+        static String raw(VItemStack stack) {
+            return stack == null || stack.isEmpty() ? "{}" : stack.rawSnbt();
+        }
+    }
 
     protected VItemStack(Material type, int amount) {
         this.type = type == null ? Material.AIR : type;
@@ -72,10 +96,37 @@ public class VItemStack extends ItemStack {
         }
     }
 
-    /** NMS mode: writes a change through the Bukkit API into Mojang's stack. */
+    /** NMS mode: writes a change through the Bukkit API into Mojang's stack; a mirror writes it into its slot. */
     private void push() {
         if (hasHandle()) {
             NmsMode.push(this);
+        }
+        writeBack();
+    }
+
+    /** Makes this stack a mirror of a slot (Paper's {@code CraftItemStack} mirror): its changes write through. */
+    VItemStack mirror(Slots slots, int slot) {
+        if (owner != slots || ownerSlot != slot) {
+            owner = slots;
+            ownerSlot = slot;
+            before = null;
+        }
+        return this;
+    }
+
+    /** A mirror: notes the slot's stack before a change (this stack as it was read or last written). */
+    private void beforeChange() {
+        if (owner != null && before == null) {
+            before = rawSnbt();
+        }
+    }
+
+    private void writeBack() {
+        if (owner != null) {
+            before = owner.writeBack(ownerSlot, this, before);
+            if (before == null) {
+                owner = null;
+            }
         }
     }
 
@@ -169,6 +220,7 @@ public class VItemStack extends ItemStack {
     @Override
     public void setType(Material type) {
         pull();
+        beforeChange();
         this.type = type == null ? Material.AIR : type.isLegacy() ? LegacyMaterials.modern(type, 0, true) : type;
         if (meta != null) {
             VItemMeta m = VItemMeta.create(this.type);
@@ -194,10 +246,12 @@ public class VItemStack extends ItemStack {
     @Override
     public void setAmount(int amount) {
         pull();
+        beforeChange();
         this.amount = amount;
         if (hasHandle()) {
             NmsMode.pushAmount(this, amount);
         }
+        writeBack();
     }
 
     @Override
@@ -252,6 +306,10 @@ public class VItemStack extends ItemStack {
     @Override
     public boolean setItemMeta(ItemMeta itemMeta) {
         pull();
+        if (itemMeta != null && !(itemMeta instanceof VItemMeta)) {
+            return false;
+        }
+        beforeChange();
         if (itemMeta == null) {
             meta = null;
             push();
@@ -280,6 +338,7 @@ public class VItemStack extends ItemStack {
         }
         VItemMeta m = (VItemMeta) getItemMeta();
         consumer.accept(m.data);
+        beforeChange();
         meta = m;
         push();
         return true;
@@ -308,6 +367,7 @@ public class VItemStack extends ItemStack {
         VItemMeta m = (VItemMeta) getItemMeta();
         if (m != null) {
             m.addEnchant(enchant, level, true);
+            beforeChange();
             meta = m;
             push();
         }
@@ -320,6 +380,7 @@ public class VItemStack extends ItemStack {
             return 0;
         }
         int level = meta.getEnchantLevel(enchant);
+        beforeChange();
         meta.removeEnchant(enchant);
         push();
         return level;
@@ -329,6 +390,7 @@ public class VItemStack extends ItemStack {
     public void removeEnchantments() {
         pull();
         if (meta != null) {
+            beforeChange();
             meta.removeEnchantments();
             push();
         }
@@ -342,6 +404,7 @@ public class VItemStack extends ItemStack {
     }
 
     private void components(Map<String, Object> c) {
+        beforeChange();
         meta = c.isEmpty() || type.isAir() ? null : VItemMeta.fromComponents(type, c);
         push();
     }

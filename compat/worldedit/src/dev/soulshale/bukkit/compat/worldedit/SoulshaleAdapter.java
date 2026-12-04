@@ -41,7 +41,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.OptionalInt;
 import java.util.Set;
-import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
@@ -100,8 +99,36 @@ public final class SoulshaleAdapter implements BukkitImplAdapter {
 
     /** The properties sorted by name as {@code a=1,b=x}: one key per state, whatever the order. */
     private static String canonical(Map<String, String> props) {
-        StringBuilder b = new StringBuilder();
-        new TreeMap<>(props).forEach((k, v) -> b.append(k).append('=').append(v).append(','));
+        String[] names = props.keySet().toArray(String[]::new);
+        String[] values = new String[names.length];
+        for (int i = 0; i < names.length; i++) {
+            values[i] = props.get(names[i]);
+        }
+        return canonical(names, values);
+    }
+
+    /**
+     * {@link #canonical(Map)} of parallel arrays (sorted in place): WorldEdit asks for every
+     * state's id when it starts, a map and a sorted map per state took a part of a second (#594).
+     */
+    private static String canonical(String[] names, String[] values) {
+        for (int i = 1; i < names.length; i++) {
+            // insertion sort: a block has at most a handful of properties, mostly sorted already
+            String name = names[i];
+            String value = values[i];
+            int j = i - 1;
+            while (j >= 0 && names[j].compareTo(name) > 0) {
+                names[j + 1] = names[j];
+                values[j + 1] = values[j];
+                j--;
+            }
+            names[j + 1] = name;
+            values[j + 1] = value;
+        }
+        StringBuilder b = new StringBuilder(names.length * 16);
+        for (int i = 0; i < names.length; i++) {
+            b.append(names[i]).append('=').append(values[i]).append(',');
+        }
         return b.toString();
     }
 
@@ -151,10 +178,16 @@ public final class SoulshaleAdapter implements BukkitImplAdapter {
     @Override
     public OptionalInt getInternalBlockStateId(BlockState state) {
         TypeInfo info = info(state.getBlockType().id());
-        Map<String, String> p = new HashMap<>();
-        state.getStates().forEach((prop, value) -> p.put(prop.name(),
-                value instanceof Direction d ? d.name().toLowerCase(Locale.ROOT) : String.valueOf(value)));
-        Integer id = info.ids().get(canonical(p));
+        Map<Property<?>, Object> states = state.getStates();
+        String[] names = new String[states.size()];
+        String[] values = new String[names.length];
+        int i = 0;
+        for (Map.Entry<Property<?>, Object> e : states.entrySet()) {
+            Object value = e.getValue();
+            names[i] = e.getKey().name();
+            values[i++] = value instanceof Direction d ? d.name().toLowerCase(Locale.ROOT) : String.valueOf(value);
+        }
+        Integer id = info.ids().get(canonical(names, values));
         return id == null ? OptionalInt.empty() : OptionalInt.of(id);
     }
 

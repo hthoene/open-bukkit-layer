@@ -125,6 +125,25 @@ fn key(libjvm: &Path, options: &[String], dir: &Path) -> String {
     out
 }
 
+/// Class sharing maps its archives (the runtime's and the class cache) where they were written
+/// instead of relocating them: relocation writes to every page of an archive, so a mapped
+/// 140 MiB class cache became 140 MiB of private memory; mapped in place, only the pages the
+/// JVM reads count, and those are file pages the system shares and can drop (#594). Falls back
+/// to relocation by itself when the address is taken. Nothing when the admin's options manage
+/// class sharing or the runtime has none.
+pub(crate) fn mapping_options(libjvm: &Path, options: &[String]) -> Vec<String> {
+    if own_sharing(options)
+        || !has_base_archive(libjvm)
+        || options.iter().any(|o| o.contains("ArchiveRelocationMode"))
+    {
+        return Vec::new();
+    }
+    vec![
+        "-XX:+UnlockDiagnosticVMOptions".to_owned(),
+        "-XX:ArchiveRelocationMode=0".to_owned(),
+    ]
+}
+
 /// How this start uses the class cache in `dir/cache`; `None` when it is off, the admin's
 /// options manage class sharing, or the runtime cannot share classes.
 pub(crate) fn decide(enabled: bool, libjvm: &Path, options: &[String], dir: &Path) -> Option<Use> {

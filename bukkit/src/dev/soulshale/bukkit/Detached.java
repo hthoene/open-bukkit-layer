@@ -17,6 +17,8 @@ final class Detached {
     private static final String CRAFT_HUMAN = "org/bukkit/craftbukkit/entity/CraftHumanEntity";
     private static final byte[] PLAYER_NAME = CRAFT_PLAYER.getBytes(StandardCharsets.ISO_8859_1);
     private static final byte[] HUMAN_NAME = CRAFT_HUMAN.getBytes(StandardCharsets.ISO_8859_1);
+    private static final byte[][] NAMES = {PLAYER_NAME, HUMAN_NAME};
+    private static final byte[] ENTITY_PREFIX = "org/bukkit/craftbukkit/entity/Craft".getBytes(StandardCharsets.ISO_8859_1);
 
     /** The world a detached player's level stands for; the main world when there is none. */
     static VWorld world(net.minecraft.world.entity.player.Player handle) {
@@ -50,7 +52,7 @@ final class Detached {
      * come back unchanged.
      */
     static byte[] rewrite(byte[] bytes) {
-        if (!NmsMode.running() || (indexOf(bytes, PLAYER_NAME) < 0 && indexOf(bytes, HUMAN_NAME) < 0)) {
+        if (!NmsMode.running() || !LegacyNames.containsAny(bytes, ENTITY_PREFIX, NAMES)) {
             return bytes;
         }
         try {
@@ -148,18 +150,5 @@ final class Detached {
     private static void put2(byte[] b, int at, int v) {
         b[at] = (byte) (v >> 8);
         b[at + 1] = (byte) v;
-    }
-
-    private static int indexOf(byte[] a, byte[] b) {
-        outer:
-        for (int i = 0; i + b.length <= a.length; i++) {
-            for (int j = 0; j < b.length; j++) {
-                if (a[i + j] != b[j]) {
-                    continue outer;
-                }
-            }
-            return i;
-        }
-        return -1;
     }
 }

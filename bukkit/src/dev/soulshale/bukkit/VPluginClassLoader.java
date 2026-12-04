@@ -49,6 +49,11 @@ public final class VPluginClassLoader extends URLClassLoader implements Configur
         ALL.add(this);
     }
 
+    /** The plugin's jar. */
+    File jar() {
+        return file;
+    }
+
     /** Defines a class of the jar, with renamed API constants replaced ({@link LegacyNames}). */
     @Override
     protected Class<?> findClass(String name) throws ClassNotFoundException {
@@ -315,7 +320,39 @@ public final class VPluginClassLoader extends URLClassLoader implements Configur
     @Override
     public URL getResource(String name) {
         URL own = findResource(name);
-        return own != null ? own : super.getResource(name);
+        if (own == null) {
+            own = super.getResource(name);
+        }
+        return own == null && name.equals("version.json") ? versionJson() : own;
+    }
+
+    /**
+     * Mojang's {@code version.json}, which Paper's class path has from the server jar: plugins
+     * read the game's data pack format from it (Nilla). Null when the server has no jar.
+     */
+    private static URL versionJson() {
+        byte[] bytes = VanillaJar.versionJson();
+        if (bytes == null) {
+            return null;
+        }
+        try {
+            return URL.of(java.net.URI.create("soulshale:/version.json"), new java.net.URLStreamHandler() {
+                @Override
+                protected java.net.URLConnection openConnection(URL u) {
+                    return new java.net.URLConnection(u) {
+                        @Override
+                        public void connect() {}
+
+                        @Override
+                        public java.io.InputStream getInputStream() {
+                            return new java.io.ByteArrayInputStream(bytes);
+                        }
+                    };
+                }
+            });
+        } catch (java.net.MalformedURLException e) {
+            return null;
+        }
     }
 
     @Override

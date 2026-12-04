@@ -14,7 +14,7 @@ mod class_cache;
 
 use std::ffi::{CString, c_void};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicPtr, AtomicUsize, Ordering};
 
 use jni_sys::{JNI_OK, JNIEnv, JavaVM, JavaVMInitArgs, JavaVMOption, jint, jvalue};
 use soulshale_abi::v2::{self as abi, Status, data, lifecycle, server, status};
@@ -258,6 +258,9 @@ unsafe fn open_libjvm(path: &Path) -> Result<libloading::Library, libloading::Er
 /// `libjvm`, loaded once and never unloaded (a JVM cannot be started twice in one process).
 static LIBJVM: std::sync::OnceLock<libloading::Library> = std::sync::OnceLock::new();
 
+/// The running JVM: a later `load` (the server loads the plugins anew) reuses it.
+static VM: AtomicPtr<JavaVM> = AtomicPtr::new(std::ptr::null_mut());
+
 type CreateJavaVm =
     unsafe extern "system" fn(*mut *mut JavaVM, *mut *mut c_void, *mut c_void) -> jint;
 
@@ -295,6 +298,11 @@ fn start(host: *const abi::HostRoot, plugin: abi::PluginId) -> Result<(), String
     // SAFETY: the host passes a valid root table that outlives the plugin.
     let root = unsafe { host.as_ref() }.ok_or("no host table")?;
     HOST.store(host as usize, Ordering::Relaxed);
+    let vm = VM.load(Ordering::Acquire);
+    if !vm.is_null() {
+        // SAFETY: the JVM started by this library keeps running.
+        return unsafe { load_again(vm, host, plugin) };
+    }
     // SAFETY: the names and types of the interfaces match.
     let (api, life, srv) = unsafe {
         (
@@ -371,6 +379,15 @@ fn start(host: *const abi::HostRoot, plugin: abi::PluginId) -> Result<(), String
         format!("-Djava.class.path={class_path}"),
         "-Xrs".to_owned(),
         "--enable-native-access=ALL-UNNAMED".to_owned(),
+        // To stop the threads an unloaded Java plugin left running (`soulshale plugins reload`).
+        "--add-opens=java.base/java.lang=ALL-UNNAMED".to_owned(),
+        "--add-opens=java.base/java.util=ALL-UNNAMED".to_owned(),
+        "--add-opens=java.base/java.util.concurrent=ALL-UNNAMED".to_owned(),
+        "--add-opens=java.sql/java.sql=ALL-UNNAMED".to_owned(),
+        "--add-opens=java.base/java.lang.ref=ALL-UNNAMED".to_owned(),
+        "--add-opens=java.base/jdk.internal.ref=ALL-UNNAMED".to_owned(),
+        "--add-opens=java.desktop/sun.awt=ALL-UNNAMED".to_owned(),
+        "--add-opens=java.desktop/java.awt=ALL-UNNAMED".to_owned(),
         format!("-Dsoulshale.jvm.dir={}", dir.display()),
         format!(
             "-Dsoulshale.jvm.main-jar={}",
@@ -467,6 +484,7 @@ fn start(host: *const abi::HostRoot, plugin: abi::PluginId) -> Result<(), String
             "JNI_CreateJavaVM failed ({rc}), options {options:?}"
         ));
     }
+    VM.store(vm, Ordering::Release);
     let env = env.cast::<JNIEnv>();
     CALLS[2].store(noop as *const () as usize, Ordering::Relaxed);
     CALLS[3].store(upcall_loop as *const () as usize, Ordering::Release);
@@ -486,6 +504,48 @@ fn start(host: *const abi::HostRoot, plugin: abi::PluginId) -> Result<(), String
                 }
                 None => "",
             }
+        ),
+    );
+    result
+}
+
+/// A `load` while the JVM runs (the server loads the plugins anew, `soulshale plugins
+/// reload`): `Boot.load` unloads the old Java plugin and loads a new one from disk. The calling
+/// thread is attached to the JVM for the call if it is not yet.
+unsafe fn load_again(
+    vm: *mut JavaVM,
+    host: *const abi::HostRoot,
+    plugin: abi::PluginId,
+) -> Result<(), String> {
+    let started = std::time::Instant::now();
+    let mut env: *mut c_void = std::ptr::null_mut();
+    // SAFETY: `vm` is the running JVM; its invocation table is filled by it.
+    let invoke = unsafe { &**vm };
+    // SAFETY: as above, with a valid out pointer.
+    let attached = match unsafe { (invoke.v1_2.GetEnv)(vm, &mut env, 0x0015_0000) } {
+        JNI_OK => false,
+        _ => {
+            // SAFETY: as above.
+            let rc =
+                unsafe { (invoke.v1_1.AttachCurrentThread)(vm, &mut env, std::ptr::null_mut()) };
+            if rc != JNI_OK {
+                return Err(format!("cannot attach the thread to the JVM ({rc})"));
+            }
+            true
+        }
+    };
+    // SAFETY: a valid environment of the current thread.
+    let result = unsafe { call_boot(env.cast::<JNIEnv>(), host, plugin) };
+    if attached {
+        // SAFETY: this thread was attached above and runs no Java code now.
+        unsafe { (invoke.v1_1.DetachCurrentThread)(vm) };
+    }
+    log(
+        plugin,
+        abi::log_level::INFO,
+        &format!(
+            "Java plugin loaded anew in {} ms",
+            started.elapsed().as_millis()
         ),
     );
     result

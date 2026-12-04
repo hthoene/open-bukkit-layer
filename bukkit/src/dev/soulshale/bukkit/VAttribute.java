@@ -46,6 +46,12 @@ public abstract class VAttribute implements AttributeInstance {
         entity.setAttributeBase(attribute, value);
     }
 
+    /** The attribute's own default ({@code Attribute.getDefaultValue}). */
+    @Override
+    public double getDefaultValue() {
+        return VEntityCore.attributeDefault(attribute);
+    }
+
     @Override
     public double getValue() {
         return entity.attribute(attribute)[1];

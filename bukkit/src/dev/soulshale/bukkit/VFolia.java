@@ -33,6 +33,11 @@ public final class VFolia {
         return t;
     });
 
+    /** Ends the timer thread (the layer is unloaded). */
+    static void shutdown() {
+        TIMER.shutdownNow();
+    }
+
     /** A task of one of the schedulers: its state and what cancels it. */
     public static final class FTask implements ScheduledTask {
         private final Plugin plugin;

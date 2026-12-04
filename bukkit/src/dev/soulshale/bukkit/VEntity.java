@@ -116,6 +116,16 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         lastPitch = at.getPitch();
     }
 
+    private static final java.util.Map<Integer, EntityType> BY_KIND = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** The API type of an entity type's key id ({@code EntityInfo.kind}). */
+    static EntityType typeOfKind(int kind) {
+        return BY_KIND.computeIfAbsent(kind, k -> {
+            String name = Api.keyName(k);
+            return name == null ? EntityType.UNKNOWN : typeOf(name);
+        });
+    }
+
     /** The API type of an entity type key such as {@code minecraft:zombie}. */
     static EntityType typeOf(String key) {
         NamespacedKey k = NamespacedKey.fromString(key);
@@ -238,6 +248,10 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         if (status != SsCore.status.OK) {
             // Outside its world's tick (e.g. PlayerQuitEvent, which the server fires after the
             // player left its world): the last position read.
+            if (lastWorld == null && Ctx.asyncTask()) {
+                // An async task before any read: the entity's world answers.
+                return onOwner(() -> getLocation(into), into);
+            }
             if (lastWorld == null) {
                 Ctx.check(status, "Entity.getLocation");
             }
@@ -267,17 +281,13 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         return into;
     }
 
-    /** Its type's mob category ({@code CraftSpawnCategory.toBukkit}). */
-    @Override
-    public org.bukkit.entity.SpawnCategory getSpawnCategory() {
-        org.bukkit.entity.SpawnCategory c = NativeAccess.spawnCategory(getType());
-        return c == null ? org.bukkit.entity.SpawnCategory.MISC : c;
-    }
-
     @Override
     public EntityType getType() {
         if (knownType != null) {
             return knownType;
+        }
+        if (Ctx.asyncTask()) {
+            return onOwner(this::getType, EntityType.UNKNOWN);
         }
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
@@ -399,8 +409,12 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         Ctx.check(status, "Entity.setFallDistance");
     }
 
+    /** The server's tame flag; an owner where the server keeps none (layer-only entities). */
     public boolean isTamed() {
-        return getOwnerUniqueId() != null;
+        int[] status = new int[1];
+        Native.scratch();
+        double tame = Api.prop(uuid, SsEntities.prop.TAMED, status);
+        return status[0] == SsCore.status.OK ? tame != 0 : getOwnerUniqueId() != null;
     }
 
     public UUID getOwnerUniqueId() {
@@ -518,10 +532,42 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
     // ----- Properties the server reports per entity (SsEntities.prop)
 
     /**
+     * Runs an owner-bound call of a layer async task on the entity's world, waiting for it:
+     * Paper allows such calls there ({@link Ctx#asyncTask}). An entity that is no longer in its
+     * world (a mob that despawned before the task got to it) answers {@code gone}, as Paper's
+     * removed entities answer instead of failing.
+     */
+    protected final <T> T onOwner(java.util.function.Supplier<T> body, T gone) {
+        return Layer.server.scheduler.onWorldAndWait(worldId(), () -> {
+            try {
+                return body.get();
+            } catch (IllegalStateException e) {
+                if (inWorld()) {
+                    throw e;
+                }
+                return gone;
+            }
+        });
+    }
+
+    /** Whether the entity is in its world; on the world's owner. */
+    private boolean inWorld() {
+        var s = Native.scratch();
+        return SsEntities.location(Ctx.current(), s.uuid(uuid), s.alloc(SsCore.Location.SIZE)) == SsCore.status.OK;
+    }
+
+    /**
      * Makes a write now when the running callback owns the entity, else (an event fired while its
      * world ticks, which only reads it) in its world's next tick, as Paper allows it there.
      */
     protected final void write(java.util.function.IntSupplier call, String what) {
+        if (Ctx.asyncTask()) {
+            onOwner(() -> {
+                Ctx.check(call.getAsInt(), what);
+                return null;
+            }, null);
+            return;
+        }
         int status = call.getAsInt();
         if (status == SsCore.status.WRONG_OWNER && Ctx.current().address() != 0) {
             Layer.server.scheduler.onWorld(worldId(), call::getAsInt);
@@ -537,6 +583,13 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
      * instead of failing the plugin.
      */
     protected void setProp(int prop, double value, String what) {
+        if (Ctx.asyncTask()) {
+            onOwner(() -> {
+                setProp(prop, value, what);
+                return null;
+            }, null);
+            return;
+        }
         Native.scratch();
         int status = Api.setProp(uuid, prop, value);
         if (status == SsCore.status.WRONG_OWNER && Ctx.current().address() != 0) {
@@ -609,6 +662,15 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
 
     public boolean isSprinting() {
         return prop(SsEntities.prop.SPRINTING, 0) != 0;
+    }
+
+    @Override
+    public void setSneaking(boolean sneak) {
+        setProp(SsEntities.prop.SNEAKING, sneak ? 1 : 0, "Entity.setSneaking");
+    }
+
+    public void setSprinting(boolean sprinting) {
+        setProp(SsEntities.prop.SPRINTING, sprinting ? 1 : 0, "LivingEntity.setSprinting");
     }
 
     @Override
@@ -893,6 +955,7 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
     @Override
     public void remove() {
         write(() -> SsEntities.remove(Ctx.current(), Native.scratch().uuid(uuid)), "Entity.remove");
+        NmsMode.removed(uuid);
     }
 
     @Override
@@ -912,14 +975,14 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         UUID vehicle;
         if (status == SsCore.status.NOT_FOUND) {
             vehicle = null;
-        } else if (status == SsCore.status.WRONG_OWNER) {
+        } else if (status == SsCore.status.WRONG_OWNER || status == SsCore.status.WRONG_PHASE) {
             // From another thread (as getPassengers): the vehicle last read on the world's thread.
             vehicle = lastVehicle;
         } else {
             Ctx.check(status, "Entity.getVehicle");
             vehicle = Native.uuid(out);
         }
-        if (status != SsCore.status.WRONG_OWNER) {
+        if (status != SsCore.status.WRONG_OWNER && status != SsCore.status.WRONG_PHASE) {
             lastVehicle = vehicle;
         }
         return vehicle == null ? null : WorldEvents.entity(world, vehicle, null);
@@ -1008,6 +1071,9 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
 
     @Override
     public net.kyori.adventure.text.Component customName() {
+        if (Ctx.asyncTask()) {
+            return onOwner(this::customName, null);
+        }
         var s = Native.scratch();
         int[] status = new int[1];
         String json = Native.readString(buf -> status[0] = SsEntities.name(Ctx.current(), s.uuid(uuid), buf));
@@ -1188,6 +1254,11 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         }
     }
 
+    /** As Paper: the maximum health back to the {@code max_health} attribute's own default. */
+    public void resetMaxHealth() {
+        setMaxHealth(VEntityCore.attributeDefault(org.bukkit.attribute.Attribute.MAX_HEALTH));
+    }
+
     public double getAbsorptionAmount() {
         return prop(SsEntities.prop.ABSORPTION, 0);
     }
@@ -1207,10 +1278,6 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         setProp(SsEntities.prop.AIR, ticks, "LivingEntity.setRemainingAir");
     }
 
-    public int getMaximumAir() {
-        return 300;
-    }
-
     public boolean hasAI() {
         return prop(SsEntities.prop.NO_AI, 0) == 0;
     }
@@ -1219,13 +1286,32 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         setProp(SsEntities.prop.NO_AI, ai ? 0 : 1, "LivingEntity.setAI");
     }
 
-    public boolean isCollidable() {
-        return true;
-    }
-
     /** Leashed: Vanilla saves the holder ({@code leash}: an UUID or a knot's position). */
     public boolean isLeashed() {
         return nbt().get("leash") != null;
+    }
+
+    /** The holder of the leash: the entity of the saved UUID or the knot at the saved position (null until it is loaded). */
+    public org.bukkit.entity.Entity getLeashHolder() {
+        Object leash = nbt().get("leash");
+        if (leash == null) {
+            throw new IllegalStateException("Entity not leashed");
+        }
+        if (leash instanceof java.util.Map<?, ?> m) {
+            UUID holder = uuidOf(m.get("UUID"));
+            return holder == null ? null : org.bukkit.Bukkit.getEntity(holder);
+        }
+        if (leash instanceof int[] a && a.length == 3) {
+            var box = new org.bukkit.util.BoundingBox(a[0], a[1], a[2], a[0] + 1, a[1] + 1, a[2] + 1);
+            return world.getNearbyEntities(box, e -> e.getType() == org.bukkit.entity.EntityType.LEASH_KNOT)
+                    .stream().findFirst().orElse(null);
+        }
+        return null;
+    }
+
+    /** The {@code MobCategory} of the entity's type. */
+    public org.bukkit.entity.SpawnCategory getSpawnCategory() {
+        return VEntityCore.spawnCategory(getType());
     }
 
     public boolean addPotionEffect(org.bukkit.potion.PotionEffect effect) {
@@ -1390,6 +1476,9 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
 
     /** The base and value of an attribute ({@link VAttribute}). */
     double[] attribute(org.bukkit.attribute.Attribute attribute) {
+        if (Ctx.asyncTask()) {
+            return onOwner(() -> attribute(attribute), new double[] {0, 0});
+        }
         int key = EntityApi.key(attribute.getKey().toString(), "AttributeInstance.getValue");
         var s = Native.scratch();
         MemorySegment out = s.alloc(SsEntities.AttributeValue.SIZE);
@@ -1408,6 +1497,9 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
 
     /** The modifiers of an attribute: its own, then for a player those of its equipment. */
     List<Modifier> attributeModifiers(org.bukkit.attribute.Attribute attribute) {
+        if (Ctx.asyncTask()) {
+            return onOwner(() -> attributeModifiers(attribute), List.of());
+        }
         int key = EntityApi.key(attribute.getKey().toString(), "AttributeInstance.getModifiers");
         var s = Native.scratch();
         List<Modifier> out = new ArrayList<>();
@@ -1419,6 +1511,13 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
     }
 
     void attributeModifier(org.bukkit.attribute.Attribute attribute, org.bukkit.NamespacedKey id, double amount, int operation, boolean add) {
+        if (Ctx.asyncTask()) {
+            onOwner(() -> {
+                attributeModifier(attribute, id, amount, operation, add);
+                return null;
+            }, null);
+            return;
+        }
         int key = EntityApi.key(attribute.getKey().toString(), add ? "AttributeInstance.addModifier" : "AttributeInstance.removeModifier");
         var s = Native.scratch();
         int status;

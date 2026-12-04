@@ -29,7 +29,7 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
 /** An online player as a Bukkit {@link Player}. Permissions go through its {@code perm} permissible. */
-public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer implements Player, VPlayerClient, VPlayerMore, VPlayerViews {
+public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer implements Player, VPlayerClient, VPlayerFakes, VPlayerMore, VPlayerViews {
     static final MethodHandle NEW = Impl.constructor(VPlayer.class, VWorld.class, UUID.class, String.class);
 
     private final String name;
@@ -121,6 +121,29 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
     @Override
     public void setPlayerListName(String name) {
         listName = name;
+        sendListName(name == null ? null : Texts.legacyJson(name));
+    }
+
+    /** {@code players.set_list_name}: everyone's player list shows it (null: the name). */
+    private void sendListName(String json) {
+        var s = Native.scratch();
+        SsPlayers.set_list_name(Native.plugin, s.uuid(uuid), json == null ? s.text("", SsCore.text_format.PLAIN) : EntityApi.json(s, json));
+    }
+
+    private int listOrder;
+
+    @Override
+    public int getPlayerListOrder() {
+        return listOrder;
+    }
+
+    @Override
+    public void setPlayerListOrder(int order) {
+        if (order < 0) {
+            throw new IllegalArgumentException("order cannot be negative");
+        }
+        listOrder = order;
+        SsPlayers.set_list_order(Native.plugin, Native.scratch().uuid(uuid), order);
     }
 
     @Override
@@ -131,6 +154,7 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
     @Override
     public void playerListName(Component name) {
         listName = name == null ? null : LegacyComponentSerializer.legacySection().serialize(name);
+        sendListName(name == null ? null : Texts.json(name));
     }
 
     @Override

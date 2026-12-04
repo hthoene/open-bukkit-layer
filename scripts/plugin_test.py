@@ -376,7 +376,8 @@ class Server:
         self.workdir, self.port = workdir, port
         self.logpath = os.path.join(workdir, "server.log")
         self.logfile = open(self.logpath, "w")
-        env = dict(os.environ)
+        # The run tests the layer it built: keep the server from updating it to the pinned release.
+        env = dict(os.environ, SOULSHALE_PLUGINS__BUKKIT__AUTO_SETUP="false")
         self.proc = subprocess.Popen([binary], cwd=workdir, stdin=subprocess.PIPE, stdout=self.logfile,
                                      stderr=subprocess.STDOUT, env=env, text=True)
 

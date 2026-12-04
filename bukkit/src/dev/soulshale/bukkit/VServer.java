@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package dev.soulshale.bukkit;
 
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static java.lang.foreign.ValueLayout.JAVA_LONG;
+
 import dev.soulshale.jvm.Native;
 import dev.soulshale.jvm.abi.Abi;
 import dev.soulshale.jvm.abi.Host;
@@ -464,6 +467,18 @@ public abstract class VServer implements Server {
     @Override
     public boolean isStopping() {
         return stopping;
+    }
+
+    /** Paper's tick counter (WorldEdit's click debouncer reads it); 0 before the first tick. */
+    @Override
+    public int getCurrentTick() {
+        var s = Native.scratch();
+        MemorySegment out = s.alloc(Abi.ServerStats.SIZE);
+        out.set(JAVA_INT, Abi.ServerStats.size, (int) Abi.ServerStats.SIZE);
+        if (Host.server_stats(Native.plugin, out) != Abi.status.OK) {
+            return 0;
+        }
+        return (int) out.get(JAVA_LONG, Abi.ServerStats.tick);
     }
 
     @Override

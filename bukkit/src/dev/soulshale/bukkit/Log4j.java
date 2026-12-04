@@ -72,6 +72,100 @@ final class Log4j {
         }
     }
 
+    /** The process's own streams while {@link #captureStdio} is in effect. */
+    private static java.io.PrintStream stdout, stderr;
+
+    /**
+     * Sends what plugins print to {@code System.out} and {@code System.err} to the server log as
+     * {@code [STDOUT]} and {@code [STDERR]} lines, like Vanilla and Paper, so it also reaches
+     * {@code logs/latest.log}.
+     */
+    static synchronized void captureStdio() {
+        if (stdout != null) {
+            return;
+        }
+        stdout = System.out;
+        stderr = System.err;
+        System.setOut(new java.io.PrintStream(new LineStream("STDOUT", Level.INFO, stdout), true,
+                java.nio.charset.StandardCharsets.UTF_8));
+        System.setErr(new java.io.PrintStream(new LineStream("STDERR", Level.WARN, stderr), true,
+                java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    /** Gives the process its own streams back. */
+    static synchronized void releaseStdio() {
+        if (stdout == null) {
+            return;
+        }
+        System.setOut(stdout);
+        System.setErr(stderr);
+        stdout = null;
+        stderr = null;
+    }
+
+    /** Logs each line written to it; what logging itself prints goes to the original stream. */
+    private static final class LineStream extends java.io.OutputStream {
+        private static final ThreadLocal<Boolean> LOGGING = ThreadLocal.withInitial(() -> false);
+        private final org.apache.logging.log4j.Logger logger;
+        private final Level level;
+        private final String prefix;
+        private final java.io.PrintStream original;
+        private final java.io.ByteArrayOutputStream line = new java.io.ByteArrayOutputStream(128);
+
+        LineStream(String name, Level level, java.io.PrintStream original) {
+            this.logger = LogManager.getLogger(name);
+            this.level = level;
+            this.prefix = "[" + name + "] ";
+            this.original = original;
+        }
+
+        @Override
+        public void write(int b) {
+            if (LOGGING.get()) {
+                original.write(b);
+                return;
+            }
+            synchronized (line) {
+                if (b == '\n') {
+                    emit();
+                } else {
+                    line.write(b);
+                }
+            }
+        }
+
+        @Override
+        public void write(byte[] b, int off, int len) {
+            if (LOGGING.get()) {
+                original.write(b, off, len);
+                return;
+            }
+            synchronized (line) {
+                for (int i = off; i < off + len; i++) {
+                    if (b[i] == '\n') {
+                        emit();
+                    } else {
+                        line.write(b[i]);
+                    }
+                }
+            }
+        }
+
+        private void emit() {
+            String text = line.toString(java.nio.charset.StandardCharsets.UTF_8);
+            line.reset();
+            if (text.endsWith("\r")) {
+                text = text.substring(0, text.length() - 1);
+            }
+            LOGGING.set(true);
+            try {
+                logger.log(level, prefix + text);
+            } finally {
+                LOGGING.set(false);
+            }
+        }
+    }
+
     /** Logs a JUL record through Log4j (its root logger's filters and the appender). */
     static void log(String logger, java.util.logging.Level julLevel, String message, Throwable thrown) {
         int v = julLevel.intValue();

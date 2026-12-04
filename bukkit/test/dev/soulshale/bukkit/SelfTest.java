@@ -88,6 +88,151 @@ public final class SelfTest {
                 "item components in the item argument's syntax");
     }
 
+    /** Typed views of server menus (#550): every method of their view interface is implemented. */
+    private static void menuViews() {
+        java.util.Map<String, Class<?>> views = java.util.Map.of("minecraft:anvil", org.bukkit.inventory.view.AnvilView.class,
+                "minecraft:beacon", org.bukkit.inventory.view.BeaconView.class,
+                "minecraft:brewing_stand", org.bukkit.inventory.view.BrewingStandView.class,
+                "minecraft:crafter_3x3", org.bukkit.inventory.view.CrafterView.class,
+                "minecraft:enchantment", org.bukkit.inventory.view.EnchantmentView.class,
+                "minecraft:smoker", org.bukkit.inventory.view.FurnaceView.class,
+                "minecraft:lectern", org.bukkit.inventory.view.LecternView.class,
+                "minecraft:loom", org.bukkit.inventory.view.LoomView.class,
+                "minecraft:stonecutter", org.bukkit.inventory.view.StonecutterView.class);
+        java.util.Set<String> open = java.util.Set.of("getSelectablePatterns", "getRecipes", "getRecipeAmount");
+        for (var e : views.entrySet()) {
+            Class<?> c = VMenuViews.viewClass(e.getKey());
+            check(c != null && e.getValue().isAssignableFrom(c), e.getKey() + " has its typed view");
+            for (java.lang.reflect.Method m : e.getValue().getDeclaredMethods()) {
+                if (m.isDefault() || open.contains(m.getName())) {
+                    continue;
+                }
+                try {
+                    var impl = c.getMethod(m.getName(), m.getParameterTypes());
+                    check(!java.lang.reflect.Modifier.isAbstract(impl.getModifiers()), e.getValue().getSimpleName() + "." + m.getName() + " is implemented");
+                } catch (NoSuchMethodException x) {
+                    check(false, e.getValue().getSimpleName() + "." + m.getName() + " is implemented");
+                }
+            }
+        }
+        check(VMenuViews.viewClass("minecraft:generic_9x3") == null, "chests have the plain view");
+        check(org.bukkit.inventory.AnvilInventory.class.isAssignableFrom(VMenuViews.AnvilSlots.class), "anvil slots are an AnvilInventory");
+        check(Integer.valueOf(dev.soulshale.jvm.abi.SsEvents.event.ANVIL_PREPARE).equals(Events.KINDS.get("org/bukkit/event/inventory/PrepareAnvilEvent")),
+                "PrepareAnvilEvent comes from the anvil");
+    }
+
+    /** Menu types (#550): the view classes and which menus plugins may build. */
+    private static void menuTypes(Player player) {
+        var chest = VMenuTypes.create(org.bukkit.NamespacedKey.minecraft("generic_9x3"));
+        var anvil = VMenuTypes.create(org.bukkit.NamespacedKey.minecraft("anvil"));
+        var furnace = VMenuTypes.create(org.bukkit.NamespacedKey.minecraft("furnace"));
+        check(anvil.getInventoryViewClass() == org.bukkit.inventory.view.AnvilView.class
+                && chest.getInventoryViewClass() == org.bukkit.inventory.InventoryView.class
+                && anvil.typed(org.bukkit.inventory.view.AnvilView.class) == anvil && chest.typed() == chest
+                && anvil.equals(VMenuTypes.create(org.bukkit.NamespacedKey.minecraft("anvil"))), "menu type classes");
+        try {
+            chest.typed(org.bukkit.inventory.view.AnvilView.class);
+            check(false, "a chest is no anvil");
+        } catch (IllegalArgumentException expected) {
+            check(true, "a chest is no anvil");
+        }
+        // Building views needs InventoryType, which needs the server's registries: only the type mapping here.
+        check(VMenuTypes.workstation("anvil").equals("container.repair") && VMenuTypes.workstation("furnace") == null
+                && VMenuTypes.workstation("generic_9x3") == null, "workstations plugins may open");
+        try {
+            furnace.create(player, net.kyori.adventure.text.Component.empty());
+            check(false, "plugins cannot make furnace menus");
+        } catch (UnsupportedOperationException expected) {
+            check(true, "plugins cannot make furnace menus");
+        }
+    }
+
+    /** Registry entry builders of the data-driven registries (#550) as Vanilla's data pack JSON. */
+    private static void registryBuilders() {
+        var painting = (io.papermc.paper.registry.data.PaintingVariantRegistryEntry.Builder)
+                RegistryBuilders.of(io.papermc.paper.registry.RegistryKey.PAINTING_VARIANT);
+        painting.width(2).height(1).assetId(net.kyori.adventure.key.Key.key("test:wave"))
+                .title(net.kyori.adventure.text.Component.text("Wave"));
+        check(((RegistryEntries.Builder) painting).json().toString()
+                .equals("{\"width\":2,\"height\":1,\"asset_id\":\"test:wave\",\"title\":\"Wave\"}")
+                && painting.width() == 2 && painting.author() == null, "painting variant JSON: " + ((RegistryEntries.Builder) painting).json());
+        var damage = (io.papermc.paper.registry.data.DamageTypeRegistryEntry.Builder)
+                RegistryBuilders.of(io.papermc.paper.registry.RegistryKey.DAMAGE_TYPE);
+        damage.messageId("zap").exhaustion(0.1F).damageScaling(org.bukkit.damage.DamageScaling.ALWAYS)
+                .deathMessageType(org.bukkit.damage.DeathMessageType.FALL_VARIANTS).damageEffect(org.bukkit.damage.DamageEffect.THORNS);
+        check(((RegistryEntries.Builder) damage).json().toString().equals(
+                "{\"message_id\":\"zap\",\"exhaustion\":0.1,\"scaling\":\"always\",\"death_message_type\":\"fall_variants\",\"effects\":\"thorns\"}")
+                && damage.damageScaling() == org.bukkit.damage.DamageScaling.ALWAYS
+                && damage.damageEffect() == org.bukkit.damage.DamageEffect.THORNS, "damage type JSON");
+        var wolf = (io.papermc.paper.registry.data.WolfVariantRegistryEntry.Builder)
+                RegistryBuilders.of(io.papermc.paper.registry.RegistryKey.WOLF_VARIANT);
+        wolf.wildClientTextureAsset(io.papermc.paper.registry.data.client.ClientTextureAsset.clientTextureAsset("test:entity/wolf/w"))
+                .babyTameClientTextureAsset(io.papermc.paper.registry.data.client.ClientTextureAsset.clientTextureAsset("test:entity/wolf/t"));
+        check(((RegistryEntries.Builder) wolf).json().toString().equals(
+                "{\"assets\":{\"wild\":\"test:entity/wolf/w\"},\"baby_assets\":{\"tame\":\"test:entity/wolf/t\"}}")
+                && wolf.wildClientTextureAsset().identifier().asString().equals("test:entity/wolf/w"), "wolf variant JSON");
+        var song = (io.papermc.paper.registry.data.JukeboxSongRegistryEntry.Builder)
+                RegistryBuilders.of(io.papermc.paper.registry.RegistryKey.JUKEBOX_SONG);
+        song.soundEvent(io.papermc.paper.registry.TypedKey.create(io.papermc.paper.registry.RegistryKey.SOUND_EVENT, "test:song"))
+                .lengthInSeconds(12).comparatorOutput(3);
+        check(((RegistryEntries.Builder) song).json().toString().equals(
+                "{\"sound_event\":\"test:song\",\"length_in_seconds\":12.0,\"comparator_output\":3}")
+                && song.soundEvent() instanceof io.papermc.paper.registry.holder.RegistryHolder.Reference<?, ?> ref
+                && ref.key().key().asString().equals("test:song"), "jukebox song JSON");
+        var horn = (io.papermc.paper.registry.data.InstrumentRegistryEntry.Builder)
+                RegistryBuilders.of(io.papermc.paper.registry.RegistryKey.INSTRUMENT);
+        horn.soundEvent(f -> f.empty().location(net.kyori.adventure.key.Key.key("test:horn")).fixedRange(64.0F)).duration(7).range(256);
+        check(((RegistryEntries.Builder) horn).json().toString().equals(
+                "{\"sound_event\":{\"sound_id\":\"test:horn\",\"range\":64.0},\"use_duration\":7.0,\"range\":256.0}"),
+                "instrument with an inline sound event");
+        var timeline = (io.papermc.paper.registry.data.TimelineRegistryEntry.Builder)
+                RegistryBuilders.of(io.papermc.paper.registry.RegistryKey.TIMELINE);
+        timeline.periodTicks(24000).addTimeMarker(net.kyori.adventure.key.Key.key("test:dawn"), 0, false)
+                .addTimeMarker(net.kyori.adventure.key.Key.key("test:noon"), 6000, true);
+        check(timeline.timeMarkers().get(net.kyori.adventure.key.Key.key("test:noon")).showInCommands()
+                && timeline.timeMarkers().get(net.kyori.adventure.key.Key.key("test:dawn")).ticks() == 0
+                && timeline.periodTicks().getAsInt() == 24000 && timeline.clearPeriodTicks().periodTicks().isEmpty(), "timeline markers");
+        check(RegistryBuilders.of(io.papermc.paper.registry.RegistryKey.GAME_EVENT) == null, "built-in registries take no entries");
+    }
+
+    /** Structure templates (#550): Vanilla's transforms, binary NBT and the template file format. */
+    private static void structures() throws java.io.IOException {
+        var cw = org.bukkit.block.structure.StructureRotation.CLOCKWISE_90;
+        var none = org.bukkit.block.structure.Mirror.NONE;
+        check(java.util.Arrays.equals(VStructures.transform(2, 5, none, cw), new int[] {-5, 2})
+                && java.util.Arrays.equals(VStructures.transform(2, 5, org.bukkit.block.structure.Mirror.LEFT_RIGHT,
+                        org.bukkit.block.structure.StructureRotation.NONE), new int[] {2, -5})
+                && java.util.Arrays.equals(VStructures.transform(2, 5, org.bukkit.block.structure.Mirror.FRONT_BACK,
+                        org.bukkit.block.structure.StructureRotation.COUNTERCLOCKWISE_90), new int[] {5, 2})
+                && java.util.Arrays.equals(VStructures.transform(0.25, 0.5, none, cw), new double[] {0.5, 0.25}),
+                "structure transforms as Vanilla's");
+        java.util.Map<String, Object> nbt = new java.util.LinkedHashMap<>(Snbt.compound(
+                "{a:1b,b:2s,c:3,d:4L,e:1.5f,f:2.5d,g:\"x\",h:[1,2],i:{j:[B;1b,2b]},k:[I;7],l:[L;8L],m:[]}"));
+        check(Snbt.write(BinaryNbt.read(BinaryNbt.write(nbt))).equals(Snbt.write(nbt)), "binary NBT written and read back");
+        var manager = Layer.server.getStructureManager();
+        org.bukkit.structure.Structure s = manager.createStructure();
+        check(s.getSize().equals(new org.bukkit.util.BlockVector(0, 0, 0)) && s.getPaletteCount() == 0 && s.getEntityCount() == 0,
+                "a new structure is empty");
+        var key = new org.bukkit.NamespacedKey("test", "pdc");
+        s.getPersistentDataContainer().set(key, org.bukkit.persistence.PersistentDataType.STRING, "v");
+        var bytes = new java.io.ByteArrayOutputStream();
+        manager.saveStructure(bytes, s);
+        org.bukkit.structure.Structure back = manager.loadStructure(new java.io.ByteArrayInputStream(bytes.toByteArray()));
+        check("v".equals(back.getPersistentDataContainer().get(key, org.bukkit.persistence.PersistentDataType.STRING))
+                && back.getPaletteCount() == 1 && back.getPalettes().get(0).getBlockCount() == 0,
+                "structure files keep the persistent data");
+        java.util.Map<String, Object> file = Snbt.compound("{size:[2,1,3],palette:[],blocks:[],"
+                + "entities:[{pos:[0.5d,0.0d,1.5d],blockPos:[0,0,1],nbt:{id:\"minecraft:pig\"}}],DataVersion:1}");
+        var loaded = VStructures.load(file);
+        check(loaded.getSize().equals(new org.bukkit.util.BlockVector(2, 1, 3)) && loaded.getEntityCount() == 1
+                && Snbt.write(VStructures.save(loaded).get("entities")).equals(Snbt.write(file.get("entities"))),
+                "structure template entities as Vanilla saves them");
+        check(manager.registerStructure(key, s) == null && manager.getStructure(key) == s
+                && manager.unregisterStructure(key) == s && manager.getStructures().isEmpty(), "registered structures");
+        check(manager.getStructureFile(key).getPath().endsWith(java.nio.file.Path.of("generated", "test", "structures", "pdc.nbt").toString()),
+                "structure files under generated/<namespace>/structures");
+    }
+
     /** Per-player features (#543): the Player methods of players 2.4 are implemented, none left to the stub. */
     private static void playerFeatures() throws NoSuchMethodException {
         check(VPlayerFakes.class.isAssignableFrom(VPlayer.class), "players implement the per-player features");
@@ -849,6 +994,10 @@ public final class SelfTest {
         blockFacts();
         menus();
         mapCanvases();
+        menuViews();
+        structures();
+        menuTypes(player);
+        registryBuilders();
         playerFeatures();
         blockStates();
         trialBlocks();
@@ -1017,7 +1166,9 @@ public final class SelfTest {
     private static void entityKinds(VWorld world) throws Exception {
         check(VEntityKinds.conflicts().isEmpty(), "entity mixins do not collide: " + VEntityKinds.conflicts());
         // setYield: a large fireball keeps whole powers; setLastDamage: the server keeps it (checked below and in game).
-        java.util.Set<String> skip = java.util.Set.of("setJumpStrength", "setAnger", "setYield", "setLastDamage", "setBodyYaw", "setSaddle");
+        // The entities 2.3/2.4 properties (gliding, tame, anger, ...): only the server keeps them.
+        java.util.Set<String> skip = java.util.Set.of("setJumpStrength", "setAnger", "setYield", "setLastDamage", "setBodyYaw", "setSaddle",
+                "setGliding", "setSwimming", "setTamed", "setPlayingDead", "setSpell", "setShivering", "setCharging", "setAngry");
         int pairs = 0;
         int types = 0;
         for (org.bukkit.entity.EntityType type : org.bukkit.entity.EntityType.values()) {

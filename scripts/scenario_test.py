@@ -333,7 +333,11 @@ def step(side, s, masks, drop=()):
                 got[l["bot"]] = [x for x in got.get(l["bot"], []) if not x.startswith("tablist:")]
             text = chat_text(l)
             if not any(re.search(rx, text) for rx in drop):
-                got.setdefault(l["bot"], []).append(mask(text, masks))
+                text = mask(text, masks)
+                seen = got.setdefault(l["bot"], [])
+                # An action bar a plugin refreshes every few ticks: how often is timing.
+                if not (text.startswith("actionbar:") and seen and seen[-1] == text):
+                    seen.append(text)
         return "chat:" + rest, got
     elif word == "probe":
         label, _, query = rest.partition(" ")

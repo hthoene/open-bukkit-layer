@@ -330,6 +330,35 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
         return Math.floorMod(getFullTime(), 24000L);
     }
 
+    /** Vanilla's {@code getGameTime}: the ticks the world has run, which setting the time leaves alone. */
+    @Override
+    public long getGameTime() {
+        var s = Native.scratch();
+        MemorySegment out = s.alloc(8);
+        Ctx.check(SsWorlds.game_time(Ctx.current(), Api.world(id), out), "World.getGameTime");
+        return out.get(JAVA_LONG, 0);
+    }
+
+    /** Vanilla's {@code skyDarken}: how much the time of day and the weather darken sky light (0 to 11). */
+    int skyDarken() {
+        var s = Native.scratch();
+        MemorySegment out = s.alloc(4);
+        Ctx.check(SsWorlds.sky_darken(Ctx.current(), Api.world(id), out), "World sky darkness");
+        return out.get(JAVA_INT, 0);
+    }
+
+    /** The moon phase of the day ({@code dayTime / 24000}), as Paper reports it. */
+    @Override
+    public io.papermc.paper.world.MoonPhase getMoonPhase() {
+        return io.papermc.paper.world.MoonPhase.getPhase(getFullTime() / 24000L);
+    }
+
+    /** Vanilla's {@code isBrightOutside}: no fixed time and the sky darkened by less than 4. */
+    @Override
+    public boolean isDayTime() {
+        return !isFixedTime() && skyDarken() < 4;
+    }
+
     @Override
     public void setFullTime(long time) {
         Native.scratch();
@@ -433,12 +462,18 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
         MemorySegment area = WorldApi.aabb(x0, y0, z0, x1, y1, z1);
         MemorySegment world = Api.world(id);
         List<UUID> found = new ArrayList<>();
+        List<Integer> kinds = new ArrayList<>();
         Ctx.check(Native.forEach(each -> SsEntities.in_box(Ctx.current(), world, area, SsCore.key.NONE, each),
-                item -> found.add(Native.uuid(item.asSlice(SsEntities.EntityInfo.uuid, SsCore.Uuid.SIZE)))),
+                item -> {
+                    found.add(Native.uuid(item.asSlice(SsEntities.EntityInfo.uuid, SsCore.Uuid.SIZE)));
+                    kinds.add(item.get(JAVA_INT, SsEntities.EntityInfo.kind));
+                }),
                 "getNearbyEntities");
-        for (UUID uuid : found) {
+        for (int i = 0; i < found.size(); i++) {
+            UUID uuid = found.get(i);
             VPlayer player = Layer.server.players.get(uuid);
-            sink.accept(player != null ? player : VEntity.create(this, uuid));
+            // Typed (an item is an Item), so plugins' instanceof checks work.
+            sink.accept(player != null ? player : VEntity.create(this, uuid, VEntity.typeOfKind(kinds.get(i))));
         }
     }
 

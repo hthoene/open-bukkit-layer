@@ -148,7 +148,7 @@ final class Commands {
         }
     }
 
-    private static CommandSender sender(MemorySegment rec, long offset) {
+    static CommandSender sender(MemorySegment rec, long offset) {
         int kind = rec.get(JAVA_INT, offset + SsCommands.Sender.kind);
         if (kind == SsCommands.sender.PLAYER) {
             VPlayer p = Layer.server.players.get(Native.uuid(rec.asSlice(offset + SsCommands.Sender.entity, SsCore.Uuid.SIZE)));

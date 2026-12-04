@@ -202,8 +202,14 @@ final class EntityEvents {
     private static Events.State transform(MemorySegment e) {
         Entity from = entity(e, SsEvents.TransformEvent.entity);
         Entity to = entity(e, SsEvents.TransformEvent.new_entity);
-        if (from == null || to == null || !Events.listens(EntityTransformEvent.class)) {
+        if (from == null || to == null) {
             return null;
+        }
+        // Paper's zap events come first for a lightning conversion.
+        Event zap = e.get(JAVA_INT, SsEvents.TransformEvent.reason) == SsEvents.transform_reason.LIGHTNING
+                ? ActionEventsMore.zap(from, to) : null;
+        if (!Events.listens(EntityTransformEvent.class)) {
+            return zap == null ? null : EventStates.Fire.of(e, zap);
         }
         EntityTransformEvent.TransformReason reason = switch (e.get(JAVA_INT, SsEvents.TransformEvent.reason)) {
             case SsEvents.transform_reason.CURED -> EntityTransformEvent.TransformReason.CURED;
@@ -218,7 +224,9 @@ final class EntityEvents {
             default -> EntityTransformEvent.TransformReason.UNKNOWN;
         };
         List<Entity> all = new ArrayList<>(List.of(to));
-        return EventStates.Fire.of(e, new EntityTransformEvent(from, all, reason));
+        EntityTransformEvent transform = new EntityTransformEvent(from, all, reason);
+        return zap == null ? EventStates.Fire.of(e, transform)
+                : new EventStates.Fire(e, List.of(zap, transform), null);
     }
 
     private static Events.State resurrect(MemorySegment e) {

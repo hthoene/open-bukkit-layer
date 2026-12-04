@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.events 2.3: its constants, records and functions. */
+/** Interface soulshale.events 2.4: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SsEvents {
     private SsEvents() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 2;
-    public static final int VERSION_MINOR = 3;
+    public static final int VERSION_MINOR = 4;
 
     /** Constants event. */
     public static final class event {
@@ -88,6 +88,10 @@ public final class SsEvents {
         public static final int ITEM_DESPAWN = 538;
         public static final int ENTITY_MERGE = 539;
         public static final int PRE_CREATURE_SPAWN = 540;
+        public static final int ENTITY_POTION_EFFECT = 541;
+        public static final int GAMEPLAY_ACTION = 542;
+        public static final int ENTITY_AIR_CHANGE = 543;
+        public static final int ENTITY_WORLD_CHANGE = 544;
         public static final int PROJECTILE_LAUNCH = 769;
         public static final int PROJECTILE_HIT = 770;
         public static final int POTION_SPLASH = 771;
@@ -323,6 +327,138 @@ public final class SsEvents {
         public static final int GLIDE = 0;
         public static final int SWIM = 1;
         public static final int SIT = 2;
+    }
+
+    /** Constants effect_action. */
+    public static final class effect_action {
+        private effect_action() {}
+        public static final int ADDED = 0;
+        public static final int CHANGED = 1;
+        public static final int CLEARED = 2;
+        public static final int REMOVED = 3;
+    }
+
+    /** Constants effect_cause. */
+    public static final class effect_cause {
+        private effect_cause() {}
+        public static final int UNKNOWN = 0;
+        public static final int AREA_EFFECT_CLOUD = 1;
+        public static final int ARROW = 2;
+        public static final int ATTACK = 3;
+        public static final int AXOLOTL = 4;
+        public static final int BEACON = 5;
+        public static final int COMMAND = 6;
+        public static final int CONDUIT = 7;
+        public static final int CONVERSION = 8;
+        public static final int DEATH = 9;
+        public static final int DOLPHIN = 10;
+        public static final int EXPIRATION = 11;
+        public static final int FOOD = 12;
+        public static final int ILLUSION = 13;
+        public static final int MILK = 14;
+        public static final int POTION_DRINK = 15;
+        public static final int POTION_SPLASH = 16;
+        public static final int SPIDER_SPAWN = 17;
+        public static final int TOTEM = 18;
+        public static final int TURTLE_HELMET = 19;
+        public static final int VILLAGER_TRADE = 20;
+        public static final int WARDEN = 21;
+        public static final int WITHER_ROSE = 22;
+        public static final int NAUTILUS = 23;
+        public static final int PATROL_CAPTAIN = 24;
+    }
+
+    /** Constants gameplay_action. */
+    public static final class gameplay_action {
+        private gameplay_action() {}
+        public static final int EXPLOSION_PRIME = 0;
+        public static final int ENTITY_TELEPORT = 1;
+        public static final int CREEPER_POWER = 2;
+        public static final int SLIME_SPLIT = 3;
+        public static final int ENTER_LOVE_MODE = 4;
+        public static final int SHEAR_ENTITY = 5;
+        public static final int LEASH_ENTITY = 6;
+        public static final int UNLEASH_ENTITY = 7;
+        public static final int EXP_BOTTLE = 8;
+        public static final int FIREWORK_EXPLODE = 9;
+        public static final int PICKUP_EXPERIENCE = 10;
+        public static final int ARMOR_CHANGE = 11;
+        public static final int ITEM_COOLDOWN = 12;
+        public static final int KNOCKBACK = 13;
+        public static final int AIR_CHANGE = 14;
+        public static final int ELYTRA_BOOST = 15;
+        public static final int RIPTIDE = 16;
+        public static final int BREAK_DOOR = 17;
+        public static final int SHEEP_REGROW_WOOL = 18;
+        public static final int BAT_TOGGLE_SLEEP = 19;
+        public static final int ADD_TO_WORLD = 20;
+        public static final int REMOVE_FROM_WORLD = 21;
+        public static final int DRAGON_PHASE = 22;
+        public static final int NAME_ENTITY = 23;
+        public static final int STOP_USING_ITEM = 24;
+        public static final int ENDERMAN_ESCAPE = 25;
+        public static final int CREEPER_IGNITE = 26;
+        public static final int EGG_HATCH = 27;
+        public static final int PLAYER_JUMP = 28;
+    }
+
+    /** Constants power_cause. */
+    public static final class power_cause {
+        private power_cause() {}
+        public static final int LIGHTNING = 0;
+        public static final int SET_ON = 1;
+        public static final int SET_OFF = 2;
+    }
+
+    /** Constants unleash_reason. */
+    public static final class unleash_reason {
+        private unleash_reason() {}
+        public static final int HOLDER_GONE = 0;
+        public static final int PLAYER_UNLEASH = 1;
+        public static final int DISTANCE = 2;
+        public static final int LEASHED_GONE = 3;
+        public static final int UNKNOWN = 4;
+    }
+
+    /** Constants knockback_cause. */
+    public static final class knockback_cause {
+        private knockback_cause() {}
+        public static final int DAMAGE = 0;
+        public static final int ENTITY_ATTACK = 1;
+        public static final int EXPLOSION = 2;
+        public static final int SHIELD_BLOCK = 3;
+        public static final int SWEEP_ATTACK = 4;
+        public static final int PUSH = 5;
+        public static final int UNKNOWN = 6;
+    }
+
+    /** Constants remove_cause. */
+    public static final class remove_cause {
+        private remove_cause() {}
+        public static final int DEATH = 0;
+        public static final int DESPAWN = 1;
+        public static final int DROP = 2;
+        public static final int ENTER_BLOCK = 3;
+        public static final int EXPLODE = 4;
+        public static final int HIT = 5;
+        public static final int MERGE = 6;
+        public static final int OUT_OF_WORLD = 7;
+        public static final int PICKUP = 8;
+        public static final int PLAYER_QUIT = 9;
+        public static final int PLUGIN = 10;
+        public static final int TRANSFORMATION = 11;
+        public static final int UNLOAD = 12;
+        public static final int DISCARD = 13;
+    }
+
+    /** Constants escape_reason. */
+    public static final class escape_reason {
+        private escape_reason() {}
+        public static final int RUNAWAY = 0;
+        public static final int INDIRECT = 1;
+        public static final int CRITICAL_HIT = 2;
+        public static final int STARE = 3;
+        public static final int DROWN = 4;
     }
 
     /** Constants ignite_cause. */
@@ -1628,6 +1764,94 @@ public final class SsEvents {
             MemoryLayout.paddingLayout(4)).withName("PreSpawnEvent");
     }
 
+    /** Record PotionEffectEvent: layout, size and field offsets. */
+    public static final class PotionEffectEvent {
+        private PotionEffectEvent() {}
+        public static final long SIZE = 104;
+        public static final long header = 0;
+        public static final long entity = 16;
+        public static final long kind = 32;
+        public static final long effect = 36;
+        public static final long action = 40;
+        public static final long cause = 44;
+        public static final long source = 48;
+        public static final long had_old = 64;
+        public static final long old_amplifier = 68;
+        public static final long old_duration = 72;
+        public static final long old_flags = 76;
+        public static final long has_new = 80;
+        public static final long new_amplifier = 84;
+        public static final long new_duration = 88;
+        public static final long new_flags = 92;
+        public static final long replace = 96;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SsCore.EventHeader.LAYOUT.withName("header"),
+            MemoryLayout.paddingLayout(4),
+            SsCore.Uuid.LAYOUT.withName("entity"),
+            JAVA_INT.withName("kind"),
+            JAVA_INT.withName("effect"),
+            JAVA_INT.withName("action"),
+            JAVA_INT.withName("cause"),
+            SsCore.Uuid.LAYOUT.withName("source"),
+            JAVA_INT.withName("had_old"),
+            JAVA_INT.withName("old_amplifier"),
+            JAVA_INT.withName("old_duration"),
+            JAVA_INT.withName("old_flags"),
+            JAVA_INT.withName("has_new"),
+            JAVA_INT.withName("new_amplifier"),
+            JAVA_INT.withName("new_duration"),
+            JAVA_INT.withName("new_flags"),
+            JAVA_INT.withName("replace"),
+            MemoryLayout.paddingLayout(4)).withName("PotionEffectEvent");
+    }
+
+    /** Record ActionEvent: layout, size and field offsets. */
+    public static final class ActionEvent {
+        private ActionEvent() {}
+        public static final long SIZE = 224;
+        public static final long header = 0;
+        public static final long action = 12;
+        public static final long entity = 16;
+        public static final long kind = 32;
+        public static final long other = 40;
+        public static final long other_kind = 56;
+        public static final long holder = 64;
+        public static final long cause = 80;
+        public static final long key = 84;
+        public static final long item = 88;
+        public static final long other_item = 96;
+        public static final long pos = 104;
+        public static final long from = 120;
+        public static final long to = 160;
+        public static final long amount = 200;
+        public static final long value = 208;
+        public static final long extra = 212;
+        public static final long flags = 216;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SsCore.EventHeader.LAYOUT.withName("header"),
+            JAVA_INT.withName("action"),
+            SsCore.Uuid.LAYOUT.withName("entity"),
+            JAVA_INT.withName("kind"),
+            MemoryLayout.paddingLayout(4),
+            SsCore.Uuid.LAYOUT.withName("other"),
+            JAVA_INT.withName("other_kind"),
+            MemoryLayout.paddingLayout(4),
+            SsCore.Uuid.LAYOUT.withName("holder"),
+            JAVA_INT.withName("cause"),
+            JAVA_INT.withName("key"),
+            JAVA_LONG.withName("item"),
+            JAVA_LONG.withName("other_item"),
+            SsCore.BlockPos.LAYOUT.withName("pos"),
+            MemoryLayout.paddingLayout(4),
+            SsCore.Location.LAYOUT.withName("from"),
+            SsCore.Location.LAYOUT.withName("to"),
+            JAVA_DOUBLE.withName("amount"),
+            JAVA_INT.withName("value"),
+            JAVA_INT.withName("extra"),
+            JAVA_INT.withName("flags"),
+            MemoryLayout.paddingLayout(4)).withName("ActionEvent");
+    }
+
     /** Record BlockDropEvent: layout, size and field offsets. */
     public static final class BlockDropEvent {
         private BlockDropEvent() {}
@@ -2200,7 +2424,7 @@ public final class SsEvents {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.events";
     public static final int MAJOR = 2;
-    public static final int MINOR = 3;
+    public static final int MINOR = 4;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, MINOR);

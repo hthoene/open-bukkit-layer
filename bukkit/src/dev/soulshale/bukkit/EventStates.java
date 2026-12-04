@@ -29,6 +29,7 @@ final class EventStates {
         LivingEvents.kinds(k);
         PlayerActionEvents.kinds(k);
         GameplayEvents.kinds(k);
+        ActionEvents.kinds(k);
         k.forEach((c, kind) -> m.put(c.getName().replace('.', '/'), kind));
     }
 
@@ -38,6 +39,9 @@ final class EventStates {
             return WorldStateEvents.create(kind, header);
         }
         Events.State s = GameplayEvents.create(kind, header);
+        if (s == null) {
+            s = ActionEvents.create(kind, header);
+        }
         if (s == null) {
             s = PlayerEvents.create(kind, header);
         }

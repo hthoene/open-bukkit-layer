@@ -93,4 +93,15 @@ public abstract class VUnsafe implements UnsafeValues {
         return VItemStack.fromSnbt(b.append('}').toString());
     }
 
+    /** The current name of a constant the API renamed ({@code EntityType}, {@code ENDER_CRYSTAL}); the name itself otherwise. */
+    @Override
+    public String get(Class<?> type, String value) {
+        String to = type == null || value == null ? null : LegacyNames.newName(type.getName().replace('.', '/'), value);
+        return to != null ? to : value;
+    }
+
+    @Override
+    public <B extends org.bukkit.Keyed> B get(io.papermc.paper.registry.RegistryKey<B> registry, org.bukkit.NamespacedKey key) {
+        return io.papermc.paper.registry.RegistryAccess.registryAccess().getRegistry(registry).get(key);
+    }
 }

@@ -111,6 +111,18 @@ public final class Impl {
         }
     }
 
+    /** A constructor of the generated subclass of {@code base} that also implements {@code extra}, typed to return {@code as}. */
+    public static MethodHandle constructorWith(Class<?> base, Class<?> extra, Class<?> as, Class<?>... params) {
+        try {
+            Class<?> c = of(base, extra);
+            return MethodHandles.privateLookupIn(c, MethodHandles.lookup())
+                    .findConstructor(c, MethodType.methodType(void.class, params))
+                    .asType(MethodType.methodType(as, params));
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     /** A new instance of the generated subclass of {@code base} (no-argument constructor). */
     public static <T> T create(Class<T> base) {
         try {

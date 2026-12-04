@@ -12,6 +12,7 @@ import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 
+import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 
 /** A block position of a world as a Bukkit {@link Block}; reads and writes go to the host. */
@@ -324,6 +325,52 @@ public abstract class VBlock implements Block {
     @Override
     public int hashCode() {
         return ((y * 31 + z) * 31 + x) * 31 + world.id;
+    }
+
+    /**
+     * The bounds of the block's collision boxes (Vanilla's collision shape), in world
+     * coordinates; an empty box at the block's corner when it has none (air, flowers).
+     */
+    @Override
+    public org.bukkit.util.BoundingBox getBoundingBox() {
+        var s = Native.scratch();
+        MemorySegment area = s.alloc(Abi.Aabb.SIZE);
+        setVec(area, Abi.Aabb.min, x + 1e-7, y + 1e-7, z + 1e-7);
+        setVec(area, Abi.Aabb.max, x + 1 - 1e-7, y + 1 - 1e-7, z + 1 - 1e-7);
+        int cap = 16;
+        MemorySegment boxes = s.alloc(Abi.Aabb.SIZE * cap);
+        MemorySegment count = s.alloc(8);
+        int status = Host.collision_boxes(Ctx.current(), world.id, area, 0, boxes, cap, count);
+        long n = status == Abi.status.OK ? Math.min(cap, count.get(java.lang.foreign.ValueLayout.JAVA_LONG, 0)) : 0;
+        double[] cell = {x, y, z};
+        double[] lo = {Double.MAX_VALUE, Double.MAX_VALUE, Double.MAX_VALUE};
+        double[] hi = {-Double.MAX_VALUE, -Double.MAX_VALUE, -Double.MAX_VALUE};
+        boolean any = false;
+        for (long i = 0; i < n; i++) {
+            long base = i * Abi.Aabb.SIZE;
+            boolean own = true;
+            for (int a = 0; a < 3; a++) {
+                double min = boxes.get(JAVA_DOUBLE, base + Abi.Aabb.min + a * 8L);
+                // A box of this block starts in its cell (a fence below reaches in from outside).
+                own &= min >= cell[a] - 1e-7 && min < cell[a] + 1;
+            }
+            if (!own) {
+                continue;
+            }
+            any = true;
+            for (int a = 0; a < 3; a++) {
+                lo[a] = Math.min(lo[a], boxes.get(JAVA_DOUBLE, base + Abi.Aabb.min + a * 8L));
+                hi[a] = Math.max(hi[a], boxes.get(JAVA_DOUBLE, base + Abi.Aabb.max + a * 8L));
+            }
+        }
+        return any ? new org.bukkit.util.BoundingBox(lo[0], lo[1], lo[2], hi[0], hi[1], hi[2])
+                : new org.bukkit.util.BoundingBox(x, y, z, x, y, z);
+    }
+
+    private static void setVec(MemorySegment seg, long offset, double vx, double vy, double vz) {
+        seg.set(JAVA_DOUBLE, offset + Abi.Vec3.x, vx);
+        seg.set(JAVA_DOUBLE, offset + Abi.Vec3.y, vy);
+        seg.set(JAVA_DOUBLE, offset + Abi.Vec3.z, vz);
     }
 
     @Override

@@ -21,6 +21,12 @@ import java.util.concurrent.TimeUnit;
  * {@code VM.cds dynamic_dump} (#603). The dump takes a few seconds of a core, so it waits until
  * nobody is online. On success the pending key soulshale-jvm wrote next to the archive becomes
  * the archive's key.
+ *
+ * <p>Small hosts (#618): the dump process gets a small heap of its own and is the kernel's first
+ * choice when memory runs out ({@code oom_score_adj}); it only starts when the memory limit
+ * (cgroup, else the machine's available memory) leaves room for it, else it waits. A failed write
+ * leaves its key in {@code jvm-classes.failed}: soulshale-jvm then does not record again for that
+ * key for a while, so a host where it fails does not retry it at every start.
  */
 final class ClassCache {
     private ClassCache() {}
@@ -28,8 +34,21 @@ final class ClassCache {
     /** After the start: the plugins' first tasks load their classes too. */
     private static final long FIRST_MS = 20_000;
     private static final long RETRY_MS = 30_000;
+    /** How often a write that waits for memory looks again. */
+    private static final long MEMORY_RETRY_MS = 300_000;
     /** The longest the dump process may take. */
     private static final long DUMP_TIMEOUT_S = 300;
+    /** The dump process's heap: it needs more than 40 MiB, a larger one saves nothing. */
+    private static final int DUMP_HEAP_MIB = 64;
+    /**
+     * The dump process besides its heap: the JVM, and per recorded class its metadata and its part
+     * of the archive being built (measured: 775 MiB at the peak for 17,000 classes, whatever the
+     * collector or compiler), plus the archive file's pages until they reach the disk (11 KiB).
+     */
+    private static final long DUMP_BASE_MIB = 40;
+    private static final long DUMP_PER_CLASS_KIB = 52;
+    /** What the server may grow meanwhile. */
+    private static final long MARGIN_MIB = 64;
 
     static void schedule(VServer server) {
         String archive = System.getProperty("soulshale.jvm.class-cache");
@@ -37,16 +56,33 @@ final class ClassCache {
             return;
         }
         Thread thread = new Thread(() -> {
+            boolean told = false;
             try {
                 Thread.sleep(FIRST_MS);
-                while (!server.players.isEmpty() && !server.stopping) {
-                    Thread.sleep(RETRY_MS);
+                while (!server.stopping) {
+                    while (!server.players.isEmpty() && !server.stopping) {
+                        Thread.sleep(RETRY_MS);
+                    }
+                    if (server.stopping) {
+                        return;
+                    }
+                    Path path = Path.of(archive);
+                    long need = needMib(path);
+                    long free = freeMib();
+                    if (free >= need + MARGIN_MIB) {
+                        write(server, path);
+                        return;
+                    }
+                    if (!told) {
+                        told = true;
+                        Native.log(SsCore.log_level.INFO, "The JVM class cache waits for memory: writing it takes about "
+                                + need + " MiB, " + free + " MiB are free (memory limit); it is written once "
+                                + (need + MARGIN_MIB) + " MiB are free (jvm.class-cache = false turns it off)");
+                    }
+                    Thread.sleep(MEMORY_RETRY_MS);
                 }
             } catch (InterruptedException e) {
-                return;
-            }
-            if (!server.stopping) {
-                write(Path.of(archive));
+                // the server stops
             }
         }, "Bukkit layer class cache");
         thread.setDaemon(true);
@@ -54,7 +90,111 @@ final class ClassCache {
         thread.start();
     }
 
-    private static void write(Path archive) {
+    /** What the dump process takes in MiB, from the number of recorded classes. */
+    private static long needMib(Path archive) {
+        long classes;
+        try (var lines = Files.lines(archive.resolveSibling("jvm-classes.classlist"))) {
+            classes = lines.count();
+        } catch (Exception e) {
+            classes = 20_000;
+        }
+        return DUMP_HEAP_MIB + DUMP_BASE_MIB + classes * DUMP_PER_CLASS_KIB / 1024;
+    }
+
+    /**
+     * The memory in MiB a new process can take: the least of the machine's available memory and,
+     * for this process's cgroup and each parent with a limit, the limit less what is used (the
+     * inactive file cache counts as free: the kernel drops it first). {@code Long.MAX_VALUE / 2}
+     * when nothing tells.
+     */
+    static long freeMib() {
+        long free = Long.MAX_VALUE;
+        long available = meminfo("MemAvailable:");
+        if (available >= 0) {
+            free = available;
+        }
+        try {
+            List<String> own = Files.readAllLines(Path.of("/proc/self/cgroup"));
+            Path root;
+            String path = null;
+            String max;
+            String current;
+            String inactive;
+            if (Files.exists(Path.of("/sys/fs/cgroup/cgroup.controllers"))) {
+                root = Path.of("/sys/fs/cgroup");
+                max = "memory.max";
+                current = "memory.current";
+                inactive = "inactive_file";
+                for (String line : own) {
+                    if (line.startsWith("0::")) {
+                        path = line.substring(3);
+                    }
+                }
+            } else {
+                root = Path.of("/sys/fs/cgroup/memory");
+                max = "memory.limit_in_bytes";
+                current = "memory.usage_in_bytes";
+                inactive = "total_inactive_file";
+                for (String line : own) {
+                    String[] parts = line.split(":", 3);
+                    if (parts.length == 3 && List.of(parts[1].split(",")).contains("memory")) {
+                        path = parts[2];
+                    }
+                }
+            }
+            Path dir = root.resolve(path == null ? "" : path.replaceFirst("^/+", "")).normalize();
+            while (dir != null && dir.startsWith(root)) {
+                long limit = number(dir.resolve(max));
+                long used = number(dir.resolve(current));
+                if (limit > 0 && limit < 1L << 50 && used >= 0) {
+                    free = Math.min(free, limit - used + Math.max(0, stat(dir.resolve("memory.stat"), inactive)));
+                }
+                dir = dir.getParent();
+            }
+        } catch (Exception e) {
+            // no cgroup: the machine's memory tells
+        }
+        return free == Long.MAX_VALUE ? Long.MAX_VALUE / 2 : Math.max(0, free) >> 20;
+    }
+
+    /** A field of /proc/meminfo in bytes, -1 when unknown. */
+    private static long meminfo(String field) {
+        try {
+            for (String line : Files.readAllLines(Path.of("/proc/meminfo"))) {
+                if (line.startsWith(field)) {
+                    return Long.parseLong(line.substring(field.length()).replace("kB", "").trim()) << 10;
+                }
+            }
+        } catch (Exception e) {
+            // not Linux
+        }
+        return -1;
+    }
+
+    /** The number in a cgroup file, -1 when missing or not a number ("max"). */
+    private static long number(Path file) {
+        try {
+            return Long.parseLong(Files.readString(file).trim());
+        } catch (Exception e) {
+            return -1;
+        }
+    }
+
+    /** A field of a cgroup's memory.stat, -1 when missing. */
+    private static long stat(Path file, String field) {
+        try {
+            for (String line : Files.readAllLines(file)) {
+                if (line.startsWith(field + " ")) {
+                    return Long.parseLong(line.substring(field.length() + 1).trim());
+                }
+            }
+        } catch (Exception e) {
+            // no such file
+        }
+        return -1;
+    }
+
+    private static void write(VServer server, Path archive) {
         long start = System.nanoTime();
         Path list = archive.resolveSibling("jvm-classes.classlist");
         // A copy of the recorded list: this JVM goes on appending to it.
@@ -66,6 +206,9 @@ final class ClassCache {
             List<String> command = new ArrayList<>();
             command.add(Path.of(System.getProperty("java.home"), "bin", windows ? "java.exe" : "java").toString());
             command.addAll(Files.readAllLines(archive.resolveSibling("jvm-classes.args")));
+            // After the server's options, so they win: a small heap of its own.
+            command.add("-Xms8m");
+            command.add("-Xmx" + DUMP_HEAP_MIB + "m");
             command.add("-Xshare:dump");
             command.add("-XX:SharedClassListFile=" + snapshot);
             command.add("-XX:SharedArchiveFile=" + tmp);
@@ -80,25 +223,53 @@ final class ClassCache {
                     .redirectErrorStream(true)
                     .redirectOutput(log.toFile())
                     .start();
-            boolean done = process.waitFor(DUMP_TIMEOUT_S, TimeUnit.SECONDS);
+            try {
+                // When memory runs out, the kernel kills the dump process, not the server.
+                Files.writeString(Path.of("/proc", Long.toString(process.pid()), "oom_score_adj"), "1000");
+            } catch (Exception e) {
+                // not Linux
+            }
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(DUMP_TIMEOUT_S);
+            boolean done = false;
+            while (!done && !server.stopping && System.nanoTime() < deadline) {
+                done = process.waitFor(1, TimeUnit.SECONDS);
+            }
             if (!done) {
                 process.destroyForcibly();
             }
             Files.deleteIfExists(snapshot);
+            if (!done && server.stopping) {
+                Files.deleteIfExists(tmp);
+                return; // the next start records and writes again
+            }
             if (!done || process.exitValue() != 0 || !Files.isRegularFile(tmp) || Files.size(tmp) == 0) {
                 Files.deleteIfExists(tmp);
-                Native.log(SsCore.log_level.WARN, "The JVM class cache was not written ("
-                        + (done ? "exit code " + process.exitValue() : "timed out") + "), see " + log);
+                failed(archive, (done ? "exit code " + process.exitValue()
+                        + (process.exitValue() == 137 ? ": killed, as a rule for lack of memory" : "")
+                        : "timed out") + "), see " + log);
                 return;
             }
             Files.move(tmp, archive, StandardCopyOption.REPLACE_EXISTING);
             Files.move(archive.resolveSibling("jvm-classes.key.pending"), archive.resolveSibling("jvm-classes.key"),
                     StandardCopyOption.REPLACE_EXISTING);
             Files.deleteIfExists(log);
+            Files.deleteIfExists(archive.resolveSibling("jvm-classes.failed"));
             Native.log(SsCore.log_level.INFO, "JVM class cache written (" + (Files.size(archive) >> 20) + " MiB in "
                     + (System.nanoTime() - start) / 1_000_000 + " ms): the next starts load the Java classes faster");
         } catch (Throwable t) {
-            Native.log(SsCore.log_level.WARN, "The JVM class cache was not written: " + t);
+            failed(archive, t + ")");
         }
+    }
+
+    /** Logs a failed write and keeps the next starts from trying the same again (soulshale-jvm). */
+    private static void failed(Path archive, String why) {
+        try {
+            Files.copy(archive.resolveSibling("jvm-classes.key.pending"), archive.resolveSibling("jvm-classes.failed"),
+                    StandardCopyOption.REPLACE_EXISTING);
+        } catch (Exception e) {
+            // then the next start tries again
+        }
+        Native.log(SsCore.log_level.WARN, "The JVM class cache was not written (" + why
+                + "; tried again when the plugins, the layer or the JVM options change, or after 7 days");
     }
 }

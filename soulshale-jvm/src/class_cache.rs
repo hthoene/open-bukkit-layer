@@ -14,7 +14,7 @@
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
-use std::time::UNIX_EPOCH;
+use std::time::{Duration, UNIX_EPOCH};
 
 /// What the class cache adds to the JVM's options.
 pub(crate) enum Use {
@@ -23,6 +23,9 @@ pub(crate) enum Use {
     /// Records this start's classes (`.0`: the archive, `.1`: the class list); the Java side
     /// writes the archive.
     Record(PathBuf, PathBuf),
+    /// Neither: the last write of this archive failed (`jvm-classes.failed` holds its key) not
+    /// long ago, so starts do not try again and again (#618).
+    Failed,
 }
 
 impl Use {
@@ -43,6 +46,7 @@ impl Use {
                 format!("-Dsoulshale.jvm.class-cache={}", archive.display()),
                 quiet,
             ],
+            Use::Failed => Vec::new(),
         }
     }
 }
@@ -144,6 +148,20 @@ pub(crate) fn mapping_options(libjvm: &Path, options: &[String]) -> Vec<String> 
     ]
 }
 
+/// How long a failed write keeps later starts of the same key from trying again.
+const FAILED_BACKOFF: Duration = Duration::from_secs(7 * 24 * 3600);
+
+/// Whether the Java side's last write of an archive with `key` failed less than
+/// [`FAILED_BACKOFF`] ago (`marker` holds the key it tried).
+fn failed_recently(marker: &Path, key: &str) -> bool {
+    let recent = std::fs::metadata(marker)
+        .and_then(|m| m.modified())
+        .ok()
+        .and_then(|t| t.elapsed().ok())
+        .is_some_and(|age| age < FAILED_BACKOFF);
+    recent && std::fs::read_to_string(marker).is_ok_and(|k| k == key)
+}
+
 /// How this start uses the class cache in `dir/cache`; `None` when it is off, the admin's
 /// options manage class sharing, or the runtime cannot share classes.
 pub(crate) fn decide(enabled: bool, libjvm: &Path, options: &[String], dir: &Path) -> Option<Use> {
@@ -159,6 +177,9 @@ pub(crate) fn decide(enabled: bool, libjvm: &Path, options: &[String], dir: &Pat
     }
     let _ = std::fs::remove_file(&key_file);
     let _ = std::fs::remove_file(&archive);
+    if failed_recently(&cache.join("jvm-classes.failed"), &key) {
+        return Some(Use::Failed);
+    }
     std::fs::create_dir_all(&cache).ok()?;
     // The dump process runs with the same options, one per line, so the archive fits this JVM.
     let mut args = String::new();

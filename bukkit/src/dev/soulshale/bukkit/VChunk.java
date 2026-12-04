@@ -129,6 +129,27 @@ public abstract class VChunk implements Chunk {
         return ChunkLoads.generationStateNow(world, x, z) == io.papermc.paper.world.chunk.ChunkGenerationState.GENERATED;
     }
 
+    /** Sets the ticks players spent in the loaded chunk (local difficulty grows with them); saved with it. */
+    @Override
+    public void setInhabitedTime(long ticks) {
+        if (ticks < 0) {
+            throw new IllegalArgumentException("ticks cannot be negative");
+        }
+        Ctx.check(dev.soulshale.jvm.abi.SsChunks.set_inhabited_time(Ctx.current(), Api.world(world.id), x, z, ticks),
+                "Chunk.setInhabitedTime");
+    }
+
+    @Override
+    public java.util.Collection<org.bukkit.generator.structure.GeneratedStructure> getStructures() {
+        return world.getStructures(x, z);
+    }
+
+    @Override
+    public java.util.Collection<org.bukkit.generator.structure.GeneratedStructure> getStructures(
+            org.bukkit.generator.structure.Structure structure) {
+        return world.getStructures(x, z, structure);
+    }
+
     @Override
     public java.util.Collection<org.bukkit.entity.Player> getPlayersSeeingChunk() {
         return world.getPlayersSeeingChunk(x, z);

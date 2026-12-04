@@ -281,13 +281,15 @@ public interface VPlayerGaps extends Player {
 
     // ----- Shoulder entities (parrots): their saved data on the player
 
+    /** The parrot on a shoulder as the player's data keeps it ({@code ShoulderEntityLeft/Right}), as an entity outside the world. */
     private org.bukkit.entity.Entity shoulder(int side, String what) {
-        java.lang.foreign.MemorySegment v = VEntityTraits.act(this, VEntityTraits.SHOULDER, side, null, null, what);
-        if (v.get(java.lang.foreign.ValueLayout.JAVA_INT, dev.soulshale.jvm.abi.SsCore.Value.tag) != dev.soulshale.jvm.abi.SsCore.value_tag.TEXT) {
+        VEntityTraits.need(what);
+        Object raw = VEntityKinds.nbt(this).get(side == 0 ? "ShoulderEntityLeft" : "ShoulderEntityRight");
+        if (!(raw instanceof Map<?, ?> m) || m.isEmpty()) {
             return null;
         }
-        String snbt = dev.soulshale.jvm.Native.string(v.asSlice(dev.soulshale.jvm.abi.SsCore.Value.text, dev.soulshale.jvm.abi.SsCore.Str.SIZE));
-        Map<String, Object> nbt = new java.util.LinkedHashMap<>(Snbt.compound(snbt));
+        Map<String, Object> nbt = new java.util.LinkedHashMap<>();
+        m.forEach((k, v) -> nbt.put(String.valueOf(k), v));
         org.bukkit.NamespacedKey key = nbt.remove("id") instanceof String id ? org.bukkit.NamespacedKey.fromString(id) : null;
         org.bukkit.entity.EntityType type = key == null ? null : org.bukkit.Registry.ENTITY_TYPE.get(key);
         if (type == null) {

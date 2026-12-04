@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.chunks 2.1: its constants, records and functions. */
+/** Interface soulshale.chunks 2.3: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SsChunks {
     private SsChunks() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 2;
-    public static final int VERSION_MINOR = 1;
+    public static final int VERSION_MINOR = 3;
 
     /** Constants chunk_state. */
     public static final class chunk_state {
@@ -98,10 +98,25 @@ public final class SsChunks {
             ADDRESS.withName("user")).withName("ChunkRequestSpec");
     }
 
+    /** Record StructureRef: layout, size and field offsets. */
+    public static final class StructureRef {
+        private StructureRef() {}
+        public static final long SIZE = 32;
+        public static final long size = 0;
+        public static final long structure = 4;
+        public static final long min = 8;
+        public static final long max = 20;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            JAVA_INT.withName("size"),
+            JAVA_INT.withName("structure"),
+            SsCore.BlockPos.LAYOUT.withName("min"),
+            SsCore.BlockPos.LAYOUT.withName("max")).withName("StructureRef");
+    }
+
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.chunks";
     public static final int MAJOR = 2;
-    public static final int MINOR = 1;
+    public static final int MINOR = 3;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, MINOR);
@@ -270,6 +285,126 @@ public final class SsChunks {
         Native.bump();
         try {
             return (int) H_request.H.invokeExact(plugin, world, x, z, flags, spec, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_unload {
+        static final MethodHandle H = Native.link(T.TABLE, 96, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.WorldHandle.LAYOUT, JAVA_INT, JAVA_INT, JAVA_INT, ADDRESS), false);
+    }
+    /** chunks.unload [write(world)] -> Bool (normal). */
+    public static int unload(MemorySegment ctx, MemorySegment world, int x, int z, int save, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_unload.H.invokeExact(ctx, world, x, z, save, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_is_force_loaded {
+        static final MethodHandle H = Native.link(T.TABLE, 104, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.WorldHandle.LAYOUT, JAVA_INT, JAVA_INT, ADDRESS), false);
+    }
+    /** chunks.is_force_loaded [read(world)] -> Bool (normal). */
+    public static int is_force_loaded(MemorySegment ctx, MemorySegment world, int x, int z, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_is_force_loaded.H.invokeExact(ctx, world, x, z, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_force_loaded {
+        static final MethodHandle H = Native.link(T.TABLE, 112, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.WorldHandle.LAYOUT, ADDRESS), false);
+    }
+    /** chunks.force_loaded [read(world)] -> Each<i64> (normal). */
+    public static int force_loaded(MemorySegment ctx, MemorySegment world, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_force_loaded.H.invokeExact(ctx, world, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_refresh {
+        static final MethodHandle H = Native.link(T.TABLE, 120, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.WorldHandle.LAYOUT, JAVA_INT, JAVA_INT, ADDRESS), false);
+    }
+    /** chunks.refresh [write(world)] -> Bool (normal). */
+    public static int refresh(MemorySegment ctx, MemorySegment world, int x, int z, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_refresh.H.invokeExact(ctx, world, x, z, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_structures {
+        static final MethodHandle H = Native.link(T.TABLE, 128, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.WorldHandle.LAYOUT, JAVA_INT, JAVA_INT, ADDRESS), false);
+    }
+    /** chunks.structures [read(world)] -> Each<StructureRef> (normal). */
+    public static int structures(MemorySegment ctx, MemorySegment world, int x, int z, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_structures.H.invokeExact(ctx, world, x, z, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_set_inhabited_time {
+        static final MethodHandle H = Native.link(T.TABLE, 136, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.WorldHandle.LAYOUT, JAVA_INT, JAVA_INT, JAVA_LONG), false);
+    }
+    /** chunks.set_inhabited_time [write(world)] (normal). */
+    public static int set_inhabited_time(MemorySegment ctx, MemorySegment world, int x, int z, long ticks) {
+        Native.bump();
+        try {
+            return (int) H_set_inhabited_time.H.invokeExact(ctx, world, x, z, ticks);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_light {
+        static final MethodHandle H = Native.link(T.TABLE, 144, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.WorldHandle.LAYOUT, JAVA_INT, JAVA_INT, ADDRESS), false);
+    }
+    /** chunks.light [read(world)] -> Bytes (normal). */
+    public static int light(MemorySegment ctx, MemorySegment world, int x, int z, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_light.H.invokeExact(ctx, world, x, z, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_loaded {
+        static final MethodHandle H = Native.link(T.TABLE, 152, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.WorldHandle.LAYOUT, ADDRESS), false);
+    }
+    /** chunks.loaded [read(world)] -> Each<i64> (normal). */
+    public static int loaded(MemorySegment ctx, MemorySegment world, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_loaded.H.invokeExact(ctx, world, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

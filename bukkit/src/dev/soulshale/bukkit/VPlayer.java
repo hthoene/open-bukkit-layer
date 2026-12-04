@@ -32,7 +32,9 @@ import static java.lang.foreign.ValueLayout.JAVA_LONG;
 public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer implements Player, VPlayerClient, VPlayerFakes, VPlayerMore, VPlayerViews, VPlayerDialogs, VPlayerGaps {
     static final MethodHandle NEW = Impl.constructor(VPlayer.class, VWorld.class, UUID.class, String.class);
 
-    private final String name;
+    private volatile String name;
+    /** The profile a plugin gave the player ({@code setPlayerProfile}), null for its own. */
+    private volatile com.destroystokyo.paper.profile.PlayerProfile profile;
     private String displayName;
     private Component displayComponent;
     private String listName;
@@ -83,7 +85,32 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
 
     @Override
     public com.destroystokyo.paper.profile.PlayerProfile getPlayerProfile() {
-        return VProfile.create(getUniqueId(), getName());
+        com.destroystokyo.paper.profile.PlayerProfile own = profile;
+        return own != null ? own.clone() : VProfile.create(getUniqueId(), getName());
+    }
+
+    /**
+     * Paper's: the player's name and properties (its skin in {@code textures}) change for this
+     * session; everyone gets its tab list entry again and sees it anew. The UUID stays.
+     */
+    @Override
+    public void setPlayerProfile(com.destroystokyo.paper.profile.PlayerProfile profile) {
+        VEntityKinds.notNull(profile, "Profile");
+        com.google.gson.JsonArray properties = new com.google.gson.JsonArray();
+        for (com.destroystokyo.paper.profile.ProfileProperty p : profile.getProperties()) {
+            com.google.gson.JsonObject o = new com.google.gson.JsonObject();
+            o.addProperty("name", p.getName());
+            o.addProperty("value", p.getValue());
+            if (p.getSignature() != null) {
+                o.addProperty("signature", p.getSignature());
+            }
+            properties.add(o);
+        }
+        String newName = profile.getName() != null ? profile.getName() : name;
+        var s = Native.scratch();
+        Ctx.check(SsPlayers.set_profile(Ctx.current(), s.uuid(uuid), s.str(newName), s.str(properties.toString())), "Player.setPlayerProfile");
+        this.name = newName;
+        this.profile = profile.clone();
     }
 
     @Override
@@ -961,6 +988,18 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
             MemorySegment.copy(EntityApi.json(s, title), 0, spec, SsInventories.MenuSpec.title, SsCore.Text.SIZE);
             MemorySegment.copy(s.items(s.alloc(SsInventories.SlotItem.SIZE), 0), 0, spec, SsInventories.MenuSpec.items, SsCore.Items.SIZE);
             spec.set(JAVA_LONG, SsInventories.MenuSpec.container, container);
+            if (view.top instanceof VMenuInventory m) {
+                if (m.bound != null) {
+                    spec.set(JAVA_INT, SsInventories.MenuSpec.bound, 1);
+                    spec.set(JAVA_INT, SsInventories.MenuSpec.block + SsCore.BlockPos.x, m.bound.getBlockX());
+                    spec.set(JAVA_INT, SsInventories.MenuSpec.block + SsCore.BlockPos.y, m.bound.getBlockY());
+                    spec.set(JAVA_INT, SsInventories.MenuSpec.block + SsCore.BlockPos.z, m.bound.getBlockZ());
+                }
+                if (m.merchant != null) {
+                    MemorySegment.copy(s.str(m.merchant.offersSnbt()), 0, spec, SsInventories.MenuSpec.offers, SsCore.Str.SIZE);
+                    m.merchant.trader = this;
+                }
+            }
             pendingView = view;
             if (custom != null) {
                 custom.viewers.add(this);
@@ -989,6 +1028,9 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
     void menuClosed() {
         VInventoryView view = openView;
         openView = null;
+        if (view != null && view.top instanceof VMenuInventory m && m.merchant != null && m.merchant.trader == this) {
+            m.merchant.trader = null;
+        }
         if (view != null && view.top instanceof VCustomInventory custom) {
             custom.viewerLeft(this);
         }
@@ -1001,6 +1043,10 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
                 return;
             }
             VInventoryView view = openView;
+            if (view != null && view.top instanceof VMenuInventory m && m.merchant != null) {
+                // The trades' uses, read while the menu is still open.
+                m.merchant.refresh();
+            }
             SsInventories.close_menu(Ctx.current(), Native.scratch().uuid(uuid));
             // The core's close event re-enters this plugin call and is dropped: fire it here.
             if (view != null) {

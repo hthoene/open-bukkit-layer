@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.blocks 2.3: its constants, records and functions. */
+/** Interface soulshale.blocks 2.5: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SsBlocks {
     private SsBlocks() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 2;
-    public static final int VERSION_MINOR = 3;
+    public static final int VERSION_MINOR = 5;
 
     /** Constants set_mode. */
     public static final class set_mode {
@@ -55,6 +55,14 @@ public final class SsBlocks {
         public static final int FLUID = 2;
     }
 
+    /** Constants support_type. */
+    public static final class support_type {
+        private support_type() {}
+        public static final int FULL = 0;
+        public static final int CENTER = 1;
+        public static final int RIGID = 2;
+    }
+
     /** Record Light: layout, size and field offsets. */
     public static final class Light {
         private Light() {}
@@ -84,7 +92,7 @@ public final class SsBlocks {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.blocks";
     public static final int MAJOR = 2;
-    public static final int MINOR = 3;
+    public static final int MINOR = 5;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, MINOR);
@@ -442,6 +450,96 @@ public final class SsBlocks {
         Native.bump();
         try {
             return (int) H_add_bee.H.invokeExact(ctx, world, pos, bee, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_face_sturdy {
+        static final MethodHandle H = Native.link(T.TABLE, 184, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT, ADDRESS), false);
+    }
+    /** blocks.face_sturdy [global] -> Bool (normal). */
+    public static int face_sturdy(int plugin, int state, int face, int support, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_face_sturdy.H.invokeExact(plugin, state, face, support, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_state_shape {
+        static final MethodHandle H = Native.link(T.TABLE, 192, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_INT, SsCore.BlockPos.LAYOUT, ADDRESS), false);
+    }
+    /** blocks.state_shape [global] -> Each<Aabb> (normal). */
+    public static int state_shape(int plugin, int state, MemorySegment pos, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_state_shape.H.invokeExact(plugin, state, pos, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_dispense {
+        static final MethodHandle H = Native.link(T.TABLE, 200, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.WorldHandle.LAYOUT, SsCore.BlockPos.LAYOUT, ADDRESS), false);
+    }
+    /** blocks.dispense [write(world, pos)] -> Bool (normal). */
+    public static int dispense(MemorySegment ctx, MemorySegment world, MemorySegment pos, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_dispense.H.invokeExact(ctx, world, pos, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_stop_jukebox {
+        static final MethodHandle H = Native.link(T.TABLE, 208, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.WorldHandle.LAYOUT, SsCore.BlockPos.LAYOUT, ADDRESS), false);
+    }
+    /** blocks.stop_jukebox [write(world, pos)] -> Bool (normal). */
+    public static int stop_jukebox(MemorySegment ctx, MemorySegment world, MemorySegment pos, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_stop_jukebox.H.invokeExact(ctx, world, pos, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_destroy_progress {
+        static final MethodHandle H = Native.link(T.TABLE, 216, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.WorldHandle.LAYOUT, SsCore.BlockPos.LAYOUT, SsCore.Uuid.LAYOUT, ADDRESS), false);
+    }
+    /** blocks.destroy_progress [read(world, pos)] -> f32 (normal). */
+    public static int destroy_progress(MemorySegment ctx, MemorySegment world, MemorySegment pos, MemorySegment player, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_destroy_progress.H.invokeExact(ctx, world, pos, player, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_is_suffocating {
+        static final MethodHandle H = Native.link(T.TABLE, 224, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.WorldHandle.LAYOUT, SsCore.BlockPos.LAYOUT, ADDRESS), false);
+    }
+    /** blocks.is_suffocating [read(world, pos)] -> Bool (normal). */
+    public static int is_suffocating(MemorySegment ctx, MemorySegment world, MemorySegment pos, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_is_suffocating.H.invokeExact(ctx, world, pos, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

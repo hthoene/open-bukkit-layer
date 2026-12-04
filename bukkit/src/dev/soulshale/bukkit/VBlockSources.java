@@ -171,4 +171,60 @@ final class VBlockSources {
     private static double triangle(Random r, double mode) {
         return mode + 0.11485000000000001 * (r.nextDouble() - r.nextDouble());
     }
+
+    /** A block call of {@code soulshale.blocks} at a position that writes a flag. */
+    interface PosCall {
+        int call(java.lang.foreign.MemorySegment ctx, java.lang.foreign.MemorySegment world, java.lang.foreign.MemorySegment pos,
+                java.lang.foreign.MemorySegment out);
+    }
+
+    static boolean blockCall(VWorld world, int x, int y, int z, PosCall call, String what) {
+        var s = dev.soulshale.jvm.Native.scratch();
+        java.lang.foreign.MemorySegment pos = s.alloc(dev.soulshale.jvm.abi.SsCore.BlockPos.SIZE);
+        pos.set(java.lang.foreign.ValueLayout.JAVA_INT, dev.soulshale.jvm.abi.SsCore.BlockPos.x, x);
+        pos.set(java.lang.foreign.ValueLayout.JAVA_INT, dev.soulshale.jvm.abi.SsCore.BlockPos.y, y);
+        pos.set(java.lang.foreign.ValueLayout.JAVA_INT, dev.soulshale.jvm.abi.SsCore.BlockPos.z, z);
+        java.lang.foreign.MemorySegment out = s.alloc(4);
+        Ctx.check(call.call(Ctx.current(), Api.world(world.id), pos, out), what);
+        return out.get(java.lang.foreign.ValueLayout.JAVA_INT, 0) != 0;
+    }
+
+    /** A dispenser's state: its projectile source and a dispense as on a redstone pulse. */
+    public abstract static class VDispenser extends VContainerState implements org.bukkit.block.Dispenser {
+        protected VDispenser(VWorld world, int x, int y, int z, int state) {
+            super(world, x, y, z, state);
+        }
+
+        @Override
+        public BlockProjectileSource getBlockProjectileSource() {
+            return isPlaced() ? of(getBlock()) : null;
+        }
+
+        /** {@code DispenserBlock.dispenseFrom}: false when the block is no dispenser any more. */
+        @Override
+        public boolean dispense() {
+            if (!isPlaced()) {
+                throw new IllegalStateException("The block state is not placed");
+            }
+            return getBlock().getType() == Material.DISPENSER
+                    && blockCall(world, x, y, z, dev.soulshale.jvm.abi.SsBlocks::dispense, "Dispenser.dispense");
+        }
+    }
+
+    /** A dropper's state: a drop as on a redstone pulse. */
+    public abstract static class VDropper extends VContainerState implements org.bukkit.block.Dropper {
+        protected VDropper(VWorld world, int x, int y, int z, int state) {
+            super(world, x, y, z, state);
+        }
+
+        @Override
+        public void drop() {
+            if (!isPlaced()) {
+                throw new IllegalStateException("The block state is not placed");
+            }
+            if (getBlock().getType() == Material.DROPPER) {
+                blockCall(world, x, y, z, dev.soulshale.jvm.abi.SsBlocks::dispense, "Dropper.drop");
+            }
+        }
+    }
 }

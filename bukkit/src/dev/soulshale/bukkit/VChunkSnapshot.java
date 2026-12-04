@@ -16,14 +16,16 @@ import static java.lang.foreign.ValueLayout.JAVA_SHORT;
 
 /**
  * A chunk's blocks and biomes as they were when it was taken ({@code Chunk.getChunkSnapshot}):
- * every section read at once from the server ({@code SsChunks.read}), then readable from any thread.
- * Light is not part of it.
+ * every section read at once from the server ({@code SsChunks.read}), with its sky and block light
+ * ({@code SsChunks.light}), then readable from any thread. A light section of one value shares one
+ * array, so mostly dark or fully lit sections cost nothing.
  */
 public abstract class VChunkSnapshot implements ChunkSnapshot {
     private static final java.lang.invoke.MethodHandle NEW = Impl.constructor(VChunkSnapshot.class, Taken.class);
 
     /** What was read of the chunk. */
-    record Taken(VWorld world, int x, int z, int minSection, int[][] palettes, short[][] indices, int[][] biomes, long fullTime) {}
+    record Taken(VWorld world, int x, int z, int minSection, int[][] palettes, short[][] indices, int[][] biomes, long fullTime,
+            byte[][] sky, byte[][] block) {}
 
     private final String worldName;
     private final NamespacedKey worldKey;
@@ -38,8 +40,13 @@ public abstract class VChunkSnapshot implements ChunkSnapshot {
     /** Per section: 64 numeric biome ids. */
     private final int[][] biomes;
     private final BlockData[][] data;
+    /** Per section: 2048 bytes of sky / block light (two blocks a byte), null when the server gave none. */
+    private final byte[][] sky;
+    private final byte[][] block;
 
     protected VChunkSnapshot(Taken t) {
+        this.sky = t.sky;
+        this.block = t.block;
         this.worldName = t.world.getName();
         this.worldKey = t.world.getKey();
         this.x = t.x;
@@ -100,13 +107,80 @@ public abstract class VChunkSnapshot implements ChunkSnapshot {
                 indices[i] = len == 1 ? null : index[i].toArray(JAVA_SHORT);
                 biomes[i] = biome[i].toArray(JAVA_INT);
             }
-            Taken t = new Taken(world, x, z, minSection, palettes, indices, biomes, world.getFullTime());
+            byte[][][] light = light(world, x, z, count);
+            Taken t = new Taken(world, x, z, minSection, palettes, indices, biomes, world.getFullTime(),
+                    light == null ? null : light[0], light == null ? null : light[1]);
             try {
                 return (VChunkSnapshot) NEW.invokeExact(t);
             } catch (Throwable e) {
                 throw Native.rethrow(e);
             }
         }
+    }
+
+    /** A light section of one value (all dark or all lit), shared. */
+    private static final byte[][] UNIFORM = new byte[256][];
+
+    /** The sky and block light of the loaded chunk, per section; null when the server gives none. */
+    private static byte[][][] light(VWorld world, int x, int z, int count) {
+        MemorySegment sink = Native.sink(Native.scratch());
+        int status;
+        try {
+            status = SsChunks.light(Ctx.current(), Api.world(world.id), x, z, sink);
+        } catch (UnsupportedOperationException e) {
+            return null;
+        }
+        if (status != SsCore.status.OK) {
+            return null;
+        }
+        byte[] all = Native.sunkBytes();
+        if (all.length < 2 * 2048 * count) {
+            return null;
+        }
+        byte[][][] out = new byte[2][count][];
+        for (int kind = 0; kind < 2; kind++) {
+            for (int i = 0; i < count; i++) {
+                int from = (kind * count + i) * 2048;
+                out[kind][i] = shared(java.util.Arrays.copyOfRange(all, from, from + 2048));
+            }
+        }
+        return out;
+    }
+
+    private static byte[] shared(byte[] section) {
+        byte first = section[0];
+        for (byte b : section) {
+            if (b != first) {
+                return section;
+            }
+        }
+        synchronized (UNIFORM) {
+            byte[] u = UNIFORM[first & 0xff];
+            if (u == null) {
+                UNIFORM[first & 0xff] = u = section;
+            }
+            return u;
+        }
+    }
+
+    private int light(byte[][] layer, int bx, int y, int bz) {
+        checkXz(bx, bz);
+        if (layer == null) {
+            throw new UnsupportedOperationException("Soulshale: the light of a chunk snapshot needs a newer server (chunks 2.3)");
+        }
+        int index = (y & 15) << 8 | bz << 4 | bx;
+        int b = layer[section(y)][index >> 1];
+        return (index & 1) == 0 ? b & 15 : b >> 4 & 15;
+    }
+
+    @Override
+    public int getBlockSkyLight(int bx, int y, int bz) {
+        return light(sky, bx, y, bz);
+    }
+
+    @Override
+    public int getBlockEmittedLight(int bx, int y, int bz) {
+        return light(block, bx, y, bz);
     }
 
     private int section(int y) {

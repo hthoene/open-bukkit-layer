@@ -113,4 +113,31 @@ public abstract class VItemFactory implements ItemFactory {
     public ItemStack ensureServerConversions(ItemStack item) {
         return VItemStack.of(item).clone();
     }
+
+    /** {@code EnchantmentHelper.enchantItem}: as an enchanting table at that level (all enchantments with treasure). */
+    @Override
+    public ItemStack enchantWithLevels(ItemStack itemStack, int levels, boolean allowTreasure, java.util.Random random) {
+        if (itemStack == null) {
+            throw new IllegalArgumentException("Argument 'itemStack' must not be null");
+        }
+        if (itemStack.isEmpty()) {
+            throw new IllegalArgumentException("Argument 'itemStack' cannot be empty");
+        }
+        if (levels <= 0 || levels > 30) {
+            throw new IllegalArgumentException("Argument 'levels' must be in range [1, 30] (attempted " + levels + ")");
+        }
+        if (random == null) {
+            throw new IllegalArgumentException("Argument 'random' must not be null");
+        }
+        long stack = Api.stack(VItemStack.snbt(itemStack));
+        try {
+            var s = dev.soulshale.jvm.Native.scratch();
+            java.lang.foreign.MemorySegment out = s.alloc(8);
+            Ctx.check(dev.soulshale.jvm.abi.SsItems.enchant_with_levels(dev.soulshale.jvm.Native.plugin, stack, levels,
+                    allowTreasure ? 1 : 0, random.nextLong(), out), "ItemFactory.enchantWithLevels");
+            return VItemStack.fromSnbt(Api.take(out.get(java.lang.foreign.ValueLayout.JAVA_LONG, 0)));
+        } finally {
+            Api.release(stack);
+        }
+    }
 }

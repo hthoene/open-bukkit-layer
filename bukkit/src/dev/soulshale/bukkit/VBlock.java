@@ -13,6 +13,7 @@ import org.bukkit.block.BlockFace;
 import org.bukkit.inventory.ItemStack;
 
 import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
+import static java.lang.foreign.ValueLayout.JAVA_FLOAT;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
@@ -149,6 +150,26 @@ public abstract class VBlock implements Block {
     public boolean isLiquid() {
         Material m = getType();
         return m == Material.WATER || m == Material.LAVA;
+    }
+
+    /** {@code getDestroyProgress}: the share of the block the player breaks per tick with what it holds. */
+    @Override
+    public float getBreakSpeed(org.bukkit.entity.Player player) {
+        VEntityKinds.notNull(player, "Player");
+        var s = Native.scratch();
+        MemorySegment pos = s.alloc(SsCore.BlockPos.SIZE);
+        pos.set(JAVA_INT, SsCore.BlockPos.x, x);
+        pos.set(JAVA_INT, SsCore.BlockPos.y, y);
+        pos.set(JAVA_INT, SsCore.BlockPos.z, z);
+        MemorySegment out = s.alloc(4);
+        Ctx.check(SsBlocks.destroy_progress(Ctx.current(), Api.world(world.id), pos, s.uuid(player.getUniqueId()), out),
+                "Block.getBreakSpeed");
+        return out.get(JAVA_FLOAT, 0);
+    }
+
+    @Override
+    public boolean isSuffocating() {
+        return VBlockSources.blockCall(world, x, y, z, SsBlocks::is_suffocating, "Block.isSuffocating");
     }
 
     /**

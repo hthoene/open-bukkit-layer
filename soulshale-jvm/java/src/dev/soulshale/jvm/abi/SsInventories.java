@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.inventories 2.2: its constants, records and functions. */
+/** Interface soulshale.inventories 2.3: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SsInventories {
     private SsInventories() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 2;
-    public static final int VERSION_MINOR = 2;
+    public static final int VERSION_MINOR = 3;
 
     /** Record SlotItem: layout, size and field offsets. */
     public static final class SlotItem {
@@ -31,19 +31,40 @@ public final class SsInventories {
     /** Record MenuSpec: layout, size and field offsets. */
     public static final class MenuSpec {
         private MenuSpec() {}
-        public static final long SIZE = 72;
+        public static final long SIZE = 104;
         public static final long size = 0;
         public static final long menu_type = 8;
         public static final long title = 24;
         public static final long items = 48;
         public static final long container = 64;
+        public static final long bound = 72;
+        public static final long block = 76;
+        public static final long offers = 88;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             JAVA_INT.withName("size"),
             MemoryLayout.paddingLayout(4),
             SsCore.Str.LAYOUT.withName("menu_type"),
             SsCore.Text.LAYOUT.withName("title"),
             SsCore.Items.LAYOUT.withName("items"),
-            JAVA_LONG.withName("container")).withName("MenuSpec");
+            JAVA_LONG.withName("container"),
+            JAVA_INT.withName("bound"),
+            SsCore.BlockPos.LAYOUT.withName("block"),
+            SsCore.Str.LAYOUT.withName("offers")).withName("MenuSpec");
+    }
+
+    /** Record MerchantMenuInfo: layout, size and field offsets. */
+    public static final class MerchantMenuInfo {
+        private MerchantMenuInfo() {}
+        public static final long SIZE = 32;
+        public static final long size = 0;
+        public static final long entity = 8;
+        public static final long selected = 24;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            JAVA_INT.withName("size"),
+            MemoryLayout.paddingLayout(4),
+            SsCore.Uuid.LAYOUT.withName("entity"),
+            JAVA_INT.withName("selected"),
+            MemoryLayout.paddingLayout(4)).withName("MerchantMenuInfo");
     }
 
     /** Record AnvilState: layout, size and field offsets. */
@@ -64,7 +85,7 @@ public final class SsInventories {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.inventories";
     public static final int MAJOR = 2;
-    public static final int MINOR = 2;
+    public static final int MINOR = 3;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, MINOR);
@@ -368,6 +389,51 @@ public final class SsInventories {
         Native.bump();
         try {
             return (int) H_set_anvil.H.invokeExact(ctx, player, state);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_menu_recipe {
+        static final MethodHandle H = Native.link(T.TABLE, 168, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, ADDRESS), false);
+    }
+    /** inventories.menu_recipe [read(player)] -> Key (normal). */
+    public static int menu_recipe(MemorySegment ctx, MemorySegment player, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_menu_recipe.H.invokeExact(ctx, player, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_merchant {
+        static final MethodHandle H = Native.link(T.TABLE, 176, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, ADDRESS), false);
+    }
+    /** inventories.merchant [read(player)] -> MerchantMenuInfo (normal). */
+    public static int merchant(MemorySegment ctx, MemorySegment player, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_merchant.H.invokeExact(ctx, player, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_menu_offers {
+        static final MethodHandle H = Native.link(T.TABLE, 184, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, ADDRESS), false);
+    }
+    /** inventories.menu_offers [read(player)] -> Str (normal). */
+    public static int menu_offers(MemorySegment ctx, MemorySegment player, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_menu_offers.H.invokeExact(ctx, player, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

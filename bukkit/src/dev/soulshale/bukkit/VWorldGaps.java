@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package dev.soulshale.bukkit;
 
+import dev.soulshale.jvm.Native;
+import dev.soulshale.jvm.abi.SsChunks;
+import dev.soulshale.jvm.abi.SsCore;
+import dev.soulshale.jvm.abi.SsWorlds;
+import java.lang.foreign.MemorySegment;
 import java.lang.ref.Cleaner;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -17,6 +22,10 @@ import org.bukkit.block.data.Waterlogged;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
+
+import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
 /**
  * World methods of #588 on top of {@link VWorld} (which implements this interface): entities
@@ -285,5 +294,257 @@ interface VWorldGaps extends World {
     @Override
     default Collection<Player> getPlayersSeeingChunk(org.bukkit.Chunk chunk) {
         return getPlayersSeeingChunk(chunk.getX(), chunk.getZ());
+    }
+
+    // ----- Natural spawning (worlds 2.5)
+
+    /** The server's spawn category of Bukkit's; MISC has none (as on Paper). */
+    private static int category(org.bukkit.entity.SpawnCategory c) {
+        VEntityKinds.notNull(c, "SpawnCategory");
+        return switch (c) {
+            case MONSTER -> SsWorlds.spawn_category.MONSTER;
+            case ANIMAL -> SsWorlds.spawn_category.CREATURE;
+            case AMBIENT -> SsWorlds.spawn_category.AMBIENT;
+            case AXOLOTL -> SsWorlds.spawn_category.AXOLOTLS;
+            case WATER_UNDERGROUND_CREATURE -> SsWorlds.spawn_category.UNDERGROUND_WATER_CREATURE;
+            case WATER_ANIMAL -> SsWorlds.spawn_category.WATER_CREATURE;
+            case WATER_AMBIENT -> SsWorlds.spawn_category.WATER_AMBIENT;
+            case MISC -> throw new IllegalArgumentException("SpawnCategory." + c + " are not supported");
+        };
+    }
+
+    private int worldInt(java.util.function.Function<MemorySegment, Integer> call, String what) {
+        MemorySegment out = Native.scratch().alloc(4);
+        Ctx.check(call.apply(out), what);
+        return out.get(JAVA_INT, 0);
+    }
+
+    @Override
+    default int getSpawnLimit(org.bukkit.entity.SpawnCategory category) {
+        int c = category(category);
+        return worldInt(out -> SsWorlds.spawn_limit(Ctx.current(), Api.world(self().id), c, out), "World.getSpawnLimit");
+    }
+
+    @Override
+    default void setSpawnLimit(org.bukkit.entity.SpawnCategory category, int limit) {
+        int c = category(category);
+        Ctx.check(SsWorlds.set_spawn_limit(Ctx.current(), Api.world(self().id), c, limit), "World.setSpawnLimit");
+    }
+
+    @Override
+    default long getTicksPerSpawns(org.bukkit.entity.SpawnCategory category) {
+        int c = category(category);
+        return worldInt(out -> SsWorlds.ticks_per_spawn(Ctx.current(), Api.world(self().id), c, out), "World.getTicksPerSpawns");
+    }
+
+    @Override
+    default void setTicksPerSpawns(org.bukkit.entity.SpawnCategory category, int ticks) {
+        int c = category(category);
+        Ctx.check(SsWorlds.set_ticks_per_spawn(Ctx.current(), Api.world(self().id), c, ticks), "World.setTicksPerSpawns");
+    }
+
+    /** The {@code spawn_flag} bits of what natural spawning spawns here. */
+    default int spawnFlags() {
+        return worldInt(out -> SsWorlds.spawn_flags(Ctx.current(), Api.world(self().id), out), "World spawn flags");
+    }
+
+    @Override
+    default void setSpawnFlags(boolean allowMonsters, boolean allowAnimals) {
+        int flags = (allowMonsters ? SsWorlds.spawn_flag.MONSTERS : 0) | (allowAnimals ? SsWorlds.spawn_flag.ANIMALS : 0);
+        Ctx.check(SsWorlds.set_spawn_flags(Ctx.current(), Api.world(self().id), flags), "World.setSpawnFlags");
+    }
+
+    @Override
+    default boolean hasBonusChest() {
+        return worldInt(out -> SsWorlds.bonus_chest(Ctx.current(), Api.world(self().id), out), "World.hasBonusChest") != 0;
+    }
+
+    /** {@code Level.gameEvent}: vibrations, sculk sensors and wardens react to it. */
+    @Override
+    default void sendGameEvent(Entity sourceEntity, org.bukkit.GameEvent gameEvent, org.bukkit.util.Vector position) {
+        VEntityKinds.notNull(gameEvent, "GameEvent");
+        VEntityKinds.notNull(position, "Position");
+        var s = Native.scratch();
+        MemorySegment pos = s.alloc(SsCore.Vec3.SIZE);
+        pos.set(JAVA_DOUBLE, SsCore.Vec3.x, position.getX());
+        pos.set(JAVA_DOUBLE, SsCore.Vec3.y, position.getY());
+        pos.set(JAVA_DOUBLE, SsCore.Vec3.z, position.getZ());
+        MemorySegment source = s.uuid(sourceEntity == null ? new UUID(0, 0) : sourceEntity.getUniqueId());
+        Ctx.check(SsWorlds.game_event(Ctx.current(), Api.world(self().id), Api.key(gameEvent.getKey().toString()), pos, source),
+                "World.sendGameEvent");
+    }
+
+    // ----- Structures
+
+    /** {@code /locate structure} of an id or {@code #tag}; null when there is none in reach. */
+    private StructureResult locate(Location origin, String structure, int radius, boolean findUnexplored) {
+        var s = Native.scratch();
+        MemorySegment from = s.alloc(SsCore.BlockPos.SIZE);
+        from.set(JAVA_INT, SsCore.BlockPos.x, origin.getBlockX());
+        from.set(JAVA_INT, SsCore.BlockPos.y, origin.getBlockY());
+        from.set(JAVA_INT, SsCore.BlockPos.z, origin.getBlockZ());
+        MemorySegment out = s.alloc(SsWorlds.StructureHit.SIZE);
+        out.set(JAVA_INT, SsWorlds.StructureHit.size, (int) SsWorlds.StructureHit.SIZE);
+        int status = SsWorlds.locate_structure(Ctx.current(), Api.world(self().id), from, s.str(structure), radius,
+                findUnexplored ? 1 : 0, out);
+        if (status == SsCore.status.NOT_FOUND) {
+            return null;
+        }
+        Ctx.check(status, "World.locateNearestStructure");
+        long p = SsWorlds.StructureHit.pos;
+        Location at = new Location(this, out.get(JAVA_INT, p + SsCore.BlockPos.x), out.get(JAVA_INT, p + SsCore.BlockPos.y),
+                out.get(JAVA_INT, p + SsCore.BlockPos.z));
+        String key = Api.keyName(out.get(JAVA_INT, SsWorlds.StructureHit.structure));
+        org.bukkit.generator.structure.Structure found = key == null ? null
+                : org.bukkit.Registry.STRUCTURE.get(org.bukkit.NamespacedKey.fromString(key));
+        return new StructureResult(found, at);
+    }
+
+    /** The nearest of several searches, by horizontal distance to the origin. */
+    private StructureResult nearest(Location origin, java.util.List<String> structures, int radius, boolean findUnexplored) {
+        StructureResult best = null;
+        for (String structure : structures) {
+            StructureResult r = locate(origin, structure, radius, findUnexplored);
+            if (r != null && (best == null || flat(origin, r.getLocation()) < flat(origin, best.getLocation()))) {
+                best = r;
+            }
+        }
+        return best;
+    }
+
+    private static double flat(Location a, Location b) {
+        double dx = a.getX() - b.getX();
+        double dz = a.getZ() - b.getZ();
+        return dx * dx + dz * dz;
+    }
+
+    @Override
+    default org.bukkit.util.StructureSearchResult locateNearestStructure(Location origin, org.bukkit.generator.structure.Structure structure,
+            int radius, boolean findUnexplored) {
+        VEntityKinds.notNull(origin, "Origin");
+        VEntityKinds.notNull(structure, "Structure");
+        return locate(origin, structure.getKey().toString(), radius, findUnexplored);
+    }
+
+    /** Every structure of the type, the nearest found. */
+    @Override
+    default org.bukkit.util.StructureSearchResult locateNearestStructure(Location origin, org.bukkit.generator.structure.StructureType type,
+            int radius, boolean findUnexplored) {
+        VEntityKinds.notNull(origin, "Origin");
+        VEntityKinds.notNull(type, "StructureType");
+        java.util.List<String> ids = new ArrayList<>();
+        for (org.bukkit.generator.structure.Structure st : org.bukkit.Registry.STRUCTURE) {
+            if (st.getStructureType().equals(type)) {
+                ids.add(st.getKey().toString());
+            }
+        }
+        return nearest(origin, ids, radius, findUnexplored);
+    }
+
+    /** The legacy types as Paper maps them: to the structures (or their tags) of the type. */
+    @Override
+    @SuppressWarnings("deprecation")
+    default Location locateNearestStructure(Location origin, org.bukkit.StructureType type, int radius, boolean findUnexplored) {
+        VEntityKinds.notNull(origin, "Origin");
+        VEntityKinds.notNull(type, "StructureType");
+        String id = switch (type.getName()) {
+            case "mineshaft" -> "#minecraft:mineshaft";
+            case "village" -> "#minecraft:village";
+            case "fortress" -> "minecraft:fortress";
+            case "ocean_ruin" -> "#minecraft:ocean_ruin";
+            case "shipwreck" -> "#minecraft:shipwreck";
+            case "ruined_portal" -> "#minecraft:ruined_portal";
+            case "monument" -> "minecraft:monument";
+            case "mansion" -> "minecraft:mansion";
+            default -> "minecraft:" + type.getName();
+        };
+        StructureResult r = locate(origin, id, radius, findUnexplored);
+        return r == null ? null : r.getLocation();
+    }
+
+    record StructureResult(org.bukkit.generator.structure.Structure getStructure, Location getLocation)
+            implements org.bukkit.util.StructureSearchResult {}
+
+    /** The structures whose starts reach into a loaded chunk, each with the box around its pieces. */
+    @Override
+    default Collection<org.bukkit.generator.structure.GeneratedStructure> getStructures(int x, int z) {
+        List<org.bukkit.generator.structure.GeneratedStructure> out = new ArrayList<>();
+        int status = Native.forEach(sink -> SsChunks.structures(Ctx.current(), Api.world(self().id), x, z, sink), item -> {
+            MemorySegment r = item.reinterpret(SsChunks.StructureRef.SIZE);
+            String key = Api.keyName(r.get(JAVA_INT, SsChunks.StructureRef.structure));
+            org.bukkit.generator.structure.Structure st = key == null ? null
+                    : org.bukkit.Registry.STRUCTURE.get(org.bukkit.NamespacedKey.fromString(key));
+            if (st != null) {
+                long min = SsChunks.StructureRef.min;
+                long max = SsChunks.StructureRef.max;
+                out.add(new Generated(st, new org.bukkit.util.BoundingBox(r.get(JAVA_INT, min + SsCore.BlockPos.x),
+                        r.get(JAVA_INT, min + SsCore.BlockPos.y), r.get(JAVA_INT, min + SsCore.BlockPos.z),
+                        r.get(JAVA_INT, max + SsCore.BlockPos.x) + 1, r.get(JAVA_INT, max + SsCore.BlockPos.y) + 1,
+                        r.get(JAVA_INT, max + SsCore.BlockPos.z) + 1)));
+            }
+        });
+        if (status != SsCore.status.OK && status != SsCore.status.NOT_LOADED) {
+            Ctx.check(status, "World.getStructures");
+        }
+        return out;
+    }
+
+    @Override
+    default Collection<org.bukkit.generator.structure.GeneratedStructure> getStructures(int x, int z,
+            org.bukkit.generator.structure.Structure structure) {
+        VEntityKinds.notNull(structure, "Structure");
+        List<org.bukkit.generator.structure.GeneratedStructure> out = new ArrayList<>();
+        for (org.bukkit.generator.structure.GeneratedStructure g : getStructures(x, z)) {
+            if (g.getStructure().equals(structure)) {
+                out.add(g);
+            }
+        }
+        return out;
+    }
+
+    /**
+     * A structure start: the structure and the box around its pieces. The server does not hand
+     * out the single pieces, and Paper's start data is not kept (an empty container).
+     */
+    record Generated(org.bukkit.generator.structure.Structure getStructure, org.bukkit.util.BoundingBox box)
+            implements org.bukkit.generator.structure.GeneratedStructure {
+        @Override
+        public org.bukkit.util.BoundingBox getBoundingBox() {
+            return box.clone();
+        }
+
+        @Override
+        public Collection<org.bukkit.generator.structure.StructurePiece> getPieces() {
+            return List.of();
+        }
+
+        @Override
+        public org.bukkit.persistence.PersistentDataContainer getPersistentDataContainer() {
+            return new VPersistentData();
+        }
+    }
+
+    // ----- Loaded chunks and the dragon fight
+
+    /** The loaded (full) chunks, as {@code chunks.loaded} packs them. */
+    default long[] loadedChunkKeys() {
+        List<Long> keys = new ArrayList<>();
+        Ctx.check(Native.forEach(sink -> SsChunks.loaded(Ctx.current(), Api.world(self().id), sink),
+                item -> keys.add(item.reinterpret(8).get(JAVA_LONG, 0))), "World.getLoadedChunks");
+        long[] out = new long[keys.size()];
+        for (int i = 0; i < out.length; i++) {
+            out[i] = keys.get(i);
+        }
+        return out;
+    }
+
+    @Override
+    default int getChunkCount() {
+        return loadedChunkKeys().length;
+    }
+
+    @Override
+    default org.bukkit.boss.DragonBattle getEnderDragonBattle() {
+        return VDragonBattle.of(self());
     }
 }

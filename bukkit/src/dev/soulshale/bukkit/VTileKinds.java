@@ -51,8 +51,8 @@ final class VTileKinds {
             Map.entry("minecraft:trapped_chest", new Kind(VContainerState.VChest.class)),
             Map.entry("minecraft:barrel", new Kind(VContainerState.class, org.bukkit.block.Barrel.class)),
             Map.entry("minecraft:shulker_box", new Kind(VContainerState.class, org.bukkit.block.ShulkerBox.class)),
-            Map.entry("minecraft:dispenser", new Kind(VContainerState.class, org.bukkit.block.Dispenser.class)),
-            Map.entry("minecraft:dropper", new Kind(VContainerState.class, org.bukkit.block.Dropper.class)),
+            Map.entry("minecraft:dispenser", new Kind(VBlockSources.VDispenser.class)),
+            Map.entry("minecraft:dropper", new Kind(VBlockSources.VDropper.class)),
             Map.entry("minecraft:hopper", new Kind(VContainerState.class, org.bukkit.block.Hopper.class)),
             Map.entry("minecraft:crafter", new Kind(VContainerState.class, org.bukkit.block.Crafter.class)),
             Map.entry("minecraft:furnace", new Kind(VContainerState.VFurnace.class)),
@@ -728,9 +728,20 @@ final class VTileKinds {
             setEffect("secondary_effect", type);
         }
 
+        /** Paper's effect range ({@code Paper.Range}, a plugin's), else Vanilla's by the tier. */
         @Override
         public double getEffectRange() {
-            return getTier() * 10 + 10;
+            return get("Paper.Range") instanceof Number n && n.doubleValue() >= 0 ? n.doubleValue() : getTier() * 10 + 10;
+        }
+
+        @Override
+        public void setEffectRange(double range) {
+            put("Paper.Range", range < 0 ? -1.0 : range);
+        }
+
+        @Override
+        public void resetEffectRange() {
+            put("Paper.Range", -1.0);
         }
 
         @Override
@@ -846,6 +857,15 @@ final class VTileKinds {
     public abstract static class VJukebox extends VTileState implements org.bukkit.block.Jukebox {
         protected VJukebox(VWorld world, int x, int y, int z, int state) {
             super(world, x, y, z, state);
+        }
+
+        /** The placed jukebox's song stops; the record stays in it. */
+        @Override
+        public void stopPlaying() {
+            if (!isPlaced()) {
+                throw new IllegalStateException("The block state is not placed");
+            }
+            VBlockSources.blockCall(world, x, y, z, dev.soulshale.jvm.abi.SsBlocks::stop_jukebox, "Jukebox.stopPlaying");
         }
 
         @Override
@@ -1134,9 +1154,18 @@ final class VTileKinds {
             return list(get("bees")).size();
         }
 
+        /** Paper's capacity ({@code Bukkit.MaxEntities}, a plugin's), else Vanilla's 3 bees. */
         @Override
         public int getMaxEntities() {
-            return MAX_BEES;
+            return getInt("Bukkit.MaxEntities", MAX_BEES);
+        }
+
+        @Override
+        public void setMaxEntities(int max) {
+            if (max <= 0) {
+                throw new IllegalArgumentException("Max bees must be more than 0");
+            }
+            put("Bukkit.MaxEntities", max);
         }
 
         @Override

@@ -390,6 +390,10 @@ public abstract class VServer extends VServerAccess {
 
     @Override
     public int getSpawnRadius() {
+        MemorySegment out = Native.scratch().alloc(4);
+        if (SsServer.spawn_protection(Native.plugin, out) == SsCore.status.OK) {
+            return out.get(java.lang.foreign.ValueLayout.JAVA_INT, 0);
+        }
         try {
             return Integer.parseInt(property("spawn-protection", "16"));
         } catch (NumberFormatException e) {
@@ -647,6 +651,10 @@ public abstract class VServer extends VServerAccess {
 
     @Override
     public boolean isWhitelistEnforced() {
+        MemorySegment out = Native.scratch().alloc(4);
+        if (SsServer.whitelist_enforced(Native.plugin, out) == SsCore.status.OK) {
+            return out.get(java.lang.foreign.ValueLayout.JAVA_INT, 0) != 0;
+        }
         return Boolean.parseBoolean(property("enforce-whitelist", "false"));
     }
 

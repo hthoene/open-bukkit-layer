@@ -412,6 +412,26 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
         VEntityGameActs.set(this, VEntityTraits.KILLER, rec, "LivingEntity.setKiller");
     }
 
+    /**
+     * {@code ItemStack.hurtAndBreak} by this entity: unbreaking and the like apply, a creative
+     * player's items take no damage; the damaged copy, empty once it broke.
+     */
+    @Override
+    default ItemStack damageItemStack(ItemStack stack, int amount) {
+        VEntityKinds.notNull(stack, "Stack");
+        long handle = Api.stack(VItemStack.snbt(stack));
+        try {
+            var s = Native.scratch();
+            MemorySegment out = s.alloc(8);
+            boolean infinite = this instanceof Player p && p.getGameMode() == org.bukkit.GameMode.CREATIVE;
+            Ctx.check(dev.soulshale.jvm.abi.SsItems.damage_item(Native.plugin, handle, amount, infinite ? 1 : 0, out),
+                    "LivingEntity.damageItemStack");
+            return VItemStack.fromSnbt(Api.take(out.get(java.lang.foreign.ValueLayout.JAVA_LONG, 0)));
+        } finally {
+            Api.release(handle);
+        }
+    }
+
     /** Vanilla's {@code canUseSlot} of the entity: the slots it can wear or hold something in. */
     @Override
     default boolean canUseEquipmentSlot(EquipmentSlot slot) {

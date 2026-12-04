@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.worlds 2.3: its constants, records and functions. */
+/** Interface soulshale.worlds 2.5: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SsWorlds {
     private SsWorlds() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 2;
-    public static final int VERSION_MINOR = 3;
+    public static final int VERSION_MINOR = 5;
 
     /** Constants weather. */
     public static final class weather {
@@ -31,6 +31,36 @@ public final class SsWorlds {
         public static final int NETHER = 1;
         public static final int THE_END = 2;
         public static final int CUSTOM = 3;
+    }
+
+    /** Constants spawn_category. */
+    public static final class spawn_category {
+        private spawn_category() {}
+        public static final int MONSTER = 0;
+        public static final int CREATURE = 1;
+        public static final int AMBIENT = 2;
+        public static final int AXOLOTLS = 3;
+        public static final int UNDERGROUND_WATER_CREATURE = 4;
+        public static final int WATER_CREATURE = 5;
+        public static final int WATER_AMBIENT = 6;
+    }
+
+    /** Constants spawn_flag. */
+    public static final class spawn_flag {
+        private spawn_flag() {}
+        public static final int MONSTERS = 1;
+        public static final int ANIMALS = 2;
+    }
+
+    /** Constants dragon_fight_action. */
+    public static final class dragon_fight_action {
+        private dragon_fight_action() {}
+        public static final int GENERATE_PORTAL = 1;
+        public static final int RESET_CRYSTALS = 2;
+        public static final int SET_RESPAWN_PHASE = 3;
+        public static final int INITIATE_RESPAWN = 4;
+        public static final int SET_PREVIOUSLY_KILLED = 5;
+        public static final int SPAWN_GATEWAY = 6;
     }
 
     /** Constants world_create_flag. */
@@ -61,6 +91,15 @@ public final class SsWorlds {
         public static final int BLOCKS = 1;
         public static final int FLUIDS = 2;
         public static final int ENTITIES = 4;
+        public static final int OUTLINE = 8;
+        public static final int SOURCE_FLUIDS = 16;
+    }
+
+    /** Constants feature_flag. */
+    public static final class feature_flag {
+        private feature_flag() {}
+        public static final int SEEDED = 1;
+        public static final int CAPTURE = 2;
     }
 
     /** Constants ray_hit. */
@@ -262,6 +301,77 @@ public final class SsWorlds {
             SsCore.Uuid.LAYOUT.withName("entity")).withName("RayHit");
     }
 
+    /** Record FeatureSpec: layout, size and field offsets. */
+    public static final class FeatureSpec {
+        private FeatureSpec() {}
+        public static final long SIZE = 48;
+        public static final long size = 0;
+        public static final long feature = 8;
+        public static final long origin = 24;
+        public static final long flags = 36;
+        public static final long seed = 40;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            JAVA_INT.withName("size"),
+            MemoryLayout.paddingLayout(4),
+            SsCore.Str.LAYOUT.withName("feature"),
+            SsCore.BlockPos.LAYOUT.withName("origin"),
+            JAVA_INT.withName("flags"),
+            JAVA_LONG.withName("seed")).withName("FeatureSpec");
+    }
+
+    /** Record FeatureBlock: layout, size and field offsets. */
+    public static final class FeatureBlock {
+        private FeatureBlock() {}
+        public static final long SIZE = 20;
+        public static final long size = 0;
+        public static final long pos = 4;
+        public static final long state = 16;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            JAVA_INT.withName("size"),
+            SsCore.BlockPos.LAYOUT.withName("pos"),
+            JAVA_INT.withName("state")).withName("FeatureBlock");
+    }
+
+    /** Record StructureHit: layout, size and field offsets. */
+    public static final class StructureHit {
+        private StructureHit() {}
+        public static final long SIZE = 20;
+        public static final long size = 0;
+        public static final long pos = 4;
+        public static final long structure = 16;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            JAVA_INT.withName("size"),
+            SsCore.BlockPos.LAYOUT.withName("pos"),
+            JAVA_INT.withName("structure")).withName("StructureHit");
+    }
+
+    /** Record DragonFightInfo: layout, size and field offsets. */
+    public static final class DragonFightInfo {
+        private DragonFightInfo() {}
+        public static final long SIZE = 64;
+        public static final long size = 0;
+        public static final long dragon = 8;
+        public static final long portal = 24;
+        public static final long has_portal = 36;
+        public static final long previously_killed = 40;
+        public static final long dragon_killed = 44;
+        public static final long respawn_phase = 48;
+        public static final long gateways_left = 52;
+        public static final long crystals = 56;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            JAVA_INT.withName("size"),
+            MemoryLayout.paddingLayout(4),
+            SsCore.Uuid.LAYOUT.withName("dragon"),
+            SsCore.BlockPos.LAYOUT.withName("portal"),
+            JAVA_INT.withName("has_portal"),
+            JAVA_INT.withName("previously_killed"),
+            JAVA_INT.withName("dragon_killed"),
+            JAVA_INT.withName("respawn_phase"),
+            JAVA_INT.withName("gateways_left"),
+            JAVA_INT.withName("crystals"),
+            MemoryLayout.paddingLayout(4)).withName("DragonFightInfo");
+    }
+
     /** Record MoveQuery: layout, size and field offsets. */
     public static final class MoveQuery {
         private MoveQuery() {}
@@ -296,7 +406,7 @@ public final class SsWorlds {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.worlds";
     public static final int MAJOR = 2;
-    public static final int MINOR = 3;
+    public static final int MINOR = 5;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, MINOR);
@@ -720,6 +830,186 @@ public final class SsWorlds {
         Native.bump();
         try {
             return (int) H_set_simulation_distance.H.invokeExact(plugin, world, distance);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_place_feature {
+        static final MethodHandle H = Native.link(T.TABLE, 232, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.WorldHandle.LAYOUT, ADDRESS, ADDRESS), false);
+    }
+    /** worlds.place_feature [write(world)] -> Each<FeatureBlock> (normal). */
+    public static int place_feature(MemorySegment ctx, MemorySegment world, MemorySegment spec, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_place_feature.H.invokeExact(ctx, world, spec, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_spawn_limit {
+        static final MethodHandle H = Native.link(T.TABLE, 240, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.WorldHandle.LAYOUT, JAVA_INT, ADDRESS), false);
+    }
+    /** worlds.spawn_limit [read(world)] -> i32 (normal). */
+    public static int spawn_limit(MemorySegment ctx, MemorySegment world, int category, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_spawn_limit.H.invokeExact(ctx, world, category, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_set_spawn_limit {
+        static final MethodHandle H = Native.link(T.TABLE, 248, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.WorldHandle.LAYOUT, JAVA_INT, JAVA_INT), false);
+    }
+    /** worlds.set_spawn_limit [write(world)] (normal). */
+    public static int set_spawn_limit(MemorySegment ctx, MemorySegment world, int category, int limit) {
+        Native.bump();
+        try {
+            return (int) H_set_spawn_limit.H.invokeExact(ctx, world, category, limit);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_ticks_per_spawn {
+        static final MethodHandle H = Native.link(T.TABLE, 256, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.WorldHandle.LAYOUT, JAVA_INT, ADDRESS), false);
+    }
+    /** worlds.ticks_per_spawn [read(world)] -> i32 (normal). */
+    public static int ticks_per_spawn(MemorySegment ctx, MemorySegment world, int category, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_ticks_per_spawn.H.invokeExact(ctx, world, category, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_set_ticks_per_spawn {
+        static final MethodHandle H = Native.link(T.TABLE, 264, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.WorldHandle.LAYOUT, JAVA_INT, JAVA_INT), false);
+    }
+    /** worlds.set_ticks_per_spawn [write(world)] (normal). */
+    public static int set_ticks_per_spawn(MemorySegment ctx, MemorySegment world, int category, int ticks) {
+        Native.bump();
+        try {
+            return (int) H_set_ticks_per_spawn.H.invokeExact(ctx, world, category, ticks);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_spawn_flags {
+        static final MethodHandle H = Native.link(T.TABLE, 272, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.WorldHandle.LAYOUT, ADDRESS), false);
+    }
+    /** worlds.spawn_flags [read(world)] -> u32 (normal). */
+    public static int spawn_flags(MemorySegment ctx, MemorySegment world, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_spawn_flags.H.invokeExact(ctx, world, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_set_spawn_flags {
+        static final MethodHandle H = Native.link(T.TABLE, 280, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.WorldHandle.LAYOUT, JAVA_INT), false);
+    }
+    /** worlds.set_spawn_flags [write(world)] (normal). */
+    public static int set_spawn_flags(MemorySegment ctx, MemorySegment world, int flags) {
+        Native.bump();
+        try {
+            return (int) H_set_spawn_flags.H.invokeExact(ctx, world, flags);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_bonus_chest {
+        static final MethodHandle H = Native.link(T.TABLE, 288, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.WorldHandle.LAYOUT, ADDRESS), false);
+    }
+    /** worlds.bonus_chest [read(world)] -> Bool (normal). */
+    public static int bonus_chest(MemorySegment ctx, MemorySegment world, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_bonus_chest.H.invokeExact(ctx, world, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_game_event {
+        static final MethodHandle H = Native.link(T.TABLE, 296, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.WorldHandle.LAYOUT, JAVA_INT, SsCore.Vec3.LAYOUT, SsCore.Uuid.LAYOUT), false);
+    }
+    /** worlds.game_event [write(world)] (normal). */
+    public static int game_event(MemorySegment ctx, MemorySegment world, int event, MemorySegment pos, MemorySegment source) {
+        Native.bump();
+        try {
+            return (int) H_game_event.H.invokeExact(ctx, world, event, pos, source);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_locate_structure {
+        static final MethodHandle H = Native.link(T.TABLE, 304, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.WorldHandle.LAYOUT, SsCore.BlockPos.LAYOUT, SsCore.Str.LAYOUT, JAVA_INT, JAVA_INT, ADDRESS), false);
+    }
+    /** worlds.locate_structure [write(world)] -> StructureHit (normal). */
+    public static int locate_structure(MemorySegment ctx, MemorySegment world, MemorySegment from, MemorySegment structure, int radius, int skip_known, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_locate_structure.H.invokeExact(ctx, world, from, structure, radius, skip_known, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_dragon_fight {
+        static final MethodHandle H = Native.link(T.TABLE, 312, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.WorldHandle.LAYOUT, ADDRESS), false);
+    }
+    /** worlds.dragon_fight [read(world)] -> DragonFightInfo (normal). */
+    public static int dragon_fight(MemorySegment ctx, MemorySegment world, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_dragon_fight.H.invokeExact(ctx, world, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_dragon_fight_act {
+        static final MethodHandle H = Native.link(T.TABLE, 320, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.WorldHandle.LAYOUT, JAVA_INT, JAVA_LONG, ADDRESS), false);
+    }
+    /** worlds.dragon_fight_act [write(world)] -> Bool (normal). */
+    public static int dragon_fight_act(MemorySegment ctx, MemorySegment world, int action, long arg, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_dragon_fight_act.H.invokeExact(ctx, world, action, arg, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

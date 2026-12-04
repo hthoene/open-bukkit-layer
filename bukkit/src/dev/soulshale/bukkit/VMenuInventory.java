@@ -3,6 +3,7 @@ package dev.soulshale.bukkit;
 
 import java.util.List;
 import org.bukkit.entity.HumanEntity;
+import org.bukkit.Location;
 import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.inventory.InventoryHolder;
 
@@ -13,6 +14,10 @@ import org.bukkit.inventory.InventoryHolder;
 public abstract class VMenuInventory extends VInventory {
     final VPlayer player;
     final String menuType;
+    /** The workstation block a plugin's menu belongs to, null for none. */
+    Location bound;
+    /** The plugin merchant a merchant menu trades with, null for none. */
+    VMerchant merchant;
     private final InventoryType type;
     private final int size;
 
@@ -70,7 +75,7 @@ public abstract class VMenuInventory extends VInventory {
             case "stonecutter" -> org.bukkit.inventory.StonecutterInventory.class;
             case "cartography_table" -> org.bukkit.inventory.CartographyInventory.class;
             case "loom" -> org.bukkit.inventory.LoomInventory.class;
-            case "merchant" -> org.bukkit.inventory.MerchantInventory.class;
+            case "merchant" -> InventorySlots.Merchant.class;
             default -> null;
         };
     }

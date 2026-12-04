@@ -7,19 +7,19 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.items 2.0: its constants, records and functions. */
+/** Interface soulshale.items 2.1: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SsItems {
     private SsItems() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 2;
-    public static final int VERSION_MINOR = 0;
+    public static final int VERSION_MINOR = 1;
 
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.items";
     public static final int MAJOR = 2;
-    public static final int MINOR = 0;
+    public static final int MINOR = 1;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, MINOR);
@@ -278,6 +278,51 @@ public final class SsItems {
         Native.bump();
         try {
             return (int) H_data_keys.H.invokeExact(plugin, stack, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_enchant_with_levels {
+        static final MethodHandle H = Native.link(T.TABLE, 144, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_LONG, JAVA_INT, JAVA_INT, JAVA_LONG, ADDRESS), false);
+    }
+    /** items.enchant_with_levels [global] -> ItemStack (normal). */
+    public static int enchant_with_levels(int plugin, long stack, int levels, int treasure, long seed, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_enchant_with_levels.H.invokeExact(plugin, stack, levels, treasure, seed, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_damage_item {
+        static final MethodHandle H = Native.link(T.TABLE, 152, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_LONG, JAVA_INT, JAVA_INT, ADDRESS), false);
+    }
+    /** items.damage_item [global] -> ItemStack (normal). */
+    public static int damage_item(int plugin, long stack, int amount, int infinite, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_damage_item.H.invokeExact(plugin, stack, amount, infinite, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_fuel_ticks {
+        static final MethodHandle H = Native.link(T.TABLE, 160, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_LONG, ADDRESS), false);
+    }
+    /** items.fuel_ticks [global] -> i32 (normal). */
+    public static int fuel_ticks(int plugin, long stack, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_fuel_ticks.H.invokeExact(plugin, stack, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

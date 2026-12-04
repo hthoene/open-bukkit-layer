@@ -80,6 +80,10 @@ public final class SelfTest {
                     c.getSimpleName() + " members reflect without Mojang's classes");
         }
         apiGaps();
+        // WorldEdit's and FAWE's click debouncer reads the tick in every PlayerInteractEvent: unimplemented,
+        // it threw before the wand cancelled the left click, and the block broke.
+        check(!java.lang.reflect.Modifier.isAbstract(VServer.class.getDeclaredMethod("getCurrentTick").getModifiers()),
+                "Server.getCurrentTick is implemented");
         check(Layer.server.getPluginCommand("none") == null, "no commands");
         org.bukkit.permissions.Permission node = new org.bukkit.permissions.Permission("test.node",
                 org.bukkit.permissions.PermissionDefault.TRUE);

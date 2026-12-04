@@ -19,7 +19,6 @@ import org.bukkit.inventory.Recipe;
 
 import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
-import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
 /**
  * Server methods that need none of {@link VServer}'s state: tick statistics from the server and
@@ -61,11 +60,6 @@ public abstract class VServerExtra implements Server {
         long[] out = new long[100];
         Arrays.fill(out, Math.round(getAverageTickTime() * 1_000_000));
         return out;
-    }
-
-    @Override
-    public int getCurrentTick() {
-        return (int) stats().get(JAVA_LONG, Abi.ServerStats.tick);
     }
 
     // ----- Recipes

@@ -1210,17 +1210,6 @@ final class WorldEvents {
             }
             return new Click(e, player, view, event);
         }
-
-        @Override
-        void done() {
-            if (!cancelled() && view.top instanceof VCustomInventory custom && player.openView == view) {
-                Layer.server.scheduler.onWorld(player.worldId(), () -> {
-                    if (player.openView == view) {
-                        custom.resync(player);
-                    }
-                });
-            }
-        }
     }
 
     private static final class Drag extends Menu {

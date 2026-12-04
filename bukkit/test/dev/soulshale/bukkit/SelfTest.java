@@ -283,6 +283,36 @@ public final class SelfTest {
                 "attribute modifier display bridge");
     }
 
+    /**
+     * Entity, living entity and player members of #529 that need no server: brain memories and
+     * entity data as Vanilla saves them, and a player's input keys.
+     */
+    private static void entityMore(VWorld world) {
+        UUID id = UUID.randomUUID();
+        java.util.Map<String, Object> data = new java.util.LinkedHashMap<>();
+        VEntityKinds.DETACHED.put(id, data);
+        try {
+            var villager = (org.bukkit.entity.Villager) VEntity.create(world, id, org.bukkit.entity.EntityType.VILLAGER);
+            villager.setMemory(org.bukkit.entity.memory.MemoryKey.LAST_SLEPT, 1200L);
+            villager.setMemory(org.bukkit.entity.memory.MemoryKey.GOLEM_DETECTED_RECENTLY, true);
+            check(Snbt.write(data).equals("{Brain:{memories:{\"minecraft:last_slept\":{value:1200L},"
+                    + "\"minecraft:golem_detected_recently\":{value:1b}}}}")
+                    && villager.getMemory(org.bukkit.entity.memory.MemoryKey.LAST_SLEPT) == 1200L
+                    && villager.getMemory(org.bukkit.entity.memory.MemoryKey.GOLEM_DETECTED_RECENTLY)
+                    && villager.getMemory(org.bukkit.entity.memory.MemoryKey.HOME) == null,
+                    "brain memories as Vanilla saves them: " + Snbt.write(data));
+            villager.setNoDamageTicks(7);
+            check(villager.getNoDamageTicks() == 7 && villager.getInvulnerableTime() == 7, "no damage ticks are the invulnerable time");
+            check(villager.getAsString().startsWith("{id:\"minecraft:villager\",") && !villager.getAsString().contains("UUID")
+                    && villager.createSnapshot().getEntityType() == org.bukkit.entity.EntityType.VILLAGER,
+                    "entity as a summon string: " + villager.getAsString());
+        } finally {
+            VEntityKinds.DETACHED.remove(id);
+        }
+        var input = new VPlayerMore.Input(dev.soulshale.jvm.abi.Abi.input_key.FORWARD | dev.soulshale.jvm.abi.Abi.input_key.SHIFT);
+        check(input.isForward() && input.isSneak() && !input.isJump() && !input.isBackward(), "player input keys");
+    }
+
     /** Particles and level events as Vanilla takes them (#529). */
     private static void worldEffects() {
         String dust = VParticles.text(org.bukkit.Particle.DUST, new org.bukkit.Particle.DustOptions(org.bukkit.Color.RED, 1.5f));
@@ -300,6 +330,138 @@ public final class SelfTest {
         check(missing, "particle without its data is refused");
         check(VParticles.effectData(org.bukkit.Effect.SMOKE, org.bukkit.block.BlockFace.WEST) == 4
                 && VParticles.effectData(org.bukkit.Effect.BONE_MEAL_USE, 15) == 15, "level event data");
+    }
+
+    /**
+     * Paper's Brigadier commands (#529): the native tree keeps argument types, bounds, the nodes
+     * that run, requirements and server suggestions; arguments without a native type and
+     * redirects become a greedy rest; the new argument types and command senders.
+     */
+    private static void paperCommands() throws Exception {
+        Impl.of(io.papermc.paper.command.brigadier.argument.SoulshaleArguments.class);
+        var target = io.papermc.paper.command.brigadier.Commands.literal("x").executes(c -> 1).build();
+        com.mojang.brigadier.arguments.ArgumentType<String> converted =
+                new io.papermc.paper.command.brigadier.argument.CustomArgumentType.Converted<String, Integer>() {
+                    @Override
+                    public String convert(Integer value) {
+                        return "#" + value;
+                    }
+
+                    @Override
+                    public com.mojang.brigadier.arguments.ArgumentType<Integer> getNativeType() {
+                        return com.mojang.brigadier.arguments.IntegerArgumentType.integer();
+                    }
+                };
+        var root = io.papermc.paper.command.brigadier.Commands.literal("give2")
+                .then(io.papermc.paper.command.brigadier.Commands.argument("target",
+                                io.papermc.paper.command.brigadier.argument.ArgumentTypes.player())
+                        .then(io.papermc.paper.command.brigadier.Commands.argument("count",
+                                        com.mojang.brigadier.arguments.IntegerArgumentType.integer(1, 64)).executes(c -> 1)
+                                .then(io.papermc.paper.command.brigadier.Commands.argument("pos",
+                                        io.papermc.paper.command.brigadier.argument.ArgumentTypes.columnBlockPosition())
+                                        .executes(c -> 1)
+                                        .then(io.papermc.paper.command.brigadier.Commands.literal("never")))))
+                .then(io.papermc.paper.command.brigadier.Commands.literal("admin").requires(s -> s.getSender().isOp())
+                        .then(io.papermc.paper.command.brigadier.Commands.argument("key",
+                                io.papermc.paper.command.brigadier.argument.ArgumentTypes.resourceKey(
+                                        io.papermc.paper.registry.RegistryKey.ENCHANTMENT)).executes(c -> 1)))
+                .then(io.papermc.paper.command.brigadier.Commands.literal("alias").redirect(target))
+                .then(io.papermc.paper.command.brigadier.Commands.argument("conv", converted))
+                .build();
+        var nodes = CommandTrees.of("give2", root, "p");
+        check(nodes != null && nodes.size() == 9, "Brigadier tree has 9 native nodes: " + nodes);
+        check(nodes.get(0).kind() == dev.soulshale.jvm.abi.Abi.node.LITERAL && !nodes.get(0).executes()
+                && nodes.get(0).permission().equals("p"), "root literal with the command's permission");
+        check(nodes.get(1).argType() == dev.soulshale.jvm.abi.Abi.arg.PLAYER && nodes.get(1).suggests() == 0
+                && nodes.get(1).parent() == 0, "player argument is native, client suggests");
+        check(nodes.get(2).argType() == dev.soulshale.jvm.abi.Abi.arg.INTEGER && nodes.get(2).min() == 1
+                && nodes.get(2).max() == 64 && nodes.get(2).executes() && nodes.get(2).parent() == 1, "integer bounds, runs");
+        check(nodes.get(3).argType() == dev.soulshale.jvm.abi.Abi.arg.GREEDY_STRING && nodes.get(3).executes()
+                && nodes.get(3).suggests() > Commands.PROVIDERS, "column position falls back to a greedy rest");
+        check(nodes.get(4).name().equals("admin") && nodes.get(4).permission().startsWith(CommandTrees.REQUIREMENT)
+                && nodes.get(1).permission().isEmpty(), "requirement as a permission node");
+        check(nodes.get(5).argType() == dev.soulshale.jvm.abi.Abi.arg.IDENTIFIER && nodes.get(5).suggests() > 0,
+                "registry key: identifier with server suggestions");
+        check(nodes.get(7).parent() == 6 && nodes.get(7).argType() == dev.soulshale.jvm.abi.Abi.arg.GREEDY_STRING,
+                "redirect: greedy rest");
+        check(nodes.get(8).argType() == dev.soulshale.jvm.abi.Abi.arg.INTEGER && nodes.get(8).suggests() > 0
+                && !nodes.get(8).executes(), "custom argument: its native type, server suggestions");
+        var message = io.papermc.paper.command.brigadier.argument.ArgumentTypes.signedMessage()
+                .parse(new com.mojang.brigadier.StringReader("hello there"));
+        check(message.content().equals("hello there")
+                && message.resolveSignedMessage("m", null).join().message().equals("hello there"), "signed message argument");
+        check(io.papermc.paper.command.brigadier.argument.ArgumentTypes.objectiveCriteria()
+                .parse(new com.mojang.brigadier.StringReader("dummy rest")) == org.bukkit.scoreboard.Criteria.DUMMY,
+                "criteria argument");
+        try {
+            Layer.server.selectEntities(Layer.server.getConsoleSender(), "@q");
+            check(false, "invalid selector is rejected");
+        } catch (IllegalArgumentException e) {
+            check(true, "invalid selector is rejected");
+        }
+        java.util.List<net.kyori.adventure.text.Component> got = new java.util.ArrayList<>();
+        var sender = Layer.server.createCommandSender(got::add);
+        sender.sendMessage("hi");
+        check(got.size() == 1 && sender.hasPermission("any.node") && sender.isOp(), "feedback-forwarding sender");
+        var blockSender = VSenders.block(null);
+        check(blockSender.getName().equals("@") && blockSender.hasPermission("any.node"), "command block sender");
+    }
+
+    /**
+     * Bootstrap events (#529): registry event types exist (plugins' bootstrappers no longer fail
+     * on RegistryEvents), composed enchantments become data pack JSON, tag events have their own
+     * type per registry, pack metadata is read from a pack folder.
+     */
+    private static void bootstrapEvents() throws Exception {
+        var compose = io.papermc.paper.registry.event.RegistryEvents.ENCHANTMENT.compose();
+        var entryAdd = io.papermc.paper.registry.event.RegistryEvents.ENCHANTMENT.entryAdd();
+        check(compose.name().equals("registry_compose:minecraft:enchantment")
+                && entryAdd.newHandler(e -> { }).filter(k -> true).priority(1) != null, "registry event types");
+        check(io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents.TAGS
+                .preFlatten(io.papermc.paper.registry.RegistryKey.BLOCK).name().equals("tags_pre_flatten:minecraft:block"),
+                "tag event type per registry");
+        var plugin = (org.bukkit.plugin.Plugin) java.lang.reflect.Proxy.newProxyInstance(SelfTest.class.getClassLoader(),
+                new Class<?>[] {org.bukkit.plugin.Plugin.class}, (proxy, m, a) -> m.getName().equals("getName") ? "Test" : null);
+        BootstrapEvents.fire(plugin, compose.name(), event -> {
+            @SuppressWarnings("unchecked")
+            var e = (io.papermc.paper.registry.event.RegistryComposeEvent<org.bukkit.enchantments.Enchantment,
+                    io.papermc.paper.registry.data.EnchantmentRegistryEntry.Builder>) event;
+            e.registry().register(io.papermc.paper.registry.TypedKey.create(io.papermc.paper.registry.RegistryKey.ENCHANTMENT,
+                    "test:zap"), b -> b.description(net.kyori.adventure.text.Component.text("Zap"))
+                    .supportedItems(e.getOrCreateTag(io.papermc.paper.registry.tag.TagKey.create(
+                            io.papermc.paper.registry.RegistryKey.ITEM, "minecraft:enchantable/sword")))
+                    .weight(5).maxLevel(3).anvilCost(2)
+                    .minimumCost(io.papermc.paper.registry.data.EnchantmentRegistryEntry.EnchantmentCost.of(1, 10))
+                    .maximumCost(io.papermc.paper.registry.data.EnchantmentRegistryEntry.EnchantmentCost.of(21, 10))
+                    .activeSlots(org.bukkit.inventory.EquipmentSlotGroup.MAINHAND));
+        });
+        var json = PluginPacks.generated("Test", "data/test/enchantment/zap.json");
+        check(json != null && json.getAsJsonObject().get("supported_items").getAsString().equals("#minecraft:enchantable/sword")
+                && json.getAsJsonObject().get("max_level").getAsInt() == 3
+                && json.getAsJsonObject().get("min_cost").getAsJsonObject().get("per_level_above_first").getAsInt() == 10
+                && json.getAsJsonObject().get("slots").getAsJsonArray().get(0).getAsString().equals("mainhand")
+                && json.getAsJsonObject().has("effects"), "composed enchantment as data pack JSON: " + json);
+        check(PluginPacks.folderName("My Plugin", "Extra Pack").equals("plugin_my_plugin_extra_pack"), "plugin pack folder name");
+        java.nio.file.Path pack = java.nio.file.Files.createTempDirectory("pack");
+        java.nio.file.Files.writeString(pack.resolve("pack.mcmeta"), "{\"pack\":{\"description\":\"d\",\"pack_format\":48}}");
+        check(VDatapacks.meta(pack).getAsJsonObject("pack").get("pack_format").getAsInt() == 48, "pack.mcmeta of a folder");
+        java.nio.file.Files.delete(pack.resolve("pack.mcmeta"));
+        java.nio.file.Files.delete(pack);
+    }
+
+    /** A player's client-side API (#529): experience as Vanilla counts it, the packets' methods reach players. */
+    private static void playerClient() throws NoSuchMethodException {
+        boolean levels = true;
+        for (int level = 0; level < 60; level++) {
+            levels &= VPlayerClient.pointsBelow(level + 1) - VPlayerClient.pointsBelow(level) == VPlayerClient.pointsForLevel(level);
+        }
+        check(levels && VPlayerClient.pointsBelow(30) == 1395, "experience levels");
+        for (String name : new String[] {"showDemoScreen", "showWinScreen", "resetTitle", "hideTitle", "clearTitle"}) {
+            check(VPlayerClient.class.getDeclaredMethod(name).isDefault() && VPlayerClient.class.isAssignableFrom(VPlayer.class),
+                    "Player." + name + " is the client packet");
+        }
+        byte[] b = new ClientPackets.Buf().f64(1.5).out.toByteArray();
+        check(b.length == 8 && b[0] == 0x3F && b[1] == (byte) 0xF8, "double field");
     }
 
     public static void main(String[] args) throws Throwable {
@@ -337,10 +499,10 @@ public final class SelfTest {
         check(player.getSaturatedRegenRate() == 10 && player.getUnsaturatedRegenRate() == 80 && player.getStarvationRate() == 80,
                 "Vanilla food regeneration rates");
         try {
-            player.getAttackCooldown();
+            player.getExpCooldown();
             check(false, "unimplemented method throws");
         } catch (UnsupportedOperationException e) {
-            check(e.getMessage().contains("getAttackCooldown") && e.getMessage().contains("not implemented"),
+            check(e.getMessage().contains("getExpCooldown") && e.getMessage().contains("not implemented"),
                     "unimplemented method throws: " + e.getMessage());
         }
         // Item stacks without Mojang's classes (#383): linking the item classes (verifying their code, as
@@ -378,7 +540,7 @@ public final class SelfTest {
         // Without NMS mode the entity classes' superclasses keep no member naming Mojang's types:
         // WorldGuard's getMethod("getHandle") on CraftPlayer must fail with NoSuchMethodException.
         for (String name : new String[] {"org.bukkit.craftbukkit.entity.CraftEntityHandle",
-                "org.bukkit.craftbukkit.entity.CraftPlayerHandle"}) {
+                "org.bukkit.craftbukkit.entity.CraftPlayerHandle", "org.bukkit.craftbukkit.CraftWorld"}) {
             byte[] plain;
             try (InputStream in = SelfTest.class.getClassLoader().getResourceAsStream(name.replace('.', '/') + ".class")) {
                 plain = in.readAllBytes();
@@ -388,6 +550,7 @@ public final class SelfTest {
                     && model.methods().stream().anyMatch(m -> m.methodName().equalsString("<init>")),
                     name + " has no Mojang-typed member without NMS mode");
         }
+        nmsDetection();
         apiGaps(world);
         // WorldEdit's and FAWE's click debouncer reads the tick in every PlayerInteractEvent: unimplemented,
         // it threw before the wand cancelled the left click, and the block broke.
@@ -400,10 +563,14 @@ public final class SelfTest {
         dataComponents();
         useComponents();
         worldEffects();
+        playerClient();
         entityKinds((VWorld) world);
+        entityMore((VWorld) world);
         worldParts();
         legacyMaterials(args.length > 1 ? args[1] : null);
         oldApiNames();
+        paperCommands();
+        bootstrapEvents();
         org.bukkit.permissions.Permission node = new org.bukkit.permissions.Permission("test.node",
                 org.bukkit.permissions.PermissionDefault.TRUE);
         Layer.server.getPluginManager().addPermission(node);
@@ -809,6 +976,50 @@ public final class SelfTest {
         return java.util.Objects.equals(a, b);
     }
 
+    /** NMS mode starts for plugins that reach Minecraft's internals in ways the class scan does not see (#521). */
+    private static void nmsDetection() throws Exception {
+        java.util.function.Function<java.util.Map<String, String>, String> scan = entries -> {
+            try {
+                File jar = File.createTempFile("selftest", ".jar");
+                jar.deleteOnExit();
+                try (var out = new java.util.jar.JarOutputStream(new java.io.FileOutputStream(jar))) {
+                    for (var e : entries.entrySet()) {
+                        out.putNextEntry(new java.util.jar.JarEntry(e.getKey()));
+                        out.write(e.getValue().getBytes(java.nio.charset.StandardCharsets.ISO_8859_1));
+                    }
+                }
+                return NmsMode.usesInternals(jar);
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+        };
+        check(scan.apply(java.util.Map.of("a/A.class", "net.minecraft.server.\0org.bukkit.Bukkit")) == null,
+                "a version check alone does not start NMS mode");
+        check(scan.apply(java.util.Map.of("a/Reflex.class", "net.minecraft.world.item\0net.minecraft.nbt\0net.minecraft.core")) != null,
+                "Minecraft packages joined with class names start NMS mode (nightcore)");
+        check(scan.apply(java.util.Map.of("x/depends/cloud/bukkit/internal/MinecraftArgumentTypes.class", "")) != null,
+                "cloud's argument types start NMS mode (AdvancedServerList)");
+        check(scan.apply(java.util.Map.of("plugin.yml", "name: F\nlibraries:\n  - dev.jorel:commandapi-paper-shade:12.1.0\n")) != null,
+                "the CommandAPI library starts NMS mode (Freecam)");
+        check(scan.apply(java.util.Map.of("a/Loader.class", "io/papermc/paper/plugin/loader/PluginLoader\0org.incendo:cloud-paper:2.0.1"))
+                != null, "a Paper plugin loader that adds cloud starts NMS mode (Networks)");
+        legacyBytecode();
+    }
+
+    /** Classes built against an older API: moved types get their new names, CraftBukkit's descriptors resolve (#521). */
+    private static void legacyBytecode() throws Exception {
+        var mount = java.lang.constant.ClassDesc.of("org.spigotmc.event.entity.EntityMountEvent");
+        byte[] old = java.lang.classfile.ClassFile.of().build(java.lang.constant.ClassDesc.of("a.Listener"), c -> c.withMethodBody("on",
+                java.lang.constant.MethodTypeDesc.of(java.lang.constant.ConstantDescs.CD_void, mount),
+                java.lang.classfile.ClassFile.ACC_PUBLIC | java.lang.classfile.ClassFile.ACC_STATIC, b -> b.return_()));
+        var renamed = java.lang.classfile.ClassFile.of().parse(LegacyApi.rename(old, false, true));
+        check(renamed.methods().getFirst().methodType().stringValue().equals("(Lorg/bukkit/event/entity/EntityMountEvent;)V"),
+                "Spigot's old mount event becomes Bukkit's (Sit, Dominion)");
+        check(org.bukkit.craftbukkit.entity.CraftEntity.class.getDeclaredMethod("getPersistentDataContainer").getReturnType()
+                == org.bukkit.craftbukkit.persistence.CraftPersistentDataContainer.class, "CraftEntity's container descriptor (BetterModel)");
+        check(VServerExtra.class.getMethod("syncCommands") != null, "CraftServer.syncCommands (PlugManX)");
+    }
+
     /** The API gaps the plugin test found (#521) that need no server. */
     private static void apiGaps(World world) throws Exception {
         // Brigadier argument types: selectors and positions are read with Vanilla's rules. The
@@ -849,6 +1060,13 @@ public final class SelfTest {
         // the main world's folder before the worlds load.
         check(Layer.server.getWorlds().isEmpty() && Layer.server.getLevelDirectory().equals(java.nio.file.Path.of("world")),
                 "main world folder before the worlds load");
+        // The CommandAPI (Freecam) puts its topics straight into CraftBukkit's help map.
+        check(Layer.server.getHelpMap() instanceof org.bukkit.craftbukkit.help.SimpleHelpMap map
+                && map.getClass().getSuperclass().getDeclaredField("helpTopics") != null, "help map is a SimpleHelpMap");
+        org.bukkit.help.HelpTopic topic = new org.bukkit.craftbukkit.help.CustomHelpTopic("/freecam", "Camera", "Usage", "");
+        Layer.server.getHelpMap().addTopic(topic);
+        check(Layer.server.getHelpMap().getHelpTopic("/FREECAM") == topic && topic.canSee(Layer.server.getConsoleSender()),
+                "custom help topic");
         // WorldGuard asks who lit an exploding creeper; Vanilla does not record it.
         org.bukkit.entity.Creeper creeper = (org.bukkit.entity.Creeper) VEntity.create((VWorld) world, UUID.randomUUID(),
                 org.bukkit.entity.EntityType.CREEPER);

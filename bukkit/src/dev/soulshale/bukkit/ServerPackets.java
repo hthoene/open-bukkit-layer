@@ -48,6 +48,7 @@ final class ServerPackets {
     static final Set<String> CLASSES = Set.of(
             "org/bukkit/event/player/PlayerCommandSendEvent",
             "org/bukkit/event/server/ServerListPingEvent",
+            "io/papermc/paper/event/player/PlayerTrackEntityEvent",
             "com/destroystokyo/paper/event/server/PaperServerListPingEvent");
 
     private interface Handler {
@@ -72,6 +73,9 @@ final class ServerPackets {
     static void install(Set<String> referred) {
         if (referred.contains("org/bukkit/event/player/PlayerCommandSendEvent")) {
             listen(Abi.packet_state.PLAY, Abi.packet_direction.CLIENTBOUND, "minecraft:commands", ServerPackets::commands);
+        }
+        if (referred.contains("io/papermc/paper/event/player/PlayerTrackEntityEvent")) {
+            listen(Abi.packet_state.PLAY, Abi.packet_direction.CLIENTBOUND, "minecraft:add_entity", ServerPackets::track);
         }
         if (referred.contains("org/bukkit/event/server/ServerListPingEvent")
                 || referred.contains("com/destroystokyo/paper/event/server/PaperServerListPingEvent")) {
@@ -193,6 +197,29 @@ final class ServerPackets {
         } catch (Throwable t) {
             return false;
         }
+    }
+
+    // ----- PlayerTrackEntityEvent
+
+    /**
+     * Paper's {@code PlayerTrackEntityEvent} from the entity spawn a player is sent: the player
+     * starts to see the entity. Cancelled, the player is not sent the spawn.
+     */
+    private static byte[] track(long connection, UUID uuid, String address, byte[] body) {
+        Player player = Bukkit.getPlayer(uuid);
+        if (player == null) {
+            return null;
+        }
+        Reader r = new Reader(body);
+        r.varInt();
+        r.varInt();
+        UUID id = new UUID(r.u64(), r.u64());
+        org.bukkit.entity.Entity entity = Layer.server.getEntity(id);
+        if (entity == null) {
+            return null;
+        }
+        var event = new io.papermc.paper.event.player.PlayerTrackEntityEvent(player, entity);
+        return event.callEvent() ? null : CANCEL;
     }
 
     // ----- PlayerCommandSendEvent
@@ -438,6 +465,14 @@ final class ServerPackets {
 
         int u16() {
             return (u8() << 8) | u8();
+        }
+
+        long u64() {
+            long value = 0;
+            for (int i = 0; i < 8; i++) {
+                value = (value << 8) | u8();
+            }
+            return value;
         }
 
         int varInt() {

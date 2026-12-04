@@ -350,6 +350,10 @@ public final class MojangLoader extends URLClassLoader {
                         .areturn());
     }
 
+    /** Paper's {@code getApiConnection()} of a configuration and its {@code finishCurrentTask}, which plugins call. */
+    private static final String CONFIGURATION_LISTENER = "net/minecraft/server/network/ServerConfigurationPacketListenerImpl";
+    private static final String COMMON_CONNECTION = "io/papermc/paper/connection/PlayerCommonConnection";
+
     private static final String BLOCK_ENTITY = "net/minecraft/world/level/block/entity/BlockEntity";
 
     /**
@@ -508,6 +512,10 @@ public final class MojangLoader extends URLClassLoader {
                             "(L" + COMPONENT + ";Lio/papermc/paper/connection/DisconnectionReason;)V",
                             "(L" + COMPONENT + ";)V")),
                     List.of(open("connection"))),
+            add(CONFIGURATION_LISTENER, List.of(getter(CONFIGURATION_LISTENER, "getApiConnection", COMMON_CONNECTION,
+                    "soulshaleApiConnection", COMMON_CONNECTION)),
+                    List.of(new Field("soulshaleApiConnection", "L" + COMMON_CONNECTION + ";")),
+                    List.of("finishCurrentTask")),
             add("net/minecraft/server/network/ServerGamePacketListenerImpl", List.of(disconnected(),
                     bridge("getCraftPlayer", "org/bukkit/craftbukkit/entity/CraftPlayer", "craftPlayer", false)),
                     List.of()),

@@ -20,6 +20,12 @@ public abstract class CraftEntity extends CraftEntityHandle {
 
     protected CraftEntity() {}
 
+    /**
+     * CraftBukkit's type: plugins built against it (BetterModel) link to this descriptor on
+     * {@code CraftEntity}, which the JVM resolves only here or in a superclass.
+     */
+    public abstract org.bukkit.craftbukkit.persistence.CraftPersistentDataContainer getPersistentDataContainer();
+
     private static PermissibleBase getPermissibleBase() {
         PermissibleBase shared = perm;
         if (shared == null) {

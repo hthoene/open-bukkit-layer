@@ -15,6 +15,7 @@ Started by scripts/plugin-test.sh (which builds the layer and the probe plugin).
 
 import argparse
 import concurrent.futures
+import glob
 import hashlib
 import json
 import os
@@ -23,6 +24,7 @@ import shutil
 import subprocess
 import sys
 import threading
+import zipfile
 import time
 import urllib.parse
 import urllib.request
@@ -34,6 +36,17 @@ LOADERS = ["paper", "spigot", "bukkit", "purpur", "folia"]
 # Plugins that are neither on Hangar nor on Modrinth but are needed by many others.
 KNOWN = {
     "vault": "https://github.com/MilkBowl/Vault/releases/download/1.7.3/Vault.jar",
+}
+# Soft dependencies a plugin cannot run without in practice (it fails on a missing class or
+# disables itself otherwise): tested together, as servers run them.
+USES = {
+    "prefix": ["LuckPerms"],
+    "fakeplayerplugin": ["spark"],
+    "auctionhouse": ["Vault", "EssentialsX"],
+    "quickshophikari": ["Vault", "EssentialsX"],
+    "nexusauctionhouse": ["Vault", "EssentialsX"],
+    "bentoboxaoneblock": ["BentoBox"],
+    "nminimap": ["AnvilORM"],
 }
 DEFAULT_COMBOS = [
     "LuckPerms,Vault,EssentialsX,PlaceholderAPI",
@@ -143,7 +156,8 @@ def resolve(entry):
     versions = http_json(f"https://api.modrinth.com/v2/project/{entry['id']}/version?{q}")
     if not versions:
         return None
-    v = versions[0]
+    # A Folia-only build refuses other servers: the newest build for Paper or Spigot first.
+    v = next((x for x in versions if set(x.get("loaders", [])) - {"folia"}), versions[0])
     f = next((f for f in v["files"] if f.get("primary")), v["files"][0] if v["files"] else None)
     if f is None:
         return None
@@ -263,7 +277,8 @@ class Store:
 
     def closure(self, got):
         """The jars a plugin needs (its own first), or a reason why a dependency is missing."""
-        jars, todo, done = [got["jar"]], list(got["meta"]["depend"]), {norm(got["meta"]["name"])}
+        jars, done = [got["jar"]], {norm(got["meta"]["name"])}
+        todo = list(got["meta"]["depend"]) + USES.get(norm(got["meta"]["name"]), [])
         for d in got.get("deps", []):
             dep = self.fetch(d)
             if "jar" in dep and dep["jar"] not in jars:
@@ -307,7 +322,20 @@ NEEDS_NMS = re.compile(r"Soulshale: (.+?) needs Minecraft's internals")
 # or token, without internet access, or noting what kind of server it runs on. Reported as notes.
 ENVIRONMENT = re.compile(
     r"No bot token has been set|Failed to enable geolocation|does not properly support Bukkit plugins that rely on internal"
-    r"|Failed to create event \(status \d+\)")
+    r"|Failed to create event \(status \d+\)|\[Essentials\] You are running an unsupported server version"
+    r"|Failed to load a bot\. Please make sure that the token|Tried to enable Dynmap support, Dynmap was not found"
+    # a plugin's data pack function for older versions (old game rule names), which Vanilla rejects too
+    r"|Failed to load function \S+: Whilst parsing command on line \d+: command\.unknown\.argument at position \d+: gamerule")
+# The plugin's own word that it does not support this Minecraft version (it would fail on Paper
+# 26.3 the same way): reported as not-ready, not as the layer's failure.
+NOT_READY = [
+    (re.compile(r"Unsupported minecraft server version"), "the plugin rejects 26.3"),
+    (re.compile(r"Minecraft [\d.]+ is not supported"), "the plugin rejects 26.3"),
+    (re.compile(r"Missing NMSWrapper implementation for version"), "the plugin has no Minecraft internals adapter for 26.3"),
+    (re.compile(r"Missing required JVM argument: -javaagent"), "needs a Java agent at JVM start (Nova)"),
+    (re.compile(r"ChannelNotRegisteredException"), "sends on a channel it never registered (Paper throws as well)"),
+]
+MOJANG_CLASS_MISSING = re.compile(r"NoClassDefFoundError: (net/minecraft/[\w/$]+)")
 EXCEPTION = re.compile(r"((?:[a-z][\w$]*\.)+[A-Z][\w$]*(?:Exception|Error))(?::\s*(.*))?$")
 
 
@@ -511,9 +539,32 @@ def finish(server, result, work):
             key = (m.group(1) + (": " + m.group(2) if m.group(2) else ""))[:200]
             exceptions[key] = exceptions.get(key, 0) + 1
     result["errors"] = errors[:20]
+    for pattern, why in NOT_READY:
+        if pattern.search(text):
+            result["not_ready"] = why
+            break
+    else:
+        gone = [c for c in MOJANG_CLASS_MISSING.findall(text) if c not in minecraft_classes(CACHE_DIR)]
+        if gone:
+            result["not_ready"] = f"built for another Minecraft version ({gone[0]} is not in 26.3)"
     result["notes"] = notes[:5]
     result["exceptions"] = sorted(exceptions, key=lambda k: -exceptions[k])[:15]
     return result
+
+
+_MINECRAFT_CLASSES = {}
+CACHE_DIR = ""  # set by main: the download cache (Mojang's server jar)
+
+
+def minecraft_classes(cache):
+    """Class names (internal) of Mojang's server jar in the cache, empty when it is not there."""
+    if cache not in _MINECRAFT_CLASSES:
+        names = set()
+        for jar in glob.glob(os.path.join(cache, "minecraft", "*", "META-INF", "versions", "*", "server-*.jar")):
+            with zipfile.ZipFile(jar) as z:
+                names |= {n[:-6] for n in z.namelist() if n.endswith(".class")}
+        _MINECRAFT_CLASSES[cache] = names
+    return _MINECRAFT_CLASSES[cache]
 
 
 def strip_ansi(s):
@@ -523,6 +574,8 @@ def strip_ansi(s):
 def status(result, tested):
     if result.get("skip"):
         return "skip"
+    if result.get("not_ready") and not result.get("not_implemented"):
+        return "not-ready"
     if result.get("crash"):
         return "crash"
     if result.get("timeout"):
@@ -553,6 +606,7 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--cache", required=True)
     ap.add_argument("--top", type=int, default=100)
+    ap.add_argument("--start", type=int, default=0, help="skip this many catalogue entries (test a later range)")
     ap.add_argument("--jobs", type=int, default=4)
     ap.add_argument("--port", type=int, default=31200)
     ap.add_argument("--only", default="", help="comma separated plugin names (catalogue titles)")
@@ -562,6 +616,8 @@ def main():
     ap.add_argument("--max-commands", type=int, default=12)
     ap.add_argument("--start-timeout", type=int, default=180)
     args = ap.parse_args()
+    global CACHE_DIR
+    CACHE_DIR = args.cache
     os.makedirs(args.out, exist_ok=True)
 
     cat_path = os.path.join(args.out, "catalogue.json")
@@ -571,7 +627,12 @@ def main():
         with open(cat_path, "w") as fh:
             json.dump(cat, fh, indent=1)
     with open(cat_path) as fh:
-        cat = json.load(fh)[:args.top]
+        cat = json.load(fh)
+    if len(cat) < args.top:
+        cat = catalogue(args.top)
+        with open(cat_path, "w") as fh:
+            json.dump(cat, fh, indent=1)
+    cat = cat[args.start:args.top]
     if args.only:
         wanted = {norm(x) for x in args.only.split(",")}
         cat = [c for c in cat if norm(c["title"]) in wanted or norm(c["slug"]) in wanted]
@@ -629,6 +690,9 @@ def main():
         try:
             t0 = time.time()
             r = run_case(args, case["name"], case["jars"], port)
+            if any("Address already in use" in e for e in r.get("errors", [])):
+                # Another process holds the port: once more on a port after the range.
+                r = run_case(args, case["name"], case["jars"], port + args.jobs + 50)
             r["seconds"] = round(time.time() - t0)
             case.update(r)
         except Exception as e:  # noqa: BLE001 - a broken run is reported, the others go on
@@ -650,18 +714,22 @@ def main():
 def report(args, cases):
     with open(os.path.join(args.out, "report.json"), "w") as fh:
         json.dump(cases, fh, indent=1)
-    tested = [c for c in cases if c["status"] not in ("skip", "not-needed") and c["source"] != "combo"]
+    tested = [c for c in cases if c["status"] not in ("skip", "not-needed", "not-ready") and c["source"] != "combo"]
+    not_ready = [c for c in cases if c["status"] == "not-ready"]
     passed = [c for c in tested if c["status"] == "pass"]
     enabled = [c for c in tested if c["status"] in ("pass", "errors", "no-join")]
     lines = ["# Plugin test", "",
              f"{len(tested)} plugins tested ({len(cases) - len(tested)} skipped, not needed or combinations): "
              f"{len(enabled)} enable ({pct(len(enabled), len(tested))}), "
-             f"{len(passed)} pass without any error ({pct(len(passed), len(tested))}).", "",
+             f"{len(passed)} pass without any error ({pct(len(passed), len(tested))}). "
+             f"{len(not_ready)} not ready for 26.3 themselves (not counted).", "",
              "| # | Plugin | Version | Status | Not implemented / errors |", "|---:|---|---|---|---|"]
     for i, c in enumerate(cases, 1):
         detail = "; ".join(c.get("not_implemented", [])[:6])
         if not detail:
             detail = c.get("skip") or "; ".join((c.get("exceptions") or c.get("errors") or [])[:2])
+        if c["status"] == "not-ready":
+            detail = c["not_ready"]
         if not detail and c.get("notes"):
             detail = "note: " + c["notes"][0]
         detail = detail.replace("|", "\\|").replace("\n", " ")[:400]

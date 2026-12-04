@@ -2,11 +2,16 @@
 package dev.soulshale.bukkit;
 
 import dev.soulshale.jvm.Native;
+import dev.soulshale.jvm.abi.Abi;
+import dev.soulshale.jvm.abi.Host;
+import java.lang.foreign.MemorySegment;
 import java.lang.invoke.MethodHandle;
 import java.util.Map;
 import java.util.UUID;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
+
+import static java.lang.foreign.ValueLayout.JAVA_INT;
 
 /** A player who is not online (known by UUID, maybe by name). */
 public abstract class VOfflinePlayer implements OfflinePlayer {
@@ -66,12 +71,70 @@ public abstract class VOfflinePlayer implements OfflinePlayer {
 
     @Override
     public boolean isBanned() {
-        return false;
+        return onList(Abi.access_list.BAN, uuid, name);
     }
 
     @Override
     public boolean isWhitelisted() {
-        return false;
+        return onList(Abi.access_list.WHITELIST, uuid, name);
+    }
+
+    @Override
+    public void setWhitelisted(boolean value) {
+        setOnList(Abi.access_list.WHITELIST, uuid, getName(), value, "");
+    }
+
+    /** Whether a player is on one of the server's access lists ({@link Abi.access_list}). */
+    static boolean onList(int list, UUID uuid, String name) {
+        var s = Native.scratch();
+        MemorySegment out = s.alloc(4);
+        return Host.access_get(Native.plugin, list, s.uuid(uuid), s.str(name == null ? "" : name), out) == Abi.status.OK
+                && out.get(JAVA_INT, 0) != 0;
+    }
+
+    /** Adds a player (or an address, by name) to an access list or removes it, as the server's commands do. */
+    static void setOnList(int list, UUID uuid, String name, boolean on, String reason) {
+        var s = Native.scratch();
+        Ctx.check(Host.access_set(Native.plugin, list, s.uuid(uuid), s.str(name == null ? "" : name), on ? 1 : 0, s.str(reason)),
+                "access list");
+    }
+
+    @SuppressWarnings("unchecked")
+    static <E extends org.bukkit.BanEntry<? super com.destroystokyo.paper.profile.PlayerProfile>> E ban(OfflinePlayer player,
+            String reason, java.util.Date expires, String source) {
+        return (E) VBanEntry.player(player.getUniqueId(), player.getName(), reason, expires, source);
+    }
+
+    @Override
+    public <E extends org.bukkit.BanEntry<? super com.destroystokyo.paper.profile.PlayerProfile>> E ban(String reason,
+            java.util.Date expires, String source) {
+        return ban(this, reason, expires, source);
+    }
+
+    @Override
+    public <E extends org.bukkit.BanEntry<? super com.destroystokyo.paper.profile.PlayerProfile>> E ban(String reason,
+            java.time.Instant expires, String source) {
+        return ban(reason, expires == null ? null : java.util.Date.from(expires), source);
+    }
+
+    @Override
+    public <E extends org.bukkit.BanEntry<? super com.destroystokyo.paper.profile.PlayerProfile>> E ban(String reason,
+            java.time.Duration duration, String source) {
+        return ban(reason, duration == null ? null : java.util.Date.from(java.time.Instant.now().plus(duration)), source);
+    }
+
+    /** Where the player died last, from the saved data of the player. */
+    @Override
+    public org.bukkit.Location getLastDeathLocation() {
+        Player online = getPlayer();
+        if (online != null) {
+            return online.getLastDeathLocation();
+        }
+        var s = Native.scratch();
+        if (Host.player_data_load(Native.plugin, s.uuid(uuid), Native.sink(s)) != Abi.status.OK) {
+            return null;
+        }
+        return BinaryNbt.read(Native.sunkBytes()).get("LastDeathLocation") instanceof Map<?, ?> m ? VEntityLiving.globalPos(m) : null;
     }
 
     @Override

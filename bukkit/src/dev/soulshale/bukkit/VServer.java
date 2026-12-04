@@ -41,7 +41,7 @@ import org.bukkit.plugin.messaging.StandardMessenger;
 import org.bukkit.scheduler.BukkitScheduler;
 
 /** Soulshale as a Bukkit {@link Server} (its generated class is {@code org.bukkit.craftbukkit.CraftServer}). */
-public abstract class VServer extends VServerExtra {
+public abstract class VServer extends VServerSystems {
     final Map<UUID, VPlayer> players = new ConcurrentHashMap<>();
     /** Players between login and join. */
     private final Map<UUID, VPlayer> pending = new ConcurrentHashMap<>();

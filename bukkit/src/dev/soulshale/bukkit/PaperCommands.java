@@ -42,17 +42,18 @@ import org.bukkit.plugin.Plugin;
 /**
  * Paper's lifecycle events with the {@code COMMANDS} registrar: Brigadier commands and
  * {@link BasicCommand}s of Paper plugins. They run in the layer's Brigadier dispatcher and are
- * Bukkit commands of the command map at the same time, so the server's command tree, tab
- * completion and permission filter treat them like every Bukkit command (the client sees a
- * literal with a greedy argument). Other lifecycle events (tags, datapack discovery) are accepted
- * and never fired. The API finds the event types through
+ * Bukkit commands of the command map at the same time, so the server's tab completion and
+ * permission filter treat them like every Bukkit command; the client gets the Brigadier tree
+ * with its argument types ({@link CommandTrees}), a basic command a literal with a greedy
+ * argument. The bootstrap events (tags, datapack discovery, registry composition) fire when a
+ * bootstrapper's handlers are handed over ({@link BootstrapEvents}). The API finds the event types through
  * {@link io.papermc.paper.plugin.lifecycle.event.types.SoulshaleLifecycleEventTypes}.
  */
 public final class PaperCommands {
     private PaperCommands() {}
 
     private static final String COMMANDS = "commands";
-    private static final CommandDispatcher<CommandSourceStack> DISPATCHER = new CommandDispatcher<>();
+    static final CommandDispatcher<CommandSourceStack> DISPATCHER = new CommandDispatcher<>();
     private static final List<Registered> HANDLERS = new ArrayList<>();
     private static boolean started;
 
@@ -112,19 +113,19 @@ public final class PaperCommands {
         return new Type<>(name);
     }
 
-    /** {@code LifecycleEventTypeProvider.tagProvider}: tag events are never fired. */
+    /** {@code LifecycleEventTypeProvider.tagProvider}: tag events of a registry ({@link BootstrapEvents}). */
     public static TagEventTypeProvider tagProvider() {
         return new TagEventTypeProvider() {
             @Override
             public <T> LifecycleEventType.Prioritizable<io.papermc.paper.plugin.bootstrap.BootstrapContext,
                     ReloadableRegistrarEvent<io.papermc.paper.tag.PreFlattenTagRegistrar<T>>> preFlatten(RegistryKey<T> key) {
-                return new Type<>("tags_pre_flatten");
+                return new Type<>(BootstrapEvents.TAGS_PRE + key.key().asString());
             }
 
             @Override
             public <T> LifecycleEventType.Prioritizable<io.papermc.paper.plugin.bootstrap.BootstrapContext,
                     ReloadableRegistrarEvent<io.papermc.paper.tag.PostFlattenTagRegistrar<T>>> postFlatten(RegistryKey<T> key) {
-                return new Type<>("tags_post_flatten");
+                return new Type<>(BootstrapEvents.TAGS_POST + key.key().asString());
             }
         };
     }
@@ -132,6 +133,15 @@ public final class PaperCommands {
     /** A plugin's {@code LifecycleEventManager.registerEventHandler}. */
     static void add(Plugin plugin, Object config) {
         if (!(config instanceof Config<?> c)) {
+            return;
+        }
+        if (BootstrapEvents.handles(c.type)) {
+            if (PluginPacks.finished()) {
+                Native.log(Abi.log_level.WARN, plugin.getName() + " registered a handler of " + c.type
+                        + " after the bootstrap: it never runs");
+            } else {
+                BootstrapEvents.fire(plugin, c.type, c.handler::run);
+            }
             return;
         }
         synchronized (HANDLERS) {
@@ -181,6 +191,11 @@ public final class PaperCommands {
         if (!dev.soulshale.bukkit.Commands.register()) {
             dev.soulshale.bukkit.Commands.updateAll();
         }
+    }
+
+    /** The Brigadier tree of a Paper plugin's command; null for other commands. */
+    static LiteralCommandNode<CommandSourceStack> brigadier(Command command) {
+        return command instanceof Wrapped w ? w.tree : null;
     }
 
     /** The command source of a sender. */
@@ -292,7 +307,7 @@ public final class PaperCommands {
                 DISPATCHER.getRoot().addChild(copy(node, name));
                 DISPATCHER.getRoot().addChild(copy(node, namespace + ":" + name));
             }
-            var command = new Wrapped(label, description, aliases, plugin) {
+            var command = new Wrapped(label, description, aliases, plugin, node) {
                 @Override
                 public boolean execute(CommandSender sender, String used, String[] args) {
                     String line = (used + " " + String.join(" ", args)).strip();
@@ -330,7 +345,7 @@ public final class PaperCommands {
         public Set<String> register(PluginMeta meta, String label, String description, Collection<String> aliases,
                 BasicCommand basic) {
             String namespace = meta.getName().toLowerCase(Locale.ROOT).replace(' ', '_');
-            var command = new Wrapped(label.toLowerCase(Locale.ROOT), description, aliases, plugin) {
+            var command = new Wrapped(label.toLowerCase(Locale.ROOT), description, aliases, plugin, null) {
                 @Override
                 public boolean execute(CommandSender sender, String used, String[] args) {
                     if (!testPermission(sender)) {
@@ -379,10 +394,14 @@ public final class PaperCommands {
     /** A Bukkit command of a Paper plugin's registrar. */
     private abstract static class Wrapped extends Command implements PluginIdentifiableCommand {
         private final Plugin plugin;
+        /** The Brigadier tree; null for a {@link BasicCommand}. */
+        final LiteralCommandNode<CommandSourceStack> tree;
 
-        Wrapped(String name, String description, Collection<String> aliases, Plugin plugin) {
+        Wrapped(String name, String description, Collection<String> aliases, Plugin plugin,
+                LiteralCommandNode<CommandSourceStack> tree) {
             super(name, description == null ? "" : description, "/" + name, new ArrayList<>(aliases));
             this.plugin = plugin;
+            this.tree = tree;
         }
 
         @Override

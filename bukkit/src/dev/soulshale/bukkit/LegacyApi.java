@@ -62,7 +62,11 @@ import org.bukkit.plugin.PluginDescriptionFile;
  *       go to {@link LegacyEnums};
  *   <li>method handles of lambdas and method references to former enums become interface handles;
  *   <li>in a jar that makes an {@code EnumSet} or {@code EnumMap} of a former enum, those types
- *       become {@link LegacyEnumSet} and {@link LegacyEnumMap} in all its classes.
+ *       become {@link LegacyEnumSet} and {@link LegacyEnumMap} in all its classes;
+ *   <li>method calls on a former class that is an interface now ({@code InventoryView}) become
+ *       interface calls;
+ *   <li>types that moved to another package ({@code org.spigotmc.event.entity.EntityMountEvent})
+ *       get their new names.
  * </ul>
  *
  * <p>Plugins for the current API and jars that never name a former enum are not touched. Which
@@ -70,7 +74,7 @@ import org.bukkit.plugin.PluginDescriptionFile;
  */
 final class LegacyApi {
     /** Part of the cache key: raise when the rewritten bytecode changes. */
-    private static final int VERSION = 2;
+    private static final int VERSION = 3;
 
     private static final ClassDesc HELPERS = ClassDesc.of("dev.soulshale.bukkit.LegacyEnums");
     private static final String ENUM_SET = "java/util/EnumSet";
@@ -80,6 +84,15 @@ final class LegacyApi {
     /** {@code EnumSet} or {@code EnumMap} as a class name or in a descriptor or signature. */
     private static final java.util.regex.Pattern COLLECTION_NAME =
             java.util.regex.Pattern.compile("java/util/Enum(Set|Map)(?=[;<]|$)");
+    /** Classes of the older API that are interfaces now. */
+    private static final java.util.Set<String> FORMER_CLASSES = java.util.Set.of("org/bukkit/inventory/InventoryView");
+    /** Types of the older API that moved, by their old name. */
+    private static final Map<String, String> MOVED = Map.of(
+            "org/spigotmc/event/entity/EntityMountEvent", "org/bukkit/event/entity/EntityMountEvent",
+            "org/spigotmc/event/entity/EntityDismountEvent", "org/bukkit/event/entity/EntityDismountEvent");
+    /** A moved type as a class name or in a descriptor or signature. */
+    private static final java.util.regex.Pattern MOVED_NAME =
+            java.util.regex.Pattern.compile("org/spigotmc/event/entity/Entity(?:Dism|M)ountEvent(?=[;<]|$)");
     private static final MethodTypeDesc OBJECT_STRING = MethodTypeDesc.ofDescriptor("(Ljava/lang/Object;)Ljava/lang/String;");
     private static final MethodTypeDesc OBJECT_INT = MethodTypeDesc.ofDescriptor("(Ljava/lang/Object;)I");
     private static final MethodTypeDesc OBJECT_OBJECT_INT = MethodTypeDesc.ofDescriptor("(Ljava/lang/Object;Ljava/lang/Object;)I");
@@ -229,7 +242,7 @@ final class LegacyApi {
                 for (PoolEntry p : model.constantPool()) {
                     if (p instanceof ClassEntry c) {
                         String n = c.asInternalName();
-                        former |= LegacyEnums.isFormer(n, api);
+                        former |= LegacyEnums.isFormer(n, api) || FORMER_CLASSES.contains(n) || MOVED.containsKey(n);
                         collection |= n.equals(ENUM_SET) || n.equals(ENUM_MAP);
                     }
                 }
@@ -309,19 +322,21 @@ final class LegacyApi {
             return bytes;
         }
         boolean remap = false;
+        boolean moved = false;
         boolean needed = false;
         boolean former = false;
         boolean enumValueOf = false;
         for (PoolEntry p : model.constantPool()) {
             if (p instanceof MethodRefEntry m) {
                 String owner = m.owner().asInternalName();
-                needed |= LegacyEnums.isFormer(owner, api)
+                needed |= LegacyEnums.isFormer(owner, api) || FORMER_CLASSES.contains(owner)
                         || (owner.equals("java/lang/Class") && m.name().equalsString("getEnumConstants"));
                 enumValueOf |= owner.equals("java/lang/Enum") && m.name().equalsString("valueOf");
             } else if (p instanceof ClassEntry c) {
                 String n = c.asInternalName();
                 former |= LegacyEnums.isFormer(n, api);
                 remap |= collections && (n.equals(ENUM_SET) || n.equals(ENUM_MAP));
+                moved |= MOVED.containsKey(n);
             } else if (collections && !remap && p instanceof Utf8Entry u && COLLECTION_NAME.matcher(u.stringValue()).find()) {
                 // Only in a descriptor (a call of a method that returns an EnumMap): renamed too,
                 // or it no longer matches the renamed method.
@@ -330,16 +345,16 @@ final class LegacyApi {
         }
         // Enum.valueOf is only rewritten before a cast to a former enum (not in the plugin's own enums).
         needed |= enumValueOf && former;
-        if (!needed && !remap) {
+        if (!needed && !remap && !moved) {
             return bytes;
         }
         ClassTransform transform = ClassTransform.transformingMethodBodies(CodeTransform.ofStateful(Code::new));
         byte[] out;
         try {
-            if (remap) {
+            if (remap || moved) {
                 // Renamed in the constant pool first, so the stack maps computed below already
                 // know the new types.
-                model = classFile.parse(renameCollections(bytes));
+                model = classFile.parse(rename(bytes, remap, moved));
             }
             out = classFile.transformClass(model, transform);
         } catch (RuntimeException e) {
@@ -364,9 +379,10 @@ final class LegacyApi {
 
     /**
      * The class with {@code EnumSet} and {@code EnumMap} renamed to {@link LegacyEnumSet} and
-     * {@link LegacyEnumMap} in every name, descriptor and signature of its constant pool.
+     * {@link LegacyEnumMap} ({@code collections}) and the moved types renamed ({@code moved}) in
+     * every name, descriptor and signature of its constant pool.
      */
-    private static byte[] renameCollections(byte[] in) {
+    static byte[] rename(byte[] in, boolean collections, boolean moved) {
         java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream(in.length + 256);
         int count = ((in[8] & 0xff) << 8) | (in[9] & 0xff);
         int pos = 10;
@@ -383,7 +399,13 @@ final class LegacyApi {
             };
             if (tag == 1) {
                 String utf = readUtf(in, pos + 3, size - 3);
-                String renamed = COLLECTION_NAME.matcher(utf).replaceAll(r -> r.group(1).equals("Set") ? LEGACY_SET : LEGACY_MAP);
+                String renamed = utf;
+                if (collections) {
+                    renamed = COLLECTION_NAME.matcher(renamed).replaceAll(r -> r.group(1).equals("Set") ? LEGACY_SET : LEGACY_MAP);
+                }
+                if (moved) {
+                    renamed = MOVED_NAME.matcher(renamed).replaceAll(r -> MOVED.get(r.group()));
+                }
                 if (!renamed.equals(utf)) {
                     java.io.ByteArrayOutputStream utfOut = new java.io.ByteArrayOutputStream();
                     try (var data = new java.io.DataOutputStream(utfOut)) {
@@ -439,6 +461,10 @@ final class LegacyApi {
             if (e instanceof InvokeInstruction ii) {
                 String owner = ii.owner().asInternalName();
                 String n = ii.name().stringValue();
+                if (!ii.isInterface() && ii.opcode() == Opcode.INVOKEVIRTUAL && FORMER_CLASSES.contains(owner)) {
+                    b.invokeinterface(ii.owner().asSymbol(), n, ii.typeSymbol());
+                    return;
+                }
                 if (!ii.isInterface() && LegacyEnums.isFormer(owner, api)) {
                     formerCall(b, ii, owner, n);
                     return;
@@ -467,7 +493,12 @@ final class LegacyApi {
                 ConstantDesc[] args = indy.bootstrapArgs().toArray(ConstantDesc[]::new);
                 boolean changed = false;
                 for (int i = 0; i < args.length; i++) {
-                    if (args[i] instanceof DirectMethodHandleDesc h && LegacyEnums.isFormer(internal(h.owner()), api)
+                    if (args[i] instanceof DirectMethodHandleDesc h && FORMER_CLASSES.contains(internal(h.owner()))
+                            && h.kind() == DirectMethodHandleDesc.Kind.VIRTUAL) {
+                        args[i] = MethodHandleDesc.ofMethod(DirectMethodHandleDesc.Kind.INTERFACE_VIRTUAL, h.owner(),
+                                h.methodName(), MethodTypeDesc.ofDescriptor(h.lookupDescriptor()));
+                        changed = true;
+                    } else if (args[i] instanceof DirectMethodHandleDesc h && LegacyEnums.isFormer(internal(h.owner()), api)
                             && (h.kind() == DirectMethodHandleDesc.Kind.VIRTUAL || h.kind() == DirectMethodHandleDesc.Kind.STATIC)) {
                         args[i] = MethodHandleDesc.ofMethod(h.kind() == DirectMethodHandleDesc.Kind.VIRTUAL
                                 ? DirectMethodHandleDesc.Kind.INTERFACE_VIRTUAL : DirectMethodHandleDesc.Kind.INTERFACE_STATIC,

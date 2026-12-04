@@ -1,0 +1,564 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package dev.soulshale.bukkit;
+
+import dev.soulshale.jvm.Native;
+import dev.soulshale.jvm.abi.Abi;
+import dev.soulshale.jvm.abi.Host;
+import java.lang.foreign.MemorySegment;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.Consumer;
+import net.kyori.adventure.text.Component;
+import org.bukkit.GameMode;
+import org.bukkit.Location;
+import org.bukkit.NamespacedKey;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.Item;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.ItemStack;
+
+import static java.lang.foreign.ValueLayout.JAVA_FLOAT;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+
+/**
+ * What a player answers besides {@link VPlayer}'s members (#529): the attack cooldown and input
+ * from the server's player state, what Vanilla saves of a player (last death, respawn point,
+ * sleep, recipes, warden warnings, ...), bans and the whitelist, drops, resource packs and
+ * cookies. VPlayer's own members win over these.
+ */
+public interface VPlayerMore extends Player, VEntityLiving {
+    // ----- The server's player state (attack strength, input)
+
+    /** The player's state record; null when the player is not on the calling thread's world or gone. */
+    private MemorySegment state() {
+        var s = Native.scratch();
+        MemorySegment out = s.alloc(Abi.PlayerState.SIZE);
+        out.set(JAVA_INT, Abi.PlayerState.size, (int) Abi.PlayerState.SIZE);
+        return Host.player_state(Ctx.current(), ((VEntity) this).worldId(), s.uuid(getUniqueId()), out) == Abi.status.OK
+                ? out : null;
+    }
+
+    /** Vanilla's {@code getAttackStrengthScale(0.5)}: 1 once the weapon is charged. */
+    @Override
+    default float getAttackCooldown() {
+        MemorySegment st = state();
+        return st == null ? 1 : st.get(JAVA_FLOAT, Abi.PlayerState.attack_strength);
+    }
+
+    /** Vanilla's {@code getCurrentItemAttackStrengthDelay}: the ticks to charge an attack. */
+    @Override
+    default float getCooldownPeriod() {
+        var speed = getAttribute(org.bukkit.attribute.Attribute.ATTACK_SPEED);
+        return (float) (1 / (speed == null ? 4 : speed.getValue()) * 20);
+    }
+
+    /** The attack strength {@code adjustTicks} after now (the server reports it half a tick ahead). */
+    @Override
+    default float getCooledAttackStrength(float adjustTicks) {
+        float period = getCooldownPeriod();
+        float scale = getAttackCooldown();
+        if (scale >= 1) {
+            return adjustTicks >= 0.5f ? 1 : Math.clamp((period - 0.5f + adjustTicks) / period, 0, 1);
+        }
+        float ticker = scale * period - 0.5f;
+        return Math.clamp((ticker + adjustTicks) / period, 0, 1);
+    }
+
+    /** The movement keys the client last sent. */
+    @Override
+    default org.bukkit.Input getCurrentInput() {
+        MemorySegment st = state();
+        return new Input(st == null ? 0 : st.get(JAVA_INT, Abi.PlayerState.input));
+    }
+
+    /** The keys of a player's input packet ({@link Abi.input_key} bits). */
+    record Input(int keys) implements org.bukkit.Input {
+        @Override
+        public boolean isForward() {
+            return (keys & Abi.input_key.FORWARD) != 0;
+        }
+
+        @Override
+        public boolean isBackward() {
+            return (keys & Abi.input_key.BACKWARD) != 0;
+        }
+
+        @Override
+        public boolean isLeft() {
+            return (keys & Abi.input_key.LEFT) != 0;
+        }
+
+        @Override
+        public boolean isRight() {
+            return (keys & Abi.input_key.RIGHT) != 0;
+        }
+
+        @Override
+        public boolean isJump() {
+            return (keys & Abi.input_key.JUMP) != 0;
+        }
+
+        @Override
+        public boolean isSneak() {
+            return (keys & Abi.input_key.SHIFT) != 0;
+        }
+
+        @Override
+        public boolean isSprint() {
+            return (keys & Abi.input_key.SPRINT) != 0;
+        }
+    }
+
+    /**
+     * Vanilla's {@code canCriticalAttack}: falling, not on the ground, a ladder or in water,
+     * not blind, not riding, not sprinting, and the target is alive.
+     */
+    @Override
+    default boolean canCriticalAttack(Entity target) {
+        return getFallDistance() > 0 && !isOnGround() && !isClimbing() && !isInWater()
+                && !hasPotionEffect(org.bukkit.potion.PotionEffectType.BLINDNESS) && !isInsideVehicle()
+                && target instanceof org.bukkit.entity.LivingEntity && !isSprinting();
+    }
+
+    // ----- What Vanilla saves of a player
+
+    private Map<String, Object> saved() {
+        return VEntityKinds.nbt(this);
+    }
+
+    @Override
+    default int getSleepTicks() {
+        return VEntityKinds.integer(this, "SleepTimer", 0);
+    }
+
+    @Override
+    default boolean isDeeplySleeping() {
+        return isSleeping() && getSleepTicks() >= 100;
+    }
+
+    @Override
+    default Location getBedLocation() {
+        if (!isSleeping()) {
+            throw new IllegalStateException("Not sleeping");
+        }
+        Location at = VEntityKinds.pos(this, saved().get("sleeping_pos"));
+        return at != null ? at : getLocation().getBlock().getLocation();
+    }
+
+    @Override
+    default int getEnchantmentSeed() {
+        return VEntityKinds.integer(this, "XpSeed", 0);
+    }
+
+    @Override
+    default Location getLastDeathLocation() {
+        return saved().get("LastDeathLocation") instanceof Map<?, ?> m ? VEntityLiving.globalPos(m) : null;
+    }
+
+    /** The saved respawn point (bed, anchor or {@code /spawnpoint}), without checking that it is still usable. */
+    @Override
+    default Location getPotentialRespawnLocation() {
+        if (!(saved().get("respawn") instanceof Map<?, ?> m)) {
+            return null;
+        }
+        Location at = VEntityLiving.globalPos(m);
+        if (at != null) {
+            at.setYaw(m.get("yaw") instanceof Number n ? n.floatValue() : 0);
+            at.setPitch(m.get("pitch") instanceof Number n ? n.floatValue() : 0);
+        }
+        return at;
+    }
+
+    @Override
+    default void setRespawnLocation(Location location, boolean force) {
+        if (location == null) {
+            if (getPotentialRespawnLocation() != null) {
+                throw new UnsupportedOperationException("Soulshale: a respawn point cannot be cleared yet");
+            }
+            return;
+        }
+        if (location.getWorld() == null) {
+            throw new IllegalArgumentException("Location has no world");
+        }
+        command("execute in " + location.getWorld().getKey() + " run spawnpoint " + getUniqueId() + " " + location.getBlockX()
+                + " " + location.getBlockY() + " " + location.getBlockZ() + " " + location.getYaw() + " " + location.getPitch());
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    default GameMode getPreviousGameMode() {
+        return saved().get("previousPlayerGameType") instanceof Number n ? GameMode.getByValue(n.intValue()) : null;
+    }
+
+    @Override
+    default int getDeathScreenScore() {
+        return VEntityKinds.integer(this, "Score", 0);
+    }
+
+    @Override
+    default boolean hasSeenWinScreen() {
+        return VEntityKinds.bool(this, "seenCredits");
+    }
+
+    private int warden(String key) {
+        return saved().get("warden_spawn_tracker") instanceof Map<?, ?> m && m.get(key) instanceof Number n ? n.intValue() : 0;
+    }
+
+    @Override
+    default int getWardenWarningLevel() {
+        return warden("warning_level");
+    }
+
+    @Override
+    default int getWardenWarningCooldown() {
+        return warden("cooldown_ticks");
+    }
+
+    @Override
+    default int getWardenTimeSinceLastWarning() {
+        return warden("ticks_since_last_warning");
+    }
+
+    // ----- Recipes (the recipe book as Vanilla saves it; changed with /recipe)
+
+    @Override
+    default Set<NamespacedKey> getDiscoveredRecipes() {
+        Set<NamespacedKey> out = new java.util.HashSet<>();
+        if (saved().get("recipeBook") instanceof Map<?, ?> book && book.get("recipes") instanceof List<?> recipes) {
+            for (Object r : recipes) {
+                NamespacedKey k = r instanceof String s ? NamespacedKey.fromString(s) : null;
+                if (k != null) {
+                    out.add(k);
+                }
+            }
+        }
+        return out;
+    }
+
+    @Override
+    default boolean hasDiscoveredRecipe(NamespacedKey recipe) {
+        return getDiscoveredRecipes().contains(recipe);
+    }
+
+    /** Runs {@code /recipe give|take} for the recipes that change: their number. */
+    private int recipes(Collection<NamespacedKey> recipes, boolean give) {
+        Set<NamespacedKey> known = getDiscoveredRecipes();
+        int changed = 0;
+        for (NamespacedKey r : recipes) {
+            if (known.contains(r) != give) {
+                command("recipe " + (give ? "give " : "take ") + getUniqueId() + " " + r);
+                changed++;
+            }
+        }
+        return changed;
+    }
+
+    @Override
+    default int discoverRecipes(Collection<NamespacedKey> recipes) {
+        return recipes(recipes, true);
+    }
+
+    @Override
+    default int undiscoverRecipes(Collection<NamespacedKey> recipes) {
+        return recipes(recipes, false);
+    }
+
+    @Override
+    default void setSpectatorTarget(Entity entity) {
+        if (getGameMode() != GameMode.SPECTATOR) {
+            throw new IllegalStateException("Player must be in spectator mode");
+        }
+        command(entity == null ? "execute as " + getUniqueId() + " run spectate"
+                : "spectate " + entity.getUniqueId() + " " + getUniqueId());
+    }
+
+    private static void command(String line) {
+        var s = Native.scratch();
+        Ctx.check(Host.run_command(Native.plugin, s.str(line)), line);
+    }
+
+    // ----- The connection
+
+    @Override
+    default java.net.SocketAddress getSocketAddress() {
+        return getAddress();
+    }
+
+    @Override
+    default String getClientBrandName() {
+        var s = Native.scratch();
+        MemorySegment info = s.alloc(Abi.ClientInfo.SIZE);
+        info.set(JAVA_INT, Abi.ClientInfo.size, (int) Abi.ClientInfo.SIZE);
+        MemorySegment brand = s.strBuf(256);
+        if (Host.client_info(Native.plugin, s.uuid(getUniqueId()), info, MemorySegment.NULL, brand) != Abi.status.OK) {
+            return null;
+        }
+        String b = Native.string(brand, false);
+        return b == null || b.isEmpty() ? null : b;
+    }
+
+    /** The server's view distance: every player has it. */
+    @Override
+    default int getViewDistance() {
+        return org.bukkit.Bukkit.getViewDistance();
+    }
+
+    @Override
+    default int getSendViewDistance() {
+        return getViewDistance();
+    }
+
+    @Override
+    default int getSimulationDistance() {
+        return org.bukkit.Bukkit.getSimulationDistance();
+    }
+
+    @Override
+    default void storeCookie(NamespacedKey key, byte[] value) {
+        if (value.length > 5120) {
+            throw new IllegalArgumentException("Cookie value too large, must be smaller than 5120 bytes");
+        }
+        ClientPackets.Buf b = new ClientPackets.Buf().string(key.toString()).varInt(value.length);
+        b.out.writeBytes(value);
+        ClientPackets.send(getUniqueId(), ClientPackets.of("minecraft:store_cookie", b));
+    }
+
+    // ----- Resource packs (packets of the configuration the client is in)
+
+    private static String hex(byte[] hash) {
+        if (hash == null) {
+            return "";
+        }
+        if (hash.length != 20) {
+            throw new IllegalArgumentException("Resource pack hash should be 20 bytes long but was " + hash.length);
+        }
+        return java.util.HexFormat.of().formatHex(hash);
+    }
+
+    private void pushPack(UUID id, String url, byte[] hash, Component prompt, boolean force) {
+        ClientPackets.Buf b = new ClientPackets.Buf().uuid(id).string(url).string(hex(hash)).bool(force).bool(prompt != null);
+        if (prompt != null) {
+            b.component(prompt);
+        }
+        ClientPackets.send(getUniqueId(), ClientPackets.of("minecraft:resource_pack_push", b));
+    }
+
+    @Override
+    default void removeResourcePack(UUID id) {
+        ClientPackets.send(getUniqueId(), ClientPackets.of("minecraft:resource_pack_pop", new ClientPackets.Buf().bool(true).uuid(id)));
+    }
+
+    @Override
+    default void removeResourcePacks() {
+        ClientPackets.send(getUniqueId(), ClientPackets.of("minecraft:resource_pack_pop", new ClientPackets.Buf().bool(false)));
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    default void addResourcePack(UUID id, String url, byte[] hash, String prompt, boolean force) {
+        pushPack(id, url, hash, prompt == null ? null : Texts.legacy(prompt), force);
+    }
+
+    @Override
+    default void setResourcePack(UUID id, String url, byte[] hash, Component prompt, boolean force) {
+        removeResourcePacks();
+        pushPack(id, url, hash, prompt, force);
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    default void setResourcePack(UUID id, String url, byte[] hash, String prompt, boolean force) {
+        setResourcePack(id, url, hash, prompt == null ? null : Texts.legacy(prompt), force);
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    default void setResourcePack(String url, byte[] hash, String prompt, boolean force) {
+        setResourcePack(UUID.nameUUIDFromBytes(url.getBytes(java.nio.charset.StandardCharsets.UTF_8)), url, hash, prompt, force);
+    }
+
+    // ----- Bans and the whitelist
+
+    @Override
+    default void setWhitelisted(boolean value) {
+        VOfflinePlayer.setOnList(Abi.access_list.WHITELIST, getUniqueId(), getName(), value, "");
+    }
+
+    @Override
+    default <E extends org.bukkit.BanEntry<? super com.destroystokyo.paper.profile.PlayerProfile>> E ban(String reason,
+            java.util.Date expires, String source) {
+        return VOfflinePlayer.ban(this, reason, expires, source);
+    }
+
+    @Override
+    default <E extends org.bukkit.BanEntry<? super com.destroystokyo.paper.profile.PlayerProfile>> E ban(String reason,
+            java.time.Instant expires, String source) {
+        return ban(reason, expires == null ? null : java.util.Date.from(expires), source);
+    }
+
+    @Override
+    default <E extends org.bukkit.BanEntry<? super com.destroystokyo.paper.profile.PlayerProfile>> E ban(String reason,
+            java.time.Duration duration, String source) {
+        return ban(reason, duration == null ? null : java.util.Date.from(java.time.Instant.now().plus(duration)), source);
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    default <E extends org.bukkit.BanEntry<? super com.destroystokyo.paper.profile.PlayerProfile>> E ban(String reason,
+            java.util.Date expires, String source, boolean kickPlayer) {
+        E entry = ban(reason, expires, source);
+        if (kickPlayer) {
+            kickPlayer(reason);
+        }
+        return entry;
+    }
+
+    @Override
+    default <E extends org.bukkit.BanEntry<? super com.destroystokyo.paper.profile.PlayerProfile>> E ban(String reason,
+            java.time.Instant expires, String source, boolean kickPlayer) {
+        return ban(reason, expires == null ? null : java.util.Date.from(expires), source, kickPlayer);
+    }
+
+    @Override
+    default <E extends org.bukkit.BanEntry<? super com.destroystokyo.paper.profile.PlayerProfile>> E ban(String reason,
+            java.time.Duration duration, String source, boolean kickPlayer) {
+        return ban(reason, duration == null ? null : java.util.Date.from(java.time.Instant.now().plus(duration)), source,
+                kickPlayer);
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    default org.bukkit.BanEntry<java.net.InetAddress> banIp(String reason, java.util.Date expires, String source,
+            boolean kickPlayer) {
+        java.net.InetSocketAddress address = getAddress();
+        if (address == null) {
+            throw new IllegalStateException("The player has no address");
+        }
+        org.bukkit.BanEntry<java.net.InetAddress> entry = VBanEntry.ip(address.getAddress(), reason, expires, source);
+        if (kickPlayer) {
+            kickPlayer(reason);
+        }
+        return entry;
+    }
+
+    @Override
+    default org.bukkit.BanEntry<java.net.InetAddress> banIp(String reason, java.time.Instant expires, String source,
+            boolean kickPlayer) {
+        return banIp(reason, expires == null ? null : java.util.Date.from(expires), source, kickPlayer);
+    }
+
+    @Override
+    default org.bukkit.BanEntry<java.net.InetAddress> banIp(String reason, java.time.Duration duration, String source,
+            boolean kickPlayer) {
+        return banIp(reason, duration == null ? null : java.util.Date.from(java.time.Instant.now().plus(duration)), source,
+                kickPlayer);
+    }
+
+    // ----- Items: giving and dropping
+
+    /** What {@link #give} could not put into the inventory, and the items it dropped of it. */
+    record GiveResult(Collection<ItemStack> leftovers, Collection<Item> drops) implements io.papermc.paper.entity.PlayerGiveResult {}
+
+    /** Gives items as {@code /give} does: into the inventory, the rest dropped at the player for them only (or left over). */
+    @Override
+    default io.papermc.paper.entity.PlayerGiveResult give(Collection<ItemStack> items, boolean dropIfFull) {
+        List<ItemStack> leftovers = new ArrayList<>();
+        List<Item> drops = new ArrayList<>();
+        for (ItemStack item : items) {
+            if (item == null || item.isEmpty()) {
+                continue;
+            }
+            for (ItemStack rest : getInventory().addItem(item.clone()).values()) {
+                leftovers.add(rest);
+                if (dropIfFull) {
+                    UUID self = getUniqueId();
+                    drops.add(getWorld().dropItem(getLocation(), rest, e -> {
+                        e.setPickupDelay(0);
+                        e.setOwner(self);
+                    }));
+                }
+            }
+        }
+        return new GiveResult(List.copyOf(leftovers), List.copyOf(drops));
+    }
+
+    /**
+     * Vanilla's {@code Player.drop}: from the eyes, thrown where the player looks (or in a random
+     * direction), picked up after 2 seconds, the player its thrower.
+     */
+    @Override
+    default Item dropItem(ItemStack item, boolean throwRandomly, Consumer<Item> function) {
+        if (item == null || item.isEmpty()) {
+            return null;
+        }
+        var r = java.util.concurrent.ThreadLocalRandom.current();
+        Location at = getLocation();
+        org.bukkit.util.Vector velocity;
+        if (throwRandomly) {
+            double f = r.nextFloat() * 0.5;
+            double g = r.nextFloat() * Math.PI * 2;
+            velocity = new org.bukkit.util.Vector(-Math.sin(g) * f, 0.2, Math.cos(g) * f);
+        } else {
+            double pitch = Math.toRadians(at.getPitch());
+            double yaw = Math.toRadians(at.getYaw());
+            double k = r.nextFloat() * Math.PI * 2;
+            double l = 0.02 * r.nextFloat();
+            velocity = new org.bukkit.util.Vector(-Math.sin(yaw) * Math.cos(pitch) * 0.3 + Math.cos(k) * l,
+                    -Math.sin(pitch) * 0.3 + 0.1 + (r.nextFloat() - r.nextFloat()) * 0.1,
+                    Math.cos(yaw) * Math.cos(pitch) * 0.3 + Math.sin(k) * l);
+        }
+        at.setY(at.getY() + getEyeHeight() - 0.3);
+        UUID self = getUniqueId();
+        return getWorld().dropItem(at, item.clone(), e -> {
+            e.setPickupDelay(40);
+            e.setThrower(self);
+            e.setVelocity(velocity);
+            if (function != null) {
+                function.accept(e);
+            }
+        });
+    }
+
+    @Override
+    default Item dropItem(int slot, int amount, boolean throwRandomly, Consumer<Item> function) {
+        var inventory = getInventory();
+        if (slot < 0 || slot >= inventory.getSize()) {
+            throw new IllegalArgumentException("Slot " + slot + " is not in the inventory");
+        }
+        ItemStack in = inventory.getItem(slot);
+        if (in == null || in.isEmpty() || amount <= 0) {
+            return null;
+        }
+        int n = Math.min(amount, in.getAmount());
+        ItemStack dropped = in.asQuantity(n);
+        in.setAmount(in.getAmount() - n);
+        inventory.setItem(slot, in.getAmount() <= 0 ? null : in);
+        return dropItem(dropped, throwRandomly, function);
+    }
+
+    @Override
+    default Item dropItem(EquipmentSlot slot, int amount, boolean throwRandomly, Consumer<Item> function) {
+        var inventory = getInventory();
+        ItemStack in = inventory.getItem(slot);
+        if (in == null || in.isEmpty() || amount <= 0) {
+            return null;
+        }
+        int n = Math.min(amount, in.getAmount());
+        ItemStack dropped = in.asQuantity(n);
+        in.setAmount(in.getAmount() - n);
+        inventory.setItem(slot, in.getAmount() <= 0 ? null : in);
+        return dropItem(dropped, throwRandomly, function);
+    }
+
+    /** Drops the held item (one, or the whole stack), as the drop key does. */
+    @Override
+    default boolean dropItem(boolean dropAll) {
+        ItemStack held = getInventory().getItemInMainHand();
+        return !held.isEmpty() && dropItem(EquipmentSlot.HAND, dropAll ? held.getAmount() : 1, false, null) != null;
+    }
+}

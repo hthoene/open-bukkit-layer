@@ -1068,6 +1068,27 @@ final class VMetaKinds {
             throw new UnsupportedOperationException("Must change item type to set spawned type");
         }
 
+        /** The egg's entity data with its type as a snapshot; null without a type in the data. */
+        @Override
+        public org.bukkit.entity.EntitySnapshot getSpawnedEntity() {
+            Map<String, Object> d = entityData();
+            EntityType type = getCustomSpawnedType();
+            if (type == null) {
+                return null;
+            }
+            d.remove("id");
+            return new VEntityMore.Snapshot(type, Snbt.write(d));
+        }
+
+        @Override
+        public void setSpawnedEntity(org.bukkit.entity.EntitySnapshot snapshot) {
+            Map<String, Object> d = new LinkedHashMap<>(Snbt.compound(snapshot.getAsString()));
+            d.remove("Pos");
+            d.remove("UUID");
+            d.put("id", snapshot.getEntityType().getKey().toString());
+            unhandledTags.put("minecraft:entity_data", d);
+        }
+
         @Override
         public VSpawnEggMeta clone() {
             return (VSpawnEggMeta) super.clone();

@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.blocks 2.2: its constants, records and functions. */
+/** Interface soulshale.blocks 2.4: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SsBlocks {
     private SsBlocks() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 2;
-    public static final int VERSION_MINOR = 2;
+    public static final int VERSION_MINOR = 4;
 
     /** Constants set_mode. */
     public static final class set_mode {
@@ -55,6 +55,14 @@ public final class SsBlocks {
         public static final int FLUID = 2;
     }
 
+    /** Constants support_type. */
+    public static final class support_type {
+        private support_type() {}
+        public static final int FULL = 0;
+        public static final int CENTER = 1;
+        public static final int RIGID = 2;
+    }
+
     /** Record Light: layout, size and field offsets. */
     public static final class Light {
         private Light() {}
@@ -66,10 +74,25 @@ public final class SsBlocks {
             JAVA_INT.withName("block")).withName("Light");
     }
 
+    /** Record BellState: layout, size and field offsets. */
+    public static final class BellState {
+        private BellState() {}
+        public static final long SIZE = 16;
+        public static final long shaking = 0;
+        public static final long shaking_ticks = 4;
+        public static final long resonating = 8;
+        public static final long resonating_ticks = 12;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            JAVA_INT.withName("shaking"),
+            JAVA_INT.withName("shaking_ticks"),
+            JAVA_INT.withName("resonating"),
+            JAVA_INT.withName("resonating_ticks")).withName("BellState");
+    }
+
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.blocks";
     public static final int MAJOR = 2;
-    public static final int MINOR = 2;
+    public static final int MINOR = 4;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, MINOR);
@@ -382,6 +405,81 @@ public final class SsBlocks {
         Native.bump();
         try {
             return (int) H_ring_bell.H.invokeExact(ctx, world, pos, entity, face, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_bell {
+        static final MethodHandle H = Native.link(T.TABLE, 160, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.WorldHandle.LAYOUT, SsCore.BlockPos.LAYOUT, ADDRESS), false);
+    }
+    /** blocks.bell [read(world, pos)] -> BellState (normal). */
+    public static int bell(MemorySegment ctx, MemorySegment world, MemorySegment pos, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_bell.H.invokeExact(ctx, world, pos, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_release_bees {
+        static final MethodHandle H = Native.link(T.TABLE, 168, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.WorldHandle.LAYOUT, SsCore.BlockPos.LAYOUT, ADDRESS), false);
+    }
+    /** blocks.release_bees [write(world, pos)] -> Each<Uuid> (normal). */
+    public static int release_bees(MemorySegment ctx, MemorySegment world, MemorySegment pos, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_release_bees.H.invokeExact(ctx, world, pos, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_add_bee {
+        static final MethodHandle H = Native.link(T.TABLE, 176, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.WorldHandle.LAYOUT, SsCore.BlockPos.LAYOUT, SsCore.Uuid.LAYOUT, ADDRESS), false);
+    }
+    /** blocks.add_bee [write(world, pos)] -> Bool (normal). */
+    public static int add_bee(MemorySegment ctx, MemorySegment world, MemorySegment pos, MemorySegment bee, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_add_bee.H.invokeExact(ctx, world, pos, bee, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_face_sturdy {
+        static final MethodHandle H = Native.link(T.TABLE, 184, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT, ADDRESS), false);
+    }
+    /** blocks.face_sturdy [global] -> Bool (normal). */
+    public static int face_sturdy(int plugin, int state, int face, int support, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_face_sturdy.H.invokeExact(plugin, state, face, support, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_state_shape {
+        static final MethodHandle H = Native.link(T.TABLE, 192, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_INT, SsCore.BlockPos.LAYOUT, ADDRESS), false);
+    }
+    /** blocks.state_shape [global] -> Each<Aabb> (normal). */
+    public static int state_shape(int plugin, int state, MemorySegment pos, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_state_shape.H.invokeExact(plugin, state, pos, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

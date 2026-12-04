@@ -14,6 +14,12 @@ import org.bukkit.entity.Entity;
 
 /** Server methods of the game systems around commands and data packs. */
 public abstract class VServerSystems extends VServerExtra {
+    /** A border of no world for {@link org.bukkit.entity.Player#setWorldBorder}. */
+    @Override
+    public org.bukkit.WorldBorder createWorldBorder() {
+        return new VPlayerBorders.Virtual();
+    }
+
     /** Paper's mob goals: plugin goals and the mobs' Vanilla goals through {@code soulshale.ai}. */
     @Override
     public com.destroystokyo.paper.entity.ai.MobGoals getMobGoals() {

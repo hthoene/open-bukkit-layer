@@ -164,6 +164,72 @@ public abstract class VBlockData extends BlockProperties implements BlockData {
         return BlockFacts.preferredTool(tool, state);
     }
 
+    @Override
+    public float getDestroySpeed(org.bukkit.inventory.ItemStack tool, boolean considerEnchantments) {
+        return BlockFacts.destroySpeed(tool, state, considerEnchantments);
+    }
+
+    /** {@code isFaceSturdy} on an empty level ({@code soulshale.blocks} 2.2). */
+    @Override
+    public boolean isFaceSturdy(org.bukkit.block.BlockFace face, org.bukkit.block.BlockSupport support) {
+        int f = BlockFacts.face(face);
+        if (f < 0) {
+            throw new IllegalArgumentException("The face must be one of the six sides of a block (" + face + ")");
+        }
+        int kind = switch (support) {
+            case FULL -> dev.soulshale.jvm.abi.SsBlocks.support_type.FULL;
+            case CENTER -> dev.soulshale.jvm.abi.SsBlocks.support_type.CENTER;
+            case RIGID -> dev.soulshale.jvm.abi.SsBlocks.support_type.RIGID;
+        };
+        var s = dev.soulshale.jvm.Native.scratch();
+        java.lang.foreign.MemorySegment out = s.alloc(4);
+        Ctx.check(dev.soulshale.jvm.abi.SsBlocks.face_sturdy(dev.soulshale.jvm.Native.plugin, state, f, kind, out),
+                "BlockData.isFaceSturdy");
+        return out.get(java.lang.foreign.ValueLayout.JAVA_INT, 0) != 0;
+    }
+
+    /** {@code canSurvive}: whether this state could stay where {@code block} is, with its neighbours now. */
+    @Override
+    public boolean isSupported(org.bukkit.block.Block block) {
+        VWorld world = (VWorld) block.getWorld();
+        var s = dev.soulshale.jvm.Native.scratch();
+        java.lang.foreign.MemorySegment pos = s.alloc(dev.soulshale.jvm.abi.SsCore.BlockPos.SIZE);
+        pos.set(java.lang.foreign.ValueLayout.JAVA_INT, dev.soulshale.jvm.abi.SsCore.BlockPos.x, block.getX());
+        pos.set(java.lang.foreign.ValueLayout.JAVA_INT, dev.soulshale.jvm.abi.SsCore.BlockPos.y, block.getY());
+        pos.set(java.lang.foreign.ValueLayout.JAVA_INT, dev.soulshale.jvm.abi.SsCore.BlockPos.z, block.getZ());
+        java.lang.foreign.MemorySegment out = s.alloc(4);
+        Ctx.check(dev.soulshale.jvm.abi.SsBlocks.can_survive(Ctx.current(), Api.world(world.id), pos, state, out),
+                "BlockData.isSupported");
+        return out.get(java.lang.foreign.ValueLayout.JAVA_INT, 0) != 0;
+    }
+
+    @Override
+    public boolean isSupported(org.bukkit.Location location) {
+        return isSupported(location.getBlock());
+    }
+
+    /** The collision shape of this state at {@code location} (with bamboo's and dripstone's offset there). */
+    @Override
+    public org.bukkit.util.VoxelShape getCollisionShape(org.bukkit.Location location) {
+        var s = dev.soulshale.jvm.Native.scratch();
+        java.lang.foreign.MemorySegment pos = s.alloc(dev.soulshale.jvm.abi.SsCore.BlockPos.SIZE);
+        pos.set(java.lang.foreign.ValueLayout.JAVA_INT, dev.soulshale.jvm.abi.SsCore.BlockPos.x, location.getBlockX());
+        pos.set(java.lang.foreign.ValueLayout.JAVA_INT, dev.soulshale.jvm.abi.SsCore.BlockPos.y, location.getBlockY());
+        pos.set(java.lang.foreign.ValueLayout.JAVA_INT, dev.soulshale.jvm.abi.SsCore.BlockPos.z, location.getBlockZ());
+        java.util.List<org.bukkit.util.BoundingBox> boxes = new java.util.ArrayList<>();
+        int status = dev.soulshale.jvm.Native.forEach(
+                sink -> dev.soulshale.jvm.abi.SsBlocks.state_shape(dev.soulshale.jvm.Native.plugin, state, pos, sink), b -> {
+                    double[] v = new double[6];
+                    for (int i = 0; i < 3; i++) {
+                        v[i] = b.get(java.lang.foreign.ValueLayout.JAVA_DOUBLE, dev.soulshale.jvm.abi.SsCore.Aabb.min + i * 8L);
+                        v[3 + i] = b.get(java.lang.foreign.ValueLayout.JAVA_DOUBLE, dev.soulshale.jvm.abi.SsCore.Aabb.max + i * 8L);
+                    }
+                    boxes.add(new org.bukkit.util.BoundingBox(v[0], v[1], v[2], v[3], v[4], v[5]));
+                });
+        Ctx.check(status, "BlockData.getCollisionShape");
+        return new BlockFacts.Shape(java.util.List.copyOf(boxes));
+    }
+
     /** Replaceable when placing a block, a fact of the block type. */
     @Override
     public boolean isReplaceable() {

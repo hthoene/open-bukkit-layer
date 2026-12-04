@@ -1,0 +1,116 @@
+# Policy of `scripts/provenance.py` (#534): no foreign code in this repository. The script is
+# the same as in the Soulshale repository; see its CONTRIBUTING.md, Provenance. Every accepted
+# finding names its reason.
+
+# Copyright lines naming these holders are ours.
+owners = ["Hannes Thöne", "Soulshale contributors"]
+
+[settings]
+kgram = 20
+modulo = 6
+min_tokens = 50
+min_distinct = 15
+max_common = 40
+own_urls = ["https://github.com/hthoene/"]
+
+# Allowed SPDX identifiers per path prefix (the longest prefix wins): the JVM host, nms/ and
+# scripts/ are Apache-2.0 and must not contain GPL code; the Bukkit layer is GPL-3.0.
+[licences]
+"" = ["Apache-2.0"]
+"bukkit/" = ["GPL-3.0-only"]
+"compat/" = ["GPL-3.0-only"]
+"examples/" = ["GPL-3.0-only"]
+
+[[reference]]
+name = "paper"
+url = "https://github.com/PaperMC/Paper.git"
+[[reference]]
+name = "folia"
+url = "https://github.com/PaperMC/Folia.git"
+[[reference]]
+name = "bukkit"
+url = "https://hub.spigotmc.org/stash/scm/spigot/bukkit.git"
+[[reference]]
+name = "craftbukkit"
+url = "https://hub.spigotmc.org/stash/scm/spigot/craftbukkit.git"
+[[reference]]
+name = "spigot"
+url = "https://hub.spigotmc.org/stash/scm/spigot/spigot.git"
+[[reference]]
+name = "minestom"
+url = "https://github.com/Minestom/Minestom.git"
+[[reference]]
+name = "glowstone"
+url = "https://github.com/GlowstoneMC/Glowstone.git"
+[[reference]]
+name = "pumpkin"
+url = "https://github.com/Pumpkin-MC/Pumpkin.git"
+[[reference]]
+name = "steelmc"
+url = "https://github.com/Steel-Foundation/SteelMC.git"
+[[reference]]
+name = "mojang"
+minecraft = "nms/minecraft.txt"
+
+[[allow]]
+path = "scripts/provenance.py"
+rule = "*"
+reason = "The search patterns of this check."
+[[allow]]
+path = "LICENSE"
+rule = "*"
+reason = "Our licence text (GPL-3.0)."
+[[allow]]
+path = "NOTICE"
+rule = "*"
+reason = "The licences of the parts and the attributions of third-party material."
+[[allow]]
+path = "compat/floodgate/resources/META-INF/LICENSE-cumulus.txt"
+rule = "*"
+reason = "Licence of Cumulus (MIT, GeyserMC), shipped with the Floodgate adapter as it requires."
+
+# The reasons of accepted clone-detection runs.
+[reasons]
+vanilla-data = "Vanilla's ids, names or enum order, or protocol fields: the same data written the only way it can be."
+vanilla-port = "Both projects translate the same Vanilla method (named in our doc comment) with Mojang's names; no code of the other project."
+standard = "Constants of a standard algorithm."
+harness = "The extractor drives Vanilla's own classes in the same steps inside Mojang's server to record the goldens."
+api = "The Bukkit/Paper interface forces the shape: trivial delegations or constants of the API."
+
+# Accepted clone-detection runs (reviewed by hand, #534): path, source, a line of the run
+# (anchor) and the reason (see [reasons]).
+[[clone]]
+path = "compat/protocollib/src/com/comphenix/protocol/wrappers/EnumWrappers.java"
+source = "mojang"
+anchor = "MASTER(\"master\"), MUSIC(\"music\"), RECORDS(\"record\"), WEATHER(\"weather\"), BLOCKS(\"block\"), HOSTILE(\"h"
+reason = "vanilla-data"
+[[clone]]
+path = "bukkit/src/dev/soulshale/bukkit/VBlock.java"
+source = "craftbukkit"
+anchor = "return getRelative(face.getModX() * distance, face.getModY() * distance, face.getModZ() * distance);"
+reason = "api"
+[[clone]]
+path = "bukkit/src/dev/soulshale/bukkit/VPlayer.java"
+source = "glowstone"
+anchor = "public PermissionAttachment addAttachment(Plugin plugin, String name, boolean value, int ticks) {"
+reason = "api"
+[[clone]]
+path = "bukkit/src/dev/soulshale/bukkit/VEquipment.java"
+source = "craftbukkit"
+anchor = "public void setItemInOffHandDropChance(float chance) {"
+reason = "api"
+[[clone]]
+path = "bukkit/src/dev/soulshale/bukkit/VBannerState.java"
+source = "craftbukkit"
+anchor = "public void setPattern(int i, Pattern pattern) {"
+reason = "api"
+[[clone]]
+path = "bukkit/src/dev/soulshale/bukkit/VEntity.java"
+source = "craftbukkit"
+anchor = "/** Messages to entities that are not players go nowhere, as on Paper. */"
+reason = "api"
+[[clone]]
+path = "bukkit/src/dev/soulshale/bukkit/BlockProperties.java"
+source = "paper"
+anchor = "BlockFace.WEST_SOUTH_WEST, BlockFace.WEST, BlockFace.WEST_NORTH_WEST, BlockFace.NORTH_WEST, BlockFac"
+reason = "vanilla-data"

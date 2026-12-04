@@ -212,21 +212,32 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
     }
 
     @Override
+    public boolean isChunkGenerated(int x, int z) {
+        return ChunkLoads.generationStateNow(this, x, z) == io.papermc.paper.world.chunk.ChunkGenerationState.GENERATED;
+    }
+
+    @Override
+    public io.papermc.paper.world.chunk.ChunkGenerationState getChunkGenerationState(int x, int z) {
+        return ChunkLoads.generationStateNow(this, x, z);
+    }
+
+    @Override
+    public java.util.concurrent.CompletableFuture<io.papermc.paper.world.chunk.ChunkGenerationState> getChunkGenerationStateAsync(int x, int z) {
+        return ChunkLoads.generationState(this, x, z);
+    }
+
+    @Override
     public void getChunkAtAsync(int x, int z, boolean generate, boolean urgent,
             java.util.function.Consumer<? super org.bukkit.Chunk> callback) {
-        // Loads (and, with generate, generates) the chunk on the world's thread before the
-        // callback runs, as Paper does: chunk pregenerators such as Chunky rely on it. Called off
-        // a server callback, the load waits for the next tick of the scheduler.
-        Runnable load = () -> {
-            if (generate) {
-                NativeAccess.loadChunk(id, x, z);
-            }
+        // With generate, the server loads or generates the chunk in its parallel chunk pipeline
+        // and the callback runs on the world's owner once it is loaded, as on Paper: chunk
+        // pregenerators such as Chunky rely on it. Callable from any thread.
+        if (generate) {
+            ChunkLoads.request(this, x, z, () -> callback.accept(getChunkAt(x, z)));
+        } else if (!Ctx.current().equals(MemorySegment.NULL)) {
             callback.accept(getChunkAt(x, z));
-        };
-        if (!Ctx.current().equals(MemorySegment.NULL)) {
-            load.run();
         } else {
-            ((VServer) org.bukkit.Bukkit.getServer()).scheduler.runTask(null, load);
+            ((VServer) org.bukkit.Bukkit.getServer()).scheduler.onWorld(id, () -> callback.accept(getChunkAt(x, z)));
         }
     }
 

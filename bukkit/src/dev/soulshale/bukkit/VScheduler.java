@@ -180,7 +180,13 @@ public abstract class VScheduler implements BukkitScheduler {
                     if (task.cancelled) {
                         return;
                     }
-                    body.run();
+                    Worker worker = new Worker(task.id, task.plugin, Thread.currentThread());
+                    WORKERS.add(worker);
+                    try {
+                        body.run();
+                    } finally {
+                        WORKERS.remove(worker);
+                    }
                     if (period > 0) {
                         Thread.sleep(period * 50);
                     }
@@ -370,6 +376,12 @@ public abstract class VScheduler implements BukkitScheduler {
 
     @Override
     public java.util.List<org.bukkit.scheduler.BukkitWorker> getActiveWorkers() {
-        return java.util.List.of();
+        return java.util.List.copyOf(WORKERS);
     }
+
+    /** The asynchronous tasks running now, with their threads. */
+    private static final java.util.Set<Worker> WORKERS = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /** An asynchronous task while it runs. */
+    private record Worker(int getTaskId, Plugin getOwner, Thread getThread) implements org.bukkit.scheduler.BukkitWorker {}
 }

@@ -33,7 +33,7 @@ import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 
 /**
- * What one player alone sees through {@code soulshale.players} 2.3: fake blocks, signs and
+ * What one player alone sees through {@code soulshale.players} 2.4: fake blocks, signs and
  * equipment, its item cooldowns, books and sign editors opened by plugins.
  */
 public interface VPlayerFakes extends Player {

@@ -53,7 +53,31 @@ public final class SelfTest {
                 "click actions of empty slots");
     }
 
-    /** Per-player features (#543): the Player methods of players 2.3 are implemented, none left to the stub. */
+    /** Map canvases (#550): unset pixels show what earlier renderers drew; text draws pixels. */
+    private static void mapCanvases() {
+        VMapCanvas canvas = new VMapCanvas(null);
+        canvas.setPixel(1, 0, (byte) 34);
+        byte[] image = new byte[128 * 128];
+        image[0] = 12;
+        canvas.drawOnto(image);
+        check(image[0] == 12 && image[1] == 34 && canvas.getPixel(0, 0) == -1, "map canvas draws only its own pixels");
+        canvas.drawText(0, 10, org.bukkit.map.MinecraftFont.Font, "Hi");
+        int drawn = 0;
+        for (int y = 10; y < 20; y++) {
+            for (int x = 0; x < 20; x++) {
+                drawn += canvas.getPixel(x, y) == org.bukkit.map.MapPalette.DARK_GRAY ? 1 : 0;
+            }
+        }
+        check(drawn > 5, "map canvas draws text");
+        java.util.Map<String, Object> components = new java.util.LinkedHashMap<>();
+        components.put("minecraft:lore", java.util.List.of());
+        VUnsafe.parseComponents("[custom_name='{\"text\":\"x\"}', !lore, minecraft:max_stack_size=5]", components);
+        check(components.get("minecraft:max_stack_size").equals(5) && components.containsKey("!minecraft:lore")
+                && !components.containsKey("minecraft:lore") && components.containsKey("minecraft:custom_name"),
+                "item components in the item argument's syntax");
+    }
+
+    /** Per-player features (#543): the Player methods of players 2.4 are implemented, none left to the stub. */
     private static void playerFeatures() throws NoSuchMethodException {
         check(VPlayerFakes.class.isAssignableFrom(VPlayer.class), "players implement the per-player features");
         Class<?> p = VPlayerFakes.class;
@@ -354,7 +378,7 @@ public final class SelfTest {
 
         var map = (org.bukkit.inventory.meta.MapMeta) VItemMeta.create(org.bukkit.Material.FILLED_MAP);
         check(!map.hasMapView() && map.getMapView() == null, "map without a view");
-        map.setMapView(VMetaKinds.VMapView.of(9));
+        map.setMapView(VMapView.of(9));
         check(map.hasMapView() && map.getMapId() == 9 && map.getMapView().getId() == 9 && !map.getMapView().isVirtual(),
                 "map view by id");
 
@@ -753,6 +777,7 @@ public final class SelfTest {
         check(Layer.server.getPluginCommand("none") == null, "no commands");
         scoreboards();
         menus();
+        mapCanvases();
         playerFeatures();
         blockStates();
         trialBlocks();

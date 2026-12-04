@@ -1,5 +1,0 @@
-# Command aliases of the Bukkit layer: an alias runs the command lines in its list
-# ($1, $2-, ... are its arguments). Read at the start.
-command-block-overrides: []
-ignore-vanilla-permissions: false
-aliases: {}

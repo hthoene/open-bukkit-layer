@@ -347,9 +347,15 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
         return Layer.server.dispatchCommand(this, command);
     }
 
+    /** As Paper: a command line runs as the player's command, other text is said in chat. */
     @Override
     public void chat(String message) {
-        throw new UnsupportedOperationException("Soulshale: Player.chat is not implemented yet (org.bukkit.entity.Player)");
+        if (message.startsWith("/")) {
+            performCommand(message.substring(1));
+            return;
+        }
+        var s = Native.scratch();
+        Ctx.check(SsPlayers.chat(Ctx.current(), s.uuid(getUniqueId()), s.str(message)), "Player.chat");
     }
 
     /** The address while online, kept for the quit handlers that ask after the player left (CraftBukkit keeps it too). */

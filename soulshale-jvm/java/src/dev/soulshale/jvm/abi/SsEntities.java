@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.entities 2.1: its constants, records and functions. */
+/** Interface soulshale.entities 2.2: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SsEntities {
     private SsEntities() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 2;
-    public static final int VERSION_MINOR = 1;
+    public static final int VERSION_MINOR = 2;
 
     /** Constants prop. */
     public static final class prop {
@@ -60,6 +60,7 @@ public final class SsEntities {
         public static final int LAST_DAMAGE = 39;
         public static final int MAX_NO_DAMAGE_TICKS = 40;
         public static final int VISIBLE_BY_DEFAULT = 41;
+        public static final int READY_TO_SHEAR = 42;
         public static final int PLAYER_FOOD = 64;
         public static final int PLAYER_SATURATION = 65;
         public static final int PLAYER_EXHAUSTION = 66;
@@ -84,6 +85,22 @@ public final class SsEntities {
         public static final int STOP = 0;
         public static final int RELEASE = 1;
         public static final int COMPLETE = 2;
+    }
+
+    /** Constants entity_action. */
+    public static final class entity_action {
+        private entity_action() {}
+        public static final int CREEPER_EXPLODE = 1;
+        public static final int SHEAR = 2;
+        public static final int GOAT_RAM = 3;
+        public static final int VILLAGER_RESTOCK = 4;
+        public static final int VILLAGER_UPDATE_DEMAND = 5;
+        public static final int VILLAGER_INCREASE_LEVEL = 6;
+        public static final int VILLAGER_ADD_TRADES = 7;
+        public static final int VILLAGER_SHAKE_HEAD = 8;
+        public static final int VILLAGER_WAKE_UP = 9;
+        public static final int VILLAGER_SLEEP = 10;
+        public static final int VILLAGER_ZOMBIFY = 11;
     }
 
     /** Constants effect_flag. */
@@ -187,10 +204,28 @@ public final class SsEntities {
             JAVA_INT.withName("flags")).withName("EffectSpec");
     }
 
+    /** Record ActionSpec: layout, size and field offsets. */
+    public static final class ActionSpec {
+        private ActionSpec() {}
+        public static final long SIZE = 48;
+        public static final long size = 0;
+        public static final long action = 4;
+        public static final long arg = 8;
+        public static final long target = 16;
+        public static final long pos = 32;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            JAVA_INT.withName("size"),
+            JAVA_INT.withName("action"),
+            JAVA_LONG.withName("arg"),
+            SsCore.Uuid.LAYOUT.withName("target"),
+            SsCore.BlockPos.LAYOUT.withName("pos"),
+            MemoryLayout.paddingLayout(4)).withName("ActionSpec");
+    }
+
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.entities";
     public static final int MAJOR = 2;
-    public static final int MINOR = 1;
+    public static final int MINOR = 2;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, MINOR);
@@ -695,6 +730,21 @@ public final class SsEntities {
         Native.bump();
         try {
             return (int) H_register_attribute.H.invokeExact(ctx, entity, attribute, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_act {
+        static final MethodHandle H = Native.link(T.TABLE, 256, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, ADDRESS, ADDRESS), false);
+    }
+    /** entities.act [write(entity)] -> Value (normal). */
+    public static int act(MemorySegment ctx, MemorySegment entity, MemorySegment spec, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_act.H.invokeExact(ctx, entity, spec, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

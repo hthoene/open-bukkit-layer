@@ -298,29 +298,20 @@ public interface VPlayerMore extends Player, VEntityLiving {
         return status != SsCore.status.OK || b == null || b.isEmpty() ? null : b;
     }
 
-    /** The server's view distance: every player has it. */
+    /** The view distance of the player's world: every player in it has it. */
     @Override
     default int getViewDistance() {
-        return org.bukkit.Bukkit.getViewDistance();
+        return getWorld().getViewDistance();
     }
 
     @Override
     default int getSendViewDistance() {
-        return getViewDistance();
-    }
-
-    /**
-     * The view distance the client asked for is not reported by the server: the server's, which
-     * caps what the client receives anyway.
-     */
-    @Override
-    default int getClientViewDistance() {
-        return getViewDistance();
+        return getWorld().getSendViewDistance();
     }
 
     @Override
     default int getSimulationDistance() {
-        return org.bukkit.Bukkit.getSimulationDistance();
+        return getWorld().getSimulationDistance();
     }
 
     @Override

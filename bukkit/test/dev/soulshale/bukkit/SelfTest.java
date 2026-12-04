@@ -1168,7 +1168,9 @@ public final class SelfTest {
         // setYield: a large fireball keeps whole powers; setLastDamage: the server keeps it (checked below and in game).
         // The entities 2.3/2.4 properties (gliding, tame, anger, ...): only the server keeps them.
         java.util.Set<String> skip = java.util.Set.of("setJumpStrength", "setAnger", "setYield", "setLastDamage", "setBodyYaw", "setSaddle",
-                "setGliding", "setSwimming", "setTamed", "setPlayingDead", "setSpell", "setShivering", "setCharging", "setAngry");
+                "setGliding", "setSwimming", "setTamed", "setPlayingDead", "setSpell", "setShivering", "setCharging", "setAngry",
+                // A boat's wood is its entity type: Paper throws for a change.
+                "setWoodType", "setBoatType");
         int pairs = 0;
         int types = 0;
         for (org.bukkit.entity.EntityType type : org.bukkit.entity.EntityType.values()) {

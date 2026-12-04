@@ -1545,6 +1545,10 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
 
     /** An attribute of the entity, null when the entity has none. */
     public org.bukkit.attribute.AttributeInstance getAttribute(org.bukkit.attribute.Attribute attribute) {
+        if (Ctx.asyncTask()) {
+            // asked from an async task (BetterHud's HUD updates): the entity's owner answers
+            return onOwner(() -> getAttribute(attribute), null);
+        }
         int key = Api.key(attribute.getKey().toString());
         var s = Native.scratch();
         MemorySegment out = s.alloc(SsEntities.AttributeValue.SIZE);

@@ -1,0 +1,3 @@
+# Classes of Duels this adapter replaces (never loaded): they reach into CraftBukkit's classes.
+com/meteordevelopments/duels/util/compat/Inventories
+com/meteordevelopments/duels/util/compat/Skulls

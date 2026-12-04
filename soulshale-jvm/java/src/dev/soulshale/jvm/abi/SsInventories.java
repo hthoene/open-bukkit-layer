@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.inventories 2.0: its constants, records and functions. */
+/** Interface soulshale.inventories 2.1: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SsInventories {
     private SsInventories() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 2;
-    public static final int VERSION_MINOR = 0;
+    public static final int VERSION_MINOR = 1;
 
     /** Record SlotItem: layout, size and field offsets. */
     public static final class SlotItem {
@@ -31,23 +31,25 @@ public final class SsInventories {
     /** Record MenuSpec: layout, size and field offsets. */
     public static final class MenuSpec {
         private MenuSpec() {}
-        public static final long SIZE = 64;
+        public static final long SIZE = 72;
         public static final long size = 0;
         public static final long menu_type = 8;
         public static final long title = 24;
         public static final long items = 48;
+        public static final long container = 64;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             JAVA_INT.withName("size"),
             MemoryLayout.paddingLayout(4),
             SsCore.Str.LAYOUT.withName("menu_type"),
             SsCore.Text.LAYOUT.withName("title"),
-            SsCore.Items.LAYOUT.withName("items")).withName("MenuSpec");
+            SsCore.Items.LAYOUT.withName("items"),
+            JAVA_LONG.withName("container")).withName("MenuSpec");
     }
 
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.inventories";
     public static final int MAJOR = 2;
-    public static final int MINOR = 0;
+    public static final int MINOR = 1;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, MINOR);
@@ -156,6 +158,126 @@ public final class SsInventories {
         Native.bump();
         try {
             return (int) H_close_menu.H.invokeExact(ctx, player);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_create_container {
+        static final MethodHandle H = Native.link(T.TABLE, 64, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_INT, ADDRESS), false);
+    }
+    /** inventories.create_container [global] -> u64 (normal). */
+    public static int create_container(int plugin, int size, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_create_container.H.invokeExact(plugin, size, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_release_container {
+        static final MethodHandle H = Native.link(T.TABLE, 72, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_LONG), false);
+    }
+    /** inventories.release_container [global] (normal). */
+    public static int release_container(int plugin, long container) {
+        Native.bump();
+        try {
+            return (int) H_release_container.H.invokeExact(plugin, container);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_container_slot {
+        static final MethodHandle H = Native.link(T.TABLE, 80, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_LONG, JAVA_INT, ADDRESS), false);
+    }
+    /** inventories.container_slot [global] -> ItemStack (normal). */
+    public static int container_slot(int plugin, long container, int slot, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_container_slot.H.invokeExact(plugin, container, slot, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_set_container_slot {
+        static final MethodHandle H = Native.link(T.TABLE, 88, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_LONG, JAVA_INT, JAVA_LONG), false);
+    }
+    /** inventories.set_container_slot [global] (normal). */
+    public static int set_container_slot(int plugin, long container, int slot, long stack) {
+        Native.bump();
+        try {
+            return (int) H_set_container_slot.H.invokeExact(plugin, container, slot, stack);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_container_version {
+        static final MethodHandle H = Native.link(T.TABLE, 96, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_LONG, ADDRESS), false);
+    }
+    /** inventories.container_version [global] -> u64 (normal). */
+    public static int container_version(int plugin, long container, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_container_version.H.invokeExact(plugin, container, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_set_menu_title {
+        static final MethodHandle H = Native.link(T.TABLE, 104, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, SsCore.Text.LAYOUT), false);
+    }
+    /** inventories.set_menu_title [write(player)] (normal). */
+    public static int set_menu_title(MemorySegment ctx, MemorySegment player, MemorySegment title) {
+        Native.bump();
+        try {
+            return (int) H_set_menu_title.H.invokeExact(ctx, player, title);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_menu_cursor {
+        static final MethodHandle H = Native.link(T.TABLE, 112, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, ADDRESS), false);
+    }
+    /** inventories.menu_cursor [read(player)] -> ItemStack (normal). */
+    public static int menu_cursor(MemorySegment ctx, MemorySegment player, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_menu_cursor.H.invokeExact(ctx, player, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_set_menu_cursor {
+        static final MethodHandle H = Native.link(T.TABLE, 120, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, JAVA_LONG), false);
+    }
+    /** inventories.set_menu_cursor [write(player)] (normal). */
+    public static int set_menu_cursor(MemorySegment ctx, MemorySegment player, long stack) {
+        Native.bump();
+        try {
+            return (int) H_set_menu_cursor.H.invokeExact(ctx, player, stack);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

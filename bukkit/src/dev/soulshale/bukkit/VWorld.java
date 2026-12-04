@@ -347,6 +347,12 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
         return out.get(JAVA_INT, 0);
     }
 
+    /** The moon phase of the day ({@code dayTime / 24000}), as Paper reports it. */
+    @Override
+    public io.papermc.paper.world.MoonPhase getMoonPhase() {
+        return io.papermc.paper.world.MoonPhase.getPhase(getFullTime() / 24000L);
+    }
+
     /** Vanilla's {@code isBrightOutside}: no fixed time and the sky darkened by less than 4. */
     @Override
     public boolean isDayTime() {

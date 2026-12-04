@@ -22,6 +22,37 @@ public final class SelfTest {
         System.out.println("ok: " + what);
     }
 
+    /**
+     * Plugin menus (#549): the window type of each inventory type and the click types and
+     * actions as Paper derives them (the inventory types themselves need the server's registries).
+     */
+    private static void menus() {
+        check(VCustomInventory.menuType("CHEST", 54).equals("minecraft:generic_9x6")
+                && VCustomInventory.menuType("CHEST", 9).equals("minecraft:generic_9x1")
+                && VCustomInventory.menuType("BARREL", 27).equals("minecraft:generic_9x3")
+                && VCustomInventory.menuType("ENDER_CHEST", 27).equals("minecraft:generic_9x3")
+                && VCustomInventory.menuType("PLAYER", 41).equals("minecraft:generic_9x5")
+                && VCustomInventory.menuType("HOPPER", 5).equals("minecraft:hopper")
+                && VCustomInventory.menuType("DROPPER", 9).equals("minecraft:generic_3x3")
+                && VCustomInventory.menuType("SHULKER_BOX", 27).equals("minecraft:shulker_box"),
+                "window type of plugin inventories");
+        check(WorldEvents.clickType(dev.soulshale.jvm.abi.SsEvents.click.PICKUP, 0, 3) == org.bukkit.event.inventory.ClickType.LEFT
+                && WorldEvents.clickType(dev.soulshale.jvm.abi.SsEvents.click.PICKUP, 1, 3) == org.bukkit.event.inventory.ClickType.RIGHT
+                && WorldEvents.clickType(dev.soulshale.jvm.abi.SsEvents.click.PICKUP, 0, -999) == org.bukkit.event.inventory.ClickType.WINDOW_BORDER_LEFT
+                && WorldEvents.clickType(dev.soulshale.jvm.abi.SsEvents.click.QUICK_MOVE, 0, 3) == org.bukkit.event.inventory.ClickType.SHIFT_LEFT
+                && WorldEvents.clickType(dev.soulshale.jvm.abi.SsEvents.click.SWAP, 4, 3) == org.bukkit.event.inventory.ClickType.NUMBER_KEY
+                && WorldEvents.clickType(dev.soulshale.jvm.abi.SsEvents.click.SWAP, 40, 3) == org.bukkit.event.inventory.ClickType.SWAP_OFFHAND
+                && WorldEvents.clickType(dev.soulshale.jvm.abi.SsEvents.click.THROW, 1, 3) == org.bukkit.event.inventory.ClickType.CONTROL_DROP
+                && WorldEvents.clickType(dev.soulshale.jvm.abi.SsEvents.click.PICKUP_ALL, 0, 3) == org.bukkit.event.inventory.ClickType.DOUBLE_CLICK
+                && WorldEvents.clickType(dev.soulshale.jvm.abi.SsEvents.click.CLONE, 2, 3) == org.bukkit.event.inventory.ClickType.MIDDLE,
+                "click types of menu clicks");
+        check(WorldEvents.action(org.bukkit.event.inventory.ClickType.LEFT, null, null, 3) == org.bukkit.event.inventory.InventoryAction.NOTHING
+                && WorldEvents.action(org.bukkit.event.inventory.ClickType.NUMBER_KEY, null, null, 3) == org.bukkit.event.inventory.InventoryAction.HOTBAR_SWAP
+                && WorldEvents.action(org.bukkit.event.inventory.ClickType.SHIFT_LEFT, null, null, 3) == org.bukkit.event.inventory.InventoryAction.NOTHING
+                && WorldEvents.action(org.bukkit.event.inventory.ClickType.DOUBLE_CLICK, null, null, 3) == org.bukkit.event.inventory.InventoryAction.COLLECT_TO_CURSOR,
+                "click actions of empty slots");
+    }
+
     /** Plugin scoreboards (#529): objectives, scores, display slots, teams; text as network NBT. */
     private static void scoreboards() {
         check(org.bukkit.scoreboard.Criteria.DUMMY.getName().equals("dummy")
@@ -346,6 +377,9 @@ public final class SelfTest {
                 Snbt.parse(Snbt.write(VComponents.write("minecraft:profile", skin))));
         check(skinBack.skinPatch().model() == org.bukkit.profile.PlayerTextures.SkinModel.SLIM
                 && skinBack.skinPatch().body().asString().equals("minecraft:entity/player/wide/alex"), "profile skin patch");
+        var byName = VProfile.create(null, "ProfileTest");
+        check(byName.completeFromCache(false, false) && byName.getId().equals(java.util.UUID.nameUUIDFromBytes(
+                "OfflinePlayer:ProfileTest".getBytes(java.nio.charset.StandardCharsets.UTF_8))), "profile completes from the cache (offline UUID)");
         check(io.papermc.paper.datacomponent.item.attribute.AttributeModifierDisplay.hidden() == VUseComponents.Display.HIDDEN,
                 "attribute modifier display bridge");
     }
@@ -625,6 +659,7 @@ public final class SelfTest {
                 "Server.getCurrentTick is implemented");
         check(Layer.server.getPluginCommand("none") == null, "no commands");
         scoreboards();
+        menus();
         blockStates();
         trialBlocks();
         eventKinds();
@@ -636,6 +671,7 @@ public final class SelfTest {
         entityKinds((VWorld) world);
         entityMore((VWorld) world);
         worldParts();
+        worldServerAccess(world);
         legacyMaterials(args.length > 1 ? args[1] : null);
         oldApiNames();
         paperCommands();
@@ -787,7 +823,8 @@ public final class SelfTest {
      */
     private static void entityKinds(VWorld world) throws Exception {
         check(VEntityKinds.conflicts().isEmpty(), "entity mixins do not collide: " + VEntityKinds.conflicts());
-        java.util.Set<String> skip = java.util.Set.of("setJumpStrength", "setAnger");
+        // setYield: a large fireball keeps whole powers; setLastDamage: the server keeps it (checked below and in game).
+        java.util.Set<String> skip = java.util.Set.of("setJumpStrength", "setAnger", "setYield", "setLastDamage");
         int pairs = 0;
         int types = 0;
         for (org.bukkit.entity.EntityType type : org.bukkit.entity.EntityType.values()) {
@@ -880,6 +917,7 @@ public final class SelfTest {
                 "villager reputation as gossips");
         villager.clearReputations();
         check(villager.getReputations().isEmpty(), "villager reputations cleared");
+        entityKindsMore(world, data);
         data.clear();
         var display = (org.bukkit.entity.ItemDisplay) VEntity.create(world, id, org.bukkit.entity.EntityType.ITEM_DISPLAY);
         display.setTransformationMatrix(new org.joml.Matrix4f().translation(1, 2, 3).scale(2));
@@ -897,6 +935,23 @@ public final class SelfTest {
         } catch (UnsupportedOperationException ex) {
             check(ex.getMessage().startsWith("Soulshale:"), "clearing a saved value throws: " + ex.getMessage());
         }
+        VEntityKinds.DETACHED.remove(id);
+    }
+
+    /** More entity kinds (#550): explosion powers as Vanilla saves them (whole ones on a large fireball). */
+    private static void entityKindsMore(VWorld world, java.util.Map<String, Object> data) {
+        UUID id = UUID.randomUUID();
+        VEntityKinds.DETACHED.put(id, data);
+        data.clear();
+        var tnt = (org.bukkit.entity.TNTPrimed) VEntity.create(world, id, org.bukkit.entity.EntityType.TNT);
+        check(tnt.getYield() == 4.0f, "TNT's default yield is Vanilla's explosion power");
+        tnt.setYield(2.5f);
+        check(tnt.getYield() == 2.5f && Float.valueOf(2.5f).equals(data.get("explosion_power")), "TNT yield as explosion_power");
+        data.clear();
+        var fireball = (org.bukkit.entity.LargeFireball) VEntity.create(world, id, org.bukkit.entity.EntityType.FIREBALL);
+        check(fireball.getYield() == 1, "a large fireball's default yield");
+        fireball.setYield(3.7f);
+        check(fireball.getYield() == 3 && Byte.valueOf((byte) 3).equals(data.get("ExplosionPower")), "fireball yield as ExplosionPower");
         VEntityKinds.DETACHED.remove(id);
     }
 
@@ -1043,6 +1098,25 @@ public final class SelfTest {
             return x.getWorld() == y.getWorld() && x.getX() == y.getX() && x.getY() == y.getY() && x.getZ() == y.getZ();
         }
         return java.util.Objects.equals(a, b);
+    }
+
+    /** World chunk queries and the server's ban lists and settings (#550), without a server. */
+    private static void worldServerAccess(World world) {
+        check(world.getIntersectingChunks(new org.bukkit.util.BoundingBox(0, 0, -1, 16, 10, 31)).size() == 2 * 3,
+                "World.getIntersectingChunks: the chunks a box touches");
+        check(Layer.server.getBanList(org.bukkit.BanList.Type.IP) instanceof org.bukkit.ban.IpBanList
+                && Layer.server.getBanList(org.bukkit.BanList.Type.PROFILE) instanceof org.bukkit.ban.ProfileBanList
+                && Layer.server.getBanList(io.papermc.paper.ban.BanListType.PROFILE) == Layer.server.getBanList(org.bukkit.BanList.Type.NAME),
+                "Server.getBanList: profile and IP lists");
+        check(VBanList.IPS.parse("example.invalid") == null && VBanList.IPS.parse("10.1.2.3") != null
+                && VBanList.IPS.parse("::1") != null, "IP ban list takes address literals only (no name lookup)");
+        java.util.Date expires = new java.util.Date(4_000_000_000_000L);
+        var listed = VBanEntry.listed(VBanList.IPS.parse("10.1.2.3"), dev.soulshale.jvm.abi.SsServer.access_list.IP_BAN,
+                new UUID(0, 0), "10.1.2.3", "spam", "Console", null, expires);
+        check(expires.equals(listed.getExpiration()) && listed.getTarget().equals("10.1.2.3") && "spam".equals(listed.getReason()),
+                "listed ban entry keeps the list file's expiry, target and reason");
+        check(Layer.server.getServerResourcePack() == null || !Layer.server.getResourcePack().isEmpty(),
+                "Server.getServerResourcePack: none without resource-pack");
     }
 
     /** NMS mode starts for plugins that reach Minecraft's internals in ways the class scan does not see (#521). */

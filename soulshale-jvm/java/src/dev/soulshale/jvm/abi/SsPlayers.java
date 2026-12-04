@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.players 2.0: its constants, records and functions. */
+/** Interface soulshale.players 2.1: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SsPlayers {
     private SsPlayers() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 2;
-    public static final int VERSION_MINOR = 0;
+    public static final int VERSION_MINOR = 1;
 
     /** Constants sound_source. */
     public static final class sound_source {
@@ -226,7 +226,7 @@ public final class SsPlayers {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.players";
     public static final int MAJOR = 2;
-    public static final int MINOR = 0;
+    public static final int MINOR = 1;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, MINOR);
@@ -572,6 +572,21 @@ public final class SsPlayers {
         Native.bump();
         try {
             return (int) H_set_advancement.H.invokeExact(ctx, player, advancement, criterion, granted);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_set_entity_hidden {
+        static final MethodHandle H = Native.link(T.TABLE, 184, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, SsCore.Uuid.LAYOUT, JAVA_INT), false);
+    }
+    /** players.set_entity_hidden [write(player)] (normal). */
+    public static int set_entity_hidden(MemorySegment ctx, MemorySegment player, MemorySegment entity, int hidden) {
+        Native.bump();
+        try {
+            return (int) H_set_entity_hidden.H.invokeExact(ctx, player, entity, hidden);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

@@ -29,7 +29,7 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
 /** An online player as a Bukkit {@link Player}. Permissions go through its {@code perm} permissible. */
-public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer implements Player, VPlayerClient, VPlayerMore {
+public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer implements Player, VPlayerClient, VPlayerMore, VPlayerViews {
     static final MethodHandle NEW = Impl.constructor(VPlayer.class, VWorld.class, UUID.class, String.class);
 
     private final String name;
@@ -452,17 +452,6 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
     }
 
     @Override
-    public boolean canSee(Player player) {
-        // Hiding players (hidePlayer) is not supported yet: everyone sees everyone.
-        return true;
-    }
-
-    @Override
-    public boolean canSee(org.bukkit.entity.Entity entity) {
-        return true;
-    }
-
-    @Override
     public String getLocale() {
         // The client's language is not exposed by the server yet.
         return "en_us";
@@ -766,55 +755,49 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
                 NmsMode.dropPluginMenu(uuid);
             }
             VCustomInventory custom = (VCustomInventory) view.top;
-            // The core's open event would re-enter this plugin call and be dropped: fire it here.
+            // As Paper's openInventory: the open menu closes first (InventoryCloseEvent, reason
+            // OPEN_NEW), then InventoryOpenEvent; the core's own events would re-enter this
+            // plugin call and be dropped, so the layer fires both.
+            VInventoryView old = openView;
+            if (old != null) {
+                Layer.server.pluginManager.callEvent(new org.bukkit.event.inventory.InventoryCloseEvent(old,
+                        org.bukkit.event.inventory.InventoryCloseEvent.Reason.OPEN_NEW));
+                menuClosed();
+            }
             var opening = new org.bukkit.event.inventory.InventoryOpenEvent(view);
             Layer.server.pluginManager.callEvent(opening);
             if (opening.isCancelled()) {
+                if (old != null) {
+                    SsInventories.close_menu(Ctx.current(), Native.scratch().uuid(uuid));
+                }
                 return;
             }
-            // Serialising items may use the scratch arena itself: build every text before it.
+            // Serialising the title may use the scratch arena itself: build every text before it.
             String menuType = custom.menuType();
             String title = Texts.json(view.title);
-            java.util.SortedMap<Integer, String> items = custom.itemsBySlot();
-            int[] slots = new int[items.size()];
-            long[] stacks = new long[items.size()];
-            int n = 0;
-            for (var e : items.entrySet()) {
-                slots[n] = e.getKey();
-                stacks[n++] = Api.stack(e.getValue());
+            long container = custom.container();
+            if (container == 0) {
+                Native.log(SsCore.log_level.WARN, "Could not make the menu's container for " + name);
+                return;
             }
-            int status;
-            try {
-                var s = Native.scratch();
-                MemorySegment list = s.alloc(Math.max(1, n) * SsInventories.SlotItem.SIZE);
-                for (int i = 0; i < n; i++) {
-                    list.set(JAVA_INT, i * SsInventories.SlotItem.SIZE + SsInventories.SlotItem.slot, slots[i]);
-                    list.set(JAVA_LONG, i * SsInventories.SlotItem.SIZE + SsInventories.SlotItem.stack, stacks[i]);
+            var s = Native.scratch();
+            MemorySegment spec = s.alloc(SsInventories.MenuSpec.SIZE);
+            spec.fill((byte) 0);
+            spec.set(JAVA_INT, SsInventories.MenuSpec.size, (int) SsInventories.MenuSpec.SIZE);
+            MemorySegment.copy(s.str(menuType), 0, spec, SsInventories.MenuSpec.menu_type, SsCore.Str.SIZE);
+            MemorySegment.copy(EntityApi.json(s, title), 0, spec, SsInventories.MenuSpec.title, SsCore.Text.SIZE);
+            MemorySegment.copy(s.items(s.alloc(SsInventories.SlotItem.SIZE), 0), 0, spec, SsInventories.MenuSpec.items, SsCore.Items.SIZE);
+            spec.set(JAVA_LONG, SsInventories.MenuSpec.container, container);
+            pendingView = view;
+            custom.viewers.add(this);
+            int status = SsInventories.open_menu(Ctx.current(), s.uuid(uuid), spec, s.alloc(4));
+            if (status == SsCore.status.OK && pendingView == view) {
+                openView = view;
+            } else {
+                if (status != SsCore.status.OK) {
+                    Native.log(SsCore.log_level.WARN, "Could not open a menu for " + name + " (status " + status + ")");
                 }
-                MemorySegment spec = s.alloc(SsInventories.MenuSpec.SIZE);
-                spec.fill((byte) 0);
-                spec.set(JAVA_INT, SsInventories.MenuSpec.size, (int) SsInventories.MenuSpec.SIZE);
-                MemorySegment.copy(s.str(menuType), 0, spec, SsInventories.MenuSpec.menu_type, SsCore.Str.SIZE);
-                MemorySegment.copy(EntityApi.json(s, title), 0, spec, SsInventories.MenuSpec.title, SsCore.Text.SIZE);
-                MemorySegment.copy(s.items(list, n), 0, spec, SsInventories.MenuSpec.items, SsCore.Items.SIZE);
-                pendingView = view;
-                status = SsInventories.open_menu(Ctx.current(), s.uuid(uuid), spec, s.alloc(4));
-            } finally {
-                for (int i = 0; i < n; i++) {
-                    Api.release(stacks[i]);
-                }
-            }
-            if (status != SsCore.status.OK) {
-                Native.log(SsCore.log_level.WARN, "Could not open a menu for " + name + " (status " + status + ")");
-            }
-            if (status == SsCore.status.OK) {
-                if (openView != null && openView.top instanceof VCustomInventory old) {
-                    old.viewers.remove(this);
-                }
-                if (pendingView == view) {
-                    openView = view;
-                    custom.viewers.add(this);
-                }
+                custom.viewerLeft(this);
             }
             pendingView = null;
         };
@@ -827,10 +810,11 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
 
     /** The open menu closed (its event, or the player left). */
     void menuClosed() {
-        if (openView != null && openView.top instanceof VCustomInventory custom) {
-            custom.viewers.remove(this);
-        }
+        VInventoryView view = openView;
         openView = null;
+        if (view != null && view.top instanceof VCustomInventory custom) {
+            custom.viewerLeft(this);
+        }
     }
 
     @Override
@@ -845,7 +829,9 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
             if (view != null) {
                 Layer.server.pluginManager.callEvent(new org.bukkit.event.inventory.InventoryCloseEvent(view, reason));
             }
-            menuClosed();
+            if (openView == view) {
+                menuClosed();
+            }
         };
         if (Events.inMenuEvent) {
             Layer.server.scheduler.onWorld(worldId(), close);
@@ -859,20 +845,60 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
         closeInventory(org.bukkit.event.inventory.InventoryCloseEvent.Reason.PLUGIN);
     }
 
+    /** {@code InventoryView.setTitle} of the open menu: its screen opens again with the title. */
+    void sendMenuTitle(Component title) {
+        String json = Texts.json(title);
+        Runnable send = () -> {
+            var s = Native.scratch();
+            SsInventories.set_menu_title(Ctx.current(), s.uuid(uuid), EntityApi.json(s, json));
+        };
+        if (Events.inMenuEvent) {
+            Layer.server.scheduler.onWorld(worldId(), send);
+        } else {
+            send.run();
+        }
+    }
+
     @Override
     public org.bukkit.inventory.ItemStack getItemOnCursor() {
         if (NmsMode.running() && NmsMode.pluginMenuView(uuid) instanceof org.bukkit.inventory.InventoryView plugin) {
             return plugin.getCursor();
         }
-        return openView != null ? openView.getCursor() : VItemStack.empty();
+        // Inside a menu event the player cannot be read: the event's cursor (or one set since).
+        if (Events.inMenuEvent && openView != null) {
+            return openView.getCursor();
+        }
+        var s = Native.scratch();
+        MemorySegment out = s.alloc(8);
+        if (SsInventories.menu_cursor(Ctx.current(), s.uuid(uuid), out) != SsCore.status.OK) {
+            return openView != null ? openView.getCursor() : VItemStack.empty();
+        }
+        String snbt = Api.take(out.get(JAVA_LONG, 0));
+        return snbt.isEmpty() ? VItemStack.empty() : VItemStack.fromSnbt(snbt);
     }
 
     @Override
     public void setItemOnCursor(org.bukkit.inventory.ItemStack item) {
         if (NmsMode.running() && NmsMode.pluginMenuView(uuid) instanceof org.bukkit.inventory.InventoryView plugin) {
             plugin.setCursor(item);
-        } else if (openView != null) {
+            return;
+        }
+        if (openView != null) {
             openView.cursor(item);
+        }
+        String snbt = item == null || item.isEmpty() ? "" : VItemStack.of(item).toSnbt();
+        Runnable send = () -> {
+            long handle = Api.stack(snbt);
+            try {
+                SsInventories.set_menu_cursor(Ctx.current(), Native.scratch().uuid(uuid), handle);
+            } finally {
+                Api.release(handle);
+            }
+        };
+        if (Events.inMenuEvent) {
+            Layer.server.scheduler.onWorld(worldId(), send);
+        } else {
+            send.run();
         }
     }
 

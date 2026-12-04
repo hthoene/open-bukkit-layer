@@ -16,7 +16,7 @@ import org.bukkit.inventory.ItemStack;
 public abstract class VInventoryView implements InventoryView {
     final VPlayer player;
     final VInventory top;
-    final Component title;
+    Component title;
     private ItemStack cursor;
 
     protected VInventoryView(VPlayer player, VInventory top, Component title) {
@@ -137,7 +137,11 @@ public abstract class VInventoryView implements InventoryView {
 
     @Override
     public void setCursor(ItemStack item) {
-        cursor = item;
+        if (player.openView == this) {
+            player.setItemOnCursor(item);
+        } else {
+            cursor = item;
+        }
     }
 
     void cursor(ItemStack item) {
@@ -193,6 +197,9 @@ public abstract class VInventoryView implements InventoryView {
 
     @Override
     public void setTitle(String title) {
-        // The server has no menu title change yet; the title stays.
+        this.title = Texts.legacy(title);
+        if (player.openView == this) {
+            player.sendMenuTitle(this.title);
+        }
     }
 }

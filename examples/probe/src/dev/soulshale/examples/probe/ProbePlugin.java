@@ -21,6 +21,10 @@ public final class ProbePlugin extends JavaPlugin {
     @Override
     public void onEnable() {
         getServer().getScheduler().runTaskLater(this, this::write, 1);
+        var command = getCommand("ssprobe");
+        if (command != null) {
+            command.setExecutor(new ScenarioProbe(this));
+        }
     }
 
     private void write() {
@@ -62,7 +66,7 @@ public final class ProbePlugin extends JavaPlugin {
         getLogger().info("probe written");
     }
 
-    private static String quote(String s) {
+    static String quote(String s) {
         StringBuilder b = new StringBuilder("\"");
         for (char c : String.valueOf(s).toCharArray()) {
             switch (c) {

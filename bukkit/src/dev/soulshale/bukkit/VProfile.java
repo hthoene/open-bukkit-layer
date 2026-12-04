@@ -91,6 +91,51 @@ public abstract class VProfile implements PlayerProfile {
     }
 
     @Override
+    public boolean completeFromCache() {
+        return completeFromCache(false, Layer.server.getOnlineMode());
+    }
+
+    @Override
+    public boolean completeFromCache(boolean onlineMode) {
+        return completeFromCache(false, onlineMode);
+    }
+
+    /**
+     * Fills in the missing UUID or name from the players the server knows (online, or seen while
+     * it runs); offline mode derives a missing UUID from the name like the login does.
+     */
+    @Override
+    public boolean completeFromCache(boolean lookupUUID, boolean onlineMode) {
+        if (id == null && name != null) {
+            org.bukkit.OfflinePlayer known = Layer.server.getOfflinePlayerIfCached(name);
+            if (known != null) {
+                id = known.getUniqueId();
+                name = known.getName() != null ? known.getName() : name;
+            } else if (!onlineMode) {
+                id = UUID.nameUUIDFromBytes(("OfflinePlayer:" + name).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            }
+        }
+        if (name == null && id != null) {
+            String known = Layer.server.getOfflinePlayer(id).getName();
+            if (known != null) {
+                name = known;
+            }
+        }
+        return isComplete();
+    }
+
+    @Override
+    public boolean complete(boolean textures) {
+        return complete(textures, Layer.server.getOnlineMode());
+    }
+
+    /** Like {@link #completeFromCache(boolean, boolean)}: the layer asks no profile service. */
+    @Override
+    public boolean complete(boolean textures, boolean onlineMode) {
+        return completeFromCache(true, onlineMode);
+    }
+
+    @Override
     public PlayerProfile clone() {
         PlayerProfile copy = create(id, name);
         copy.setProperties(properties);

@@ -23,7 +23,7 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
 /** A Soulshale world (dimension) as a Bukkit {@link World}: a thin wrapper around its id. */
-public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implements World {
+public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implements VWorldMore {
     static final MethodHandle NEW = Impl.constructor(VWorld.class, int.class, String.class);
 
     final int id;
@@ -1428,6 +1428,21 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
     @Override
     public boolean hasRaids() {
         return attributeFlag("minecraft:gameplay/can_start_raid", true);
+    }
+
+    @Override
+    public java.util.List<org.bukkit.Raid> getRaids() {
+        return VRaid.list(this);
+    }
+
+    @Override
+    public org.bukkit.Raid getRaid(int id) {
+        return VRaid.byId(this, id);
+    }
+
+    @Override
+    public org.bukkit.Raid locateNearestRaid(Location location, int radius) {
+        return VRaid.nearest(this, location, radius);
     }
 
     /** The blocks fire burns on forever (the block tag the dimension type names). */

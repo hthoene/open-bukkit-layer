@@ -180,19 +180,12 @@ final class Commands {
             if (number == DIAG) {
                 String[] words = line.split(" +");
                 ok = Diagnostics.run(who, java.util.Arrays.copyOfRange(words, 1, words.length));
-            } else if (usesAllWorlds(ctx)) {
-                ok = dispatch(who, line);
             } else {
-                // A world's callback (the console, /execute, command blocks) or the server's
-                // command thread (a player's command), which may use no world: on the main
-                // thread, which may use every world, as Bukkit commands expect.
+                // On the main thread, which may use every world, as Bukkit commands expect: the
+                // server runs plugin commands (the console's too) without world access.
                 String label = line.split(" ", 2)[0];
                 ok = Layer.server.commandMap.getCommand(label) != null;
-                Layer.server.scheduler.onMain(() -> {
-                    if (!(who instanceof VPlayer p) || p.isOnline()) {
-                        dispatch(who, line);
-                    }
-                });
+                Layer.server.scheduler.onMain(() -> dispatch(who, line));
             }
             result.reinterpret(4).set(JAVA_INT, 0, ok ? 1 : 0);
         } catch (Throwable t) {
@@ -205,20 +198,15 @@ final class Commands {
         return SsCore.status.OK;
     }
 
-    /** Whether a callback's context may use every world (the main thread's). */
-    private static boolean usesAllWorlds(MemorySegment ctx) {
-        MemorySegment owner = Native.scratch().alloc(SsCore.Owner.SIZE);
-        return SsScheduler.current(ctx, owner) == SsCore.status.OK
-                && owner.get(JAVA_INT, SsCore.Owner.kind) == SsCore.owner.EXCLUSIVE;
-    }
-
     /** Runs a command line of the command map; false when it has no such command. */
     static boolean dispatch(CommandSender who, String line) {
         try {
             return Layer.server.commandMap.dispatch(who, line);
         } catch (org.bukkit.command.CommandException e) {
             Native.log(SsCore.log_level.ERROR, e.getMessage() + ": " + Native.trace(e.getCause() != null ? e.getCause() : e));
-            who.sendMessage("§cAn internal error occurred while attempting to perform this command");
+            // Paper's answer to a command that threw (Brigadier's generic failure).
+            who.sendMessage(net.kyori.adventure.text.Component.translatable("command.failed",
+                    net.kyori.adventure.text.format.NamedTextColor.RED));
             return false;
         }
     }

@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.chunks 2.0: its constants, records and functions. */
+/** Interface soulshale.chunks 2.1: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SsChunks {
     private SsChunks() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 2;
-    public static final int VERSION_MINOR = 0;
+    public static final int VERSION_MINOR = 1;
 
     /** Constants chunk_state. */
     public static final class chunk_state {
@@ -30,6 +30,12 @@ public final class SsChunks {
         private batch_flag() {}
         public static final int LOAD = 1;
         public static final int UPDATE = 2;
+    }
+
+    /** Constants chunk_request_flag. */
+    public static final class chunk_request_flag {
+        private chunk_request_flag() {}
+        public static final int GENERATE = 1;
     }
 
     /** Record ChunkSection: layout, size and field offsets. */
@@ -76,10 +82,26 @@ public final class SsChunks {
             MemoryLayout.paddingLayout(4)).withName("ChunkData");
     }
 
+    /** Record ChunkRequestSpec: layout, size and field offsets. */
+    public static final class ChunkRequestSpec {
+        private ChunkRequestSpec() {}
+        public static final long SIZE = 32;
+        public static final long size = 0;
+        public static final long run = 8;
+        public static final long drop = 16;
+        public static final long user = 24;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            JAVA_INT.withName("size"),
+            MemoryLayout.paddingLayout(4),
+            ADDRESS.withName("run"),
+            ADDRESS.withName("drop"),
+            ADDRESS.withName("user")).withName("ChunkRequestSpec");
+    }
+
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.chunks";
     public static final int MAJOR = 2;
-    public static final int MINOR = 0;
+    public static final int MINOR = 1;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, MINOR);
@@ -233,6 +255,21 @@ public final class SsChunks {
         Native.bump();
         try {
             return (int) H_write_queued.H.invokeExact(plugin, world, data);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_request {
+        static final MethodHandle H = Native.link(T.TABLE, 88, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.WorldHandle.LAYOUT, JAVA_INT, JAVA_INT, JAVA_INT, ADDRESS, ADDRESS), false);
+    }
+    /** chunks.request [host] -> u64 (normal). */
+    public static int request(int plugin, MemorySegment world, int x, int z, int flags, MemorySegment spec, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_request.H.invokeExact(plugin, world, x, z, flags, spec, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

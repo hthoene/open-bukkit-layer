@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package dev.soulshale.bukkit;
 
+import dev.soulshale.jvm.Native;
+import dev.soulshale.jvm.abi.SsCore;
+import dev.soulshale.jvm.abi.SsEntities;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -342,10 +345,23 @@ public interface VEntityLiving extends LivingEntity {
         return damager instanceof Player p ? p : null;
     }
 
+    /** Vanilla's {@code lastHurt}: within the no-damage ticks a hit counts only by what it deals above it. */
     @Override
     default double getLastDamage() {
-        var cause = getLastDamageCause();
-        return cause == null ? 0 : cause.getDamage();
+        Native.scratch();
+        int[] status = new int[1];
+        double value = Api.prop(getUniqueId(), SsEntities.prop.LAST_DAMAGE, status);
+        return status[0] == SsCore.status.OK ? value : 0;
+    }
+
+    @Override
+    default void setLastDamage(double damage) {
+        if (this instanceof VPlayer p) {
+            p.set(SsEntities.prop.LAST_DAMAGE, damage);
+            return;
+        }
+        Native.scratch();
+        Ctx.check(Api.setProp(getUniqueId(), SsEntities.prop.LAST_DAMAGE, damage), "LivingEntity.setLastDamage");
     }
 
     /** Vanilla's {@code knockback}: lessened by the knockback resistance, away from the given direction. */

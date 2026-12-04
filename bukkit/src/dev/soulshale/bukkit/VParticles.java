@@ -48,7 +48,7 @@ final class VParticles {
         return options.isEmpty() ? particle.getKey().toString() : particle.getKey() + Snbt.write(options);
     }
 
-    private static Map<String, Object> options(Particle particle, Object data) {
+    static Map<String, Object> options(Particle particle, Object data) {
         Map<String, Object> m = new LinkedHashMap<>();
         switch (data) {
             case null -> { }

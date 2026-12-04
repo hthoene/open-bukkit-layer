@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.entities 2.0: its constants, records and functions. */
+/** Interface soulshale.entities 2.1: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SsEntities {
     private SsEntities() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 2;
-    public static final int VERSION_MINOR = 0;
+    public static final int VERSION_MINOR = 1;
 
     /** Constants prop. */
     public static final class prop {
@@ -57,6 +57,9 @@ public final class SsEntities {
         public static final int ITEM_USE_START = 36;
         public static final int ITEM_USE_END = 37;
         public static final int NO_DAMAGE_TICKS = 38;
+        public static final int LAST_DAMAGE = 39;
+        public static final int MAX_NO_DAMAGE_TICKS = 40;
+        public static final int VISIBLE_BY_DEFAULT = 41;
         public static final int PLAYER_FOOD = 64;
         public static final int PLAYER_SATURATION = 65;
         public static final int PLAYER_EXHAUSTION = 66;
@@ -187,7 +190,7 @@ public final class SsEntities {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.entities";
     public static final int MAJOR = 2;
-    public static final int MINOR = 0;
+    public static final int MINOR = 1;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, MINOR);
@@ -677,6 +680,21 @@ public final class SsEntities {
         Native.bump();
         try {
             return (int) H_viewers.H.invokeExact(ctx, entity, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_register_attribute {
+        static final MethodHandle H = Native.link(T.TABLE, 248, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, JAVA_INT, ADDRESS), false);
+    }
+    /** entities.register_attribute [write(entity)] -> Bool (normal). */
+    public static int register_attribute(MemorySegment ctx, MemorySegment entity, int attribute, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_register_attribute.H.invokeExact(ctx, entity, attribute, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

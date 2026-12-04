@@ -1,0 +1,157 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package dev.soulshale.bukkit;
+
+import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
+import static java.lang.foreign.ValueLayout.JAVA_FLOAT;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static java.lang.foreign.ValueLayout.JAVA_LONG;
+
+import dev.soulshale.jvm.Native;
+import dev.soulshale.jvm.abi.SsCore;
+import dev.soulshale.jvm.abi.SsLoot;
+import java.lang.foreign.MemorySegment;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.List;
+import java.util.Random;
+import org.bukkit.Location;
+import org.bukkit.NamespacedKey;
+import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.loot.LootContext;
+import org.bukkit.loot.LootTable;
+
+/**
+ * A loot table of the loaded data packs ({@code Server.getLootTable}): rolls go to the host
+ * ({@code soulshale.loot}). Unknown tables (and looted entities outside the context's world)
+ * roll nothing, like Vanilla's empty table.
+ */
+public final class VLootTable implements LootTable {
+    private final NamespacedKey key;
+
+    VLootTable(NamespacedKey key) {
+        this.key = key;
+    }
+
+    @Override
+    public NamespacedKey getKey() {
+        return key;
+    }
+
+    @Override
+    public Collection<ItemStack> populateLoot(Random random, LootContext context) {
+        if (context == null || context.getLocation() == null || !(context.getLocation().getWorld() instanceof VWorld world)) {
+            throw new IllegalArgumentException("LootContext needs a location in a loaded world");
+        }
+        if (!SsLoot.available()) {
+            throw new UnsupportedOperationException("the server does not offer loot tables (soulshale.loot)");
+        }
+        Location at = context.getLocation();
+        var s = Native.scratch();
+        MemorySegment params = s.alloc(SsLoot.LootParams.SIZE);
+        params.fill((byte) 0);
+        params.set(JAVA_INT, SsLoot.LootParams.size, (int) SsLoot.LootParams.SIZE);
+        int flags = 0;
+        params.set(JAVA_DOUBLE, SsLoot.LootParams.origin + SsCore.Vec3.x, at.getX());
+        params.set(JAVA_DOUBLE, SsLoot.LootParams.origin + SsCore.Vec3.y, at.getY());
+        params.set(JAVA_DOUBLE, SsLoot.LootParams.origin + SsCore.Vec3.z, at.getZ());
+        if (context.getLootedEntity() != null) {
+            flags |= SsLoot.loot_flag.ENTITY;
+            MemorySegment.copy(s.uuid(context.getLootedEntity().getUniqueId()), 0, params, SsLoot.LootParams.entity,
+                    SsCore.Uuid.SIZE);
+        }
+        if (context.getKiller() != null) {
+            flags |= SsLoot.loot_flag.KILLER;
+            MemorySegment.copy(s.uuid(context.getKiller().getUniqueId()), 0, params, SsLoot.LootParams.killer,
+                    SsCore.Uuid.SIZE);
+        }
+        if (random != null) {
+            flags |= SsLoot.loot_flag.SEED;
+            params.set(JAVA_LONG, SsLoot.LootParams.seed, random.nextLong());
+        }
+        params.set(JAVA_INT, SsLoot.LootParams.flags, flags);
+        params.set(JAVA_FLOAT, SsLoot.LootParams.luck, context.getLuck());
+        List<Long> handles = new ArrayList<>();
+        int status = Native.forEach(sink -> SsLoot.roll(Ctx.current(), Api.world(world.id()), Api.key(key.toString()),
+                params, sink), item -> handles.add(item.get(JAVA_LONG, 0)));
+        List<ItemStack> out = new ArrayList<>(handles.size());
+        for (long handle : handles) {
+            String snbt = Api.take(handle);
+            if (!snbt.isEmpty()) {
+                out.add(VItemStack.fromSnbt(snbt));
+            }
+        }
+        if (status != SsCore.status.OK && status != SsCore.status.NOT_FOUND) {
+            Ctx.check(status, "LootTable.populateLoot");
+        }
+        return out;
+    }
+
+    /**
+     * Vanilla's {@code LootTable.fill}: the rolled stacks are split up while there are more free
+     * slots than stacks, then go into random empty slots; what does not fit is dropped.
+     */
+    @Override
+    public void fillInventory(Inventory inventory, Random random, LootContext context) {
+        Random r = random == null ? new Random() : random;
+        List<ItemStack> items = new ArrayList<>(populateLoot(r, context));
+        List<Integer> slots = new ArrayList<>();
+        for (int i = 0; i < inventory.getSize(); i++) {
+            ItemStack at = inventory.getItem(i);
+            if (at == null || at.isEmpty()) {
+                slots.add(i);
+            }
+        }
+        Collections.shuffle(slots, r);
+        shuffleAndSplit(items, slots.size(), r);
+        for (ItemStack item : items) {
+            if (slots.isEmpty()) {
+                Layer.server.getLogger().warning("Tried to over-fill a container with loot table " + key);
+                return;
+            }
+            inventory.setItem(slots.remove(slots.size() - 1), item.isEmpty() ? null : item);
+        }
+    }
+
+    private static void shuffleAndSplit(List<ItemStack> items, int slots, Random r) {
+        List<ItemStack> splittable = new ArrayList<>();
+        var it = items.iterator();
+        while (it.hasNext()) {
+            ItemStack item = it.next();
+            if (item.isEmpty()) {
+                it.remove();
+            } else if (item.getAmount() > 1) {
+                splittable.add(item);
+                it.remove();
+            }
+        }
+        while (slots - items.size() - splittable.size() > 0 && !splittable.isEmpty()) {
+            ItemStack item = splittable.remove(r.nextInt(splittable.size()));
+            int half = item.getAmount() / 2;
+            int take = 1 + r.nextInt(half);
+            ItemStack part = item.clone();
+            part.setAmount(take);
+            item.setAmount(item.getAmount() - take);
+            (item.getAmount() > 1 && r.nextBoolean() ? splittable : items).add(item);
+            (part.getAmount() > 1 && r.nextBoolean() ? splittable : items).add(part);
+        }
+        items.addAll(splittable);
+        Collections.shuffle(items, r);
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        return o instanceof VLootTable t && t.key.equals(key);
+    }
+
+    @Override
+    public int hashCode() {
+        return key.hashCode();
+    }
+
+    @Override
+    public String toString() {
+        return "LootTable{" + key + "}";
+    }
+}

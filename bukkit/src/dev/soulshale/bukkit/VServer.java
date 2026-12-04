@@ -365,12 +365,12 @@ public abstract class VServer extends VServerAccess {
         return VPotionBrewer.INSTANCE;
     }
 
-    private VStructureManager structureManager;
+    private VStructures structureManager;
 
     @Override
     public synchronized org.bukkit.structure.StructureManager getStructureManager() {
         if (structureManager == null) {
-            structureManager = new VStructureManager(new File(getWorldContainer(), property("level-name", "world")));
+            structureManager = new VStructures(new File(getWorldContainer(), property("level-name", "world")));
         }
         return structureManager;
     }
@@ -1297,8 +1297,9 @@ public abstract class VServer extends VServerAccess {
     @Override
     public void sendPluginMessage(org.bukkit.plugin.Plugin source, String channel, byte[] message) {
         VPlayer.validateOutgoing(source, channel, message);
+        String id = StandardMessenger.validateAndCorrectChannel(channel);
         for (VPlayer p : players.values()) {
-            p.sendPayload(channel, message);
+            p.sendPayload(id, message);
         }
     }
 

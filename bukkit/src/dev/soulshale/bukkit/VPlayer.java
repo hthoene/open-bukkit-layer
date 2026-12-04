@@ -226,7 +226,8 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
     @Override
     public void sendPluginMessage(Plugin source, String channel, byte[] message) {
         validateOutgoing(source, channel, message);
-        sendPayload(channel, message);
+        // As CraftPlayer: legacy names such as "BungeeCord" go out as their namespaced form.
+        sendPayload(org.bukkit.plugin.messaging.StandardMessenger.validateAndCorrectChannel(channel), message);
     }
 
     /**
@@ -866,6 +867,8 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
     public void openInventory(org.bukkit.inventory.InventoryView view) {
         if (view instanceof VInventoryView v && v.top instanceof VCustomInventory) {
             openView(VInventoryView.create(this, v.top, v.title));
+        } else if (VMenuTypes.pluginWorkstation(view) && ((VInventoryView) view).player == this) {
+            openView((VInventoryView) view);
         } else if (view != null) {
             openInventory(view.getTopInventory());
         }
@@ -876,7 +879,8 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
             if (NmsMode.running()) {
                 NmsMode.dropPluginMenu(uuid);
             }
-            VCustomInventory custom = (VCustomInventory) view.top;
+            // A plugin inventory's menu, or a workstation's (its own slots).
+            VCustomInventory custom = view.top instanceof VCustomInventory c ? c : null;
             // As Paper's openInventory: the open menu closes first (InventoryCloseEvent, reason
             // OPEN_NEW), then InventoryOpenEvent; the core's own events would re-enter this
             // plugin call and be dropped, so the layer fires both.
@@ -895,10 +899,10 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
                 return;
             }
             // Serialising the title may use the scratch arena itself: build every text before it.
-            String menuType = custom.menuType();
+            String menuType = custom != null ? custom.menuType() : ((VMenuInventory) view.top).menuType;
             String title = Texts.json(view.title);
-            long container = custom.container();
-            if (container == 0) {
+            long container = custom != null ? custom.container() : 0;
+            if (custom != null && container == 0) {
                 Native.log(SsCore.log_level.WARN, "Could not make the menu's container for " + name);
                 return;
             }
@@ -911,7 +915,9 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
             MemorySegment.copy(s.items(s.alloc(SsInventories.SlotItem.SIZE), 0), 0, spec, SsInventories.MenuSpec.items, SsCore.Items.SIZE);
             spec.set(JAVA_LONG, SsInventories.MenuSpec.container, container);
             pendingView = view;
-            custom.viewers.add(this);
+            if (custom != null) {
+                custom.viewers.add(this);
+            }
             int status = SsInventories.open_menu(Ctx.current(), s.uuid(uuid), spec, s.alloc(4));
             if (status == SsCore.status.OK && pendingView == view) {
                 openView = view;
@@ -919,7 +925,9 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
                 if (status != SsCore.status.OK) {
                     Native.log(SsCore.log_level.WARN, "Could not open a menu for " + name + " (status " + status + ")");
                 }
-                custom.viewerLeft(this);
+                if (custom != null) {
+                    custom.viewerLeft(this);
+                }
             }
             pendingView = null;
         };

@@ -1213,20 +1213,12 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         setProp(SsEntities.prop.AIR, ticks, "LivingEntity.setRemainingAir");
     }
 
-    public int getMaximumAir() {
-        return 300;
-    }
-
     public boolean hasAI() {
         return prop(SsEntities.prop.NO_AI, 0) == 0;
     }
 
     public void setAI(boolean ai) {
         setProp(SsEntities.prop.NO_AI, ai ? 0 : 1, "LivingEntity.setAI");
-    }
-
-    public boolean isCollidable() {
-        return true;
     }
 
     /** Leashed: Vanilla saves the holder ({@code leash}: an UUID or a knot's position). */

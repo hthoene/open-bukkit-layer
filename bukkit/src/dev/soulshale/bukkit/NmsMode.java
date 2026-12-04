@@ -93,6 +93,12 @@ public final class NmsMode {
      */
     private static final int MINECRAFT_CLASSES = 3;
 
+    /**
+     * The class version checks name to tell a server with Minecraft's internals from one without
+     * (EssentialsX); it does not count as reflection, the plugin's loader answers it.
+     */
+    private static final String VERSION_PROBE = "net/minecraft/server/MinecraftServer";
+
     /** Whole Minecraft packages (strings) a jar needs before it counts: reflection helpers join them with class names. */
     private static final int PACKAGES = 3;
 
@@ -242,8 +248,8 @@ public final class NmsMode {
             boolean dotted = marker.indexOf('/') < 0;
             for (int at = text.indexOf(marker); at >= 0; at = text.indexOf(marker, at + 1)) {
                 int end = at + marker.length();
-                while (end < text.length() && (Character.isJavaIdentifierPart(text.charAt(end))
-                        || text.charAt(end) == (dotted ? '.' : '/') || text.charAt(end) == '$')) {
+                while (end < text.length() && (nameChar(text.charAt(end))
+                        || text.charAt(end) == (dotted ? '.' : '/'))) {
                     end++;
                 }
                 String name = text.substring(at, end).replace('.', '/');
@@ -263,13 +269,25 @@ public final class NmsMode {
                     continue;
                 }
                 if (dotted) {
-                    reflected.add(name);
+                    if (!name.equals(VERSION_PROBE)) {
+                        reflected.add(name);
+                    }
                 } else {
                     return name;
                 }
             }
         }
         return null;
+    }
+
+    /**
+     * Whether {@code c} continues a class or package name in a class file. Only ASCII letters,
+     * digits, {@code _} and {@code $}: the constant pool's length and tag bytes that follow a
+     * string are identifier-ignorable for {@link Character#isJavaIdentifierPart}, which glued
+     * neighbouring strings into made-up package names (Adventure's shaded {@code MinecraftReflection}).
+     */
+    private static boolean nameChar(char c) {
+        return c < 128 && (Character.isLetterOrDigit(c) || c == '_' || c == '$');
     }
 
     /**

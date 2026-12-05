@@ -56,6 +56,7 @@ public final class VEntityKinds {
         VEntityGaps.register();
         VEntityTraits.register();
         VEntityBody.register();
+        VEntityCombat.register();
         register(org.bukkit.entity.LivingEntity.class, VEntityLiving.class);
     }
 

@@ -486,6 +486,13 @@ public abstract class VServer extends VServerAccess {
 
     @Override
     public int getMaxPlayers() {
+        var s = Native.scratch();
+        MemorySegment out = s.alloc(SsServer.ServerStats.SIZE);
+        out.set(JAVA_INT, SsServer.ServerStats.size, (int) SsServer.ServerStats.SIZE);
+        if (SsServer.stats(Native.plugin, out) == SsCore.status.OK) {
+            // The server's limit, which `setMaxPlayers` changes.
+            return out.get(JAVA_INT, SsServer.ServerStats.max_players);
+        }
         try {
             return Integer.parseInt(property("max-players", "20"));
         } catch (NumberFormatException e) {
@@ -1461,6 +1468,10 @@ public abstract class VServer extends VServerAccess {
 
     @Override
     public int getPauseWhenEmptyTime() {
+        int set = PAUSE_WHEN_EMPTY.get();
+        if (set >= 0) {
+            return set;
+        }
         try {
             return Integer.parseInt(property("pause-when-empty-seconds", "60"));
         } catch (NumberFormatException e) {

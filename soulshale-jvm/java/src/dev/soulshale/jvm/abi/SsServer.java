@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.server 2.3: its constants, records and functions. */
+/** Interface soulshale.server 2.4: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SsServer {
     private SsServer() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 2;
-    public static final int VERSION_MINOR = 3;
+    public static final int VERSION_MINOR = 4;
 
     /** Constants tick_flag. */
     public static final class tick_flag {
@@ -76,7 +76,7 @@ public final class SsServer {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.server";
     public static final int MAJOR = 2;
-    public static final int MINOR = 3;
+    public static final int MINOR = 4;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, MINOR);
@@ -440,6 +440,66 @@ public final class SsServer {
         Native.bump();
         try {
             return (int) H_tick_times.H.invokeExact(plugin, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_set_max_players {
+        static final MethodHandle H = Native.link(T.TABLE, 200, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_INT), false);
+    }
+    /** server.set_max_players [global] (normal). */
+    public static int set_max_players(int plugin, int max) {
+        Native.bump();
+        try {
+            return (int) H_set_max_players.H.invokeExact(plugin, max);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_set_pause_when_empty {
+        static final MethodHandle H = Native.link(T.TABLE, 208, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_INT), false);
+    }
+    /** server.set_pause_when_empty [global] (normal). */
+    public static int set_pause_when_empty(int plugin, int seconds) {
+        Native.bump();
+        try {
+            return (int) H_set_pause_when_empty.H.invokeExact(plugin, seconds);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_set_respawn_world {
+        static final MethodHandle H = Native.link(T.TABLE, 216, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.WorldHandle.LAYOUT), false);
+    }
+    /** server.set_respawn_world [global] (normal). */
+    public static int set_respawn_world(int plugin, MemorySegment world) {
+        Native.bump();
+        try {
+            return (int) H_set_respawn_world.H.invokeExact(plugin, world);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_update_resources {
+        static final MethodHandle H = Native.link(T.TABLE, 224, FunctionDescriptor.of(JAVA_INT, JAVA_INT), false);
+    }
+    /** server.update_resources [global] (normal). */
+    public static int update_resources(int plugin) {
+        Native.bump();
+        try {
+            return (int) H_update_resources.H.invokeExact(plugin);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

@@ -7,14 +7,31 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.worlds 2.7: its constants, records and functions. */
+/** Interface soulshale.worlds 2.8: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SsWorlds {
     private SsWorlds() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 2;
-    public static final int VERSION_MINOR = 7;
+    public static final int VERSION_MINOR = 8;
+
+    /** Constants world_prop. */
+    public static final class world_prop {
+        private world_prop() {}
+        public static final int VOID_DAMAGE = 1;
+        public static final int VOID_DAMAGE_AMOUNT = 2;
+        public static final int VOID_DAMAGE_OFFSET = 3;
+        public static final int BLOCK_ENTITIES = 4;
+        public static final int TICKING_BLOCK_ENTITIES = 5;
+    }
+
+    /** Constants data_scope. */
+    public static final class data_scope {
+        private data_scope() {}
+        public static final int WORLD = 0;
+        public static final int CHUNK = 1;
+    }
 
     /** Constants weather. */
     public static final class weather {
@@ -443,7 +460,7 @@ public final class SsWorlds {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.worlds";
     public static final int MAJOR = 2;
-    public static final int MINOR = 7;
+    public static final int MINOR = 8;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, MINOR);
@@ -1062,6 +1079,96 @@ public final class SsWorlds {
         Native.bump();
         try {
             return (int) H_locate_biome.H.invokeExact(ctx, world, search, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_prop {
+        static final MethodHandle H = Native.link(T.TABLE, 336, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.WorldHandle.LAYOUT, JAVA_INT, ADDRESS), false);
+    }
+    /** worlds.prop [read(world)] -> Value (normal). */
+    public static int prop(MemorySegment ctx, MemorySegment world, int prop, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_prop.H.invokeExact(ctx, world, prop, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_set_prop {
+        static final MethodHandle H = Native.link(T.TABLE, 344, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.WorldHandle.LAYOUT, JAVA_INT, ADDRESS), false);
+    }
+    /** worlds.set_prop [write(world)] (normal). */
+    public static int set_prop(MemorySegment ctx, MemorySegment world, int prop, MemorySegment value) {
+        Native.bump();
+        try {
+            return (int) H_set_prop.H.invokeExact(ctx, world, prop, value);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_lightning_target {
+        static final MethodHandle H = Native.link(T.TABLE, 352, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.WorldHandle.LAYOUT, SsCore.BlockPos.LAYOUT, JAVA_INT, ADDRESS), false);
+    }
+    /** worlds.lightning_target [write(world)] -> Value (normal). */
+    public static int lightning_target(MemorySegment ctx, MemorySegment world, MemorySegment pos, int rod_only, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_lightning_target.H.invokeExact(ctx, world, pos, rod_only, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_plugin_data {
+        static final MethodHandle H = Native.link(T.TABLE, 360, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.WorldHandle.LAYOUT, JAVA_INT, JAVA_INT, JAVA_INT, ADDRESS), false);
+    }
+    /** worlds.plugin_data [read(world)] -> Bytes (normal). */
+    public static int plugin_data(MemorySegment ctx, MemorySegment world, int scope, int x, int z, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_plugin_data.H.invokeExact(ctx, world, scope, x, z, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_set_plugin_data {
+        static final MethodHandle H = Native.link(T.TABLE, 368, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.WorldHandle.LAYOUT, JAVA_INT, JAVA_INT, JAVA_INT, SsCore.Bytes.LAYOUT), false);
+    }
+    /** worlds.set_plugin_data [write(world)] (normal). */
+    public static int set_plugin_data(MemorySegment ctx, MemorySegment world, int scope, int x, int z, MemorySegment nbt) {
+        Native.bump();
+        try {
+            return (int) H_set_plugin_data.H.invokeExact(ctx, world, scope, x, z, nbt);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_respawn_position {
+        static final MethodHandle H = Native.link(T.TABLE, 376, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.WorldHandle.LAYOUT, ADDRESS, JAVA_INT, ADDRESS), false);
+    }
+    /** worlds.respawn_position [write(world)] -> Location (normal). */
+    public static int respawn_position(MemorySegment ctx, MemorySegment world, MemorySegment at, int forced, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_respawn_position.H.invokeExact(ctx, world, at, forced, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

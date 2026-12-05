@@ -67,6 +67,11 @@ public final class NativeAccess {
         return true;
     }
 
+    /** {@link #deferred} for the layer's other world writes. */
+    static boolean defer(World world, int status, Runnable write) {
+        return deferred(world, status, write);
+    }
+
     /**
      * Loads a chunk now, as Bukkit's block and chunk access does (the owner waits); false when it
      * cannot (outside a callback, another owner's world).

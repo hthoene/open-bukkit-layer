@@ -1031,6 +1031,13 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
         return data;
     }
 
+    /** The deprecated tag container: a view of the persistent data container. */
+    @Override
+    @SuppressWarnings("deprecation")
+    public org.bukkit.inventory.meta.tags.CustomItemTagContainer getCustomTagContainer() {
+        return new VItemTags(data);
+    }
+
     @Override
     public boolean hasDamage() {
         return damage != null && damage > 0;

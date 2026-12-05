@@ -111,6 +111,18 @@ public abstract class VBridge implements InternalAPIBridge {
     }
 
     @Override
+    public io.papermc.paper.world.damagesource.CombatEntry createCombatEntry(org.bukkit.entity.LivingEntity entity,
+            DamageSource source, float damage) {
+        return VEntityCombat.create(entity, source, damage);
+    }
+
+    @Override
+    public io.papermc.paper.world.damagesource.CombatEntry createCombatEntry(DamageSource source, float damage,
+            io.papermc.paper.world.damagesource.FallLocationType fallLocationType, float fallDistance) {
+        return VEntityCombat.create(source, damage, fallLocationType, fallDistance);
+    }
+
+    @Override
     public org.bukkit.inventory.ItemStack deserializeItem(byte[] data) {
         return VItemStack.fromBytes(data);
     }

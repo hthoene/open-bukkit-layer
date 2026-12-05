@@ -151,7 +151,8 @@ public interface VPlayerViews extends Player {
         if (!canSee(other)) {
             throw new IllegalStateException("Player cannot see the player being listed");
         }
-        if (!UNLISTED.getOrDefault(getUniqueId(), Set.of()).remove(other.getUniqueId())) {
+        Set<UUID> unlisted = UNLISTED.get(getUniqueId());
+        if (unlisted == null || !unlisted.remove(other.getUniqueId())) {
             return false;
         }
         sendListed(other.getUniqueId(), true);

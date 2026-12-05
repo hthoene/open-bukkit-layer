@@ -24,7 +24,7 @@ import static java.lang.foreign.ValueLayout.JAVA_LONG;
  * Server methods that need none of {@link VServer}'s state: tick statistics from the server,
  * its recipes ({@link VRecipes}) and advancements ({@link VAdvancements}).
  */
-public abstract class VServerExtra implements Server {
+public abstract class VServerExtra implements Server, VServerPaper {
     /** The recipes plugins added, as they added them (also those the server cannot craft). */
     private final Map<NamespacedKey, Recipe> recipes = new LinkedHashMap<>();
     private boolean recipeWarned;

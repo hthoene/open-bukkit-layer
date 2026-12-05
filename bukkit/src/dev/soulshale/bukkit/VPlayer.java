@@ -571,14 +571,9 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
     }
 
     @Override
-    public org.bukkit.Location getRespawnLocation() {
-        // Respawn points (beds, anchors, /spawnpoint) are not exposed by the server yet.
-        return null;
-    }
-
-    @Override
-    public org.bukkit.Location getRespawnLocation(boolean load) {
-        return null;
+    public org.bukkit.Location getRespawnLocation(boolean loadLocationAndValidate) {
+        String snbt = NativeAccess.entityData(this);
+        return snbt == null ? null : VOfflinePlayer.respawn(Snbt.compound(snbt).get("respawn"), loadLocationAndValidate);
     }
 
     /**
@@ -972,6 +967,18 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
 
     @Override
     public void openInventory(org.bukkit.inventory.InventoryView view) {
+        if (view == null) {
+            return;
+        }
+        if (!equals(view.getPlayer())) {
+            throw new IllegalArgumentException("InventoryView must belong to the opening player");
+        }
+        org.bukkit.event.inventory.InventoryType top = view.getTopInventory().getType();
+        if (top == org.bukkit.event.inventory.InventoryType.CRAFTING || top == org.bukkit.event.inventory.InventoryType.CREATIVE) {
+            // The player's own inventory: what was open closes, as when the client opens its inventory.
+            closeInventory();
+            return;
+        }
         if (view instanceof VInventoryView v && v.top instanceof VCustomInventory) {
             openView(VInventoryView.create(this, v.top, v.title));
         } else if (VMenuTypes.pluginWorkstation(view) && ((VInventoryView) view).player == this) {

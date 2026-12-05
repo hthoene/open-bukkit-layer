@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.worlds 2.8: its constants, records and functions. */
+/** Interface soulshale.worlds 2.9: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SsWorlds {
     private SsWorlds() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 2;
-    public static final int VERSION_MINOR = 8;
+    public static final int VERSION_MINOR = 9;
 
     /** Constants world_prop. */
     public static final class world_prop {
@@ -86,6 +86,7 @@ public final class SsWorlds {
         public static final int SEED = 1;
         public static final int NO_STRUCTURES = 2;
         public static final int EXISTING = 4;
+        public static final int SPAWN = 8;
     }
 
     /** Constants world_flag. */
@@ -172,7 +173,7 @@ public final class SsWorlds {
     /** Record WorldCreate: layout, size and field offsets. */
     public static final class WorldCreate {
         private WorldCreate() {}
-        public static final long SIZE = 80;
+        public static final long SIZE = 112;
         public static final long size = 0;
         public static final long name = 8;
         public static final long environment = 24;
@@ -180,6 +181,8 @@ public final class SsWorlds {
         public static final long seed = 48;
         public static final long flags = 56;
         public static final long dimension_type = 64;
+        public static final long spawn = 80;
+        public static final long spawn_yaw = 104;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             JAVA_INT.withName("size"),
             MemoryLayout.paddingLayout(4),
@@ -190,7 +193,10 @@ public final class SsWorlds {
             JAVA_LONG.withName("seed"),
             JAVA_INT.withName("flags"),
             MemoryLayout.paddingLayout(4),
-            SsCore.Str.LAYOUT.withName("dimension_type")).withName("WorldCreate");
+            SsCore.Str.LAYOUT.withName("dimension_type"),
+            SsCore.Vec3.LAYOUT.withName("spawn"),
+            JAVA_FLOAT.withName("spawn_yaw"),
+            MemoryLayout.paddingLayout(4)).withName("WorldCreate");
     }
 
     /** Record WorldInfo: layout, size and field offsets. */
@@ -460,7 +466,7 @@ public final class SsWorlds {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.worlds";
     public static final int MAJOR = 2;
-    public static final int MINOR = 8;
+    public static final int MINOR = 9;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, MINOR);

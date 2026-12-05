@@ -1026,6 +1026,19 @@ public abstract class VServer extends VServerAccess {
             if (dimensionType != null) {
                 str(arena, spec, SsWorlds.WorldCreate.dimension_type, dimensionType);
             }
+            // As Paper: a new world takes the generator's fixed spawn instead of searching one
+            // (which generates chunks while the server waits)
+            double[] spawn = chunkGenerator == null ? null
+                    : Generators.fixedSpawn(chunkGenerator, creator.name(), creator.environment(), creator.seed());
+            if (spawn != null) {
+                spec.set(java.lang.foreign.ValueLayout.JAVA_DOUBLE, SsWorlds.WorldCreate.spawn + SsCore.Vec3.x, spawn[0]);
+                spec.set(java.lang.foreign.ValueLayout.JAVA_DOUBLE, SsWorlds.WorldCreate.spawn + SsCore.Vec3.y, spawn[1]);
+                spec.set(java.lang.foreign.ValueLayout.JAVA_DOUBLE, SsWorlds.WorldCreate.spawn + SsCore.Vec3.z, spawn[2]);
+                spec.set(java.lang.foreign.ValueLayout.JAVA_FLOAT, SsWorlds.WorldCreate.spawn_yaw, (float) spawn[3]);
+                spec.set(java.lang.foreign.ValueLayout.JAVA_INT, SsWorlds.WorldCreate.flags,
+                        spec.get(java.lang.foreign.ValueLayout.JAVA_INT, SsWorlds.WorldCreate.flags)
+                                | SsWorlds.world_create_flag.SPAWN);
+            }
             MemorySegment out = arena.allocate(SsCore.WorldHandle.SIZE, 8);
             CREATING.set(new Creating(creator, key, dimensionType));
             try {

@@ -11,6 +11,7 @@ import net.minecraft.world.level.StructureManager;
 import net.minecraft.world.level.levelgen.WorldOptions;
 import net.minecraft.world.level.levelgen.structure.StructureCheck;
 import net.minecraft.world.level.chunk.ChunkGenerator;
+import net.minecraft.world.level.chunk.ChunkGeneratorStructureState;
 import net.minecraft.world.level.chunk.status.WorldGenContext;
 import net.minecraft.world.level.dimension.LevelStem;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
@@ -42,8 +43,11 @@ final class ShadowGeneration {
         ServerChunkCache cache = level.getChunkSource();
         ChunkMap map = cache.chunkMap;
         Fields.set(map, ChunkMap.class, "randomState", random);
-        Fields.set(map, ChunkMap.class, "chunkGeneratorState",
-                generator.createState(registries.lookupOrThrow(Registries.STRUCTURE_SET), random, seed));
+        ChunkGeneratorStructureState state = generator.createState(registries.lookupOrThrow(Registries.STRUCTURE_SET), random, seed);
+        // as Mojang's chunk map, before any thread reads it: the placements are built lazily into
+        // maps that are not thread safe, and plugins read them from many generation threads (Iris)
+        state.ensureStructuresGenerated();
+        Fields.set(map, ChunkMap.class, "chunkGeneratorState", state);
         Fields.set(map, ChunkMap.class, "worldGenContext", new WorldGenContext(level, generator, Nms.structureTemplates(),
                 cache.getLightEngine(), task -> Nms.host().runOnServer(task), chunk -> {}));
         // Where structures start and whether the world has them (plugins keep their objects out of

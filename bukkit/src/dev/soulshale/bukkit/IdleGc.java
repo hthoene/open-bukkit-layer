@@ -14,6 +14,8 @@ final class IdleGc {
     /** The property of the old name (#480) in a server's {@code jvm.options} still wins. */
     private static final long DELAY_MS =
             Long.getLong("vanillite.jvm.idle-gc-delay", Long.getLong("soulshale.jvm.idle-gc-delay", 0)) * 1000;
+    /** How long no plugin generator may have run before the collection. */
+    private static final long GENERATION_QUIET_MS = 15_000;
     private static boolean pending;
     /** When the pending collection runs ({@link System#currentTimeMillis}). */
     private static long due;
@@ -37,7 +39,12 @@ final class IdleGc {
                     long wait;
                     synchronized (IdleGc.class) {
                         wait = due - System.currentTimeMillis();
-                        if (wait <= 0) {
+                        if (wait <= 0 && Generators.busy(GENERATION_QUIET_MS)) {
+                            // not while a world is generated: the heap it shrinks grows again at
+                            // once, and the collection stops the generation (#700)
+                            due = System.currentTimeMillis() + GENERATION_QUIET_MS;
+                            wait = GENERATION_QUIET_MS;
+                        } else if (wait <= 0) {
                             pending = false;
                             break;
                         }

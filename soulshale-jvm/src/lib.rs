@@ -110,8 +110,9 @@ class-path = "soulshale-jvm.jar"
 gc = "auto"
 # Compact object headers (Java 25): objects take less heap, at the same speed.
 compact-object-headers = true
-# Largest Java heap in MiB (at least 64); 0: half of the memory limit (cgroup) and, without
-# one, half of the machine's memory, at most 2048.
+# Largest Java heap in MiB (at least 64); 0: half of the memory limit (cgroup, also of a parent
+# slice) and, without one, half of the machine's memory, at most 2048; always leaving at least
+# 448 MiB of the limit to the server and the JVM's other memory.
 max-heap = 0
 # Free heap in percent kept after a full garbage collection (MaxHeapFreeRatio; the heap
 # shrinks to that at once, MinHeapFreeRatio is half of it), 10..100.
@@ -441,6 +442,11 @@ fn start(host: *const abi::HostRoot, plugin: abi::PluginId) -> Result<(), String
         mib if mib > 0 => mib.max(64),
         _ => default_max_heap(),
     };
+    // The JVM's own container detection may miss a limit on a parent slice: tell it the one
+    // found here, so its other memory defaults agree with the heap (#634).
+    if let Some(limit) = cgroup_memory_limit() {
+        options.push(format!("-XX:MaxRAM={limit}"));
+    }
     log(
         plugin,
         abi::log_level::INFO,
@@ -599,35 +605,68 @@ fn network_tap_installed(plugins: &Path) -> bool {
     })
 }
 
+/// Memory in MiB kept free of the Java heap below the memory limit: the Rust server, the JVM's
+/// metaspace, code cache, threads and native memory (#634).
+const NON_HEAP_RESERVE_MIB: u64 = 448;
+/// The JVM's own memory beside the heap, added to the process's current RSS (#634).
+const JVM_NON_HEAP_MIB: u64 = 192;
+
 /// The heap limit in MiB of `jvm.max-heap = 0`: half of the memory limit (cgroup), else half of
-/// the machine's memory, at most 2048 MiB, never the JVM's 1/4 of a large host.
+/// the machine's memory (at most 2048 MiB), never the JVM's 1/4 of a large host; and never more
+/// than the limit leaves after [`NON_HEAP_RESERVE_MIB`] or the process's current memory plus
+/// [`JVM_NON_HEAP_MIB`], so heap and the rest fit under the limit together.
 fn default_max_heap() -> i64 {
+    let rss_mib = std::fs::read_to_string("/proc/self/status")
+        .ok()
+        .and_then(|s| kib_field(&s, "VmRSS:"))
+        .map_or(0, |kib| kib >> 10);
     if let Some(limit) = cgroup_memory_limit() {
-        return ((limit >> 21) as i64).max(64);
+        return heap_for_limit(limit >> 20, rss_mib, u64::MAX);
     }
-    let total = std::fs::read_to_string("/proc/meminfo").ok().and_then(|m| {
-        m.lines()
-            .find_map(|l| l.strip_prefix("MemTotal:"))
-            .and_then(|v| v.trim().trim_end_matches("kB").trim().parse::<u64>().ok())
-    });
-    match total {
-        Some(kib) => ((kib >> 11) as i64).clamp(64, 2048),
+    match std::fs::read_to_string("/proc/meminfo")
+        .ok()
+        .and_then(|m| kib_field(&m, "MemTotal:"))
+    {
+        Some(kib) => heap_for_limit(kib >> 10, rss_mib, 2048),
         None => 2048,
     }
 }
 
+/// The heap in MiB for a memory limit in MiB: half of it, at most `cap`, leaving the reserve
+/// for everything else; at least 64.
+fn heap_for_limit(limit_mib: u64, rss_mib: u64, cap: u64) -> i64 {
+    let reserve = NON_HEAP_RESERVE_MIB.max(rss_mib + JVM_NON_HEAP_MIB);
+    let heap = (limit_mib / 2)
+        .min(limit_mib.saturating_sub(reserve))
+        .min(cap);
+    i64::try_from(heap).unwrap_or(i64::MAX).max(64)
+}
+
+/// The value in KiB of a `Name:   123 kB` line of a `/proc` file.
+fn kib_field(text: &str, name: &str) -> Option<u64> {
+    text.lines()
+        .find_map(|l| l.strip_prefix(name))
+        .and_then(|v| v.trim().trim_end_matches("kB").trim().parse().ok())
+}
+
 /// The smallest memory limit in bytes of this process's cgroup and its parents (v2
-/// `memory.max`, v1 `memory.limit_in_bytes`): under systemd the limit (`MemoryMax`) sits on the
-/// service's cgroup, not on the root the mount shows; in a container the mount is the
-/// container's own cgroup. `None` without a limit.
+/// `memory.max` and `memory.high`, v1 `memory.limit_in_bytes`): under systemd the limit
+/// (`MemoryMax`) sits on the service's cgroup or a parent slice, not on the root the mount
+/// shows; in a container the mount is the container's own cgroup. `None` without a limit.
 fn cgroup_memory_limit() -> Option<u64> {
     let own = std::fs::read_to_string("/proc/self/cgroup").unwrap_or_default();
-    let (root, path, file) = match own.lines().find_map(|l| l.strip_prefix("0::")) {
-        Some(path) if Path::new("/sys/fs/cgroup/cgroup.controllers").exists() => {
-            ("/sys/fs/cgroup", path, "memory.max")
+    cgroup_limit_in(Path::new("/sys/fs/cgroup"), &own)
+}
+
+/// [`cgroup_memory_limit`] for a cgroup mount and the text of `/proc/self/cgroup`.
+fn cgroup_limit_in(mount: &Path, own: &str) -> Option<u64> {
+    let v2 = own.lines().find_map(|l| l.strip_prefix("0::"));
+    let (root, path, files): (PathBuf, &str, &[&str]) = match v2 {
+        Some(path) if mount.join("cgroup.controllers").exists() => {
+            (mount.to_owned(), path, &["memory.max", "memory.high"])
         }
         _ => (
-            "/sys/fs/cgroup/memory",
+            mount.join("memory"),
             own.lines()
                 .find_map(|l| {
                     let mut parts = l.splitn(3, ':').skip(1);
@@ -638,22 +677,23 @@ fn cgroup_memory_limit() -> Option<u64> {
                         .then_some(path)
                 })
                 .unwrap_or("/"),
-            "memory.limit_in_bytes",
+            &["memory.limit_in_bytes"],
         ),
     };
-    let root = Path::new(root);
-    let mut dir = root.join(path.trim_start_matches('/'));
+    let mut dir = root.join(path.trim().trim_start_matches('/'));
     let mut limit: Option<u64> = None;
     loop {
-        let value = std::fs::read_to_string(dir.join(file))
-            .ok()
-            .and_then(|v| v.trim().parse::<u64>().ok())
-            // cgroup v1 reports "no limit" as a huge number.
-            .filter(|&v| v < 1 << 50);
-        if let Some(v) = value {
-            limit = Some(limit.map_or(v, |l| l.min(v)));
+        for file in files {
+            let value = std::fs::read_to_string(dir.join(file))
+                .ok()
+                .and_then(|v| v.trim().parse::<u64>().ok())
+                // cgroup v1 reports "no limit" as a huge number.
+                .filter(|&v| v < 1 << 50);
+            if let Some(v) = value {
+                limit = Some(limit.map_or(v, |l| l.min(v)));
+            }
         }
-        if dir == root || !dir.pop() || !dir.starts_with(root) {
+        if dir == root || !dir.pop() || !dir.starts_with(&root) {
             break;
         }
     }
@@ -771,4 +811,41 @@ unsafe extern "C" fn enable(ctx: abi::Ctx) -> Status {
 unsafe extern "C" fn disable(ctx: abi::Ctx) -> Status {
     // SAFETY: forwards the callback's context.
     unsafe { call(1, ctx) }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A systemd service in a nested slice (#634): the limit sits on the service, a larger one
+    /// on its slice, none on the mount root.
+    #[test]
+    fn cgroup_limit_of_nested_systemd_service() {
+        let mount = std::env::temp_dir().join(format!("soulshale-cgroup-{}", std::process::id()));
+        let slice = mount.join("soulshale.slice/soulshale-public.slice");
+        let service = slice.join("soulshale@30100.service");
+        std::fs::create_dir_all(&service).unwrap();
+        std::fs::write(mount.join("cgroup.controllers"), "cpu memory\n").unwrap();
+        std::fs::write(mount.join("soulshale.slice/memory.max"), "max\n").unwrap();
+        std::fs::write(slice.join("memory.max"), "1610612736\n").unwrap();
+        std::fs::write(service.join("memory.max"), "805306368\n").unwrap();
+        std::fs::write(service.join("memory.high"), "max\n").unwrap();
+        let own = "0::/soulshale.slice/soulshale-public.slice/soulshale@30100.service\n";
+        assert_eq!(cgroup_limit_in(&mount, own), Some(805_306_368));
+        // The limit of the slice counts when the service has none, also from a child cgroup.
+        std::fs::write(service.join("memory.max"), "max\n").unwrap();
+        let child = format!("{}/payload\n", own.trim());
+        assert_eq!(cgroup_limit_in(&mount, &child), Some(1_610_612_736));
+        std::fs::remove_dir_all(&mount).unwrap();
+    }
+
+    #[test]
+    fn heap_leaves_room_below_the_limit() {
+        // The lobby of #634: 768 MiB limit.
+        assert_eq!(heap_for_limit(768, 100, u64::MAX), 320);
+        assert_eq!(heap_for_limit(768, 400, u64::MAX), 176);
+        assert_eq!(heap_for_limit(4096, 100, u64::MAX), 2048);
+        assert_eq!(heap_for_limit(16384, 100, 2048), 2048);
+        assert_eq!(heap_for_limit(256, 100, u64::MAX), 64);
+    }
 }

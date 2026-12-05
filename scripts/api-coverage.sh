@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Measures the share of the Paper API that the layer implements (scripts/ApiCoverage.java):
-# compiles the layer and writes build/api-coverage/coverage.md (per package) and methods.tsv
-# (every counted method with its status: implemented, throws, missing).
+# compiles the layer and writes build/api-coverage/coverage.md (per package), methods.tsv
+# (every counted method with its status: implemented, throws, missing) and check.tsv (the data
+# of Soulshale's `soulshale check`: what is not implemented, and the types that inherit it).
 # Usage: scripts/api-coverage.sh [--no-compile]
 # SPDX-License-Identifier: Apache-2.0
 source "$(dirname "$0")/env.sh"

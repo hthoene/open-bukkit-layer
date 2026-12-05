@@ -22,6 +22,48 @@ public final class SelfTest {
         System.out.println("ok: " + what);
     }
 
+    /**
+     * #709: every plugin message path keeps colours, hex colours, bold/italic and click/hover in
+     * the JSON sent to players; the console gets the plain text; the default worlds have Paper's
+     * names and keys (Chunky prints {@code World.getKey()}, so {@code minecraft:overworld} as on Paper).
+     */
+    private static void messagePaths() throws Throwable {
+        // sendMessage(String) / broadcastMessage with section-sign codes (Essentials, most plugins).
+        String legacy = Texts.legacyJson("\u00a72[P] \u00a7lbold \u00a7r\u00a7oit \u00a7x\u00a71\u00a72\u00a73\u00a74\u00a75\u00a76hex");
+        check(legacy.contains("\"dark_green\"") && legacy.contains("\"bold\":true") && legacy.contains("\"italic\":true")
+                && legacy.contains("#123456"), "sendMessage(String) keeps colours, styles and hex: " + legacy);
+        // ChatColor.translateAlternateColorCodes('&', ...) before sendMessage(String).
+        String amp = Texts.legacyJson(org.bukkit.ChatColor.translateAlternateColorCodes('&', "&cred &aok"));
+        check(amp.contains("\"red\"") && amp.contains("\"green\""), "&-codes translated by ChatColor keep colours: " + amp);
+        check(Texts.json(Texts.legacy("\u00a7ehi")).contains("\"yellow\""), "broadcastMessage(String) keeps colours");
+        // sendMessage(Component): legacy '&' with hex (Chunky), MiniMessage with click/hover (LuckPerms, WorldEdit).
+        String chunky = Texts.json(net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.builder()
+                .character('&').hexColors().build().deserialize("&2chunky &#abcdefhex"));
+        check(chunky.contains("\"dark_green\"") && chunky.contains("#ABCDEF"), "sendMessage(Component) from &-codes: " + chunky);
+        String mini = Texts.json(net.kyori.adventure.text.minimessage.MiniMessage.miniMessage().deserialize(
+                "<click:run_command:'/help'><hover:show_text:'<red>tip'><b>click</b></hover></click> <#abcdef>hex"));
+        check(mini.contains("\"click_event\"") && mini.contains("\"run_command\"") && mini.contains("\"hover_event\"")
+                && mini.contains("\"bold\":true") && mini.contains("#ABCDEF"), "sendMessage(Component) MiniMessage: " + mini);
+        // spigot().sendMessage(BaseComponent) (Bungee chat).
+        var bungee = new net.md_5.bungee.api.chat.TextComponent("b");
+        bungee.setColor(net.md_5.bungee.api.ChatColor.of("#FF8800"));
+        bungee.setItalic(true);
+        bungee.setClickEvent(new net.md_5.bungee.api.chat.ClickEvent(net.md_5.bungee.api.chat.ClickEvent.Action.OPEN_URL,
+                "https://example.org"));
+        bungee.setHoverEvent(new net.md_5.bungee.api.chat.HoverEvent(net.md_5.bungee.api.chat.HoverEvent.Action.SHOW_TEXT,
+                new net.md_5.bungee.api.chat.hover.content.Text("tip")));
+        String bj = Texts.json(Texts.bungee(bungee));
+        check(bj.contains("#FF8800") && bj.contains("\"italic\":true") && bj.contains("\"open_url\"")
+                && bj.contains("\"hover_event\""), "spigot().sendMessage(BaseComponent) keeps style and events: " + bj);
+        // Default world names and keys as on Paper.
+        String[][] worlds = {{"minecraft:overworld", "world"}, {"minecraft:the_nether", "world_nether"},
+                {"minecraft:the_end", "world_the_end"}, {"minecraft:mining", "mining"}};
+        for (String[] w : worlds) {
+            VWorld world = (VWorld) VWorld.NEW.invokeExact(0, w[0]);
+            check(world.getName().equals(w[1]) && world.getKey().toString().equals(w[0]), "world " + w[0] + " is named " + w[1]);
+        }
+    }
+
     /** Part D of #550: player borders, enchantment levels, and the new block data, boss bar and piston methods. */
     private static void apiPartD() throws ReflectiveOperationException {
         var border = new VPlayerBorders.Virtual();
@@ -1410,6 +1452,7 @@ public final class SelfTest {
         menuViews();
         structures();
         apiPartD();
+        messagePaths();
         menuTypes(player);
         registryBuilders();
         playerFeatures();

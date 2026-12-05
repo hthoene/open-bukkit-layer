@@ -323,6 +323,16 @@ public final class VPluginClassLoader extends URLClassLoader implements Configur
         return all;
     }
 
+    /**
+     * Declared here, not only in {@link URLClassLoader}: agents that hook the closing of a
+     * plugin's class loader (Iris defers it while its worlds save) instrument the loader's own
+     * class, as on Paper; Java's own classes are off limits to them.
+     */
+    @Override
+    public void close() throws java.io.IOException {
+        super.close();
+    }
+
     @Override
     public URL getResource(String name) {
         URL own = findResource(name);

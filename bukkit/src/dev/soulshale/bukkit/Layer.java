@@ -514,6 +514,7 @@ public final class Layer implements JvmPlugin {
         Thread thread = Thread.currentThread();
         ClassLoader previous = thread.getContextClassLoader();
         thread.setContextClassLoader(loader);
+        Set<java.net.URL> own = new HashSet<>(List.of(loader.getURLs()));
         try {
             PaperBootstrap bootstrap = c.bootstrapper != null
                     ? PaperBootstrap.bootstrap(loader, c.file, description, data, c.bootstrapper) : null;
@@ -521,6 +522,13 @@ public final class Layer implements JvmPlugin {
             if (plugin == null) {
                 Class<? extends JavaPlugin> main = Class.forName(description.getMain(), true, loader).asSubclass(JavaPlugin.class);
                 plugin = main.getDeclaredConstructor().newInstance();
+            }
+            // Jars the plugin added to its own class loader (Iris unpacks its packed classes into
+            // one): the events they name count as the plugin's.
+            for (java.net.URL url : loader.getURLs()) {
+                if (!own.contains(url) && url.getProtocol().equals("file") && url.getPath().endsWith(".jar")) {
+                    scan(new File(url.toURI()));
+                }
             }
             if (bootstrap != null) {
                 bootstrap.handOver(plugin);

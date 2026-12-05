@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.worlds 2.6: its constants, records and functions. */
+/** Interface soulshale.worlds 2.7: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SsWorlds {
     private SsWorlds() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 2;
-    public static final int VERSION_MINOR = 6;
+    public static final int VERSION_MINOR = 7;
 
     /** Constants weather. */
     public static final class weather {
@@ -155,13 +155,14 @@ public final class SsWorlds {
     /** Record WorldCreate: layout, size and field offsets. */
     public static final class WorldCreate {
         private WorldCreate() {}
-        public static final long SIZE = 64;
+        public static final long SIZE = 80;
         public static final long size = 0;
         public static final long name = 8;
         public static final long environment = 24;
         public static final long generator = 32;
         public static final long seed = 48;
         public static final long flags = 56;
+        public static final long dimension_type = 64;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             JAVA_INT.withName("size"),
             MemoryLayout.paddingLayout(4),
@@ -171,13 +172,14 @@ public final class SsWorlds {
             SsCore.Str.LAYOUT.withName("generator"),
             JAVA_LONG.withName("seed"),
             JAVA_INT.withName("flags"),
-            MemoryLayout.paddingLayout(4)).withName("WorldCreate");
+            MemoryLayout.paddingLayout(4),
+            SsCore.Str.LAYOUT.withName("dimension_type")).withName("WorldCreate");
     }
 
     /** Record WorldInfo: layout, size and field offsets. */
     public static final class WorldInfo {
         private WorldInfo() {}
-        public static final long SIZE = 72;
+        public static final long SIZE = 88;
         public static final long size = 0;
         public static final long world = 4;
         public static final long environment = 12;
@@ -187,6 +189,7 @@ public final class SsWorlds {
         public static final long folder = 48;
         public static final long min_y = 64;
         public static final long height = 68;
+        public static final long dimension_type = 72;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             JAVA_INT.withName("size"),
             SsCore.WorldHandle.LAYOUT.withName("world"),
@@ -197,7 +200,8 @@ public final class SsWorlds {
             SsCore.Str.LAYOUT.withName("dimension"),
             SsCore.Str.LAYOUT.withName("folder"),
             JAVA_INT.withName("min_y"),
-            JAVA_INT.withName("height")).withName("WorldInfo");
+            JAVA_INT.withName("height"),
+            SsCore.Str.LAYOUT.withName("dimension_type")).withName("WorldInfo");
     }
 
     /** Record WeatherInfo: layout, size and field offsets. */
@@ -439,7 +443,7 @@ public final class SsWorlds {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.worlds";
     public static final int MAJOR = 2;
-    public static final int MINOR = 6;
+    public static final int MINOR = 7;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, MINOR);

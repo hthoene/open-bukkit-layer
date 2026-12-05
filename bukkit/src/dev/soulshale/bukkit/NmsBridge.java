@@ -89,6 +89,10 @@ final class NmsBridge implements NmsHost {
         Nms.removed(uuid);
     }
 
+    static Object chunk(VWorld world, int x, int z) {
+        return Nms.chunk(world.dimensionKey(), x, z);
+    }
+
     static Object level(VWorld world) {
         return Nms.level(world.dimensionKey());
     }
@@ -587,8 +591,7 @@ final class NmsBridge implements NmsHost {
     public List<NmsHost.World> worlds() {
         List<NmsHost.World> out = new ArrayList<>();
         for (org.bukkit.World w : Layer.server.getWorlds()) {
-            String key = ((VWorld) w).dimensionKey();
-            out.add(new NmsHost.World(key, key));
+            out.add(new NmsHost.World(((VWorld) w).dimensionKey(), ((VWorld) w).dimensionType()));
         }
         return out;
     }
@@ -778,6 +781,20 @@ final class NmsBridge implements NmsHost {
                 : new org.bukkit.inventory.RecipeChoice.MaterialChoice(materials);
     }
 
+    /** A world a Bukkit plugin generates: CraftBukkit's wrapper of the Vanilla generator, which plugins look for (Iris). */
+    @Override
+    public net.minecraft.world.level.chunk.ChunkGenerator chunkGenerator(String dimension,
+            net.minecraft.server.level.ServerLevel level, net.minecraft.world.level.chunk.ChunkGenerator vanilla) {
+        org.bukkit.generator.ChunkGenerator generator;
+        try {
+            generator = world(dimension).getGenerator();
+        } catch (RuntimeException e) {
+            return vanilla;
+        }
+        return generator == null ? vanilla
+                : new org.bukkit.craftbukkit.generator.CustomChunkGenerator(level, vanilla, generator);
+    }
+
     @Override
     public long seed(String dimension) {
         try {
@@ -903,6 +920,11 @@ final class NmsBridge implements NmsHost {
     @Override
     public int seaLevel(String dimension) {
         return world(dimension).getSeaLevel();
+    }
+
+    @Override
+    public Object newPersistentData() {
+        return new VPersistentData();
     }
 
     @Override

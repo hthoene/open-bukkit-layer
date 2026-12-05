@@ -71,6 +71,11 @@ final class ShadowServer extends DedicatedServer {
     }
 
     @Override
+    public net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager getStructureTemplateManager() {
+        return Nms.structureTemplates();
+    }
+
+    @Override
     public GameType getDefaultGameType() {
         return GameType.SURVIVAL;
     }

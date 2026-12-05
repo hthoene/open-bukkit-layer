@@ -134,6 +134,13 @@ public final class NmsMode {
      */
     private static final String LOCALE_LIB = "/localelib/LocaleManager.class";
 
+    /**
+     * Volmit's packed plugin classes (Iris): XZ-packed in one resource and unpacked into a jar
+     * only while the plugin loads, so the scan reads none of them; Iris needs Minecraft's
+     * internals (its world generation adapters).
+     */
+    private static final String PACKED_RUNTIME = "META-INF/volmit/runtime.xz";
+
     /** Marks a package in the set of reflective names. */
     private static final String PACKAGE = "package:";
 
@@ -168,6 +175,9 @@ public final class NmsMode {
                         || e.getName().endsWith(LAMP_ARGUMENT_TYPES) || e.getName().endsWith(LOCALE_LIB)) {
                     // cloud (shaded under any package) maps Brigadier's argument types through Minecraft's registry
                     return e.getName();
+                }
+                if (e.getName().equals(PACKED_RUNTIME)) {
+                    return e.getName() + " (packed plugin classes)";
                 }
                 if (e.getName().equals("plugin.yml") || e.getName().equals("paper-plugin.yml")) {
                     try (InputStream in = file.getInputStream(e)) {
@@ -491,9 +501,12 @@ public final class NmsMode {
         }
     }
 
-    /** Starts the shadow server at enable (before any plugin's {@code onEnable}). */
+    /**
+     * Starts the shadow server at enable (before any plugin's {@code onEnable}), or earlier when
+     * a world of the default world needs a STARTUP plugin's generator; once.
+     */
     static void enable() {
-        if (!attached) {
+        if (!attached || started) {
             return;
         }
         started = true;
@@ -556,6 +569,11 @@ public final class NmsMode {
     /** The shadow level of a world ({@code CraftWorld.getHandle()}). */
     public static Object level(Object world) {
         return NmsBridge.level((VWorld) world);
+    }
+
+    /** A loaded chunk of a world's shadow level ({@code CraftChunk.getHandle()}); null when not loaded. */
+    public static Object chunk(Object world, int x, int z) {
+        return NmsBridge.chunk((VWorld) world, x, z);
     }
 
     /** One of Mojang's play packets as Soulshale's protocol carries it: its name, direction and wire body. */

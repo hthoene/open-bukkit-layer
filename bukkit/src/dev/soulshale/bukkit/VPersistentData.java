@@ -18,7 +18,7 @@ import org.bukkit.persistence.PersistentDataType;
  * A {@link PersistentDataContainer}: values in their primitive form, keyed by namespaced key. As NBT
  * it is a compound (an item's {@code custom_data.PublicBukkitValues}), written with {@link Snbt}.
  */
-public final class VPersistentData extends org.bukkit.craftbukkit.persistence.CraftPersistentDataContainer
+public final class VPersistentData extends org.bukkit.craftbukkit.persistence.DirtyCraftPersistentDataContainer
         implements PersistentDataAdapterContext {
     private final Map<NamespacedKey, Object> values = new LinkedHashMap<>();
 

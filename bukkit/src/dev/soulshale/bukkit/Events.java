@@ -63,7 +63,7 @@ final class Events {
             Map.entry("org/bukkit/event/player/PlayerJoinEvent", SsEvents.event.PLAYER_JOIN),
             Map.entry("org/bukkit/event/player/PlayerQuitEvent", SsEvents.event.PLAYER_LEAVE),
             Map.entry("org/bukkit/event/block/BlockBreakEvent", SsEvents.event.BLOCK_BREAK),
-            Map.entry("org/bukkit/event/player/AsyncPlayerPreLoginEvent", SsEvents.event.PLAYER_LOGIN),
+            Map.entry("org/bukkit/event/player/AsyncPlayerPreLoginEvent", PreLogin.KIND),
             Map.entry("org/bukkit/event/player/PlayerLoginEvent", SsEvents.event.PLAYER_LOGIN),
             Map.entry("io/papermc/paper/event/player/PlayerServerFullCheckEvent", SsEvents.event.PLAYER_LOGIN),
             Map.entry("io/papermc/paper/event/connection/configuration/AsyncPlayerConnectionConfigureEvent",
@@ -110,10 +110,22 @@ final class Events {
                 && warned.add(type) && !type.getName().startsWith("org.bukkit.event.server") && !LAYER_FIRED.contains(type)
                 && (type.getName().startsWith("org.bukkit.") || type.getName().startsWith("io.papermc.")
                         || type.getName().startsWith("com.destroystokyo."))) {
-            Native.log(SsCore.log_level.DEBUG, "Event " + type.getName() + " is not delivered by Soulshale yet");
+            // A protection plugin that relies on an event that never comes protects nothing.
+            boolean protection = PROTECTION.contains(type.getName()) || type.getName().startsWith("org.bukkit.event.hanging.");
+            Native.log(protection ? SsCore.log_level.WARN : SsCore.log_level.DEBUG, "Event " + type.getName()
+                    + " is not delivered by Soulshale yet" + (protection ? ": what a plugin protects with it stays open" : ""));
             undelivered++;
         }
     }
+
+    /** Events protection plugins rely on: when one is not delivered, the warning says so. */
+    private static final Set<String> PROTECTION = Set.of("org.bukkit.event.player.PlayerPickupArrowEvent",
+            "org.bukkit.event.block.BlockDropItemEvent", "org.bukkit.event.player.PlayerHarvestBlockEvent",
+            "org.bukkit.event.entity.AreaEffectCloudApplyEvent", "org.bukkit.event.entity.EntityInteractEvent",
+            "org.bukkit.event.player.PlayerEditBookEvent", "org.bukkit.event.player.PlayerVelocityEvent",
+            "org.bukkit.event.player.PlayerBucketEntityEvent", "org.bukkit.event.entity.EntityPlaceEvent",
+            "org.bukkit.event.player.PlayerArmorStandManipulateEvent", "org.bukkit.event.player.PlayerDropItemEvent",
+            "org.bukkit.event.entity.LingeringPotionSplashEvent", "io.papermc.paper.event.player.PlayerOpenSignEvent");
 
     /** How many event classes plugins listen to that the layer does not deliver (names at debug level). */
     private static int undelivered;
@@ -140,6 +152,12 @@ final class Events {
             spec.set(ADDRESS, SsEvents.SubscribeSpec.drop, MemorySegment.NULL);
             kinds:
             for (int kind : kinds) {
+                if (kind == SsEvents.event.PLAYER_PRE_LOGIN && PreLogin.SUPPORTED) {
+                    if (PreLogin.subscribe()) {
+                        subscribed.add(kind);
+                    }
+                    continue;
+                }
                 spec.set(JAVA_INT, SsEvents.SubscribeSpec.kind, kind);
                 for (EventPriority p : PRIORITIES) {
                     spec.set(JAVA_INT, SsEvents.SubscribeSpec.priority, nativePriority(p));
@@ -255,7 +273,8 @@ final class Events {
         return Native.uuid(rec.asSlice(offset, SsCore.Uuid.SIZE));
     }
 
-    private static final Map<Long, MethodHandle> TEXT_SETTERS = new HashMap<>();
+    /** Text setters by address; the login threads set texts too ({@link PreLogin}). */
+    private static final Map<Long, MethodHandle> TEXT_SETTERS = new java.util.concurrent.ConcurrentHashMap<>();
 
     /** Writes a text through a native {@code TextOut}. */
     static void setText(MemorySegment out, String text, int format) {
@@ -333,6 +352,8 @@ final class Events {
         private final PlayerLoginEvent login;
         private final PlayerProfile profile;
         private final InetAddress inet;
+        /** A pre-login event refused the player: final, the later stages run no listener. */
+        private boolean preDenied;
 
         Login(MemorySegment e) {
             super(e);
@@ -347,14 +368,26 @@ final class Events {
             }
             this.inet = inet;
             profile = VProfile.create(id, name);
-            ClientEvents.preLogin(this, name, inet, id);
-            if (listens(AsyncPlayerPreLoginEvent.class)) {
-                AsyncPlayerPreLoginEvent pre = new AsyncPlayerPreLoginEvent(name, inet, inet, id, false, profile);
-                Layer.server.pluginManager.callEvent(pre);
-                if (pre.getLoginResult() != AsyncPlayerPreLoginEvent.Result.ALLOWED) {
-                    cancel(true);
-                    setText(e.get(ADDRESS, SsEvents.LoginEvent.message_out), Texts.json(pre.kickMessage()), SsCore.text_format.JSON);
+            boolean refusedBefore = cancelled();
+            // With a server that fires the pre-login on its login threads it ran there already.
+            if (!PreLogin.async) {
+                ClientEvents.preLogin(this, name, inet, id);
+                if (listens(AsyncPlayerPreLoginEvent.class)) {
+                    AsyncPlayerPreLoginEvent pre = new AsyncPlayerPreLoginEvent(name, inet, inet, id, false, profile);
+                    Layer.server.pluginManager.callEvent(pre);
+                    if (pre.getLoginResult() != AsyncPlayerPreLoginEvent.Result.ALLOWED) {
+                        cancel(true);
+                        setText(e.get(ADDRESS, SsEvents.LoginEvent.message_out), Texts.json(pre.kickMessage()), SsCore.text_format.JSON);
+                        preDenied = true;
+                    }
                 }
+                preDenied |= cancelled() && !refusedBefore;
+            }
+            VPlayer player = Layer.server.pending(id, name);
+            login = new PlayerLoginEvent(player, address, inet, inet);
+            if (preDenied) {
+                // On Paper a refused pre-login ends the login: no later check or event lets it in.
+                return;
             }
             if (cancelled() && e.get(JAVA_INT, SsEvents.LoginEvent.reason) == SsEvents.login_reason.FULL
                     && listens(io.papermc.paper.event.player.PlayerServerFullCheckEvent.class)) {
@@ -369,8 +402,6 @@ final class Events {
             }
             ClientEvents.whitelist(this, profile);
             ClientEvents.validate(this, profile, inet);
-            VPlayer player = Layer.server.pending(id, name);
-            login = new PlayerLoginEvent(player, address, inet, inet);
             if (cancelled()) {
                 int reason = e.get(JAVA_INT, SsEvents.LoginEvent.reason);
                 PlayerLoginEvent.Result result = switch (reason) {
@@ -385,6 +416,10 @@ final class Events {
 
         @Override
         void stage(EventPriority p) {
+            if (preDenied) {
+                cancel(true);
+                return;
+            }
             boolean wasAllowed = login.getResult() == PlayerLoginEvent.Result.ALLOWED;
             Component before = login.kickMessage();
             Layer.server.pluginManager.call(login, p);
@@ -558,6 +593,8 @@ final class Events {
         private final VPlayer player;
         private final AsyncChatEvent event;
         private final Component original;
+        /** The viewers the event started with: every player and the console. */
+        private Set<Audience> everyone;
         private Set<Player> legacyRecipients;
         private String legacyLine;
 
@@ -594,6 +631,7 @@ final class Events {
             original = message;
             Set<Audience> viewers = new LinkedHashSet<>(Layer.server.players.values());
             viewers.add(Layer.server.console);
+            everyone = Set.copyOf(viewers);
             event = new AsyncChatEvent(true, player, viewers, ChatRenderer.defaultRenderer(), message, message,
                     SignedMessage.system(text, message));
             event.setCancelled(cancelled());
@@ -624,12 +662,14 @@ final class Events {
                 return;
             }
             boolean rendered = event.renderer() != ChatRenderer.defaultRenderer();
-            if (!rendered && legacyLine == null && event.message().equals(original)
-                    && event.viewers().size() == Layer.server.players.size() + 1) {
+            // Viewers removed or added (shadow mutes, ignore lists, staff chat): each viewer
+            // gets its own line, only the ones that are left.
+            boolean allViewers = event.viewers().size() == everyone.size() && everyone.containsAll(event.viewers());
+            if (!rendered && legacyLine == null && allViewers && event.message().equals(original)) {
                 cancel(false);
                 return;
             }
-            if (!rendered && legacyLine == null) {
+            if (!rendered && legacyLine == null && allViewers) {
                 // Only the text changed: the server shows it in the player's own chat line.
                 cancel(false);
                 setText(header.get(ADDRESS, SsEvents.PlayerTextEvent.text_out), Texts.json(event.message()), SsCore.text_format.JSON);

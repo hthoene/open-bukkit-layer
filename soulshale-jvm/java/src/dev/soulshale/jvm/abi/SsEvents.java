@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.events 2.9: its constants, records and functions. */
+/** Interface soulshale.events 2.10: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SsEvents {
     private SsEvents() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 2;
-    public static final int VERSION_MINOR = 9;
+    public static final int VERSION_MINOR = 10;
 
     /** Constants event. */
     public static final class event {
@@ -72,6 +72,7 @@ public final class SsEvents {
         public static final int PLAYER_SPAWN_LOCATION = 305;
         public static final int SERVER_COMMAND = 306;
         public static final int UNKNOWN_COMMAND = 307;
+        public static final int PLAYER_PRE_LOGIN = 308;
         public static final int ENTITY_DAMAGE = 513;
         public static final int ENTITY_DEATH = 514;
         public static final int ENTITY_SPAWN = 515;
@@ -246,6 +247,7 @@ public final class SsEvents {
         private subscribe_flag() {}
         public static final int IGNORE_CANCELLED = 1;
         public static final int NESTED = 2;
+        public static final int CONCURRENT = 4;
     }
 
     /** Constants bucket_action. */
@@ -508,6 +510,23 @@ public final class SsEvents {
         public static final int CREEPER_IGNITE = 26;
         public static final int EGG_HATCH = 27;
         public static final int PLAYER_JUMP = 28;
+        public static final int HANGING_PLACE = 29;
+        public static final int HANGING_BREAK = 30;
+        public static final int ENTITY_PLACE = 31;
+        public static final int ARMOR_STAND_MANIPULATE = 32;
+        public static final int BUCKET_ENTITY = 33;
+        public static final int OPEN_SIGN = 34;
+        public static final int LINGERING_SPLASH = 35;
+    }
+
+    /** Constants hanging_cause. */
+    public static final class hanging_cause {
+        private hanging_cause() {}
+        public static final int DEFAULT = 0;
+        public static final int ENTITY = 1;
+        public static final int EXPLOSION = 2;
+        public static final int OBSTRUCTION = 3;
+        public static final int PHYSICS = 4;
     }
 
     /** Constants power_cause. */
@@ -927,18 +946,20 @@ public final class SsEvents {
     /** Record PlayerItemEvent: layout, size and field offsets. */
     public static final class PlayerItemEvent {
         private PlayerItemEvent() {}
-        public static final long SIZE = 48;
+        public static final long SIZE = 64;
         public static final long header = 0;
         public static final long player = 16;
         public static final long item = 32;
         public static final long hand = 40;
+        public static final long entity = 48;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             SsCore.EventHeader.LAYOUT.withName("header"),
             MemoryLayout.paddingLayout(4),
             SsCore.Uuid.LAYOUT.withName("player"),
             JAVA_LONG.withName("item"),
             JAVA_INT.withName("hand"),
-            MemoryLayout.paddingLayout(4)).withName("PlayerItemEvent");
+            MemoryLayout.paddingLayout(4),
+            SsCore.Uuid.LAYOUT.withName("entity")).withName("PlayerItemEvent");
     }
 
     /** Record PlayerToggleEvent: layout, size and field offsets. */
@@ -1099,19 +1120,25 @@ public final class SsEvents {
     /** Record PlayerBlockEvent: layout, size and field offsets. */
     public static final class PlayerBlockEvent {
         private PlayerBlockEvent() {}
-        public static final long SIZE = 56;
+        public static final long SIZE = 80;
         public static final long header = 0;
         public static final long world = 12;
         public static final long player = 24;
         public static final long pos = 40;
         public static final long state = 52;
+        public static final long against = 56;
+        public static final long hand = 68;
+        public static final long item = 72;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             SsCore.EventHeader.LAYOUT.withName("header"),
             SsCore.WorldHandle.LAYOUT.withName("world"),
             MemoryLayout.paddingLayout(4),
             SsCore.Uuid.LAYOUT.withName("player"),
             SsCore.BlockPos.LAYOUT.withName("pos"),
-            JAVA_INT.withName("state")).withName("PlayerBlockEvent");
+            JAVA_INT.withName("state"),
+            SsCore.BlockPos.LAYOUT.withName("against"),
+            JAVA_INT.withName("hand"),
+            JAVA_LONG.withName("item")).withName("PlayerBlockEvent");
     }
 
     /** Record PlayerDeathEvent: layout, size and field offsets. */
@@ -3992,7 +4019,7 @@ public final class SsEvents {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.events";
     public static final int MAJOR = 2;
-    public static final int MINOR = 9;
+    public static final int MINOR = 10;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, MINOR);

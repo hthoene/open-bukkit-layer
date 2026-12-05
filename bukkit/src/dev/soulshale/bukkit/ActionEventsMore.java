@@ -133,7 +133,7 @@ final class ActionEventsMore {
             case SsEvents.gameplay_action.PLAYER_JUMP -> a.entity() instanceof Player p
                     && Events.listens(PlayerJumpEvent.class)
                     ? EventStates.Fire.of(a.e(), new PlayerJumpEvent(p, a.from(), a.to())) : null;
-            default -> null;
+            default -> ProtectionEvents.action(action, a);
         };
     }
 

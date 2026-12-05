@@ -124,9 +124,9 @@ idle-gc-delay = 60
 # Class cache (#580): the first start records the Java classes it loads; once nobody is online
 # a separate Java process writes them into cache/ (a few seconds); later starts map them
 # instead of loading them again, which makes them seconds faster. Rewritten when the runtime, the options or a jar
-# change. Writing takes about 800 MiB for a while (with a few plugins): it waits until the
-# memory limit leaves that free, and after a failed write it is tried again only when something
-# changes or after 7 days.
+# change. Writing takes about 100 MiB plus 44 KiB per class for a while (900 MiB for 20,000
+# classes); when the memory limit leaves less free, it writes the classes loaded first, as
+# many as fit. After a failed write it is tried again only when something changes or after 7 days.
 class-cache = true
 # Further options of the JVM (separated by spaces); they win over the ones above. -Xrs is
 # always added: signals stay with the server.

@@ -57,6 +57,8 @@ public final class Layer implements JvmPlugin {
     final TreeSet<Integer> kinds = new TreeSet<>();
     /** Bukkit events of the plugin jars that the layer builds from packets ({@link ServerPackets}). */
     final java.util.Set<String> packetEvents = new java.util.HashSet<>();
+    /** What earlier starts found in unchanged jars ({@link #scan(File)}); read at the first scan. */
+    private EventScan eventScan;
 
     public Layer() {}
 
@@ -250,6 +252,9 @@ public final class Layer implements JvmPlugin {
         Events.subscribe(kinds);
         NativeHooks.subscribe();
         ServerPackets.install(packetEvents);
+        if (eventScan != null) {
+            eventScan.write();
+        }
         if (Native.loads > 1) {
             // Loaded anew while the server runs: Mojang's bootstrap ends here, not in the tick.
             NmsMode.awaitBootstrap();
@@ -718,17 +723,28 @@ public final class Layer implements JvmPlugin {
      * are subscribed.
      */
     private void scan(File file) throws Exception {
-        try (InputStream in = Files.newInputStream(file.toPath())) {
-            scan(in, 0);
+        if (eventScan == null) {
+            eventScan = EventScan.read();
         }
+        if (eventScan.get(file, kinds, packetEvents)) {
+            return;
+        }
+        TreeSet<Integer> found = new TreeSet<>();
+        Set<String> packets = new TreeSet<>();
+        try (InputStream in = Files.newInputStream(file.toPath())) {
+            scan(in, 0, found, packets);
+        }
+        eventScan.put(file, found, packets);
+        kinds.addAll(found);
+        packetEvents.addAll(packets);
     }
 
-    private void scan(InputStream raw, int depth) throws Exception {
+    private static void scan(InputStream raw, int depth, Set<Integer> kinds, Set<String> packetEvents) throws Exception {
         java.util.jar.JarInputStream jar = new java.util.jar.JarInputStream(raw);
         for (JarEntry entry; (entry = jar.getNextJarEntry()) != null; ) {
             String name = entry.getName();
             if ((name.endsWith(".jar") || name.endsWith(".jarinjar")) && depth < 2) {
-                scan(new java.io.ByteArrayInputStream(jar.readAllBytes()), depth + 1);
+                scan(new java.io.ByteArrayInputStream(jar.readAllBytes()), depth + 1, kinds, packetEvents);
                 continue;
             }
             if (!name.endsWith(".class")) {

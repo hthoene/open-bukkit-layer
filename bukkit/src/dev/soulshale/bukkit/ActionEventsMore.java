@@ -212,6 +212,15 @@ final class ActionEventsMore {
             EntityRemoveEvent.Cause cause = switch (a.cause()) {
                 case SsEvents.remove_cause.DEATH -> EntityRemoveEvent.Cause.DEATH;
                 case SsEvents.remove_cause.DESPAWN -> EntityRemoveEvent.Cause.DESPAWN;
+                case SsEvents.remove_cause.DROP -> EntityRemoveEvent.Cause.DROP;
+                case SsEvents.remove_cause.ENTER_BLOCK -> EntityRemoveEvent.Cause.ENTER_BLOCK;
+                case SsEvents.remove_cause.EXPLODE -> EntityRemoveEvent.Cause.EXPLODE;
+                case SsEvents.remove_cause.HIT -> EntityRemoveEvent.Cause.HIT;
+                case SsEvents.remove_cause.MERGE -> EntityRemoveEvent.Cause.MERGE;
+                case SsEvents.remove_cause.OUT_OF_WORLD -> EntityRemoveEvent.Cause.OUT_OF_WORLD;
+                case SsEvents.remove_cause.PICKUP -> EntityRemoveEvent.Cause.PICKUP;
+                case SsEvents.remove_cause.PLUGIN -> EntityRemoveEvent.Cause.PLUGIN;
+                case SsEvents.remove_cause.TRANSFORMATION -> EntityRemoveEvent.Cause.TRANSFORMATION;
                 case SsEvents.remove_cause.UNLOAD -> EntityRemoveEvent.Cause.UNLOAD;
                 case SsEvents.remove_cause.PLAYER_QUIT -> EntityRemoveEvent.Cause.PLAYER_QUIT;
                 default -> EntityRemoveEvent.Cause.DISCARD;

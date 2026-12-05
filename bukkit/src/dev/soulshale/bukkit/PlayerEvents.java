@@ -9,7 +9,6 @@ import java.util.Map;
 import net.kyori.adventure.text.Component;
 import org.bukkit.GameMode;
 import org.bukkit.NamespacedKey;
-import org.bukkit.Statistic;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Entity;
 import org.bukkit.event.Event;
@@ -88,6 +87,8 @@ final class PlayerEvents {
             case SsEvents.event.PLAYER_GAME_MODE_CHANGE -> gameMode(h.reinterpret(SsEvents.GameModeEvent.SIZE));
             case SsEvents.event.PLAYER_ADVANCEMENT_DONE -> advancement(h.reinterpret(SsEvents.AdvancementEvent.SIZE));
             case SsEvents.event.PLAYER_CUSTOM_CLICK -> customClick(h.reinterpret(SsEvents.CustomClickEvent.SIZE));
+            case SsEvents.event.PLAYER_LAUNCH_PROJECTILE -> PaperEvents.aboutToLaunch(
+                    player(h.reinterpret(SsEvents.LaunchProjectileEvent.SIZE), SsEvents.LaunchProjectileEvent.player));
             default -> null;
         };
     }
@@ -143,35 +144,37 @@ final class PlayerEvents {
         });
     }
 
-    /**
-     * A custom statistic by its Vanilla id ({@code minecraft:custom:minecraft:jump} or
-     * {@code minecraft:jump}): the Bukkit statistic of that name; null for a typed one (mined,
-     * used, killed …) or one without a Bukkit statistic of its name.
-     */
-    static Statistic statisticOf(String id) {
-        String plain = id.startsWith("minecraft:custom:") ? id.substring("minecraft:custom:".length()) : id;
-        NamespacedKey key = plain.indexOf(':') != plain.lastIndexOf(':') ? null : NamespacedKey.fromString(plain);
-        if (key == null) {
-            return null;
-        }
-        for (Statistic s : Statistic.values()) {
-            if (s.getType() == Statistic.Type.UNTYPED && s.getKey().equals(key)) {
-                return s;
-            }
-        }
-        return null;
-    }
-
     private static Events.State statistic(MemorySegment e) {
         VPlayer p = player(e, SsEvents.StatisticEvent.player);
-        Statistic stat = statisticOf(str(e, SsEvents.StatisticEvent.statistic));
-        if (p == null || stat == null || stat.getType() != Statistic.Type.UNTYPED
-                || !Events.listens(PlayerStatisticIncrementEvent.class)) {
+        if (p == null || !Events.listens(PlayerStatisticIncrementEvent.class)) {
             return null;
         }
-        PlayerStatisticIncrementEvent event = new PlayerStatisticIncrementEvent(p, stat,
-                e.get(JAVA_INT, SsEvents.StatisticEvent.previous), e.get(JAVA_INT, SsEvents.StatisticEvent.value));
+        String name = str(e, SsEvents.StatisticEvent.statistic);
+        if (highFrequency(name)) {
+            return null;
+        }
+        VStatistics.Parsed stat = VStatistics.parse(name);
+        if (stat == null) {
+            return null;
+        }
+        int previous = e.get(JAVA_INT, SsEvents.StatisticEvent.previous);
+        int value = e.get(JAVA_INT, SsEvents.StatisticEvent.value);
+        PlayerStatisticIncrementEvent event = stat.material() != null
+                ? new PlayerStatisticIncrementEvent(p, stat.statistic(), previous, value, stat.material())
+                : stat.entity() != null
+                        ? new PlayerStatisticIncrementEvent(p, stat.statistic(), previous, value, stat.entity())
+                        : new PlayerStatisticIncrementEvent(p, stat.statistic(), previous, value);
         return EventStates.Fire.of(e, event);
+    }
+
+    /**
+     * The statistics Paper fires no {@code PlayerStatisticIncrementEvent} for: the distances moved
+     * and the times counted every tick.
+     */
+    private static boolean highFrequency(String name) {
+        return name.endsWith("_one_cm") || name.endsWith(":minecraft.play_time") || name.endsWith(":minecraft.total_world_time")
+                || name.endsWith(":minecraft.time_since_death") || name.endsWith(":minecraft.time_since_rest")
+                || name.endsWith(":minecraft.sneak_time");
     }
 
     private static Events.State pack(MemorySegment e) {

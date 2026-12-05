@@ -81,6 +81,11 @@ final class ChunkLoads {
      * layer's server ticket stays while any plugin holds one.
      */
     static boolean pluginTicket(VWorld world, int x, int z, org.bukkit.plugin.Plugin plugin, boolean add) {
+        // as Paper: adding checks its argument, removing dereferences it
+        if (plugin == null && add) {
+            throw new IllegalArgumentException("null plugin");
+        }
+        java.util.Objects.requireNonNull(plugin, "plugin");
         ChunkLoads loads = of(world.id);
         long key = key(x, z);
         Set<org.bukkit.plugin.Plugin> holders = loads.pluginTickets.get(key);

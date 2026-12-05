@@ -62,6 +62,9 @@ public abstract class VChunk extends org.bukkit.craftbukkit.CraftChunk {
 
     @Override
     public Block getBlock(int bx, int y, int bz) {
+        if (bx < 0 || bx > 15 || bz < 0 || bz > 15) {
+            throw new IllegalArgumentException("Chunk coordinates out of range: " + bx + ", " + bz);
+        }
         return world.getBlockAt((x << 4) | (bx & 15), y, (z << 4) | (bz & 15));
     }
 
@@ -84,6 +87,12 @@ public abstract class VChunk extends org.bukkit.craftbukkit.CraftChunk {
     @Override
     public java.util.Collection<org.bukkit.plugin.Plugin> getPluginChunkTickets() {
         return ChunkLoads.pluginTickets(world, x, z);
+    }
+
+    /** The chunk's persistent data, stored with the chunk by the server. */
+    @Override
+    public org.bukkit.persistence.PersistentDataContainer getPersistentDataContainer() {
+        return VStoredData.chunk(world, x, z);
     }
 
     @Override

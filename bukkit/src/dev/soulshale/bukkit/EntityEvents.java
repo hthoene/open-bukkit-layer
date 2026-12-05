@@ -103,8 +103,16 @@ final class EntityEvents {
         @SuppressWarnings("deprecation")
         boolean legacy = Events.listens(org.bukkit.event.player.PlayerPickupItemEvent.class);
         if (!Events.listens(EntityPickupItemEvent.class) && !attempt && !legacy
-                || !(entity(e, SsEvents.PickupEvent.entity) instanceof LivingEntity who)
-                || !(entity(e, SsEvents.PickupEvent.item_entity) instanceof Item item)) {
+                || !(entity(e, SsEvents.PickupEvent.entity) instanceof LivingEntity who)) {
+            return null;
+        }
+        // the picker's world: a player's tick names no world of its own
+        VWorld w = WorldEvents.contextWorld();
+        if (w == null && who.getWorld() instanceof VWorld own) {
+            w = own;
+        }
+        Entity picked = WorldEvents.entity(w, uuid(e, SsEvents.PickupEvent.item_entity), "minecraft:item");
+        if (!(picked instanceof Item item)) {
             return null;
         }
         int count = e.get(JAVA_INT, SsEvents.PickupEvent.count);
@@ -265,11 +273,24 @@ final class EntityEvents {
     }
 
     private static Events.State launch(MemorySegment e) {
-        if (!Events.listens(ProjectileLaunchEvent.class)) {
+        boolean player = Events.listens(com.destroystokyo.paper.event.player.PlayerLaunchProjectileEvent.class);
+        if (!Events.listens(ProjectileLaunchEvent.class) && !player) {
             return null;
         }
         Entity projectile = entity(e, SsEvents.ProjectileLaunchEvent.projectile);
-        return projectile == null ? null : EventStates.Fire.of(e, new ProjectileLaunchEvent(projectile));
+        if (projectile == null) {
+            return null;
+        }
+        // Paper: the player's launch of the projectile it made, then its launch into the world.
+        List<Event> events = new ArrayList<>();
+        Event launch = player ? PaperEvents.launched(projectile, entity(e, SsEvents.ProjectileLaunchEvent.shooter)) : null;
+        if (launch != null) {
+            events.add(launch);
+        }
+        if (Events.listens(ProjectileLaunchEvent.class)) {
+            events.add(new ProjectileLaunchEvent(projectile));
+        }
+        return events.isEmpty() ? null : new EventStates.Fire(e, events, null);
     }
 
     private static Events.State hit(MemorySegment e) {

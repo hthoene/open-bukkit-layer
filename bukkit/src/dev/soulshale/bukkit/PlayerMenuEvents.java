@@ -154,8 +154,21 @@ final class PlayerMenuEvents {
         private final int index;
 
         SlotChange(VPlayer player, int rawSlot, ItemStack before, ItemStack now) {
-            super(player, rawSlot, before, now);
+            super(player, viewSlot(player, rawSlot), before, now);
             index = player.ownView().convertSlot(rawSlot);
+        }
+
+        /**
+         * The inventory menu's slot {@code raw} as the open menu numbers it: below its top
+         * inventory come the 27 storage slots, then the hotbar. Armour and the off hand keep
+         * the inventory menu's number.
+         */
+        private static int viewSlot(VPlayer player, int raw) {
+            VInventoryView open = player.openView;
+            if (open == null || raw < 9 || raw > 44) {
+                return raw;
+            }
+            return open.getTopInventory().getSize() + raw - 9;
         }
 
         @Override

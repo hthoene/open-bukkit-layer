@@ -209,6 +209,9 @@ public abstract class VWorldBorder implements WorldBorder {
     /** The warning time; the server keeps whole seconds. */
     @Override
     public void setWarningTimeTicks(int ticks) {
+        if (ticks < 0) {
+            throw new IllegalArgumentException("warning time ticks cannot be lower than 0");
+        }
         change(i -> i.set(JAVA_INT, SsWorlds.BorderInfo.warning_time, Math.max(0, ticks) / 20));
     }
 

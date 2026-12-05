@@ -372,8 +372,22 @@ public abstract class VPluginManager implements org.bukkit.plugin.PluginManager 
 
     // ----- Permissions (Bukkit's registry semantics, on the public maps)
 
+    /** The permission manager a plugin put in place of the server's ({@code overridePermissionManager}), null for none. */
+    private volatile io.papermc.paper.plugin.PermissionManager permissionOverride;
+
+    /** Paper's {@code overridePermissionManager}: the permission methods go to {@code manager}; null restores the server's. */
+    @Override
+    public void overridePermissionManager(org.bukkit.plugin.Plugin plugin, io.papermc.paper.plugin.PermissionManager manager) {
+        // This manager (or Bukkit's view of it) as the override is the server's own.
+        permissionOverride = manager == this || manager == spm ? null : manager;
+    }
+
     @Override
     public Permission getPermission(String name) {
+        io.papermc.paper.plugin.PermissionManager o = permissionOverride;
+        if (o != null) {
+            return o.getPermission(name);
+        }
         return spm.permissions.get(name.toLowerCase(Locale.ROOT));
     }
 
@@ -383,6 +397,11 @@ public abstract class VPluginManager implements org.bukkit.plugin.PluginManager 
     }
 
     void addPermission(Permission perm, boolean dirty) {
+        io.papermc.paper.plugin.PermissionManager o = permissionOverride;
+        if (o != null) {
+            o.addPermission(perm);
+            return;
+        }
         String name = perm.getName().toLowerCase(Locale.ROOT);
         if (spm.permissions.containsKey(name)) {
             throw new IllegalArgumentException("The permission " + name + " is already defined!");
@@ -393,6 +412,11 @@ public abstract class VPluginManager implements org.bukkit.plugin.PluginManager 
 
     @Override
     public void addPermissions(List<Permission> perms) {
+        io.papermc.paper.plugin.PermissionManager o = permissionOverride;
+        if (o != null) {
+            o.addPermissions(perms);
+            return;
+        }
         for (Permission p : perms) {
             addPermission(p, false);
         }
@@ -401,16 +425,30 @@ public abstract class VPluginManager implements org.bukkit.plugin.PluginManager 
 
     @Override
     public Set<Permission> getDefaultPermissions(boolean op) {
+        io.papermc.paper.plugin.PermissionManager o = permissionOverride;
+        if (o != null) {
+            return o.getDefaultPermissions(op);
+        }
         return Set.copyOf(spm.defaultPerms.get(op));
     }
 
     @Override
     public void removePermission(Permission perm) {
+        io.papermc.paper.plugin.PermissionManager o = permissionOverride;
+        if (o != null) {
+            o.removePermission(perm);
+            return;
+        }
         removePermission(perm.getName());
     }
 
     @Override
     public void removePermission(String name) {
+        io.papermc.paper.plugin.PermissionManager o = permissionOverride;
+        if (o != null) {
+            o.removePermission(name);
+            return;
+        }
         Permission removed = spm.permissions.remove(name.toLowerCase(Locale.ROOT));
         if (removed != null) {
             spm.defaultPerms.get(true).remove(removed);
@@ -420,6 +458,11 @@ public abstract class VPluginManager implements org.bukkit.plugin.PluginManager 
 
     @Override
     public void recalculatePermissionDefaults(Permission perm) {
+        io.papermc.paper.plugin.PermissionManager o = permissionOverride;
+        if (o != null) {
+            o.recalculatePermissionDefaults(perm);
+            return;
+        }
         if (perm != null && spm.permissions.containsKey(perm.getName().toLowerCase(Locale.ROOT))) {
             spm.defaultPerms.get(true).remove(perm);
             spm.defaultPerms.get(false).remove(perm);
@@ -456,11 +499,21 @@ public abstract class VPluginManager implements org.bukkit.plugin.PluginManager 
 
     @Override
     public void subscribeToPermission(String permission, Permissible permissible) {
+        io.papermc.paper.plugin.PermissionManager o = permissionOverride;
+        if (o != null) {
+            o.subscribeToPermission(permission, permissible);
+            return;
+        }
         spm.permSubs.computeIfAbsent(permission.toLowerCase(Locale.ROOT), k -> new WeakHashMap<>()).put(permissible, true);
     }
 
     @Override
     public void unsubscribeFromPermission(String permission, Permissible permissible) {
+        io.papermc.paper.plugin.PermissionManager o = permissionOverride;
+        if (o != null) {
+            o.unsubscribeFromPermission(permission, permissible);
+            return;
+        }
         String name = permission.toLowerCase(Locale.ROOT);
         Map<Permissible, Boolean> map = spm.permSubs.get(name);
         if (map != null) {
@@ -473,17 +526,31 @@ public abstract class VPluginManager implements org.bukkit.plugin.PluginManager 
 
     @Override
     public Set<Permissible> getPermissionSubscriptions(String permission) {
+        io.papermc.paper.plugin.PermissionManager o = permissionOverride;
+        if (o != null) {
+            return o.getPermissionSubscriptions(permission);
+        }
         Map<Permissible, Boolean> map = spm.permSubs.get(permission.toLowerCase(Locale.ROOT));
         return map == null ? Set.of() : Set.copyOf(map.keySet());
     }
 
     @Override
     public void subscribeToDefaultPerms(boolean op, Permissible permissible) {
+        io.papermc.paper.plugin.PermissionManager o = permissionOverride;
+        if (o != null) {
+            o.subscribeToDefaultPerms(op, permissible);
+            return;
+        }
         spm.defSubs.computeIfAbsent(op, k -> new WeakHashMap<>()).put(permissible, true);
     }
 
     @Override
     public void unsubscribeFromDefaultPerms(boolean op, Permissible permissible) {
+        io.papermc.paper.plugin.PermissionManager o = permissionOverride;
+        if (o != null) {
+            o.unsubscribeFromDefaultPerms(op, permissible);
+            return;
+        }
         Map<Permissible, Boolean> map = spm.defSubs.get(op);
         if (map != null) {
             map.remove(permissible);
@@ -495,17 +562,30 @@ public abstract class VPluginManager implements org.bukkit.plugin.PluginManager 
 
     @Override
     public Set<Permissible> getDefaultPermSubscriptions(boolean op) {
+        io.papermc.paper.plugin.PermissionManager o = permissionOverride;
+        if (o != null) {
+            return o.getDefaultPermSubscriptions(op);
+        }
         Map<Permissible, Boolean> map = spm.defSubs.get(op);
         return map == null ? Set.of() : Set.copyOf(map.keySet());
     }
 
     @Override
     public Set<Permission> getPermissions() {
+        io.papermc.paper.plugin.PermissionManager o = permissionOverride;
+        if (o != null) {
+            return o.getPermissions();
+        }
         return new HashSet<>(spm.permissions.values());
     }
 
     @Override
     public void clearPermissions() {
+        io.papermc.paper.plugin.PermissionManager o = permissionOverride;
+        if (o != null) {
+            o.clearPermissions();
+            return;
+        }
         spm.permissions.clear();
         spm.defaultPerms.get(true).clear();
         spm.defaultPerms.get(false).clear();

@@ -86,6 +86,9 @@ public abstract class VAttribute implements AttributeInstance {
 
     @Override
     public AttributeModifier getModifier(net.kyori.adventure.key.Key key) {
+        if (key == null) {
+            throw new IllegalArgumentException("Key cannot be null");
+        }
         for (AttributeModifier m : getModifiers()) {
             if (m.getKey().asString().equals(key.asString())) {
                 return m;
@@ -111,6 +114,9 @@ public abstract class VAttribute implements AttributeInstance {
 
     /** Paper's key of a modifier known by UUID (the old API): {@code minecraft:<uuid>}. */
     private static org.bukkit.NamespacedKey key(java.util.UUID uuid) {
+        if (uuid == null) {
+            throw new IllegalArgumentException("UUID cannot be null");
+        }
         return org.bukkit.NamespacedKey.minecraft(uuid.toString());
     }
 
@@ -126,6 +132,9 @@ public abstract class VAttribute implements AttributeInstance {
 
     @Override
     public void removeModifier(net.kyori.adventure.key.Key key) {
+        if (key == null) {
+            throw new IllegalArgumentException("Key cannot be null");
+        }
         entity.attributeModifier(attribute, new org.bukkit.NamespacedKey(key.namespace(), key.value()), 0, 0, false);
     }
 }

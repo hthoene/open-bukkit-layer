@@ -206,32 +206,34 @@ public abstract class VPlayerInventory extends VInventory implements PlayerInven
 
     @Override
     public ItemStack[] getExtraContents() {
-        return new ItemStack[] {getItem(40)};
+        return new ItemStack[] {getItem(40), getItem(41), getItem(42)};
     }
 
     @Override
     public void setExtraContents(ItemStack[] items) {
-        setItem(40, items != null && items.length > 0 ? items[0] : null);
+        for (int i = 0; i < 3; i++) {
+            setItem(40 + i, items != null && i < items.length ? items[i] : null);
+        }
     }
 
     @Override
     public ItemStack getHelmet() {
-        return getItem(39);
+        return orAir(slot(39));
     }
 
     @Override
     public ItemStack getChestplate() {
-        return getItem(38);
+        return orAir(slot(38));
     }
 
     @Override
     public ItemStack getLeggings() {
-        return getItem(37);
+        return orAir(slot(37));
     }
 
     @Override
     public ItemStack getBoots() {
-        return getItem(36);
+        return orAir(slot(36));
     }
 
     @Override

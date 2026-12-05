@@ -146,15 +146,23 @@ public final class VPluginScoreboard implements Scoreboard {
 
     @Override
     public synchronized Objective registerNewObjective(String name, Criteria criteria, Component displayName, RenderType renderType) {
-        checkName(name, "Objective name");
+        // an empty name is allowed, as on Paper
+        if (name == null) {
+            throw new IllegalArgumentException("Objective name cannot be null");
+        }
+        if (!name.isEmpty()) {
+            checkName(name, "Objective name");
+        }
         if (criteria == null) {
             throw new IllegalArgumentException("Criteria cannot be null");
+        }
+        if (renderType == null) {
+            throw new IllegalArgumentException("RenderType cannot be null");
         }
         if (objectives.containsKey(name)) {
             throw new IllegalArgumentException("An objective of name '" + name + "' already exists");
         }
-        Obj o = new Obj(name, criteria, displayName == null ? Component.empty() : displayName,
-                renderType == null ? criteria.getDefaultRenderType() : renderType);
+        Obj o = new Obj(name, criteria, displayName == null ? Component.empty() : displayName, renderType);
         objectives.put(name, o);
         broadcast(() -> o.packet(0));
         return o;
@@ -162,15 +170,13 @@ public final class VPluginScoreboard implements Scoreboard {
 
     @Override
     public Objective registerNewObjective(String name, String criteria, Component displayName, RenderType renderType) {
-        if (criteria == null) {
-            throw new IllegalArgumentException("Criteria cannot be null");
-        }
+        java.util.Objects.requireNonNull(criteria, "criteria");
         return registerNewObjective(name, Criteria.create(criteria), displayName, renderType);
     }
 
     @Override
     public Objective registerNewObjective(String name, String criteria, String displayName, RenderType renderType) {
-        return registerNewObjective(name, criteria, displayName == null ? null : LEGACY.deserialize(displayName), renderType);
+        return registerNewObjective(name, criteria, LEGACY.deserialize(java.util.Objects.requireNonNull(displayName, "displayName")), renderType);
     }
 
     @Override
@@ -238,11 +244,10 @@ public final class VPluginScoreboard implements Scoreboard {
     @Override
     public synchronized Set<Score> getScores(String entry) {
         entry(entry);
+        // a score of every objective, set or not, as on Paper
         Set<Score> out = new LinkedHashSet<>();
         for (Obj o : objectives.values()) {
-            if (o.scores.containsKey(entry)) {
-                out.add(new PScore(o, entry));
-            }
+            out.add(new PScore(o, entry));
         }
         return out;
     }
@@ -378,7 +383,8 @@ public final class VPluginScoreboard implements Scoreboard {
         Component displayName;
         RenderType renderType;
         NumberFormat format;
-        boolean autoUpdate;
+        /** Paper's plugin objectives update their display name from the criterion by default. */
+        boolean autoUpdate = true;
         final Map<String, Data> scores = new LinkedHashMap<>();
         boolean registered = true;
 
@@ -556,7 +562,9 @@ public final class VPluginScoreboard implements Scoreboard {
 
         @Override
         public Score getScore(String entry) {
-            checkName(entry, "Score entry");
+            if (entry == null) {
+                throw new IllegalArgumentException("Entry cannot be null");
+            }
             synchronized (VPluginScoreboard.this) {
                 live();
                 return new PScore(this, entry);
@@ -1000,8 +1008,9 @@ public final class VPluginScoreboard implements Scoreboard {
 
         @Override
         public void setOption(Option option, OptionStatus status) {
-            if (option == null || status == null) {
-                throw new IllegalArgumentException("Option and status cannot be null");
+            java.util.Objects.requireNonNull(option, "option");
+            if (status == null) {
+                throw new IllegalArgumentException("Option status cannot be null");
             }
             synchronized (VPluginScoreboard.this) {
                 live();

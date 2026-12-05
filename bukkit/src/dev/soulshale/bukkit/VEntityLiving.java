@@ -38,10 +38,11 @@ import org.bukkit.util.Vector;
 public interface VEntityLiving extends LivingEntity, VEntityLaunch {
     // ----- Eyes and what they see
 
-    /** Vanilla's default eye height: 85 % of the entity's height. */
+    /** The type's eye height (Vanilla's entity type data), scaled with its current height (babies, scale). */
     @Override
     default double getEyeHeight() {
-        return getHeight() * 0.85;
+        float[] dims = VEntityCore.dimensions(getType());
+        return dims == null || dims[0] <= 0 ? getHeight() * 0.85 : dims[1] * (getHeight() / dims[0]);
     }
 
     @Override
@@ -288,16 +289,8 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
     @Override
     @SuppressWarnings("deprecation")
     default org.bukkit.entity.EntityCategory getCategory() {
-        if (tagged("undead")) {
-            return org.bukkit.entity.EntityCategory.UNDEAD;
-        }
-        if (tagged("arthropod")) {
-            return org.bukkit.entity.EntityCategory.ARTHROPOD;
-        }
-        if (tagged("illager")) {
-            return org.bukkit.entity.EntityCategory.ILLAGER;
-        }
-        return tagged("aquatic") ? org.bukkit.entity.EntityCategory.WATER : org.bukkit.entity.EntityCategory.NONE;
+        // Paper no longer answers it: entity type tags replace the categories.
+        throw new UnsupportedOperationException("Method no longer applicable. Use Tags instead.");
     }
 
     // ----- Brain memories (as Vanilla saves them: Brain.memories.<key>.value)
@@ -599,11 +592,22 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
 
     @Override
     default void attack(Entity target) {
-        if (this instanceof Player) {
-            throw new UnsupportedOperationException("Soulshale: attacks of players (LivingEntity.attack)");
-        }
         if (target == null || !target.getWorld().equals(getWorld())) {
             throw new IllegalArgumentException("The target must be in the entity's world");
+        }
+        if (this instanceof Player) {
+            // `Player.attack`: the player's melee attack with its main hand, as a click does.
+            NativeProps.act(this, dev.soulshale.jvm.abi.SsEntities.entity_action.PLAYER_ATTACK, 0, target.getUniqueId(), null,
+                    "LivingEntity.attack");
+            return;
+        }
+        if (!(this instanceof org.bukkit.entity.Mob)) {
+            // Vanilla's LivingEntity.doHurtTarget of a non-mob (an armour stand) does not attack
+            return;
+        }
+        if (getAttribute(org.bukkit.attribute.Attribute.ATTACK_DAMAGE) == null) {
+            // as Vanilla's attribute lookup of a mob without attack damage (a pig, a villager)
+            throw new IllegalArgumentException("Can't find attribute minecraft:attack_damage");
         }
         Npcs.attack(this, target);
     }
@@ -739,9 +743,10 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
         return VEntityMore.sound("entity.generic.drink");
     }
 
+    /** The sound of consuming the item: food's eating sound, else the drinking one (Vanilla's default consumables). */
     @Override
     default Sound getEatingSound(ItemStack item) {
-        return typeSound("eat");
+        return VEntityMore.sound(item != null && item.getType().isEdible() ? "entity.generic.eat" : "entity.generic.drink");
     }
 
     /** Vanilla's volumes: slimes by size, ghasts and the dragon loud, the others 1. */

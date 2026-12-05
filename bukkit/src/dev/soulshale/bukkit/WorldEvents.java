@@ -123,6 +123,10 @@ final class WorldEvents {
         if (kinds.contains(SsEvents.event.PRE_CREATURE_SPAWN)) {
             kinds.add(SsEvents.event.ENTITY_SPAWN);
         }
+        // PlayerLaunchProjectileEvent takes the stack of the throw before the launch.
+        if (kinds.contains(SsEvents.event.PROJECTILE_LAUNCH)) {
+            kinds.add(SsEvents.event.PLAYER_LAUNCH_PROJECTILE);
+        }
         if (kinds.contains(SsEvents.event.INVENTORY_CLICK) || kinds.contains(SsEvents.event.INVENTORY_DRAG)
                 || kinds.contains(SsEvents.event.INVENTORY_OPEN) || kinds.contains(SsEvents.event.INVENTORY_CLOSE)) {
             kinds.add(SsEvents.event.INVENTORY_OPEN);
@@ -353,6 +357,24 @@ final class WorldEvents {
         }
     }
 
+    /** The record size and offsets of {@code InteractEvent.cursor} and {@code has_cursor} (2.11). */
+    private static final long INTERACT_SIZE_2_11 = 112;
+    private static final long INTERACT_CURSOR = 80;
+    private static final long INTERACT_HAS_CURSOR = 104;
+
+    /** Where on the block the cursor of a use is (Bukkit's {@code getClickedPosition}); null for none. */
+    private static org.bukkit.util.Vector cursor(MemorySegment e) {
+        if (Integer.toUnsignedLong(e.get(JAVA_INT, 0)) < INTERACT_SIZE_2_11) {
+            return null;
+        }
+        MemorySegment r = e.reinterpret(INTERACT_SIZE_2_11);
+        if (r.get(JAVA_INT, INTERACT_HAS_CURSOR) == 0) {
+            return null;
+        }
+        return new org.bukkit.util.Vector(r.get(JAVA_DOUBLE, INTERACT_CURSOR), r.get(JAVA_DOUBLE, INTERACT_CURSOR + 8),
+                r.get(JAVA_DOUBLE, INTERACT_CURSOR + 16));
+    }
+
     private static final class Interact extends Events.State {
         private final PlayerInteractEvent event;
         private final boolean onBlock;
@@ -388,7 +410,8 @@ final class WorldEvents {
                 item = null;
             }
             BlockFace face = onBlock && action != Action.PHYSICAL ? face(e.get(JAVA_INT, SsEvents.InteractEvent.face)) : BlockFace.SELF;
-            var event = new PlayerInteractEvent(player, action, item, block, face, off ? EquipmentSlot.OFF_HAND : EquipmentSlot.HAND);
+            var event = new PlayerInteractEvent(player, action, item, block, face, off ? EquipmentSlot.OFF_HAND : EquipmentSlot.HAND,
+                    cursor(e));
             if (action != Action.PHYSICAL) {
                 // The inventory is lent out to the interaction: its hand reads see the event's item.
                 player.eventHand(off ? "weapon.offhand" : "weapon.mainhand", item);
@@ -1259,19 +1282,31 @@ final class WorldEvents {
         private final VPlayer player;
         private final VInventoryView view;
 
-        MenuClose(MemorySegment e, VPlayer player, VInventoryView view) {
-            super(e, new InventoryCloseEvent(view));
+        MenuClose(MemorySegment e, VPlayer player, VInventoryView view, InventoryCloseEvent.Reason reason) {
+            super(e, new InventoryCloseEvent(view, reason));
             this.player = player;
             this.view = view;
         }
 
         static MenuClose of(MemorySegment e) {
             VPlayer player = Layer.server.players.get(uuid(e, SsEvents.MenuEvent.player));
-            if (player == null || layerOpened(player, e) == -1) {
+            if (player == null) {
+                return null;
+            }
+            boolean client = (e.get(JAVA_INT, SsEvents.MenuEvent.flags) & PaperEvents.MENU_CLIENT) != 0;
+            InventoryCloseEvent.Reason reason = player.closeReason != null ? player.closeReason
+                    : client ? InventoryCloseEvent.Reason.PLAYER : InventoryCloseEvent.Reason.UNKNOWN;
+            if (e.get(JAVA_INT, SsEvents.MenuEvent.container) == 0) {
+                // The player closed its own inventory (2.11).
+                return player.openView != null || !(player.getOpenInventory() instanceof VInventoryView own) ? null
+                        : new MenuClose(e, player, own, reason);
+            }
+            if (layerOpened(player, e) == -1) {
                 // The core closing the menu the layer replaced: the layer fired its close already.
                 return null;
             }
-            return new MenuClose(e, player, menuView(player, e));
+            player.closeFired = player.closeReason != null;
+            return new MenuClose(e, player, menuView(player, e), reason);
         }
 
         @Override

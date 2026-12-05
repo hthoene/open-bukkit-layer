@@ -19,7 +19,7 @@ import org.bukkit.persistence.PersistentDataType;
  * it is a compound (an item's {@code custom_data.PublicBukkitValues}), written with {@link Snbt}.
  */
 public final class VPersistentData extends org.bukkit.craftbukkit.persistence.DirtyCraftPersistentDataContainer
-        implements PersistentDataAdapterContext {
+        implements PersistentDataContainer, PersistentDataAdapterContext {
     private final Map<NamespacedKey, Object> values = new LinkedHashMap<>();
 
     public VPersistentData() {}

@@ -568,9 +568,12 @@ public final class SelfTest {
         check(all, "Bukkit event classes map to their native events");
         menuEventKinds();
         protectionEvents();
-        check(PlayerEvents.statisticOf("minecraft:custom:minecraft:jump") == org.bukkit.Statistic.JUMP
-                && PlayerEvents.statisticOf("minecraft:mined:minecraft:stone") == null
-                && PlayerEvents.statisticOf("minecraft:nothing") == null, "statistics by their ids");
+        VStatistics.Parsed jump = VStatistics.parse("minecraft.custom:minecraft.jump");
+        VStatistics.Parsed mined = VStatistics.parse("minecraft.mined:minecraft.stone");
+        check(jump != null && jump.statistic() == org.bukkit.Statistic.JUMP
+                && mined != null && mined.statistic() == org.bukkit.Statistic.MINE_BLOCK
+                && mined.material() == org.bukkit.Material.STONE
+                && VStatistics.parse("minecraft:nothing") == null, "statistics by their ids");
         check(BlockEvents.tree(org.bukkit.Material.SPRUCE_SAPLING) == org.bukkit.TreeType.REDWOOD
                 && BlockEvents.tree(org.bukkit.Material.OAK_SAPLING) == org.bukkit.TreeType.TREE
                 && BlockEvents.tree(org.bukkit.Material.CRIMSON_FUNGUS) == org.bukkit.TreeType.CRIMSON_FUNGUS, "tree types of saplings");
@@ -1016,6 +1019,121 @@ public final class SelfTest {
         check(typed && amount, "offline player statistics check their arguments as Paper");
     }
 
+    /** Whether a call reaches the server's newer interface versions (here without a server: their check refuses). */
+    private static boolean wired(Runnable call) {
+        try {
+            call.run();
+            return false;
+        } catch (UnsupportedOperationException e) {
+            return e.getMessage() != null && e.getMessage().contains("needs a newer server");
+        }
+    }
+
+    private static boolean refuses(Runnable call, Class<? extends RuntimeException> type) {
+        try {
+            call.run();
+            return false;
+        } catch (RuntimeException e) {
+            return type.isInstance(e);
+        }
+    }
+
+    /** The remaining Paper methods of #692: what the layer answers itself, and that the rest reaches the server. */
+    @SuppressWarnings("deprecation")
+    private static void unsupported692(VWorld world) throws java.io.IOException {
+        Player player = VPlayer.create(world, UUID.randomUUID(), "Steve");
+        Player other = VPlayer.create(world, UUID.randomUUID(), "Alex");
+        var zombie = (org.bukkit.entity.Zombie) VEntity.create(world, UUID.randomUUID(), org.bukkit.entity.EntityType.ZOMBIE);
+        // The deprecated item tag container is a view of the persistent data container.
+        var meta = VItemMeta.create(org.bukkit.Material.WRITTEN_BOOK);
+        var tags = meta.getCustomTagContainer();
+        var key = new org.bukkit.NamespacedKey("test", "level");
+        var nestedKey = new org.bukkit.NamespacedKey("test", "nested");
+        tags.setCustomTag(key, org.bukkit.inventory.meta.tags.ItemTagType.INTEGER, 7);
+        var nested = tags.getAdapterContext().newTagContainer();
+        nested.setCustomTag(key, org.bukkit.inventory.meta.tags.ItemTagType.STRING, "x");
+        tags.setCustomTag(nestedKey, org.bukkit.inventory.meta.tags.ItemTagType.TAG_CONTAINER, nested);
+        var back = tags.getCustomTag(nestedKey, org.bukkit.inventory.meta.tags.ItemTagType.TAG_CONTAINER);
+        check(Integer.valueOf(7).equals(meta.getPersistentDataContainer().get(key, org.bukkit.persistence.PersistentDataType.INTEGER))
+                && tags.hasCustomTag(key, org.bukkit.inventory.meta.tags.ItemTagType.INTEGER)
+                && !tags.hasCustomTag(key, org.bukkit.inventory.meta.tags.ItemTagType.STRING)
+                && back != null && "x".equals(back.getCustomTag(key, org.bukkit.inventory.meta.tags.ItemTagType.STRING))
+                && meta.getPersistentDataContainer().has(nestedKey, org.bukkit.persistence.PersistentDataType.TAG_CONTAINER),
+                "item tag container over the persistent data container");
+        tags.removeCustomTag(key);
+        tags.removeCustomTag(nestedKey);
+        check(tags.isEmpty() && meta.getPersistentDataContainer().isEmpty(), "item tag container removes");
+        // A plugin's permission manager in place of the server's.
+        var pm = Layer.server.getPluginManager();
+        var fixed = new org.bukkit.permissions.Permission("test.fixed");
+        var manager = (io.papermc.paper.plugin.PermissionManager) java.lang.reflect.Proxy.newProxyInstance(
+                SelfTest.class.getClassLoader(), new Class<?>[] {io.papermc.paper.plugin.PermissionManager.class},
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "getPermission" -> fixed;
+                    case "hashCode" -> 1;
+                    case "equals" -> proxy == args[0];
+                    default -> null;
+                });
+        pm.overridePermissionManager(null, manager);
+        boolean overridden = pm.getPermission("any.thing") == fixed;
+        pm.overridePermissionManager(null, null);
+        check(overridden && pm.getPermission("any.thing") == null, "overridePermissionManager and its reset");
+        // Argument checks Paper makes before anything happens.
+        check(refuses(() -> world.getHighestBlockYAt(0, 0, null), NullPointerException.class)
+                && refuses(() -> Layer.server.craftItemResult(new org.bukkit.inventory.ItemStack[8], world), IllegalArgumentException.class)
+                && refuses(() -> Layer.server.getCraftingRecipe(new org.bukkit.inventory.ItemStack[4], world), IllegalArgumentException.class)
+                && refuses(() -> Layer.server.setMaxPlayers(-1), IllegalArgumentException.class)
+                && refuses(() -> player.openInventory(other.getOpenInventory()), IllegalArgumentException.class)
+                && refuses(() -> ((VPlayer) player).startRiptideAttack(0, 1, null), IllegalArgumentException.class)
+                && refuses(() -> player.listPlayer(null), NullPointerException.class),
+                "#692 argument checks");
+        player.openInventory((org.bukkit.inventory.InventoryView) null);
+        check(!Layer.server.isTickingWorlds() && world.getListeningPluginChannels().isEmpty(), "ticking worlds and channels");
+        // Combat entries and fall locations.
+        var source = new VBridge.VDamageSource(org.bukkit.damage.DamageType.FALL, null, null, null,
+                net.kyori.adventure.pointer.Pointers.empty());
+        var entry = VEntityCombat.create(source, 3f,
+                io.papermc.paper.world.damagesource.FallLocationType.LADDER, 4f);
+        check(entry.getDamageSource() == source && entry.getDamage() == 3f && entry.getFallDistance() == 4f
+                && VEntityCombat.fall("ladder") == io.papermc.paper.world.damagesource.FallLocationType.LADDER
+                && VEntityCombat.fall("unknown") == null, "combat entries");
+        // Offline statistics in the player's statistics file.
+        UUID id = UUID.randomUUID();
+        var offline = Layer.server.getOfflinePlayer(id);
+        java.nio.file.Path file = Layer.server.getLevelDirectory().resolve("players").resolve("stats").resolve(id + ".json");
+        offline.setStatistic(org.bukkit.Statistic.JUMP, 5);
+        offline.incrementStatistic(org.bukkit.Statistic.JUMP, 2);
+        offline.incrementStatistic(org.bukkit.Statistic.DEATHS);
+        offline.decrementStatistic(org.bukkit.Statistic.DEATHS);
+        boolean belowZero = refuses(() -> offline.decrementStatistic(org.bukkit.Statistic.DEATHS), IllegalArgumentException.class);
+        String json = java.nio.file.Files.readString(file);
+        check(belowZero && offline.getStatistic(org.bukkit.Statistic.JUMP) == 7 && offline.getStatistic(org.bukkit.Statistic.DEATHS) == 0
+                && offline.getStatistic(org.bukkit.Statistic.LEAVE_GAME) == 0
+                && json.contains("\"minecraft:custom\":{\"minecraft:jump\":7,\"minecraft:deaths\":0}"),
+                "offline statistics file: " + json);
+        java.nio.file.Files.delete(file);
+        // What needs the server's newer interface versions reaches them.
+        java.util.Map<String, Runnable> calls = new java.util.LinkedHashMap<>();
+        calls.put("isVoidDamageEnabled", world::isVoidDamageEnabled);
+        calls.put("getTileEntityCount", world::getTileEntityCount);
+        calls.put("findLightningRod", () -> world.findLightningRod(new org.bukkit.Location(world, 0, 64, 0)));
+        calls.put("world PDC", () -> world.getPersistentDataContainer().isEmpty());
+        calls.put("getCombatTracker", () -> player.getCombatTracker().isInCombat());
+        calls.put("getFrictionState", zombie::getFrictionState);
+        calls.put("getPossibleExperienceReward", zombie::getPossibleExperienceReward);
+        calls.put("isInDaylight", zombie::isInDaylight);
+        calls.put("setMaxPlayers", () -> Layer.server.setMaxPlayers(30));
+        calls.put("setPauseWhenEmptyTime", () -> Layer.server.setPauseWhenEmptyTime(60));
+        calls.put("setRespawnWorld", () -> Layer.server.setRespawnWorld(world));
+        calls.put("updateResources", Layer.server::updateResources);
+        calls.put("craftItemResult", () -> Layer.server.craftItemResult(new org.bukkit.inventory.ItemStack[9], world));
+        calls.put("setWardenWarningLevel", () -> player.setWardenWarningLevel(1));
+        calls.put("setEnchantmentSeed", () -> player.setEnchantmentSeed(1));
+        calls.put("getSentChunkKeys", player::getSentChunkKeys);
+        calls.forEach((name, call) -> check(wired(call), name + " reaches the server"));
+        check(player.getVirtualHost() == null, "no virtual host from an older server");
+    }
+
     /** Particles and level events as Vanilla takes them (#529). */
     private static void worldEffects() {
         String dust = VParticles.text(org.bukkit.Particle.DUST, new org.bukkit.Particle.DustOptions(org.bukkit.Color.RED, 1.5f));
@@ -1214,10 +1332,10 @@ public final class SelfTest {
         check(player.getSaturatedRegenRate() == 10 && player.getUnsaturatedRegenRate() == 80 && player.getStarvationRate() == 80,
                 "Vanilla food regeneration rates");
         try {
-            player.getSentChunkKeys();
+            player.saveData();
             check(false, "unimplemented method throws");
         } catch (UnsupportedOperationException e) {
-            check(e.getMessage().contains("getSentChunkKeys") && e.getMessage().contains("not implemented"),
+            check(e.getMessage().contains("saveData") && e.getMessage().contains("not implemented"),
                     "unimplemented method throws: " + e.getMessage());
         }
         // Item stacks without Mojang's classes (#383): linking the item classes (verifying their code, as
@@ -1298,6 +1416,7 @@ public final class SelfTest {
         offThreadLocation((VWorld) world);
         entityMore((VWorld) world);
         unsupported683((VWorld) world);
+        unsupported692((VWorld) world);
         worldParts();
         worldServerAccess(world);
         legacyMaterials(args.length > 1 ? args[1] : null);
@@ -1580,7 +1699,9 @@ public final class SelfTest {
                 && stand.isSlotDisabled(org.bukkit.inventory.EquipmentSlot.HEAD)
                 && !stand.isSlotDisabled(org.bukkit.inventory.EquipmentSlot.FEET)
                 && stand.hasEquipmentLock(org.bukkit.inventory.EquipmentSlot.FEET, org.bukkit.entity.ArmorStand.LockType.ADDING)
-                && stand.getDisabledSlots().equals(java.util.EnumSet.of(org.bukkit.inventory.EquipmentSlot.HEAD)),
+                // a stand without arms has its hands disabled too, as Vanilla's isDisabled
+                && stand.getDisabledSlots().equals(java.util.EnumSet.of(org.bukkit.inventory.EquipmentSlot.HEAD,
+                        org.bukkit.inventory.EquipmentSlot.HAND, org.bukkit.inventory.EquipmentSlot.OFF_HAND)),
                 "armor stand pose and disabled slots as Vanilla saves them: " + Snbt.write(data));
         data.clear();
         var fish = (org.bukkit.entity.TropicalFish) VEntity.create(world, id, org.bukkit.entity.EntityType.TROPICAL_FISH);

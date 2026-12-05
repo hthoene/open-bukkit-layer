@@ -49,8 +49,8 @@ final class VTileKinds {
     private static final Map<String, Kind> KINDS = Map.ofEntries(
             Map.entry("minecraft:chest", new Kind(VContainerState.VChest.class)),
             Map.entry("minecraft:trapped_chest", new Kind(VContainerState.VChest.class)),
-            Map.entry("minecraft:barrel", new Kind(VContainerState.class, org.bukkit.block.Barrel.class)),
-            Map.entry("minecraft:shulker_box", new Kind(VContainerState.class, org.bukkit.block.ShulkerBox.class)),
+            Map.entry("minecraft:barrel", new Kind(VContainerState.class, org.bukkit.block.Barrel.class, VLidded.class)),
+            Map.entry("minecraft:shulker_box", new Kind(VContainerState.class, org.bukkit.block.ShulkerBox.class, VLidded.class)),
             Map.entry("minecraft:dispenser", new Kind(VBlockSources.VDispenser.class)),
             Map.entry("minecraft:dropper", new Kind(VBlockSources.VDropper.class)),
             Map.entry("minecraft:hopper", new Kind(VContainerState.class, org.bukkit.block.Hopper.class)),
@@ -83,7 +83,7 @@ final class VTileKinds {
             Map.entry("minecraft:comparator", new Kind(VTileState.class, org.bukkit.block.Comparator.class)),
             Map.entry("minecraft:daylight_detector", new Kind(VTileState.class, org.bukkit.block.DaylightDetector.class)),
             Map.entry("minecraft:enchanting_table", new Kind(VTileState.class, org.bukkit.block.EnchantingTable.class)),
-            Map.entry("minecraft:ender_chest", new Kind(VTileState.class, org.bukkit.block.EnderChest.class)),
+            Map.entry("minecraft:ender_chest", new Kind(VTileState.class, org.bukkit.block.EnderChest.class, VLidded.class)),
             Map.entry("minecraft:conduit", new Kind(VTrialBlocks.VConduit.class)),
             Map.entry("minecraft:bell", new Kind(VBell.class)),
             Map.entry("minecraft:jigsaw", new Kind(VTileState.class, org.bukkit.block.Jigsaw.class)),
@@ -247,6 +247,9 @@ final class VTileKinds {
 
         @Override
         public SignSide getSide(Side side) {
+            if (side == null) {
+                throw new IllegalArgumentException("side cannot be null");
+            }
             return new Text(this, side == Side.BACK ? "back_text" : "front_text");
         }
 
@@ -274,6 +277,29 @@ final class VTileKinds {
             float angle = (float) Math.toDegrees(Math.atan2(pz - (z + cz), px - (x + cx))) - 90;
             float diff = Math.abs(((angle - rot) % 360 + 540) % 360 - 180);
             return diff <= 90 ? Side.FRONT : Side.BACK;
+        }
+
+        /** The player allowed to edit the sign now (the one whose editor is open), null for none. */
+        @Override
+        public java.util.UUID getAllowedEditorUniqueId() {
+            return isPlaced() ? NativeProps.blockUuid(getWorld(), x, y, z, dev.soulshale.jvm.abi.SsBlocks.block_prop.SIGN_EDITOR,
+                    "Sign.getAllowedEditorUniqueId") : null;
+        }
+
+        @Override
+        public Player getAllowedEditor() {
+            java.util.UUID id = getAllowedEditorUniqueId();
+            return id == null ? null : org.bukkit.Bukkit.getPlayer(id);
+        }
+
+        /** Sets the sign's editor on the placed sign at once (the server keeps it with the block, not in its data). */
+        @Override
+        public void setAllowedEditorUniqueId(java.util.UUID uuid) {
+            if (!isPlaced()) {
+                throw new IllegalStateException("The blockState must be placed to call this method");
+            }
+            NativeProps.setBlock(getWorld(), x, y, z, dev.soulshale.jvm.abi.SsBlocks.block_prop.SIGN_EDITOR,
+                    () -> NativeProps.uuid(uuid), "Sign.setAllowedEditorUniqueId");
         }
 
         @Override
@@ -328,7 +354,7 @@ final class VTileKinds {
                     throw new IndexOutOfBoundsException(index);
                 }
                 if (line == null) {
-                    throw new NullPointerException("line");
+                    throw new IllegalArgumentException("line cannot be null");
                 }
                 List<Component> lines = lines();
                 lines.set(index, line);
@@ -359,7 +385,7 @@ final class VTileKinds {
 
             @Override
             public void setLine(int index, String line) {
-                line(index, Texts.legacy(line));
+                line(index, Texts.legacy(java.util.Objects.requireNonNull(line, "line")));
             }
 
             @Override

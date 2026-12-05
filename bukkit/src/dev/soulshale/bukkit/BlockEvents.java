@@ -61,6 +61,7 @@ final class BlockEvents {
             case SsEvents.event.STRUCTURE_GROW -> structure(h.reinterpret(SsEvents.StructureGrowEvent.SIZE));
             case SsEvents.event.SIGN_CHANGE -> sign(h.reinterpret(SsEvents.SignChangeEvent.SIZE));
             case SsEvents.event.BLOCK_DISPENSE -> dispense(h.reinterpret(SsEvents.DispenseEvent.SIZE));
+            case SsEvents.event.BLOCK_DROP -> PaperEvents.blockDrop(h.reinterpret(SsEvents.BlockDropEvent.SIZE));
             default -> null;
         };
     }

@@ -137,6 +137,11 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
     }
 
     @Override
+    public Component name() {
+        return Component.text(getName());
+    }
+
+    @Override
     public Component displayName() {
         return displayComponent != null ? displayComponent : Component.text(name);
     }
@@ -273,7 +278,7 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
 
     @Override
     public boolean isWhitelisted() {
-        return VOfflinePlayer.onList(SsServer.access_list.WHITELIST, uuid, name);
+        return VOfflinePlayer.whitelisted(uuid);
     }
 
     // ----- Plugin messages
@@ -560,20 +565,15 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
     @Override
     public void setOp(boolean value) {
         if (value != isOp()) {
-            var s = Native.scratch();
-            SsCommands.run_console(Native.plugin, s.str((value ? "op " : "deop ") + name));
+            // at once and without the commands' broadcast, as Paper
+            VOfflinePlayer.setOnList(SsServer.access_list.OPERATOR, uuid, name, value, "");
         }
     }
 
     @Override
-    public org.bukkit.Location getRespawnLocation() {
-        // Respawn points (beds, anchors, /spawnpoint) are not exposed by the server yet.
-        return null;
-    }
-
-    @Override
-    public org.bukkit.Location getRespawnLocation(boolean load) {
-        return null;
+    public org.bukkit.Location getRespawnLocation(boolean loadLocationAndValidate) {
+        String snbt = NativeAccess.entityData(this);
+        return snbt == null ? null : VOfflinePlayer.respawn(Snbt.compound(snbt).get("respawn"), loadLocationAndValidate);
     }
 
     /**
@@ -894,6 +894,15 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
 
     /** The menu the player has open (null: its own inventory), and one being opened by a plugin. */
     VInventoryView openView;
+
+    /** Why a plugin closes the menu while the core closes it ({@code InventoryCloseEvent.getReason}). */
+    org.bukkit.event.inventory.InventoryCloseEvent.Reason closeReason;
+
+    /** The core's close event of a plugin's close came (nested) and was fired. */
+    boolean closeFired;
+
+    /** The stack in hand of the throw about to launch a projectile ({@code PlayerLaunchProjectileEvent}). */
+    org.bukkit.inventory.ItemStack launchStack;
     /** True while the layer opens a plugin menu: the core's close and open events of it are the layer's. */
     boolean openingMenu;
     VInventoryView pendingView;
@@ -937,7 +946,8 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
 
     /** The player's own inventory as a view. */
     VInventoryView ownView() {
-        return VInventoryView.create(this, VMenuInventory.create(this, "minecraft:inventory"), Component.text("Crafting"));
+        return VInventoryView.create(this, VMenuInventory.create(this, "minecraft:inventory"),
+                Component.translatable("container.crafting"));
     }
 
     @Override
@@ -966,6 +976,18 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
 
     @Override
     public void openInventory(org.bukkit.inventory.InventoryView view) {
+        if (view == null) {
+            return;
+        }
+        if (!equals(view.getPlayer())) {
+            throw new IllegalArgumentException("InventoryView must belong to the opening player");
+        }
+        org.bukkit.event.inventory.InventoryType top = view.getTopInventory().getType();
+        if (top == org.bukkit.event.inventory.InventoryType.CRAFTING || top == org.bukkit.event.inventory.InventoryType.CREATIVE) {
+            // The player's own inventory: what was open closes, as when the client opens its inventory.
+            closeInventory();
+            return;
+        }
         if (view instanceof VInventoryView v && v.top instanceof VCustomInventory) {
             openView(VInventoryView.create(this, v.top, v.title));
         } else if (VMenuTypes.pluginWorkstation(view) && ((VInventoryView) view).player == this) {
@@ -1082,9 +1104,15 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
                 // The trades' uses, read while the menu is still open.
                 m.merchant.refresh();
             }
-            SsInventories.close_menu(Ctx.current(), Native.scratch().uuid(uuid));
-            // The core's close event re-enters this plugin call and is dropped: fire it here.
-            if (view != null) {
+            closeReason = reason;
+            closeFired = false;
+            try {
+                SsInventories.close_menu(Ctx.current(), Native.scratch().uuid(uuid));
+            } finally {
+                closeReason = null;
+            }
+            // Where the core's close event re-entered this plugin call it was dropped: fire it here.
+            if (view != null && !closeFired) {
                 Layer.server.pluginManager.callEvent(new org.bukkit.event.inventory.InventoryCloseEvent(view, reason));
             }
             if (openView == view) {
@@ -1860,6 +1888,9 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
 
     @Override
     public org.bukkit.util.RayTraceResult rayTraceBlocks(double maxDistance, org.bukkit.FluidCollisionMode mode) {
+        if (mode == null) {
+            throw new IllegalArgumentException("Fluid collision mode cannot be null");
+        }
         Location eye = getEyeLocation();
         return getWorld().rayTraceBlocks(eye, eye.getDirection(), maxDistance, mode, false);
     }
@@ -1934,6 +1965,7 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
     public void setPlayerListHeaderFooter(String header, String footer) {
         tabHeader = header == null ? "" : header;
         tabFooter = footer == null ? "" : footer;
+        TAB_LISTS.remove(uuid);
         var s = Native.scratch();
         SsPlayers.set_tab_list(Native.plugin, s.uuid(uuid), EntityApi.json(s, Texts.legacyJson(tabHeader)),
                 EntityApi.json(s, Texts.legacyJson(tabFooter)));
@@ -1954,13 +1986,24 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
     @Override
     @SuppressWarnings("deprecation")
     public String getPlayerListHeader() {
-        return tabHeader.isEmpty() ? null : tabHeader;
+        return tabText(0, tabHeader);
+    }
+
+    /** A part of the tab list as a legacy string: the one last sent as a component, else the one set; null when empty. */
+    private String tabText(int part, String set) {
+        net.kyori.adventure.text.Component[] tab = TAB_LISTS.get(uuid);
+        if (tab != null) {
+            String text = tab[part] == null ? ""
+                    : net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.legacySection().serialize(tab[part]);
+            return text.isEmpty() ? null : text;
+        }
+        return set.isEmpty() ? null : set;
     }
 
     @Override
     @SuppressWarnings("deprecation")
     public String getPlayerListFooter() {
-        return tabFooter.isEmpty() ? null : tabFooter;
+        return tabText(1, tabFooter);
     }
 
     // ----- Sounds

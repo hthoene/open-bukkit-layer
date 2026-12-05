@@ -70,9 +70,14 @@ final class Events {
                     SsEvents.event.PLAYER_LOGIN),
             Map.entry("org/bukkit/event/player/AsyncPlayerChatEvent", SsEvents.event.PLAYER_CHAT),
             Map.entry("io/papermc/paper/event/player/AsyncChatEvent", SsEvents.event.PLAYER_CHAT),
+            Map.entry("io/papermc/paper/event/player/ChatEvent", SsEvents.event.PLAYER_CHAT),
+            Map.entry("io/papermc/paper/event/player/AsyncChatDecorateEvent", SsEvents.event.PLAYER_CHAT),
+            Map.entry("org/bukkit/event/player/PlayerChatEvent", SsEvents.event.PLAYER_CHAT),
             Map.entry("org/bukkit/event/player/PlayerCommandPreprocessEvent", SsEvents.event.PLAYER_COMMAND),
             Map.entry("org/bukkit/event/player/PlayerTeleportEvent", SsEvents.event.PLAYER_TELEPORT),
             Map.entry("org/bukkit/event/player/PlayerRespawnEvent", SsEvents.event.PLAYER_RESPAWN),
+            Map.entry("com/destroystokyo/paper/event/player/PlayerPostRespawnEvent", SsEvents.event.PLAYER_RESPAWN),
+            Map.entry("org/bukkit/event/entity/ArrowBodyCountChangeEvent", SsEvents.event.PLAYER_RESPAWN),
             Map.entry("org/bukkit/event/player/PlayerChangedWorldEvent", SsEvents.event.PLAYER_CHANGE_WORLD));
 
     /** True while Bukkit listeners of a menu event run: menu changes they make wait for the next tick. */
@@ -371,7 +376,6 @@ final class Events {
             boolean refusedBefore = cancelled();
             // With a server that fires the pre-login on its login threads it ran there already.
             if (!PreLogin.async) {
-                ClientEvents.preLogin(this, name, inet, id);
                 if (listens(AsyncPlayerPreLoginEvent.class)) {
                     AsyncPlayerPreLoginEvent pre = new AsyncPlayerPreLoginEvent(name, inet, inet, id, false, profile);
                     Layer.server.pluginManager.callEvent(pre);
@@ -381,6 +385,7 @@ final class Events {
                         preDenied = true;
                     }
                 }
+                ClientEvents.preLogin(this, name, inet, id);
                 preDenied |= cancelled() && !refusedBefore;
             }
             VPlayer player = Layer.server.pending(id, name);
@@ -389,18 +394,8 @@ final class Events {
                 // On Paper a refused pre-login ends the login: no later check or event lets it in.
                 return;
             }
-            if (cancelled() && e.get(JAVA_INT, SsEvents.LoginEvent.reason) == SsEvents.login_reason.FULL
-                    && listens(io.papermc.paper.event.player.PlayerServerFullCheckEvent.class)) {
-                var full = new io.papermc.paper.event.player.PlayerServerFullCheckEvent(profile,
-                        fromJson(str(e, SsEvents.LoginEvent.message)), true);
-                Layer.server.pluginManager.callEvent(full);
-                if (full.isAllowed()) {
-                    cancel(false);
-                } else {
-                    setText(e.get(ADDRESS, SsEvents.LoginEvent.message_out), Texts.json(full.kickMessage()), SsCore.text_format.JSON);
-                }
-            }
             ClientEvents.whitelist(this, profile);
+            ClientEvents.serverFull(this, profile);
             ClientEvents.validate(this, profile, inet);
             if (cancelled()) {
                 int reason = e.get(JAVA_INT, SsEvents.LoginEvent.reason);
@@ -615,19 +610,52 @@ final class Events {
                 return;
             }
             Component message = Component.text(text);
-            if (listens(AsyncPlayerChatEvent.class)) {
+            if (listens(io.papermc.paper.event.player.AsyncChatDecorateEvent.class)) {
+                // Paper decorates the message first; a cancelled decoration leaves it as it is.
+                var decorate = new io.papermc.paper.event.player.AsyncChatDecorateEvent(player, message);
+                Layer.server.pluginManager.callEvent(decorate);
+                if (!decorate.isCancelled()) {
+                    message = decorate.result();
+                }
+            }
+            boolean asyncLegacy = listens(AsyncPlayerChatEvent.class);
+            boolean syncLegacy = listens(org.bukkit.event.player.PlayerChatEvent.class);
+            if (asyncLegacy || syncLegacy) {
+                String format = "<%1$s> %2$s";
+                String line = text;
                 Set<Player> recipients = new LinkedHashSet<>(Layer.server.players.values());
-                AsyncPlayerChatEvent legacy = new AsyncPlayerChatEvent(true, player, text, recipients);
-                Layer.server.pluginManager.callEvent(legacy);
-                if (legacy.isCancelled()) {
+                boolean refused = cancelled();
+                if (asyncLegacy) {
+                    AsyncPlayerChatEvent legacy = new AsyncPlayerChatEvent(true, player, line, recipients);
+                    legacy.setCancelled(refused);
+                    Layer.server.pluginManager.callEvent(legacy);
+                    refused = legacy.isCancelled();
+                    format = legacy.getFormat();
+                    line = legacy.getMessage();
+                    recipients = legacy.getRecipients();
+                }
+                if (syncLegacy) {
+                    // Paper's deprecated synchronous chat event, after the asynchronous one.
+                    @SuppressWarnings("deprecation")
+                    var sync = new org.bukkit.event.player.PlayerChatEvent(player, line, format, recipients);
+                    sync.setCancelled(refused);
+                    Layer.server.pluginManager.callEvent(sync);
+                    refused = sync.isCancelled();
+                    format = sync.getFormat();
+                    line = sync.getMessage();
+                    recipients = sync.getRecipients();
+                }
+                if (refused) {
                     cancel(true);
                 }
-                if (!legacy.getFormat().equals("<%1$s> %2$s") || !legacy.getMessage().equals(text)
-                        || legacy.getRecipients().size() != Layer.server.players.size()) {
-                    legacyLine = String.format(legacy.getFormat(), player.getDisplayName(), legacy.getMessage());
-                    legacyRecipients = legacy.getRecipients();
+                if (!format.equals("<%1$s> %2$s") || !line.equals(text)
+                        || recipients.size() != Layer.server.players.size()) {
+                    legacyLine = String.format(format, player.getDisplayName(), line);
+                    legacyRecipients = recipients;
                 }
-                message = Component.text(legacy.getMessage());
+                if (!line.equals(text)) {
+                    message = Component.text(line);
+                }
             }
             original = message;
             Set<Audience> viewers = new LinkedHashSet<>(Layer.server.players.values());
@@ -648,12 +676,32 @@ final class Events {
             if (conversing) {
                 return;
             }
+            boolean sync = listens(io.papermc.paper.event.player.ChatEvent.class);
+            if (sync && p == EventPriority.MONITOR) {
+                // Ran with the HIGHEST stage, before the synchronous ChatEvent.
+                return;
+            }
             Layer.server.pluginManager.call(event, p);
             if (p == EventPriority.HIGHEST) {
+                if (sync) {
+                    Layer.server.pluginManager.call(event, EventPriority.MONITOR);
+                    syncChat();
+                }
                 finish();
             } else if (p != EventPriority.MONITOR) {
                 cancel(event.isCancelled());
             }
+        }
+
+        /** Paper's synchronous {@code ChatEvent} after the asynchronous one, with its outcome. */
+        private void syncChat() {
+            var chat = new io.papermc.paper.event.player.ChatEvent(player, event.viewers(), event.renderer(), event.message(),
+                    event.originalMessage(), event.signedMessage());
+            chat.setCancelled(event.isCancelled());
+            Layer.server.pluginManager.callEvent(chat);
+            event.renderer(chat.renderer());
+            event.message(chat.message());
+            event.setCancelled(chat.isCancelled());
         }
 
         /** After the last stage that may change the event: decides how the message is shown. */
@@ -824,8 +872,17 @@ final class Events {
 
         @Override
         void done() {
-            if (!cancelled()) {
-                ((VPlayer) event.getPlayer()).cacheLocation(to);
+            if (cancelled()) {
+                return;
+            }
+            VPlayer player = (VPlayer) event.getPlayer();
+            player.cacheLocation(to);
+            // Paper: leaving the world closes the player's own inventory view (an open menu
+            // closes in the core and fires its own close).
+            if (to.getWorld() != null && !to.getWorld().equals(event.getFrom().getWorld()) && player.openView == null
+                    && listens(org.bukkit.event.inventory.InventoryCloseEvent.class)) {
+                Layer.server.pluginManager.callEvent(new org.bukkit.event.inventory.InventoryCloseEvent(
+                        player.getOpenInventory(), org.bukkit.event.inventory.InventoryCloseEvent.Reason.UNLOADED));
             }
         }
 
@@ -879,6 +936,14 @@ final class Events {
         void done() {
             if (!event.getRespawnLocation().equals(at)) {
                 player.teleport(event.getRespawnLocation(), PlayerTeleportEvent.TeleportCause.PLUGIN);
+            }
+            // Paper: the new player entity starts without arrows in its body, then the respawn is done.
+            if (listens(org.bukkit.event.entity.ArrowBodyCountChangeEvent.class)) {
+                Layer.server.pluginManager.callEvent(new org.bukkit.event.entity.ArrowBodyCountChangeEvent(player, 0, 0, true));
+            }
+            if (listens(com.destroystokyo.paper.event.player.PlayerPostRespawnEvent.class)) {
+                Layer.server.pluginManager.callEvent(new com.destroystokyo.paper.event.player.PlayerPostRespawnEvent(player,
+                        event.getRespawnLocation().clone(), false, false, false, PlayerRespawnEvent.RespawnReason.DEATH));
             }
         }
     }

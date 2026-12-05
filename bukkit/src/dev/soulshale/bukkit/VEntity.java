@@ -111,10 +111,14 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         }
     }
 
+    /** The tick a spawn waiting for its world's next tick was asked in; -1 for other entities. */
+    private int pendingTick = -1;
+
     /** An entity about to be added at a place: reads before it exists answer from here. */
     static Entity pending(VWorld world, UUID uuid, EntityType type, Location at) {
         VEntity e = (VEntity) create(world, uuid, type);
         e.knownType = type;
+        e.pendingTick = Layer.server.getCurrentTick();
         e.lastWorld = at.getWorld();
         e.lastX = at.getX();
         e.lastY = at.getY();
@@ -254,6 +258,16 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         if (into == null) {
             return null;
         }
+        if (this instanceof VPlayer player && Ctx.mine()) {
+            Location to = player.pendingTeleport();
+            if (to != null) {
+                into.setWorld(to.getWorld());
+                into.set(to.getX(), to.getY(), to.getZ());
+                into.setYaw(to.getYaw());
+                into.setPitch(to.getPitch());
+                return into;
+            }
+        }
         boolean mine = Ctx.mine();
         if (mine && lastEpoch == Native.epoch && lastWorld != null) {
             // Nothing could have moved it since the last read (same read epoch).
@@ -379,7 +393,19 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
 
     @Override
     public boolean isValid() {
-        return !VWorldGaps.Unspawned.isUnspawned(this);
+        if (VWorldGaps.Unspawned.isUnspawned(this)) {
+            return false;
+        }
+        if (Ctx.asyncTask()) {
+            return onOwner(this::isValid, false);
+        }
+        // Paper: false once the entity left its world (removed, died, exploded, unloaded).
+        var s = Native.scratch();
+        if (SsEntities.location(Ctx.current(), s.uuid(uuid), s.alloc(SsCore.Location.SIZE)) != SsCore.status.NOT_FOUND) {
+            return true;
+        }
+        // A spawn waiting for its world's next tick is valid already, as in Paper.
+        return pendingTick >= 0 && Layer.server.getCurrentTick() <= pendingTick + 1;
     }
 
     // ----- What the API interfaces of entity kinds ask often (Tameable, Projectile, Ageable,
@@ -1043,7 +1069,11 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
 
     @Override
     public void remove() {
-        write(() -> SsEntities.remove(Ctx.current(), Native.scratch().uuid(uuid)), "Entity.remove");
+        // Removing an entity that is already gone does nothing, as in Paper.
+        write(() -> {
+            int status = SsEntities.remove(Ctx.current(), Native.scratch().uuid(uuid));
+            return status == SsCore.status.NOT_FOUND || status == SsCore.status.NOT_LOADED ? SsCore.status.OK : status;
+        }, "Entity.remove");
         NmsMode.removed(uuid);
     }
 

@@ -77,6 +77,12 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
 
     @Override
     public org.bukkit.World getWorld() {
+        if (teleportedTo != null) {
+            Location to = pendingTeleport();
+            if (to != null) {
+                return to.getWorld();
+            }
+        }
         worldId();
         return world;
     }
@@ -877,6 +883,8 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
 
     /** The menu the player has open (null: its own inventory), and one being opened by a plugin. */
     VInventoryView openView;
+    /** True while the layer opens a plugin menu: the core's close and open events of it are the layer's. */
+    boolean openingMenu;
     VInventoryView pendingView;
 
     /** The item in a slot of the open menu, null when no menu is open. */
@@ -1005,8 +1013,16 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
             if (custom != null) {
                 custom.viewers.add(this);
             }
-            int status = SsInventories.open_menu(Ctx.current(), s.uuid(uuid), spec, s.alloc(4));
+            MemorySegment windowId = s.alloc(4);
+            int status;
+            openingMenu = true;
+            try {
+                status = SsInventories.open_menu(Ctx.current(), s.uuid(uuid), spec, windowId);
+            } finally {
+                openingMenu = false;
+            }
             if (status == SsCore.status.OK && pendingView == view) {
+                view.containerId = windowId.get(JAVA_INT, 0);
                 openView = view;
             } else {
                 if (status != SsCore.status.OK) {
@@ -1551,12 +1567,41 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
         var s = Native.scratch();
         MemorySegment loc = EntityApi.location(s, to, worldId());
         teleportCause = cause;
+        org.bukkit.World from = getWorld();
         int status = SsPlayers.move_to(Native.plugin, s.uuid(uuid), loc);
         if (status != SsCore.status.OK) {
             teleportCause = null;
             return false;
         }
+        if (to.getWorld() != from) {
+            teleportedTo = to.clone();
+            teleportTick = Layer.server.getCurrentTick();
+        }
         return true;
+    }
+
+    /** A teleport to another world that the server applies in a later tick; null when none waits. */
+    private Location teleportedTo;
+    private int teleportTick;
+
+    /**
+     * Where a teleport to another world goes while the server has not moved the player yet:
+     * Paper moves it at once, so reads right after the teleport answer the target.
+     */
+    Location pendingTeleport() {
+        Location to = teleportedTo;
+        if (to == null) {
+            return null;
+        }
+        var s = Native.scratch();
+        MemorySegment out = s.alloc(SsCore.Location.SIZE);
+        boolean arrived = SsEntities.location(Ctx.current(), s.uuid(uuid), out) == SsCore.status.OK
+                && Layer.server.world(EntityApi.worldIndex(out, SsCore.Location.world)) == to.getWorld();
+        if (arrived || !isOnline() || Layer.server.getCurrentTick() > teleportTick + 100) {
+            teleportedTo = null;
+            return null;
+        }
+        return to;
     }
 
     @Override

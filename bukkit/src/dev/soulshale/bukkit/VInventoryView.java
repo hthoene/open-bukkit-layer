@@ -18,6 +18,8 @@ public abstract class VInventoryView implements InventoryView {
     final VInventory top;
     Component title;
     private ItemStack cursor;
+    /** The container id of the menu the layer opened for this view (0: not opened by the layer). */
+    int containerId;
 
     protected VInventoryView(VPlayer player, VInventory top, Component title) {
         this.player = player;

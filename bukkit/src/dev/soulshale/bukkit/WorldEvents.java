@@ -1121,6 +1121,23 @@ final class WorldEvents {
         return VInventoryView.create(player, VMenuInventory.create(player, key), Events.fromJson(title));
     }
 
+    /**
+     * For a menu event while the layer opens a plugin menu: -1 (the layer fires both events
+     * itself). For a plugin menu event while the layer's own menu is open: 1 when it is about
+     * that menu, -1 when about another (one the layer replaced). Else 0.
+     */
+    private static int layerOpened(VPlayer player, MemorySegment e) {
+        if (player.openingMenu) {
+            return -1;
+        }
+        VInventoryView open = player.openView;
+        if ((e.get(JAVA_INT, SsEvents.MenuEvent.flags) & SsEvents.menu_flag.PLUGIN) == 0 || open == null
+                || open.containerId == 0) {
+            return 0;
+        }
+        return e.get(JAVA_INT, SsEvents.MenuEvent.container) == open.containerId ? 1 : -1;
+    }
+
     /** The view of a {@code MenuEvent}. */
     private static VInventoryView menuView(VPlayer player, MemorySegment e) {
         return view(player, str(e, SsEvents.MenuEvent.menu_type), e.get(JAVA_INT, SsEvents.MenuEvent.flags),
@@ -1168,6 +1185,10 @@ final class WorldEvents {
             if (player == null) {
                 return null;
             }
+            if (player.openingMenu || layerOpened(player, e) == 1) {
+                // The core's own event of a menu the layer opened and announced already.
+                return null;
+            }
             return new MenuOpen(e, player, menuView(player, e));
         }
 
@@ -1195,7 +1216,11 @@ final class WorldEvents {
 
         static MenuClose of(MemorySegment e) {
             VPlayer player = Layer.server.players.get(uuid(e, SsEvents.MenuEvent.player));
-            return player == null ? null : new MenuClose(e, player, menuView(player, e));
+            if (player == null || layerOpened(player, e) == -1) {
+                // The core closing the menu the layer replaced: the layer fired its close already.
+                return null;
+            }
+            return new MenuClose(e, player, menuView(player, e));
         }
 
         @Override

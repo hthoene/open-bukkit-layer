@@ -18,6 +18,7 @@ import org.bukkit.inventory.Recipe;
 
 import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
 /**
  * Server methods that need none of {@link VServer}'s state: tick statistics from the server,
@@ -31,7 +32,7 @@ public abstract class VServerExtra implements Server {
     protected VServerExtra() {}
 
     /** The server's tick statistics ({@code SsServer.ServerStats}); zeros when the server does not answer. */
-    private static MemorySegment stats() {
+    static MemorySegment stats() {
         var s = Native.scratch();
         MemorySegment out = s.alloc(SsServer.ServerStats.SIZE);
         out.set(JAVA_INT, SsServer.ServerStats.size, (int) SsServer.ServerStats.SIZE);
@@ -53,11 +54,19 @@ public abstract class VServerExtra implements Server {
         return stats().get(JAVA_DOUBLE, SsServer.ServerStats.mspt);
     }
 
-    /** The last 100 tick times in nanoseconds: the server reports their average, so every entry is it. */
+    /** The last 100 tick times in nanoseconds; entry {@code tick % 100} is that tick's, as in Paper. */
     @Override
     public long[] getTickTimes() {
         long[] out = new long[100];
-        Arrays.fill(out, Math.round(getAverageTickTime() * 1_000_000));
+        int[] n = {0};
+        int status = Native.forEach(sink -> SsServer.tick_times(Native.plugin, sink), item -> {
+            if (n[0] < out.length) {
+                out[n[0]++] = item.reinterpret(8).get(JAVA_LONG, 0);
+            }
+        });
+        if (status != SsCore.status.OK) {
+            Arrays.fill(out, Math.round(getAverageTickTime() * 1_000_000));
+        }
         return out;
     }
 

@@ -5,8 +5,8 @@
 # SPDX-License-Identifier: Apache-2.0
 source "$(dirname "$0")/env.sh"
 
-cargo build --release -p soulshale-jvm
-cargo run --release -q -p soulshale-jvm --bin soulshale-jvm-bindgen -- --check soulshale-jvm/java/src
+cargo build --release --locked -p soulshale-jvm
+cargo run --release --locked -q -p soulshale-jvm --bin soulshale-jvm-bindgen -- --check soulshale-jvm/java/src
 fetch_libraries
 fetch_minecraft
 

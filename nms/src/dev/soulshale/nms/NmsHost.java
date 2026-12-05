@@ -69,6 +69,14 @@ public interface NmsHost {
     /** Lets a connection held by {@link #holdConfiguration} finish its configuration. */
     default void releaseConfiguration(long connection) {}
 
+    /**
+     * Whether a connection is still open; true when the server cannot tell. Must not be asked
+     * once the connection may be in configuration (it releases this plugin's hold on it).
+     */
+    default boolean connectionOpen(long connection) {
+        return true;
+    }
+
     /** Whether a plugin listens to {@link #initialConfigure}: only then a connection waits for it. */
     default boolean configuresConnections() {
         return false;

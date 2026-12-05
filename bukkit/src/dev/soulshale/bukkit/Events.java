@@ -481,17 +481,27 @@ final class Events {
             }
             boolean register = channel.equals("minecraft:register");
             if (register || channel.equals("minecraft:unregister")) {
-                // As CraftBukkit: the client names the channels it listens on, NUL-separated.
+                // As CraftBukkit: the client names the channels it listens on, NUL-separated; a
+                // name that is no channel or one past the limit ends the connection.
+                if (!(player instanceof org.bukkit.craftbukkit.entity.CraftPlayer cp)) {
+                    return;
+                }
                 for (String c : new String(data, java.nio.charset.StandardCharsets.UTF_8).split("\0")) {
-                    if (c.isEmpty() || !(player instanceof org.bukkit.craftbukkit.entity.CraftPlayer cp)) {
+                    if (c.isEmpty()) {
                         continue;
                     }
-                    if (register) {
-                        cp.addChannel(c);
-                        Layer.server.pluginManager.callEvent(new org.bukkit.event.player.PlayerRegisterChannelEvent(player, c));
-                    } else {
-                        cp.removeChannel(c);
-                        Layer.server.pluginManager.callEvent(new org.bukkit.event.player.PlayerUnregisterChannelEvent(player, c));
+                    try {
+                        if (register) {
+                            cp.addChannel(c);
+                        } else {
+                            cp.removeChannel(c);
+                        }
+                    } catch (RuntimeException ex) {
+                        String what = register ? "REGISTER" : "UNREGISTER";
+                        Layer.server.getLogger().warning("Couldn't " + what.toLowerCase(java.util.Locale.ROOT) + " a plugin channel of "
+                                + player.getName() + ": " + ex.getMessage());
+                        player.kick(net.kyori.adventure.text.Component.text("Invalid payload " + what + "!"));
+                        return;
                     }
                 }
                 return;

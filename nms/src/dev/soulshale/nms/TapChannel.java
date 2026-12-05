@@ -67,6 +67,8 @@ final class TapChannel extends AbstractChannel {
     /** Paper's connection object while plugins configure the connection ({@link Configuration}). */
     volatile ConfigurationConnection configuration;
     volatile long lastPacket = System.nanoTime();
+    /** Held while the state changes and while {@link Taps} asks whether the connection is open. */
+    final Object stateLock = new Object();
     /**
      * From the end of the configuration ({@link Configuration#finish}) until a clientbound play
      * packet passes the handlers: a handler may hold the play packets until the player joined

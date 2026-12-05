@@ -42,10 +42,27 @@ import org.bukkit.scheduler.BukkitScheduler;
 /** Soulshale as a Bukkit {@link Server} (its generated class is {@code org.bukkit.craftbukkit.CraftServer}). */
 public abstract class VServer extends VServerAccess {
     final Map<UUID, VPlayer> players = new ConcurrentHashMap<>();
-    /** Players between login and join. */
-    private final Map<UUID, VPlayer> pending = new ConcurrentHashMap<>();
-    /** Players seen while the server runs, for offline-player lookups. */
-    private final Map<UUID, VOfflinePlayer> offline = new ConcurrentHashMap<>();
+    /** Players between login and join, with the time of their login. */
+    private final Map<UUID, Pending> pending = new ConcurrentHashMap<>();
+    /**
+     * Players who joined while the server runs, for offline-player lookups: at most
+     * {@link #MAX_OFFLINE}, the ones who joined longest ago go first.
+     */
+    private final Map<UUID, VOfflinePlayer> offline = java.util.Collections.synchronizedMap(
+            new java.util.LinkedHashMap<>(16, 0.75f, false) {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<UUID, VOfflinePlayer> eldest) {
+                    return size() > MAX_OFFLINE;
+                }
+            });
+    private static final int MAX_OFFLINE = 10_000;
+    /**
+     * A login whose join never came (the connection ended in between) is forgotten after this
+     * long; far longer than any configuration takes.
+     */
+    private static final long PENDING_NANOS = java.util.concurrent.TimeUnit.MINUTES.toNanos(10);
+
+    private record Pending(VPlayer player, long since) {}
     private final List<VWorld> worlds = new ArrayList<>();
     @Impl.Mirrored
     SimpleCommandMap commandMap;
@@ -137,14 +154,20 @@ public abstract class VServer extends VServerAccess {
 
     VPlayer pending(UUID id, String name) {
         VPlayer p = VPlayer.create(world(0), id, name);
-        pending.put(id, p);
+        long now = System.nanoTime();
+        pending.values().removeIf(e -> now - e.since() > PENDING_NANOS);
+        pending.put(id, new Pending(p, now));
         return p;
     }
 
     /** An online player, else one who is logging in. */
     VPlayer joining(UUID id) {
         VPlayer p = players.get(id);
-        return p != null ? p : pending.get(id);
+        if (p != null) {
+            return p;
+        }
+        Pending e = pending.get(id);
+        return e != null ? e.player() : null;
     }
 
     void dropPending(UUID id) {
@@ -152,13 +175,15 @@ public abstract class VServer extends VServerAccess {
     }
 
     VPlayer joined(UUID id, String name, VWorld world) {
-        VPlayer p = pending.remove(id);
+        Pending e = pending.remove(id);
+        VPlayer p = e != null ? e.player() : null;
         if (p == null) {
             p = VPlayer.create(world, id, name);
         } else if (world != null) {
             p.world = world;
         }
         players.put(id, p);
+        offline.remove(id);
         offline.put(id, VOfflinePlayer.create(id, name));
         NmsMode.joined(id);
         return p;
@@ -809,7 +834,9 @@ public abstract class VServer extends VServerAccess {
         if (p != null) {
             return p;
         }
-        return offline.computeIfAbsent(id, k -> VOfflinePlayer.create(k, null));
+        // Not stored: lookups of any UUID must not grow the server's memory.
+        VOfflinePlayer o = offline.get(id);
+        return o != null ? o : VOfflinePlayer.create(id, null);
     }
 
     @Override
@@ -818,10 +845,9 @@ public abstract class VServer extends VServerAccess {
         if (p != null) {
             return p;
         }
-        for (VOfflinePlayer o : offline.values()) {
-            if (name.equalsIgnoreCase(o.getName())) {
-                return o;
-            }
+        VOfflinePlayer o = seen(name);
+        if (o != null) {
+            return o;
         }
         UUID id = UUID.nameUUIDFromBytes(("OfflinePlayer:" + name).getBytes(java.nio.charset.StandardCharsets.UTF_8));
         return VOfflinePlayer.create(id, name);
@@ -833,9 +859,16 @@ public abstract class VServer extends VServerAccess {
         if (p != null) {
             return p;
         }
-        for (VOfflinePlayer o : offline.values()) {
-            if (name.equalsIgnoreCase(o.getName())) {
-                return o;
+        return seen(name);
+    }
+
+    /** A player who joined while the server runs, by name. */
+    private VOfflinePlayer seen(String name) {
+        synchronized (offline) {
+            for (VOfflinePlayer o : offline.values()) {
+                if (name.equalsIgnoreCase(o.getName())) {
+                    return o;
+                }
             }
         }
         return null;
@@ -843,7 +876,9 @@ public abstract class VServer extends VServerAccess {
 
     @Override
     public OfflinePlayer[] getOfflinePlayers() {
-        return offline.values().toArray(OfflinePlayer[]::new);
+        synchronized (offline) {
+            return offline.values().toArray(OfflinePlayer[]::new);
+        }
     }
 
     @Override

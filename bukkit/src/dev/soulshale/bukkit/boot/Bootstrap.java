@@ -25,7 +25,7 @@ import java.util.List;
 
 /**
  * Starts the layer: makes sure the Paper API and its libraries are present (downloaded from
- * their Maven repositories at first start, checked by SHA-1, never shipped with the layer), then
+ * their Maven repositories at first start, checked by SHA-256, never shipped with the layer), then
  * loads {@code dev.soulshale.bukkit.Layer} with them on its class path. This class must not refer
  * to any API class.
  */
@@ -33,6 +33,10 @@ public final class Bootstrap implements JvmPlugin {
     private static final String[] REPOSITORIES = {
         "https://repo.papermc.io/repository/maven-public/", "https://repo.maven.apache.org/maven2/",
     };
+
+    /** Library downloads: connecting, and the whole download of one jar. */
+    private static final java.time.Duration CONNECT_TIMEOUT = java.time.Duration.ofSeconds(10),
+            DOWNLOAD_TIMEOUT = java.time.Duration.ofMinutes(2);
 
     private JvmPlugin layer;
     /** The layer's own class loader; null when the layer is on the JVM's class path. */
@@ -50,7 +54,7 @@ public final class Bootstrap implements JvmPlugin {
             Path dir = Path.of(System.getProperty("soulshale.jvm.dir"), "libraries");
             List<URL> urls = new ArrayList<>();
             urls.add(Path.of(System.getProperty("soulshale.jvm.main-jar")).toUri().toURL());
-            // Checked (SHA-1) or downloaded side by side: one after the other took a tenth of
+            // Checked (SHA-256) or downloaded side by side: one after the other took a tenth of
             // a second of every start (#594). The order stays.
             for (Path library : lines("/libraries.txt").parallelStream().map(line -> {
                 try {
@@ -123,33 +127,41 @@ public final class Bootstrap implements JvmPlugin {
         }
     }
 
-    /** {@code group:artifact:version sha1}: the jar, downloaded once into {@code dir}. */
+    /** {@code group:artifact:version sha256}: the jar, downloaded once into {@code dir}. */
     private static Path library(Path dir, String line) throws Exception {
         String[] parts = line.split("\\s+");
         String[] gav = parts[0].split(":");
         String path = gav[0].replace('.', '/') + "/" + gav[1] + "/" + gav[2] + "/" + gav[1] + "-" + gav[2] + ".jar";
         Path file = dir.resolve(path);
-        if (Files.isRegularFile(file) && sha1(file).equals(parts[1])) {
+        if (Files.isRegularFile(file) && sha256(file).equals(parts[1])) {
             return file;
         }
         Files.createDirectories(file.getParent());
-        HttpClient http = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).build();
+        HttpClient http = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL)
+                .connectTimeout(CONNECT_TIMEOUT).build();
         for (String repo : REPOSITORIES) {
-            HttpRequest request = HttpRequest.newBuilder(URI.create(repo + path)).build();
+            HttpRequest request = HttpRequest.newBuilder(URI.create(repo + path)).timeout(DOWNLOAD_TIMEOUT).build();
             Path tmp = file.resolveSibling(file.getFileName() + ".part");
-            HttpResponse<Path> response = http.send(request, HttpResponse.BodyHandlers.ofFile(tmp));
-            if (response.statusCode() == 200 && sha1(tmp).equals(parts[1])) {
+            HttpResponse<Path> response;
+            try {
+                response = http.send(request, HttpResponse.BodyHandlers.ofFile(tmp));
+            } catch (IOException e) {
+                // unreachable or too slow: the next repository
+                Files.deleteIfExists(tmp);
+                continue;
+            }
+            if (response.statusCode() == 200 && sha256(tmp).equals(parts[1])) {
                 Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING);
                 Native.log(SsCore.log_level.INFO, "Downloaded " + parts[0] + " from " + repo);
                 return file;
             }
             Files.deleteIfExists(tmp);
         }
-        throw new IOException("cannot download " + parts[0] + " (checked SHA-1 " + parts[1] + ")");
+        throw new IOException("cannot download " + parts[0] + " (checked SHA-256 " + parts[1] + ")");
     }
 
-    private static String sha1(Path file) throws Exception {
-        MessageDigest digest = MessageDigest.getInstance("SHA-1");
+    private static String sha256(Path file) throws Exception {
+        MessageDigest digest = MessageDigest.getInstance("SHA-256");
         try (InputStream in = Files.newInputStream(file)) {
             byte[] buf = new byte[64 * 1024];
             for (int n; (n = in.read(buf)) > 0; ) {

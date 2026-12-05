@@ -13,15 +13,36 @@ public abstract class CraftPlayer extends CraftPlayerHandle {
         super(world, uuid);
     }
 
+    /** At most this many plugin channels per player, as on Paper ({@link #addChannel}). */
+    public static final int MAX_CHANNELS = 128;
+
     /** The plugin channels the client listens on, as far as the server knows ({@link #addChannel}). */
     protected final java.util.Set<String> channels = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
-    /** Marks a channel as one the client listens on (CraftBukkit does this for {@code minecraft:register}). */
+    /**
+     * Marks a channel as one the client listens on and fires {@code PlayerRegisterChannelEvent}
+     * when it is new (CraftBukkit does this for {@code minecraft:register}).
+     *
+     * @throws IllegalStateException when the player has {@link #MAX_CHANNELS} channels already
+     * @throws IllegalArgumentException when the name is no valid channel
+     */
     public void addChannel(String channel) {
-        channels.add(channel);
+        if (channels.size() >= MAX_CHANNELS) {
+            throw new IllegalStateException("Cannot register channel '" + channel + "'. Too many channels registered!");
+        }
+        String c = org.bukkit.plugin.messaging.StandardMessenger.validateAndCorrectChannel(channel);
+        if (channels.add(c)) {
+            org.bukkit.Bukkit.getPluginManager().callEvent(
+                    new org.bukkit.event.player.PlayerRegisterChannelEvent((org.bukkit.entity.Player) this, c));
+        }
     }
 
+    /** The opposite of {@link #addChannel}; fires {@code PlayerUnregisterChannelEvent} when the channel was known. */
     public void removeChannel(String channel) {
-        channels.remove(channel);
+        String c = org.bukkit.plugin.messaging.StandardMessenger.validateAndCorrectChannel(channel);
+        if (channels.remove(c)) {
+            org.bukkit.Bukkit.getPluginManager().callEvent(
+                    new org.bukkit.event.player.PlayerUnregisterChannelEvent((org.bukkit.entity.Player) this, c));
+        }
     }
 }

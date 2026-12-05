@@ -26,8 +26,9 @@ import static java.lang.foreign.ValueLayout.JAVA_LONG;
  * sender's world (the console: the overworld), so the next line sees what it did
  * ({@code soulshale.commands.run}). Inside a callback that owns the world it runs there; an
  * async task waits for the world's owner; anywhere else (a read-only event view, a world the
- * context does not own, a foreign thread) it is queued as the console for the next global
- * phase, as before.
+ * context does not own, a foreign thread) it is queued for the world's owner with the same
+ * sender. The sender never changes: only the console's own lines run as the console, a
+ * player's always with its own permissions, as on Paper.
  */
 final class VanillaDispatch {
     private VanillaDispatch() {}
@@ -42,6 +43,10 @@ final class VanillaDispatch {
         String command = line.startsWith("/") ? line.substring(1) : line;
         int world = 0;
         int kind = SsCommands.sender.CONSOLE;
+        if (sender instanceof Entity e && !(e.getWorld() instanceof VWorld)
+                || sender instanceof BlockCommandSender b && !(b.getBlock().getWorld() instanceof VWorld)) {
+            return refuse(sender, command);
+        }
         UUID entity = null;
         double x = 0;
         double y = 0;
@@ -77,8 +82,33 @@ final class VanillaDispatch {
         if (ran != QUEUE) {
             return ran != 0;
         }
-        var s = Native.scratch();
-        return SsCommands.run_console(Native.plugin, s.str(command)) == SsCore.status.OK;
+        if (kind == SsCommands.sender.CONSOLE) {
+            var s = Native.scratch();
+            return SsCommands.run_console(Native.plugin, s.str(command)) == SsCore.status.OK;
+        }
+        if (Ctx.asyncTask()) {
+            // It waited for the world's owner already: the sender is not in that world.
+            return refuse(sender, command);
+        }
+        int w = world;
+        int k = kind;
+        UUID id = entity;
+        double px = x;
+        double py = y;
+        double pz = z;
+        Layer.server.scheduler.onWorld(world, () -> {
+            if (runHere(w, k, id, px, py, pz, command) == QUEUE) {
+                refuse(sender, command);
+            }
+        });
+        return true;
+    }
+
+    /** A line that cannot run as its sender does not run (never as the console instead). */
+    private static boolean refuse(CommandSender sender, String line) {
+        LOG.warning("Soulshale: the command /" + line + " of " + sender.getName()
+                + " did not run: the sender is not in a loaded world");
+        return false;
     }
 
     /**

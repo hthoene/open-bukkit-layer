@@ -15,8 +15,9 @@ import java.util.concurrent.TimeUnit;
  * Writes the class cache of {@code jvm.class-cache} (#580) after a start that recorded it
  * ({@code -Dsoulshale.jvm.class-cache}, set by soulshale-jvm): a CDS archive of the classes
  * loaded so far, which later starts map instead of loading them again. soulshale-jvm records the
- * loaded classes ({@code jvm-classes.classlist}) and this JVM's options ({@code jvm-classes.args})
- * next to the archive; a separate {@code java -Xshare:dump} process with these options writes it.
+ * loaded classes ({@code jvm-classes.classlist}) next to the archive and hands over this JVM's
+ * options ({@code -Dsoulshale.jvm.class-cache.args}, never read back from a file); a separate
+ * {@code java -Xshare:dump} process with these options writes it.
  * This JVM never dumps itself: HotSpot crashes at the next lambda it links after a
  * {@code VM.cds dynamic_dump} (#603). The dump takes a few seconds of a core, so it waits until
  * nobody is online. On success the pending key soulshale-jvm wrote next to the archive becomes
@@ -205,7 +206,12 @@ final class ClassCache {
             boolean windows = File.separatorChar == '\\';
             List<String> command = new ArrayList<>();
             command.add(Path.of(System.getProperty("java.home"), "bin", windows ? "java.exe" : "java").toString());
-            command.addAll(Files.readAllLines(archive.resolveSibling("jvm-classes.args")));
+            String args = System.getProperty("soulshale.jvm.class-cache.args", "");
+            for (String arg : args.split("\u001f")) {
+                if (!arg.isEmpty()) {
+                    command.add(arg);
+                }
+            }
             // After the server's options, so they win: a small heap of its own.
             command.add("-Xms8m");
             command.add("-Xmx" + DUMP_HEAP_MIB + "m");

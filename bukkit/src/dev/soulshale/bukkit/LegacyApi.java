@@ -179,8 +179,9 @@ final class LegacyApi {
     }
 
     /**
-     * The cache folder of this jar (by its path, size, time and the layer and API jars), null
-     * without a layer folder. Folders of earlier versions of the jar are removed.
+     * The cache folder of this jar (by its path and content (SHA-256) and the layer and API
+     * jars), null without a layer folder: a replaced jar never meets classes rewritten from
+     * another. Folders of earlier versions of the jar are removed.
      */
     private static Path cacheDir(File jar, String plugin) {
         String base = System.getProperty("soulshale.jvm.dir");
@@ -190,7 +191,7 @@ final class LegacyApi {
         try {
             MessageDigest sha = MessageDigest.getInstance("SHA-256");
             StringBuilder key = new StringBuilder().append(VERSION).append('\n').append(jar.getAbsolutePath()).append('\n')
-                    .append(jar.length()).append('\n').append(jar.lastModified());
+                    .append(sha256(jar));
             for (Class<?> c : new Class<?>[] {LegacyApi.class, org.bukkit.Bukkit.class}) {
                 var source = c.getProtectionDomain().getCodeSource();
                 if (source != null && source.getLocation() != null) {
@@ -213,6 +214,14 @@ final class LegacyApi {
         } catch (Exception e) {
             return null;
         }
+    }
+
+    private static String sha256(File jar) throws IOException, java.security.NoSuchAlgorithmException {
+        MessageDigest sha = MessageDigest.getInstance("SHA-256");
+        try (InputStream in = new java.security.DigestInputStream(Files.newInputStream(jar.toPath()), sha)) {
+            in.transferTo(java.io.OutputStream.nullOutputStream());
+        }
+        return HexFormat.of().formatHex(sha.digest());
     }
 
     private static void delete(Path p) throws IOException {

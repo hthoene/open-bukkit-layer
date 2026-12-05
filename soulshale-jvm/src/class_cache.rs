@@ -2,10 +2,11 @@
 //! layer's, the plugins' and Mojang's), so later starts map them instead of loading, parsing and
 //! verifying them again.
 //!
-//! A start without a valid archive records the classes it loads (`-XX:DumpLoadedClassList`),
-//! writes its JVM options next to it and tells the Java side where the archive belongs
-//! (`soulshale.jvm.class-cache`). Once nobody is online the Java side writes the archive in a
-//! separate `java -Xshare:dump` process with these options, and then turns the pending key into
+//! A start without a valid archive records the classes it loads (`-XX:DumpLoadedClassList`)
+//! and tells the Java side where the archive belongs (`soulshale.jvm.class-cache`) and its JVM
+//! options (`soulshale.jvm.class-cache.args`, never read back from a file). Once nobody is
+//! online the Java side writes the archive in a separate `java -Xshare:dump` process with these
+//! options, and then turns the pending key into
 //! the archive's key. The running JVM never dumps itself: after `VM.cds dynamic_dump` HotSpot
 //! (25) keeps a lambda proxy table pointing into the freed dump buffer and crashes at the next
 //! lambda it links (#603). A start whose key equals the archive's maps it. The key holds
@@ -20,9 +21,9 @@ use std::time::{Duration, UNIX_EPOCH};
 pub(crate) enum Use {
     /// Maps the archive.
     Map(PathBuf),
-    /// Records this start's classes (`.0`: the archive, `.1`: the class list); the Java side
-    /// writes the archive.
-    Record(PathBuf, PathBuf),
+    /// Records this start's classes (`.0`: the archive, `.1`: the class list, `.2`: the JVM
+    /// options the dump process runs with); the Java side writes the archive.
+    Record(PathBuf, PathBuf, Vec<String>),
     /// Neither: the last write of this archive failed (`jvm-classes.failed` holds its key) not
     /// long ago, so starts do not try again and again (#618).
     Failed,
@@ -41,14 +42,33 @@ impl Use {
                 format!("-XX:SharedArchiveFile={}", archive.display()),
                 quiet,
             ],
-            Use::Record(archive, list) => vec![
+            Use::Record(archive, list, args) => vec![
                 format!("-XX:DumpLoadedClassList={}", list.display()),
                 format!("-Dsoulshale.jvm.class-cache={}", archive.display()),
+                format!("-D{ARGS_PROPERTY}={}", args.join(ARGS_SEPARATOR)),
                 quiet,
             ],
             Use::Failed => Vec::new(),
         }
     }
+}
+
+/// The property that hands the dump process's JVM options to the Java side.
+const ARGS_PROPERTY: &str = "soulshale.jvm.class-cache.args";
+/// Between two options in [`ARGS_PROPERTY`] (the unit separator; no option contains it).
+const ARGS_SEPARATOR: &str = "\u{1f}";
+
+/// Creates the layer's cache folder `dir/cache` (rewritten classes, the class cache, unpacked
+/// jars: code the JVM runs), only accessible to the server's user on Unix.
+pub(crate) fn private_cache(dir: &Path) -> Option<PathBuf> {
+    let cache = dir.join("cache");
+    std::fs::create_dir_all(&cache).ok()?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        std::fs::set_permissions(&cache, std::fs::Permissions::from_mode(0o700)).ok()?;
+    }
+    Some(cache)
 }
 
 /// Whether the admin's options manage class sharing themselves.
@@ -180,14 +200,14 @@ pub(crate) fn decide(enabled: bool, libjvm: &Path, options: &[String], dir: &Pat
     if failed_recently(&cache.join("jvm-classes.failed"), &key) {
         return Some(Use::Failed);
     }
-    std::fs::create_dir_all(&cache).ok()?;
-    // The dump process runs with the same options, one per line, so the archive fits this JVM.
-    let mut args = String::new();
-    for o in options {
-        args.push_str(o);
-        args.push('\n');
-    }
-    std::fs::write(cache.join("jvm-classes.args"), args).ok()?;
+    private_cache(dir)?;
+    // Written by layers before 0.1.21; the options now go to the Java side in memory.
+    let _ = std::fs::remove_file(cache.join("jvm-classes.args"));
     std::fs::write(cache.join("jvm-classes.key.pending"), key).ok()?;
-    Some(Use::Record(archive, cache.join("jvm-classes.classlist")))
+    // The dump process runs with the same options, so the archive fits this JVM.
+    Some(Use::Record(
+        archive,
+        cache.join("jvm-classes.classlist"),
+        options.to_vec(),
+    ))
 }

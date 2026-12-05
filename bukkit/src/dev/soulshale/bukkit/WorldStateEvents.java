@@ -81,7 +81,7 @@ final class WorldStateEvents {
     }
 
     /** The world clock of a world for time skip events (the world's own). */
-    private static io.papermc.paper.world.WorldClock clock(VWorld w) {
+    static io.papermc.paper.world.WorldClock clock(VWorld w) {
         org.bukkit.NamespacedKey key = w.getKey();
         return new io.papermc.paper.world.WorldClock() {
             @Override

@@ -234,9 +234,12 @@ final class WorldSystemEvents {
         if (w == null || !Events.listens(LightningStrikeEvent.class)) {
             return null;
         }
-        // The bolt is not in the world yet: a handle of its type stands for it.
+        // The bolt is not in the world yet: a handle of its type and place stands for it.
         UUID id = uuid(e, SsEvents.LightningEvent.bolt);
-        if (!(VEntity.create(w, id.equals(WorldEvents.NIL) ? UUID.randomUUID() : id, EntityType.LIGHTNING_BOLT)
+        Location at = new Location(w, e.get(JAVA_DOUBLE, SsEvents.LightningEvent.pos + dev.soulshale.jvm.abi.SsCore.Vec3.x),
+                e.get(JAVA_DOUBLE, SsEvents.LightningEvent.pos + dev.soulshale.jvm.abi.SsCore.Vec3.y),
+                e.get(JAVA_DOUBLE, SsEvents.LightningEvent.pos + dev.soulshale.jvm.abi.SsCore.Vec3.z));
+        if (!(VEntity.pending(w, id.equals(WorldEvents.NIL) ? UUID.randomUUID() : id, EntityType.LIGHTNING_BOLT, at)
                 instanceof LightningStrike bolt)) {
             return null;
         }

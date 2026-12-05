@@ -448,6 +448,16 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
 
     @Override
     public void setFullTime(long time) {
+        if (Events.listens(org.bukkit.event.world.TimeSkipEvent.class)) {
+            // Paper: a plugin's time change is a time skip (CUSTOM) listeners may change or cancel.
+            long now = getFullTime();
+            var skip = new org.bukkit.event.world.TimeSkipEvent(this, WorldStateEvents.clock(this),
+                    org.bukkit.event.world.ClockTimeSkipEvent.SkipReason.CUSTOM, time - now);
+            if (!skip.callEvent()) {
+                return;
+            }
+            time = now + skip.getSkipAmount();
+        }
         Native.scratch();
         int status = SsWorlds.set_time(Native.plugin, Api.world(id), time);
         // A dimension without a clock (the Nether, the End) has no time to set: Paper ignores it.
@@ -908,14 +918,27 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
 
     @Override
     public void setStorm(boolean storm) {
-        Ctx.check(setWeather(storm ? SsWorlds.weather.RAIN : SsWorlds.weather.CLEAR, -1), "World.setStorm");
+        boolean thunder = isThundering();
+        if (storm != hasStorm() && Events.listens(org.bukkit.event.weather.WeatherChangeEvent.class)
+                && !new org.bukkit.event.weather.WeatherChangeEvent(this, storm,
+                        org.bukkit.event.weather.WeatherChangeEvent.Cause.PLUGIN).callEvent()) {
+            return;
+        }
+        // The host knows clear, rain and thunder (thunder rains): rain keeps a thunderstorm.
+        Ctx.check(setWeather(!storm ? SsWorlds.weather.CLEAR : thunder ? SsWorlds.weather.THUNDER : SsWorlds.weather.RAIN, -1),
+                "World.setStorm");
     }
 
-    /** Thunder off clears the weather: the host sets rain, thunder and clear as {@code /weather} does. */
+    /** Thunder off leaves the rain, as on Paper; thunder on rains (the host's thunder is a thunderstorm). */
     @Override
     public void setThundering(boolean thundering) {
-        Ctx.check(setWeather(thundering ? SsWorlds.weather.THUNDER : SsWorlds.weather.CLEAR, -1),
-                "World.setThundering");
+        if (thundering != isThundering() && Events.listens(org.bukkit.event.weather.ThunderChangeEvent.class)
+                && !new org.bukkit.event.weather.ThunderChangeEvent(this, thundering,
+                        org.bukkit.event.weather.ThunderChangeEvent.Cause.PLUGIN).callEvent()) {
+            return;
+        }
+        Ctx.check(setWeather(thundering ? SsWorlds.weather.THUNDER : hasStorm() ? SsWorlds.weather.RAIN
+                : SsWorlds.weather.CLEAR, -1), "World.setThundering");
     }
 
     private int setWeather(int weather, int duration) {
@@ -1012,7 +1035,12 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
             throw new IllegalArgumentException("Cannot spawn an entity of type " + type);
         }
         int kind = Api.key(type.getKey().toString());
+        WorldEvents.spawnStarts();
         Spawned spawned = spawnNative(loc, kind, nbt);
+        if (spawned.status != SsCore.status.OK && WorldEvents.spawnCancelled()) {
+            // Paper: a spawn a listener cancelled still returns the entity, never added (isValid false).
+            return VWorldGaps.Unspawned.create(this, type, loc, nbt.isEmpty() ? java.util.Map.of() : Snbt.compound(nbt));
+        }
         if (spawned.status == SsCore.status.WRONG_OWNER && Ctx.current().address() != 0) {
             // An event fired while the world ticks, which only reads it: the entity comes in the
             // world's next tick, with its UUID chosen now so that the plugin gets it at once.

@@ -782,7 +782,24 @@ final class WorldEvents {
                     0, 0, 0, message, message != null, keep);
             event.setKeepInventory(keep);
             event.setKeepLevel(keep);
+            deathDefaults(event, player);
             return new PlayerDeath(e, event, message, keep, List.copyOf(drops), exp);
+        }
+
+        /** Paper's values of a player's death: its death sound, revive health and experience drop. */
+        private static void deathDefaults(PlayerDeathEvent event, org.bukkit.entity.Player player) {
+            event.setDeathSound(org.bukkit.Sound.ENTITY_PLAYER_DEATH);
+            event.setDeathSoundCategory(org.bukkit.SoundCategory.PLAYERS);
+            event.setDeathSoundVolume(1.0f);
+            event.setDeathSoundPitch(1.0f);
+            event.setShouldDropExperience(true);
+            try {
+                event.setShouldPlayDeathSound(!player.isSilent());
+                var max = player.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH);
+                event.setReviveHealth(max == null ? 20.0 : max.getValue());
+            } catch (RuntimeException ex) {
+                event.setShouldPlayDeathSound(true);
+            }
         }
 
         private static boolean vanishes(ItemStack stack) {
@@ -903,8 +920,16 @@ final class WorldEvents {
     }
 
     private static final class Spawn extends Cancellable {
+        /** Whether listeners cancelled the last spawn event of this thread (read by a plugin's own spawn). */
+        static final ThreadLocal<Boolean> CANCELLED = new ThreadLocal<>();
+
         Spawn(MemorySegment e, Event event) {
             super(e, event);
+        }
+
+        @Override
+        void after() {
+            CANCELLED.set(cancelled());
         }
 
         static Spawn of(MemorySegment e) {
@@ -947,6 +972,18 @@ final class WorldEvents {
             Layer.server.pluginManager.callEvent(pre);
             return pre.isCancelled() || pre.shouldAbortSpawn();
         }
+    }
+
+    /** Forgets whether a spawn event was cancelled, before a plugin's own spawn. */
+    static void spawnStarts() {
+        Spawn.CANCELLED.remove();
+    }
+
+    /** Whether listeners cancelled the spawn event of the plugin's spawn that just ran. */
+    static boolean spawnCancelled() {
+        boolean c = Boolean.TRUE.equals(Spawn.CANCELLED.get());
+        Spawn.CANCELLED.remove();
+        return c;
     }
 
     // ----- Targets of mobs

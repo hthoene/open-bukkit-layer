@@ -1280,6 +1280,11 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
     }
 
     void set(int prop, double value) {
+        set(prop, value, false);
+    }
+
+    /** Sets a property; {@code refusable}: a refusal of the server (a cancelled event) is no error. */
+    void set(int prop, double value, boolean refusable) {
         int w = worldId();
         Native.scratch();
         int status = Api.setProp(uuid, prop, value);
@@ -1308,7 +1313,23 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
             lastProps.put(prop, value);
             return;
         }
+        if (refusable && status == SsCore.status.ERROR) {
+            return;
+        }
         Ctx.check(status, "Player property " + prop);
+    }
+
+    /** A player's custom name: kept here (the server has none for players; clients do not show it). */
+    private volatile net.kyori.adventure.text.Component playerCustomName;
+
+    @Override
+    public net.kyori.adventure.text.Component customName() {
+        return playerCustomName;
+    }
+
+    @Override
+    public void customName(net.kyori.adventure.text.Component name) {
+        playerCustomName = name;
     }
 
     @Override
@@ -1330,12 +1351,21 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
 
     @Override
     public void setGameMode(GameMode mode) {
-        set(SsEntities.prop.PLAYER_GAME_MODE, switch (mode) {
-            case CREATIVE -> 1;
-            case ADVENTURE -> 2;
-            case SPECTATOR -> 3;
-            default -> 0;
-        });
+        if (mode == null) {
+            throw new IllegalArgumentException("GameMode cannot be null");
+        }
+        // Paper: the change event's cause is PLUGIN; a cancelled change leaves the mode, quietly.
+        PlayerEvents.GAME_MODE_BY_PLUGIN.set(Boolean.TRUE);
+        try {
+            set(SsEntities.prop.PLAYER_GAME_MODE, switch (mode) {
+                case CREATIVE -> 1;
+                case ADVENTURE -> 2;
+                case SPECTATOR -> 3;
+                default -> 0;
+            }, true);
+        } finally {
+            PlayerEvents.GAME_MODE_BY_PLUGIN.remove();
+        }
     }
 
     @Override

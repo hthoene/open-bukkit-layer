@@ -261,13 +261,19 @@ final class PlayerEvents {
         };
     }
 
+    /** Set while {@code Player.setGameMode} runs: its change event has the cause PLUGIN. */
+    static final ThreadLocal<Boolean> GAME_MODE_BY_PLUGIN = new ThreadLocal<>();
+
     private static Events.State gameMode(MemorySegment e) {
         VPlayer p = player(e, SsEvents.GameModeEvent.player);
         if (p == null || !Events.listens(PlayerGameModeChangeEvent.class)) {
             return null;
         }
+        // Changes the server makes itself come from commands (the native event has no cause).
+        var cause = Boolean.TRUE.equals(GAME_MODE_BY_PLUGIN.get()) ? PlayerGameModeChangeEvent.Cause.PLUGIN
+                : PlayerGameModeChangeEvent.Cause.COMMAND;
         return EventStates.Fire.of(e, new PlayerGameModeChangeEvent(p, gameMode(e.get(JAVA_INT, SsEvents.GameModeEvent.to)),
-                PlayerGameModeChangeEvent.Cause.UNKNOWN, null));
+                cause, null));
     }
 
     private static Events.State advancement(MemorySegment e) {

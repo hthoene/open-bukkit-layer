@@ -465,6 +465,7 @@ fn start(host: *const abi::HostRoot, plugin: abi::PluginId) -> Result<(), String
     }
     let mapping = class_cache::mapping_options(&libjvm, &options);
     options.extend(mapping);
+    let _ = class_cache::private_cache(&dir);
     let class_cache = class_cache::decide(config_bool("jvm.class-cache"), &libjvm, &options, &dir);
     if let Some(cache) = &class_cache {
         options.extend(cache.options());

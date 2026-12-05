@@ -763,6 +763,7 @@ public final class NmsMode {
         String name = jar.getFileName().toString().replaceAll("\\.jar$", "") + "-2";
         Path out = dir.resolve("libraries").resolve("minecraft").resolve(name);
         synchronized (NmsMode.class) {
+            privateDir(out.getParent());
             if (!Files.isRegularFile(out.resolve(".complete"))) {
                 unpack(jar, out);
                 // Only one Minecraft version is in use: earlier unpacks are removed.
@@ -846,6 +847,16 @@ public final class NmsMode {
             for (Path p : files.sorted(java.util.Comparator.reverseOrder()).toList()) {
                 Files.delete(p);
             }
+        }
+    }
+
+    /** A folder of code the JVM runs: only accessible to the server's user (POSIX). */
+    private static void privateDir(Path dir) throws IOException {
+        Files.createDirectories(dir);
+        try {
+            Files.setPosixFilePermissions(dir, java.nio.file.attribute.PosixFilePermissions.fromString("rwx------"));
+        } catch (UnsupportedOperationException e) {
+            // not POSIX
         }
     }
 

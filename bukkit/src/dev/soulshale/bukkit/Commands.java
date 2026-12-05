@@ -148,8 +148,16 @@ final class Commands {
         }
     }
 
+    /**
+     * The Bukkit sender of a native one; {@code null} for a player, entity or command block the
+     * layer does not know (e.g. during a reload): such a command is refused, it never runs as
+     * the console.
+     */
     static CommandSender sender(MemorySegment rec, long offset) {
         int kind = rec.get(JAVA_INT, offset + SsCommands.Sender.kind);
+        if (kind == SsCommands.sender.CONSOLE) {
+            return Layer.server.console;
+        }
         if (kind == SsCommands.sender.PLAYER) {
             VPlayer p = Layer.server.players.get(Native.uuid(rec.asSlice(offset + SsCommands.Sender.entity, SsCore.Uuid.SIZE)));
             if (p != null) {
@@ -171,7 +179,7 @@ final class Commands {
                         (int) Math.floor(rec.get(JAVA_DOUBLE, offset + SsCommands.Sender.pos + SsCore.Vec3.z))));
             }
         }
-        return Layer.server.console;
+        return null;
     }
 
     private static int execute(MemorySegment user, MemorySegment ctx, MemorySegment invocation, MemorySegment result) {
@@ -184,7 +192,10 @@ final class Commands {
             String line = Events.str(inv, SsCommands.CommandInvocation.line).strip();
             CommandSender who = sender(inv, SsCommands.CommandInvocation.sender);
             boolean ok;
-            if (number == DIAG) {
+            if (who == null) {
+                Native.log(SsCore.log_level.WARN, "The command /" + line + " was refused: its sender is unknown");
+                ok = false;
+            } else if (number == DIAG) {
                 String[] words = line.split(" +");
                 ok = Diagnostics.run(who, java.util.Arrays.copyOfRange(words, 1, words.length));
             } else {
@@ -242,6 +253,9 @@ final class Commands {
             int number = req.get(JAVA_INT, SsCommands.SuggestRequest.provider);
             String remaining = Events.str(req, SsCommands.SuggestRequest.remaining);
             CommandSender who = sender(req, SsCommands.SuggestRequest.sender);
+            if (who == null) {
+                return SsCore.status.OK;
+            }
             List<String> found;
             String prefix = "";
             if (number > PROVIDERS) {

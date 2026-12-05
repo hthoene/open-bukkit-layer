@@ -161,7 +161,23 @@ public abstract class VServer extends VServerAccess {
         players.put(id, p);
         offline.put(id, VOfflinePlayer.create(id, name));
         NmsMode.joined(id);
+        // The operator defaults with the level the player joined with, and again whenever it
+        // changes (the server has no event for /op and /deop: a cheap check every few ticks).
+        p.recalculatePermissions();
+        if (!opWatch) {
+            opWatch = true;
+            scheduler.sync(null, this::checkOps, OP_CHECK_TICKS, OP_CHECK_TICKS, VScheduler.GLOBAL);
+        }
         return p;
+    }
+
+    private static final long OP_CHECK_TICKS = 5;
+    private boolean opWatch;
+
+    private void checkOps() {
+        for (VPlayer p : players.values()) {
+            p.checkOp();
+        }
     }
 
     void left(VPlayer player) {

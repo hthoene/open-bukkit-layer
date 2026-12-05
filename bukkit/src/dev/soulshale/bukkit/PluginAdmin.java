@@ -75,6 +75,9 @@ final class PluginAdmin {
             int op = r.get(JAVA_INT, OP);
             String name = Native.string(r.asSlice(NAME, SsCore.Str.SIZE)).strip();
             CommandSender who = Commands.sender(r, SENDER);
+            if (who == null) {
+                return SsCore.status.NOT_FOUND;
+            }
             Layer.server.scheduler.onMain(() -> handle(op, name, who));
             return SsCore.status.OK;
         } catch (Throwable t) {

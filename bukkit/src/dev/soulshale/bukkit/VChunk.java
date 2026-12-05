@@ -12,7 +12,7 @@ import org.bukkit.block.Block;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 
 /** A chunk position of a world as a Bukkit {@link Chunk}; it holds no chunk data. */
-public abstract class VChunk implements Chunk {
+public abstract class VChunk extends org.bukkit.craftbukkit.CraftChunk {
     private static final MethodHandle NEW = Impl.constructor(VChunk.class, VWorld.class, int.class, int.class);
 
     private final VWorld world;

@@ -36,6 +36,12 @@ final class GenBiomes {
         return b;
     }
 
+    /** The id of a biome key, -1 for null or one the world does not have. */
+    int id(String key) {
+        Integer id = key == null ? null : ids.get(key);
+        return id == null ? -1 : id;
+    }
+
     /** The id of a biome, -1 for null or one the world does not have. */
     int id(Biome biome) {
         if (biome == null) {

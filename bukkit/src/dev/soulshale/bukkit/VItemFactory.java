@@ -132,15 +132,91 @@ public abstract class VItemFactory implements ItemFactory {
         if (random == null) {
             throw new IllegalArgumentException("Argument 'random' must not be null");
         }
+        return enchant(itemStack, levels, allowTreasure, random.nextLong(), "ItemFactory.enchantWithLevels");
+    }
+
+    private static ItemStack enchant(ItemStack itemStack, int levels, boolean allowTreasure, long seed, String what) {
         long stack = Api.stack(VItemStack.snbt(itemStack));
         try {
             var s = dev.soulshale.jvm.Native.scratch();
             java.lang.foreign.MemorySegment out = s.alloc(8);
             Ctx.check(dev.soulshale.jvm.abi.SsItems.enchant_with_levels(dev.soulshale.jvm.Native.plugin, stack, levels,
-                    allowTreasure ? 1 : 0, random.nextLong(), out), "ItemFactory.enchantWithLevels");
+                    allowTreasure ? 1 : 0, seed, out), what);
             return VItemStack.fromSnbt(Api.take(out.get(java.lang.foreign.ValueLayout.JAVA_LONG, 0)));
         } finally {
             Api.release(stack);
         }
+    }
+
+    /** {@code EnchantmentHelper.enchantItem} at an enchanting table's level; the entity's, world's or a new randomness. */
+    @Override
+    public ItemStack enchantItem(org.bukkit.entity.Entity entity, ItemStack item, int level, boolean allowTreasures) {
+        if (entity == null) {
+            throw new IllegalArgumentException("Entity must not be null");
+        }
+        return enchantItem(item, level, allowTreasures);
+    }
+
+    @Override
+    public ItemStack enchantItem(org.bukkit.World world, ItemStack item, int level, boolean allowTreasures) {
+        if (world == null) {
+            throw new IllegalArgumentException("World must not be null");
+        }
+        return enchantItem(item, level, allowTreasures);
+    }
+
+    @Override
+    public ItemStack enchantItem(ItemStack item, int level, boolean allowTreasures) {
+        if (item == null || item.isEmpty()) {
+            throw new IllegalArgumentException("Item must not be air");
+        }
+        return enchant(item, level, allowTreasures, java.util.concurrent.ThreadLocalRandom.current().nextLong(), "ItemFactory.enchantItem");
+    }
+
+    /** The item's own name ({@code Item.getName}: its {@code item_name}, else its type's; no custom name) in English. */
+    @Override
+    @SuppressWarnings("removal")
+    public String getI18NDisplayName(ItemStack item) {
+        if (item == null) {
+            return null;
+        }
+        VItemStack v = VItemStack.of(item);
+        Component name = v.hasItemMeta() && v.getItemMeta().hasItemName() ? v.getItemMeta().itemName()
+                : Component.translatable(item.getType().translationKey());
+        return net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.builder().flattener(Translations.FLATTENER)
+                .build().serialize(name);
+    }
+
+    /** The item's id and count; its data components are not part of the hover. */
+    @Override
+    public net.md_5.bungee.api.chat.hover.content.Content hoverContentOf(ItemStack itemStack) {
+        return new net.md_5.bungee.api.chat.hover.content.Item(itemStack.getType().getKey().toString(), itemStack.getAmount(), null);
+    }
+
+    @Override
+    public net.md_5.bungee.api.chat.hover.content.Content hoverContentOf(org.bukkit.entity.Entity entity) {
+        net.kyori.adventure.text.Component name = entity.customName();
+        return hoverContentOf(entity, name == null ? null
+                : new net.md_5.bungee.api.chat.TextComponent(net.md_5.bungee.api.chat.TextComponent.fromLegacy(
+                        net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.legacySection().serialize(name))));
+    }
+
+    @Override
+    public net.md_5.bungee.api.chat.hover.content.Content hoverContentOf(org.bukkit.entity.Entity entity, String customName) {
+        return hoverContentOf(entity, customName == null ? null
+                : new net.md_5.bungee.api.chat.TextComponent(net.md_5.bungee.api.chat.TextComponent.fromLegacy(customName)));
+    }
+
+    @Override
+    public net.md_5.bungee.api.chat.hover.content.Content hoverContentOf(org.bukkit.entity.Entity entity,
+            net.md_5.bungee.api.chat.BaseComponent customName) {
+        return new net.md_5.bungee.api.chat.hover.content.Entity(entity.getType().getKey().toString(),
+                entity.getUniqueId().toString(), customName);
+    }
+
+    @Override
+    public net.md_5.bungee.api.chat.hover.content.Content hoverContentOf(org.bukkit.entity.Entity entity,
+            net.md_5.bungee.api.chat.BaseComponent[] customName) {
+        return hoverContentOf(entity, customName == null ? null : new net.md_5.bungee.api.chat.TextComponent(customName));
     }
 }

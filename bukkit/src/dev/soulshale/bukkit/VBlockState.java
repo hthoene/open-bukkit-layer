@@ -152,6 +152,56 @@ public abstract class VBlockState extends org.bukkit.craftbukkit.block.CraftBloc
         return world.getChunkAt(x >> 4, z >> 4);
     }
 
+    /** Paper's: what breaking the block at the state's place drops ({@link Block#getDrops}). */
+    @Override
+    public java.util.Collection<org.bukkit.inventory.ItemStack> getDrops() {
+        return getBlock().getDrops();
+    }
+
+    @Override
+    public java.util.Collection<org.bukkit.inventory.ItemStack> getDrops(org.bukkit.inventory.ItemStack tool) {
+        return getBlock().getDrops(tool);
+    }
+
+    @Override
+    public java.util.Collection<org.bukkit.inventory.ItemStack> getDrops(org.bukkit.inventory.ItemStack tool,
+            org.bukkit.entity.Entity entity) {
+        return getBlock().getDrops(tool, entity);
+    }
+
+    /** Vanilla's {@code hasCollision} of the state's type. */
+    @Override
+    public boolean isCollidable() {
+        return getType().asBlockType().hasCollision();
+    }
+
+    @Override
+    public boolean isSuffocating() {
+        return getBlock().isSuffocating();
+    }
+
+    // Paper keeps a block state's metadata with its block's.
+
+    @Override
+    public void setMetadata(String key, org.bukkit.metadata.MetadataValue value) {
+        getBlock().setMetadata(key, value);
+    }
+
+    @Override
+    public java.util.List<org.bukkit.metadata.MetadataValue> getMetadata(String key) {
+        return getBlock().getMetadata(key);
+    }
+
+    @Override
+    public boolean hasMetadata(String key) {
+        return getBlock().hasMetadata(key);
+    }
+
+    @Override
+    public void removeMetadata(String key, org.bukkit.plugin.Plugin owner) {
+        getBlock().removeMetadata(key, owner);
+    }
+
     @Override
     public BlockState copy() {
         return copyTo(world, x, y, z);

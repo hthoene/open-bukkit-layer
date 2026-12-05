@@ -173,6 +173,9 @@ public final class Nms {
                 });
         ShadowServer s = (ShadowServer) allocate();
         Fields.set(s, MinecraftServer.class, "registries", layers);
+        // Plugins wait for the server thread (Iris's shutdown boundary); the layer starts on it.
+        Fields.set(s, MinecraftServer.class, "serverThread", Thread.currentThread());
+        templates = () -> ShadowTemplates.create(resourceManager, layers.compositeAccess());
         Fields.set(s, MinecraftServer.class, "levels", new LinkedHashMap<ResourceKey<Level>, ServerLevel>());
         ShadowPlayerList players = Fields.allocate(ShadowPlayerList.class);
         Fields.set(players, PlayerList.class, "server", s);
@@ -265,6 +268,15 @@ public final class Nms {
 
     /** Ends the threads of NMS mode (the layer is unloaded): the mirror channels' loop, Mojang's executors. */
     public static void shutdown() {
+        MinecraftServer s = server;
+        if (s != null) {
+            try {
+                // Paper's flag that the server has stopped completely (Iris's shutdown hook waits for it).
+                MinecraftServer.class.getField("hasFullyShutdown").setBoolean(s, true);
+            } catch (ReflectiveOperationException e) {
+                // a server without NMS mode's additions
+            }
+        }
         VirtualChannel.shutdown();
         net.minecraft.util.Util.shutdownExecutors();
     }
@@ -284,6 +296,23 @@ public final class Nms {
 
     public static RegistryAccess.Frozen registries() {
         return registries;
+    }
+
+    private static volatile java.util.function.Supplier<net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager> templates;
+    private static volatile net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager structureTemplates;
+
+    /** Mojang's structure templates of the data packs (jigsaw pools, NBT structures); created on first use. */
+    static net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager structureTemplates() {
+        var t = structureTemplates;
+        if (t == null) {
+            synchronized (Nms.class) {
+                if (structureTemplates == null) {
+                    structureTemplates = templates.get();
+                }
+                t = structureTemplates;
+            }
+        }
+        return t;
     }
 
     /** The full server resources (recipes, advancements, functions, commands); loaded on first use. */
@@ -367,6 +396,11 @@ public final class Nms {
                     .put(level.dimension(), level);
             return level;
         });
+    }
+
+    /** A loaded chunk of a world's shadow level ({@code CraftChunk.getHandle}); null when Soulshale has not loaded it. */
+    public static net.minecraft.world.level.chunk.LevelChunk chunk(String dimension, int x, int z) {
+        return ShadowChunk.of(level(dimension), x, z);
     }
 
     /** The mirror of an online player ({@code CraftPlayer.getHandle()}); null when offline. */

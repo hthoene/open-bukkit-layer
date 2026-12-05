@@ -1,0 +1,642 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package dev.soulshale.bukkit;
+
+import static dev.soulshale.bukkit.VEntityKinds.merge;
+import static dev.soulshale.bukkit.VEntityKinds.nbt;
+
+import dev.soulshale.jvm.Native;
+import dev.soulshale.jvm.abi.SsEntities;
+import dev.soulshale.jvm.abi.SsEvents;
+import io.papermc.paper.entity.RemovalReason;
+import java.lang.foreign.MemorySegment;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.UUID;
+import net.kyori.adventure.sound.Sound;
+import net.kyori.adventure.util.TriState;
+import org.bukkit.Bukkit;
+import org.bukkit.NamespacedKey;
+import org.bukkit.entity.AbstractArrow;
+import org.bukkit.entity.AbstractSkeleton;
+import org.bukkit.entity.Enemy;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.EntityType;
+import org.bukkit.entity.ExperienceOrb;
+import org.bukkit.entity.HappyGhast;
+import org.bukkit.entity.Item;
+import org.bukkit.entity.LightningStrike;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Mob;
+import org.bukkit.entity.Phantom;
+import org.bukkit.entity.Player;
+import org.bukkit.entity.Rabbit;
+import org.bukkit.entity.ShulkerBullet;
+import org.bukkit.entity.Steerable;
+import org.bukkit.entity.SulfurCube;
+import org.bukkit.entity.Villager;
+import org.bukkit.entity.Zombie;
+import org.bukkit.event.entity.ArrowBodyCountChangeEvent;
+import org.bukkit.event.entity.EntityRegainHealthEvent;
+import org.bukkit.event.entity.EntityRemoveEvent;
+import org.bukkit.inventory.EntityEquipment;
+import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.loot.LootTable;
+
+/**
+ * Entity state of {@code soulshale.entities} 2.10 (#683) and what follows from what the layer
+ * knows already: gravity and air drag, the sound source, a fixed pose, why an entity was removed,
+ * its weapon and Paper's freeze tick lock for every entity; the arrows and stingers in a living
+ * entity's body, healing, killing and its movement input; a mob's death loot table, despawning in
+ * peaceful and burning in the sun; a pig's or strider's boost. The server runs the game's own
+ * code for each; a server without entities 2.10 answers its parts with an
+ * {@link UnsupportedOperationException}.
+ */
+final class VEntityBody {
+    private VEntityBody() {}
+
+    static final int ARROWS_IN_BODY = 194;
+    static final int ARROW_REMOVE_TIME = 195;
+    static final int STINGERS_IN_BODY = 196;
+    static final int STINGER_REMOVE_TIME = 197;
+    static final int FREEZE_LOCKED = 198;
+    static final int AIR_DRAG = 199;
+    static final int BOOST_TICKS = 200;
+    static final int CURRENT_BOOST_TICKS = 201;
+    static final int DESPAWN_IN_PEACEFUL = 202;
+    static final int DESPAWNS_IN_PEACEFUL = 203;
+    static final int BURNS_IN_DAY = 204;
+    static final int MOVE_SIDEWAYS = 205;
+    static final int MOVE_UPWARDS = 206;
+    static final int MOVE_FORWARDS = 207;
+    static final int PLAYER_AFFECTS_SPAWNING = 208;
+
+    /** Whether the server has entities 2.10 (asked once). */
+    private static final class On {
+        static final boolean ON = !Native.table(SsEntities.NAME, SsEntities.MAJOR, 10).equals(MemorySegment.NULL);
+    }
+
+    static void need(String what) {
+        if (!On.ON) {
+            throw new UnsupportedOperationException("Soulshale: " + what + " needs a newer server (entities 2.10)");
+        }
+    }
+
+    static double number(Entity e, int prop, String what) {
+        need(what);
+        return Api.number(VEntityGameActs.value(e, prop, what));
+    }
+
+    static boolean flag(Entity e, int prop, String what) {
+        return number(e, prop, what) != 0;
+    }
+
+    static void set(Entity e, int prop, double value, String what) {
+        need(what);
+        VEntityProps.set(e, prop, value, what);
+    }
+
+    static void register() {
+        VEntityKinds.register(LivingEntity.class, KLiving.class);
+        VEntityKinds.register(Mob.class, KMobBody.class);
+        VEntityKinds.register(Steerable.class, KSteerable.class);
+        VEntityKinds.register(Zombie.class, KZombieBody.class);
+        VEntityKinds.register(Zombie.class, KPlainZombie.class, EntityType.ZOMBIE_VILLAGER);
+        VEntityKinds.register(AbstractSkeleton.class, KSkeletonBurn.class);
+        VEntityKinds.register(Phantom.class, KPhantomBurn.class);
+        // Frogs, happy ghasts, nautiluses and parrots check more than an item tag.
+        VEntityKinds.register(org.bukkit.entity.Animals.class, KBreedFood.class, EntityType.FROG, EntityType.HAPPY_GHAST,
+                EntityType.NAUTILUS, EntityType.ZOMBIE_NAUTILUS, EntityType.PARROT);
+    }
+
+    /** The hurt direction plugins gave players (Paper's {@code hurtDir}, which the server never uses). */
+    private static final Map<Entity, Float> HURT_DIRECTIONS = new java.util.WeakHashMap<>();
+
+    // ----- Why entities were removed (the server's remove events the layer saw)
+
+    private static final int REMEMBERED = 4096;
+    private static final Map<UUID, Integer> REMOVED = new LinkedHashMap<>() {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<UUID, Integer> eldest) {
+            return size() > REMEMBERED;
+        }
+    };
+
+    /** Remembers the cause ({@code SsEvents.remove_cause}) of an entity's removal. */
+    static void removed(Entity e, int cause) {
+        synchronized (REMOVED) {
+            REMOVED.put(e.getUniqueId(), cause);
+        }
+    }
+
+    /** The remembered cause of the entity's removal, -1 when the layer did not see it. */
+    private static int removeCause(Entity e) {
+        synchronized (REMOVED) {
+            return REMOVED.getOrDefault(e.getUniqueId(), -1);
+        }
+    }
+
+    private static final String[] CAUSES = {"DEATH", "DESPAWN", "DROP", "ENTER_BLOCK", "EXPLODE", "HIT", "MERGE",
+            "OUT_OF_WORLD", "PICKUP", "PLAYER_QUIT", "PLUGIN", "TRANSFORMATION", "UNLOAD"};
+
+    // ----- Every entity
+
+    public interface KEntity extends Entity {
+        @Override
+        default double getGravity() {
+            return hasGravity() ? getDefaultGravity() : 0;
+        }
+
+        @Override
+        default float getAirDrag() {
+            return (float) number(this, AIR_DRAG, "Entity.getAirDrag");
+        }
+
+        /** Vanilla's {@code getSoundSource} of the entity's type. */
+        @Override
+        default Sound.Source soundSource() {
+            if (this instanceof Player) {
+                return Sound.Source.PLAYER;
+            }
+            if (this instanceof LightningStrike) {
+                return Sound.Source.WEATHER;
+            }
+            if (this instanceof Item || this instanceof ExperienceOrb) {
+                return Sound.Source.AMBIENT;
+            }
+            if (this instanceof SulfurCube || this instanceof HappyGhast) {
+                return Sound.Source.NEUTRAL;
+            }
+            if (this instanceof Rabbit r) {
+                return r.getRabbitType() == Rabbit.Type.THE_KILLER_BUNNY ? Sound.Source.HOSTILE : Sound.Source.NEUTRAL;
+            }
+            return this instanceof Enemy || this instanceof ShulkerBullet ? Sound.Source.HOSTILE : Sound.Source.NEUTRAL;
+        }
+
+        @Override
+        default boolean hasFixedPose() {
+            return VEntityTraits.flag(this, VEntityTraits.POSE_FIXED, "Entity.hasFixedPose");
+        }
+
+        @Override
+        default boolean isFreezeTickingLocked() {
+            return flag(this, FREEZE_LOCKED, "Entity.isFreezeTickingLocked");
+        }
+
+        @Override
+        default void lockFreezeTicks(boolean locked) {
+            set(this, FREEZE_LOCKED, locked ? 1 : 0, "Entity.lockFreezeTicks");
+        }
+
+        /** Null while the entity is in its world; then the cause the layer saw, a player's quit. */
+        @Override
+        default EntityRemoveEvent.Cause getRemoveEventCause() {
+            if (isValid()) {
+                return null;
+            }
+            int cause = removeCause(this);
+            if (cause >= 0 && cause < CAUSES.length) {
+                return EntityRemoveEvent.Cause.valueOf(CAUSES[cause]);
+            }
+            return this instanceof Player p && !p.isOnline() ? EntityRemoveEvent.Cause.PLAYER_QUIT : null;
+        }
+
+        /** Vanilla's {@code RemovalReason} of the removal ({@link #getRemoveEventCause}). */
+        @Override
+        default RemovalReason getRemovalReason() {
+            EntityRemoveEvent.Cause cause = getRemoveEventCause();
+            if (cause == null) {
+                return null;
+            }
+            return switch (cause) {
+                case DEATH -> RemovalReason.KILLED;
+                case UNLOAD -> RemovalReason.UNLOADED_TO_CHUNK;
+                case PLAYER_QUIT -> RemovalReason.UNLOADED_WITH_PLAYER;
+                default -> RemovalReason.DISCARDED;
+            };
+        }
+
+        /** Vanilla's {@code getWeaponItem}: an arrow's bow or crossbow; none for the other non-living entities. */
+        @Override
+        default ItemStack getWeapon() {
+            if (this instanceof AbstractArrow && nbt(this).get("weapon") instanceof Map<?, ?> m && !m.isEmpty()) {
+                VItemStack s = VItemStack.fromSnbt(Snbt.write(m));
+                return s.isEmpty() ? null : s;
+            }
+            return null;
+        }
+    }
+
+    // ----- Living entities
+
+    public interface KLiving extends LivingEntity, KEntity {
+        /** {@code getMainHandItem}. */
+        @Override
+        default ItemStack getWeapon() {
+            EntityEquipment eq = getEquipment();
+            return eq == null ? ItemStack.empty() : eq.getItemInMainHand();
+        }
+
+        @Override
+        default int getArrowsInBody() {
+            return (int) number(this, ARROWS_IN_BODY, "LivingEntity.getArrowsInBody");
+        }
+
+        /** Paper's: with {@code fireEvent} an {@link ArrowBodyCountChangeEvent} may cancel or change it. */
+        @Override
+        default void setArrowsInBody(int count, boolean fireEvent) {
+            if (count < 0) {
+                throw new IllegalArgumentException("New arrow amount must be >= 0");
+            }
+            if (fireEvent) {
+                int old = getArrowsInBody();
+                ArrowBodyCountChangeEvent event = new ArrowBodyCountChangeEvent(this, old, count, false);
+                Bukkit.getPluginManager().callEvent(event);
+                if (event.isCancelled()) {
+                    return;
+                }
+                count = event.getNewAmount();
+            }
+            set(this, ARROWS_IN_BODY, count, "LivingEntity.setArrowsInBody");
+        }
+
+        @Override
+        default int getArrowCooldown() {
+            return (int) number(this, ARROW_REMOVE_TIME, "LivingEntity.getArrowCooldown");
+        }
+
+        @Override
+        default void setArrowCooldown(int ticks) {
+            set(this, ARROW_REMOVE_TIME, ticks, "LivingEntity.setArrowCooldown");
+        }
+
+        @Override
+        default int getBeeStingersInBody() {
+            return (int) number(this, STINGERS_IN_BODY, "LivingEntity.getBeeStingersInBody");
+        }
+
+        @Override
+        default void setBeeStingersInBody(int count) {
+            if (count < 0) {
+                throw new IllegalArgumentException("New bee stinger amount must be >= 0");
+            }
+            set(this, STINGERS_IN_BODY, count, "LivingEntity.setBeeStingersInBody");
+        }
+
+        @Override
+        default int getBeeStingerCooldown() {
+            return (int) number(this, STINGER_REMOVE_TIME, "LivingEntity.getBeeStingerCooldown");
+        }
+
+        @Override
+        default void setBeeStingerCooldown(int ticks) {
+            set(this, STINGER_REMOVE_TIME, ticks, "LivingEntity.setBeeStingerCooldown");
+        }
+
+        /**
+         * {@code hurtDir}: only the client's hurt animation sets it, so the server's is 0; a
+         * player's is what a plugin set.
+         */
+        @Override
+        default float getHurtDirection() {
+            if (this instanceof Player) {
+                synchronized (HURT_DIRECTIONS) {
+                    return HURT_DIRECTIONS.getOrDefault(this, 0f);
+                }
+            }
+            return 0;
+        }
+
+        @Override
+        @SuppressWarnings("deprecation")
+        default void setHurtDirection(float hurtDirection) {
+            throw new UnsupportedOperationException("Cannot set the hurt direction on a non player");
+        }
+
+        @Override
+        default float getSidewaysMovement() {
+            return (float) number(this, MOVE_SIDEWAYS, "LivingEntity.getSidewaysMovement");
+        }
+
+        @Override
+        default float getUpwardsMovement() {
+            return (float) number(this, MOVE_UPWARDS, "LivingEntity.getUpwardsMovement");
+        }
+
+        @Override
+        default float getForwardsMovement() {
+            return (float) number(this, MOVE_FORWARDS, "LivingEntity.getForwardsMovement");
+        }
+
+        /** {@code LivingEntity.heal}: a living one gains the health an {@link EntityRegainHealthEvent} leaves. */
+        @Override
+        default void heal(double amount, EntityRegainHealthEvent.RegainReason reason) {
+            VEntityKinds.notNull(reason, "Reason");
+            double health = getHealth();
+            if (health <= 0) {
+                return;
+            }
+            EntityRegainHealthEvent event = new EntityRegainHealthEvent(this, amount, reason);
+            Bukkit.getPluginManager().callEvent(event);
+            if (!event.isCancelled()) {
+                setHealth(Math.clamp(health + event.getAmount(), 0, getMaxHealth()));
+            }
+        }
+
+        /** Vanilla's {@code /kill}: a hit of the most damage there is, which no invulnerability stops. */
+        @Override
+        default void kill(org.bukkit.damage.DamageSource damageSource) {
+            VEntityKinds.notNull(damageSource, "Damage source");
+            damage(Float.MAX_VALUE, damageSource);
+        }
+
+        /** {@code ItemStack.hurtAndBreak} of the slot's stack; viewers see it break. */
+        @Override
+        default void damageItemStack(EquipmentSlot slot, int amount) {
+            VEntityKinds.notNull(slot, "Slot");
+            EntityEquipment eq = getEquipment();
+            if (eq == null) {
+                return;
+            }
+            ItemStack before = eq.getItem(slot);
+            if (before.isEmpty()) {
+                return;
+            }
+            ItemStack after = damageItemStack(before, amount);
+            eq.setItem(slot, after);
+            if (after.isEmpty()) {
+                broadcastSlotBreak(slot);
+            }
+        }
+    }
+
+    // ----- Players
+
+    public interface KPlayer extends Player, KLiving {
+        /** The pose is no longer fixed: the player's next tick sets it from what it does. */
+        @Override
+        default void unsetFixedPose() {
+            VEntityTraits.set(this, VEntityTraits.POSE_FIXED, false, "Player.unsetFixedPose");
+        }
+
+        @Override
+        default void setHurtDirection(float hurtDirection) {
+            synchronized (HURT_DIRECTIONS) {
+                HURT_DIRECTIONS.put(this, hurtDirection);
+            }
+        }
+
+        @Override
+        default boolean getAffectsSpawning() {
+            return flag(this, PLAYER_AFFECTS_SPAWNING, "Player.getAffectsSpawning");
+        }
+
+        @Override
+        default void setAffectsSpawning(boolean affects) {
+            set(this, PLAYER_AFFECTS_SPAWNING, affects ? 1 : 0, "Player.setAffectsSpawning");
+        }
+
+        @Override
+        default boolean isAllowingServerListings() {
+            return Boolean.TRUE.equals(getClientOption(com.destroystokyo.paper.ClientOption.ALLOW_SERVER_LISTINGS));
+        }
+
+        /** Soulshale takes no PROXY protocol header: no player came through an HAProxy. */
+        @Override
+        default java.net.InetSocketAddress getHAProxyAddress() {
+            return null;
+        }
+
+        @Override
+        default void sendRawMessage(UUID sender, String message) {
+            sendRawMessage(message);
+        }
+
+        @Override
+        default Map<String, Object> serialize() {
+            Map<String, Object> out = new LinkedHashMap<>();
+            out.put("name", getName());
+            return out;
+        }
+
+        /** The ender pearls the player threw that are still in a world ({@code ServerPlayer.enderPearls}). */
+        @Override
+        default java.util.Collection<org.bukkit.entity.EnderPearl> getEnderPearls() {
+            java.util.List<org.bukkit.entity.EnderPearl> out = new java.util.ArrayList<>();
+            for (org.bukkit.World w : Bukkit.getWorlds()) {
+                for (org.bukkit.entity.EnderPearl pearl : w.getEntitiesByClass(org.bukkit.entity.EnderPearl.class)) {
+                    if (pearl.getShooter() instanceof Player p && p.getUniqueId().equals(getUniqueId())) {
+                        out.add(pearl);
+                    }
+                }
+            }
+            return out;
+        }
+    }
+
+    // ----- Mobs
+
+    public interface KMobBody extends Mob {
+        @Override
+        default boolean shouldDespawnInPeaceful() {
+            return flag(this, DESPAWNS_IN_PEACEFUL, "Mob.shouldDespawnInPeaceful");
+        }
+
+        @Override
+        default TriState getDespawnInPeacefulOverride() {
+            return switch ((int) number(this, DESPAWN_IN_PEACEFUL, "Mob.getDespawnInPeacefulOverride")) {
+                case 0 -> TriState.FALSE;
+                case 1 -> TriState.TRUE;
+                default -> TriState.NOT_SET;
+            };
+        }
+
+        @Override
+        default void setDespawnInPeacefulOverride(TriState state) {
+            VEntityKinds.notNull(state, "State");
+            int v = switch (state) {
+                case TRUE -> 1;
+                case FALSE -> 0;
+                case NOT_SET -> -1;
+            };
+            set(this, DESPAWN_IN_PEACEFUL, v, "Mob.setDespawnInPeacefulOverride");
+        }
+
+        /** The death loot table: a plugin's or data's ({@code DeathLootTable}), else the type's. */
+        @Override
+        default LootTable getLootTable() {
+            NamespacedKey key = nbt(this).get("DeathLootTable") instanceof String s ? NamespacedKey.fromString(s) : null;
+            if (key == null) {
+                NamespacedKey type = getType().getKey();
+                key = new NamespacedKey(type.getNamespace(), "entities/" + type.getKey());
+            }
+            return Bukkit.getLootTable(key);
+        }
+
+        /** Null: the type's table again (a value that is no table name, as Vanilla reads {@code DeathLootTable}). */
+        @Override
+        default void setLootTable(LootTable table) {
+            if (table == null) {
+                if (nbt(this).containsKey("DeathLootTable")) {
+                    merge(this, "DeathLootTable", (byte) 0);
+                }
+                return;
+            }
+            merge(this, "DeathLootTable", table.getKey().toString());
+        }
+
+        @Override
+        default void setLootTable(LootTable table, long seed) {
+            setLootTable(table);
+            setSeed(seed);
+        }
+
+        @Override
+        default void setSeed(long seed) {
+            merge(this, "DeathLootTableSeed", seed);
+        }
+
+        @Override
+        default long getSeed() {
+            return nbt(this).get("DeathLootTableSeed") instanceof Number n ? n.longValue() : 0;
+        }
+    }
+
+    /**
+     * {@code Animal.isFood}: the type's food item tag ({@code #minecraft:<type>_food}; cows' for
+     * mooshrooms, horses' for donkeys, mules and skeleton horses, llamas' for trader llamas).
+     */
+    public interface KBreedFood extends org.bukkit.entity.Animals {
+        @Override
+        default boolean isBreedItem(ItemStack stack) {
+            return stack != null && isBreedItem(stack.getType());
+        }
+
+        @Override
+        default boolean isBreedItem(org.bukkit.Material material) {
+            if (material == null) {
+                return false;
+            }
+            String type = switch (getType()) {
+                case MOOSHROOM -> "cow";
+                case DONKEY, MULE, SKELETON_HORSE -> "horse";
+                case TRADER_LLAMA -> "llama";
+                default -> getType().getKey().getKey();
+            };
+            org.bukkit.Tag<org.bukkit.Material> food = Bukkit.getTag(org.bukkit.Tag.REGISTRY_ITEMS,
+                    NamespacedKey.minecraft(type + "_food"), org.bukkit.Material.class);
+            return food != null && food.isTagged(material);
+        }
+    }
+
+    /** {@code ItemBasedSteering}: Bukkit's boost of a pig or strider. */
+    public interface KSteerable extends Steerable {
+        @Override
+        default int getBoostTicks() {
+            return (int) number(this, BOOST_TICKS, "Steerable.getBoostTicks");
+        }
+
+        @Override
+        default void setBoostTicks(int ticks) {
+            if (ticks < 0) {
+                throw new IllegalArgumentException("ticks must be >= 0");
+            }
+            set(this, BOOST_TICKS, ticks, "Steerable.setBoostTicks");
+        }
+
+        @Override
+        default int getCurrentBoostTicks() {
+            return (int) number(this, CURRENT_BOOST_TICKS, "Steerable.getCurrentBoostTicks");
+        }
+
+        @Override
+        default void setCurrentBoostTicks(int ticks) {
+            int max = getBoostTicks();
+            if (ticks < 0 || ticks > max) {
+                throw new IllegalArgumentException("boost ticks must not exceed 0 or " + max + " (inclusive)");
+            }
+            set(this, CURRENT_BOOST_TICKS, ticks, "Steerable.setCurrentBoostTicks");
+        }
+    }
+
+    /** Zombies: Bukkit's {@code Ageable} members, which do nothing for them; the raised arms are the aggressive flag. */
+    public interface KZombieBody extends Zombie {
+        @Override
+        default boolean canBreed() {
+            return false;
+        }
+
+        @Override
+        default void setBreed(boolean breed) {
+        }
+
+        @Override
+        default boolean getAgeLock() {
+            return false;
+        }
+
+        @Override
+        default void setAgeLock(boolean lock) {
+        }
+
+        @Override
+        @SuppressWarnings("deprecation")
+        default boolean isArmsRaised() {
+            return VEntityTraits.flag(this, VEntityTraits.AGGRESSIVE, "Zombie.isArmsRaised");
+        }
+
+        @Override
+        @SuppressWarnings("deprecation")
+        default void setArmsRaised(boolean raised) {
+            VEntityTraits.set(this, VEntityTraits.AGGRESSIVE, raised, "Zombie.setArmsRaised");
+        }
+
+        @Override
+        default boolean shouldBurnInDay() {
+            return flag(this, BURNS_IN_DAY, "Zombie.shouldBurnInDay");
+        }
+
+        @Override
+        default void setShouldBurnInDay(boolean shouldBurnInDay) {
+            set(this, BURNS_IN_DAY, shouldBurnInDay ? 1 : 0, "Zombie.setShouldBurnInDay");
+        }
+    }
+
+    /** Zombies that are no zombie villager have no profession. */
+    public interface KPlainZombie extends Zombie {
+        @Override
+        @SuppressWarnings("deprecation")
+        default Villager.Profession getVillagerProfession() {
+            return null;
+        }
+    }
+
+    public interface KSkeletonBurn extends AbstractSkeleton {
+        @Override
+        default boolean shouldBurnInDay() {
+            return flag(this, BURNS_IN_DAY, "AbstractSkeleton.shouldBurnInDay");
+        }
+
+        @Override
+        default void setShouldBurnInDay(boolean shouldBurnInDay) {
+            set(this, BURNS_IN_DAY, shouldBurnInDay ? 1 : 0, "AbstractSkeleton.setShouldBurnInDay");
+        }
+    }
+
+    public interface KPhantomBurn extends Phantom {
+        @Override
+        default boolean shouldBurnInDay() {
+            return flag(this, BURNS_IN_DAY, "Phantom.shouldBurnInDay");
+        }
+
+        @Override
+        default void setShouldBurnInDay(boolean shouldBurnInDay) {
+            set(this, BURNS_IN_DAY, shouldBurnInDay ? 1 : 0, "Phantom.setShouldBurnInDay");
+        }
+    }
+
+    /** {@code SsEvents.remove_cause} is the order of {@link #CAUSES}. */
+    static {
+        assert SsEvents.remove_cause.UNLOAD == CAUSES.length - 1;
+    }
+}

@@ -31,7 +31,7 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
  * entity events and animations its viewers see, snapshots and copies of its data, sounds and the
  * places it is in (rain, water, powder snow), as Vanilla's {@code Entity} answers them.
  */
-public interface VEntityMore extends Entity {
+public interface VEntityMore extends Entity, VEntityBody.KEntity {
     // ----- Packets for the entity's viewers
 
     /** Sends a packet to the players that see the entity, and to the entity itself when it is a player. */

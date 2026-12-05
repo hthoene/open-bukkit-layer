@@ -15,7 +15,8 @@ final class WorldApi {
     private WorldApi() {}
 
     /** What the server tells about a world ({@code SsWorlds.WorldInfo}). */
-    record Info(int environment, int flags, long seed, String dimension, String folder, int minY, int height) {}
+    record Info(int environment, int flags, long seed, String dimension, String folder, int minY, int height,
+            String dimensionType) {}
 
     /** A world's info; null when the server does not know the world. */
     static Info info(int world) {
@@ -28,8 +29,24 @@ final class WorldApi {
                 Native.string(item.asSlice(SsWorlds.WorldInfo.dimension, SsCore.Str.SIZE)),
                 Native.string(item.asSlice(SsWorlds.WorldInfo.folder, SsCore.Str.SIZE)),
                 item.get(JAVA_INT, SsWorlds.WorldInfo.min_y),
-                item.get(JAVA_INT, SsWorlds.WorldInfo.height)));
+                item.get(JAVA_INT, SsWorlds.WorldInfo.height),
+                dimensionType(item)));
         return status == SsCore.status.OK ? found[0] : null;
+    }
+
+    /** The dimension type of a {@code WorldInfo} (since worlds 2.7); its environment's from older servers. */
+    private static String dimensionType(MemorySegment item) {
+        if (item.get(JAVA_INT, SsWorlds.WorldInfo.size) >= SsWorlds.WorldInfo.dimension_type + SsCore.Str.SIZE) {
+            String type = Native.string(item.asSlice(SsWorlds.WorldInfo.dimension_type, SsCore.Str.SIZE));
+            if (type != null && !type.isEmpty()) {
+                return type;
+            }
+        }
+        return switch (item.get(JAVA_INT, SsWorlds.WorldInfo.environment)) {
+            case SsWorlds.environment.NETHER -> "minecraft:the_nether";
+            case SsWorlds.environment.THE_END -> "minecraft:the_end";
+            default -> "minecraft:overworld";
+        };
     }
 
     /** An {@code Aabb} record in the thread's scratch. */

@@ -177,6 +177,11 @@ public interface NmsHost {
     /** The {@code CraftServer}. */
     Object bukkitServer();
 
+    /** A new empty persistent data container (Paper's {@code DirtyCraftPersistentDataContainer}); null without one. */
+    default Object newPersistentData() {
+        return null;
+    }
+
     /**
      * NMS mode let go of much heap (Mojang's data fixer after its last use): a moment for the
      * layer's collection while nobody is online.
@@ -301,6 +306,15 @@ public interface NmsHost {
     /** A world's border {@code {centerX, centerZ, size}}; null when unknown. */
     default double[] border(String dimension) {
         return null;
+    }
+
+    /**
+     * The chunk generator of a world's shadow level, given its dimension's Vanilla generator:
+     * that one, or a wrapper when a plugin generates the world (CraftBukkit's).
+     */
+    default net.minecraft.world.level.chunk.ChunkGenerator chunkGenerator(String dimension,
+            net.minecraft.server.level.ServerLevel level, net.minecraft.world.level.chunk.ChunkGenerator vanilla) {
+        return vanilla;
     }
 
     /** A world's seed. */

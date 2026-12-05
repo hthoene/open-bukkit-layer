@@ -306,6 +306,39 @@ interface VWorldGaps extends World {
 
     // ----- Biomes and chunk viewers
 
+    /** The stored biome at a block ({@code getNoiseBiome} of its quarter cell). */
+    @Override
+    default org.bukkit.block.Biome getBiome(int x, int y, int z) {
+        return self().getBlockAt(x, y, z).getBiome();
+    }
+
+    /** {@code Level.getBiome}: as blocks see it, with Vanilla's seeded jitter between cells. */
+    @Override
+    default org.bukkit.block.Biome getComputedBiome(int x, int y, int z) {
+        return self().getBlockAt(x, y, z).getComputedBiome();
+    }
+
+    /** The biome of the quarter cell holding the block. */
+    @Override
+    default void setBiome(int x, int y, int z, org.bukkit.block.Biome biome) {
+        VEntityKinds.notNull(biome, "Biome");
+        NativeAccess.setBiome(self(), x, y, z, x, y, z, biome.getKey().toString());
+    }
+
+    /** The features of the enabled data packs, {@code minecraft:vanilla} always. */
+    @Override
+    default java.util.Set<org.bukkit.FeatureFlag> getFeatureFlags() {
+        java.util.Set<org.bukkit.FeatureFlag> out = new java.util.LinkedHashSet<>();
+        org.bukkit.FeatureFlag vanilla = org.bukkit.FeatureFlag.ALL_FLAGS.value(net.kyori.adventure.key.Key.key("minecraft:vanilla"));
+        if (vanilla != null) {
+            out.add(vanilla);
+        }
+        for (io.papermc.paper.datapack.Datapack pack : org.bukkit.Bukkit.getDatapackManager().getEnabledPacks()) {
+            out.addAll(pack.getRequiredFeatures());
+        }
+        return java.util.Collections.unmodifiableSet(out);
+    }
+
     /** The biome of the whole column, as Bukkit's two-dimensional setter. */
     @Override
     @SuppressWarnings("deprecation")

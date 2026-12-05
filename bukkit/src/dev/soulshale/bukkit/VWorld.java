@@ -45,9 +45,19 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
             case "minecraft:overworld" -> level;
             case "minecraft:the_nether" -> level + "_nether";
             case "minecraft:the_end" -> level + "_the_end";
-            default -> key.substring(key.indexOf(':') + 1).replace('/', '_');
+            default -> key.startsWith("minecraft:") ? key.substring(key.indexOf(':') + 1).replace('/', '_') : paperName(key);
         };
         this.uid = UUID.nameUUIDFromBytes(key.getBytes(StandardCharsets.UTF_8));
+    }
+
+    /**
+     * Paper's name of a dimension of another namespace than {@code minecraft} (a data pack's, or
+     * a plugin's {@code WorldCreator} key): {@code <level-name>_<namespace>_<path>}.
+     */
+    static String paperName(String key) {
+        String level = Layer.server == null ? "world" : Layer.server.levelName();
+        int colon = key.indexOf(':');
+        return level + "_" + key.substring(0, colon) + "_" + key.substring(colon + 1).replace('/', '_');
     }
 
     public int id() {
@@ -152,6 +162,33 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
     }
 
     private Environment environment;
+
+    /** The environment a plugin created the world with (a data pack's dimension type reports it, as on Paper). */
+    void environment(Environment environment) {
+        this.environment = environment;
+    }
+
+    /** {@code {minY, height, logical}} of the world's dimension type, from the server once. */
+    private volatile int[] bounds;
+
+    private int[] bounds() {
+        int[] b = bounds;
+        if (b == null) {
+            WorldApi.Info info = WorldApi.info(id);
+            b = info == null ? null : new int[] {info.minY(), info.height()};
+            if (b == null) {
+                return getEnvironment() == Environment.NORMAL ? new int[] {-64, 384} : new int[] {0, 256};
+            }
+            bounds = b;
+        }
+        return b;
+    }
+
+    /** The dimension type key, e.g. {@code minecraft:overworld} or a data pack's. */
+    String dimensionType() {
+        WorldApi.Info info = WorldApi.info(id);
+        return info == null ? "minecraft:overworld" : info.dimensionType();
+    }
 
     /** The environment of an extra world as the server reports it. */
     private Environment hostEnvironment() {
@@ -344,12 +381,13 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
 
     @Override
     public int getMinHeight() {
-        return getEnvironment() == Environment.NORMAL ? -64 : 0;
+        return bounds()[0];
     }
 
     @Override
     public int getMaxHeight() {
-        return getEnvironment() == Environment.NORMAL ? 320 : 256;
+        int[] b = bounds();
+        return b[0] + b[1];
     }
 
     @Override
@@ -1702,6 +1740,24 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
             }
         }
         return d;
+    }
+
+    /** The clock of the dimension type ({@code default_clock}), null for none (the nether's). */
+    @Override
+    public io.papermc.paper.world.WorldClock getDefaultClock() {
+        com.google.gson.JsonElement e = dimension().get("default_clock");
+        org.bukkit.NamespacedKey k = e != null && e.isJsonPrimitive() ? org.bukkit.NamespacedKey.fromString(e.getAsString()) : null;
+        if (k == null) {
+            return null;
+        }
+        io.papermc.paper.world.WorldClock clock = io.papermc.paper.registry.RegistryAccess.registryAccess()
+                .getRegistry(io.papermc.paper.registry.RegistryKey.WORLD_CLOCK).get(k);
+        return clock != null ? clock : new io.papermc.paper.world.WorldClock() {
+            @Override
+            public org.bukkit.NamespacedKey getKey() {
+                return k;
+            }
+        };
     }
 
     private boolean dimensionFlag(String field, boolean fallback) {

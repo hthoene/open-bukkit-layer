@@ -44,7 +44,7 @@ public final class MojangLoader extends URLClassLoader {
             "net.minecraft.", "com.mojang.authlib.", "com.mojang.datafixers.", "com.mojang.serialization.",
             "com.mojang.logging.", "com.mojang.jtracy.", "com.mojang.math.", "com.mojang.blaze3d.", "io.netty.",
             "io.papermc.paper.network.", "io.papermc.paper.connection.", "ca.spottedleaf.moonrise.common.time.",
-            "dev.soulshale.nms.");
+            "ca.spottedleaf.moonrise.patches.chunk_system.", "dev.soulshale.nms.");
 
     private static final String BRIDGE = "dev/soulshale/nms/PaperBridge";
     private static final ClassDesc OBJECT = ClassDesc.of("java.lang.Object");
@@ -432,6 +432,18 @@ public final class MojangLoader extends URLClassLoader {
                         .areturn());
     }
 
+    private static final String CHUNK_SCHEDULER = "ca/spottedleaf/moonrise/patches/chunk_system/scheduling/ChunkTaskScheduler";
+
+    /** Paper's {@code ServerLevel.moonrise$getChunkTaskScheduler()}: {@code ChunkTaskScheduler.of(this)}. */
+    private static Member chunkTaskScheduler() {
+        ClassDesc scheduler = ClassDesc.ofInternalName(CHUNK_SCHEDULER);
+        return new Member("moonrise$getChunkTaskScheduler", "()L" + CHUNK_SCHEDULER + ";", ClassFile.ACC_PUBLIC,
+                code -> code
+                        .aload(0)
+                        .invokestatic(scheduler, "of", MethodTypeDesc.of(scheduler, OBJECT))
+                        .areturn());
+    }
+
     private static final String TICK_DATA = "Lca/spottedleaf/moonrise/common/time/TickData;";
 
     /** Paper's additions by internal class name. */
@@ -518,12 +530,22 @@ public final class MojangLoader extends URLClassLoader {
                     bridge("getCraftServer", "org/bukkit/craftbukkit/CraftServer", "bukkitServer", false)),
                     List.of()),
             add("net/minecraft/server/MinecraftServer", List.of(
-                    bridge("getServer", "net/minecraft/server/MinecraftServer", "server", true)),
+                    bridge("getServer", "net/minecraft/server/MinecraftServer", "server", true),
+                    // Paper's name of isStopped (Iris)
+                    new Member("hasStopped", "()Z", ClassFile.ACC_PUBLIC, code -> code
+                            .aload(0)
+                            .invokevirtual(ClassDesc.ofInternalName("net/minecraft/server/MinecraftServer"), "isStopped",
+                                    MethodTypeDesc.of(ConstantDescs.CD_boolean))
+                            .ireturn())),
                     List.of(new Field("SERVER", "Lnet/minecraft/server/MinecraftServer;", ClassFile.ACC_STATIC),
                             new Field("server", "Lorg/bukkit/craftbukkit/CraftServer;"),
                             new Field("tickTimes5s", TICK_DATA), new Field("tickTimes15s", TICK_DATA),
-                            new Field("tickTimes1m", TICK_DATA))),
+                            new Field("tickTimes1m", TICK_DATA),
+                            // Paper's flag that the server has stopped completely (Iris tests for it).
+                            new Field("hasFullyShutdown", "Z", ClassFile.ACC_VOLATILE))),
             add("net/minecraft/server/level/ThreadedLevelLightEngine", List.of(relight()), List.of()),
+            add("net/minecraft/world/level/chunk/ChunkAccess", List.of(), List.of(new Field("persistentDataContainer",
+                    "Lorg/bukkit/craftbukkit/persistence/DirtyCraftPersistentDataContainer;"))),
             add(INGREDIENT, List.of(ofStacks()), List.of(new Field("soulshaleStacks", "Ljava/util/List;"))),
             add("net/minecraft/world/item/crafting/RecipeManager", List.of(
                     call("addRecipe", "(Lnet/minecraft/world/item/crafting/RecipeHolder;)V", "addRecipe")),
@@ -531,7 +553,8 @@ public final class MojangLoader extends URLClassLoader {
             add("net/minecraft/network/syncher/SynchedEntityData", List.of(markDirty()), List.of()),
             // getEntities(): public on Paper (Axiom lists a level's entities with it).
             add("net/minecraft/server/level/ServerLevel", List.of(
-                    nothing("getChunkIfLoaded", "(II)Lnet/minecraft/world/level/chunk/LevelChunk;")),
+                    nothing("getChunkIfLoaded", "(II)Lnet/minecraft/world/level/chunk/LevelChunk;"),
+                    chunkTaskScheduler()),
                     List.of(new Field("serverLevelData", "Lio/papermc/paper/world/saveddata/PaperLevelOverrides;")),
                     List.of("getEntities")),
             add("net/minecraft/server/level/ChunkMap", List.of(), List.of(open("entityMap"))),
@@ -611,8 +634,7 @@ public final class MojangLoader extends URLClassLoader {
     @Override
     protected Class<?> findClass(String name) throws ClassNotFoundException {
         String path = name.replace('.', '/');
-        Addition addition = ADDITIONS.get(path);
-        if (addition == null && !path.startsWith("net/minecraft/")) {
+        if (!ADDITIONS.containsKey(path) && !path.startsWith("net/minecraft/")) {
             return super.findClass(name);
         }
         URL url = findResource(path + ".class");
@@ -631,14 +653,44 @@ public final class MojangLoader extends URLClassLoader {
             if (connection instanceof java.net.JarURLConnection jar) {
                 source = new CodeSource(jar.getJarFileURL(), jar.getJarEntry().getCodeSigners());
             }
-            byte[] bytes = addition == null ? original : add(original, addition, this);
-            if (path.startsWith("net/minecraft/")) {
-                bytes = opener.open(path, bytes);
-            }
+            byte[] bytes = defined(path, original);
             return defineClass(name, bytes, 0, bytes.length, source);
         } catch (IOException e) {
             throw new ClassNotFoundException(name, e);
         }
+    }
+
+    /** The class file as this loader defines it: with Paper's additions, opened. */
+    private byte[] defined(String path, byte[] original) {
+        Addition addition = ADDITIONS.get(path);
+        byte[] bytes = addition == null ? original : add(original, addition, this::unchanged);
+        return path.startsWith("net/minecraft/") ? opener.open(path, bytes) : bytes;
+    }
+
+    /**
+     * A class file of a class this loader defined, as it defined it: agents that redefine
+     * Mojang's classes (Iris through ByteBuddy) read the class file here, and a redefinition
+     * must keep the defined class's members and modifiers.
+     */
+    @Override
+    public InputStream getResourceAsStream(String name) {
+        if (name.endsWith(".class")) {
+            String path = name.substring(0, name.length() - ".class".length());
+            if (path.startsWith("net/minecraft/") || ADDITIONS.containsKey(path)) {
+                Class<?> loaded = findLoadedClass(path.replace('/', '.'));
+                byte[] original = loaded != null && loaded.getClassLoader() == this ? classFile(path) : null;
+                if (original != null) {
+                    return new java.io.ByteArrayInputStream(defined(path, original));
+                }
+            }
+        }
+        return super.getResourceAsStream(name);
+    }
+
+    /** A class file as the jars hold it, for the class hierarchy of {@link #add} (not {@link #getResourceAsStream}, which adds). */
+    private InputStream unchanged(ClassDesc type) {
+        String desc = type.descriptorString();
+        return super.getResourceAsStream(desc.substring(1, desc.length() - 1) + ".class");
     }
 
     /** The unchanged class file of {@code path} (internal name); null when there is none. */
@@ -655,7 +707,8 @@ public final class MojangLoader extends URLClassLoader {
     }
 
     /** The class with Paper's additions. */
-    private static byte[] add(byte[] original, Addition addition, ClassLoader resources) {
+    private static byte[] add(byte[] original, Addition addition,
+            java.util.function.Function<ClassDesc, InputStream> resources) {
         ClassFile cf = ClassFile.of(ClassFile.ClassHierarchyResolverOption.of(
                 java.lang.classfile.ClassHierarchyResolver.ofResourceParsing(resources)
                         .orElse(java.lang.classfile.ClassHierarchyResolver.defaultResolver())));

@@ -65,7 +65,10 @@ final class ShadowLevel extends ServerLevel {
         Fields.set(level, ServerLevel.class, "dragonParts", new it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap<>());
         // Entities plugins add (a sit plugin's seat) register as waypoints.
         Fields.set(level, ServerLevel.class, "waypointManager", new net.minecraft.server.waypoints.ServerWaypointManager());
+        // Mojang's custom spawners (phantoms, patrols, cats); Soulshale spawns those itself, plugins may set them (Iris)
+        Fields.set(level, ServerLevel.class, "customSpawners", new java.util.ArrayList<>());
         ShadowTracking.install(level);
+        ShadowGeneration.install(level, type);
         ShadowEntities.install(level);
         // Mobs read it while they are created (a villager's brain schedule); only the dimension's static
         // layers: the shadow level has no clocks or weather of its own.

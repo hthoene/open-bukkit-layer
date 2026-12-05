@@ -40,6 +40,11 @@ final class ShadowChunk extends LevelChunk {
             }
         }
         Fields.set(chunk, ChunkAccess.class, "blockEntities", entities);
+        Object data = Nms.host().newPersistentData();
+        if (data != null) {
+            // Paper's chunk container (plugins mark chunks in it, Iris its structure sections); per view, empty
+            Fields.set(chunk, ChunkAccess.class, "persistentDataContainer", data);
+        }
         return chunk;
     }
 

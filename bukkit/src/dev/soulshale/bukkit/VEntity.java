@@ -1443,7 +1443,7 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
 
     @Override
     public void setOp(boolean value) {
-        throw new UnsupportedOperationException("Cannot change op value for an entity");
+        // Entities are never operators: as on Paper, setting it changes nothing.
     }
 
     @Override

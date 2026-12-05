@@ -81,7 +81,7 @@ final class PaperBootstrap {
     static ClassLoader libraries(File jar, PluginDescriptionFile description, File data, String loaderClass) throws Exception {
         Context context = context(jar, description, data);
         List<Path> paths = new ArrayList<>();
-        try (URLClassLoader own = new URLClassLoader(description.getName() + "-loader", new URL[] {jar.toURI().toURL()},
+        try (URLClassLoader own = new LoaderClassLoader(description.getName() + "-loader", new URL[] {jar.toURI().toURL()},
                 PaperBootstrap.class.getClassLoader())) {
             PluginLoader loader = Class.forName(loaderClass, true, own).asSubclass(PluginLoader.class)
                     .getDeclaredConstructor().newInstance();
@@ -109,7 +109,22 @@ final class PaperBootstrap {
         for (int i = 0; i < urls.length; i++) {
             urls[i] = paths.get(i).toUri().toURL();
         }
-        return new URLClassLoader(description.getName() + "-libraries", urls, PaperBootstrap.class.getClassLoader());
+        return new LoaderClassLoader(description.getName() + "-libraries", urls, PaperBootstrap.class.getClassLoader());
+    }
+
+    /**
+     * The class loader of a plugin's loader and libraries: a class of the layer like Paper's own,
+     * not {@code java.net.URLClassLoader} itself, so that loaders may add jars with a private lookup
+     * in it (Iris adds its packed runtime by {@code addURL}; java.base does not open java.net).
+     */
+    private static final class LoaderClassLoader extends URLClassLoader {
+        static {
+            registerAsParallelCapable();
+        }
+
+        LoaderClassLoader(String name, URL[] urls, ClassLoader parent) {
+            super(name, urls, parent);
+        }
     }
 
     /** Runs the plugin's bootstrapper (from its class loader). */

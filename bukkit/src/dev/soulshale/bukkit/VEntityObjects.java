@@ -1203,6 +1203,19 @@ final class VEntityObjects {
             merge(this, "DisplayState", VEntityKinds.blockDataNbt(data));
         }
 
+        /** The display block as legacy {@code MaterialData}. */
+        @Override
+        @SuppressWarnings("deprecation")
+        default org.bukkit.material.MaterialData getDisplayBlock() {
+            return LegacyMaterials.data(getDisplayBlockData());
+        }
+
+        @Override
+        @SuppressWarnings("deprecation")
+        default void setDisplayBlock(org.bukkit.material.MaterialData material) {
+            setDisplayBlockData(material == null ? null : LegacyMaterials.blockData(material.getItemType(), material.getData()));
+        }
+
         @Override
         default int getDisplayBlockOffset() {
             return integer(this, "DisplayOffset", this instanceof HopperMinecart ? 1 : 6);

@@ -23,7 +23,7 @@ JAVA="$JAVA_HOME/bin/java"
 CACHE="${SOULSHALE_BUKKIT_CACHE:-$HOME/.cache/soulshale-bukkit}"
 BUILD="$ROOT/build"
 
-# Downloads the libraries of bukkit/resources/libraries.txt into the cache (checked by SHA-1)
+# Downloads the libraries of bukkit/resources/libraries.txt into the cache (checked by SHA-256)
 # and sets CLASSPATH_LIBS to them. The jars are never part of the repository or the build output.
 fetch_libraries() {
     CLASSPATH_LIBS=""
@@ -33,11 +33,12 @@ fetch_libraries() {
         IFS=: read -r g a v <<<"$gav"
         path="${g//.//}/$a/$v/$a-$v.jar"
         file="$CACHE/libraries/$path"
-        if [[ ! -f "$file" ]] || [[ "$(sha1sum "$file" | cut -d' ' -f1)" != "$sha" ]]; then
+        if [[ ! -f "$file" ]] || [[ "$(sha256sum "$file" | cut -d' ' -f1)" != "$sha" ]]; then
             mkdir -p "$(dirname "$file")"
             local ok=""
             for repo in https://repo.papermc.io/repository/maven-public https://repo.maven.apache.org/maven2; do
-                if curl -fsSL -o "$file.part" "$repo/$path" && [[ "$(sha1sum "$file.part" | cut -d' ' -f1)" == "$sha" ]]; then
+                if curl -fsSL --connect-timeout 10 --max-time 120 -o "$file.part" "$repo/$path" \
+                    && [[ "$(sha256sum "$file.part" | cut -d' ' -f1)" == "$sha" ]]; then
                     mv "$file.part" "$file"
                     ok=1
                     break

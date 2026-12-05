@@ -378,6 +378,13 @@ final class NmsBridge implements NmsHost {
     }
 
     @Override
+    public boolean connectionOpen(long connection) {
+        // Releasing a hold the layer does not have changes nothing; it tells a closed
+        // connection (NOT_FOUND).
+        return !connections() || SsNetwork.release_configuration(Native.plugin, connection) != SsCore.status.NOT_FOUND;
+    }
+
+    @Override
     public boolean configuresConnections() {
         return io.papermc.paper.event.connection.configuration.PlayerConnectionInitialConfigureEvent.getHandlerList()
                 .getRegisteredListeners().length > 0;
@@ -486,8 +493,8 @@ final class NmsBridge implements NmsHost {
      */
     @SuppressWarnings("unused")
     private static int tap(MemorySegment user, MemorySegment ctx, MemorySegment event) {
+        MemorySegment ev = event.reinterpret(SsNetwork.PacketEvent.SIZE);
         try {
-            MemorySegment ev = event.reinterpret(SsNetwork.PacketEvent.SIZE);
             if (ev.get(JAVA_INT, SsNetwork.PacketEvent.size) < SsNetwork.PacketEvent.SIZE) {
                 return SsCore.status.OK;
             }
@@ -509,9 +516,50 @@ final class NmsBridge implements NmsHost {
                 ServerPackets.replace(ev, out);
             }
         } catch (Throwable t) {
-            Native.log(SsCore.log_level.ERROR, "A Netty handler of a plugin failed: " + Native.trace(t));
+            // As on Paper, where an exception in the pipeline never lets the packet through.
+            try {
+                ev.set(JAVA_INT, SsNetwork.PacketEvent.cancelled, 1);
+            } catch (Throwable ignored) {
+                // the event is unreadable: nothing to cancel
+            }
+            TAP_ERRORS.report(t);
         }
         return SsCore.status.OK;
+    }
+
+    private static final TapErrors TAP_ERRORS = new TapErrors();
+
+    /**
+     * The network tap's error log: the stack trace of an error once a minute, the count of the
+     * same errors in between (a failing handler fails for every packet).
+     */
+    static final class TapErrors {
+        private static final long INTERVAL_NANOS = java.util.concurrent.TimeUnit.MINUTES.toNanos(1);
+        private static final int MAX_KINDS = 64;
+        private final java.util.concurrent.ConcurrentHashMap<String, long[]> seen = new java.util.concurrent.ConcurrentHashMap<>();
+
+        void report(Throwable t) {
+            StackTraceElement[] trace = t.getStackTrace();
+            String key = t.getClass().getName() + (trace.length > 0 ? "@" + trace[0] : "");
+            long now = System.nanoTime();
+            if (seen.size() >= MAX_KINDS && !seen.containsKey(key)) {
+                seen.clear();
+            }
+            // [time of the last logged trace, errors since]
+            long[] state = seen.computeIfAbsent(key, k -> new long[] {now - INTERVAL_NANOS, 0});
+            long suppressed;
+            synchronized (state) {
+                if (now - state[0] < INTERVAL_NANOS) {
+                    state[1]++;
+                    return;
+                }
+                suppressed = state[1];
+                state[0] = now;
+                state[1] = 0;
+            }
+            Native.log(SsCore.log_level.ERROR, "A Netty handler of a plugin failed, the packet is dropped"
+                    + (suppressed > 0 ? " (" + suppressed + " more like it since the last report)" : "") + ": " + Native.trace(t));
+        }
     }
 
     @Override

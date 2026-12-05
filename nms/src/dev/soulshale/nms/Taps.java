@@ -114,6 +114,16 @@ public final class Taps {
             for (TapChannel c : BY_CONNECTION.values()) {
                 if (now - c.lastPacket > IDLE_NANOS && (c.player == null || Nms.host().player(c.player) == null)) {
                     closeQuietly(c);
+                } else if (c.player == null) {
+                    // A connection that ends before the login is finished gets no quit: its
+                    // channel goes as soon as the server no longer knows it.
+                    boolean closed;
+                    synchronized (c.stateLock) {
+                        closed = c.state < CONFIGURATION && !Nms.host().connectionOpen(c.id);
+                    }
+                    if (closed) {
+                        closeQuietly(c);
+                    }
                 }
             }
         } catch (Throwable t) {
@@ -154,12 +164,16 @@ public final class Taps {
             c.profile = profile(body);
         }
         if (state != c.state) {
-            boolean configured = c.state == CONFIGURATION && state == PLAY;
-            c.enter(state);
-            if (state == CONFIGURATION) {
-                Configuration.begin(c);
-            } else if (configured) {
-                Configuration.finish(c);
+            // Not while check() asks whether the connection is open (that would release the
+            // hold Configuration.begin takes).
+            synchronized (c.stateLock) {
+                boolean configured = c.state == CONFIGURATION && state == PLAY;
+                c.enter(state);
+                if (state == CONFIGURATION) {
+                    Configuration.begin(c);
+                } else if (configured) {
+                    Configuration.finish(c);
+                }
             }
         }
         byte[] out = c.feed(direction == SERVERBOUND, body, direction == SERVERBOUND ? null : around);

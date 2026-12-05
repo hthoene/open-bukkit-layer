@@ -13,9 +13,7 @@
 // entity interface for VEntity) serves the family's subinterfaces too.
 // Usage: java scripts/ApiCoverage.java <paper-api.jar> <layer classes dir> <out dir>
 //            [<family base>=<interface>]...
-// Writes <out dir>/coverage.md (per package), <out dir>/methods.tsv (every method with status) and
-// <out dir>/check.tsv (the methods that are not implemented and the types that inherit them, the
-// data of Soulshale's `soulshale check`).
+// Writes <out dir>/coverage.md (per package) and <out dir>/methods.tsv (every method with status).
 
 import java.io.IOException;
 import java.lang.classfile.Attributes;
@@ -142,7 +140,7 @@ public class ApiCoverage {
             }
         }
 
-        record Row(String pkg, String type, String method, String status, String internal) {}
+        record Row(String pkg, String type, String method, String status) {}
         List<Row> rows = new ArrayList<>();
         for (String i : reached) {
             if (PLUGIN_SIDE.stream().anyMatch(i::startsWith) || apiImplemented.contains(i)) {
@@ -174,7 +172,7 @@ public class ApiCoverage {
                     }
                 }
                 rows.add(new Row(pkg, i.substring(i.lastIndexOf('/') + 1).replace('$', '.'),
-                        m.name + m.desc, status, i));
+                        m.name + m.desc, status));
             }
         }
 
@@ -204,25 +202,6 @@ public class ApiCoverage {
                 .forEach(r -> tsv.append(r.pkg).append('\t').append(r.type).append('\t').append(r.method).append('\t')
                         .append(r.status).append('\n'));
         Files.writeString(out.resolve("methods.tsv"), tsv.toString());
-        // For Soulshale's `soulshale check`: the methods that are not implemented (M <interface>
-        // <method>) and every API type that inherits some of them (S <type> <those supertypes>).
-        Map<String, List<String>> gaps = new TreeMap<>();
-        for (Row r : rows) {
-            if (!r.status.equals("implemented")) {
-                gaps.computeIfAbsent(r.internal, k -> new ArrayList<>()).add(r.method);
-            }
-        }
-        StringBuilder check = new StringBuilder();
-        gaps.forEach((t, ms) -> ms.stream().sorted()
-                .forEach(m -> check.append("M\t").append(t).append('\t').append(m).append('\n')));
-        types.values().stream().filter(t -> t.api && t.isPublic()).map(Type::name).sorted().forEach(n -> {
-            List<String> supers = supertypes(types, n).stream()
-                    .filter(s -> !s.equals(n) && gaps.containsKey(s)).sorted().toList();
-            if (!supers.isEmpty()) {
-                check.append("S\t").append(n).append('\t').append(String.join(",", supers)).append('\n');
-            }
-        });
-        Files.writeString(out.resolve("check.tsv"), check.toString());
         System.out.print(md);
         System.out.printf("%d interfaces, %d methods: %.1f %% implemented (written to %s)%n",
                 rows.stream().map(r -> r.pkg + "." + r.type).distinct().count(), total[3], 100.0 * total[0] / total[3], out);

@@ -38,6 +38,112 @@ public abstract class VContainerState extends VTileState implements Container {
         return VBlockInventory.create(this, kind, false);
     }
 
+    // ----- Lootable (Paper's LootableBlockInventory of the kinds that are one)
+
+    /** The loot table the container is filled from when it is first opened, null for none. */
+    public org.bukkit.loot.LootTable getLootTable() {
+        NamespacedKey key = get("LootTable") instanceof String s ? NamespacedKey.fromString(s) : null;
+        return key == null ? null : org.bukkit.Bukkit.getLootTable(key);
+    }
+
+    /** Null: none (a value that is no table name, as Vanilla reads {@code LootTable}). */
+    public void setLootTable(org.bukkit.loot.LootTable table) {
+        if (table != null) {
+            put("LootTable", table.getKey().toString());
+        } else if (get("LootTable") != null) {
+            put("LootTable", (byte) 0);
+        }
+    }
+
+    public void setLootTable(org.bukkit.loot.LootTable table, long seed) {
+        setLootTable(table);
+        setSeed(seed);
+    }
+
+    public void setSeed(long seed) {
+        put("LootTableSeed", seed);
+    }
+
+    public long getSeed() {
+        return get("LootTableSeed") instanceof Number n ? n.longValue() : 0;
+    }
+
+    /** Soulshale refills no lootable container (Paper's replenishable lootables are off). */
+    public boolean isRefillEnabled() {
+        return false;
+    }
+
+    public boolean hasBeenFilled() {
+        return getLastFilled() != -1;
+    }
+
+    /** The plugins' looting and refill records, kept with the block entity (under a {@code Bukkit.} key). */
+    private static final String LOOTABLE = "Bukkit.SoulshaleLootable";
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> lootable() {
+        return get(LOOTABLE) instanceof Map<?, ?> m ? new java.util.LinkedHashMap<>((Map<String, Object>) m)
+                : new java.util.LinkedHashMap<>();
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> looted() {
+        return lootable().get("looted") instanceof Map<?, ?> m ? new java.util.LinkedHashMap<>((Map<String, Object>) m)
+                : new java.util.LinkedHashMap<>();
+    }
+
+    private long lootableLong(String key) {
+        return lootable().get(key) instanceof Number n ? n.longValue() : -1;
+    }
+
+    public boolean hasPlayerLooted(java.util.UUID player) {
+        return getLastLooted(player) != null;
+    }
+
+    /** Paper's default {@code restrict-player-reloot}: a player loots a container once. */
+    public boolean canPlayerLoot(java.util.UUID player) {
+        return getLastLooted(player) == null;
+    }
+
+    public Long getLastLooted(java.util.UUID player) {
+        return looted().get(player.toString()) instanceof Number n ? n.longValue() : null;
+    }
+
+    public boolean setHasPlayerLooted(java.util.UUID player, boolean looted) {
+        Map<String, Object> players = looted();
+        boolean before = players.containsKey(player.toString());
+        if (looted) {
+            players.put(player.toString(), System.currentTimeMillis());
+        } else {
+            players.remove(player.toString());
+        }
+        Map<String, Object> data = lootable();
+        data.put("looted", players);
+        put(LOOTABLE, data);
+        return before;
+    }
+
+    public boolean hasPendingRefill() {
+        long next = getNextRefill();
+        return next != -1 && next > getLastFilled();
+    }
+
+    public long getLastFilled() {
+        return lootableLong("lastFilled");
+    }
+
+    public long getNextRefill() {
+        return lootableLong("nextRefill");
+    }
+
+    public long setNextRefill(long refillAt) {
+        long before = getNextRefill();
+        Map<String, Object> data = lootable();
+        data.put("nextRefill", refillAt < 0 ? -1L : refillAt);
+        put(LOOTABLE, data);
+        return before;
+    }
+
     // ----- Chest
 
     /** This chest's own inventory (one half of a double chest). */

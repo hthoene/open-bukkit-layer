@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
@@ -105,5 +106,178 @@ public interface VItemMetaMore extends BlockDataMeta {
         List<Component> out = new ArrayList<>();
         lines.forEach(l -> out.add(Texts.bungee(l)));
         lore(out);
+    }
+
+    // ----- Adventure mode predicates (can_break, can_place_on) as Bukkit's old block lists
+
+    String CAN_BREAK = "minecraft:can_break";
+    String CAN_PLACE_ON = "minecraft:can_place_on";
+
+    /** The block ids and {@code #tags} of the component's predicates. */
+    private Set<String> predicateBlocks(String component) {
+        Set<String> out = new java.util.LinkedHashSet<>();
+        Object v = meta().tags().get(component);
+        List<?> predicates = v instanceof List<?> l ? l : v instanceof Map<?, ?> ? List.of(v) : List.of();
+        for (Object p : predicates) {
+            if (p instanceof Map<?, ?> m) {
+                Object blocks = m.get("blocks");
+                if (blocks instanceof String b) {
+                    out.add(b);
+                } else if (blocks instanceof List<?> bl) {
+                    bl.forEach(b -> out.add(String.valueOf(b)));
+                }
+            }
+        }
+        return out;
+    }
+
+    /** One predicate of these blocks; none removes the component. */
+    private void setPredicateBlocks(String component, List<String> ids) {
+        if (ids.isEmpty()) {
+            meta().tags().remove(component);
+            return;
+        }
+        Map<String, Object> predicate = new java.util.LinkedHashMap<>();
+        predicate.put("blocks", ids.size() == 1 ? ids.getFirst() : new ArrayList<>(ids));
+        meta().tags().put(component, predicate);
+    }
+
+    private static Set<Material> materials(Set<String> ids) {
+        Set<Material> out = java.util.EnumSet.noneOf(Material.class);
+        for (String id : ids) {
+            Material m = id.startsWith("#") ? null : Material.matchMaterial(id);
+            if (m != null) {
+                out.add(m);
+            }
+        }
+        return out;
+    }
+
+    private static List<String> ids(Set<Material> materials) {
+        List<String> out = new ArrayList<>();
+        if (materials != null) {
+            materials.forEach(m -> out.add(m.getKey().toString()));
+        }
+        return out;
+    }
+
+    private static Set<com.destroystokyo.paper.Namespaced> namespaced(Set<String> ids) {
+        Set<com.destroystokyo.paper.Namespaced> out = new java.util.LinkedHashSet<>();
+        for (String id : ids) {
+            boolean tag = id.startsWith("#");
+            org.bukkit.NamespacedKey k = org.bukkit.NamespacedKey.fromString(tag ? id.substring(1) : id);
+            if (k != null) {
+                out.add(tag ? new com.destroystokyo.paper.NamespacedTag(k.getNamespace(), k.getKey()) : k);
+            }
+        }
+        return out;
+    }
+
+    private static List<String> ids(java.util.Collection<com.destroystokyo.paper.Namespaced> keys) {
+        List<String> out = new ArrayList<>();
+        for (com.destroystokyo.paper.Namespaced n : keys) {
+            String id = n.getNamespace() + ":" + n.getKey();
+            out.add(n instanceof com.destroystokyo.paper.NamespacedTag ? "#" + id : id);
+        }
+        return out;
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    default Set<Material> getCanDestroy() {
+        return materials(predicateBlocks(CAN_BREAK));
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    default void setCanDestroy(Set<Material> canDestroy) {
+        setPredicateBlocks(CAN_BREAK, ids(canDestroy));
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    default Set<Material> getCanPlaceOn() {
+        return materials(predicateBlocks(CAN_PLACE_ON));
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    default void setCanPlaceOn(Set<Material> canPlaceOn) {
+        setPredicateBlocks(CAN_PLACE_ON, ids(canPlaceOn));
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    default Set<com.destroystokyo.paper.Namespaced> getDestroyableKeys() {
+        return namespaced(predicateBlocks(CAN_BREAK));
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    default void setDestroyableKeys(java.util.Collection<com.destroystokyo.paper.Namespaced> canDestroy) {
+        setPredicateBlocks(CAN_BREAK, ids(java.util.Objects.requireNonNull(canDestroy, "canDestroy")));
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    default Set<com.destroystokyo.paper.Namespaced> getPlaceableKeys() {
+        return namespaced(predicateBlocks(CAN_PLACE_ON));
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    default void setPlaceableKeys(java.util.Collection<com.destroystokyo.paper.Namespaced> canPlaceOn) {
+        setPredicateBlocks(CAN_PLACE_ON, ids(java.util.Objects.requireNonNull(canPlaceOn, "canPlaceOn")));
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    default boolean hasDestroyableKeys() {
+        return !predicateBlocks(CAN_BREAK).isEmpty();
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    default boolean hasPlaceableKeys() {
+        return !predicateBlocks(CAN_PLACE_ON).isEmpty();
+    }
+
+    // ----- damage_resistant as a registry key set
+
+    @Override
+    default io.papermc.paper.registry.set.RegistryKeySet<org.bukkit.damage.DamageType> getDamageResistantTypes() {
+        Object v = meta().tags().get("minecraft:damage_resistant") instanceof Map<?, ?> m ? m.get("types") : null;
+        if (v == null) {
+            return null;
+        }
+        com.google.gson.JsonElement json;
+        if (v instanceof List<?> l) {
+            com.google.gson.JsonArray a = new com.google.gson.JsonArray();
+            l.forEach(e -> a.add(String.valueOf(e)));
+            json = a;
+        } else {
+            json = new com.google.gson.JsonPrimitive(String.valueOf(v));
+        }
+        return RegistryEntries.keySet(io.papermc.paper.registry.RegistryKey.DAMAGE_TYPE, json);
+    }
+
+    @Override
+    default void setDamageResistantTypes(io.papermc.paper.registry.set.RegistryKeySet<org.bukkit.damage.DamageType> types) {
+        if (types == null) {
+            meta().tags().remove("minecraft:damage_resistant");
+            return;
+        }
+        com.google.gson.JsonElement json = RegistryEntries.keySet(types);
+        Object value;
+        if (json.isJsonArray()) {
+            List<Object> l = new ArrayList<>();
+            json.getAsJsonArray().forEach(e -> l.add(e.getAsString()));
+            value = l;
+        } else {
+            value = json.getAsString();
+        }
+        Map<String, Object> c = new java.util.LinkedHashMap<>();
+        c.put("types", value);
+        meta().tags().put("minecraft:damage_resistant", c);
     }
 }

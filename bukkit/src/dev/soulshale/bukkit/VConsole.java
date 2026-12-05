@@ -55,9 +55,26 @@ public abstract class VConsole implements ConsoleCommandSender {
         sendMessage(messages);
     }
 
+    /** The console's permissions as Bukkit's: an operator's, changed by attachments (made on first use). */
+    private volatile org.bukkit.permissions.PermissibleBase perm;
+
+    private org.bukkit.permissions.PermissibleBase perm() {
+        org.bukkit.permissions.PermissibleBase p = perm;
+        if (p == null) {
+            synchronized (this) {
+                p = perm;
+                if (p == null) {
+                    p = new org.bukkit.permissions.PermissibleBase(this);
+                    perm = p;
+                }
+            }
+        }
+        return p;
+    }
+
     @Override
     public boolean hasPermission(String node) {
-        return true;
+        return perm().hasPermission(node);
     }
 
     @Override
@@ -66,18 +83,59 @@ public abstract class VConsole implements ConsoleCommandSender {
     }
 
     @Override
+    public void setOp(boolean value) {
+        throw new UnsupportedOperationException("Cannot change operator status of server console");
+    }
+
+    @Override
     public boolean isPermissionSet(String name) {
-        return true;
+        return perm().isPermissionSet(name);
     }
 
     @Override
-    public boolean hasPermission(org.bukkit.permissions.Permission perm) {
-        return true;
+    public boolean hasPermission(org.bukkit.permissions.Permission p) {
+        return perm().hasPermission(p);
     }
 
     @Override
-    public boolean isPermissionSet(org.bukkit.permissions.Permission perm) {
-        return true;
+    public boolean isPermissionSet(org.bukkit.permissions.Permission p) {
+        return perm().isPermissionSet(p);
+    }
+
+    @Override
+    public org.bukkit.permissions.PermissionAttachment addAttachment(org.bukkit.plugin.Plugin plugin, String name, boolean value) {
+        return perm().addAttachment(plugin, name, value);
+    }
+
+    @Override
+    public org.bukkit.permissions.PermissionAttachment addAttachment(org.bukkit.plugin.Plugin plugin) {
+        return perm().addAttachment(plugin);
+    }
+
+    @Override
+    public org.bukkit.permissions.PermissionAttachment addAttachment(org.bukkit.plugin.Plugin plugin, String name, boolean value,
+            int ticks) {
+        return perm().addAttachment(plugin, name, value, ticks);
+    }
+
+    @Override
+    public org.bukkit.permissions.PermissionAttachment addAttachment(org.bukkit.plugin.Plugin plugin, int ticks) {
+        return perm().addAttachment(plugin, ticks);
+    }
+
+    @Override
+    public void removeAttachment(org.bukkit.permissions.PermissionAttachment attachment) {
+        perm().removeAttachment(attachment);
+    }
+
+    @Override
+    public void recalculatePermissions() {
+        perm().recalculatePermissions();
+    }
+
+    @Override
+    public java.util.Set<org.bukkit.permissions.PermissionAttachmentInfo> getEffectivePermissions() {
+        return perm().getEffectivePermissions();
     }
 
     private final CommandSender.Spigot spigot = new CommandSender.Spigot() {

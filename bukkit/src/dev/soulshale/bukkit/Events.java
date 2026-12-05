@@ -472,6 +472,7 @@ final class Events {
             message = fromJson(str(e, SsEvents.PlayerJoinEvent.message));
             event = new PlayerJoinEvent(player, message);
             player.registerChannels();
+            Layer.server.sendLinks(player);
         }
 
         @Override

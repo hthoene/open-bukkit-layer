@@ -203,6 +203,7 @@ final class ActionEventsMore {
     }
 
     private static Events.State removed(ActionEvents.A a) {
+        VEntityBody.removed(a.entity(), a.cause());
         List<Event> events = new ArrayList<>();
         if (Events.listens(EntityRemoveFromWorldEvent.class)) {
             events.add(new EntityRemoveFromWorldEvent(a.entity(), a.entity().getWorld()));

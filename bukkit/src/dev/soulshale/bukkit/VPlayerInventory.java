@@ -14,11 +14,12 @@ import org.bukkit.inventory.PlayerInventory;
 
 /**
  * A player's inventory in Bukkit's slot order (0–8 hotbar, 9–35 main, 36–39 boots to helmet, 40
- * off hand); every slot is read from and written to the server ({@code /item} slot names).
+ * off hand, 41 body, 42 saddle: Vanilla's {@code Inventory.EQUIPMENT_SLOT_MAPPING}); every slot
+ * is read from and written to the server ({@code /item} slot names).
  */
 public abstract class VPlayerInventory extends VInventory implements PlayerInventory, org.bukkit.inventory.EntityEquipment {
     private static final MethodHandle NEW = Impl.constructor(VPlayerInventory.class, VPlayer.class);
-    private static final String[] SLOTS = new String[41];
+    private static final String[] SLOTS = new String[43];
     /** The slot number of the selected hotbar slot ({@code weapon.mainhand}) for mirrors. */
     static final int MAIN_HAND = -1;
 
@@ -31,6 +32,8 @@ public abstract class VPlayerInventory extends VInventory implements PlayerInven
         SLOTS[38] = "armor.chest";
         SLOTS[39] = "armor.head";
         SLOTS[40] = "weapon.offhand";
+        SLOTS[41] = "armor.body";
+        SLOTS[42] = "saddle";
     }
 
     private final VPlayer player;
@@ -161,7 +164,7 @@ public abstract class VPlayerInventory extends VInventory implements PlayerInven
 
     @Override
     public int getSize() {
-        return 41;
+        return 43;
     }
 
     @Override
@@ -258,6 +261,8 @@ public abstract class VPlayerInventory extends VInventory implements PlayerInven
             case CHEST -> 38;
             case HEAD -> 39;
             case OFF_HAND -> 40;
+            case BODY -> 41;
+            case SADDLE -> 42;
             default -> -1;
         };
     }

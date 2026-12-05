@@ -254,6 +254,9 @@ public final class Layer implements JvmPlugin {
             // Loaded anew while the server runs: Mojang's bootstrap ends here, not in the tick.
             NmsMode.awaitBootstrap();
         }
+        if (!plugins.isEmpty()) {
+            Translations.load();
+        }
         Native.log(SsCore.log_level.INFO, "Loaded " + plugins.size() + " Bukkit plugin(s) in "
                 + (System.nanoTime() - start) / 1_000_000 + " ms; native events " + kinds);
     }

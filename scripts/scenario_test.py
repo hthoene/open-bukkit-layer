@@ -458,6 +458,10 @@ def paper_template(args):
     shutil.rmtree(template, ignore_errors=True)
     os.makedirs(os.path.join(template, "plugins"))
     shutil.copy2(args.paper, os.path.join(template, "paper.jar"))
+    if getattr(args, "mojang", None):
+        # Mojang's server jar from the cache: Paper's launcher downloads it otherwise.
+        os.makedirs(os.path.join(template, "cache"))
+        shutil.copy2(args.mojang[1], os.path.join(template, "cache", f"mojang_{args.mojang[0]}.jar"))
     with open(os.path.join(template, "server.properties"), "w") as fh:
         fh.write(pt.PROPERTIES.format(port=args.port) + "gamemode=survival\nwhite-list=false\nenforce-whitelist=false\n")
     with open(os.path.join(template, "eula.txt"), "w") as fh:

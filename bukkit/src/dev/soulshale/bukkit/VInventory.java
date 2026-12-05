@@ -108,6 +108,9 @@ public abstract class VInventory implements Inventory, VItemStack.Slots {
 
     @Override
     public HashMap<Integer, ItemStack> addItem(ItemStack... items) {
+        if (items == null) {
+            throw new IllegalArgumentException("items cannot be null");
+        }
         HashMap<Integer, ItemStack> left = new HashMap<>();
         int size = storageSize();
         for (int n = 0; n < items.length; n++) {

@@ -38,6 +38,49 @@ interface VWorldGaps extends World {
         return (VWorld) this;
     }
 
+    // ----- Blocks by position (RegionAccessor): as the block at the position, with physics
+
+    @Override
+    default org.bukkit.Material getType(Location location) {
+        return self().getType(location.getBlockX(), location.getBlockY(), location.getBlockZ());
+    }
+
+    @Override
+    default org.bukkit.block.data.BlockData getBlockData(Location location) {
+        return self().getBlockData(location.getBlockX(), location.getBlockY(), location.getBlockZ());
+    }
+
+    @Override
+    default org.bukkit.block.BlockState getBlockState(Location location) {
+        return self().getBlockState(location.getBlockX(), location.getBlockY(), location.getBlockZ());
+    }
+
+    @Override
+    default void setType(int x, int y, int z, org.bukkit.Material material) {
+        if (material == null || !material.isBlock()) {
+            throw new IllegalArgumentException("Material " + material + " is not a block");
+        }
+        self().getBlockAt(x, y, z).setType(material);
+    }
+
+    @Override
+    default void setType(Location location, org.bukkit.Material material) {
+        setType(location.getBlockX(), location.getBlockY(), location.getBlockZ(), material);
+    }
+
+    @Override
+    default void setBlockData(int x, int y, int z, org.bukkit.block.data.BlockData data) {
+        if (data == null) {
+            throw new IllegalArgumentException("BlockData cannot be null");
+        }
+        self().getBlockAt(x, y, z).setBlockData(data);
+    }
+
+    @Override
+    default void setBlockData(Location location, org.bukkit.block.data.BlockData data) {
+        setBlockData(location.getBlockX(), location.getBlockY(), location.getBlockZ(), data);
+    }
+
     // ----- Entities outside the world
 
     @Override

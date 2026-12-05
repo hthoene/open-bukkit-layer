@@ -77,6 +77,9 @@ public abstract class VPlayerInventory extends VInventory implements PlayerInven
 
     @Override
     public java.util.HashMap<Integer, ItemStack> addItem(ItemStack... items) {
+        if (items == null) {
+            throw new IllegalArgumentException("items cannot be null");
+        }
         ItemStack[] copy = items.clone();
         if (deferred(() -> super.addItem(copy))) {
             return new java.util.HashMap<>();

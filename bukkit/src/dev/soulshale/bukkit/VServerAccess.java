@@ -302,8 +302,7 @@ public abstract class VServerAccess extends VServerSystems {
     public boolean suggestPlayerNamesWhenNullTabCompletions() {
         Boolean suggest = suggestPlayerNames;
         if (suggest == null) {
-            suggest = org.bukkit.configuration.file.YamlConfiguration
-                    .loadConfiguration(new java.io.File("config/paper-global.yml"))
+            suggest = ConfigFiles.load(new java.io.File("config/paper-global.yml"))
                     .getBoolean("commands.suggest-player-names-when-null-tab-completions", true);
             suggestPlayerNames = suggest;
         }
@@ -311,6 +310,6 @@ public abstract class VServerAccess extends VServerSystems {
     }
 
     private static org.bukkit.configuration.file.YamlConfiguration bukkitYml() {
-        return org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(new java.io.File("bukkit.yml"));
+        return ConfigFiles.load(new java.io.File("bukkit.yml"));
     }
 }

@@ -323,7 +323,15 @@ fn start(host: *const abi::HostRoot, plugin: abi::PluginId) -> Result<(), String
         )
     };
     // SAFETY: valid strings for the calls.
-    unsafe { (api.config_load)(plugin, str(DEFAULT_CONFIG)) };
+    if unsafe { (api.config_load)(plugin, str(DEFAULT_CONFIG)) } != status::OK {
+        // The host has logged the file's error (line and what is wrong); it is never written over.
+        log(
+            plugin,
+            abi::log_level::ERROR,
+            "plugins/bukkit/config.toml could not be loaded (see the error above): the layer uses \
+             its defaults until it is fixed. The file is left as it is.",
+        );
+    }
     // A key missing from an existing config.toml takes its default.
     let config = |key: &str| {
         read_string(|out| unsafe { (api.config_string)(plugin, str(key), out) })

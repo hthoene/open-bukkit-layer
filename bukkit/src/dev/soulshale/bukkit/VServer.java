@@ -101,6 +101,7 @@ public abstract class VServer extends VServerAccess {
         pluginManager = VPluginManager.create(this, commandMap);
         writeCommandsYml();
         writeBukkitYml();
+        ConfigFiles.checkAtStart();
         // CraftItemFactory's registration: item metas in configuration files under "ItemMeta".
         org.bukkit.configuration.serialization.ConfigurationSerialization.registerClass(
                 org.bukkit.craftbukkit.inventory.SerializableMeta.class);
@@ -969,7 +970,7 @@ public abstract class VServer extends VServerAccess {
         if (chunkGenerator == null) {
             // As CraftBukkit: the generator bukkit.yml names for the world (worlds.<name>.generator,
             // Plugin[:id]); plugins that create their worlds again at a start rely on it (Iris)
-            String named = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(BUKKIT_YML)
+            String named = ConfigFiles.load(BUKKIT_YML)
                     .getString("worlds." + creator.name() + ".generator");
             if (named != null && !named.isBlank()) {
                 int colon = named.indexOf(':');
@@ -1359,7 +1360,7 @@ public abstract class VServer extends VServerAccess {
     /** The aliases of {@code commands.yml}. */
     @Override
     public Map<String, String[]> getCommandAliases() {
-        var yml = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(COMMANDS_YML);
+        var yml = ConfigFiles.load(COMMANDS_YML);
         var section = yml.getConfigurationSection("aliases");
         Map<String, String[]> out = new java.util.LinkedHashMap<>();
         if (section == null && !yml.contains("aliases")) {
@@ -1542,7 +1543,7 @@ public abstract class VServer extends VServerAccess {
 
     private final Spigot spigot = new Spigot() {
         private org.bukkit.configuration.file.YamlConfiguration load(String file) {
-            return org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(new File(file));
+            return ConfigFiles.load(new File(file));
         }
 
         @Override

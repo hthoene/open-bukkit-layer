@@ -20,7 +20,7 @@ import java.util.concurrent.TimeUnit;
  * {@code java -Xshare:dump} process with these options writes it.
  * This JVM never dumps itself: HotSpot crashes at the next lambda it links after a
  * {@code VM.cds dynamic_dump} (#603). The dump takes a few seconds of a core, so it waits until
- * nobody is online. On success the pending key soulshale-jvm wrote next to the archive becomes
+ * nobody is online and the server is idle (no world generation, #700). On success the pending key soulshale-jvm wrote next to the archive becomes
  * the archive's key.
  *
  * <p>Small hosts (#618): the dump process gets a small heap of its own and is the kernel's first
@@ -35,6 +35,14 @@ final class ClassCache {
     /** After the start: the plugins' first tasks load their classes too. */
     private static final long FIRST_MS = 20_000;
     private static final long RETRY_MS = 30_000;
+    /** How long no plugin generator may have run before the dump starts. */
+    private static final long GENERATION_QUIET_MS = 15_000;
+    /** How long the process's CPU use is measured before the dump starts. */
+    private static final long IDLE_SAMPLE_MS = 10_000;
+    /** The most CPU the process may use meanwhile, in cores. */
+    private static final double IDLE_CORES = 0.5;
+    /** How long the dump waits for an idle server at most. */
+    private static final long IDLE_WAIT_MAX_MS = 600_000;
     /** How often a write that waits for memory looks again. */
     private static final long MEMORY_RETRY_MS = 300_000;
     /** The longest the dump process may take. */
@@ -60,8 +68,12 @@ final class ClassCache {
             boolean told = false;
             try {
                 Thread.sleep(FIRST_MS);
+                long waitingSince = System.nanoTime();
                 while (!server.stopping) {
-                    while (!server.players.isEmpty() && !server.stopping) {
+                    // nobody online, and the server idle: the dump takes a core and much memory
+                    // for a while (it slowed a plugin's world creation down, #700); after a
+                    // while it no longer waits for that
+                    while ((!server.players.isEmpty() || !idle(waitingSince)) && !server.stopping) {
                         Thread.sleep(RETRY_MS);
                     }
                     if (server.stopping) {
@@ -89,6 +101,26 @@ final class ClassCache {
         thread.setDaemon(true);
         thread.setPriority(Thread.MIN_PRIORITY);
         thread.start();
+    }
+
+    /**
+     * Whether the server is idle enough for the dump: no plugin generator ran lately and the
+     * process (server and plugins) used little CPU over the last seconds; true anyway once it
+     * waited {@link #IDLE_WAIT_MAX_MS} since {@code since}.
+     */
+    private static boolean idle(long since) throws InterruptedException {
+        if (System.nanoTime() - since > IDLE_WAIT_MAX_MS * 1_000_000L) {
+            return true;
+        }
+        if (Generators.busy(GENERATION_QUIET_MS)) {
+            return false;
+        }
+        var info = ProcessHandle.current().info();
+        long before = info.totalCpuDuration().map(java.time.Duration::toNanos).orElse(-1L);
+        Thread.sleep(IDLE_SAMPLE_MS);
+        long after = ProcessHandle.current().info().totalCpuDuration().map(java.time.Duration::toNanos).orElse(-1L);
+        return before < 0 || after < 0
+                || after - before <= IDLE_CORES * IDLE_SAMPLE_MS * 1_000_000L && !Generators.busy(GENERATION_QUIET_MS);
     }
 
     /** What the dump process takes in MiB, from the number of recorded classes. */
@@ -223,7 +255,8 @@ final class ClassCache {
             while (end > 0 && recorded[end - 1] != '\n') {
                 end--; // a line this JVM is writing right now
             }
-            Files.write(snapshot, java.util.Arrays.copyOf(recorded, end));
+            Files.write(snapshot, loadable(new String(recorded, 0, end, java.nio.charset.StandardCharsets.UTF_8))
+                    .getBytes(java.nio.charset.StandardCharsets.UTF_8));
             Files.deleteIfExists(tmp);
             Process process = new ProcessBuilder(command)
                     .redirectErrorStream(true)
@@ -265,6 +298,80 @@ final class ClassCache {
         } catch (Throwable t) {
             failed(archive, t + ")");
         }
+    }
+
+    /**
+     * The recorded class list without the classes the dump cannot load, and the classes that
+     * extend or implement them: a class whose source jar has no entry of that name (a
+     * multi-release jar's versioned class, one a plugin defined itself), on which the whole dump
+     * fails ("Super class id ... is not yet loaded"; Iris' Byte Buddy).
+     */
+    static String loadable(String list) {
+        java.util.Set<String> missing = new java.util.HashSet<>();
+        java.util.Set<String> missingNames = new java.util.HashSet<>();
+        java.util.Map<String, java.util.zip.ZipFile> jars = new java.util.HashMap<>();
+        StringBuilder out = new StringBuilder(list.length());
+        try {
+            for (String line : list.split("\n", -1)) {
+                if (line.isEmpty()) {
+                    continue;
+                }
+                if (line.startsWith("@")) {
+                    String[] parts = line.split(" ", 3);
+                    if (parts.length < 2 || !missingNames.contains(parts[1])) {
+                        out.append(line).append('\n');
+                    }
+                    continue;
+                }
+                int idAt = line.indexOf(" id: ");
+                if (line.startsWith("#") || idAt < 0) {
+                    out.append(line).append('\n');
+                    continue;
+                }
+                String name = line.substring(0, idAt);
+                String[] words = line.substring(idAt + 5).split(" ");
+                String id = words[0];
+                boolean drop = false;
+                String source = null;
+                for (int i = 1; i < words.length; i++) {
+                    switch (words[i]) {
+                        case "super:", "interfaces:" -> { }
+                        case "source:" -> {
+                            source = line.substring(line.indexOf(" source: ") + 9);
+                            i = words.length;
+                        }
+                        default -> drop |= missing.contains(words[i]);
+                    }
+                }
+                if (!drop && source != null && source.endsWith(".jar")) {
+                    java.util.zip.ZipFile jar = jars.computeIfAbsent(source, path -> {
+                        try {
+                            return new java.util.zip.ZipFile(path);
+                        } catch (java.io.IOException e) {
+                            return null;
+                        }
+                    });
+                    drop = jar == null || jar.getEntry(name + ".class") == null;
+                }
+                if (drop) {
+                    missing.add(id);
+                    missingNames.add(name);
+                } else {
+                    out.append(line).append('\n');
+                }
+            }
+        } finally {
+            for (java.util.zip.ZipFile jar : jars.values()) {
+                try {
+                    if (jar != null) {
+                        jar.close();
+                    }
+                } catch (java.io.IOException e) {
+                    // read only
+                }
+            }
+        }
+        return out.toString();
     }
 
     /** Logs a failed write and keeps the next starts from trying the same again (soulshale-jvm). */

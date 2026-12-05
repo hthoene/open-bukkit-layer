@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.players 2.7: its constants, records and functions. */
+/** Interface soulshale.players 2.8: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SsPlayers {
     private SsPlayers() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 2;
-    public static final int VERSION_MINOR = 7;
+    public static final int VERSION_MINOR = 8;
 
     /** Constants sound_source. */
     public static final class sound_source {
@@ -191,7 +191,7 @@ public final class SsPlayers {
     /** Record ClientInfo: layout, size and field offsets. */
     public static final class ClientInfo {
         private ClientInfo() {}
-        public static final long SIZE = 72;
+        public static final long SIZE = 88;
         public static final long size = 0;
         public static final long edition = 4;
         public static final long protocol = 8;
@@ -201,6 +201,7 @@ public final class SsPlayers {
         public static final long version = 24;
         public static final long brand = 40;
         public static final long address = 56;
+        public static final long virtual_host = 72;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             JAVA_INT.withName("size"),
             JAVA_INT.withName("edition"),
@@ -210,7 +211,8 @@ public final class SsPlayers {
             JAVA_INT.withName("device_os"),
             SsCore.Str.LAYOUT.withName("version"),
             SsCore.Str.LAYOUT.withName("brand"),
-            SsCore.Str.LAYOUT.withName("address")).withName("ClientInfo");
+            SsCore.Str.LAYOUT.withName("address"),
+            SsCore.Str.LAYOUT.withName("virtual_host")).withName("ClientInfo");
     }
 
     /** Record PlayerState: layout, size and field offsets. */
@@ -328,7 +330,7 @@ public final class SsPlayers {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.players";
     public static final int MAJOR = 2;
-    public static final int MINOR = 7;
+    public static final int MINOR = 8;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, MINOR);
@@ -944,6 +946,21 @@ public final class SsPlayers {
         Native.bump();
         try {
             return (int) H_open_merchant.H.invokeExact(ctx, player, merchant, force);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_sent_chunks {
+        static final MethodHandle H = Native.link(T.TABLE, 328, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, ADDRESS), false);
+    }
+    /** players.sent_chunks [read(player)] -> Each<i64> (normal). */
+    public static int sent_chunks(MemorySegment ctx, MemorySegment player, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_sent_chunks.H.invokeExact(ctx, player, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

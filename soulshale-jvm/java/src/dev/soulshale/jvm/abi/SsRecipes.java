@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.recipes 2.1: its constants, records and functions. */
+/** Interface soulshale.recipes 2.2: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SsRecipes {
     private SsRecipes() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 2;
-    public static final int VERSION_MINOR = 1;
+    public static final int VERSION_MINOR = 2;
 
     /** Constants recipe_type. */
     public static final class recipe_type {
@@ -123,7 +123,7 @@ public final class SsRecipes {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.recipes";
     public static final int MAJOR = 2;
-    public static final int MINOR = 1;
+    public static final int MINOR = 2;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, MINOR);
@@ -232,6 +232,36 @@ public final class SsRecipes {
         Native.bump();
         try {
             return (int) H_clear.H.invokeExact(plugin);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_craft {
+        static final MethodHandle H = Native.link(T.TABLE, 64, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.WorldHandle.LAYOUT, SsCore.Items.LAYOUT, ADDRESS), false);
+    }
+    /** recipes.craft [read(world)] -> Each<ItemStack> (normal). */
+    public static int craft(MemorySegment ctx, MemorySegment world, MemorySegment grid, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_craft.H.invokeExact(ctx, world, grid, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_craft_recipe {
+        static final MethodHandle H = Native.link(T.TABLE, 72, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.WorldHandle.LAYOUT, SsCore.Items.LAYOUT, ADDRESS), false);
+    }
+    /** recipes.craft_recipe [read(world)] -> Str (normal). */
+    public static int craft_recipe(MemorySegment ctx, MemorySegment world, MemorySegment grid, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_craft_recipe.H.invokeExact(ctx, world, grid, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

@@ -51,6 +51,14 @@ final class Generators {
     private static final AtomicLong NEXT = new AtomicLong(1);
     /** Whether the generator is registered. */
     private static volatile boolean registered;
+    /** {@code System.nanoTime()} when a generator step last ran, 0 before the first. */
+    private static volatile long lastStep;
+
+    /** Whether a plugin generator ran within the last {@code quietMs} milliseconds. */
+    static boolean busy(long quietMs) {
+        long last = lastStep;
+        return last != 0 && System.nanoTime() - last < quietMs * 1_000_000L;
+    }
 
     /** Registers the generator {@code bukkit} ({@code load} only). */
     static void register() {
@@ -123,6 +131,43 @@ final class Generators {
     static List<BlockPopulator> populators(String world) {
         Instance i = BY_WORLD.get(world);
         return i == null ? new ArrayList<>() : i.populators;
+    }
+
+    /**
+     * The spawn a generator gives a new world ({@code getFixedSpawnLocation}), which Paper takes
+     * instead of searching one: {x, y, z, yaw}; null when it gives none. The world does not exist
+     * yet: the generator gets a stand-in with its name, seed, environment and the environment's
+     * heights, whose other methods throw (such a generator's world is searched as without one).
+     */
+    static double[] fixedSpawn(ChunkGenerator generator, String name, World.Environment environment, long seed) {
+        try {
+            if (generator.getClass().getMethod("getFixedSpawnLocation", World.class, Random.class)
+                    .getDeclaringClass() == ChunkGenerator.class) {
+                return null;
+            }
+            int minY = environment == World.Environment.NORMAL ? -64 : 0;
+            int maxY = environment == World.Environment.NORMAL ? 320 : 256;
+            World world = (World) java.lang.reflect.Proxy.newProxyInstance(Generators.class.getClassLoader(),
+                    new Class<?>[] {World.class}, (proxy, method, args) -> switch (method.getName()) {
+                        case "getName" -> name;
+                        case "getEnvironment" -> environment;
+                        case "getSeed" -> seed;
+                        case "getMinHeight" -> minY;
+                        case "getMaxHeight" -> maxY;
+                        case "hashCode" -> System.identityHashCode(proxy);
+                        case "equals" -> proxy == args[0];
+                        case "toString" -> "World{name=" + name + "}";
+                        default -> throw new UnsupportedOperationException("World." + method.getName()
+                                + " while the world is being created");
+                    });
+            org.bukkit.Location spawn = generator.getFixedSpawnLocation(world, new Random(seed));
+            if (spawn == null || !Double.isFinite(spawn.getX() + spawn.getY() + spawn.getZ())) {
+                return null;
+            }
+            return new double[] {spawn.getX(), spawn.getY(), spawn.getZ(), spawn.getYaw()};
+        } catch (NoSuchMethodException | RuntimeException e) {
+            return null;
+        }
     }
 
     /** The chunk data {@code Server.createChunkData(world)} returns: the one being generated. */
@@ -253,6 +298,10 @@ final class Generators {
         Instance g = INSTANCES.get(instance.address());
         if (g == null) {
             return SsCore.status.INVALID_ARGUMENT;
+        }
+        long now = System.nanoTime();
+        if (now - lastStep > 1_000_000_000L) {
+            lastStep = now; // at most once a second: many threads run steps
         }
         try {
             MemorySegment all = records(chunks);

@@ -1329,10 +1329,10 @@ public final class SelfTest {
         check(player.getSaturatedRegenRate() == 10 && player.getUnsaturatedRegenRate() == 80 && player.getStarvationRate() == 80,
                 "Vanilla food regeneration rates");
         try {
-            player.getSentChunkKeys();
+            player.saveData();
             check(false, "unimplemented method throws");
         } catch (UnsupportedOperationException e) {
-            check(e.getMessage().contains("getSentChunkKeys") && e.getMessage().contains("not implemented"),
+            check(e.getMessage().contains("saveData") && e.getMessage().contains("not implemented"),
                     "unimplemented method throws: " + e.getMessage());
         }
         // Item stacks without Mojang's classes (#383): linking the item classes (verifying their code, as

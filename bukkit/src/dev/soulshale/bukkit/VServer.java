@@ -1082,6 +1082,23 @@ public abstract class VServer extends VServerAccess {
 
     @Override
     public int broadcast(Component message) {
+        if (Events.listens(org.bukkit.event.server.BroadcastMessageEvent.class)) {
+            // Paper: listeners may change, cancel or narrow the broadcast (players and console).
+            Set<CommandSender> all = new java.util.HashSet<>(players.values());
+            all.add(console);
+            Set<CommandSender> to = new java.util.HashSet<>(all);
+            var event = new org.bukkit.event.server.BroadcastMessageEvent(!isPrimaryThread(), message, to);
+            if (!event.callEvent()) {
+                return 0;
+            }
+            message = event.message();
+            if (!to.equals(all)) {
+                for (CommandSender r : to) {
+                    r.sendMessage(message);
+                }
+                return to.size();
+            }
+        }
         var s = Native.scratch();
         SsServer.broadcast(Native.plugin, s.text(Texts.json(message), SsCore.text_format.JSON));
         // Paper counts every recipient: the players and the console.

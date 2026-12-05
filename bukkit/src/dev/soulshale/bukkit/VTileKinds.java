@@ -286,6 +286,17 @@ final class VTileKinds {
             put("is_waxed", waxed);
         }
 
+        /** {@code allow_op_features}: the click events of the lines run commands. */
+        @Override
+        public boolean isOperatorFeaturesAllowed() {
+            return getBool("allow_op_features");
+        }
+
+        @Override
+        public void setOperatorFeaturesAllowed(boolean allowed) {
+            put("allow_op_features", allowed);
+        }
+
         /** One side's text as a view of the sign's snapshot. */
         private record Text(VSign sign, String key) implements SignSide {
             @SuppressWarnings("unchecked")

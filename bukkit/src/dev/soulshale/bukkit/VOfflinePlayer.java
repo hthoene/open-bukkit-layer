@@ -142,6 +142,213 @@ public abstract class VOfflinePlayer implements OfflinePlayer {
         return p != null && p.isOp();
     }
 
+    /** {@code /op} or {@code /deop} by name, as the server's console runs them. */
+    @Override
+    public void setOp(boolean value) {
+        Player p = getPlayer();
+        if (p != null) {
+            p.setOp(value);
+            return;
+        }
+        String n = getName();
+        if (n != null) {
+            var s = Native.scratch();
+            SsCommands.run_console(Native.plugin, s.str((value ? "op " : "deop ") + n));
+        }
+    }
+
+    /** The player's saved data, null for a player without any. */
+    private Map<String, Object> saved() {
+        var s = Native.scratch();
+        if (SsPlayers.saved_data(Native.plugin, s.uuid(uuid), Native.sink(s)) != SsCore.status.OK) {
+            return null;
+        }
+        return BinaryNbt.read(Native.sunkBytes());
+    }
+
+    /** Where the player is or was last ({@code Pos}, {@code Rotation}, {@code Dimension} of its data). */
+    @Override
+    public org.bukkit.Location getLocation() {
+        Player online = getPlayer();
+        if (online != null) {
+            return online.getLocation();
+        }
+        Map<String, Object> data = saved();
+        if (data == null || !(data.get("Pos") instanceof java.util.List<?> pos) || pos.size() != 3) {
+            return null;
+        }
+        String dimension = data.get("Dimension") instanceof String d ? d : "minecraft:overworld";
+        org.bukkit.World world = null;
+        for (org.bukkit.World w : Layer.server.getWorlds()) {
+            if (((VWorld) w).dimensionKey().equals(dimension)) {
+                world = w;
+            }
+        }
+        float yaw = 0;
+        float pitch = 0;
+        if (data.get("Rotation") instanceof java.util.List<?> rot && rot.size() == 2) {
+            yaw = rot.get(0) instanceof Number n ? n.floatValue() : 0;
+            pitch = rot.get(1) instanceof Number n ? n.floatValue() : 0;
+        }
+        return new org.bukkit.Location(world, number(pos.get(0)), number(pos.get(1)), number(pos.get(2)), yaw, pitch);
+    }
+
+    private static double number(Object v) {
+        return v instanceof Number n ? n.doubleValue() : 0;
+    }
+
+    /** The player's persistent data: the online player's, else a copy of what its data holds ({@code BukkitValues}). */
+    @Override
+    @SuppressWarnings("unchecked")
+    public io.papermc.paper.persistence.PersistentDataContainerView getPersistentDataContainer() {
+        Player online = getPlayer();
+        if (online != null) {
+            return online.getPersistentDataContainer();
+        }
+        Map<String, Object> data = saved();
+        return VPersistentData.fromNbt(data != null && data.get("BukkitValues") instanceof Map<?, ?> m
+                ? (Map<String, Object>) m : Map.of());
+    }
+
+    // ----- Statistics: an online player's; Paper's argument checks first
+
+    private Player statsOf() {
+        Player p = getPlayer();
+        if (p == null) {
+            throw new UnsupportedOperationException("Soulshale: statistics of offline players are not available yet");
+        }
+        return p;
+    }
+
+    private static void positive(int amount) {
+        if (amount <= 0) {
+            throw new IllegalArgumentException("Amount must be greater than 0");
+        }
+    }
+
+    private static void notNegative(int value) {
+        if (value < 0) {
+            throw new IllegalArgumentException("Value must be greater than or equal to 0");
+        }
+    }
+
+    @Override
+    public int getStatistic(org.bukkit.Statistic statistic) {
+        VStatistics.criteria(statistic);
+        return statsOf().getStatistic(statistic);
+    }
+
+    @Override
+    public int getStatistic(org.bukkit.Statistic statistic, org.bukkit.Material material) {
+        VStatistics.criteria(statistic, material);
+        return statsOf().getStatistic(statistic, material);
+    }
+
+    @Override
+    public int getStatistic(org.bukkit.Statistic statistic, org.bukkit.entity.EntityType entityType) {
+        VStatistics.criteria(statistic, entityType);
+        return statsOf().getStatistic(statistic, entityType);
+    }
+
+    @Override
+    public void incrementStatistic(org.bukkit.Statistic statistic) {
+        VStatistics.criteria(statistic);
+        statsOf().incrementStatistic(statistic);
+    }
+
+    @Override
+    public void incrementStatistic(org.bukkit.Statistic statistic, int amount) {
+        VStatistics.criteria(statistic);
+        positive(amount);
+        statsOf().incrementStatistic(statistic, amount);
+    }
+
+    @Override
+    public void incrementStatistic(org.bukkit.Statistic statistic, org.bukkit.Material material) {
+        VStatistics.criteria(statistic, material);
+        statsOf().incrementStatistic(statistic, material);
+    }
+
+    @Override
+    public void incrementStatistic(org.bukkit.Statistic statistic, org.bukkit.Material material, int amount) {
+        VStatistics.criteria(statistic, material);
+        positive(amount);
+        statsOf().incrementStatistic(statistic, material, amount);
+    }
+
+    @Override
+    public void incrementStatistic(org.bukkit.Statistic statistic, org.bukkit.entity.EntityType entityType) {
+        VStatistics.criteria(statistic, entityType);
+        statsOf().incrementStatistic(statistic, entityType);
+    }
+
+    @Override
+    public void incrementStatistic(org.bukkit.Statistic statistic, org.bukkit.entity.EntityType entityType, int amount) {
+        VStatistics.criteria(statistic, entityType);
+        positive(amount);
+        statsOf().incrementStatistic(statistic, entityType, amount);
+    }
+
+    @Override
+    public void decrementStatistic(org.bukkit.Statistic statistic) {
+        VStatistics.criteria(statistic);
+        statsOf().decrementStatistic(statistic);
+    }
+
+    @Override
+    public void decrementStatistic(org.bukkit.Statistic statistic, int amount) {
+        VStatistics.criteria(statistic);
+        positive(amount);
+        statsOf().decrementStatistic(statistic, amount);
+    }
+
+    @Override
+    public void decrementStatistic(org.bukkit.Statistic statistic, org.bukkit.Material material) {
+        VStatistics.criteria(statistic, material);
+        statsOf().decrementStatistic(statistic, material);
+    }
+
+    @Override
+    public void decrementStatistic(org.bukkit.Statistic statistic, org.bukkit.Material material, int amount) {
+        VStatistics.criteria(statistic, material);
+        positive(amount);
+        statsOf().decrementStatistic(statistic, material, amount);
+    }
+
+    @Override
+    public void decrementStatistic(org.bukkit.Statistic statistic, org.bukkit.entity.EntityType entityType) {
+        VStatistics.criteria(statistic, entityType);
+        statsOf().decrementStatistic(statistic, entityType);
+    }
+
+    @Override
+    public void decrementStatistic(org.bukkit.Statistic statistic, org.bukkit.entity.EntityType entityType, int amount) {
+        VStatistics.criteria(statistic, entityType);
+        positive(amount);
+        statsOf().decrementStatistic(statistic, entityType, amount);
+    }
+
+    @Override
+    public void setStatistic(org.bukkit.Statistic statistic, int newValue) {
+        VStatistics.criteria(statistic);
+        notNegative(newValue);
+        statsOf().setStatistic(statistic, newValue);
+    }
+
+    @Override
+    public void setStatistic(org.bukkit.Statistic statistic, org.bukkit.Material material, int newValue) {
+        VStatistics.criteria(statistic, material);
+        notNegative(newValue);
+        statsOf().setStatistic(statistic, material, newValue);
+    }
+
+    @Override
+    public void setStatistic(org.bukkit.Statistic statistic, org.bukkit.entity.EntityType entityType, int newValue) {
+        VStatistics.criteria(statistic, entityType);
+        notNegative(newValue);
+        statsOf().setStatistic(statistic, entityType, newValue);
+    }
+
     @Override
     public long getFirstPlayed() {
         return playTime(uuid, 1);

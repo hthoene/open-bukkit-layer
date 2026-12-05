@@ -477,4 +477,104 @@ public abstract class VServerExtra implements Server {
         org.bukkit.util.StructureSearchResult r = world.locateNearestStructure(location, structure, radius, findUnexplored);
         return explorerMap(world, location, r == null ? null : r.getLocation(), mapIcon);
     }
+
+    // ----- Spawning defaults: the server's are the main world's (Vanilla's caps unless configured)
+
+    @Override
+    public int getSpawnLimit(org.bukkit.entity.SpawnCategory category) {
+        return getWorlds().getFirst().getSpawnLimit(category);
+    }
+
+    @Override
+    public int getTicksPerSpawns(org.bukkit.entity.SpawnCategory category) {
+        return (int) getWorlds().getFirst().getTicksPerSpawns(category);
+    }
+
+    @Override
+    @SuppressWarnings("removal")
+    public int getMonsterSpawnLimit() {
+        return getSpawnLimit(org.bukkit.entity.SpawnCategory.MONSTER);
+    }
+
+    @Override
+    @SuppressWarnings("removal")
+    public int getAnimalSpawnLimit() {
+        return getSpawnLimit(org.bukkit.entity.SpawnCategory.ANIMAL);
+    }
+
+    @Override
+    @SuppressWarnings("removal")
+    public int getWaterAnimalSpawnLimit() {
+        return getSpawnLimit(org.bukkit.entity.SpawnCategory.WATER_ANIMAL);
+    }
+
+    @Override
+    @SuppressWarnings("removal")
+    public int getWaterAmbientSpawnLimit() {
+        return getSpawnLimit(org.bukkit.entity.SpawnCategory.WATER_AMBIENT);
+    }
+
+    @Override
+    @SuppressWarnings("removal")
+    public int getWaterUndergroundCreatureSpawnLimit() {
+        return getSpawnLimit(org.bukkit.entity.SpawnCategory.WATER_UNDERGROUND_CREATURE);
+    }
+
+    @Override
+    @SuppressWarnings("removal")
+    public int getAmbientSpawnLimit() {
+        return getSpawnLimit(org.bukkit.entity.SpawnCategory.AMBIENT);
+    }
+
+    @Override
+    @SuppressWarnings("removal")
+    public int getTicksPerAnimalSpawns() {
+        return getTicksPerSpawns(org.bukkit.entity.SpawnCategory.ANIMAL);
+    }
+
+    @Override
+    @SuppressWarnings("removal")
+    public int getTicksPerMonsterSpawns() {
+        return getTicksPerSpawns(org.bukkit.entity.SpawnCategory.MONSTER);
+    }
+
+    @Override
+    @SuppressWarnings("removal")
+    public int getTicksPerWaterSpawns() {
+        return getTicksPerSpawns(org.bukkit.entity.SpawnCategory.WATER_ANIMAL);
+    }
+
+    @Override
+    @SuppressWarnings("removal")
+    public int getTicksPerWaterAmbientSpawns() {
+        return getTicksPerSpawns(org.bukkit.entity.SpawnCategory.WATER_AMBIENT);
+    }
+
+    @Override
+    @SuppressWarnings("removal")
+    public int getTicksPerWaterUndergroundCreatureSpawns() {
+        return getTicksPerSpawns(org.bukkit.entity.SpawnCategory.WATER_UNDERGROUND_CREATURE);
+    }
+
+    @Override
+    @SuppressWarnings("removal")
+    public int getTicksPerAmbientSpawns() {
+        return getTicksPerSpawns(org.bukkit.entity.SpawnCategory.AMBIENT);
+    }
+
+    // ----- Server links (sent to every player as it joins)
+
+    private final VServerLinks links = new VServerLinks();
+
+    @Override
+    public org.bukkit.ServerLinks getServerLinks() {
+        return links;
+    }
+
+    /** Sends the server links to a player that joined, when there are any. */
+    void sendLinks(org.bukkit.entity.Player player) {
+        if (!links.getLinks().isEmpty()) {
+            player.sendLinks(links);
+        }
+    }
 }

@@ -934,6 +934,88 @@ public final class SelfTest {
         check(input.isForward() && input.isSneak() && !input.isJump() && !input.isBackward(), "player input keys");
     }
 
+    /**
+     * API calls that threw on Soulshale where Paper answers (#683) and the player inventory's
+     * body and saddle slots (#685), as far as they need no server.
+     */
+    private static void unsupported683(VWorld world) {
+        Player player = VPlayer.create(world, UUID.randomUUID(), "Steve");
+        check(player.getInventory().getSize() == 43, "player inventory has Paper's 43 slots (body 41, saddle 42)");
+        var zombie = (org.bukkit.entity.Zombie) VEntity.create(world, UUID.randomUUID(), org.bukkit.entity.EntityType.ZOMBIE);
+        var pig = VEntity.create(world, UUID.randomUUID(), org.bukkit.entity.EntityType.PIG);
+        var item = VEntity.create(world, UUID.randomUUID(), org.bukkit.entity.EntityType.ITEM);
+        var bolt = VEntity.create(world, UUID.randomUUID(), org.bukkit.entity.EntityType.LIGHTNING_BOLT);
+        check(zombie.soundSource() == net.kyori.adventure.sound.Sound.Source.HOSTILE
+                && pig.soundSource() == net.kyori.adventure.sound.Sound.Source.NEUTRAL
+                && item.soundSource() == net.kyori.adventure.sound.Sound.Source.AMBIENT
+                && bolt.soundSource() == net.kyori.adventure.sound.Sound.Source.WEATHER
+                && player.soundSource() == net.kyori.adventure.sound.Sound.Source.PLAYER, "entity sound sources");
+        check(!zombie.canBreed() && !zombie.getAgeLock() && zombie.getVillagerProfession() == null && item.getWeapon() == null,
+                "zombie Ageable members and a non-living entity's weapon");
+        UUID id = UUID.randomUUID();
+        java.util.Map<String, Object> data = new java.util.LinkedHashMap<>();
+        data.put("DeathLootTable", "minecraft:entities/pig");
+        VEntityKinds.DETACHED.put(id, data);
+        try {
+            var cow = (org.bukkit.entity.Cow) VEntity.create(world, id, org.bukkit.entity.EntityType.COW);
+            cow.setSeed(9L);
+            cow.setLootTable(null);
+            check(cow.getSeed() == 9L && Byte.valueOf((byte) 0).equals(data.get("DeathLootTable")),
+                    "mob loot table seed, cleared table as Vanilla reads none: " + data);
+        } finally {
+            VEntityKinds.DETACHED.remove(id);
+        }
+        var links = (VServerLinks) Layer.server.getServerLinks();
+        var bug = links.addLink(org.bukkit.ServerLinks.Type.REPORT_BUG, java.net.URI.create("https://example.org/bug"));
+        links.setLink(org.bukkit.ServerLinks.Type.REPORT_BUG, java.net.URI.create("https://example.org/bugs"));
+        var own = links.addLink(net.kyori.adventure.text.Component.text("Map"), java.net.URI.create("https://example.org/map"));
+        check(links.getLinks().size() == 2 && !links.removeLink(bug) && links.copy().getLinks().size() == 2
+                && links.getLink(org.bukkit.ServerLinks.Type.REPORT_BUG).getUrl().toString().endsWith("/bugs")
+                && links.removeLink(own) && links.removeLink(links.getLink(org.bukkit.ServerLinks.Type.REPORT_BUG))
+                && links.getLinks().isEmpty(), "server links");
+        var meta = VItemMeta.create(org.bukkit.Material.WRITTEN_BOOK);
+        meta.setCanDestroy(java.util.EnumSet.of(org.bukkit.Material.STONE));
+        boolean stone = meta.getCanDestroy().equals(java.util.Set.of(org.bukkit.Material.STONE))
+                && meta.getDestroyableKeys().equals(java.util.Set.of(org.bukkit.NamespacedKey.minecraft("stone")))
+                && meta.tags().get("minecraft:can_break") instanceof java.util.Map<?, ?> m
+                && "minecraft:stone".equals(m.get("blocks"));
+        meta.setPlaceableKeys(java.util.List.of(new com.destroystokyo.paper.NamespacedTag("minecraft", "logs")));
+        meta.setCanDestroy(java.util.Set.of());
+        check(stone && meta.hasPlaceableKeys() && meta.getCanPlaceOn().isEmpty() && !meta.hasDestroyableKeys()
+                && meta.tags().get("minecraft:can_place_on") instanceof java.util.Map<?, ?> p
+                && "#minecraft:logs".equals(p.get("blocks")), "adventure predicates as Bukkit's block lists");
+        meta.setDamageResistantTypes(io.papermc.paper.registry.set.RegistrySet.keySet(io.papermc.paper.registry.RegistryKey.DAMAGE_TYPE,
+                io.papermc.paper.registry.TypedKey.create(io.papermc.paper.registry.RegistryKey.DAMAGE_TYPE,
+                        net.kyori.adventure.key.Key.key("minecraft:fall"))));
+        check(meta.getDamageResistantTypes().values().size() == 1
+                && meta.tags().get("minecraft:damage_resistant") instanceof java.util.Map<?, ?> d
+                && "minecraft:fall".equals(d.get("types")), "damage resistant types");
+        var console = Layer.server.getConsoleSender();
+        boolean opChange;
+        try {
+            console.setOp(false);
+            opChange = true;
+        } catch (UnsupportedOperationException e) {
+            opChange = false;
+        }
+        check(console.hasPermission("any.node") && !console.isPermissionSet("any.node") && !opChange,
+                "console permissions are an operator's PermissibleBase");
+        var offline = Layer.server.getOfflinePlayer(UUID.randomUUID());
+        boolean typed = false;
+        boolean amount = false;
+        try {
+            offline.decrementStatistic(org.bukkit.Statistic.MINE_BLOCK);
+        } catch (IllegalArgumentException e) {
+            typed = true;
+        }
+        try {
+            offline.incrementStatistic(org.bukkit.Statistic.JUMP, 0);
+        } catch (IllegalArgumentException e) {
+            amount = true;
+        }
+        check(typed && amount, "offline player statistics check their arguments as Paper");
+    }
+
     /** Particles and level events as Vanilla takes them (#529). */
     private static void worldEffects() {
         String dust = VParticles.text(org.bukkit.Particle.DUST, new org.bukkit.Particle.DustOptions(org.bukkit.Color.RED, 1.5f));
@@ -1215,6 +1297,7 @@ public final class SelfTest {
         wardenAnger((VWorld) world);
         offThreadLocation((VWorld) world);
         entityMore((VWorld) world);
+        unsupported683((VWorld) world);
         worldParts();
         worldServerAccess(world);
         legacyMaterials(args.length > 1 ? args[1] : null);
@@ -1406,7 +1489,9 @@ public final class SelfTest {
     private static final java.util.Set<String> SKIP_GAPS = java.util.Set.of("setCatType", "setVillager", "setAcceleration",
             "setDirection", "setPower",
             // #588: the waypoint runs /waypoint on the server; a horse never carries a chest (Paper throws).
-            "setWaypointColor", "setWaypointStyle", "setCarryingChest");
+            "setWaypointColor", "setWaypointStyle", "setCarryingChest",
+            // #683: only a player's hurt direction can be set (Paper throws for other entities).
+            "setHurtDirection");
 
     /**
      * Entity kinds (#529): every entity type's class implements its mixins without two of them
@@ -1452,8 +1537,10 @@ public final class SelfTest {
                 }
             }
             for (java.lang.reflect.Method set : defaults.values()) {
+                // Zombies: Bukkit's Ageable members do nothing for them, as on Paper.
                 if (!set.getName().startsWith("set") || set.getParameterCount() != 1 || skip.contains(set.getName())
-                        || SKIP_GAPS.contains(set.getName())) {
+                        || SKIP_GAPS.contains(set.getName())
+                        || e instanceof org.bukkit.entity.Zombie && set.getName().equals("setAgeLock")) {
                     continue;
                 }
                 java.lang.reflect.Method get = getter(defaults, set);

@@ -45,6 +45,22 @@ public abstract class VInventoryView implements InventoryView {
         return top.getType() == InventoryType.CRAFTING;
     }
 
+    /** The menu the client shows: none for the player's own inventory and entities' inventories. */
+    @Override
+    public org.bukkit.inventory.MenuType getMenuType() {
+        if (own() || top instanceof VMountInventory || top instanceof VMobInventory) {
+            return null;
+        }
+        String key = top instanceof VMenuInventory m ? m.menuType
+                : top instanceof VCustomInventory || top.getType() == InventoryType.CHEST
+                        ? VCustomInventory.menuType(top.getType().name(), top.getSize()) : null;
+        if (key != null) {
+            org.bukkit.NamespacedKey k = org.bukkit.NamespacedKey.fromString(key);
+            return k == null ? null : org.bukkit.Registry.MENU.get(k);
+        }
+        return top.getType().getMenuType();
+    }
+
     @Override
     public Inventory getTopInventory() {
         return top;

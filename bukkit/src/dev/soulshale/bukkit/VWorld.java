@@ -1693,6 +1693,24 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
         return d;
     }
 
+    /** The clock of the dimension type ({@code default_clock}), null for none (the nether's). */
+    @Override
+    public io.papermc.paper.world.WorldClock getDefaultClock() {
+        com.google.gson.JsonElement e = dimension().get("default_clock");
+        org.bukkit.NamespacedKey k = e != null && e.isJsonPrimitive() ? org.bukkit.NamespacedKey.fromString(e.getAsString()) : null;
+        if (k == null) {
+            return null;
+        }
+        io.papermc.paper.world.WorldClock clock = io.papermc.paper.registry.RegistryAccess.registryAccess()
+                .getRegistry(io.papermc.paper.registry.RegistryKey.WORLD_CLOCK).get(k);
+        return clock != null ? clock : new io.papermc.paper.world.WorldClock() {
+            @Override
+            public org.bukkit.NamespacedKey getKey() {
+                return k;
+            }
+        };
+    }
+
     private boolean dimensionFlag(String field, boolean fallback) {
         com.google.gson.JsonElement e = dimension().get(field);
         return e != null && e.isJsonPrimitive() ? e.getAsBoolean() : fallback;

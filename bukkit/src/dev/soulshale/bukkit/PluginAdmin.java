@@ -184,7 +184,9 @@ final class PluginAdmin {
                 return;
             }
             park(List.of(), List.of(c.description().getName()));
-            loadAndEnable(List.of(c), who);
+            if (!reloadBare(c, who)) {
+                loadAndEnable(List.of(c), who);
+            }
             return;
         }
         if (plugin.isEnabled()) {
@@ -204,7 +206,7 @@ final class PluginAdmin {
             return;
         }
         List<JavaPlugin> off = dependents(plugin).stream().filter(p -> !p.isEnabled()).toList();
-        tell(who, NamedTextColor.GREEN, "Enabled " + plugin.getName()
+        tell(who, NamedTextColor.GREEN, "Enabled " + plugin.getName() + " " + plugin.getDescription().getVersion()
                 + (off.isEmpty() ? "" : "; still disabled: " + names(off)));
     }
 
@@ -293,7 +295,29 @@ final class PluginAdmin {
             return;
         }
         park(List.of(), List.of(name));
-        loadAndEnable(List.of(c), who);
+        if (!reloadBare(c, who)) {
+            loadAndEnable(List.of(c), who);
+        }
+    }
+
+    /**
+     * A layer loaded without plugins subscribed no player events but joins and quits and offers
+     * no permissions (#708): a plugin added now would miss them until the next start. Instead
+     * the whole layer loads anew ({@code soulshale plugins reload}, as the sender), which loads
+     * every jar of the plugins folder with all it needs; the server answers when it is done.
+     * Whether it did.
+     */
+    private static boolean reloadBare(Layer.Candidate c, CommandSender who) {
+        if (!layer().bare) {
+            return false;
+        }
+        tell(who, NamedTextColor.YELLOW, "Loading " + c.description().getName() + " " + c.description().getVersion()
+                + ": the Java plugin layer started without plugins and loads anew with it");
+        if (!Layer.server.dispatchCommand(who, "soulshale plugins reload")) {
+            tell(who, NamedTextColor.RED, "Could not reload the Java plugins: /soulshale plugins reload loads "
+                    + c.description().getName() + " with them");
+        }
+        return true;
     }
 
     /** Loads and enables plugins in the given order (dependencies first). */
@@ -341,7 +365,8 @@ final class PluginAdmin {
             }
         }
         if (!enabled.isEmpty()) {
-            tell(who, NamedTextColor.GREEN, "Loaded and enabled " + names(enabled));
+            tell(who, NamedTextColor.GREEN, "Loaded and enabled " + String.join(", ", enabled.stream()
+                    .map(p -> p.getName() + " " + p.getDescription().getVersion()).toList()));
         }
         if (layer.kinds.size() > kinds || layer.packetEvents.size() > packets) {
             tell(who, NamedTextColor.YELLOW, "Some events these plugins listen to were not needed so far: "

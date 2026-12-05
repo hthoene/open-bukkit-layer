@@ -1,0 +1,454 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Behaviour comparison: what the Bukkit/Paper API delivers on Soulshale against real Paper 26.3.
+
+Started by scripts/behave-test.sh. A Paper and a Soulshale server (profile paper) run side by side,
+each with the measurement plugin SoulshaleBehave (examples/behave) and two bots. Phases:
+
+1. Scenarios (scripts/behave_scenarios.py): from the same reset state, bot actions and API calls;
+   recorded are every event (type, order, getter values, cancel state), what mutation policies
+   (cancel, setters, random calls inside handlers) changed, the state of the test area after it and
+   the chat the bots got.
+2. API battery: every query of every test object, then every mutation followed by the matching
+   queries (the state after it).
+3. Seeded random calls: --seeds seeds of --calls calls each on the main thread (the test area reset
+   every 25 calls), and one seed of asynchronous queries; the same seed makes the same calls on both
+   servers, so every difference can be run again (--only-fuzz <seed>).
+
+Everything is compared and written to <out>/report.md and report.json, grouped by API area and
+sorted by how many differences each has. Known differences that are not bugs (timing, entity
+numbering, the world generator) are listed in IGNORE with the reason.
+"""
+
+import argparse
+import difflib
+import json
+import os
+import re
+import shutil
+import sys
+import threading
+import time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import behave_scenarios as bs  # noqa: E402
+import scenario_test as st  # noqa: E402
+
+# Event getters and API calls whose values differ by nature, not by behaviour: {pattern: reason}.
+IGNORE_FIELDS = {
+    r"\.(getTimestamp|getTimeStamp|getStartTime|getTicksLived|getEntityId)$": "timing or numbering",
+    r"^ItemSpawnEvent\.getLocation$": "items drop at random offsets",
+}
+# Fields that depend on the generated world (spawn point, terrain) in the start-up recording.
+IGNORE_STARTUP = r"\.(getSpawnLocation|getLocation|getFrom|getTo|getRespawnLocation|getCriterion|getAdvancement)$"
+# Events whose order among themselves is a hash order on Paper: compared as a set.
+UNORDERED = {"PlayerAdvancementCriterionGrantEvent", "PlayerAdvancementDoneEvent", "PlayerRecipeDiscoverEvent"}
+IGNORE_CALLS = {
+    r"\.(getTicksLived|getEntityId|getUniqueId|getPing|getLastLogin|getLastSeen|getFirstPlayed|getLastPlayed)\(": "timing or numbering",
+    r"^server\.(getTPS|getAverageTickTime|getTickTimes|getCurrentTick|getVersion|getBukkitVersion|getMinecraftVersion|getName|getUsedMemory|getIdleTimeout|getPluginsFolder|getWorldContainer|getUpdateFolder|getUpdateFolderFile|getServerIcon|getVersionMessage|getMaxMemory|getOfflinePlayers|getOnlineMode|getServerTickManager|getPort|getIp)\(": "the server itself",
+    r"\.(getFullTime|getGameTime|getTime|getSeed|getPlayerTime|getPlayerTimeOffset)\(": "world time and seed",
+    r"\.(getStatistic)\(": "statistics count from the server start",
+    r"\.(getChunkSnapshot|getChunksTasks|getLoadedChunks|getChunkCount|getEntityCount|getTileEntityCount|getTickableTileEntityCount|getPlayerCount|getEntities|getLivingEntities|getPluginChunkTickets|getEntitiesByClass|getForceLoadedChunks)\(": "chunks and entities outside the test area",
+}
+
+
+def log(*a):
+    print(*a, file=sys.stderr, flush=True)
+
+
+class Side(st.Side):
+    """One server of the comparison; answers of ssbehave instead of ssprobe."""
+
+    def __init__(self, kind, args, port):
+        scenario = {"name": "behave", "plugins": [], "bots": 2}
+        super().__init__(kind, args, scenario, [], port)
+        self.out_path = os.path.join(self.work, "plugins", "SoulshaleBehave", "out.jsonl")
+        self.read_pos = 0
+        self.answers = {}
+        self.eids = {}
+
+    def behave(self, command, timeout=120):
+        self.seq += 1
+        qid = f"q{self.seq}"
+        self.server.send(f"ssbehave {qid} {command}")
+        end = time.time() + timeout
+        while time.time() < end:
+            if os.path.exists(self.out_path):
+                with open(self.out_path, errors="replace") as fh:
+                    fh.seek(self.read_pos)
+                    while True:
+                        line = fh.readline()
+                        if not line.endswith("\n"):
+                            break
+                        self.read_pos = fh.tell()
+                        try:
+                            m = json.loads(line)
+                        except ValueError:
+                            continue
+                        self.answers[m.get("id")] = m.get("result")
+            if qid in self.answers:
+                return self.answers.pop(qid)
+            if self.server.proc.poll() is not None:
+                return {"error": "server stopped"}
+            time.sleep(0.2)
+        return {"error": "no answer"}
+
+    def eid(self, name):
+        if name not in self.eids:
+            self.eids[name] = self.behave(f"eid {name}")
+        return self.eids[name]
+
+
+def run_steps(side, steps, results, label):
+    """Runs scenario steps on one side; recording steps go into results[label + ...]."""
+    for s in steps:
+        if side.server.proc.poll() is not None:
+            raise RuntimeError("server stopped")
+        word, _, rest = s.partition(" ")
+        if word == "bh":
+            r = side.behave(rest)
+            if rest.startswith("call "):
+                results.setdefault(label + "/calls", []).append(r)
+            time.sleep(0.3)
+        elif word in st.BOTS:
+            rest = re.sub(r"\{eid:(\w+)\}", lambda m: str(side.eid(m.group(1))), rest)
+            st.step(side, f"{word} {rest}", [])
+        else:
+            st.step(side, s, [])
+
+
+def scenario(side, sc, results):
+    name = sc["name"]
+    side.eids = {}
+    side.behave("reset")
+    time.sleep(0.5)
+    side.bots.take()
+    side.behave("begin")
+    run_steps(side, sc["steps"], results, name)
+    time.sleep(1.2)
+    rec = side.behave("end")
+    results[name + "/events"] = rec
+    results[name + "/state"] = side.behave("state")
+    results[name + "/chat"] = st.step(side, "chat x", [])[1]
+
+
+def run_side(side, args, scenarios):
+    try:
+        side.start()
+        if not side.ready():
+            return
+        # The events of the start: plugins, worlds, the bots joining.
+        time.sleep(2)
+        side.results["_startup/events"] = side.behave("end")
+        side.behave("reset")
+        time.sleep(3)
+        if not args.only_fuzz:
+            for sc in scenarios:
+                try:
+                    scenario(side, sc, side.results)
+                except Exception as e:  # noqa: BLE001 - a broken scenario is reported, the others go on
+                    side.results[sc["name"] + "/error"] = str(e)
+                log(f"  {side.kind}: {sc['name']}")
+            if not args.only:
+                for target in TARGETS:
+                    side.results[f"api:{target}"] = side.behave(f"api {target}", timeout=300)
+                log(f"  {side.kind}: api battery")
+        if not args.only:
+            seeds = [int(args.only_fuzz)] if args.only_fuzz else range(args.seed, args.seed + args.seeds)
+            for seed in seeds:
+                side.results[f"fuzz:{seed}"] = side.behave(f"fuzz {seed} {args.calls}", timeout=600)
+                log(f"  {side.kind}: fuzz {seed}")
+            if not args.only_fuzz:
+                side.results["fuzzasync"] = side.behave(f"fuzzasync {args.seed} {args.calls}", timeout=900)
+                side.results["_coverage"] = side.behave("coverage")
+                scenario(side, bs.LAST, side.results)
+    except Exception as e:  # noqa: BLE001
+        side.error = f"harness: {e}"
+    finally:
+        side.stop()
+        text = side.server.text() if side.server else ""
+        side.errors = [st.pt.strip_ansi(l).strip()[:300] for l in text.splitlines()
+                       if "/ERROR]" in l or "ERROR]:" in l or l.startswith("Exception in thread")][:30]
+
+
+TARGETS = ["server", "world", "playerA", "playerB", "offline", "console", "air", "floor", "chest", "sign", "chunk",
+           "pig", "zombie", "stand", "item", "cart", "villager", "itemStack", "itemMeta", "inventory",
+           "playerInventory", "view", "scoreboard", "objective", "team", "bossBar", "border", "pluginManager",
+           "itemFactory", "blockData", "maxHealth", "merchant"]
+
+
+# ---------------------------------------------------------------- comparison
+
+def ignored_field(name):
+    return any(re.search(rx, name) for rx in IGNORE_FIELDS) or (STARTUP and re.search(IGNORE_STARTUP, name))
+
+
+STARTUP = False
+
+
+def ignored_call(call):
+    return next((why for rx, why in IGNORE_CALLS.items() if re.search(rx, call)), None)
+
+
+def ev_key(e):
+    return e.get("ev", "?") + ("!" if e.get("cancelled") else "")
+
+
+def compare_events(a, b):
+    """Differences of two event recordings: missing/extra events and differing getter values."""
+    out = []
+    if not isinstance(a, dict) or not isinstance(b, dict) or "events" not in a or "events" not in b:
+        return [{"kind": "error", "paper": a if not isinstance(a, dict) else a.get("error"),
+                 "soulshale": b if not isinstance(b, dict) else b.get("error")}] if a != b else []
+    sync_a = [e for e in a["events"] if not e.get("async") and e.get("ev") not in UNORDERED]
+    sync_b = [e for e in b["events"] if not e.get("async") and e.get("ev") not in UNORDERED]
+    unordered_a = sorted(ev_key(e) + " " + json.dumps(e.get("f"), sort_keys=True) for e in a["events"] if e.get("ev") in UNORDERED)
+    unordered_b = sorted(ev_key(e) + " " + json.dumps(e.get("f"), sort_keys=True) for e in b["events"] if e.get("ev") in UNORDERED)
+    if unordered_a != unordered_b and not STARTUP:
+        out.append({"kind": "unordered", "missing": sorted(set(unordered_a) - set(unordered_b))[:20],
+                    "extra": sorted(set(unordered_b) - set(unordered_a))[:20]})
+    async_a = sorted(ev_key(e) for e in a["events"] if e.get("async"))
+    async_b = sorted(ev_key(e) for e in b["events"] if e.get("async"))
+    ka, kb = [ev_key(e) for e in sync_a], [ev_key(e) for e in sync_b]
+    sm = difflib.SequenceMatcher(None, ka, kb, autojunk=False)
+    for op, i1, i2, j1, j2 in sm.get_opcodes():
+        if op == "equal":
+            for ea, eb in zip(sync_a[i1:i2], sync_b[j1:j2]):
+                fields = field_diff(ea.get("f", {}), eb.get("f", {}), ev_key(ea))
+                if fields:
+                    out.append({"kind": "fields", "event": ev_key(ea), "fields": fields})
+        else:
+            if i2 > i1:
+                out.append({"kind": "missing", "events": ka[i1:i2]})
+            if j2 > j1:
+                out.append({"kind": "extra", "events": kb[j1:j2]})
+    if async_a != async_b:
+        out.append({"kind": "async", "paper": async_a, "soulshale": async_b})
+        # Field values of the async events of the same type.
+        for name in sorted(set(async_a) & set(async_b)):
+            ea = next(e for e in a["events"] if e.get("async") and ev_key(e) == name)
+            eb = next(e for e in b["events"] if e.get("async") and ev_key(e) == name)
+            fields = field_diff(ea.get("f", {}), eb.get("f", {}), name)
+            if fields:
+                out.append({"kind": "fields", "event": name, "fields": fields})
+    else:
+        for ea, eb in zip([e for e in a["events"] if e.get("async")], [e for e in b["events"] if e.get("async")]):
+            fields = field_diff(ea.get("f", {}), eb.get("f", {}), ev_key(ea))
+            if fields and ev_key(ea) == ev_key(eb):
+                out.append({"kind": "fields", "event": ev_key(ea), "fields": fields})
+    na, nb = set(a.get("noise", {})), set(b.get("noise", {}))
+    if na != nb:
+        out.append({"kind": "noise", "missing": sorted(na - nb), "extra": sorted(nb - na)})
+    ia, ib = a.get("inside", []), b.get("inside", [])
+    for x, y in zip(ia, ib):
+        if x != y and not ignored_call(x.get("call", "")):
+            out.append({"kind": "inside", "call": x.get("call"), "args": x.get("args"), "paper": x.get("r"),
+                        "soulshale": y.get("r")})
+    if len(ia) != len(ib):
+        out.append({"kind": "inside-count", "paper": len(ia), "soulshale": len(ib)})
+    return out
+
+
+def field_diff(fa, fb, event=""):
+    out = {}
+    for k in sorted(set(fa) | set(fb)):
+        if ignored_field(event.rstrip("!") + "." + k):
+            continue
+        if fa.get(k, "<absent>") != fb.get(k, "<absent>"):
+            out[k] = [fa.get(k, "<absent>"), fb.get(k, "<absent>")]
+    return out
+
+
+def compare_calls(a, b):
+    """Per call of an API battery or a seed: the differing calls (first ones of a segment marked)."""
+    out = []
+    if not isinstance(a, list) or not isinstance(b, list):
+        return [{"call": "_answer", "paper": a, "soulshale": b}] if a != b else []
+    diverged = set()
+    for x, y in zip(a, b):
+        if not isinstance(x, dict) or not isinstance(y, dict):
+            continue
+        if x.get("call") != y.get("call") or x.get("args") != y.get("args"):
+            out.append({"call": x.get("call"), "paper": "different call sequence", "soulshale": y.get("call")})
+            break
+        if ignored_call(x["call"]):
+            continue
+        if x.get("r") != y.get("r") or x.get("ev") != y.get("ev"):
+            seg = x.get("i", 0) // 25 if "i" in x else None
+            d = {"call": x["call"], "args": x.get("args"), "paper": x.get("r"), "soulshale": y.get("r")}
+            if x.get("ev") != y.get("ev"):
+                d["events"] = [x.get("ev"), y.get("ev")]
+            if "after" in x:
+                d["after"] = x["after"]
+            d["first"] = seg is None or seg not in diverged
+            if seg is not None:
+                diverged.add(seg)
+            out.append(d)
+    if len(a) != len(b):
+        out.append({"call": "_count", "paper": len(a), "soulshale": len(b)})
+    return out
+
+
+def compare_state(a, b):
+    out = {}
+    if not isinstance(a, dict) or not isinstance(b, dict):
+        return {"_": [a, b]} if a != b else {}
+    for k in sorted(set(a) | set(b)):
+        x, y = a.get(k), b.get(k)
+        if isinstance(x, dict) and isinstance(y, dict):
+            for kk in sorted(set(x) | set(y)):
+                if x.get(kk) != y.get(kk):
+                    out[f"{k}.{kk}"] = [x.get(kk), y.get(kk)]
+        elif x != y:
+            out[k] = [x, y]
+    return out
+
+
+def area(call):
+    """The API area of a call (its target's interface) for the report."""
+    target, _, method = call.partition(".")
+    return target
+
+
+def compare(paper, soul):
+    diffs = {}
+    for label in sorted(paper.results.keys() | soul.results.keys()):
+        a, b = paper.results.get(label), soul.results.get(label)
+        if label.endswith("/events"):
+            global STARTUP
+            STARTUP = label.startswith("_startup")
+            d = compare_events(a, b)
+            STARTUP = False
+        elif label.endswith("/calls"):
+            d = compare_calls(a, b)
+        elif label.endswith("/state"):
+            d = compare_state(a, b)
+        elif label.startswith(("api:", "fuzz:")) or label == "fuzzasync":
+            d = compare_calls(a, b)
+        elif label == "_coverage":
+            continue
+        else:
+            d = [] if st.mask(json.dumps(a, sort_keys=True)) == st.mask(json.dumps(b, sort_keys=True)) else [[a, b]]
+        if d:
+            diffs[label] = d
+    return diffs
+
+
+# ---------------------------------------------------------------- report
+
+def short(v, n=400):
+    return st.short(v, n)
+
+
+def report(args, paper, soul, diffs):
+    cov = paper.results.get("_coverage") or {}
+    scov = soul.results.get("_coverage") or {}
+    scen = [k[:-7] for k in paper.results if k.endswith("/events") and not k.startswith("_")]
+    differing = sorted({k.rsplit("/", 1)[0] for k in diffs if "/" in k and not k.startswith("_")})
+    calls = 0
+    for k, v in paper.results.items():
+        if k.startswith(("api:", "fuzz:")) or k == "fuzzasync":
+            calls += len(v) if isinstance(v, list) else 0
+    by_call = {}
+    for k, v in diffs.items():
+        if k.startswith(("api:", "fuzz:")) or k == "fuzzasync" or k.endswith("/calls"):
+            for d in v:
+                key = re.sub(r"^\w+\.", lambda m: m.group(0), d.get("call") or "?")
+                by_call.setdefault(key, []).append((k, d))
+    events_compared = sum(len(r.get("events", [])) for k, r in paper.results.items()
+                          if k.endswith("/events") and isinstance(r, dict))
+    summary = {
+        "scenarios": len(scen), "scenarios_differing": len(differing),
+        "events_recorded_paper": events_compared,
+        "event_types_registered": cov.get("events_registered"),
+        "event_types_seen_paper": len(cov.get("events_seen", [])),
+        "event_types_seen_soulshale": len(scov.get("events_seen", [])),
+        "api_methods": cov.get("methods"), "api_methods_callable": cov.get("callable"),
+        "api_methods_covered": cov.get("covered"), "api_calls": calls,
+        "api_signatures_differing": len(by_call),
+        "paper_error": paper.error, "soulshale_error": soul.error,
+    }
+    with open(os.path.join(args.out, "report.json"), "w") as fh:
+        json.dump({"summary": summary, "diffs": diffs, "paper": paper.results, "soulshale": soul.results,
+                   "paper_errors": paper.errors, "soulshale_errors": soul.errors}, fh, indent=1, ensure_ascii=False)
+    lines = ["# Behaviour comparison (Paper 26.3 vs. Soulshale)", "",
+             ", ".join(f"{k}: {v}" for k, v in summary.items() if v is not None), "",
+             "## API calls that differ (by method, most first)", "",
+             "| Method | Differences | First in segment | Example (args → Paper / Soulshale) |", "|---|---|---|---|"]
+    for key, items in sorted(by_call.items(), key=lambda kv: (-sum(1 for _, d in kv[1] if d.get("first", True)), kv[0])):
+        d = items[0][1]
+        lines.append(f"| {key} | {len(items)} | {sum(1 for _, x in items if x.get('first', True))} | "
+                     f"{short(d.get('args'), 120)} → {short(d.get('paper'), 160)} / {short(d.get('soulshale'), 160)} |")
+    lines += ["", "## Scenarios", ""]
+    for name in differing:
+        lines.append(f"### {name}")
+        lines.append("")
+        for part in ("events", "state", "chat", "calls", "error"):
+            d = diffs.get(f"{name}/{part}")
+            if not d:
+                continue
+            if part == "events":
+                for x in d:
+                    lines.append(f"- {x['kind']}: {short({k: v for k, v in x.items() if k != 'kind'}, 1200)}")
+            elif part == "state":
+                for k, (x, y) in d.items():
+                    lines.append(f"- state {k}: Paper `{short(x, 600)}` / Soulshale `{short(y, 600)}`")
+            else:
+                lines.append(f"- {part}: {short(d, 1500)}")
+        lines.append("")
+    lines += ["## Errors in the logs", "", "Paper:", ""] + [f"- `{short(e, 300)}`" for e in paper.errors] + \
+             ["", "Soulshale:", ""] + [f"- `{short(e, 300)}`" for e in soul.errors]
+    with open(os.path.join(args.out, "report.md"), "w") as fh:
+        fh.write("\n".join(lines) + "\n")
+    print(json.dumps(summary))
+    print(f"report: {os.path.join(args.out, 'report.md')}")
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--server", required=True)
+    ap.add_argument("--loadbot", required=True)
+    ap.add_argument("--layer", required=True)
+    ap.add_argument("--probe", required=True, help="the SoulshaleBehave jar")
+    ap.add_argument("--paper", required=True)
+    ap.add_argument("--java-home", required=True)
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--cache", required=True)
+    ap.add_argument("--port", type=int, default=30880)
+    ap.add_argument("--only", default="", help="comma separated scenario names (no API battery, no random calls)")
+    ap.add_argument("--only-fuzz", default="", help="only this random seed")
+    ap.add_argument("--seed", type=int, default=1)
+    ap.add_argument("--seeds", type=int, default=6)
+    ap.add_argument("--calls", type=int, default=400)
+    ap.add_argument("--start-timeout", type=int, default=240)
+    ap.add_argument("--preload", default="", help="LD_PRELOAD of the test servers and bots")
+    ap.add_argument("--mojang", nargs=2, metavar=("VERSION", "JAR"), help="Mojang's server jar for Paper's launcher")
+    args = ap.parse_args()
+    st.pt.CACHE_DIR = args.cache
+    os.makedirs(args.out, exist_ok=True)
+    scenarios = bs.SCENARIOS
+    if args.only:
+        wanted = set(args.only.split(","))
+        scenarios = [s for s in scenarios if s["name"] in wanted]
+    args.paper_template = st.paper_template(args)
+    args.soulshale_template = st.soulshale_template(args)
+    if args.mojang:
+        # Soulshale keeps Mojang's jar for plugins (the layer's English texts) in its cache.
+        sha = os.path.basename(os.path.dirname(args.mojang[1]))
+        kept = os.path.join(args.soulshale_template, "cache", "vanilla", f"server-{sha}.jar")
+        if os.path.isdir(os.path.dirname(kept)) and not os.path.exists(kept):
+            shutil.copy2(args.mojang[1], kept)
+    if args.preload:
+        # The test servers and bots only, not the downloads of the templates above.
+        os.environ["LD_PRELOAD"] = args.preload
+    paper = Side("paper", args, args.port)
+    soul = Side("soulshale", args, args.port + 1)
+    threads = [threading.Thread(target=run_side, args=(s, args, scenarios)) for s in (paper, soul)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    report(args, paper, soul, compare(paper, soul))
+
+
+if __name__ == "__main__":
+    main()

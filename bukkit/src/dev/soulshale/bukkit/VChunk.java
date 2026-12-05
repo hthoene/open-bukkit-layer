@@ -165,7 +165,12 @@ public abstract class VChunk implements Chunk {
     @Override
     public void setForceLoaded(boolean forced) {
         Native.scratch();
-        Ctx.check(SsChunks.set_force_loaded(Ctx.current(), Api.world(world.id), x, z, forced ? 1 : 0), "Chunk.setForceLoaded");
+        int status = SsChunks.set_force_loaded(Ctx.current(), Api.world(world.id), x, z, forced ? 1 : 0);
+        if (status == SsCore.status.INVALID_ARGUMENT && !forced) {
+            // a chunk outside the world is not force-loaded: nothing to end, as on Paper
+            return;
+        }
+        Ctx.check(status, "Chunk.setForceLoaded");
     }
 
     /** Whether the chunk is force-loaded ({@code /forceload}, {@link #setForceLoaded}). */

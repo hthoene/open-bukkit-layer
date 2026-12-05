@@ -37,13 +37,26 @@ public final class Ctx {
     }
 
     /**
-     * Whether this thread is one of the layer's async tasks outside any callback: owner-bound
+     * Whether this thread is one of the layer's async tasks or another thread Java started (a
+     * plugin's executor, {@code CompletableFuture.supplyAsync}) outside any callback: owner-bound
      * calls, which Paper allows there, run on the world's owner and wait for it
-     * ({@link VScheduler#onWorldAndWait}).
+     * ({@link VScheduler#onWorldAndWait}). The server's own threads (worlds, network, world
+     * generation) never wait there: they may be what the owner waits for.
      */
     public static boolean asyncTask() {
-        return Thread.currentThread() instanceof VScheduler.AsyncThread && current().address() == 0;
+        return !mine() && (Thread.currentThread() instanceof VScheduler.AsyncThread || STARTED_BY_JAVA.get());
     }
+
+    /**
+     * Per thread: whether Java started it (its first frame is a {@link Thread}'s {@code run} or
+     * the JDK's), not the server calling in (whose first frame is the layer's callback).
+     */
+    private static final ThreadLocal<Boolean> STARTED_BY_JAVA = ThreadLocal.withInitial(() -> StackWalker
+            .getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE)
+            .walk(s -> s.reduce((a, b) -> b))
+            .map(f -> Thread.class.isAssignableFrom(f.getDeclaringClass()) || f.getClassName().startsWith("java.")
+                    || f.getClassName().startsWith("jdk."))
+            .orElse(false));
 
     /** Throws for a failed owner-bound call. */
     public static void check(int status, String what) {

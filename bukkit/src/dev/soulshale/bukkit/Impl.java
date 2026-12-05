@@ -406,6 +406,9 @@ public final class Impl {
                         .invokespecial(UOE, ConstantDescs.INIT_NAME, MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_String))
                         .athrow());
             }
+            if (open == null && VEntity.class.isAssignableFrom(base)) {
+                goneGuards(cb, base, extra, seen, missing.keySet(), parent);
+            }
         });
         try {
             Class<?> host = craft != null ? org.bukkit.craftbukkit.entity.CraftEntity.class : base;
@@ -413,6 +416,118 @@ public final class Impl {
         } catch (IllegalAccessException e) {
             throw new IllegalStateException(e);
         }
+    }
+
+    private static final ClassDesc ISE = ClassDesc.of("java.lang.IllegalStateException");
+    private static final ClassDesc ENTITY = ClassDesc.of(VEntity.class.getName());
+
+    /**
+     * Entities: every API method the layer implements gets an override that calls it and, when
+     * it throws {@link IllegalStateException} because the entity is gone (removed, dead,
+     * unloaded, a player who left), answers as Paper's detached entity does instead: writes do
+     * nothing, reads answer an empty value ({@link VEntity#gone}). Nothing changes while the
+     * entity exists; the exception's other causes are thrown on.
+     */
+    private static void goneGuards(java.lang.classfile.ClassBuilder cb, Class<?> base, java.util.List<Class<?>> extra,
+            Set<Class<?>> seen, Set<String> skip, ClassDesc parent) {
+        Set<String> inClass = new HashSet<>();
+        Set<String> finals = new HashSet<>();
+        Set<String> inBaseMixins = new HashSet<>();
+        Deque<Class<?>> mixins = new ArrayDeque<>();
+        for (Class<?> c = base; c != null; c = c.getSuperclass()) {
+            if (facade(c)) {
+                // their mirrored methods are declared already; their other methods are no API
+                for (var m : NmsMode.attached() ? mirroredFromClassFile(c) : java.util.List.<java.lang.classfile.MethodModel>of()) {
+                    finals.add(m.methodName().stringValue() + m.methodType().stringValue());
+                }
+                continue;
+            }
+            for (Method m : c.getDeclaredMethods()) {
+                int mod = m.getModifiers();
+                if (!Modifier.isAbstract(mod) && !Modifier.isStatic(mod)) {
+                    boolean own = Modifier.isFinal(mod) || !Modifier.isPublic(mod) || m.isAnnotationPresent(Mirrored.class);
+                    (own ? finals : inClass).add(key(m));
+                }
+            }
+            mixins.addAll(java.util.List.of(c.getInterfaces()));
+        }
+        defaults(mixins, inBaseMixins::add);
+        Map<String, Class<?>> inExtra = new java.util.HashMap<>();
+        for (Class<?> i : extra) {
+            defaults(new ArrayDeque<>(java.util.List.of(i)), k -> inExtra.putIfAbsent(k, i));
+        }
+        Set<String> done = new HashSet<>(skip);
+        for (Class<?> i : seen) {
+            if (i.getName().startsWith("dev.soulshale.") || !Modifier.isPublic(i.getModifiers())) {
+                continue;
+            }
+            for (Method m : i.getDeclaredMethods()) {
+                String k = key(m);
+                if (Modifier.isStatic(m.getModifiers()) || m.isSynthetic() || finals.contains(k) || !done.add(k)) {
+                    continue;
+                }
+                Class<?> owner = inClass.contains(k) ? null : inExtra.get(k);
+                if (owner == null && !inClass.contains(k) && !inBaseMixins.contains(k)) {
+                    continue;
+                }
+                guard(cb, m, owner == null ? parent : ClassDesc.of(owner.getName()), owner != null);
+            }
+        }
+    }
+
+    /** The keys of the default methods of the layer's interfaces among {@code todo} and their super-interfaces. */
+    private static void defaults(Deque<Class<?>> todo, java.util.function.Consumer<String> out) {
+        Set<Class<?>> visited = new HashSet<>();
+        while (!todo.isEmpty()) {
+            Class<?> i = todo.pop();
+            if (!visited.add(i) || !i.getName().startsWith("dev.soulshale.")) {
+                continue;
+            }
+            for (Method m : i.getDeclaredMethods()) {
+                if (m.isDefault()) {
+                    out.accept(key(m));
+                }
+            }
+            todo.addAll(java.util.List.of(i.getInterfaces()));
+        }
+    }
+
+    private static void guard(java.lang.classfile.ClassBuilder cb, Method m, ClassDesc owner, boolean iface) {
+        MethodTypeDesc type = MethodType.methodType(m.getReturnType(), m.getParameterTypes()).describeConstable().orElseThrow();
+        var ret = java.lang.classfile.TypeKind.from(m.getReturnType());
+        cb.withMethodBody(m.getName(), type, ClassFile.ACC_PUBLIC, code -> {
+            var start = code.newLabel();
+            var end = code.newLabel();
+            var handler = code.newLabel();
+            code.labelBinding(start);
+            code.aload(0);
+            int slot = 1;
+            for (Class<?> p : m.getParameterTypes()) {
+                var kind = java.lang.classfile.TypeKind.from(p);
+                code.loadLocal(kind, slot);
+                slot += kind.slotSize();
+            }
+            code.invokespecial(owner, m.getName(), type, iface);
+            code.labelBinding(end);
+            code.return_(ret);
+            code.labelBinding(handler);
+            code.aload(0);
+            code.swap();
+            code.invokestatic(ENTITY, "gone", MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_Object, ISE));
+            switch (ret) {
+                case VOID -> { }
+                case LONG -> code.lconst_0();
+                case FLOAT -> code.fconst_0();
+                case DOUBLE -> code.dconst_0();
+                case REFERENCE -> code
+                        .ldc(ClassDesc.ofDescriptor(m.getReturnType().descriptorString()))
+                        .invokestatic(ENTITY, "goneValue", MethodTypeDesc.of(ConstantDescs.CD_Object, ConstantDescs.CD_Class))
+                        .checkcast(ClassDesc.ofDescriptor(m.getReturnType().descriptorString()));
+                default -> code.iconst_0();
+            }
+            code.return_(ret);
+            code.exceptionCatch(start, end, handler, ISE);
+        });
     }
 
     /** The public, non-bridge clone() of a base class, null when it has none. */

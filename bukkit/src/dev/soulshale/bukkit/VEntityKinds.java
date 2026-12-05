@@ -167,8 +167,19 @@ public final class VEntityKinds {
             return;
         }
         var s = Native.scratch();
-        int status = SsEntities.merge_nbt(Ctx.current(), s.uuid(e.getUniqueId()), s.str(Snbt.write(values)));
-        if (status != SsCore.status.NOT_FOUND) {
+        String snbt = Snbt.write(values);
+        int status = SsEntities.merge_nbt(Ctx.current(), s.uuid(e.getUniqueId()), s.str(snbt));
+        if (status == SsCore.status.WRONG_OWNER && Ctx.current().address() != 0 && e instanceof VEntity v) {
+            // an event fired while its world ticks, which only reads it: in the world's next tick, as Paper allows it there
+            UUID id = e.getUniqueId();
+            Layer.server.scheduler.onWorld(v.worldId(), () -> {
+                var t = Native.scratch();
+                SsEntities.merge_nbt(Ctx.current(), t.uuid(id), t.str(snbt));
+            });
+            return;
+        }
+        // INVALID_ARGUMENT: a player, whose data commands cannot change (Paper sets the field; nothing here)
+        if (status != SsCore.status.NOT_FOUND && !(status == SsCore.status.INVALID_ARGUMENT && e instanceof org.bukkit.entity.Player)) {
             Ctx.check(status, "Entity data");
         }
     }

@@ -1316,6 +1316,11 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
         if (refusable && status == SsCore.status.ERROR) {
             return;
         }
+        if (status == SsCore.status.INVALID_ARGUMENT) {
+            // a value the server refuses (negative no-damage ticks): Paper's field takes it
+            lastProps.put(prop, value);
+            return;
+        }
         Ctx.check(status, "Player property " + prop);
     }
 

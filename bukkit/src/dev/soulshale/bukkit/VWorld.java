@@ -212,6 +212,9 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
     /** Whether a chunk is force-loaded ({@code /forceload}). */
     @Override
     public boolean isChunkForceLoaded(int x, int z) {
+        if (Ctx.asyncTask()) {
+            return Layer.server.scheduler.onWorldAndWait(id, () -> isChunkForceLoaded(x, z));
+        }
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
         Ctx.check(SsChunks.is_force_loaded(Ctx.current(), Api.world(id), x, z, out), "World.isChunkForceLoaded");
@@ -369,6 +372,9 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
 
     @Override
     public Collection<Entity> getNearbyEntities(Location location, double x, double y, double z) {
+        if (location == null || !equals(location.getWorld())) {
+            throw new IllegalArgumentException("Location is from different world");
+        }
         List<Entity> result = new ArrayList<>();
         inBox(location.getX() - x, location.getY() - y, location.getZ() - z,
                 location.getX() + x, location.getY() + y, location.getZ() + z, result::add);
@@ -428,6 +434,9 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
 
     /** Vanilla's {@code skyDarken}: how much the time of day and the weather darken sky light (0 to 11). */
     int skyDarken() {
+        if (Ctx.asyncTask()) {
+            return Layer.server.scheduler.onWorldAndWait(id, this::skyDarken);
+        }
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
         Ctx.check(SsWorlds.sky_darken(Ctx.current(), Api.world(id), out), "World sky darkness");
@@ -556,9 +565,23 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
         return out;
     }
 
-    /** The entities whose bounding box meets a box (each side at most 2048 blocks). */
+    /** The entities whose bounding box meets a box; none for an inverted box (a negative radius), as on Paper. */
     private void inBox(double x0, double y0, double z0, double x1, double y1, double z1,
             java.util.function.Consumer<Entity> sink) {
+        if (!(x0 <= x1 && y0 <= y1 && z0 <= z1)) {
+            return;
+        }
+        double side = SsEntities.entity_limits.MAX_BOX_SIDE;
+        if (x1 - x0 > side || y1 - y0 > side || z1 - z0 > side) {
+            // larger than the server answers for at once: every entity of the world whose position is in it
+            for (Entity e : getEntities()) {
+                Location at = e.getLocation();
+                if (at.getX() >= x0 && at.getX() <= x1 && at.getY() >= y0 && at.getY() <= y1 && at.getZ() >= z0 && at.getZ() <= z1) {
+                    sink.accept(e);
+                }
+            }
+            return;
+        }
         Native.scratch();
         MemorySegment area = WorldApi.aabb(x0, y0, z0, x1, y1, z1);
         MemorySegment world = Api.world(id);
@@ -1230,6 +1253,9 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
     /** One ray of the host from a point along a normalized direction. */
     private org.bukkit.util.RayTraceResult rayTraceOnce(double x, double y, double z, org.bukkit.util.Vector dir, double length,
             int flags) {
+        if (Ctx.asyncTask()) {
+            return Layer.server.scheduler.onWorldAndWait(id, () -> rayTraceOnce(x, y, z, dir, length, flags));
+        }
         var s = Native.scratch();
         MemorySegment ray = s.alloc(SsWorlds.RaySpec.SIZE);
         ray.fill((byte) 0);

@@ -146,13 +146,14 @@ def run_side(side, args, scenarios):
         side.results["_startup/events"] = side.behave("end")
         side.behave("reset")
         time.sleep(3)
-        if not args.only_fuzz:
+        if not args.only_fuzz and not args.no_scenarios:
             for sc in scenarios:
                 try:
                     scenario(side, sc, side.results)
                 except Exception as e:  # noqa: BLE001 - a broken scenario is reported, the others go on
                     side.results[sc["name"] + "/error"] = str(e)
                 log(f"  {side.kind}: {sc['name']}")
+        if not args.only_fuzz:
             if not args.only:
                 for target in TARGETS:
                     side.results[f"api:{target}"] = side.behave(f"api {target}", timeout=300)
@@ -280,6 +281,8 @@ def compare_calls(a, b):
         if x.get("r") != y.get("r") or x.get("ev") != y.get("ev"):
             seg = x.get("i", 0) // 25 if "i" in x else None
             d = {"call": x["call"], "args": x.get("args"), "paper": x.get("r"), "soulshale": y.get("r")}
+            if y.get("why"):
+                d["why"] = y["why"]
             if x.get("ev") != y.get("ev"):
                 d["events"] = [x.get("ev"), y.get("ev")]
             if "after" in x:
@@ -421,6 +424,7 @@ def main():
     ap.add_argument("--port", type=int, default=30880)
     ap.add_argument("--only", default="", help="comma separated scenario names (no API battery, no random calls)")
     ap.add_argument("--only-fuzz", default="", help="only this random seed")
+    ap.add_argument("--no-scenarios", action="store_true", help="only the API battery and the random calls")
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--seeds", type=int, default=6)
     ap.add_argument("--calls", type=int, default=400)

@@ -357,6 +357,9 @@ interface VWorldGaps extends World {
     }
 
     private int worldInt(java.util.function.Function<MemorySegment, Integer> call, String what) {
+        if (Ctx.asyncTask()) {
+            return Layer.server.scheduler.onWorldAndWait(self().id, () -> worldInt(call, what));
+        }
         MemorySegment out = Native.scratch().alloc(4);
         Ctx.check(call.apply(out), what);
         return out.get(JAVA_INT, 0);
@@ -558,6 +561,9 @@ interface VWorldGaps extends World {
     /** The structures whose starts reach into a loaded chunk, each with the box around its pieces. */
     @Override
     default Collection<org.bukkit.generator.structure.GeneratedStructure> getStructures(int x, int z) {
+        if (Ctx.asyncTask()) {
+            return Layer.server.scheduler.onWorldAndWait(self().id, () -> getStructures(x, z));
+        }
         List<org.bukkit.generator.structure.GeneratedStructure> out = new ArrayList<>();
         int status = Native.forEach(sink -> SsChunks.structures(Ctx.current(), Api.world(self().id), x, z, sink), item -> {
             MemorySegment r = item.reinterpret(SsChunks.StructureRef.SIZE);

@@ -529,6 +529,9 @@ public abstract class VBlock implements Block {
     /** As Paper: nothing when a tool is given that is not the preferred one. */
     @Override
     public java.util.Collection<ItemStack> getDrops(ItemStack tool, org.bukkit.entity.Entity entity) {
+        if (Ctx.asyncTask()) {
+            return Layer.server.scheduler.onWorldAndWait(world.id, () -> getDrops(tool, entity));
+        }
         return tool == null || BlockFacts.preferredTool(tool, stateId()) ? drops(tool, entity) : java.util.List.of();
     }
 
@@ -569,6 +572,9 @@ public abstract class VBlock implements Block {
     }
 
     private int signal(int face, int kind) {
+        if (Ctx.asyncTask()) {
+            return Layer.server.scheduler.onWorldAndWait(world.id, () -> signal(face, kind));
+        }
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
         int status = SsBlocks.signal(Ctx.current(), Api.world(world.id), pos(s), face, kind, out);
@@ -584,6 +590,9 @@ public abstract class VBlock implements Block {
     public boolean canPlace(org.bukkit.block.data.BlockData data) {
         if (data == null) {
             throw new IllegalArgumentException("Data cannot be null");
+        }
+        if (Ctx.asyncTask()) {
+            return Layer.server.scheduler.onWorldAndWait(world.id, () -> canPlace(data));
         }
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);

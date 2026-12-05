@@ -179,6 +179,9 @@ final class VBlockSources {
     }
 
     static boolean blockCall(VWorld world, int x, int y, int z, PosCall call, String what) {
+        if (Ctx.asyncTask()) {
+            return Layer.server.scheduler.onWorldAndWait(world.id, () -> blockCall(world, x, y, z, call, what));
+        }
         var s = dev.soulshale.jvm.Native.scratch();
         java.lang.foreign.MemorySegment pos = s.alloc(dev.soulshale.jvm.abi.SsCore.BlockPos.SIZE);
         pos.set(java.lang.foreign.ValueLayout.JAVA_INT, dev.soulshale.jvm.abi.SsCore.BlockPos.x, x);

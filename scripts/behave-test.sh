@@ -7,6 +7,7 @@
 # to the Minecraft EULA for the test servers):
 #   SOULSHALE_EULA=true SOULSHALE_BIN=<soulshale> LOADBOT_BIN=<loadbot> scripts/behave-test.sh [options]
 # Options: --only <scenario,...> (only these scenarios), --only-fuzz <seed> (only this random seed),
+# --no-scenarios (only the API battery and the random calls),
 # --seed <first seed> (default 1), --seeds <count> (default 6), --calls <per seed> (default 400),
 # --port <first port> (default 30880, uses two), --no-build.
 # Paper is the build of the API version the layer is built against (bukkit/resources/libraries.txt),

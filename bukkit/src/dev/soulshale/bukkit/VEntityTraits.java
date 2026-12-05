@@ -148,7 +148,21 @@ final class VEntityTraits {
 
     static double number(Entity e, int prop, String what) {
         need(what);
-        return Api.number(VEntityGameActs.value(e, prop, what));
+        if (!(e instanceof VEntity v)) {
+            return Api.number(VEntityGameActs.value(e, prop, what));
+        }
+        if (Ctx.asyncTask()) {
+            return Layer.server.scheduler.onWorldAndWait(v.worldId(), () -> number(e, prop, what));
+        }
+        var s = Native.scratch();
+        MemorySegment out = s.alloc(SsCore.Value.SIZE);
+        int status = SsEntities.get(Ctx.current(), s.uuid(e.getUniqueId()), prop, out);
+        if (status == SsCore.status.INVALID_ARGUMENT) {
+            // none on this kind of entity (a player's jumping flag): what a plugin set, as on Paper
+            return v.kept(prop, 0);
+        }
+        Ctx.check(status, what);
+        return Api.number(out);
     }
 
     static boolean flag(Entity e, int prop, String what) {
@@ -167,6 +181,9 @@ final class VEntityTraits {
     /** A UUID property, null for none (the nil UUID). */
     static UUID uuid(Entity e, int prop, String what) {
         need(what);
+        if (e instanceof VEntity ve && Ctx.asyncTask()) {
+            return Layer.server.scheduler.onWorldAndWait(ve.worldId(), () -> uuid(e, prop, what));
+        }
         MemorySegment v = VEntityGameActs.value(e, prop, what);
         if (v.get(JAVA_INT, SsCore.Value.tag) != SsCore.value_tag.UUID) {
             return null;
@@ -196,11 +213,17 @@ final class VEntityTraits {
     }
 
     static boolean actFlag(Entity e, int action, long arg, UUID target, Location pos, String what) {
+        if (e instanceof VEntity v && Ctx.asyncTask()) {
+            return Layer.server.scheduler.onWorldAndWait(v.worldId(), () -> actFlag(e, action, arg, target, pos, what));
+        }
         return act(e, action, arg, target, pos, what).get(JAVA_LONG, SsCore.Value.i) != 0;
     }
 
     /** The UUID an action wrote, null for none. */
     static UUID actUuid(Entity e, int action, long arg, UUID target, Location pos, String what) {
+        if (e instanceof VEntity v && Ctx.asyncTask()) {
+            return Layer.server.scheduler.onWorldAndWait(v.worldId(), () -> actUuid(e, action, arg, target, pos, what));
+        }
         MemorySegment v = act(e, action, arg, target, pos, what);
         if (v.get(JAVA_INT, SsCore.Value.tag) != SsCore.value_tag.UUID) {
             return null;

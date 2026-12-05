@@ -23,11 +23,13 @@ import java.util.concurrent.TimeUnit;
  * nobody is online and the server is idle (no world generation, #700). On success the pending key soulshale-jvm wrote next to the archive becomes
  * the archive's key.
  *
- * <p>Small hosts (#618): the dump process gets a small heap of its own and is the kernel's first
- * choice when memory runs out ({@code oom_score_adj}); it only starts when the memory limit
- * (cgroup, else the machine's available memory) leaves room for it, else it waits. A failed write
- * leaves its key in {@code jvm-classes.failed}: soulshale-jvm then does not record again for that
- * key for a while, so a host where it fails does not retry it at every start.
+ * <p>Small hosts (#618, #704): the dump process gets a small heap of its own and is the kernel's
+ * first choice when memory runs out ({@code oom_score_adj}); it only starts when the memory limit
+ * (cgroup, else the machine's available memory) leaves room for it. Its memory grows with the
+ * number of classes, so when the limit leaves room for fewer than recorded, a later look writes
+ * the classes loaded first (the start's own) instead of none. A failed write leaves its key in
+ * {@code jvm-classes.failed}: soulshale-jvm then does not record again for that key for a while,
+ * so a host where it fails does not retry it at every start.
  */
 final class ClassCache {
     private ClassCache() {}
@@ -50,14 +52,17 @@ final class ClassCache {
     /** The dump process's heap: it needs more than 40 MiB, a larger one saves nothing. */
     private static final int DUMP_HEAP_MIB = 64;
     /**
-     * The dump process besides its heap: the JVM, and per recorded class its metadata and its part
-     * of the archive being built (measured: 775 MiB at the peak for 17,000 classes, whatever the
-     * collector or compiler), plus the archive file's pages until they reach the disk (11 KiB).
+     * The dump process besides its heap: the JVM, and per recorded class its metadata, the dump's
+     * tables and its part of the archive being built (measured #704: 902 MiB at the peak for
+     * 19,600 classes, 775 MiB for 17,000), plus the archive file's pages until they reach the
+     * disk.
      */
     private static final long DUMP_BASE_MIB = 40;
-    private static final long DUMP_PER_CLASS_KIB = 52;
+    private static final long DUMP_PER_CLASS_KIB = 44;
     /** What the server may grow meanwhile. */
     private static final long MARGIN_MIB = 64;
+    /** Fewer classes than this are not worth a cache of their own. */
+    private static final long MIN_CLASSES = 2_000;
 
     static void schedule(VServer server) {
         String archive = System.getProperty("soulshale.jvm.class-cache");
@@ -66,6 +71,7 @@ final class ClassCache {
         }
         Thread thread = new Thread(() -> {
             boolean told = false;
+            int looks = 0;
             try {
                 Thread.sleep(FIRST_MS);
                 long waitingSince = System.nanoTime();
@@ -79,18 +85,30 @@ final class ClassCache {
                     if (server.stopping) {
                         return;
                     }
+                    looks++;
+                    // The heap the start grew to shrinks back first (nobody is online): what
+                    // the plugins no longer use is free for the dump process.
+                    System.gc();
                     Path path = Path.of(archive);
-                    long need = needMib(path);
+                    long classes = recordedClasses(path);
                     long free = freeMib();
-                    if (free >= need + MARGIN_MIB) {
-                        write(server, path);
+                    long fit = (free - MARGIN_MIB - DUMP_HEAP_MIB - DUMP_BASE_MIB) * 1024 / DUMP_PER_CLASS_KIB;
+                    if (fit >= classes) {
+                        write(server, path, Long.MAX_VALUE, classes);
+                        return;
+                    }
+                    // The memory may be busy for a while (a pregeneration): only a later look
+                    // settles for the classes that fit.
+                    if (looks > 1 && fit >= MIN_CLASSES) {
+                        write(server, path, fit, classes);
                         return;
                     }
                     if (!told) {
                         told = true;
-                        Native.log(SsCore.log_level.INFO, "The JVM class cache waits for memory: writing it takes about "
-                                + need + " MiB, " + free + " MiB are free (memory limit); it is written once "
-                                + (need + MARGIN_MIB) + " MiB are free (jvm.class-cache = false turns it off)");
+                        Native.log(SsCore.log_level.INFO, "The JVM class cache waits for memory: writing all "
+                                + classes + " classes takes about " + needMib(classes) + " MiB, " + free
+                                + " MiB are free (memory limit); in " + MEMORY_RETRY_MS / 60_000
+                                + " minutes it writes the ones that fit (jvm.class-cache = false turns it off)");
                     }
                     Thread.sleep(MEMORY_RETRY_MS);
                 }
@@ -123,21 +141,30 @@ final class ClassCache {
                 || after - before <= IDLE_CORES * IDLE_SAMPLE_MS * 1_000_000L && !Generators.busy(GENERATION_QUIET_MS);
     }
 
-    /** What the dump process takes in MiB, from the number of recorded classes. */
-    private static long needMib(Path archive) {
-        long classes;
+    /** The number of classes recorded (not the lambda lines); 20,000 when unreadable. */
+    private static long recordedClasses(Path archive) {
         try (var lines = Files.lines(archive.resolveSibling("jvm-classes.classlist"))) {
-            classes = lines.count();
+            return lines.filter(ClassCache::isClassLine).count();
         } catch (Exception e) {
-            classes = 20_000;
+            return 20_000;
         }
+    }
+
+    /** A line of the class list that names a class (not a comment, not {@code @lambda-...}). */
+    private static boolean isClassLine(String line) {
+        return !line.isEmpty() && line.charAt(0) != '#' && line.charAt(0) != '@';
+    }
+
+    /** What the dump process takes in MiB for a number of classes. */
+    private static long needMib(long classes) {
         return DUMP_HEAP_MIB + DUMP_BASE_MIB + classes * DUMP_PER_CLASS_KIB / 1024;
     }
 
     /**
      * The memory in MiB a new process can take: the least of the machine's available memory and,
      * for this process's cgroup and each parent with a limit, the limit less what is used (the
-     * inactive file cache counts as free: the kernel drops it first). {@code Long.MAX_VALUE / 2}
+     * file cache counts as free, the active half of it: the kernel drops it before it runs out;
+     * jars and the runtime's modules the JVM still reads stay). {@code Long.MAX_VALUE / 2}
      * when nothing tells.
      */
     static long freeMib() {
@@ -153,11 +180,13 @@ final class ClassCache {
             String max;
             String current;
             String inactive;
+            String active;
             if (Files.exists(Path.of("/sys/fs/cgroup/cgroup.controllers"))) {
                 root = Path.of("/sys/fs/cgroup");
                 max = "memory.max";
                 current = "memory.current";
                 inactive = "inactive_file";
+                active = "active_file";
                 for (String line : own) {
                     if (line.startsWith("0::")) {
                         path = line.substring(3);
@@ -168,6 +197,7 @@ final class ClassCache {
                 max = "memory.limit_in_bytes";
                 current = "memory.usage_in_bytes";
                 inactive = "total_inactive_file";
+                active = "total_active_file";
                 for (String line : own) {
                     String[] parts = line.split(":", 3);
                     if (parts.length == 3 && List.of(parts[1].split(",")).contains("memory")) {
@@ -180,7 +210,9 @@ final class ClassCache {
                 long limit = number(dir.resolve(max));
                 long used = number(dir.resolve(current));
                 if (limit > 0 && limit < 1L << 50 && used >= 0) {
-                    free = Math.min(free, limit - used + Math.max(0, stat(dir.resolve("memory.stat"), inactive)));
+                    Path stat = dir.resolve("memory.stat");
+                    long cache = Math.max(0, stat(stat, inactive)) + Math.max(0, stat(stat, active)) / 2;
+                    free = Math.min(free, limit - used + cache);
                 }
                 dir = dir.getParent();
             }
@@ -227,7 +259,12 @@ final class ClassCache {
         return -1;
     }
 
-    private static void write(VServer server, Path archive) {
+    /**
+     * Writes the archive of the first {@code limit} recorded classes (of {@code classes}): the
+     * list is in load order, so a class's super types and the lambdas a cut-off class makes are
+     * never missing in front of it.
+     */
+    private static void write(VServer server, Path archive, long limit, long classes) {
         long start = System.nanoTime();
         Path list = archive.resolveSibling("jvm-classes.classlist");
         // A copy of the recorded list: this JVM goes on appending to it.
@@ -254,6 +291,19 @@ final class ClassCache {
             int end = recorded.length;
             while (end > 0 && recorded[end - 1] != '\n') {
                 end--; // a line this JVM is writing right now
+            }
+            if (limit < classes) {
+                long kept = 0;
+                for (int i = 0; i < end; ) {
+                    if (recorded[i] != '#' && recorded[i] != '@' && recorded[i] != '\n' && ++kept > limit) {
+                        end = i;
+                        break;
+                    }
+                    while (i < end && recorded[i] != '\n') {
+                        i++;
+                    }
+                    i++;
+                }
             }
             Files.write(snapshot, loadable(new String(recorded, 0, end, java.nio.charset.StandardCharsets.UTF_8))
                     .getBytes(java.nio.charset.StandardCharsets.UTF_8));
@@ -294,7 +344,9 @@ final class ClassCache {
             Files.deleteIfExists(log);
             Files.deleteIfExists(archive.resolveSibling("jvm-classes.failed"));
             Native.log(SsCore.log_level.INFO, "JVM class cache written (" + (Files.size(archive) >> 20) + " MiB in "
-                    + (System.nanoTime() - start) / 1_000_000 + " ms): the next starts load the Java classes faster");
+                    + (System.nanoTime() - start) / 1_000_000 + " ms"
+                    + (limit < classes ? ", the first " + limit + " of " + classes + " classes: what the memory limit leaves room for" : "")
+                    + "): the next starts load the Java classes faster");
         } catch (Throwable t) {
             failed(archive, t + ")");
         }

@@ -65,8 +65,12 @@ class Side(st.Side):
         self.read_pos = 0
         self.answers = {}
         self.eids = {}
+        self.dead = None
 
     def behave(self, command, timeout=120):
+        # A server that left one command unanswered (hung, or stuck stopping) answers none.
+        if self.dead:
+            return {"error": self.dead}
         self.seq += 1
         qid = f"q{self.seq}"
         self.server.send(f"ssbehave {qid} {command}")
@@ -90,6 +94,7 @@ class Side(st.Side):
             if self.server.proc.poll() is not None:
                 return {"error": "server stopped"}
             time.sleep(0.2)
+        self.dead = f"no answer since: {command[:80]}"
         return {"error": "no answer"}
 
     def eid(self, name):

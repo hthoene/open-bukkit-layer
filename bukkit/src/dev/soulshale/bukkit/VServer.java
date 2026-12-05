@@ -1084,7 +1084,8 @@ public abstract class VServer extends VServerAccess {
     public int broadcast(Component message) {
         var s = Native.scratch();
         SsServer.broadcast(Native.plugin, s.text(Texts.json(message), SsCore.text_format.JSON));
-        return players.size();
+        // Paper counts every recipient: the players and the console.
+        return players.size() + 1;
     }
 
     @Override

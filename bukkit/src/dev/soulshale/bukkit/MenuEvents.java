@@ -107,7 +107,7 @@ final class MenuEvents {
      */
     static InventoryClickEvent click(VInventoryView view, InventoryType.SlotType slotType, int slot, ClickType type,
             InventoryAction action, int button, ItemStack current) {
-        InventoryType t = view.getType();
+        InventoryType t = view.top.getType();
         boolean server = !(view.top instanceof VCustomInventory);
         boolean key = type == ClickType.NUMBER_KEY;
         if (server && slot == 0 && (t == InventoryType.CRAFTING || t == InventoryType.WORKBENCH) && takes(type)

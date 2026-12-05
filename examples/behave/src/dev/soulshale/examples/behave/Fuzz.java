@@ -98,7 +98,7 @@ final class Fuzz {
             for (Method m : k.getMethods()) {
                 if (Modifier.isStatic(m.getModifiers()) || m.isBridge() || m.isSynthetic()
                         || !Norm.isApi(m.getDeclaringClass()) || DENY.contains(m.getName())
-                        || m.getDeclaringClass() == Object.class) {
+                        || m.getDeclaringClass() == Object.class || legacy(m)) {
                     continue;
                 }
                 boolean ok = true;
@@ -124,6 +124,16 @@ final class Fuzz {
             }
         }
         return out;
+    }
+
+    /**
+     * Legacy material calls (a Material with a data byte, MaterialData): Paper converts them with
+     * its legacy tables, whose first use takes longer than its watchdog allows.
+     */
+    static boolean legacy(Method m) {
+        List<Class<?>> p = List.of(m.getParameterTypes());
+        return p.contains(org.bukkit.material.MaterialData.class)
+                || p.contains(org.bukkit.Material.class) && p.contains(byte.class);
     }
 
     static String sig(Method m) {

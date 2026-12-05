@@ -62,7 +62,8 @@ public abstract class VInventoryView implements InventoryView {
 
     @Override
     public InventoryType getType() {
-        return top.getType();
+        // Paper: a creative player's own inventory is the CREATIVE view.
+        return own() && player.getGameMode() == org.bukkit.GameMode.CREATIVE ? InventoryType.CREATIVE : top.getType();
     }
 
     @Override

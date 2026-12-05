@@ -167,7 +167,7 @@ final class MenuEvents {
         grid.recipe = key == null ? null : Layer.server.getRecipe(key);
         ItemStack result = WorldEvents.stack(e, SsEvents.CraftPrepareEvent.result);
         grid.result = result.clone();
-        VInventoryView view = VInventoryView.create(p, grid, table ? open.title : Component.text("Crafting"));
+        VInventoryView view = VInventoryView.create(p, grid, table ? open.title : Component.translatable("container.crafting"));
         PrepareItemCraftEvent event = new PrepareItemCraftEvent(grid, view, id.equals("minecraft:repair_item"));
         return EventStates.Fire.of(e, event, ContainerEvents.stackBack(e, SsEvents.CraftPrepareEvent.result, () -> grid.result, result));
     }

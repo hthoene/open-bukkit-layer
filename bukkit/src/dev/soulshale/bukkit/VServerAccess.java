@@ -45,6 +45,9 @@ public abstract class VServerAccess extends VServerSystems {
 
     @Override
     public org.bukkit.map.MapView createMap(org.bukkit.World world) {
+        if (world == null) {
+            throw new IllegalArgumentException("World cannot be null");
+        }
         return VMapView.create(world);
     }
 
@@ -143,6 +146,9 @@ public abstract class VServerAccess extends VServerSystems {
     /** A known player's UUID by name: online, seen before, or the offline UUID in offline mode; null otherwise. */
     @Override
     public UUID getPlayerUniqueId(String name) {
+        if (name == null) {
+            throw new IllegalArgumentException("Name cannot be null");
+        }
         OfflinePlayer known = getOfflinePlayerIfCached(name);
         if (known != null) {
             return known.getUniqueId();
@@ -260,10 +266,10 @@ public abstract class VServerAccess extends VServerSystems {
     private record Pack(UUID getId, String getUrl, String getHash, String getPrompt, boolean isRequired)
             implements org.bukkit.packs.ResourcePack {}
 
-    /** What players see when the server stops (Vanilla's message). */
+    /** What players see when the server stops (Paper's default message). */
     @Override
     public Component shutdownMessage() {
-        return Component.translatable("multiplayer.disconnect.server_shutdown");
+        return Component.text("Server closed");
     }
 
     /** {@code settings.deprecated-verbose} of bukkit.yml. */

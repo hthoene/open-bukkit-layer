@@ -44,6 +44,9 @@ IGNORE_STARTUP = r"\.(getSpawnLocation|getLocation|getFrom|getTo|getRespawnLocat
 UNORDERED = {"PlayerAdvancementCriterionGrantEvent", "PlayerAdvancementDoneEvent", "PlayerRecipeDiscoverEvent"}
 IGNORE_CALLS = {
     r"\.(getTicksLived|getEntityId|getUniqueId|getPing|getLastLogin|getLastSeen|getFirstPlayed|getLastPlayed)\(": "timing or numbering",
+    r"\.(getSoundPitch)\(": "random per call (Vanilla's voice pitch)",
+    r"^(?!player)\w+\.(getScoreboardEntryName)\(": "the entity's random UUID",
+    r"\.pointers\(\)": "Adventure's implementation class",
     r"^server\.(getTPS|getAverageTickTime|getTickTimes|getCurrentTick|getVersion|getBukkitVersion|getMinecraftVersion|getName|getUsedMemory|getIdleTimeout|getPluginsFolder|getWorldContainer|getUpdateFolder|getUpdateFolderFile|getServerIcon|getVersionMessage|getMaxMemory|getOfflinePlayers|getOnlineMode|getServerTickManager|getPort|getIp)\(": "the server itself",
     r"\.(getFullTime|getGameTime|getTime|getSeed|getPlayerTime|getPlayerTimeOffset)\(": "world time and seed",
     r"\.(getStatistic)\(": "statistics count from the server start",

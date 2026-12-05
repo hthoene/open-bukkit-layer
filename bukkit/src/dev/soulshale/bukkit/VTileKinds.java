@@ -247,6 +247,9 @@ final class VTileKinds {
 
         @Override
         public SignSide getSide(Side side) {
+            if (side == null) {
+                throw new IllegalArgumentException("side cannot be null");
+            }
             return new Text(this, side == Side.BACK ? "back_text" : "front_text");
         }
 
@@ -317,7 +320,7 @@ final class VTileKinds {
                     throw new IndexOutOfBoundsException(index);
                 }
                 if (line == null) {
-                    throw new NullPointerException("line");
+                    throw new IllegalArgumentException("line cannot be null");
                 }
                 List<Component> lines = lines();
                 lines.set(index, line);
@@ -348,7 +351,7 @@ final class VTileKinds {
 
             @Override
             public void setLine(int index, String line) {
-                line(index, Texts.legacy(line));
+                line(index, Texts.legacy(java.util.Objects.requireNonNull(line, "line")));
             }
 
             @Override

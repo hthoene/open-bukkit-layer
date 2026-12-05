@@ -77,7 +77,16 @@ public abstract class VOfflinePlayer implements OfflinePlayer {
 
     @Override
     public boolean isWhitelisted() {
-        return onList(SsServer.access_list.WHITELIST, uuid, name);
+        return whitelisted(uuid);
+    }
+
+    /** Whether the player is on the whitelist itself (Paper's), not whether it may join (an operator, the whitelist off). */
+    static boolean whitelisted(UUID uuid) {
+        boolean[] found = {false};
+        Native.scratch();
+        Native.forEach(sink -> SsServer.access_list(Native.plugin, SsServer.access_list.WHITELIST, sink),
+                item -> found[0] |= uuid.equals(Native.uuid(item)));
+        return found[0];
     }
 
     @Override
@@ -138,8 +147,7 @@ public abstract class VOfflinePlayer implements OfflinePlayer {
 
     @Override
     public boolean isOp() {
-        Player p = getPlayer();
-        return p != null && p.isOp();
+        return onList(SsServer.access_list.OPERATOR, uuid, name);
     }
 
     @Override

@@ -281,23 +281,31 @@ public final class Snbt {
     /** Writes a value as SNBT. */
     public static String write(Object v) {
         StringBuilder b = new StringBuilder();
-        write(b, v);
+        write(b, v, false);
         return b.toString();
     }
 
-    private static void write(StringBuilder b, Object v) {
+    /** Writes a value as Vanilla's {@code Tag.toString} does: a space after each separator ({@code {a: 1, b: 2b}}). */
+    public static String writeSpaced(Object v) {
+        StringBuilder b = new StringBuilder();
+        write(b, v, true);
+        return b.toString();
+    }
+
+    private static void write(StringBuilder b, Object v, boolean spaced) {
+        String comma = spaced ? ", " : ",";
         switch (v) {
             case Map<?, ?> m -> {
                 b.append('{');
                 boolean first = true;
                 for (var e : m.entrySet()) {
                     if (!first) {
-                        b.append(',');
+                        b.append(comma);
                     }
                     first = false;
                     key(b, e.getKey().toString());
-                    b.append(':');
-                    write(b, e.getValue());
+                    b.append(spaced ? ": " : ":");
+                    write(b, e.getValue(), spaced);
                 }
                 b.append('}');
             }
@@ -305,30 +313,30 @@ public final class Snbt {
                 b.append('[');
                 for (int k = 0; k < l.size(); k++) {
                     if (k > 0) {
-                        b.append(',');
+                        b.append(comma);
                     }
-                    write(b, l.get(k));
+                    write(b, l.get(k), spaced);
                 }
                 b.append(']');
             }
             case byte[] a -> {
                 b.append("[B;");
                 for (int k = 0; k < a.length; k++) {
-                    b.append(k > 0 ? "," : "").append(a[k]).append('b');
+                    b.append(k > 0 ? comma : "").append(a[k]).append('b');
                 }
                 b.append(']');
             }
             case int[] a -> {
                 b.append("[I;");
                 for (int k = 0; k < a.length; k++) {
-                    b.append(k > 0 ? "," : "").append(a[k]);
+                    b.append(k > 0 ? comma : "").append(a[k]);
                 }
                 b.append(']');
             }
             case long[] a -> {
                 b.append("[L;");
                 for (int k = 0; k < a.length; k++) {
-                    b.append(k > 0 ? "," : "").append(a[k]).append('L');
+                    b.append(k > 0 ? comma : "").append(a[k]).append('L');
                 }
                 b.append(']');
             }

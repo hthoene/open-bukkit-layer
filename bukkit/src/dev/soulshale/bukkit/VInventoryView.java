@@ -87,7 +87,7 @@ public abstract class VInventoryView implements InventoryView {
             if (rawSlot < 36) {
                 return rawSlot;
             }
-            return rawSlot < 45 ? rawSlot - 36 : 40;
+            return rawSlot < 45 ? rawSlot - 36 : rawSlot - 5;
         }
         int r = rawSlot - n;
         return r < 27 ? r + 9 : r - 27;
@@ -118,7 +118,12 @@ public abstract class VInventoryView implements InventoryView {
             return eventItem;
         }
         Inventory inv = getInventory(slot);
-        return inv == null ? null : inv.getItem(convertSlot(slot));
+        if (inv == null) {
+            return null;
+        }
+        // the menu slot's stack as Paper mirrors it: an empty one is air, not null
+        ItemStack item = inv.getItem(convertSlot(slot));
+        return item == null ? VItemStack.empty() : item;
     }
 
     @Override
@@ -166,7 +171,7 @@ public abstract class VInventoryView implements InventoryView {
 
     @Override
     public int countSlots() {
-        return own() ? 46 : top.getSize() + 36;
+        return top.getSize() + getBottomInventory().getSize();
     }
 
     @Override
@@ -201,6 +206,9 @@ public abstract class VInventoryView implements InventoryView {
 
     @Override
     public void setTitle(String title) {
+        if (own()) {
+            throw new IllegalArgumentException("The player's own inventory has no title to change");
+        }
         this.title = Texts.legacy(title);
         if (player.openView == this) {
             player.sendMenuTitle(this.title);

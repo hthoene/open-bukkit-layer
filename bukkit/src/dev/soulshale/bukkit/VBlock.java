@@ -60,10 +60,17 @@ public abstract class VBlock implements Block {
         return pos;
     }
 
+    /** Vanilla's world bounds ({@code Level.isInWorldBounds}): 30 million blocks from the centre. */
+    private static final int WORLD_BOUND = 30_000_000;
+
     /** The block state id here. */
     public int stateId() {
         if (fixedState >= 0) {
             return fixedState;
+        }
+        if (x < -WORLD_BOUND || x >= WORLD_BOUND || z < -WORLD_BOUND || z >= WORLD_BOUND) {
+            // outside the world's bounds Vanilla reads void air
+            return Materials.state(Material.VOID_AIR);
         }
         if (Ctx.asyncTask()) {
             return Layer.server.scheduler.onWorldAndWait(world.id, this::stateId);
@@ -77,7 +84,7 @@ public abstract class VBlock implements Block {
             status = SsBlocks.get(Ctx.current(), Api.world(world.id), pos(s), out);
         }
         if (status == SsCore.status.NOT_LOADED || status == SsCore.status.NOT_FOUND) {
-            return 0;
+            return y < world.getMinHeight() || y >= world.getMaxHeight() ? Materials.state(Material.VOID_AIR) : 0;
         }
         Ctx.check(status, "Block.getType");
         return out.get(JAVA_INT, 0);
@@ -625,6 +632,9 @@ public abstract class VBlock implements Block {
     /** As Paper: the signal this block gives towards {@code face} ({@code hasSignal(pos, face)}). */
     @Override
     public boolean isBlockFacePowered(BlockFace face) {
+        if (face == null) {
+            throw new IllegalArgumentException("face cannot be null");
+        }
         return signal(face(face), SsBlocks.signal_kind.SIGNAL) > 0;
     }
 
@@ -644,6 +654,9 @@ public abstract class VBlock implements Block {
      */
     @Override
     public int getBlockPower(BlockFace face) {
+        if (face == null) {
+            throw new IllegalArgumentException("face cannot be null");
+        }
         int power = 0;
         for (BlockFace side : SIDES) {
             if (face != BlockFace.SELF && face != side) {
@@ -756,8 +769,9 @@ public abstract class VBlock implements Block {
                 hi[a] = Math.max(hi[a], box[3 + a]);
             }
         }
+        // no shape: Paper's empty box at the origin
         return !own.isEmpty() ? new org.bukkit.util.BoundingBox(lo[0], lo[1], lo[2], hi[0], hi[1], hi[2])
-                : new org.bukkit.util.BoundingBox(x, y, z, x, y, z);
+                : new org.bukkit.util.BoundingBox();
     }
 
     /** The block's collision boxes in world coordinates ({@code min} then {@code max}). */
@@ -810,6 +824,9 @@ public abstract class VBlock implements Block {
     @Override
     public org.bukkit.util.RayTraceResult rayTrace(org.bukkit.Location start, org.bukkit.util.Vector direction, double maxDistance,
             org.bukkit.FluidCollisionMode fluidCollisionMode) {
+        if (start == null || direction == null) {
+            throw new IllegalArgumentException("start and direction cannot be null");
+        }
         if (maxDistance <= 0 || direction.lengthSquared() == 0) {
             return null;
         }

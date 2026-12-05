@@ -37,6 +37,26 @@ final class VEntityCore {
         VEntityKinds.register(org.bukkit.entity.Boat.class, KBoatType.class);
     }
 
+    private static final java.util.Map<EntityType, float[]> DIMENSIONS = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final float[] NO_DIMENSIONS = new float[0];
+
+    /** The type's default height and eye height, null for a type the server does not know. */
+    static float[] dimensions(EntityType type) {
+        float[] dims = DIMENSIONS.computeIfAbsent(type, t -> {
+            NamespacedKey key = t.getKey();
+            int kind = key == null ? 0 : Api.key(key.toString());
+            var s = Native.scratch();
+            MemorySegment info = s.alloc(SsData.EntityTypeInfo.SIZE);
+            info.set(JAVA_INT, SsData.EntityTypeInfo.size, (int) SsData.EntityTypeInfo.SIZE);
+            if (kind == 0 || SsData.entity_type(Native.plugin, kind, info) != SsCore.status.OK) {
+                return NO_DIMENSIONS;
+            }
+            return new float[] {info.get(java.lang.foreign.ValueLayout.JAVA_FLOAT, SsData.EntityTypeInfo.height),
+                    info.get(java.lang.foreign.ValueLayout.JAVA_FLOAT, SsData.EntityTypeInfo.eye_height)};
+        });
+        return dims.length == 0 ? null : dims;
+    }
+
     /** The type's {@code MobCategory} as Paper names it; {@code MISC} for a type the server does not know. */
     static SpawnCategory spawnCategory(EntityType type) {
         return CATEGORIES.computeIfAbsent(type, t -> {

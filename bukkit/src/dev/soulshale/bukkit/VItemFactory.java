@@ -46,7 +46,7 @@ public abstract class VItemFactory implements ItemFactory {
     @Override
     public ItemMeta asMetaFor(ItemMeta meta, Material material) {
         if (meta == null) {
-            return null;
+            throw new IllegalArgumentException("Meta cannot be null");
         }
         VItemMeta m = VItemMeta.create(material);
         m.copyFrom((VItemMeta) meta);
@@ -88,19 +88,22 @@ public abstract class VItemFactory implements ItemFactory {
 
     @Override
     public Material getSpawnEgg(EntityType type) {
-        return type == null ? null : Material.getMaterial(type.name() + "_SPAWN_EGG");
+        if (type == null) {
+            throw new IllegalArgumentException("EntityType cannot be null");
+        }
+        return Material.getMaterial(type.name() + "_SPAWN_EGG");
     }
 
     /** As Vanilla's {@code ItemStack.getDisplayName()}: the name in square brackets, italic when renamed, with the item as hover. */
     @Override
     public Component displayName(ItemStack itemStack) {
         VItemStack v = VItemStack.of(itemStack);
-        Component name = Component.empty().append(v.effectiveName());
+        Component name = Component.empty().append(v.hoverName());
         if (v.hasItemMeta() && v.getItemMeta().hasDisplayName()) {
             name = name.decorate(net.kyori.adventure.text.format.TextDecoration.ITALIC);
         }
         Component bracketed = Component.translatable("chat.square_brackets", name);
-        return v.isEmpty() ? bracketed : bracketed.hoverEvent(asHoverEvent(v, UnaryOperator.identity()));
+        return v.isEmpty() ? bracketed : bracketed.color(v.rarityColor()).hoverEvent(asHoverEvent(v, UnaryOperator.identity()));
     }
 
     /** The item's id and count; its data components are not part of the hover. */

@@ -773,6 +773,9 @@ public abstract class VServer extends VServerAccess {
 
     @Override
     public Player getPlayer(UUID id) {
+        if (id == null) {
+            throw new IllegalArgumentException("UUID id cannot be null");
+        }
         return players.get(id);
     }
 
@@ -812,6 +815,9 @@ public abstract class VServer extends VServerAccess {
 
     @Override
     public Player getPlayer(String name) {
+        if (name == null) {
+            throw new IllegalArgumentException("Name cannot be null");
+        }
         Player exact = getPlayerExact(name);
         if (exact != null) {
             return exact;
@@ -1075,9 +1081,8 @@ public abstract class VServer extends VServerAccess {
 
     @Override
     public int broadcastMessage(String message) {
-        var s = Native.scratch();
-        SsServer.broadcast(Native.plugin, s.text(Texts.legacyJson(message), SsCore.text_format.JSON));
-        return players.size();
+        // as Paper: the component broadcast to the players and the console
+        return broadcast(Texts.legacy(message));
     }
 
     @Override
@@ -1107,28 +1112,22 @@ public abstract class VServer extends VServerAccess {
 
     @Override
     public int broadcast(String message, String permission) {
-        int n = 0;
-        for (VPlayer p : players.values()) {
-            if (p.hasPermission(permission)) {
-                p.sendMessage(message);
-                n++;
-            }
-        }
-        console.sendMessage(message);
-        return n;
+        return broadcast(Texts.legacy(message), permission);
     }
 
+    /** As Paper: to the senders subscribed to the permission that have it; their count. */
     @Override
     public int broadcast(Component message, String permission) {
-        int n = 0;
-        for (VPlayer p : players.values()) {
-            if (p.hasPermission(permission)) {
-                p.sendMessage(message);
-                n++;
+        Set<CommandSender> to = new java.util.LinkedHashSet<>();
+        for (org.bukkit.permissions.Permissible p : getPluginManager().getPermissionSubscriptions(permission)) {
+            if (p instanceof CommandSender sender && p.hasPermission(permission)) {
+                to.add(sender);
             }
         }
-        console.sendMessage(message);
-        return n;
+        for (CommandSender r : to) {
+            r.sendMessage(message);
+        }
+        return to.size();
     }
 
     @Override
@@ -1240,6 +1239,10 @@ public abstract class VServer extends VServerAccess {
         var yml = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(COMMANDS_YML);
         var section = yml.getConfigurationSection("aliases");
         Map<String, String[]> out = new java.util.LinkedHashMap<>();
+        if (section == null && !yml.contains("aliases")) {
+            // the default commands.yml's alias, as Paper writes it
+            out.put("icanhasbukkit", new String[] {"version $1-"});
+        }
         if (section != null) {
             for (String alias : section.getKeys(false)) {
                 List<String> lines = section.isList(alias) ? section.getStringList(alias) : List.of(section.getString(alias, ""));
@@ -1333,7 +1336,8 @@ public abstract class VServer extends VServerAccess {
     @Override
     @SuppressWarnings("deprecation")
     public String getPermissionMessage() {
-        return net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.legacySection().serialize(NO_PERMISSION);
+        // as Paper: spigot.yml's message with its ampersand colour codes
+        return net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.legacyAmpersand().serialize(NO_PERMISSION);
     }
 
     @Override
@@ -1393,6 +1397,9 @@ public abstract class VServer extends VServerAccess {
     public com.destroystokyo.paper.profile.PlayerProfile createProfile(UUID uniqueId, String name) {
         if (uniqueId == null && (name == null || name.isBlank())) {
             throw new IllegalArgumentException("UUID or name must not be null/blank");
+        }
+        if (name != null && name.length() > 16) {
+            throw new IllegalArgumentException("The name of the profile is longer than 16 characters");
         }
         Player online = uniqueId != null ? getPlayer(uniqueId) : null;
         if (online != null && (name == null || name.equals(online.getName()))) {

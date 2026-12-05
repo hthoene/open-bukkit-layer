@@ -625,6 +625,63 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         }
     }
 
+    /** What plugins set while the entity was gone (property -> value), as Paper's detached entity keeps it; null when nothing. */
+    private volatile java.util.Map<String, Object> detached;
+
+    /** A guarded setter ({@link Impl}) found the entity gone: keeps {@code value} for the getters of {@code key}. */
+    public static void detach(Object self, String key, Object value) {
+        if (self instanceof VEntity v && !derived(v, key)) {
+            var map = v.detached;
+            if (map == null) {
+                synchronized (v) {
+                    map = v.detached;
+                    if (map == null) {
+                        v.detached = map = java.util.Collections.synchronizedMap(new java.util.HashMap<>());
+                    }
+                }
+            }
+            map.put(key, value);
+        }
+    }
+
+    /**
+     * Properties Paper's detached entity does not keep as set: absorption is capped by the max
+     * absorption attribute, the active item time and the saddle need an item, a zombie's age only
+     * says whether it is a baby.
+     */
+    private static boolean derived(VEntity v, String key) {
+        return switch (key) {
+            case "AbsorptionAmount", "ActiveItemRemainingTime", "Saddle" -> true;
+            case "Age" -> v instanceof org.bukkit.entity.Zombie;
+            default -> false;
+        };
+    }
+
+    /**
+     * Whether a guarded getter of {@code key} answers what a plugin set while the entity was gone
+     * ({@link #detached}); an entity that exists again forgets those values.
+     */
+    public static boolean detachedHas(Object self, String key, Class<?> type, boolean primitive) {
+        if (!(self instanceof VEntity v) || v.detached == null) {
+            return false;
+        }
+        var map = v.detached;
+        if (!map.containsKey(key)) {
+            return false;
+        }
+        if (!v.goneNow()) {
+            v.detached = null;
+            return false;
+        }
+        Object value = map.get(key);
+        return value == null ? !primitive : type.isInstance(value);
+    }
+
+    public static Object detached(Object self, String key) {
+        var map = ((VEntity) self).detached;
+        return map == null ? null : map.get(key);
+    }
+
     /** Whether the server has no such entity (any more); false where this thread cannot ask. */
     private boolean goneNow() {
         if (VWorldGaps.Unspawned.isUnspawned(this)) {
@@ -824,8 +881,8 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
 
     @Override
     public int getMaxFireTicks() {
-        // Vanilla's getFireImmuneTicks: 20 for players, 1 for every other entity.
-        return this instanceof org.bukkit.entity.Player ? 20 : 1;
+        // Vanilla's getFireImmuneTicks: 20 for players, 0 for every other entity.
+        return this instanceof org.bukkit.entity.Player ? 20 : 0;
     }
 
     @Override
@@ -1207,8 +1264,11 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
 
     @Override
     public boolean addPassenger(Entity passenger) {
-        if (passenger == null || passenger.equals(this)) {
+        if (passenger == null) {
             return false;
+        }
+        if (passenger.equals(this)) {
+            throw new IllegalArgumentException("Entity cannot ride itself.");
         }
         var s = Native.scratch();
         MemorySegment rider = s.uuid(passenger.getUniqueId());
@@ -1254,6 +1314,10 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         if (custom != null) {
             return custom;
         }
+        String name = net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(typeName());
+        if (!name.contains(".")) {
+            return name;
+        }
         StringBuilder b = new StringBuilder();
         for (String word : getType().name().toLowerCase(java.util.Locale.ROOT).split("_")) {
             if (!word.isEmpty()) {
@@ -1263,10 +1327,20 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         return b.toString();
     }
 
+    /** Vanilla's name of an entity without a custom one: its type's, a dropped item's that of its stack. */
+    private net.kyori.adventure.text.Component typeName() {
+        if (this instanceof org.bukkit.entity.Item item) {
+            return net.kyori.adventure.text.Component.translatable(item.getItemStack().translationKey());
+        }
+        EntityType type = getType();
+        return type == EntityType.UNKNOWN ? net.kyori.adventure.text.Component.text("unknown")
+                : net.kyori.adventure.text.Component.translatable(type.translationKey());
+    }
+
     @Override
     public net.kyori.adventure.text.Component name() {
         net.kyori.adventure.text.Component custom = customName();
-        return custom != null ? custom : net.kyori.adventure.text.Component.text(getName());
+        return custom != null ? custom : typeName();
     }
 
     @Override
@@ -1478,8 +1552,9 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         setProp(SsEntities.prop.AIR, ticks, "LivingEntity.setRemainingAir");
     }
 
+    /** Only mobs have an AI (not players or armor stands), as on Paper. */
     public boolean hasAI() {
-        return prop(SsEntities.prop.NO_AI, 0) == 0;
+        return this instanceof org.bukkit.entity.Mob && prop(SsEntities.prop.NO_AI, 0) == 0;
     }
 
     public void setAI(boolean ai) {
@@ -1539,6 +1614,7 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         if (key == 0) {
             return false;
         }
+        org.bukkit.potion.PotionEffect before = getPotionEffect(effect.getType());
         var s = Native.scratch();
         int flags = (effect.isAmbient() ? SsEntities.effect_flag.AMBIENT : 0)
                 | (effect.hasParticles() ? 0 : SsEntities.effect_flag.HIDE_PARTICLES)
@@ -1550,7 +1626,11 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         spec.set(JAVA_INT, SsEntities.EffectSpec.duration_ticks, effect.isInfinite() ? -1 : effect.getDuration());
         spec.set(JAVA_INT, SsEntities.EffectSpec.amplifier, effect.getAmplifier());
         spec.set(JAVA_INT, SsEntities.EffectSpec.flags, flags);
-        return SsEntities.add_effect(Ctx.current(), s.uuid(uuid), spec) == SsCore.status.OK;
+        if (SsEntities.add_effect(Ctx.current(), s.uuid(uuid), spec) != SsCore.status.OK) {
+            return false;
+        }
+        // Vanilla's addEffect: false when the effect it had stays as it was (a weaker or equal one)
+        return before == null || !before.equals(getPotionEffect(effect.getType()));
     }
 
     public boolean addPotionEffects(java.util.Collection<org.bukkit.potion.PotionEffect> effects) {
@@ -1930,6 +2010,9 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
 
     /** A mob picks up items (NBT CanPickUpLoot). */
     public boolean getCanPickupItems() {
+        if (!(this instanceof org.bukkit.entity.Mob)) {
+            return true;
+        }
         Object v = nbt().get("CanPickUpLoot");
         return Boolean.TRUE.equals(v) || number(v) != 0;
     }

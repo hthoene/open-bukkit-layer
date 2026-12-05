@@ -424,7 +424,7 @@ final class VEntityObjects {
             int mask = disabled(this);
             Set<EquipmentSlot> out = EnumSet.noneOf(EquipmentSlot.class);
             for (EquipmentSlot slot : EquipmentSlot.values()) {
-                if ((mask & fullLock(slot)) == fullLock(slot)) {
+                if (isSlotDisabled(slot)) {
                     out.add(slot);
                 }
             }
@@ -458,8 +458,12 @@ final class VEntityObjects {
             merge(this, "DisabledSlots", mask);
         }
 
+        /** Locked, or a hand of a stand without arms (Vanilla's {@code ArmorStand.isDisabled}). */
         @Override
         default boolean isSlotDisabled(EquipmentSlot slot) {
+            if ((slot == EquipmentSlot.HAND || slot == EquipmentSlot.OFF_HAND) && !hasArms()) {
+                return true;
+            }
             return (disabled(this) & fullLock(slot)) == fullLock(slot);
         }
     }

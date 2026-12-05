@@ -113,6 +113,13 @@ public abstract class VUnsafe implements UnsafeValues {
                 .append(",count:").append(args.get("count") instanceof Number n ? n.intValue() : 1);
         if (args.get("components") instanceof String c && !c.isBlank()) {
             b.append(",components:").append(c);
+        } else if (args.get("components") instanceof java.util.Map<?, ?> m && !m.isEmpty()) {
+            // Paper's form: each component's value as SNBT
+            java.util.Map<String, Object> components = new java.util.LinkedHashMap<>();
+            for (var e : m.entrySet()) {
+                components.put(String.valueOf(e.getKey()), Snbt.parse(String.valueOf(e.getValue())));
+            }
+            b.append(",components:").append(Snbt.write(components));
         }
         return VItemStack.fromSnbt(b.append('}').toString());
     }

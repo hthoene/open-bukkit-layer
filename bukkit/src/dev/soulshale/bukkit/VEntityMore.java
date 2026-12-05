@@ -207,7 +207,7 @@ public interface VEntityMore extends Entity {
     default Entity copy(Location to) {
         org.bukkit.entity.EntitySnapshot snapshot = createSnapshot();
         if (snapshot == null) {
-            throw new IllegalArgumentException("Players cannot be copied");
+            throw new UnsupportedOperationException("Players cannot be copied");
         }
         return snapshot.createEntity(to);
     }
@@ -267,6 +267,9 @@ public interface VEntityMore extends Entity {
         if (this instanceof Player) {
             return org.bukkit.SoundCategory.PLAYERS;
         }
+        if (this instanceof org.bukkit.entity.Item) {
+            return org.bukkit.SoundCategory.AMBIENT;
+        }
         return this instanceof org.bukkit.entity.Enemy ? org.bukkit.SoundCategory.HOSTILE : org.bukkit.SoundCategory.NEUTRAL;
     }
 
@@ -299,7 +302,7 @@ public interface VEntityMore extends Entity {
         if (this instanceof Player) {
             return sound("entity.player.splash.high_speed");
         }
-        return getSwimSplashSound();
+        return sound("entity.generic.splash");
     }
 
     // ----- Where the entity is
@@ -381,11 +384,20 @@ public interface VEntityMore extends Entity {
     default Component teamDisplayName() {
         org.bukkit.scoreboard.Team team = team(this);
         Component name = name();
-        if (team == null) {
-            return name;
+        Component shown = name;
+        if (team != null) {
+            net.kyori.adventure.text.format.TextColor color = team.hasColor() ? team.color() : null;
+            shown = Component.empty().append(team.prefix()).append(color == null ? name : name.colorIfAbsent(color)).append(team.suffix());
         }
-        net.kyori.adventure.text.format.TextColor color = team.hasColor() ? team.color() : null;
-        return Component.empty().append(team.prefix()).append(color == null ? name : name.colorIfAbsent(color)).append(team.suffix());
+        // Vanilla's getDisplayName: hovering shows the entity, shift-clicking inserts its UUID (a player's name)
+        if (getType() != org.bukkit.entity.EntityType.UNKNOWN) {
+            shown = shown.hoverEvent(net.kyori.adventure.text.event.HoverEvent.showEntity(getType().getKey(), getUniqueId(), name));
+        }
+        if (this instanceof Player p) {
+            return shown.insertion(p.getName())
+                    .clickEvent(net.kyori.adventure.text.event.ClickEvent.suggestCommand("/tell " + p.getName() + " "));
+        }
+        return shown.insertion(getUniqueId().toString());
     }
 
     /** The main scoreboard's team of an entity; null for none. */

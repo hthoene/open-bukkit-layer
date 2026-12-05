@@ -112,7 +112,7 @@ public abstract class VBridge implements InternalAPIBridge {
 
     @Override
     public org.bukkit.inventory.ItemStack deserializeItem(byte[] data) {
-        return VItemStack.fromSnbt(new String(data, java.nio.charset.StandardCharsets.UTF_8));
+        return VItemStack.fromBytes(data);
     }
 
     @Override

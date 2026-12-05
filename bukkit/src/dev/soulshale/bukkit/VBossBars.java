@@ -173,7 +173,7 @@ final class VBossBars {
 
         PluginBar(String title, BarColor color, BarStyle style, BarFlag... flags) {
             this.title = title == null ? "" : title;
-            this.color = VEntityKinds.notNull(color, "Color");
+            this.color = java.util.Objects.requireNonNull(color, "color");
             this.style = VEntityKinds.notNull(style, "Style");
             this.flags.addAll(List.of(flags));
         }
@@ -244,7 +244,7 @@ final class VBossBars {
 
         @Override
         public void addFlag(BarFlag flag) {
-            if (flags.add(flag)) {
+            if (flag != null && flags.add(flag)) {
                 send(PROPERTIES);
             }
         }
@@ -256,7 +256,7 @@ final class VBossBars {
 
         @Override
         public void setProgress(double progress) {
-            if (progress < 0 || progress > 1) {
+            if (!(progress >= 0 && progress <= 1)) {
                 throw new IllegalArgumentException("Progress must be between 0.0 and 1.0 (" + progress + ")");
             }
             this.progress = progress;

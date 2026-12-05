@@ -137,6 +137,11 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
     }
 
     @Override
+    public Component name() {
+        return Component.text(getName());
+    }
+
+    @Override
     public Component displayName() {
         return displayComponent != null ? displayComponent : Component.text(name);
     }
@@ -273,7 +278,7 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
 
     @Override
     public boolean isWhitelisted() {
-        return VOfflinePlayer.onList(SsServer.access_list.WHITELIST, uuid, name);
+        return VOfflinePlayer.whitelisted(uuid);
     }
 
     // ----- Plugin messages
@@ -560,8 +565,8 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
     @Override
     public void setOp(boolean value) {
         if (value != isOp()) {
-            var s = Native.scratch();
-            SsCommands.run_console(Native.plugin, s.str((value ? "op " : "deop ") + name));
+            // at once and without the commands' broadcast, as Paper
+            VOfflinePlayer.setOnList(SsServer.access_list.OPERATOR, uuid, name, value, "");
         }
     }
 
@@ -937,7 +942,8 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
 
     /** The player's own inventory as a view. */
     VInventoryView ownView() {
-        return VInventoryView.create(this, VMenuInventory.create(this, "minecraft:inventory"), Component.text("Crafting"));
+        return VInventoryView.create(this, VMenuInventory.create(this, "minecraft:inventory"),
+                Component.translatable("container.crafting"));
     }
 
     @Override
@@ -1860,6 +1866,9 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
 
     @Override
     public org.bukkit.util.RayTraceResult rayTraceBlocks(double maxDistance, org.bukkit.FluidCollisionMode mode) {
+        if (mode == null) {
+            throw new IllegalArgumentException("Fluid collision mode cannot be null");
+        }
         Location eye = getEyeLocation();
         return getWorld().rayTraceBlocks(eye, eye.getDirection(), maxDistance, mode, false);
     }
@@ -1934,6 +1943,7 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
     public void setPlayerListHeaderFooter(String header, String footer) {
         tabHeader = header == null ? "" : header;
         tabFooter = footer == null ? "" : footer;
+        TAB_LISTS.remove(uuid);
         var s = Native.scratch();
         SsPlayers.set_tab_list(Native.plugin, s.uuid(uuid), EntityApi.json(s, Texts.legacyJson(tabHeader)),
                 EntityApi.json(s, Texts.legacyJson(tabFooter)));
@@ -1954,13 +1964,24 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
     @Override
     @SuppressWarnings("deprecation")
     public String getPlayerListHeader() {
-        return tabHeader.isEmpty() ? null : tabHeader;
+        return tabText(0, tabHeader);
+    }
+
+    /** A part of the tab list as a legacy string: the one last sent as a component, else the one set; null when empty. */
+    private String tabText(int part, String set) {
+        net.kyori.adventure.text.Component[] tab = TAB_LISTS.get(uuid);
+        if (tab != null) {
+            String text = tab[part] == null ? ""
+                    : net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.legacySection().serialize(tab[part]);
+            return text.isEmpty() ? null : text;
+        }
+        return set.isEmpty() ? null : set;
     }
 
     @Override
     @SuppressWarnings("deprecation")
     public String getPlayerListFooter() {
-        return tabFooter.isEmpty() ? null : tabFooter;
+        return tabText(1, tabFooter);
     }
 
     // ----- Sounds

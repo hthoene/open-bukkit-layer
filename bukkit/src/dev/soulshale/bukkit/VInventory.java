@@ -65,6 +65,9 @@ public abstract class VInventory implements Inventory, VItemStack.Slots {
 
     @Override
     public void setMaxStackSize(int size) {
+        if (size < 1) {
+            throw new IllegalArgumentException("Max stack size must be at least 1");
+        }
         maxStack = size;
     }
 
@@ -261,6 +264,9 @@ public abstract class VInventory implements Inventory, VItemStack.Slots {
 
     @Override
     public int first(Material material) {
+        if (material == null) {
+            throw new IllegalArgumentException("Material cannot be null");
+        }
         for (int i = 0; i < getSize(); i++) {
             VItemStack s = slot(i);
             if (s != null && s.getType() == material && !s.isEmpty()) {
@@ -305,6 +311,9 @@ public abstract class VInventory implements Inventory, VItemStack.Slots {
 
     @Override
     public void remove(Material material) {
+        if (material == null) {
+            throw new IllegalArgumentException("Material cannot be null");
+        }
         for (int i = 0; i < getSize(); i++) {
             VItemStack s = slot(i);
             if (s != null && s.getType() == material) {
@@ -352,43 +361,50 @@ public abstract class VInventory implements Inventory, VItemStack.Slots {
         return iterator(0);
     }
 
+    /** A cursor over the slots; one past the end (or further) has no next, as Paper's. */
     @Override
     public ListIterator<ItemStack> iterator(int index) {
-        List<ItemStack> items = new ArrayList<>(Arrays.asList(getContents()));
-        ListIterator<ItemStack> it = items.listIterator(index < 0 ? items.size() + index : index);
+        int start = index < 0 ? getSize() + index + 1 : index;
         return new ListIterator<>() {
+            private int cursor = start;
             private int last = -1;
 
             @Override
             public boolean hasNext() {
-                return it.hasNext();
+                return cursor < getSize();
             }
 
             @Override
             public ItemStack next() {
-                last = it.nextIndex();
-                return it.next();
+                if (!hasNext()) {
+                    throw new java.util.NoSuchElementException();
+                }
+                last = cursor;
+                return getItem(cursor++);
             }
 
             @Override
             public boolean hasPrevious() {
-                return it.hasPrevious();
+                return cursor > 0;
             }
 
             @Override
             public ItemStack previous() {
-                last = it.previousIndex();
-                return it.previous();
+                if (!hasPrevious()) {
+                    throw new java.util.NoSuchElementException();
+                }
+                last = --cursor;
+                return getItem(cursor);
             }
 
             @Override
             public int nextIndex() {
-                return it.nextIndex();
+                return cursor;
             }
 
             @Override
             public int previousIndex() {
-                return it.previousIndex();
+                return cursor - 1;
             }
 
             @Override
@@ -398,7 +414,9 @@ public abstract class VInventory implements Inventory, VItemStack.Slots {
 
             @Override
             public void set(ItemStack item) {
-                it.set(item);
+                if (last < 0) {
+                    throw new IllegalStateException("No current item!");
+                }
                 setItem(last, item);
             }
 

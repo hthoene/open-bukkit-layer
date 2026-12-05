@@ -14,11 +14,15 @@ import org.bukkit.inventory.PlayerInventory;
 
 /**
  * A player's inventory in Bukkit's slot order (0–8 hotbar, 9–35 main, 36–39 boots to helmet, 40
- * off hand); every slot is read from and written to the server ({@code /item} slot names).
+ * off hand, 41 body, 42 saddle); every slot is read from and written to the server ({@code /item}
+ * slot names) but body and saddle, which the server keeps no stack in for players: they keep
+ * what plugins put there while the player is online.
  */
 public abstract class VPlayerInventory extends VInventory implements PlayerInventory, org.bukkit.inventory.EntityEquipment {
     private static final MethodHandle NEW = Impl.constructor(VPlayerInventory.class, VPlayer.class);
     private static final String[] SLOTS = new String[41];
+    /** Vanilla's inventory size: 36 storage slots and the equipment (feet to head, off hand, body, saddle). */
+    private static final int SIZE = 43;
     /** The slot number of the selected hotbar slot ({@code weapon.mainhand}) for mirrors. */
     static final int MAIN_HAND = -1;
 
@@ -34,6 +38,8 @@ public abstract class VPlayerInventory extends VInventory implements PlayerInven
     }
 
     private final VPlayer player;
+    /** The body and saddle slots (41, 42). */
+    private final VItemStack[] extraSlots = new VItemStack[2];
 
     /**
      * Slots ({@code /item} names) written inside an event that could not change them at once,
@@ -102,6 +108,11 @@ public abstract class VPlayerInventory extends VInventory implements PlayerInven
 
     /** The stack in a slot as a mirror of it ({@link #MAIN_HAND}: the selected one), null when empty. */
     private VItemStack read(int index) {
+        if (index >= SLOTS.length) {
+            // body and saddle; past the end nothing, as Vanilla's Inventory.getItem
+            VItemStack v = index < SIZE ? extraSlots[index - SLOTS.length] : null;
+            return v == null || v.isEmpty() ? null : v;
+        }
         String slot = name(index);
         String[] snbt = new String[1];
         String written = pending.isEmpty() ? null : pending.get(slot);
@@ -141,13 +152,18 @@ public abstract class VPlayerInventory extends VInventory implements PlayerInven
 
     @Override
     void put(int index, VItemStack stack) {
+        if (index >= SLOTS.length) {
+            // past the end an ArrayIndexOutOfBoundsException, as Vanilla's Inventory.setItem
+            extraSlots[index - SLOTS.length] = stack == null ? null : stack.clone();
+            return;
+        }
         write(name(index), stack);
     }
 
     /** While the inventory is lent out to the running event the change is written after it. */
     @Override
     public String writeBack(int index, VItemStack stack, String before) {
-        if (lentOut()) {
+        if (index < SLOTS.length && lentOut()) {
             write(name(index), stack.isEmpty() ? null : stack);
             return VItemStack.Slots.raw(stack);
         }
@@ -161,7 +177,7 @@ public abstract class VPlayerInventory extends VInventory implements PlayerInven
 
     @Override
     public int getSize() {
-        return 41;
+        return SIZE;
     }
 
     @Override
@@ -203,32 +219,34 @@ public abstract class VPlayerInventory extends VInventory implements PlayerInven
 
     @Override
     public ItemStack[] getExtraContents() {
-        return new ItemStack[] {getItem(40)};
+        return new ItemStack[] {getItem(40), getItem(41), getItem(42)};
     }
 
     @Override
     public void setExtraContents(ItemStack[] items) {
-        setItem(40, items != null && items.length > 0 ? items[0] : null);
+        for (int i = 0; i < 3; i++) {
+            setItem(40 + i, items != null && i < items.length ? items[i] : null);
+        }
     }
 
     @Override
     public ItemStack getHelmet() {
-        return getItem(39);
+        return orAir(slot(39));
     }
 
     @Override
     public ItemStack getChestplate() {
-        return getItem(38);
+        return orAir(slot(38));
     }
 
     @Override
     public ItemStack getLeggings() {
-        return getItem(37);
+        return orAir(slot(37));
     }
 
     @Override
     public ItemStack getBoots() {
-        return getItem(36);
+        return orAir(slot(36));
     }
 
     @Override
@@ -258,6 +276,8 @@ public abstract class VPlayerInventory extends VInventory implements PlayerInven
             case CHEST -> 38;
             case HEAD -> 39;
             case OFF_HAND -> 40;
+            case BODY -> 41;
+            case SADDLE -> 42;
             default -> -1;
         };
     }

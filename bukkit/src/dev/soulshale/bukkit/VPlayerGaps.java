@@ -259,19 +259,15 @@ public interface VPlayerGaps extends Player {
                 "HumanEntity.setLastDeathLocation");
     }
 
-    /** Paper's: while gliding, a rocket of the item boosts the player as when it is used; null otherwise. */
+    /** Paper's: a rocket of the item (an empty one: a plain rocket) boosts the player as when it is used while gliding. */
     @Override
     default org.bukkit.entity.Firework fireworkBoost(org.bukkit.inventory.ItemStack fireworkItemStack) {
         Objects.requireNonNull(fireworkItemStack, "fireworkItemStack must not be null");
-        if (fireworkItemStack.getType() != org.bukkit.Material.FIREWORK_ROCKET) {
-            throw new IllegalArgumentException("fireworkItemStack must be of type FIREWORK_ROCKET");
-        }
-        if (!isGliding()) {
-            return null;
-        }
         VEntityTraits.need("HumanEntity.fireworkBoost");
         Map<String, Object> nbt = new java.util.LinkedHashMap<>();
-        nbt.put("FireworksItem", VEntityKinds.itemNbt(fireworkItemStack));
+        if (!fireworkItemStack.isEmpty()) {
+            nbt.put("FireworksItem", VEntityKinds.itemNbt(fireworkItemStack));
+        }
         nbt.put("Owner", VEntityKinds.uuidNbt(getUniqueId()));
         org.bukkit.entity.Firework rocket = (org.bukkit.entity.Firework) ((VWorld) getWorld()).spawnType(getLocation(),
                 org.bukkit.entity.EntityType.FIREWORK_ROCKET, Snbt.write(nbt));

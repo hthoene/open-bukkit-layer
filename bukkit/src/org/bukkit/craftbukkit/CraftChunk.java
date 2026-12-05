@@ -1,0 +1,23 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package org.bukkit.craftbukkit;
+
+import dev.soulshale.bukkit.NmsMode;
+import org.bukkit.Chunk;
+
+/**
+ * Compatibility name of chunks: {@link #getHandle} is the loaded chunk of the world's shadow level
+ * (NMS mode), with the chunk's block entities; Soulshale keeps its blocks.
+ */
+public abstract class CraftChunk implements Chunk {
+    protected CraftChunk() {}
+
+    public CraftWorld getCraftWorld() {
+        return (CraftWorld) getWorld();
+    }
+
+    /** The chunk as Mojang's; null when it is not loaded. The status is not looked at: loaded chunks are full. */
+    public net.minecraft.world.level.chunk.ChunkAccess getHandle(net.minecraft.world.level.chunk.status.ChunkStatus status) {
+        NmsMode.require("CraftChunk.getHandle");
+        return (net.minecraft.world.level.chunk.ChunkAccess) NmsMode.chunk(getWorld(), getX(), getZ());
+    }
+}

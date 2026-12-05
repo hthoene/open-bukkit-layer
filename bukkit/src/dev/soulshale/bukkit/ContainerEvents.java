@@ -185,9 +185,11 @@ final class ContainerEvents {
         if (from == null || to == null) {
             return null;
         }
-        boolean sourceMoves = from.getType() == InventoryType.HOPPER && to.getType() != InventoryType.HOPPER;
+        // A dropper pushes its item into the container in front (no hopper transfer to prepare).
+        boolean dropper = from.getType() == InventoryType.DROPPER;
+        boolean sourceMoves = dropper || from.getType() == InventoryType.HOPPER && to.getType() != InventoryType.HOPPER;
         ItemStack item = WorldEvents.stack(e, SsEvents.ItemMoveEvent.item);
-        if (prepare) {
+        if (prepare && !dropper) {
             PrepareHopperTransferEvent pre = new PrepareHopperTransferEvent(from, to, sourceMoves);
             Layer.server.pluginManager.callEvent(pre);
             int slot = firstSlot(from, item);

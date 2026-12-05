@@ -51,6 +51,7 @@ final class EventStates {
         PlayerMenuEvents.kinds(k);
         TradeEvents.kinds(k);
         CookEvents.kinds(k);
+        ProtectionEvents.kinds(k);
         k.forEach((c, kind) -> m.put(c.getName().replace('.', '/'), kind));
     }
 
@@ -98,6 +99,9 @@ final class EventStates {
         }
         if (s == null) {
             s = TradeEvents.create(kind, header);
+        }
+        if (s == null) {
+            s = ProtectionEvents.create(kind, header);
         }
         return s == null ? CookEvents.create(kind, header) : s;
     }

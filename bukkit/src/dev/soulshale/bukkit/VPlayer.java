@@ -898,22 +898,29 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
         return VItemStack.fromSnbt(snbt.isEmpty() ? "{}" : snbt);
     }
 
-    /** Puts an item into a slot of the open menu (after the running inventory event, if one runs). */
+    /**
+     * Puts an item into a slot of the open menu: at once, also inside the player's own click
+     * event (the server lends it the menu); after the event where the server cannot.
+     */
     void sendMenuSlot(int slot, VItemStack stack) {
         String snbt = stack == null || stack.isEmpty() ? "" : stack.toSnbt();
-        Runnable send = () -> {
+        java.util.function.IntSupplier send = () -> {
             long handle = Api.stack(snbt);
             try {
                 var s = Native.scratch();
-                SsInventories.set_menu_slot(Ctx.current(), s.uuid(uuid), slot, handle);
+                return SsInventories.set_menu_slot(Ctx.current(), s.uuid(uuid), slot, handle);
             } finally {
                 Api.release(handle);
             }
         };
-        if (Events.inMenuEvent) {
-            Layer.server.scheduler.onWorld(worldId(), send);
-        } else {
-            send.run();
+        atOnceOrAfter(send);
+    }
+
+    /** Runs a menu write now; inside an event where the server refuses it, after the event. */
+    private void atOnceOrAfter(java.util.function.IntSupplier write) {
+        int status = write.getAsInt();
+        if (status == SsCore.status.WRONG_OWNER && Events.depth > 0) {
+            Layer.server.scheduler.onWorld(worldId(), write::getAsInt);
         }
     }
 
@@ -1104,12 +1111,9 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
         if (NmsMode.running() && NmsMode.pluginMenuView(uuid) instanceof org.bukkit.inventory.InventoryView plugin) {
             return plugin.getCursor();
         }
-        // Inside a menu event the player cannot be read: the event's cursor (or one set since).
-        if (Events.inMenuEvent && openView != null) {
-            return openView.getCursor();
-        }
         var s = Native.scratch();
         MemorySegment out = s.alloc(8);
+        // Where the server cannot lend the player to an event: the event's cursor (or one set since).
         if (SsInventories.menu_cursor(Ctx.current(), s.uuid(uuid), out) != SsCore.status.OK) {
             return openView != null ? openView.getCursor() : VItemStack.empty();
         }
@@ -1127,19 +1131,14 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
             openView.cursor(item);
         }
         String snbt = item == null || item.isEmpty() ? "" : VItemStack.of(item).toSnbt();
-        Runnable send = () -> {
+        atOnceOrAfter(() -> {
             long handle = Api.stack(snbt);
             try {
-                SsInventories.set_menu_cursor(Ctx.current(), Native.scratch().uuid(uuid), handle);
+                return SsInventories.set_menu_cursor(Ctx.current(), Native.scratch().uuid(uuid), handle);
             } finally {
                 Api.release(handle);
             }
-        };
-        if (Events.inMenuEvent) {
-            Layer.server.scheduler.onWorld(worldId(), send);
-        } else {
-            send.run();
-        }
+        });
     }
 
     @Override

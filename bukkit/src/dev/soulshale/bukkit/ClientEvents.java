@@ -78,7 +78,7 @@ final class ClientEvents {
         m.put(ServerCommandEvent.class, SsEvents.event.SERVER_COMMAND);
         m.put(RemoteServerCommandEvent.class, SsEvents.event.SERVER_COMMAND);
         m.put(UnknownCommandEvent.class, SsEvents.event.UNKNOWN_COMMAND);
-        m.put(PlayerPreLoginEvent.class, SsEvents.event.PLAYER_LOGIN);
+        m.put(PlayerPreLoginEvent.class, PreLogin.KIND);
         m.put(ProfileWhitelistVerifyEvent.class, SsEvents.event.PLAYER_LOGIN);
         m.put(PlayerConnectionValidateLoginEvent.class, SsEvents.event.PLAYER_LOGIN);
         m.put(PlayerConnectionInitialConfigureEvent.class, SsEvents.event.PLAYER_LOGIN);

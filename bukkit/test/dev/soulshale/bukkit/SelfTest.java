@@ -466,6 +466,51 @@ public final class SelfTest {
     }
 
     /**
+     * The events protection plugins rely on (#652): hanging, entity placing, armour stand,
+     * bucket, sign and lingering potion actions, item drops; the pre-login events come with
+     * their own native kind where the server has it, and a refusal there ends the login.
+     */
+    private static void protectionEvents() {
+        int action = dev.soulshale.jvm.abi.SsEvents.event.GAMEPLAY_ACTION;
+        java.util.Map<Class<?>, Integer> expected = java.util.Map.ofEntries(
+                java.util.Map.entry(org.bukkit.event.hanging.HangingPlaceEvent.class, action),
+                java.util.Map.entry(org.bukkit.event.hanging.HangingBreakEvent.class, action),
+                java.util.Map.entry(org.bukkit.event.hanging.HangingBreakByEntityEvent.class, action),
+                java.util.Map.entry(org.bukkit.event.entity.EntityPlaceEvent.class, action),
+                java.util.Map.entry(org.bukkit.event.player.PlayerArmorStandManipulateEvent.class, action),
+                java.util.Map.entry(org.bukkit.event.player.PlayerBucketEntityEvent.class, action),
+                java.util.Map.entry(io.papermc.paper.event.player.PlayerOpenSignEvent.class, action),
+                java.util.Map.entry(org.bukkit.event.entity.LingeringPotionSplashEvent.class, action),
+                java.util.Map.entry(org.bukkit.event.player.PlayerDropItemEvent.class, dev.soulshale.jvm.abi.SsEvents.event.PLAYER_DROP_ITEM),
+                java.util.Map.entry(org.bukkit.event.player.AsyncPlayerPreLoginEvent.class, PreLogin.KIND),
+                java.util.Map.entry(org.bukkit.event.player.PlayerPreLoginEvent.class, PreLogin.KIND));
+        boolean all = true;
+        for (var e : expected.entrySet()) {
+            all &= e.getValue().equals(Events.KINDS.get(e.getKey().getName().replace('.', '/')));
+        }
+        check(all, "protection event classes map to their native events");
+        check(PreLogin.refusal(java.util.UUID.randomUUID(), "Steve", "127.0.0.1") == null, "a pre-login nobody refuses goes on");
+        var plugin = (org.bukkit.plugin.Plugin) java.lang.reflect.Proxy.newProxyInstance(SelfTest.class.getClassLoader(),
+                new Class<?>[] {org.bukkit.plugin.Plugin.class}, (proxy, m, a) -> switch (m.getName()) {
+                    case "getName" -> "Test";
+                    case "isEnabled" -> true;
+                    default -> null;
+                });
+        var listener = new org.bukkit.event.Listener() { };
+        var handlers = org.bukkit.event.player.AsyncPlayerPreLoginEvent.getHandlerList();
+        var banned = new org.bukkit.plugin.RegisteredListener(listener, (l, event) -> ((org.bukkit.event.player.AsyncPlayerPreLoginEvent) event)
+                .disallow(org.bukkit.event.player.AsyncPlayerPreLoginEvent.Result.KICK_BANNED,
+                        net.kyori.adventure.text.Component.text("banned")), org.bukkit.event.EventPriority.NORMAL, plugin, false);
+        handlers.register(banned);
+        try {
+            check(net.kyori.adventure.text.Component.text("banned").equals(PreLogin.refusal(java.util.UUID.randomUUID(), "Steve",
+                    "127.0.0.1")), "a pre-login refusal and its message");
+        } finally {
+            handlers.unregister(banned);
+        }
+    }
+
+    /**
      * The vehicle, menu, crafting and container events (#581): each class maps to its kind, and a
      * class whose handler list its subclasses share gets their kinds too.
      */
@@ -522,6 +567,7 @@ public final class SelfTest {
         }
         check(all, "Bukkit event classes map to their native events");
         menuEventKinds();
+        protectionEvents();
         check(PlayerEvents.statisticOf("minecraft:custom:minecraft:jump") == org.bukkit.Statistic.JUMP
                 && PlayerEvents.statisticOf("minecraft:mined:minecraft:stone") == null
                 && PlayerEvents.statisticOf("minecraft:nothing") == null, "statistics by their ids");

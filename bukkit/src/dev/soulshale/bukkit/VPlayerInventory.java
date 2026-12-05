@@ -35,6 +35,13 @@ public abstract class VPlayerInventory extends VInventory implements PlayerInven
 
     private final VPlayer player;
 
+    /**
+     * Slots ({@code /item} names) written inside an event that could not change them at once,
+     * with the SNBT written ({@code {}} for empty): reads see them until the write is made after
+     * the event, so a handler's own changes count (leftovers of {@code addItem}, a second write).
+     */
+    private final java.util.Map<String, String> pending = new java.util.HashMap<>();
+
     protected VPlayerInventory(VPlayer player) {
         this.player = player;
     }
@@ -94,7 +101,10 @@ public abstract class VPlayerInventory extends VInventory implements PlayerInven
     private VItemStack read(int index) {
         String slot = name(index);
         String[] snbt = new String[1];
-        if (EntityApi.slot(player.getUniqueId(), slot, snbt) != SsCore.status.OK) {
+        String written = pending.isEmpty() ? null : pending.get(slot);
+        if (written != null) {
+            snbt[0] = written;
+        } else if (EntityApi.slot(player.getUniqueId(), slot, snbt) != SsCore.status.OK) {
             return player.eventSlot(slot);
         }
         VItemStack v = VItemStack.fromSnbt(snbt[0]);
@@ -107,7 +117,9 @@ public abstract class VPlayerInventory extends VInventory implements PlayerInven
         int status = EntityApi.setSlot(player.getUniqueId(), slot, snbt);
         if (status != SsCore.status.OK && Events.depth > 0 && (status == SsCore.status.UNSUPPORTED
                 || status == SsCore.status.WRONG_OWNER || status == SsCore.status.NOT_FOUND)) {
+            pending.put(slot, snbt);
             Layer.server.scheduler.onWorld(w, () -> {
+                pending.remove(slot, snbt);
                 int later = EntityApi.setSlot(player.getUniqueId(), slot, snbt);
                 // A player that left (a quit event's change) has no inventory to change any more.
                 if (later != SsCore.status.WRONG_OWNER && later != SsCore.status.NOT_FOUND) {

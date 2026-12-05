@@ -301,15 +301,27 @@ final class WorldEvents {
             int placed = e.get(JAVA_INT, SsEvents.PlayerBlockEvent.state);
             int now = NativeAccess.state(w, p[0], p[1], p[2]);
             Block block = VBlock.withState(w, p[0], p[1], p[2], Math.max(placed, 0));
-            ItemStack item = itemOf(block.getType().getKey().toString());
             BlockState replaced = VBlockState.create(w, p[0], p[1], p[2], Math.max(now, 0));
-            ItemStack hand = item == null ? VItemStack.empty() : item;
+            ItemStack hand;
+            Block against;
+            EquipmentSlot slot;
+            if (ProtectionEvents.SUPPORTED) {
+                // The item, hand and clicked block of the placement (soulshale.events 2.10).
+                hand = stack(e, SsEvents.PlayerBlockEvent.item);
+                int[] a = pos(e, SsEvents.PlayerBlockEvent.against);
+                against = block(w, a);
+                slot = e.get(JAVA_INT, SsEvents.PlayerBlockEvent.hand) == 1 ? EquipmentSlot.OFF_HAND : EquipmentSlot.HAND;
+            } else {
+                ItemStack item = itemOf(block.getType().getKey().toString());
+                hand = item == null ? VItemStack.empty() : item;
+                against = block.getRelative(BlockFace.DOWN);
+                slot = EquipmentSlot.HAND;
+            }
             List<BlockState> states = multiPlaced(block, replaced);
             // Beds, doors and tall plants: Bukkit's BlockMultiPlaceEvent (a BlockPlaceEvent).
             var event = states == null
-                    ? new BlockPlaceEvent(block, replaced, block.getRelative(BlockFace.DOWN), hand, player, true, EquipmentSlot.HAND)
-                    : new org.bukkit.event.block.BlockMultiPlaceEvent(states, block.getRelative(BlockFace.DOWN), hand, player, true,
-                            EquipmentSlot.HAND);
+                    ? new BlockPlaceEvent(block, replaced, against, hand, player, true, slot)
+                    : new org.bukkit.event.block.BlockMultiPlaceEvent(states, against, hand, player, true, slot);
             return new Place(e, event);
         }
 
@@ -608,10 +620,12 @@ final class WorldEvents {
             // The damager: the player behind a projectile when there is one (protection plugins
             // look for players), else the entity that hit.
             Entity damager = attacker instanceof VPlayer ? attacker : direct != null ? direct : attacker;
+            DamageSource built = source.build();
+            EntityDamageEvent byBlock = damager != null ? null : ProtectionEvents.byBlock(victim, typeKey, cause, built, amount);
             @SuppressWarnings("removal")
             EntityDamageEvent event = damager != null
-                    ? new EntityDamageByEntityEvent(damager, victim, cause, source.build(), amount)
-                    : new EntityDamageEvent(victim, cause, source.build(), amount);
+                    ? new EntityDamageByEntityEvent(damager, victim, cause, built, amount)
+                    : byBlock != null ? byBlock : new EntityDamageEvent(victim, cause, built, amount);
             return new Damage(e, event);
         }
 

@@ -718,6 +718,12 @@ fn cgroup_limit_in(mount: &Path, own: &str) -> Option<u64> {
     limit
 }
 
+/// Growth of the code cache in percent of its size that starts a collection unloading code.
+const CODE_CACHE_GC_PERCENT: u32 = 50;
+
+/// Class metadata in MiB below which its growth starts no garbage collection.
+const METASPACE_GC_MIB: u32 = 256;
+
 /// The memory options of `[jvm]` (#331, #465), before the admin's `options`: the collector, a
 /// small initial heap, compact object headers, the heap limit, how much free heap a full
 /// collection keeps (at once, not in steps), and the delay of the layer's full collection while
@@ -743,10 +749,19 @@ fn memory_options(
     ];
     if matches!(gc, Gc::Serial | Gc::Parallel) {
         out.extend(["-XX:NewSize=32m", "-XX:NewRatio=3"].map(str::to_owned));
+        // Their collection that unloads cold compiled code is a full one: it comes when the
+        // code cache grew by this share of its size (Java's default 15 %, 36 MiB: while the
+        // plugins' code warms up, every few minutes), or when it is nearly full.
+        out.push(format!("-XX:SweeperThreshold={CODE_CACHE_GC_PERCENT}"));
     }
     if compact_headers {
         out.push("-XX:+UseCompactObjectHeaders".to_owned());
     }
+    // The class metadata of the plugins (about 180 MiB with a dozen) grows while they load
+    // classes on first use (a first teleport, a first join); below this threshold that growth
+    // triggers no full collection, which with the serial collector stops every world for up
+    // to some 400 ms each time. A threshold commits no memory.
+    out.push(format!("-XX:MetaspaceSize={METASPACE_GC_MIB}m"));
     out.push(format!("-Xmx{max_heap}m"));
     let heap_free = heap_free.clamp(10, 100);
     out.push(format!("-XX:MinHeapFreeRatio={}", heap_free / 2));

@@ -111,6 +111,9 @@ public abstract class VScheduler implements BukkitScheduler {
         }
     }
 
+    /** A synchronous task at least this long is logged with its plugin and class. */
+    private static final long SLOW_TASK_MS = 50;
+
     private static int run(MemorySegment user, MemorySegment ctx) {
         Task task = TASKS.get((int) user.address());
         if (task == null || task.cancelled) {
@@ -119,11 +122,18 @@ public abstract class VScheduler implements BukkitScheduler {
         MemorySegment previous = Ctx.current();
         Ctx.set(ctx);
         Native.epoch++;
+        long start = System.nanoTime();
         try {
             task.body.run();
         } catch (Throwable t) {
             Native.log(SsCore.log_level.WARN, "Task #" + task.id + " of " + (task.plugin == null ? "the layer" : task.plugin.getName()) + " threw: " + Native.trace(t));
         } finally {
+            long took = (System.nanoTime() - start) / 1_000_000;
+            if (took >= SLOW_TASK_MS) {
+                // The server names only the layer: which plugin's task it was.
+                Native.log(SsCore.log_level.WARN, "Task #" + task.id + " of " + (task.plugin == null ? "the layer" : task.plugin.getName())
+                        + " (" + task.body.getClass().getName() + ") ran " + took + " ms");
+            }
             Ctx.set(previous);
             Native.epoch++;
             if (!task.repeating) {

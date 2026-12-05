@@ -165,6 +165,54 @@ public abstract class VOfflinePlayer implements OfflinePlayer {
         }
     }
 
+    /**
+     * Paper's {@code getRespawnLocation(loadLocationAndValidate)} of a saved {@code respawn}
+     * compound: its block position with yaw and pitch, or where the player would respawn there
+     * ({@code findRespawnAndUseSpawnBlock} without using an anchor charge); null without a
+     * respawn point, when its world is not loaded or the bed or anchor is gone.
+     */
+    static org.bukkit.Location respawn(Object saved, boolean validate) {
+        if (!(saved instanceof Map<?, ?> m)) {
+            return null;
+        }
+        org.bukkit.Location at = VEntityLiving.globalPos(m);
+        if (at == null) {
+            return null;
+        }
+        at.setYaw(m.get("yaw") instanceof Number n ? n.floatValue() : 0);
+        at.setPitch(m.get("pitch") instanceof Number n ? n.floatValue() : 0);
+        boolean forced = m.get("forced") instanceof Number n && n.intValue() != 0;
+        return validate ? respawnPosition((VWorld) at.getWorld(), at, forced) : at;
+    }
+
+    private static org.bukkit.Location respawnPosition(VWorld world, org.bukkit.Location at, boolean forced) {
+        NativeProps.worlds("OfflinePlayer.getRespawnLocation");
+        if (Ctx.asyncTask()) {
+            return Layer.server.scheduler.onWorldAndWait(world.id, () -> respawnPosition(world, at, forced));
+        }
+        var s = Native.scratch();
+        MemorySegment out = s.alloc(SsCore.Location.SIZE);
+        MemorySegment from = WorldApi.location(world.id, at);
+        int status = SsWorlds.respawn_position(Ctx.current(), s.world(Api.handle(world.id)), from, forced ? 1 : 0, out);
+        if (status == SsCore.status.NOT_FOUND) {
+            return null;
+        }
+        Ctx.check(status, "OfflinePlayer.getRespawnLocation");
+        org.bukkit.Location l = Events.location(out, 0);
+        l.setWorld(world);
+        return l;
+    }
+
+    @Override
+    public org.bukkit.Location getRespawnLocation(boolean loadLocationAndValidate) {
+        Player online = getPlayer();
+        if (online != null) {
+            return online.getRespawnLocation(loadLocationAndValidate);
+        }
+        Map<String, Object> data = saved();
+        return data == null ? null : respawn(data.get("respawn"), loadLocationAndValidate);
+    }
+
     /** The player's saved data, null for a player without any. */
     private Map<String, Object> saved() {
         var s = Native.scratch();
@@ -218,15 +266,8 @@ public abstract class VOfflinePlayer implements OfflinePlayer {
                 ? (Map<String, Object>) m : Map.of());
     }
 
-    // ----- Statistics: an online player's; Paper's argument checks first
-
-    private Player statsOf() {
-        Player p = getPlayer();
-        if (p == null) {
-            throw new UnsupportedOperationException("Soulshale: statistics of offline players are not available yet");
-        }
-        return p;
-    }
+    // ----- Statistics: an online player's, else those in the player's statistics file
+    // ({@code players/stats/<uuid>.json}, Vanilla's {@code ServerStatsCounter}); Paper's argument checks first
 
     private static void positive(int amount) {
         if (amount <= 0) {
@@ -240,121 +281,227 @@ public abstract class VOfflinePlayer implements OfflinePlayer {
         }
     }
 
+    /** The statistics file of the player in the main world's folder. */
+    private java.nio.file.Path statsFile() {
+        return Layer.server.getLevelDirectory().resolve("players").resolve("stats").resolve(uuid + ".json");
+    }
+
+    /** The file's {@code stats} object and the whole file. */
+    private com.google.gson.JsonObject statsJson() {
+        java.nio.file.Path file = statsFile();
+        if (!java.nio.file.Files.exists(file)) {
+            return new com.google.gson.JsonObject();
+        }
+        try {
+            return com.google.gson.JsonParser.parseString(java.nio.file.Files.readString(file)) instanceof com.google.gson.JsonObject o
+                    ? o : new com.google.gson.JsonObject();
+        } catch (java.io.IOException | com.google.gson.JsonParseException e) {
+            throw new IllegalStateException("Could not read the statistics of " + uuid + ": " + e.getMessage(), e);
+        }
+    }
+
+    /** {@code minecraft.custom:minecraft.jump} as the file's type and key ({@code minecraft:custom}, {@code minecraft:jump}). */
+    private static String[] statKey(String criteria) {
+        int colon = criteria.indexOf(':');
+        return new String[] {criteria.substring(0, colon).replaceFirst("\\.", ":"),
+                criteria.substring(colon + 1).replaceFirst("\\.", ":")};
+    }
+
+    private int offlineStat(String criteria) {
+        String[] k = statKey(criteria);
+        com.google.gson.JsonObject root = statsJson();
+        return root.get("stats") instanceof com.google.gson.JsonObject stats && stats.get(k[0]) instanceof com.google.gson.JsonObject type
+                && type.get(k[1]) instanceof com.google.gson.JsonPrimitive v && v.isNumber() ? v.getAsInt() : 0;
+    }
+
+    private void setOfflineStat(String criteria, int value) {
+        String[] k = statKey(criteria);
+        com.google.gson.JsonObject root = statsJson();
+        com.google.gson.JsonObject stats = child(root, "stats");
+        com.google.gson.JsonObject type = child(stats, k[0]);
+        type.addProperty(k[1], value);
+        java.nio.file.Path file = statsFile();
+        try {
+            java.nio.file.Files.createDirectories(file.getParent());
+            java.nio.file.Files.writeString(file, root.toString());
+        } catch (java.io.IOException e) {
+            throw new IllegalStateException("Could not write the statistics of " + uuid + ": " + e.getMessage(), e);
+        }
+    }
+
+    private static com.google.gson.JsonObject child(com.google.gson.JsonObject parent, String key) {
+        if (parent.get(key) instanceof com.google.gson.JsonObject o) {
+            return o;
+        }
+        com.google.gson.JsonObject o = new com.google.gson.JsonObject();
+        parent.add(key, o);
+        return o;
+    }
+
+    /** Adds to an offline player's statistic (Paper refuses a result below zero). */
+    private void addOfflineStat(String criteria, int amount) {
+        int value = offlineStat(criteria) + amount;
+        notNegative(value);
+        setOfflineStat(criteria, value);
+    }
+
     @Override
     public int getStatistic(org.bukkit.Statistic statistic) {
-        VStatistics.criteria(statistic);
-        return statsOf().getStatistic(statistic);
-    }
-
-    @Override
-    public int getStatistic(org.bukkit.Statistic statistic, org.bukkit.Material material) {
-        VStatistics.criteria(statistic, material);
-        return statsOf().getStatistic(statistic, material);
-    }
-
-    @Override
-    public int getStatistic(org.bukkit.Statistic statistic, org.bukkit.entity.EntityType entityType) {
-        VStatistics.criteria(statistic, entityType);
-        return statsOf().getStatistic(statistic, entityType);
+        String criteria = VStatistics.criteria(statistic);
+        Player p = getPlayer();
+        return p != null ? p.getStatistic(statistic) : offlineStat(criteria);
     }
 
     @Override
     public void incrementStatistic(org.bukkit.Statistic statistic) {
-        VStatistics.criteria(statistic);
-        statsOf().incrementStatistic(statistic);
+        incrementStatistic(statistic, 1);
     }
 
     @Override
     public void incrementStatistic(org.bukkit.Statistic statistic, int amount) {
-        VStatistics.criteria(statistic);
+        String criteria = VStatistics.criteria(statistic);
         positive(amount);
-        statsOf().incrementStatistic(statistic, amount);
-    }
-
-    @Override
-    public void incrementStatistic(org.bukkit.Statistic statistic, org.bukkit.Material material) {
-        VStatistics.criteria(statistic, material);
-        statsOf().incrementStatistic(statistic, material);
-    }
-
-    @Override
-    public void incrementStatistic(org.bukkit.Statistic statistic, org.bukkit.Material material, int amount) {
-        VStatistics.criteria(statistic, material);
-        positive(amount);
-        statsOf().incrementStatistic(statistic, material, amount);
-    }
-
-    @Override
-    public void incrementStatistic(org.bukkit.Statistic statistic, org.bukkit.entity.EntityType entityType) {
-        VStatistics.criteria(statistic, entityType);
-        statsOf().incrementStatistic(statistic, entityType);
-    }
-
-    @Override
-    public void incrementStatistic(org.bukkit.Statistic statistic, org.bukkit.entity.EntityType entityType, int amount) {
-        VStatistics.criteria(statistic, entityType);
-        positive(amount);
-        statsOf().incrementStatistic(statistic, entityType, amount);
+        Player p = getPlayer();
+        if (p != null) {
+            p.incrementStatistic(statistic, amount);
+        } else {
+            addOfflineStat(criteria, amount);
+        }
     }
 
     @Override
     public void decrementStatistic(org.bukkit.Statistic statistic) {
-        VStatistics.criteria(statistic);
-        statsOf().decrementStatistic(statistic);
+        decrementStatistic(statistic, 1);
     }
 
     @Override
     public void decrementStatistic(org.bukkit.Statistic statistic, int amount) {
-        VStatistics.criteria(statistic);
+        String criteria = VStatistics.criteria(statistic);
         positive(amount);
-        statsOf().decrementStatistic(statistic, amount);
-    }
-
-    @Override
-    public void decrementStatistic(org.bukkit.Statistic statistic, org.bukkit.Material material) {
-        VStatistics.criteria(statistic, material);
-        statsOf().decrementStatistic(statistic, material);
-    }
-
-    @Override
-    public void decrementStatistic(org.bukkit.Statistic statistic, org.bukkit.Material material, int amount) {
-        VStatistics.criteria(statistic, material);
-        positive(amount);
-        statsOf().decrementStatistic(statistic, material, amount);
-    }
-
-    @Override
-    public void decrementStatistic(org.bukkit.Statistic statistic, org.bukkit.entity.EntityType entityType) {
-        VStatistics.criteria(statistic, entityType);
-        statsOf().decrementStatistic(statistic, entityType);
-    }
-
-    @Override
-    public void decrementStatistic(org.bukkit.Statistic statistic, org.bukkit.entity.EntityType entityType, int amount) {
-        VStatistics.criteria(statistic, entityType);
-        positive(amount);
-        statsOf().decrementStatistic(statistic, entityType, amount);
+        Player p = getPlayer();
+        if (p != null) {
+            p.decrementStatistic(statistic, amount);
+        } else {
+            addOfflineStat(criteria, -amount);
+        }
     }
 
     @Override
     public void setStatistic(org.bukkit.Statistic statistic, int newValue) {
-        VStatistics.criteria(statistic);
+        String criteria = VStatistics.criteria(statistic);
         notNegative(newValue);
-        statsOf().setStatistic(statistic, newValue);
+        Player p = getPlayer();
+        if (p != null) {
+            p.setStatistic(statistic, newValue);
+        } else {
+            setOfflineStat(criteria, newValue);
+        }
+    }
+
+    @Override
+    public int getStatistic(org.bukkit.Statistic statistic, org.bukkit.Material material) {
+        String criteria = VStatistics.criteria(statistic, material);
+        Player p = getPlayer();
+        return p != null ? p.getStatistic(statistic, material) : offlineStat(criteria);
+    }
+
+    @Override
+    public void incrementStatistic(org.bukkit.Statistic statistic, org.bukkit.Material material) {
+        incrementStatistic(statistic, material, 1);
+    }
+
+    @Override
+    public void incrementStatistic(org.bukkit.Statistic statistic, org.bukkit.Material material, int amount) {
+        String criteria = VStatistics.criteria(statistic, material);
+        positive(amount);
+        Player p = getPlayer();
+        if (p != null) {
+            p.incrementStatistic(statistic, material, amount);
+        } else {
+            addOfflineStat(criteria, amount);
+        }
+    }
+
+    @Override
+    public void decrementStatistic(org.bukkit.Statistic statistic, org.bukkit.Material material) {
+        decrementStatistic(statistic, material, 1);
+    }
+
+    @Override
+    public void decrementStatistic(org.bukkit.Statistic statistic, org.bukkit.Material material, int amount) {
+        String criteria = VStatistics.criteria(statistic, material);
+        positive(amount);
+        Player p = getPlayer();
+        if (p != null) {
+            p.decrementStatistic(statistic, material, amount);
+        } else {
+            addOfflineStat(criteria, -amount);
+        }
     }
 
     @Override
     public void setStatistic(org.bukkit.Statistic statistic, org.bukkit.Material material, int newValue) {
-        VStatistics.criteria(statistic, material);
+        String criteria = VStatistics.criteria(statistic, material);
         notNegative(newValue);
-        statsOf().setStatistic(statistic, material, newValue);
+        Player p = getPlayer();
+        if (p != null) {
+            p.setStatistic(statistic, material, newValue);
+        } else {
+            setOfflineStat(criteria, newValue);
+        }
+    }
+
+    @Override
+    public int getStatistic(org.bukkit.Statistic statistic, org.bukkit.entity.EntityType entityType) {
+        String criteria = VStatistics.criteria(statistic, entityType);
+        Player p = getPlayer();
+        return p != null ? p.getStatistic(statistic, entityType) : offlineStat(criteria);
+    }
+
+    @Override
+    public void incrementStatistic(org.bukkit.Statistic statistic, org.bukkit.entity.EntityType entityType) {
+        incrementStatistic(statistic, entityType, 1);
+    }
+
+    @Override
+    public void incrementStatistic(org.bukkit.Statistic statistic, org.bukkit.entity.EntityType entityType, int amount) {
+        String criteria = VStatistics.criteria(statistic, entityType);
+        positive(amount);
+        Player p = getPlayer();
+        if (p != null) {
+            p.incrementStatistic(statistic, entityType, amount);
+        } else {
+            addOfflineStat(criteria, amount);
+        }
+    }
+
+    @Override
+    public void decrementStatistic(org.bukkit.Statistic statistic, org.bukkit.entity.EntityType entityType) {
+        decrementStatistic(statistic, entityType, 1);
+    }
+
+    @Override
+    public void decrementStatistic(org.bukkit.Statistic statistic, org.bukkit.entity.EntityType entityType, int amount) {
+        String criteria = VStatistics.criteria(statistic, entityType);
+        positive(amount);
+        Player p = getPlayer();
+        if (p != null) {
+            p.decrementStatistic(statistic, entityType, amount);
+        } else {
+            addOfflineStat(criteria, -amount);
+        }
     }
 
     @Override
     public void setStatistic(org.bukkit.Statistic statistic, org.bukkit.entity.EntityType entityType, int newValue) {
-        VStatistics.criteria(statistic, entityType);
+        String criteria = VStatistics.criteria(statistic, entityType);
         notNegative(newValue);
-        statsOf().setStatistic(statistic, entityType, newValue);
+        Player p = getPlayer();
+        if (p != null) {
+            p.setStatistic(statistic, entityType, newValue);
+        } else {
+            setOfflineStat(criteria, newValue);
+        }
     }
 
     @Override

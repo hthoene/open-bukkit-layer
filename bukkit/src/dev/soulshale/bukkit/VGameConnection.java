@@ -32,6 +32,36 @@ public abstract class VGameConnection implements PlayerGameConnection {
     }
 
     @Override
+    public InetSocketAddress getVirtualHost() {
+        return player.getVirtualHost();
+    }
+
+    @Override
+    public InetSocketAddress getHAProxyAddress() {
+        return player.getHAProxyAddress();
+    }
+
+    @Override
+    public java.util.concurrent.CompletableFuture<byte[]> retrieveCookie(org.bukkit.NamespacedKey key) {
+        return player.retrieveCookie(key);
+    }
+
+    @Override
+    public void storeCookie(org.bukkit.NamespacedKey key, byte[] value) {
+        player.storeCookie(key, value);
+    }
+
+    @Override
+    public void sendLinks(org.bukkit.ServerLinks links) {
+        player.sendLinks(links);
+    }
+
+    @Override
+    public <T> T getClientOption(com.destroystokyo.paper.ClientOption<T> option) {
+        return player.getClientOption(option);
+    }
+
+    @Override
     public void disconnect(Component reason) {
         player.kick(reason);
     }

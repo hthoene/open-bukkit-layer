@@ -378,9 +378,14 @@ public abstract class VBlock implements Block {
         return (byte) light()[1];
     }
 
+    /** {@code Biome.getTemperature(pos, seaLevel)}: the biome's temperature adjusted for the height (blocks 2.6). */
     @Override
     public double getTemperature() {
-        return world.getTemperature(x, y, z);
+        if (!NativeProps.hasBlocks()) {
+            return world.getTemperature(x, y, z);
+        }
+        return NativeProps.blockNumber(world, x, y, z, dev.soulshale.jvm.abi.SsBlocks.block_prop.TEMPERATURE,
+                world.getTemperature(x, y, z), "Block.getTemperature");
     }
 
     @Override

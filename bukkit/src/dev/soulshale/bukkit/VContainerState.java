@@ -250,9 +250,16 @@ public abstract class VContainerState extends VTileState implements Container {
     }
 
     /** A chest: its inventory is both halves of a double chest. */
-    public abstract static class VChest extends VContainerState implements org.bukkit.block.Chest {
+    public abstract static class VChest extends VContainerState implements org.bukkit.block.Chest, VLidded {
         protected VChest(VWorld world, int x, int y, int z, int state) {
             super(world, x, y, z, state);
+        }
+
+        /** {@code ChestBlock.isChestBlockedAt}: a block or a sitting cat above the chest (or its other half). */
+        @Override
+        public boolean isBlocked() {
+            return isPlaced() && NativeProps.blockNumber(getWorld(), getX(), getY(), getZ(),
+                    dev.soulshale.jvm.abi.SsBlocks.block_prop.CHEST_BLOCKED, 0, "Chest.isBlocked") != 0;
         }
 
         @Override

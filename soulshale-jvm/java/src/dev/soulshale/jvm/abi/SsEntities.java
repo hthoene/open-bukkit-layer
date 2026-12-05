@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.entities 2.9: its constants, records and functions. */
+/** Interface soulshale.entities 2.11: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SsEntities {
     private SsEntities() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 2;
-    public static final int VERSION_MINOR = 9;
+    public static final int VERSION_MINOR = 11;
 
     /** Constants prop. */
     public static final class prop {
@@ -159,6 +159,31 @@ public final class SsEntities {
         public static final int POSE_FIXED = 191;
         public static final int HOOK_MIN_LURE_TIME = 192;
         public static final int HOOK_MAX_LURE_TIME = 193;
+        public static final int ARROWS_IN_BODY = 194;
+        public static final int ARROW_REMOVE_TIME = 195;
+        public static final int STINGERS_IN_BODY = 196;
+        public static final int STINGER_REMOVE_TIME = 197;
+        public static final int FREEZE_LOCKED = 198;
+        public static final int AIR_DRAG = 199;
+        public static final int BOOST_TICKS = 200;
+        public static final int CURRENT_BOOST_TICKS = 201;
+        public static final int DESPAWN_IN_PEACEFUL = 202;
+        public static final int DESPAWNS_IN_PEACEFUL = 203;
+        public static final int BURNS_IN_DAY = 204;
+        public static final int MOVE_SIDEWAYS = 205;
+        public static final int MOVE_UPWARDS = 206;
+        public static final int MOVE_FORWARDS = 207;
+        public static final int PLAYER_AFFECTS_SPAWNING = 208;
+        public static final int FRICTION_STATE = 209;
+        public static final int PLAYER_ENCHANTMENT_SEED = 210;
+        public static final int PLAYER_SEEN_CREDITS = 211;
+        public static final int PLAYER_WARDEN_LEVEL = 212;
+        public static final int PLAYER_WARDEN_COOLDOWN = 213;
+        public static final int PLAYER_WARDEN_SINCE_WARNING = 214;
+        public static final int COMBAT_IN = 215;
+        public static final int COMBAT_TAKING_DAMAGE = 216;
+        public static final int COMBAT_DURATION = 217;
+        public static final int COMBAT_LAST_DAMAGE_TIME = 218;
     }
 
     /** Constants item_use_end. */
@@ -203,6 +228,21 @@ public final class SsEntities {
         public static final int ALLAY_DUPLICATE = 51;
         public static final int HANGING_REFRESH = 52;
         public static final int CAN_USE_SLOT = 53;
+        public static final int PLAYER_ATTACK = 54;
+        public static final int RESET_ATTACK_STRENGTH = 55;
+        public static final int RESET_FLYING_TICKS = 56;
+        public static final int WARDEN_WARN = 57;
+        public static final int RIPTIDE = 58;
+        public static final int XP_REWARD = 59;
+        public static final int IN_DAYLIGHT = 60;
+        public static final int COMBAT_RESET = 61;
+        public static final int COMBAT_SET_ENTRIES = 62;
+        public static final int COMBAT_SIGNIFICANT_FALL = 63;
+        public static final int SET_POST_EFFECTS = 64;
+        public static final int COMBAT_ENTRIES = 80;
+        public static final int COMBAT_DEATH_MESSAGE = 81;
+        public static final int COMBAT_FALL_LOCATION = 82;
+        public static final int POST_EFFECTS = 83;
     }
 
     /** Constants effect_flag. */
@@ -329,25 +369,27 @@ public final class SsEntities {
     /** Record ActionSpec: layout, size and field offsets. */
     public static final class ActionSpec {
         private ActionSpec() {}
-        public static final long SIZE = 48;
+        public static final long SIZE = 64;
         public static final long size = 0;
         public static final long action = 4;
         public static final long arg = 8;
         public static final long target = 16;
         public static final long pos = 32;
+        public static final long data = 48;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             JAVA_INT.withName("size"),
             JAVA_INT.withName("action"),
             JAVA_LONG.withName("arg"),
             SsCore.Uuid.LAYOUT.withName("target"),
             SsCore.BlockPos.LAYOUT.withName("pos"),
-            MemoryLayout.paddingLayout(4)).withName("ActionSpec");
+            MemoryLayout.paddingLayout(4),
+            SsCore.Str.LAYOUT.withName("data")).withName("ActionSpec");
     }
 
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.entities";
     public static final int MAJOR = 2;
-    public static final int MINOR = 9;
+    public static final int MINOR = 11;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, MINOR);
@@ -882,6 +924,21 @@ public final class SsEntities {
         Native.bump();
         try {
             return (int) H_damage.H.invokeExact(ctx, entity, amount, source, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_act_text {
+        static final MethodHandle H = Native.link(T.TABLE, 272, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, ADDRESS, ADDRESS), false);
+    }
+    /** entities.act_text [write(entity)] -> Str (normal). */
+    public static int act_text(MemorySegment ctx, MemorySegment entity, MemorySegment spec, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_act_text.H.invokeExact(ctx, entity, spec, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

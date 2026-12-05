@@ -89,6 +89,12 @@ public abstract class VChunk extends org.bukkit.craftbukkit.CraftChunk {
         return ChunkLoads.pluginTickets(world, x, z);
     }
 
+    /** The chunk's persistent data, stored with the chunk by the server. */
+    @Override
+    public org.bukkit.persistence.PersistentDataContainer getPersistentDataContainer() {
+        return VStoredData.chunk(world, x, z);
+    }
+
     @Override
     public boolean isEntitiesLoaded() {
         return state(world, x, z) == SsChunks.chunk_state.ENTITY_TICKING;

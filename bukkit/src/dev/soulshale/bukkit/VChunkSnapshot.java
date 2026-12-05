@@ -118,6 +118,35 @@ public abstract class VChunkSnapshot implements ChunkSnapshot {
         }
     }
 
+    /**
+     * Paper's {@code getEmptyChunkSnapshot}: air in every section, full sky light and no block
+     * light, the chunk's biomes when asked for (it is loaded for them), else none.
+     */
+    static ChunkSnapshot empty(VWorld world, int x, int z, boolean withBiomes) {
+        int minSection = world.getMinHeight() >> 4;
+        int count = (world.getMaxHeight() - world.getMinHeight()) >> 4;
+        int air = NativeAccess.stateId("minecraft:air");
+        int[][] palettes = new int[count][];
+        short[][] indices = new short[count][];
+        byte[][] sky = new byte[count][];
+        byte[][] block = new byte[count][];
+        byte[] lit = new byte[2048];
+        java.util.Arrays.fill(lit, (byte) 0xFF);
+        byte[] dark = new byte[2048];
+        for (int i = 0; i < count; i++) {
+            palettes[i] = new int[] {air};
+            sky[i] = lit;
+            block[i] = dark;
+        }
+        int[][] biomes = withBiomes ? ((VChunkSnapshot) take(world, x, z)).biomes : null;
+        Taken t = new Taken(world, x, z, minSection, palettes, indices, biomes, world.getFullTime(), sky, block);
+        try {
+            return (VChunkSnapshot) NEW.invokeExact(t);
+        } catch (Throwable e) {
+            throw Native.rethrow(e);
+        }
+    }
+
     /** A light section of one value (all dark or all lit), shared. */
     private static final byte[][] UNIFORM = new byte[256][];
 
@@ -294,6 +323,9 @@ public abstract class VChunkSnapshot implements ChunkSnapshot {
     @Override
     public Biome getBiome(int bx, int y, int bz) {
         checkXz(bx, bz);
+        if (biomes == null) {
+            throw new IllegalStateException("ChunkSnapshot created without biome. Please call getSnapshot with includeBiome=true");
+        }
         int s = section(y);
         return biomeIds().biome(biomes[s][(((y & 15) >> 2) * 4 + (bz >> 2)) * 4 + (bx >> 2)]);
     }
@@ -321,6 +353,9 @@ public abstract class VChunkSnapshot implements ChunkSnapshot {
     public boolean contains(Biome biome) {
         VEntityKinds.notNull(biome, "Biome");
         int id = biomeIds().id(biome);
+        if (biomes == null) {
+            return false;
+        }
         for (int[] section : biomes) {
             for (int b : section) {
                 if (b == id) {

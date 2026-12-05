@@ -592,11 +592,14 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
 
     @Override
     default void attack(Entity target) {
-        if (this instanceof Player) {
-            throw new UnsupportedOperationException("Soulshale: attacks of players (LivingEntity.attack)");
-        }
         if (target == null || !target.getWorld().equals(getWorld())) {
             throw new IllegalArgumentException("The target must be in the entity's world");
+        }
+        if (this instanceof Player) {
+            // `Player.attack`: the player's melee attack with its main hand, as a click does.
+            NativeProps.act(this, dev.soulshale.jvm.abi.SsEntities.entity_action.PLAYER_ATTACK, 0, target.getUniqueId(), null,
+                    "LivingEntity.attack");
+            return;
         }
         if (!(this instanceof org.bukkit.entity.Mob)) {
             // Vanilla's LivingEntity.doHurtTarget of a non-mob (an armour stand) does not attack

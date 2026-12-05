@@ -203,6 +203,16 @@ public interface VEntityMore extends Entity, VEntityBody.KEntity {
         }
     }
 
+    /** A copy of the entity with all its data, in no world yet ({@code World.addEntity} spawns it). */
+    @Override
+    default Entity copy() {
+        org.bukkit.entity.EntitySnapshot snapshot = createSnapshot();
+        if (snapshot == null) {
+            throw new UnsupportedOperationException("Players cannot be copied");
+        }
+        return VWorldGaps.Unspawned.create((VWorld) getWorld(), getType(), getLocation(), Snbt.compound(snapshot.getAsString()));
+    }
+
     @Override
     default Entity copy(Location to) {
         org.bukkit.entity.EntitySnapshot snapshot = createSnapshot();

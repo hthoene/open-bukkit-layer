@@ -111,7 +111,7 @@ final class ProtectionEvents {
                 Entity hit = EntityEvents.entity(a.e(), SsEvents.ActionEvent.holder);
                 yield EventStates.Fire.of(a.e(), new LingeringPotionSplashEvent(potion, hit, null, null, cloud));
             }
-            default -> null;
+            default -> PaperEvents.action(action, a);
         };
     }
 

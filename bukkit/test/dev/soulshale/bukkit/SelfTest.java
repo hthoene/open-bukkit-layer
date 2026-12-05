@@ -568,9 +568,12 @@ public final class SelfTest {
         check(all, "Bukkit event classes map to their native events");
         menuEventKinds();
         protectionEvents();
-        check(PlayerEvents.statisticOf("minecraft:custom:minecraft:jump") == org.bukkit.Statistic.JUMP
-                && PlayerEvents.statisticOf("minecraft:mined:minecraft:stone") == null
-                && PlayerEvents.statisticOf("minecraft:nothing") == null, "statistics by their ids");
+        VStatistics.Parsed jump = VStatistics.parse("minecraft.custom:minecraft.jump");
+        VStatistics.Parsed mined = VStatistics.parse("minecraft.mined:minecraft.stone");
+        check(jump != null && jump.statistic() == org.bukkit.Statistic.JUMP
+                && mined != null && mined.statistic() == org.bukkit.Statistic.MINE_BLOCK
+                && mined.material() == org.bukkit.Material.STONE
+                && VStatistics.parse("minecraft:nothing") == null, "statistics by their ids");
         check(BlockEvents.tree(org.bukkit.Material.SPRUCE_SAPLING) == org.bukkit.TreeType.REDWOOD
                 && BlockEvents.tree(org.bukkit.Material.OAK_SAPLING) == org.bukkit.TreeType.TREE
                 && BlockEvents.tree(org.bukkit.Material.CRIMSON_FUNGUS) == org.bukkit.TreeType.CRIMSON_FUNGUS, "tree types of saplings");

@@ -894,6 +894,15 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
 
     /** The menu the player has open (null: its own inventory), and one being opened by a plugin. */
     VInventoryView openView;
+
+    /** Why a plugin closes the menu while the core closes it ({@code InventoryCloseEvent.getReason}). */
+    org.bukkit.event.inventory.InventoryCloseEvent.Reason closeReason;
+
+    /** The core's close event of a plugin's close came (nested) and was fired. */
+    boolean closeFired;
+
+    /** The stack in hand of the throw about to launch a projectile ({@code PlayerLaunchProjectileEvent}). */
+    org.bukkit.inventory.ItemStack launchStack;
     /** True while the layer opens a plugin menu: the core's close and open events of it are the layer's. */
     boolean openingMenu;
     VInventoryView pendingView;
@@ -1095,9 +1104,15 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
                 // The trades' uses, read while the menu is still open.
                 m.merchant.refresh();
             }
-            SsInventories.close_menu(Ctx.current(), Native.scratch().uuid(uuid));
-            // The core's close event re-enters this plugin call and is dropped: fire it here.
-            if (view != null) {
+            closeReason = reason;
+            closeFired = false;
+            try {
+                SsInventories.close_menu(Ctx.current(), Native.scratch().uuid(uuid));
+            } finally {
+                closeReason = null;
+            }
+            // Where the core's close event re-entered this plugin call it was dropped: fire it here.
+            if (view != null && !closeFired) {
                 Layer.server.pluginManager.callEvent(new org.bukkit.event.inventory.InventoryCloseEvent(view, reason));
             }
             if (openView == view) {

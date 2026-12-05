@@ -52,6 +52,7 @@ final class EventStates {
         TradeEvents.kinds(k);
         CookEvents.kinds(k);
         ProtectionEvents.kinds(k);
+        PaperEvents.kinds(k);
         k.forEach((c, kind) -> m.put(c.getName().replace('.', '/'), kind));
     }
 

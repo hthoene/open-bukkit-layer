@@ -11,6 +11,7 @@ import dev.soulshale.jvm.abi.SsCore;
 import dev.soulshale.jvm.abi.SsEvents;
 import io.papermc.paper.event.connection.PlayerConnectionValidateLoginEvent;
 import io.papermc.paper.event.connection.configuration.PlayerConnectionInitialConfigureEvent;
+import io.papermc.paper.event.player.PlayerServerFullCheckEvent;
 import io.papermc.paper.event.player.AsyncPlayerSpawnLocationEvent;
 import io.papermc.paper.event.player.PlayerArmSwingEvent;
 import io.papermc.paper.event.player.PlayerClientLoadedWorldEvent;
@@ -383,23 +384,23 @@ final class ClientEvents {
     }
 
     /**
-     * Paper's {@code ProfileWhitelistVerifyEvent} while the whitelist is on: a plugin may let in a
-     * player who is not on it, or keep out one who is.
+     * Paper's {@code ProfileWhitelistVerifyEvent} of every login the bans let through: a plugin
+     * may let in a player who is not on the whitelist, or keep out one who is.
      */
     static void whitelist(Events.State login, PlayerProfile profile) {
-        if (!Layer.server.hasWhitelist() || !Events.listens(ProfileWhitelistVerifyEvent.class)) {
+        if (!Events.listens(ProfileWhitelistVerifyEvent.class)) {
             return;
         }
         MemorySegment e = login.header;
         int reason = e.get(JAVA_INT, SsEvents.LoginEvent.reason);
         boolean refused = login.cancelled() && reason == SsEvents.login_reason.NOT_WHITELISTED;
-        if (login.cancelled() && !refused) {
+        if (login.cancelled() && !refused && reason != SsEvents.login_reason.FULL) {
             return;
         }
         Component message = refused ? fromJson(str(e, SsEvents.LoginEvent.message))
-                : Component.translatable("multiplayer.disconnect.not_whitelisted");
+                : Component.text("You are not whitelisted on this server!");
         boolean op = profile.getId() != null && Layer.server.getOfflinePlayer(profile.getId()).isOp();
-        var event = new ProfileWhitelistVerifyEvent(profile, true, !refused, op, message);
+        var event = new ProfileWhitelistVerifyEvent(profile, Layer.server.hasWhitelist(), !refused, op, message);
         Layer.server.pluginManager.callEvent(event);
         if (event.isWhitelisted() == refused) {
             if (event.isWhitelisted()) {
@@ -407,6 +408,32 @@ final class ClientEvents {
             } else {
                 refuse(login, event.kickMessage() == null ? message : event.kickMessage());
             }
+        }
+    }
+
+    /**
+     * Paper's {@code PlayerServerFullCheckEvent} of every login the bans and the whitelist let
+     * through: allowed unless the server is full, and a plugin may change that.
+     */
+    static void serverFull(Events.State login, PlayerProfile profile) {
+        if (!Events.listens(PlayerServerFullCheckEvent.class)) {
+            return;
+        }
+        MemorySegment e = login.header;
+        boolean full = login.cancelled() && e.get(JAVA_INT, SsEvents.LoginEvent.reason) == SsEvents.login_reason.FULL;
+        if (login.cancelled() && !full) {
+            return;
+        }
+        Component message = full ? fromJson(str(e, SsEvents.LoginEvent.message))
+                : Component.translatable("multiplayer.disconnect.server_full");
+        var event = new PlayerServerFullCheckEvent(profile, message, full);
+        Layer.server.pluginManager.callEvent(event);
+        if (event.isAllowed()) {
+            if (full) {
+                login.cancel(false);
+            }
+        } else if (!full || event.kickMessage() != message) {
+            refuse(login, event.kickMessage());
         }
     }
 

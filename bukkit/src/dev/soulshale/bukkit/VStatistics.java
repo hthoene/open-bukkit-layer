@@ -89,4 +89,47 @@ final class VStatistics {
     private static String typed(Statistic statistic, String key) {
         return "minecraft." + TYPES.get(statistic) + ":" + key.replace(':', '.');
     }
+
+    /** A statistic named by its criteria name, with its block or item, or its entity type. */
+    record Parsed(Statistic statistic, Material material, EntityType entity) {}
+
+    private static volatile Map<String, Statistic> untyped;
+
+    /** The statistic of a criteria name ({@code minecraft.picked_up:minecraft.stone}); null for none. */
+    static Parsed parse(String name) {
+        int colon = name.indexOf(':');
+        if (colon < 0 || !name.startsWith("minecraft.")) {
+            return null;
+        }
+        String type = name.substring("minecraft.".length(), colon);
+        String value = name.substring(colon + 1).replaceFirst("\\.", ":");
+        if (type.equals("custom")) {
+            Map<String, Statistic> byName = untyped;
+            if (byName == null) {
+                Map<String, Statistic> m = new java.util.HashMap<>();
+                for (Statistic s : Statistic.values()) {
+                    if (s.getType() == Statistic.Type.UNTYPED) {
+                        m.put(criteria(s), s);
+                    }
+                }
+                untyped = byName = m;
+            }
+            Statistic s = byName.get(name);
+            return s == null ? null : new Parsed(s, null, null);
+        }
+        for (Map.Entry<Statistic, String> t : TYPES.entrySet()) {
+            if (!t.getValue().equals(type)) {
+                continue;
+            }
+            Statistic s = t.getKey();
+            if (s.getType() == Statistic.Type.ENTITY) {
+                org.bukkit.NamespacedKey key = org.bukkit.NamespacedKey.fromString(value);
+                EntityType entity = key == null ? null : org.bukkit.Registry.ENTITY_TYPE.get(key);
+                return entity == null ? null : new Parsed(s, null, entity);
+            }
+            Material material = Material.matchMaterial(value);
+            return material == null ? null : new Parsed(s, material, null);
+        }
+        return null;
+    }
 }

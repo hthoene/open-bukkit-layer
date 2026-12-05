@@ -68,7 +68,7 @@ source = "git+https://github.com/hthoene/soulshale?rev=506a6b9669402830485530851
 
 [[package]]
 name = "soulshale-jvm"
-version = "0.1.20"
+version = "0.1.21"
 dependencies = [
  "jni-sys",
  "libc",

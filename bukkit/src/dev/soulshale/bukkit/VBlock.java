@@ -124,6 +124,10 @@ public abstract class VBlock implements Block {
             return SsBlocks.set(Ctx.current(), Api.world(world.id), pos(s), state, mode, s.alloc(4));
         };
         int status = call.getAsInt();
+        // Paper loads the chunk of a block a plugin sets (VoxelBench's chunk ticking test).
+        if (status == SsCore.status.NOT_LOADED && NativeAccess.loadChunk(world.id, x >> 4, z >> 4)) {
+            status = call.getAsInt();
+        }
         if (status == SsCore.status.WRONG_OWNER && Ctx.current().address() != 0) {
             Layer.server.scheduler.onWorld(world.id, call::getAsInt);
             return;

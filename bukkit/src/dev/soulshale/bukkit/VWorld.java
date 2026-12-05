@@ -449,7 +449,11 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
     @Override
     public void setFullTime(long time) {
         Native.scratch();
-        Ctx.check(SsWorlds.set_time(Native.plugin, Api.world(id), time), "World.setFullTime");
+        int status = SsWorlds.set_time(Native.plugin, Api.world(id), time);
+        // A dimension without a clock (the Nether, the End) has no time to set: Paper ignores it.
+        if (status != SsCore.status.NOT_FOUND) {
+            Ctx.check(status, "World.setFullTime");
+        }
     }
 
     @Override

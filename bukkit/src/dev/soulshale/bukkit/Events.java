@@ -94,10 +94,13 @@ final class Events {
             org.bukkit.event.player.PlayerRegisterChannelEvent.class,
             org.bukkit.event.player.PlayerUnregisterChannelEvent.class,
             com.destroystokyo.paper.event.server.AsyncTabCompleteEvent.class,
-            io.papermc.paper.threadedregions.RegionizedServerInitEvent.class);
+            io.papermc.paper.threadedregions.RegionizedServerInitEvent.class,
+            com.destroystokyo.paper.event.server.ServerTickStartEvent.class,
+            com.destroystokyo.paper.event.server.ServerTickEndEvent.class);
 
     /** A plugin registered a listener: warn once when its native event was not subscribed. */
     static void listened(Class<?> type) {
+        ServerTicks.listened(type);
         Integer kind = KINDS.get(type.getName().replace('.', '/'));
         if (kind != null && !subscribed.contains(kind) && warned.add(type)) {
             Native.log(SsCore.log_level.WARN, type.getSimpleName() + " listeners registered at run time get no events: "

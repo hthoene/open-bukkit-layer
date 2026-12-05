@@ -431,7 +431,34 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         Native.scratch();
         int[] status = new int[1];
         double value = Api.prop(uuid, prop, status);
-        return status[0] == SsCore.status.OK ? value : fallback;
+        return status[0] == SsCore.status.OK ? value : kept(prop, fallback);
+    }
+
+    /**
+     * Values of properties a plugin set that the server keeps no state for on this entity
+     * (Paper keeps every Entity and LivingEntity field on every entity, a player's AI flag, an
+     * item's freeze ticks): read back where the server has none, without effect. Null until one.
+     */
+    private volatile java.util.Map<Integer, Double> kept;
+
+    public final void keep(int prop, double value) {
+        java.util.Map<Integer, Double> k = kept;
+        if (k == null) {
+            synchronized (this) {
+                k = kept;
+                if (k == null) {
+                    kept = k = new java.util.concurrent.ConcurrentHashMap<>();
+                }
+            }
+        }
+        k.put(prop, value);
+    }
+
+    /** The kept value of a property the server has none of here, else {@code fallback}. */
+    public final double kept(int prop, double fallback) {
+        java.util.Map<Integer, Double> k = kept;
+        Double v = k == null ? null : k.get(prop);
+        return v != null ? v : fallback;
     }
 
     @Override
@@ -458,6 +485,10 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
                 Native.scratch();
                 Api.setProp(uuid, SsEntities.prop.FALL_DISTANCE, Math.max(0, distance));
             });
+            return;
+        }
+        if (status == SsCore.status.INVALID_ARGUMENT) {
+            keep(SsEntities.prop.FALL_DISTANCE, Math.max(0, distance));
             return;
         }
         Ctx.check(status, "Entity.setFallDistance");
@@ -583,6 +614,49 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         return !isValid();
     }
 
+    /**
+     * A call of an implemented API method failed with {@code e} (generated guard, {@link Impl}):
+     * returns when the entity is gone, so the guard answers as Paper's detached entity does
+     * ({@link #goneValue}), else throws {@code e} on.
+     */
+    public static void gone(Object self, IllegalStateException e) {
+        if (!(self instanceof VEntity v) || !v.goneNow()) {
+            throw e;
+        }
+    }
+
+    /** Whether the server has no such entity (any more); false where this thread cannot ask. */
+    private boolean goneNow() {
+        if (VWorldGaps.Unspawned.isUnspawned(this)) {
+            return true;
+        }
+        var s = Native.scratch();
+        return SsEntities.location(Ctx.current(), s.uuid(uuid), s.alloc(SsCore.Location.SIZE)) == SsCore.status.NOT_FOUND;
+    }
+
+    /** What a gone entity answers for a reference type: an empty collection, array or optional, else null. */
+    public static Object goneValue(Class<?> type) {
+        if (type == java.util.List.class || type == java.util.Collection.class || type == Iterable.class) {
+            return java.util.List.of();
+        }
+        if (type == java.util.Set.class) {
+            return java.util.Set.of();
+        }
+        if (type == java.util.Map.class) {
+            return java.util.Map.of();
+        }
+        if (type == java.util.Optional.class) {
+            return java.util.Optional.empty();
+        }
+        if (type == java.util.concurrent.CompletableFuture.class) {
+            return java.util.concurrent.CompletableFuture.completedFuture(null);
+        }
+        if (type.isArray()) {
+            return java.lang.reflect.Array.newInstance(type.getComponentType(), 0);
+        }
+        return null;
+    }
+
     // ----- Properties the server reports per entity (SsEntities.prop)
 
     /**
@@ -612,7 +686,9 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
 
     /**
      * Makes a write now when the running callback owns the entity, else (an event fired while its
-     * world ticks, which only reads it) in its world's next tick, as Paper allows it there.
+     * world ticks, which only reads it) in its world's next tick, as Paper allows it there. One
+     * the server keeps no state for on this kind of entity (the custom name of a dropped item)
+     * is left as it is instead of failing the plugin, as {@link #setProp} does.
      */
     protected final void write(java.util.function.IntSupplier call, String what) {
         if (Ctx.asyncTask()) {
@@ -627,7 +703,9 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
             Layer.server.scheduler.onWorld(worldId(), call::getAsInt);
             return;
         }
-        Ctx.check(status, what);
+        if (status != SsCore.status.UNSUPPORTED) {
+            Ctx.check(status, what);
+        }
     }
 
     /**
@@ -653,7 +731,9 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
             });
             return;
         }
-        if (status != SsCore.status.UNSUPPORTED) {
+        if (status == SsCore.status.INVALID_ARGUMENT) {
+            keep(prop, value);
+        } else if (status != SsCore.status.UNSUPPORTED) {
             Ctx.check(status, what);
         }
     }
@@ -981,6 +1061,7 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
 
     @Override
     public void setVelocity(org.bukkit.util.Vector velocity) {
+        velocity.checkFinite();
         double x = velocity.getX();
         double y = velocity.getY();
         double z = velocity.getZ();

@@ -56,7 +56,7 @@ final class VEntityProps {
         Native.scratch();
         int[] status = new int[1];
         double value = Api.prop(e.getUniqueId(), prop, status);
-        return status[0] == SsCore.status.OK ? value : fallback;
+        return status[0] == SsCore.status.OK ? value : e instanceof VEntity v ? v.kept(prop, fallback) : fallback;
     }
 
     static boolean flag(Entity e, int prop) {
@@ -73,6 +73,11 @@ final class VEntityProps {
                 Native.scratch();
                 Api.setProp(uuid, prop, value);
             });
+            return;
+        }
+        if (status == SsCore.status.INVALID_ARGUMENT && e instanceof VPlayer p) {
+            // Paper's players have every LivingEntity field (jumping, no-action ticks); the server keeps them for mobs
+            p.keep(prop, value);
             return;
         }
         if (status == SsCore.status.INVALID_ARGUMENT) {

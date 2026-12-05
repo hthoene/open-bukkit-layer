@@ -178,10 +178,19 @@ final class Fuzz {
             rec.put("r", Norm.of(r, 1));
         } catch (InvocationTargetException e) {
             rec.put("r", "!" + e.getCause().getClass().getSimpleName());
+            why(rec, e.getCause());
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
             rec.put("r", "!" + e.getClass().getSimpleName());
+            why(rec, e);
         }
         return rec;
+    }
+
+    /** The message of an IllegalStateException, shown in the report (not compared). */
+    private static void why(Map<String, Object> rec, Throwable e) {
+        if (e instanceof IllegalStateException && e.getMessage() != null) {
+            rec.put("why", e.getMessage().length() > 200 ? e.getMessage().substring(0, 200) : e.getMessage());
+        }
     }
 
     Object[] args(Method m, Random r) {

@@ -293,7 +293,7 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations {
     @Override
     default void setSpectatorTarget(Entity entity) {
         if (getGameMode() != GameMode.SPECTATOR) {
-            throw new IllegalStateException("Player must be in spectator mode");
+            throw new IllegalArgumentException("Player must be in spectator mode");
         }
         command(entity == null ? "execute as " + getUniqueId() + " run spectate"
                 : "spectate " + entity.getUniqueId() + " " + getUniqueId());

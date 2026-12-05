@@ -560,14 +560,21 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
         Native.scratch();
         int[] status = new int[1];
         double value = Api.prop(getUniqueId(), SsEntities.prop.BODY_YAW, status);
-        return status[0] == SsCore.status.OK ? (float) value : getLocation().getYaw();
+        if (status[0] == SsCore.status.OK) {
+            return (float) value;
+        }
+        float yaw = getLocation().getYaw();
+        return this instanceof VEntity v ? (float) v.kept(SsEntities.prop.BODY_YAW, yaw) : yaw;
     }
 
     @Override
     default void setBodyYaw(float yaw) {
         Native.scratch();
         int status = Api.setProp(getUniqueId(), SsEntities.prop.BODY_YAW, yaw);
-        if (status != SsCore.status.UNSUPPORTED) {
+        if (status == SsCore.status.INVALID_ARGUMENT && this instanceof VEntity v) {
+            // a player, whose client turns its body: kept for the getter, as Paper's field
+            v.keep(SsEntities.prop.BODY_YAW, yaw);
+        } else if (status != SsCore.status.UNSUPPORTED) {
             Ctx.check(status, "LivingEntity.setBodyYaw");
         }
     }

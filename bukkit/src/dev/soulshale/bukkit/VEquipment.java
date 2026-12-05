@@ -43,6 +43,9 @@ public abstract class VEquipment implements EntityEquipment, VItemStack.Slots {
 
     @Override
     public ItemStack getItem(EquipmentSlot slot) {
+        if (entity instanceof VEntity v && Ctx.asyncTask()) {
+            return Layer.server.scheduler.onWorldAndWait(v.worldId(), () -> getItem(slot));
+        }
         String[] snbt = new String[1];
         Ctx.check(EntityApi.slot(entity.getUniqueId(), names(slot)[0], snbt), "EntityEquipment.getItem");
         VItemStack v = VItemStack.fromSnbt(snbt[0]);

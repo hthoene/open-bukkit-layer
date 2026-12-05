@@ -62,6 +62,9 @@ public abstract class VChunk extends org.bukkit.craftbukkit.CraftChunk {
 
     @Override
     public Block getBlock(int bx, int y, int bz) {
+        if (bx < 0 || bx > 15 || bz < 0 || bz > 15) {
+            throw new IllegalArgumentException("Chunk coordinates out of range: " + bx + ", " + bz);
+        }
         return world.getBlockAt((x << 4) | (bx & 15), y, (z << 4) | (bz & 15));
     }
 

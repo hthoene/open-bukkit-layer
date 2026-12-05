@@ -363,7 +363,7 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
 
     @Override
     public Component itemName() {
-        return itemName;
+        return itemName == null ? Component.empty() : itemName;
     }
 
     @Override
@@ -408,7 +408,8 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
 
     @Override
     public void setLore(List<String> lines) {
-        if (lines == null) {
+        if (lines == null || lines.isEmpty()) {
+            // as Paper: no lines, no lore
             lore = null;
             return;
         }
@@ -648,6 +649,9 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
 
     @Override
     public void setEnchantable(Integer value) {
+        if (value != null && value < 1) {
+            throw new IllegalArgumentException("Enchantable must be positive");
+        }
         if (value == null) {
             unhandledTags.remove(ENCHANTABLE);
         } else {
@@ -876,7 +880,10 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
 
     @Override
     public void setUseRemainder(org.bukkit.inventory.ItemStack remainder) {
-        if (remainder == null || remainder.getType().isAir()) {
+        if (remainder != null && remainder.isEmpty()) {
+            throw new IllegalArgumentException("Use remainder cannot be empty; null removes it");
+        }
+        if (remainder == null) {
             unhandledTags.remove(USE_REMAINDER);
         } else {
             unhandledTags.put(USE_REMAINDER, Snbt.parse(VItemStack.of(remainder).toSnbt()));
@@ -892,7 +899,8 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
     @Override
     @SuppressWarnings("deprecation")
     public String getLocalizedName() {
-        return "";
+        // gone from the game since 1.20.5; Paper answers the display name
+        return hasDisplayName() ? getDisplayName() : "";
     }
 
     @Override
@@ -1086,9 +1094,14 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
         return Snbt.write(toComponents());
     }
 
+    /** The components in the item argument's syntax ({@code [name=value,...]}), as {@code /give} takes them. */
     @Override
     public String getAsComponentString() {
-        return getAsString();
+        StringBuilder b = new StringBuilder("[");
+        for (var e : toComponents().entrySet()) {
+            b.append(b.length() > 1 ? "," : "").append(e.getKey()).append('=').append(Snbt.writeSpaced(e.getValue()));
+        }
+        return b.append(']').toString();
     }
 
     @Override

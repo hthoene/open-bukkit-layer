@@ -495,7 +495,27 @@ public final class Impl {
     private static void guard(java.lang.classfile.ClassBuilder cb, Method m, ClassDesc owner, boolean iface) {
         MethodTypeDesc type = MethodType.methodType(m.getReturnType(), m.getParameterTypes()).describeConstable().orElseThrow();
         var ret = java.lang.classfile.TypeKind.from(m.getReturnType());
+        String getKey = detachedGetter(m);
+        String setKey = detachedSetter(m);
         cb.withMethodBody(m.getName(), type, ClassFile.ACC_PUBLIC, code -> {
+            if (getKey != null) {
+                // a value a plugin set while the entity was gone answers as on Paper's detached entity
+                var live = code.newLabel();
+                Class<?> r = m.getReturnType();
+                code.aload(0).ldc(getKey).ldc(ClassDesc.ofDescriptor(boxed(r).descriptorString()))
+                        .loadConstant(r.isPrimitive() ? 1 : 0)
+                        .invokestatic(ENTITY, "detachedHas", MethodTypeDesc.of(ConstantDescs.CD_boolean,
+                                ConstantDescs.CD_Object, ConstantDescs.CD_String, ConstantDescs.CD_Class, ConstantDescs.CD_boolean))
+                        .ifeq(live)
+                        .aload(0).ldc(getKey)
+                        .invokestatic(ENTITY, "detached", MethodTypeDesc.of(ConstantDescs.CD_Object, ConstantDescs.CD_Object, ConstantDescs.CD_String))
+                        .checkcast(ClassDesc.ofDescriptor(boxed(r).descriptorString()));
+                if (r.isPrimitive()) {
+                    code.invokevirtual(ClassDesc.ofDescriptor(boxed(r).descriptorString()), r.getName() + "Value",
+                            MethodTypeDesc.of(ClassDesc.ofDescriptor(r.descriptorString())));
+                }
+                code.return_(ret).labelBinding(live);
+            }
             var start = code.newLabel();
             var end = code.newLabel();
             var handler = code.newLabel();
@@ -514,6 +534,16 @@ public final class Impl {
             code.aload(0);
             code.swap();
             code.invokestatic(ENTITY, "gone", MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_Object, ISE));
+            if (setKey != null) {
+                Class<?> p = m.getParameterTypes()[0];
+                code.aload(0).ldc(setKey).loadLocal(java.lang.classfile.TypeKind.from(p), 1);
+                if (p.isPrimitive()) {
+                    code.invokestatic(ClassDesc.ofDescriptor(boxed(p).descriptorString()), "valueOf",
+                            MethodTypeDesc.of(ClassDesc.ofDescriptor(boxed(p).descriptorString()), ClassDesc.ofDescriptor(p.descriptorString())));
+                }
+                code.invokestatic(ENTITY, "detach", MethodTypeDesc.of(ConstantDescs.CD_void,
+                        ConstantDescs.CD_Object, ConstantDescs.CD_String, ConstantDescs.CD_Object));
+            }
             switch (ret) {
                 case VOID -> { }
                 case LONG -> code.lconst_0();
@@ -528,6 +558,43 @@ public final class Impl {
             code.return_(ret);
             code.exceptionCatch(start, end, handler, ISE);
         });
+    }
+
+    /** The property a getter ({@code getX}, {@code isX}, {@code hasX} or {@code x()}) reads, null for other methods. */
+    private static String detachedGetter(Method m) {
+        if (m.getParameterCount() != 0 || m.getReturnType() == void.class) {
+            return null;
+        }
+        String n = m.getName();
+        for (String prefix : new String[] {"get", "is", "has"}) {
+            if (n.length() > prefix.length() && n.startsWith(prefix) && Character.isUpperCase(n.charAt(prefix.length()))) {
+                return n.substring(prefix.length());
+            }
+        }
+        return n;
+    }
+
+    /**
+     * The property a one-argument void setter ({@code setX(v)}, or {@code x(v)} next to a getter
+     * {@code x()}) writes, null for other methods.
+     */
+    private static String detachedSetter(Method m) {
+        if (m.getParameterCount() != 1 || m.getReturnType() != void.class) {
+            return null;
+        }
+        String n = m.getName();
+        if (n.length() > 3 && n.startsWith("set") && Character.isUpperCase(n.charAt(3))) {
+            return n.substring(3);
+        }
+        try {
+            return m.getDeclaringClass().getMethod(n).getReturnType() == m.getParameterTypes()[0] ? n : null;
+        } catch (NoSuchMethodException e) {
+            return null;
+        }
+    }
+
+    private static Class<?> boxed(Class<?> c) {
+        return c.isPrimitive() ? MethodType.methodType(c).wrap().returnType() : c;
     }
 
     /** The public, non-bridge clone() of a base class, null when it has none. */

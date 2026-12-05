@@ -288,7 +288,9 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
     /** Queues a chunk for unloading, as {@link #unloadChunk(int, int, boolean)} with saving. */
     @Override
     public boolean unloadChunkRequest(int x, int z) {
-        return unloadChunk(x, z, true);
+        // a request: always accepted, as on Paper, even when the chunk stays loaded
+        unloadChunk(x, z, true);
+        return true;
     }
 
     /** Sends a loaded chunk again to the players that see it, with their next chunk batch. */
@@ -348,6 +350,9 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
 
     @Override
     public java.util.concurrent.CompletableFuture<io.papermc.paper.world.chunk.ChunkGenerationState> getChunkGenerationStateAsync(int x, int z) {
+        if (!Ctx.current().equals(MemorySegment.NULL) && isChunkLoaded(x, z)) {
+            return java.util.concurrent.CompletableFuture.completedFuture(getChunkGenerationState(x, z));
+        }
         return ChunkLoads.generationState(this, x, z);
     }
 
@@ -357,7 +362,10 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
         // With generate, the server loads or generates the chunk in its parallel chunk pipeline
         // and the callback runs on the global owner once it is loaded, as on Paper: chunk
         // pregenerators such as Chunky rely on it. Callable from any thread.
-        if (generate) {
+        if (!Ctx.current().equals(MemorySegment.NULL) && isChunkLoaded(x, z)) {
+            // a loaded chunk at once, as Paper completes the future of a loaded chunk
+            callback.accept(getChunkAt(x, z));
+        } else if (generate) {
             ChunkLoads.request(this, x, z, () -> callback.accept(getChunkAt(x, z)));
         } else if (!Ctx.current().equals(MemorySegment.NULL)) {
             callback.accept(getChunkAt(x, z));
@@ -1726,7 +1734,10 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
                     default -> "minecraft:overworld";
                 });
             }
-            dimension = d;
+            if (!d.isEmpty()) {
+                // not before the server has its data packs (an early call answers the defaults)
+                dimension = d;
+            }
         }
         return d;
     }

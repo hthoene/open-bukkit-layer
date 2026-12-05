@@ -90,11 +90,12 @@ public interface VItemMetaMore extends BlockDataMeta {
     }
 
     default List<net.md_5.bungee.api.chat.BaseComponent[]> getLoreComponents() {
-        List<net.md_5.bungee.api.chat.BaseComponent[]> out = new ArrayList<>();
         List<Component> lore = meta().lore();
-        if (lore != null) {
-            lore.forEach(line -> out.add(net.md_5.bungee.chat.ComponentSerializer.parse(Texts.json(line))));
+        if (lore == null) {
+            return null;
         }
+        List<net.md_5.bungee.api.chat.BaseComponent[]> out = new ArrayList<>();
+        lore.forEach(line -> out.add(net.md_5.bungee.chat.ComponentSerializer.parse(Texts.json(line))));
         return out;
     }
 

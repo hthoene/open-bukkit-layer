@@ -321,6 +321,9 @@ public abstract class BlockProperties extends org.bukkit.craftbukkit.block.data.
     }
 
     public void setHalf(Bisected.Half half) {
+        if (half == null) {
+            throw new IllegalArgumentException("half cannot be null");
+        }
         boolean tall = values("half").contains("upper");
         set("half", half == Bisected.Half.TOP ? (tall ? "upper" : "top") : (tall ? "lower" : "bottom"));
     }
@@ -342,6 +345,9 @@ public abstract class BlockProperties extends org.bukkit.craftbukkit.block.data.
     }
 
     public void setFacing(BlockFace facing) {
+        if (facing == null) {
+            throw new IllegalArgumentException("facing cannot be null");
+        }
         if (!values("facing").contains(face(facing))) {
             throw new IllegalArgumentException("Invalid face, only " + values("facing") + " are allowed for this block");
         }

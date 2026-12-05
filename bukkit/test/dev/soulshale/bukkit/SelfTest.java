@@ -1580,7 +1580,9 @@ public final class SelfTest {
                 && stand.isSlotDisabled(org.bukkit.inventory.EquipmentSlot.HEAD)
                 && !stand.isSlotDisabled(org.bukkit.inventory.EquipmentSlot.FEET)
                 && stand.hasEquipmentLock(org.bukkit.inventory.EquipmentSlot.FEET, org.bukkit.entity.ArmorStand.LockType.ADDING)
-                && stand.getDisabledSlots().equals(java.util.EnumSet.of(org.bukkit.inventory.EquipmentSlot.HEAD)),
+                // a stand without arms has its hands disabled too, as Vanilla's isDisabled
+                && stand.getDisabledSlots().equals(java.util.EnumSet.of(org.bukkit.inventory.EquipmentSlot.HEAD,
+                        org.bukkit.inventory.EquipmentSlot.HAND, org.bukkit.inventory.EquipmentSlot.OFF_HAND)),
                 "armor stand pose and disabled slots as Vanilla saves them: " + Snbt.write(data));
         data.clear();
         var fish = (org.bukkit.entity.TropicalFish) VEntity.create(world, id, org.bukkit.entity.EntityType.TROPICAL_FISH);

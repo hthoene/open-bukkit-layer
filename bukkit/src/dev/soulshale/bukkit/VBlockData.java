@@ -123,10 +123,10 @@ public abstract class VBlockData extends BlockProperties implements BlockData {
         return ArgumentValues.blockState(getAsString(), java.util.Map.of());
     }
 
-    /** Vanilla's {@code canOcclude}, a fact of the block. */
+    /** The state can occlude ({@code canOcclude}), unlike the block type's, which is whether it conducts redstone. */
     @Override
     public boolean isOccluding() {
-        return getMaterial().asBlockType().isOccluding();
+        return BlockFacts.of(state).has(dev.soulshale.jvm.abi.SsData.block_state_flag.OCCLUDING);
     }
 
     @Override
@@ -191,6 +191,9 @@ public abstract class VBlockData extends BlockProperties implements BlockData {
     /** {@code canSurvive}: whether this state could stay where {@code block} is, with its neighbours now. */
     @Override
     public boolean isSupported(org.bukkit.block.Block block) {
+        if (block == null) {
+            throw new IllegalArgumentException("block cannot be null");
+        }
         VWorld world = (VWorld) block.getWorld();
         var s = dev.soulshale.jvm.Native.scratch();
         java.lang.foreign.MemorySegment pos = s.alloc(dev.soulshale.jvm.abi.SsCore.BlockPos.SIZE);
@@ -244,6 +247,9 @@ public abstract class VBlockData extends BlockProperties implements BlockData {
 
     @Override
     public BlockData merge(BlockData data) {
+        if (data == null || data.getMaterial() != getMaterial()) {
+            throw new IllegalArgumentException("States have different types (got " + data + ", expected " + this + ")");
+        }
         return data;
     }
 

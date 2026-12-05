@@ -211,10 +211,11 @@ public class VItemStack extends ItemStack {
         return Snbt.write(m);
     }
 
+    /** Air for a stack whose amount dropped to zero or below, as Paper's (an empty stack is air). */
     @Override
     public Material getType() {
         pull();
-        return type;
+        return amount <= 0 ? Material.AIR : type;
     }
 
     @Override
@@ -247,7 +248,8 @@ public class VItemStack extends ItemStack {
     public void setAmount(int amount) {
         pull();
         beforeChange();
-        this.amount = amount;
+        // an amount of zero or less empties the stack, as Paper's ItemStack.setAmount
+        this.amount = Math.max(amount, 0);
         if (hasHandle()) {
             NmsMode.pushAmount(this, amount);
         }
@@ -375,6 +377,9 @@ public class VItemStack extends ItemStack {
 
     @Override
     public int removeEnchantment(Enchantment enchant) {
+        if (enchant == null) {
+            throw new IllegalArgumentException("Enchantment cannot be null");
+        }
         pull();
         if (meta == null) {
             return 0;
@@ -563,6 +568,9 @@ public class VItemStack extends ItemStack {
     @Override
     public String toString() {
         pull();
+        if (amount <= 0) {
+            return "ItemStack{AIR x " + amount + "}";
+        }
         return "ItemStack{" + type.name() + " x " + amount + (hasItemMeta() ? ", " + meta.getAsString() : "") + "}";
     }
 
@@ -574,19 +582,59 @@ public class VItemStack extends ItemStack {
         m.put("id", type.getKey().toString());
         m.put("count", amount);
         if (hasItemMeta()) {
-            m.put("components", meta.getAsString());
+            // as Paper: each component's value as SNBT
+            Map<String, Object> components = new LinkedHashMap<>();
+            for (var e : meta.toComponents().entrySet()) {
+                components.put(e.getKey(), Snbt.write(e.getValue()));
+            }
+            if (!components.isEmpty()) {
+                m.put("components", components);
+            }
         }
         m.put("schema_version", 1);
         return m;
     }
 
+    /** As Paper: the stack's NBT with the data version, gzip-compressed ({@code NbtIo.writeCompressed}). */
     @Override
     public byte[] serializeAsBytes() {
-        return toSnbt().getBytes(StandardCharsets.UTF_8);
+        if (isEmpty()) {
+            throw new IllegalArgumentException("Cannot serialize empty ItemStack");
+        }
+        Map<String, Object> nbt = new LinkedHashMap<>(Snbt.compound(toSnbt()));
+        nbt.put("DataVersion", org.bukkit.Bukkit.getUnsafe().getDataVersion());
+        var out = new java.io.ByteArrayOutputStream();
+        try (var gz = new java.util.zip.GZIPOutputStream(out)) {
+            gz.write(BinaryNbt.write(nbt));
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+        return out.toByteArray();
     }
 
+    /** A stack of {@link #serializeAsBytes}: Paper's compressed NBT, or the SNBT older layers wrote. */
+    static VItemStack fromBytes(byte[] data) {
+        if (data.length > 2 && data[0] == (byte) 0x1f && data[1] == (byte) 0x8b) {
+            try (var in = new java.util.zip.GZIPInputStream(new java.io.ByteArrayInputStream(data))) {
+                Map<String, Object> nbt = new LinkedHashMap<>(BinaryNbt.read(in.readAllBytes()));
+                nbt.remove("DataVersion");
+                return fromSnbt(Snbt.write(nbt));
+            } catch (java.io.IOException e) {
+                throw new IllegalArgumentException("Not an item: " + e.getMessage(), e);
+            }
+        }
+        return fromSnbt(new String(data, StandardCharsets.UTF_8));
+    }
+
+    /** Vanilla's {@code getStyledHoverName}: the name in its rarity's colour, italic when renamed. */
     @Override
     public Component effectiveName() {
+        Component name = Component.empty().append(hoverName()).color(rarityColor());
+        return meta != null && meta.displayName() != null ? name.decorate(net.kyori.adventure.text.format.TextDecoration.ITALIC) : name;
+    }
+
+    /** Vanilla's {@code getHoverName}: the custom name, else the item name, else the type's. */
+    Component hoverName() {
         pull();
         if (meta != null && meta.displayName() != null) {
             return meta.displayName();
@@ -597,9 +645,34 @@ public class VItemStack extends ItemStack {
         return Component.translatable(translationKey());
     }
 
+    /** The colour of Vanilla's {@code getRarity}: the type's or set rarity, raised for enchanted items. */
+    net.kyori.adventure.text.format.NamedTextColor rarityColor() {
+        org.bukkit.inventory.ItemRarity r = org.bukkit.inventory.ItemRarity.COMMON;
+        if (meta != null && meta.hasRarity()) {
+            r = meta.getRarity();
+        } else if (getType().isItem()) {
+            try {
+                r = getType().asItemType().getItemRarity();
+            } catch (IllegalStateException e) {
+                // the server's item facts are not there yet
+            }
+        }
+        if (meta != null && meta.hasEnchants()) {
+            r = r == org.bukkit.inventory.ItemRarity.COMMON || r == org.bukkit.inventory.ItemRarity.UNCOMMON
+                    ? org.bukkit.inventory.ItemRarity.RARE : org.bukkit.inventory.ItemRarity.EPIC;
+        }
+        return switch (r) {
+            case UNCOMMON -> net.kyori.adventure.text.format.NamedTextColor.YELLOW;
+            case RARE -> net.kyori.adventure.text.format.NamedTextColor.AQUA;
+            case EPIC -> net.kyori.adventure.text.format.NamedTextColor.LIGHT_PURPLE;
+            default -> net.kyori.adventure.text.format.NamedTextColor.WHITE;
+        };
+    }
+
     @Override
     public String translationKey() {
         pull();
+        Material type = getType();
         return (type.isBlock() ? "block." : "item.") + type.getKey().getNamespace() + "." + type.getKey().getKey();
     }
 

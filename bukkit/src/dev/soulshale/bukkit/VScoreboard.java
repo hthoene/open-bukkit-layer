@@ -245,12 +245,9 @@ public abstract class VScoreboard extends org.bukkit.craftbukkit.scoreboard.Craf
             throw new IllegalArgumentException("Entry cannot be null");
         }
         Set<org.bukkit.scoreboard.Score> out = new LinkedHashSet<>();
+        // a score of every objective, set or not, as on Paper
         for (VMainObjectives.Info i : VMainObjectives.objectives()) {
-            for (VMainObjectives.ScoreInfo sc : VMainObjectives.scores(i.name())) {
-                if (sc.holder().equals(entry)) {
-                    out.add(new VMainObjectives.VScore(VMainObjectives.VObjective.create(i.name()), entry));
-                }
-            }
+            out.add(new VMainObjectives.VScore(VMainObjectives.VObjective.create(i.name()), entry));
         }
         return out;
     }

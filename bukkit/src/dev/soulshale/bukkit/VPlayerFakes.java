@@ -163,7 +163,7 @@ public interface VPlayerFakes extends Player {
         Objects.requireNonNull(entity, "Entity cannot be null");
         Objects.requireNonNull(items, "items cannot be null");
         if (items.isEmpty()) {
-            return;
+            throw new IllegalArgumentException("items cannot be empty");
         }
         int id = entity.getEntityId();
         var s = Native.scratch();

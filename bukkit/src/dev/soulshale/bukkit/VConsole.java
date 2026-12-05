@@ -36,6 +36,26 @@ public abstract class VConsole implements ConsoleCommandSender {
     }
 
     @Override
+    public Component name() {
+        return Component.text(getName());
+    }
+
+    @Override
+    public org.bukkit.Server getServer() {
+        return Layer.server;
+    }
+
+    @Override
+    public void sendMessage(java.util.UUID sender, String message) {
+        sendMessage(message);
+    }
+
+    @Override
+    public void sendMessage(java.util.UUID sender, String... messages) {
+        sendMessage(messages);
+    }
+
+    @Override
     public boolean hasPermission(String node) {
         return true;
     }

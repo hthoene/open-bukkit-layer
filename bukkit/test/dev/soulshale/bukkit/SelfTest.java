@@ -1297,7 +1297,20 @@ public final class SelfTest {
         check(b.length == 8 && b[0] == 0x3F && b[1] == (byte) 0xF8, "double field");
     }
 
+    /** #708: a layer without plugins still knows who is online, so the plugin manager answers players. */
+    private static void bareLayer() {
+        var bare = Layer.baseKinds(true);
+        check(bare.contains(dev.soulshale.jvm.abi.SsEvents.event.PLAYER_JOIN)
+                && bare.contains(dev.soulshale.jvm.abi.SsEvents.event.PLAYER_LEAVE)
+                && !bare.contains(dev.soulshale.jvm.abi.SsEvents.event.PLAYER_COMMAND),
+                "a layer without plugins tracks joins and quits only");
+        check(Layer.baseKinds(false).containsAll(bare)
+                && Layer.baseKinds(false).contains(dev.soulshale.jvm.abi.SsEvents.event.PLAYER_COMMAND),
+                "a layer with plugins gets every player event");
+    }
+
     public static void main(String[] args) throws Throwable {
+        bareLayer();
         String packaged = java.nio.file.Files.readAllLines(new File(args[0], "bukkit/plugin.toml").toPath()).stream()
                 .filter(l -> l.startsWith("version = ")).findFirst().orElseThrow().replace("version = ", "").replace("\"", "");
         check(new VBuildInfo().asString(io.papermc.paper.ServerBuildInfo.StringRepresentation.VERSION_FULL)

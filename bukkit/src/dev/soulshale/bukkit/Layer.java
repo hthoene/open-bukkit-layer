@@ -55,6 +55,11 @@ public final class Layer implements JvmPlugin {
     /** Plugins whose {@code onLoad} needed NMS mode before it ran: they load again at enable. */
     private final List<Deferred> loadAgain = new ArrayList<>();
     final TreeSet<Integer> kinds = new TreeSet<>();
+    /**
+     * Loaded without any plugin: only joins and quits are subscribed (who is online, to answer
+     * players), so plugins added now need the layer loaded anew ({@link PluginAdmin}).
+     */
+    boolean bare;
     /** Bukkit events of the plugin jars that the layer builds from packets ({@link ServerPackets}). */
     final java.util.Set<String> packetEvents = new java.util.HashSet<>();
     /** What earlier starts found in unchanged jars ({@link #scan(File)}); read at the first scan. */
@@ -227,18 +232,9 @@ public final class Layer implements JvmPlugin {
             }
         }
         PluginPacks.finish();
-        if (!plugins.isEmpty()) {
-            kinds.add(SsEvents.event.PLAYER_JOIN);
-            kinds.add(SsEvents.event.PLAYER_LEAVE);
-            kinds.add(SsEvents.event.PLAYER_LOGIN);
-            kinds.add(SsEvents.event.PLAYER_COMMAND);
-            kinds.add(SsEvents.event.PLAYER_PLUGIN_MESSAGE);
-            // Dialog callbacks (DialogAction.customClick) need the clicks without a listener.
-            kinds.add(SsEvents.event.PLAYER_CUSTOM_CLICK);
-            // The players' client options (Player.getLocale, getClientOption).
-            kinds.add(SsEvents.event.PLAYER_CLIENT_OPTIONS);
-            // The status of the players' resource packs (Player.getResourcePackStatus).
-            kinds.add(SsEvents.event.PLAYER_RESOURCE_PACK);
+        bare = plugins.isEmpty();
+        kinds.addAll(baseKinds(bare));
+        if (!bare) {
             // The channels clients listen on (Player.getListeningPluginChannels).
             for (String c : List.of("minecraft:register", "minecraft:unregister")) {
                 dev.soulshale.jvm.abi.SsNetwork.register_channel(Native.plugin, Native.scratch().str(c));
@@ -264,6 +260,27 @@ public final class Layer implements JvmPlugin {
         }
         Native.log(SsCore.log_level.INFO, "Loaded " + plugins.size() + " Bukkit plugin(s) in "
                 + (System.nanoTime() - start) / 1_000_000 + " ms; native events " + kinds);
+    }
+
+    /**
+     * The native events the layer needs without a listener of its plugins. Joins and quits
+     * always: who is online, so that the plugin manager answers a player and not the console
+     * (#708); the rest only with plugins.
+     */
+    static Set<Integer> baseKinds(boolean bare) {
+        Set<Integer> out = new TreeSet<>(List.of(SsEvents.event.PLAYER_JOIN, SsEvents.event.PLAYER_LEAVE));
+        if (!bare) {
+            out.add(SsEvents.event.PLAYER_LOGIN);
+            out.add(SsEvents.event.PLAYER_COMMAND);
+            out.add(SsEvents.event.PLAYER_PLUGIN_MESSAGE);
+            // Dialog callbacks (DialogAction.customClick) need the clicks without a listener.
+            out.add(SsEvents.event.PLAYER_CUSTOM_CLICK);
+            // The players' client options (Player.getLocale, getClientOption).
+            out.add(SsEvents.event.PLAYER_CLIENT_OPTIONS);
+            // The status of the players' resource packs (Player.getResourcePackStatus).
+            out.add(SsEvents.event.PLAYER_RESOURCE_PACK);
+        }
+        return out;
     }
 
     /**

@@ -539,6 +539,8 @@ public final class MojangLoader extends URLClassLoader {
                             .ireturn())),
                     List.of(new Field("SERVER", "Lnet/minecraft/server/MinecraftServer;", ClassFile.ACC_STATIC),
                             new Field("server", "Lorg/bukkit/craftbukkit/CraftServer;"),
+                            // Paper's command line options (Iris finds spigot.yml and config/ there).
+                            new Field("options", "Ljoptsimple/OptionSet;"),
                             new Field("tickTimes5s", TICK_DATA), new Field("tickTimes15s", TICK_DATA),
                             new Field("tickTimes1m", TICK_DATA),
                             // Paper's flag that the server has stopped completely (Iris tests for it).

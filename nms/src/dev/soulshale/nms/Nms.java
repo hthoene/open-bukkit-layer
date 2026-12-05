@@ -194,6 +194,7 @@ public final class Nms {
         playerIo = io;
         // Paper's MinecraftServer.server: the CraftServer.
         Fields.set(s, MinecraftServer.class, "server", host.bukkitServer());
+        Fields.set(s, MinecraftServer.class, "options", options());
         ShadowServerData.install(s, packs, features);
         server = s;
         EntityIds.init();
@@ -216,6 +217,38 @@ public final class Nms {
             allocated = s;
         }
         return allocated;
+    }
+
+    /**
+     * Paper's {@code MinecraftServer.options}: the command line options, all at their defaults,
+     * which name the configuration files in the server folder (Iris raises timeouts in
+     * {@code spigot.yml} and {@code config/paper-global.yml}, which Paper always has: empty
+     * ones are created when they are missing).
+     */
+    private static joptsimple.OptionSet options() {
+        joptsimple.OptionParser parser = new joptsimple.OptionParser();
+        parser.allowsUnrecognizedOptions();
+        java.io.File paperConfig = new java.io.File("config");
+        String[][] files = {
+            {"config", "server.properties"}, {"plugins", "plugins"}, {"world-container", "."},
+            {"bukkit-settings", "bukkit.yml"}, {"commands-settings", "commands.yml"},
+            {"spigot-settings", "spigot.yml"}, {"paper-settings-directory", paperConfig.getPath()},
+        };
+        for (String[] f : files) {
+            parser.accepts(f[0]).withRequiredArg().ofType(java.io.File.class).defaultsTo(new java.io.File(f[1]));
+        }
+        for (java.nio.file.Path file : new java.nio.file.Path[] {
+            java.nio.file.Path.of("spigot.yml"), paperConfig.toPath().resolve("paper-global.yml")}) {
+            try {
+                if (!java.nio.file.Files.exists(file)) {
+                    java.nio.file.Files.createDirectories(file.toAbsolutePath().getParent());
+                    java.nio.file.Files.createFile(file);
+                }
+            } catch (java.io.IOException | RuntimeException e) {
+                // a read-only server folder: plugins that write the file report it themselves
+            }
+        }
+        return parser.parse();
     }
 
     /** Differences between Mojang's registries and Soulshale's (network ids must be equal). */

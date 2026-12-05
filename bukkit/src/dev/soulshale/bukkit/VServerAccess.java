@@ -285,6 +285,25 @@ public abstract class VServerAccess extends VServerSystems {
         return bukkitYml().getString("settings.shutdown-message", "Server closed");
     }
 
+    private volatile Boolean suggestPlayerNames;
+
+    /**
+     * {@code commands.suggest-player-names-when-null-tab-completions} of config/paper-global.yml
+     * (Paper's default true), read once: whether a command whose tab completer returns null
+     * suggests the names of online players.
+     */
+    @Override
+    public boolean suggestPlayerNamesWhenNullTabCompletions() {
+        Boolean suggest = suggestPlayerNames;
+        if (suggest == null) {
+            suggest = org.bukkit.configuration.file.YamlConfiguration
+                    .loadConfiguration(new java.io.File("config/paper-global.yml"))
+                    .getBoolean("commands.suggest-player-names-when-null-tab-completions", true);
+            suggestPlayerNames = suggest;
+        }
+        return suggest;
+    }
+
     private static org.bukkit.configuration.file.YamlConfiguration bukkitYml() {
         return org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(new java.io.File("bukkit.yml"));
     }

@@ -81,6 +81,21 @@ final class VSenders {
             }
         }
 
+        @Override
+        public void sendMessage(java.util.UUID sender, String message) {
+            sendMessage(message);
+        }
+
+        @Override
+        public void sendMessage(java.util.UUID sender, String... messages) {
+            sendMessage(messages);
+        }
+
+        @Override
+        public org.bukkit.Server getServer() {
+            return Layer.server;
+        }
+
         private final CommandSender.Spigot spigot = new CommandSender.Spigot() {
             @Override
             public void sendMessage(net.md_5.bungee.api.chat.BaseComponent component) {

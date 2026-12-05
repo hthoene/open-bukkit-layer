@@ -980,6 +980,18 @@ public final class SelfTest {
         check(got.size() == 1 && sender.hasPermission("any.node") && sender.isOp(), "feedback-forwarding sender");
         var blockSender = VSenders.block(null);
         check(blockSender.getName().equals("@") && blockSender.hasPermission("any.node"), "command block sender");
+        var plain = new org.bukkit.command.Command("nullcompleter") {
+            @Override
+            public boolean execute(org.bukkit.command.CommandSender s, String label, String[] args) {
+                return true;
+            }
+        };
+        check(Layer.server.suggestPlayerNamesWhenNullTabCompletions()
+                && plain.tabComplete(Layer.server.getConsoleSender(), "nullcompleter", new String[] {"zz"}).isEmpty(),
+                "null tab completion suggests online player names (none match)");
+        check(sender.getServer() == Layer.server && blockSender.getServer() == Layer.server
+                && Layer.server.getConsoleSender().name().equals(net.kyori.adventure.text.Component.text("CONSOLE")),
+                "senders know their server, console's name");
     }
 
     /**

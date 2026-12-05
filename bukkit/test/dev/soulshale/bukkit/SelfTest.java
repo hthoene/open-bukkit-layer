@@ -22,6 +22,20 @@ public final class SelfTest {
         System.out.println("ok: " + what);
     }
 
+    /** #721: a broken bukkit.yml is reported with its line and what plugins get instead. */
+    private static void configFiles() throws Exception {
+        String report = null;
+        try {
+            new org.bukkit.configuration.file.YamlConfiguration()
+                    .loadFromString("settings:\n  allow-end: true\naliases: x\n  : : [ broken\n\t- yaml\n");
+        } catch (org.bukkit.configuration.InvalidConfigurationException e) {
+            report = ConfigFiles.message("bukkit.yml", e);
+        }
+        check(report != null && report.startsWith("Could not load bukkit.yml: it is no valid YAML (line 4, column ")
+                && report.contains("no world generators"), "broken bukkit.yml reported: " + report);
+        check(ConfigFiles.load(new File("no-such-dir/bukkit.yml")).getKeys(false).isEmpty(), "missing file read as empty");
+    }
+
     /**
      * #709: every plugin message path keeps colours, hex colours, bold/italic and click/hover in
      * the JSON sent to players; the console gets the plain text; the default worlds have Paper's
@@ -1453,6 +1467,7 @@ public final class SelfTest {
         structures();
         apiPartD();
         messagePaths();
+        configFiles();
         menuTypes(player);
         registryBuilders();
         playerFeatures();

@@ -223,8 +223,10 @@ public final class Packets {
             long len = ev.get(JAVA_LONG, SsNetwork.PacketEvent.body + SsCore.Bytes.len);
             byte[] body = ev.get(ADDRESS, SsNetwork.PacketEvent.body + SsCore.Bytes.ptr).reinterpret(len).toArray(JAVA_BYTE);
             UUID uuid = Native.uuid(ev.asSlice(SsNetwork.PacketEvent.player, SsCore.Uuid.SIZE));
+            // A player who is still logging in (its login and first position packets) is no online
+            // player yet; ProtocolLib's events name it all the same.
             Player player = uuid.getMostSignificantBits() == 0 && uuid.getLeastSignificantBits() == 0 ? null
-                    : Bukkit.getPlayer(uuid);
+                    : dev.soulshale.bukkit.NativeAccess.joiningPlayer(uuid);
             boolean sending = sub.type.isServer();
             PacketContainer packet = PacketContainer.fromBody(sub.type, body);
             PacketEvent pe = sending ? PacketEvent.fromServer(sub, packet, player) : PacketEvent.fromClient(sub, packet, player);

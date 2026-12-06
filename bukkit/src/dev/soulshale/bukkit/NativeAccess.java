@@ -379,4 +379,12 @@ public final class NativeAccess {
         int status = SsEntities.spawn(Ctx.current(), world(s, world), spec, out);
         return new Spawned(status, status == SsCore.status.OK ? Native.uuid(out) : null);
     }
+
+    /**
+     * A player by UUID: an online one, else one who is logging in (its first play packets, such
+     * as {@code login}, go out before it joins); null for none.
+     */
+    public static org.bukkit.entity.Player joiningPlayer(UUID id) {
+        return Layer.server == null ? null : Layer.server.joining(id);
+    }
 }

@@ -154,14 +154,15 @@ public final class SelfTest {
             Class<?> type = Class.forName(c[0]);
             for (int i = 1; i < c.length; i++) {
                 String name = c[i];
-                check(java.util.Arrays.stream(type.getMethods()).anyMatch(m -> m.getName().equals(name)
+                // Declared methods only: the supertypes of block states reference Mojang's classes, absent here.
+                check(java.util.Arrays.stream(type.getDeclaredMethods()).anyMatch(m -> m.getName().equals(name)
                         && !java.lang.reflect.Modifier.isAbstract(m.getModifiers())), c[0] + "." + name + " is implemented");
             }
         }
         for (String name : new String[] {"restart", "reloadPermissions"}) {
-            check(!java.lang.reflect.Modifier.isAbstract(Layer.server.getClass().getMethod(name).getModifiers()), "Server." + name + " is implemented");
+            check(!java.lang.reflect.Modifier.isAbstract(VServerPaper.class.getDeclaredMethod(name).getModifiers()), "Server." + name + " is implemented");
         }
-        check(!java.lang.reflect.Modifier.isAbstract(VPlayer.class.getMethod("setSendViewDistance", int.class).getModifiers()),
+        check(!java.lang.reflect.Modifier.isAbstract(VPlayerGaps.class.getDeclaredMethod("setSendViewDistance", int.class).getModifiers()),
                 "Player.setSendViewDistance is implemented");
     }
 

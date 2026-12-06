@@ -220,7 +220,7 @@ public abstract class VItemFactory implements ItemFactory {
         }
         VItemStack v = VItemStack.of(item);
         Component name = v.hasItemMeta() && v.getItemMeta().hasItemName() ? v.getItemMeta().itemName()
-                : Component.translatable(item.getType().translationKey());
+                : Component.translatable(item.getType().isAir() ? "block.minecraft.air" : item.getType().translationKey());
         return net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.builder().flattener(Translations.FLATTENER)
                 .build().serialize(name);
     }

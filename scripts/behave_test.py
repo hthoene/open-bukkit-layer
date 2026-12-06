@@ -41,11 +41,17 @@ IGNORE_FIELDS = {
 # Fields that depend on the generated world (spawn point, terrain) in the start-up recording.
 IGNORE_STARTUP = r"\.(getSpawnLocation|getLocation|getFrom|getTo|getRespawnLocation|getCriterion|getAdvancement)$"
 # Events whose order among themselves is a hash order on Paper: compared as a set.
+# Calls whose list answer is in a hash order on Paper: compared as a set.
+UNORDERED_CALLS = r"\.(getTileEntities)\("
 UNORDERED = {"PlayerAdvancementCriterionGrantEvent", "PlayerAdvancementDoneEvent", "PlayerRecipeDiscoverEvent"}
 IGNORE_CALLS = {
     r"\.(getTicksLived|getEntityId|getUniqueId|getPing|getLastLogin|getLastSeen|getFirstPlayed|getLastPlayed)\(": "timing or numbering",
     r"\.(getSoundPitch)\(": "random per call (Vanilla's voice pitch)",
-    r"^(?!player)\w+\.(getScoreboardEntryName)\(": "the entity's random UUID",
+    r"^(?!player)\w+\.(getScoreboardEntryName|teamDisplayName)\(": "the entity's random UUID",
+    r"\.(getInhabitedTime|getWardenTimeSinceLastWarning)\(": "ticks since the server start",
+    r"^itemStack\.hashCode\(": "the hash of the implementation's item meta",
+    r"^pig\.(getSoundVariant|getAmbientSound|getHurtSound|getDeathSound)\(": "random per spawn (Vanilla's pig sound variant)",
+    r"^pluginManager\.\w*(Permission|Perm)\w*\(|\.(addAttachment|recalculatePermissions)\(": "Paper's permission bookkeeping fails in itself (StackOverflowError, NullPointerException)",
     r"\.pointers\(\)": "Adventure's implementation class",
     r"^server\.(getTPS|getAverageTickTime|getTickTimes|getCurrentTick|getVersion|getBukkitVersion|getMinecraftVersion|getName|getUsedMemory|getIdleTimeout|getPluginsFolder|getWorldContainer|getUpdateFolder|getUpdateFolderFile|getServerIcon|getVersionMessage|getMaxMemory|getOfflinePlayers|getOnlineMode|getServerTickManager|getPort|getIp)\(": "the server itself",
     r"\.(getFullTime|getGameTime|getTime|getSeed|getPlayerTime|getPlayerTimeOffset)\(": "world time and seed",
@@ -281,6 +287,8 @@ def compare_calls(a, b):
             break
         if ignored_call(x["call"]):
             continue
+        if re.search(UNORDERED_CALLS, x["call"]) and isinstance(x.get("r"), list) and isinstance(y.get("r"), list):
+            x, y = dict(x, r=sorted(x["r"], key=json.dumps)), dict(y, r=sorted(y["r"], key=json.dumps))
         if x.get("r") != y.get("r") or x.get("ev") != y.get("ev"):
             seg = x.get("i", 0) // 25 if "i" in x else None
             d = {"call": x["call"], "args": x.get("args"), "paper": x.get("r"), "soulshale": y.get("r")}

@@ -661,7 +661,7 @@ final class Events {
             if (asyncLegacy || syncLegacy) {
                 String format = "<%1$s> %2$s";
                 String line = text;
-                Set<Player> recipients = new LinkedHashSet<>(Layer.server.players.values());
+                Set<Player> recipients = new LinkedHashSet<>(Layer.server.joinOrder);
                 boolean refused = cancelled();
                 if (asyncLegacy) {
                     AsyncPlayerChatEvent legacy = new AsyncPlayerChatEvent(true, player, line, recipients);
@@ -696,7 +696,7 @@ final class Events {
                 }
             }
             original = message;
-            Set<Audience> viewers = new LinkedHashSet<>(Layer.server.players.values());
+            Set<Audience> viewers = new LinkedHashSet<>(Layer.server.joinOrder);
             viewers.add(Layer.server.console);
             everyone = Set.copyOf(viewers);
             event = new AsyncChatEvent(true, player, viewers, ChatRenderer.defaultRenderer(), message, message,

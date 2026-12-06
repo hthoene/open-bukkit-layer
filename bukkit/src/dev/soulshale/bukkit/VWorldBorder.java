@@ -102,7 +102,9 @@ public abstract class VWorldBorder implements WorldBorder {
 
     @Override
     public int getWarningTimeTicks() {
-        return read().get(JAVA_INT, SsWorlds.BorderInfo.warning_time) * 20;
+        int seconds = read().get(JAVA_INT, SsWorlds.BorderInfo.warning_time);
+        int ticks = world.borderWarningTicks;
+        return ticks >= 0 && ticks / 20 == seconds ? ticks : seconds * 20;
     }
 
     @Override
@@ -237,7 +239,9 @@ public abstract class VWorldBorder implements WorldBorder {
 
     @Override
     public void setDamageAmount(double damage) {
-        change(i -> i.set(JAVA_DOUBLE, SsWorlds.BorderInfo.damage_per_block, damage));
+        // Paper takes an infinite amount; the server keeps the largest finite one
+        double amount = damage == Double.POSITIVE_INFINITY ? Double.MAX_VALUE : damage;
+        change(i -> i.set(JAVA_DOUBLE, SsWorlds.BorderInfo.damage_per_block, amount));
     }
 
     @Override
@@ -252,6 +256,7 @@ public abstract class VWorldBorder implements WorldBorder {
             throw new IllegalArgumentException("warning time ticks cannot be lower than 0");
         }
         change(i -> i.set(JAVA_INT, SsWorlds.BorderInfo.warning_time, Math.max(0, ticks) / 20));
+        world.borderWarningTicks = ticks;
     }
 
     /** Vanilla's border of a new world. */

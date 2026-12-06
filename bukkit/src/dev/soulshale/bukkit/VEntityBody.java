@@ -267,7 +267,8 @@ final class VEntityBody {
 
         @Override
         default void setArrowCooldown(int ticks) {
-            set(this, ARROW_REMOVE_TIME, ticks, "LivingEntity.setArrowCooldown");
+            // Paper keeps an int; the server Vanilla's short
+            set(this, ARROW_REMOVE_TIME, Math.min(ticks, Short.MAX_VALUE), "LivingEntity.setArrowCooldown");
         }
 
         @Override

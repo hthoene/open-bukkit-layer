@@ -195,7 +195,7 @@ interface VWorldGaps extends World {
                 return new Fluids(water ? Fluid.WATER : Fluid.LAVA, 8, false);
             }
             Fluid flowing = water ? Fluid.FLOWING_WATER : Fluid.FLOWING_LAVA;
-            return level >= 8 ? new Fluids(flowing, 8, true) : new Fluids(flowing, 8 - level, false);
+            return level >= 8 ? new Flowing(flowing, 8, true) : new Flowing(flowing, 8 - level, false);
         }
         if (data instanceof Waterlogged w && w.isWaterlogged() || id.equals("minecraft:bubble_column")) {
             return new Fluids(Fluid.WATER, 8, false);
@@ -203,12 +203,39 @@ interface VWorldGaps extends World {
         return new Fluids(Fluid.EMPTY, 0, false);
     }
 
-    /** A fluid state: its fluid, amount (1 to 8) and whether it falls. */
-    record Fluids(Fluid fluid, int amount, boolean falling) implements io.papermc.paper.block.fluid.type.FallingFluidData {
+    /** A flowing fluid's state ({@link io.papermc.paper.block.fluid.type.FallingFluidData} as on Paper; sources and empty are plain fluid data). */
+    final class Flowing extends Fluids implements io.papermc.paper.block.fluid.type.FallingFluidData {
+        Flowing(Fluid fluid, int amount, boolean falling) {
+            super(fluid, amount, falling);
+        }
+
         /** A flowing fluid that falls down (its {@code falling} state). */
         @Override
         public boolean isFalling() {
             return falling;
+        }
+    }
+
+    /** A fluid state: its fluid, amount (1 to 8) and whether it falls. */
+    class Fluids implements io.papermc.paper.block.fluid.FluidData {
+        final Fluid fluid;
+        final int amount;
+        final boolean falling;
+
+        Fluids(Fluid fluid, int amount, boolean falling) {
+            this.fluid = fluid;
+            this.amount = amount;
+            this.falling = falling;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            return o instanceof Fluids f && f.fluid == fluid && f.amount == amount && f.falling == falling;
+        }
+
+        @Override
+        public int hashCode() {
+            return java.util.Objects.hash(fluid, amount, falling);
         }
 
         @Override

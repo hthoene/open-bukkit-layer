@@ -165,6 +165,63 @@ public final class SelfTest {
                 "Player.setSendViewDistance is implemented");
     }
 
+    /**
+     * #736: the mob states of entities 2.12 and the built-in registry facts of data 2.5 reach the
+     * server; what the layer answers itself (guardian kinds, Paper's refused legacy setters).
+     */
+    @SuppressWarnings("deprecation")
+    private static void apiGaps736(VWorld world) throws Throwable {
+        var fox = (org.bukkit.entity.Fox) VEntity.create(world, UUID.randomUUID(), org.bukkit.entity.EntityType.FOX);
+        var cat = (org.bukkit.entity.Cat) VEntity.create(world, UUID.randomUUID(), org.bukkit.entity.EntityType.CAT);
+        var wolf = (org.bukkit.entity.Wolf) VEntity.create(world, UUID.randomUUID(), org.bukkit.entity.EntityType.WOLF);
+        var bee = (org.bukkit.entity.Bee) VEntity.create(world, UUID.randomUUID(), org.bukkit.entity.EntityType.BEE);
+        var witch = (org.bukkit.entity.Witch) VEntity.create(world, UUID.randomUUID(), org.bukkit.entity.EntityType.WITCH);
+        var panda = (org.bukkit.entity.Panda) VEntity.create(world, UUID.randomUUID(), org.bukkit.entity.EntityType.PANDA);
+        var creaking = (org.bukkit.entity.Creaking) VEntity.create(world, UUID.randomUUID(), org.bukkit.entity.EntityType.CREAKING);
+        var armadillo = (org.bukkit.entity.Armadillo) VEntity.create(world, UUID.randomUUID(), org.bukkit.entity.EntityType.ARMADILLO);
+        var cod = (io.papermc.paper.entity.SchoolableFish) VEntity.create(world, UUID.randomUUID(), org.bukkit.entity.EntityType.COD);
+        var trident = (org.bukkit.entity.Trident) VEntity.create(world, UUID.randomUUID(), org.bukkit.entity.EntityType.TRIDENT);
+        var bolt = (org.bukkit.entity.LightningStrike) VEntity.create(world, UUID.randomUUID(), org.bukkit.entity.EntityType.LIGHTNING_BOLT);
+        var guardian = (org.bukkit.entity.Guardian) VEntity.create(world, UUID.randomUUID(), org.bukkit.entity.EntityType.GUARDIAN);
+        var elder = (org.bukkit.entity.Guardian) VEntity.create(world, UUID.randomUUID(), org.bukkit.entity.EntityType.ELDER_GUARDIAN);
+        var endermite = (org.bukkit.entity.Endermite) VEntity.create(world, UUID.randomUUID(), org.bukkit.entity.EntityType.ENDERMITE);
+        var skeleton = (org.bukkit.entity.Skeleton) VEntity.create(world, UUID.randomUUID(), org.bukkit.entity.EntityType.SKELETON);
+        var horse = (org.bukkit.entity.Horse) VEntity.create(world, UUID.randomUUID(), org.bukkit.entity.EntityType.HORSE);
+        check(wired(fox::isInterested) && wired(() -> fox.setLeaping(true)) && wired(cat::isLyingDown) && wired(wolf::isWet)
+                && wired(bee::isRolling) && wired(witch::isDrinkingPotion) && wired(panda::getUnhappyTicks)
+                && wired(creaking::isActive) && wired(armadillo::rollUp) && wired(cod::getSchoolSize)
+                && wired(guardian::isMoving) && wired(trident::getLoyaltyLevel) && wired(bolt::getFlashCount),
+                "mob states reach entities 2.12");
+        check(!guardian.isElder() && elder.isElder() && guardian.getLaserDuration() == 80 && elder.getLaserDuration() == 60
+                && refuses(() -> guardian.setElder(true), UnsupportedOperationException.class),
+                "guardian kinds are entity types, laser durations as Vanilla");
+        endermite.setPlayerSpawned(true);
+        check(!endermite.isPlayerSpawned()
+                && refuses(() -> skeleton.setSkeletonType(org.bukkit.entity.Skeleton.SkeletonType.WITHER), UnsupportedOperationException.class)
+                && refuses(() -> horse.setVariant(org.bukkit.entity.Horse.Variant.MULE), UnsupportedOperationException.class)
+                && refuses(() -> trident.setLoyaltyLevel(128), IllegalArgumentException.class),
+                "Paper's legacy entity setters refuse, trident loyalty range");
+        Class<?> effect = Impl.of(Class.forName("dev.soulshale.bukkit.registry.KeyedClasses$Effect"));
+        var ctor = effect.getDeclaredConstructor(org.bukkit.NamespacedKey.class, String.class);
+        ctor.setAccessible(true);
+        var speed = (org.bukkit.potion.PotionEffectType) ctor.newInstance(org.bukkit.NamespacedKey.minecraft("speed"), "effect.minecraft.speed");
+        check(wired(speed::getColor) && wired(speed::getEffectAttributes), "mob effect facts reach data 2.5");
+        String[][] implemented = {
+            {"dev.soulshale.bukkit.VMenuViews$Loom", "getSelectablePatterns"},
+            {"dev.soulshale.bukkit.VMenuViews$Stonecutter", "getRecipes", "getRecipeAmount"},
+            {"dev.soulshale.bukkit.registry.KeyedClasses$Rule", "getDefaultValue"},
+            {"dev.soulshale.bukkit.registry.KeyedClasses$Event", "getRange", "getVibrationLevel"},
+        };
+        for (String[] c : implemented) {
+            Class<?> type = Class.forName(c[0], false, SelfTest.class.getClassLoader());
+            for (int i = 1; i < c.length; i++) {
+                String name = c[i];
+                check(java.util.Arrays.stream(type.getMethods()).anyMatch(m -> m.getName().equals(name)
+                        && !java.lang.reflect.Modifier.isAbstract(m.getModifiers())), c[0] + "." + name + " is implemented");
+            }
+        }
+    }
+
     /** Part D of #550: player borders, enchantment levels, and the new block data, boss bar and piston methods. */
     private static void apiPartD() throws ReflectiveOperationException {
         var border = new VPlayerBorders.Virtual();
@@ -1576,6 +1633,7 @@ public final class SelfTest {
         entityMore((VWorld) world);
         unsupported683((VWorld) world);
         unsupported692((VWorld) world);
+        apiGaps736((VWorld) world);
         worldParts();
         worldServerAccess(world);
         legacyMaterials(args.length > 1 ? args[1] : null);

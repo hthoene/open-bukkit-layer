@@ -179,13 +179,16 @@ final class VAdvancements {
         };
     }
 
+    /** The requirements of an advancement: each a list of criteria of which one must be done. */
+    record Requirements(List<AdvancementRequirement> getRequirements) implements AdvancementRequirements {}
+
     /** An advancement: its tree by keys, criteria, requirements and display. */
     record VAdvancement(NamespacedKey getKey, NamespacedKey parent, NamespacedKey root, List<String> children,
             List<String> getCriteria, List<AdvancementRequirement> requirements, VAdvancementDisplay getDisplay,
             Component name) implements Advancement {
         @Override
         public AdvancementRequirements getRequirements() {
-            return () -> requirements;
+            return new Requirements(requirements);
         }
 
         @Override

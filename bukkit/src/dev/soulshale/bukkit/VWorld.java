@@ -1044,7 +1044,8 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
         return rule.getKey().getKey();
     }
 
-    private String ruleText(String name) {
+    /** The rule's value as text, null when the world has no such rule. */
+    String ruleText(String name) {
         var s = Native.scratch();
         MemorySegment world = Api.world(id);
         MemorySegment rule = s.str(name);
@@ -1068,7 +1069,15 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
     @Override
     @SuppressWarnings("deprecation")
     public String getGameRuleValue(String rule) {
-        return rule == null ? null : ruleText(rule);
+        if (rule == null) {
+            return null;
+        }
+        String text = ruleText(rule);
+        if (text == null) {
+            // as Paper: a name that is no game rule is an error, not a missing value
+            throw new IllegalArgumentException("Unknown game rule: " + rule);
+        }
+        return text;
     }
 
     @Override
@@ -1609,7 +1618,12 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
         if (location == null || direction == null || clazz == null) {
             throw new IllegalArgumentException("Location, direction and arrow class cannot be null");
         }
-        T arrow = spawn(location, clazz);
+        // as Paper: a spectral arrow or a trident when asked for one, otherwise a plain arrow
+        Class<? extends org.bukkit.entity.AbstractArrow> kind = org.bukkit.entity.SpectralArrow.class.isAssignableFrom(clazz)
+                ? org.bukkit.entity.SpectralArrow.class
+                : org.bukkit.entity.Trident.class.isAssignableFrom(clazz) ? org.bukkit.entity.Trident.class : org.bukkit.entity.Arrow.class;
+        @SuppressWarnings("unchecked")
+        T arrow = (T) spawn(location, kind);
         java.util.Random random = java.util.concurrent.ThreadLocalRandom.current();
         double deviation = 0.0172275 * spread;
         org.bukkit.util.Vector motion = direction.clone().normalize().add(new org.bukkit.util.Vector(

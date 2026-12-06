@@ -335,7 +335,8 @@ final class Commands {
                     answer = required ? SsCommands.permission.ALLOW : SsCommands.permission.DENY;
                 } else if (name.startsWith(NODE)) {
                     answer = mayUse(p, name.substring(NODE.length())) ? SsCommands.permission.ALLOW : SsCommands.permission.DENY;
-                } else if (p.isPermissionSet(name)) {
+                } else if (p.isPermissionSet(name) || Layer.server.pluginManager.getPermission(name) != null) {
+                    // a registered permission's default counts too (Paper's minecraft.command.list is for operators)
                     answer = p.hasPermission(name) ? SsCommands.permission.ALLOW : SsCommands.permission.DENY;
                 }
             }

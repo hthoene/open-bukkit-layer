@@ -76,6 +76,23 @@ final class KeyedClasses {
         return new com.google.gson.JsonObject();
     }
 
+    /** Whether the server gives the facts of built-in registry entries (data 2.5, asked once). */
+    private static final class Builtin {
+        static final boolean ON = !Native.table(dev.soulshale.jvm.abi.SsData.NAME, dev.soulshale.jvm.abi.SsData.MAJOR, 5)
+                .equals(java.lang.foreign.MemorySegment.NULL);
+    }
+
+    /**
+     * The static facts of an entry of a built-in registry (game rules, effects, game events) as
+     * the server gives them; empty for an entry it does not know (one a plugin registered).
+     */
+    static com.google.gson.JsonObject builtin(String registry, NamespacedKey key, String what) {
+        if (!Builtin.ON) {
+            throw new UnsupportedOperationException("Soulshale: " + what + " needs a newer server (data 2.5)");
+        }
+        return definition(registry, key);
+    }
+
     static String legacyName(NamespacedKey key, Map<String, String> names) {
         String name = key.getNamespace().equals(NamespacedKey.MINECRAFT) ? names.get(key.getKey()) : null;
         return name != null ? name : key.getKey().toUpperCase(java.util.Locale.ROOT).replace('/', '_').replace('.', '_');
@@ -300,6 +317,33 @@ final class KeyedClasses {
         public io.papermc.paper.registry.set.RegistryKeySet<Enchantment> getExclusiveWith() {
             return VRegistry.holderSet(io.papermc.paper.registry.RegistryKey.ENCHANTMENT, definition().get("exclusive_set"));
         }
+
+        /** Enchantments name the items they apply to by tags now ({@link #getSupportedItems}); as on Paper. */
+        @Override
+        @SuppressWarnings("deprecation")
+        public org.bukkit.enchantments.EnchantmentTarget getItemTarget() {
+            throw new UnsupportedOperationException("Enchantments name their items by tags now: use getSupportedItems");
+        }
+
+        /** Enchantments have no rarity since 1.20.5 (their weight is {@link #getWeight}); as on Paper. */
+        @Override
+        @SuppressWarnings("deprecation")
+        public io.papermc.paper.enchantments.EnchantmentRarity getRarity() {
+            throw new UnsupportedOperationException("Enchantments have no rarity any more: use getWeight");
+        }
+
+        /** Damage bonuses depend on damage types and targets in the enchantment's effects now; as on Paper. */
+        @Override
+        @SuppressWarnings("deprecation")
+        public float getDamageIncrease(int level, org.bukkit.entity.EntityCategory category) {
+            throw new UnsupportedOperationException("Enchantment damage depends on the enchantment's effects now");
+        }
+
+        @Override
+        @SuppressWarnings("deprecation")
+        public float getDamageIncrease(int level, org.bukkit.entity.EntityType type) {
+            throw new UnsupportedOperationException("Enchantment damage depends on the enchantment's effects now");
+        }
     }
 
     public abstract static class Effect extends PotionEffectType {
@@ -383,6 +427,60 @@ final class KeyedClasses {
             return new org.bukkit.potion.PotionEffect(this, isInstant() ? 1 : duration, amplifier);
         }
 
+        private com.google.gson.JsonObject facts(String what) {
+            return builtin("minecraft:mob_effect", key, what);
+        }
+
+        /** The effect's colour (its particles and potions). */
+        @Override
+        public org.bukkit.Color getColor() {
+            com.google.gson.JsonElement c = facts("PotionEffectType.getColor").get("color");
+            return org.bukkit.Color.fromRGB(c == null ? 0 : c.getAsInt() & 0xFFFFFF);
+        }
+
+        /** The attribute modifiers the effect adds at amplifier 0 (Vanilla multiplies them by amplifier + 1). */
+        @Override
+        public java.util.Map<org.bukkit.attribute.Attribute, org.bukkit.attribute.AttributeModifier> getEffectAttributes() {
+            java.util.Map<org.bukkit.attribute.Attribute, org.bukkit.attribute.AttributeModifier> out = new java.util.LinkedHashMap<>();
+            com.google.gson.JsonElement list = facts("PotionEffectType.getEffectAttributes").get("attribute_modifiers");
+            if (list == null || !list.isJsonArray()) {
+                return java.util.Map.of();
+            }
+            for (com.google.gson.JsonElement e : list.getAsJsonArray()) {
+                com.google.gson.JsonObject m = e.getAsJsonObject();
+                org.bukkit.attribute.Attribute attribute = org.bukkit.Registry.ATTRIBUTE.get(
+                        java.util.Objects.requireNonNull(NamespacedKey.fromString(m.get("attribute").getAsString())));
+                NamespacedKey id = NamespacedKey.fromString(m.get("id").getAsString());
+                if (attribute == null || id == null) {
+                    continue;
+                }
+                org.bukkit.attribute.AttributeModifier.Operation op = switch (m.get("operation").getAsString()) {
+                    case "add_multiplied_base" -> org.bukkit.attribute.AttributeModifier.Operation.ADD_SCALAR;
+                    case "add_multiplied_total" -> org.bukkit.attribute.AttributeModifier.Operation.MULTIPLY_SCALAR_1;
+                    default -> org.bukkit.attribute.AttributeModifier.Operation.ADD_NUMBER;
+                };
+                out.put(attribute, new org.bukkit.attribute.AttributeModifier(id, m.get("amount").getAsDouble(), op,
+                        org.bukkit.inventory.EquipmentSlotGroup.ANY));
+            }
+            return java.util.Collections.unmodifiableMap(out);
+        }
+
+        /** The amount the effect's modifier of the attribute has at the amplifier ({@code AttributeTemplate.create}). */
+        @Override
+        public double getAttributeModifierAmount(org.bukkit.attribute.Attribute attribute, int amplifier) {
+            if (attribute == null) {
+                throw new IllegalArgumentException("Attribute cannot be null");
+            }
+            if (amplifier < 0) {
+                throw new IllegalArgumentException("Amplifier must be positive");
+            }
+            org.bukkit.attribute.AttributeModifier m = getEffectAttributes().get(attribute);
+            if (m == null) {
+                throw new IllegalArgumentException("Attribute " + attribute.getKey() + " is not modified by " + key);
+            }
+            return m.getAmount() * (amplifier + 1);
+        }
+
         /** Durations are no longer scaled per effect type (Bukkit's legacy modifier, 1 for every type as on Paper). */
         @Override
         @SuppressWarnings("deprecation")
@@ -403,6 +501,19 @@ final class KeyedClasses {
         @Override
         public String getName() {
             return key.getKey();
+        }
+
+        /** The rule's Vanilla default, a Boolean or an Integer. */
+        @Override
+        @SuppressWarnings("unchecked")
+        public T getDefaultValue() {
+            com.google.gson.JsonObject facts = builtin("minecraft:game_rule", key, "GameRule.getDefaultValue");
+            com.google.gson.JsonElement d = facts.get("default");
+            if (d == null) {
+                throw new IllegalStateException("No default known for the game rule " + key);
+            }
+            Object value = "bool".equals(facts.get("type").getAsString()) ? (Object) d.getAsBoolean() : (Object) d.getAsInt();
+            return (T) value;
         }
 
         /** Boolean or Integer, from the server's current value. */
@@ -436,6 +547,20 @@ final class KeyedClasses {
         @Override
         public NamespacedKey getKey() {
             return key;
+        }
+
+        /** How far the event reaches listeners such as sculk sensors ({@code notificationRadius}). */
+        @Override
+        public int getRange() {
+            com.google.gson.JsonElement r = builtin("minecraft:game_event", key, "GameEvent.getRange").get("notification_radius");
+            return r == null ? 16 : r.getAsInt();
+        }
+
+        /** The redstone level a sculk sensor gives for it ({@code VibrationSystem.getGameEventFrequency}), 0 for none. */
+        @Override
+        public int getVibrationLevel() {
+            com.google.gson.JsonElement f = builtin("minecraft:game_event", key, "GameEvent.getVibrationLevel").get("vibration_frequency");
+            return f == null ? 0 : f.getAsInt();
         }
     }
 

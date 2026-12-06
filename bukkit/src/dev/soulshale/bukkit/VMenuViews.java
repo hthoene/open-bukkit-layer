@@ -544,6 +544,47 @@ final class VMenuViews {
         public int getSelectedPatternIndex() {
             return data(0);
         }
+
+        /**
+         * Vanilla's {@code LoomMenu.getSelectablePatterns}: with a banner and a dye in, the patterns of
+         * {@code #no_item_required} without a pattern item, else of the tag the pattern item provides
+         * ({@code provides_banner_patterns}); none while the banner or the dye is missing.
+         */
+        @Override
+        public java.util.List<org.bukkit.block.banner.PatternType> getSelectablePatterns() {
+            org.bukkit.inventory.Inventory inv = getTopInventory();
+            ItemStack banner = inv.getItem(0);
+            ItemStack dye = inv.getItem(1);
+            ItemStack pattern = inv.getItem(2);
+            if (banner == null || banner.isEmpty() || dye == null || dye.isEmpty()) {
+                return java.util.List.of();
+            }
+            var registry = io.papermc.paper.registry.RegistryAccess.registryAccess()
+                    .getRegistry(io.papermc.paper.registry.RegistryKey.BANNER_PATTERN);
+            io.papermc.paper.registry.set.RegistryKeySet<org.bukkit.block.banner.PatternType> set;
+            if (pattern == null || pattern.isEmpty()) {
+                var tag = io.papermc.paper.registry.tag.TagKey.create(io.papermc.paper.registry.RegistryKey.BANNER_PATTERN,
+                        net.kyori.adventure.key.Key.key("minecraft", "no_item_required"));
+                set = registry.hasTag(tag) ? registry.getTag(tag) : null;
+            } else {
+                var type = io.papermc.paper.datacomponent.DataComponentTypes.PROVIDES_BANNER_PATTERNS;
+                set = pattern.getData(type);
+                if (set == null && !pattern.isDataOverridden(type)) {
+                    set = pattern.getType().asItemType().getDefaultData(type);
+                }
+            }
+            if (set == null) {
+                return java.util.List.of();
+            }
+            java.util.List<org.bukkit.block.banner.PatternType> out = new java.util.ArrayList<>();
+            for (var key : set.values()) {
+                org.bukkit.block.banner.PatternType t = registry.get(key);
+                if (t != null) {
+                    out.add(t);
+                }
+            }
+            return java.util.Collections.unmodifiableList(out);
+        }
     }
 
     /** The stonecutter: the selected recipe (data slot 0). */
@@ -560,6 +601,29 @@ final class VMenuViews {
         @Override
         public int getSelectedRecipeIndex() {
             return data(0);
+        }
+
+        /** The stonecutting recipes for the input item in the menu's order: by id, path before namespace ({@code Identifier.compareTo}). */
+        @Override
+        public java.util.List<org.bukkit.inventory.StonecuttingRecipe> getRecipes() {
+            ItemStack input = getTopInventory().getInputItem();
+            if (input == null || input.isEmpty()) {
+                return java.util.List.of();
+            }
+            java.util.List<org.bukkit.inventory.StonecuttingRecipe> out = new java.util.ArrayList<>();
+            for (java.util.Iterator<org.bukkit.inventory.Recipe> it = org.bukkit.Bukkit.recipeIterator(); it.hasNext(); ) {
+                if (it.next() instanceof org.bukkit.inventory.StonecuttingRecipe r && r.getInputChoice().test(input)) {
+                    out.add(r);
+                }
+            }
+            out.sort(java.util.Comparator.comparing((org.bukkit.inventory.StonecuttingRecipe r) -> r.getKey().getKey())
+                    .thenComparing(r -> r.getKey().getNamespace()));
+            return java.util.Collections.unmodifiableList(out);
+        }
+
+        @Override
+        public int getRecipeAmount() {
+            return getRecipes().size();
         }
     }
 

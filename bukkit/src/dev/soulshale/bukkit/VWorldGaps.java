@@ -200,7 +200,13 @@ interface VWorldGaps extends World {
     }
 
     /** A fluid state: its fluid, amount (1 to 8) and whether it falls. */
-    record Fluids(Fluid fluid, int amount, boolean falling) implements io.papermc.paper.block.fluid.FluidData {
+    record Fluids(Fluid fluid, int amount, boolean falling) implements io.papermc.paper.block.fluid.type.FallingFluidData {
+        /** A flowing fluid that falls down (its {@code falling} state). */
+        @Override
+        public boolean isFalling() {
+            return falling;
+        }
+
         @Override
         public Fluid getFluidType() {
             return fluid;

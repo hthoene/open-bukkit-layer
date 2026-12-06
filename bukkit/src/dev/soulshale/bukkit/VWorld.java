@@ -995,14 +995,10 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
 
     // ----- Weather and game rules
 
-    /** {@code WeatherInfo.raining} and {@code thundering} of worlds 2.12. */
-    private static final long WEATHER_RAINING = SsWorlds.WeatherInfo.SIZE;
-    private static final long WEATHER_THUNDERING = WEATHER_RAINING + 4;
-
     /** The server's weather record (the same for every world, as in Vanilla). */
     private MemorySegment weather() {
         var s = Native.scratch();
-        long size = NativeProps.hasWeatherFlags() ? WEATHER_THUNDERING + 4 : SsWorlds.WeatherInfo.SIZE;
+        long size = NativeProps.hasWeatherFlags() ? SsWorlds.WeatherInfo.SIZE : SsWorlds.WeatherInfo.raining;
         MemorySegment out = s.alloc(size);
         out.set(JAVA_INT, SsWorlds.WeatherInfo.size, (int) size);
         Ctx.check(SsWorlds.weather(Native.plugin, Api.world(id), out), "World weather");
@@ -1012,7 +1008,7 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
     @Override
     public boolean hasStorm() {
         if (NativeProps.hasWeatherFlags()) {
-            return weather().get(JAVA_INT, WEATHER_RAINING) != 0;
+            return weather().get(JAVA_INT, SsWorlds.WeatherInfo.raining) != 0;
         }
         return weather().get(JAVA_INT, SsWorlds.WeatherInfo.weather) != SsWorlds.weather.CLEAR;
     }
@@ -1021,7 +1017,7 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
     @Override
     public boolean isThundering() {
         if (NativeProps.hasWeatherFlags()) {
-            return weather().get(JAVA_INT, WEATHER_THUNDERING) != 0;
+            return weather().get(JAVA_INT, SsWorlds.WeatherInfo.thundering) != 0;
         }
         return weather().get(JAVA_INT, SsWorlds.WeatherInfo.weather) == SsWorlds.weather.THUNDER;
     }

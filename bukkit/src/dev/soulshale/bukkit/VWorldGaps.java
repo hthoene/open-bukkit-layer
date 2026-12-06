@@ -138,6 +138,13 @@ interface VWorldGaps extends World {
             return e;
         }
 
+        /** Forgets an entity that is never added (a structure's entity after its transformers): its data then. */
+        static Map<String, Object> release(Entity e) {
+            UUID id = e.getUniqueId();
+            TYPES.remove(id);
+            return VEntityKinds.DETACHED.remove(id);
+        }
+
         static boolean isUnspawned(Entity e) {
             return !TYPES.isEmpty() && TYPES.containsKey(e.getUniqueId());
         }

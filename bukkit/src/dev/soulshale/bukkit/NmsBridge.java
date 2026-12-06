@@ -370,6 +370,13 @@ final class NmsBridge implements NmsHost {
     }
 
     @Override
+    public boolean loginProfile(long connection, UUID id, String name, String properties) {
+        var s = Native.scratch();
+        return connections() && SsNetwork.set_login_profile(Native.plugin, connection, s.uuid(id), s.str(name),
+                s.str(properties)) == SsCore.status.OK;
+    }
+
+    @Override
     public boolean holdConfiguration(long connection) {
         return connections() && SsNetwork.hold_configuration(Native.plugin, connection) == SsCore.status.OK;
     }

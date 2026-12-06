@@ -180,12 +180,14 @@ public final class Taps {
         if (state == CONFIGURATION && direction == SERVERBOUND && c.configuration != null && out != CANCEL) {
             Configuration.received(c, out != null ? out : body);
         }
-        if (state == HANDSHAKE && out != null && protocol(out) != protocol(body) && Nms.host().connections()) {
+        // A dropped handshake is one a plugin holds (Floodgate), no translation.
+        boolean changed = state == HANDSHAKE && out != null && out != CANCEL && protocol(out) != protocol(body);
+        if (changed && Nms.host().connections()) {
             // A plugin translates the client itself (ViaVersion and its add-ons for a version
             // Soulshale does not translate): it answers and feeds packets in the client's place
             // from now on.
             Nms.host().log(NmsHost.INFO, "A plugin translates a client of protocol " + protocol(body));
-        } else if (state == HANDSHAKE && out != null && protocol(out) != protocol(body)) {
+        } else if (changed) {
             // Translating a client needs a server that sends and feeds packets in any state
             // (NmsHost.connections); without, Soulshale answers the real version (it translates
             // it or turns the client away).

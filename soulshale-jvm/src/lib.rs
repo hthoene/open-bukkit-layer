@@ -92,7 +92,7 @@ extern "C" fn upcall_loop(f: extern "C" fn(i32) -> i32, n: u64) -> u64 {
 /// Defaults of `plugins/<id>/config.toml`.
 const DEFAULT_CONFIG: &str = r#"# soulshale-jvm: the Java virtual machine inside Soulshale.
 [jvm]
-# Java home of a Java 25 runtime; empty: the runtime in runtime/ (Soulshale's
+# Java home of a Java 25 or newer runtime; empty: the runtime in runtime/ (Soulshale's
 # plugins.bukkit.auto-setup unpacks one there), then $JAVA_HOME, then `java` on the PATH.
 java-home = ""
 # Jars on the JVM's class path, relative to this directory (separated by ':'; `dir/**` adds
@@ -243,6 +243,35 @@ fn java_home(configured: &str, dir: &Path) -> Option<PathBuf> {
         .and_then(|java| java.parent()?.parent().map(Path::to_path_buf))
 }
 
+/// The Java feature release of a Java home (25, 27, ...) by its `release` file.
+fn java_feature(home: &Path) -> Option<u32> {
+    let release = std::fs::read_to_string(home.join("release")).ok()?;
+    let version = release
+        .lines()
+        .find_map(|line| line.strip_prefix("JAVA_VERSION="))?
+        .trim_matches('"');
+    version.split(['.', '_', '-', '+']).next()?.parse().ok()
+}
+
+/// Options for what newer Java releases warn about or refuse, for the runtime's feature release
+/// (`None`: unknown, only options every supported release takes). Plugins and their libraries
+/// still use `sun.misc.Unsafe` memory access and mutate final fields by reflection (Java 26+
+/// warns), as on Paper. Libraries that load a Java agent into the running JVM (Byte Buddy's
+/// agent, libby and slimjar class path injection, profilers) attach to it: the attach listener
+/// starts with the JVM, since `-Xrs` leaves the signal that starts it on demand to the server.
+fn runtime_options(feature: Option<u32>) -> Vec<String> {
+    let mut options = vec![
+        "--sun-misc-unsafe-memory-access=allow".to_owned(),
+        "-XX:+StartAttachListener".to_owned(),
+        "-XX:+EnableDynamicAgentLoading".to_owned(),
+        "-Djdk.attach.allowAttachSelf=true".to_owned(),
+    ];
+    if feature.is_some_and(|f| f >= 26) {
+        options.push("--enable-final-field-mutation=ALL-UNNAMED".to_owned());
+    }
+    options
+}
+
 /// The `libjvm` of a Java home (`bin/server/jvm.dll` on Windows).
 fn libjvm(home: &Path) -> PathBuf {
     let dir = if cfg!(windows) { "bin" } else { "lib" };
@@ -364,7 +393,7 @@ fn start(host: *const abi::HostRoot, plugin: abi::PluginId) -> Result<(), String
         read_string(|out| unsafe { (life.data_dir)(plugin, out) }).ok_or("no data directory")?,
     );
     let home = java_home(&config("jvm.java-home"), &dir).ok_or(
-        "no Java runtime found: set jvm.java-home in config.toml or JAVA_HOME, or unpack a Java 25 runtime into runtime/",
+        "no Java runtime found: set jvm.java-home in config.toml or JAVA_HOME, or unpack a Java 25 or newer runtime into runtime/",
     )?;
     let libjvm = libjvm(&home);
     let lib = match LIBJVM.get() {
@@ -415,6 +444,7 @@ fn start(host: *const abi::HostRoot, plugin: abi::PluginId) -> Result<(), String
         ),
         format!("-Dsoulshale.jvm.main-class={}", config("jvm.main-class")),
     ];
+    options.extend(runtime_options(java_feature(&home)));
     let user = config("jvm.options");
     let gc = match gc_option(&user) {
         Some(gc) => gc,

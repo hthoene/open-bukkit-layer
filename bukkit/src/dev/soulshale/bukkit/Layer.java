@@ -212,6 +212,8 @@ public final class Layer implements JvmPlugin {
         for (Candidate c : order(found)) {
             try {
                 created.add(create(c));
+            } catch (UnsupportedClassVersionError e) {
+                Native.log(SsCore.log_level.ERROR, "Could not load " + c.file.getName() + ": " + newerJava(e));
             } catch (Throwable t) {
                 Native.log(SsCore.log_level.ERROR, "Could not load " + c.file.getName() + ": " + Native.trace(t));
             }
@@ -558,6 +560,17 @@ public final class Layer implements JvmPlugin {
 
     /** A plugin created and registered whose {@code onLoad} has not run yet. */
     record Created(Candidate candidate, JavaPlugin plugin, VPluginClassLoader loader) {}
+
+    /** What to do about a plugin built for a newer Java than the runtime the layer runs on. */
+    static String newerJava(UnsupportedClassVersionError e) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("class file version (\\d+)").matcher(
+                String.valueOf(e.getMessage()));
+        String needs = m.find() ? "Java " + (Integer.parseInt(m.group(1)) - 44) : "a newer Java";
+        return "it is built for " + needs + ", the layer runs on Java " + Runtime.version().feature() + " ("
+                + System.getProperty("java.home") + "). Set jvm.java-home in plugins/bukkit/config.toml to a " + needs
+                + " or newer runtime, or let plugins.bukkit.auto-setup install the one Soulshale ships into "
+                + "plugins/bukkit/runtime/ (without jvm.java-home and JAVA_HOME) [" + e.getMessage() + "]";
+    }
 
     /**
      * Says that a plugin is also a Java agent ({@code Premain-Class}, as Nova): such plugins

@@ -723,6 +723,45 @@ final class NmsBridge implements NmsHost {
     }
 
     @Override
+    public boolean chunkLoaded(String dimension, int chunkX, int chunkZ) {
+        try {
+            return world(dimension).isChunkLoaded(chunkX, chunkZ);
+        } catch (IllegalStateException e) {
+            // not answerable from this thread now (a packet on its way to a player)
+            return false;
+        }
+    }
+
+    @Override
+    public void resendBlock(String dimension, int x, int y, int z) {
+        VWorld w = world(dimension);
+        org.bukkit.block.data.BlockData data = w.getBlockAt(x, y, z).getBlockData();
+        org.bukkit.Location at = new org.bukkit.Location(w, x, y, z);
+        for (org.bukkit.entity.Player p : w.getPlayers()) {
+            org.bukkit.Location l = p.getLocation();
+            int view = p.getViewDistance();
+            if (Math.abs((l.getBlockX() >> 4) - (x >> 4)) <= view && Math.abs((l.getBlockZ() >> 4) - (z >> 4)) <= view) {
+                p.sendBlockChange(at, data);
+            }
+        }
+    }
+
+    @Override
+    public ChunkBlocks chunkBlocks(String dimension, int chunkX, int chunkZ) {
+        VWorld w = world(dimension);
+        try {
+            if (!w.isChunkLoaded(chunkX, chunkZ)) {
+                return null;
+            }
+            VChunkSnapshot.Sections s = VChunkSnapshot.sections(w, chunkX, chunkZ, false);
+            return new ChunkBlocks(s.palettes(), s.indices());
+        } catch (IllegalStateException e) {
+            // unloaded since, or not readable from this thread now
+            return null;
+        }
+    }
+
+    @Override
     public int[] blockEntities(String dimension, int chunkX, int chunkZ) {
         VWorld w = world(dimension);
         try {

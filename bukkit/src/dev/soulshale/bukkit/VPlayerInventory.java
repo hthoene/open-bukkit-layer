@@ -44,6 +44,8 @@ public abstract class VPlayerInventory extends VInventory implements PlayerInven
      * the event, so a handler's own changes count (leftovers of {@code addItem}, a second write).
      */
     private final java.util.Map<String, String> pending = new java.util.HashMap<>();
+    /** The last stack read from each slot (SNBT by slot name), for reads where the server cannot answer now ({@link #read}). */
+    private final java.util.Map<String, String> lastRead = new java.util.concurrent.ConcurrentHashMap<>();
 
     protected VPlayerInventory(VPlayer player) {
         this.player = player;
@@ -110,8 +112,17 @@ public abstract class VPlayerInventory extends VInventory implements PlayerInven
         String written = pending.isEmpty() ? null : pending.get(slot);
         if (written != null) {
             snbt[0] = written;
-        } else if (EntityApi.slot(player.getUniqueId(), slot, snbt) != SsCore.status.OK) {
-            return player.eventSlot(slot);
+        } else {
+            int status = EntityApi.slot(player.getUniqueId(), slot, snbt);
+            if (status == SsCore.status.OK) {
+                lastRead.put(slot, snbt[0]);
+            } else if ((status == SsCore.status.WRONG_PHASE || status == SsCore.status.WRONG_OWNER) && lastRead.containsKey(slot)) {
+                // A packet listener on a network thread (InteractiveChat showing the item in a
+                // chat line): the server cannot read now, Paper would answer; the last read stands in.
+                snbt[0] = lastRead.get(slot);
+            } else {
+                return player.eventSlot(slot);
+            }
         }
         VItemStack v = VItemStack.fromSnbt(snbt[0]);
         return v.isEmpty() ? null : v.mirror(this, index);
@@ -412,6 +423,15 @@ public abstract class VPlayerInventory extends VInventory implements PlayerInven
             throw new IllegalArgumentException("Not a player slot: " + slot);
         }
         return orAir(slot(index(slot)));
+    }
+
+    /**
+     * Reads the hand slots, so that packet listeners that show what the player holds while the
+     * player's chat goes out (InteractiveChat's {@code [item]}) read them as they are now.
+     */
+    void readHands() {
+        read(MAIN_HAND);
+        slot(40);
     }
 
     @Override

@@ -677,6 +677,8 @@ final class Events {
                 event = null;
                 return;
             }
+            // Chat plugins show the speaker's items when the line goes out, from the network thread.
+            ((VPlayerInventory) player.getInventory()).readHands();
             Component message = Component.text(text);
             if (listens(io.papermc.paper.event.player.AsyncChatDecorateEvent.class) && API.get() == null) {
                 // Paper decorates the message first; a cancelled decoration leaves it as it is.

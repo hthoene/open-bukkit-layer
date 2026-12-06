@@ -312,8 +312,15 @@ final class TapChannel extends AbstractChannel {
                 } else if (packet != null) {
                     buf.release();
                     fed = packet;
-                    // From the tail, as Connection.send writes on Paper.
-                    pipeline().write(packet, newPromise());
+                    // From the tail, as Connection.send writes on Paper: through the channel the
+                    // connection holds, which a plugin may have wrapped (ProtocolLib's proxy calls
+                    // its outbound packet listeners there, then writes to this channel).
+                    Object held = Fields.get(connection, Connection.class, "channel");
+                    if (held instanceof io.netty.channel.Channel proxy && held != this) {
+                        proxy.write(packet, newPromise());
+                    } else {
+                        pipeline().write(packet, newPromise());
+                    }
                     if (pipeline().get("outbound_config") != null) {
                         encoder();
                     }

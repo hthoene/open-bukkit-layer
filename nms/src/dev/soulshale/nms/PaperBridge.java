@@ -48,6 +48,23 @@ public final class PaperBridge {
     }
 
     /**
+     * Paper's {@code ServerGamePacketListenerImpl.handleCommand(command)}: the player runs the
+     * command (with or without its slash) as if the client sent it, command events included.
+     */
+    public static void handleCommand(Object listener, Object command) {
+        String c = (String) command;
+        ((org.bukkit.entity.Player) craftPlayer(listener)).chat(c.startsWith("/") ? c : "/" + c);
+    }
+
+    /**
+     * Paper's {@code ServerGamePacketListenerImpl.chat(message, signed, async)}: the player says
+     * the message as if the client sent it (chat events, then everyone gets it).
+     */
+    public static void chat(Object listener, Object message) {
+        ((org.bukkit.entity.Player) craftPlayer(listener)).chat((String) message);
+    }
+
+    /**
      * Paper's {@code DiscardedPayload.codec(id, max)}: the payload of a channel Mojang's code does
      * not know keeps its bytes ({@code data}, at most {@code max}) where Mojang's skips them, so
      * plugins send and read custom payloads through Mojang's packets.

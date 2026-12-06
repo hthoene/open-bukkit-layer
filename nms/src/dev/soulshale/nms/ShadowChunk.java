@@ -53,8 +53,36 @@ final class ShadowChunk extends LevelChunk {
         return chunk;
     }
 
+    /**
+     * The chunk at {@code x, z} with its blocks read at once, as they are now ({@code
+     * ServerChunkCache.getChunkNow}: Orebfuscator reads whole sections of it from its own
+     * threads); null when Soulshale has not loaded it.
+     */
+    static ShadowChunk withBlocks(ShadowLevel level, int x, int z) {
+        NmsHost.ChunkBlocks blocks = Nms.host().chunkBlocks(level.dimensionName(), x, z);
+        if (blocks == null) {
+            return null;
+        }
+        ShadowChunk chunk = of(level, x, z);
+        if (chunk == null) {
+            return null;
+        }
+        LevelChunkSection[] sections = new LevelChunkSection[Math.min(level.getSectionsCount(), blocks.palettes().length)];
+        for (int i = 0; i < sections.length; i++) {
+            sections[i] = BlocksSection.of(blocks.palettes()[i], blocks.indices()[i]);
+        }
+        chunk.shadowSections = sections;
+        return chunk;
+    }
+
     @Override
     public BlockState getBlockState(BlockPos pos) {
+        LevelChunkSection[] sections = shadowSections;
+        if (sections != null && sections.length > 0 && sections[0] instanceof BlocksSection) {
+            int index = getSectionIndex(pos.getY());
+            return index < 0 || index >= sections.length ? net.minecraft.world.level.block.Blocks.VOID_AIR.defaultBlockState()
+                    : sections[index].getBlockState(pos.getX() & 15, pos.getY() & 15, pos.getZ() & 15);
+        }
         return getLevel().getBlockState(pos);
     }
 
@@ -115,6 +143,45 @@ final class ShadowChunk extends LevelChunk {
         @Override
         public boolean hasOnlyAir() {
             return false;
+        }
+    }
+
+    /** A section of a {@link #withBlocks} chunk: the blocks read with it, by palette. */
+    static final class BlocksSection extends LevelChunkSection {
+        private int[] palette;
+        private short[] indices;
+
+        private BlocksSection() {
+            super(null, null);
+            throw new AssertionError("allocated, never constructed");
+        }
+
+        static BlocksSection of(int[] palette, short[] indices) {
+            BlocksSection section = Fields.allocate(BlocksSection.class);
+            section.palette = palette;
+            section.indices = indices;
+            return section;
+        }
+
+        @Override
+        public BlockState getBlockState(int x, int y, int z) {
+            int i = indices == null ? 0 : indices[((y & 15) * 16 + (z & 15)) * 16 + (x & 15)] & 0xffff;
+            return net.minecraft.world.level.block.Block.stateById(palette[i]);
+        }
+
+        @Override
+        public FluidState getFluidState(int x, int y, int z) {
+            return getBlockState(x, y, z).getFluidState();
+        }
+
+        @Override
+        public boolean hasOnlyAir() {
+            for (int id : palette) {
+                if (!net.minecraft.world.level.block.Block.stateById(id).isAir()) {
+                    return false;
+                }
+            }
+            return true;
         }
     }
 

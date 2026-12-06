@@ -38,7 +38,8 @@ public final class SelfTest {
 
     /**
      * #709: every plugin message path keeps colours, hex colours, bold/italic and click/hover in
-     * the JSON sent to players; the console gets the plain text; the default worlds have Paper's
+     * the JSON sent to players; the console gets them as section-sign codes, hex as {@code §x§r§r§g§g§b§b}
+     * (#711, the server log turns them into terminal colours); the default worlds have Paper's
      * names and keys (Chunky prints {@code World.getKey()}, so {@code minecraft:overworld} as on Paper).
      */
     private static void messagePaths() throws Throwable {
@@ -69,6 +70,15 @@ public final class SelfTest {
         String bj = Texts.json(Texts.bungee(bungee));
         check(bj.contains("#FF8800") && bj.contains("\"italic\":true") && bj.contains("\"open_url\"")
                 && bj.contains("\"hover_event\""), "spigot().sendMessage(BaseComponent) keeps style and events: " + bj);
+        // Console (#711): colours and hex as section-sign codes, also through ComponentLogger.
+        String console = Texts.console(net.kyori.adventure.text.minimessage.MiniMessage.miniMessage().deserialize(
+                "<dark_green>[P] <b>bold</b> <#abcdef>hex"));
+        check(console.contains("\u00a72[P] ") && console.contains("\u00a7lbold")
+                && console.contains("\u00a7x\u00a7a\u00a7b\u00a7c\u00a7d\u00a7e\u00a7fhex"), "console colours: " + console);
+        Class<?> loggers = net.kyori.adventure.text.logger.slf4j.ComponentLoggerProvider.class;
+        check(java.util.ServiceLoader.load(net.kyori.adventure.text.logger.slf4j.ComponentLoggerProvider.class,
+                loggers.getClassLoader()).findFirst().orElse(null) instanceof Texts.ConsoleLoggers,
+                "ComponentLogger serializes through the layer's console serializer");
         // Default world names and keys as on Paper.
         String[][] worlds = {{"minecraft:overworld", "world"}, {"minecraft:the_nether", "world_nether"},
                 {"minecraft:the_end", "world_the_end"}, {"minecraft:mining", "mining"}};

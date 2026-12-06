@@ -4,7 +4,6 @@ package dev.soulshale.bukkit;
 import dev.soulshale.jvm.Native;
 import dev.soulshale.jvm.abi.*;
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.ConsoleCommandSender;
 
@@ -18,7 +17,8 @@ public abstract class VConsole implements ConsoleCommandSender {
     @Override
     public void sendMessage(String message) {
         // Through the logging back end, as on Paper: console appenders (e.g. DiscordSRV's) see it.
-        LOG.info(message.replaceAll("§.", ""));
+        // Section-sign codes stay: the server log shows them as colours where the console can.
+        LOG.info(message);
     }
 
     private static final org.apache.logging.log4j.Logger LOG = org.apache.logging.log4j.LogManager.getLogger("Minecraft");
@@ -32,7 +32,7 @@ public abstract class VConsole implements ConsoleCommandSender {
 
     @Override
     public void sendMessage(Component message) {
-        sendMessage(PlainTextComponentSerializer.plainText().serialize(message));
+        sendMessage(Texts.console(message));
     }
 
     @Override

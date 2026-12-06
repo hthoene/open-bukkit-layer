@@ -286,7 +286,23 @@ final class PlayerEvents {
             return null;
         }
         var a = VAdvancements.get(key);
-        return a == null ? null : EventStates.Fire.of(e, new PlayerAdvancementDoneEvent(p, a));
+        if (a == null) {
+            return null;
+        }
+        if (!NativeProps.hasEvents18()) {
+            return EventStates.Fire.of(e, new PlayerAdvancementDoneEvent(p, a));
+        }
+        // The chat announcement (none when the advancement does not announce): plugins may change or remove it.
+        String json = str(e, SsEvents.AdvancementEvent.message);
+        Component message = json.isEmpty() ? null : Events.fromJson(json);
+        var event = new PlayerAdvancementDoneEvent(p, a, message);
+        return EventStates.Fire.of(e, event, () -> {
+            Component now = event.message();
+            if (!java.util.Objects.equals(now, message)) {
+                Events.setText(e.get(java.lang.foreign.ValueLayout.ADDRESS, SsEvents.AdvancementEvent.message_out),
+                        now == null ? "" : Texts.json(now), SsCore.text_format.JSON);
+            }
+        });
     }
 
     /** A dialog's custom action: a callback of the layer's, or {@code PlayerCustomClickEvent}. */

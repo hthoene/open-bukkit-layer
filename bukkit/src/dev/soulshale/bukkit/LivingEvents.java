@@ -100,7 +100,8 @@ final class LivingEvents {
             case SsEvents.regain_reason.WITHER -> EntityRegainHealthEvent.RegainReason.WITHER;
             default -> EntityRegainHealthEvent.RegainReason.CUSTOM;
         };
-        var event = new EntityRegainHealthEvent(who, e.get(JAVA_FLOAT, SsEvents.RegainHealthEvent.amount), reason);
+        boolean fast = NativeProps.hasEvents18() && e.get(JAVA_INT, SsEvents.RegainHealthEvent.fast) != 0;
+        var event = new EntityRegainHealthEvent(who, e.get(JAVA_FLOAT, SsEvents.RegainHealthEvent.amount), reason, fast);
         return EventStates.Fire.of(e, event,
                 () -> e.set(JAVA_FLOAT, SsEvents.RegainHealthEvent.amount, (float) event.getAmount()));
     }

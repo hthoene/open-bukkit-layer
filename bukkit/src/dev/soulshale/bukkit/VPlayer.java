@@ -1456,8 +1456,22 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
 
     @Override
     public void setHealth(double health) {
-        set(SsEntities.prop.HEALTH, health);
+        if (health != 0) {
+            set(SsEntities.prop.HEALTH, health);
+            return;
+        }
+        // The death this causes comes without a hurt: Paper plays no death sound for it.
+        Boolean before = SET_HEALTH_DEATH.get();
+        SET_HEALTH_DEATH.set(Boolean.TRUE);
+        try {
+            set(SsEntities.prop.HEALTH, health);
+        } finally {
+            SET_HEALTH_DEATH.set(before);
+        }
     }
+
+    /** Set while {@code setHealth(0)} kills the player. */
+    static final ThreadLocal<Boolean> SET_HEALTH_DEATH = new ThreadLocal<>();
 
     @Override
     public int getFoodLevel() {

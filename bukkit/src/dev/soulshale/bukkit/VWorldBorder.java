@@ -129,7 +129,7 @@ public abstract class VWorldBorder implements WorldBorder {
     /** Changes the border (on the world's owner): the current values, changed by {@code change}, set at once. */
     private void change(java.util.function.Consumer<MemorySegment> change) {
         MemorySegment info = read();
-        MemorySegment next = Native.scratch().alloc(SsWorlds.BorderInfo.SIZE);
+        MemorySegment next = Native.scratchKept().alloc(SsWorlds.BorderInfo.SIZE);
         MemorySegment.copy(info, 0, next, 0, SsWorlds.BorderInfo.SIZE);
         next.set(JAVA_INT, SsWorlds.BorderInfo.size, (int) SsWorlds.BorderInfo.SIZE);
         change.accept(next);

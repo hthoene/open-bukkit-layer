@@ -46,6 +46,12 @@ final class ShadowLevel extends ServerLevel {
                 .getOrThrow(ResourceKey.create(Registries.DIMENSION_TYPE, Identifier.parse(type)));
         ResourceKey<Level> key = ResourceKey.create(Registries.DIMENSION, Identifier.parse(dimension));
         Fields.set(level, Level.class, "dimension", key);
+        // Paper's Level.world (NMS mode adds the field): ProtocolLib converts levels to worlds with it.
+        try {
+            Fields.set(level, Level.class, "world", Nms.host().bukkitWorld(dimension));
+        } catch (IllegalArgumentException e) {
+            // no Bukkit world yet: getWorld() finds it later
+        }
         ShadowLevelData data = new ShadowLevelData(dimension, key);
         Fields.set(level, Level.class, "levelData", data);
         setPaperLevelData(level, new io.papermc.paper.world.saveddata.PaperLevelOverrides(data));
@@ -114,8 +120,15 @@ final class ShadowLevel extends ServerLevel {
     public void gameEvent(Holder<net.minecraft.world.level.gameevent.GameEvent> event, net.minecraft.world.phys.Vec3 pos,
             net.minecraft.world.level.gameevent.GameEvent.Context context) {}
 
-    /** Paper's {@code getChunkIfLoaded}: Soulshale's chunk when it is loaded ({@link ShadowChunk}), else null. */
+    /**
+     * Paper's {@code getChunkIfLoaded}: Soulshale's chunk when it is loaded ({@link ShadowChunk}),
+     * else null. On a Netty event loop it is null: reading the chunk there would wait for the
+     * world, and a network thread never waits (Geyser reads blocks for every move there).
+     */
     public net.minecraft.world.level.chunk.LevelChunk getChunkIfLoaded(int x, int z) {
+        if (io.netty.util.internal.ThreadExecutorMap.currentExecutor() != null && !Nms.host().isServerThread()) {
+            return null;
+        }
         return ShadowChunk.of(this, x, z);
     }
 

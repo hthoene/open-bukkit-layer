@@ -8,6 +8,8 @@ import org.bukkit.World;
 public abstract class CraftWorld implements World {
     protected CraftWorld() {}
 
+    /** Declared again by the world's class (Orebfuscator looks it up there only, not in superclasses). */
+    @dev.soulshale.bukkit.Impl.Mirrored
     public net.minecraft.server.level.ServerLevel getHandle() {
         NmsMode.require("CraftWorld.getHandle");
         return (net.minecraft.server.level.ServerLevel) NmsMode.level(this);

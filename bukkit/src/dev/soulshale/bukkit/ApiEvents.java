@@ -23,6 +23,29 @@ import org.bukkit.util.Vector;
 final class ApiEvents {
     private ApiEvents() {}
 
+    /** The entity a plugin's {@code kill} kills on this thread right now. */
+    private static final ThreadLocal<java.util.UUID> KILLED = new ThreadLocal<>();
+
+    /**
+     * Runs a plugin's {@code kill} of {@code entity}: as on Paper it dies without the damage
+     * event, and a player without the push's velocity event.
+     */
+    static void killing(Entity entity, Runnable kill) {
+        java.util.UUID before = KILLED.get();
+        KILLED.set(entity.getUniqueId());
+        try {
+            kill.run();
+        } finally {
+            KILLED.set(before);
+        }
+    }
+
+    /** Whether {@code entity} is being killed by a plugin's {@code kill} on this thread. */
+    static boolean killing(Entity entity) {
+        java.util.UUID killed = KILLED.get();
+        return killed != null && entity != null && killed.equals(entity.getUniqueId());
+    }
+
     /** Fires {@code event}; false when it is cancelled. */
     static boolean call(Event event) {
         Layer.server.pluginManager.callEvent(event);
@@ -77,6 +100,19 @@ final class ApiEvents {
         }
         var event = new org.bukkit.event.entity.EntityTeleportEvent(entity, entity.getLocation(), to);
         return call(event) ? event.getTo() : null;
+    }
+
+    /**
+     * A plugin seats {@code passenger} on {@code vehicle}: Bukkit's {@code VehicleEnterEvent} (a
+     * vehicle) and {@code EntityMountEvent}; false when one is cancelled.
+     */
+    static boolean mount(Entity passenger, Entity vehicle) {
+        if (vehicle instanceof org.bukkit.entity.Vehicle v && Events.listens(org.bukkit.event.vehicle.VehicleEnterEvent.class)
+                && !call(new org.bukkit.event.vehicle.VehicleEnterEvent(v, passenger))) {
+            return false;
+        }
+        return !Events.listens(org.bukkit.event.entity.EntityMountEvent.class)
+                || call(new org.bukkit.event.entity.EntityMountEvent(passenger, vehicle));
     }
 
     /** A plugin changes an entity's pose (only a change fires). */

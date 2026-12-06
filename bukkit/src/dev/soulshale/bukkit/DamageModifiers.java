@@ -19,16 +19,19 @@ import org.bukkit.tag.DamageTypeTags;
  * plugins saw it ({@code LivingEntity.hurtServer} and {@code actuallyHurt}): a helmet against
  * falling blocks, armour, the Resistance effect and absorption, each as a function of the damage
  * left before it, so that {@code getFinalDamage} tells what the entity takes and a changed base
- * damage moves them along. Protection enchantments are not counted (their reduction is not
- * known here).
+ * damage moves them along. The protection of enchantments ({@code MAGIC}) is the one the server
+ * reports with the event.
  */
 final class DamageModifiers {
     private DamageModifiers() {}
 
     record Modifiers(Map<DamageModifier, Double> values, Map<DamageModifier, Function<Double, Double>> functions) {}
 
-    /** The modifiers of {@code amount} damage of {@code type} to {@code victim}. */
-    static Modifiers of(LivingEntity victim, DamageType type, double amount) {
+    /**
+     * The modifiers of {@code amount} damage of {@code type} to {@code victim}, whose enchantments
+     * protect it by {@code protection} ({@code EnchantmentHelper.getDamageProtection}).
+     */
+    static Modifiers of(LivingEntity victim, DamageType type, double amount, float protection) {
         Map<DamageModifier, Function<Double, Double>> f = new EnumMap<>(DamageModifier.class);
         boolean helmet = type != null && DamageTypeTags.DAMAGES_HELMET.isTagged(type) && hasHelmet(victim);
         f.put(DamageModifier.BASE, d -> d);
@@ -43,7 +46,8 @@ final class DamageModifiers {
                 ? effect(victim, PotionEffectType.RESISTANCE) : null;
         f.put(DamageModifier.RESISTANCE, d -> resistance == null ? -0.0
                 : -(d - afterResistance((float) (double) d, resistance.getAmplifier())));
-        f.put(DamageModifier.MAGIC, d -> -0.0);
+        boolean enchants = effects && protection > 0f && (type == null || !DamageTypeTags.BYPASSES_ENCHANTMENTS.isTagged(type));
+        f.put(DamageModifier.MAGIC, d -> !enchants || d <= 0 ? -0.0 : -(d - afterProtection((float) (double) d, protection)));
         double absorption = absorption(victim);
         f.put(DamageModifier.ABSORPTION, d -> -Math.max(d - Math.max(d - absorption, 0.0), 0.0));
         Map<DamageModifier, Double> v = new EnumMap<>(DamageModifier.class);
@@ -69,6 +73,12 @@ final class DamageModifiers {
     static double afterResistance(float damage, int amplifier) {
         int i = (amplifier + 1) * 5;
         return Math.max(damage * (25 - i) / 25.0f, 0.0f);
+    }
+
+    /** {@code CombatRules.getDamageAfterMagicAbsorb}: each point of protection takes 4 %, at most 20 points. */
+    static double afterProtection(float damage, float protection) {
+        float f = Math.clamp(protection, 0.0f, 20.0f);
+        return damage * (1.0f - f / 25.0f);
     }
 
     private static boolean hasHelmet(LivingEntity victim) {

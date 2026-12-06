@@ -321,6 +321,42 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
             }
             out.put(TOOLTIP, t);
         }
+        return inRegistryOrder(out);
+    }
+
+    /** The positions of the data component types in their registry (Vanilla's order). */
+    private static volatile Map<String, Integer> componentOrder;
+
+    /**
+     * The components in the order of their types' registry, as the server writes a stack (a
+     * component a plugin set first does not come first): its NBT and hover text then match.
+     */
+    private static Map<String, Object> inRegistryOrder(Map<String, Object> components) {
+        if (components.size() < 2) {
+            return components;
+        }
+        Map<String, Integer> order = componentOrder;
+        if (order == null) {
+            try {
+                Map<String, Integer> o = new java.util.HashMap<>();
+                for (io.papermc.paper.datacomponent.DataComponentType type : org.bukkit.Registry.DATA_COMPONENT_TYPE) {
+                    o.put(type.getKey().toString(), o.size());
+                }
+                if (o.isEmpty()) {
+                    return components;
+                }
+                order = o;
+                componentOrder = o;
+            } catch (RuntimeException e) {
+                return components;
+            }
+        }
+        Map<String, Integer> positions = order;
+        List<Map.Entry<String, Object>> entries = new ArrayList<>(components.entrySet());
+        entries.sort(java.util.Comparator.comparingInt(e -> positions.getOrDefault(
+                e.getKey().startsWith("!") ? e.getKey().substring(1) : e.getKey(), Integer.MAX_VALUE)));
+        Map<String, Object> out = new LinkedHashMap<>();
+        entries.forEach(e -> out.put(e.getKey(), e.getValue()));
         return out;
     }
 

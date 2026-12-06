@@ -306,7 +306,7 @@ final class NmsBridge implements NmsHost {
     }
 
     static void joined(UUID player) {
-        Nms.player(player);
+        Nms.joined(player);
     }
 
     static void quit(UUID player) {
@@ -367,6 +367,13 @@ final class NmsBridge implements NmsHost {
     public boolean receiveConnection(long connection, byte[] body) {
         return connections()
                 && SsNetwork.receive_connection(Native.plugin, connection, bytes(Native.scratch(), body), 0) == SsCore.status.OK;
+    }
+
+    @Override
+    public boolean loginProfile(long connection, UUID id, String name, String properties) {
+        var s = Native.scratch();
+        return connections() && SsNetwork.set_login_profile(Native.plugin, connection, s.uuid(id), s.str(name),
+                s.str(properties)) == SsCore.status.OK;
     }
 
     @Override

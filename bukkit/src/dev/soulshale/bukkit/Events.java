@@ -644,12 +644,15 @@ final class Events {
     // whose format plugins changed stays the player's chat message with the whole line (like Paper)
     // when every player sees the same line; otherwise it is sent as system messages to its recipients.
 
-    private static final class Chat extends State {
+    static final class Chat extends State {
         /** {@code SsEvents.chat_format.CHAT_LINE}: a whole chat line, sent with a raw chat type. */
         private static final int CHAT_LINE = 2;
         /** Whether the server knows {@link #CHAT_LINE} (soulshale.events 2.2; older ones ignore it). */
         private static final boolean CHAT_LINES =
                 !Native.table(SsEvents.NAME, SsEvents.MAJOR, 2).equals(MemorySegment.NULL);
+
+        /** Set while a plugin's {@code Player.chat} runs on this thread: no decoration. */
+        static final ThreadLocal<Boolean> API = new ThreadLocal<>();
 
         private final VPlayer player;
         private final AsyncChatEvent event;
@@ -675,7 +678,7 @@ final class Events {
                 return;
             }
             Component message = Component.text(text);
-            if (listens(io.papermc.paper.event.player.AsyncChatDecorateEvent.class)) {
+            if (listens(io.papermc.paper.event.player.AsyncChatDecorateEvent.class) && API.get() == null) {
                 // Paper decorates the message first; a cancelled decoration leaves it as it is.
                 var decorate = new io.papermc.paper.event.player.AsyncChatDecorateEvent(player, message);
                 Layer.server.pluginManager.callEvent(decorate);

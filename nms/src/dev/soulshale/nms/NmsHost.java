@@ -61,6 +61,16 @@ public interface NmsHost {
         return false;
     }
 
+    /**
+     * Gives a logging-in connection the profile it joins with (a plugin authenticated it, as
+     * Floodgate does Bedrock players); false when the server does not take it.
+     *
+     * @param properties the profile's properties as a JSON array, empty for none
+     */
+    default boolean loginProfile(long connection, UUID id, String name, String properties) {
+        return false;
+    }
+
     /** Keeps a connection in configuration until {@link #releaseConfiguration}; false when it cannot. */
     default boolean holdConfiguration(long connection) {
         return false;

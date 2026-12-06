@@ -17,8 +17,8 @@ import java.util.LinkedHashSet;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.TreeSet;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import net.kyori.adventure.audience.Audience;
 import net.kyori.adventure.chat.SignedMessage;
 import net.kyori.adventure.text.Component;
@@ -86,9 +86,15 @@ final class Events {
     /** How many native events are being dispatched right now (nested events count each). */
     static int depth;
 
-    /** Kinds subscribed at load. */
-    static final TreeSet<Integer> subscribed = new TreeSet<>();
-    private static final Set<Class<?>> warned = new HashSet<>();
+    /** Kinds subscribed (at load, and later for listeners registered at run time). */
+    static final Set<Integer> subscribed = ConcurrentHashMap.newKeySet();
+    private static final Set<Class<?>> warned = ConcurrentHashMap.newKeySet();
+
+    /** Whether the server takes subscriptions after load (events 2.14), from any thread. */
+    private static final boolean LATE = !Native.table(SsEvents.NAME, SsEvents.MAJOR, 14).equals(MemorySegment.NULL);
+
+    /** Whether the kinds found at load are subscribed: later listeners subscribe their own kind. */
+    private static volatile boolean started;
 
     private static final EventPriority[] PRIORITIES = EventPriority.values();
 
@@ -103,10 +109,16 @@ final class Events {
             com.destroystokyo.paper.event.server.ServerTickStartEvent.class,
             com.destroystokyo.paper.event.server.ServerTickEndEvent.class);
 
-    /** A plugin registered a listener: warn once when its native event was not subscribed. */
+    /**
+     * A plugin registered a listener: subscribes its native event when no plugin jar named it at
+     * load (a class first used at run time), or warns once where the server cannot do that.
+     */
     static void listened(Class<?> type) {
         ServerTicks.listened(type);
         Integer kind = KINDS.get(type.getName().replace('.', '/'));
+        if (kind != null && LATE && started && !subscribed.contains(kind)) {
+            subscribeLate(kind);
+        }
         if (kind != null && !subscribed.contains(kind) && warned.add(type)) {
             Native.log(SsCore.log_level.WARN, type.getSimpleName() + " listeners registered at run time get no events: "
                     + "the event was not found in any plugin jar at load");
@@ -144,7 +156,21 @@ final class Events {
         }
     }
 
-    static void subscribe(Set<Integer> kinds) {
+    /** Subscribes a kind (and the kinds it implies) after load. */
+    private static synchronized void subscribeLate(int kind) {
+        Set<Integer> kinds = new HashSet<>(Set.of(kind));
+        WorldEvents.implied(kinds);
+        kinds.removeAll(subscribed);
+        subscribe(kinds);
+    }
+
+    /**
+     * Subscribes the kinds once per Bukkit priority, {@code MONITOR} first: a native event fired
+     * on another thread while a late subscription is under way never sees a {@code LOWEST} stage
+     * (which creates the Bukkit side) without its {@code MONITOR} stage (which ends it).
+     */
+    static synchronized void subscribe(Set<Integer> kinds) {
+        started = true;
         var upcall = Native.upcall(Events.class, "event", SsEvents.Fn.EventFn);
         try (Arena arena = Arena.ofConfined()) {
             MemorySegment spec = arena.allocate(SsEvents.SubscribeSpec.LAYOUT);
@@ -164,11 +190,12 @@ final class Events {
                     continue;
                 }
                 spec.set(JAVA_INT, SsEvents.SubscribeSpec.kind, kind);
-                for (EventPriority p : PRIORITIES) {
+                for (int i = PRIORITIES.length - 1; i >= 0; i--) {
+                    EventPriority p = PRIORITIES[i];
                     spec.set(JAVA_INT, SsEvents.SubscribeSpec.priority, nativePriority(p));
                     spec.set(ADDRESS, SsEvents.SubscribeSpec.user, MemorySegment.ofAddress(p.ordinal()));
                     int status = SsEvents.subscribe(Native.plugin, spec, out);
-                    if (status != SsCore.status.OK && p == PRIORITIES[0]) {
+                    if (status != SsCore.status.OK && p == EventPriority.MONITOR) {
                         // an event of a newer server than this one
                         Native.log(SsCore.log_level.DEBUG, "The server does not deliver native event " + kind);
                         continue kinds;

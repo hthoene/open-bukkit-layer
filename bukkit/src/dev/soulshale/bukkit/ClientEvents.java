@@ -521,7 +521,9 @@ final class ClientEvents {
     static Component joinChecks(Player player) {
         boolean whitelist = Events.listens(ProfileWhitelistVerifyEvent.class);
         boolean full = Events.listens(PlayerServerFullCheckEvent.class);
-        boolean validate = Events.listens(PlayerConnectionValidateLoginEvent.class);
+        // with the network tap, the connection's configuration fired it already with its Mojang
+        // listener (Configuration.finish), which PacketEvents reads the channel from
+        boolean validate = (!NmsMode.attached() || !NmsBridge.tapping) && Events.listens(PlayerConnectionValidateLoginEvent.class);
         if (!whitelist && !full && !validate) {
             return null;
         }

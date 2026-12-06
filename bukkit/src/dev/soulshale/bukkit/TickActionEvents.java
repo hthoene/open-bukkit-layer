@@ -64,7 +64,7 @@ final class TickActionEvents {
                 yield EventStates.Fire.of(a.e(), new EntityPathfindEvent(a.entity(), a.block().getLocation(), a.other()));
             }
             case SsEvents.gameplay_action.PLAYER_VELOCITY -> {
-                if (!Events.listens(PlayerVelocityEvent.class) || !(a.entity() instanceof Player p)) {
+                if (!Events.listens(PlayerVelocityEvent.class) || !(a.entity() instanceof Player p) || ApiEvents.killing(p)) {
                     yield null;
                 }
                 PlayerVelocityEvent ev = new PlayerVelocityEvent(p, a.vector());

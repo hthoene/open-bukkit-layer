@@ -353,7 +353,19 @@ public final class NativeAccess {
         if (kind == 0) {
             return null;
         }
-        Spawned spawned = spawnNow(world, kind, x, y, z, snbt);
+        // a plugin's spawn: its events as for World.spawn (a vehicle's VehicleCreateEvent)
+        Boolean outer = WorldEvents.PLUGIN_SPAWN.get();
+        if (outer == null) {
+            WorldEvents.PLUGIN_SPAWN.set(Boolean.TRUE);
+        }
+        Spawned spawned;
+        try {
+            spawned = spawnNow(world, kind, x, y, z, snbt);
+        } finally {
+            if (outer == null) {
+                WorldEvents.PLUGIN_SPAWN.remove();
+            }
+        }
         if (spawned.status() == SsCore.status.OK) {
             return VEntity.create((VWorld) world, spawned.uuid());
         }

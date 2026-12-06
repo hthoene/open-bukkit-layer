@@ -88,6 +88,84 @@ public final class SelfTest {
         }
     }
 
+    /**
+     * #730: compost chances from Vanilla's providers, item JSON, registry key sets and tags, the
+     * scheduler's refused BukkitRunnable overloads, effects of a type, and that the other new
+     * methods are implemented (they read the server's data).
+     */
+    private static void apiGaps730() throws Throwable {
+        String provider = "{\"type\":\"minecraft:number_dispatcher\",\"cases\":[{\"condition\":{\"type\":\"minecraft:match_block\","
+                + "\"blocks\":\"minecraft:composter\",\"state\":{\"level\":\"0\"}},\"value\":1}],\"default\":{\"type\":"
+                + "\"minecraft:weighted_list\",\"distribution\":[{\"data\":1,\"weight\":30},{\"data\":0,\"weight\":70}]}}";
+        check(Math.abs(ItemDefaults.chance(com.google.gson.JsonParser.parseString(provider)) - 0.3f) < 1e-6
+                && ItemDefaults.chance(com.google.gson.JsonParser.parseString("1")) == 1f
+                && ItemDefaults.chance(com.google.gson.JsonParser.parseString("{\"type\":\"constant\",\"value\":0}")) == 0f,
+                "compost chance of Vanilla's providers (low: 0.3, always_add_one: 1)");
+        Object nbt = Snbt.parse("{id:\"minecraft:stone\",count:2,components:{\"minecraft:custom_data\":{u:[I;1,2,3,4],f:1.5d,b:1b}}}");
+        com.google.gson.JsonElement json = Snbt.json(nbt);
+        check(json.getAsJsonObject().getAsJsonObject("components").getAsJsonObject("minecraft:custom_data")
+                .getAsJsonArray("u").size() == 4, "int arrays as JSON arrays: " + json);
+        check(Snbt.write(Snbt.fromJson(json)).equals("{id:\"minecraft:stone\",count:2,components:{\"minecraft:custom_data\":{u:[1,2,3,4],f:1.5d,b:true}}}"),
+                "item JSON back to SNBT: " + Snbt.write(Snbt.fromJson(json)));
+        var keys = io.papermc.paper.registry.set.RegistrySet.keySet(io.papermc.paper.registry.RegistryKey.ITEM,
+                io.papermc.paper.registry.TypedKey.create(io.papermc.paper.registry.RegistryKey.ITEM, net.kyori.adventure.key.Key.key("stick")));
+        var tagCtor = Class.forName("dev.soulshale.bukkit.registry.VRegistry$RegistryTag").getDeclaredConstructor(
+                io.papermc.paper.registry.RegistryKey.class, io.papermc.paper.registry.tag.TagKey.class, java.util.List.class);
+        tagCtor.setAccessible(true);
+        var tag = (io.papermc.paper.registry.tag.Tag<?>) tagCtor.newInstance(io.papermc.paper.registry.RegistryKey.ITEM,
+                io.papermc.paper.registry.tag.TagKey.create(io.papermc.paper.registry.RegistryKey.ITEM, "minecraft:test"),
+                java.util.List.copyOf(keys.values()));
+        @SuppressWarnings({"unchecked", "rawtypes"})
+        boolean holds = ((io.papermc.paper.registry.tag.Tag) tag).contains(keys.values().iterator().next());
+        check(holds && tag.tagKey().key().asString().equals("minecraft:test")
+                && tag.size() == 1, "registry tags hold their entries' keys");
+        org.bukkit.scheduler.BukkitRunnable runnable = new org.bukkit.scheduler.BukkitRunnable() {
+            @Override
+            public void run() {}
+        };
+        boolean refused;
+        try {
+            Layer.server.getScheduler().runTaskTimer(null, runnable, 0L, 1L);
+            refused = false;
+        } catch (UnsupportedOperationException e) {
+            refused = "Use BukkitRunnable#runTaskTimer(Plugin, long, long)".equals(e.getMessage());
+        }
+        check(refused, "BukkitScheduler's BukkitRunnable overloads refuse as on Paper");
+        Class<?> effect = Impl.of(Class.forName("dev.soulshale.bukkit.registry.KeyedClasses$Effect"));
+        var ctor = effect.getDeclaredConstructor(org.bukkit.NamespacedKey.class, String.class);
+        ctor.setAccessible(true);
+        var speed = (org.bukkit.potion.PotionEffectType) ctor.newInstance(org.bukkit.NamespacedKey.minecraft("speed"), "effect.minecraft.speed");
+        var heal = (org.bukkit.potion.PotionEffectType) ctor.newInstance(org.bukkit.NamespacedKey.minecraft("instant_health"), "effect.minecraft.instant_health");
+        check(speed.createEffect(200, 1).getDuration() == 200 && speed.createEffect(200, 1).getAmplifier() == 1
+                && heal.createEffect(200, 0).getDuration() == 1, "PotionEffectType.createEffect (instant effects: 1 tick)");
+        String[][] implemented = {
+            {"dev.soulshale.bukkit.registry.VItemType", "isFuel", "getBurnDuration", "getCompostChance", "getDefaultData",
+                "hasDefaultData", "getDefaultDataTypes", "getItemMetaClass", "getCreativeCategory"},
+            {"dev.soulshale.bukkit.registry.VBlockType", "isInteractable"},
+            {"dev.soulshale.bukkit.registry.KeyedClasses$Ench", "displayName", "description", "getSupportedItems",
+                "getPrimaryItems", "getExclusiveWith"},
+            {"dev.soulshale.bukkit.registry.KeyedClasses$Instrument", "getDuration", "getRange", "getSound", "description"},
+            {"dev.soulshale.bukkit.registry.KeyedClasses$Struct", "getStructureType"},
+            {"dev.soulshale.bukkit.VInventoryView", "setProperty"},
+            {"dev.soulshale.bukkit.VUnsafe", "serializeItemAsJson", "deserializeItemFromJson"},
+            {"dev.soulshale.bukkit.VTileKinds$VSpawner", "getCreatureTypeName", "setCreatureTypeByName"},
+        };
+        for (String[] c : implemented) {
+            Class<?> type = Class.forName(c[0]);
+            for (int i = 1; i < c.length; i++) {
+                String name = c[i];
+                // Declared methods only: the supertypes of block states reference Mojang's classes, absent here.
+                check(java.util.Arrays.stream(type.getDeclaredMethods()).anyMatch(m -> m.getName().equals(name)
+                        && !java.lang.reflect.Modifier.isAbstract(m.getModifiers())), c[0] + "." + name + " is implemented");
+            }
+        }
+        for (String name : new String[] {"restart", "reloadPermissions"}) {
+            check(!java.lang.reflect.Modifier.isAbstract(VServerPaper.class.getDeclaredMethod(name).getModifiers()), "Server." + name + " is implemented");
+        }
+        check(!java.lang.reflect.Modifier.isAbstract(VPlayerGaps.class.getDeclaredMethod("setSendViewDistance", int.class).getModifiers()),
+                "Player.setSendViewDistance is implemented");
+    }
+
     /** Part D of #550: player borders, enchantment levels, and the new block data, boss bar and piston methods. */
     private static void apiPartD() throws ReflectiveOperationException {
         var border = new VPlayerBorders.Virtual();
@@ -1476,6 +1554,7 @@ public final class SelfTest {
         menuViews();
         structures();
         apiPartD();
+        apiGaps730();
         messagePaths();
         configFiles();
         menuTypes(player);

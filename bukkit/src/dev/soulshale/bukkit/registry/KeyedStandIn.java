@@ -41,6 +41,11 @@ public final class KeyedStandIn implements InvocationHandler {
                 break;
             case "getKeyOrNull":
                 return key;
+            case "getDefaultValue":
+                if (type == org.bukkit.attribute.Attribute.class && m.getParameterCount() == 0) {
+                    return dev.soulshale.bukkit.VAttribute.defaultOf((org.bukkit.attribute.Attribute) proxy);
+                }
+                break;
             case "isRegistered":
                 return true;
             case "translationKey", "getTranslationKey":

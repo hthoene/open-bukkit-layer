@@ -52,6 +52,11 @@ public abstract class VAttribute implements AttributeInstance {
         return VEntityCore.attributeDefault(attribute);
     }
 
+    /** {@code Attribute.getDefaultValue} of the registry entry: Vanilla's default of the attribute. */
+    public static double defaultOf(Attribute attribute) {
+        return VEntityCore.attributeDefault(attribute);
+    }
+
     @Override
     public double getValue() {
         return entity.attribute(attribute)[1];

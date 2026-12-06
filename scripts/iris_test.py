@@ -9,8 +9,10 @@ directory under <out>:
 2. reopen: the layer of this build; the server starts on the same world, Iris reopens it, the bot
    walks in it again, goes away and back.
 Every ERROR line and every exception of Iris, the layer ([bukkit]) or the JVM's stderr is
-collected. The check fails when Soulshale shows one that Paper does not show for the same steps.
-Report in <out>/report.md.
+collected. The check fails when Soulshale, on the layer of this build, shows one that Paper does not
+show for the same steps; the create phase on a previous layer is only listed. Two runs check both
+paths: the default (create on the previous release, reopen on this build) and --prev '' (create
+and reopen on this build). Report in <out>/report.md.
 """
 
 import argparse
@@ -223,6 +225,9 @@ def problems(path):
         line = re.sub(r"\x1b\[[0-9;]*m", "", line)
         if NOISE.search(line) or not PROBLEM.search(line) or not SOURCE.search(line):
             continue
+        # Continuation lines (stack frames, a watchdog's thread dump) belong to the line above.
+        if re.match(r"^(\[[^\]]*\]\s*)+:? ?(\t|  )", line):
+            continue
         norm = re.sub(r"^(\[[^\]]*\]\s*)+:?\s*", "", line)
         norm = re.sub(r"^\[bukkit\]\s*", "", norm)
         norm = re.sub(r"\[STDERR\]\s*", "", norm)
@@ -310,8 +315,10 @@ def main():
             for line, n in sorted(lines.items()):
                 also = t == "soulshale" and line in paper
                 known = next((r for k, r in KNOWN.items() if k in line), None)
-                failed |= t == "soulshale" and not also and known is None
-                note = "(also on Paper) " if also else f"(known: {known}) " if known else ""
+                old = t == "soulshale" and phase == "create" and bool(args.prev)
+                failed |= t == "soulshale" and not also and known is None and not old
+                note = ("(also on Paper) " if also else f"(known: {known}) " if known
+                        else f"(layer {args.prev}, not this build) " if old else "")
                 report.append(f"- {n}x {note}`{line[:300]}`")
             report.append("")
     report.append("**FAILED**: Soulshale shows problems Paper does not." if failed else "**PASSED**")

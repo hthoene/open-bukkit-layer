@@ -67,10 +67,16 @@ final class PaperEvents {
     static Events.State blockDrop(MemorySegment e) {
         VWorld w = Events.world(e, SsEvents.BlockDropEvent.world);
         Player player = Layer.server.players.get(Events.uuid(e, SsEvents.BlockDropEvent.player));
+        int[] p = WorldEvents.pos(e, SsEvents.BlockDropEvent.pos);
+        if (w != null && !BREAK_EXPERIENCE.isEmpty()) {
+            Integer xp = BREAK_EXPERIENCE.remove(w.getBlockAt(p[0], p[1], p[2]));
+            if (xp != null) {
+                e.set(JAVA_INT, SsEvents.BlockDropEvent.experience, Math.max(0, xp));
+            }
+        }
         if (w == null || player == null || !Events.listens(BlockDropItemEvent.class)) {
             return null;
         }
-        int[] p = WorldEvents.pos(e, SsEvents.BlockDropEvent.pos);
         Block block = WorldEvents.block(w, p);
         BlockState state = VBlockState.create(w, p[0], p[1], p[2], e.get(JAVA_INT, SsEvents.BlockDropEvent.state));
         Location at = new Location(w, p[0] + 0.5, p[1] + 0.5, p[2] + 0.5);
@@ -90,6 +96,16 @@ final class PaperEvents {
                 WorldEvents.setStacks(e.get(ADDRESS, SsEvents.BlockDropEvent.drops_out), now);
             }
         });
+    }
+
+    /**
+     * The experience {@code BlockBreakEvent} listeners set (Paper's {@code setExpToDrop}), until
+     * the block's {@code BLOCK_DROP} drops it in its place: per block, as one break follows the other.
+     */
+    private static final java.util.Map<Block, Integer> BREAK_EXPERIENCE = new java.util.concurrent.ConcurrentHashMap<>();
+
+    static void breakExperience(Block block, int experience) {
+        BREAK_EXPERIENCE.put(block, experience);
     }
 
     /** A stand-in for an item entity that does not exist yet: its stack, type, world and place. */

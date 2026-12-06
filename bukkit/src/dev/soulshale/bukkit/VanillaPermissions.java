@@ -80,5 +80,18 @@ final class VanillaPermissions {
                 "Allows the user to place blocks with restricted data in creative mode", PermissionDefault.OP, root);
         command.recalculatePermissibles();
         root.recalculatePermissibles();
+        // Paper's /paper command registers its node and one per subcommand (operators by default)
+        var pm = org.bukkit.Bukkit.getPluginManager();
+        for (String sub : PAPER_SUBCOMMANDS) {
+            String node = sub.isEmpty() ? "bukkit.command.paper" : "bukkit.command.paper." + sub;
+            if (pm.getPermission(node) == null) {
+                pm.addPermission(new Permission(node, PermissionDefault.OP));
+            }
+        }
     }
+
+    /** The subcommands of Paper's /paper command, each with a permission node ("" is the command's own). */
+    private static final java.util.List<String> PAPER_SUBCOMMANDS = java.util.List.of("", "heap", "entity", "reload", "version",
+            "dumpplugins", "syncloadinfo", "dumpitem", "mobcaps", "playermobcaps", "dumplisteners", "fixlight", "debug",
+            "chunkinfo", "holderinfo");
 }

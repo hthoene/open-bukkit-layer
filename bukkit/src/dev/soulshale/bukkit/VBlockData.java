@@ -166,6 +166,7 @@ public abstract class VBlockData extends BlockProperties implements BlockData {
 
     @Override
     public float getDestroySpeed(org.bukkit.inventory.ItemStack tool, boolean considerEnchantments) {
+        java.util.Objects.requireNonNull(tool, "itemStack");
         return BlockFacts.destroySpeed(tool, state, considerEnchantments);
     }
 
@@ -214,6 +215,9 @@ public abstract class VBlockData extends BlockProperties implements BlockData {
     /** The collision shape of this state at {@code location} (with bamboo's and dripstone's offset there). */
     @Override
     public org.bukkit.util.VoxelShape getCollisionShape(org.bukkit.Location location) {
+        if (location == null || location.getWorld() == null) {
+            throw new IllegalArgumentException("location must have a world");
+        }
         var s = dev.soulshale.jvm.Native.scratch();
         java.lang.foreign.MemorySegment pos = s.alloc(dev.soulshale.jvm.abi.SsCore.BlockPos.SIZE);
         pos.set(java.lang.foreign.ValueLayout.JAVA_INT, dev.soulshale.jvm.abi.SsCore.BlockPos.x, location.getBlockX());

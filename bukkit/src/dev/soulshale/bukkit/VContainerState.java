@@ -106,7 +106,7 @@ public abstract class VContainerState extends VTileState implements Container {
     }
 
     public Long getLastLooted(java.util.UUID player) {
-        return looted().get(player.toString()) instanceof Number n ? n.longValue() : null;
+        return looted().get(String.valueOf(player)) instanceof Number n ? n.longValue() : null;
     }
 
     public boolean setHasPlayerLooted(java.util.UUID player, boolean looted) {

@@ -6,7 +6,6 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import dev.soulshale.bukkit.LegacyEnums;
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.SsCore;
 import dev.soulshale.jvm.abi.SsData;
 import java.util.List;
 import java.util.Locale;
@@ -107,8 +106,8 @@ public abstract class VDataEntry {
         if (d == null) {
             d = new JsonObject();
             var s = Native.scratch();
-            if (SsData.registry_entry(Native.plugin, s.str(registry), s.str(key.toString()), Native.sink(s)) == SsCore.status.OK
-                    && JsonParser.parseString(Native.sunk()) instanceof JsonObject o) {
+            String json = Native.readString(buf -> SsData.registry_entry(Native.plugin, s.str(registry), s.str(key.toString()), buf));
+            if (json != null && JsonParser.parseString(json) instanceof JsonObject o) {
                 d = o;
             }
             definition = d;

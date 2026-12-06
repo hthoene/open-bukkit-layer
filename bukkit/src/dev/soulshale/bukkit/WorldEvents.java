@@ -109,6 +109,7 @@ final class WorldEvents {
         m.put("org/bukkit/event/block/BlockIgniteEvent", SsEvents.event.BLOCK_IGNITE);
         m.put("org/bukkit/event/block/BlockBurnEvent", SsEvents.event.BLOCK_BURN);
         m.put("org/bukkit/event/inventory/InventoryOpenEvent", SsEvents.event.INVENTORY_OPEN);
+        m.put("io/papermc/paper/event/block/BlockLockCheckEvent", SsEvents.event.INVENTORY_OPEN);
         m.put("org/bukkit/event/inventory/InventoryClickEvent", SsEvents.event.INVENTORY_CLICK);
         m.put("org/bukkit/event/inventory/InventoryDragEvent", SsEvents.event.INVENTORY_DRAG);
         m.put("org/bukkit/event/inventory/InventoryCloseEvent", SsEvents.event.INVENTORY_CLOSE);
@@ -122,6 +123,10 @@ final class WorldEvents {
         // PreCreatureSpawnEvent of spawn eggs comes with the spawn event.
         if (kinds.contains(SsEvents.event.PRE_CREATURE_SPAWN)) {
             kinds.add(SsEvents.event.ENTITY_SPAWN);
+        }
+        // BlockBreakEvent's experience drops with the block's drops.
+        if (kinds.contains(SsEvents.event.BLOCK_BREAK)) {
+            kinds.add(SsEvents.event.BLOCK_DROP);
         }
         // PlayerLaunchProjectileEvent takes the stack of the throw before the launch.
         if (kinds.contains(SsEvents.event.PROJECTILE_LAUNCH)) {
@@ -1284,7 +1289,43 @@ final class WorldEvents {
                 // The core's own event of a menu the layer opened and announced already.
                 return null;
             }
+            if (!lockCheck(player, e)) {
+                e.set(JAVA_INT, SsCore.EventHeader.cancelled, 1);
+                return null;
+            }
             return new MenuOpen(e, player, menuView(player, e));
+        }
+
+        /**
+         * Paper's {@code BlockLockCheckEvent} before a lockable block's menu opens: denied, the menu stays shut
+         * and the player gets the locked message and sound. Only menus the server's own lock check let through
+         * reach the layer, so an allowed result changes nothing.
+         */
+        private static boolean lockCheck(VPlayer player, MemorySegment e) {
+            if (e.get(java.lang.foreign.ValueLayout.JAVA_BYTE, SsEvents.MenuEvent.has_pos) == 0
+                    || io.papermc.paper.event.block.BlockLockCheckEvent.getHandlerList().getRegisteredListeners().length == 0) {
+                return true;
+            }
+            Block block = block((VWorld) player.getWorld(), pos(e, SsEvents.MenuEvent.pos));
+            if (!(block.getState(false) instanceof io.papermc.paper.block.LockableTileState state)) {
+                return true;
+            }
+            Component name = state.customName() != null ? state.customName()
+                    : Component.translatable(block.getType().translationKey());
+            var event = new io.papermc.paper.event.block.BlockLockCheckEvent(block, player,
+                    Component.translatable("container.isLocked", name), net.kyori.adventure.sound.Sound.sound(
+                            net.kyori.adventure.key.Key.key("block.chest.locked"), net.kyori.adventure.sound.Sound.Source.BLOCK, 1, 1));
+            Layer.server.pluginManager.callEvent(event);
+            if (event.getResult() != Event.Result.DENY) {
+                return true;
+            }
+            if (event.getLockedMessage() != null) {
+                player.sendActionBar(event.getLockedMessage());
+            }
+            if (event.getLockedSound() != null) {
+                player.playSound(event.getLockedSound(), block.getX() + 0.5, block.getY() + 0.5, block.getZ() + 0.5);
+            }
+            return false;
         }
 
         @Override

@@ -32,6 +32,10 @@ public abstract class VConsole implements ConsoleCommandSender {
 
     @Override
     public void sendMessage(Component message) {
+        if (message == null) {
+            // as Paper's console: nothing for no message
+            return;
+        }
         sendMessage(Texts.console(message));
     }
 

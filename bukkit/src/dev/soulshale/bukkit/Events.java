@@ -73,6 +73,7 @@ final class Events {
             Map.entry("io/papermc/paper/event/player/AsyncChatDecorateEvent", SsEvents.event.PLAYER_CHAT),
             Map.entry("org/bukkit/event/player/PlayerChatEvent", SsEvents.event.PLAYER_CHAT),
             Map.entry("org/bukkit/event/player/PlayerCommandPreprocessEvent", SsEvents.event.PLAYER_COMMAND),
+            Map.entry("io/papermc/paper/event/player/AsyncChatCommandDecorateEvent", SsEvents.event.PLAYER_COMMAND),
             Map.entry("org/bukkit/event/player/PlayerTeleportEvent", SsEvents.event.PLAYER_TELEPORT),
             Map.entry("org/bukkit/event/player/PlayerRespawnEvent", SsEvents.event.PLAYER_RESPAWN),
             Map.entry("com/destroystokyo/paper/event/player/PlayerPostRespawnEvent", SsEvents.event.PLAYER_RESPAWN),
@@ -845,7 +846,47 @@ final class Events {
                 if (command != null && command.testPermissionSilent(player)) {
                     cancel(true);
                     Commands.runAsPlayer(player, commandLine);
+                } else {
+                    decorate(commandLine);
                 }
+            }
+        }
+
+        /**
+         * Paper's {@code AsyncChatCommandDecorateEvent} for the Vanilla commands that send a chat message
+         * ({@code say}, {@code me}, {@code msg}, {@code teammsg} and their aliases): a changed message goes on as
+         * the command's plain text.
+         */
+        private void decorate(String commandLine) {
+            if (!listens(io.papermc.paper.event.player.AsyncChatCommandDecorateEvent.class)) {
+                return;
+            }
+            String[] parts = commandLine.split(" ", 2);
+            String label = parts[0].toLowerCase(Locale.ROOT);
+            label = label.startsWith("minecraft:") ? label.substring("minecraft:".length()) : label;
+            int skip = switch (label) {
+                case "say", "me", "teammsg", "tm" -> 0;
+                case "msg", "tell", "w" -> 1;
+                default -> -1;
+            };
+            if (skip < 0 || parts.length < 2) {
+                return;
+            }
+            String args = parts[1];
+            int at = skip == 0 ? 0 : args.indexOf(' ') + 1;
+            if (at <= 0 && skip > 0 || at >= args.length()) {
+                return;
+            }
+            String text = args.substring(at);
+            var event = new io.papermc.paper.event.player.AsyncChatCommandDecorateEvent(player, Component.text(text));
+            Layer.server.pluginManager.callEvent(event);
+            if (event.isCancelled()) {
+                return;
+            }
+            String now = net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(event.result());
+            if (!now.equals(text)) {
+                line = "/" + parts[0] + " " + args.substring(0, at) + now;
+                setText(header.get(ADDRESS, SsEvents.PlayerTextEvent.text_out), line.substring(1), SsCore.text_format.PLAIN);
             }
         }
     }
@@ -878,6 +919,10 @@ final class Events {
             Layer.server.pluginManager.call(event, p);
             if (p != EventPriority.MONITOR) {
                 cancel(event.isCancelled());
+            } else if (!event.isCancelled() && event.getExpToDrop() != 0
+                    && event.getPlayer().getGameMode() != org.bukkit.GameMode.CREATIVE) {
+                // the experience a plugin set drops with the block's drops (BLOCK_DROP)
+                PaperEvents.breakExperience(event.getBlock(), event.getExpToDrop());
             }
         }
     }

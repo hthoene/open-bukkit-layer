@@ -155,7 +155,8 @@ final class ClientEvents {
                     default -> ClientOption.ParticleVisibility.ALL;
                 };
             }
-            throw new IllegalArgumentException("Unknown client option " + option);
+            // as Paper: a plain RuntimeException for an option it does not know (also null)
+            throw new RuntimeException("Unknown settings type");
         }
 
         Map<ClientOption<?>, ?> map() {

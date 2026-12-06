@@ -156,6 +156,41 @@ public abstract class VLimitedRegion implements LimitedRegion {
                 : ((VBlockData) VBlockData.parse(data.getAsString())).stateId());
     }
 
+    /** The block there as a state of no world (the chunk is still generating, its block entities are not made yet). */
+    @Override
+    public BlockState getBlockState(int x, int y, int z) {
+        int state = stateAt(x, y, z);
+        Material type = Materials.of(state);
+        if (type.asBlockType() instanceof dev.soulshale.bukkit.registry.VBlockType t && t.hasBlockEntity()) {
+            java.util.Map<String, Object> nbt = new java.util.LinkedHashMap<>();
+            nbt.put("id", VTileKinds.blockEntityId(type, java.util.Map.of()));
+            return VTileKinds.of(null, x, y, z, state, nbt);
+        }
+        return VBlockState.create(null, x, y, z, state);
+    }
+
+    @Override
+    public BlockState getBlockState(Location location) {
+        return getBlockState(location.getBlockX(), location.getBlockY(), location.getBlockZ());
+    }
+
+    /**
+     * Sets the state's block. Block entity data cannot go along: the generating chunk carries
+     * block states only, so a state with such data is refused rather than placed without it.
+     */
+    @Override
+    public void setBlockState(int x, int y, int z, BlockState state) {
+        VEntityKinds.notNull(state, "State");
+        if (state instanceof VTileState tile) {
+            java.util.Map<String, Object> nbt = new java.util.LinkedHashMap<>(tile.nbt());
+            nbt.keySet().removeAll(java.util.List.of("id", "x", "y", "z", "components"));
+            if (!nbt.isEmpty() || !tile.getPersistentDataContainer().isEmpty()) {
+                throw new UnsupportedOperationException("Soulshale: block entity data cannot be set in a generating region");
+            }
+        }
+        setBlockData(x, y, z, state.getBlockData());
+    }
+
     @Override
     public void setType(int x, int y, int z, Material material) {
         if (!material.isBlock()) {

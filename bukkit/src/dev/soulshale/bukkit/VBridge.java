@@ -20,6 +20,14 @@ import org.bukkit.plugin.java.JavaPlugin;
 public abstract class VBridge implements InternalAPIBridge {
     public VBridge() {}
 
+    /** Paper's occupancy constants of point of interest searches, by name. */
+    record Occupancy(String name) implements io.papermc.paper.entity.poi.PoiType.Occupancy {}
+
+    @Override
+    public io.papermc.paper.entity.poi.PoiType.Occupancy createOccupancy(String name) {
+        return new Occupancy(name);
+    }
+
     @Override
     public com.destroystokyo.paper.SkinParts.Mutable allSkinParts() {
         return VSkinParts.mutable(VSkinParts.ALL);

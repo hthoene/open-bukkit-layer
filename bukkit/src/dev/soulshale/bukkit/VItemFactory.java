@@ -139,6 +139,39 @@ public abstract class VItemFactory implements ItemFactory {
         return enchant(itemStack, levels, allowTreasure, random.nextLong(), "ItemFactory.enchantWithLevels");
     }
 
+    /**
+     * Vanilla's {@code EnchantmentHelper.enchantItem} drawing from {@code keySet}, with the
+     * plugin's random as on Paper: a book becomes an enchanted book, earlier enchantments go.
+     */
+    @Override
+    public ItemStack enchantWithLevels(ItemStack itemStack, int levels,
+            io.papermc.paper.registry.set.RegistryKeySet<org.bukkit.enchantments.Enchantment> keySet, java.util.Random random) {
+        if (itemStack == null || itemStack.isEmpty()) {
+            throw new IllegalArgumentException("Argument 'itemStack' must not be null or empty");
+        }
+        if (levels <= 0 || levels > 30) {
+            throw new IllegalArgumentException("Argument 'levels' must be in range [1, 30] (attempted " + levels + ")");
+        }
+        if (keySet == null || random == null) {
+            throw new IllegalArgumentException("Arguments 'keySet' and 'random' must not be null");
+        }
+        var registry = io.papermc.paper.registry.RegistryAccess.registryAccess()
+                .getRegistry(io.papermc.paper.registry.RegistryKey.ENCHANTMENT);
+        java.util.List<java.util.Map.Entry<org.bukkit.enchantments.Enchantment, Integer>> chosen =
+                EnchantPicker.select(itemStack, levels, java.util.List.copyOf(keySet.resolve(registry)), random);
+        boolean book = itemStack.getType() == org.bukkit.Material.BOOK;
+        ItemStack out = book ? itemStack.withType(org.bukkit.Material.ENCHANTED_BOOK) : itemStack.clone();
+        out.removeEnchantments();
+        if (out.getItemMeta() instanceof org.bukkit.inventory.meta.EnchantmentStorageMeta stored) {
+            stored.getStoredEnchants().keySet().forEach(stored::removeStoredEnchant);
+            chosen.forEach(e -> stored.addStoredEnchant(e.getKey(), e.getValue(), true));
+            out.setItemMeta(stored);
+        } else {
+            chosen.forEach(e -> out.addUnsafeEnchantment(e.getKey(), e.getValue()));
+        }
+        return out;
+    }
+
     private static ItemStack enchant(ItemStack itemStack, int levels, boolean allowTreasure, long seed, String what) {
         long stack = Api.stack(VItemStack.snbt(itemStack));
         try {

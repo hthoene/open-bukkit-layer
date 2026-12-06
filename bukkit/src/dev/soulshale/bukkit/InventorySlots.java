@@ -229,6 +229,13 @@ final class InventorySlots {
     }
 
     /** Six books. */
+    interface Shelf extends org.bukkit.inventory.ShelfInventory {
+        @Override
+        default org.bukkit.block.Shelf getHolder() {
+            return holder(this, org.bukkit.block.Shelf.class);
+        }
+    }
+
     interface Bookshelf extends org.bukkit.inventory.ChiseledBookshelfInventory {
         @Override
         default org.bukkit.block.ChiseledBookshelf getHolder() {

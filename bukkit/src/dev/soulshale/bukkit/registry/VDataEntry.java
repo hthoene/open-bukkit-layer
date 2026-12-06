@@ -71,6 +71,15 @@ public abstract class VDataEntry {
         if (type == io.papermc.paper.world.Timeline.class) {
             return k -> new VTimeline(k, registry);
         }
+        if (type == org.bukkit.attribute.Attribute.class) {
+            return k -> new VAttributeType(k, registry);
+        }
+        if (type == io.papermc.paper.entity.poi.PoiType.class) {
+            return k -> new VPoiType(k, registry);
+        }
+        if (type == io.papermc.paper.datacomponent.DataComponentType.class) {
+            return k -> new VComponentType(k, registry);
+        }
         if (type == org.bukkit.inventory.MenuType.class) {
             return dev.soulshale.bukkit.VMenuTypes::create;
         }
@@ -402,6 +411,119 @@ public abstract class VDataEntry {
         @Override
         public int compareTo(org.bukkit.block.banner.PatternType other) {
             return order(other);
+        }
+    }
+    /** Facts of a built-in registry entry (data 2.6), asked of the server; the API says what {@code what} needs. */
+    final JsonObject builtinFacts(String what) {
+        if (Native.table(SsData.NAME, SsData.MAJOR, 6).equals(java.lang.foreign.MemorySegment.NULL)) {
+            throw new UnsupportedOperationException("Soulshale: " + what + " needs a newer server (data 2.6)");
+        }
+        return definition();
+    }
+
+    /** An attribute ({@code minecraft:attribute}): its default and sentiment as the game defines them. */
+    static final class VAttributeType extends VDataEntry implements org.bukkit.attribute.Attribute {
+        VAttributeType(NamespacedKey key, String registry) {
+            super(key, registry);
+        }
+
+        @Override
+        public double getDefaultValue() {
+            return dev.soulshale.bukkit.VAttribute.defaultOf(this);
+        }
+
+        @Override
+        public Sentiment getSentiment() {
+            JsonElement e = builtinFacts("Attribute.getSentiment").get("sentiment");
+            String name = e != null && e.isJsonPrimitive() ? e.getAsString() : "positive";
+            return Sentiment.valueOf(name.toUpperCase(java.util.Locale.ROOT));
+        }
+
+        @Override
+        @SuppressWarnings("deprecation")
+        public String getTranslationKey() {
+            return KeyedStandIn.translationKey("attribute", key);
+        }
+
+        @Override
+        public String translationKey() {
+            return getTranslationKey();
+        }
+
+        @Override
+        public int compareTo(org.bukkit.attribute.Attribute other) {
+            return dev.soulshale.bukkit.LegacyEnums.compareTo(this, other);
+        }
+
+        @Override
+        public String name() {
+            return key.getKey().toUpperCase(java.util.Locale.ROOT).replace('/', '_').replace('.', '_');
+        }
+
+        @Override
+        public int ordinal() {
+            return dev.soulshale.bukkit.LegacyEnums.ordinal(this);
+        }
+
+        @Override
+        public String toString() {
+            return "Attribute{" + key + "}";
+        }
+    }
+
+    /** A point of interest type: the block states it covers and whether it holds occupants. */
+    static final class VPoiType extends VDataEntry implements io.papermc.paper.entity.poi.PoiType {
+        VPoiType(NamespacedKey key, String registry) {
+            super(key, registry);
+        }
+
+        @Override
+        public boolean is(org.bukkit.block.data.BlockData data) {
+            if (data == null) {
+                return false;
+            }
+            JsonElement states = builtinFacts("PoiType.is").get("states");
+            if (states == null || !states.isJsonArray()) {
+                return false;
+            }
+            String text = data.getAsString();
+            for (JsonElement e : states.getAsJsonArray()) {
+                if (e.isJsonPrimitive() && e.getAsString().equals(text)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        @Override
+        public boolean hasOccupants() {
+            JsonElement e = builtinFacts("PoiType.hasOccupants").get("max_tickets");
+            return e != null && e.isJsonPrimitive() && e.getAsInt() > 0;
+        }
+
+        @Override
+        public String toString() {
+            return "PoiType{" + key + "}";
+        }
+    }
+
+    /** A data component type: whether item stacks save it. */
+    static final class VComponentType extends VDataEntry
+            implements io.papermc.paper.datacomponent.DataComponentType.Valued<Object>,
+            io.papermc.paper.datacomponent.DataComponentType.NonValued {
+        VComponentType(NamespacedKey key, String registry) {
+            super(key, registry);
+        }
+
+        @Override
+        public boolean isPersistent() {
+            JsonElement e = builtinFacts("DataComponentType.isPersistent").get("persistent");
+            return e == null || !e.isJsonPrimitive() || e.getAsBoolean();
+        }
+
+        @Override
+        public String toString() {
+            return "DataComponentType{" + key + "}";
         }
     }
 }

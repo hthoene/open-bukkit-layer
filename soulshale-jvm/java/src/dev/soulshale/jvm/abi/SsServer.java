@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.server 2.4: its constants, records and functions. */
+/** Interface soulshale.server 2.5: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SsServer {
     private SsServer() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 2;
-    public static final int VERSION_MINOR = 4;
+    public static final int VERSION_MINOR = 5;
 
     /** Constants tick_flag. */
     public static final class tick_flag {
@@ -76,7 +76,7 @@ public final class SsServer {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.server";
     public static final int MAJOR = 2;
-    public static final int MINOR = 4;
+    public static final int MINOR = 5;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, MINOR);
@@ -500,6 +500,36 @@ public final class SsServer {
         Native.bump();
         try {
             return (int) H_update_resources.H.invokeExact(plugin);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_next_entity_id {
+        static final MethodHandle H = Native.link(T.TABLE, 232, FunctionDescriptor.of(JAVA_INT, JAVA_INT, ADDRESS), false);
+    }
+    /** server.next_entity_id [global] -> i32 (normal). */
+    public static int next_entity_id(int plugin, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_next_entity_id.H.invokeExact(plugin, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_frozen_ticks_to_run {
+        static final MethodHandle H = Native.link(T.TABLE, 240, FunctionDescriptor.of(JAVA_INT, JAVA_INT, ADDRESS), false);
+    }
+    /** server.frozen_ticks_to_run [global] -> i32 (normal). */
+    public static int frozen_ticks_to_run(int plugin, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_frozen_ticks_to_run.H.invokeExact(plugin, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

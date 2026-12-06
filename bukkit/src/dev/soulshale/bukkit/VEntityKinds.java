@@ -58,6 +58,7 @@ public final class VEntityKinds {
         VEntityBody.register();
         VEntityCombat.register();
         VEntityMobState.register();
+        VEntityRound3.register();
         register(org.bukkit.entity.LivingEntity.class, VEntityLiving.class);
     }
 

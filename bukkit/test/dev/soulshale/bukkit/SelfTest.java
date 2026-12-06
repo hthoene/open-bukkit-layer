@@ -1635,6 +1635,7 @@ public final class SelfTest {
         unsupported683((VWorld) world);
         unsupported692((VWorld) world);
         apiGaps736((VWorld) world);
+        SelfTest739.run((VWorld) world);
         worldParts();
         worldServerAccess(world);
         legacyMaterials(args.length > 1 ? args[1] : null);

@@ -336,6 +336,42 @@ public abstract class VChunkSnapshot implements ChunkSnapshot {
         return getBiome(bx, minSection << 4, bz);
     }
 
+    /** The block's legacy (pre-1.13) data value. */
+    @Override
+    @SuppressWarnings("deprecation")
+    public int getData(int bx, int y, int bz) {
+        return LegacyMaterials.data(getBlockData(bx, y, bz)).getData();
+    }
+
+    /** Per block position: the temperature read so far (see {@link #getRawBiomeTemperature(int, int, int)}). */
+    private final java.util.Map<Integer, Double> temperatures = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * {@code Biome.getTemperature(pos, seaLevel)} there: the biome's temperature with its modifier,
+     * lowered above the sea level. Read from the world the first time it is asked for a block (the
+     * temperature only changes with the biome), then kept with the snapshot.
+     */
+    @Override
+    public double getRawBiomeTemperature(int bx, int y, int bz) {
+        checkXz(bx, bz);
+        if (biomes == null) {
+            throw new IllegalStateException("ChunkSnapshot created without biome. Please call getSnapshot with includeBiome=true");
+        }
+        section(y);
+        org.bukkit.World world = org.bukkit.Bukkit.getWorld(worldKey);
+        if (world == null) {
+            throw new IllegalStateException("The world " + worldName + " is not loaded");
+        }
+        return temperatures.computeIfAbsent(((y - (minSection << 4)) << 8) | (bz << 4) | bx,
+                k -> world.getBlockAt((x << 4) + bx, y, (z << 4) + bz).getTemperature());
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public double getRawBiomeTemperature(int bx, int bz) {
+        return getRawBiomeTemperature(bx, minSection << 4, bz);
+    }
+
     @Override
     public boolean contains(BlockData block) {
         VEntityKinds.notNull(block, "Block");

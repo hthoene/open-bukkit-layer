@@ -75,7 +75,8 @@ public class ApiCoverage {
             "io/papermc/paper/plugin/loader/", "io/papermc/paper/plugin/provider/", "io/papermc/paper/plugin/lifecycle/event/handler/",
             "io/papermc/paper/command/brigadier/BasicCommand", "io/papermc/paper/chat/ChatRenderer",
             "org/bukkit/persistence/PersistentDataType", "io/papermc/paper/plugin/entrypoint/",
-            "io/papermc/paper/plugin/configuration/");
+            "io/papermc/paper/plugin/configuration/", "org/bukkit/permissions/PermissionRemovedExecutor",
+            "org/bukkit/util/BlockTransformer", "org/bukkit/util/EntityTransformer");
 
     static final Pattern CLASS_REF = Pattern.compile("L([\\w/$]+)[<;]");
 

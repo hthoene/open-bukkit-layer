@@ -1105,6 +1105,7 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
     @Override
     public void setPose(org.bukkit.entity.Pose pose, boolean fixed) {
         VEntityKinds.notNull(pose, "Pose");
+        ApiEvents.pose(this, getPose(), pose);
         VEntityTraits.set(this, VEntityTraits.POSE_FIXED, true, "Entity.setPose");
         setProp(SsEntities.prop.POSE, pose.ordinal(), "Entity.setPose");
         if (!fixed) {
@@ -1193,8 +1194,8 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
     public java.util.concurrent.CompletableFuture<Boolean> teleportAsync(Location location,
             org.bukkit.event.player.PlayerTeleportEvent.TeleportCause cause, io.papermc.paper.entity.TeleportFlag... flags) {
         var future = new java.util.concurrent.CompletableFuture<Boolean>();
-        if (this instanceof org.bukkit.entity.Player) {
-            boolean moved = teleport(location, cause);
+        if (this instanceof VPlayer player) {
+            boolean moved = player.teleport(location, cause, false);
             Layer.server.scheduler.onWorld(worldId(), () -> future.complete(moved));
             return future;
         }
@@ -1219,6 +1220,10 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         Location at = getLocation();
         at.setYaw(yaw);
         at.setPitch(pitch);
+        if (this instanceof VPlayer player) {
+            player.teleport(at, org.bukkit.event.player.PlayerTeleportEvent.TeleportCause.PLUGIN, false);
+            return;
+        }
         teleport(at, org.bukkit.event.player.PlayerTeleportEvent.TeleportCause.PLUGIN,
                 io.papermc.paper.entity.TeleportFlag.EntityState.RETAIN_PASSENGERS,
                 io.papermc.paper.entity.TeleportFlag.EntityState.RETAIN_VEHICLE);
@@ -1707,6 +1712,9 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
             return false;
         }
         org.bukkit.potion.PotionEffect before = getPotionEffect(effect.getType());
+        if (!ApiEvents.potionAdded(this, before, effect)) {
+            return false;
+        }
         var s = Native.scratch();
         int flags = (effect.isAmbient() ? SsEntities.effect_flag.AMBIENT : 0)
                 | (effect.hasParticles() ? 0 : SsEntities.effect_flag.HIDE_PARTICLES)
@@ -1735,7 +1743,7 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
 
     public void removePotionEffect(org.bukkit.potion.PotionEffectType type) {
         int key = Api.key(type.getKey().toString());
-        if (key == 0) {
+        if (key == 0 || !ApiEvents.potionRemoved(this, getPotionEffect(type))) {
             return;
         }
         var s = Native.scratch();
@@ -1743,11 +1751,21 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
     }
 
     public boolean clearActivePotionEffects() {
-        if (getActivePotionEffects().isEmpty()) {
+        java.util.Collection<org.bukkit.potion.PotionEffect> active = getActivePotionEffects();
+        if (active.isEmpty()) {
             return false;
         }
+        List<org.bukkit.potion.PotionEffect> cleared = ApiEvents.potionsCleared(this, active);
         var s = Native.scratch();
-        return SsEntities.remove_effect(Ctx.current(), s.uuid(uuid), SsCore.key.NONE) == SsCore.status.OK;
+        if (cleared.size() == active.size()) {
+            return SsEntities.remove_effect(Ctx.current(), s.uuid(uuid), SsCore.key.NONE) == SsCore.status.OK;
+        }
+        boolean any = false;
+        for (org.bukkit.potion.PotionEffect e : cleared) {
+            int key = Api.key(e.getType().getKey().toString());
+            any |= key != 0 && SsEntities.remove_effect(Ctx.current(), Native.scratch().uuid(uuid), key) == SsCore.status.OK;
+        }
+        return any;
     }
 
     public java.util.Collection<org.bukkit.potion.PotionEffect> getActivePotionEffects() {
@@ -2130,6 +2148,9 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
 
     @Override
     public void setVisibleByDefault(boolean visible) {
+        if (!visible && isVisibleByDefault()) {
+            ApiEvents.hiddenByDefault(this);
+        }
         setProp(SsEntities.prop.VISIBLE_BY_DEFAULT, visible ? 1 : 0, "Entity.setVisibleByDefault");
     }
 

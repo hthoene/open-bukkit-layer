@@ -1261,6 +1261,13 @@ public abstract class VServer extends VServerAccess {
                 to.add(sender);
             }
         }
+        if (Events.listens(org.bukkit.event.server.BroadcastMessageEvent.class)) {
+            var event = new org.bukkit.event.server.BroadcastMessageEvent(!isPrimaryThread(), message, to);
+            if (!event.callEvent()) {
+                return 0;
+            }
+            message = event.message();
+        }
         for (CommandSender r : to) {
             r.sendMessage(message);
         }

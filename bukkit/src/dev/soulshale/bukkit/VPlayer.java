@@ -1004,13 +1004,12 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
             }
             // A plugin inventory's menu, or a workstation's (its own slots).
             VCustomInventory custom = view.top instanceof VCustomInventory c ? c : null;
-            // As Paper's openInventory: the open menu closes first (InventoryCloseEvent, reason
-            // OPEN_NEW), then InventoryOpenEvent; the core's own events would re-enter this
-            // plugin call and be dropped, so the layer fires both.
+            // As Paper's openInventory: the open menu makes way without an InventoryCloseEvent
+            // (Paper fires only InventoryOpenEvent when a plugin opens one menu over another);
+            // the core's open event would re-enter this plugin call and be dropped, so the layer
+            // fires it.
             VInventoryView old = openView;
             if (old != null) {
-                Layer.server.pluginManager.callEvent(new org.bukkit.event.inventory.InventoryCloseEvent(old,
-                        org.bukkit.event.inventory.InventoryCloseEvent.Reason.OPEN_NEW));
                 menuClosed();
             }
             var opening = new org.bukkit.event.inventory.InventoryOpenEvent(view);
@@ -1112,8 +1111,10 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
                 closeReason = null;
             }
             // Where the core's close event re-entered this plugin call it was dropped: fire it here.
-            if (view != null && !closeFired) {
-                Layer.server.pluginManager.callEvent(new org.bukkit.event.inventory.InventoryCloseEvent(view, reason));
+            // With no menu open, Paper closes the player's own inventory view, with its event.
+            if (!closeFired) {
+                Layer.server.pluginManager.callEvent(new org.bukkit.event.inventory.InventoryCloseEvent(
+                        view != null ? view : getOpenInventory(), reason));
             }
             if (openView == view) {
                 menuClosed();
@@ -1618,6 +1619,9 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
 
     // ----- Teleports
 
+    /** Teleports of plugins whose {@code PlayerTeleportEvent} fired in the call, not yet moved by the server. */
+    final java.util.concurrent.atomic.AtomicInteger teleportsFired = new java.util.concurrent.atomic.AtomicInteger();
+
     /** The cause of a teleport this layer started, for its {@code PlayerTeleportEvent}. */
     PlayerTeleportEvent.TeleportCause takeTeleportCause() {
         PlayerTeleportEvent.TeleportCause c = teleportCause;
@@ -1632,12 +1636,33 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
 
     @Override
     public boolean teleport(Location location, PlayerTeleportEvent.TeleportCause cause) {
+        return teleport(location, cause, true);
+    }
+
+    /**
+     * A teleport whose {@code PlayerTeleportEvent} fires in the call ({@code fireNow}) or, as Paper's
+     * rotations and asynchronous teleports, when the server moves the player.
+     */
+    boolean teleport(Location location, PlayerTeleportEvent.TeleportCause cause, boolean fireNow) {
         if (location == null || !isOnline()) {
             return false;
         }
         Location to = location.getWorld() == null ? location.clone() : location;
         if (to.getWorld() == null) {
             to.setWorld(getWorld());
+        }
+        // As Paper: the event fires in the call; the server moves the player later and its own
+        // event for this teleport is not fired again.
+        boolean fired = fireNow && Events.listens(PlayerTeleportEvent.class);
+        if (fired) {
+            PlayerTeleportEvent event = new PlayerTeleportEvent(this, getLocation(), to.clone(), cause);
+            if (!ApiEvents.call(event) || event.getTo() == null) {
+                return false;
+            }
+            to = event.getTo().getWorld() == null ? event.getTo().clone() : event.getTo();
+            if (to.getWorld() == null) {
+                to.setWorld(getWorld());
+            }
         }
         var s = Native.scratch();
         MemorySegment loc = EntityApi.location(s, to, worldId());
@@ -1647,6 +1672,9 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
         if (status != SsCore.status.OK) {
             teleportCause = null;
             return false;
+        }
+        if (fired) {
+            teleportsFired.incrementAndGet();
         }
         if (to.getWorld() != from) {
             teleportedTo = to.clone();

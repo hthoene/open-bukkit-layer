@@ -854,8 +854,9 @@ public final class Layer implements JvmPlugin {
                 enableTimed(p);
             }
             // As Paper once the POSTWORLD plugins are enabled: Bukkit's own permissions
-            // (bukkit.command.*, bukkit.broadcast.*), with the console subscribed to the defaults
+            // (bukkit.command.*, bukkit.broadcast.*) and Minecraft's (minecraft.*), with the console subscribed to the defaults
             org.bukkit.util.permissions.DefaultPermissions.registerCorePermissions();
+            VanillaPermissions.register();
             server.getConsoleSender().recalculatePermissions();
             server.commandMap.registerServerAliases();
             PaperCommands.start();

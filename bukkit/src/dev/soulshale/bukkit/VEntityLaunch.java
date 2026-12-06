@@ -119,7 +119,7 @@ public interface VEntityLaunch extends LivingEntity {
         nbt.put("Motion", List.of(motion.getX(), motion.getY(), motion.getZ()));
         at.setYaw(yaw);
         at.setPitch(pitch);
-        T launched = (T) ((VWorld) getWorld()).spawnType(at, type, Snbt.write(nbt));
+        T launched = (T) ((VWorld) getWorld()).spawnType(at, type, Snbt.write(nbt), false);
         if (function != null) {
             function.accept(launched);
         }

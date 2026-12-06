@@ -309,6 +309,9 @@ final class ServerPackets {
 
     // ----- PlayerCommandSendEvent
 
+    /** Connections whose login command tree went out (the first one, built before the plugins' permissions). */
+    private static final Set<Long> LOGIN_TREES = ConcurrentHashMap.newKeySet();
+
     /**
      * The command tree: the root's children are the commands. Soulshale numbers the nodes
      * breadth-first from the root, so the root is node 0 and its children (literals) follow it;
@@ -316,6 +319,14 @@ final class ServerPackets {
      * reach). A tree of another shape is left as it is.
      */
     private static byte[] commands(long connection, UUID uuid, String address, byte[] body) {
+        // The tree of the login is sent again after the join (Events.Join), as Paper sends it once then.
+        if (LOGIN_TREES.add(connection)) {
+            if (LOGIN_TREES.size() > MAX_HELLOS) {
+                LOGIN_TREES.clear();
+                LOGIN_TREES.add(connection);
+            }
+            return null;
+        }
         Player player = Bukkit.getPlayer(uuid);
         if (player == null) {
             return null;

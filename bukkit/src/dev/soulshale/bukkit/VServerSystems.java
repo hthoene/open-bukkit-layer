@@ -9,7 +9,6 @@ import java.util.List;
 import java.util.function.Consumer;
 import net.kyori.adventure.text.Component;
 import org.bukkit.command.CommandSender;
-import org.bukkit.command.FormattedCommandAlias;
 import org.bukkit.entity.Entity;
 
 /** Server methods of the game systems around commands and data packs. */
@@ -92,9 +91,7 @@ public abstract class VServerSystems extends VServerExtra {
     /** Reads {@code commands.yml}'s aliases again: the old alias commands go, the new ones come. */
     @Override
     public boolean reloadCommandAliases() {
-        var map = Layer.server.commandMap;
-        map.getKnownCommands().values().removeIf(c -> c instanceof FormattedCommandAlias);
-        map.registerServerAliases();
+        Layer.registerServerAliases();
         if (Commands.register()) {
             Commands.updateAll();
         }

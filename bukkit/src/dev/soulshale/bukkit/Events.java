@@ -534,6 +534,16 @@ final class Events {
                 setText(header.get(ADDRESS, SsEvents.PlayerJoinEvent.message_out), now == null ? "" : Texts.json(now), SsCore.text_format.JSON);
             }
         }
+
+        @Override
+        void done() {
+            // The command tree of the login went out before the player was known here: Paper sends
+            // it (and fires PlayerCommandSendEvent) after the join, so it goes out once more now.
+            if (listens(org.bukkit.event.player.PlayerCommandSendEvent.class)
+                    || listens(com.destroystokyo.paper.event.brigadier.AsyncPlayerSendCommandsEvent.class)) {
+                event.getPlayer().updateCommands();
+            }
+        }
     }
 
     /** A plugin message from a client: to the plugins registered for its channel (Bukkit's {@code Messenger}). */

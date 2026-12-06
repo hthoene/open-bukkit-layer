@@ -870,7 +870,7 @@ public final class Layer implements JvmPlugin {
             org.bukkit.util.permissions.DefaultPermissions.registerCorePermissions();
             VanillaPermissions.register();
             server.getConsoleSender().recalculatePermissions();
-            server.commandMap.registerServerAliases();
+            registerServerAliases();
             PaperCommands.start();
             server.pluginManager.callEvent(new org.bukkit.event.server.ServerLoadEvent(reload
                     ? org.bukkit.event.server.ServerLoadEvent.LoadType.RELOAD
@@ -960,6 +960,24 @@ public final class Layer implements JvmPlugin {
         } finally {
             Ctx.set(previous);
             Native.epoch++;
+        }
+    }
+
+    /**
+     * The aliases of {@code commands.yml} as commands of the map, as Paper registers them. Unlike
+     * {@code SimpleCommandMap.registerServerAliases} also for the server's own commands
+     * ({@code version}, Vanilla's), which are not in the map; an alias does not replace a command.
+     */
+    static void registerServerAliases() {
+        Map<String, org.bukkit.command.Command> known = server.commandMap.getKnownCommands();
+        known.values().removeIf(c -> c instanceof org.bukkit.command.FormattedCommandAlias);
+        for (var alias : server.getCommandAliases().entrySet()) {
+            String label = alias.getKey().toLowerCase(java.util.Locale.ROOT);
+            if (label.isEmpty() || label.contains(" ") || label.contains(":") || known.containsKey(label)
+                    || alias.getValue().length == 0) {
+                continue;
+            }
+            known.put(label, new org.bukkit.command.FormattedCommandAlias(label, alias.getValue()));
         }
     }
 }

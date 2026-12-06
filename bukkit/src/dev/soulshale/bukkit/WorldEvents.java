@@ -546,6 +546,14 @@ final class WorldEvents {
                 long c = SsEvents.ExplodeEvent.center;
                 Location center = new Location(w, e.get(JAVA_DOUBLE, c + SsCore.Vec3.x), e.get(JAVA_DOUBLE, c + SsCore.Vec3.y),
                         e.get(JAVA_DOUBLE, c + SsCore.Vec3.z));
+                if (source instanceof org.bukkit.entity.TNTPrimed) {
+                    // primed TNT explodes a sixteenth of its height above its feet; the event has its location
+                    try {
+                        center.subtract(0, source.getHeight() * 0.0625, 0);
+                    } catch (RuntimeException ex) {
+                        // its size is not readable any more: the explosion's centre
+                    }
+                }
                 event = new EntityExplodeEvent(source, center, list, yield, result);
             } else {
                 if (!Events.listens(BlockExplodeEvent.class)) {
@@ -643,6 +651,7 @@ final class WorldEvents {
             event.setCancelled(cancelled());
         }
 
+        @SuppressWarnings("removal")
         static Damage of(MemorySegment e) {
             if (!Events.listens(EntityDamageEvent.class) && !Events.listens(EntityDamageByEntityEvent.class)) {
                 return null;
@@ -673,10 +682,18 @@ final class WorldEvents {
             Entity damager = attacker instanceof VPlayer ? attacker : direct != null ? direct : attacker;
             DamageSource built = source.build();
             EntityDamageEvent byBlock = damager != null ? null : ProtectionEvents.byBlock(victim, typeKey, cause, built, amount);
-            @SuppressWarnings("removal")
-            EntityDamageEvent event = damager != null
-                    ? new EntityDamageByEntityEvent(damager, victim, cause, built, amount)
-                    : byBlock != null ? byBlock : new EntityDamageEvent(victim, cause, built, amount);
+            EntityDamageEvent event;
+            if (victim instanceof LivingEntity living && byBlock == null) {
+                // with the server's own reductions as modifiers: getFinalDamage is what it takes
+                DamageModifiers.Modifiers m = DamageModifiers.of(living, type, amount);
+                event = damager != null
+                        ? new EntityDamageByEntityEvent(damager, victim, cause, built, m.values(), m.functions(), false)
+                        : new EntityDamageEvent(victim, cause, built, m.values(), m.functions());
+            } else {
+                event = damager != null
+                        ? new EntityDamageByEntityEvent(damager, victim, cause, built, amount)
+                        : byBlock != null ? byBlock : new EntityDamageEvent(victim, cause, built, amount);
+            }
             return new Damage(e, event);
         }
 

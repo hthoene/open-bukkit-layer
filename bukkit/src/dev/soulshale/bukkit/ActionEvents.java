@@ -101,7 +101,8 @@ final class ActionEvents {
                     SsEvents.event.ENTITY_WORLD_CHANGE, SsEvents.event.CLIENT_TICK_END, SsEvents.event.ENTITY_MOVE,
                     SsEvents.event.PLAYER_CHUNK_SEND, SsEvents.event.ENTITY_COLLIDE, SsEvents.event.ENTITY_EFFECT_TICK,
                     SsEvents.event.ENTITY_JUMP, SsEvents.event.ENTITY_PATHFIND, TickActionEvents.KIND_ENDERMAN_ATTACK_PLAYER,
-                    TickActionEvents.KIND_ENTITY_INSIDE_BLOCK -> action(h.reinterpret(SsEvents.ActionEvent.SIZE));
+                    TickActionEvents.KIND_ENTITY_INSIDE_BLOCK, TickActionEvents.KIND_SLIME_PATHFIND,
+                    TickActionEvents.KIND_PLAYER_NATURAL_SPAWN -> action(h.reinterpret(SsEvents.ActionEvent.SIZE));
             default -> null;
         };
     }
@@ -338,7 +339,10 @@ final class ActionEvents {
                     SsEvents.gameplay_action.ENTITY_COLLIDE, SsEvents.gameplay_action.EFFECT_TICK,
                     SsEvents.gameplay_action.ENTITY_JUMP, SsEvents.gameplay_action.ENTITY_PATHFIND,
                     SsEvents.gameplay_action.PLAYER_VELOCITY, SsEvents.gameplay_action.FAIL_MOVE,
-                    TickActionEvents.ENDERMAN_ATTACK_PLAYER, TickActionEvents.SPIN_ATTACK, TickActionEvents.INSIDE_BLOCK ->
+                    TickActionEvents.ENDERMAN_ATTACK_PLAYER, TickActionEvents.SPIN_ATTACK, TickActionEvents.INSIDE_BLOCK,
+                    TickActionEvents.SLIME_SWIM, TickActionEvents.SLIME_TARGET, TickActionEvents.SLIME_WANDER,
+                    TickActionEvents.SLIME_CHANGE_DIRECTION, TickActionEvents.PLAYER_NATURAL_SPAWN,
+                    TickActionEvents.ENTITY_INTERACT ->
                     TickActionEvents.create(action, a);
             default -> ActionEventsMore.create(action, a);
         };

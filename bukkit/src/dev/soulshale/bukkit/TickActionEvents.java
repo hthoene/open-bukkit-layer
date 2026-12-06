@@ -6,6 +6,12 @@ import com.destroystokyo.paper.event.entity.EntityPathfindEvent;
 import dev.soulshale.jvm.abi.SsCore;
 import dev.soulshale.jvm.abi.SsEvents;
 import com.destroystokyo.paper.event.entity.EndermanAttackPlayerEvent;
+import com.destroystokyo.paper.event.entity.PlayerNaturallySpawnCreaturesEvent;
+import com.destroystokyo.paper.event.entity.SlimeChangeDirectionEvent;
+import com.destroystokyo.paper.event.entity.SlimePathfindEvent;
+import com.destroystokyo.paper.event.entity.SlimeSwimEvent;
+import com.destroystokyo.paper.event.entity.SlimeTargetLivingEntityEvent;
+import com.destroystokyo.paper.event.entity.SlimeWanderEvent;
 import io.papermc.paper.event.entity.EntityAttemptSpinAttackEvent;
 import io.papermc.paper.event.entity.EntityCollideWithEntityEvent;
 import io.papermc.paper.event.entity.EntityInsideBlockEvent;
@@ -18,10 +24,12 @@ import io.papermc.paper.event.player.PlayerFailMoveEvent;
 import java.util.Map;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
+import org.bukkit.entity.AbstractCubeMob;
 import org.bukkit.entity.Enderman;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.Event;
+import org.bukkit.event.entity.EntityInteractEvent;
 import org.bukkit.event.player.PlayerVelocityEvent;
 import org.bukkit.potion.PotionEffectType;
 
@@ -41,6 +49,15 @@ final class TickActionEvents {
     static final int INSIDE_BLOCK = 51;
     static final int KIND_ENDERMAN_ATTACK_PLAYER = 0x228;
     static final int KIND_ENTITY_INSIDE_BLOCK = 0x229;
+    /** Events 2.23: the slime pathfinder events and the players' natural spawn radius. */
+    static final int SLIME_SWIM = 52;
+    static final int SLIME_TARGET = 53;
+    static final int SLIME_WANDER = 54;
+    static final int SLIME_CHANGE_DIRECTION = 55;
+    static final int PLAYER_NATURAL_SPAWN = 56;
+    static final int ENTITY_INTERACT = 57;
+    static final int KIND_SLIME_PATHFIND = 0x22A;
+    static final int KIND_PLAYER_NATURAL_SPAWN = 0x22B;
 
     static void kinds(Map<Class<? extends Event>, Integer> m) {
         m.put(ClientTickEndEvent.class, SsEvents.event.CLIENT_TICK_END);
@@ -57,6 +74,15 @@ final class TickActionEvents {
             m.put(EndermanAttackPlayerEvent.class, KIND_ENDERMAN_ATTACK_PLAYER);
             m.put(EntityInsideBlockEvent.class, KIND_ENTITY_INSIDE_BLOCK);
             m.put(EntityAttemptSpinAttackEvent.class, SsEvents.event.GAMEPLAY_ACTION);
+        }
+        if (NativeProps.hasEvents23()) {
+            m.put(SlimePathfindEvent.class, KIND_SLIME_PATHFIND);
+            m.put(SlimeSwimEvent.class, KIND_SLIME_PATHFIND);
+            m.put(SlimeTargetLivingEntityEvent.class, KIND_SLIME_PATHFIND);
+            m.put(SlimeWanderEvent.class, KIND_SLIME_PATHFIND);
+            m.put(SlimeChangeDirectionEvent.class, KIND_SLIME_PATHFIND);
+            m.put(PlayerNaturallySpawnCreaturesEvent.class, KIND_PLAYER_NATURAL_SPAWN);
+            m.put(EntityInteractEvent.class, SsEvents.event.GAMEPLAY_ACTION);
         }
     }
 
@@ -95,7 +121,39 @@ final class TickActionEvents {
                     ? EventStates.Fire.of(a.e(), new EntityAttemptSpinAttackEvent(l, target)) : null;
             case INSIDE_BLOCK -> a.block() != null && Events.listens(EntityInsideBlockEvent.class)
                     ? EventStates.Fire.of(a.e(), new EntityInsideBlockEvent(a.entity(), a.block())) : null;
+            case SLIME_SWIM, SLIME_TARGET, SLIME_WANDER, SLIME_CHANGE_DIRECTION -> slime(action, a);
+            case ENTITY_INTERACT -> a.block() != null && Events.listens(EntityInteractEvent.class)
+                    ? EventStates.Fire.of(a.e(), new EntityInteractEvent(a.entity(), a.block())) : null;
+            case PLAYER_NATURAL_SPAWN -> {
+                if (!(a.entity() instanceof Player p) || !Events.listens(PlayerNaturallySpawnCreaturesEvent.class)) {
+                    yield null;
+                }
+                PlayerNaturallySpawnCreaturesEvent ev = new PlayerNaturallySpawnCreaturesEvent(p, (byte) a.value());
+                yield EventStates.Fire.of(a.e(), ev, () -> a.value(ev.getSpawnRadius()));
+            }
             default -> null;
+        };
+    }
+
+    /** Paper's slime pathfinder events of a slime, magma cube or sulfur cube. */
+    private static Events.State slime(int action, ActionEvents.A a) {
+        if (!(a.entity() instanceof AbstractCubeMob cube)) {
+            return null;
+        }
+        return switch (action) {
+            case SLIME_SWIM -> Events.listens(SlimeSwimEvent.class)
+                    ? EventStates.Fire.of(a.e(), new SlimeSwimEvent(cube)) : null;
+            case SLIME_TARGET -> a.other() instanceof LivingEntity target && Events.listens(SlimeTargetLivingEntityEvent.class)
+                    ? EventStates.Fire.of(a.e(), new SlimeTargetLivingEntityEvent(cube, target)) : null;
+            case SLIME_WANDER -> Events.listens(SlimeWanderEvent.class)
+                    ? EventStates.Fire.of(a.e(), new SlimeWanderEvent(cube)) : null;
+            default -> {
+                if (!Events.listens(SlimeChangeDirectionEvent.class)) {
+                    yield null;
+                }
+                SlimeChangeDirectionEvent ev = new SlimeChangeDirectionEvent(cube, (float) a.amount());
+                yield EventStates.Fire.of(a.e(), ev, () -> a.amount(ev.getNewYaw()));
+            }
         };
     }
 

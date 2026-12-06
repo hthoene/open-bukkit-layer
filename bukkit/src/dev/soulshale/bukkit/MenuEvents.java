@@ -157,9 +157,10 @@ final class MenuEvents {
         VInventoryView open = p.openView;
         boolean table = open != null && open.top.getType() == InventoryType.WORKBENCH && !(open.top instanceof VCustomInventory);
         VMenuViews.PreparedCrafting grid;
-        String menuType = table ? "minecraft:crafting" : "minecraft:inventory";
+        // A String variable: invokeExact takes the static type of its arguments.
+        String menu = table ? "minecraft:crafting" : "minecraft:inventory";
         try {
-            grid = (VMenuViews.PreparedCrafting) Prepared.NEW.invokeExact(p, menuType);
+            grid = (VMenuViews.PreparedCrafting) Prepared.NEW.invokeExact(p, menu);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         }

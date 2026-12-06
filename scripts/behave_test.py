@@ -123,6 +123,15 @@ KNOWN_EVENTS = [
                                                         "PlayerExpChangeEvent", "PlayerLevelChangeEvent")
      or e.get("ev") == "EntityRemoveEvent" and e.get("f", {}).get("getEntityType") == "EXPERIENCE_ORB",
      "the orbs fly off with Vanilla's random motion: which one the bot picks up first is random"),
+    (r"^break-survival-exp$", lambda e: e.get("ev") == "EntityTargetLivingEntityEvent"
+     and e.get("f", {}).get("getEntityType") == "EXPERIENCE_ORB",
+     "Paper handles the bot's dig packet after the world's entities ticked (its equipment and slot events come "
+     "first); Vanilla and Soulshale handle packets at the start of the tick, before the new orbs tick"),
+    (r"^spread-grass$", lambda e: e.get("ev") == "BlockSpreadEvent",
+     "a grass block's random tick tries random spots around it (Vanilla's random): where it spreads is random"),
+    (r"^slime$", lambda e: e.get("ev", "").startswith("Slime")
+     or e.get("ev") in ("EntityJumpEvent", "EntityLandEvent") and e.get("f", {}).get("getEntityType") == "SLIME",
+     "a slime turns, jumps and lands at random times (Vanilla's random)"),
     (r"^bat-wake$", lambda e: e.get("ev") == "EntityLandEvent" and e.get("f", {}).get("getEntityType") == "BAT",
      "a woken bat flutters towards random spots (Vanilla's random): whether and where it touches the ground is random"),
     (r"^lightning$", lambda e: e.get("ev") == "BlockIgniteEvent",

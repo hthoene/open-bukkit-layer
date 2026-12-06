@@ -84,8 +84,12 @@ public abstract class VInventoryView implements InventoryView {
 
     @Override
     public Inventory getInventory(int rawSlot) {
-        if (rawSlot < 0 || rawSlot >= countSlots()) {
+        if (rawSlot == OUTSIDE || rawSlot == -1) {
             return null;
+        }
+        if (rawSlot < 0 || rawSlot >= countSlots()) {
+            // as Paper: a slot the view does not have
+            throw new IllegalArgumentException("Slot " + rawSlot + " is not in the view (" + countSlots() + " slots)");
         }
         return rawSlot < top.getSize() ? top : getBottomInventory();
     }
@@ -114,8 +118,16 @@ public abstract class VInventoryView implements InventoryView {
         if (slot < 0) {
             return InventoryType.SlotType.OUTSIDE;
         }
+        if (slot >= countSlots()) {
+            // as Paper: past the last slot is the hot bar's end
+            return InventoryType.SlotType.QUICKBAR;
+        }
         int n = top.getSize();
         if (slot < n) {
+            if (getType() == InventoryType.CREATIVE) {
+                // Paper types a creative player's own view CREATIVE: its slots are no crafting grid
+                return InventoryType.SlotType.CONTAINER;
+            }
             if (top.getType() == InventoryType.CRAFTING || top.getType() == InventoryType.WORKBENCH) {
                 return slot == 0 ? InventoryType.SlotType.RESULT : InventoryType.SlotType.CRAFTING;
             }
@@ -166,12 +178,16 @@ public abstract class VInventoryView implements InventoryView {
 
     @Override
     public ItemStack getCursor() {
+        if (own() && player.openView == null) {
+            // the player's own inventory is open: its cursor is the player's
+            return player.getItemOnCursor();
+        }
         return cursor == null ? VItemStack.empty() : cursor;
     }
 
     @Override
     public void setCursor(ItemStack item) {
-        if (player.openView == this) {
+        if (player.openView == this || own() && player.openView == null) {
             player.setItemOnCursor(item);
         } else {
             cursor = item;
@@ -206,6 +222,10 @@ public abstract class VInventoryView implements InventoryView {
 
     @Override
     public void open() {
+        if (own()) {
+            // as Paper: the player's own inventory is no menu to open
+            throw new IllegalArgumentException("The player's own inventory view cannot be opened");
+        }
         player.openInventory(this);
     }
 

@@ -110,10 +110,21 @@ public abstract class VItemFactory implements ItemFactory {
         return v.isEmpty() ? bracketed : bracketed.color(v.rarityColor()).hoverEvent(asHoverEvent(v, UnaryOperator.identity()));
     }
 
-    /** The item's id and count; its data components are not part of the hover. */
+    /** The item's id, count and data components (the stack's changes to its type's), as Paper's. */
     @Override
     public HoverEvent<HoverEvent.ShowItem> asHoverEvent(ItemStack item, UnaryOperator<HoverEvent.ShowItem> op) {
-        return HoverEvent.showItem(op.apply(HoverEvent.ShowItem.showItem(item.getType().getKey(), item.getAmount())));
+        java.util.Map<net.kyori.adventure.key.Key, net.kyori.adventure.text.event.DataComponentValue> components =
+                new java.util.LinkedHashMap<>();
+        VItemMeta meta = item.hasItemMeta() && item.getItemMeta() instanceof VItemMeta m ? m : null;
+        if (meta != null) {
+            for (var e : meta.toComponents().entrySet()) {
+                boolean removed = e.getKey().startsWith("!");
+                net.kyori.adventure.key.Key key = net.kyori.adventure.key.Key.key(removed ? e.getKey().substring(1) : e.getKey());
+                components.put(key, removed ? net.kyori.adventure.text.event.DataComponentValue.removed()
+                        : net.kyori.adventure.text.serializer.gson.GsonDataComponentValue.gsonDataComponentValue(Snbt.json(e.getValue())));
+            }
+        }
+        return HoverEvent.showItem(op.apply(HoverEvent.ShowItem.showItem(item.getType(), item.getAmount(), components)));
     }
 
     @Override

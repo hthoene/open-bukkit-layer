@@ -71,7 +71,7 @@ final class VTrialBlocks {
     /** A loot table by its key, as the server has it. */
     static LootTable lootTable(Object key) {
         NamespacedKey k = key instanceof String s ? NamespacedKey.fromString(s) : null;
-        return k == null ? null : Bukkit.getLootTable(k);
+        return k == null ? null : new VLootTable(k);
     }
 
     /** A data pack JSON value as NBT: objects and arrays as maps and lists, whole numbers as int or long. */

@@ -34,6 +34,36 @@ public final class VLootTable implements LootTable {
         this.key = key;
     }
 
+    /**
+     * Whether the loaded data packs have the table, as Paper answers {@code getLootTable} with
+     * null for an unknown one: asked of the host where the caller may (a roll that fails on its
+     * origin before it rolls), else from Vanilla's tables for the minecraft namespace.
+     */
+    static boolean exists(NamespacedKey key) {
+        if (SsLoot.available() && Ctx.current().address() != 0
+                && org.bukkit.Bukkit.getWorlds().stream().findFirst().orElse(null) instanceof VWorld world) {
+            var s = Native.scratch();
+            MemorySegment params = s.alloc(SsLoot.LootParams.SIZE);
+            params.fill((byte) 0);
+            params.set(JAVA_INT, SsLoot.LootParams.size, (int) SsLoot.LootParams.SIZE);
+            params.set(JAVA_DOUBLE, SsLoot.LootParams.origin + SsCore.Vec3.x, Double.NaN);
+            int status = Native.forEach(sink -> SsLoot.roll(Ctx.current(), Api.world(world.id()), Api.key(key.toString()),
+                    params, sink), item -> Api.take(item.get(JAVA_LONG, 0)));
+            if (status == SsCore.status.NOT_FOUND || status == SsCore.status.INVALID_ARGUMENT) {
+                return status == SsCore.status.INVALID_ARGUMENT;
+            }
+        }
+        if (!NamespacedKey.MINECRAFT.equals(key.getNamespace())) {
+            return true;
+        }
+        for (org.bukkit.loot.LootTables t : org.bukkit.loot.LootTables.values()) {
+            if (t.getKey().equals(key)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     @Override
     public NamespacedKey getKey() {
         return key;

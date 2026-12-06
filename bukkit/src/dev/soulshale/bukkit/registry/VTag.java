@@ -37,6 +37,11 @@ public final class VTag<T extends Keyed> implements Tag<T> {
         this.values = values;
     }
 
+    /** The server registry of the tag, e.g. {@code minecraft:block}. */
+    public String registry() {
+        return registry;
+    }
+
     /** The server registry of a Bukkit tag registry name, null for an unknown one. */
     private static String registry(String bukkit) {
         return switch (bukkit) {

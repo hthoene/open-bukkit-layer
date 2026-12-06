@@ -256,11 +256,11 @@ public abstract class VOfflinePlayer implements OfflinePlayer {
     public io.papermc.paper.persistence.PersistentDataContainerView getPersistentDataContainer() {
         Player online = getPlayer();
         if (online != null) {
-            return online.getPersistentDataContainer();
+            return new VPersistentDataView(online.getPersistentDataContainer());
         }
         Map<String, Object> data = saved();
-        return VPersistentData.fromNbt(data != null && data.get("BukkitValues") instanceof Map<?, ?> m
-                ? (Map<String, Object>) m : Map.of());
+        return new VPersistentDataView(VPersistentData.fromNbt(data != null && data.get("BukkitValues") instanceof Map<?, ?> m
+                ? (Map<String, Object>) m : Map.of()));
     }
 
     // ----- Statistics: an online player's, else those in the player's statistics file

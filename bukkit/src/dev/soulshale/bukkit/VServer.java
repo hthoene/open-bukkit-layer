@@ -814,7 +814,7 @@ public abstract class VServer extends VServerAccess {
         if (key == null) {
             throw new IllegalArgumentException("NamespacedKey cannot be null");
         }
-        return new VLootTable(key);
+        return VLootTable.exists(key) ? new VLootTable(key) : null;
     }
 
     @Override

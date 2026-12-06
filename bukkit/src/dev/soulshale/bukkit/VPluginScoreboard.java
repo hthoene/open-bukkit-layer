@@ -243,7 +243,6 @@ public final class VPluginScoreboard implements Scoreboard {
 
     @Override
     public synchronized Set<Score> getScores(String entry) {
-        entry(entry);
         // a score of every objective, set or not, as on Paper
         Set<Score> out = new LinkedHashSet<>();
         for (Obj o : objectives.values()) {
@@ -287,7 +286,10 @@ public final class VPluginScoreboard implements Scoreboard {
         if (player == null) {
             throw new IllegalArgumentException("OfflinePlayer cannot be null");
         }
-        resetScores(player.getName());
+        if (player.getName() != null) {
+            // a player without a name has no scores: nothing to reset, as on Paper
+            resetScores(player.getName());
+        }
     }
 
     @Override
@@ -357,7 +359,7 @@ public final class VPluginScoreboard implements Scoreboard {
         if (player == null) {
             throw new IllegalArgumentException("OfflinePlayer cannot be null");
         }
-        return getEntryTeam(player.getName());
+        return player.getName() == null ? null : getEntryTeam(player.getName());
     }
 
     @Override
@@ -556,6 +558,13 @@ public final class VPluginScoreboard implements Scoreboard {
         public Score getScore(OfflinePlayer player) {
             if (player == null) {
                 throw new IllegalArgumentException("Player cannot be null");
+            }
+            if (player.getName() == null) {
+                // the score of a player without a name, as Paper hands it out
+                synchronized (VPluginScoreboard.this) {
+                    live();
+                    return new PScore(this, null);
+                }
             }
             return getScore(player.getName());
         }

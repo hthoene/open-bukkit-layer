@@ -475,7 +475,7 @@ final class VEntityBody {
                 NamespacedKey type = getType().getKey();
                 key = new NamespacedKey(type.getNamespace(), "entities/" + type.getKey());
             }
-            return Bukkit.getLootTable(key);
+            return new VLootTable(key);
         }
 
         /** Null: the type's table again (a value that is no table name, as Vanilla reads {@code DeathLootTable}). */

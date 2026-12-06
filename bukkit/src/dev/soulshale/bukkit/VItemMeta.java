@@ -720,6 +720,10 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
         if (tag == null) {
             unhandledTags.remove(DAMAGE_RESISTANT);
         } else {
+            if (tag instanceof dev.soulshale.bukkit.registry.VTag<?> t && !"minecraft:damage_type".equals(t.registry())) {
+                // as Paper: the tag of another registry is no damage type tag
+                throw new ClassCastException("Tag " + tag.getKey() + " is no damage type tag");
+            }
             unhandledTags.put(DAMAGE_RESISTANT, new LinkedHashMap<>(Map.of("types", "#" + tag.getKey())));
         }
     }

@@ -78,8 +78,15 @@ public abstract class VBlockData extends BlockProperties implements BlockData {
         if (id < 0) {
             throw new IllegalArgumentException("Could not parse data: " + text);
         }
-        return of(id);
+        BlockData data = of(id);
+        if (t.contains("[") && data instanceof VBlockData v) {
+            v.specified = props(t).keySet();
+        }
+        return data;
     }
+
+    /** The properties the text this data was parsed from named; null when not parsed from text. */
+    private java.util.Set<String> specified;
 
     private static java.util.Map<String, String> props(String name) {
         java.util.Map<String, String> out = new java.util.LinkedHashMap<>();
@@ -114,7 +121,21 @@ public abstract class VBlockData extends BlockProperties implements BlockData {
 
     @Override
     public String getAsString(boolean hideUnspecified) {
-        return getAsString();
+        String full = getAsString();
+        int open = full.indexOf('[');
+        if (!hideUnspecified || specified == null || open < 0) {
+            return full;
+        }
+        // as Paper: only the properties the parsed text named, in the state's order
+        StringBuilder b = new StringBuilder(full.substring(0, open));
+        String sep = "[";
+        for (var e : props(full).entrySet()) {
+            if (specified.contains(e.getKey())) {
+                b.append(sep).append(e.getKey()).append('=').append(e.getValue());
+                sep = ",";
+            }
+        }
+        return sep.equals("[") ? b.toString() : b.append(']').toString();
     }
 
     /** A detached block state of this data (no world), with an empty block entity where it has one. */

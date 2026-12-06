@@ -453,6 +453,10 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         if (own != null) {
             return own;
         }
+        if (status[0] != SsCore.status.OK && Ctx.asyncTask()) {
+            // an async task of a plugin: Paper answers there, the server on the entity's world
+            return onOwner(() -> prop(prop, fallback), fallback);
+        }
         return status[0] == SsCore.status.OK ? value : fallback;
     }
 
@@ -2196,7 +2200,7 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
     }
 
     /** A kept value that is no server property: the item use ticks a plugin set while nothing was in use. */
-    static final int KEPT_ITEM_USE_TICKS = -3;
+    static final int KEPT_ITEM_USE_TICKS = -4;
 
     public void setActiveItemRemainingTime(int ticks) {
         if (ticks < 0) {

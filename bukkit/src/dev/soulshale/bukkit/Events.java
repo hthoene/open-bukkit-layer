@@ -24,7 +24,6 @@ import net.kyori.adventure.chat.SignedMessage;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.gson.GsonComponentSerializer;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
-import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Location;
 import org.bukkit.block.Block;
 import org.bukkit.command.Command;
@@ -782,7 +781,7 @@ final class Events {
                 Audience viewer = e.getKey();
                 Component line = e.getValue();
                 if (viewer instanceof VConsole) {
-                    Native.log(SsCore.log_level.INFO, PlainTextComponentSerializer.plainText().serialize(line));
+                    Native.log(SsCore.log_level.INFO, Texts.console(line));
                 } else {
                     viewer.sendMessage(line);
                 }

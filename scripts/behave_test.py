@@ -37,6 +37,7 @@ import scenario_test as st  # noqa: E402
 IGNORE_FIELDS = {
     r"\.(getTimestamp|getTimeStamp|getStartTime|getTicksLived|getEntityId)$": "timing or numbering",
     r"^ItemSpawnEvent\.getLocation$": "items drop at random offsets",
+    r"Event\.getDeathSoundPitch$": "random per death (Vanilla's voice pitch)",
 }
 # Fields that depend on the generated world (spawn point, terrain) in the start-up recording.
 IGNORE_STARTUP = r"\.(getSpawnLocation|getLocation|getFrom|getTo|getRespawnLocation|getCriterion|getAdvancement)$"
@@ -266,10 +267,17 @@ def compare_events(a, b):
     return out
 
 
+def no_port(v):
+    """A handshake host without its port: the two servers listen on ports of their own."""
+    return re.sub(r":\d+$", "", v) if isinstance(v, str) else v
+
+
 def field_diff(fa, fb, event=""):
     out = {}
     for k in sorted(set(fa) | set(fb)):
         if ignored_field(event.rstrip("!") + "." + k):
+            continue
+        if k == "getHostname" and no_port(fa.get(k)) == no_port(fb.get(k)):
             continue
         if fa.get(k, "<absent>") != fb.get(k, "<absent>"):
             out[k] = [fa.get(k, "<absent>"), fb.get(k, "<absent>")]

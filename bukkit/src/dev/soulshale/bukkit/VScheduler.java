@@ -111,8 +111,69 @@ public abstract class VScheduler implements BukkitScheduler {
         }
     }
 
-    /** A synchronous task at least this long is logged with its plugin and class. */
-    private static final long SLOW_TASK_MS = 50;
+    /**
+     * Synchronous tasks of at least {@link #SLOW_MS} per plugin: the first is logged at once with
+     * its class, the further ones within {@link #WINDOW_MS} as one line when that ends (#763).
+     */
+    static final class SlowTasks {
+        static final long SLOW_MS = 50;
+        static final long WINDOW_MS = 30_000;
+        private static final Map<String, SlowTasks> SEEN = new java.util.HashMap<>();
+        private final long since = System.currentTimeMillis();
+        private int count;
+        private long longest;
+        private long total;
+        private String longestTask = "";
+
+        static void note(Task task, long took) {
+            String plugin = task.plugin == null ? "the layer" : task.plugin.getName();
+            synchronized (SEEN) {
+                if (!SEEN.isEmpty()) {
+                    report(false);
+                }
+                if (took < SLOW_MS) {
+                    return;
+                }
+                SlowTasks seen = SEEN.get(plugin);
+                if (seen == null) {
+                    SEEN.put(plugin, new SlowTasks());
+                    Native.log(SsCore.log_level.WARN, "Task of " + plugin + " (" + name(task) + ") ran " + took
+                            + " ms on the server thread; further slow ones within " + WINDOW_MS / 1000 + " s are counted");
+                    return;
+                }
+                seen.count++;
+                seen.total += took;
+                if (took > seen.longest) {
+                    seen.longest = took;
+                    seen.longestTask = name(task);
+                }
+            }
+        }
+
+        /** Logs the counted tasks of the plugins whose window ended ({@code all}: every one). */
+        static void report(boolean all) {
+            synchronized (SEEN) {
+                long now = System.currentTimeMillis();
+                SEEN.entrySet().removeIf(e -> {
+                    SlowTasks seen = e.getValue();
+                    boolean ended = all || now - seen.since >= WINDOW_MS;
+                    if (ended && seen.count > 0) {
+                        Native.log(SsCore.log_level.WARN, seen.count + " more slow tasks of " + e.getKey() + " in "
+                                + (now - seen.since) / 1000 + " s: " + seen.total + " ms in total, the longest "
+                                + seen.longest + " ms (" + seen.longestTask + ")");
+                    }
+                    return ended;
+                });
+            }
+        }
+
+        /** The task's class without the JVM's lambda suffix. */
+        private static String name(Task task) {
+            String name = task.body.getClass().getName();
+            int lambda = name.indexOf("$$Lambda");
+            return lambda < 0 ? name : name.substring(0, lambda);
+        }
+    }
 
     private static int run(MemorySegment user, MemorySegment ctx) {
         Task task = TASKS.get((int) user.address());
@@ -129,11 +190,8 @@ public abstract class VScheduler implements BukkitScheduler {
             Native.log(SsCore.log_level.WARN, "Task #" + task.id + " of " + (task.plugin == null ? "the layer" : task.plugin.getName()) + " threw: " + Native.trace(t));
         } finally {
             long took = (System.nanoTime() - start) / 1_000_000;
-            if (took >= SLOW_TASK_MS) {
-                // The server names only the layer: which plugin's task it was.
-                Native.log(SsCore.log_level.WARN, "Task #" + task.id + " of " + (task.plugin == null ? "the layer" : task.plugin.getName())
-                        + " (" + task.body.getClass().getName() + ") ran " + took + " ms");
-            }
+            // The server names only the layer: which plugin's task it was.
+            SlowTasks.note(task, took);
             Ctx.set(previous);
             Native.epoch++;
             if (!task.repeating) {
@@ -145,6 +203,7 @@ public abstract class VScheduler implements BukkitScheduler {
 
     /** Cancels every task and ends the async threads (the layer is unloaded). */
     void shutdown() {
+        SlowTasks.report(true);
         for (Task t : TASKS.values()) {
             t.cancel();
         }

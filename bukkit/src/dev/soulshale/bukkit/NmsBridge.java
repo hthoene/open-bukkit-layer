@@ -309,6 +309,10 @@ final class NmsBridge implements NmsHost {
         Nms.joined(player);
     }
 
+    static void afterJoin(UUID player) {
+        Nms.afterJoin(player);
+    }
+
     static void quit(UUID player) {
         Nms.quit(player);
     }
@@ -617,15 +621,18 @@ final class NmsBridge implements NmsHost {
         }
         int mode;
         int ping;
+        int view;
         try {
             mode = p.getGameMode().getValue();
             ping = p.getPing();
+            view = p.getClientViewDistance();
         } catch (RuntimeException e) {
             mode = 0;
             ping = 0;
+            view = 2;
         }
         return new NmsHost.Player(uuid, p.getName(), p.getEntityId(), ((VWorld) at.getWorld()).dimensionKey(), at.getX(),
-                at.getY(), at.getZ(), at.getYaw(), at.getPitch(), mode, ping, null, null);
+                at.getY(), at.getZ(), at.getYaw(), at.getPitch(), mode, ping, null, null, view);
     }
 
     @Override

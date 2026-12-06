@@ -41,6 +41,23 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
     private String listName;
     private PlayerTeleportEvent.TeleportCause teleportCause;
     private final long joined = System.currentTimeMillis();
+    /** The player's own view and simulation distance as last read (index 0, 1); MIN_VALUE before the first read. */
+    final int[] lastDistances = {Integer.MIN_VALUE, Integer.MIN_VALUE};
+
+    /**
+     * Reads the player's own view and simulation distance at its join: a network thread asking
+     * before any other read gets these ({@link VEntityTraits#distance}).
+     */
+    void readDistances() {
+        if (VEntityTraits.on()) {
+            try {
+                getViewDistance();
+                getSimulationDistance();
+            } catch (RuntimeException e) {
+                // not readable here; the next read on a world thread keeps them
+            }
+        }
+    }
 
     @SuppressWarnings("this-escape")
     protected VPlayer(VWorld world, UUID uuid, String name) {

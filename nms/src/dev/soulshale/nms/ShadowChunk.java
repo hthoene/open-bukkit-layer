@@ -34,6 +34,9 @@ final class ShadowChunk extends LevelChunk {
         }
         ShadowChunk chunk = Fields.allocate(ShadowChunk.class);
         Fields.set(chunk, ChunkAccess.class, "chunkPos", new ChunkPos(x, z));
+        // Paper's coordinates, set by the constructor this chunk skips
+        Fields.setInt(chunk, ChunkAccess.class, "locX", x);
+        Fields.setInt(chunk, ChunkAccess.class, "locZ", z);
         Fields.set(chunk, ChunkAccess.class, "levelHeightAccessor", level);
         Fields.set(chunk, LevelChunk.class, "level", level);
         Map<BlockPos, BlockEntity> entities = new it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap<>();

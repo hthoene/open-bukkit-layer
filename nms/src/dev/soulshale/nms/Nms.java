@@ -481,6 +481,11 @@ public final class Nms {
         return Mirrors.player(uuid);
     }
 
+    /** A player's join listeners ran ({@link Taps#afterJoin}). */
+    public static void afterJoin(UUID uuid) {
+        Taps.afterJoin(uuid);
+    }
+
     /** A player left. */
     public static void quit(UUID uuid) {
         ShadowMenus.quit(uuid);

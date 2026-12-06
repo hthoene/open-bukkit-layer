@@ -1102,6 +1102,14 @@ public final class SelfTest {
      * entity data as Vanilla saves them, and a player's input keys.
      */
     private static void entityMore(VWorld world) {
+        VPlayer distant = VPlayer.create(world, UUID.randomUUID(), "Distant");
+        int view = VEntityTraits.PLAYER_VIEW_DISTANCE;
+        check(VEntityTraits.distance(distant, view, dev.soulshale.jvm.abi.SsCore.status.WRONG_PHASE, 0) == null
+                && VEntityTraits.distance(distant, view, dev.soulshale.jvm.abi.SsCore.status.OK, 12) == 12
+                && VEntityTraits.distance(distant, view, dev.soulshale.jvm.abi.SsCore.status.WRONG_PHASE, 0) == 12
+                && VEntityTraits.distance(distant, VEntityTraits.PLAYER_SIMULATION_DISTANCE, dev.soulshale.jvm.abi.SsCore.status.WRONG_PHASE, 0) == null
+                && VEntityTraits.distance(distant, view, dev.soulshale.jvm.abi.SsCore.status.NOT_FOUND, 0) == null,
+                "a player's view distance read on a network thread is the last read (BetterView)");
         // #588: an entity created outside the world keeps its data in the layer until it is added.
         var created = world.createEntity(new org.bukkit.Location(world, 1, 2, 3), org.bukkit.entity.Zombie.class);
         check(!created.isInWorld() && !created.isValid() && created.getOrigin() == null
@@ -2294,6 +2302,26 @@ public final class SelfTest {
         check(none[0] && org.bukkit.Bukkit.getServer() != null, "bootstrappers run before the server exists (CommandAPI)");
         check(org.bukkit.craftbukkit.entity.CraftLivingEntity.class.isAssignableFrom(
                 Class.forName("org.bukkit.craftbukkit.entity.CraftCreature")), "CraftCreature loads without Mojang's classes (LagFixer)");
+        // Read from the class files: their signatures name Mojang's classes, which only NMS mode has.
+        check(declared("org.bukkit.craftbukkit.block.CraftBiome").containsAll(java.util.List.of(
+                "bukkitToMinecraft(Lorg/bukkit/block/Biome;)Lnet/minecraft/world/level/biome/Biome;",
+                "bukkitToMinecraftHolder(Lorg/bukkit/block/Biome;)Lnet/minecraft/core/Holder;",
+                "minecraftToBukkit(Lnet/minecraft/world/level/biome/Biome;)Lorg/bukkit/block/Biome;",
+                "minecraftHolderToBukkit(Lnet/minecraft/core/Holder;)Lorg/bukkit/block/Biome;")),
+                "CraftBiome's conversions (FartherViewDistance, BetterView)");
+        check(declared("org.bukkit.craftbukkit.block.data.CraftBlockData").contains(
+                "createData(Lnet/minecraft/world/level/block/state/BlockState;)Lorg/bukkit/craftbukkit/block/data/CraftBlockData;"),
+                "CraftBlockData.createData(BlockState) (FartherViewDistance)");
+    }
+
+    /** The public static methods a layer class declares, as name plus descriptor. */
+    private static java.util.Set<String> declared(String name) throws Exception {
+        try (var in = SelfTest.class.getClassLoader().getResourceAsStream(name.replace('.', '/') + ".class")) {
+            return java.lang.classfile.ClassFile.of().parse(in.readAllBytes()).methods().stream()
+                    .filter(m -> m.flags().has(java.lang.reflect.AccessFlag.PUBLIC) && m.flags().has(java.lang.reflect.AccessFlag.STATIC))
+                    .map(m -> m.methodName().stringValue() + m.methodType().stringValue())
+                    .collect(java.util.stream.Collectors.toSet());
+        }
     }
 
     /** The API gaps the plugin test found (#521) that need no server. */

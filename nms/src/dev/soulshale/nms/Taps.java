@@ -53,6 +53,12 @@ public final class Taps {
     private static volatile TapChannel.Server server;
     private static volatile List<Connection> connections;
     private static volatile boolean tapping;
+    /**
+     * Players in play whose mirror's own channel has a plugin's handler: their connection is
+     * tapped from its next packet on ({@link #late}).
+     */
+    private static volatile java.util.Set<UUID> late = java.util.Set.of();
+    private static boolean lateLogged;
     private static final Map<Long, TapChannel> BY_CONNECTION = new ConcurrentHashMap<>();
     private static final Map<UUID, TapChannel> BY_PLAYER = new ConcurrentHashMap<>();
 
@@ -88,6 +94,28 @@ public final class Taps {
         VirtualChannel.loop().scheduleWithFixedDelay(Taps::check, 1, 1, TimeUnit.SECONDS);
     }
 
+    /** Checks whether to tap at once (a plugin added its first channel listener). */
+    public static void wake() {
+        if (server != null) {
+            VirtualChannel.loop().execute(Taps::check);
+        }
+    }
+
+    /**
+     * After the player's join listeners: Paper tells the client its chunk cache center only
+     * then, Soulshale already did with the join. A tapped connection gets it once more through
+     * the plugins' handlers, for plugins that learn a player's view from it (BetterView).
+     */
+    static void afterJoin(UUID player) {
+        TapChannel c = BY_PLAYER.get(player);
+        net.minecraft.server.level.ServerPlayer p = Mirrors.player(player);
+        if (c != null && c.isActive() && p != null
+                && Fields.get(p.connection, net.minecraft.server.network.ServerCommonPacketListenerImpl.class, "connection") == c.connection) {
+            net.minecraft.world.level.ChunkPos pos = p.chunkPosition();
+            p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetChunkCacheCenterPacket(pos.x(), pos.z()));
+        }
+    }
+
     /**
      * Starts or stops tapping as plugins add or remove their handlers (on the listening channel
      * or as Paper's {@link ChannelInitializeListenerHolder} listeners); drops idle connections.
@@ -95,8 +123,10 @@ public final class Taps {
     static void check() {
         try {
             TapChannel.Server s = server;
+            late = Mirrors.pluginChannels();
             boolean wanted = ChannelInitializeListenerHolder.any() || s.pipeline().names().stream().anyMatch(
-                    n -> !n.equals(ACCEPTOR) && !n.startsWith("DefaultChannelPipeline$TailContext"));
+                    n -> !n.equals(ACCEPTOR) && !n.startsWith("DefaultChannelPipeline$TailContext"))
+                    || !late.isEmpty() || BY_CONNECTION.values().stream().anyMatch(c -> c.late);
             if (wanted != tapping) {
                 if (wanted && !Nms.host().packetTap(true)) {
                     return;
@@ -147,11 +177,12 @@ public final class Taps {
         }
         TapChannel c = BY_CONNECTION.get(connection);
         if (c == null) {
-            // Connections that started before the tap stay untapped.
-            if (state != HANDSHAKE || direction != SERVERBOUND) {
-                return null;
+            if (state == PLAY && player != null && late.contains(player)) {
+                c = late(connection, address, player);
+            } else if (state == HANDSHAKE && direction == SERVERBOUND) {
+                c = open(connection, address);
             }
-            c = open(connection, address);
+            // Other connections that started before the tap stay untapped.
             if (c == null) {
                 return null;
             }
@@ -270,6 +301,55 @@ public final class Taps {
         BY_CONNECTION.put(id, c);
         connections.add(c.connection);
         c.closeFuture().addListener(f -> forget(c));
+        return c;
+    }
+
+    /**
+     * Taps a connection in play whose player's mirror has a plugin's handler on its own channel
+     * (added at join, after the connection started): a channel with Mojang's pipeline in play,
+     * Paper's channel listeners called on it, the plugins' handlers moved there and the mirror's
+     * connection that of the channel. The player's packets pass the handlers from now on.
+     */
+    private static synchronized TapChannel late(long id, String address, UUID player) {
+        TapChannel c = BY_CONNECTION.get(id);
+        if (c != null) {
+            return c;
+        }
+        c = new TapChannel(server, id, address);
+        c.player = player;
+        c.late = true;
+        TapChannel channel = c;
+        // Mojang's pipeline as the server's initializer builds it when the channel registers (not
+        // through the listening channel: its handlers saw this connection start long ago).
+        c.pipeline().addLast(new LocalRelay());
+        c.loop.call(() -> {
+            channel.loop.register(channel);
+            return null;
+        });
+        if (!c.isActive()) {
+            return null;
+        }
+        // After the registration's channelActive (which gives the connection its channel)
+        c.loop.call(() -> {
+            channel.connection.setupOutboundProtocol(Nms.clientbound());
+            return null;
+        });
+        synchronized (c.stateLock) {
+            c.enter(PLAY);
+        }
+        BY_CONNECTION.put(id, c);
+        BY_PLAYER.put(player, c);
+        connections.add(c.connection);
+        c.closeFuture().addListener(f -> forget(channel));
+        java.util.List<String> moved = Mirrors.tapped(player, c);
+        java.util.Set<UUID> waiting = new java.util.HashSet<>(late);
+        waiting.remove(player);
+        late = waiting;
+        if (!lateLogged) {
+            lateLogged = true;
+            Nms.host().log(NmsHost.INFO, "A plugin adds network handlers to players in play (" + moved
+                    + "): their packets pass them from then on");
+        }
         return c;
     }
 

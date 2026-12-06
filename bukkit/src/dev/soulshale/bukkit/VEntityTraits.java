@@ -170,8 +170,29 @@ final class VEntityTraits {
             // none on this kind of entity (a player's jumping flag): what a plugin set, as on Paper
             return v.kept(prop, 0);
         }
+        if (v instanceof VPlayer p && (prop == PLAYER_VIEW_DISTANCE || prop == PLAYER_SIMULATION_DISTANCE)) {
+            Integer last = distance(p, prop, status, status == SsCore.status.OK ? Api.number(out) : 0);
+            if (last != null) {
+                return last;
+            }
+        }
         Ctx.check(status, what);
         return Api.number(out);
+    }
+
+    /**
+     * A player's own view or simulation distance as read with {@code status}: kept when read,
+     * the last read when the server cannot read now (a network thread: BetterView ticks players
+     * on their channel's loop; Paper would answer); null to fail.
+     */
+    static Integer distance(VPlayer p, int prop, int status, double read) {
+        int i = prop == PLAYER_VIEW_DISTANCE ? 0 : 1;
+        if (status == SsCore.status.OK) {
+            p.lastDistances[i] = (int) read;
+            return (int) read;
+        }
+        boolean notNow = status == SsCore.status.WRONG_PHASE || status == SsCore.status.WRONG_OWNER;
+        return notNow && p.lastDistances[i] != Integer.MIN_VALUE ? p.lastDistances[i] : null;
     }
 
     static boolean flag(Entity e, int prop, String what) {

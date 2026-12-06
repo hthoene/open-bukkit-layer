@@ -723,6 +723,17 @@ public final class NmsMode {
         NmsBridge.retitle(player, title);
     }
 
+    /** A player's join listeners ran: what Paper sends only after them goes out now (NMS mode). */
+    static void afterJoin(UUID player) {
+        if (running) {
+            try {
+                NmsBridge.afterJoin(player);
+            } catch (Throwable t) {
+                Native.log(SsCore.log_level.ERROR, "NMS mode: after the join of " + player + ": " + Native.trace(t));
+            }
+        }
+    }
+
     /** A player joined: its mirror exists from now on (Mojang's player list shows every player). */
     static void joined(UUID player) {
         if (running) {

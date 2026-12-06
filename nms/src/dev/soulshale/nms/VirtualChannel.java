@@ -29,11 +29,73 @@ final class VirtualChannel extends AbstractChannel {
     private final UUID player;
     private final SocketAddress remote;
     private volatile boolean open = true;
+    /** The names Mojang gives its handlers ({@code HandlerNames}); any other handler is a plugin's. */
+    private static final java.util.Set<String> MOJANG = java.util.Set.of("decompress", "compress", "decoder", "encoder",
+            "inbound_config", "outbound_config", "splitter", "prepender", "decrypt", "encrypt", "unbundler", "bundler",
+            "packet_handler", "timeout", "legacy_query", "latency", "hackfix");
+
+    /** Mojang's handler: by name, or its unnamed flow control (a tapped channel has none). */
+    private static boolean mojang(String name, io.netty.channel.ChannelHandler handler) {
+        return MOJANG.contains(name) || handler instanceof io.netty.handler.flow.FlowControlHandler;
+    }
 
     VirtualChannel(UUID player, String address) {
         super(null);
         this.player = player;
         this.remote = InetSocketAddress.createUnresolved(address == null ? "0.0.0.0" : address, 0);
+    }
+
+    /** Whether a plugin added a handler to this channel (FartherViewDistance at join). */
+    boolean pluginHandlers() {
+        for (var e : pipeline()) {
+            if (!mojang(e.getKey(), e.getValue())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Moves the plugins' handlers to {@code to} (a tapped channel with Mojang's pipeline), each
+     * right after the handler it followed here, and closes this channel without its connection
+     * (which would take the close for the player's disconnect).
+     */
+    java.util.List<String> moveHandlers(io.netty.channel.Channel to, java.util.function.Consumer<Runnable> onLoop) {
+        java.util.List<String> moved = new java.util.ArrayList<>();
+        java.util.List<java.util.Map.Entry<String, io.netty.channel.ChannelHandler>> entries = new java.util.ArrayList<>();
+        pipeline().forEach(entries::add);
+        String previous = null;
+        for (var e : entries) {
+            String name = e.getKey();
+            if (mojang(name, e.getValue())) {
+                previous = to.pipeline().get(name) != null ? name : previous;
+                continue;
+            }
+            io.netty.channel.ChannelHandler handler = pipeline().remove(name);
+            moved.add(name);
+            if (handler instanceof io.netty.channel.ChannelHandlerAdapter adapter) {
+                // Netty refuses to add a handler twice unless it is sharable; it left this pipeline.
+                Fields.set(adapter, io.netty.channel.ChannelHandlerAdapter.class, "added", false);
+            }
+            String after = previous;
+            onLoop.accept(() -> {
+                if (to.pipeline().get(name) != null) {
+                    // Already there (a channel listener added it to the new channel too).
+                    return;
+                }
+                if (after == null) {
+                    to.pipeline().addFirst(name, handler);
+                } else {
+                    to.pipeline().addAfter(after, name, handler);
+                }
+            });
+            previous = name;
+        }
+        if (pipeline().get("packet_handler") != null) {
+            pipeline().remove("packet_handler");
+        }
+        close();
+        return moved;
     }
 
     /** Ends the shared event loop, if it runs. */

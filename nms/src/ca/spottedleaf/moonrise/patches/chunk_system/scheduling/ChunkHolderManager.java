@@ -25,6 +25,11 @@ public final class ChunkHolderManager {
         return null;
     }
 
+    /** The holder of a chunk by its key ({@code x & 0xFFFFFFFF | z << 32}): none, as {@link #getChunkHolder(int, int)}. */
+    public NewChunkHolder getChunkHolder(long chunkKey) {
+        return null;
+    }
+
     /** Unloads the chunks without tickets: the server does that by itself. */
     public void processUnloads() {}
 

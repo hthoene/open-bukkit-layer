@@ -25,8 +25,17 @@ public final class ChannelInitializeListenerHolder {
         return Map.copyOf(LISTENERS);
     }
 
-    public static synchronized void addListener(Key key, ChannelInitializeListener listener) {
-        LISTENERS.put(key, listener);
+    public static void addListener(Key key, ChannelInitializeListener listener) {
+        boolean first;
+        synchronized (ChannelInitializeListenerHolder.class) {
+            first = LISTENERS.isEmpty();
+            LISTENERS.put(key, listener);
+        }
+        if (first) {
+            // The tap starts now, not with its next check: a player joining right after the
+            // plugin enabled has its connection tapped from the start, as on Paper.
+            dev.soulshale.nms.Taps.wake();
+        }
     }
 
     public static synchronized ChannelInitializeListener removeListener(Key key) {

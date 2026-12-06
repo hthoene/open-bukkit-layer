@@ -1,9 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package dev.soulshale.bukkit;
 
+import com.destroystokyo.paper.event.entity.EntityRemoveFromWorldEvent;
+import dev.soulshale.jvm.abi.SsEvents;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import org.bukkit.Location;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
@@ -11,6 +17,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.Cancellable;
 import org.bukkit.event.Event;
 import org.bukkit.event.entity.EntityPotionEffectEvent;
+import org.bukkit.event.entity.EntityRemoveEvent;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.util.Vector;
 
@@ -89,6 +96,37 @@ final class ApiEvents {
         out.removeIf(e -> !call(new EntityPotionEffectEvent(living, e, null, null, EntityPotionEffectEvent.Cause.PLUGIN,
                 EntityPotionEffectEvent.Action.CLEARED, false)));
         return out;
+    }
+
+    // ----- Removal
+
+    /** Entities a plugin removed whose events the layer fired in the call; the server's come later. */
+    private static final Set<java.util.UUID> REMOVED_NOW = Collections.newSetFromMap(new LinkedHashMap<>() {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<java.util.UUID, Boolean> eldest) {
+            return size() > 1024;
+        }
+    });
+
+    /** A plugin removes {@code entity}: Paper's removal events now, cause {@code PLUGIN}. */
+    static void removed(Entity entity) {
+        VEntityBody.removed(entity, SsEvents.remove_cause.PLUGIN);
+        synchronized (REMOVED_NOW) {
+            REMOVED_NOW.add(entity.getUniqueId());
+        }
+        if (Events.listens(EntityRemoveFromWorldEvent.class)) {
+            call(new EntityRemoveFromWorldEvent(entity, entity.getWorld()));
+        }
+        if (Events.listens(EntityRemoveEvent.class)) {
+            call(new EntityRemoveEvent(entity, EntityRemoveEvent.Cause.PLUGIN));
+        }
+    }
+
+    /** Whether the layer fired the removal events of {@code entity} in a plugin's call already (once). */
+    static boolean removedNow(Entity entity) {
+        synchronized (REMOVED_NOW) {
+            return REMOVED_NOW.remove(entity.getUniqueId());
+        }
     }
 
     // ----- Entity state

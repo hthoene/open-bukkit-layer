@@ -54,7 +54,8 @@ final class Recorder implements Listener {
             "PreCreatureSpawnEvent", "LootGenerateEvent", "EntityAirChangeEvent", "SlimeSplitEvent",
             "BlockFormEvent", "BlockFadeEvent", "BlockSpreadEvent", "LeavesDecayEvent", "BlockGrowEvent",
             "ServerListPingEvent", "PaperServerListPingEvent", "WorldSaveEvent", "ClientTickEndEvent",
-            "VehicleUpdateEvent", "AsyncStructureGenerateEvent", "AsyncStructureSpawnEvent", "StructuresLocateEvent");
+            "VehicleUpdateEvent", "AsyncStructureGenerateEvent", "AsyncStructureSpawnEvent", "StructuresLocateEvent",
+            "EntityInsideBlockEvent");
     private static final Set<String> SKIP_GETTERS = Set.of("getHandlers", "getHandlerList", "getEventName",
             "isAsynchronous", "isCancelled", "callEvent", "getClass", "hashCode", "toString");
 
@@ -182,6 +183,9 @@ final class Recorder implements Listener {
         rec.put("ev", name);
         if (e.isAsynchronous()) {
             rec.put("async", true);
+        } else {
+            // The server tick it came in, to read the order of a scenario's ticks (not compared).
+            rec.put("t", Bukkit.getCurrentTick());
         }
         if (e instanceof Cancellable c) {
             rec.put("cancelled", c.isCancelled());

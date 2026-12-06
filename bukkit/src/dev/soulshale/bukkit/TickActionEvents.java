@@ -5,7 +5,10 @@ import com.destroystokyo.paper.event.entity.EntityJumpEvent;
 import com.destroystokyo.paper.event.entity.EntityPathfindEvent;
 import dev.soulshale.jvm.abi.SsCore;
 import dev.soulshale.jvm.abi.SsEvents;
+import com.destroystokyo.paper.event.entity.EndermanAttackPlayerEvent;
+import io.papermc.paper.event.entity.EntityAttemptSpinAttackEvent;
 import io.papermc.paper.event.entity.EntityCollideWithEntityEvent;
+import io.papermc.paper.event.entity.EntityInsideBlockEvent;
 import io.papermc.paper.event.entity.EntityEffectTickEvent;
 import io.papermc.paper.event.entity.EntityMoveEvent;
 import io.papermc.paper.event.packet.ClientTickEndEvent;
@@ -15,6 +18,7 @@ import io.papermc.paper.event.player.PlayerFailMoveEvent;
 import java.util.Map;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
+import org.bukkit.entity.Enderman;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.Event;
@@ -31,6 +35,13 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
 final class TickActionEvents {
     private TickActionEvents() {}
 
+    /** Events 2.22, not in the pinned bindings yet: its actions and their own kinds. */
+    static final int ENDERMAN_ATTACK_PLAYER = 49;
+    static final int SPIN_ATTACK = 50;
+    static final int INSIDE_BLOCK = 51;
+    static final int KIND_ENDERMAN_ATTACK_PLAYER = 0x228;
+    static final int KIND_ENTITY_INSIDE_BLOCK = 0x229;
+
     static void kinds(Map<Class<? extends Event>, Integer> m) {
         m.put(ClientTickEndEvent.class, SsEvents.event.CLIENT_TICK_END);
         m.put(EntityMoveEvent.class, SsEvents.event.ENTITY_MOVE);
@@ -42,6 +53,11 @@ final class TickActionEvents {
         m.put(EntityPathfindEvent.class, SsEvents.event.ENTITY_PATHFIND);
         m.put(PlayerVelocityEvent.class, SsEvents.event.GAMEPLAY_ACTION);
         m.put(PlayerFailMoveEvent.class, SsEvents.event.GAMEPLAY_ACTION);
+        if (NativeProps.hasEvents22()) {
+            m.put(EndermanAttackPlayerEvent.class, KIND_ENDERMAN_ATTACK_PLAYER);
+            m.put(EntityInsideBlockEvent.class, KIND_ENTITY_INSIDE_BLOCK);
+            m.put(EntityAttemptSpinAttackEvent.class, SsEvents.event.GAMEPLAY_ACTION);
+        }
     }
 
     /** The event of one of these actions; null when nobody listens or it does not fit. */
@@ -71,6 +87,14 @@ final class TickActionEvents {
                 yield EventStates.Fire.of(a.e(), ev, () -> a.to(ev.getVelocity()));
             }
             case SsEvents.gameplay_action.FAIL_MOVE -> failMove(a);
+            case ENDERMAN_ATTACK_PLAYER -> a.entity() instanceof Enderman e && a.other() instanceof Player p
+                    && Events.listens(EndermanAttackPlayerEvent.class)
+                    ? EventStates.Fire.of(a.e(), new EndermanAttackPlayerEvent(e, p)) : null;
+            case SPIN_ATTACK -> a.entity() instanceof LivingEntity l && a.other() instanceof LivingEntity target
+                    && Events.listens(EntityAttemptSpinAttackEvent.class)
+                    ? EventStates.Fire.of(a.e(), new EntityAttemptSpinAttackEvent(l, target)) : null;
+            case INSIDE_BLOCK -> a.block() != null && Events.listens(EntityInsideBlockEvent.class)
+                    ? EventStates.Fire.of(a.e(), new EntityInsideBlockEvent(a.entity(), a.block())) : null;
             default -> null;
         };
     }

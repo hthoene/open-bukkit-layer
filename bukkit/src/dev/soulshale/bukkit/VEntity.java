@@ -267,6 +267,14 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
                 into.setPitch(to.getPitch());
                 return into;
             }
+            Location at = player.movedFrom;
+            if (at != null) {
+                into.setWorld(at.getWorld());
+                into.set(at.getX(), at.getY(), at.getZ());
+                into.setYaw(at.getYaw());
+                into.setPitch(at.getPitch());
+                return into;
+            }
         }
         boolean mine = Ctx.mine();
         if (mine && lastEpoch == Native.epoch && lastWorld != null) {
@@ -877,6 +885,9 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
 
     @Override
     public boolean isOnGround() {
+        if (this instanceof VPlayer player && player.movedFrom != null && Ctx.mine()) {
+            return player.movedOnGround;
+        }
         return prop(SsEntities.prop.ON_GROUND, 0) != 0;
     }
 

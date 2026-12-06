@@ -655,7 +655,9 @@ public final class MojangLoader extends URLClassLoader {
                     bridge("getCraftServer", "org/bukkit/craftbukkit/CraftServer", "bukkitServer", false)),
                     // Paper's world of the level (ProtocolLib's world converter reads it) and its
                     // anti-xray (view distance extenders ask it before they write a chunk packet)
+                    // and Spigot's world settings (VoxelBench raises maxTntTicksPerTick by reflection)
                     List.of(new Field("world", "Lorg/bukkit/craftbukkit/CraftWorld;"),
+                            new Field("spigotConfig", "Lorg/spigotmc/SpigotWorldConfig;"),
                             new Field("chunkPacketBlockController", "Lio/papermc/paper/antixray/ChunkPacketBlockController;"))),
             add("net/minecraft/server/MinecraftServer", List.of(
                     bridge("getServer", "net/minecraft/server/MinecraftServer", "server", true),

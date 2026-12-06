@@ -1642,6 +1642,7 @@ public final class SelfTest {
         SelfTest746.run((VWorld) world);
         SelfTest748.run((VWorld) world);
         SelfTest750.run();
+        SelfTest752.run();
         worldParts();
         worldServerAccess(world);
         legacyMaterials(args.length > 1 ? args[1] : null);

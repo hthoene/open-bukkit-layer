@@ -74,6 +74,10 @@ final class PaperEvents {
                 e.set(JAVA_INT, SsEvents.BlockDropEvent.experience, Math.max(0, xp));
             }
         }
+        if (w != null && !NO_DROPS.isEmpty() && NO_DROPS.remove(w.getBlockAt(p[0], p[1], p[2]))) {
+            WorldEvents.setStacks(e.get(ADDRESS, SsEvents.BlockDropEvent.drops_out), List.of());
+            return null;
+        }
         if (w == null || player == null || !Events.listens(BlockDropItemEvent.class)) {
             return null;
         }
@@ -106,6 +110,13 @@ final class PaperEvents {
 
     static void breakExperience(Block block, int experience) {
         BREAK_EXPERIENCE.put(block, experience);
+    }
+
+    /** The blocks whose {@code BlockBreakEvent} turned their drops off, until their {@code BLOCK_DROP}. */
+    private static final java.util.Set<Block> NO_DROPS = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    static void noDrops(Block block) {
+        NO_DROPS.add(block);
     }
 
     /** A stand-in for an item entity that does not exist yet: its stack, type, world and place. */

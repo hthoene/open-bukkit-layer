@@ -124,6 +124,10 @@ final class WorldEvents {
         if (kinds.contains(SsEvents.event.PRE_CREATURE_SPAWN)) {
             kinds.add(SsEvents.event.ENTITY_SPAWN);
         }
+        // AsyncChatCommandDecorateEvent decorates the console's chat commands too.
+        if (kinds.contains(SsEvents.event.PLAYER_COMMAND)) {
+            kinds.add(SsEvents.event.SERVER_COMMAND);
+        }
         // BlockBreakEvent's experience drops with the block's drops.
         if (kinds.contains(SsEvents.event.BLOCK_BREAK)) {
             kinds.add(SsEvents.event.BLOCK_DROP);
@@ -878,6 +882,10 @@ final class WorldEvents {
                 int dropped = event.shouldDropExperience() ? event.getDroppedExp() : 0;
                 PENDING_DROPS.put(event.getEntity().getUniqueId(),
                         new PendingDrops(event.getDrops(), keep ? List.of() : original, dropped, keep ? 0 : exp));
+            } else if (!keep) {
+                // A listener kept the inventory: as on Paper its drops still drop (the server's drops
+                // event of the kept inventory drops nothing by itself); the level stays with the inventory.
+                PENDING_DROPS.put(event.getEntity().getUniqueId(), new PendingDrops(event.getDrops(), List.of(), 0, 0));
             }
         }
     }
@@ -918,8 +926,30 @@ final class WorldEvents {
             int exp = Math.max(0, e.get(JAVA_INT, SsEvents.EntityDropsEvent.experience));
             String damageType = key(e, SsEvents.EntityDropsEvent.damage_type);
             lastDamage(victim, damageType, killer);
-            return new Drops(e, new EntityDeathEvent(victim, source(damageType, killer),
-                    stacks(e, SsEvents.EntityDropsEvent.drops), exp));
+            EntityDeathEvent event = new EntityDeathEvent(victim, source(damageType, killer),
+                    stacks(e, SsEvents.EntityDropsEvent.drops), exp);
+            mobDeathDefaults(event, victim);
+            return new Drops(e, event);
+        }
+
+        /**
+         * Paper's values of a mob's death: the death sound Vanilla plays ({@code getDeathSound}, its sound
+         * source, volume 1 and the voice pitch, one random draw as {@code getVoicePitch}) and the revive health
+         * (the maximum health).
+         */
+        private static void mobDeathDefaults(EntityDeathEvent event, LivingEntity victim) {
+            try {
+                event.setDeathSound(victim.getDeathSound());
+                event.setDeathSoundCategory(victim.getSoundCategory());
+                event.setDeathSoundVolume(1.0f);
+                var r = java.util.concurrent.ThreadLocalRandom.current();
+                boolean baby = victim instanceof org.bukkit.entity.Ageable a && !a.isAdult();
+                event.setDeathSoundPitch((r.nextFloat() - r.nextFloat()) * 0.2f + (baby ? 1.5f : 1.0f));
+                var max = victim.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH);
+                event.setReviveHealth(max == null ? 20.0 : max.getValue());
+            } catch (RuntimeException ex) {
+                // the victim's data is not readable here: the event keeps its empty values
+            }
         }
 
         private static void write(MemorySegment e, List<ItemStack> drops, List<ItemStack> original, int exp, int originalExp) {
@@ -1298,7 +1328,15 @@ final class WorldEvents {
      * menu is not open yet, or no longer). Else the view itself.
      */
     private static VInventoryView blockView(VPlayer player, MemorySegment e, VInventoryView view) {
-        if (view == player.openView || view == player.pendingView || !(view.top instanceof VMenuInventory m)
+        return blockView(player, e, view, false);
+    }
+
+    /**
+     * {@code closing}: also the player's open view, whose menu copy the core empties as it closes (Paper's
+     * close event still shows the block's contents).
+     */
+    private static VInventoryView blockView(VPlayer player, MemorySegment e, VInventoryView view, boolean closing) {
+        if (!closing && view == player.openView || view == player.pendingView || !(view.top instanceof VMenuInventory m)
                 || m.bound != null || VMenuViews.viewClass(m.menuType) != null
                 || e.get(java.lang.foreign.ValueLayout.JAVA_BYTE, SsEvents.MenuEvent.has_pos) == 0) {
             return view;
@@ -1441,9 +1479,21 @@ final class WorldEvents {
         private final VInventoryView view;
 
         MenuClose(MemorySegment e, VPlayer player, VInventoryView view, InventoryCloseEvent.Reason reason) {
-            super(e, new InventoryCloseEvent(blockView(player, e, view), reason));
+            super(e, new InventoryCloseEvent(blockView(player, e, view, true), reason));
             this.player = player;
             this.view = view;
+        }
+
+        @Override
+        void stage(EventPriority p) {
+            // the closing player still views the block's inventory, as on Paper
+            VPlayer before = VBlockInventory.OPENING.get();
+            VBlockInventory.OPENING.set(player);
+            try {
+                super.stage(p);
+            } finally {
+                VBlockInventory.OPENING.set(before);
+            }
         }
 
         static MenuClose of(MemorySegment e) {

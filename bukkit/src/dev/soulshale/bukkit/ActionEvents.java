@@ -78,6 +78,7 @@ final class ActionEvents {
                 EntityEnterLoveModeEvent.class, PlayerShearEntityEvent.class, PlayerLeashEntityEvent.class,
                 EntityUnleashEvent.class, PlayerUnleashEntityEvent.class, ExpBottleEvent.class,
                 FireworkExplodeEvent.class, PlayerPickupExperienceEvent.class,
+                org.bukkit.event.player.PlayerExpCooldownChangeEvent.class,
                 PlayerItemCooldownEvent.class, PlayerItemGroupCooldownEvent.class,
                 io.papermc.paper.event.entity.EntityKnockbackEvent.class,
                 io.papermc.paper.event.entity.EntityPushedByEntityAttackEvent.class,

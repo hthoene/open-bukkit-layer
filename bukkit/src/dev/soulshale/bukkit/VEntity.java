@@ -1553,6 +1553,11 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         var s = Native.scratch();
         int[] status = new int[1];
         String json = Native.readString(buf -> status[0] = SsEntities.name(Ctx.current(), s.uuid(uuid), buf));
+        if (status[0] != SsCore.status.OK && removedData == null && awaitsSpawn()) {
+            // an entity of an event before it enters its world (a lightning strike, its world busy
+            // with the strike): no name yet
+            return null;
+        }
         if (status[0] == SsCore.status.NOT_FOUND) {
             if (removedData == null && awaitsSpawn()) {
                 // an entity of an event before it enters its world (a lightning strike): no name yet

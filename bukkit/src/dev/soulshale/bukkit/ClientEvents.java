@@ -341,15 +341,25 @@ final class ClientEvents {
 
     private static Events.State serverCommand(MemorySegment e) {
         boolean remote = e.get(JAVA_INT, SsEvents.ServerCommandEvent.sender) == SsEvents.command_sender.RCON;
+        String command = str(e, SsEvents.ServerCommandEvent.command);
         if (!Events.listens(remote ? RemoteServerCommandEvent.class : ServerCommandEvent.class)) {
+            // Paper's AsyncChatCommandDecorateEvent of the console's chat commands (say, me, msg, ...)
+            String decorated = remote ? null : Events.decorateCommand(null, command);
+            if (decorated != null) {
+                setText(e.get(ADDRESS, SsEvents.ServerCommandEvent.command_out), decorated, SsCore.text_format.PLAIN);
+            }
             return null;
         }
-        String command = str(e, SsEvents.ServerCommandEvent.command);
         CommandSender sender = remote ? VRemoteConsole.of(rconAddress(e)) : Layer.server.getConsoleSender();
         ServerCommandEvent event = remote ? new RemoteServerCommandEvent(sender, command) : new ServerCommandEvent(sender, command);
         return EventStates.Fire.of(e, event, () -> {
             if (!event.getCommand().equals(command)) {
                 setText(e.get(ADDRESS, SsEvents.ServerCommandEvent.command_out), event.getCommand(), SsCore.text_format.PLAIN);
+            }
+        }).then(() -> {
+            String decorated = remote || event.isCancelled() ? null : Events.decorateCommand(null, event.getCommand());
+            if (decorated != null) {
+                setText(e.get(ADDRESS, SsEvents.ServerCommandEvent.command_out), decorated, SsCore.text_format.PLAIN);
             }
         });
     }
@@ -501,6 +511,47 @@ final class ClientEvents {
         } else if (event.getKickMessage() != message) {
             refuse(login, event.getKickMessage());
         }
+    }
+
+    /**
+     * Paper's second check of a configured player right before it joins: {@code ProfileWhitelistVerifyEvent},
+     * {@code PlayerServerFullCheckEvent} and {@code PlayerConnectionValidateLoginEvent} again, with the server's
+     * verdict (it let the player in). The kick message when a listener turns it away, else null.
+     */
+    static Component joinChecks(Player player) {
+        boolean whitelist = Events.listens(ProfileWhitelistVerifyEvent.class);
+        boolean full = Events.listens(PlayerServerFullCheckEvent.class);
+        boolean validate = Events.listens(PlayerConnectionValidateLoginEvent.class);
+        if (!whitelist && !full && !validate) {
+            return null;
+        }
+        PlayerProfile profile = VProfile.create(player.getUniqueId(), player.getName());
+        if (whitelist) {
+            Component message = Component.text("You are not whitelisted on this server!");
+            var event = new ProfileWhitelistVerifyEvent(profile, Layer.server.hasWhitelist(), true, player.isOp(), message);
+            Layer.server.pluginManager.callEvent(event);
+            if (!event.isWhitelisted()) {
+                return event.kickMessage() == null ? message : event.kickMessage();
+            }
+        }
+        if (full) {
+            var event = new PlayerServerFullCheckEvent(profile, Component.translatable("multiplayer.disconnect.server_full"), false);
+            Layer.server.pluginManager.callEvent(event);
+            if (!event.isAllowed()) {
+                return event.kickMessage();
+            }
+        }
+        if (validate) {
+            InetAddress address = player.getAddress() == null ? InetAddress.getLoopbackAddress() : player.getAddress().getAddress();
+            VConfigConnection connection = new VConfigConnection(profile, address);
+            var event = new PlayerConnectionValidateLoginEvent(connection, null);
+            Layer.server.pluginManager.callEvent(event);
+            if (!event.isAllowed()) {
+                return event.getKickMessage() == null ? Component.translatable("multiplayer.disconnect.generic")
+                        : event.getKickMessage();
+            }
+        }
+        return null;
     }
 
     /** Paper's {@code PlayerConnectionInitialConfigureEvent}: the admitted player's configuration starts. */

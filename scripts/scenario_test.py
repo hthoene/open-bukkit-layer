@@ -212,6 +212,8 @@ class Side:
             src = os.path.join(template, entry)
             if entry.startswith("world"):
                 shutil.copytree(src, os.path.join(self.work, entry), symlinks=True)
+                # The template run's bot left its player data; the players start new, as on Paper.
+                shutil.rmtree(os.path.join(self.work, entry, "players"), ignore_errors=True)
             elif entry in ("libraries", "versions", "cache", "paper.jar"):
                 os.symlink(os.path.abspath(src), os.path.join(self.work, entry))
         if self.kind == "soulshale":

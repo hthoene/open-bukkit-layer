@@ -88,6 +88,37 @@ final class PreLogin {
         return connection.kick();
     }
 
+    private static volatile boolean forwardingWarned;
+
+    /**
+     * Paper's {@code PlayerHandshakeEvent} of a login (before its pre-login, as Paper fires it after the
+     * handshake): the fail message when a listener let the handshake fail, else null. Forwarding data a
+     * listener sets (a proxy's player address, id and properties) is not taken over: the server takes a
+     * proxy's forwarding from its own settings.
+     */
+    static Component handshake(String address, String hostname) {
+        if (!Events.listens(com.destroystokyo.paper.event.player.PlayerHandshakeEvent.class)) {
+            return null;
+        }
+        int colon = hostname.lastIndexOf(':');
+        String host = colon > 0 ? hostname.substring(0, colon) : hostname;
+        var event = new com.destroystokyo.paper.event.player.PlayerHandshakeEvent(host, address, true);
+        Layer.server.pluginManager.callEvent(event);
+        if (event.isCancelled()) {
+            return null;
+        }
+        if (event.isFailed()) {
+            return event.failMessage();
+        }
+        if (!forwardingWarned && (event.getServerHostname() != null || event.getSocketAddressHostname() != null
+                || event.getUniqueId() != null || event.getPropertiesJson() != null)) {
+            forwardingWarned = true;
+            Native.log(SsCore.log_level.WARN, "A plugin's PlayerHandshakeEvent set proxy forwarding data: it is not used,"
+                    + " the server takes a proxy's forwarding from its own settings");
+        }
+        return null;
+    }
+
     /** Runs the pre-login listeners of a login: the refusal message, or null to let it go on. */
     @SuppressWarnings("deprecation")
     static Component refusal(UUID id, String name, String address, String hostname) {
@@ -96,6 +127,10 @@ final class PreLogin {
             inet = InetAddress.getByName(address.isEmpty() ? "127.0.0.1" : address);
         } catch (java.net.UnknownHostException ex) {
             inet = InetAddress.getLoopbackAddress();
+        }
+        Component failed = handshake(address.isEmpty() ? "127.0.0.1" : address, hostname);
+        if (failed != null) {
+            return failed;
         }
         if (Events.listens(AsyncPlayerPreLoginEvent.class)) {
             Component refused = preLogin(name, inet, id, VProfile.create(id, name), hostname);

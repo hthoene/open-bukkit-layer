@@ -71,8 +71,11 @@ final class ProtectionEvents {
                 if (!Events.listens(HangingPlaceEvent.class) || !(a.entity() instanceof Hanging hanging)) {
                     yield null;
                 }
+                // Paper's block is the one the hanging entity takes (beside the clicked block)
+                org.bukkit.block.BlockFace face = face(a.cause());
+                Block at = a.block() == null ? null : a.block().getRelative(face);
                 yield EventStates.Fire.of(a.e(), new HangingPlaceEvent(hanging, a.other() instanceof Player p ? p : null,
-                        a.block(), face(a.cause()), hand(a.value()), a.item()));
+                        at, face, hand(a.value()), a.item()));
             }
             case SsEvents.gameplay_action.HANGING_BREAK -> hangingBreak(a);
             case SsEvents.gameplay_action.ENTITY_PLACE -> {

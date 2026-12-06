@@ -62,6 +62,7 @@ final class Events {
             Map.entry("org/bukkit/event/player/PlayerQuitEvent", SsEvents.event.PLAYER_LEAVE),
             Map.entry("org/bukkit/event/block/BlockBreakEvent", SsEvents.event.BLOCK_BREAK),
             Map.entry("org/bukkit/event/player/AsyncPlayerPreLoginEvent", PreLogin.KIND),
+            Map.entry("com/destroystokyo/paper/event/player/PlayerHandshakeEvent", PreLogin.KIND),
             Map.entry("org/bukkit/event/player/PlayerLoginEvent", SsEvents.event.PLAYER_LOGIN),
             Map.entry("io/papermc/paper/event/player/PlayerServerFullCheckEvent", SsEvents.event.PLAYER_LOGIN),
             Map.entry("io/papermc/paper/event/connection/configuration/AsyncPlayerConnectionConfigureEvent",
@@ -413,7 +414,12 @@ final class Events {
             boolean refusedBefore = cancelled();
             // With a server that fires the pre-login on its login threads it ran there already.
             if (!PreLogin.async) {
-                if (listens(AsyncPlayerPreLoginEvent.class)) {
+                Component failed = PreLogin.handshake(address.isEmpty() ? "127.0.0.1" : address, PreLogin.hostname(e));
+                if (failed != null) {
+                    cancel(true);
+                    setText(e.get(ADDRESS, SsEvents.LoginEvent.message_out), Texts.json(failed), SsCore.text_format.JSON);
+                    preDenied = true;
+                } else if (listens(AsyncPlayerPreLoginEvent.class)) {
                     Component refused = PreLogin.preLogin(name, inet, id, profile, PreLogin.hostname(e));
                     if (refused != null) {
                         cancel(true);
@@ -459,6 +465,7 @@ final class Events {
             if (p == EventPriority.MONITOR && login.getResult() == PlayerLoginEvent.Result.ALLOWED) {
                 ClientEvents.initialConfigure(profile, inet);
                 Layer.server.linksEvent(profile, inet);
+                Layer.server.conductEvent(profile, inet);
             }
             if (p == EventPriority.MONITOR && login.getResult() == PlayerLoginEvent.Result.ALLOWED
                     && listens(io.papermc.paper.event.connection.configuration.AsyncPlayerConnectionConfigureEvent.class)) {
@@ -512,6 +519,14 @@ final class Events {
 
         @Override
         void stage(EventPriority p) {
+            if (p == EventPriority.LOWEST) {
+                Component denied = ClientEvents.joinChecks(event.getPlayer());
+                if (denied != null) {
+                    // the player is in already: it leaves with the message right after its join
+                    Player player = event.getPlayer();
+                    Layer.server.scheduler.runTask(null, () -> player.kick(denied));
+                }
+            }
             Layer.server.pluginManager.call(event, p);
             Component now = event.joinMessage();
             if (now != message) {
@@ -860,37 +875,46 @@ final class Events {
          * the command's plain text.
          */
         private void decorate(String commandLine) {
-            if (!listens(io.papermc.paper.event.player.AsyncChatCommandDecorateEvent.class)) {
-                return;
-            }
-            String[] parts = commandLine.split(" ", 2);
-            String label = parts[0].toLowerCase(Locale.ROOT);
-            label = label.startsWith("minecraft:") ? label.substring("minecraft:".length()) : label;
-            int skip = switch (label) {
-                case "say", "me", "teammsg", "tm" -> 0;
-                case "msg", "tell", "w" -> 1;
-                default -> -1;
-            };
-            if (skip < 0 || parts.length < 2) {
-                return;
-            }
-            String args = parts[1];
-            int at = skip == 0 ? 0 : args.indexOf(' ') + 1;
-            if (at <= 0 && skip > 0 || at >= args.length()) {
-                return;
-            }
-            String text = args.substring(at);
-            var event = new io.papermc.paper.event.player.AsyncChatCommandDecorateEvent(player, Component.text(text));
-            Layer.server.pluginManager.callEvent(event);
-            if (event.isCancelled()) {
-                return;
-            }
-            String now = net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(event.result());
-            if (!now.equals(text)) {
-                line = "/" + parts[0] + " " + args.substring(0, at) + now;
-                setText(header.get(ADDRESS, SsEvents.PlayerTextEvent.text_out), line.substring(1), SsCore.text_format.PLAIN);
+            String now = decorateCommand(player, commandLine);
+            if (now != null) {
+                line = "/" + now;
+                setText(header.get(ADDRESS, SsEvents.PlayerTextEvent.text_out), now, SsCore.text_format.PLAIN);
             }
         }
+    }
+
+    /**
+     * Paper's {@code AsyncChatCommandDecorateEvent} of a command line (without its slash) of a player or, with
+     * {@code player} null, the console: the changed command line, or null when it stays.
+     */
+    static String decorateCommand(Player player, String commandLine) {
+        if (!listens(io.papermc.paper.event.player.AsyncChatCommandDecorateEvent.class)) {
+            return null;
+        }
+        String[] parts = commandLine.split(" ", 2);
+        String label = parts[0].toLowerCase(Locale.ROOT);
+        label = label.startsWith("minecraft:") ? label.substring("minecraft:".length()) : label;
+        int skip = switch (label) {
+            case "say", "me", "teammsg", "tm" -> 0;
+            case "msg", "tell", "w" -> 1;
+            default -> -1;
+        };
+        if (skip < 0 || parts.length < 2) {
+            return null;
+        }
+        String args = parts[1];
+        int at = skip == 0 ? 0 : args.indexOf(' ') + 1;
+        if (at <= 0 && skip > 0 || at >= args.length()) {
+            return null;
+        }
+        String text = args.substring(at);
+        var event = new io.papermc.paper.event.player.AsyncChatCommandDecorateEvent(player, Component.text(text));
+        Layer.server.pluginManager.callEvent(event);
+        if (event.isCancelled()) {
+            return null;
+        }
+        String now = net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(event.result());
+        return now.equals(text) ? null : parts[0] + " " + args.substring(0, at) + now;
     }
 
     // ----- Blocks
@@ -921,10 +945,15 @@ final class Events {
             Layer.server.pluginManager.call(event, p);
             if (p != EventPriority.MONITOR) {
                 cancel(event.isCancelled());
-            } else if (!event.isCancelled() && event.getExpToDrop() != 0
-                    && event.getPlayer().getGameMode() != org.bukkit.GameMode.CREATIVE) {
-                // the experience a plugin set drops with the block's drops (BLOCK_DROP)
-                PaperEvents.breakExperience(event.getBlock(), event.getExpToDrop());
+            } else if (!event.isCancelled()) {
+                if (event.getExpToDrop() != 0 && event.getPlayer().getGameMode() != org.bukkit.GameMode.CREATIVE) {
+                    // the experience a plugin set drops with the block's drops (BLOCK_DROP)
+                    PaperEvents.breakExperience(event.getBlock(), event.getExpToDrop());
+                }
+                if (!event.isDropItems()) {
+                    // setDropItems(false): the block's BLOCK_DROP drops no items (and fires no event)
+                    PaperEvents.noDrops(event.getBlock());
+                }
             }
         }
     }
@@ -932,6 +961,10 @@ final class Events {
     // ----- Teleport and respawn
 
     private static final class Teleport extends State {
+        private static final java.util.Set<io.papermc.paper.entity.TeleportFlag.Relative> DISMOUNT_FLAGS = java.util.Set.of(
+                io.papermc.paper.entity.TeleportFlag.Relative.VELOCITY_X, io.papermc.paper.entity.TeleportFlag.Relative.VELOCITY_Y,
+                io.papermc.paper.entity.TeleportFlag.Relative.VELOCITY_Z,
+                io.papermc.paper.entity.TeleportFlag.Relative.VELOCITY_ROTATION);
         private final PlayerTeleportEvent event;
         private Location to;
         /** A plugin's teleport whose event fired in its call: only the follow-up runs. */
@@ -952,7 +985,11 @@ final class Events {
                 default -> PlayerTeleportEvent.TeleportCause.UNKNOWN;
             };
             PlayerTeleportEvent.TeleportCause pending = player.takeTeleportCause();
-            event = new PlayerTeleportEvent(player, from, to.clone(), pending != null ? pending : cause);
+            PlayerTeleportEvent.TeleportCause effective = pending != null ? pending : cause;
+            // Vanilla's dismount teleport keeps the player's velocity (its delta flags)
+            event = effective == PlayerTeleportEvent.TeleportCause.DISMOUNT
+                    ? new PlayerTeleportEvent(player, from, to.clone(), effective, DISMOUNT_FLAGS)
+                    : new PlayerTeleportEvent(player, from, to.clone(), effective);
             event.setCancelled(cancelled());
             silent = cause == PlayerTeleportEvent.TeleportCause.PLUGIN
                     && player.teleportsFired.getAndUpdate(n -> Math.max(0, n - 1)) > 0;

@@ -99,13 +99,25 @@ public interface VPlayerStations extends Player {
         if (!villager.getWorld().equals(getWorld())) {
             return null;
         }
+        // As Paper's openMenu: the open menu makes way without an InventoryCloseEvent; only the
+        // forced end of this player's own trade with the villager fires one.
+        boolean own = equals(villager.getTrader());
         var s = dev.soulshale.jvm.Native.scratch();
-        int status = dev.soulshale.jvm.abi.SsPlayers.open_merchant(Ctx.current(), s.uuid(getUniqueId()),
-                s.uuid(villager.getUniqueId()), force ? 1 : 0);
+        int status;
+        self.openingMenu = !own;
+        try {
+            status = dev.soulshale.jvm.abi.SsPlayers.open_merchant(Ctx.current(), s.uuid(getUniqueId()),
+                    s.uuid(villager.getUniqueId()), force ? 1 : 0);
+        } finally {
+            self.openingMenu = false;
+        }
         if (status == dev.soulshale.jvm.abi.SsCore.status.DENIED) {
             return null;
         }
         Ctx.check(status, "HumanEntity.openMerchant");
+        if (!own && self.openView != null) {
+            self.menuClosed();
+        }
         VInventoryView view = VInventoryView.create(self, VMenuInventory.create(self, "minecraft:merchant"), villager.name());
         if (view instanceof VMenuViews.Merchants m) {
             m.merchant = villager;

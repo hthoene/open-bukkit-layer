@@ -7,6 +7,14 @@
 //   implemented: a layer class that serves the interface has it and the method can return;
 //   throws:      every such method always throws (a stub naming the method);
 //   missing:     no layer class has it (the layer's generated classes throw for it).
+// Two more kinds of rows count what the interface scan alone does not see:
+//   classes:  the abstract methods (and the methods whose API body only throws) of the API classes
+//             the server subclasses: registry entry types (Enchantment, PotionEffectType, GameRule...,
+//             found through the type arguments of RegistryKey) and the Spigot inner classes;
+//   delegates: the API's own concrete methods that end up calling a counted method (directly or
+//             through other API methods, e.g. Material.isInteractable -> BlockType.isInteractable).
+//             They are implemented when every counted method they reach is, else "indirect" (the
+//             first unimplemented method they reach is in the via column).
 // A layer class (or a layer interface with default methods) serves an interface when it implements
 // (extends) it, and a family base (an abstract class
 // whose generated subclasses take the subinterfaces of its interface at run time, e.g. every
@@ -21,6 +29,7 @@ import java.lang.classfile.ClassFile;
 import java.lang.classfile.ClassModel;
 import java.lang.classfile.CodeModel;
 import java.lang.classfile.MethodModel;
+import java.lang.classfile.instruction.InvokeInstruction;
 import java.lang.classfile.instruction.ReturnInstruction;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -39,7 +48,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public class ApiCoverage {
-    record Method(String name, String desc, int flags, boolean returns, String signature) {
+    record Method(String name, String desc, int flags, boolean returns, String signature, List<String> calls) {
         String key() {
             return name + desc.substring(0, desc.indexOf(')') + 1);
         }
@@ -140,8 +149,8 @@ public class ApiCoverage {
             }
         }
 
-        record Row(String pkg, String type, String method, String status) {}
         List<Row> rows = new ArrayList<>();
+        Map<String, String> rowStatus = new HashMap<>();
         for (String i : reached) {
             if (PLUGIN_SIDE.stream().anyMatch(i::startsWith) || apiImplemented.contains(i)) {
                 continue;
@@ -171,44 +180,224 @@ public class ApiCoverage {
                         status = "throws";
                     }
                 }
-                rows.add(new Row(pkg, i.substring(i.lastIndexOf('/') + 1).replace('$', '.'),
-                        m.name + m.desc, status));
+                rows.add(new Row("interfaces", pkg, simple(i), m.name + m.desc, status, ""));
+                rowStatus.put(i + "." + m.key(), status);
             }
         }
+        classRows(types, rows, rowStatus);
+        delegateRows(types, reached, serving, rows, rowStatus);
 
         Map<String, int[]> perPackage = new TreeMap<>();
-        int[] total = new int[4];
+        Map<String, int[]> perKind = new java.util.LinkedHashMap<>();
+        int[] total = new int[5];
         for (Row r : rows) {
-            int[] c = perPackage.computeIfAbsent(r.pkg, k -> new int[4]);
             int idx = switch (r.status) {
                 case "implemented" -> 0;
                 case "throws" -> 1;
+                case "indirect" -> 3;
                 default -> 2;
             };
-            c[idx]++;
-            c[3]++;
-            total[idx]++;
-            total[3]++;
+            for (int[] c : List.of(perPackage.computeIfAbsent(r.pkg, k -> new int[5]),
+                    perKind.computeIfAbsent(r.kind, k -> new int[5]), total)) {
+                c[idx]++;
+                c[4]++;
+            }
         }
         StringBuilder md = new StringBuilder();
-        md.append("| Package | Methods | Implemented | Throws | Missing | % |\n|---|---:|---:|---:|---:|---:|\n");
+        String head = " | Methods | Implemented | Throws | Missing | Indirect | % |\n|---|---:|---:|---:|---:|---:|---:|\n";
+        md.append("| Package").append(head);
         perPackage.forEach((p, c) -> md.append(line(p, c)));
         md.append(line("**Total**", total));
+        md.append("\n| Kind").append(head);
+        perKind.forEach((k, c) -> md.append(line(k, c)));
         Path out = Path.of(args[2]);
         Files.createDirectories(out);
         Files.writeString(out.resolve("coverage.md"), md.toString());
-        StringBuilder tsv = new StringBuilder("package\tinterface\tmethod\tstatus\n");
+        StringBuilder tsv = new StringBuilder("package\ttype\tmethod\tstatus\tkind\tvia\n");
         rows.stream().sorted(java.util.Comparator.comparing(Row::pkg).thenComparing(Row::type).thenComparing(Row::method))
                 .forEach(r -> tsv.append(r.pkg).append('\t').append(r.type).append('\t').append(r.method).append('\t')
-                        .append(r.status).append('\n'));
+                        .append(r.status).append('\t').append(r.kind).append('\t').append(r.via).append('\n'));
         Files.writeString(out.resolve("methods.tsv"), tsv.toString());
         System.out.print(md);
-        System.out.printf("%d interfaces, %d methods: %.1f %% implemented (written to %s)%n",
-                rows.stream().map(r -> r.pkg + "." + r.type).distinct().count(), total[3], 100.0 * total[0] / total[3], out);
+        System.out.printf("%d types, %d methods: %.1f %% implemented (written to %s)%n",
+                rows.stream().map(r -> r.pkg + "." + r.type).distinct().count(), total[4], 100.0 * total[0] / total[4], out);
     }
 
+    record Row(String kind, String pkg, String type, String method, String status, String via) {}
+
     static String line(String name, int[] c) {
-        return String.format("| %s | %d | %d | %d | %d | %.1f |%n", name, c[3], c[0], c[1], c[2], 100.0 * c[0] / c[3]);
+        return String.format("| %s | %d | %d | %d | %d | %d | %.1f |%n", name, c[4], c[0], c[1], c[2], c[3],
+                100.0 * c[0] / c[4]);
+    }
+
+    static String pkg(String type) {
+        return type.substring(0, type.lastIndexOf('/')).replace('/', '.');
+    }
+
+    static String simple(String type) {
+        return type.substring(type.lastIndexOf('/') + 1).replace('$', '.');
+    }
+
+    /**
+     * The API classes the server subclasses: registry entry types that are classes (the type
+     * arguments of RegistryKey's constants) and the Spigot inner classes. Counted are their abstract
+     * methods and the methods whose API body only throws, as served by the layer's subclasses.
+     */
+    static void classRows(Map<String, Type> types, List<Row> rows, Map<String, String> rowStatus) {
+        Set<String> classes = new java.util.TreeSet<>();
+        for (Type t : types.values()) {
+            if (t.api && !t.isInterface() && t.isPublic() && t.name.endsWith("$Spigot")) {
+                classes.add(t.name);
+            }
+        }
+        Type registryKey = types.get("io/papermc/paper/registry/RegistryKey");
+        if (registryKey != null) {
+            for (String r : registryKey.referenced) {
+                Type t = types.get(r);
+                if (t != null && t.api && !t.isInterface() && (t.flags & ClassFile.ACC_ABSTRACT) != 0) {
+                    classes.add(r);
+                }
+            }
+        }
+        for (String c : classes) {
+            Type t = types.get(c);
+            List<String> candidates = new ArrayList<>();
+            for (Type l : types.values()) {
+                if (!l.api && !l.isInterface() && supertypes(types, l.name).contains(c)) {
+                    candidates.add(l.name);
+                }
+            }
+            candidates.add(c);
+            for (Method m : t.methods) {
+                boolean abs = (m.flags & ClassFile.ACC_ABSTRACT) != 0;
+                if ((m.flags & ClassFile.ACC_PUBLIC) == 0 || (m.flags & (ClassFile.ACC_STATIC | ClassFile.ACC_SYNTHETIC)) != 0
+                        || m.name.startsWith("<") || isObjectMethod(m) || (!abs && m.returns)) {
+                    continue;
+                }
+                String status = "missing";
+                for (String l : candidates) {
+                    Method found = find(types, l, m.key());
+                    if (found != null) {
+                        if (found.returns) {
+                            status = "implemented";
+                            break;
+                        }
+                        status = "throws";
+                    }
+                }
+                rows.add(new Row("classes", pkg(c), simple(c), m.name + m.desc, status, ""));
+                rowStatus.put(c + "." + m.key(), status);
+            }
+        }
+    }
+
+    /**
+     * The API's own concrete methods that reach counted methods: implemented when all reached
+     * counted methods are, "indirect" otherwise. Default methods the layer overrides are left out.
+     */
+    static void delegateRows(Map<String, Type> types, Set<String> reached, Map<String, List<Type>> serving,
+            List<Row> rows, Map<String, String> rowStatus) {
+        // Node state: 0 = reaches nothing counted, 1 = reaches only implemented ones, 2 = reaches a gap.
+        Map<String, Integer> state = new HashMap<>();
+        Map<String, String> via = new HashMap<>();
+        Map<String, Method> nodes = new HashMap<>();
+        for (Type t : types.values()) {
+            if (t.api) {
+                for (Method m : t.methods) {
+                    if ((m.flags & ClassFile.ACC_ABSTRACT) == 0 && !m.calls.isEmpty()) {
+                        nodes.put(t.name + "." + m.name + m.desc, m);
+                    }
+                }
+            }
+        }
+        Map<String, String> resolved = new HashMap<>();
+        boolean changed = true;
+        while (changed) {
+            changed = false;
+            for (var n : nodes.entrySet()) {
+                int s = state.getOrDefault(n.getKey(), 0);
+                if (s == 2) {
+                    continue;
+                }
+                for (String call : n.getValue().calls) {
+                    String r = resolved.computeIfAbsent(call, k -> resolve(types, k, rowStatus, nodes));
+                    int callState;
+                    String callVia;
+                    if (r.startsWith("row:")) {
+                        callVia = r.substring(4);
+                        callState = rowStatus.get(callVia).equals("implemented") ? 1 : 2;
+                    } else if (r.startsWith("api:")) {
+                        callState = state.getOrDefault(r.substring(4), 0);
+                        callVia = via.get(r.substring(4));
+                    } else {
+                        continue;
+                    }
+                    if (callState > s) {
+                        s = callState;
+                        state.put(n.getKey(), s);
+                        if (s == 2) {
+                            via.put(n.getKey(), callVia);
+                        }
+                        changed = true;
+                    }
+                    if (s == 2) {
+                        break;
+                    }
+                }
+            }
+        }
+        for (Type t : types.values()) {
+            if (!t.api || !t.isPublic() || PLUGIN_SIDE.stream().anyMatch(t.name::startsWith)
+                    || (t.isInterface() && !reached.contains(t.name))) {
+                continue;
+            }
+            for (Method m : t.methods) {
+                String k = t.name + "." + m.name + m.desc;
+                int s = state.getOrDefault(k, 0);
+                if (s == 0 || (m.flags & (ClassFile.ACC_PUBLIC | ClassFile.ACC_PROTECTED)) == 0
+                        || (m.flags & ClassFile.ACC_SYNTHETIC) != 0 || m.name.equals("<clinit>")) {
+                    continue;
+                }
+                if (t.isInterface() && serving.getOrDefault(t.name, List.of()).stream()
+                        .anyMatch(l -> l.methods.stream().anyMatch(lm -> (lm.flags & ClassFile.ACC_ABSTRACT) == 0
+                                && lm.key().equals(m.key())))) {
+                    continue;
+                }
+                String v = s == 2 ? via.getOrDefault(k, "") : "";
+                rows.add(new Row("delegates", pkg(t.name), simple(t.name), m.name + m.desc,
+                        s == 2 ? "indirect" : "implemented", v.replace('/', '.')));
+            }
+        }
+    }
+
+    /** What a call reaches: "row:" + a counted row's key, "api:" + an API method with code, or "". */
+    static String resolve(Map<String, Type> types, String call, Map<String, String> rowStatus, Map<String, Method> nodes) {
+        int dot = call.indexOf('.');
+        String owner = call.substring(0, dot);
+        String nameDesc = call.substring(dot + 1);
+        String key = nameDesc.substring(0, nameDesc.indexOf(')') + 1);
+        Deque<String> work = new ArrayDeque<>(List.of(owner));
+        Set<String> seen = new HashSet<>();
+        while (!work.isEmpty()) {
+            String n = work.pop();
+            if (!seen.add(n)) {
+                continue;
+            }
+            if (rowStatus.containsKey(n + "." + key)) {
+                return "row:" + n + "." + key;
+            }
+            if (nodes.containsKey(n + "." + nameDesc)) {
+                return "api:" + n + "." + nameDesc;
+            }
+            Type t = types.get(n);
+            if (t != null) {
+                if (t.superName != null) {
+                    work.add(t.superName);
+                }
+                work.addAll(t.interfaces);
+            }
+        }
+        return "";
     }
 
     static boolean isObjectMethod(Method m) {
@@ -273,7 +462,15 @@ public class ApiCoverage {
                     .map(code -> ((CodeModel) code).elementStream().anyMatch(e -> e instanceof ReturnInstruction))
                     .orElse(false);
             String sig = m.findAttribute(Attributes.signature()).map(s -> s.signature().stringValue()).orElse(null);
-            methods.add(new Method(m.methodName().stringValue(), m.methodType().stringValue(), flags, returns, sig));
+            List<String> calls = new ArrayList<>();
+            if (api) {
+                m.findAttribute(Attributes.code()).ifPresent(code -> ((CodeModel) code).elementStream().forEach(e -> {
+                    if (e instanceof InvokeInstruction ii) {
+                        calls.add(ii.owner().asInternalName() + "." + ii.name().stringValue() + ii.type().stringValue());
+                    }
+                }));
+            }
+            methods.add(new Method(m.methodName().stringValue(), m.methodType().stringValue(), flags, returns, sig, calls));
             if (api && isPublicType && (flags & (ClassFile.ACC_PUBLIC | ClassFile.ACC_PROTECTED)) != 0) {
                 String desc = m.methodType().stringValue();
                 refs(desc.substring(desc.indexOf(')') + 1), referenced);

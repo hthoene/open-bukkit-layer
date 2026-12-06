@@ -117,6 +117,15 @@ KNOWN_EVENTS = [
      "dropped items and orbs fly off with Vanilla's random motion: where and when they land is random"),
     (r"^lightning$", lambda e: e.get("ev") == "BlockIgniteEvent",
      "the fires a lightning bolt sets around its strike are at random positions (Vanilla)"),
+    (r"^lightning$", lambda e: e.get("ev") == "EntityRemoveEvent" and e.get("f", {}).get("getEntityType") == "LIGHTNING_BOLT",
+     "how long a lightning bolt flashes is random (Vanilla), so when it is gone too"),
+    (r"^time$", lambda e: e.get("ev") in ("EntityCombustEvent", "EntityDamageEvent")
+     and e.get("f", {}).get("getEntityType") == "ZOMBIE",
+     "a zombie in daylight catches fire at random (Vanilla's sun burn roll) in the short day the scenario sets"),
+    (r"", lambda e: e.get("ev") == "EntityPathfindEvent" and e.get("f", {}).get("getTargetEntity") is None,
+     "a mob's random stroll (Vanilla's random)"),
+    (r"^potion$", lambda e: e.get("ev") == "EntityPotionEffectEvent" and e.get("f", {}).get("getAction") == "CLEARED",
+     "cleared effects come in the order of Vanilla's effect map, which hashes by identity (random per run)"),
 ]
 # Pickups in scenarios whose drops fly off at random: whether a bot gets them in time is random.
 PICKUP_WHY = "drops fly off with Vanilla's random motion: whether a bot picks them up within the scenario is random"
@@ -136,6 +145,11 @@ KNOWN_FIELDS = {
 # Zombies get a random knockback resistance at their spawn (Vanilla's random spawn bonus).
 KNOCKBACK_FIELDS = re.compile(r"^EntityKnockback\w*Event(\(paper\))?!?\.(getForce|getKnockback|getFinalKnockback|"
                               r"getAcceleration|getKnockbackStrength)$")
+
+
+def _stat_step(f):
+    a, b = f.get("getNewValue"), f.get("getPreviousValue")
+    return a - b if isinstance(a, int) and isinstance(b, int) else None
 
 
 def _no_rotation(v):
@@ -552,6 +566,11 @@ def field_diff(fa, fb, event=""):
                 == [c for c in fb[k] if not OWN_COMMANDS.match(str(c))]:
             continue
         if KNOCKBACK_FIELDS.search(event + "." + k) and str(fa.get("getEntity", "")).startswith("entity:ZOMBIE"):
+            continue
+        # The pickup statistic also counts the earlier scenarios' pickups, which were random:
+        # compared by the step.
+        if k in ("getNewValue", "getPreviousValue") and fa.get("getStatistic") == "PICKUP" \
+                and fb.get("getStatistic") == "PICKUP" and _stat_step(fa) == _stat_step(fb):
             continue
         if fa.get(k, "<absent>") != fb.get(k, "<absent>"):
             out[k] = [fa.get(k, "<absent>"), fb.get(k, "<absent>")]

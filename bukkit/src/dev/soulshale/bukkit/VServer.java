@@ -258,8 +258,12 @@ public abstract class VServer extends VServerAccess {
         return name.isEmpty() ? "world" : name;
     }
 
-    /** The server's name towards plugins ({@code Bukkit.getName()}, the build info's brand name). */
-    static final String NAME = "Soulshale (Paper-compatible)";
+    /**
+     * The server's name towards plugins ({@code Bukkit.getName()}, the build info's brand name). It contains "paper"
+     * for plugins that look for a known server name, and only letters, digits, spaces, dots, underscores and hyphens,
+     * so tools that accept only such names (VoxelBench's report) show it.
+     */
+    static final String NAME = "Soulshale - Paper-compatible";
 
     @Override
     public String getName() {

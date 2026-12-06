@@ -65,9 +65,7 @@ final class ActionEventsMore {
             }
             case SsEvents.gameplay_action.FIREWORK_EXPLODE -> a.entity() instanceof Firework f
                     && Events.listens(FireworkExplodeEvent.class) ? EventStates.Fire.of(a.e(), new FireworkExplodeEvent(f)) : null;
-            case SsEvents.gameplay_action.PICKUP_EXPERIENCE -> a.entity() instanceof Player p && a.other() instanceof ExperienceOrb o
-                    && Events.listens(PlayerPickupExperienceEvent.class)
-                    ? EventStates.Fire.of(a.e(), new PlayerPickupExperienceEvent(p, o)) : null;
+            case SsEvents.gameplay_action.PICKUP_EXPERIENCE -> pickupExperience(a);
             case SsEvents.gameplay_action.ITEM_COOLDOWN -> cooldown(a);
             case SsEvents.gameplay_action.KNOCKBACK -> knockback(a);
             case SsEvents.gameplay_action.AIR_CHANGE -> {
@@ -151,9 +149,40 @@ final class ActionEventsMore {
         return EventStates.Fire.of(a.e(), ev, () -> a.value(ev.getCooldown()));
     }
 
+    /**
+     * Paper's {@code PlayerPickupExperienceEvent}, then (when it goes through) Bukkit's
+     * {@code PlayerExpCooldownChangeEvent} of the pickup's cooldown, which a listener may change (events 2.19).
+     */
+    private static Events.State pickupExperience(ActionEvents.A a) {
+        if (!(a.entity() instanceof Player p) || !(a.other() instanceof ExperienceOrb o)) {
+            return null;
+        }
+        boolean cooldown = NativeProps.hasEvents19()
+                && Events.listens(org.bukkit.event.player.PlayerExpCooldownChangeEvent.class);
+        if (!Events.listens(PlayerPickupExperienceEvent.class) && !cooldown) {
+            return null;
+        }
+        List<Event> events = new ArrayList<>();
+        if (Events.listens(PlayerPickupExperienceEvent.class)) {
+            events.add(new PlayerPickupExperienceEvent(p, o));
+        }
+        org.bukkit.event.player.PlayerExpCooldownChangeEvent change = cooldown
+                ? new org.bukkit.event.player.PlayerExpCooldownChangeEvent(p, a.value(),
+                        org.bukkit.event.player.PlayerExpCooldownChangeEvent.ChangeReason.PICKUP_ORB)
+                : null;
+        if (change != null) {
+            events.add(change);
+        }
+        // the cooldown's event only after a pickup that went through
+        return new EventStates.Fire(a.e(), events, change == null ? null : () -> a.value(change.getNewCooldown())).chain();
+    }
+
     private static Events.State knockback(ActionEvents.A a) {
         Vector push = a.vector();
         float strength = (float) a.amount();
+        // Bukkit's final knockback is the velocity the entity ends with: its current one plus the push.
+        Vector velocity = a.entity().getVelocity();
+        Vector after = velocity.clone().add(push);
         List<Event> events = new ArrayList<>();
         io.papermc.paper.event.entity.EntityKnockbackEvent paper = null;
         org.bukkit.event.entity.EntityKnockbackEvent bukkit = null;
@@ -168,7 +197,7 @@ final class ActionEventsMore {
                     org.bukkit.event.entity.EntityKnockbackEvent.class)) {
                 bukkit = new org.bukkit.event.entity.EntityKnockbackByEntityEvent(l, a.other(),
                         org.bukkit.event.entity.EntityKnockbackEvent.KnockbackCause.ENTITY_ATTACK, strength, push.clone(),
-                        push.clone());
+                        after.clone());
             }
         } else {
             io.papermc.paper.event.entity.EntityKnockbackEvent.Cause cause = a.cause() == SsEvents.knockback_cause.DAMAGE
@@ -179,7 +208,7 @@ final class ActionEventsMore {
             }
             if (Events.listens(org.bukkit.event.entity.EntityKnockbackEvent.class) && a.entity() instanceof LivingEntity l) {
                 bukkit = new org.bukkit.event.entity.EntityKnockbackEvent(l,
-                        org.bukkit.event.entity.EntityKnockbackEvent.KnockbackCause.DAMAGE, strength, push.clone(), push.clone());
+                        org.bukkit.event.entity.EntityKnockbackEvent.KnockbackCause.DAMAGE, strength, push.clone(), after.clone());
             }
         }
         // Bukkit's event first, then Paper's (as Paper fires them).
@@ -196,8 +225,8 @@ final class ActionEventsMore {
         org.bukkit.event.entity.EntityKnockbackEvent b = bukkit;
         return new EventStates.Fire(a.e(), events, () -> {
             Vector v = p != null ? p.getKnockback() : push;
-            if (b != null && !b.getFinalKnockback().equals(push)) {
-                v = b.getFinalKnockback();
+            if (b != null && !b.getFinalKnockback().equals(after)) {
+                v = b.getFinalKnockback().clone().subtract(velocity);
             }
             a.to(v);
         });

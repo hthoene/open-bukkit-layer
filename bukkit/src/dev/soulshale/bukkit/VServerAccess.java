@@ -23,6 +23,28 @@ public abstract class VServerAccess extends VServerSystems {
     /** A setting of server.properties as the server started with it; {@code fallback} without it. */
     abstract String setting(String key, String fallback);
 
+    private boolean conductWarned;
+
+    /**
+     * Paper's {@code PlayerCodeOfConductSendEvent} of a configuring player on a server without a code of
+     * conduct (with one, the event comes with the code's packet): Paper fires it without a code. A code a
+     * plugin sets here is not sent; the server sends only the codes of conduct it is configured with.
+     */
+    void conductEvent(com.destroystokyo.paper.profile.PlayerProfile profile, java.net.InetAddress address) {
+        if (!Events.listens(io.papermc.paper.event.connection.configuration.PlayerCodeOfConductSendEvent.class)
+                || Boolean.parseBoolean(setting("enable-code-of-conduct", "false"))) {
+            return;
+        }
+        var event = new io.papermc.paper.event.connection.configuration.PlayerCodeOfConductSendEvent(
+                new VConfigConnection(profile, address), null);
+        getPluginManager().callEvent(event);
+        if (event.getCodeOfConduct() != null && !conductWarned) {
+            conductWarned = true;
+            getLogger().warning("A plugin set a code of conduct for joining players: it is not sent, as the server"
+                    + " has no code of conduct (enable-code-of-conduct in server.properties)");
+        }
+    }
+
     private int intSetting(String key, int fallback) {
         try {
             return Integer.parseInt(setting(key, Integer.toString(fallback)));

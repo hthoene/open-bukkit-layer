@@ -441,6 +441,12 @@ public final class Nms {
         return Mirrors.player(uuid);
     }
 
+    /** A player joined: the mirror, and the player's tapped connection is in play from now on. */
+    public static ServerPlayer joined(UUID uuid) {
+        Taps.joined(uuid);
+        return Mirrors.player(uuid);
+    }
+
     /** A player left. */
     public static void quit(UUID uuid) {
         ShadowMenus.quit(uuid);

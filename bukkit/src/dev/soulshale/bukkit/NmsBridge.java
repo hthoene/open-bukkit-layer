@@ -306,7 +306,7 @@ final class NmsBridge implements NmsHost {
     }
 
     static void joined(UUID player) {
-        Nms.player(player);
+        Nms.joined(player);
     }
 
     static void quit(UUID player) {

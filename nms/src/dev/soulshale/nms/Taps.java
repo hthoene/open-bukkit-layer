@@ -290,6 +290,25 @@ public final class Taps {
         return BY_PLAYER.get(player);
     }
 
+    /**
+     * A player joined: Soulshale has the connection in play, but under load its first play
+     * packet may pass the handlers only later. Plugins send play packets from their join
+     * listeners at once (TAB's teams and tab list): Mojang's encoder must be the play one by then,
+     * or it fails on them and the channel's exception kicks the player.
+     */
+    static void joined(UUID player) {
+        TapChannel c = BY_PLAYER.get(player);
+        if (c == null) {
+            return;
+        }
+        synchronized (c.stateLock) {
+            if (c.state == CONFIGURATION) {
+                c.enter(PLAY);
+                Configuration.finish(c);
+            }
+        }
+    }
+
     /** A player left: the channel closes (plugins see the disconnect). */
     static void quit(UUID player) {
         TapChannel c = BY_PLAYER.remove(player);

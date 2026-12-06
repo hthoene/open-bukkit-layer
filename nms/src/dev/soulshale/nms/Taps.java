@@ -33,7 +33,7 @@ public final class Taps {
 
     /** Directions and states as the plugin ABI numbers them. */
     public static final int CLIENTBOUND = 0, SERVERBOUND = 1;
-    public static final int HANDSHAKE = 0, LOGIN = 2, CONFIGURATION = 3, PLAY = 4;
+    public static final int HANDSHAKE = 0, STATUS = 1, LOGIN = 2, CONFIGURATION = 3, PLAY = 4;
     /** {@link #packet}: the plugins dropped the packet. */
     public static final byte[] CANCEL = new byte[0];
 
@@ -210,6 +210,18 @@ public final class Taps {
         return null;
     }
 
+    /** The packet id of a body (its leading {@code VarInt}); -1 when unreadable. */
+    static int packetId(byte[] body) {
+        int value = 0;
+        for (int i = 0, shift = 0; i < body.length && shift < 35; i++, shift += 7) {
+            value |= (body[i] & 0x7F) << shift;
+            if ((body[i] & 0x80) == 0) {
+                return value;
+            }
+        }
+        return -1;
+    }
+
     /** The protocol version of a handshake body ({@code VarInt} id, {@code VarInt} version); -1 when unreadable. */
     static int protocol(byte[] body) {
         int i = 0;
@@ -229,14 +241,20 @@ public final class Taps {
     private static TapChannel open(long id, String address) {
         TapChannel.Server s = server;
         TapChannel c = new TapChannel(s, id, address);
-        c.configure();
-        // Plugins' server handlers see the new channel first (and add their initializers).
+        // Plugins' server handlers see the new channel first (and add their initializers); the
+        // acceptor's child handler builds Mojang's pipeline when the channel registers, as on
+        // Paper: the plugins' initializers and Paper's channel listeners find the channel on
+        // its loop.
         s.loop.call(() -> {
             s.pipeline().fireChannelRead(c);
             return null;
         });
         c.loop.call(() -> {
             c.loop.register(c);
+            if (c.isRegistered() && c.pipeline().get(TapChannel.DECODER) == null) {
+                // A plugin replaced the child handler without calling it.
+                c.configure();
+            }
             return null;
         });
         if (!c.isActive()) {

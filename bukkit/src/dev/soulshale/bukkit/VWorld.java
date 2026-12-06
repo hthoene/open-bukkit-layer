@@ -227,6 +227,7 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
 
     @Override
     public org.bukkit.Chunk getChunkAt(Block block) {
+        com.google.common.base.Preconditions.checkArgument(block != null, "null block");
         return VChunk.create(this, block.getX() >> 4, block.getZ() >> 4);
     }
 
@@ -1342,7 +1343,20 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
         double left = maxDistance;
         // Each refused block is left at its far side and the ray goes on from there.
         for (int i = 0; i < 4096 && left > 0; i++) {
-            org.bukkit.util.RayTraceResult hit = rayTraceOnce(x, y, z, dir, left, flags);
+            // The server traces at most RAY_SEGMENT blocks at once; a longer ray goes on in pieces
+            // while it stays in loaded chunks (as Paper's, which misses where they end).
+            double length = Math.min(left, RAY_SEGMENT);
+            org.bukkit.util.RayTraceResult hit = rayTraceOnce(x, y, z, dir, length, flags);
+            if (hit == null && left > length) {
+                x += dir.getX() * length;
+                y += dir.getY() * length;
+                z += dir.getZ() * length;
+                left -= length;
+                if (!isChunkLoaded((int) Math.floor(x) >> 4, (int) Math.floor(z) >> 4)) {
+                    return null;
+                }
+                continue;
+            }
             if (hit == null || canCollide == null || canCollide.test(hit.getHitBlock())) {
                 return hit;
             }
@@ -1356,6 +1370,9 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
         }
         return null;
     }
+
+    /** The longest ray the server traces in one call. */
+    private static final double RAY_SEGMENT = 1024.0;
 
     /** How far along {@code dir} (normalized) from the point the ray leaves the block cell at {@code bx, by, bz}. */
     static double cellExit(double x, double y, double z, org.bukkit.util.Vector dir, int bx, int by, int bz) {

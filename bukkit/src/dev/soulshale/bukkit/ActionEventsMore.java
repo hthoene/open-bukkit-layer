@@ -181,7 +181,8 @@ final class ActionEventsMore {
         Vector push = a.vector();
         float strength = (float) a.amount();
         // Bukkit's final knockback is the velocity the entity ends with: its current one plus the push.
-        Vector velocity = a.entity().getVelocity();
+        // Since events 2.20 the server tells the velocity the push starts from.
+        Vector velocity = NativeProps.hasEvents20() ? a.from().toVector() : a.entity().getVelocity();
         Vector after = velocity.clone().add(push);
         List<Event> events = new ArrayList<>();
         io.papermc.paper.event.entity.EntityKnockbackEvent paper = null;

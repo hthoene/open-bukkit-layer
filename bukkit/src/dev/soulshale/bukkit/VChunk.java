@@ -233,6 +233,10 @@ public abstract class VChunk extends org.bukkit.craftbukkit.CraftChunk {
     @Override
     public java.util.Collection<org.bukkit.block.BlockState> getTileEntities(java.util.function.Predicate<? super Block> filter,
             boolean useSnapshot) {
+        if (Ctx.asyncTask()) {
+            // as Paper's async catcher: block states are read on the main thread only
+            throw new IllegalStateException("Asynchronous Chunk.getTileEntities!");
+        }
         var s = Native.scratch();
         MemorySegment req = s.alloc(SsChunks.ChunkData.SIZE);
         WorldApi.chunkData(req, x, z, SsChunks.batch_flag.LOAD);

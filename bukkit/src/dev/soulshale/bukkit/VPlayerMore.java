@@ -202,7 +202,7 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
     @Override
     default void setRespawnLocation(Location location, boolean force) {
         if (location == null) {
-            if (getPotentialRespawnLocation() != null) {
+            if (getPotentialRespawnLocation() != null && !setRespawn(Map.of())) {
                 throw new UnsupportedOperationException("Soulshale: a respawn point cannot be cleared yet");
             }
             return;
@@ -211,11 +211,31 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
             throw new IllegalArgumentException("Location has no world");
         }
         location = ApiEvents.respawn(this, location, force);
-        if (location == null || location.getWorld() == null) {
+        if (location == null || !(location.getWorld() instanceof VWorld world)) {
             return;
         }
-        command("execute in " + location.getWorld().getKey() + " run spawnpoint " + getUniqueId() + " " + location.getBlockX()
-                + " " + location.getBlockY() + " " + location.getBlockZ() + " " + location.getYaw() + " " + location.getPitch());
+        // Vanilla's RespawnConfig, set at once; without force it holds only with a bed or anchor there
+        Map<String, Object> respawn = new java.util.LinkedHashMap<>();
+        respawn.put("dimension", world.dimensionKey());
+        respawn.put("pos", new int[] {location.getBlockX(), location.getBlockY(), location.getBlockZ()});
+        float yaw = location.getYaw() % 360;
+        respawn.put("yaw", yaw >= 180 ? yaw - 360 : yaw < -180 ? yaw + 360 : yaw);
+        respawn.put("pitch", Math.clamp(location.getPitch(), -90f, 90f));
+        if (force) {
+            respawn.put("forced", (byte) 1);
+        }
+        if (!setRespawn(respawn)) {
+            // an older server or not on the player's world: Vanilla's command (always forced)
+            command("execute in " + world.getKey() + " run spawnpoint " + getUniqueId() + " " + location.getBlockX()
+                    + " " + location.getBlockY() + " " + location.getBlockZ() + " " + location.getYaw() + " " + location.getPitch());
+        }
+    }
+
+    /** Sets the player's {@code respawn} data (empty: none) at once; false where it cannot (an older server, another thread). */
+    private boolean setRespawn(Map<String, Object> respawn) {
+        var s = Native.scratch();
+        String snbt = Snbt.write(Map.of("respawn", respawn));
+        return SsEntities.merge_nbt(Ctx.current(), s.uuid(getUniqueId()), s.str(snbt)) == SsCore.status.OK;
     }
 
     @Override

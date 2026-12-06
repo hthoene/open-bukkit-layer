@@ -243,19 +243,12 @@ public interface VEntityMore extends Entity, VEntityBody.KEntity {
 
     @Override
     default int getInvulnerableTime() {
-        if (this instanceof org.bukkit.entity.LivingEntity l) {
-            return l.getNoDamageTicks();
-        }
         return this instanceof VEntity v ? (int) v.kept(VEntity.KEPT_INVULNERABLE_TIME, 0) : 0;
     }
 
     @Override
     default void setInvulnerableTime(int ticks) {
-        if (this instanceof org.bukkit.entity.LivingEntity l) {
-            l.setNoDamageTicks(ticks);
-            return;
-        }
-        // Vanilla's invulnerableTime of other entities: neither saved nor sent, kept here as Paper keeps the field
+        // Paper's field apart from a living entity's no-damage ticks: neither saved nor sent, kept here
         if (this instanceof VEntity v) {
             v.keep(VEntity.KEPT_INVULNERABLE_TIME, ticks);
         }
@@ -502,6 +495,9 @@ public interface VEntityMore extends Entity, VEntityBody.KEntity {
     default boolean isAlliedTo(Entity other) {
         if (other == null) {
             return false;
+        }
+        if (other.getUniqueId().equals(getUniqueId())) {
+            return true;
         }
         org.bukkit.scoreboard.Team mine = team(this);
         if (mine != null && mine.equals(team(other))) {

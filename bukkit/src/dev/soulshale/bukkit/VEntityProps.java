@@ -136,7 +136,12 @@ final class VEntityProps {
         UUID cause = causing != null ? causing.getUniqueId() : null;
         UUID hit = direct != null ? direct.getUniqueId() : null;
         double[] at = pos != null ? new double[] {pos.getX(), pos.getY(), pos.getZ()} : null;
+        // an armor stand a hit breaks at once keeps its data, as Paper's detached entity its fields
+        Object[] before = target instanceof org.bukkit.entity.ArmorStand && target instanceof VEntity v ? v.dataNow() : null;
         int status = hurt(uuid, (float) amount, type, cause, hit, at);
+        if (before != null && status == SsCore.status.OK) {
+            ((VEntity) target).keepIfGone(before);
+        }
         if (status == SsCore.status.WRONG_OWNER || Ctx.current().address() == 0) {
             Layer.server.scheduler.onWorld(((VWorld) target.getWorld()).id(),
                     () -> hurt(uuid, (float) amount, type, cause, hit, at));

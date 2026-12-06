@@ -295,6 +295,10 @@ public final class NativeAccess {
 
     /** The biome at a position, e.g. {@code minecraft:plains}; null outside loaded chunks. */
     public static String biome(World world, int x, int y, int z) {
+        if (Ctx.asyncTask() && world instanceof VWorld w) {
+            // a plugin's async task: read on the world, as Paper answers there
+            return Layer.server.scheduler.onWorldAndWait(w.id, () -> biome(world, x, y, z));
+        }
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
         if (SsBlocks.biome(Ctx.current(), world(s, world), s.pos(x, y, z), out) != SsCore.status.OK) {
@@ -333,6 +337,11 @@ public final class NativeAccess {
             synchronized (removed) {
                 return Snbt.write(removed);
             }
+        }
+        int world = VEntityTraits.asyncWorld(entity);
+        if (world >= 0) {
+            // a plugin's async task: read on the entity's world, as Paper answers there
+            return Layer.server.scheduler.onWorldAndWait(world, () -> entityData(entity));
         }
         var s = Native.scratch();
         return Native.readString(buf -> SsEntities.nbt(Ctx.current(), s.uuid(entity.getUniqueId()), buf));

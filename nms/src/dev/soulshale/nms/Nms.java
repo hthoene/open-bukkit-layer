@@ -552,26 +552,19 @@ public final class Nms {
 
     private static final Map<String, Class<?>> ENTITY_CLASSES = new ConcurrentHashMap<>();
 
-    /** The class of Mojang's entities of a type ({@code minecraft:item}: {@code ItemEntity}); null when it cannot be created. */
+    /**
+     * The class of Mojang's entities of a type ({@code minecraft:item}: {@code ItemEntity}); null when it cannot be created.
+     * The probe entity never enters a level and skips the spawn checks: {@code canSpawn} reads the difficulty of a
+     * world this thread may not own, and monsters get their class in peaceful worlds too.
+     */
     public static Class<?> entityClass(String type) {
         return ENTITY_CLASSES.computeIfAbsent(type, t -> {
             net.minecraft.world.entity.EntityType<?> et = BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.parse(t));
-            PROBING.set(Boolean.TRUE);
-            try {
-                Entity e = et.create(level(host.worlds().getFirst().dimension()), net.minecraft.world.entity.EntitySpawnReason.LOAD);
-                return e == null ? Entity.class : e.getClass();
-            } finally {
-                PROBING.remove();
-            }
+            Entity e = et.create(level(host.worlds().getFirst().dimension()), new net.minecraft.world.entity.EntitySpawnRequest(
+                    net.minecraft.world.entity.EntitySpawnReason.LOAD, true));
+            return e == null ? Entity.class : e.getClass();
         });
     }
-
-    /**
-     * Set while {@link #entityClass} creates its probe entity: the probe's level then reports normal
-     * difficulty instead of reading a world this thread may not own (#763), and monsters get their
-     * class in peaceful worlds too.
-     */
-    static final ThreadLocal<Boolean> PROBING = new ThreadLocal<>();
 
     /** An entity was removed. */
     public static void removed(UUID uuid) {

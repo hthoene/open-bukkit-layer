@@ -524,7 +524,11 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
     public void setFallDistance(float distance) {
         Native.scratch();
         int status = Api.setProp(uuid, SsEntities.prop.FALL_DISTANCE, Math.max(0, distance));
-        if (status == SsCore.status.WRONG_OWNER || Ctx.current().address() == 0) {
+        // A player answers INVALID_ARGUMENT only while the world has lent it out (the events of
+        // its own packets, NoCheatPlus' teleport handler): its world takes the value, nothing is
+        // kept that would hide the server's fall distance from then on.
+        if (status == SsCore.status.WRONG_OWNER || Ctx.current().address() == 0
+                || status == SsCore.status.INVALID_ARGUMENT && this instanceof VPlayer) {
             // Not on the entity's world (a plugin command, an async task, Essentials' /fly): the world takes it.
             int world = worldId();
             Layer.server.scheduler.onWorld(world, () -> {
@@ -538,6 +542,7 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
             return;
         }
         Ctx.check(status, "Entity.setFallDistance");
+        unkeep(SsEntities.prop.FALL_DISTANCE);
     }
 
     /** The server's tame flag; an owner where the server keeps none (layer-only entities). */

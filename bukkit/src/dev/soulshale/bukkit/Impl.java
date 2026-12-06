@@ -141,7 +141,7 @@ public final class Impl {
      */
     private static String craftEntityName(Class<?> base, java.util.List<Class<?>> extra) {
         Class<?> api = entityApi(extra);
-        if (!NmsMode.running() || !VEntity.class.isAssignableFrom(base) || api == null
+        if (!NmsMode.running() || !entity(base) || api == null
                 || base.getClassLoader() != Impl.class.getClassLoader()) {
             return null;
         }
@@ -165,6 +165,20 @@ public final class Impl {
 
     private static String key(Method m) {
         return m.getName() + MethodType.methodType(m.getReturnType(), m.getParameterTypes()).toMethodDescriptorString();
+    }
+
+    /**
+     * Whether {@code c} is a layer entity class, by name: {@code VEntity.class} would load the
+     * CraftBukkit entity classes when the layer starts, before NMS mode can give them
+     * {@code getHandle()} (GrimAC looks it up).
+     */
+    private static boolean entity(Class<?> c) {
+        for (Class<?> k = c; k != null; k = k.getSuperclass()) {
+            if (k.getName().equals("dev.soulshale.bukkit.VEntity")) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -406,7 +420,7 @@ public final class Impl {
                         .invokespecial(UOE, ConstantDescs.INIT_NAME, MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_String))
                         .athrow());
             }
-            if (open == null && VEntity.class.isAssignableFrom(base)) {
+            if (open == null && entity(base)) {
                 goneGuards(cb, base, extra, seen, missing.keySet(), parent);
             }
         });
@@ -419,7 +433,11 @@ public final class Impl {
     }
 
     private static final ClassDesc ISE = ClassDesc.of("java.lang.IllegalStateException");
-    private static final ClassDesc ENTITY = ClassDesc.of(VEntity.class.getName());
+    /**
+     * By name: {@code VEntity.class} here would load the CraftBukkit entity classes when the layer
+     * starts, before NMS mode can give them {@code getHandle()} (GrimAC looks it up).
+     */
+    private static final ClassDesc ENTITY = ClassDesc.of("dev.soulshale.bukkit.VEntity");
 
     /**
      * Entities: every API method the layer implements gets an override that calls it and, when

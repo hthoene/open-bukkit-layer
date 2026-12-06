@@ -1677,12 +1677,27 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
         if (fired) {
             teleportsFired.incrementAndGet();
         }
+        movedFrom = null;
         if (to.getWorld() != from) {
             teleportedTo = to.clone();
             teleportTick = Layer.server.getCurrentTick();
         }
         return true;
     }
+
+    /**
+     * Where the player was before the movement packet whose {@code PlayerMoveEvent} runs now;
+     * null outside one. As on Paper, the player's location in the event is still that one
+     * (anti-cheats compare it with the event's {@code from}); the server may not have moved
+     * the player's entity for earlier packets of this tick yet.
+     */
+    Location movedFrom;
+    /** With {@link #movedFrom}: the packet's {@code onGround}, which Paper has applied already. */
+    boolean movedOnGround;
+    /** Where the last fired {@code PlayerMoveEvent} left the player (Paper's next {@code from}); null: none. */
+    Location moveEventAt;
+    /** Where the last movement packet took the player: a next move from elsewhere was moved by the server. */
+    Location movePacketTo;
 
     /** A teleport to another world that the server applies in a later tick; null when none waits. */
     private Location teleportedTo;

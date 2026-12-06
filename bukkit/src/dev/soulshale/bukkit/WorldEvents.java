@@ -1174,25 +1174,76 @@ final class WorldEvents {
     }
 
     private static final class Move extends Events.State {
+        /** Paper fires the event only for a move of more than 1/16 block or a turn of more than 10°. */
+        private static final double MIN_MOVE_SQ = 1.0 / 256;
+        private static final float MIN_TURN = 10;
+
         private final PlayerMoveEvent event;
+        private final VPlayer player;
+        /** Where the player was before the packet. */
+        private final Location before;
         private Location to;
 
-        private Move(MemorySegment e, VPlayer player) {
+        private Move(MemorySegment e, VPlayer player, Location from, Location before, Location to) {
             super(e);
-            to = location(e, SsEvents.PlayerMoveEvent.to);
+            this.player = player;
+            this.before = before;
+            this.to = to;
             player.cacheLocation(to);
-            event = new PlayerMoveEvent(player, location(e, SsEvents.PlayerMoveEvent.from), to.clone());
+            event = new PlayerMoveEvent(player, from.clone(), to.clone());
             event.setCancelled(cancelled());
         }
 
+        /**
+         * As Paper: the event's {@code from} is where the last event left the player (or where
+         * the server last put it), and moves below the thresholds fire none.
+         */
         static Move of(MemorySegment e) {
             VPlayer player = Layer.server.players.get(uuid(e, SsEvents.PlayerMoveEvent.player));
-            return player == null || !Events.listens(PlayerMoveEvent.class) ? null : new Move(e, player);
+            if (player == null || !Events.listens(PlayerMoveEvent.class)) {
+                return null;
+            }
+            Location before = location(e, SsEvents.PlayerMoveEvent.from);
+            Location to = location(e, SsEvents.PlayerMoveEvent.to);
+            Location from = player.moveEventAt;
+            Location seen = player.movePacketTo;
+            player.movePacketTo = to;
+            if (from == null || seen == null || seen.getWorld() != before.getWorld() || seen.getX() != before.getX()
+                    || seen.getY() != before.getY() || seen.getZ() != before.getZ()) {
+                from = before;
+            }
+            player.moveEventAt = from;
+            float turn = Math.abs(from.getYaw() - to.getYaw()) + Math.abs(from.getPitch() - to.getPitch());
+            if (from.getWorld() == to.getWorld() && from.distanceSquared(to) <= MIN_MOVE_SQ && turn <= MIN_TURN) {
+                player.cacheLocation(to);
+                return null;
+            }
+            return new Move(e, player, from, before, to);
+        }
+
+        @Override
+        void done() {
+            player.moveEventAt = event.isCancelled() ? null : to.clone();
+            player.movePacketTo = to.clone();
         }
 
         @Override
         void stage(EventPriority p) {
-            Layer.server.pluginManager.call(event, p);
+            // Paper: the player is still where it was before the packet while the event runs,
+            // with the packet's onGround.
+            player.movedOnGround = (header.get(JAVA_INT, SsEvents.PlayerMoveEvent.flags) & SsWorlds.move_flag.ON_GROUND) != 0;
+            player.movedFrom = before;
+            try {
+                Layer.server.pluginManager.call(event, p);
+            } finally {
+                player.movedFrom = null;
+            }
+            // Paper sets a cancelled move back to the event's from as it is after MONITOR
+            // (anti-cheats move it to their set-back there): the server sets the player back to
+            // the record's from, which MONITOR may still write (only its cancelling is ignored).
+            if (event.isCancelled()) {
+                Events.writeLocation(header, SsEvents.PlayerMoveEvent.from, event.getFrom());
+            }
             if (p == EventPriority.MONITOR) {
                 return;
             }

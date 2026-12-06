@@ -244,7 +244,7 @@ final class Events {
 
     private static int event(MemorySegment user, MemorySegment ctx, MemorySegment header) {
         MemorySegment previous = Ctx.current();
-        Ctx.set(ctx);
+        Ctx.set(lentByCaller(previous, header) ? previous : ctx);
         Native.epoch++;
         EventPriority priority = PRIORITIES[(int) user.address()];
         long key = header.address();
@@ -275,6 +275,17 @@ final class Events {
             Native.epoch++;
         }
         return SsCore.status.OK;
+    }
+
+    /**
+     * A kick a plugin asked for ({@code Player.kickPlayer} in a task or listener) fires its
+     * {@code PlayerKickEvent} inside that call, without a world: its listeners read the world
+     * through the caller's context, which still owns it (Paper fires it on the main thread,
+     * where they may).
+     */
+    private static boolean lentByCaller(MemorySegment previous, MemorySegment header) {
+        return !previous.equals(MemorySegment.NULL)
+                && header.reinterpret(SsCore.EventHeader.SIZE).get(JAVA_INT, SsCore.EventHeader.kind) == SsEvents.event.PLAYER_KICK;
     }
 
     private static State create(MemorySegment header) {

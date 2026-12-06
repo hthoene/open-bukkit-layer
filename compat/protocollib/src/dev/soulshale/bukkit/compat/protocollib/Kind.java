@@ -41,7 +41,12 @@ public enum Kind {
     HAND(EnumWrappers.Hand.class),
     MOVING_BLOCK(MovingObjectPositionBlock.class),
     CHUNK_COORD(com.comphenix.protocol.wrappers.ChunkCoordIntPair.class),
-    PLAYER_COMMAND(PlayerCommand.class);
+    PLAYER_COMMAND(PlayerCommand.class),
+    /** A section's position ({@code getSectionPositions}). */
+    SECTION_POS(BlockPosition.class),
+    SHORT_ARRAY(short[].class),
+    BLOCK_DATA_ARRAY(WrappedBlockData[].class),
+    USE_ACTION(EnumWrappers.EntityUseAction.class);
 
     /** The type plugins see. */
     public final Class<?> type;

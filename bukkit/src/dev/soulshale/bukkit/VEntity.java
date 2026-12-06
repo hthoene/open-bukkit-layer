@@ -722,12 +722,14 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
     /**
      * Properties Paper's detached entity does not keep as set: absorption is capped by the max
      * absorption attribute, the active item time and the saddle need an item, a zombie's age only
-     * says whether it is a baby.
+     * says whether it is a baby, an armor stand's body yaw is its yaw.
      */
     private static boolean derived(VEntity v, String key) {
         return switch (key) {
             case "AbsorptionAmount", "ActiveItemRemainingTime", "Saddle" -> true;
             case "Age" -> v instanceof org.bukkit.entity.Zombie;
+            // an armor stand's body follows its yaw (setBodyYaw turns its head)
+            case "BodyYaw" -> v instanceof org.bukkit.entity.ArmorStand;
             default -> false;
         };
     }
@@ -1077,8 +1079,9 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
 
     @Override
     public void setInvisible(boolean invisible) {
-        setProp(SsEntities.prop.INVISIBLE, invisible ? 1 : 0, "Entity.setInvisible");
+        // first: the setter of a removed entity fails, Paper's detached one keeps the flag
         keep(KEPT_PERSISTENT_INVISIBLE, invisible ? 1 : 0);
+        setProp(SsEntities.prop.INVISIBLE, invisible ? 1 : 0, "Entity.setInvisible");
     }
 
     @Override
@@ -1290,6 +1293,12 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         // Turned in place, also with passengers or in a vehicle; a living entity's head with it,
         // an armor stand's body too (Vanilla's armor stand keeps its body at its yaw).
         float y = Location.normalizeYaw(yaw);
+        if (removedData != null) {
+            // as Paper's removed entity: it turns, the location reads answer the new rotation
+            lastYaw = y;
+            lastPitch = Location.normalizePitch(pitch);
+            return;
+        }
         setProp(SsEntities.prop.YAW, y, "Entity.setRotation");
         setProp(SsEntities.prop.PITCH, Location.normalizePitch(pitch), "Entity.setRotation");
         if (this instanceof org.bukkit.entity.LivingEntity) {
@@ -1318,11 +1327,11 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         }, "Entity.remove");
         NmsMode.removed(uuid);
         if (before != null) {
-            keepData((String) before[0], (Double) before[1]);
+            keepData(before);
         }
     }
 
-    /** The data and default gravity of the entity now, to keep with {@link #keepData} when a call may take it away; null for a player or a gone entity. */
+    /** The data, default gravity and no-damage ticks of the entity now, to keep with {@link #keepData} when a call may take it away; null for a player or a gone entity. */
     final Object[] dataNow() {
         String before = removedData == null && !(this instanceof org.bukkit.entity.Player) ? NativeAccess.entityData(this) : null;
         double gravity = 0;
@@ -1331,14 +1340,15 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         } catch (RuntimeException e) {
             // a server without the property: none kept
         }
-        return before == null ? null : new Object[] {before, gravity};
+        double noDamage = before == null ? 0 : prop(SsEntities.prop.NO_DAMAGE_TICKS, 0);
+        return before == null ? null : new Object[] {before, gravity, noDamage};
     }
 
     /** Keeps the data read before a call ({@link #dataNow}) when the entity is gone after it (an armor stand's kill), as Paper's detached entity keeps its fields. */
     final void keepIfGone(Object[] now) {
         if (now != null && removedData == null) {
             if (goneNow()) {
-                keepData((String) now[0], (Double) now[1]);
+                keepData(now);
             } else {
                 dyingData = now;
             }
@@ -1348,8 +1358,13 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
     /** The data before a kill that left the entity dying: kept when it goes ({@link #remove}, {@link #detachData}). */
     private volatile Object[] dyingData;
 
-    private void keepData(String before, double gravity) {
-        keep(KEPT_DEFAULT_GRAVITY, gravity);
+    private void keepData(Object[] data) {
+        String before = (String) data[0];
+        keep(KEPT_DEFAULT_GRAVITY, (Double) data[1]);
+        if (this instanceof org.bukkit.entity.LivingEntity) {
+            // Paper's removed entity keeps its no-damage ticks
+            keep(SsEntities.prop.NO_DAMAGE_TICKS, (Double) data[2]);
+        }
         removedRiders = new java.util.concurrent.CopyOnWriteArrayList<>();
         removedData = java.util.Collections.synchronizedMap(new java.util.LinkedHashMap<>(Snbt.compound(before)));
     }
@@ -1367,7 +1382,7 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         if (removedData == null && dying != null) {
             synchronized (this) {
                 if (removedData == null) {
-                    keepData((String) dying[0], (Double) dying[1]);
+                    keepData(dying);
                 }
             }
         }

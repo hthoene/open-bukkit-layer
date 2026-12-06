@@ -435,6 +435,12 @@ def entity_data(call, text):
         data.pop("Rotation", None)  # random per spawn (Vanilla's item entity yaw)
     if call.startswith("pig."):
         data.pop("sound_variant", None)  # random per spawn
+    # ticks counted since the player's join (timing) and a mob's random UUID
+    if isinstance(data.get("warden_spawn_tracker"), dict):
+        data["warden_spawn_tracker"].pop("ticks_since_last_warning", None)
+    data.pop("ticks_since_last_hurt_by_mob", None)
+    if "last_hurt_by_mob" in data:
+        data["last_hurt_by_mob"] = "#"
     for a in data.get("attributes") or []:
         if not isinstance(a, dict):
             continue

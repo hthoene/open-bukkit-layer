@@ -1717,6 +1717,8 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
                 to.setWorld(getWorld());
             }
         }
+        org.bukkit.util.Vector before = super.getVelocity();
+        double[] motion = {before.getX(), before.getY(), before.getZ()};
         var s = Native.scratch();
         MemorySegment loc = EntityApi.location(s, to, worldId());
         teleportCause = cause;
@@ -1734,7 +1736,32 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
             teleportedTo = to.clone();
             teleportTick = Layer.server.getCurrentTick();
         }
+        teleportMotion = new double[] {Layer.server.getCurrentTick(), motion[0], motion[1], motion[2]};
         return true;
+    }
+
+    /**
+     * The tick of the last teleport and the server's motion when it was asked for: Paper's
+     * teleport stops the player at once, the server when it moves the player.
+     */
+    private volatile double[] teleportMotion;
+
+    /** Whether {@code motion} is still the one before a teleport of this tick: Paper answers no motion then. */
+    boolean stoppedByTeleport(double x, double y, double z) {
+        double[] t = teleportMotion;
+        return t != null && t[0] == Layer.server.getCurrentTick() && t[1] == x && t[2] == y && t[3] == z;
+    }
+
+    @Override
+    public org.bukkit.util.Vector getVelocity() {
+        org.bukkit.util.Vector v = super.getVelocity();
+        return stoppedByTeleport(v.getX(), v.getY(), v.getZ()) ? new org.bukkit.util.Vector() : v;
+    }
+
+    @Override
+    public void setVelocity(org.bukkit.util.Vector velocity) {
+        super.setVelocity(velocity);
+        teleportMotion = null;
     }
 
     /**

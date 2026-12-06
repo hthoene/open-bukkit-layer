@@ -543,44 +543,37 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
         setFullTime(full - Math.floorMod(full, 24000L) + time);
     }
 
-    /** Half the side of the boxes {@link #getEntities} asks for (the host allows 2048 blocks a side). */
-    private static final double REACH = 1024;
+    /** The side of the areas {@link #getEntities} asks for, as a shift: 2048 blocks, the most the host answers at once. */
+    private static final int AREA_SHIFT = 11;
 
     /**
-     * All entities of the world. Entities exist only in loaded chunks, which lie around players
-     * (and the spawn): one box query per area around them, without duplicates.
+     * All entities of the world: entities exist only in loaded chunks, wherever they are (around
+     * players, the spawn, force-loaded chunks and plugin tickets far away). One box query per
+     * 2048-block area that holds a loaded chunk, without duplicates.
      */
     @Override
     public List<Entity> getEntities() {
-        List<double[]> centers = new ArrayList<>();
-        for (Player p : getPlayers()) {
-            Location at = p.getLocation();
-            centers.add(new double[] {at.getX(), at.getZ()});
-        }
-        Location spawn = getSpawnLocation();
-        centers.add(new double[] {spawn.getX(), spawn.getZ()});
-        List<double[]> asked = new ArrayList<>();
         java.util.Map<UUID, Entity> found = new java.util.LinkedHashMap<>();
-        for (double[] c : centers) {
-            boolean covered = false;
-            for (double[] a : asked) {
-                if (Math.abs(a[0] - c[0]) <= REACH / 2 && Math.abs(a[1] - c[1]) <= REACH / 2) {
-                    covered = true;
-                    break;
-                }
+        try {
+            java.util.Set<Long> areas = new java.util.LinkedHashSet<>();
+            int chunkShift = AREA_SHIFT - 4;
+            for (long key : loadedChunkKeys()) {
+                // ChunkPos.toLong: x in the low 32 bits, z in the high ones.
+                int ax = (int) key >> chunkShift;
+                int az = (int) (key >> 32) >> chunkShift;
+                areas.add(((long) ax << 32) | (az & 0xFFFFFFFFL));
             }
-            if (covered) {
-                continue;
-            }
-            asked.add(c);
-            try {
-                inBox(c[0] - REACH, getMinHeight(), c[1] - REACH, c[0] + REACH, getMaxHeight(), c[1] + REACH,
+            double side = 1 << AREA_SHIFT;
+            for (long area : areas) {
+                double x0 = (double) ((int) (area >> 32)) * side;
+                double z0 = (double) ((int) area) * side;
+                inBox(x0, getMinHeight(), z0, x0 + side, getMaxHeight(), z0 + side,
                         e -> found.putIfAbsent(e.getUniqueId(), e));
-            } catch (IllegalStateException e) {
-                // Another world's task owns it (e.g. /gc listing every world): its entities
-                // cannot be read from here, as Folia; the listing leaves them out.
-                return List.of();
             }
+        } catch (IllegalStateException e) {
+            // Another world's task owns it (e.g. /gc listing every world): its entities
+            // cannot be read from here, as Folia; the listing leaves them out.
+            return List.of();
         }
         return new ArrayList<>(found.values());
     }

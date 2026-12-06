@@ -92,7 +92,9 @@ final class ClassCache {
                     Path path = Path.of(archive);
                     long classes = recordedClasses(path);
                     long free = freeMib();
-                    long fit = (free - MARGIN_MIB - DUMP_HEAP_MIB - DUMP_BASE_MIB) * 1024 / DUMP_PER_CLASS_KIB;
+                    // nothing tells the memory (no limit, unknown system): enough for all
+                    long fit = free >= UNKNOWN_MIB ? Long.MAX_VALUE
+                            : (free - MARGIN_MIB - DUMP_HEAP_MIB - DUMP_BASE_MIB) * 1024 / DUMP_PER_CLASS_KIB;
                     if (fit >= classes) {
                         write(server, path, Long.MAX_VALUE, classes);
                         return;
@@ -107,7 +109,8 @@ final class ClassCache {
                         told = true;
                         Native.log(SsCore.log_level.INFO, "The JVM class cache waits for memory: writing all "
                                 + classes + " classes takes about " + needMib(classes) + " MiB, " + free
-                                + " MiB are free (memory limit); in " + MEMORY_RETRY_MS / 60_000
+                                + " MiB are free (" + (limited ? "memory limit" : "available memory") + "); in "
+                                + MEMORY_RETRY_MS / 60_000
                                 + " minutes it writes the ones that fit (jvm.class-cache = false turns it off)");
                     }
                     Thread.sleep(MEMORY_RETRY_MS);
@@ -164,15 +167,19 @@ final class ClassCache {
      * The memory in MiB a new process can take: the least of the machine's available memory and,
      * for this process's cgroup and each parent with a limit, the limit less what is used (the
      * file cache counts as free, the active half of it: the kernel drops it before it runs out;
-     * jars and the runtime's modules the JVM still reads stay). {@code Long.MAX_VALUE / 2}
-     * when nothing tells.
+     * jars and the runtime's modules the JVM still reads stay); without /proc/meminfo (Windows,
+     * macOS) the system's free memory. {@code Long.MAX_VALUE / 2} when nothing tells.
      */
     static long freeMib() {
         long free = Long.MAX_VALUE;
         long available = meminfo("MemAvailable:");
+        if (available < 0) {
+            available = systemFree();
+        }
         if (available >= 0) {
             free = available;
         }
+        boolean byLimit = false;
         try {
             List<String> own = Files.readAllLines(Path.of("/proc/self/cgroup"));
             Path root;
@@ -212,14 +219,41 @@ final class ClassCache {
                 if (limit > 0 && limit < 1L << 50 && used >= 0) {
                     Path stat = dir.resolve("memory.stat");
                     long cache = Math.max(0, stat(stat, inactive)) + Math.max(0, stat(stat, active)) / 2;
-                    free = Math.min(free, limit - used + cache);
+                    long left = limit - used + cache;
+                    if (left < free) {
+                        free = left;
+                        byLimit = true;
+                    }
                 }
                 dir = dir.getParent();
             }
         } catch (Exception e) {
             // no cgroup: the machine's memory tells
         }
-        return free == Long.MAX_VALUE ? Long.MAX_VALUE / 2 : Math.max(0, free) >> 20;
+        limited = byLimit;
+        return free == Long.MAX_VALUE ? UNKNOWN_MIB : Math.max(0, free) >> 20;
+    }
+
+    /** What {@link #freeMib()} answers when nothing tells the memory. */
+    private static final long UNKNOWN_MIB = Long.MAX_VALUE / 2;
+    /** Whether the last {@link #freeMib()} came from a cgroup memory limit. */
+    private static volatile boolean limited;
+
+    /**
+     * The system's free physical memory in bytes where there is no /proc/meminfo (Windows: the
+     * available memory; macOS: the free pages), -1 when unknown.
+     */
+    private static long systemFree() {
+        try {
+            if (java.lang.management.ManagementFactory.getOperatingSystemMXBean()
+                    instanceof com.sun.management.OperatingSystemMXBean os) {
+                long free = os.getFreeMemorySize();
+                return free > 0 ? free : -1;
+            }
+        } catch (Throwable e) {
+            // no such bean
+        }
+        return -1;
     }
 
     /** A field of /proc/meminfo in bytes, -1 when unknown. */

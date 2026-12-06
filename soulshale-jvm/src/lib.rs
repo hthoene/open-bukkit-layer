@@ -130,7 +130,9 @@ idle-gc-delay = 60
 class-cache = true
 # Java's Vector API (the jdk.incubator.vector module) for plugins with vectorized code: Iris
 # generates terrain with SIMD kernels when it is there. "auto": on when such a plugin is
-# installed (Iris); "on"; "off". `options` that name the module decide instead.
+# installed (Iris) and the CPU has 256-bit SIMD (AVX2, or SVE of 256 bits): with narrower
+# vectors (SSE, NEON) those kernels are slower than without; "on"; "off". `options` that name
+# the module decide instead.
 vector-api = "auto"
 # Further options of the JVM, written as on a java command line (separated by spaces,
 # "--add-modules jdk.incubator.vector" works; jars go into class-path); they win over the ones
@@ -473,7 +475,17 @@ fn start(host: *const abi::HostRoot, plugin: abi::PluginId) -> Result<(), String
         config_int("jvm.idle-gc-delay"),
     ));
     if vector_api(&config("jvm.vector-api"), &user, || {
-        dir.parent().is_some_and(vector_plugin_installed)
+        let installed = dir.parent().is_some_and(vector_plugin_installed);
+        let wide = installed && wide_simd();
+        if installed && !wide {
+            log(
+                plugin,
+                abi::log_level::INFO,
+                "Java's Vector API stays off: this CPU has no 256-bit SIMD, on which Iris' \
+                 vector kernels run slower than its scalar ones (jvm.vector-api = \"on\" forces it)",
+            );
+        }
+        wide
     }) {
         options.push("--add-modules=jdk.incubator.vector".to_owned());
     }
@@ -732,6 +744,35 @@ fn vector_api(setting: &str, user: &str, installed: impl FnOnce() -> bool) -> bo
         "on" => true,
         "off" => false,
         _ => installed(),
+    }
+}
+
+/// Whether the CPU has SIMD registers of at least 256 bits (x86-64 AVX2, ARM SVE of 256 bits or
+/// more), the width HotSpot then gives the Vector API's preferred species. With 128-bit vectors
+/// (SSE, NEON) Iris' kernels convert doubles to ints in 64-bit vectors, which HotSpot does not
+/// compile to vector code: measured 17 times slower than its scalar kernels (#763).
+fn wide_simd() -> bool {
+    #[cfg(target_arch = "x86_64")]
+    {
+        std::arch::is_x86_feature_detected!("avx2")
+    }
+    #[cfg(all(target_arch = "aarch64", target_os = "linux"))]
+    {
+        /// `PR_SVE_GET_VL` and `PR_SVE_VL_LEN_MASK` of Linux' prctl.h.
+        const GET_VL: libc::c_int = 51;
+        const LEN_MASK: libc::c_int = 0xffff;
+        std::arch::is_aarch64_feature_detected!("sve") && {
+            // SAFETY: PR_SVE_GET_VL takes no further arguments and only returns a value.
+            let vl = unsafe { libc::prctl(GET_VL, 0, 0, 0, 0) };
+            vl > 0 && vl & LEN_MASK >= 32
+        }
+    }
+    #[cfg(not(any(
+        target_arch = "x86_64",
+        all(target_arch = "aarch64", target_os = "linux")
+    )))]
+    {
+        false
     }
 }
 

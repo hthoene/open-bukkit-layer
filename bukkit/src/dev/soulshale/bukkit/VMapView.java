@@ -31,7 +31,7 @@ import static java.lang.foreign.ValueLayout.JAVA_LONG;
  * layer draws it for each of its holders every tick and sends them what changed, and the server
  * sends no colours of its own for it.
  */
-public abstract class VMapView implements MapView {
+public abstract class VMapView extends org.bukkit.craftbukkit.map.CraftMapView {
     private static final MethodHandle NEW = Impl.constructor(VMapView.class, int.class);
     private static final Map<Integer, VMapView> VIEWS = new ConcurrentHashMap<>();
     /** The views plugins draw, rendered every tick. */
@@ -296,7 +296,7 @@ public abstract class VMapView implements MapView {
             if (player == null) {
                 continue;
             }
-            byte[] image = render(player);
+            byte[] image = draw(player);
             byte[] last = sent.put(uuid, image);
             ClientPackets.Packet packet = patch(last, image, scale, locked);
             if (packet != null) {
@@ -315,7 +315,7 @@ public abstract class VMapView implements MapView {
             scale = (byte) info[1];
         }
         worldColors = null;
-        byte[] image = render(player);
+        byte[] image = draw(player);
         sent.put(player.getUniqueId(), image);
         ClientPackets.Packet packet = patch(null, image, scale, locked);
         if (packet != null) {
@@ -324,7 +324,7 @@ public abstract class VMapView implements MapView {
     }
 
     /** Every renderer in order on its canvas for {@code player}, composed: a later one draws over. */
-    private byte[] render(Player player) {
+    private byte[] draw(Player player) {
         byte[] image = new byte[VMapCanvas.SIZE * VMapCanvas.SIZE];
         for (MapRenderer renderer : renderers) {
             Map<UUID, VMapCanvas> own = canvases.computeIfAbsent(renderer, r -> new ConcurrentHashMap<>());
@@ -338,6 +338,26 @@ public abstract class VMapView implements MapView {
     }
 
     private static final UUID NO_PLAYER = new UUID(0, 0);
+
+    /** Paper's {@code render}: the map as drawn for {@code player} now, with the cursors of its canvases. */
+    @Override
+    public org.bukkit.craftbukkit.map.RenderData render(org.bukkit.craftbukkit.entity.CraftPlayer craftPlayer) {
+        Player player = (Player) craftPlayer;
+        worldColors = null;
+        org.bukkit.craftbukkit.map.RenderData data = new org.bukkit.craftbukkit.map.RenderData(draw(player));
+        for (MapRenderer renderer : renderers) {
+            Map<UUID, VMapCanvas> own = canvases.get(renderer);
+            VMapCanvas canvas = own == null ? null : own.get(renderer.isContextual() ? player.getUniqueId() : NO_PLAYER);
+            if (canvas != null) {
+                org.bukkit.map.MapCursorCollection cursors = canvas.getCursors();
+                for (int i = 0; i < cursors.size(); i++) {
+                    data.cursors.add(cursors.getCursor(i));
+                }
+            }
+        }
+        return data;
+    }
+
 
     /** {@code map_item_data} with the box of pixels that differ from {@code last} (all without it); null without a change. */
     private ClientPackets.Packet patch(byte[] last, byte[] image, byte scale, boolean locked) {

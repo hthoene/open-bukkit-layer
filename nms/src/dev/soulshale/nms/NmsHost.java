@@ -371,6 +371,29 @@ public interface NmsHost {
     }
 
     /**
+     * The blocks of a loaded chunk as they are now, read at once: per section from the lowest its
+     * palette of block state ids and each block's index into it ({@code (y * 16 + z) * 16 + x},
+     * null for a section of one state).
+     */
+    record ChunkBlocks(int[][] palettes, short[][] indices) {}
+
+    /** Whether a chunk is loaded ({@code ServerChunkCache.hasChunk}, Paper's {@code isChunkLoaded}); from any thread. */
+    default boolean chunkLoaded(String dimension, int chunkX, int chunkZ) {
+        return false;
+    }
+
+    /** Sends a block as it is now to the players who see its chunk ({@code ServerChunkCache.blockChanged}). */
+    default void resendBlock(String dimension, int x, int y, int z) {}
+
+    /**
+     * The blocks of a loaded chunk ({@code ServerChunkCache.getChunkNow}, Orebfuscator); null when
+     * it is not loaded.
+     */
+    default ChunkBlocks chunkBlocks(String dimension, int chunkX, int chunkZ) {
+        return null;
+    }
+
+    /**
      * Whether a chunk is loaded, with the positions {@code {x, y, z, ...}} of its block entities
      * ({@code ServerLevel.getChunkIfLoaded}); null when it is not loaded or cannot be read now.
      */

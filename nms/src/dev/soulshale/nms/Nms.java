@@ -158,6 +158,7 @@ public final class Nms {
         if (!differences.isEmpty()) {
             return differences;
         }
+        addRawChatType();
         clientbound = GameProtocols.CLIENTBOUND_TEMPLATE.bind(RegistryFriendlyByteBuf.decorator(registries));
         serverbound = GameProtocols.SERVERBOUND_TEMPLATE.bind(RegistryFriendlyByteBuf.decorator(registries),
                 new GameProtocols.Context() {
@@ -249,6 +250,39 @@ public final class Nms {
             }
         }
         return parser.parse();
+    }
+
+    /**
+     * Paper's chat type {@code minecraft:raw} (the content alone), after the data packs' chat
+     * types: Soulshale's {@code paper} profile sends plugin-formatted chat lines with it at that
+     * network id, and plugins that read chat packets (InteractiveChat) decode them through these
+     * registries. Without that profile no packet names it.
+     */
+    private static void addRawChatType() {
+        var chatTypes = (net.minecraft.core.MappedRegistry<net.minecraft.network.chat.ChatType>)
+                registries.lookupOrThrow(net.minecraft.core.registries.Registries.CHAT_TYPE);
+        var key = net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.CHAT_TYPE,
+                net.minecraft.resources.Identifier.withDefaultNamespace("raw"));
+        if (chatTypes.containsKey(key)) {
+            return;
+        }
+        var content = new net.minecraft.network.chat.ChatTypeDecoration("%s",
+                List.of(net.minecraft.network.chat.ChatTypeDecoration.Parameter.CONTENT), net.minecraft.network.chat.Style.EMPTY);
+        var raw = new net.minecraft.network.chat.ChatType(content, content);
+        // Registered after freezing, as freezing would (the value bound, no tags): the registry's tags are bound already.
+        Fields.set(chatTypes, net.minecraft.core.MappedRegistry.class, "frozen", Boolean.FALSE);
+        var holder = chatTypes.register(key, raw, net.minecraft.core.RegistrationInfo.BUILT_IN);
+        Fields.set(chatTypes, net.minecraft.core.MappedRegistry.class, "frozen", Boolean.TRUE);
+        try {
+            var bindValue = net.minecraft.core.Holder.Reference.class.getDeclaredMethod("bindValue", Object.class);
+            bindValue.setAccessible(true);
+            bindValue.invoke(holder, raw);
+            var bindTags = net.minecraft.core.Holder.Reference.class.getDeclaredMethod("bindTags", java.util.Collection.class);
+            bindTags.setAccessible(true);
+            bindTags.invoke(holder, java.util.Set.of());
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("cannot add the raw chat type", e);
+        }
     }
 
     /** Differences between Mojang's registries and Soulshale's (network ids must be equal). */

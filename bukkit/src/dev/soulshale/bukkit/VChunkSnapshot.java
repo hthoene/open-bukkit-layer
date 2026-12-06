@@ -77,8 +77,11 @@ public abstract class VChunkSnapshot implements ChunkSnapshot {
         return entries == null ? new String[0] : entries.toArray(String[]::new);
     }
 
-    /** Takes a chunk with its blocks and biomes, loading it when needed. */
-    static ChunkSnapshot take(VWorld world, int x, int z) {
+    /** A chunk's sections as read: per section its palette, its blocks' indices (null for one state) and its biomes. */
+    record Sections(int[][] palettes, short[][] indices, int[][] biomes) {}
+
+    /** Reads every section of a chunk at once, loading the chunk when {@code load} (else an unloaded one fails). */
+    static Sections sections(VWorld world, int x, int z, boolean load) {
         int minSection = world.getMinHeight() >> 4;
         int count = (world.getMaxHeight() - world.getMinHeight()) >> 4;
         try (Arena arena = Arena.ofConfined()) {
@@ -94,7 +97,7 @@ public abstract class VChunkSnapshot implements ChunkSnapshot {
                 WorldApi.section(sec, minSection + i, palette[i], index[i], biome[i]);
             }
             MemorySegment req = arena.allocate(SsChunks.ChunkData.SIZE, 8);
-            WorldApi.chunkData(req, x, z, SsChunks.batch_flag.LOAD);
+            WorldApi.chunkData(req, x, z, load ? SsChunks.batch_flag.LOAD : 0);
             WorldApi.items(req, SsChunks.ChunkData.sections, sections, count);
             Native.scratch();
             Ctx.check(WorldApi.read(world.id, req), "Chunk.getChunkSnapshot");
@@ -107,14 +110,21 @@ public abstract class VChunkSnapshot implements ChunkSnapshot {
                 indices[i] = len == 1 ? null : index[i].toArray(JAVA_SHORT);
                 biomes[i] = biome[i].toArray(JAVA_INT);
             }
-            byte[][][] light = light(world, x, z, count);
-            Taken t = new Taken(world, x, z, minSection, palettes, indices, biomes, world.getFullTime(),
-                    light == null ? null : light[0], light == null ? null : light[1]);
-            try {
-                return (VChunkSnapshot) NEW.invokeExact(t);
-            } catch (Throwable e) {
-                throw Native.rethrow(e);
-            }
+            return new Sections(palettes, indices, biomes);
+        }
+    }
+
+    /** Takes a chunk with its blocks and biomes, loading it when needed. */
+    static ChunkSnapshot take(VWorld world, int x, int z) {
+        int count = (world.getMaxHeight() - world.getMinHeight()) >> 4;
+        Sections s = sections(world, x, z, true);
+        byte[][][] light = light(world, x, z, count);
+        Taken t = new Taken(world, x, z, world.getMinHeight() >> 4, s.palettes(), s.indices(), s.biomes(), world.getFullTime(),
+                light == null ? null : light[0], light == null ? null : light[1]);
+        try {
+            return (VChunkSnapshot) NEW.invokeExact(t);
+        } catch (Throwable e) {
+            throw Native.rethrow(e);
         }
     }
 

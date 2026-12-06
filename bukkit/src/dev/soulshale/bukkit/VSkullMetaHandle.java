@@ -12,15 +12,8 @@ import java.util.UUID;
  * own class (EconomyShopGUI). Separate from {@link VSkullMeta} so that reflection over the meta's
  * methods works without Mojang's types.
  */
-public abstract class VSkullMetaHandle extends VSkullMeta {
+public abstract class VSkullMetaHandle extends org.bukkit.craftbukkit.inventory.CraftMetaSkull {
     protected VSkullMetaHandle() {}
-
-    /**
-     * Paper's field of the owner as Mojang's resolvable profile, null without an owner: kept
-     * current with the meta ({@link #profileChanged}) and declared again on the meta's class.
-     */
-    @Impl.Mirrored
-    net.minecraft.world.item.component.ResolvableProfile profile;
 
     @SuppressWarnings("unused")
     private void setProfile(com.mojang.authlib.GameProfile profile) {

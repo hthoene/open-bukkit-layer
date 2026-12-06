@@ -126,10 +126,15 @@ final class ShadowLevel extends ServerLevel {
      * world, and a network thread never waits (Geyser reads blocks for every move there).
      */
     public net.minecraft.world.level.chunk.LevelChunk getChunkIfLoaded(int x, int z) {
-        if (io.netty.util.internal.ThreadExecutorMap.currentExecutor() != null && !Nms.host().isServerThread()) {
+        if (networkThread()) {
             return null;
         }
         return ShadowChunk.of(this, x, z);
+    }
+
+    /** Whether the calling thread is a Netty event loop (not the server's): it never waits for a world. */
+    static boolean networkThread() {
+        return io.netty.util.internal.ThreadExecutorMap.currentExecutor() != null && !Nms.host().isServerThread();
     }
 
     @Override

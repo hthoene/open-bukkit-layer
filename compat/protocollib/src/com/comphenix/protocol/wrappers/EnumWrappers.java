@@ -81,6 +81,10 @@ public abstract class EnumWrappers {
         MAIN_HAND, OFF_HAND
     }
 
+    public enum EntityUseAction {
+        INTERACT, ATTACK, INTERACT_AT
+    }
+
     public enum Direction {
         DOWN, UP, NORTH, SOUTH, WEST, EAST
     }

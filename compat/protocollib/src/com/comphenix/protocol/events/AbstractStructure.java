@@ -117,7 +117,19 @@ public abstract class AbstractStructure {
     }
 
     public StructureModifier<short[]> getShortArrays() {
-        return none(short[].class);
+        return of(Kind.SHORT_ARRAY);
+    }
+
+    public StructureModifier<BlockPosition> getSectionPositions() {
+        return of(Kind.SECTION_POS);
+    }
+
+    public StructureModifier<WrappedBlockData[]> getBlockDataArrays() {
+        return of(Kind.BLOCK_DATA_ARRAY);
+    }
+
+    public StructureModifier<EnumWrappers.EntityUseAction> getEntityUseActions() {
+        return of(Kind.USE_ACTION);
     }
 
     public StructureModifier<ItemStack> getItemModifier() {

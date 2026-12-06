@@ -179,6 +179,53 @@ public final class Codecs {
                 (out, v, a) -> out.varInt(WrappedBlockData.createData(v).getStateId()), () -> WrappedBlockData.fromStateId(0));
     }
 
+    /** A section position packed into a long ({@code SectionPos.asLong}: x, z, y). */
+    private static Field sectionPos() {
+        return f(Kind.SECTION_POS, (in, b) -> {
+            long v = in.i64();
+            return new BlockPosition((int) (v >> 42), (int) (v << 44 >> 44), (int) (v << 22 >> 42));
+        }, (out, v, a) -> {
+            BlockPosition p = (BlockPosition) v;
+            out.i64(((long) (p.getX() & 0x3FFFFF) << 42) | ((long) (p.getZ() & 0x3FFFFF) << 20) | (p.getY() & 0xFFFFF));
+        }, () -> BlockPosition.ORIGIN);
+    }
+
+    /** The states {@link #sectionChanges} decoded with the positions, for the field after it. */
+    private static final ThreadLocal<WrappedBlockData[]> SECTION_STATES = new ThreadLocal<>();
+
+    /**
+     * The changed blocks of a section: one list of entries (state id and packed position) on the
+     * wire, two fields for ProtocolLib (the positions, then the states).
+     */
+    private static List<Field> sectionChanges() {
+        Field positions = f(Kind.SHORT_ARRAY, (in, b) -> {
+            int n = in.varInt();
+            short[] pos = new short[n];
+            WrappedBlockData[] states = new WrappedBlockData[n];
+            for (int i = 0; i < n; i++) {
+                long e = in.varLong();
+                pos[i] = (short) (e & 0xFFF);
+                states[i] = WrappedBlockData.fromStateId((int) (e >>> 12));
+            }
+            SECTION_STATES.set(states);
+            return pos;
+        }, (out, v, a) -> {
+            short[] pos = (short[]) v;
+            WrappedBlockData[] states = (WrappedBlockData[]) a[2];
+            out.varInt(pos.length);
+            for (int i = 0; i < pos.length; i++) {
+                long state = i < states.length ? WrappedBlockData.createData(states[i]).getStateId() : 0;
+                out.varLong(state << 12 | (pos[i] & 0xFFF));
+            }
+        }, () -> new short[0]);
+        Field states = f(Kind.BLOCK_DATA_ARRAY, (in, b) -> {
+            WrappedBlockData[] decoded = SECTION_STATES.get();
+            SECTION_STATES.remove();
+            return decoded == null ? new WrappedBlockData[0] : decoded;
+        }, (out, v, a) -> {}, () -> new WrappedBlockData[0]);
+        return List.of(positions, states);
+    }
+
     private static Field soundCategory() {
         return f(Kind.SOUND_CATEGORY, (in, b) -> EnumWrappers.SoundCategory.values()[in.varInt()],
                 (out, v, a) -> out.varInt(((EnumWrappers.SoundCategory) v).ordinal()), () -> EnumWrappers.SoundCategory.MASTER);
@@ -683,6 +730,7 @@ public final class Codecs {
         CLIENTBOUND.put("set_action_bar_text", new Codec(List.of(component())));
         CLIENTBOUND.put("set_titles_animation", new Codec(List.of(int32(), int32(), int32())));
         CLIENTBOUND.put("block_update", new Codec(List.of(blockPos(), blockState())));
+        CLIENTBOUND.put("section_blocks_update", codec(List.of(sectionPos()), sectionChanges().toArray(Field[]::new)));
         CLIENTBOUND.put("level_chunk_with_light", new Codec(List.of(int32(), int32())));
         CLIENTBOUND.put("forget_level_chunk", new Codec(List.of(chunkPos(), chunkPart(false), chunkPart(true))));
         CLIENTBOUND.put("remove_entities", new Codec(List.of(intList())));
@@ -696,6 +744,8 @@ public final class Codecs {
         CLIENTBOUND.put("player_info_update", new Codec(List.of(infoActions(), infoData())));
         CLIENTBOUND.put("player_info_remove", new Codec(List.of(uuidList())));
         CLIENTBOUND.put("set_health", new Codec(List.of(f32(), varInt(), f32())));
+        // The damage type and source after the entity id stay as they are (kept bytes).
+        CLIENTBOUND.put("damage_event", new Codec(List.of(varInt())));
         CLIENTBOUND.put("set_entity_motion", new Codec(List.of(varInt(), lpVec3())));
         CLIENTBOUND.put("player_abilities", codec(flagBits(0, 1, 2, 4, 8), f32(), f32()));
         CLIENTBOUND.put("ping", new Codec(List.of(int32())));
@@ -704,7 +754,9 @@ public final class Codecs {
         SERVERBOUND.put("move_player_rot", move(false, true));
         SERVERBOUND.put("move_player_status_only", move(false, false));
         SERVERBOUND.put("player_command", new Codec(List.of(varInt(), playerCommand(), varInt())));
-        SERVERBOUND.put("interact", new Codec(List.of(varInt(), hand(), lpVec3(), bool())));
+        // Attacks have their own packet: an interaction is always at a point of the entity.
+        SERVERBOUND.put("interact", new Codec(List.of(varInt(), hand(), lpVec3(), bool(),
+                absent(Kind.USE_ACTION, EnumWrappers.EntityUseAction.INTERACT_AT))));
         SERVERBOUND.put("player_abilities", new Codec(flagBits(0, 2)));
         SERVERBOUND.put("pong", new Codec(List.of(int32())));
         SERVERBOUND.put("use_item", new Codec(List.of(hand(), varInt(), f32(), f32())));

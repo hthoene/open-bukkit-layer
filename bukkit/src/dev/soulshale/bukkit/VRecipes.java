@@ -132,6 +132,10 @@ final class VRecipes {
 
     /** {@link #record(Native.Scratch, Recipe, long[])} with the result's handle from {@code stacks}. */
     static MemorySegment record(Native.Scratch s, Recipe recipe, long[] result, java.util.function.ToLongFunction<ItemStack> stacks) {
+        // First: making the result's handle may call the server through the scratch memory,
+        // which would overwrite the record built in it.
+        ItemStack out = recipe instanceof SmithingTrimRecipe ? ItemStack.empty() : recipe.getResult();
+        result[0] = out == null || out.isEmpty() ? SsCore.item_stack.EMPTY : stacks.applyAsLong(out);
         MemorySegment rec = s.alloc(SsRecipes.Recipe.SIZE);
         rec.fill((byte) 0);
         rec.set(JAVA_INT, SsRecipes.Recipe.size, (int) SsRecipes.Recipe.SIZE);
@@ -217,8 +221,6 @@ final class VRecipes {
             default -> throw new Unsupported("recipes of type " + recipe.getClass().getSimpleName() + " are not supported yet");
         }
         rec.set(JAVA_INT, SsRecipes.Recipe.recipe_type, type);
-        ItemStack out = recipe instanceof SmithingTrimRecipe ? ItemStack.empty() : recipe.getResult();
-        result[0] = out == null || out.isEmpty() ? SsCore.item_stack.EMPTY : stacks.applyAsLong(out);
         rec.set(JAVA_LONG, SsRecipes.Recipe.result, result[0]);
         return rec;
     }

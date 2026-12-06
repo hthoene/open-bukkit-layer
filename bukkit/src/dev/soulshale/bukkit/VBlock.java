@@ -786,6 +786,9 @@ public abstract class VBlock implements Block {
                 : new org.bukkit.util.BoundingBox();
     }
 
+    /** The offsets of {@code Vec3.x}, {@code y} and {@code z}. */
+    private static final long[] AXES = {SsCore.Vec3.x, SsCore.Vec3.y, SsCore.Vec3.z};
+
     /** The block's collision boxes in world coordinates ({@code min} then {@code max}). */
     private java.util.List<double[]> ownBoxes() {
         var s = Native.scratch();
@@ -797,8 +800,8 @@ public abstract class VBlock implements Block {
         int status = Native.forEach(sink -> SsWorlds.collision_boxes(Ctx.current(), handle, area, 0, sink), item -> {
             double[] box = new double[6];
             for (int a = 0; a < 3; a++) {
-                box[a] = item.get(JAVA_DOUBLE, SsCore.Aabb.min + a * 8L);
-                box[3 + a] = item.get(JAVA_DOUBLE, SsCore.Aabb.max + a * 8L);
+                box[a] = item.get(JAVA_DOUBLE, SsCore.Aabb.min + AXES[a]);
+                box[3 + a] = item.get(JAVA_DOUBLE, SsCore.Aabb.max + AXES[a]);
             }
             found.add(box);
         });

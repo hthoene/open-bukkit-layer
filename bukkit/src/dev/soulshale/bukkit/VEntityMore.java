@@ -89,12 +89,12 @@ public interface VEntityMore extends Entity, VEntityBody.KEntity {
     private int boxCheck(double minX, double minY, double minZ, double maxX, double maxY, double maxZ) {
         var s = Native.scratch();
         MemorySegment area = s.alloc(SsCore.Aabb.SIZE);
-        area.set(JAVA_DOUBLE, SsCore.Aabb.min, minX);
-        area.set(JAVA_DOUBLE, SsCore.Aabb.min + 8, minY);
-        area.set(JAVA_DOUBLE, SsCore.Aabb.min + 16, minZ);
-        area.set(JAVA_DOUBLE, SsCore.Aabb.max, maxX);
-        area.set(JAVA_DOUBLE, SsCore.Aabb.max + 8, maxY);
-        area.set(JAVA_DOUBLE, SsCore.Aabb.max + 16, maxZ);
+        area.set(JAVA_DOUBLE, SsCore.Aabb.min + SsCore.Vec3.x, minX);
+        area.set(JAVA_DOUBLE, SsCore.Aabb.min + SsCore.Vec3.y, minY);
+        area.set(JAVA_DOUBLE, SsCore.Aabb.min + SsCore.Vec3.z, minZ);
+        area.set(JAVA_DOUBLE, SsCore.Aabb.max + SsCore.Vec3.x, maxX);
+        area.set(JAVA_DOUBLE, SsCore.Aabb.max + SsCore.Vec3.y, maxY);
+        area.set(JAVA_DOUBLE, SsCore.Aabb.max + SsCore.Vec3.z, maxZ);
         MemorySegment out = s.alloc(4);
         Ctx.check(SsWorlds.box_check(Ctx.current(), Api.world(((VEntity) this).worldId()), area, SsWorlds.collide_flag.BORDER, out),
                 "Entity collision check");

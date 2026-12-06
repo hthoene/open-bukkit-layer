@@ -7,7 +7,9 @@ import java.io.File;
 import java.io.IOException;
 import java.lang.foreign.Arena;
 import java.lang.foreign.FunctionDescriptor;
+import java.lang.foreign.MemoryLayout;
 import java.lang.foreign.MemorySegment;
+import java.lang.foreign.StructLayout;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -25,6 +27,7 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.java.JavaPlugin;
 
+import static java.lang.foreign.MemoryLayout.PathElement.groupElement;
 import static java.lang.foreign.ValueLayout.ADDRESS;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 
@@ -44,10 +47,20 @@ final class PluginAdmin {
     private static final int DISABLE = 2;
     private static final int RELOAD = 3;
     private static final int LOAD = 4;
-    /** Offsets in the request: {@code u32 size, u32 op, Str name, Sender sender}. */
-    private static final long OP = 4;
-    private static final long NAME = 8;
-    private static final long SENDER = 24;
+    /**
+     * The service's records (the server's {@code ManagerTable} and {@code ManagerRequest}): not part
+     * of the plugin ABI, so they are built from its generated layouts here.
+     */
+    private static final StructLayout TABLE = MemoryLayout.structLayout(JAVA_INT.withName("size"),
+            MemoryLayout.paddingLayout(ADDRESS.byteSize() - JAVA_INT.byteSize()), ADDRESS.withName("run"));
+    private static final StructLayout REQUEST = MemoryLayout.structLayout(JAVA_INT.withName("size"),
+            JAVA_INT.withName("op"), SsCore.Str.LAYOUT.withName("name"), SsCommands.Sender.LAYOUT.withName("sender"));
+    private static final long TABLE_SIZE = TABLE.byteOffset(groupElement("size"));
+    private static final long TABLE_RUN = TABLE.byteOffset(groupElement("run"));
+    private static final long REQUEST_SIZE = REQUEST.byteOffset(groupElement("size"));
+    private static final long OP = REQUEST.byteOffset(groupElement("op"));
+    private static final long NAME = REQUEST.byteOffset(groupElement("name"));
+    private static final long SENDER = REQUEST.byteOffset(groupElement("sender"));
     /** The plugins disabled for good, one name per line. */
     private static final String PARKED = "disabled-plugins.txt";
     /** Whether the warning about reloading a single plugin was given. */
@@ -55,9 +68,9 @@ final class PluginAdmin {
 
     /** Offers the service to the server ({@code load}). */
     static void provide() {
-        MemorySegment table = Arena.global().allocate(16, 8);
-        table.set(JAVA_INT, 0, 16);
-        table.set(ADDRESS, 8, Native.upcall(PluginAdmin.class, "run", FunctionDescriptor.of(JAVA_INT, ADDRESS)));
+        MemorySegment table = Arena.global().allocate(TABLE);
+        table.set(JAVA_INT, TABLE_SIZE, (int) TABLE.byteSize());
+        table.set(ADDRESS, TABLE_RUN, Native.upcall(PluginAdmin.class, "run", FunctionDescriptor.of(JAVA_INT, ADDRESS)));
         int status = SsLifecycle.provide_service(Native.plugin, Native.scratch().str(SERVICE), 1, table);
         if (status != SsCore.status.OK) {
             Native.log(SsCore.log_level.WARN, "The server took no plugin manager (" + status
@@ -68,8 +81,8 @@ final class PluginAdmin {
     /** The service's function: takes the request and runs it on the main thread. */
     private static int run(MemorySegment request) {
         try {
-            MemorySegment r = request.reinterpret(SENDER + SsCommands.Sender.SIZE);
-            if (r.get(JAVA_INT, 0) < SENDER + SsCommands.Sender.SIZE) {
+            MemorySegment r = request.reinterpret(REQUEST.byteSize());
+            if (Integer.toUnsignedLong(r.get(JAVA_INT, REQUEST_SIZE)) < REQUEST.byteSize()) {
                 return SsCore.status.INVALID_ARGUMENT;
             }
             int op = r.get(JAVA_INT, OP);

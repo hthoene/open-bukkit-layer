@@ -146,7 +146,37 @@ public final class Native {
 
     /** An upcall stub for {@code target}; it lives as long as the JVM. */
     public static MemorySegment upcall(MethodHandle target, FunctionDescriptor descriptor) {
-        return LINKER.upcallStub(target, descriptor, Arena.global());
+        return LINKER.upcallStub(guarded(target), descriptor, Arena.global());
+    }
+
+    /**
+     * {@code target} inside {@link Scratch#enter}/{@link Scratch#leave}: what the host's call in
+     * progress still reads from the scratch memory (its arguments, a list sink) stays out of reach
+     * of the scratch the upcall uses, also when it starts its own calls with {@link #scratch()}.
+     */
+    private static MethodHandle guarded(MethodHandle target) {
+        try {
+            var lookup = MethodHandles.lookup();
+            MethodHandle enter = lookup.findStatic(Native.class, "enterUpcall", MethodType.methodType(long.class));
+            MethodHandle leave = lookup.findStatic(Native.class, "leaveUpcall", MethodType.methodType(void.class, long.class));
+            Class<?> r = target.type().returnType();
+            MethodHandle cleanup = r == void.class
+                    ? MethodHandles.dropArguments(leave, 0, Throwable.class)
+                    : MethodHandles.foldArguments(MethodHandles.dropArguments(
+                            MethodHandles.dropArguments(MethodHandles.identity(r), 0, Throwable.class), 2, long.class), 2, leave);
+            MethodHandle body = MethodHandles.tryFinally(MethodHandles.dropArguments(target, 0, long.class), cleanup);
+            return MethodHandles.foldArguments(body, enter);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static long enterUpcall() {
+        return SCRATCH.get().enter();
+    }
+
+    private static void leaveUpcall(long saved) {
+        SCRATCH.get().leave(saved);
     }
 
     /**
@@ -173,7 +203,7 @@ public final class Native {
         }
         Site site = SITES.computeIfAbsent(owner.getName() + "#" + name + type.toMethodDescriptorString(), k -> {
             MutableCallSite cs = new MutableCallSite(MethodHandles.empty(type));
-            return new Site(cs, LINKER.upcallStub(cs.dynamicInvoker(), descriptor, Arena.global()),
+            return new Site(cs, LINKER.upcallStub(guarded(cs.dynamicInvoker()), descriptor, Arena.global()),
                     owner.getClassLoader() == Native.class.getClassLoader());
         });
         site.site.setTarget(target);
@@ -215,16 +245,41 @@ public final class Native {
 
     private static final ThreadLocal<Scratch> SCRATCH = ThreadLocal.withInitial(Scratch::new);
 
+    /**
+     * Debug and test runs ({@code -ea} or {@code -Dsoulshale.abi.checks=true}): every scratch
+     * allocation is filled with {@link #POISON}, so a field read that the host did not write (past
+     * the end of its record, #809) answers the same visible garbage every time instead of whatever
+     * an earlier call left there.
+     */
+    public static final boolean CHECKS = Boolean.getBoolean("soulshale.abi.checks") || Native.class.desiredAssertionStatus();
+    /** The byte unwritten scratch memory holds in {@link #CHECKS} runs. */
+    public static final byte POISON = (byte) 0xA5;
+
     /** Per-thread scratch memory for arguments and results of one host call. */
     public static final class Scratch {
         private final Arena arena = Arena.ofAuto();
         private MemorySegment buf = arena.allocate(64 * 1024, 16);
         private long at;
+        /** Where {@link #reset} starts: the end of what the host calls in progress still use. */
+        private long floor;
 
         /** Starts a call: everything allocated by the previous one is reused. */
         public Scratch reset() {
-            at = 0;
+            at = floor;
             return this;
+        }
+
+        /** An upcall starts: keeps everything allocated so far; returns what {@link #leave} needs. */
+        long enter() {
+            long saved = floor;
+            floor = at;
+            return saved;
+        }
+
+        /** The upcall ended: its allocations are free again. */
+        void leave(long saved) {
+            at = floor;
+            floor = saved;
         }
 
         public MemorySegment alloc(long size) {
@@ -234,7 +289,12 @@ public final class Native {
                 start = 0;
             }
             at = start + size;
-            return buf.asSlice(start, size);
+            // abi-literal: a position in the scratch buffer, not in a record
+            MemorySegment out = buf.asSlice(start, size);
+            if (CHECKS) {
+                out.fill(POISON);
+            }
+            return out;
         }
 
         /** A {@code Str} record by value. */

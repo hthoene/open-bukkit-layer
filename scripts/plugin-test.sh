@@ -15,6 +15,8 @@ source "$(dirname "$0")/env.sh"
 : "${LOADBOT_BIN:?set LOADBOT_BIN to the loadbot binary of the Soulshale repository}"
 [[ "${SOULSHALE_EULA:-}" == true ]] || { echo "set SOULSHALE_EULA=true to agree to the Minecraft EULA for the test servers" >&2; exit 1; }
 export SOULSHALE_EULA
+# The layer's ABI checks (dev.soulshale.jvm.Native.CHECKS) on the test server.
+export SOULSHALE_JVM_OPTIONS="${SOULSHALE_JVM_OPTIONS:-} -Dsoulshale.abi.checks=true"
 ARGS=()
 BUILD_LAYER=1
 for a in "$@"; do

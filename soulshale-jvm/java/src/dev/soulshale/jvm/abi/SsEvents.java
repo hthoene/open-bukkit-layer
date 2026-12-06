@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.events 2.18: its constants, records and functions. */
+/** Interface soulshale.events 2.20: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SsEvents {
     private SsEvents() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 2;
-    public static final int VERSION_MINOR = 18;
+    public static final int VERSION_MINOR = 20;
 
     /** Constants event. */
     public static final class event {
@@ -4110,7 +4110,7 @@ public final class SsEvents {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.events";
     public static final int MAJOR = 2;
-    public static final int MINOR = 18;
+    public static final int MINOR = 20;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, MINOR);

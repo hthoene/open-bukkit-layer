@@ -262,6 +262,22 @@ public final class MojangLoader extends URLClassLoader {
                 .return_());
     }
 
+    private static final String LOGIN_LISTENER = "net/minecraft/server/network/ServerLoginPacketListenerImpl";
+
+    /** Paper's {@code disconnect(String)} of a login: Mojang's {@code disconnect(Component.literal(reason))}. */
+    private static Member loginDisconnect() {
+        ClassDesc component = ClassDesc.ofInternalName(COMPONENT);
+        MethodTypeDesc literal = MethodTypeDesc.of(ClassDesc.ofInternalName("net/minecraft/network/chat/MutableComponent"),
+                ConstantDescs.CD_String);
+        return new Member("disconnect", "(Ljava/lang/String;)V", ClassFile.ACC_PUBLIC, code -> code
+                .aload(0)
+                .aload(1)
+                .invokestatic(component, "literal", literal, true)
+                .invokevirtual(ClassDesc.ofInternalName(LOGIN_LISTENER), "disconnect",
+                        MethodTypeDesc.of(ConstantDescs.CD_void, component))
+                .return_());
+    }
+
     /** A method {@code name descriptor} that does nothing and returns null (Paper's defaults of {@code Container}). */
     private static Member nothing(String name, String descriptor) {
         MethodTypeDesc type = MethodTypeDesc.ofDescriptor(descriptor);
@@ -528,7 +544,8 @@ public final class MojangLoader extends URLClassLoader {
             add("net/minecraft/world/level/Level", List.of(
                     bridge("getWorld", "org/bukkit/craftbukkit/CraftWorld", "bukkitWorld", false),
                     bridge("getCraftServer", "org/bukkit/craftbukkit/CraftServer", "bukkitServer", false)),
-                    List.of()),
+                    // Paper's world of the level (ProtocolLib's world converter reads it)
+                    List.of(new Field("world", "Lorg/bukkit/craftbukkit/CraftWorld;"))),
             add("net/minecraft/server/MinecraftServer", List.of(
                     bridge("getServer", "net/minecraft/server/MinecraftServer", "server", true),
                     // Paper's name of isStopped (Iris)
@@ -561,7 +578,12 @@ public final class MojangLoader extends URLClassLoader {
                     List.of("getEntities")),
             add("net/minecraft/server/level/ChunkMap", List.of(), List.of(open("entityMap"))),
             add(TRACKED_ENTITY, List.of(), List.of(open("seenBy"), open("serverEntity"))),
-            add("net/minecraft/network/Connection", List.of(), List.of(open("channel"), open("address"))),
+            // Paper's spoofedUUID: Floodgate sets it on the connection of a Bedrock player.
+            add("net/minecraft/network/Connection", List.of(), List.of(open("channel"), open("address"),
+                    new Field("spoofedUUID", "Ljava/util/UUID;", ClassFile.ACC_PUBLIC))),
+            // Paper's login methods Floodgate calls; the pre-login events come with Soulshale's login check.
+            add(LOGIN_LISTENER, List.of(loginDisconnect(),
+                    nothing("callPlayerPreLoginEvents", "(Lcom/mojang/authlib/GameProfile;)V")), List.of()),
             add("net/minecraft/server/players/PlayerList", List.of(), List.of(open("playerIo"))),
             add("net/minecraft/server/network/ServerCommonPacketListenerImpl", List.of(
                     delegate("net/minecraft/server/network/ServerCommonPacketListenerImpl", "disconnect",

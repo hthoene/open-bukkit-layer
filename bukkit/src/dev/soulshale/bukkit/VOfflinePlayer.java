@@ -14,7 +14,7 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
 /** A player who is not online (known by UUID, maybe by name). */
-public abstract class VOfflinePlayer implements OfflinePlayer {
+public abstract class VOfflinePlayer extends org.bukkit.craftbukkit.CraftOfflinePlayer implements OfflinePlayer {
     private static final MethodHandle NEW = Impl.constructor(VOfflinePlayer.class, UUID.class, String.class);
 
     private final UUID uuid;

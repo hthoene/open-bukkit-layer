@@ -417,11 +417,21 @@ final class ServerPackets {
 
     private static byte[] hello(long connection, UUID player, String address, byte[] body) {
         Reader r = new Reader(body);
-        r.varInt();
-        int protocol = r.varInt();
-        String host = r.string(255);
-        int port = r.u16();
-        int intent = r.varInt();
+        int protocol;
+        String host;
+        int port;
+        int intent;
+        try {
+            r.varInt();
+            protocol = r.varInt();
+            // Long with a proxy's or Floodgate's data, as Paper reads it.
+            host = r.string(Short.MAX_VALUE);
+            port = r.u16();
+            intent = r.varInt();
+        } catch (IllegalArgumentException | IndexOutOfBoundsException e) {
+            // Not a handshake: a client's next packet while a plugin holds its handshake (Floodgate).
+            return null;
+        }
         if (intent == 1) {
             if (HELLOS.size() >= MAX_HELLOS) {
                 HELLOS.clear();

@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.network 2.2: its constants, records and functions. */
+/** Interface soulshale.network 2.3: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SsNetwork {
     private SsNetwork() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 2;
-    public static final int VERSION_MINOR = 2;
+    public static final int VERSION_MINOR = 3;
 
     /** Constants packet_state. */
     public static final class packet_state {
@@ -203,7 +203,7 @@ public final class SsNetwork {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.network";
     public static final int MAJOR = 2;
-    public static final int MINOR = 2;
+    public static final int MINOR = 3;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, MINOR);
@@ -462,6 +462,21 @@ public final class SsNetwork {
         Native.bump();
         try {
             return (int) H_reconfigure.H.invokeExact(plugin, player);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_set_login_profile {
+        static final MethodHandle H = Native.link(T.TABLE, 144, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_LONG, SsCore.Uuid.LAYOUT, SsCore.Str.LAYOUT, SsCore.Str.LAYOUT), false);
+    }
+    /** network.set_login_profile [global] (normal). */
+    public static int set_login_profile(int plugin, long connection, MemorySegment uuid, MemorySegment name, MemorySegment properties) {
+        Native.bump();
+        try {
+            return (int) H_set_login_profile.H.invokeExact(plugin, connection, uuid, name, properties);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

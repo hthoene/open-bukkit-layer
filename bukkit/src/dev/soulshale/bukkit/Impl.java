@@ -191,6 +191,24 @@ public final class Impl {
         return c.getName().startsWith("org.bukkit.craftbukkit.");
     }
 
+    /**
+     * The class configuration serialization reads instances of {@code base}'s subclasses as: the
+     * nearest ancestor's {@code DelegateDeserialization} target, or the nearest ancestor with an
+     * alias ({@code SerializableAs}); null for none.
+     */
+    static Class<?> serialDelegate(Class<?> base) {
+        for (Class<?> c = base; c != null; c = c.getSuperclass()) {
+            var delegate = c.getAnnotation(org.bukkit.configuration.serialization.DelegateDeserialization.class);
+            if (delegate != null) {
+                return delegate.value();
+            }
+            if (c.isAnnotationPresent(org.bukkit.configuration.serialization.SerializableAs.class)) {
+                return c;
+            }
+        }
+        return null;
+    }
+
     /** The concrete {@link Mirrored} methods of a class, read from its class file. */
     private static java.util.List<java.lang.classfile.MethodModel> mirroredFromClassFile(Class<?> c) {
         String resource = "/" + c.getName().replace('.', '/') + ".class";
@@ -322,6 +340,14 @@ public final class Impl {
             declared.addAll(extra);
             if (!declared.isEmpty()) {
                 cb.withInterfaceSymbols(declared.stream().map(i -> ClassDesc.of(i.getName())).toList());
+            }
+            Class<?> serialAs = serialDelegate(base);
+            if (serialAs != null) {
+                // Configuration serialization names an object by its class's own annotations
+                // (they are not inherited): the generated class names the alias as its base does.
+                cb.with(java.lang.classfile.attribute.RuntimeVisibleAnnotationsAttribute.of(java.lang.classfile.Annotation.of(
+                        ClassDesc.of(org.bukkit.configuration.serialization.DelegateDeserialization.class.getName()),
+                        java.lang.classfile.AnnotationElement.ofClass("value", ClassDesc.of(serialAs.getName())))));
             }
             for (Class<?> c = base; c != null; c = c.getSuperclass()) {
                 if (facade(c)) {

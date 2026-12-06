@@ -106,9 +106,17 @@ public abstract class VServer extends VServerAccess {
         writeCommandsYml();
         writeBukkitYml();
         ConfigFiles.checkAtStart();
-        // CraftItemFactory's registration: item metas in configuration files under "ItemMeta".
+        // CraftItemFactory's registration: item metas in configuration files under "ItemMeta";
+        // offline players under "Player"; stacks this layer wrote under its own class names
+        // before it named them as ItemStack (#832) are read as item stacks.
         org.bukkit.configuration.serialization.ConfigurationSerialization.registerClass(
                 org.bukkit.craftbukkit.inventory.SerializableMeta.class);
+        org.bukkit.configuration.serialization.ConfigurationSerialization.registerClass(
+                org.bukkit.craftbukkit.CraftOfflinePlayer.class);
+        for (String old : new String[] {"dev.soulshale.bukkit.VItemStack", "org.bukkit.craftbukkit.inventory.CraftItemStack"}) {
+            org.bukkit.configuration.serialization.ConfigurationSerialization.registerClass(
+                    org.bukkit.inventory.ItemStack.class, old);
+        }
         Impl.mirror(this);
         try (var in = Files.newBufferedReader(Path.of("server.properties"))) {
             properties.load(in);

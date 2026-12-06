@@ -1584,6 +1584,12 @@ public final class SelfTest {
         Layer.server = Impl.create(org.bukkit.craftbukkit.CraftServerBase.class);
         org.bukkit.Bukkit.setServer(Layer.server);
         Layer.server.init(new File("."));
+        // #832: stacks, metas and players are serialized under CraftBukkit's aliases (BukkitObjectInputStream reads them back)
+        check(org.bukkit.configuration.serialization.ConfigurationSerialization.getAlias(VItemStack.class).equals("org.bukkit.inventory.ItemStack")
+                && org.bukkit.configuration.serialization.ConfigurationSerialization.getAlias(Impl.of(VItemMeta.class)).equals("ItemMeta")
+                && org.bukkit.configuration.serialization.ConfigurationSerialization.getAlias(Impl.of(VPlayer.class)).equals("Player")
+                && org.bukkit.configuration.serialization.ConfigurationSerialization.getClassByAlias("dev.soulshale.bukkit.VItemStack")
+                        == org.bukkit.inventory.ItemStack.class, "configuration serialization aliases as on Paper");
         Class<?> serverClass = Layer.server.getClass();
         check(serverClass.getName().equals("org.bukkit.craftbukkit.CraftServer")
                 && serverClass.getDeclaredField("commandMap").get(Layer.server) == Layer.server.getCommandMap()

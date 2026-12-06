@@ -331,6 +331,7 @@ final class EntityEvents {
         if (mount) {
             events.add(enter ? new EntityMountEvent(passenger, vehicle) : new EntityDismountEvent(passenger, vehicle));
         }
-        return events.isEmpty() ? null : new EventStates.Fire(e, events, null);
+        // Paper fires the mount event only for an entering or leaving the vehicle event let through.
+        return events.isEmpty() ? null : new EventStates.Fire(e, events, null).chain();
     }
 }

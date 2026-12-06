@@ -151,12 +151,23 @@ final class WorldStateEvents {
         int from = e.get(JAVA_INT, SsEvents.WeatherChangeEvent.from);
         boolean rainNow = to != SsWorlds.weather.CLEAR;
         boolean thunderNow = to == SsWorlds.weather.THUNDER;
+        boolean thunderBefore = from == SsWorlds.weather.THUNDER;
+        boolean command = false;
+        if (NativeProps.hasEventCauses()) {
+            // the thunder flag itself: it is kept while it does not rain
+            int thunder = e.get(JAVA_INT, SsEvents.WeatherChangeEvent.thunder);
+            thunderBefore = (thunder & SsEvents.weather_thunder.BEFORE) != 0;
+            thunderNow = (thunder & SsEvents.weather_thunder.NOW) != 0;
+            command = e.get(JAVA_INT, SsEvents.WeatherChangeEvent.cause) == SsEvents.weather_cause.COMMAND;
+        }
         List<Event> events = new ArrayList<>();
         if (rainNow != (from != SsWorlds.weather.CLEAR) && Events.listens(WeatherChangeEvent.class)) {
-            events.add(new WeatherChangeEvent(w, rainNow, WeatherChangeEvent.Cause.NATURAL));
+            events.add(new WeatherChangeEvent(w, rainNow,
+                    command ? WeatherChangeEvent.Cause.COMMAND : WeatherChangeEvent.Cause.NATURAL));
         }
-        if (thunderNow != (from == SsWorlds.weather.THUNDER) && Events.listens(ThunderChangeEvent.class)) {
-            events.add(new ThunderChangeEvent(w, thunderNow, ThunderChangeEvent.Cause.NATURAL));
+        if (thunderNow != thunderBefore && Events.listens(ThunderChangeEvent.class)) {
+            events.add(new ThunderChangeEvent(w, thunderNow,
+                    command ? ThunderChangeEvent.Cause.COMMAND : ThunderChangeEvent.Cause.NATURAL));
         }
         return events.isEmpty() ? null : new EventStates.Fire(e, events, null);
     }

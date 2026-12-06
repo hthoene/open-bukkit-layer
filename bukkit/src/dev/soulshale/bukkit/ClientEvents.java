@@ -379,9 +379,9 @@ final class ClientEvents {
         if (sender == null) {
             return null;
         }
-        Component message = fromJson(str(e, SsEvents.UnknownCommandEvent.message));
-        UnknownCommandEvent event = new UnknownCommandEvent(PaperCommands.Source.of(sender),
-                str(e, SsEvents.UnknownCommandEvent.command), message);
+        String line = str(e, SsEvents.UnknownCommandEvent.command);
+        Component message = unknownMessage(fromJson(str(e, SsEvents.UnknownCommandEvent.message)), line);
+        UnknownCommandEvent event = new UnknownCommandEvent(PaperCommands.Source.of(sender), line, message);
         return EventStates.Fire.of(e, event, () -> {
             Component now = event.message();
             if (now != message) {
@@ -389,6 +389,25 @@ final class ClientEvents {
                         SsCore.text_format.JSON);
             }
         });
+    }
+
+    /**
+     * The message as Paper hands it to the event: Vanilla's error with its context line below (the
+     * whole input marked, as no command matched its first word) when the server gives only the error.
+     */
+    static Component unknownMessage(Component error, String line) {
+        if (!(error instanceof net.kyori.adventure.text.TranslatableComponent t)
+                || !t.key().equals("command.unknown.command") || !t.children().isEmpty()) {
+            return error;
+        }
+        var red = net.kyori.adventure.text.format.NamedTextColor.RED;
+        Component context = Component.text().color(net.kyori.adventure.text.format.NamedTextColor.GRAY)
+                .clickEvent(net.kyori.adventure.text.event.ClickEvent.suggestCommand("/" + line))
+                .append(Component.text(line, red, net.kyori.adventure.text.format.TextDecoration.UNDERLINED))
+                .append(Component.translatable("command.context.here", red,
+                        net.kyori.adventure.text.format.TextDecoration.ITALIC))
+                .build();
+        return Component.text().color(red).append(error).append(Component.text("\n")).append(context).build();
     }
 
     // ----- The login (from PLAYER_LOGIN)

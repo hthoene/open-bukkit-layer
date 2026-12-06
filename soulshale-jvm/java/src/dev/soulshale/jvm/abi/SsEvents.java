@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.events 2.16: its constants, records and functions. */
+/** Interface soulshale.events 2.17: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SsEvents {
     private SsEvents() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 2;
-    public static final int VERSION_MINOR = 16;
+    public static final int VERSION_MINOR = 17;
 
     /** Constants event. */
     public static final class event {
@@ -719,6 +719,20 @@ public final class SsEvents {
         public static final int COMMAND = 3;
         public static final int TRAP = 4;
         public static final int CUSTOM = 5;
+    }
+
+    /** Constants weather_cause. */
+    public static final class weather_cause {
+        private weather_cause() {}
+        public static final int NATURAL = 0;
+        public static final int COMMAND = 1;
+    }
+
+    /** Constants weather_thunder. */
+    public static final class weather_thunder {
+        private weather_thunder() {}
+        public static final int BEFORE = 1;
+        public static final int NOW = 2;
     }
 
     /** Constants raid_stop_reason. */
@@ -3571,16 +3585,20 @@ public final class SsEvents {
     /** Record WeatherChangeEvent: layout, size and field offsets. */
     public static final class WeatherChangeEvent {
         private WeatherChangeEvent() {}
-        public static final long SIZE = 28;
+        public static final long SIZE = 36;
         public static final long header = 0;
         public static final long world = 12;
         public static final long to = 20;
         public static final long from = 24;
+        public static final long cause = 28;
+        public static final long thunder = 32;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             SsCore.EventHeader.LAYOUT.withName("header"),
             SsCore.WorldHandle.LAYOUT.withName("world"),
             JAVA_INT.withName("to"),
-            JAVA_INT.withName("from")).withName("WeatherChangeEvent");
+            JAVA_INT.withName("from"),
+            JAVA_INT.withName("cause"),
+            JAVA_INT.withName("thunder")).withName("WeatherChangeEvent");
     }
 
     /** Record TimeSkipEvent: layout, size and field offsets. */
@@ -3673,16 +3691,20 @@ public final class SsEvents {
     /** Record DifficultyEvent: layout, size and field offsets. */
     public static final class DifficultyEvent {
         private DifficultyEvent() {}
-        public static final long SIZE = 28;
+        public static final long SIZE = 48;
         public static final long header = 0;
         public static final long world = 12;
         public static final long difficulty = 20;
         public static final long previous = 24;
+        public static final long by_command = 28;
+        public static final long player = 32;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             SsCore.EventHeader.LAYOUT.withName("header"),
             SsCore.WorldHandle.LAYOUT.withName("world"),
             JAVA_INT.withName("difficulty"),
-            JAVA_INT.withName("previous")).withName("DifficultyEvent");
+            JAVA_INT.withName("previous"),
+            JAVA_INT.withName("by_command"),
+            SsCore.Uuid.LAYOUT.withName("player")).withName("DifficultyEvent");
     }
 
     /** Record GameRuleEvent: layout, size and field offsets. */
@@ -4081,7 +4103,7 @@ public final class SsEvents {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.events";
     public static final int MAJOR = 2;
-    public static final int MINOR = 16;
+    public static final int MINOR = 17;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, MINOR);

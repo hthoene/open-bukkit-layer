@@ -1122,26 +1122,19 @@ final class WorldEvents {
 
     /**
      * A player uses its item on an entity: {@code PlayerInteractAtEntityEvent} (the point it
-     * clicked, relative to the entity's position) when a plugin listens to it, then {@code
-     * PlayerInteractEntityEvent}, as Paper fires them for the client's two interact actions.
-     * Cancelling either cancels the interaction.
+     * clicked, relative to the entity's position), the one event Paper fires for the client's
+     * interact packet (which carries the point); listeners of {@code PlayerInteractEntityEvent}
+     * get it too. Cancelling it cancels the interaction.
      */
     private static final class InteractEntity extends Cancellable {
-        private final org.bukkit.event.player.PlayerInteractAtEntityEvent at;
-
-        InteractEntity(MemorySegment e, org.bukkit.event.player.PlayerInteractEntityEvent event,
-                org.bukkit.event.player.PlayerInteractAtEntityEvent at) {
+        InteractEntity(MemorySegment e, org.bukkit.event.player.PlayerInteractAtEntityEvent event) {
             super(e, event);
-            this.at = at;
-            if (at != null) {
-                at.setCancelled(cancelled());
-            }
         }
 
         static InteractEntity of(MemorySegment e) {
-            boolean plain = Events.listens(org.bukkit.event.player.PlayerInteractEntityEvent.class);
-            boolean atEntity = Events.listens(org.bukkit.event.player.PlayerInteractAtEntityEvent.class);
-            if (!plain && !atEntity) {
+            // The event shares its handlers with PlayerInteractEntityEvent.
+            if (!Events.listens(org.bukkit.event.player.PlayerInteractEntityEvent.class)
+                    && !Events.listens(org.bukkit.event.player.PlayerInteractAtEntityEvent.class)) {
                 return null;
             }
             VPlayer player = Layer.server.players.get(uuid(e, SsEvents.InteractEntityEvent.player));
@@ -1155,27 +1148,12 @@ final class WorldEvents {
             }
             EquipmentSlot hand = e.get(JAVA_INT, SsEvents.InteractEntityEvent.hand) == SsCore.hand.OFF ? EquipmentSlot.OFF_HAND
                     : EquipmentSlot.HAND;
-            org.bukkit.event.player.PlayerInteractAtEntityEvent at = null;
-            if (atEntity) {
-                long point = SsEvents.InteractEntityEvent.point;
-                Location base = clicked.getLocation();
-                at = new org.bukkit.event.player.PlayerInteractAtEntityEvent(player, clicked, new org.bukkit.util.Vector(
-                        e.get(JAVA_DOUBLE, point + SsCore.Vec3.x) - base.getX(),
-                        e.get(JAVA_DOUBLE, point + SsCore.Vec3.y) - base.getY(),
-                        e.get(JAVA_DOUBLE, point + SsCore.Vec3.z) - base.getZ()), hand);
-            }
-            return new InteractEntity(e, new org.bukkit.event.player.PlayerInteractEntityEvent(player, clicked, hand), at);
-        }
-
-        @Override
-        void stage(EventPriority p) {
-            if (at != null) {
-                Layer.server.pluginManager.call(at, p);
-                if (p != EventPriority.MONITOR && at.isCancelled()) {
-                    ((org.bukkit.event.Cancellable) event).setCancelled(true);
-                }
-            }
-            super.stage(p);
+            long point = SsEvents.InteractEntityEvent.point;
+            Location base = clicked.getLocation();
+            return new InteractEntity(e, new org.bukkit.event.player.PlayerInteractAtEntityEvent(player, clicked,
+                    new org.bukkit.util.Vector(e.get(JAVA_DOUBLE, point + SsCore.Vec3.x) - base.getX(),
+                            e.get(JAVA_DOUBLE, point + SsCore.Vec3.y) - base.getY(),
+                            e.get(JAVA_DOUBLE, point + SsCore.Vec3.z) - base.getZ()), hand));
         }
     }
 
@@ -1301,6 +1279,25 @@ final class WorldEvents {
                 str(e, SsEvents.MenuEvent.title));
     }
 
+    /**
+     * The view the open and close events of a block's plain container menu (a chest, a barrel, a
+     * hopper, ...) show: as on Paper, its top is the block's inventory, read from the block (the
+     * menu is not open yet, or no longer). Else the view itself.
+     */
+    private static VInventoryView blockView(VPlayer player, MemorySegment e, VInventoryView view) {
+        if (view == player.openView || view == player.pendingView || !(view.top instanceof VMenuInventory m)
+                || m.bound != null || VMenuViews.viewClass(m.menuType) != null
+                || e.get(java.lang.foreign.ValueLayout.JAVA_BYTE, SsEvents.MenuEvent.has_pos) == 0) {
+            return view;
+        }
+        Block block = block((VWorld) player.getWorld(), pos(e, SsEvents.MenuEvent.pos));
+        if (block.getState(false) instanceof VContainerState c && c.getInventory() instanceof VInventory inv
+                && inv.getType() == m.getType() && inv.getSize() == m.getSize()) {
+            return VInventoryView.create(player, inv, view.title);
+        }
+        return view;
+    }
+
     private abstract static class Menu extends Events.State {
         final Event event;
 
@@ -1332,7 +1329,7 @@ final class WorldEvents {
         private final VInventoryView view;
 
         MenuOpen(MemorySegment e, VPlayer player, VInventoryView view) {
-            super(e, new InventoryOpenEvent(view));
+            super(e, new InventoryOpenEvent(blockView(player, e, view)));
             this.player = player;
             this.view = view;
         }
@@ -1353,6 +1350,25 @@ final class WorldEvents {
             return new MenuOpen(e, player, menuView(player, e));
         }
 
+        /** A lockable block entity's default name ({@code getDefaultName}): its container's, not the block's. */
+        private static Component containerName(org.bukkit.Material type) {
+            String key = switch (type) {
+                case CHEST, TRAPPED_CHEST -> "container.chest";
+                case BARREL -> "container.barrel";
+                case FURNACE -> "container.furnace";
+                case BLAST_FURNACE -> "container.blast_furnace";
+                case SMOKER -> "container.smoker";
+                case HOPPER -> "container.hopper";
+                case DISPENSER -> "container.dispenser";
+                case DROPPER -> "container.dropper";
+                case BREWING_STAND -> "container.brewing";
+                case BEACON -> "container.beacon";
+                case CRAFTER -> "container.crafter";
+                default -> type.name().endsWith("SHULKER_BOX") ? "container.shulkerBox" : type.translationKey();
+            };
+            return Component.translatable(key);
+        }
+
         /**
          * Paper's {@code BlockLockCheckEvent} before a lockable block's menu opens: denied, the menu stays shut
          * and the player gets the locked message and sound. Only menus the server's own lock check let through
@@ -1367,8 +1383,7 @@ final class WorldEvents {
             if (!(block.getState(false) instanceof io.papermc.paper.block.LockableTileState state)) {
                 return true;
             }
-            Component name = state.customName() != null ? state.customName()
-                    : Component.translatable(block.getType().translationKey());
+            Component name = state.customName() != null ? state.customName() : containerName(block.getType());
             var event = new io.papermc.paper.event.block.BlockLockCheckEvent(block, player,
                     Component.translatable("container.isLocked", name), net.kyori.adventure.sound.Sound.sound(
                             net.kyori.adventure.key.Key.key("block.chest.locked"), net.kyori.adventure.sound.Sound.Source.BLOCK, 1, 1));
@@ -1402,7 +1417,7 @@ final class WorldEvents {
         private final VInventoryView view;
 
         MenuClose(MemorySegment e, VPlayer player, VInventoryView view, InventoryCloseEvent.Reason reason) {
-            super(e, new InventoryCloseEvent(view, reason));
+            super(e, new InventoryCloseEvent(blockView(player, e, view), reason));
             this.player = player;
             this.view = view;
         }
@@ -1499,8 +1514,11 @@ final class WorldEvents {
             }
             if (slot < 0) {
                 event.setCurrentItem(current);
-            } else if (!(view.top instanceof VCustomInventory) || slot >= view.top.getSize()) {
+            } else if (!(view.top instanceof VCustomInventory)) {
                 view.eventItem(slot, current);
+            } else if (slot >= view.top.getSize()) {
+                // a plugin inventory's view hands out null for an empty slot
+                view.eventItem(slot, current == null || current.isEmpty() ? null : current);
             }
             return new Click(e, player, view, event);
         }

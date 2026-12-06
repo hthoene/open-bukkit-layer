@@ -260,9 +260,13 @@ public interface VPlayerGaps extends Player {
         if (!block.getWorld().equals(getWorld())) {
             throw new IllegalArgumentException("Cannot break blocks across worlds");
         }
-        // Paper's BlockBreakEvent, fired here: the server's would re-enter this call.
-        if (!block.getType().isAir() && Events.listens(org.bukkit.event.block.BlockBreakEvent.class)
+        // Paper's BlockBreakEvent, fired here (also for air, which then stays): the server's
+        // would re-enter this call.
+        if (Events.listens(org.bukkit.event.block.BlockBreakEvent.class)
                 && !ApiEvents.call(new org.bukkit.event.block.BlockBreakEvent(block, this))) {
+            return false;
+        }
+        if (block.getType().isAir()) {
             return false;
         }
         return VEntityTraits.actFlag(this, VEntityTraits.BREAK_BLOCK, 0, null, block.getLocation(), "Player.breakBlock");

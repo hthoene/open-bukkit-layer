@@ -23,7 +23,9 @@ import org.bukkit.DyeColor;
 import org.bukkit.Keyed;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.OfflinePlayer;
+import org.bukkit.Sound;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.block.Block;
@@ -124,6 +126,39 @@ final class VEntityMobs {
     /** A registry value stored under a key (Vanilla's {@code variant}, {@code sound_variant}). */
     static <T extends Keyed> T variant(Entity e, String key, RegistryKey<T> registry) {
         return VEntityKinds.registry(registry, nbt(e).get(key));
+    }
+
+    /** The sound variants' entries as the server loaded them, by registry and entry. */
+    private static final Map<String, com.google.gson.JsonObject> SOUND_SETS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * A sound of the sound variant of a pig, cow, chicken, cat or wolf ({@code field}, e.g.
+     * {@code death_sound}): from the adult or baby set of its registry entry (a cow's entry is
+     * one set); null for other entities or without the data.
+     */
+    static Sound variantSound(Entity e, String field) {
+        RegistryKey<?> registry = switch (e) {
+            case Pig ignored -> RegistryKey.PIG_SOUND_VARIANT;
+            case Cow ignored -> RegistryKey.COW_SOUND_VARIANT;
+            case Chicken ignored -> RegistryKey.CHICKEN_SOUND_VARIANT;
+            case Cat ignored -> RegistryKey.CAT_SOUND_VARIANT;
+            case Wolf ignored -> RegistryKey.WOLF_SOUND_VARIANT;
+            default -> null;
+        };
+        if (registry == null || !(nbt(e).get("sound_variant") instanceof String entry)) {
+            return null;
+        }
+        String name = registry.key().asString();
+        com.google.gson.JsonObject set = SOUND_SETS.computeIfAbsent(name + " " + entry, k -> VWorld.registryEntry(name, entry));
+        boolean baby = e instanceof Ageable a && !a.isAdult();
+        com.google.gson.JsonObject sounds = set.get(baby ? "baby_sounds" : "adult_sounds") instanceof com.google.gson.JsonObject o
+                ? o : set;
+        if (!(sounds.get(field) instanceof com.google.gson.JsonPrimitive p)) {
+            return null;
+        }
+        NamespacedKey key = NamespacedKey.fromString(p.getAsString());
+        return key == null ? null : io.papermc.paper.registry.RegistryAccess.registryAccess()
+                .getRegistry(RegistryKey.SOUND_EVENT).get(key);
     }
 
     static void putVariant(Entity e, String key, Keyed value) {

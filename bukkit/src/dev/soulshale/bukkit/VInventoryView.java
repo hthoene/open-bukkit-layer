@@ -3,6 +3,7 @@ package dev.soulshale.bukkit;
 
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
+import org.bukkit.Location;
 import org.bukkit.entity.HumanEntity;
 import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.inventory.Inventory;
@@ -172,7 +173,33 @@ public abstract class VInventoryView implements InventoryView {
         if (inv != null) {
             inv.setItem(convertSlot(slot), item);
         } else if (item != null && !item.isEmpty()) {
-            player.getWorld().dropItem(player.getLocation(), item);
+            dropOutside(item);
+        }
+    }
+
+    /**
+     * Outside the menu: the player drops the stack as Paper's view does ({@code Player.drop}):
+     * {@code PlayerDropItemEvent} with the item before it enters the world, from the eyes, picked
+     * up after 2 seconds.
+     */
+    private void dropOutside(ItemStack item) {
+        Location at = player.getLocation();
+        at.setY(at.getY() + player.getEyeHeight() - 0.3);
+        if (!Events.listens(org.bukkit.event.player.PlayerDropItemEvent.class)) {
+            player.getWorld().dropItem(at, item.clone(), e -> {
+                e.setPickupDelay(40);
+                e.setThrower(player.getUniqueId());
+            });
+            return;
+        }
+        java.util.Map<String, Object> nbt = new java.util.LinkedHashMap<>();
+        nbt.put("Item", VEntityKinds.itemNbt(item));
+        nbt.put("PickupDelay", (short) 40);
+        nbt.put("Thrower", VEntityKinds.uuidNbt(player.getUniqueId()));
+        var drop = (org.bukkit.entity.Item) VWorldGaps.Unspawned.create((VWorld) player.getWorld(),
+                org.bukkit.entity.EntityType.ITEM, at, nbt);
+        if (ApiEvents.call(new org.bukkit.event.player.PlayerDropItemEvent(player, drop))) {
+            VWorldGaps.Unspawned.spawn(drop, null, player.getWorld());
         }
     }
 

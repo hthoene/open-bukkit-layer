@@ -180,12 +180,14 @@ public final class Taps {
         if (state == CONFIGURATION && direction == SERVERBOUND && c.configuration != null && out != CANCEL) {
             Configuration.received(c, out != null ? out : body);
         }
-        if (state == HANDSHAKE && out != null && protocol(out) != protocol(body) && Nms.host().connections()) {
+        // A dropped handshake is one a plugin holds (Floodgate), no translation.
+        boolean changed = state == HANDSHAKE && out != null && out != CANCEL && protocol(out) != protocol(body);
+        if (changed && Nms.host().connections()) {
             // A plugin translates the client itself (ViaVersion and its add-ons for a version
             // Soulshale does not translate): it answers and feeds packets in the client's place
             // from now on.
             Nms.host().log(NmsHost.INFO, "A plugin translates a client of protocol " + protocol(body));
-        } else if (state == HANDSHAKE && out != null && protocol(out) != protocol(body)) {
+        } else if (changed) {
             // Translating a client needs a server that sends and feeds packets in any state
             // (NmsHost.connections); without, Soulshale answers the real version (it translates
             // it or turns the client away).
@@ -288,6 +290,25 @@ public final class Taps {
     /** The tapped channel of an online player, null when the player's connection is not tapped. */
     static TapChannel channel(UUID player) {
         return BY_PLAYER.get(player);
+    }
+
+    /**
+     * A player joined: Soulshale has the connection in play, but under load its first play
+     * packet may pass the handlers only later. Plugins send play packets from their join
+     * listeners at once (TAB's teams and tab list): Mojang's encoder must be the play one by then,
+     * or it fails on them and the channel's exception kicks the player.
+     */
+    static void joined(UUID player) {
+        TapChannel c = BY_PLAYER.get(player);
+        if (c == null) {
+            return;
+        }
+        synchronized (c.stateLock) {
+            if (c.state == CONFIGURATION) {
+                c.enter(PLAY);
+                Configuration.finish(c);
+            }
+        }
     }
 
     /** A player left: the channel closes (plugins see the disconnect). */

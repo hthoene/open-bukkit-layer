@@ -41,9 +41,14 @@ import net.minecraft.network.UnconfiguredPipelineHandler;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.BundlerInfo;
 import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.protocol.handshake.ClientIntent;
+import net.minecraft.network.protocol.handshake.ClientIntentionPacket;
 import net.minecraft.network.protocol.handshake.HandshakeProtocols;
+import net.minecraft.network.protocol.login.ClientboundLoginDisconnectPacket;
 import net.minecraft.network.protocol.login.LoginProtocols;
 import net.minecraft.network.protocol.status.StatusProtocols;
+import net.minecraft.server.network.ServerLoginPacketListenerImpl;
 
 /**
  * The channel of one Soulshale connection while a plugin taps the network (PacketEvents and the
@@ -93,6 +98,10 @@ final class TapChannel extends AbstractChannel {
     volatile int state = Taps.HANDSHAKE;
     /** The profile of the login, once the server accepted it. */
     volatile com.mojang.authlib.GameProfile profile;
+    /** Mojang's login listener of the connection while the client logs in, as on Paper. */
+    private ServerLoginPacketListenerImpl login;
+    /** A plugin gave the login its profile and Soulshale has it. */
+    private boolean loginGiven;
     /** Paper's connection object while plugins configure the connection ({@link Configuration}). */
     volatile ConfigurationConnection configuration;
     volatile long lastPacket = System.nanoTime();
@@ -149,11 +158,74 @@ final class TapChannel extends AbstractChannel {
             return;
         }
         this.state = state;
+        if (state == Taps.LOGIN) {
+            loop.call(() -> {
+                login();
+                return null;
+            });
+        }
         if (state == Taps.CONFIGURATION || state == Taps.PLAY) {
             loop.call(() -> {
                 encoder();
                 return null;
             });
+        }
+    }
+
+    /**
+     * Mojang's login listener as the connection's listener while the client logs in, as on
+     * Paper: a plugin may give the login its profile there ({@code startClientVerification},
+     * Floodgate for Bedrock players), which Soulshale then takes ({@link #loginGiven}).
+     */
+    private void login() {
+        ServerLoginPacketListenerImpl l = Fields.allocate(ServerLoginPacketListenerImpl.class);
+        Fields.set(l, ServerLoginPacketListenerImpl.class, "server", Nms.server());
+        Fields.set(l, ServerLoginPacketListenerImpl.class, "connection", connection);
+        Fields.set(connection, Connection.class, "packetListener", l);
+        login = l;
+    }
+
+    /**
+     * Whether a plugin's handler gave the login its profile while it took the client's hello:
+     * Soulshale's login then uses that profile (no Mojang authentication), and the hello goes
+     * on to Soulshale.
+     */
+    private boolean loginGiven(byte[] body) {
+        if (state != Taps.LOGIN || login == null || loginGiven || Taps.packetId(body) != 0) {
+            return false;
+        }
+        if (!(Fields.get(login, ServerLoginPacketListenerImpl.class, "authenticatedProfile")
+                instanceof com.mojang.authlib.GameProfile p)) {
+            return false;
+        }
+        com.google.gson.JsonArray properties = new com.google.gson.JsonArray();
+        for (com.mojang.authlib.properties.Property property : p.properties().values()) {
+            com.google.gson.JsonObject o = new com.google.gson.JsonObject();
+            o.addProperty("name", property.name());
+            o.addProperty("value", property.value());
+            if (property.signature() != null) {
+                o.addProperty("signature", property.signature());
+            }
+            properties.add(o);
+        }
+        loginGiven = Nms.host().loginProfile(id, p.id(), p.name(), properties.isEmpty() ? "" : properties.toString());
+        if (!loginGiven) {
+            Nms.host().log(NmsHost.WARN, "A plugin gave the login of " + p.name()
+                    + " its profile, but the server does not take it (proxy forwarding, or a server too old)");
+        }
+        return loginGiven;
+    }
+
+    /** Ends a login a plugin disconnected (Floodgate's kick) with Mojang's login disconnect. */
+    private void loginDisconnect(net.minecraft.network.chat.Component reason) {
+        ByteBuf buf = Unpooled.buffer();
+        try {
+            LoginProtocols.CLIENTBOUND.codec().encode(buf, new ClientboundLoginDisconnectPacket(reason));
+            byte[] body = new byte[buf.readableBytes()];
+            buf.readBytes(body);
+            Nms.host().sendConnection(id, body);
+        } finally {
+            buf.release();
         }
     }
 
@@ -252,7 +324,7 @@ final class TapChannel extends AbstractChannel {
                 // A handler that drops a packet may also pass it on emptied (PacketEvents does
                 // for serverbound ones); Mojang's decoder skips empty frames, so it is dropped.
                 if (out == null || out.length == 0) {
-                    return Taps.CANCEL;
+                    return serverbound && loginGiven(body) ? null : Taps.CANCEL;
                 }
                 if (!serverbound) {
                     gate = false;
@@ -325,7 +397,7 @@ final class TapChannel extends AbstractChannel {
         ByteBuf buf = Unpooled.wrappedBuffer(body);
         String why = "bytes left over";
         try {
-            Packet<?> packet = info.codec().decode(buf);
+            Packet<?> packet = state == Taps.HANDSHAKE ? handshake(buf) : info.codec().decode(buf);
             if (!buf.isReadable()) {
                 return packet;
             }
@@ -337,6 +409,21 @@ final class TapChannel extends AbstractChannel {
                     + ", Mojang's codec cannot read it: " + why);
         }
         return null;
+    }
+
+    /**
+     * The handshake read as Paper reads it: the host name may be longer than Mojang's 255
+     * characters (a proxy's or Floodgate's data in it).
+     */
+    private static ClientIntentionPacket handshake(ByteBuf buf) {
+        FriendlyByteBuf b = new FriendlyByteBuf(buf);
+        if (b.readVarInt() != 0) {
+            throw new IllegalArgumentException("not a handshake");
+        }
+        int protocol = b.readVarInt();
+        String host = b.readUtf(Short.MAX_VALUE);
+        int port = b.readUnsignedShort();
+        return new ClientIntentionPacket(protocol, host, port, ClientIntent.byId(b.readVarInt()));
     }
 
     /** A serverbound packet as Soulshale's body; null when Mojang's codec cannot write it. */
@@ -373,6 +460,11 @@ final class TapChannel extends AbstractChannel {
         }
         byte[] body = encode(packet);
         if (body != null && body.length > 0 && Nms.host().receiveConnection(id, body)) {
+            if (packet instanceof ClientIntentionPacket intention && state == Taps.HANDSHAKE) {
+                // A handshake a plugin held (Floodgate reads its data first): the client's next
+                // packets are login (or status) packets already.
+                enter(intention.intention() == ClientIntent.STATUS ? Taps.STATUS : Taps.LOGIN);
+            }
             queued = true;
             if (fed != null && fedServerbound && captured == null) {
                 extraBefore = true;
@@ -445,6 +537,9 @@ final class TapChannel extends AbstractChannel {
                         if (packet != null) {
                             // Up through the handlers that work on packet objects first.
                             ctx.fireChannelRead(packet);
+                            if (loginGiven(body)) {
+                                Nms.host().receiveConnection(id, body);
+                            }
                         } else if (Nms.host().receiveConnection(id, body)) {
                             // Soulshale may not have taken it when the next fed packet comes
                             // back (PacketEvents' replacement of a dropped movement): that one
@@ -572,6 +667,9 @@ final class TapChannel extends AbstractChannel {
             if (p != null && !channel.quiet) {
                 channel.quiet = true;
                 Nms.host().kick(p, Values.toJson(details.reason()));
+            } else if (p == null && channel.state == Taps.LOGIN && !channel.quiet) {
+                channel.quiet = true;
+                channel.loginDisconnect(details.reason());
             }
         }
     }

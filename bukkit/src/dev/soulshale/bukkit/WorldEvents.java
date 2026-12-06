@@ -154,7 +154,7 @@ final class WorldEvents {
         return switch (kind) {
             case SsEvents.event.BLOCK_PLACE -> Place.of(header.reinterpret(SsEvents.PlayerBlockEvent.SIZE));
             case SsEvents.event.PLAYER_INTERACT -> Interact.of(header.reinterpret(SsEvents.InteractEvent.SIZE));
-            case SsEvents.event.ENTITY_DAMAGE -> Damage.of(header.reinterpret(SsEvents.EntityDamageEvent.SIZE));
+            case SsEvents.event.ENTITY_DAMAGE -> Damage.of(header.reinterpret(NativeProps.hasEvents21() ? PROTECTION + 8 : SsEvents.EntityDamageEvent.SIZE));
             case SsEvents.event.PLAYER_DEATH -> PlayerDeath.of(header.reinterpret(SsEvents.PlayerDeathEvent.SIZE));
             case SsEvents.event.ENTITY_DROPS -> Drops.of(header.reinterpret(SsEvents.EntityDropsEvent.SIZE));
             case SsEvents.event.ENTITY_EXPLODE -> Explode.of(header.reinterpret(SsEvents.ExplodeEvent.SIZE));
@@ -640,6 +640,9 @@ final class WorldEvents {
         }
     }
 
+    /** {@code EntityDamageEvent.protection} (events 2.21; the record is 8 bytes longer): not in the pinned bindings yet. */
+    private static final long PROTECTION = SsEvents.EntityDamageEvent.direct + SsCore.Uuid.SIZE;
+
     private static final class Damage extends Events.State {
         private final EntityDamageEvent event;
         private double damage;
@@ -658,7 +661,7 @@ final class WorldEvents {
             }
             VWorld w = world(e, SsEvents.EntityDamageEvent.world);
             Entity victim = entity(w, uuid(e, SsEvents.EntityDamageEvent.entity), key(e, SsEvents.EntityDamageEvent.kind));
-            if (victim == null) {
+            if (victim == null || ApiEvents.killing(victim)) {
                 return null;
             }
             String typeKey = key(e, SsEvents.EntityDamageEvent.damage_type);
@@ -685,7 +688,8 @@ final class WorldEvents {
             EntityDamageEvent event;
             if (victim instanceof LivingEntity living && byBlock == null) {
                 // with the server's own reductions as modifiers: getFinalDamage is what it takes
-                DamageModifiers.Modifiers m = DamageModifiers.of(living, type, amount);
+                float protection = NativeProps.hasEvents21() ? e.get(JAVA_FLOAT, PROTECTION) : 0f;
+                DamageModifiers.Modifiers m = DamageModifiers.of(living, type, amount, protection);
                 event = damager != null
                         ? new EntityDamageByEntityEvent(damager, victim, cause, built, m.values(), m.functions(), false)
                         : new EntityDamageEvent(victim, cause, built, m.values(), m.functions());

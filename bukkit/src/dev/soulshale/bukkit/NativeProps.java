@@ -37,10 +37,12 @@ final class NativeProps {
         static final boolean SERVER = on(SsServer.NAME, SsServer.MAJOR, 4);
         static final boolean RECIPES = on(SsRecipes.NAME, SsRecipes.MAJOR, 2);
         static final boolean DIFFICULTY = on(SsWorlds.NAME, SsWorlds.MAJOR, 11);
+        static final boolean WEATHER_FLAGS = on(SsWorlds.NAME, SsWorlds.MAJOR, 12);
         static final boolean EVENT_CAUSES = on(SsEvents.NAME, SsEvents.MAJOR, 17);
         static final boolean EVENTS_18 = on(SsEvents.NAME, SsEvents.MAJOR, 18);
         static final boolean EVENTS_19 = on(SsEvents.NAME, SsEvents.MAJOR, 19);
         static final boolean EVENTS_20 = on(SsEvents.NAME, SsEvents.MAJOR, 20);
+        static final boolean EVENTS_21 = on(SsEvents.NAME, SsEvents.MAJOR, 21);
 
         private static boolean on(String name, int major, int minor) {
             return !Native.table(name, major, minor).equals(MemorySegment.NULL);
@@ -74,6 +76,11 @@ final class NativeProps {
         return Has.DIFFICULTY;
     }
 
+    /** Whether the server has the rain and thunder flags as world properties (worlds 2.12). */
+    static boolean hasWeatherFlags() {
+        return Has.WEATHER_FLAGS;
+    }
+
     /** Whether weather and difficulty events carry their cause (events 2.17). */
     static boolean hasEventCauses() {
         return Has.EVENT_CAUSES;
@@ -95,6 +102,11 @@ final class NativeProps {
     /** Events 2.20: a knockback's strength after the knockback resistance and its velocity before it. */
     static boolean hasEvents20() {
         return Has.EVENTS_20;
+    }
+
+    /** Events 2.21: the damage event reports the enchantments' damage protection. */
+    static boolean hasEvents21() {
+        return Has.EVENTS_21;
     }
 
     static void players(String what) {

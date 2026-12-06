@@ -441,6 +441,10 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
         VEntityKinds.notNull(stack, "Stack");
         // as Paper: a plugin's damage also wears a creative player's stack
         boolean infinite = false;
+        // hurtAndBreak leaves an item that takes no damage alone, without an event
+        if (!damageable(stack)) {
+            return stack;
+        }
         // The item damage events of hurtAndBreak: cancelled, nothing changes.
         if (amount > 0 && !infinite && !stack.getType().isAir()) {
             if (this instanceof Player p && Events.listens(org.bukkit.event.player.PlayerItemDamageEvent.class)) {
@@ -468,6 +472,17 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
         } finally {
             Api.release(handle);
         }
+    }
+
+    /** {@code ItemStack.isDamageableItem}: with a maximum damage, not unbreakable. */
+    private static boolean damageable(ItemStack stack) {
+        if (stack.getType().isAir()) {
+            return false;
+        }
+        org.bukkit.inventory.meta.ItemMeta meta = stack.getItemMeta();
+        boolean max = stack.getType().getMaxDurability() > 0
+                || meta instanceof org.bukkit.inventory.meta.Damageable d && d.hasMaxDamage();
+        return max && (meta == null || !meta.isUnbreakable());
     }
 
     /** Vanilla's {@code canUseSlot} of the entity: the slots it can wear or hold something in. */
@@ -777,7 +792,11 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
 
     @Override
     default Sound getHurtSound() {
-        return getType() == EntityType.ARMOR_STAND ? VEntityMore.sound("entity.armor_stand.hit") : typeSound("hurt");
+        if (getType() == EntityType.ARMOR_STAND) {
+            return VEntityMore.sound("entity.armor_stand.hit");
+        }
+        Sound variant = VEntityMobs.variantSound(this, "hurt_sound");
+        return variant != null ? variant : typeSound("hurt");
     }
 
     /** A player's hurt sound depends on the damage: fire, drowning, sweet berry bushes and freezing have their own. */
@@ -801,7 +820,11 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
 
     @Override
     default Sound getDeathSound() {
-        return getType() == EntityType.ARMOR_STAND ? VEntityMore.sound("entity.armor_stand.break") : typeSound("death");
+        if (getType() == EntityType.ARMOR_STAND) {
+            return VEntityMore.sound("entity.armor_stand.break");
+        }
+        Sound variant = VEntityMobs.variantSound(this, "death_sound");
+        return variant != null ? variant : typeSound("death");
     }
 
     private String fallGroup() {

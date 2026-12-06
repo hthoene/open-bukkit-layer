@@ -250,9 +250,13 @@ public abstract class VServer extends VServerAccess {
         return name.isEmpty() ? "world" : name;
     }
 
+    /** The server's name towards plugins ({@code Bukkit.getName()}, the build info's brand name). */
+    static final String NAME = "Soulshale (Paper-compatible)";
+
     @Override
     public String getName() {
-        return "Soulshale";
+        // Plugins that warn about server software look for a known name in it (Iris: "paper").
+        return NAME;
     }
 
     /** The Minecraft version the server implements. */

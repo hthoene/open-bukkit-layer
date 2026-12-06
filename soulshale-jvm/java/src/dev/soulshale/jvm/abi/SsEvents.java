@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.events 2.21: its constants, records and functions. */
+/** Interface soulshale.events 2.24: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SsEvents {
     private SsEvents() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 2;
-    public static final int VERSION_MINOR = 21;
+    public static final int VERSION_MINOR = 24;
 
     /** Constants event. */
     public static final class event {
@@ -119,6 +119,10 @@ public final class SsEvents {
         public static final int ENTITY_EFFECT_TICK = 549;
         public static final int ENTITY_JUMP = 550;
         public static final int ENTITY_PATHFIND = 551;
+        public static final int ENDERMAN_ATTACK_PLAYER = 552;
+        public static final int ENTITY_INSIDE_BLOCK = 553;
+        public static final int SLIME_PATHFIND = 554;
+        public static final int PLAYER_NATURAL_SPAWN = 555;
         public static final int PROJECTILE_LAUNCH = 769;
         public static final int PROJECTILE_HIT = 770;
         public static final int POTION_SPLASH = 771;
@@ -239,6 +243,7 @@ public final class SsEvents {
         public static final int WORLD_PREGEN_START = 1811;
         public static final int WORLD_PREGEN_FINISH = 1812;
         public static final int CHUNKS_SAVED = 1813;
+        public static final int STRUCTURE_GENERATE = 1814;
         public static final int RAID_TRIGGER = 2049;
         public static final int RAID_SPAWN_WAVE = 2050;
         public static final int RAID_FINISH = 2051;
@@ -542,6 +547,15 @@ public final class SsEvents {
         public static final int ENTITY_PATHFIND = 46;
         public static final int PLAYER_VELOCITY = 47;
         public static final int FAIL_MOVE = 48;
+        public static final int ENDERMAN_ATTACK_PLAYER = 49;
+        public static final int SPIN_ATTACK = 50;
+        public static final int INSIDE_BLOCK = 51;
+        public static final int SLIME_SWIM = 52;
+        public static final int SLIME_TARGET = 53;
+        public static final int SLIME_WANDER = 54;
+        public static final int SLIME_CHANGE_DIRECTION = 55;
+        public static final int PLAYER_NATURAL_SPAWN = 56;
+        public static final int ENTITY_INTERACT = 57;
     }
 
     /** Constants hanging_cause. */
@@ -3567,6 +3581,25 @@ public final class SsEvents {
             JAVA_INT.withName("generated")).withName("ChunkEvent");
     }
 
+    /** Record StructureGenerateEvent: layout, size and field offsets. */
+    public static final class StructureGenerateEvent {
+        private StructureGenerateEvent() {}
+        public static final long SIZE = 56;
+        public static final long header = 0;
+        public static final long world = 12;
+        public static final long structure = 20;
+        public static final long chunk_x = 24;
+        public static final long chunk_z = 28;
+        public static final long bounds = 32;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SsCore.EventHeader.LAYOUT.withName("header"),
+            SsCore.WorldHandle.LAYOUT.withName("world"),
+            JAVA_INT.withName("structure"),
+            JAVA_INT.withName("chunk_x"),
+            JAVA_INT.withName("chunk_z"),
+            SsCore.BlockBox.LAYOUT.withName("bounds")).withName("StructureGenerateEvent");
+    }
+
     /** Record ChunksSavedEvent: layout, size and field offsets. */
     public static final class ChunksSavedEvent {
         private ChunksSavedEvent() {}
@@ -4113,7 +4146,7 @@ public final class SsEvents {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.events";
     public static final int MAJOR = 2;
-    public static final int MINOR = 21;
+    public static final int MINOR = 24;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, MINOR);

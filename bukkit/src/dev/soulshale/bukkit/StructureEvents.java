@@ -4,9 +4,7 @@ package dev.soulshale.bukkit;
 import dev.soulshale.jvm.Native;
 import dev.soulshale.jvm.abi.*;
 import java.lang.foreign.Arena;
-import java.lang.foreign.FunctionDescriptor;
 import java.lang.foreign.MemorySegment;
-import java.lang.invoke.MethodHandle;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -44,32 +42,13 @@ import static java.lang.foreign.ValueLayout.JAVA_LONG;
 final class StructureEvents {
     private StructureEvents() {}
 
-    /** {@code event::STRUCTURE_GENERATE} (soulshale.events 2.24; not in the pinned bindings). */
-    static final int KIND = 0x716;
+    /** {@code event::STRUCTURE_GENERATE} (soulshale.events 2.24). */
+    static final int KIND = SsEvents.event.STRUCTURE_GENERATE;
 
     /** Whether the server fires the structure events (soulshale.events 2.24 and soulshale.worldgen). */
-    static final boolean SUPPORTED = NativeProps.hasEvents24() && !W.TABLE.equals(MemorySegment.NULL);
+    static final boolean SUPPORTED = NativeProps.hasEvents24() && SsWorldgen.available();
 
-    /** {@code StructureGenerateEvent}: offsets of the record. */
-    private static final long WORLD = 12;
-    private static final long STRUCTURE = 20;
-    private static final long CHUNK_X = 24;
-    private static final long CHUNK_Z = 28;
-    private static final long BOUNDS = 32;
-    private static final long SIZE = 56;
-
-    /** {@code StructureTransformer}: offsets of the record. */
-    private static final long T_USER = 8;
-    private static final long T_BLOCK = 16;
-    private static final long T_ENTITY = 24;
-    private static final long T_DROP = 32;
-    private static final long T_SIZE = 40;
-
-    /** {@code soulshale.worldgen} 2.0 and its {@code transform}. */
-    private static final class W {
-        static final MemorySegment TABLE = Native.table("soulshale.worldgen", 2, 0);
-        static final MethodHandle TRANSFORM = Native.link(TABLE, 8, FunctionDescriptor.of(JAVA_INT, JAVA_INT, ADDRESS), false);
-    }
+    private static final long BOUNDS = SsEvents.StructureGenerateEvent.bounds;
 
     /** The transformers handed to the server, by the {@code user} value they went with. */
     private static final Map<Long, Transformers> LIVE = new ConcurrentHashMap<>();
@@ -97,17 +76,20 @@ final class StructureEvents {
 
     private static int event(MemorySegment user, MemorySegment ctx, MemorySegment header) {
         try {
-            MemorySegment e = header.reinterpret(SIZE);
-            VWorld world = Events.world(e, WORLD);
-            String key = Api.keyName(e.get(JAVA_INT, STRUCTURE));
+            MemorySegment e = header.reinterpret(SsEvents.StructureGenerateEvent.SIZE);
+            VWorld world = Events.world(e, SsEvents.StructureGenerateEvent.world);
+            String key = Api.keyName(e.get(JAVA_INT, SsEvents.StructureGenerateEvent.structure));
             Structure structure = key == null ? null : org.bukkit.Registry.STRUCTURE.get(NamespacedKey.fromString(key));
             if (world == null || structure == null) {
                 return SsCore.status.OK;
             }
-            int cx = e.get(JAVA_INT, CHUNK_X);
-            int cz = e.get(JAVA_INT, CHUNK_Z);
-            BoundingBox box = new BoundingBox(e.get(JAVA_INT, BOUNDS), e.get(JAVA_INT, BOUNDS + 4), e.get(JAVA_INT, BOUNDS + 8),
-                    e.get(JAVA_INT, BOUNDS + 12) + 1, e.get(JAVA_INT, BOUNDS + 16) + 1, e.get(JAVA_INT, BOUNDS + 20) + 1);
+            int cx = e.get(JAVA_INT, SsEvents.StructureGenerateEvent.chunk_x);
+            int cz = e.get(JAVA_INT, SsEvents.StructureGenerateEvent.chunk_z);
+            long min = BOUNDS + SsCore.BlockBox.min;
+            long max = BOUNDS + SsCore.BlockBox.max;
+            BoundingBox box = new BoundingBox(e.get(JAVA_INT, min + SsCore.BlockPos.x), e.get(JAVA_INT, min + SsCore.BlockPos.y),
+                    e.get(JAVA_INT, min + SsCore.BlockPos.z), e.get(JAVA_INT, max + SsCore.BlockPos.x) + 1,
+                    e.get(JAVA_INT, max + SsCore.BlockPos.y) + 1, e.get(JAVA_INT, max + SsCore.BlockPos.z) + 1);
             if (Events.listens(AsyncStructureSpawnEvent.class)) {
                 AsyncStructureSpawnEvent spawn = new AsyncStructureSpawnEvent(world, structure, box.clone(), cx, cz);
                 Layer.server.pluginManager.callEvent(spawn);
@@ -133,17 +115,17 @@ final class StructureEvents {
     }
 
     /** Gives the server the transformers of the part whose event runs on this thread. */
-    private static void hand(Transformers t) throws Throwable {
+    private static void hand(Transformers t) {
         long id = NEXT.getAndIncrement();
         LIVE.put(id, t);
         try (Arena arena = Arena.ofConfined()) {
-            MemorySegment spec = arena.allocate(T_SIZE, 8);
-            spec.set(JAVA_INT, 0, (int) T_SIZE);
-            spec.set(ADDRESS, T_USER, MemorySegment.ofAddress(id));
-            spec.set(ADDRESS, T_BLOCK, t.blocks.isEmpty() ? MemorySegment.NULL : Stubs.BLOCK);
-            spec.set(ADDRESS, T_ENTITY, t.entities.isEmpty() ? MemorySegment.NULL : Stubs.ENTITY);
-            spec.set(ADDRESS, T_DROP, Stubs.DROP);
-            if ((int) W.TRANSFORM.invokeExact(Native.plugin, spec) != SsCore.status.OK) {
+            MemorySegment spec = arena.allocate(SsWorldgen.StructureTransformer.LAYOUT);
+            spec.set(JAVA_INT, SsWorldgen.StructureTransformer.size, (int) SsWorldgen.StructureTransformer.SIZE);
+            spec.set(ADDRESS, SsWorldgen.StructureTransformer.user, MemorySegment.ofAddress(id));
+            spec.set(ADDRESS, SsWorldgen.StructureTransformer.block, t.blocks.isEmpty() ? MemorySegment.NULL : Stubs.BLOCK);
+            spec.set(ADDRESS, SsWorldgen.StructureTransformer.entity, t.entities.isEmpty() ? MemorySegment.NULL : Stubs.ENTITY);
+            spec.set(ADDRESS, SsWorldgen.StructureTransformer.drop, Stubs.DROP);
+            if (SsWorldgen.transform(Native.plugin, spec) != SsCore.status.OK) {
                 // Refused: the server keeps nothing and calls no drop.
                 LIVE.remove(id);
             }
@@ -152,10 +134,8 @@ final class StructureEvents {
 
     /** The upcall stubs of the transformer functions. */
     private static final class Stubs {
-        static final MemorySegment BLOCK = Native.upcall(StructureEvents.class, "block",
-                FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.BlockPos.LAYOUT, JAVA_INT, JAVA_INT, ADDRESS));
-        static final MemorySegment ENTITY = Native.upcall(StructureEvents.class, "entity",
-                FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Str.LAYOUT, ADDRESS, ADDRESS));
+        static final MemorySegment BLOCK = Native.upcall(StructureEvents.class, "block", SsWorldgen.Fn.TransformBlockFn);
+        static final MemorySegment ENTITY = Native.upcall(StructureEvents.class, "entity", SsWorldgen.Fn.TransformEntityFn);
         static final MemorySegment DROP = Native.upcall(StructureEvents.class, "drop", SsCore.Fn.DropFn);
     }
 

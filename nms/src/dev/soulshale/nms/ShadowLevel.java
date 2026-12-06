@@ -240,12 +240,22 @@ final class ShadowLevel extends ServerLevel {
         Nms.host().mergeBlockEntity(dimensionName, pos.getX(), pos.getY(), pos.getZ(), tag.toString());
     }
 
-    /** Soulshale's border of this world, as it is now (the shadow level has no saved data). */
+    private volatile net.minecraft.world.level.border.WorldBorder border;
+
+    /**
+     * Soulshale's border of this world, as it is now (the shadow level has no saved data): one
+     * object per level as on Paper, brought up to date on each call (map renderers ask for every
+     * block, Pl3xMap).
+     */
     @Override
     public net.minecraft.world.level.border.WorldBorder getWorldBorder() {
-        var border = new net.minecraft.world.level.border.WorldBorder();
+        var border = this.border;
+        if (border == null) {
+            border = new net.minecraft.world.level.border.WorldBorder();
+            this.border = border;
+        }
         double[] b = Nms.host().border(dimensionName);
-        if (b != null) {
+        if (b != null && (border.getCenterX() != b[0] || border.getCenterZ() != b[1] || border.getSize() != b[2])) {
             border.setCenter(b[0], b[1]);
             border.setSize(b[2]);
         }

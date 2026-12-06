@@ -685,7 +685,8 @@ final class NmsBridge implements NmsHost {
     public double[] border(String dimension) {
         try {
             org.bukkit.WorldBorder b = world(dimension).getWorldBorder();
-            return new double[] {b.getCenter().getX(), b.getCenter().getZ(), b.getSize()};
+            org.bukkit.Location center = b.getCenter();
+            return new double[] {center.getX(), center.getZ(), b.getSize()};
         } catch (RuntimeException e) {
             return null;
         }

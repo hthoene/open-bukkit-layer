@@ -30,20 +30,29 @@ public abstract class VWorldBorder implements WorldBorder {
         }
     }
 
-    /** The last border read in a callback, for reads from other threads (Paper allows them). */
-    private volatile byte[] last;
+    /** How long other threads read the border as last read on the world's owner: one tick. */
+    private static final long FRESH_NANOS = 50_000_000L;
 
+    /**
+     * The border's values. Outside the callbacks (Paper allows other threads) the world's border
+     * as last read on its owner, at most a tick old, else read there (map renderers read it for
+     * every block, Pl3xMap).
+     */
     private MemorySegment read() {
         var s = Native.scratch();
         MemorySegment info = s.alloc(SsWorlds.BorderInfo.SIZE);
         if (Ctx.current().equals(MemorySegment.NULL)) {
-            byte[] b = last != null ? last : readOnMain();
+            byte[] b = world.borderLast;
+            if (b == null || System.nanoTime() - world.borderLastNanos > FRESH_NANOS) {
+                b = readOnMain();
+            }
             MemorySegment.copy(b, 0, info, java.lang.foreign.ValueLayout.JAVA_BYTE, 0, b.length);
             return info;
         }
         info.set(JAVA_INT, SsWorlds.BorderInfo.size, (int) SsWorlds.BorderInfo.SIZE);
         Ctx.check(SsWorlds.border(Ctx.current(), Api.world(world.id), info), "WorldBorder");
-        last = info.toArray(java.lang.foreign.ValueLayout.JAVA_BYTE);
+        world.borderLastNanos = System.nanoTime();
+        world.borderLast = info.toArray(java.lang.foreign.ValueLayout.JAVA_BYTE);
         return info;
     }
 
@@ -53,7 +62,7 @@ public abstract class VWorldBorder implements WorldBorder {
         Layer.server.scheduler.onWorld(world.id, () -> {
             try {
                 read();
-                future.complete(last);
+                future.complete(world.borderLast);
             } catch (RuntimeException e) {
                 future.completeExceptionally(e);
             }
@@ -138,7 +147,7 @@ public abstract class VWorldBorder implements WorldBorder {
             throw new IllegalArgumentException("WorldBorder: a value is outside the border's limits");
         }
         Ctx.check(status, "WorldBorder");
-        last = null;
+        world.borderLast = null;
     }
 
     /** A size that stays (no movement). */

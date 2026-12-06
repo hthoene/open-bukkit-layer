@@ -48,6 +48,9 @@ final class ServerPackets {
     /** Paper's {@code PlayerCodeOfConductSendEvent} (internal name). */
     private static final String CONDUCT = "io/papermc/paper/event/connection/configuration/PlayerCodeOfConductSendEvent";
 
+    /** Paper's {@code PlayerConnectionReconfigureEvent} (internal name). */
+    private static final String RECONFIGURE = "io/papermc/paper/event/connection/configuration/PlayerConnectionReconfigureEvent";
+
     /** Paper's {@code AsyncPlayerSendCommandsEvent} (internal name). */
     private static final String SEND_COMMANDS = "com/destroystokyo/paper/event/brigadier/AsyncPlayerSendCommandsEvent";
 
@@ -59,6 +62,7 @@ final class ServerPackets {
             "io/papermc/paper/event/player/PlayerTrackEntityEvent",
             UNTRACK,
             CONDUCT,
+            RECONFIGURE,
             "com/destroystokyo/paper/event/server/PaperServerListPingEvent");
 
     interface Handler {
@@ -95,6 +99,11 @@ final class ServerPackets {
         if (referred.contains(CONDUCT)) {
             listen(SsNetwork.packet_state.CONFIGURATION, SsNetwork.packet_direction.CLIENTBOUND, "minecraft:code_of_conduct",
                     ServerPackets::conduct);
+        }
+        if (referred.contains(RECONFIGURE)) {
+            listen(SsNetwork.packet_state.PLAY, SsNetwork.packet_direction.SERVERBOUND, "minecraft:configuration_acknowledged",
+                    ServerPackets::reconfigured);
+            reconfigureListened = true;
         }
         if (referred.contains("org/bukkit/event/server/ServerListPingEvent")
                 || referred.contains("com/destroystokyo/paper/event/server/PaperServerListPingEvent")) {
@@ -305,6 +314,57 @@ final class ServerPackets {
         writeVarInt(out, bytes.length);
         out.writeBytes(bytes);
         return out.toByteArray();
+    }
+
+    // ----- PlayerConnectionReconfigureEvent
+
+    /** Whether the layer listens to the acknowledgements of {@code start_configuration}. */
+    static volatile boolean reconfigureListened;
+    /** Players a plugin sent back to configuration, until their client acknowledges it: their names. */
+    private static final Map<UUID, String> RECONFIGURING = new ConcurrentHashMap<>();
+
+    /**
+     * A plugin sends a player back to configuration ({@code reenterConfiguration}); false when
+     * the player was already on its way (a second call).
+     */
+    static boolean reconfiguring(UUID player, String name) {
+        if (!reconfigureListened) {
+            return false;
+        }
+        if (RECONFIGURING.size() >= MAX_HELLOS) {
+            RECONFIGURING.clear();
+        }
+        return RECONFIGURING.put(player, name) == null;
+    }
+
+    /** The server refused to send the player back: forgets a request {@link #reconfiguring} added. */
+    static void reconfigureFailed(UUID player) {
+        RECONFIGURING.remove(player);
+    }
+
+    /**
+     * The client acknowledged {@code start_configuration} (Vanilla's {@code switchToConfig}, the
+     * player has left the world): Paper's {@code PlayerConnectionReconfigureEvent} with its
+     * configuration connection, as Paper fires it when the configuration listener starts.
+     */
+    static byte[] reconfigured(long connection, UUID uuid, String address, byte[] body) {
+        String name = uuid == null ? null : RECONFIGURING.remove(uuid);
+        if (name == null || connection == 0) {
+            return null;
+        }
+        InetSocketAddress socket = address(address);
+        var view = new VConfigConnection(VProfile.create(uuid, name),
+                socket == null ? java.net.InetAddress.getLoopbackAddress() : socket.getAddress(), connection);
+        new io.papermc.paper.event.connection.configuration.PlayerConnectionReconfigureEvent(view).callEvent();
+        return null;
+    }
+
+    /** Releases the layer's hold on a connection sent back to configuration: the client joins again. */
+    static void releaseReconfiguration(long connection) {
+        if (!Native.table(SsNetwork.NAME, SsNetwork.MAJOR, 1).equals(MemorySegment.NULL)) {
+            // NOT_FOUND: the client left meanwhile; a second release changes nothing.
+            SsNetwork.release_configuration(Native.plugin, connection);
+        }
     }
 
     // ----- PlayerCommandSendEvent

@@ -97,9 +97,9 @@ final class VMainObjectives {
             MemorySegment items = rec.asSlice(SsScoreboard.ObjectiveInfo.slots, SsCore.Items.SIZE);
             long n = items.get(JAVA_LONG, SsCore.Items.len);
             if (n > 0) {
-                MemorySegment data = items.get(ADDRESS, SsCore.Items.ptr).reinterpret(n * 4);
+                MemorySegment data = items.get(ADDRESS, SsCore.Items.ptr).reinterpret(n * JAVA_INT.byteSize());
                 for (long i = 0; i < n; i++) {
-                    slots.add(data.get(JAVA_INT, i * 4));
+                    slots.add(data.getAtIndex(JAVA_INT, i));
                 }
             }
             out.add(new Info(str(rec, SsScoreboard.ObjectiveInfo.name), str(rec, SsScoreboard.ObjectiveInfo.criterion),

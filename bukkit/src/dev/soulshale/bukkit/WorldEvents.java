@@ -154,7 +154,8 @@ final class WorldEvents {
         return switch (kind) {
             case SsEvents.event.BLOCK_PLACE -> Place.of(header.reinterpret(SsEvents.PlayerBlockEvent.SIZE));
             case SsEvents.event.PLAYER_INTERACT -> Interact.of(header.reinterpret(SsEvents.InteractEvent.SIZE));
-            case SsEvents.event.ENTITY_DAMAGE -> Damage.of(header.reinterpret(NativeProps.hasEvents21() ? PROTECTION + 8 : SsEvents.EntityDamageEvent.SIZE));
+            case SsEvents.event.ENTITY_DAMAGE -> Damage.of(header.reinterpret(NativeProps.hasEvents21()
+                    ? SsEvents.EntityDamageEvent.SIZE : SsEvents.EntityDamageEvent.protection));
             case SsEvents.event.PLAYER_DEATH -> PlayerDeath.of(header.reinterpret(SsEvents.PlayerDeathEvent.SIZE));
             case SsEvents.event.ENTITY_DROPS -> Drops.of(header.reinterpret(SsEvents.EntityDropsEvent.SIZE));
             case SsEvents.event.ENTITY_EXPLODE -> Explode.of(header.reinterpret(SsEvents.ExplodeEvent.SIZE));
@@ -366,22 +367,18 @@ final class WorldEvents {
         }
     }
 
-    /** The record size and offsets of {@code InteractEvent.cursor} and {@code has_cursor} (2.11). */
-    private static final long INTERACT_SIZE_2_11 = 112;
-    private static final long INTERACT_CURSOR = 80;
-    private static final long INTERACT_HAS_CURSOR = 104;
-
-    /** Where on the block the cursor of a use is (Bukkit's {@code getClickedPosition}); null for none. */
+    /** Where on the block the cursor of a use is (Bukkit's {@code getClickedPosition}); null for none (or before events 2.11). */
     private static org.bukkit.util.Vector cursor(MemorySegment e) {
-        if (Integer.toUnsignedLong(e.get(JAVA_INT, 0)) < INTERACT_SIZE_2_11) {
+        if (Integer.toUnsignedLong(e.get(JAVA_INT, SsCore.EventHeader.size)) < SsEvents.InteractEvent.SIZE) {
             return null;
         }
-        MemorySegment r = e.reinterpret(INTERACT_SIZE_2_11);
-        if (r.get(JAVA_INT, INTERACT_HAS_CURSOR) == 0) {
+        MemorySegment r = e.reinterpret(SsEvents.InteractEvent.SIZE);
+        if (r.get(JAVA_INT, SsEvents.InteractEvent.has_cursor) == 0) {
             return null;
         }
-        return new org.bukkit.util.Vector(r.get(JAVA_DOUBLE, INTERACT_CURSOR), r.get(JAVA_DOUBLE, INTERACT_CURSOR + 8),
-                r.get(JAVA_DOUBLE, INTERACT_CURSOR + 16));
+        long at = SsEvents.InteractEvent.cursor;
+        return new org.bukkit.util.Vector(r.get(JAVA_DOUBLE, at + SsCore.Vec3.x), r.get(JAVA_DOUBLE, at + SsCore.Vec3.y),
+                r.get(JAVA_DOUBLE, at + SsCore.Vec3.z));
     }
 
     private static final class Interact extends Events.State {
@@ -641,9 +638,6 @@ final class WorldEvents {
         }
     }
 
-    /** {@code EntityDamageEvent.protection} (events 2.21; the record is 8 bytes longer): not in the pinned bindings yet. */
-    private static final long PROTECTION = SsEvents.EntityDamageEvent.direct + SsCore.Uuid.SIZE;
-
     private static final class Damage extends Events.State {
         private final EntityDamageEvent event;
         private double damage;
@@ -689,7 +683,7 @@ final class WorldEvents {
             EntityDamageEvent event;
             if (victim instanceof LivingEntity living && byBlock == null) {
                 // with the server's own reductions as modifiers: getFinalDamage is what it takes
-                float protection = NativeProps.hasEvents21() ? e.get(JAVA_FLOAT, PROTECTION) : 0f;
+                float protection = NativeProps.hasEvents21() ? e.get(JAVA_FLOAT, SsEvents.EntityDamageEvent.protection) : 0f;
                 DamageModifiers.Modifiers m = DamageModifiers.of(living, type, amount, protection);
                 event = damager != null
                         ? new EntityDamageByEntityEvent(damager, victim, cause, built, m.values(), m.functions(), false)

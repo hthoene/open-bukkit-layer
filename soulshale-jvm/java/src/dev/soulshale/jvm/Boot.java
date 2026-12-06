@@ -10,7 +10,6 @@ import java.net.URL;
 import java.net.URLClassLoader;
 
 import static java.lang.foreign.ValueLayout.ADDRESS;
-import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
 /** Entry point called by the native library once the JVM is up. */
 public final class Boot {
@@ -19,6 +18,12 @@ public final class Boot {
     private static volatile JvmPlugin plugin;
     /** The class loader of the main jar; a new one for each load. */
     private static URLClassLoader main;
+    /** The slots of the native call table ({@code CALLS} in lib.rs). */
+    private static final int CALL_ENABLE = 0;
+    private static final int CALL_DISABLE = 1;
+    private static final int CALL_NOOP = 2;
+    private static final int CALL_UPCALL_LOOP = 3;
+    private static final int CALLS = 4;
     /** Whether the native call table holds this class's enable and disable. */
     private static boolean linked;
 
@@ -41,13 +46,14 @@ public final class Boot {
             Native.init(host, id, calls);
             Native.loads++;
             if (!linked) {
-                MemorySegment table = MemorySegment.ofAddress(calls).reinterpret(4 * 8);
+                // soulshale-jvm's own CALLS array (lib.rs), not a record of the plugin ABI
+                MemorySegment table = MemorySegment.ofAddress(calls).reinterpret(CALLS * ADDRESS.byteSize());
                 var lookup = MethodHandles.lookup();
                 var type = MethodType.methodType(int.class, MemorySegment.class);
-                table.set(ADDRESS, 0, Native.upcall(lookup.findStatic(Boot.class, "enable", type), SsCore.Fn.LifecycleFn));
-                table.set(ADDRESS, 8, Native.upcall(lookup.findStatic(Boot.class, "disable", type), SsCore.Fn.LifecycleFn));
-                Native.noop = table.get(JAVA_LONG, 16);
-                Native.upcallLoop = table.get(JAVA_LONG, 24);
+                table.setAtIndex(ADDRESS, CALL_ENABLE, Native.upcall(lookup.findStatic(Boot.class, "enable", type), SsCore.Fn.LifecycleFn));
+                table.setAtIndex(ADDRESS, CALL_DISABLE, Native.upcall(lookup.findStatic(Boot.class, "disable", type), SsCore.Fn.LifecycleFn));
+                Native.noop = table.getAtIndex(ADDRESS, CALL_NOOP).address();
+                Native.upcallLoop = table.getAtIndex(ADDRESS, CALL_UPCALL_LOOP).address();
                 linked = true;
             }
             // The expanded class path, e.g. for the training run of an AOT cache.

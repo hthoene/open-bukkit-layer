@@ -1513,7 +1513,60 @@ public final class SelfTest {
                 "a layer with plugins gets every player event");
     }
 
+    /**
+     * Every generated record (dev.soulshale.jvm.abi): its SIZE and field offsets are those of its
+     * LAYOUT, the layout the host's records are checked against (#809).
+     */
+    private static void abiLayouts() throws Exception {
+        java.nio.file.Path where = java.nio.file.Path.of(dev.soulshale.jvm.abi.SsCore.class.getProtectionDomain()
+                .getCodeSource().getLocation().toURI());
+        java.nio.file.FileSystem jar = java.nio.file.Files.isDirectory(where) ? null : java.nio.file.FileSystems.newFileSystem(where);
+        java.nio.file.Path dir = (jar == null ? where : jar.getPath("/")).resolve("dev/soulshale/jvm/abi");
+        java.util.List<String> names;
+        try (var files = java.nio.file.Files.list(dir)) {
+            names = files.map(f -> f.getFileName().toString()).filter(n -> n.endsWith(".class"))
+                    .map(n -> "dev.soulshale.jvm.abi." + n.substring(0, n.length() - ".class".length())).toList();
+        }
+        if (jar != null) {
+            jar.close();
+        }
+        int records = 0;
+        for (String name : names) {
+            Class<?> c = Class.forName(name, false, SelfTest.class.getClassLoader());
+            java.lang.reflect.Field layoutField;
+            try {
+                layoutField = c.getField("LAYOUT");
+            } catch (NoSuchFieldException e) {
+                continue;
+            }
+            if (!(layoutField.get(null) instanceof java.lang.foreign.StructLayout layout)) {
+                continue;
+            }
+            records++;
+            check0(c.getField("SIZE").getLong(null) == layout.byteSize(), name + ".SIZE is its LAYOUT's size");
+            for (java.lang.reflect.Field f : c.getFields()) {
+                if (f.getType() != long.class || !Character.isLowerCase(f.getName().charAt(0))) {
+                    continue;
+                }
+                String field = f.getName();
+                if (layout.memberLayouts().stream().noneMatch(m -> m.name().equals(java.util.Optional.of(f.getName())))) {
+                    field = field.substring(0, field.length() - 1); // a Java keyword: interface_
+                }
+                check0(f.getLong(null) == layout.byteOffset(java.lang.foreign.MemoryLayout.PathElement.groupElement(field)),
+                        name + "." + f.getName() + " is its offset in LAYOUT");
+            }
+        }
+        check(records > 100, "generated record layouts consistent (" + records + " records)");
+    }
+
+    private static void check0(boolean ok, String what) {
+        if (!ok) {
+            throw new AssertionError(what);
+        }
+    }
+
     public static void main(String[] args) throws Throwable {
+        abiLayouts();
         bareLayer();
         String packaged = java.nio.file.Files.readAllLines(new File(args[0], "bukkit/plugin.toml").toPath()).stream()
                 .filter(l -> l.startsWith("version = ")).findFirst().orElseThrow().replace("version = ", "").replace("\"", "");

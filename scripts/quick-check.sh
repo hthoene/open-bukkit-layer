@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# Quick check (format and lint): Rust format and clippy, generated bindings up to date, Java
-# compiles without warnings.
+# Quick check (format and lint): Rust format and clippy, generated bindings up to date, no
+# hand-written ABI record positions, Java compiles without warnings.
 # SPDX-License-Identifier: Apache-2.0
 source "$(dirname "$0")/env.sh"
 python3 scripts/provenance.py headers
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo run -q -p soulshale-jvm --bin soulshale-jvm-bindgen -- --check soulshale-jvm/java/src
+python3 scripts/abi_offsets.py
 fetch_libraries
 fetch_minecraft
 compile_java "$BUILD/check/jvm" "" soulshale-jvm/java/src

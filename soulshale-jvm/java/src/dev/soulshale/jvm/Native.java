@@ -215,6 +215,16 @@ public final class Native {
 
     private static final ThreadLocal<Scratch> SCRATCH = ThreadLocal.withInitial(Scratch::new);
 
+    /**
+     * Debug and test runs ({@code -ea} or {@code -Dsoulshale.abi.checks=true}): every scratch
+     * allocation is filled with {@link #POISON}, so a field read that the host did not write (past
+     * the end of its record, #809) answers the same visible garbage every time instead of whatever
+     * an earlier call left there.
+     */
+    public static final boolean CHECKS = Boolean.getBoolean("soulshale.abi.checks") || Native.class.desiredAssertionStatus();
+    /** The byte unwritten scratch memory holds in {@link #CHECKS} runs. */
+    public static final byte POISON = (byte) 0xA5;
+
     /** Per-thread scratch memory for arguments and results of one host call. */
     public static final class Scratch {
         private final Arena arena = Arena.ofAuto();
@@ -234,7 +244,12 @@ public final class Native {
                 start = 0;
             }
             at = start + size;
-            return buf.asSlice(start, size);
+            // abi-literal: a position in the scratch buffer, not in a record
+            MemorySegment out = buf.asSlice(start, size);
+            if (CHECKS) {
+                out.fill(POISON);
+            }
+            return out;
         }
 
         /** A {@code Str} record by value. */

@@ -83,7 +83,14 @@ final class WorldStateEvents {
                 events.add(new ChunkUnloadEvent(chunk, true));
             }
         }
-        return events.isEmpty() ? null : new EventStates.Fire(e, events, null);
+        if (events.isEmpty()) {
+            return null;
+        }
+        if (!load) {
+            return new EventStates.Fire(e, events, null);
+        }
+        w.loadEventChunk = VWorld.packChunk(chunk.getX(), chunk.getZ());
+        return new EventStates.Fire(e, events, null).then(() -> w.loadEventChunk = VWorld.NO_CHUNK);
     }
 
     /** The world clock of a world for time skip events (the world's own). */

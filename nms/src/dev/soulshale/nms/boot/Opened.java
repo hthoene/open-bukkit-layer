@@ -25,7 +25,8 @@ import java.util.function.Function;
  * become default methods) keep their access as well; plugins do not call them.
  *
  * <p>The fields of {@link #KEEP_FIELDS} keep their access: plugins find them by it (SCore takes
- * the first private {@code List} of {@code ServerConnectionListener} as its channels).
+ * the first private {@code List} of {@code ServerConnectionListener} as its channels; Iris finds
+ * the structure piece fields it moves by their exact modifiers and refuses widened ones).
  */
 final class Opened {
     private static final int PUBLIC = 0x0001;
@@ -34,8 +35,16 @@ final class Opened {
     private static final int STATIC = 0x0008;
     private static final int INTERFACE = 0x0200;
     private static final int SYNTHETIC = 0x1000;
-    /** Classes whose fields stay as they are (Paper does not open them either). */
-    private static final Set<String> KEEP_FIELDS = Set.of("net/minecraft/server/network/ServerConnectionListener");
+    /**
+     * Fields that stay as they are (Paper does not open them either), by class: all of the class's
+     * (an empty set) or the named ones.
+     */
+    private static final Map<String, Set<String>> KEEP_FIELDS = Map.of(
+            "net/minecraft/server/network/ServerConnectionListener", Set.of(),
+            "net/minecraft/world/level/levelgen/structure/ScatteredFeaturePiece", Set.of("heightPosition"),
+            "net/minecraft/world/level/levelgen/structure/structures/OceanMonumentPieces$MonumentBuilding",
+            Set.of("childPieces"),
+            "net/minecraft/world/level/levelgen/structure/pools/SinglePoolElement", Set.of("template"));
 
     /**
      * Per class: its superclass, its package and the instance methods it widens (name and
@@ -61,9 +70,12 @@ final class Opened {
             }
             Info info = info(self, l);
             widen(b, l.access);
-            if (!KEEP_FIELDS.contains(self)) {
+            Set<String> keep = KEEP_FIELDS.get(self);
+            if (keep == null || !keep.isEmpty()) {
                 for (int f : l.fields) {
-                    widen(b, f);
+                    if (keep == null || !keep.contains(l.utf8(u2(b, f + 2)))) {
+                        widen(b, f);
+                    }
                 }
             }
             boolean iface = (u2(b, l.access) & INTERFACE) != 0;

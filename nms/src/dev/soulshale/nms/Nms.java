@@ -556,10 +556,22 @@ public final class Nms {
     public static Class<?> entityClass(String type) {
         return ENTITY_CLASSES.computeIfAbsent(type, t -> {
             net.minecraft.world.entity.EntityType<?> et = BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.parse(t));
-            Entity e = et.create(level(host.worlds().getFirst().dimension()), net.minecraft.world.entity.EntitySpawnReason.LOAD);
-            return e == null ? Entity.class : e.getClass();
+            PROBING.set(Boolean.TRUE);
+            try {
+                Entity e = et.create(level(host.worlds().getFirst().dimension()), net.minecraft.world.entity.EntitySpawnReason.LOAD);
+                return e == null ? Entity.class : e.getClass();
+            } finally {
+                PROBING.remove();
+            }
         });
     }
+
+    /**
+     * Set while {@link #entityClass} creates its probe entity: the probe's level then reports normal
+     * difficulty instead of reading a world this thread may not own (#763), and monsters get their
+     * class in peaceful worlds too.
+     */
+    static final ThreadLocal<Boolean> PROBING = new ThreadLocal<>();
 
     /** An entity was removed. */
     public static void removed(UUID uuid) {

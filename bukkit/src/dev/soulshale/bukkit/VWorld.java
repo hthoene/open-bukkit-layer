@@ -35,6 +35,17 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
     org.bukkit.WorldType worldType = org.bukkit.WorldType.NORMAL;
     /** Whether it was created with structures in this run (createWorld); true otherwise. */
     boolean structures = true;
+    /**
+     * The chunk whose load event runs now ({@link #packChunk}), {@link #NO_CHUNK} otherwise: it
+     * counts as loaded while its listeners run, as on Paper, also when its tickets were dropped in
+     * the same tick (a pregenerator's chunk). World thread only.
+     */
+    long loadEventChunk = NO_CHUNK;
+    static final long NO_CHUNK = Long.MIN_VALUE;
+
+    static long packChunk(int x, int z) {
+        return ((long) x << 32) | (z & 0xffffffffL);
+    }
 
     protected VWorld(int id, String key) {
         this.id = id;

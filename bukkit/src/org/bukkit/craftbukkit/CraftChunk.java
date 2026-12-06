@@ -15,9 +15,16 @@ public abstract class CraftChunk implements Chunk {
         return (CraftWorld) getWorld();
     }
 
-    /** The chunk as Mojang's; null when it is not loaded. The status is not looked at: loaded chunks are full. */
+    /**
+     * The chunk as Mojang's, loaded first if it is not (as Paper's {@code getChunk(x, z, status)});
+     * null only when it cannot load here. The status is not looked at: loaded chunks are full.
+     */
     public net.minecraft.world.level.chunk.ChunkAccess getHandle(net.minecraft.world.level.chunk.status.ChunkStatus status) {
         NmsMode.require("CraftChunk.getHandle");
-        return (net.minecraft.world.level.chunk.ChunkAccess) NmsMode.chunk(getWorld(), getX(), getZ());
+        Object chunk = NmsMode.chunk(getWorld(), getX(), getZ());
+        if (chunk == null && load()) {
+            chunk = NmsMode.chunk(getWorld(), getX(), getZ());
+        }
+        return (net.minecraft.world.level.chunk.ChunkAccess) chunk;
     }
 }

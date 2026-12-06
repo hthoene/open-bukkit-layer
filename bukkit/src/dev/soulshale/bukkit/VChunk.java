@@ -42,7 +42,10 @@ public abstract class VChunk extends org.bukkit.craftbukkit.CraftChunk {
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
         Ctx.check(SsChunks.state(Ctx.current(), Api.world(world.id), x, z, out), "Chunk state");
-        return out.get(JAVA_INT, 0);
+        int state = out.get(JAVA_INT, 0);
+        // In its load event the chunk is in memory and readable even if no ticket holds it any more.
+        return state == SsChunks.chunk_state.UNLOADED && world.loadEventChunk == VWorld.packChunk(x, z)
+                ? SsChunks.chunk_state.FULL : state;
     }
 
     @Override

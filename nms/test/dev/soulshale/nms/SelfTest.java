@@ -150,6 +150,13 @@ public final class SelfTest {
                 "MinecraftServer.getWorldData() (Worlds)");
         check(((net.minecraft.world.level.entity.LevelEntityGetter<?>) ServerLevel.class.getMethod("getEntities").invoke(level))
                 .get(42) == player, "ServerLevel.getEntities() finds the mirrors (InteractionVisualizer)");
+        var dimensions = Nms.server().getWorldGenSettings().dimensions().dimensions();
+        check(level.getSeed() == Nms.host().seed("minecraft:overworld")
+                && dimensions.get(net.minecraft.world.level.dimension.LevelStem.OVERWORLD).generator()
+                        == level.getChunkSource().getGenerator()
+                && dimensions.containsKey(net.minecraft.world.level.dimension.LevelStem.NETHER),
+                "ServerLevel.getSeed and the dimensions of the world gen settings (Pl3xMap)");
+        check(level.getWorldBorder() == level.getWorldBorder(), "one world border object per level (Pl3xMap reads it per block)");
         check(Nms.server().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).normalize().endsWith("selftest-world"),
                 "MinecraftServer.getWorldPath (Voxy)");
         var chunks = ServerLevel.class.getMethod("getChunkIfLoaded", int.class, int.class);

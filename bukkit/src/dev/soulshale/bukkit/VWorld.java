@@ -1865,6 +1865,9 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
 
     /** The border warning time a plugin set last in ticks (Paper keeps ticks, the server whole seconds); -1 for none. */
     volatile int borderWarningTicks = -1;
+    /** The border as last read on the world's owner ({@code BorderInfo} bytes) and when (nanoTime), for other threads. */
+    volatile byte[] borderLast;
+    volatile long borderLastNanos;
 
     /** An entry of a data-driven registry as its JSON; empty when the server does not have it. */
     static com.google.gson.JsonObject registryEntry(String registry, String key) {

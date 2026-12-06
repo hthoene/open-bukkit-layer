@@ -31,7 +31,7 @@ import urllib.request
 import zipfile
 
 UA = "soulshale-bukkit-plugin-test"
-GAME_VERSIONS = ["26.3", "26.2", "26.1.2", "26.1.1", "26.1"]
+GAME_VERSIONS = ["26.4", "26.3", "26.2", "26.1.2", "26.1.1", "26.1"]
 LOADERS = ["paper", "spigot", "bukkit", "purpur", "folia"]
 # Plugins that are neither on Hangar nor on Modrinth but are needed by many others.
 KNOWN = {

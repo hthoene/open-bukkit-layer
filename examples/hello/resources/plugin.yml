@@ -1,7 +1,7 @@
 name: HelloBukkit
 version: 1.0.0
 main: dev.soulshale.examples.hello.HelloPlugin
-api-version: '26.3'
+api-version: '26.4'
 description: A trivial Bukkit plugin that runs unchanged on Paper and on Soulshale's Bukkit layer.
 commands:
   hellob:

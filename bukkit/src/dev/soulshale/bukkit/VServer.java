@@ -260,7 +260,7 @@ public abstract class VServer extends VServerAccess {
     }
 
     /** The Minecraft version the server implements. */
-    static final String MINECRAFT = "26.3";
+    static final String MINECRAFT = "26.4";
 
     // The versions: a plugin that refuses newer ones may be told an older one (PretendVersions).
 

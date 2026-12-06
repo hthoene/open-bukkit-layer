@@ -2,21 +2,20 @@
 package org.bukkit.craftbukkit.generator;
 
 import com.mojang.serialization.MapCodec;
-import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.BiConsumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.WorldGenRegion;
 import net.minecraft.world.level.LevelHeightAccessor;
-import net.minecraft.world.level.NoiseColumn;
 import net.minecraft.world.level.StructureManager;
 import net.minecraft.world.level.biome.Biome;
-import net.minecraft.world.level.biome.BiomeManager;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.NoiseColumn;
 import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.level.levelgen.blending.Blender;
 import net.minecraft.world.level.levelgen.densityfunction.SamplerContext;
@@ -72,8 +71,8 @@ public class CustomChunkGenerator extends ChunkGenerator {
 
     @Override
     public CompletableFuture<ChunkAccess> buildTerrain(ChunkAccess chunk, Blender blender, RandomState random,
-            StructureManager structures, BiomeManager biomes, WorldGenRegion region, Set<Holder<Biome>> used) {
-        return delegate.buildTerrain(chunk, blender, random, structures, biomes, region, used);
+            StructureManager structures, WorldGenRegion region, Set<Holder<Biome>> used) {
+        return delegate.buildTerrain(chunk, blender, random, structures, region, used);
     }
 
     @Override
@@ -87,8 +86,8 @@ public class CustomChunkGenerator extends ChunkGenerator {
     }
 
     @Override
-    public int getBaseHeight(int x, int z, Heightmap.Types type, LevelHeightAccessor level, RandomState random) {
-        return delegate.getBaseHeight(x, z, type, level, random);
+    public int getFirstFreeHeight(int x, int z, Heightmap.Types type, LevelHeightAccessor level, RandomState random) {
+        return delegate.getFirstFreeHeight(x, z, type, level, random);
     }
 
     @Override
@@ -97,7 +96,7 @@ public class CustomChunkGenerator extends ChunkGenerator {
     }
 
     @Override
-    public void addDebugScreenInfo(List<String> lines, RandomState random, BlockPos pos, SamplerContext context) {
-        delegate.addDebugScreenInfo(lines, random, pos, context);
+    public void addDebugScreenInfo(BiConsumer<String, String> facts, RandomState random, BlockPos pos, SamplerContext context) {
+        delegate.addDebugScreenInfo(facts, random, pos, context);
     }
 }

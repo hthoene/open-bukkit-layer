@@ -246,7 +246,7 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--cache", required=True)
     ap.add_argument("--prev", default="0.1.21", help="layer release the world is created with ('' = this build)")
-    ap.add_argument("--paper", default="26.3", help="Paper version to compare with")
+    ap.add_argument("--paper", default="26.4", help="Paper version to compare with")
     ap.add_argument("--no-paper", action="store_true")
     ap.add_argument("--port", type=int, default=30063)
     ap.add_argument("--radius", type=int, default=512, help="pregeneration radius in blocks")

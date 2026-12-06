@@ -1,7 +1,7 @@
 name: SoulshaleProbe
 version: 1.0.0
 main: dev.soulshale.examples.probe.ProbePlugin
-api-version: '26.3'
+api-version: '26.4'
 description: Test helper of scripts/plugin-test.sh and scripts/scenario-test.sh. Writes the state and commands of every plugin to plugins/SoulshaleProbe/plugins.json once the server runs, and answers the scenario queries of the ssprobe console command.
 commands:
   ssprobe:

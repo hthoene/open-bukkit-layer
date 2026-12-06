@@ -174,7 +174,7 @@ final class TapChannel extends AbstractChannel {
 
     /**
      * Mojang's login listener as the connection's listener while the client logs in, as on
-     * Paper: a plugin may give the login its profile there ({@code startClientVerification},
+     * Paper: a plugin may give the login its profile there ({@code startOfflineClientVerification},
      * Floodgate for Bedrock players), which Soulshale then takes ({@link #loginGiven}).
      */
     private void login() {
@@ -194,7 +194,7 @@ final class TapChannel extends AbstractChannel {
         if (state != Taps.LOGIN || login == null || loginGiven || Taps.packetId(body) != 0) {
             return false;
         }
-        if (!(Fields.get(login, ServerLoginPacketListenerImpl.class, "authenticatedProfile")
+        if (!(Fields.get(login, ServerLoginPacketListenerImpl.class, "resolvedUserProfile")
                 instanceof com.mojang.authlib.GameProfile p)) {
             return false;
         }
@@ -430,7 +430,7 @@ final class TapChannel extends AbstractChannel {
         int protocol = b.readVarInt();
         String host = b.readUtf(Short.MAX_VALUE);
         int port = b.readUnsignedShort();
-        return new ClientIntentionPacket(protocol, host, port, ClientIntent.byId(b.readVarInt()));
+        return new ClientIntentionPacket(protocol, host, port, ClientIntent.STREAM_CODEC.decode(b));
     }
 
     /** A serverbound packet as Soulshale's body; null when Mojang's codec cannot write it. */

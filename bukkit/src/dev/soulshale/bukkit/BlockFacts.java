@@ -74,8 +74,10 @@ final class BlockFacts {
         return new Facts(flags, light, mapColor, push, destroySpeed, sound);
     }
 
+    /** A slot of the block's sound set; an unset one (26.4) is the API's empty sound, as before. */
     private static Sound sound(int key) {
-        return key == SsCore.key.NONE ? null : VEntityKinds.registry(RegistryKey.SOUND_EVENT, Api.keyName(key));
+        return key == SsCore.key.NONE ? Sound.INTENTIONALLY_EMPTY
+                : VEntityKinds.registry(RegistryKey.SOUND_EVENT, Api.keyName(key));
     }
 
     /** A block sound type ({@code SoundType}) as Bukkit's and Paper's sound groups. */

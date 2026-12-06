@@ -14,7 +14,7 @@ source "$(dirname "$0")/env.sh"
 : "${LOADBOT_BIN:?set LOADBOT_BIN to the loadbot binary of the Soulshale repository}"
 [[ "${SOULSHALE_EULA:-}" == true ]] || { echo "set SOULSHALE_EULA=true to agree to the Minecraft EULA for the test servers" >&2; exit 1; }
 export SOULSHALE_EULA
-PAPER_VERSION="${PAPER_VERSION:-26.3}"
+PAPER_VERSION="${PAPER_VERSION:-26.4}"
 ARGS=()
 BUILD_LAYER=1
 for a in "$@"; do

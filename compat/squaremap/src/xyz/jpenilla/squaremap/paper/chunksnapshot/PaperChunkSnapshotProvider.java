@@ -7,11 +7,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
-import net.minecraft.world.level.levelgen.BelowZeroRetrogen;
 import org.bukkit.Server;
 import org.bukkit.plugin.java.JavaPlugin;
 import xyz.jpenilla.squaremap.common.chunksnapshot.ChunkSnapshot;
-import xyz.jpenilla.squaremap.common.chunksnapshot.ChunkSnapshotEligibility;
 import xyz.jpenilla.squaremap.common.chunksnapshot.ChunkSnapshotFactory;
 import xyz.jpenilla.squaremap.common.chunksnapshot.ChunkSnapshotProvider;
 import xyz.jpenilla.squaremap.common.chunksnapshot.SectionDecoder;
@@ -34,8 +32,9 @@ record PaperChunkSnapshotProvider(ServerLevel level, Server server, JavaPlugin p
             }
             CompoundTag tag = data.get();
             ChunkStatus status = tag.read("Status", ChunkStatus.CODEC).orElse(ChunkStatus.EMPTY);
-            BelowZeroRetrogen retrogen = tag.read("below_zero_retrogen", BelowZeroRetrogen.CODEC).orElse(null);
-            if (ChunkSnapshotEligibility.get(status, retrogen) != ChunkSnapshotEligibility.ELIGIBLE) {
+            // squaremap's ChunkSnapshotEligibility check, which names BelowZeroRetrogen (gone in
+            // 26.4, now RetroGen under "retrogen"): only full chunks that no retrogen still changes.
+            if (tag.contains("retrogen") || !status.isOrAfter(ChunkStatus.FULL)) {
                 return null;
             }
             return ChunkSnapshotFactory.snapshotFromChunkData(height, type, sectionDecoder, tag);

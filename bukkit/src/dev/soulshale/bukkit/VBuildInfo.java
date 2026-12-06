@@ -51,12 +51,12 @@ public final class VBuildInfo implements ServerBuildInfo {
 
     @Override
     public String minecraftVersionId() {
-        return "26.3";
+        return "26.4";
     }
 
     @Override
     public String minecraftVersionName() {
-        return "26.3";
+        return "26.4";
     }
 
     @Override
@@ -81,6 +81,6 @@ public final class VBuildInfo implements ServerBuildInfo {
 
     @Override
     public String asString(StringRepresentation representation) {
-        return representation == StringRepresentation.VERSION_SIMPLE ? "26.3" : "Soulshale 26.3 (Bukkit layer " + LAYER_VERSION + ")";
+        return representation == StringRepresentation.VERSION_SIMPLE ? "26.4" : "Soulshale 26.4 (Bukkit layer " + LAYER_VERSION + ")";
     }
 }

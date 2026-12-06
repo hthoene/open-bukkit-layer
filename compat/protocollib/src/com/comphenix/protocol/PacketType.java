@@ -733,9 +733,9 @@ public class PacketType implements Serializable, Cloneable, Comparable<PacketTyp
             private static final Sender SENDER = Sender.SERVER;
             private static final Server INSTANCE = new Server();
             public static final PacketType DISCONNECT = new PacketType(PROTOCOL, SENDER, "login_disconnect", "DISCONNECT");
-            public static final PacketType ENCRYPTION_BEGIN = new PacketType(PROTOCOL, SENDER, "hello", "ENCRYPTION_BEGIN");
+            public static final PacketType ENCRYPTION_BEGIN = new PacketType(PROTOCOL, SENDER, "key", "ENCRYPTION_BEGIN");
             public static final PacketType SUCCESS = new PacketType(PROTOCOL, SENDER, "login_finished", "SUCCESS");
-            public static final PacketType SET_COMPRESSION = new PacketType(PROTOCOL, SENDER, "login_compression", "SET_COMPRESSION");
+            public static final PacketType SET_COMPRESSION = new PacketType(PROTOCOL, SENDER, "setup_compression", "SET_COMPRESSION");
             public static final PacketType CUSTOM_PAYLOAD = new PacketType(PROTOCOL, SENDER, "custom_query", "CUSTOM_PAYLOAD");
             public static final PacketType COOKIE_REQUEST = new PacketType(PROTOCOL, SENDER, "cookie_request", "COOKIE_REQUEST");
             static {

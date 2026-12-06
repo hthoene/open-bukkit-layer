@@ -165,8 +165,20 @@ final class VRegistry<T extends Keyed> implements Registry<T> {
                 out.add(k);
             }
         }
+        for (String gone : API_ONLY.getOrDefault(key.key().asString(), List.of())) {
+            out.add(NamespacedKey.minecraft(gone));
+        }
         return out;
     }
+
+    /**
+     * Entries Minecraft dropped that the API still names in constants its class initialiser
+     * looks up with {@code getOrThrow} ({@code Fluid.FLOWING_WATER}, {@code Sound.INTENTIONALLY_EMPTY}):
+     * known here, so those classes load; the server itself never reports them.
+     */
+    private static final Map<String, List<String>> API_ONLY = Map.of(
+            "minecraft:fluid", List.of("flowing_water", "flowing_lava"),
+            "minecraft:sound_event", List.of("intentionally_empty"));
 
     @Override
     public T get(NamespacedKey k) {

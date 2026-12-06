@@ -31,8 +31,8 @@ import java.util.function.Consumer;
  * the access of a few fields Paper makes public. Every class, field and method of {@code net.minecraft}
  * is public ({@link Opened}): Spigot and Paper open many of them, and plugins compiled against those
  * servers use them directly. Mojang's existing code is never changed (except
- * that {@code DataFixers} builds its fixer on demand, {@link #dataFixers}) and
- * nothing is written to disk.
+ * that {@code DataFixers} builds its fixer on demand, {@link #dataFixers}, and that a structure
+ * palette's block cache is concurrent, {@link #concurrentCache}) and nothing is written to disk.
  */
 public final class MojangLoader extends URLClassLoader {
     static {
@@ -719,6 +719,9 @@ public final class MojangLoader extends URLClassLoader {
     private byte[] defined(String path, byte[] original) {
         Addition addition = ADDITIONS.get(path);
         byte[] bytes = addition == null ? original : add(original, addition, this::unchanged);
+        if (path.equals(PALETTE)) {
+            bytes = concurrentCache(bytes);
+        }
         return path.startsWith("net/minecraft/") ? opener.open(path, bytes) : bytes;
     }
 
@@ -759,6 +762,31 @@ public final class MojangLoader extends URLClassLoader {
         } catch (IOException e) {
             return null;
         }
+    }
+
+    private static final String PALETTE =
+            "net/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplate$Palette";
+
+    /**
+     * {@code StructureTemplate$Palette} with its block cache ({@code blocks(Block)}, a {@code
+     * computeIfAbsent}) created as a {@code ConcurrentHashMap} instead of a {@code HashMap}, as on
+     * Paper: plugins (Iris' native structure volumes) generate the same structure on several
+     * threads at once, and a shared {@code HashMap} then throws {@code ConcurrentModificationException}.
+     * A cache hit stays lock-free.
+     */
+    private static byte[] concurrentCache(byte[] original) {
+        ClassFile cf = ClassFile.of();
+        ClassDesc concurrent = ClassDesc.of("java.util.concurrent.ConcurrentHashMap");
+        return cf.transformClass(cf.parse(original), java.lang.classfile.ClassTransform.transformingMethodBodies(
+                m -> m.methodName().equalsString(ConstantDescs.INIT_NAME), (code, e) -> {
+                    if (e instanceof java.lang.classfile.instruction.InvokeInstruction i
+                            && i.owner().asInternalName().equals("com/google/common/collect/Maps")
+                            && i.name().equalsString("newHashMap") && i.typeSymbol().parameterCount() == 0) {
+                        code.new_(concurrent).dup().invokespecial(concurrent, ConstantDescs.INIT_NAME, ConstantDescs.MTD_void);
+                    } else {
+                        code.with(e);
+                    }
+                }));
     }
 
     /** The class with Paper's additions. */

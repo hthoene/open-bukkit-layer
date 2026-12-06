@@ -439,6 +439,10 @@ public abstract class VBlock implements Block {
 
     @Override
     public void setMetadata(String key, org.bukkit.metadata.MetadataValue value) {
+        if (value == null) {
+            throw new IllegalArgumentException("Value cannot be null");
+        }
+        key = String.valueOf(key);
         var owner = value.getOwningPlugin();
         if (owner == null) {
             throw new IllegalArgumentException("Plugin cannot be null");
@@ -452,21 +456,24 @@ public abstract class VBlock implements Block {
     @Override
     public java.util.List<org.bukkit.metadata.MetadataValue> getMetadata(String key) {
         var map = METADATA.get(this);
-        var values = map == null ? null : map.get(key);
+        var values = map == null ? null : map.get(String.valueOf(key));
         return values == null ? java.util.List.of() : java.util.List.copyOf(values);
     }
 
     @Override
     public boolean hasMetadata(String key) {
         var map = METADATA.get(this);
-        var values = map == null ? null : map.get(key);
+        var values = map == null ? null : map.get(String.valueOf(key));
         return values != null && !values.isEmpty();
     }
 
     @Override
     public void removeMetadata(String key, org.bukkit.plugin.Plugin owner) {
+        if (owner == null) {
+            throw new IllegalArgumentException("Plugin cannot be null");
+        }
         var map = METADATA.get(this);
-        var values = map == null ? null : map.get(key);
+        var values = map == null ? null : map.get(String.valueOf(key));
         if (values != null) {
             values.removeIf(v -> v.getOwningPlugin() == owner);
             if (values.isEmpty()) {

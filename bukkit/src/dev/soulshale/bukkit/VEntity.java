@@ -205,6 +205,10 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
 
     @Override
     public void setMetadata(String key, org.bukkit.metadata.MetadataValue value) {
+        if (value == null) {
+            throw new IllegalArgumentException("Value cannot be null");
+        }
+        key = String.valueOf(key);
         var owner = value.getOwningPlugin();
         if (owner == null) {
             throw new IllegalArgumentException("Plugin cannot be null");
@@ -218,21 +222,24 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
     @Override
     public List<org.bukkit.metadata.MetadataValue> getMetadata(String key) {
         var map = METADATA.get(uuid);
-        var values = map == null ? null : map.get(key);
+        var values = map == null ? null : map.get(String.valueOf(key));
         return values == null ? List.of() : List.copyOf(values);
     }
 
     @Override
     public boolean hasMetadata(String key) {
         var map = METADATA.get(uuid);
-        var values = map == null ? null : map.get(key);
+        var values = map == null ? null : map.get(String.valueOf(key));
         return values != null && !values.isEmpty();
     }
 
     @Override
     public void removeMetadata(String key, org.bukkit.plugin.Plugin owner) {
+        if (owner == null) {
+            throw new IllegalArgumentException("Plugin cannot be null");
+        }
         var map = METADATA.get(uuid);
-        var values = map == null ? null : map.get(key);
+        var values = map == null ? null : map.get(String.valueOf(key));
         if (values != null) {
             values.removeIf(v -> v.getOwningPlugin() == owner);
         }
@@ -1049,9 +1056,7 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
 
     @Override
     public void setPortalCooldown(int cooldown) {
-        if (cooldown < 0) {
-            throw new IllegalArgumentException("Portal cooldown must not be negative");
-        }
+        // as Paper: any int (a negative cooldown counts as none)
         setProp(SsEntities.prop.PORTAL_COOLDOWN, cooldown, "Entity.setPortalCooldown");
     }
 
@@ -1116,11 +1121,10 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
     /** Adds an entity a plugin created ({@code createEntity}) to the location's world; false once it is in one. */
     @Override
     public boolean spawnAt(Location location, org.bukkit.event.entity.CreatureSpawnEvent.SpawnReason reason) {
-        VEntityKinds.notNull(location, "Location");
-        VEntityKinds.notNull(reason, "Spawn reason");
-        if (location.getWorld() == null) {
-            throw new IllegalArgumentException("Location has no world");
-        }
+        // as Paper: a missing location, world or reason fails with a NullPointerException
+        java.util.Objects.requireNonNull(location, "Location");
+        java.util.Objects.requireNonNull(reason, "Spawn reason");
+        java.util.Objects.requireNonNull(location.getWorld(), "Location has no world");
         return VWorldGaps.Unspawned.isUnspawned(this) && VWorldGaps.Unspawned.spawn(this, location, location.getWorld()) != null;
     }
 
@@ -1169,7 +1173,7 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
     @Override
     public boolean teleport(Location location, org.bukkit.event.player.PlayerTeleportEvent.TeleportCause cause) {
         if (location == null) {
-            return false;
+            throw new IllegalArgumentException("location cannot be null");
         }
         Location to = location.clone();
         if (to.getWorld() == null) {
@@ -1193,6 +1197,9 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
     @Override
     public java.util.concurrent.CompletableFuture<Boolean> teleportAsync(Location location,
             org.bukkit.event.player.PlayerTeleportEvent.TeleportCause cause, io.papermc.paper.entity.TeleportFlag... flags) {
+        if (location == null || this instanceof VPlayer && location.getWorld() == null) {
+            throw new IllegalArgumentException("location" + (location == null ? "" : ".world") + " cannot be null");
+        }
         var future = new java.util.concurrent.CompletableFuture<Boolean>();
         if (this instanceof VPlayer player) {
             boolean moved = player.teleport(location, cause, false);
@@ -1262,6 +1269,18 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
      * entity is in its world.
      */
     volatile java.util.Map<String, Object> removedData;
+
+    /** Starts {@link #removedData} empty for an entity that went without {@link #remove} (its data cannot be read any more). */
+    final void detachData() {
+        if (removedData == null) {
+            synchronized (this) {
+                if (removedData == null) {
+                    removedRiders = new java.util.concurrent.CopyOnWriteArrayList<>();
+                    removedData = java.util.Collections.synchronizedMap(new java.util.LinkedHashMap<>());
+                }
+            }
+        }
+    }
 
     /** The passengers a plugin gave this entity after it removed it, as Paper's removed vehicle takes them. */
     private volatile List<Entity> removedRiders;
@@ -1339,7 +1358,13 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         }
         var s = Native.scratch();
         MemorySegment rider = s.uuid(passenger.getUniqueId());
-        return SsEntities.mount(Ctx.current(), rider, s.uuid(uuid)) == SsCore.status.OK;
+        int status = SsEntities.mount(Ctx.current(), rider, s.uuid(uuid));
+        if (status == SsCore.status.NOT_FOUND && !(this instanceof org.bukkit.entity.Player) && goneNow()) {
+            // a vehicle that went (killed, despawned) takes passengers as Paper's detached one does
+            detachData();
+            return removedRiders.add(passenger);
+        }
+        return status == SsCore.status.OK;
     }
 
     /** As Paper: the passenger stops riding whatever it rides, and the answer is true. */
@@ -1383,7 +1408,7 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
     @SuppressWarnings("deprecation")
     public boolean setPassenger(Entity passenger) {
         eject();
-        return passenger == null || addPassenger(passenger);
+        return passenger != null && addPassenger(passenger);
     }
 
     // ----- Names and messages
@@ -1809,6 +1834,9 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
     }
 
     public boolean hasPotionEffect(org.bukkit.potion.PotionEffectType type) {
+        if (type == null) {
+            throw new IllegalArgumentException("PotionEffectType cannot be null");
+        }
         return getPotionEffect(type) != null;
     }
 
@@ -1875,6 +1903,9 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
 
     /** An attribute of the entity, null when the entity has none. */
     public org.bukkit.attribute.AttributeInstance getAttribute(org.bukkit.attribute.Attribute attribute) {
+        if (attribute == null) {
+            throw new IllegalArgumentException("attribute cannot be null");
+        }
         if (Ctx.asyncTask()) {
             // asked from an async task (BetterHud's HUD updates): the entity's owner answers
             return onOwner(() -> getAttribute(attribute), null);
@@ -2071,14 +2102,25 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
     }
 
     public int getActiveItemRemainingTime() {
+        if (!hasActiveItem()) {
+            // Paper's field keeps what a plugin set while nothing is in use
+            return (int) kept(KEPT_ITEM_USE_TICKS, 0);
+        }
         return (int) prop(SsEntities.prop.ITEM_USE_REMAINING, 0);
     }
+
+    /** A kept value that is no server property: the item use ticks a plugin set while nothing was in use. */
+    static final int KEPT_ITEM_USE_TICKS = -3;
 
     public void setActiveItemRemainingTime(int ticks) {
         if (ticks < 0) {
             throw new IllegalArgumentException("ticks must be >= 0");
         }
-        setPropOnWorld(SsEntities.prop.ITEM_USE_REMAINING, ticks, "LivingEntity.setActiveItemRemainingTime");
+        if (ticks > 0 && !hasActiveItem()) {
+            // as Paper: no more ticks than the active item's use duration, which is 0 without one
+            throw new IllegalArgumentException("ticks must be <= the use duration of the active item");
+        }
+        setItemInUseTicks(ticks);
     }
 
     public int getItemInUseTicks() {
@@ -2086,7 +2128,11 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
     }
 
     public void setItemInUseTicks(int ticks) {
-        setActiveItemRemainingTime(ticks);
+        if (!hasActiveItem()) {
+            keep(KEPT_ITEM_USE_TICKS, ticks);
+            return;
+        }
+        setPropOnWorld(SsEntities.prop.ITEM_USE_REMAINING, ticks, "LivingEntity.setActiveItemRemainingTime");
     }
 
     public void startUsingItem(org.bukkit.inventory.EquipmentSlot hand) {
@@ -2095,11 +2141,14 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
             case OFF_HAND -> SsCore.hand.OFF;
             default -> throw new IllegalArgumentException(hand + " is not a hand");
         };
+        // Vanilla sets the remaining ticks anew (and stopUsingItem to 0): a kept value is gone
+        keep(KEPT_ITEM_USE_TICKS, 0);
         setPropOnWorld(SsEntities.prop.ITEM_USE_START, code, "LivingEntity.startUsingItem");
     }
 
     /** Vanilla's {@code stopUsingItem}: the use stops without the item's effect. */
     public void clearActiveItem() {
+        keep(KEPT_ITEM_USE_TICKS, 0);
         setPropOnWorld(SsEntities.prop.ITEM_USE_END, SsEntities.item_use_end.STOP, "LivingEntity.clearActiveItem");
     }
 

@@ -195,7 +195,12 @@ final class VParticles {
 
     /** Plays a level event for the players of a world within a radius of it. */
     static void effect(VWorld world, Location at, Effect effect, Object data, int radius) {
-        ClientPackets.Packet packet = levelEvent(effect, at, effectData(effect, data));
+        effectRaw(world, at, effect, effectData(effect, data), radius);
+    }
+
+    /** A level event with its raw data, as Paper's int overloads send it whatever data the effect takes. */
+    static void effectRaw(VWorld world, Location at, Effect effect, int data, int radius) {
+        ClientPackets.Packet packet = levelEvent(effect, at, data);
         double r2 = (double) radius * radius;
         for (Player p : world.getPlayers()) {
             Location l = p.getLocation();

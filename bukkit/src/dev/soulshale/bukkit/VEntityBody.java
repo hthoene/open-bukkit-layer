@@ -360,7 +360,7 @@ final class VEntityBody {
             if (this instanceof VEntity v) {
                 v.keepIfGone(before);
             }
-            if (isDead()) {
+            if (isDead() || getHealth() <= 0) {
                 setLastDamageCause(last);
                 if (getNoDamageTicks() != noDamage) {
                     setNoDamageTicks(noDamage);

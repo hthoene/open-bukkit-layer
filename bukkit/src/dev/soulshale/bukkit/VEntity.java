@@ -1331,7 +1331,7 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         }
     }
 
-    /** The data, default gravity and no-damage ticks of the entity now, to keep with {@link #keepData} when a call may take it away; null for a player or a gone entity. */
+    /** The data, default gravity, no-damage ticks and size of the entity now, to keep with {@link #keepData} when a call may take it away; null for a player or a gone entity. */
     final Object[] dataNow() {
         String before = removedData == null && !(this instanceof org.bukkit.entity.Player) ? NativeAccess.entityData(this) : null;
         double gravity = 0;
@@ -1340,8 +1340,11 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         } catch (RuntimeException e) {
             // a server without the property: none kept
         }
-        double noDamage = before == null ? 0 : prop(SsEntities.prop.NO_DAMAGE_TICKS, 0);
-        return before == null ? null : new Object[] {before, gravity, noDamage};
+        if (before == null) {
+            return null;
+        }
+        return new Object[] {before, gravity, prop(SsEntities.prop.NO_DAMAGE_TICKS, 0), prop(SsEntities.prop.WIDTH, 0),
+            prop(SsEntities.prop.HEIGHT, 0)};
     }
 
     /** Keeps the data read before a call ({@link #dataNow}) when the entity is gone after it (an armor stand's kill), as Paper's detached entity keeps its fields. */
@@ -1365,6 +1368,9 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
             // Paper's removed entity keeps its no-damage ticks
             keep(SsEntities.prop.NO_DAMAGE_TICKS, (Double) data[2]);
         }
+        // and its size (its eyes, its box)
+        keep(SsEntities.prop.WIDTH, (Double) data[3]);
+        keep(SsEntities.prop.HEIGHT, (Double) data[4]);
         removedRiders = new java.util.concurrent.CopyOnWriteArrayList<>();
         removedData = java.util.Collections.synchronizedMap(new java.util.LinkedHashMap<>(Snbt.compound(before)));
     }

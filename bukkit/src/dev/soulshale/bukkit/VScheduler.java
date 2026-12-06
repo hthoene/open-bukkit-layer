@@ -265,6 +265,58 @@ public abstract class VScheduler implements BukkitScheduler {
         return sync(plugin, task, delay, period).id;
     }
 
+    // ----- The deprecated BukkitRunnable overloads: refused as on Paper, the runnable schedules itself
+
+    private static UnsupportedOperationException useRunnable(String call) {
+        return new UnsupportedOperationException("Use BukkitRunnable#" + call);
+    }
+
+    @Override
+    public BukkitTask runTask(Plugin plugin, org.bukkit.scheduler.BukkitRunnable task) {
+        throw useRunnable("runTask(Plugin)");
+    }
+
+    @Override
+    public BukkitTask runTaskAsynchronously(Plugin plugin, org.bukkit.scheduler.BukkitRunnable task) {
+        throw useRunnable("runTaskAsynchronously(Plugin)");
+    }
+
+    @Override
+    public BukkitTask runTaskLater(Plugin plugin, org.bukkit.scheduler.BukkitRunnable task, long delay) {
+        throw useRunnable("runTaskLater(Plugin, long)");
+    }
+
+    @Override
+    public BukkitTask runTaskLaterAsynchronously(Plugin plugin, org.bukkit.scheduler.BukkitRunnable task, long delay) {
+        throw useRunnable("runTaskLaterAsynchronously(Plugin, long)");
+    }
+
+    @Override
+    public BukkitTask runTaskTimer(Plugin plugin, org.bukkit.scheduler.BukkitRunnable task, long delay, long period) {
+        throw useRunnable("runTaskTimer(Plugin, long, long)");
+    }
+
+    @Override
+    public BukkitTask runTaskTimerAsynchronously(Plugin plugin, org.bukkit.scheduler.BukkitRunnable task, long delay,
+            long period) {
+        throw useRunnable("runTaskTimerAsynchronously(Plugin, long, long)");
+    }
+
+    @Override
+    public int scheduleSyncDelayedTask(Plugin plugin, org.bukkit.scheduler.BukkitRunnable task) {
+        throw useRunnable("runTask(Plugin)");
+    }
+
+    @Override
+    public int scheduleSyncDelayedTask(Plugin plugin, org.bukkit.scheduler.BukkitRunnable task, long delay) {
+        throw useRunnable("runTaskLater(Plugin, long)");
+    }
+
+    @Override
+    public int scheduleSyncRepeatingTask(Plugin plugin, org.bukkit.scheduler.BukkitRunnable task, long delay, long period) {
+        throw useRunnable("runTaskTimer(Plugin, long, long)");
+    }
+
     @Override
     public void cancelTask(int id) {
         Task t = TASKS.get(id);

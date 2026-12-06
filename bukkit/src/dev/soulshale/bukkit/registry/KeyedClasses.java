@@ -60,6 +60,22 @@ final class KeyedClasses {
             Map.entry("strength", "INCREASE_DAMAGE"), Map.entry("instant_health", "HEAL"), Map.entry("instant_damage", "HARM"),
             Map.entry("jump_boost", "JUMP"), Map.entry("nausea", "CONFUSION"), Map.entry("resistance", "DAMAGE_RESISTANCE"));
 
+    /** The definition of a data-driven registry entry from the data packs; empty when the server has none. */
+    static com.google.gson.JsonObject definition(String registry, NamespacedKey key) {
+        var s = Native.scratch();
+        java.lang.foreign.MemorySegment r = s.str(registry);
+        java.lang.foreign.MemorySegment entry = s.str(key.toString());
+        try {
+            String json = Native.readString(buf -> dev.soulshale.jvm.abi.SsData.registry_entry(Native.plugin, r, entry, buf));
+            if (json != null && com.google.gson.JsonParser.parseString(json) instanceof com.google.gson.JsonObject o) {
+                return o;
+            }
+        } catch (RuntimeException e) {
+            // an older server or a broken entry: empty
+        }
+        return new com.google.gson.JsonObject();
+    }
+
     static String legacyName(NamespacedKey key, Map<String, String> names) {
         String name = key.getNamespace().equals(NamespacedKey.MINECRAFT) ? names.get(key.getKey()) : null;
         return name != null ? name : key.getKey().toUpperCase(java.util.Locale.ROOT).replace('/', '_').replace('.', '_');
@@ -244,6 +260,46 @@ final class KeyedClasses {
             }
             return out;
         }
+
+        /** The enchantment's description from its definition (the translated name). */
+        @Override
+        public net.kyori.adventure.text.Component description() {
+            com.google.gson.JsonElement e = definition().get("description");
+            return e == null || e.isJsonNull() ? net.kyori.adventure.text.Component.translatable(tk)
+                    : net.kyori.adventure.text.serializer.gson.GsonComponentSerializer.gson().deserializeFromTree(e);
+        }
+
+        /**
+         * Vanilla's {@code Enchantment.getFullname}: the description in red for a curse, else gray
+         * (where it has no colour of its own), with the level unless both it and the maximum are 1.
+         */
+        @Override
+        public net.kyori.adventure.text.Component displayName(int level) {
+            net.kyori.adventure.text.Component name = description().colorIfAbsent(isCursed()
+                    ? net.kyori.adventure.text.format.NamedTextColor.RED : net.kyori.adventure.text.format.NamedTextColor.GRAY);
+            if (level != 1 || getMaxLevel() != 1) {
+                name = name.append(net.kyori.adventure.text.Component.space())
+                        .append(net.kyori.adventure.text.Component.translatable("enchantment.level." + level));
+            }
+            return name;
+        }
+
+        @Override
+        public io.papermc.paper.registry.set.RegistryKeySet<org.bukkit.inventory.ItemType> getSupportedItems() {
+            return VRegistry.holderSet(io.papermc.paper.registry.RegistryKey.ITEM, definition().get("supported_items"));
+        }
+
+        /** The items it is primary for; null when the definition names none (then the supported items are). */
+        @Override
+        public io.papermc.paper.registry.set.RegistryKeySet<org.bukkit.inventory.ItemType> getPrimaryItems() {
+            com.google.gson.JsonElement e = definition().get("primary_items");
+            return e == null ? null : VRegistry.holderSet(io.papermc.paper.registry.RegistryKey.ITEM, e);
+        }
+
+        @Override
+        public io.papermc.paper.registry.set.RegistryKeySet<Enchantment> getExclusiveWith() {
+            return VRegistry.holderSet(io.papermc.paper.registry.RegistryKey.ENCHANTMENT, definition().get("exclusive_set"));
+        }
     }
 
     public abstract static class Effect extends PotionEffectType {
@@ -320,6 +376,19 @@ final class KeyedClasses {
             return key.getNamespace().equals(NamespacedKey.MINECRAFT)
                     && (key.getKey().equals("instant_health") || key.getKey().equals("instant_damage") || key.getKey().equals("saturation"));
         }
+
+        /** A new effect of this type; instant effects last one tick. */
+        @Override
+        public org.bukkit.potion.PotionEffect createEffect(int duration, int amplifier) {
+            return new org.bukkit.potion.PotionEffect(this, isInstant() ? 1 : duration, amplifier);
+        }
+
+        /** Durations are no longer scaled per effect type (Bukkit's legacy modifier, 1 for every type as on Paper). */
+        @Override
+        @SuppressWarnings("deprecation")
+        public double getDurationModifier() {
+            return 1.0;
+        }
     }
 
     public abstract static class Rule<T> extends GameRule<T> {
@@ -381,6 +450,18 @@ final class KeyedClasses {
         public NamespacedKey getKey() {
             return key;
         }
+
+        /** The structure's type from its definition ({@code worldgen/structure}: {@code "type"}). */
+        @Override
+        public StructureType getStructureType() {
+            com.google.gson.JsonElement t = definition("minecraft:worldgen/structure", key).get("type");
+            NamespacedKey type = t != null && t.isJsonPrimitive() ? NamespacedKey.fromString(t.getAsString()) : null;
+            StructureType out = type == null ? null : org.bukkit.Registry.STRUCTURE_TYPE.get(type);
+            if (out == null) {
+                throw new IllegalStateException("Soulshale: the structure " + key + " has no known type");
+            }
+            return out;
+        }
     }
 
     public abstract static class StructType extends StructureType {
@@ -413,6 +494,42 @@ final class KeyedClasses {
         @Override
         public String translationKey() {
             return tk;
+        }
+
+        private com.google.gson.JsonObject definition() {
+            return KeyedClasses.definition("minecraft:instrument", key);
+        }
+
+        /** How long the horn sounds, in seconds ({@code use_duration}). */
+        @Override
+        public float getDuration() {
+            com.google.gson.JsonElement e = definition().get("use_duration");
+            return e != null && e.isJsonPrimitive() ? e.getAsFloat() : 0;
+        }
+
+        /** How far the sound is heard, in blocks ({@code range}). */
+        @Override
+        public float getRange() {
+            com.google.gson.JsonElement e = definition().get("range");
+            return e != null && e.isJsonPrimitive() ? e.getAsFloat() : 0;
+        }
+
+        @Override
+        public net.kyori.adventure.text.Component description() {
+            com.google.gson.JsonElement e = definition().get("description");
+            return e == null || e.isJsonNull() ? net.kyori.adventure.text.Component.translatable(tk)
+                    : net.kyori.adventure.text.serializer.gson.GsonComponentSerializer.gson().deserializeFromTree(e);
+        }
+
+        /** The sound event: by id, or inline ({@code {"sound_id": ...}}). */
+        @Override
+        public org.bukkit.Sound getSound() {
+            com.google.gson.JsonElement e = definition().get("sound_event");
+            if (e != null && e.isJsonObject()) {
+                e = e.getAsJsonObject().get("sound_id");
+            }
+            NamespacedKey k = e != null && e.isJsonPrimitive() ? NamespacedKey.fromString(e.getAsString()) : null;
+            return k == null ? null : org.bukkit.Registry.SOUNDS.get(k);
         }
     }
 }

@@ -88,6 +88,18 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
         }
     }
 
+    /** The meta interface of {@link #create}'s meta for {@code type}: the most specific of its kinds. */
+    @SuppressWarnings("unchecked")
+    static Class<? extends ItemMeta> metaInterface(Material type) {
+        Class<?>[] kinds = kind(type);
+        for (Class<?> k : kinds) {
+            if (java.util.Arrays.stream(kinds).allMatch(o -> o.isAssignableFrom(k))) {
+                return (Class<? extends ItemMeta>) k;
+            }
+        }
+        return kinds.length > 0 ? (Class<? extends ItemMeta>) kinds[0] : ItemMeta.class;
+    }
+
     private static Class<?>[] kind(Material type) {
         String n = type.name();
         Class<?> k;

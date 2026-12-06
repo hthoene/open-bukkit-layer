@@ -27,6 +27,41 @@ interface VServerPaper extends Server {
     /** {@code pause-when-empty-seconds} as a plugin set it; -1 before (then server.properties' value). */
     java.util.concurrent.atomic.AtomicInteger PAUSE_WHEN_EMPTY = new java.util.concurrent.atomic.AtomicInteger(-1);
 
+    /**
+     * Paper's restart: the server saves, stops and exits with its restart exit code (as
+     * {@code /soulshale restart 0}), so the start script or container starts it again.
+     */
+    @Override
+    default void restart() {
+        var s = Native.scratch();
+        Ctx.check(SsServer.schedule_restart(Native.plugin, 0, s.str("")), "Server.restart");
+    }
+
+    /**
+     * Registers the permissions again: clears them, adds every plugin's declared permissions and
+     * Bukkit's own, then recalculates the players' and the console's.
+     */
+    @Override
+    default void reloadPermissions() {
+        org.bukkit.plugin.PluginManager pm = getPluginManager();
+        pm.clearPermissions();
+        for (org.bukkit.plugin.Plugin plugin : pm.getPlugins()) {
+            for (org.bukkit.permissions.Permission perm : plugin.getPluginMeta().getPermissions()) {
+                try {
+                    pm.addPermission(perm);
+                } catch (IllegalArgumentException e) {
+                    getLogger().warning("Plugin " + plugin.getPluginMeta().getDisplayName() + " tried to register permission '"
+                            + perm.getName() + "' but it's already registered");
+                }
+            }
+        }
+        org.bukkit.util.permissions.DefaultPermissions.registerCorePermissions();
+        for (Player p : getOnlinePlayers()) {
+            p.recalculatePermissions();
+        }
+        getConsoleSender().recalculatePermissions();
+    }
+
     @Override
     default void setMaxPlayers(int maxPlayers) {
         if (maxPlayers < 0) {

@@ -216,4 +216,28 @@ public abstract class VUnsafe implements UnsafeValues {
         }
         return clazz;
     }
+
+    /** As Paper: the stack in Vanilla's item form ({@code id}, {@code count}, {@code components}) as JSON, with the data version. */
+    @Override
+    public com.google.gson.JsonObject serializeItemAsJson(org.bukkit.inventory.ItemStack itemStack) {
+        if (itemStack == null || itemStack.isEmpty()) {
+            throw new IllegalArgumentException("Cannot serialize empty ItemStack");
+        }
+        com.google.gson.JsonObject json = Snbt.json(Snbt.compound(VItemStack.of(itemStack).toSnbt())).getAsJsonObject();
+        json.addProperty("DataVersion", getDataVersion());
+        return json;
+    }
+
+    /** A stack of {@link #serializeItemAsJson} (or Paper's): the data version is dropped, the rest read as the item. */
+    @Override
+    public org.bukkit.inventory.ItemStack deserializeItemFromJson(com.google.gson.JsonObject data) {
+        java.util.Objects.requireNonNull(data, "data cannot be null");
+        com.google.gson.JsonObject copy = data.deepCopy();
+        copy.remove("DataVersion");
+        VItemStack stack = VItemStack.fromSnbt(Snbt.write(Snbt.fromJson(copy)));
+        if (stack.isEmpty()) {
+            throw new IllegalArgumentException("Not an item: " + data);
+        }
+        return stack;
+    }
 }

@@ -56,6 +56,8 @@ IGNORE_CALLS = {
     r"^world\.findLightningTarget\(": "random per call (Vanilla picks one of the living entities near the spot)",
     r"^player[AB]\.getDiscoveredRecipes\(": "recipes the inventory criteria unlock for items set and cleared within a "
                                             "tick: Paper answered both ways between runs (timing)",
+    r"^player[AB]\.getDeathScreenScore\(": "Paper keeps the player object through a respawn and with it the score (Vanilla's "
+                                            "restoreFrom starts it over without keepInventory)",
     r"^floor\.getBreakSpeed\(": "whether the bot stands on the ground right after the reset's teleport (off the ground a "
                                  "fifth): its client's packets decide, Paper answered both ways between runs",
     r"^pig\.getPossibleExperienceReward\(": "random per call (Vanilla's animal experience)",
@@ -447,6 +449,7 @@ def entity_data(call, text):
     if call.startswith("player"):
         data.pop("OnGround", None)  # the bot's client after the reset's teleport (timing, see getBreakSpeed)
         data.pop("recipeBook", None)  # timing, see getDiscoveredRecipes
+        data.pop("Score", None)  # Paper's score survives a respawn, see getDeathScreenScore
     if "last_hurt_by_mob" in data:
         data["last_hurt_by_mob"] = "#"
     for a in data.get("attributes") or []:

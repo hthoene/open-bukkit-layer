@@ -27,6 +27,11 @@ fetch_libraries
 compile_java "$BUILD/classes/probe" "$CLASSPATH_LIBS" examples/probe/src
 cp -r examples/probe/resources/. "$BUILD/classes/probe/"
 "$JAR" --create --file "$BUILD/SoulshaleProbe.jar" -C "$BUILD/classes/probe" .
+# The local test plugins scenarios name as "local:<example>".
+compile_java "$BUILD/classes/registries" "$CLASSPATH_LIBS" examples/registries/src
+cp -r examples/registries/resources/. "$BUILD/classes/registries/"
+mkdir -p "$BUILD/local-plugins"
+"$JAR" --create --file "$BUILD/local-plugins/registries.jar" -C "$BUILD/classes/registries" .
 # The newest stable Paper build of the version, checked by its SHA-256.
 read -r PAPER_URL PAPER_SHA < <(curl -fsSL "https://fill.papermc.io/v3/projects/paper/versions/$PAPER_VERSION/builds/latest" \
     | python3 -c 'import json,sys; d=json.load(sys.stdin)["downloads"]["server:default"]; print(d["url"], d["checksums"]["sha256"])')
@@ -39,6 +44,6 @@ if [[ ! -f "$PAPER_JAR" ]]; then
 fi
 CATALOGUE="$BUILD/plugin-test/catalogue.json"
 exec python3 "$ROOT/scripts/scenario_test.py" --server "$(realpath "$SOULSHALE_BIN")" \
-    --loadbot "$(realpath "$LOADBOT_BIN")" --layer "$BUILD/dist/plugins/bukkit" --probe "$BUILD/SoulshaleProbe.jar" \
+    --loadbot "$(realpath "$LOADBOT_BIN")" --layer "$BUILD/dist/plugins/bukkit" --probe "$BUILD/SoulshaleProbe.jar" --local "$BUILD/local-plugins" \
     --paper "$PAPER_JAR" --java-home "$JAVA_HOME" --catalogue "$CATALOGUE" \
     --out "$BUILD/scenario-test" --cache "$CACHE" "${ARGS[@]}"

@@ -132,6 +132,10 @@ public final class PaperCommands {
 
     /** A plugin's {@code LifecycleEventManager.registerEventHandler}. */
     static void add(Plugin plugin, Object config) {
+        if (config instanceof io.papermc.paper.registry.event.SoulshaleRegistryEventTypes.EntryAdd<?> entryAdd) {
+            RegistryModifications.add(plugin, entryAdd);
+            return;
+        }
         if (!(config instanceof Config<?> c)) {
             return;
         }

@@ -28,7 +28,7 @@ public abstract class VItemFactory implements ItemFactory {
 
     @Override
     public boolean isApplicable(ItemMeta meta, Material material) {
-        return meta instanceof VItemMeta && material != null && !material.isAir();
+        return meta instanceof VItemMeta && material != null && material.isItem() && !material.isAir();
     }
 
     @Override
@@ -47,6 +47,10 @@ public abstract class VItemFactory implements ItemFactory {
     public ItemMeta asMetaFor(ItemMeta meta, Material material) {
         if (meta == null) {
             throw new IllegalArgumentException("Meta cannot be null");
+        }
+        if (material == null || !material.isItem() || material.isAir()) {
+            // as Paper: no meta for air or what is no item
+            return null;
         }
         VItemMeta m = VItemMeta.create(material);
         m.copyFrom((VItemMeta) meta);
@@ -178,7 +182,8 @@ public abstract class VItemFactory implements ItemFactory {
     @SuppressWarnings("removal")
     public String getI18NDisplayName(ItemStack item) {
         if (item == null) {
-            return null;
+            // as Paper: no item reads as air
+            item = ItemStack.empty();
         }
         VItemStack v = VItemStack.of(item);
         Component name = v.hasItemMeta() && v.getItemMeta().hasItemName() ? v.getItemMeta().itemName()

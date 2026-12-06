@@ -76,7 +76,10 @@ public interface VEntityMore extends Entity, VEntityBody.KEntity {
 
     @Override
     default boolean isTrackedBy(Player player) {
-        return player != null && getTrackedBy().contains(player);
+        if (player == null) {
+            throw new IllegalArgumentException("player cannot be null");
+        }
+        return getTrackedBy().contains(player);
     }
 
     // ----- Collisions with the world
@@ -434,6 +437,9 @@ public interface VEntityMore extends Entity, VEntityBody.KEntity {
 
     @Override
     default void removeAdditionalAlliedRule(Key key) {
+        if (key == null) {
+            throw new IllegalArgumentException("key cannot be null");
+        }
         Map<Key, Predicate<Entity>> rules = ALLIED.get(getUniqueId());
         if (rules != null) {
             rules.remove(Key.key(key.namespace(), key.value()));

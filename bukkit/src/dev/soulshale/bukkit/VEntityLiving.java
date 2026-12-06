@@ -137,16 +137,30 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
     /** The first other entity on the line of sight, blocks in front of it hide it unless ignored. */
     @Override
     default RayTraceResult rayTraceEntities(int maxDistance, boolean ignoreBlocks) {
+        if (maxDistance < 1 || maxDistance > 120) {
+            throw new IllegalArgumentException("maxDistance must be between 1-120");
+        }
         Location eye = getEyeLocation();
         Vector dir = eye.getDirection();
         UUID self = getUniqueId();
-        RayTraceResult hit = getWorld().rayTraceEntities(eye, dir, maxDistance, e -> !e.getUniqueId().equals(self));
+        RayTraceResult hit = getWorld().rayTraceEntities(eye, dir, maxDistance, e -> !e.getUniqueId().equals(self) && pickable(e));
         if (hit == null || ignoreBlocks) {
             return hit;
         }
         RayTraceResult block = getWorld().rayTraceBlocks(eye, dir, maxDistance, FluidCollisionMode.NEVER, true);
         return block != null && block.getHitPosition().distanceSquared(eye.toVector())
                 < hit.getHitPosition().distanceSquared(eye.toVector()) ? null : hit;
+    }
+
+    /** Vanilla's {@code isPickable}: what a player's crosshair can target (no items, orbs, projectiles, markers or spectators). */
+    private static boolean pickable(Entity e) {
+        return !(e instanceof org.bukkit.entity.Item || e instanceof org.bukkit.entity.ExperienceOrb
+                || e instanceof org.bukkit.entity.Projectile || e instanceof org.bukkit.entity.AreaEffectCloud
+                || e instanceof org.bukkit.entity.Marker || e instanceof org.bukkit.entity.Display
+                || e instanceof org.bukkit.entity.LightningStrike || e instanceof org.bukkit.entity.EvokerFangs
+                || e instanceof org.bukkit.entity.ArmorStand a && a.isMarker()
+                || e instanceof org.bukkit.entity.Player p && p.getGameMode() == org.bukkit.GameMode.SPECTATOR
+                || e.isDead());
     }
 
     @Override
@@ -354,6 +368,11 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
             }
             return;
         }
+        if (!(value instanceof Boolean || value instanceof Integer || value instanceof Long || value instanceof java.util.UUID
+                || value instanceof org.bukkit.Location)) {
+            // as Paper: only values of the memory types map, whatever the key's own type
+            throw new UnsupportedOperationException("Do not know how to map " + value);
+        }
         Object nbt = switch (value) {
             case Location at -> globalPosNbt(at);
             case UUID u -> VEntityKinds.uuidNbt(u);
@@ -436,7 +455,10 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
     /** Vanilla's {@code canUseSlot} of the entity: the slots it can wear or hold something in. */
     @Override
     default boolean canUseEquipmentSlot(EquipmentSlot slot) {
-        VEntityKinds.notNull(slot, "Slot");
+        if (slot == null) {
+            // as Paper: no slot is no restriction
+            return true;
+        }
         int id = switch (slot) {
             case HAND -> 0;
             case OFF_HAND -> 1;

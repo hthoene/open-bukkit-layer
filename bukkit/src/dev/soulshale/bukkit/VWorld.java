@@ -1280,7 +1280,10 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
     public org.bukkit.util.RayTraceResult rayTraceBlocks(io.papermc.paper.math.Position start, org.bukkit.util.Vector direction,
             double maxDistance, org.bukkit.FluidCollisionMode fluidCollisionMode, boolean ignorePassableBlocks,
             java.util.function.Predicate<? super Block> canCollide) {
-        if (maxDistance <= 0 || direction.lengthSquared() == 0) {
+        if (direction.lengthSquared() <= 0) {
+            throw new IllegalArgumentException("Direction's magnitude (" + direction.length() + ") need to be greater than 0");
+        }
+        if (maxDistance <= 0) {
             return null;
         }
         org.bukkit.util.Vector dir = direction.clone().normalize();
@@ -1438,6 +1441,10 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
 
     @Override
     public void setMetadata(String key, org.bukkit.metadata.MetadataValue value) {
+        if (value == null) {
+            throw new IllegalArgumentException("Value cannot be null");
+        }
+        key = String.valueOf(key);
         var owner = value.getOwningPlugin();
         if (owner == null) {
             throw new IllegalArgumentException("Plugin cannot be null");
@@ -1449,19 +1456,22 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
 
     @Override
     public List<org.bukkit.metadata.MetadataValue> getMetadata(String key) {
-        var values = metadata.get(key);
+        var values = metadata.get(String.valueOf(key));
         return values == null ? List.of() : List.copyOf(values);
     }
 
     @Override
     public boolean hasMetadata(String key) {
-        var values = metadata.get(key);
+        var values = metadata.get(String.valueOf(key));
         return values != null && !values.isEmpty();
     }
 
     @Override
     public void removeMetadata(String key, org.bukkit.plugin.Plugin owner) {
-        var values = metadata.get(key);
+        if (owner == null) {
+            throw new IllegalArgumentException("Plugin cannot be null");
+        }
+        var values = metadata.get(String.valueOf(key));
         if (values != null) {
             values.removeIf(v -> v.getOwningPlugin() == owner);
         }
@@ -1498,7 +1508,7 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
 
     @Override
     public void playEffect(Location location, org.bukkit.Effect effect, int data, int radius) {
-        VParticles.effect(this, location, effect, data, radius);
+        VParticles.effectRaw(this, location, effect, data, radius);
     }
 
     @Override
@@ -1742,8 +1752,8 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
     /** An entry of a data-driven registry as its JSON; empty when the server does not have it. */
     static com.google.gson.JsonObject registryEntry(String registry, String key) {
         var s = Native.scratch();
-        if (SsData.registry_entry(Native.plugin, s.str(registry), s.str(key), Native.sink(s)) == SsCore.status.OK
-                && com.google.gson.JsonParser.parseString(Native.sunk()) instanceof com.google.gson.JsonObject o) {
+        String json = Native.readString(buf -> SsData.registry_entry(Native.plugin, s.str(registry), s.str(key), buf));
+        if (json != null && com.google.gson.JsonParser.parseString(json) instanceof com.google.gson.JsonObject o) {
             return o;
         }
         return new com.google.gson.JsonObject();

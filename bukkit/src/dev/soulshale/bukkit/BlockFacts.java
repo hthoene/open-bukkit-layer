@@ -222,9 +222,9 @@ final class BlockFacts {
     /** What an enchantment at {@code level} adds to {@code mining_efficiency} (its {@code attributes} effects). */
     private static double miningEfficiency(String enchantment, int level) {
         var s = Native.scratch();
-        if (SsData.registry_entry(Native.plugin, s.str("minecraft:enchantment"), s.str(enchantment), Native.sink(s))
-                != SsCore.status.OK
-                || !(com.google.gson.JsonParser.parseString(Native.sunk()) instanceof com.google.gson.JsonObject def)
+        String json = Native.readString(buf -> SsData.registry_entry(Native.plugin, s.str("minecraft:enchantment"), s.str(enchantment), buf));
+        if (json == null
+                || !(com.google.gson.JsonParser.parseString(json) instanceof com.google.gson.JsonObject def)
                 || !(def.get("effects") instanceof com.google.gson.JsonObject effects)
                 || !(effects.get("minecraft:attributes") instanceof com.google.gson.JsonArray list)) {
             return 0;

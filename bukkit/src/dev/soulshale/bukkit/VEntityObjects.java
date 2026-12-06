@@ -366,7 +366,8 @@ final class VEntityObjects {
 
         @Override
         default boolean isVisible() {
-            return !bool(this, "Invisible");
+            // as Paper: the persistent invisibility of Entity.setInvisible counts too
+            return !bool(this, "Invisible") && !(this instanceof VEntity v && v.kept(VEntity.KEPT_PERSISTENT_INVISIBLE, 0) != 0);
         }
 
         @Override

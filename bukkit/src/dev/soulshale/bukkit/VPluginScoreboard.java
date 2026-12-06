@@ -765,12 +765,13 @@ public final class VPluginScoreboard implements Scoreboard {
 
         @Override
         public boolean equals(Object o) {
-            return o instanceof PScore s && s.objective == objective && s.entry.equals(entry);
+            return o instanceof PScore s && s.objective == objective && java.util.Objects.equals(s.entry, entry);
         }
 
         @Override
         public int hashCode() {
-            return objective.hashCode() * 31 + entry.hashCode();
+            // a null entry is allowed: Paper answers getScores(null) with a score per objective
+            return objective.hashCode() * 31 + java.util.Objects.hashCode(entry);
         }
     }
 

@@ -189,12 +189,17 @@ public interface VEntityMore extends Entity, VEntityBody.KEntity {
 
     @Override
     default org.bukkit.entity.EntitySnapshot createSnapshot() {
-        if (this instanceof VEntity v && (v.removedData != null
+        if (this instanceof VEntity v && (v.removedData != null || v.kept(VEntity.KEPT_CONVERTED, 0) != 0
                 || !VWorldGaps.Unspawned.isUnspawned(this)
                 && !VEntityKinds.DETACHED.containsKey(getUniqueId()) && !isValid())) {
             // as Paper: a removed entity (killed, discarded, converted) is not saved
             return null;
         }
+        return snapshotNow();
+    }
+
+    /** The entity's data as a snapshot; copies take it even of a converted entity, as on Paper. */
+    private org.bukkit.entity.EntitySnapshot snapshotNow() {
         Map<String, Object> data = summonData();
         if (data == null) {
             return null;
@@ -237,7 +242,8 @@ public interface VEntityMore extends Entity, VEntityBody.KEntity {
     /** A copy of the entity with all its data, in no world yet ({@code World.addEntity} spawns it). */
     @Override
     default Entity copy() {
-        org.bukkit.entity.EntitySnapshot snapshot = createSnapshot();
+        org.bukkit.entity.EntitySnapshot snapshot = this instanceof VEntity v && v.kept(VEntity.KEPT_CONVERTED, 0) != 0
+                ? snapshotNow() : createSnapshot();
         if (snapshot == null) {
             throw new UnsupportedOperationException("Players cannot be copied");
         }
@@ -246,7 +252,8 @@ public interface VEntityMore extends Entity, VEntityBody.KEntity {
 
     @Override
     default Entity copy(Location to) {
-        org.bukkit.entity.EntitySnapshot snapshot = createSnapshot();
+        org.bukkit.entity.EntitySnapshot snapshot = this instanceof VEntity v && v.kept(VEntity.KEPT_CONVERTED, 0) != 0
+                ? snapshotNow() : createSnapshot();
         if (snapshot == null) {
             throw new UnsupportedOperationException("Players cannot be copied");
         }

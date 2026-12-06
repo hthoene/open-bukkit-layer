@@ -727,9 +727,24 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
     public String[] getGameRules() {
         List<String> names = new java.util.ArrayList<>();
         for (org.bukkit.GameRule<?> rule : org.bukkit.Registry.GAME_RULE) {
-            names.add(rule.getName());
+            String feature = RULE_FEATURES.get(rule.getName());
+            if (feature == null || hasFeature(feature)) {
+                names.add(rule.getName());
+            }
         }
         return names.toArray(String[]::new);
+    }
+
+    /** Vanilla's game rules that exist only with an experimental feature (as their registration says). */
+    private static final java.util.Map<String, String> RULE_FEATURES = java.util.Map.of("max_minecart_speed", "minecraft:minecart_improvements");
+
+    private boolean hasFeature(String key) {
+        for (org.bukkit.FeatureFlag flag : getFeatureFlags()) {
+            if (flag.getKey().toString().equals(key)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Vanilla's coordinate scale of the world's dimension type (8 for the Nether). */

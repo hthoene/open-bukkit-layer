@@ -439,11 +439,28 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
     @Override
     default ItemStack damageItemStack(ItemStack stack, int amount) {
         VEntityKinds.notNull(stack, "Stack");
+        boolean infinite = this instanceof Player p && p.getGameMode() == org.bukkit.GameMode.CREATIVE;
+        // The item damage events of hurtAndBreak: cancelled, nothing changes.
+        if (amount > 0 && !infinite && !stack.getType().isAir()) {
+            if (this instanceof Player p && Events.listens(org.bukkit.event.player.PlayerItemDamageEvent.class)) {
+                var event = new org.bukkit.event.player.PlayerItemDamageEvent(p, stack, amount, amount);
+                if (!ApiEvents.call(event)) {
+                    return stack;
+                }
+                amount = event.getDamage();
+            } else if (!(this instanceof Player)
+                    && Events.listens(io.papermc.paper.event.entity.EntityDamageItemEvent.class)) {
+                var event = new io.papermc.paper.event.entity.EntityDamageItemEvent(this, stack, amount);
+                if (!ApiEvents.call(event)) {
+                    return stack;
+                }
+                amount = event.getDamage();
+            }
+        }
         long handle = Api.stack(VItemStack.snbt(stack));
         try {
             var s = Native.scratch();
             MemorySegment out = s.alloc(8);
-            boolean infinite = this instanceof Player p && p.getGameMode() == org.bukkit.GameMode.CREATIVE;
             Ctx.check(dev.soulshale.jvm.abi.SsItems.damage_item(Native.plugin, handle, amount, infinite ? 1 : 0, out),
                     "LivingEntity.damageItemStack");
             return VItemStack.fromSnbt(Api.take(out.get(java.lang.foreign.ValueLayout.JAVA_LONG, 0)));

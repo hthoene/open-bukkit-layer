@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.events 2.15: its constants, records and functions. */
+/** Interface soulshale.events 2.16: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SsEvents {
     private SsEvents() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 2;
-    public static final int VERSION_MINOR = 15;
+    public static final int VERSION_MINOR = 16;
 
     /** Constants event. */
     public static final class event {
@@ -112,6 +112,13 @@ public final class SsEvents {
         public static final int GAMEPLAY_ACTION = 542;
         public static final int ENTITY_AIR_CHANGE = 543;
         public static final int ENTITY_WORLD_CHANGE = 544;
+        public static final int CLIENT_TICK_END = 545;
+        public static final int ENTITY_MOVE = 546;
+        public static final int PLAYER_CHUNK_SEND = 547;
+        public static final int ENTITY_COLLIDE = 548;
+        public static final int ENTITY_EFFECT_TICK = 549;
+        public static final int ENTITY_JUMP = 550;
+        public static final int ENTITY_PATHFIND = 551;
         public static final int PROJECTILE_LAUNCH = 769;
         public static final int PROJECTILE_HIT = 770;
         public static final int POTION_SPLASH = 771;
@@ -480,6 +487,7 @@ public final class SsEvents {
         public static final int WITHER_ROSE = 22;
         public static final int NAUTILUS = 23;
         public static final int PATROL_CAPTAIN = 24;
+        public static final int PLUGIN = 25;
     }
 
     /** Constants gameplay_action. */
@@ -524,6 +532,16 @@ public final class SsEvents {
         public static final int ATTACK_COOLDOWN_RESET = 36;
         public static final int ENTITY_LAND = 37;
         public static final int POSE_CHANGE = 38;
+        public static final int CLIENT_TICK_END = 39;
+        public static final int ENTITY_MOVE = 40;
+        public static final int PLAYER_CHUNK_LOAD = 41;
+        public static final int PLAYER_CHUNK_UNLOAD = 42;
+        public static final int ENTITY_COLLIDE = 43;
+        public static final int EFFECT_TICK = 44;
+        public static final int ENTITY_JUMP = 45;
+        public static final int ENTITY_PATHFIND = 46;
+        public static final int PLAYER_VELOCITY = 47;
+        public static final int FAIL_MOVE = 48;
     }
 
     /** Constants hanging_cause. */
@@ -4063,7 +4081,7 @@ public final class SsEvents {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.events";
     public static final int MAJOR = 2;
-    public static final int MINOR = 15;
+    public static final int MINOR = 16;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, MINOR);

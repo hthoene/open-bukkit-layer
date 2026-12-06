@@ -182,11 +182,12 @@ final class ActionEventsMore {
                         org.bukkit.event.entity.EntityKnockbackEvent.KnockbackCause.DAMAGE, strength, push.clone(), push.clone());
             }
         }
-        if (paper != null) {
-            events.add(paper);
-        }
+        // Bukkit's event first, then Paper's (as Paper fires them).
         if (bukkit != null) {
             events.add(bukkit);
+        }
+        if (paper != null) {
+            events.add(paper);
         }
         if (events.isEmpty()) {
             return null;

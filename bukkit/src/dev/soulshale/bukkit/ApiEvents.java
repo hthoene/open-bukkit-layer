@@ -70,6 +70,15 @@ final class ApiEvents {
 
     // ----- Entity state
 
+    /** A plugin teleports an entity other than a player: where it goes, null when cancelled. */
+    static Location teleport(Entity entity, Location to) {
+        if (!Events.listens(org.bukkit.event.entity.EntityTeleportEvent.class)) {
+            return to;
+        }
+        var event = new org.bukkit.event.entity.EntityTeleportEvent(entity, entity.getLocation(), to);
+        return call(event) ? event.getTo() : null;
+    }
+
     /** A plugin changes an entity's pose (only a change fires). */
     static void pose(Entity entity, org.bukkit.entity.Pose before, org.bukkit.entity.Pose pose) {
         if (before != pose && Events.listens(org.bukkit.event.entity.EntityPoseChangeEvent.class)) {

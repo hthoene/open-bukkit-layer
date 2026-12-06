@@ -1179,6 +1179,14 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         if (to.getWorld() == null) {
             to.setWorld(getWorld());
         }
+        // Paper's EntityTeleportEvent of a plugin's teleport.
+        to = ApiEvents.teleport(this, to);
+        if (to == null) {
+            return false;
+        }
+        if (to.getWorld() == null) {
+            to.setWorld(getWorld());
+        }
         var s = Native.scratch();
         MemorySegment loc = EntityApi.location(s, to, worldId());
         return SsEntities.teleport(Ctx.current(), s.uuid(uuid), loc) == SsCore.status.OK;

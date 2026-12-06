@@ -83,6 +83,7 @@ final class ClientEvents {
         m.put(ProfileWhitelistVerifyEvent.class, SsEvents.event.PLAYER_LOGIN);
         m.put(PlayerConnectionValidateLoginEvent.class, SsEvents.event.PLAYER_LOGIN);
         m.put(PlayerConnectionInitialConfigureEvent.class, SsEvents.event.PLAYER_LOGIN);
+        m.put(org.bukkit.event.player.PlayerLinksSendEvent.class, SsEvents.event.PLAYER_LOGIN);
     }
 
     static Events.State create(int kind, MemorySegment h) {

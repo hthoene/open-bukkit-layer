@@ -35,6 +35,7 @@ final class WorldStateEvents {
         m.put(WorldUnloadEvent.class, SsEvents.event.WORLD_UNLOAD);
         m.put(org.bukkit.event.world.ChunkPopulateEvent.class, SsEvents.event.CHUNK_LOAD);
         m.put(org.bukkit.event.world.EntitiesUnloadEvent.class, SsEvents.event.CHUNK_UNLOAD);
+        m.put(org.bukkit.event.world.EntitiesLoadEvent.class, SsEvents.event.CHUNK_LOAD);
         m.put(org.bukkit.event.world.TimeSkipEvent.class, SsEvents.event.TIME_SKIP);
         m.put(org.bukkit.event.world.ClockTimeSkipEvent.class, SsEvents.event.TIME_SKIP);
         m.put(PortalCreateEvent.class, SsEvents.event.PORTAL_CREATE);
@@ -55,7 +56,8 @@ final class WorldStateEvents {
         boolean load = kind == SsEvents.event.CHUNK_LOAD;
         VWorld w = world(e, SsEvents.ChunkEvent.world);
         boolean generated = e.get(JAVA_INT, SsEvents.ChunkEvent.generated) != 0;
-        if (w == null || !(load ? EventStates.listens(ChunkLoadEvent.class, org.bukkit.event.world.ChunkPopulateEvent.class)
+        if (w == null || !(load ? EventStates.listens(ChunkLoadEvent.class, org.bukkit.event.world.ChunkPopulateEvent.class,
+                org.bukkit.event.world.EntitiesLoadEvent.class)
                 : EventStates.listens(ChunkUnloadEvent.class, org.bukkit.event.world.EntitiesUnloadEvent.class))) {
             return null;
         }
@@ -68,6 +70,10 @@ final class WorldStateEvents {
             // A new chunk is complete with its features when it loads: populated now.
             if (generated && Events.listens(org.bukkit.event.world.ChunkPopulateEvent.class)) {
                 events.add(new org.bukkit.event.world.ChunkPopulateEvent(chunk));
+            }
+            // The chunk's entities load with it.
+            if (Events.listens(org.bukkit.event.world.EntitiesLoadEvent.class)) {
+                events.add(new org.bukkit.event.world.EntitiesLoadEvent(chunk, List.of(chunk.getEntities())));
             }
         } else {
             if (Events.listens(org.bukkit.event.world.EntitiesUnloadEvent.class)) {

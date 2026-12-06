@@ -274,6 +274,14 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
                 into.setPitch(to.getPitch());
                 return into;
             }
+            Location at = player.movedFrom;
+            if (at != null) {
+                into.setWorld(at.getWorld());
+                into.set(at.getX(), at.getY(), at.getZ());
+                into.setYaw(at.getYaw());
+                into.setPitch(at.getPitch());
+                return into;
+            }
         }
         boolean mine = Ctx.mine();
         if (mine && lastEpoch == Native.epoch && lastWorld != null) {
@@ -475,6 +483,9 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
 
     /** A kept value that is no server property: the default gravity of an entity that was removed. */
     static final int KEPT_DEFAULT_GRAVITY = -2;
+
+    /** A kept value that is no server property: whether a living entity that is no mob picks up items (Paper's own field: players do, others not). */
+    static final int KEPT_PICKUP = -3;
 
     public final void keep(int prop, double value) {
         java.util.Map<Integer, Double> k = kept;
@@ -884,6 +895,9 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
 
     @Override
     public boolean isOnGround() {
+        if (this instanceof VPlayer player && player.movedFrom != null && Ctx.mine()) {
+            return player.movedOnGround;
+        }
         return prop(SsEntities.prop.ON_GROUND, 0) != 0;
     }
 
@@ -1229,9 +1243,12 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         return teleport(destination.getLocation(), cause);
     }
 
-    /** Turns the entity (a teleport to where it is, riders and vehicle kept). */
+    /** Turns the entity: a player with a teleport to where it is, other entities in place. */
     @Override
     public void setRotation(float yaw, float pitch) {
+        if (!Float.isFinite(yaw) || !Float.isFinite(pitch)) {
+            throw new IllegalArgumentException(Float.isFinite(yaw) ? "pitch not finite" : "yaw not finite");
+        }
         Location at = getLocation();
         at.setYaw(yaw);
         at.setPitch(pitch);
@@ -1239,9 +1256,17 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
             player.teleport(at, org.bukkit.event.player.PlayerTeleportEvent.TeleportCause.PLUGIN, false);
             return;
         }
-        teleport(at, org.bukkit.event.player.PlayerTeleportEvent.TeleportCause.PLUGIN,
-                io.papermc.paper.entity.TeleportFlag.EntityState.RETAIN_PASSENGERS,
-                io.papermc.paper.entity.TeleportFlag.EntityState.RETAIN_VEHICLE);
+        // Turned in place, also with passengers or in a vehicle; a living entity's head with it,
+        // an armor stand's body too (Vanilla's armor stand keeps its body at its yaw).
+        float y = Location.normalizeYaw(yaw);
+        setProp(SsEntities.prop.YAW, y, "Entity.setRotation");
+        setProp(SsEntities.prop.PITCH, Location.normalizePitch(pitch), "Entity.setRotation");
+        if (this instanceof org.bukkit.entity.LivingEntity) {
+            setProp(SsEntities.prop.HEAD_YAW, y, "Entity.setRotation");
+        }
+        if (this instanceof org.bukkit.entity.ArmorStand) {
+            setProp(SsEntities.prop.BODY_YAW, y, "Entity.setRotation");
+        }
     }
 
     @Override
@@ -2178,13 +2203,17 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
     /** A mob picks up items (NBT CanPickUpLoot). */
     public boolean getCanPickupItems() {
         if (!(this instanceof org.bukkit.entity.Mob)) {
-            return true;
+            return kept(KEPT_PICKUP, this instanceof org.bukkit.entity.HumanEntity ? 1 : 0) != 0;
         }
         Object v = nbt().get("CanPickUpLoot");
         return Boolean.TRUE.equals(v) || number(v) != 0;
     }
 
     public void setCanPickupItems(boolean pickup) {
+        if (!(this instanceof org.bukkit.entity.Mob)) {
+            keep(KEPT_PICKUP, pickup ? 1 : 0);
+            return;
+        }
         mergeNbt("{CanPickUpLoot:" + pickup + "}");
     }
 

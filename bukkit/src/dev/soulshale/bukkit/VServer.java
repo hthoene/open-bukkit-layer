@@ -42,6 +42,8 @@ import org.bukkit.scheduler.BukkitScheduler;
 /** Soulshale as a Bukkit {@link Server} (its generated class is {@code org.bukkit.craftbukkit.CraftServer}). */
 public abstract class VServer extends VServerAccess {
     final Map<UUID, VPlayer> players = new ConcurrentHashMap<>();
+    /** The online players in the order they joined (Paper's player list order). */
+    final List<VPlayer> joinOrder = new java.util.concurrent.CopyOnWriteArrayList<>();
     /** Players between login and join, with the time of their login. */
     private final Map<UUID, Pending> pending = new ConcurrentHashMap<>();
     /**
@@ -183,7 +185,12 @@ public abstract class VServer extends VServerAccess {
         } else if (world != null) {
             p.world = world;
         }
-        players.put(id, p);
+        VPlayer before = players.put(id, p);
+        if (before != null) {
+            joinOrder.remove(before);
+        }
+        joinOrder.remove(p);
+        joinOrder.add(p);
         offline.remove(id);
         offline.put(id, VOfflinePlayer.create(id, name));
         NmsMode.joined(id);
@@ -208,6 +215,7 @@ public abstract class VServer extends VServerAccess {
 
     void left(VPlayer player) {
         players.remove(player.getUniqueId(), player);
+        joinOrder.remove(player);
         OffThreadReads.forget(player);
         VPlayerViews.forget(player.getUniqueId());
         VPlayerBorders.forget(player.getUniqueId());
@@ -783,7 +791,7 @@ public abstract class VServer extends VServerAccess {
 
     @Override
     public Collection<? extends Player> getOnlinePlayers() {
-        return Collections.unmodifiableCollection(players.values());
+        return Collections.unmodifiableList(joinOrder);
     }
 
     @Override

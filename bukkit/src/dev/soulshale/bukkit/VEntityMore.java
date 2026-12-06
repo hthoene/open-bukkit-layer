@@ -5,6 +5,7 @@ import dev.soulshale.jvm.Native;
 import dev.soulshale.jvm.abi.*;
 import java.lang.foreign.MemorySegment;
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -159,10 +160,25 @@ public interface VEntityMore extends Entity, VEntityBody.KEntity {
         if (data == null) {
             return null;
         }
-        Map<String, Object> out = new java.util.LinkedHashMap<>();
-        out.put("id", getType().getKey().toString());
-        out.putAll(data);
-        return Snbt.write(out);
+        // As Paper: the saved data without the position, its keys sorted (Vanilla's NBT printer)
+        data.remove("Pos");
+        data.put("id", getType().getKey().toString());
+        return Snbt.write(sorted(data));
+    }
+
+    /** A copy of NBT data with the keys of every compound sorted. */
+    private static Object sorted(Object v) {
+        if (v instanceof Map<?, ?> m) {
+            Map<String, Object> out = new java.util.TreeMap<>();
+            m.forEach((k, x) -> out.put(String.valueOf(k), sorted(x)));
+            return out;
+        }
+        if (v instanceof List<?> l) {
+            List<Object> out = new java.util.ArrayList<>(l.size());
+            l.forEach(x -> out.add(sorted(x)));
+            return out;
+        }
+        return v;
     }
 
     @Override

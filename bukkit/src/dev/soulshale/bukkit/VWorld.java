@@ -408,7 +408,7 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
     @Override
     public List<Player> getPlayers() {
         List<Player> out = new ArrayList<>();
-        for (VPlayer p : Layer.server.players.values()) {
+        for (VPlayer p : Layer.server.joinOrder) {
             if (p.worldId() == id) {
                 out.add(p);
             }
@@ -1370,7 +1370,7 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
     /** A sound at a place for the players of this world in its range (Vanilla's: 16 blocks, more when louder). */
     private void sound(String key, int source, double x, double y, double z, float volume, float pitch, long seed) {
         double range = volume > 1 ? 16.0 * volume : 16.0;
-        for (VPlayer p : Layer.server.players.values()) {
+        for (VPlayer p : Layer.server.joinOrder) {
             if (p.worldId() != id) {
                 continue;
             }
@@ -1748,6 +1748,9 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
     // ----- The dimension type (its data pack entry)
 
     private volatile com.google.gson.JsonObject dimension;
+
+    /** The border warning time a plugin set last in ticks (Paper keeps ticks, the server whole seconds); -1 for none. */
+    volatile int borderWarningTicks = -1;
 
     /** An entry of a data-driven registry as its JSON; empty when the server does not have it. */
     static com.google.gson.JsonObject registryEntry(String registry, String key) {

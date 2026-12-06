@@ -159,6 +159,8 @@ final class EventStates {
         private final List<Event> events;
         private final Runnable after;
         private Runnable done;
+        /** Whether an event after a cancelled one is not fired any further (Paper fires it only after one that went through). */
+        private boolean chain;
 
         Fire(MemorySegment header, List<Event> events, Runnable after) {
             super(header);
@@ -179,6 +181,12 @@ final class EventStates {
             return event == null ? null : new Fire(header, List.of(event), after);
         }
 
+        /** The events as a chain: one is fired only while those before it are not cancelled. */
+        Fire chain() {
+            this.chain = true;
+            return this;
+        }
+
         /** Runs {@code done} after the {@code MONITOR} stage. */
         Fire then(Runnable done) {
             this.done = done;
@@ -196,6 +204,9 @@ final class EventStates {
         void stage(EventPriority p) {
             boolean cancelled = false;
             for (Event e : events) {
+                if (chain && cancelled) {
+                    break;
+                }
                 if (e instanceof Cancellable c) {
                     c.setCancelled(c.isCancelled() || cancelled);
                 }

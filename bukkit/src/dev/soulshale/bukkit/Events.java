@@ -20,7 +20,6 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import net.kyori.adventure.audience.Audience;
-import net.kyori.adventure.chat.SignedMessage;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.gson.GsonComponentSerializer;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
@@ -702,7 +701,7 @@ final class Events {
             viewers.add(Layer.server.console);
             everyone = Set.copyOf(viewers);
             event = new AsyncChatEvent(true, player, viewers, ChatRenderer.defaultRenderer(), message, message,
-                    SignedMessage.system(text, message));
+                    new PlayerSignedMessage(player.getUniqueId(), text));
             event.setCancelled(cancelled());
         }
 

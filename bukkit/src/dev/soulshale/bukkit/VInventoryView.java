@@ -141,9 +141,10 @@ public abstract class VInventoryView implements InventoryView {
         if (inv == null) {
             return null;
         }
-        // the menu slot's stack as Paper mirrors it: an empty one is air, not null
+        // the menu slot's stack as Paper mirrors it: an empty one is air, not null; the view of a
+        // plugin's own inventory hands out the inventories' stacks (null for an empty slot)
         ItemStack item = inv.getItem(convertSlot(slot));
-        return item == null ? VItemStack.empty() : item;
+        return item == null && !(top instanceof VCustomInventory) ? VItemStack.empty() : item;
     }
 
     @Override

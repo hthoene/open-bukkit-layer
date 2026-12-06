@@ -5,6 +5,7 @@ import dev.soulshale.jvm.Native;
 import dev.soulshale.jvm.abi.SsBlocks;
 import dev.soulshale.jvm.abi.SsCore;
 import dev.soulshale.jvm.abi.SsEntities;
+import dev.soulshale.jvm.abi.SsEvents;
 import dev.soulshale.jvm.abi.SsPlayers;
 import dev.soulshale.jvm.abi.SsRecipes;
 import dev.soulshale.jvm.abi.SsServer;
@@ -35,6 +36,8 @@ final class NativeProps {
         static final boolean PLAYERS = on(SsPlayers.NAME, SsPlayers.MAJOR, 8);
         static final boolean SERVER = on(SsServer.NAME, SsServer.MAJOR, 4);
         static final boolean RECIPES = on(SsRecipes.NAME, SsRecipes.MAJOR, 2);
+        static final boolean DIFFICULTY = on(SsWorlds.NAME, SsWorlds.MAJOR, 11);
+        static final boolean EVENT_CAUSES = on(SsEvents.NAME, SsEvents.MAJOR, 17);
 
         private static boolean on(String name, int major, int minor) {
             return !Native.table(name, major, minor).equals(MemorySegment.NULL);
@@ -61,6 +64,16 @@ final class NativeProps {
 
     static void worlds(String what) {
         need(Has.WORLDS, what, "worlds 2.8");
+    }
+
+    /** Whether the server has the world difficulty property (worlds 2.11). */
+    static boolean hasDifficulty() {
+        return Has.DIFFICULTY;
+    }
+
+    /** Whether weather and difficulty events carry their cause (events 2.17). */
+    static boolean hasEventCauses() {
+        return Has.EVENT_CAUSES;
     }
 
     static void players(String what) {

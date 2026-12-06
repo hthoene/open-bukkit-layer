@@ -672,11 +672,18 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
         return getWorldFolder().toPath();
     }
 
-    /** The difficulty: {@code difficulty} of server.properties, or what a plugin set since. */
+    /** {@code world_prop.DIFFICULTY} of worlds 2.11. */
+    private static final int DIFFICULTY = 7;
+
+    /** Without worlds 2.11: {@code difficulty} of server.properties, or what a plugin set since. */
     private static volatile org.bukkit.Difficulty difficulty;
 
     @Override
+    @SuppressWarnings("deprecation")
     public org.bukkit.Difficulty getDifficulty() {
+        if (NativeProps.hasDifficulty()) {
+            return org.bukkit.Difficulty.getByValue((int) NativeProps.worldNumber(this, DIFFICULTY, "World.getDifficulty"));
+        }
         org.bukkit.Difficulty d = difficulty;
         if (d != null) {
             return d;
@@ -699,6 +706,11 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
 
     @Override
     public void setDifficulty(org.bukkit.Difficulty value) {
+        if (NativeProps.hasDifficulty()) {
+            // the server tells the players and fires WorldDifficultyChangeEvent without a source, as Paper does
+            NativeProps.setWorld(this, DIFFICULTY, () -> NativeProps.integer(value.ordinal()), "World.setDifficulty");
+            return;
+        }
         if (value == getDifficulty()) {
             // as on Paper: nothing changes, nothing is said
             return;

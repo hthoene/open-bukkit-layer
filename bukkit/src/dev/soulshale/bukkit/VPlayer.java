@@ -1013,7 +1013,15 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
                 menuClosed();
             }
             var opening = new org.bukkit.event.inventory.InventoryOpenEvent(view);
+            // As on Paper, the opening player is among the inventory's viewers during the event.
+            boolean viewing = custom != null && custom.viewers.contains(this);
+            if (custom != null && !viewing) {
+                custom.viewers.add(this);
+            }
             Layer.server.pluginManager.callEvent(opening);
+            if (custom != null && !viewing) {
+                custom.viewers.remove(this);
+            }
             if (opening.isCancelled()) {
                 if (old != null) {
                     SsInventories.close_menu(Ctx.current(), Native.scratch().uuid(uuid));

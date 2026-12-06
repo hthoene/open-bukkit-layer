@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.worlds 2.10: its constants, records and functions. */
+/** Interface soulshale.worlds 2.11: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SsWorlds {
     private SsWorlds() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 2;
-    public static final int VERSION_MINOR = 10;
+    public static final int VERSION_MINOR = 11;
 
     /** Constants world_prop. */
     public static final class world_prop {
@@ -25,6 +25,7 @@ public final class SsWorlds {
         public static final int BLOCK_ENTITIES = 4;
         public static final int TICKING_BLOCK_ENTITIES = 5;
         public static final int HARDCORE = 6;
+        public static final int DIFFICULTY = 7;
     }
 
     /** Constants poi_occupancy. */
@@ -503,7 +504,7 @@ public final class SsWorlds {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.worlds";
     public static final int MAJOR = 2;
-    public static final int MINOR = 10;
+    public static final int MINOR = 11;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, MINOR);

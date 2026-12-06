@@ -166,7 +166,12 @@ final class WorldSystemEvents {
         }
         @SuppressWarnings("deprecation")
         Difficulty d = Difficulty.getByValue(e.get(JAVA_INT, SsEvents.DifficultyEvent.difficulty));
-        return EventStates.Fire.of(e, new WorldDifficultyChangeEvent(w, null, d));
+        io.papermc.paper.command.brigadier.CommandSourceStack source = null;
+        if (NativeProps.hasEventCauses() && e.get(JAVA_INT, SsEvents.DifficultyEvent.by_command) != 0) {
+            org.bukkit.entity.Player p = Layer.server.getPlayer(Events.uuid(e, SsEvents.DifficultyEvent.player));
+            source = PaperCommands.Source.of(p != null ? p : Layer.server.getConsoleSender());
+        }
+        return EventStates.Fire.of(e, new WorldDifficultyChangeEvent(w, source, d));
     }
 
     private static Events.State gameRule(MemorySegment e) {

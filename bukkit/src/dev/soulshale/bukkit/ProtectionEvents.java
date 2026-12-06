@@ -5,6 +5,8 @@ import dev.soulshale.jvm.Native;
 import dev.soulshale.jvm.abi.SsEvents;
 import io.papermc.paper.event.player.PlayerOpenSignEvent;
 import java.lang.foreign.MemorySegment;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import org.bukkit.Material;
 import org.bukkit.block.Block;
@@ -52,7 +54,7 @@ final class ProtectionEvents {
         for (Class<? extends Event> c : java.util.List.<Class<? extends Event>>of(HangingPlaceEvent.class,
                 HangingBreakEvent.class, HangingBreakByEntityEvent.class, EntityPlaceEvent.class,
                 PlayerArmorStandManipulateEvent.class, PlayerBucketEntityEvent.class, PlayerOpenSignEvent.class,
-                LingeringPotionSplashEvent.class)) {
+                org.bukkit.event.player.PlayerSignOpenEvent.class, LingeringPotionSplashEvent.class)) {
             m.put(c, SsEvents.event.GAMEPLAY_ACTION);
         }
         m.put(PlayerDropItemEvent.class, SsEvents.event.PLAYER_DROP_ITEM);
@@ -96,12 +98,25 @@ final class ProtectionEvents {
                         hand(a.value())));
             }
             case SsEvents.gameplay_action.OPEN_SIGN -> {
-                if (!Events.listens(PlayerOpenSignEvent.class) || !(a.entity() instanceof Player p)
+                // Paper's event, then Bukkit's deprecated one, as Paper fires both.
+                boolean legacy = Events.listens(org.bukkit.event.player.PlayerSignOpenEvent.class);
+                if (!Events.listens(PlayerOpenSignEvent.class) && !legacy || !(a.entity() instanceof Player p)
                         || !(a.block().getState() instanceof Sign sign)) {
                     yield null;
                 }
-                yield EventStates.Fire.of(a.e(), new PlayerOpenSignEvent(p, sign, a.value() == 1 ? Side.FRONT : Side.BACK,
-                        a.cause() == 1 ? PlayerOpenSignEvent.Cause.PLACE : PlayerOpenSignEvent.Cause.INTERACT));
+                Side side = a.value() == 1 ? Side.FRONT : Side.BACK;
+                boolean placed = a.cause() == 1;
+                List<Event> events = new ArrayList<>();
+                events.add(new PlayerOpenSignEvent(p, sign, side,
+                        placed ? PlayerOpenSignEvent.Cause.PLACE : PlayerOpenSignEvent.Cause.INTERACT));
+                if (legacy) {
+                    @SuppressWarnings("deprecation")
+                    var old = new org.bukkit.event.player.PlayerSignOpenEvent(p, sign, side,
+                            placed ? org.bukkit.event.player.PlayerSignOpenEvent.Cause.PLACE
+                                    : org.bukkit.event.player.PlayerSignOpenEvent.Cause.INTERACT);
+                    events.add(old);
+                }
+                yield new EventStates.Fire(a.e(), events, null).chain();
             }
             case SsEvents.gameplay_action.LINGERING_SPLASH -> {
                 if (!Events.listens(LingeringPotionSplashEvent.class) || !(a.entity() instanceof ThrownPotion potion)

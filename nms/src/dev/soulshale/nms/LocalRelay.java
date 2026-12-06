@@ -22,8 +22,8 @@ import java.util.concurrent.LinkedBlockingQueue;
  * acceptor, as Netty's {@code ServerBootstrapAcceptor} has it). Plugins that serve connections in
  * process take it to set up their own channels like the server's (Geyser's direct connection
  * binds a local Netty server with it): such a channel is relayed byte for byte to Soulshale's
- * own listener over loopback, where it is an ordinary connection. Soulshale's tapped connections
- * ({@link TapChannel}) are set up already and pass through unchanged.
+ * own listener over loopback, where it is an ordinary connection. For Soulshale's tapped
+ * connections ({@link TapChannel}) it builds Mojang's pipeline, as the server's initializer does.
  */
 final class LocalRelay extends ChannelInitializer<Channel> {
     /** Geyser adds its handlers after the one named so (Mojang's packet encoder). */
@@ -33,8 +33,12 @@ final class LocalRelay extends ChannelInitializer<Channel> {
 
     @Override
     protected void initChannel(Channel ch) {
-        if (!(ch instanceof TapChannel)) {
-            ch.pipeline().addLast(NAME, new Pipe());
+        if (ch instanceof TapChannel tapped) {
+            tapped.configure();
+        } else {
+            // The relay reads everything; plugins that add their handlers before packet_handler
+            // (Floodgate) find one, and act on the relayed connection at Soulshale's end.
+            ch.pipeline().addLast(NAME, new Pipe()).addLast("packet_handler", new ChannelInboundHandlerAdapter());
         }
     }
 

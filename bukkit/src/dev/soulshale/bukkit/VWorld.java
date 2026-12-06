@@ -727,9 +727,24 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
     public String[] getGameRules() {
         List<String> names = new java.util.ArrayList<>();
         for (org.bukkit.GameRule<?> rule : org.bukkit.Registry.GAME_RULE) {
-            names.add(rule.getName());
+            String feature = RULE_FEATURES.get(rule.getName());
+            if (feature == null || hasFeature(feature)) {
+                names.add(rule.getName());
+            }
         }
         return names.toArray(String[]::new);
+    }
+
+    /** Vanilla's game rules that exist only with an experimental feature (as their registration says). */
+    private static final java.util.Map<String, String> RULE_FEATURES = java.util.Map.of("max_minecart_speed", "minecraft:minecart_improvements");
+
+    private boolean hasFeature(String key) {
+        for (org.bukkit.FeatureFlag flag : getFeatureFlags()) {
+            if (flag.getKey().toString().equals(key)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Vanilla's coordinate scale of the world's dimension type (8 for the Nether). */
@@ -1071,7 +1086,8 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
         return rule.getKey().getKey();
     }
 
-    private String ruleText(String name) {
+    /** The rule's value as text, null when the world has no such rule. */
+    String ruleText(String name) {
         var s = Native.scratch();
         MemorySegment world = Api.world(id);
         MemorySegment rule = s.str(name);
@@ -1095,7 +1111,15 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
     @Override
     @SuppressWarnings("deprecation")
     public String getGameRuleValue(String rule) {
-        return rule == null ? null : ruleText(rule);
+        if (rule == null) {
+            return null;
+        }
+        String text = ruleText(rule);
+        if (text == null) {
+            // as Paper: a name that is no game rule is an error, not a missing value
+            throw new IllegalArgumentException("Unknown game rule: " + rule);
+        }
+        return text;
     }
 
     @Override
@@ -1465,7 +1489,8 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
     public void playSound(Location location, String sound, org.bukkit.SoundCategory category, float volume, float pitch,
             long seed) {
         if (location != null && sound != null) {
-            sound(sound, VPlayer.source(category), location.getX(), location.getY(), location.getZ(), volume, pitch, seed);
+            sound(IdentifierException.check(sound), VPlayer.source(category), location.getX(), location.getY(),
+                    location.getZ(), volume, pitch, seed);
         }
     }
 
@@ -1651,7 +1676,12 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
         if (location == null || direction == null || clazz == null) {
             throw new IllegalArgumentException("Location, direction and arrow class cannot be null");
         }
-        T arrow = spawn(location, clazz);
+        // as Paper: a spectral arrow or a trident when asked for one, otherwise a plain arrow
+        Class<? extends org.bukkit.entity.AbstractArrow> kind = org.bukkit.entity.SpectralArrow.class.isAssignableFrom(clazz)
+                ? org.bukkit.entity.SpectralArrow.class
+                : org.bukkit.entity.Trident.class.isAssignableFrom(clazz) ? org.bukkit.entity.Trident.class : org.bukkit.entity.Arrow.class;
+        @SuppressWarnings("unchecked")
+        T arrow = (T) spawn(location, kind);
         java.util.Random random = java.util.concurrent.ThreadLocalRandom.current();
         double deviation = 0.0172275 * spread;
         org.bukkit.util.Vector motion = direction.clone().normalize().add(new org.bukkit.util.Vector(

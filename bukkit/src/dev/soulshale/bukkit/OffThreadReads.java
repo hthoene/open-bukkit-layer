@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package dev.soulshale.bukkit;
 
+import dev.soulshale.jvm.Native;
+import dev.soulshale.jvm.abi.SsCore;
+import dev.soulshale.jvm.abi.SsPlayers;
+import java.lang.foreign.MemorySegment;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
@@ -9,11 +13,16 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import org.bukkit.Location;
 
+import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
+import static java.lang.foreign.ValueLayout.JAVA_FLOAT;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+
 /**
  * Player positions for threads outside the layer's callbacks. Paper lets any thread read
  * {@code Player.getLocation} (Simple Voice Chat's UDP thread finds the listeners in range with
- * it); the server answers only on the world's owner. From the first such read of a player on,
- * the worlds refresh its published position on their owner every tick; nothing runs before.
+ * it). A server with {@code players.position} answers it on any thread from the position each
+ * world publishes per tick. On an older one only the world's owner answers: from the first such
+ * read of a player on, the worlds refresh its published position on their owner every tick.
  */
 final class OffThreadReads {
     /** How long the first read of a player waits for its world's tick. */
@@ -31,6 +40,9 @@ final class OffThreadReads {
      * when there is none yet: the caller answers from its cache.
      */
     static boolean location(VPlayer player, Location into) {
+        if (PUBLISHED) {
+            return published(player, into);
+        }
         Location at = ((VEntity) player).published;
         if (at == null) {
             track(player);
@@ -58,6 +70,34 @@ final class OffThreadReads {
         into.set(at.getX(), at.getY(), at.getZ());
         into.setYaw(at.getYaw());
         into.setPitch(at.getPitch());
+        return true;
+    }
+
+    /**
+     * Whether the server answers {@code players.position} (ABI 2.9) from the position each world
+     * publishes per tick, on any thread: then no world runs a refresh task for the reads.
+     */
+    private static final boolean PUBLISHED =
+            !Native.table(SsPlayers.NAME, SsPlayers.MAJOR, 9).equals(MemorySegment.NULL);
+
+    /** The player's position its world published in its last tick; false while it is in no world. */
+    private static boolean published(VPlayer player, Location into) {
+        var s = Native.scratch();
+        MemorySegment out = s.alloc(SsPlayers.PlayerPosition.SIZE);
+        out.set(JAVA_INT, SsPlayers.PlayerPosition.size, (int) SsPlayers.PlayerPosition.SIZE);
+        if (SsPlayers.position(Native.plugin, s.uuid(player.getUniqueId()), out) != SsCore.status.OK) {
+            return false;
+        }
+        VWorld world = Layer.server.world(EntityApi.worldIndex(out, SsPlayers.PlayerPosition.world));
+        if (world == null) {
+            return false;
+        }
+        into.setWorld(world);
+        into.set(out.get(JAVA_DOUBLE, SsPlayers.PlayerPosition.pos + SsCore.Vec3.x),
+                out.get(JAVA_DOUBLE, SsPlayers.PlayerPosition.pos + SsCore.Vec3.y),
+                out.get(JAVA_DOUBLE, SsPlayers.PlayerPosition.pos + SsCore.Vec3.z));
+        into.setYaw(out.get(JAVA_FLOAT, SsPlayers.PlayerPosition.yaw));
+        into.setPitch(out.get(JAVA_FLOAT, SsPlayers.PlayerPosition.pitch));
         return true;
     }
 

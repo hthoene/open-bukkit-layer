@@ -230,7 +230,7 @@ final class VEntityPaper {
             if (this instanceof TNTPrimed) {
                 return false;
             }
-            boolean griefing = !"false".equals(getWorld().getGameRuleValue("mob_griefing"));
+            boolean griefing = !(getWorld() instanceof VWorld w && "false".equals(w.ruleText("mob_griefing")));
             if (this instanceof LargeFireball) {
                 return griefing;
             }
@@ -320,7 +320,7 @@ final class VEntityPaper {
                 return own * water;
             }
             // The minecart experiment's rule (only in worlds with it), else the old behaviour's 0.4.
-            String rule = getWorld().getGameRuleValue("max_minecart_speed");
+            String rule = getWorld() instanceof VWorld w ? w.ruleText("max_minecart_speed") : null;
             if (rule != null) {
                 try {
                     return Integer.parseInt(rule) * water / 20.0;

@@ -7,9 +7,12 @@ import io.netty.channel.AbstractChannel;
 import io.netty.channel.AbstractServerChannel;
 import io.netty.channel.ChannelConfig;
 import io.netty.channel.ChannelDuplexHandler;
+import io.netty.channel.ChannelHandler;
+import io.netty.channel.ChannelInboundHandler;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelMetadata;
 import io.netty.channel.ChannelOutboundBuffer;
+import io.netty.channel.ChannelOutboundHandler;
 import io.netty.channel.ChannelOutboundHandlerAdapter;
 import io.netty.channel.ChannelPipeline;
 import io.netty.channel.ChannelPromise;
@@ -23,14 +26,29 @@ import java.net.InetSocketAddress;
 import java.net.SocketAddress;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.network.Connection;
 import net.minecraft.network.DisconnectionDetails;
+import net.minecraft.network.PacketBundleUnpacker;
 import net.minecraft.network.PacketEncoder;
+import net.minecraft.network.ProtocolInfo;
+import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.configuration.ConfigurationProtocols;
 import net.minecraft.network.UnconfiguredPipelineHandler;
 import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.BundlerInfo;
 import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.protocol.handshake.ClientIntent;
+import net.minecraft.network.protocol.handshake.ClientIntentionPacket;
+import net.minecraft.network.protocol.handshake.HandshakeProtocols;
+import net.minecraft.network.protocol.login.ClientboundLoginDisconnectPacket;
+import net.minecraft.network.protocol.login.LoginProtocols;
+import net.minecraft.network.protocol.status.StatusProtocols;
+import net.minecraft.server.network.ServerLoginPacketListenerImpl;
 
 /**
  * The channel of one Soulshale connection while a plugin taps the network (PacketEvents and the
@@ -45,6 +63,15 @@ import net.minecraft.network.protocol.PacketFlow;
  * thread, a scheduler) Soulshale queues behind the packets queued so far and feeds through the
  * pipeline when it writes it ({@link Deferred}): as on a Netty loop, the handlers see the
  * connection's packets in the order the client gets them.
+ *
+ * <p>Handlers between {@code decoder} and {@code packet_handler} (serverbound) or between
+ * {@code packet_handler} and {@code encoder} (clientbound) work on Mojang's packet objects on
+ * Paper (ProtocolLib-style injectors, TAB, chat rewriters). While such a handler is in the
+ * pipeline, a fed body is decoded with Mojang's codec and passes them as a packet: a serverbound
+ * one from the decoder up to {@code packet_handler}, where what arrives is encoded again for
+ * Soulshale; a clientbound one from the tail (as the connection writes it on Paper, past handlers
+ * after {@code packet_handler} too) down through the encoder, so the bytes handlers below see what
+ * became of it. Without such a handler the bodies pass as bytes only.
  */
 final class TapChannel extends AbstractChannel {
     private static final ChannelMetadata METADATA = new ChannelMetadata(false);
@@ -52,6 +79,13 @@ final class TapChannel extends AbstractChannel {
     static final String COLLECTOR = "soulshale_tap";
     static final String DEFERRED = "soulshale_deferred";
     static final String SENDER = "soulshale_sender";
+    static final String PACKET_HANDLER = "packet_handler";
+    /** Right above the encoder: marks the encoding of the fed clientbound packet. */
+    static final String ENCODING = "soulshale_encoding";
+    /** Mojang's and the tap's outbound handlers between the encoder and {@code packet_handler}. */
+    private static final Set<String> MOJANG_OUTBOUND = Set.of("unbundler", "hackfix", ENCODING, DEFERRED);
+    /** Packet ids (per state and direction) Mojang's codec could not read once: they pass as bytes. */
+    private static final Set<String> UNREADABLE = ConcurrentHashMap.newKeySet();
 
     final long id;
     final InlineLoop loop = new InlineLoop();
@@ -64,6 +98,10 @@ final class TapChannel extends AbstractChannel {
     volatile int state = Taps.HANDSHAKE;
     /** The profile of the login, once the server accepted it. */
     volatile com.mojang.authlib.GameProfile profile;
+    /** Mojang's login listener of the connection while the client logs in, as on Paper. */
+    private ServerLoginPacketListenerImpl login;
+    /** A plugin gave the login its profile and Soulshale has it. */
+    private boolean loginGiven;
     /** Paper's connection object while plugins configure the connection ({@link Configuration}). */
     volatile ConfigurationConnection configuration;
     volatile long lastPacket = System.nanoTime();
@@ -85,6 +123,12 @@ final class TapChannel extends AbstractChannel {
     private volatile boolean open = true;
     private Object fed;
     private boolean fedServerbound;
+    /** The fed serverbound body goes up to {@code packet_handler} as a packet object. */
+    private boolean objects;
+    /** The packet object of the fed body, once it is one. */
+    private Packet<?> fedPacket;
+    /** The fed clientbound packet reached the encoder: the next frame at the collector is what became of it. */
+    private boolean encoding;
     /** Packets the handlers passed on before the fed serverbound packet itself (a translator's). */
     private boolean extraBefore;
     /**
@@ -114,14 +158,97 @@ final class TapChannel extends AbstractChannel {
             return;
         }
         this.state = state;
-        if (state == Taps.CONFIGURATION || state == Taps.PLAY) {
+        if (state == Taps.LOGIN) {
             loop.call(() -> {
-                if (pipeline().get("encoder") != null) {
-                    pipeline().replace("encoder", "encoder", state == Taps.PLAY
-                            ? new PacketEncoder<>(Nms.clientbound()) : new PacketEncoder<>(ConfigurationProtocols.CLIENTBOUND));
-                }
+                login();
                 return null;
             });
+        }
+        if (state == Taps.CONFIGURATION || state == Taps.PLAY) {
+            loop.call(() -> {
+                encoder();
+                return null;
+            });
+        }
+    }
+
+    /**
+     * Mojang's login listener as the connection's listener while the client logs in, as on
+     * Paper: a plugin may give the login its profile there ({@code startClientVerification},
+     * Floodgate for Bedrock players), which Soulshale then takes ({@link #loginGiven}).
+     */
+    private void login() {
+        ServerLoginPacketListenerImpl l = Fields.allocate(ServerLoginPacketListenerImpl.class);
+        Fields.set(l, ServerLoginPacketListenerImpl.class, "server", Nms.server());
+        Fields.set(l, ServerLoginPacketListenerImpl.class, "connection", connection);
+        Fields.set(connection, Connection.class, "packetListener", l);
+        login = l;
+    }
+
+    /**
+     * Whether a plugin's handler gave the login its profile while it took the client's hello:
+     * Soulshale's login then uses that profile (no Mojang authentication), and the hello goes
+     * on to Soulshale.
+     */
+    private boolean loginGiven(byte[] body) {
+        if (state != Taps.LOGIN || login == null || loginGiven || Taps.packetId(body) != 0) {
+            return false;
+        }
+        if (!(Fields.get(login, ServerLoginPacketListenerImpl.class, "authenticatedProfile")
+                instanceof com.mojang.authlib.GameProfile p)) {
+            return false;
+        }
+        com.google.gson.JsonArray properties = new com.google.gson.JsonArray();
+        for (com.mojang.authlib.properties.Property property : p.properties().values()) {
+            com.google.gson.JsonObject o = new com.google.gson.JsonObject();
+            o.addProperty("name", property.name());
+            o.addProperty("value", property.value());
+            if (property.signature() != null) {
+                o.addProperty("signature", property.signature());
+            }
+            properties.add(o);
+        }
+        loginGiven = Nms.host().loginProfile(id, p.id(), p.name(), properties.isEmpty() ? "" : properties.toString());
+        if (!loginGiven) {
+            Nms.host().log(NmsHost.WARN, "A plugin gave the login of " + p.name()
+                    + " its profile, but the server does not take it (proxy forwarding, or a server too old)");
+        }
+        return loginGiven;
+    }
+
+    /** Ends a login a plugin disconnected (Floodgate's kick) with Mojang's login disconnect. */
+    private void loginDisconnect(net.minecraft.network.chat.Component reason) {
+        ByteBuf buf = Unpooled.buffer();
+        try {
+            LoginProtocols.CLIENTBOUND.codec().encode(buf, new ClientboundLoginDisconnectPacket(reason));
+            byte[] body = new byte[buf.readableBytes()];
+            buf.readBytes(body);
+            Nms.host().sendConnection(id, body);
+        } finally {
+            buf.release();
+        }
+    }
+
+    /**
+     * Mojang's encoder (and bundle unpacker) for the connection's state. Mojang's encoder and
+     * unpacker give way to {@code outbound_config} after a packet that ends a state
+     * (finish_configuration) until the server names the next protocol; Soulshale keeps the
+     * state, so they come back at once.
+     */
+    private void encoder() {
+        if (state != Taps.CONFIGURATION && state != Taps.PLAY) {
+            return;
+        }
+        ChannelPipeline p = pipeline();
+        String name = p.get("encoder") != null ? "encoder" : p.get("outbound_config") != null ? "outbound_config" : null;
+        if (name == null) {
+            return;
+        }
+        ProtocolInfo<?> info = state == Taps.PLAY ? Nms.clientbound() : ConfigurationProtocols.CLIENTBOUND;
+        p.replace(name, "encoder", new PacketEncoder<>(info));
+        BundlerInfo bundler = info.bundlerInfo();
+        if (bundler != null && p.get("unbundler") == null) {
+            p.addAfter(p.get(ENCODING) != null ? ENCODING : "encoder", "unbundler", new PacketBundleUnpacker(bundler));
         }
     }
 
@@ -133,6 +260,8 @@ final class TapChannel extends AbstractChannel {
         pipeline.remove(FlowControlHandler.class);
         pipeline.replace(DECODER, DECODER, new Inbound());
         pipeline.addAfter("prepender", COLLECTOR, new Outbound());
+        // Until the protocol is set the encoder is Mojang's outbound_config, replaced in place later.
+        pipeline.addAfter(pipeline.get("encoder") != null ? "encoder" : "outbound_config", ENCODING, new Encoding());
         connection.configurePacketHandler(pipeline);
         pipeline.addLast(DEFERRED, new Deferred());
         pipeline.addFirst(SENDER, new Sender());
@@ -155,6 +284,8 @@ final class TapChannel extends AbstractChannel {
             if (!serverbound && !early.isEmpty()) {
                 sendEarly(around);
             }
+            boolean packets = objectHandlers(serverbound);
+            Packet<?> packet = packets && !serverbound ? decode(false, body) : null;
             ChannelHandlerContext start = pipeline().context(serverbound ? "splitter" : "encoder");
             if (start == null && !serverbound) {
                 start = pipeline().context("outbound_config");
@@ -169,12 +300,23 @@ final class TapChannel extends AbstractChannel {
             ByteBuf buf = Unpooled.buffer(body.length).writeBytes(body);
             fed = buf;
             fedServerbound = serverbound;
+            objects = serverbound && packets;
+            fedPacket = packet;
+            encoding = false;
             extraBefore = false;
             captured = null;
             this.around = around;
             try {
                 if (serverbound) {
                     start.fireChannelRead(buf);
+                } else if (packet != null) {
+                    buf.release();
+                    fed = packet;
+                    // From the tail, as Connection.send writes on Paper.
+                    pipeline().write(packet, newPromise());
+                    if (pipeline().get("outbound_config") != null) {
+                        encoder();
+                    }
                 } else {
                     start.write(buf, newPromise());
                 }
@@ -182,7 +324,7 @@ final class TapChannel extends AbstractChannel {
                 // A handler that drops a packet may also pass it on emptied (PacketEvents does
                 // for serverbound ones); Mojang's decoder skips empty frames, so it is dropped.
                 if (out == null || out.length == 0) {
-                    return Taps.CANCEL;
+                    return serverbound && loginGiven(body) ? null : Taps.CANCEL;
                 }
                 if (!serverbound) {
                     gate = false;
@@ -195,10 +337,139 @@ final class TapChannel extends AbstractChannel {
                 return Arrays.equals(out, body) ? null : out;
             } finally {
                 fed = null;
+                objects = false;
+                fedPacket = null;
+                encoding = false;
                 captured = null;
                 this.around = null;
             }
         });
+    }
+
+    /**
+     * Whether a plugin's handler works on packet objects in this direction: an inbound handler
+     * between {@code decoder} and {@code packet_handler}, or an outbound one (not Mojang's) above
+     * {@code encoder}.
+     */
+    private boolean objectHandlers(boolean serverbound) {
+        if (!serverbound && state != Taps.CONFIGURATION && state != Taps.PLAY) {
+            // The encoder only writes configuration and play packets.
+            return false;
+        }
+        boolean between = false;
+        for (Map.Entry<String, ChannelHandler> e : pipeline()) {
+            String name = e.getKey();
+            if (serverbound && name.equals(PACKET_HANDLER)) {
+                return false;
+            }
+            if (name.equals(serverbound ? DECODER : "encoder")) {
+                between = true;
+            } else if (between && (serverbound ? e.getValue() instanceof ChannelInboundHandler
+                    : e.getValue() instanceof ChannelOutboundHandler && !MOJANG_OUTBOUND.contains(name))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Mojang's codec of the connection's state in one direction; null where the tap has none. */
+    private ProtocolInfo<?> protocol(boolean serverbound) {
+        return switch (state) {
+            case Taps.HANDSHAKE -> serverbound ? HandshakeProtocols.SERVERBOUND : null;
+            case Taps.STATUS -> serverbound ? StatusProtocols.SERVERBOUND : null;
+            case Taps.LOGIN -> serverbound ? LoginProtocols.SERVERBOUND : null;
+            case Taps.CONFIGURATION -> serverbound ? ConfigurationProtocols.SERVERBOUND : ConfigurationProtocols.CLIENTBOUND;
+            case Taps.PLAY -> serverbound ? Nms.serverbound() : Nms.clientbound();
+            default -> null;
+        };
+    }
+
+    /** A body as Mojang's packet; null when the codec cannot read it whole (it passes as bytes). */
+    private Packet<?> decode(boolean serverbound, byte[] body) {
+        ProtocolInfo<?> info = protocol(serverbound);
+        if (info == null || body.length == 0) {
+            return null;
+        }
+        String key = state + (serverbound ? "/serverbound/" : "/clientbound/") + Taps.packetId(body);
+        if (UNREADABLE.contains(key)) {
+            return null;
+        }
+        ByteBuf buf = Unpooled.wrappedBuffer(body);
+        String why = "bytes left over";
+        try {
+            Packet<?> packet = state == Taps.HANDSHAKE ? handshake(buf) : info.codec().decode(buf);
+            if (!buf.isReadable()) {
+                return packet;
+            }
+        } catch (RuntimeException e) {
+            why = e.toString();
+        }
+        if (UNREADABLE.add(key)) {
+            Nms.host().log(NmsHost.WARN, "Plugin handlers that work on packet objects do not see packet " + key
+                    + ", Mojang's codec cannot read it: " + why);
+        }
+        return null;
+    }
+
+    /**
+     * The handshake read as Paper reads it: the host name may be longer than Mojang's 255
+     * characters (a proxy's or Floodgate's data in it).
+     */
+    private static ClientIntentionPacket handshake(ByteBuf buf) {
+        FriendlyByteBuf b = new FriendlyByteBuf(buf);
+        if (b.readVarInt() != 0) {
+            throw new IllegalArgumentException("not a handshake");
+        }
+        int protocol = b.readVarInt();
+        String host = b.readUtf(Short.MAX_VALUE);
+        int port = b.readUnsignedShort();
+        return new ClientIntentionPacket(protocol, host, port, ClientIntent.byId(b.readVarInt()));
+    }
+
+    /** A serverbound packet as Soulshale's body; null when Mojang's codec cannot write it. */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private byte[] encode(Packet<?> packet) {
+        ProtocolInfo<?> info = protocol(true);
+        if (info == null) {
+            return null;
+        }
+        ByteBuf buf = Unpooled.buffer();
+        try {
+            ((StreamCodec) info.codec()).encode(buf, packet);
+            byte[] out = new byte[buf.readableBytes()];
+            buf.readBytes(out);
+            return out;
+        } catch (RuntimeException e) {
+            Nms.host().log(NmsHost.WARN, "A plugin's serverbound packet " + packet.getClass().getSimpleName()
+                    + " cannot be encoded, it is dropped: " + e);
+            return null;
+        } finally {
+            buf.release();
+        }
+    }
+
+    /**
+     * A serverbound packet object reached {@code packet_handler}: the fed one (or what a handler
+     * made of it in place) is Soulshale's body now; any other goes to Soulshale after it.
+     */
+    void arrived(Packet<?> packet) {
+        if (fed != null && fedServerbound && fedPacket == packet && captured == null) {
+            byte[] out = encode(packet);
+            captured = out != null ? out : new byte[0];
+            return;
+        }
+        byte[] body = encode(packet);
+        if (body != null && body.length > 0 && Nms.host().receiveConnection(id, body)) {
+            if (packet instanceof ClientIntentionPacket intention && state == Taps.HANDSHAKE) {
+                // A handshake a plugin held (Floodgate reads its data first): the client's next
+                // packets are login (or status) packets already.
+                enter(intention.intention() == ClientIntent.STATUS ? Taps.STATUS : Taps.LOGIN);
+            }
+            queued = true;
+            if (fed != null && fedServerbound && captured == null) {
+                extraBefore = true;
+            }
+        }
     }
 
     /** The frames held since the configuration ended, right before the clientbound packet being fed. */
@@ -222,6 +493,14 @@ final class TapChannel extends AbstractChannel {
      * passes a new one on: the first buffer that arrives after that is what became of it.
      */
     private boolean capture(Object msg, boolean serverbound) {
+        if (!serverbound && encoding && msg instanceof ByteBuf frame && captured == null) {
+            encoding = false;
+            byte[] out = new byte[frame.readableBytes()];
+            frame.getBytes(frame.readerIndex(), out);
+            captured = out;
+            ReferenceCountUtil.release(frame);
+            return true;
+        }
         if (!(msg instanceof ByteBuf buf) || !(fed instanceof ByteBuf original) || captured != null
                 || serverbound != fedServerbound
                 || (msg != original && original.refCnt() != 0)) {
@@ -238,7 +517,15 @@ final class TapChannel extends AbstractChannel {
     private final class Inbound extends ChannelDuplexHandler {
         @Override
         public void channelRead(ChannelHandlerContext ctx, Object msg) {
-            if (!capture(msg, true)) {
+            if (capture(msg, true)) {
+                Packet<?> packet = objects ? decode(true, captured) : null;
+                if (packet != null) {
+                    // The handlers above work on packet objects: what reaches packet_handler counts.
+                    captured = null;
+                    fedPacket = packet;
+                    ctx.fireChannelRead(packet);
+                }
+            } else {
                 if (msg instanceof ByteBuf buf) {
                     // More than the fed packet (a translator's extra packets, its answers in the
                     // client's place while a clientbound packet passes, a plugin's own): Soulshale
@@ -246,7 +533,14 @@ final class TapChannel extends AbstractChannel {
                     if (buf.isReadable()) {
                         byte[] body = new byte[buf.readableBytes()];
                         buf.getBytes(buf.readerIndex(), body);
-                        if (Nms.host().receiveConnection(id, body)) {
+                        Packet<?> packet = objectHandlers(true) ? decode(true, body) : null;
+                        if (packet != null) {
+                            // Up through the handlers that work on packet objects first.
+                            ctx.fireChannelRead(packet);
+                            if (loginGiven(body)) {
+                                Nms.host().receiveConnection(id, body);
+                            }
+                        } else if (Nms.host().receiveConnection(id, body)) {
                             // Soulshale may not have taken it when the next fed packet comes
                             // back (PacketEvents' replacement of a dropped movement): that one
                             // goes behind it.
@@ -303,6 +597,21 @@ final class TapChannel extends AbstractChannel {
     }
 
     /**
+     * Right above the encoder: when the fed clientbound packet (or the packet object a handler
+     * changed in place) is encoded, the frame that arrives at the collector next is what became
+     * of it. A packet a handler wrote in its place or next to it goes around it, in order.
+     */
+    private final class Encoding extends ChannelOutboundHandlerAdapter {
+        @Override
+        public void write(ChannelHandlerContext ctx, Object msg, ChannelPromise promise) {
+            if (msg == fedPacket && fedPacket != null && !fedServerbound) {
+                encoding = true;
+            }
+            ctx.write(msg, promise);
+        }
+    }
+
+    /**
      * Next to the head: a frame a plugin sends goes to Soulshale when it is written, not when the
      * channel is flushed (a handler that writes without a flush while a clientbound packet is fed
      * still gets its frame around that packet).
@@ -348,7 +657,8 @@ final class TapChannel extends AbstractChannel {
 
         @Override
         protected void channelRead0(ChannelHandlerContext ctx, Packet<?> packet) {
-            // Soulshale handles the packets.
+            // Soulshale handles the packets: what plugins' handlers passed on goes back to it.
+            channel.arrived(packet);
         }
 
         @Override
@@ -357,6 +667,9 @@ final class TapChannel extends AbstractChannel {
             if (p != null && !channel.quiet) {
                 channel.quiet = true;
                 Nms.host().kick(p, Values.toJson(details.reason()));
+            } else if (p == null && channel.state == Taps.LOGIN && !channel.quiet) {
+                channel.quiet = true;
+                channel.loginDisconnect(details.reason());
             }
         }
     }

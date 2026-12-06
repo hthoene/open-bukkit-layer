@@ -152,6 +152,10 @@ final class VEntityActions {
                 return null; // a plugin cancelled the conversion
             }
             Ctx.check(status, "Villager.zombify");
+            if (this instanceof VEntity v) {
+                // as Paper: the converted villager is gone at once, no snapshot of it is made
+                v.keep(VEntity.KEPT_CONVERTED, 1);
+            }
             UUID id = Native.uuid(out.asSlice(SsCore.Value.uuid, SsCore.Uuid.SIZE));
             return Bukkit.getEntity(id) instanceof ZombieVillager z ? z : null;
         }

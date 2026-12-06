@@ -496,6 +496,11 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
     /** A kept value that is no server property: whether a living entity that is no mob picks up items (Paper's own field: players do, others not). */
     static final int KEPT_PICKUP = -3;
 
+    /** A kept value that is no server property: Paper's persistent invisibility ({@code Entity.setInvisible}), which an armor stand's {@code setVisible(true)} does not lift. */
+    static final int KEPT_PERSISTENT_INVISIBLE = -5;
+    /** A kept mark of an entity a plugin converted (a villager it zombified): no snapshot is made of it any more. */
+    static final int KEPT_CONVERTED = -6;
+
     public final void keep(int prop, double value) {
         java.util.Map<Integer, Double> k = kept;
         if (k == null) {
@@ -1073,6 +1078,7 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
     @Override
     public void setInvisible(boolean invisible) {
         setProp(SsEntities.prop.INVISIBLE, invisible ? 1 : 0, "Entity.setInvisible");
+        keep(KEPT_PERSISTENT_INVISIBLE, invisible ? 1 : 0);
     }
 
     @Override

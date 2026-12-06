@@ -33,7 +33,7 @@ public final class Taps {
 
     /** Directions and states as the plugin ABI numbers them. */
     public static final int CLIENTBOUND = 0, SERVERBOUND = 1;
-    public static final int HANDSHAKE = 0, LOGIN = 2, CONFIGURATION = 3, PLAY = 4;
+    public static final int HANDSHAKE = 0, STATUS = 1, LOGIN = 2, CONFIGURATION = 3, PLAY = 4;
     /** {@link #packet}: the plugins dropped the packet. */
     public static final byte[] CANCEL = new byte[0];
 
@@ -180,12 +180,14 @@ public final class Taps {
         if (state == CONFIGURATION && direction == SERVERBOUND && c.configuration != null && out != CANCEL) {
             Configuration.received(c, out != null ? out : body);
         }
-        if (state == HANDSHAKE && out != null && protocol(out) != protocol(body) && Nms.host().connections()) {
+        // A dropped handshake is one a plugin holds (Floodgate), no translation.
+        boolean changed = state == HANDSHAKE && out != null && out != CANCEL && protocol(out) != protocol(body);
+        if (changed && Nms.host().connections()) {
             // A plugin translates the client itself (ViaVersion and its add-ons for a version
             // Soulshale does not translate): it answers and feeds packets in the client's place
             // from now on.
             Nms.host().log(NmsHost.INFO, "A plugin translates a client of protocol " + protocol(body));
-        } else if (state == HANDSHAKE && out != null && protocol(out) != protocol(body)) {
+        } else if (changed) {
             // Translating a client needs a server that sends and feeds packets in any state
             // (NmsHost.connections); without, Soulshale answers the real version (it translates
             // it or turns the client away).
@@ -210,6 +212,18 @@ public final class Taps {
         return null;
     }
 
+    /** The packet id of a body (its leading {@code VarInt}); -1 when unreadable. */
+    static int packetId(byte[] body) {
+        int value = 0;
+        for (int i = 0, shift = 0; i < body.length && shift < 35; i++, shift += 7) {
+            value |= (body[i] & 0x7F) << shift;
+            if ((body[i] & 0x80) == 0) {
+                return value;
+            }
+        }
+        return -1;
+    }
+
     /** The protocol version of a handshake body ({@code VarInt} id, {@code VarInt} version); -1 when unreadable. */
     static int protocol(byte[] body) {
         int i = 0;
@@ -229,14 +243,20 @@ public final class Taps {
     private static TapChannel open(long id, String address) {
         TapChannel.Server s = server;
         TapChannel c = new TapChannel(s, id, address);
-        c.configure();
-        // Plugins' server handlers see the new channel first (and add their initializers).
+        // Plugins' server handlers see the new channel first (and add their initializers); the
+        // acceptor's child handler builds Mojang's pipeline when the channel registers, as on
+        // Paper: the plugins' initializers and Paper's channel listeners find the channel on
+        // its loop.
         s.loop.call(() -> {
             s.pipeline().fireChannelRead(c);
             return null;
         });
         c.loop.call(() -> {
             c.loop.register(c);
+            if (c.isRegistered() && c.pipeline().get(TapChannel.DECODER) == null) {
+                // A plugin replaced the child handler without calling it.
+                c.configure();
+            }
             return null;
         });
         if (!c.isActive()) {
@@ -270,6 +290,25 @@ public final class Taps {
     /** The tapped channel of an online player, null when the player's connection is not tapped. */
     static TapChannel channel(UUID player) {
         return BY_PLAYER.get(player);
+    }
+
+    /**
+     * A player joined: Soulshale has the connection in play, but under load its first play
+     * packet may pass the handlers only later. Plugins send play packets from their join
+     * listeners at once (TAB's teams and tab list): Mojang's encoder must be the play one by then,
+     * or it fails on them and the channel's exception kicks the player.
+     */
+    static void joined(UUID player) {
+        TapChannel c = BY_PLAYER.get(player);
+        if (c == null) {
+            return;
+        }
+        synchronized (c.stateLock) {
+            if (c.state == CONFIGURATION) {
+                c.enter(PLAY);
+                Configuration.finish(c);
+            }
+        }
     }
 
     /** A player left: the channel closes (plugins see the disconnect). */

@@ -506,6 +506,12 @@ def soulshale_template(args):
 def resolve_jars(args, store, catalogue, names):
     jars = []
     for n in names:
+        if n.startswith("local:"):
+            jar = os.path.join(args.local, n[len("local:"):] + ".jar")
+            if not os.path.exists(jar):
+                return None, f"{n}: not built"
+            jars.append(jar)
+            continue
         entry = next((c for c in catalogue if pt.norm(c["title"]) == pt.norm(n) or pt.norm(c["slug"]) == pt.norm(n)),
                      None) or pt.find_by_name(n)
         got = store.fetch(entry) if entry else {"skip": "not found"}
@@ -524,6 +530,7 @@ def main():
     ap.add_argument("--loadbot", required=True)
     ap.add_argument("--layer", required=True)
     ap.add_argument("--probe", required=True)
+    ap.add_argument("--local", default="", help="folder of the local test plugins (local:<name>.jar)")
     ap.add_argument("--paper", required=True, help="the Paper server jar")
     ap.add_argument("--java-home", required=True)
     ap.add_argument("--out", required=True)

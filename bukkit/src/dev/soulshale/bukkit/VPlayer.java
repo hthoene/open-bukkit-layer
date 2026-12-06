@@ -1836,12 +1836,12 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
         return xpNeeded(getLevel());
     }
 
-    /**
-     * Vanilla's giveExperiencePoints on level and progress. The total the server keeps for the
-     * death score cannot be written by plugins yet and stays as it is.
-     */
+    /** Vanilla's giveExperiencePoints: level and progress, and the death screen score grows by the points. */
     @Override
     public void giveExp(int amount, boolean applyMending) {
+        if (amount != 0) {
+            setDeathScreenScore(getDeathScreenScore() + amount);
+        }
         int level = getLevel();
         float progress = getExp() + (float) amount / xpNeeded(level);
         while (progress < 0) {

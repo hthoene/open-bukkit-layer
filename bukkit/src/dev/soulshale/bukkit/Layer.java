@@ -193,6 +193,14 @@ public final class Layer implements JvmPlugin {
         server = Impl.create(base);
         Bukkit.setServer(server);
         server.init(dir.toFile());
+        // As on Paper, GameRule initializes before GameRules: GameRule's constants copy those of
+        // GameRules, which would stay null if GameRules (whose rules are GameRule subclasses)
+        // started GameRule's initialization itself.
+        try {
+            java.util.Objects.requireNonNull(org.bukkit.GameRule.ANNOUNCE_ADVANCEMENTS);
+        } catch (Throwable t) {
+            Native.log(SsCore.log_level.WARN, "Game rule constants: " + Native.trace(t));
+        }
         for (Candidate c : parked.values()) {
             server.pluginManager.parked.put(c.description.getName(), c);
         }
@@ -232,6 +240,7 @@ public final class Layer implements JvmPlugin {
             }
         }
         PluginPacks.finish();
+        RegistryModifications.install();
         bare = plugins.isEmpty();
         kinds.addAll(baseKinds(bare));
         if (!bare) {
@@ -307,13 +316,47 @@ public final class Layer implements JvmPlugin {
 
     /**
      * Plugins the layer implements itself ({@code compat/soulshale-compat-<name>.jar} with a {@code plugin.yml}),
-     * loaded when the real plugin is installed or another plugin depends on it: ProtocolLib,
-     * whose real jar needs Minecraft's internals, takes the real one's place; the Floodgate API
+     * loaded when the real plugin is installed or another plugin depends on it: ProtocolLib takes
+     * the place of a real jar built for another Minecraft release (one for this release runs
+     * itself in NMS mode, {@link #runsItself}); the Floodgate API
      * (Bedrock players of Soulshale's own Bedrock frontend) only when no real Floodgate is there.
      */
     private void bundled(Map<String, Candidate> found) {
         bundled(found, "ProtocolLib", "protocollib", true, "on the server's packet interface");
         bundled(found, "floodgate", "floodgate", false, "for Soulshale's Bedrock players");
+        bedrock(found);
+    }
+
+    /** Geyser as a plugin next to Soulshale's own Bedrock frontend: both accept Bedrock players. */
+    private static void bedrock(Map<String, Candidate> found) {
+        Candidate geyser = found.get("Geyser-Spigot");
+        if (geyser != null && ownBedrock()) {
+            Native.log(SsCore.log_level.WARN, geyser.file.getName() + ": Geyser accepts Bedrock players as a plugin,"
+                    + " and so does Soulshale's own Bedrock frontend ([bedrock] enabled in soulshale.toml). Use one of"
+                    + " them: on the same port (Geyser's bedrock.port, Soulshale's [bedrock] port) the second cannot start");
+        }
+    }
+
+    /** Whether Soulshale's own Bedrock frontend is on ({@code [bedrock] enabled} or its environment variable). */
+    private static boolean ownBedrock() {
+        String env = System.getenv("SOULSHALE_BEDROCK__ENABLED");
+        if (env != null) {
+            return Boolean.parseBoolean(env.strip());
+        }
+        try {
+            boolean section = false;
+            for (String line : Files.readAllLines(Path.of("soulshale.toml"))) {
+                String l = line.strip().replace(" ", "");
+                if (l.startsWith("[")) {
+                    section = l.startsWith("[bedrock]");
+                } else if (section ? l.startsWith("enabled=true") : l.startsWith("bedrock.enabled=true")) {
+                    return true;
+                }
+            }
+        } catch (java.io.IOException e) {
+            // no soulshale.toml: the defaults (off)
+        }
+        return false;
     }
 
     /** Jars of {@link #bundled(Map)}: never attached to a real plugin as its adapter. */
@@ -322,6 +365,13 @@ public final class Layer implements JvmPlugin {
     private void bundled(Map<String, Candidate> found, String name, String compat, boolean replace, String what) {
         Path jar = compatJar(compat);
         if (!Files.isRegularFile(jar) || (!replace && found.containsKey(name))) {
+            return;
+        }
+        Candidate installed = found.get(name);
+        if (installed != null && runsItself(installed)) {
+            Native.log(SsCore.log_level.INFO, installed.file.getName() + ": " + name + " "
+                    + installed.description.getVersion() + " is built for Minecraft "
+                    + installed.description.getAPIVersion() + " and runs itself in NMS mode, as on Paper");
             return;
         }
         boolean wanted = found.containsKey(name) || found.values().stream()
@@ -339,6 +389,22 @@ public final class Layer implements JvmPlugin {
         } catch (Throwable t) {
             Native.log(SsCore.log_level.ERROR, "Could not read " + jar + ": " + Native.trace(t));
         }
+    }
+
+    /**
+     * Whether an installed plugin that the layer would replace runs itself instead: one built
+     * for this Minecraft release ({@code api-version} of the same major version, a ProtocolLib
+     * build for 26.x), while NMS mode may start. Builds for older releases fail on Paper as well;
+     * the layer's own implementation takes their place.
+     */
+    private static boolean runsItself(Candidate c) {
+        String api = c.description.getAPIVersion();
+        String setting = setting("bukkit.nms");
+        if (api == null || (setting != null && setting.equalsIgnoreCase("off"))) {
+            return false;
+        }
+        String major = VServer.MINECRAFT.substring(0, VServer.MINECRAFT.indexOf('.') + 1);
+        return api.strip().startsWith(major);
     }
 
     /** Reads {@code paper-plugin.yml} or {@code plugin.yml} of a jar; null without either. */

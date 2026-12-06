@@ -101,6 +101,7 @@ final class ScenarioProbe implements CommandExecutor {
                 }
                 yield out;
             }
+            case "registry" -> registry(a[0], a[1]);
             default -> Map.of("error", "unknown query " + kind);
         };
     }
@@ -132,6 +133,33 @@ final class ScenarioProbe implements CommandExecutor {
         }, "probe position reader");
         reader.setDaemon(true);
         reader.start();
+    }
+
+    /** An entry of a registry (e.g. {@code enchantment minecraft:sharpness}): whether it exists, an enchantment's levels. */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static Object registry(String registry, String entry) {
+        var key = io.papermc.paper.registry.RegistryKey.class;
+        io.papermc.paper.registry.RegistryKey<?> found = null;
+        for (var f : key.getFields()) {
+            try {
+                if (f.get(null) instanceof io.papermc.paper.registry.RegistryKey<?> k && k.key().value().equals(registry)) {
+                    found = k;
+                }
+            } catch (IllegalAccessException e) {
+                return String.valueOf(e);
+            }
+        }
+        if (found == null) {
+            return "unknown registry";
+        }
+        Object value = io.papermc.paper.registry.RegistryAccess.registryAccess().getRegistry((io.papermc.paper.registry.RegistryKey) found)
+                .get(net.kyori.adventure.key.Key.key(entry));
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("exists", value != null);
+        if (value instanceof org.bukkit.enchantments.Enchantment e) {
+            out.put("max_level", e.getMaxLevel());
+        }
+        return out;
     }
 
     private static Object player(String name) {

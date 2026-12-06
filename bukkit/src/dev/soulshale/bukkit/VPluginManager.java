@@ -151,12 +151,24 @@ public abstract class VPluginManager implements org.bukkit.plugin.PluginManager 
             }
         } catch (java.lang.reflect.InvocationTargetException e) {
             Native.log(SsCore.log_level.ERROR, "Error enabling " + plugin.getName() + ": " + Native.trace(e.getCause()));
+            failedEnable(plugin);
         } catch (Throwable t) {
             Native.log(SsCore.log_level.ERROR, "Error enabling " + plugin.getName() + ": " + Native.trace(t));
+            failedEnable(plugin);
         }
         reportHosted();
         if (!Commands.register()) {
             Commands.updateAll();
+        }
+    }
+
+    /**
+     * A plugin whose {@code onEnable} threw is disabled again, as Paper does: what it registered
+     * before it failed (listeners, packet listeners, tasks) is removed instead of running half set up.
+     */
+    private void failedEnable(Plugin plugin) {
+        if (plugin.isEnabled()) {
+            disablePlugin(plugin);
         }
     }
 

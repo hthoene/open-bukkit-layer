@@ -633,6 +633,10 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
     /** Vanilla's {@code yBodyRot}; a player's client turns its own body. */
     @Override
     default float getBodyYaw() {
+        if (this instanceof org.bukkit.entity.ArmorStand) {
+            // Vanilla's armor stand turns its body with its yaw every tick
+            return getLocation().getYaw();
+        }
         Double own = this instanceof VEntity v ? v.keptValue(SsEntities.prop.BODY_YAW) : null;
         if (own != null) {
             return own.floatValue();

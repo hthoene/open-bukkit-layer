@@ -116,6 +116,10 @@ final class VEntityActions {
             if (amount < 1) {
                 throw new IllegalArgumentException("Number of trades unlocked must be positive");
             }
+            if (getProfession() == Villager.Profession.NONE || getProfession() == Villager.Profession.NITWIT) {
+                // Vanilla's villager without a trading profession gets no offers
+                return false;
+            }
             return flag(this, SsEntities.entity_action.VILLAGER_ADD_TRADES, amount, null, "Villager.addTrades");
         }
 
@@ -130,7 +134,7 @@ final class VEntityActions {
 
         @Override
         default void wakeup() {
-            if (!flag(this, SsEntities.entity_action.VILLAGER_WAKE_UP, 0, null, "Villager.wakeup")) {
+            if (!isSleeping() || !flag(this, SsEntities.entity_action.VILLAGER_WAKE_UP, 0, null, "Villager.wakeup")) {
                 throw new IllegalStateException("Cannot wakeup if not sleeping");
             }
         }

@@ -616,6 +616,11 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
 
     @Override
     default void setBodyYaw(float yaw) {
+        if (this instanceof org.bukkit.entity.ArmorStand && this instanceof VEntity v) {
+            // Vanilla's armor stand turns its head instead: its body follows its yaw
+            v.setProp(SsEntities.prop.HEAD_YAW, yaw, "LivingEntity.setBodyYaw");
+            return;
+        }
         Native.scratch();
         int status = Api.setProp(getUniqueId(), SsEntities.prop.BODY_YAW, yaw);
         if (status == SsCore.status.INVALID_ARGUMENT && this instanceof VEntity v) {

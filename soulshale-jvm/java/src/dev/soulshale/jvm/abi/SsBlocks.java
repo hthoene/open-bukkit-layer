@@ -7,20 +7,21 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.blocks 2.7: its constants, records and functions. */
+/** Interface soulshale.blocks 2.8: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SsBlocks {
     private SsBlocks() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 2;
-    public static final int VERSION_MINOR = 7;
+    public static final int VERSION_MINOR = 8;
 
     /** Constants set_mode. */
     public static final class set_mode {
         private set_mode() {}
         public static final int UPDATE = 0;
         public static final int NO_PHYSICS = 1;
+        public static final int SKIP_BLOCK_ENTITY_DROPS = 256;
     }
 
     /** Constants block_limits. */
@@ -139,7 +140,7 @@ public final class SsBlocks {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.blocks";
     public static final int MAJOR = 2;
-    public static final int MINOR = 7;
+    public static final int MINOR = 8;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, MINOR);

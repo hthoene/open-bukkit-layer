@@ -149,9 +149,33 @@ public abstract class VBlockInventory extends VInventory {
         if (index < 0 || index >= size) {
             throw new ArrayIndexOutOfBoundsException(index);
         }
-        VItemStack[] items = all();
-        items[index] = stack;
-        writeAll(items);
+        if (single != null) {
+            write(single, VTileState.itemNbt(stack));
+            return;
+        }
+        // The other slots stay as the block entity holds them: only the changed one is encoded.
+        List<Object> list = new ArrayList<>();
+        Map<String, Object> item = null;
+        if (stack != null && !stack.isEmpty()) {
+            item = new LinkedHashMap<>();
+            item.put("Slot", (byte) index);
+            item.putAll(VTileState.itemNbt(stack));
+        }
+        for (Object o : VTileState.list(data().get("Items"))) {
+            int slot = o instanceof Map<?, ?> m && m.get("Slot") instanceof Number n ? n.intValue() : -1;
+            if (slot == index) {
+                continue;
+            }
+            if (item != null && slot > index) {
+                list.add(item);
+                item = null;
+            }
+            list.add(o);
+        }
+        if (item != null) {
+            list.add(item);
+        }
+        write("Items", list);
     }
 
     @Override

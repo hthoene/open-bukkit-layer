@@ -248,6 +248,6 @@ public abstract class VBlockState extends org.bukkit.craftbukkit.block.CraftBloc
                 && Materials.of(NativeAccess.state(world, x, y, z)) != getType()) {
             return false;
         }
-        return NativeAccess.setState(world, x, y, z, state, applyPhysics);
+        return NativeAccess.setBukkitState(world, x, y, z, state, applyPhysics);
     }
 }

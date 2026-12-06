@@ -135,7 +135,7 @@ final class VEntityActions {
         @Override
         default void wakeup() {
             if (!isSleeping() || !flag(this, SsEntities.entity_action.VILLAGER_WAKE_UP, 0, null, "Villager.wakeup")) {
-                throw new IllegalStateException("Cannot wakeup if not sleeping");
+                throw VEntity.answer("Cannot wakeup if not sleeping");
             }
         }
 

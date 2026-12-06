@@ -279,7 +279,7 @@ final class VEntityMobs {
         default Entity getLeashHolder() {
             Object leash = nbt(this).get("leash");
             if (leash == null) {
-                throw new IllegalStateException("Entity not leashed");
+                throw VEntity.answer("Entity not leashed");
             }
             if (VEntityKinds.uuid(leash) != null) {
                 return VEntityKinds.entity(VEntityKinds.uuid(leash));
@@ -851,7 +851,7 @@ final class VEntityMobs {
         @Override
         default int getConversionTime() {
             if (!isConverting()) {
-                throw new IllegalStateException("The entity is not converting");
+                throw VEntity.answer("The entity is not converting");
             }
             return integer(this, "DrownedConversionTime", -1);
         }
@@ -911,7 +911,7 @@ final class VEntityMobs {
         @Override
         default int getConversionTime() {
             if (!isConverting()) {
-                throw new IllegalStateException("The entity is not converting");
+                throw VEntity.answer("The entity is not converting");
             }
             return integer(this, "ConversionTime", -1);
         }
@@ -983,7 +983,7 @@ final class VEntityMobs {
         @Override
         default int getConversionTime() {
             if (!isConverting()) {
-                throw new IllegalStateException("The entity is not converting");
+                throw VEntity.answer("The entity is not converting");
             }
             return integer(this, "StrayConversionTime", -1);
         }

@@ -816,7 +816,8 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
 
     @Override
     public boolean getAllowMonsters() {
-        return (spawnFlags() & SsWorlds.spawn_flag.MONSTERS) != 0;
+        // the spawn_monsters game rule (server.properties' spawn-monsters before) turns them off too
+        return (spawnFlags() & SsWorlds.spawn_flag.MONSTERS) != 0 && !"false".equals(ruleText("spawn_monsters"));
     }
 
     @Override
@@ -1004,8 +1005,9 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
                         org.bukkit.event.weather.WeatherChangeEvent.Cause.PLUGIN).callEvent()) {
             return;
         }
-        // The host knows clear, rain and thunder (thunder rains): rain keeps a thunderstorm.
-        Ctx.check(setWeather(!storm ? SsWorlds.weather.CLEAR : thunder ? SsWorlds.weather.THUNDER : SsWorlds.weather.RAIN, -1),
+        // The host knows clear, rain and thunder (thunder rains): rain keeps a thunderstorm. As
+        // Paper, the durations start at 0 (Vanilla's weather cycle picks new ones).
+        Ctx.check(setWeather(!storm ? SsWorlds.weather.CLEAR : thunder ? SsWorlds.weather.THUNDER : SsWorlds.weather.RAIN, 0),
                 "World.setStorm");
     }
 
@@ -1018,7 +1020,7 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
             return;
         }
         Ctx.check(setWeather(thundering ? SsWorlds.weather.THUNDER : hasStorm() ? SsWorlds.weather.RAIN
-                : SsWorlds.weather.CLEAR, -1), "World.setThundering");
+                : SsWorlds.weather.CLEAR, 0), "World.setThundering");
     }
 
     private int setWeather(int weather, int duration) {
@@ -1529,7 +1531,10 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
         nbt.put("Item", VTileState.itemNbt(item));
         nbt.put("PickupDelay", (short) 10);
         nbt.put("Motion", List.of(random.nextDouble() * 0.2 - 0.1, 0.2, random.nextDouble() * 0.2 - 0.1));
-        org.bukkit.entity.Item entity = (org.bukkit.entity.Item) spawnType(at, org.bukkit.entity.EntityType.ITEM, Snbt.write(nbt));
+        // Vanilla's item entity starts with a random yaw, whatever the location's
+        Location turned = at.clone();
+        turned.setYaw(random.nextFloat() * 360);
+        org.bukkit.entity.Item entity = (org.bukkit.entity.Item) spawnType(turned, org.bukkit.entity.EntityType.ITEM, Snbt.write(nbt));
         if (function != null) {
             function.accept(entity);
         }

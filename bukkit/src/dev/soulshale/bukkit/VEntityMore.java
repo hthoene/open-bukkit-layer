@@ -378,19 +378,33 @@ public interface VEntityMore extends Entity, VEntityBody.KEntity {
 
     @Override
     default void lookAt(double x, double y, double z, io.papermc.paper.entity.LookAnchor anchor) {
-        if (this instanceof Player p) {
+        if (this instanceof VPlayer p) {
             ClientPackets.send(p.getUniqueId(), ClientPackets.of("minecraft:player_look_at",
                     new ClientPackets.Buf().varInt(anchor.ordinal()).i64(Double.doubleToLongBits(x))
                             .i64(Double.doubleToLongBits(y)).i64(Double.doubleToLongBits(z)).bool(false)));
+            turn(p, x, y, z, anchor);
             return;
         }
-        Location from = anchor == io.papermc.paper.entity.LookAnchor.EYES && this instanceof org.bukkit.entity.LivingEntity l
-                ? l.getEyeLocation() : getLocation();
+        float[] r = rotationTo(this, x, y, z, anchor);
+        setRotation(r[0], r[1]);
+    }
+
+    /** Vanilla's {@code lookAt} rotation (yaw, pitch) from the entity's feet or eyes to a point. */
+    private static float[] rotationTo(Entity e, double x, double y, double z, io.papermc.paper.entity.LookAnchor anchor) {
+        Location from = anchor == io.papermc.paper.entity.LookAnchor.EYES && e instanceof org.bukkit.entity.LivingEntity l
+                ? l.getEyeLocation() : e.getLocation();
         double dx = x - from.getX();
         double dy = y - from.getY();
         double dz = z - from.getZ();
         double flat = Math.sqrt(dx * dx + dz * dz);
-        setRotation((float) Math.toDegrees(Math.atan2(dz, dx)) - 90, (float) -Math.toDegrees(Math.atan2(dy, flat)));
+        return new float[] {(float) Math.toDegrees(Math.atan2(dz, dx)) - 90, (float) -Math.toDegrees(Math.atan2(dy, flat))};
+    }
+
+    /** A player's {@code lookAt}: Vanilla turns the server's player at once too; the client answers with the same rotation. */
+    static void turn(VPlayer p, double x, double y, double z, io.papermc.paper.entity.LookAnchor anchor) {
+        float[] r = rotationTo(p, x, y, z, anchor);
+        p.setProp(SsEntities.prop.YAW, Location.normalizeYaw(r[0]), "Player.lookAt");
+        p.setProp(SsEntities.prop.PITCH, Location.normalizePitch(r[1]), "Player.lookAt");
     }
 
     /**

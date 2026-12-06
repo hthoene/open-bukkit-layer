@@ -503,6 +503,7 @@ final class Events {
             } catch (RuntimeException ex) {
                 // not readable here; the first move tells it
             }
+            player.resetCompassTarget();
             message = fromJson(str(e, SsEvents.PlayerJoinEvent.message));
             event = new PlayerJoinEvent(player, message);
             player.registerChannels();
@@ -1014,7 +1015,15 @@ final class Events {
 
         static Respawn of(MemorySegment e) {
             VPlayer player = Layer.server.players.get(uuid(e, SsEvents.PlayerWorldEvent.player));
-            return player == null ? null : new Respawn(e, player);
+            if (player == null) {
+                return null;
+            }
+            // Vanilla's respawn takes the player out of the player list and adds the new one at its end
+            Layer.server.joinOrder.remove(player);
+            Layer.server.joinOrder.add(player);
+            Respawn r = new Respawn(e, player);
+            player.resetCompassTarget();
+            return r;
         }
 
         @Override

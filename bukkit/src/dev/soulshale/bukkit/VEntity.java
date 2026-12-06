@@ -1218,6 +1218,10 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         if (to.getWorld() == null) {
             to.setWorld(getWorld());
         }
+        // as Paper: a vehicle with passengers stays (before any event)
+        if (!getPassengers().isEmpty()) {
+            return false;
+        }
         // Paper's EntityTeleportEvent of a plugin's teleport.
         to = ApiEvents.teleport(this, to);
         if (to == null) {
@@ -1447,7 +1451,8 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         }
         List<Entity> riders = removedRiders;
         if (riders != null) {
-            return riders.contains(passenger) || riders.add(passenger);
+            // Paper's detached vehicle: the mount events still fire (the server's do in the world)
+            return riders.contains(passenger) || ApiEvents.mount(passenger, this) && riders.add(passenger);
         }
         var s = Native.scratch();
         MemorySegment rider = s.uuid(passenger.getUniqueId());
@@ -1455,7 +1460,7 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         if (status == SsCore.status.NOT_FOUND && !(this instanceof org.bukkit.entity.Player) && goneNow()) {
             // a vehicle that went (killed, despawned) takes passengers as Paper's detached one does
             detachData();
-            return removedRiders.add(passenger);
+            return ApiEvents.mount(passenger, this) && removedRiders.add(passenger);
         }
         return status == SsCore.status.OK;
     }

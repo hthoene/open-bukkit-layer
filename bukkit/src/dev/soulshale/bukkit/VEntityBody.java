@@ -348,12 +348,15 @@ final class VEntityBody {
             }
         }
 
-        /** Vanilla's {@code /kill}: a hit of the most damage there is, which no invulnerability stops. */
+        /**
+         * Vanilla's {@code /kill}: a hit of the most damage there is, which no invulnerability
+         * stops; as on Paper without a damage event (the death events fire).
+         */
         @Override
         default void kill(org.bukkit.damage.DamageSource damageSource) {
             VEntityKinds.notNull(damageSource, "Damage source");
             Object[] before = this instanceof VEntity v ? v.dataNow() : null;
-            damage(Float.MAX_VALUE, damageSource);
+            ApiEvents.killing(this, () -> damage(Float.MAX_VALUE, damageSource));
             if (this instanceof VEntity v) {
                 v.keepIfGone(before);
             }

@@ -439,7 +439,13 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
             return;
         }
         var s = Native.scratch();
-        Ctx.check(SsPlayers.chat(Ctx.current(), s.uuid(getUniqueId()), s.str(message)), "Player.chat");
+        // as Paper: a plugin's line is a system message, which no decoration event sees
+        Events.Chat.API.set(Boolean.TRUE);
+        try {
+            Ctx.check(SsPlayers.chat(Ctx.current(), s.uuid(getUniqueId()), s.str(message)), "Player.chat");
+        } finally {
+            Events.Chat.API.remove();
+        }
     }
 
     /** The address while online, kept for the quit handlers that ask after the player left (CraftBukkit keeps it too). */

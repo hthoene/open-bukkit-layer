@@ -41,6 +41,7 @@ final class NativeProps {
         static final boolean EVENTS_18 = on(SsEvents.NAME, SsEvents.MAJOR, 18);
         static final boolean EVENTS_19 = on(SsEvents.NAME, SsEvents.MAJOR, 19);
         static final boolean EVENTS_20 = on(SsEvents.NAME, SsEvents.MAJOR, 20);
+        static final boolean EVENTS_21 = on(SsEvents.NAME, SsEvents.MAJOR, 21);
 
         private static boolean on(String name, int major, int minor) {
             return !Native.table(name, major, minor).equals(MemorySegment.NULL);
@@ -95,6 +96,11 @@ final class NativeProps {
     /** Events 2.20: a knockback's strength after the knockback resistance and its velocity before it. */
     static boolean hasEvents20() {
         return Has.EVENTS_20;
+    }
+
+    /** Events 2.21: the damage event reports the enchantments' damage protection. */
+    static boolean hasEvents21() {
+        return Has.EVENTS_21;
     }
 
     static void players(String what) {

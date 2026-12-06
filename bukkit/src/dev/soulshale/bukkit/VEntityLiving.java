@@ -441,6 +441,10 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
         VEntityKinds.notNull(stack, "Stack");
         // as Paper: a plugin's damage also wears a creative player's stack
         boolean infinite = false;
+        // hurtAndBreak leaves an item that takes no damage alone, without an event
+        if (!damageable(stack)) {
+            return stack;
+        }
         // The item damage events of hurtAndBreak: cancelled, nothing changes.
         if (amount > 0 && !infinite && !stack.getType().isAir()) {
             if (this instanceof Player p && Events.listens(org.bukkit.event.player.PlayerItemDamageEvent.class)) {
@@ -468,6 +472,17 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
         } finally {
             Api.release(handle);
         }
+    }
+
+    /** {@code ItemStack.isDamageableItem}: with a maximum damage, not unbreakable. */
+    private static boolean damageable(ItemStack stack) {
+        if (stack.getType().isAir()) {
+            return false;
+        }
+        org.bukkit.inventory.meta.ItemMeta meta = stack.getItemMeta();
+        boolean max = stack.getType().getMaxDurability() > 0
+                || meta instanceof org.bukkit.inventory.meta.Damageable d && d.hasMaxDamage();
+        return max && (meta == null || !meta.isUnbreakable());
     }
 
     /** Vanilla's {@code canUseSlot} of the entity: the slots it can wear or hold something in. */

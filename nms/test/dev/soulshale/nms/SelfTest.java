@@ -35,6 +35,8 @@ public final class SelfTest {
     private SelfTest() {}
 
     static final Map<UUID, List<byte[]>> SENT = new ConcurrentHashMap<>();
+    /** Serverbound bodies the tap gave Soulshale for a connection. */
+    static final List<byte[]> RECEIVED = new CopyOnWriteArrayList<>();
 
     public static void main(String[] args) throws Throwable {
         long t0 = System.nanoTime();
@@ -159,6 +161,7 @@ public final class SelfTest {
                 net.minecraft.world.entity.ai.attributes.AttributeMap.class, "attributes");
         check(attributes.getClass().getSimpleName().equals("WatchedAttributes"), "attribute map of a mirror is watched (MythicMobs)");
         channelListeners();
+        objectHandlers();
         System.gc();
         System.out.printf("NMS self test passed; heap now +%d MiB, classes %d%n", (used() - heap0) >> 20,
                 ManagementFactory.getClassLoadingMXBean().getLoadedClassCount());
@@ -208,6 +211,109 @@ public final class SelfTest {
         check(Taps.packet(Taps.SERVERBOUND, Taps.HANDSHAKE, 9, null, "127.0.0.1:5002", handshake.clone(), null) == null
                 && seen.size() == 3, "a handler that passes a new buffer on keeps the packet " + seen);
         io.papermc.paper.network.ChannelInitializeListenerHolder.removeListener(key);
+    }
+
+    /**
+     * Handlers that work on Mojang's packet objects (ProtocolLib-style injectors, TAB, chat
+     * rewriters) find the channel registered when Paper's listeners run, see the packets as
+     * objects before {@code packet_handler}, and drop, keep or replace them.
+     */
+    private static void objectHandlers() {
+        List<String> seen = new CopyOnWriteArrayList<>();
+        net.kyori.adventure.key.Key key = net.kyori.adventure.key.Key.key("selftest", "objects");
+        io.papermc.paper.network.ChannelInitializeListenerHolder.addListener(key, channel -> {
+            seen.add("registered=" + channel.isRegistered() + " loop=" + (channel.eventLoop() != null));
+            channel.pipeline().addBefore(TapChannel.PACKET_HANDLER, "selftest-objects", new io.netty.channel.ChannelDuplexHandler() {
+                @Override
+                public void channelRead(io.netty.channel.ChannelHandlerContext ctx, Object msg) {
+                    seen.add("in " + msg.getClass().getSimpleName());
+                    if (msg instanceof net.minecraft.network.protocol.game.ServerboundChatCommandPacket p) {
+                        if (p.command().equals("drop")) {
+                            return;
+                        }
+                        if (p.command().equals("swap")) {
+                            msg = new net.minecraft.network.protocol.game.ServerboundChatCommandPacket("swapped");
+                        }
+                    }
+                    ctx.fireChannelRead(msg);
+                }
+
+                @Override
+                public void write(io.netty.channel.ChannelHandlerContext ctx, Object msg, io.netty.channel.ChannelPromise promise) {
+                    seen.add("out " + msg.getClass().getSimpleName());
+                    if (msg instanceof net.minecraft.network.protocol.game.ClientboundSystemChatPacket p) {
+                        if (p.content().getString().equals("drop")) {
+                            promise.setSuccess();
+                            return;
+                        }
+                        if (p.content().getString().equals("swap")) {
+                            msg = new net.minecraft.network.protocol.game.ClientboundSystemChatPacket(Component.literal("swapped"), false);
+                        }
+                    }
+                    ctx.write(msg, promise);
+                }
+            });
+            // After packet_handler, as FreedomChat's: the connection writes from the tail.
+            channel.pipeline().addAfter(TapChannel.PACKET_HANDLER, "selftest-after", new io.netty.channel.ChannelOutboundHandlerAdapter() {
+                @Override
+                public void write(io.netty.channel.ChannelHandlerContext ctx, Object msg, io.netty.channel.ChannelPromise promise) {
+                    seen.add("after " + msg.getClass().getSimpleName());
+                    ctx.write(msg, promise);
+                }
+            });
+        });
+        Taps.check();
+        byte[] handshake = {0, (byte) 0x80, 0x01, 0, 0x63, (byte) 0xdd, 2};
+        check(Taps.packet(Taps.SERVERBOUND, Taps.HANDSHAKE, 20, null, "127.0.0.1:5010", handshake, null) == null
+                && seen.get(0).equals("registered=true loop=true") && seen.contains("in ClientIntentionPacket"),
+                "Paper's listeners find the channel on its loop; handlers before packet_handler see the handshake " + seen);
+        byte[] keep = Nms.encode(new net.minecraft.network.protocol.game.ServerboundChatCommandPacket("keep"));
+        check(Taps.packet(Taps.SERVERBOUND, Taps.PLAY, 20, null, null, keep, null) == null, "a serverbound packet object passed on unchanged");
+        check(Taps.packet(Taps.SERVERBOUND, Taps.PLAY, 20, null, null,
+                Nms.encode(new net.minecraft.network.protocol.game.ServerboundChatCommandPacket("drop")), null) == Taps.CANCEL,
+                "a serverbound packet object dropped");
+        RECEIVED.clear();
+        check(Taps.packet(Taps.SERVERBOUND, Taps.PLAY, 20, null, null,
+                Nms.encode(new net.minecraft.network.protocol.game.ServerboundChatCommandPacket("swap")), null) == Taps.CANCEL
+                && RECEIVED.size() == 1 && java.util.Arrays.equals(RECEIVED.get(0),
+                        Nms.encode(new net.minecraft.network.protocol.game.ServerboundChatCommandPacket("swapped"))),
+                "a serverbound packet object replaced");
+        // A player in play: what plugins write while a packet passes goes around it.
+        UUID tester = UUID.randomUUID();
+        Taps.packet(Taps.SERVERBOUND, Taps.PLAY, 20, tester, null, keep, null);
+        List<byte[]> around = new CopyOnWriteArrayList<>();
+        Taps.Around a = (after, body) -> around.add(body);
+        byte[] hello = Nms.encode(new net.minecraft.network.protocol.game.ClientboundSystemChatPacket(Component.literal("hello"), false));
+        check(Taps.packet(Taps.CLIENTBOUND, Taps.PLAY, 20, tester, null, hello, a) == null && seen.contains("out ClientboundSystemChatPacket")
+                && seen.contains("after ClientboundSystemChatPacket"),
+                "handlers above the encoder see a clientbound packet object " + seen);
+        check(Taps.packet(Taps.CLIENTBOUND, Taps.PLAY, 20, tester, null,
+                Nms.encode(new net.minecraft.network.protocol.game.ClientboundSystemChatPacket(Component.literal("drop"), false)), a)
+                == Taps.CANCEL && around.isEmpty(), "a clientbound packet object dropped");
+        check(Taps.packet(Taps.CLIENTBOUND, Taps.PLAY, 20, tester, null,
+                Nms.encode(new net.minecraft.network.protocol.game.ClientboundSystemChatPacket(Component.literal("swap"), false)), a)
+                == Taps.CANCEL && around.size() == 1 && java.util.Arrays.equals(around.get(0),
+                        Nms.encode(new net.minecraft.network.protocol.game.ClientboundSystemChatPacket(Component.literal("swapped"), false))),
+                "a clientbound packet object replaced in its place");
+        // finish_configuration passes Mojang's encoder, which then waits for the next protocol.
+        Taps.packet(Taps.SERVERBOUND, Taps.HANDSHAKE, 21, null, "127.0.0.1:5011", handshake.clone(), null);
+        Taps.packet(Taps.CLIENTBOUND, Taps.CONFIGURATION, 21, null, null, encodeConfiguration(
+                net.minecraft.network.protocol.configuration.ClientboundFinishConfigurationPacket.INSTANCE), null);
+        UUID other = UUID.randomUUID();
+        Taps.packet(Taps.SERVERBOUND, Taps.PLAY, 21, other, null, keep, null);
+        check(Taps.packet(Taps.CLIENTBOUND, Taps.PLAY, 21, other, null, hello, a) == null
+                && Taps.channel(other).pipeline().get("encoder") instanceof net.minecraft.network.PacketEncoder<?>
+                && Taps.channel(other).pipeline().get("unbundler") != null,
+                "the encoder and bundle unpacker are back after finish_configuration");
+        io.papermc.paper.network.ChannelInitializeListenerHolder.removeListener(key);
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static byte[] encodeConfiguration(net.minecraft.network.protocol.Packet<?> packet) {
+        io.netty.buffer.ByteBuf buf = io.netty.buffer.Unpooled.buffer();
+        ((net.minecraft.network.codec.StreamCodec) net.minecraft.network.protocol.configuration.ConfigurationProtocols.CLIENTBOUND.codec())
+                .encode(buf, packet);
+        return io.netty.buffer.ByteBufUtil.getBytes(buf);
     }
 
     private static long used() {
@@ -260,6 +366,12 @@ public final class SelfTest {
 
         @Override
         public void kick(UUID player, String reasonJson) {}
+
+        @Override
+        public boolean receiveConnection(long connection, byte[] body) {
+            RECEIVED.add(body);
+            return true;
+        }
 
         @Override
         public boolean packetTap(boolean on) {

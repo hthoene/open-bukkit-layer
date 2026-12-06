@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.events 2.20: its constants, records and functions. */
+/** Interface soulshale.events 2.21: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SsEvents {
     private SsEvents() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 2;
-    public static final int VERSION_MINOR = 20;
+    public static final int VERSION_MINOR = 21;
 
     /** Constants event. */
     public static final class event {
@@ -1433,7 +1433,7 @@ public final class SsEvents {
     /** Record EntityDamageEvent: layout, size and field offsets. */
     public static final class EntityDamageEvent {
         private EntityDamageEvent() {}
-        public static final long SIZE = 88;
+        public static final long SIZE = 96;
         public static final long header = 0;
         public static final long world = 12;
         public static final long entity = 24;
@@ -1442,6 +1442,7 @@ public final class SsEvents {
         public static final long amount = 48;
         public static final long attacker = 56;
         public static final long direct = 72;
+        public static final long protection = 88;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             SsCore.EventHeader.LAYOUT.withName("header"),
             SsCore.WorldHandle.LAYOUT.withName("world"),
@@ -1452,7 +1453,9 @@ public final class SsEvents {
             JAVA_FLOAT.withName("amount"),
             MemoryLayout.paddingLayout(4),
             SsCore.Uuid.LAYOUT.withName("attacker"),
-            SsCore.Uuid.LAYOUT.withName("direct")).withName("EntityDamageEvent");
+            SsCore.Uuid.LAYOUT.withName("direct"),
+            JAVA_FLOAT.withName("protection"),
+            MemoryLayout.paddingLayout(4)).withName("EntityDamageEvent");
     }
 
     /** Record EntityDeathEvent: layout, size and field offsets. */
@@ -4110,7 +4113,7 @@ public final class SsEvents {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.events";
     public static final int MAJOR = 2;
-    public static final int MINOR = 20;
+    public static final int MINOR = 21;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, MINOR);

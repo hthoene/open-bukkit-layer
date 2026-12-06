@@ -946,6 +946,18 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
         atOnceOrAfter(send);
     }
 
+    /**
+     * Paper's {@code containerMenu.broadcastChanges()}: the changed inventory slots fire their events now. Where the
+     * server cannot (inside an event, an older server) the player's next tick reports them.
+     */
+    void broadcastChanges() {
+        try {
+            SsInventories.broadcast_changes(Ctx.current(), Native.scratch().uuid(uuid));
+        } catch (UnsupportedOperationException e) {
+            // an older server: the next tick reports the changes
+        }
+    }
+
     /** Runs a menu write now; inside an event where the server refuses it, after the event. */
     private void atOnceOrAfter(java.util.function.IntSupplier write) {
         int status = write.getAsInt();

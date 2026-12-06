@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.entities 2.13: its constants, records and functions. */
+/** Interface soulshale.entities 2.15: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SsEntities {
     private SsEntities() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 2;
-    public static final int VERSION_MINOR = 13;
+    public static final int VERSION_MINOR = 15;
 
     /** Constants prop. */
     public static final class prop {
@@ -250,6 +250,7 @@ public final class SsEntities {
         public static final int XP_ORB_SOURCE = 282;
         public static final int XP_ORB_TRIGGER = 283;
         public static final int SNIFFER_CAN_DIG = 284;
+        public static final int HURT_DIRECTION = 285;
     }
 
     /** Constants xp_orb_reason. */
@@ -488,7 +489,7 @@ public final class SsEntities {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.entities";
     public static final int MAJOR = 2;
-    public static final int MINOR = 13;
+    public static final int MINOR = 15;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, MINOR);
@@ -1038,6 +1039,21 @@ public final class SsEntities {
         Native.bump();
         try {
             return (int) H_act_text.H.invokeExact(ctx, entity, spec, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_touch_attribute {
+        static final MethodHandle H = Native.link(T.TABLE, 280, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, JAVA_INT), false);
+    }
+    /** entities.touch_attribute [write(entity)] (normal). */
+    public static int touch_attribute(MemorySegment ctx, MemorySegment entity, int attribute) {
+        Native.bump();
+        try {
+            return (int) H_touch_attribute.H.invokeExact(ctx, entity, attribute);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

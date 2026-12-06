@@ -92,7 +92,7 @@ final class DamageModifiers {
 
     private static double value(LivingEntity victim, Attribute attribute) {
         try {
-            AttributeInstance a = victim.getAttribute(attribute);
+            AttributeInstance a = VEntity.attributeQuiet(victim, attribute);
             return a == null ? 0.0 : a.getValue();
         } catch (RuntimeException e) {
             return 0.0;

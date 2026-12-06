@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.inventories 2.3: its constants, records and functions. */
+/** Interface soulshale.inventories 2.4: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SsInventories {
     private SsInventories() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 2;
-    public static final int VERSION_MINOR = 3;
+    public static final int VERSION_MINOR = 4;
 
     /** Record SlotItem: layout, size and field offsets. */
     public static final class SlotItem {
@@ -85,7 +85,7 @@ public final class SsInventories {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.inventories";
     public static final int MAJOR = 2;
-    public static final int MINOR = 3;
+    public static final int MINOR = 4;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, MINOR);
@@ -434,6 +434,21 @@ public final class SsInventories {
         Native.bump();
         try {
             return (int) H_menu_offers.H.invokeExact(ctx, player, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_broadcast_changes {
+        static final MethodHandle H = Native.link(T.TABLE, 192, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT), false);
+    }
+    /** inventories.broadcast_changes [write(player)] (normal). */
+    public static int broadcast_changes(MemorySegment ctx, MemorySegment player) {
+        Native.bump();
+        try {
+            return (int) H_broadcast_changes.H.invokeExact(ctx, player);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

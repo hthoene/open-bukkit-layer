@@ -195,7 +195,7 @@ final class VEntityMobs {
     }
 
     static AttributeInstance attribute(LivingEntity e, Attribute a) {
-        AttributeInstance i = e.getAttribute(a);
+        AttributeInstance i = VEntity.attributeQuiet(e, a);
         if (i == null) {
             throw new UnsupportedOperationException("The entity has no attribute " + a.getKey());
         }

@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.worlds 2.11: its constants, records and functions. */
+/** Interface soulshale.worlds 2.12: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SsWorlds {
     private SsWorlds() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 2;
-    public static final int VERSION_MINOR = 11;
+    public static final int VERSION_MINOR = 12;
 
     /** Constants world_prop. */
     public static final class world_prop {
@@ -26,6 +26,8 @@ public final class SsWorlds {
         public static final int TICKING_BLOCK_ENTITIES = 5;
         public static final int HARDCORE = 6;
         public static final int DIFFICULTY = 7;
+        public static final int RAINING = 8;
+        public static final int THUNDERING = 9;
     }
 
     /** Constants poi_occupancy. */
@@ -241,18 +243,22 @@ public final class SsWorlds {
     /** Record WeatherInfo: layout, size and field offsets. */
     public static final class WeatherInfo {
         private WeatherInfo() {}
-        public static final long SIZE = 20;
+        public static final long SIZE = 28;
         public static final long size = 0;
         public static final long weather = 4;
         public static final long rain_time = 8;
         public static final long thunder_time = 12;
         public static final long clear_time = 16;
+        public static final long raining = 20;
+        public static final long thundering = 24;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             JAVA_INT.withName("size"),
             JAVA_INT.withName("weather"),
             JAVA_INT.withName("rain_time"),
             JAVA_INT.withName("thunder_time"),
-            JAVA_INT.withName("clear_time")).withName("WeatherInfo");
+            JAVA_INT.withName("clear_time"),
+            JAVA_INT.withName("raining"),
+            JAVA_INT.withName("thundering")).withName("WeatherInfo");
     }
 
     /** Record BorderInfo: layout, size and field offsets. */
@@ -504,7 +510,7 @@ public final class SsWorlds {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.worlds";
     public static final int MAJOR = 2;
-    public static final int MINOR = 11;
+    public static final int MINOR = 12;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, MINOR);

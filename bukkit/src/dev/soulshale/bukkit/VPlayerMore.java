@@ -52,7 +52,7 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
     /** Vanilla's {@code getCurrentItemAttackStrengthDelay}: the ticks to charge an attack. */
     @Override
     default float getCooldownPeriod() {
-        var speed = getAttribute(org.bukkit.attribute.Attribute.ATTACK_SPEED);
+        var speed = VEntity.attributeQuiet(this, org.bukkit.attribute.Attribute.ATTACK_SPEED);
         return (float) (1 / (speed == null ? 4 : speed.getValue()) * 20);
     }
 
@@ -548,6 +548,8 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
                 }
             }
         }
+        // Paper ends with containerMenu.broadcastChanges(): the slot change events come within the call.
+        ((VPlayer) this).broadcastChanges();
         return new GiveResult(List.copyOf(leftovers), List.copyOf(drops));
     }
 

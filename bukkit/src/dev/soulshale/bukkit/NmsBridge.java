@@ -998,6 +998,11 @@ final class NmsBridge implements NmsHost {
     }
 
     @Override
+    public Object spigotConfig(String dimension) {
+        return SpigotWorldConfigs.create(dimension);
+    }
+
+    @Override
     public Object bukkitServer() {
         return Layer.server;
     }

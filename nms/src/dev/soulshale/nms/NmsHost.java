@@ -184,6 +184,14 @@ public interface NmsHost {
     /** The {@code CraftWorld} of a dimension. */
     Object bukkitWorld(String dimension);
 
+    /**
+     * Spigot's world settings of a dimension's shadow level ({@code Level.spigotConfig}, an
+     * {@code org.spigotmc.SpigotWorldConfig}); null for none.
+     */
+    default Object spigotConfig(String dimension) {
+        return null;
+    }
+
     /** The {@code CraftServer}. */
     Object bukkitServer();
 

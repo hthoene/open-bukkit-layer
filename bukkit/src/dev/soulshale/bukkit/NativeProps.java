@@ -39,6 +39,7 @@ final class NativeProps {
         static final boolean RECIPES = on(SsRecipes.NAME, SsRecipes.MAJOR, 2);
         static final boolean DIFFICULTY = on(SsWorlds.NAME, SsWorlds.MAJOR, 11);
         static final boolean WEATHER_FLAGS = on(SsWorlds.NAME, SsWorlds.MAJOR, 12);
+        static final boolean TNT_LIMIT = on(SsWorlds.NAME, SsWorlds.MAJOR, 13);
         static final boolean EVENT_CAUSES = on(SsEvents.NAME, SsEvents.MAJOR, 17);
         static final boolean EVENTS_18 = on(SsEvents.NAME, SsEvents.MAJOR, 18);
         static final boolean EVENTS_19 = on(SsEvents.NAME, SsEvents.MAJOR, 19);
@@ -91,6 +92,11 @@ final class NativeProps {
     /** Whether the server has the rain and thunder flags as world properties (worlds 2.12). */
     static boolean hasWeatherFlags() {
         return Has.WEATHER_FLAGS;
+    }
+
+    /** Whether the server has the TNT limit as a world property (worlds 2.13). */
+    static boolean hasTntLimit() {
+        return Has.TNT_LIMIT;
     }
 
     /** Whether weather and difficulty events carry their cause (events 2.17). */

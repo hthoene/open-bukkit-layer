@@ -52,6 +52,10 @@ final class ShadowLevel extends ServerLevel {
         } catch (IllegalArgumentException e) {
             // no Bukkit world yet: getWorld() finds it later
         }
+        Object spigotConfig = Nms.host().spigotConfig(dimension);
+        if (spigotConfig != null) {
+            Fields.set(level, Level.class, "spigotConfig", spigotConfig);
+        }
         // Paper's anti-xray of the level: none here (view distance extenders ask it).
         Fields.set(level, Level.class, "chunkPacketBlockController",
                 io.papermc.paper.antixray.ChunkPacketBlockController.NO_OPERATION_INSTANCE);

@@ -703,6 +703,17 @@ final class NmsBridge implements NmsHost {
     }
 
     @Override
+    public long[] tickTimes() {
+        long[] times = Layer.server.getTickTimes();
+        int last = Layer.server.getCurrentTick();
+        long[] newest = new long[times.length];
+        for (int i = 0; i < times.length; i++) {
+            newest[i] = times[Math.floorMod(last - i, times.length)];
+        }
+        return newest;
+    }
+
+    @Override
     public List<Object> entities(String dimension, double[] box) {
         java.util.Collection<org.bukkit.entity.Entity> all;
         try {

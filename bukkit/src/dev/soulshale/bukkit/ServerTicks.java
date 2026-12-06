@@ -37,8 +37,8 @@ final class ServerTicks {
         if (tick <= 0 || tick == ended) {
             return;
         }
-        long nanos = Layer.server.getTickTimes()[(int) (tick % 100)];
         long interval = Math.round(1e9 / Math.max(stats.get(JAVA_DOUBLE, SsServer.ServerStats.tick_rate), 0.1));
+        long nanos = Layer.server.getTickTimes()[(int) (tick % 100)];
         if (ended >= 0) {
             Bukkit.getPluginManager().callEvent(new ServerTickEndEvent((int) tick, nanos / 1e6, interval - nanos));
         }

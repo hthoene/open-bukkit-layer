@@ -576,6 +576,11 @@ public final class Nms {
         return host.averageTickMillis();
     }
 
+    /** The durations of the server's last 100 ticks in nanoseconds, newest first; null when unknown. */
+    public static long[] tickTimes() {
+        return host.tickTimes();
+    }
+
     /** The {@code Identifier} of a key ({@code CraftNamespacedKey.toMinecraft}). */
     public static Identifier id(String namespace, String key) {
         return Identifier.fromNamespaceAndPath(namespace, key);

@@ -361,6 +361,11 @@ public interface NmsHost {
         return 0;
     }
 
+    /** The server's last 100 tick durations in nanoseconds, newest first (0 = not run); null when unknown. */
+    default long[] tickTimes() {
+        return null;
+    }
+
     /**
      * The mirrors of a world's entities ({@code ServerLevel.getEntities()}): all, or those whose
      * boxes touch {@code box} ({@code minX, minY, minZ, maxX, maxY, maxZ}) when it is not null;

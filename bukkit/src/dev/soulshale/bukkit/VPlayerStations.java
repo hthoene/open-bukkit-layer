@@ -102,6 +102,19 @@ public interface VPlayerStations extends Player {
         // As Paper's openMenu: the open menu makes way without an InventoryCloseEvent; only the
         // forced end of this player's own trade with the villager fires one.
         boolean own = equals(villager.getTrader());
+        VInventoryView view = VInventoryView.create(self, VMenuInventory.create(self, "minecraft:merchant"), villager.name());
+        if (view instanceof VMenuViews.Merchants m) {
+            m.merchant = villager;
+        }
+        // The core's open event of a menu over another is dropped (see above): the layer fires
+        // Paper's InventoryOpenEvent; cancelled, nothing opens.
+        if (!own && !force && villager.isTrading()) {
+            return null;
+        }
+        if (!own && Events.listens(org.bukkit.event.inventory.InventoryOpenEvent.class)
+                && !ApiEvents.call(new org.bukkit.event.inventory.InventoryOpenEvent(view))) {
+            return null;
+        }
         var s = dev.soulshale.jvm.Native.scratch();
         int status;
         self.openingMenu = !own;
@@ -117,10 +130,6 @@ public interface VPlayerStations extends Player {
         Ctx.check(status, "HumanEntity.openMerchant");
         if (!own && self.openView != null) {
             self.menuClosed();
-        }
-        VInventoryView view = VInventoryView.create(self, VMenuInventory.create(self, "minecraft:merchant"), villager.name());
-        if (view instanceof VMenuViews.Merchants m) {
-            m.merchant = villager;
         }
         self.openView = view;
         return view;

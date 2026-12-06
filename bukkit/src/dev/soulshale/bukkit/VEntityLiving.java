@@ -134,7 +134,10 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
                 : new com.destroystokyo.paper.block.TargetBlockInfo(hit.getHitBlock(), hit.getHitBlockFace());
     }
 
-    /** The first other entity on the line of sight, blocks in front of it hide it unless ignored. */
+    /**
+     * The first other entity on the line of sight, blocks in front of it hide it unless ignored;
+     * as Paper's {@code getTargetEntity} (a clip of each box), not one whose box holds the eyes.
+     */
     @Override
     default RayTraceResult rayTraceEntities(int maxDistance, boolean ignoreBlocks) {
         if (maxDistance < 1 || maxDistance > 120) {
@@ -143,7 +146,9 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
         Location eye = getEyeLocation();
         Vector dir = eye.getDirection();
         UUID self = getUniqueId();
-        RayTraceResult hit = getWorld().rayTraceEntities(eye, dir, maxDistance, e -> !e.getUniqueId().equals(self) && pickable(e));
+        Vector from = eye.toVector();
+        RayTraceResult hit = getWorld().rayTraceEntities(eye, dir, maxDistance,
+                e -> !e.getUniqueId().equals(self) && pickable(e) && !e.getBoundingBox().contains(from));
         if (hit == null || ignoreBlocks) {
             return hit;
         }

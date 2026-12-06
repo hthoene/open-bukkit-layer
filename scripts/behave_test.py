@@ -69,6 +69,8 @@ IGNORE_CALLS = {
     r"\.(getStatistic)\(": "statistics count from the server start",
     r"\.(isInDaylight)\(": "random per call (Vanilla's sun burn chance)",
     r"^villager\.(getReputations|rayTraceEntities)\(": "the battery converted the villager (zombify) before: Paper answers from the removed entity's stale state",
+    r"^player[AB]\.getBodyYaw\(": "the body follows the bot's last moves and arm swings before the battery, tick by "
+                                "tick (timing): Paper answered -50 and -34.5 for the same player between runs",
     r"^player[AB]\.getCompassTarget\(": "the generated world's spawn point",
     r"^player[AB]\.getOrigin\(": "where the player first joined: a random spot of the generated world's spawn area",
     r"^player[AB]\.getSent(Chunks|ChunkKeys)\(": "the chunk ring follows the player's last tracked position (timing)",
@@ -585,6 +587,12 @@ def field_diff(fa, fb, event=""):
     return out
 
 
+# The events of a random-call run's first call: the ticks between two runs (the reset, players and
+# mobs a random call of the run before left jumping or gliding) fire them before the call.
+FUZZ_START_WHY = ("events of the ticks before a random-call run (the reset, what earlier random calls left "
+                  "jumping or gliding) land on its first call: timing")
+
+
 def compare_calls(a, b, label=""):
     """Per call of an API battery or a seed: the differing calls (first ones of a segment marked)."""
     out = []
@@ -605,6 +613,10 @@ def compare_calls(a, b, label=""):
             x, y = dict(x, r=entity_data(x["call"], x["r"])), dict(y, r=entity_data(x["call"], y["r"]))
         if re.search(UNORDERED_CALLS, x["call"]) and isinstance(x.get("r"), list) and isinstance(y.get("r"), list):
             x, y = dict(x, r=sorted(x["r"], key=json.dumps)), dict(y, r=sorted(y["r"], key=json.dumps))
+        if label.startswith("fuzz:") and x.get("i") == 0 and x.get("ev") != y.get("ev"):
+            # what the ticks before a run did lands on its first call
+            out.append({"kind": "known", "why": FUZZ_START_WHY, "paper": x.get("ev"), "soulshale": y.get("ev")})
+            x, y = dict(x, ev=None), dict(y, ev=None)
         if x.get("r") != y.get("r") or x.get("ev") != y.get("ev"):
             seg = x.get("i", 0) // 25 if "i" in x else None
             d = {"call": x["call"], "args": x.get("args"), "paper": x.get("r"), "soulshale": y.get("r")}
@@ -698,6 +710,8 @@ def report(args, paper, soul, diffs):
     for k, v in diffs.items():
         if k.startswith(("api:", "fuzz:")) or k == "fuzzasync" or k.endswith("/calls"):
             for d in v:
+                if d.get("kind") == "known":
+                    continue
                 key = re.sub(r"^\w+\.", lambda m: m.group(0), d.get("call") or "?")
                 by_call.setdefault(key, []).append((k, d))
     events_compared = sum(len(r.get("events", [])) for k, r in paper.results.items()

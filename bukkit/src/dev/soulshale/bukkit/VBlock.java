@@ -725,7 +725,7 @@ public abstract class VBlock implements Block {
     @SuppressWarnings("deprecation")
     @Override
     public com.destroystokyo.paper.block.BlockSoundGroup getSoundGroup() {
-        return BlockFacts.of(stateId()).sound();
+        return BlockFacts.of(stateId()).sound().paper();
     }
 
     @Override

@@ -836,6 +836,7 @@ public final class Layer implements JvmPlugin {
             }
             if (!reload) {
                 server.discoverWorlds();
+                server.keepSpawnDefaults();
                 for (org.bukkit.World w : server.getWorlds()) {
                     server.pluginManager.callEvent(new org.bukkit.event.world.WorldInitEvent(w));
                     server.pluginManager.callEvent(new org.bukkit.event.world.WorldLoadEvent(w));
@@ -852,6 +853,10 @@ public final class Layer implements JvmPlugin {
             for (JavaPlugin p : postWorld) {
                 enableTimed(p);
             }
+            // As Paper once the POSTWORLD plugins are enabled: Bukkit's own permissions
+            // (bukkit.command.*, bukkit.broadcast.*), with the console subscribed to the defaults
+            org.bukkit.util.permissions.DefaultPermissions.registerCorePermissions();
+            server.getConsoleSender().recalculatePermissions();
             server.commandMap.registerServerAliases();
             PaperCommands.start();
             server.pluginManager.callEvent(new org.bukkit.event.server.ServerLoadEvent(reload

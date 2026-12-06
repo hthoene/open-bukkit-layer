@@ -41,7 +41,9 @@ public abstract class VServerSystems extends VServerExtra {
     /** {@code initial-disabled-packs} of server.properties. */
     @Override
     public List<String> getInitialDisabledPacks() {
-        return packs("initial-disabled-packs", "");
+        // Paper splits the raw value: an empty property is one empty entry.
+        List<String> packs = packs("initial-disabled-packs", "");
+        return packs.isEmpty() ? List.of("") : packs;
     }
 
     private static List<String> packs(String key, String fallback) {

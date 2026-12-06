@@ -1237,9 +1237,11 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
     /** Bukkit's compass target; null: the world spawn. Kept by the layer, not sent to the client. */
     private volatile org.bukkit.Location compassTarget;
 
+    /** A block position, as Paper keeps it. */
     @Override
     public void setCompassTarget(org.bukkit.Location target) {
-        compassTarget = target == null ? null : target.clone();
+        compassTarget = target == null ? null
+                : new org.bukkit.Location(target.getWorld(), target.getBlockX(), target.getBlockY(), target.getBlockZ());
     }
 
     @Override

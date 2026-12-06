@@ -606,7 +606,8 @@ public abstract class VServer extends VServerAccess {
     public Iterable<? extends net.kyori.adventure.audience.Audience> audiences() {
         List<net.kyori.adventure.audience.Audience> out = new ArrayList<>(players.values());
         out.add(console);
-        return out;
+        // A plain iterable, as on Paper (not a collection a plugin could cast and change).
+        return out::iterator;
     }
 
     @Override
@@ -932,11 +933,23 @@ public abstract class VServer extends VServerAccess {
 
     @Override
     public Set<OfflinePlayer> getOperators() {
-        Set<OfflinePlayer> ops = new java.util.HashSet<>();
-        for (VPlayer p : players.values()) {
-            if (p.isOp()) {
-                ops.add(p);
+        // The server's own list (ops.json in the server folder), as offline players like on Paper.
+        Set<OfflinePlayer> ops = new java.util.LinkedHashSet<>();
+        try {
+            Path file = Path.of("ops.json");
+            if (Files.isRegularFile(file)) {
+                for (var e : com.google.gson.JsonParser.parseString(Files.readString(file)).getAsJsonArray()) {
+                    var o = e.isJsonObject() ? e.getAsJsonObject() : null;
+                    if (o != null && o.get("uuid") != null) {
+                        UUID id = UUID.fromString(o.get("uuid").getAsString());
+                        VOfflinePlayer known = offline.get(id);
+                        ops.add(known != null ? known
+                                : VOfflinePlayer.create(id, o.get("name") != null ? o.get("name").getAsString() : null));
+                    }
+                }
             }
+        } catch (java.io.IOException | RuntimeException e) {
+            logger.fine("ops.json: " + e);
         }
         return ops;
     }

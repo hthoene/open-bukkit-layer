@@ -240,6 +240,7 @@ public final class Layer implements JvmPlugin {
             }
         }
         PluginPacks.finish();
+        RegistryModifications.install();
         bare = plugins.isEmpty();
         kinds.addAll(baseKinds(bare));
         if (!bare) {

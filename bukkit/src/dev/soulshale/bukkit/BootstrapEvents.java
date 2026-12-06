@@ -40,7 +40,8 @@ import org.bukkit.plugin.Plugin;
  * registry composition ({@code RegistryEvents.X.compose()}). They fire when the plugin's handlers
  * are handed over at load; what they change becomes the plugin's data packs ({@link PluginPacks}),
  * which the server then loads like any other. Tags start from the Vanilla jar's (with earlier
- * plugins' changes; other world packs are not seen). Registry entries of plugins: enchantments.
+ * plugins' changes; other world packs are not seen). Registry entries of plugins: every data-driven
+ * registry with a builder ({@link RegistryEntries}); changes of entries: {@link RegistryModifications}.
  */
 final class BootstrapEvents {
     private BootstrapEvents() {}
@@ -49,7 +50,6 @@ final class BootstrapEvents {
     static final String TAGS_PRE = "tags_pre_flatten:";
     static final String TAGS_POST = "tags_post_flatten:";
     static final String COMPOSE = "registry_compose:";
-    static final String ENTRY_ADD = "registry_entry_add:";
 
     /** Tags by registry path ({@code block}), then tag id, as raw tag entries ({@code #minecraft:logs}, {@code ?id} optional). */
     private static final Map<String, Map<String, List<String>>> TAGS = new HashMap<>();
@@ -57,7 +57,7 @@ final class BootstrapEvents {
     /** Whether the layer fires handlers of this type at hand-over. */
     static boolean handles(String type) {
         return type.equals(DATAPACK_DISCOVERY) || type.startsWith(TAGS_PRE) || type.startsWith(TAGS_POST)
-                || type.startsWith(COMPOSE) || type.startsWith(ENTRY_ADD);
+                || type.startsWith(COMPOSE);
     }
 
     /** Fires a handed-over bootstrap handler of {@code plugin} once. */
@@ -92,7 +92,6 @@ final class BootstrapEvents {
             }
             event = compose(plugin.getName(), key);
         } else {
-            // Entry additions change the server's own entries, which the layer cannot rewrite.
             return;
         }
         try {
@@ -104,7 +103,7 @@ final class BootstrapEvents {
     }
 
     /** The registry key of a registry's name ({@code minecraft:block}). */
-    private static RegistryKey<?> registryKey(String name) {
+    static RegistryKey<?> registryKey(String name) {
         for (var field : RegistryKey.class.getFields()) {
             try {
                 if (field.get(null) instanceof RegistryKey<?> k && k.key().asString().equals(name)) {

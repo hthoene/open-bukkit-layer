@@ -251,4 +251,12 @@ SCENARIOS = [
         "wait 3", "con gamemode survival pt00001", "con kill pt00001", "wait 3", "chat death",
         "a /hearts pt00001", "wait 1", "chat hearts",
     ]},
+    # A plugin's bootstrap raises Sharpness to level 10 (RegistryEntryAddEvent) and adds a pot pattern.
+    {"name": "Registry entries", "plugins": ["local:registries"], "steps": [
+        "probe sharpness registry enchantment minecraft:sharpness",
+        "probe pattern registry decorated_pot_pattern soulshale:probe",
+        "a /give pt00000 diamond_sword", "wait 1", "a /enchant pt00000 minecraft:sharpness 10", "wait 1",
+        "a /enchant pt00000 minecraft:sharpness 11", "wait 1", "chat enchant",
+        "probe sword player pt00000",
+    ]},
 ]

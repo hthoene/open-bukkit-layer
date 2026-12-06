@@ -353,13 +353,13 @@ final class ClientEvents {
         CommandSender sender = remote ? VRemoteConsole.of(rconAddress(e)) : Layer.server.getConsoleSender();
         ServerCommandEvent event = remote ? new RemoteServerCommandEvent(sender, command) : new ServerCommandEvent(sender, command);
         return EventStates.Fire.of(e, event, () -> {
-            String now = event.getCommand();
-            String decorated = remote ? null : Events.decorateCommand(null, now);
-            if (decorated != null) {
-                now = decorated;
+            if (!event.getCommand().equals(command)) {
+                setText(e.get(ADDRESS, SsEvents.ServerCommandEvent.command_out), event.getCommand(), SsCore.text_format.PLAIN);
             }
-            if (!now.equals(command)) {
-                setText(e.get(ADDRESS, SsEvents.ServerCommandEvent.command_out), now, SsCore.text_format.PLAIN);
+        }).then(() -> {
+            String decorated = remote || event.isCancelled() ? null : Events.decorateCommand(null, event.getCommand());
+            if (decorated != null) {
+                setText(e.get(ADDRESS, SsEvents.ServerCommandEvent.command_out), decorated, SsCore.text_format.PLAIN);
             }
         });
     }
@@ -535,7 +535,7 @@ final class ClientEvents {
             }
         }
         if (full) {
-            var event = new PlayerServerFullCheckEvent(profile, Component.translatable("multiplayer.disconnect.server_full"), true);
+            var event = new PlayerServerFullCheckEvent(profile, Component.translatable("multiplayer.disconnect.server_full"), false);
             Layer.server.pluginManager.callEvent(event);
             if (!event.isAllowed()) {
                 return event.kickMessage();

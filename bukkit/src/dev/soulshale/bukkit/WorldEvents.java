@@ -1484,6 +1484,18 @@ final class WorldEvents {
             this.view = view;
         }
 
+        @Override
+        void stage(EventPriority p) {
+            // the closing player still views the block's inventory, as on Paper
+            VPlayer before = VBlockInventory.OPENING.get();
+            VBlockInventory.OPENING.set(player);
+            try {
+                super.stage(p);
+            } finally {
+                VBlockInventory.OPENING.set(before);
+            }
+        }
+
         static MenuClose of(MemorySegment e) {
             VPlayer player = Layer.server.players.get(uuid(e, SsEvents.MenuEvent.player));
             if (player == null) {

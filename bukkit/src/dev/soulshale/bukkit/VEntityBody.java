@@ -356,9 +356,18 @@ final class VEntityBody {
         default void kill(org.bukkit.damage.DamageSource damageSource) {
             VEntityKinds.notNull(damageSource, "Damage source");
             Object[] before = this instanceof VEntity v ? v.dataNow() : null;
+            // as Paper: a kill is no hit, the no-damage ticks and the last damage stay
+            int noDamage = getNoDamageTicks();
+            org.bukkit.event.entity.EntityDamageEvent last = getLastDamageCause();
             ApiEvents.killing(this, () -> damage(Float.MAX_VALUE, damageSource));
             if (this instanceof VEntity v) {
                 v.keepIfGone(before);
+            }
+            if (isDead() || getHealth() <= 0) {
+                setLastDamageCause(last);
+                if (getNoDamageTicks() != noDamage) {
+                    setNoDamageTicks(noDamage);
+                }
             }
         }
 

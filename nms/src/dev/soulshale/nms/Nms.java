@@ -158,6 +158,7 @@ public final class Nms {
         if (!differences.isEmpty()) {
             return differences;
         }
+        addRawChatType();
         clientbound = GameProtocols.CLIENTBOUND_TEMPLATE.bind(RegistryFriendlyByteBuf.decorator(registries));
         serverbound = GameProtocols.SERVERBOUND_TEMPLATE.bind(RegistryFriendlyByteBuf.decorator(registries),
                 new GameProtocols.Context() {
@@ -249,6 +250,39 @@ public final class Nms {
             }
         }
         return parser.parse();
+    }
+
+    /**
+     * Paper's chat type {@code minecraft:raw} (the content alone), after the data packs' chat
+     * types: Soulshale's {@code paper} profile sends plugin-formatted chat lines with it at that
+     * network id, and plugins that read chat packets (InteractiveChat) decode them through these
+     * registries. Without that profile no packet names it.
+     */
+    private static void addRawChatType() {
+        var chatTypes = (net.minecraft.core.MappedRegistry<net.minecraft.network.chat.ChatType>)
+                registries.lookupOrThrow(net.minecraft.core.registries.Registries.CHAT_TYPE);
+        var key = net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.CHAT_TYPE,
+                net.minecraft.resources.Identifier.withDefaultNamespace("raw"));
+        if (chatTypes.containsKey(key)) {
+            return;
+        }
+        var content = new net.minecraft.network.chat.ChatTypeDecoration("%s",
+                List.of(net.minecraft.network.chat.ChatTypeDecoration.Parameter.CONTENT), net.minecraft.network.chat.Style.EMPTY);
+        var raw = new net.minecraft.network.chat.ChatType(content, content);
+        // Registered after freezing, as freezing would (the value bound, no tags): the registry's tags are bound already.
+        Fields.set(chatTypes, net.minecraft.core.MappedRegistry.class, "frozen", Boolean.FALSE);
+        var holder = chatTypes.register(key, raw, net.minecraft.core.RegistrationInfo.BUILT_IN);
+        Fields.set(chatTypes, net.minecraft.core.MappedRegistry.class, "frozen", Boolean.TRUE);
+        try {
+            var bindValue = net.minecraft.core.Holder.Reference.class.getDeclaredMethod("bindValue", Object.class);
+            bindValue.setAccessible(true);
+            bindValue.invoke(holder, raw);
+            var bindTags = net.minecraft.core.Holder.Reference.class.getDeclaredMethod("bindTags", java.util.Collection.class);
+            bindTags.setAccessible(true);
+            bindTags.invoke(holder, java.util.Set.of());
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("cannot add the raw chat type", e);
+        }
     }
 
     /** Differences between Mojang's registries and Soulshale's (network ids must be equal). */
@@ -522,10 +556,22 @@ public final class Nms {
     public static Class<?> entityClass(String type) {
         return ENTITY_CLASSES.computeIfAbsent(type, t -> {
             net.minecraft.world.entity.EntityType<?> et = BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.parse(t));
-            Entity e = et.create(level(host.worlds().getFirst().dimension()), net.minecraft.world.entity.EntitySpawnReason.LOAD);
-            return e == null ? Entity.class : e.getClass();
+            PROBING.set(Boolean.TRUE);
+            try {
+                Entity e = et.create(level(host.worlds().getFirst().dimension()), net.minecraft.world.entity.EntitySpawnReason.LOAD);
+                return e == null ? Entity.class : e.getClass();
+            } finally {
+                PROBING.remove();
+            }
         });
     }
+
+    /**
+     * Set while {@link #entityClass} creates its probe entity: the probe's level then reports normal
+     * difficulty instead of reading a world this thread may not own (#763), and monsters get their
+     * class in peaceful worlds too.
+     */
+    static final ThreadLocal<Boolean> PROBING = new ThreadLocal<>();
 
     /** An entity was removed. */
     public static void removed(UUID uuid) {

@@ -166,6 +166,12 @@ public interface VEntityMore extends Entity, VEntityBody.KEntity {
             return null;
         }
         data.remove("UUID");
+        if (this instanceof VPlayer p && data.get("Motion") instanceof List<?> m && m.size() == 3
+                && m.get(0) instanceof Number x && m.get(1) instanceof Number y && m.get(2) instanceof Number z
+                && p.stoppedByTeleport(x.doubleValue(), y.doubleValue(), z.doubleValue())) {
+            // as Paper: a teleport of this tick stopped the player
+            data.put("Motion", List.of(0.0, 0.0, 0.0));
+        }
         // As Paper: the saved data without the position, its keys sorted (Vanilla's NBT printer)
         data.remove("Pos");
         data.put("id", getType().getKey().toString());

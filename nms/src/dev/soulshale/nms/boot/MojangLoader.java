@@ -338,6 +338,30 @@ public final class MojangLoader extends URLClassLoader {
                 .ireturn());
     }
 
+    /**
+     * Paper's {@code chat(String, PlayerChatMessage, boolean)}: {@code PaperBridge.chat(this, message)},
+     * the player says the message (Bukkit's chat events, then everyone gets it).
+     */
+    private static Member chatAsPlayer() {
+        return new Member("chat", "(Ljava/lang/String;Lnet/minecraft/network/chat/PlayerChatMessage;Z)V", ClassFile.ACC_PUBLIC,
+                code -> code
+                        .aload(0)
+                        .aload(1)
+                        .invokestatic(ClassDesc.ofInternalName(BRIDGE), "chat", MethodTypeDesc.of(ConstantDescs.CD_void, OBJECT, OBJECT))
+                        .return_());
+    }
+
+    /** Paper's {@code ServerChunkCache.isChunkLoaded(x, z)}: Mojang's {@code hasChunk(x, z)}. */
+    private static Member chunkLoaded() {
+        ClassDesc cache = ClassDesc.of("net.minecraft.server.level.ServerChunkCache");
+        return new Member("isChunkLoaded", "(II)Z", ClassFile.ACC_PUBLIC, code -> code
+                .aload(0)
+                .iload(1)
+                .iload(2)
+                .invokevirtual(cache, "hasChunk", MethodTypeDesc.of(ConstantDescs.CD_boolean, ConstantDescs.CD_int, ConstantDescs.CD_int))
+                .ireturn());
+    }
+
     private static final String DISCARDED = "net/minecraft/network/protocol/common/custom/DiscardedPayload";
     private static final String IDENTIFIER = "Lnet/minecraft/resources/Identifier;";
 
@@ -571,6 +595,10 @@ public final class MojangLoader extends URLClassLoader {
                     List.of()),
             add("net/minecraft/network/syncher/SynchedEntityData", List.of(markDirty()), List.of()),
             // getEntities(): public on Paper (Axiom lists a level's entities with it).
+            // Paper's isChunkLoaded on the chunk source (Orebfuscator): the shadow level's chunk lookup.
+            add("net/minecraft/server/level/ServerChunkCache", List.of(
+                    chunkLoaded()),
+                    List.of()),
             add("net/minecraft/server/level/ServerLevel", List.of(
                     nothing("getChunkIfLoaded", "(II)Lnet/minecraft/world/level/chunk/LevelChunk;"),
                     chunkTaskScheduler()),
@@ -595,7 +623,10 @@ public final class MojangLoader extends URLClassLoader {
                     List.of(new Field("soulshaleApiConnection", "L" + COMMON_CONNECTION + ";")),
                     List.of("finishCurrentTask")),
             add("net/minecraft/server/network/ServerGamePacketListenerImpl", List.of(disconnected(),
-                    bridge("getCraftPlayer", "org/bukkit/craftbukkit/entity/CraftPlayer", "craftPlayer", false)),
+                    bridge("getCraftPlayer", "org/bukkit/craftbukkit/entity/CraftPlayer", "craftPlayer", false),
+                    // Paper's command and chat of the player as if the client sent them (InteractiveChat)
+                    call("handleCommand", "(Ljava/lang/String;)V", "handleCommand"),
+                    chatAsPlayer()),
                     List.of()),
             Map.entry(DISCARDED, new Addition(List.of(discardedWithData(), getter(DISCARDED, "data", "[B", "data", "[B"),
                     discardedCodec()), List.of(new Field("data", "[B")), List.of(), List.of("codec"))),

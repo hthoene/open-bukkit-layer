@@ -28,11 +28,17 @@ public final class ChunkHolderManager {
     /** Unloads the chunks without tickets: the server does that by itself. */
     public void processUnloads() {}
 
+    /**
+     * A ticket at a level that keeps a chunk in memory without making it accessible (Iris
+     * retains its pregenerated chunks so): not added, the server keeps the chunks a generation
+     * needs by itself.
+     */
     public <T> boolean addTicketAtLevel(TicketType type, int chunkX, int chunkZ, int level, T identifier) {
-        throw new UnsupportedOperationException("Soulshale: chunk tickets of Paper's chunk system are not supported");
+        return false;
     }
 
+    /** Removes such a ticket: there is none. */
     public <T> boolean removeTicketAtLevel(TicketType type, int chunkX, int chunkZ, int level, T identifier) {
-        throw new UnsupportedOperationException("Soulshale: chunk tickets of Paper's chunk system are not supported");
+        return false;
     }
 }

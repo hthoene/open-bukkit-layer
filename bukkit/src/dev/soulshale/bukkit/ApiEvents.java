@@ -204,6 +204,15 @@ final class ApiEvents {
         }
     }
 
+    /** A plugin sets a game rule ({@code rule} null: no event); the value to set, or null when cancelled. */
+    static String gameRule(org.bukkit.World world, org.bukkit.GameRule<?> rule, String value) {
+        if (rule == null || !Events.listens(io.papermc.paper.event.world.WorldGameRuleChangeEvent.class)) {
+            return value;
+        }
+        var event = new io.papermc.paper.event.world.WorldGameRuleChangeEvent(world, null, rule, value);
+        return call(event) ? event.getValue() : null;
+    }
+
     // ----- Players
 
     /** A plugin sets a respawn point; the point to set, or null when an event is cancelled. */

@@ -22,7 +22,8 @@ import net.minecraft.world.entity.UpdateInterval;
  * the mirror of a Soulshale entity, its {@code seenBy} the connections of the players Soulshale
  * shows the entity to ({@link NmsHost#viewers}). Pairing packets a plugin triggers
  * ({@code removePlayer}, {@code updatePlayer}) go out through those players' connections. Nothing
- * is kept between lookups; without NMS mode none of this exists.
+ * is kept between lookups; without NMS mode none of this exists. The chunk source itself is a
+ * {@link ShadowChunkCache}.
  */
 final class ShadowTracking {
     private ShadowTracking() {}
@@ -49,7 +50,7 @@ final class ShadowTracking {
         Fields.set(map, ChunkMap.class, "level", level);
         Fields.setInt(map, ChunkMap.class, "serverViewDistance", VIEW_DISTANCE);
         Fields.set(map, ChunkMap.class, "entityMap", new Trackers(map, level));
-        ServerChunkCache cache = Fields.allocate(ServerChunkCache.class);
+        ServerChunkCache cache = Fields.allocate(ShadowChunkCache.class);
         Fields.set(cache, ServerChunkCache.class, "chunkMap", map);
         Fields.set(cache, ServerChunkCache.class, "level", level);
         // Soulshale lights its own chunks: the light engine is a shell for Paper's relight call

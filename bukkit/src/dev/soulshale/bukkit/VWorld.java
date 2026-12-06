@@ -35,6 +35,17 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
     org.bukkit.WorldType worldType = org.bukkit.WorldType.NORMAL;
     /** Whether it was created with structures in this run (createWorld); true otherwise. */
     boolean structures = true;
+    /**
+     * The chunk whose load event runs now ({@link #packChunk}), {@link #NO_CHUNK} otherwise: it
+     * counts as loaded while its listeners run, as on Paper, also when its tickets were dropped in
+     * the same tick (a pregenerator's chunk). World thread only.
+     */
+    long loadEventChunk = NO_CHUNK;
+    static final long NO_CHUNK = Long.MIN_VALUE;
+
+    static long packChunk(int x, int z) {
+        return ((long) x << 32) | (z & 0xffffffffL);
+    }
 
     protected VWorld(int id, String key) {
         this.id = id;
@@ -102,13 +113,20 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
         if (location == null || (location.getWorld() != null && location.getWorld() != this)) {
             return false;
         }
+        Location before = Events.listens(org.bukkit.event.world.SpawnChangeEvent.class) ? getSpawnLocation() : null;
         Native.scratch();
         MemorySegment at = WorldApi.location(id, location);
         try {
-            return SsWorlds.set_spawn(Ctx.current(), Api.world(id), at) == SsCore.status.OK;
+            if (SsWorlds.set_spawn(Ctx.current(), Api.world(id), at) != SsCore.status.OK) {
+                return false;
+            }
         } catch (UnsupportedOperationException e) {
             return false;
         }
+        if (before != null) {
+            ApiEvents.call(new org.bukkit.event.world.SpawnChangeEvent(this, before));
+        }
+        return true;
     }
 
     @Override
@@ -1127,9 +1145,17 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
         if (rule instanceof LegacyGameRule<?, T> legacy) {
             return setGameRuleValue(ruleName(legacy.modern), String.valueOf(legacy.toModern(value)));
         }
+        return setRule(rule, ruleName(rule), String.valueOf(value));
+    }
+
+    /** As Paper: {@code WorldGameRuleChangeEvent} (no sender) before the rule changes, with its value. */
+    private boolean setRule(org.bukkit.GameRule<?> rule, String name, String value) {
+        String text = ApiEvents.gameRule(this, rule, value);
+        if (text == null) {
+            return false;
+        }
         var s = Native.scratch();
-        return SsWorlds.set_game_rule(Native.plugin, Api.world(id), s.str(ruleName(rule)), s.str(String.valueOf(value)))
-                == SsCore.status.OK;
+        return SsWorlds.set_game_rule(Native.plugin, Api.world(id), s.str(name), s.str(text)) == SsCore.status.OK;
     }
 
     @Override
@@ -1138,8 +1164,8 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
         if (rule == null || value == null) {
             return false;
         }
-        var s = Native.scratch();
-        return SsWorlds.set_game_rule(Native.plugin, Api.world(id), s.str(rule), s.str(value)) == SsCore.status.OK;
+        org.bukkit.NamespacedKey key = org.bukkit.NamespacedKey.fromString(rule);
+        return setRule(key == null ? null : org.bukkit.Registry.GAME_RULE.get(key), rule, value);
     }
 
     @Override

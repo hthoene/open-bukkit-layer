@@ -210,6 +210,24 @@ public final class Impl {
         }
     }
 
+    /** The {@link Mirrored} fields of a class, read from its class file. */
+    private static java.util.List<java.lang.classfile.FieldModel> mirroredFieldsFromClassFile(Class<?> c) {
+        String resource = "/" + c.getName().replace('.', '/') + ".class";
+        String mirrored = Mirrored.class.descriptorString();
+        try (java.io.InputStream in = c.getResourceAsStream(resource)) {
+            java.util.List<java.lang.classfile.FieldModel> out = new java.util.ArrayList<>();
+            for (var f : ClassFile.of().parse(in.readAllBytes()).fields()) {
+                if (f.findAttribute(java.lang.classfile.Attributes.runtimeVisibleAnnotations()).map(a -> a.annotations().stream()
+                        .anyMatch(x -> x.className().stringValue().equals(mirrored))).orElse(false)) {
+                    out.add(f);
+                }
+            }
+            return out;
+        } catch (java.io.IOException | NullPointerException e) {
+            return java.util.List.of();
+        }
+    }
+
     private static Set<String> concreteFromClassFile(Class<?> c) {
         String resource = "/" + c.getName().replace('.', '/') + ".class";
         try (java.io.InputStream in = c.getResourceAsStream(resource)) {
@@ -307,6 +325,10 @@ public final class Impl {
             }
             for (Class<?> c = base; c != null; c = c.getSuperclass()) {
                 if (facade(c)) {
+                    // Paper's fields on CraftBukkit's classes (CraftMetaSkull.profile): Mojang's types, NMS mode only
+                    for (var f : NmsMode.attached() ? mirroredFieldsFromClassFile(c) : java.util.List.<java.lang.classfile.FieldModel>of()) {
+                        cb.withField(f.fieldName().stringValue(), f.fieldTypeSymbol(), ClassFile.ACC_PUBLIC);
+                    }
                     continue;
                 }
                 for (java.lang.reflect.Field f : c.getDeclaredFields()) {
@@ -385,6 +407,15 @@ public final class Impl {
                     code.invokespecial(parent, ConstantDescs.INIT_NAME, type);
                     code.return_();
                 });
+            }
+            if (handle == null && craft == null && open == null && NmsMode.running() && base.getName().equals("dev.soulshale.bukkit.VPlayer")) {
+                // Players keep the layer's name; their class declares Paper's getHandle() too (Orebfuscator
+                // looks it up among the declared methods of the player's class).
+                ClassDesc h = ClassDesc.of("net.minecraft.server.level.ServerPlayer");
+                cb.withMethodBody("getHandle", MethodTypeDesc.of(h), ClassFile.ACC_PUBLIC, code -> code
+                        .aload(0)
+                        .invokespecial(parent, "getHandle", MethodTypeDesc.of(h))
+                        .areturn());
             }
             if (handle != null) {
                 ClassDesc h = ClassDesc.of(handle.getName());

@@ -32,6 +32,7 @@ final class NativeProps {
     private static final class Has {
         static final boolean ENTITIES = on(SsEntities.NAME, SsEntities.MAJOR, 11);
         static final boolean BLOCKS = on(SsBlocks.NAME, SsBlocks.MAJOR, 6);
+        static final boolean BLOCKS_8 = on(SsBlocks.NAME, SsBlocks.MAJOR, 8);
         static final boolean WORLDS = on(SsWorlds.NAME, SsWorlds.MAJOR, 8);
         static final boolean PLAYERS = on(SsPlayers.NAME, SsPlayers.MAJOR, 8);
         static final boolean SERVER = on(SsServer.NAME, SsServer.MAJOR, 4);
@@ -64,6 +65,14 @@ final class NativeProps {
 
     static void blocks(String what) {
         need(Has.BLOCKS, what, "blocks 2.6");
+    }
+
+    /**
+     * The set mode bit that removes a replaced block entity without drops as Bukkit's
+     * {@code Block.setType} (blocks 2.8); 0 on older servers, which drop as Vanilla.
+     */
+    static int skipBlockEntityDrops() {
+        return Has.BLOCKS_8 ? SsBlocks.set_mode.SKIP_BLOCK_ENTITY_DROPS : 0;
     }
 
     static boolean hasBlocks() {

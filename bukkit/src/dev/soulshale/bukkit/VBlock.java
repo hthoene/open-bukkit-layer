@@ -125,7 +125,9 @@ public abstract class VBlock implements Block {
      * (an event fired while the world ticks, which only reads it).
      */
     private void set(int state, boolean applyPhysics, String what) {
-        int mode = applyPhysics ? SsBlocks.set_mode.UPDATE : SsBlocks.set_mode.NO_PHYSICS;
+        // CraftBukkit removes the old block entity first: no contents, experience, record or book drop.
+        int mode = (applyPhysics ? SsBlocks.set_mode.UPDATE : SsBlocks.set_mode.NO_PHYSICS)
+                | NativeProps.skipBlockEntityDrops();
         java.util.function.IntSupplier call = () -> {
             var s = Native.scratch();
             return SsBlocks.set(Ctx.current(), Api.world(world.id), pos(s), state, mode, s.alloc(4));

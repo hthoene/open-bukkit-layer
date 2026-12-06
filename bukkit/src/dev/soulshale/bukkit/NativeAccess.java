@@ -104,12 +104,24 @@ public final class NativeAccess {
 
     /** Sets a block state by id, with Vanilla's updates or without physics; false outside loaded chunks. */
     public static boolean setState(World world, int x, int y, int z, int state, boolean physics) {
-        int status = setStateNow(world, x, y, z, state, physics);
+        return setState(world, x, y, z, state, physics, 0);
+    }
+
+    /**
+     * {@link #setState} as Bukkit's {@code BlockState.update}: a replaced block entity is removed
+     * without dropping its contents.
+     */
+    static boolean setBukkitState(World world, int x, int y, int z, int state, boolean physics) {
+        return setState(world, x, y, z, state, physics, NativeProps.skipBlockEntityDrops());
+    }
+
+    private static boolean setState(World world, int x, int y, int z, int state, boolean physics, int bits) {
+        int status = setStateNow(world, x, y, z, state, physics, bits);
         if (notLoaded(status)) {
             return false;
         }
         if (deferred(world, status, () -> {
-            int later = setStateNow(world, x, y, z, state, physics);
+            int later = setStateNow(world, x, y, z, state, physics, bits);
             if (!notLoaded(later)) {
                 Ctx.check(later, "block write");
             }
@@ -120,10 +132,10 @@ public final class NativeAccess {
         return true;
     }
 
-    private static int setStateNow(World world, int x, int y, int z, int state, boolean physics) {
+    private static int setStateNow(World world, int x, int y, int z, int state, boolean physics, int bits) {
         var s = Native.scratch();
         return SsBlocks.set(Ctx.current(), world(s, world), s.pos(x, y, z), state,
-                physics ? SsBlocks.set_mode.UPDATE : SsBlocks.set_mode.NO_PHYSICS, s.alloc(4));
+                (physics ? SsBlocks.set_mode.UPDATE : SsBlocks.set_mode.NO_PHYSICS) | bits, s.alloc(4));
     }
 
     /** The text of a block state id, e.g. {@code minecraft:oak_log[axis=y]}; null for an unknown id. */

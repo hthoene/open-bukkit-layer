@@ -23,6 +23,7 @@ import net.minecraft.server.network.ServerCommonPacketListenerImpl;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntitySpawnRequest;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
@@ -149,7 +150,8 @@ final class Mirrors {
         Entity e = ENTITIES.get(info.uuid());
         if (e == null) {
             EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.parse(info.type()));
-            e = type.create(Nms.level(info.dimension()), EntitySpawnReason.LOAD);
+            // The entity exists already: no spawn checks (they read the difficulty of a world this thread may not own).
+            e = type.create(Nms.level(info.dimension()), new EntitySpawnRequest(EntitySpawnReason.LOAD, true));
             if (e == null) {
                 return null;
             }

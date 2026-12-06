@@ -23,7 +23,11 @@ import org.bukkit.persistence.PersistentDataContainer;
  * subclass {@link org.bukkit.craftbukkit.inventory.CraftItemStack}, which also has Mojang's stack
  * ({@code handle}): every public method first reads back what a plugin changed there ({@link
  * #pull}) and every change writes through ({@link #push}).
+ *
+ * <p>Configuration files and {@code BukkitObjectOutputStream} name it {@code ItemStack}'s alias,
+ * as CraftBukkit's stacks: read back, it is an {@link ItemStack} again.
  */
+@org.bukkit.configuration.serialization.DelegateDeserialization(ItemStack.class)
 public class VItemStack extends ItemStack {
     private Material type;
     private int amount;

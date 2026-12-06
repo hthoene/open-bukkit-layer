@@ -8,6 +8,7 @@ import java.util.UUID;
  * Compatibility name of players. {@code getHandle()}, {@code setExtraData} and
  * {@code getProfile()} (NMS mode) are in {@link CraftPlayerHandle}.
  */
+@org.bukkit.configuration.serialization.DelegateDeserialization(org.bukkit.craftbukkit.CraftOfflinePlayer.class)
 public abstract class CraftPlayer extends CraftPlayerHandle {
     protected CraftPlayer(VWorld world, UUID uuid) {
         super(world, uuid);

@@ -19,6 +19,7 @@ import org.bukkit.inventory.ItemStack;
  * Mojang type either (Mojang-typed work goes through {@link NmsMode}), so loading it by name is
  * safe.
  */
+@org.bukkit.configuration.serialization.DelegateDeserialization(ItemStack.class)
 public final class CraftItemStack extends VItemStack {
     /** Mojang's stack this one is kept equal to; null until the shadow server runs. */
     public net.minecraft.world.item.ItemStack handle;

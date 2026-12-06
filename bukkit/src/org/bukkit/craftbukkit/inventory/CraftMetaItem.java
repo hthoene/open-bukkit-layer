@@ -10,8 +10,9 @@ import org.bukkit.inventory.meta.ItemMeta;
 /**
  * Compatibility name of item meta, the base of the layer's {@link ItemMeta}: libraries such as
  * NBT-API look this class and its {@code unhandledTags}, {@code displayName} and {@code lore} up
- * by name.
+ * by name. Serialized under the alias {@code ItemMeta} ({@link SerializableMeta}).
  */
+@org.bukkit.configuration.serialization.DelegateDeserialization(SerializableMeta.class)
 public abstract class CraftMetaItem implements ItemMeta {
     /** The components the layer does not model, by id, as parsed SNBT (they survive a round trip). */
     protected Map<String, Object> unhandledTags = new LinkedHashMap<>();

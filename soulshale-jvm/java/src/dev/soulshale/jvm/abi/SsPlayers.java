@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.players 2.9: its constants, records and functions. */
+/** Interface soulshale.players 2.10: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SsPlayers {
     private SsPlayers() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 2;
-    public static final int VERSION_MINOR = 9;
+    public static final int VERSION_MINOR = 10;
 
     /** Constants sound_source. */
     public static final class sound_source {
@@ -362,7 +362,7 @@ public final class SsPlayers {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.players";
     public static final int MAJOR = 2;
-    public static final int MINOR = 9;
+    public static final int MINOR = 10;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, MINOR);
@@ -1023,6 +1023,21 @@ public final class SsPlayers {
         Native.bump();
         try {
             return (int) H_positions.H.invokeExact(plugin, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_set_display_name {
+        static final MethodHandle H = Native.link(T.TABLE, 352, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.Uuid.LAYOUT, SsCore.Text.LAYOUT), false);
+    }
+    /** players.set_display_name [global] (normal). */
+    public static int set_display_name(int plugin, MemorySegment player, MemorySegment name) {
+        Native.bump();
+        try {
+            return (int) H_set_display_name.H.invokeExact(plugin, player, name);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

@@ -43,21 +43,21 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
 final class TickActionEvents {
     private TickActionEvents() {}
 
-    /** Events 2.22, not in the pinned bindings yet: its actions and their own kinds. */
-    static final int ENDERMAN_ATTACK_PLAYER = 49;
-    static final int SPIN_ATTACK = 50;
-    static final int INSIDE_BLOCK = 51;
-    static final int KIND_ENDERMAN_ATTACK_PLAYER = 0x228;
-    static final int KIND_ENTITY_INSIDE_BLOCK = 0x229;
+    /** Events 2.22: its actions and their own kinds. */
+    static final int ENDERMAN_ATTACK_PLAYER = SsEvents.gameplay_action.ENDERMAN_ATTACK_PLAYER;
+    static final int SPIN_ATTACK = SsEvents.gameplay_action.SPIN_ATTACK;
+    static final int INSIDE_BLOCK = SsEvents.gameplay_action.INSIDE_BLOCK;
+    static final int KIND_ENDERMAN_ATTACK_PLAYER = SsEvents.event.ENDERMAN_ATTACK_PLAYER;
+    static final int KIND_ENTITY_INSIDE_BLOCK = SsEvents.event.ENTITY_INSIDE_BLOCK;
     /** Events 2.23: the slime pathfinder events and the players' natural spawn radius. */
-    static final int SLIME_SWIM = 52;
-    static final int SLIME_TARGET = 53;
-    static final int SLIME_WANDER = 54;
-    static final int SLIME_CHANGE_DIRECTION = 55;
-    static final int PLAYER_NATURAL_SPAWN = 56;
-    static final int ENTITY_INTERACT = 57;
-    static final int KIND_SLIME_PATHFIND = 0x22A;
-    static final int KIND_PLAYER_NATURAL_SPAWN = 0x22B;
+    static final int SLIME_SWIM = SsEvents.gameplay_action.SLIME_SWIM;
+    static final int SLIME_TARGET = SsEvents.gameplay_action.SLIME_TARGET;
+    static final int SLIME_WANDER = SsEvents.gameplay_action.SLIME_WANDER;
+    static final int SLIME_CHANGE_DIRECTION = SsEvents.gameplay_action.SLIME_CHANGE_DIRECTION;
+    static final int PLAYER_NATURAL_SPAWN = SsEvents.gameplay_action.PLAYER_NATURAL_SPAWN;
+    static final int ENTITY_INTERACT = SsEvents.gameplay_action.ENTITY_INTERACT;
+    static final int KIND_SLIME_PATHFIND = SsEvents.event.SLIME_PATHFIND;
+    static final int KIND_PLAYER_NATURAL_SPAWN = SsEvents.event.PLAYER_NATURAL_SPAWN;
 
     static void kinds(Map<Class<? extends Event>, Integer> m) {
         m.put(ClientTickEndEvent.class, SsEvents.event.CLIENT_TICK_END);

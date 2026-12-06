@@ -134,6 +134,7 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
     public void setDisplayName(String name) {
         displayName = name;
         displayComponent = name == null ? null : LegacyComponentSerializer.legacySection().deserialize(name);
+        sendDisplayName();
     }
 
     @Override
@@ -150,6 +151,18 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
     public void displayName(Component name) {
         displayComponent = name;
         displayName = name == null ? null : LegacyComponentSerializer.legacySection().serialize(name);
+        sendDisplayName();
+    }
+
+    /** {@code players.set_display_name}: the name the player's chat messages show (null: the name), as Paper's chat type binding. */
+    private void sendDisplayName() {
+        var s = Native.scratch();
+        try {
+            SsPlayers.set_display_name(Native.plugin, s.uuid(uuid),
+                    displayComponent == null ? s.text("", SsCore.text_format.PLAIN) : EntityApi.json(s, Texts.json(displayComponent)));
+        } catch (UnsupportedOperationException e) {
+            olderServer("display names in chat");
+        }
     }
 
     @Override

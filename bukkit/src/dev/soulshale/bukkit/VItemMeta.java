@@ -1129,10 +1129,47 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
 
     @Override
     public Map<String, Object> serialize() {
+        // CraftBukkit's keys for what they cover (as Paper writes them), the other components
+        // in this layer's own key (with the item type they belong to)
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("meta-type", "UNSPECIFIC");
-        out.put("item-type", type.getKey().toString());
-        out.put("components", getAsString());
+        Map<String, Object> rest = toComponents();
+        if (displayName != null) {
+            out.put("display-name", GsonComponentSerializer.gson().serialize(displayName));
+            rest.remove(CUSTOM_NAME);
+        }
+        if (itemName != null) {
+            out.put("item-name", GsonComponentSerializer.gson().serialize(itemName));
+            rest.remove(ITEM_NAME);
+        }
+        if (lore != null && !lore.isEmpty()) {
+            List<String> l = new ArrayList<>();
+            lore.forEach(c -> l.add(GsonComponentSerializer.gson().serialize(c)));
+            out.put("lore", l);
+            rest.remove(LORE);
+        }
+        if (!enchants.isEmpty()) {
+            Map<String, Object> e = new LinkedHashMap<>();
+            enchants.forEach((k, v) -> e.put(k.getKey().toString(), v));
+            out.put("enchants", e);
+            rest.remove(ENCHANTMENTS);
+        }
+        if (repairCost != null) {
+            out.put("repair-cost", repairCost);
+            rest.remove(REPAIR_COST);
+        }
+        if (unbreakable) {
+            out.put("Unbreakable", true);
+            rest.remove(UNBREAKABLE);
+        }
+        if (damage != null && damage > 0) {
+            out.put("Damage", damage);
+            rest.remove(DAMAGE);
+        }
+        if (!rest.isEmpty()) {
+            out.put("item-type", type.getKey().toString());
+            out.put("components", Snbt.write(rest));
+        }
         return out;
     }
 
@@ -1505,7 +1542,9 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
 
     @Override
     public String toString() {
-        return "SoulshaleItemMeta{" + type.name().toLowerCase(Locale.ROOT) + " " + getAsString() + "}";
+        // as Paper: the meta type and the serialized map
+        Map<String, Object> map = serialize();
+        return map.get("meta-type") + "_META:" + map;
     }
 
     // ----- Colours of dyed leather and maps (LeatherArmorMeta, MapMeta)

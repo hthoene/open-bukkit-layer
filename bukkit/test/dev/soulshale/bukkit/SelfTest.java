@@ -1828,7 +1828,9 @@ public final class SelfTest {
             // #588: the waypoint runs /waypoint on the server; a horse never carries a chest (Paper throws).
             "setWaypointColor", "setWaypointStyle", "setCarryingChest",
             // #683: only a player's hurt direction can be set (Paper throws for other entities).
-            "setHurtDirection");
+            "setHurtDirection",
+            // #736: skeleton kinds and elder guardians are entity types (Paper throws for a change).
+            "setSkeletonType", "setElder");
 
     /**
      * Entity kinds (#529): every entity type's class implements its mixins without two of them
@@ -1839,11 +1841,11 @@ public final class SelfTest {
         check(VEntityKinds.conflicts().isEmpty(), "entity mixins do not collide: " + VEntityKinds.conflicts());
         // setYield: a large fireball keeps whole powers; setLastDamage: the server keeps it (checked below and in game).
         // The entities 2.3/2.4 properties (gliding, tame, anger, ...): only the server keeps them.
-        // setKnockbackStrength: as on Paper, it does nothing.
+        // setKnockbackStrength, setPlayerSpawned (endermites, #736): as on Paper, they do nothing.
         java.util.Set<String> skip = java.util.Set.of("setJumpStrength", "setAnger", "setYield", "setLastDamage", "setBodyYaw", "setSaddle",
-                "setGliding", "setSwimming", "setTamed", "setPlayingDead", "setSpell", "setShivering", "setCharging", "setAngry",
+                "setGliding", "setSwimming", "setTamed", "setPlayingDead", "setSpell", "setCurrentSpell", "setShivering", "setCharging", "setAngry",
                 // A boat's wood is its entity type: Paper throws for a change.
-                "setWoodType", "setBoatType", "setKnockbackStrength",
+                "setWoodType", "setBoatType", "setKnockbackStrength", "setPlayerSpawned",
                 // The server's own state of hooks, eyes of ender and leads (entities 2.6): no detached data.
                 "setDropItem", "setDespawnTimer", "setTargetLocation", "setHookedEntity", "setWaitTime", "setTimeUntilBite",
                 "setLeashHolder");
@@ -1877,6 +1879,8 @@ public final class SelfTest {
                 // Zombies: Bukkit's Ageable members do nothing for them, as on Paper.
                 if (!set.getName().startsWith("set") || set.getParameterCount() != 1 || skip.contains(set.getName())
                         || SKIP_GAPS.contains(set.getName())
+                        // #736: horse kinds are entity types (Paper throws for a change).
+                        || set.getParameterTypes()[0] == org.bukkit.entity.Horse.Variant.class
                         || e instanceof org.bukkit.entity.Zombie && set.getName().equals("setAgeLock")) {
                     continue;
                 }

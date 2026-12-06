@@ -593,6 +593,7 @@ final class VEntityMobState {
 
         @Override
         default void setFuseTicks(int ticks) {
+            need("Creeper.setFuseTicks");
             if (ticks < 0 || ticks > getMaxFuseTicks()) {
                 throw new IllegalArgumentException("ticks must be between 0 and the max fuse ticks (" + getMaxFuseTicks() + ")");
             }
@@ -614,6 +615,7 @@ final class VEntityMobState {
         /** Aims the beam at its current target; false when it has none. */
         @Override
         default boolean setLaser(boolean activated) {
+            need("Guardian.setLaser");
             LivingEntity target = activated ? getTarget() : null;
             if (activated && target == null) {
                 return false;
@@ -869,6 +871,7 @@ final class VEntityMobState {
         /** Attaches the rocket to the entity (it pushes a gliding one along), or detaches it for null; false once it exploded. */
         @Override
         default boolean setAttachedTo(LivingEntity entity) {
+            need("Firework.setAttachedTo");
             if (isDetonated()) {
                 return false;
             }

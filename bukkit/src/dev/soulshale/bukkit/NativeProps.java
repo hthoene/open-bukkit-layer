@@ -43,6 +43,7 @@ final class NativeProps {
         static final boolean EVENTS_19 = on(SsEvents.NAME, SsEvents.MAJOR, 19);
         static final boolean EVENTS_20 = on(SsEvents.NAME, SsEvents.MAJOR, 20);
         static final boolean EVENTS_21 = on(SsEvents.NAME, SsEvents.MAJOR, 21);
+        static final boolean EVENTS_22 = on(SsEvents.NAME, SsEvents.MAJOR, 22);
 
         private static boolean on(String name, int major, int minor) {
             return !Native.table(name, major, minor).equals(MemorySegment.NULL);
@@ -107,6 +108,11 @@ final class NativeProps {
     /** Events 2.21: the damage event reports the enchantments' damage protection. */
     static boolean hasEvents21() {
         return Has.EVENTS_21;
+    }
+
+    /** Events 2.22: the enderman's stare check, the riptide spin's hit and a block acting on an entity inside it. */
+    static boolean hasEvents22() {
+        return Has.EVENTS_22;
     }
 
     static void players(String what) {

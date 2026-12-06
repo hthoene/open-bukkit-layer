@@ -1324,7 +1324,11 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         if (before == null && removedData == null) {
             before = dyingData;
         }
-        // Removing an entity that is already gone does nothing, as in Paper.
+        // Removing an entity that is already gone does nothing, as in Paper. As there, the
+        // removal's events come in the call (the server's later ones are left out).
+        if (before != null && !Ctx.asyncTask()) {
+            ApiEvents.removed(this);
+        }
         write(() -> {
             int status = SsEntities.remove(Ctx.current(), Native.scratch().uuid(uuid));
             return status == SsCore.status.NOT_FOUND || status == SsCore.status.NOT_LOADED ? SsCore.status.OK : status;

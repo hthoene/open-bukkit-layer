@@ -234,6 +234,9 @@ final class ActionEventsMore {
     }
 
     private static Events.State removed(ActionEvents.A a) {
+        if (a.cause() == SsEvents.remove_cause.PLUGIN && ApiEvents.removedNow(a.entity())) {
+            return null;
+        }
         VEntityBody.removed(a.entity(), a.cause());
         List<Event> events = new ArrayList<>();
         if (Events.listens(EntityRemoveFromWorldEvent.class)) {

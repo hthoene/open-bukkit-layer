@@ -347,7 +347,11 @@ final class Fixture {
     }
 
     private void spawnEntities(World w) {
-        entities.put("pig", w.spawn(at(-3.5, 1, -3.5), Pig.class, e -> still(e, "bpig")));
+        entities.put("pig", w.spawn(at(-3.5, 1, -3.5), Pig.class, e -> {
+            still(e, "bpig");
+            // Its sounds are random per spawn otherwise (Vanilla's pig sound variant).
+            e.setSoundVariant(Pig.SoundVariant.CLASSIC);
+        }));
         // adult: Vanilla makes a spawned zombie a baby at random
         entities.put("zombie", w.spawn(at(3.5, 1, -3.5), Zombie.class, e -> {
             still(e, "bzombie");

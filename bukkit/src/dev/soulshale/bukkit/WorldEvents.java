@@ -421,8 +421,9 @@ final class WorldEvents {
             // Paper names SOUTH for a click into the air.
             BlockFace face = onBlock && action != Action.PHYSICAL ? face(e.get(JAVA_INT, SsEvents.InteractEvent.face))
                     : action == Action.PHYSICAL ? BlockFace.SELF : BlockFace.SOUTH;
-            var event = new PlayerInteractEvent(player, action, item, block, face, off ? EquipmentSlot.OFF_HAND : EquipmentSlot.HAND,
-                    cursor(e));
+            // A step on a pressure plate or farmland uses no hand (Paper: none).
+            EquipmentSlot hand = action == Action.PHYSICAL ? null : off ? EquipmentSlot.OFF_HAND : EquipmentSlot.HAND;
+            var event = new PlayerInteractEvent(player, action, item, block, face, hand, cursor(e));
             if (action != Action.PHYSICAL) {
                 // The inventory is lent out to the interaction: its hand reads see the event's item.
                 player.eventHand(off ? "weapon.offhand" : "weapon.mainhand", item);

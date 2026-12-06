@@ -100,7 +100,8 @@ final class ActionEvents {
             case SsEvents.event.GAMEPLAY_ACTION, SsEvents.event.ENTITY_AIR_CHANGE,
                     SsEvents.event.ENTITY_WORLD_CHANGE, SsEvents.event.CLIENT_TICK_END, SsEvents.event.ENTITY_MOVE,
                     SsEvents.event.PLAYER_CHUNK_SEND, SsEvents.event.ENTITY_COLLIDE, SsEvents.event.ENTITY_EFFECT_TICK,
-                    SsEvents.event.ENTITY_JUMP, SsEvents.event.ENTITY_PATHFIND -> action(h.reinterpret(SsEvents.ActionEvent.SIZE));
+                    SsEvents.event.ENTITY_JUMP, SsEvents.event.ENTITY_PATHFIND, TickActionEvents.KIND_ENDERMAN_ATTACK_PLAYER,
+                    TickActionEvents.KIND_ENTITY_INSIDE_BLOCK -> action(h.reinterpret(SsEvents.ActionEvent.SIZE));
             default -> null;
         };
     }
@@ -336,7 +337,8 @@ final class ActionEvents {
                     SsEvents.gameplay_action.PLAYER_CHUNK_LOAD, SsEvents.gameplay_action.PLAYER_CHUNK_UNLOAD,
                     SsEvents.gameplay_action.ENTITY_COLLIDE, SsEvents.gameplay_action.EFFECT_TICK,
                     SsEvents.gameplay_action.ENTITY_JUMP, SsEvents.gameplay_action.ENTITY_PATHFIND,
-                    SsEvents.gameplay_action.PLAYER_VELOCITY, SsEvents.gameplay_action.FAIL_MOVE ->
+                    SsEvents.gameplay_action.PLAYER_VELOCITY, SsEvents.gameplay_action.FAIL_MOVE,
+                    TickActionEvents.ENDERMAN_ATTACK_PLAYER, TickActionEvents.SPIN_ATTACK, TickActionEvents.INSIDE_BLOCK ->
                     TickActionEvents.create(action, a);
             default -> ActionEventsMore.create(action, a);
         };

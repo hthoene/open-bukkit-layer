@@ -371,6 +371,10 @@ final class VEntityObjects {
 
         @Override
         default void setVisible(boolean visible) {
+            if (visible && this instanceof VEntity v && v.kept(VEntity.KEPT_PERSISTENT_INVISIBLE, 0) != 0) {
+                // as Paper: an entity made invisible through Entity.setInvisible stays so
+                return;
+            }
             merge(this, "Invisible", b(!visible));
         }
 

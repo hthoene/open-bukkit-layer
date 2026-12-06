@@ -1422,7 +1422,8 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
     public void playSound(Location location, String sound, org.bukkit.SoundCategory category, float volume, float pitch,
             long seed) {
         if (location != null && sound != null) {
-            sound(sound, VPlayer.source(category), location.getX(), location.getY(), location.getZ(), volume, pitch, seed);
+            sound(IdentifierException.check(sound), VPlayer.source(category), location.getX(), location.getY(),
+                    location.getZ(), volume, pitch, seed);
         }
     }
 

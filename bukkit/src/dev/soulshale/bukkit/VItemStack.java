@@ -592,7 +592,7 @@ public class VItemStack extends ItemStack {
         if (amount <= 0) {
             return "ItemStack{AIR x " + amount + "}";
         }
-        return "ItemStack{" + type.name() + " x " + amount + (hasItemMeta() ? ", " + meta.getAsString() : "") + "}";
+        return "ItemStack{" + type.name() + " x " + amount + (hasItemMeta() ? ", " + meta : "") + "}";
     }
 
     @Override
@@ -633,12 +633,17 @@ public class VItemStack extends ItemStack {
         return out.toByteArray();
     }
 
-    /** NBT with every compound's keys in a {@link java.util.HashMap}'s order, as Vanilla's compound tags write them. */
+    /**
+     * NBT with every compound's keys in the order Paper's compound tags write them: an open hash
+     * table (8 expected entries, load factor 0.8) iterated from its last slot down.
+     */
     @SuppressWarnings("unchecked")
     private static <T> T hashOrdered(T v) {
         if (v instanceof Map<?, ?> m) {
-            Map<String, Object> out = new java.util.HashMap<>();
-            m.forEach((k, x) -> out.put((String) k, hashOrdered(x)));
+            Map<String, Object> out = new LinkedHashMap<>();
+            for (String k : tableOrder((java.util.Collection<String>) m.keySet())) {
+                out.put(k, hashOrdered(m.get(k)));
+            }
             return (T) out;
         }
         if (v instanceof java.util.List<?> l) {
@@ -647,6 +652,44 @@ public class VItemStack extends ItemStack {
             return (T) out;
         }
         return v;
+    }
+
+    private static java.util.List<String> tableOrder(java.util.Collection<String> keys) {
+        float f = 0.8f;
+        String[] table = new String[tableSize(8, f)];
+        int size = 0;
+        for (String k : keys) {
+            place(table, k);
+            if (size++ >= Math.min((int) Math.ceil(table.length * f), table.length - 1)) {
+                String[] grown = new String[tableSize(size + 1, f)];
+                for (int i = table.length - 1; i >= 0; i--) {
+                    if (table[i] != null) {
+                        place(grown, table[i]);
+                    }
+                }
+                table = grown;
+            }
+        }
+        java.util.List<String> out = new java.util.ArrayList<>(size);
+        for (int i = table.length - 1; i >= 0; i--) {
+            if (table[i] != null) {
+                out.add(table[i]);
+            }
+        }
+        return out;
+    }
+
+    private static int tableSize(int expected, float f) {
+        return Math.max(2, Integer.highestOneBit((int) Math.ceil(expected / f) - 1) << 1);
+    }
+
+    private static void place(String[] table, String k) {
+        int h = k.hashCode() * 0x9E3779B9;
+        int pos = (h ^ (h >>> 16)) & (table.length - 1);
+        while (table[pos] != null) {
+            pos = (pos + 1) & (table.length - 1);
+        }
+        table[pos] = k;
     }
 
     /** A stack of {@link #serializeAsBytes}: Paper's compressed NBT, or the SNBT older layers wrote. */

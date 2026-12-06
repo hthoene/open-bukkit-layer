@@ -193,6 +193,14 @@ public final class Layer implements JvmPlugin {
         server = Impl.create(base);
         Bukkit.setServer(server);
         server.init(dir.toFile());
+        // As on Paper, GameRule initializes before GameRules: GameRule's constants copy those of
+        // GameRules, which would stay null if GameRules (whose rules are GameRule subclasses)
+        // started GameRule's initialization itself.
+        try {
+            java.util.Objects.requireNonNull(org.bukkit.GameRule.ANNOUNCE_ADVANCEMENTS);
+        } catch (Throwable t) {
+            Native.log(SsCore.log_level.WARN, "Game rule constants: " + Native.trace(t));
+        }
         for (Candidate c : parked.values()) {
             server.pluginManager.parked.put(c.description.getName(), c);
         }

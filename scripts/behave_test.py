@@ -59,6 +59,10 @@ IGNORE_CALLS = {
     r"^server\.(getTPS|getAverageTickTime|getTickTimes|getCurrentTick|getVersion|getBukkitVersion|getMinecraftVersion|getName|getUsedMemory|getIdleTimeout|getPluginsFolder|getWorldContainer|getUpdateFolder|getUpdateFolderFile|getServerIcon|getVersionMessage|getMaxMemory|getOfflinePlayers|getOnlineMode|getServerTickManager|getPort|getIp)\(": "the server itself",
     r"\.(getFullTime|getGameTime|getTime|getSeed|getPlayerTime|getPlayerTimeOffset)\(": "world time and seed",
     r"\.(getStatistic)\(": "statistics count from the server start",
+    r"\.(isInDaylight)\(": "random per call (Vanilla's sun burn chance)",
+    r"^villager\.(getReputations|rayTraceEntities)\(": "the battery converted the villager (zombify) before: Paper answers from the removed entity's stale state",
+    r"^player[AB]\.getCompassTarget\(": "the generated world's spawn point",
+    r"^player[AB]\.getSent(Chunks|ChunkKeys)\(": "the chunk ring follows the player's last tracked position (timing)",
     r"\.(getChunkSnapshot|getChunksTasks|getLoadedChunks|getChunkCount|getEntityCount|getTileEntityCount|getTickableTileEntityCount|getPlayerCount|getEntities|getLivingEntities|getPluginChunkTickets|getEntitiesByClass|getForceLoadedChunks)\(": "chunks and entities outside the test area",
 }
 
@@ -203,8 +207,131 @@ def ignored_field(name):
 STARTUP = False
 
 
-def ignored_call(call):
-    return next((why for rx, why in IGNORE_CALLS.items() if re.search(rx, call)), None)
+def ignored_call(call, label=""):
+    why = next((why for rx, why in IGNORE_CALLS.items() if re.search(rx, call)), None)
+    if why is None and label.startswith("fuzz") and re.search(IGNORE_FUZZ_CALLS, call):
+        why = "follows Paper's broken permission bookkeeping of earlier random calls"
+    return why
+
+
+# Permission answers in random call runs: earlier random calls (addAttachment, addPermission ...)
+# break Paper's permission bookkeeping (StackOverflowError, NullPointerException), so the later
+# answers there depend on that state and not on the server under test.
+IGNORE_FUZZ_CALLS = r"\.(hasPermission|isPermissionSet|getEffectivePermissions|broadcast|broadcastMessage)\("
+
+# Keys Paper and CraftBukkit add to entity data for their own bookkeeping (spawn origin, ticks
+# lived, update level, awareness): not Vanilla's, not compared.
+PAPER_KEYS = re.compile(r"^(Bukkit|Paper|Spigot)\.|^(Paper|bukkit)$")
+
+
+def parse_snbt(s):
+    """Vanilla's SNBT as Python values (compounds as dicts, numbers as their text)."""
+    pos = 0
+
+    def ws():
+        nonlocal pos
+        while pos < len(s) and s[pos] in " \n\t":
+            pos += 1
+
+    def string():
+        nonlocal pos
+        q = s[pos]
+        pos += 1
+        out = []
+        while s[pos] != q:
+            if s[pos] == "\\":
+                pos += 1
+            out.append(s[pos])
+            pos += 1
+        pos += 1
+        return "".join(out)
+
+    def value():
+        nonlocal pos
+        ws()
+        c = s[pos]
+        if c == "{":
+            pos += 1
+            out = {}
+            ws()
+            while s[pos] != "}":
+                key = string() if s[pos] in "\"'" else bare()
+                ws()
+                pos += 1  # ':'
+                out[key] = value()
+                ws()
+                if s[pos] == ",":
+                    pos += 1
+                    ws()
+            pos += 1
+            return out
+        if c == "[":
+            pos += 1
+            if s[pos:pos + 2] in ("I;", "L;", "B;"):
+                pos += 2
+            out = []
+            ws()
+            while s[pos] != "]":
+                out.append(value())
+                ws()
+                if s[pos] == ",":
+                    pos += 1
+                    ws()
+            pos += 1
+            return out
+        if c in "\"'":
+            return string()
+        return bare()
+
+    def bare():
+        nonlocal pos
+        start = pos
+        while pos < len(s) and s[pos] not in ",:}] \n":
+            pos += 1
+        return s[start:pos]
+
+    return value()
+
+
+def same_json(a, b):
+    """Two answers that are the same JSON object up to the order of keys (Adventure keeps an item's
+    hover components in a Map.copyOf, whose order changes with every JVM)."""
+    if not isinstance(a, str) or not isinstance(b, str) or a == b or not a.startswith("{") or not b.startswith("{"):
+        return False
+    try:
+        return json.loads(a) == json.loads(b)
+    except ValueError:
+        return False
+
+
+def entity_data(call, text):
+    """An entity's getAsString data for the comparison: without Paper's own keys and with the
+    values Vanilla draws at random per spawn masked."""
+    try:
+        data = parse_snbt(text)
+    except (IndexError, ValueError):
+        return text
+    if not isinstance(data, dict):
+        return text
+    data = {k: v for k, v in data.items() if not PAPER_KEYS.search(k)}
+    # whether it ticked since the spawn (timing)
+    data.pop("HasTicked", None)
+    if call.startswith("item."):
+        data.pop("Rotation", None)  # random per spawn (Vanilla's item entity yaw)
+    if call.startswith("pig."):
+        data.pop("sound_variant", None)  # random per spawn
+    for a in data.get("attributes") or []:
+        if not isinstance(a, dict):
+            continue
+        # the random spawn bonuses of Mob.finalizeSpawn and the zombies' handleAttributes
+        if a.get("id") == '"minecraft:spawn_reinforcements"' or a.get("id") == "minecraft:spawn_reinforcements":
+            a["base"] = "#"
+        if a.get("id") == "minecraft:follow_range" and a.get("modifiers"):
+            a["base"] = "#"
+        for m in a.get("modifiers") or []:
+            if isinstance(m, dict):
+                m["amount"] = "#"
+    return data
 
 
 def ev_key(e):
@@ -276,7 +403,7 @@ def field_diff(fa, fb, event=""):
     return out
 
 
-def compare_calls(a, b):
+def compare_calls(a, b, label=""):
     """Per call of an API battery or a seed: the differing calls (first ones of a segment marked)."""
     out = []
     if not isinstance(a, list) or not isinstance(b, list):
@@ -288,8 +415,12 @@ def compare_calls(a, b):
         if x.get("call") != y.get("call") or x.get("args") != y.get("args"):
             out.append({"call": x.get("call"), "paper": "different call sequence", "soulshale": y.get("call")})
             break
-        if ignored_call(x["call"]):
+        if ignored_call(x["call"], label):
             continue
+        if same_json(x.get("r"), y.get("r")):
+            x = dict(x, r=y.get("r"))
+        if x["call"].endswith(".getAsString()") and isinstance(x.get("r"), str) and isinstance(y.get("r"), str):
+            x, y = dict(x, r=entity_data(x["call"], x["r"])), dict(y, r=entity_data(x["call"], y["r"]))
         if re.search(UNORDERED_CALLS, x["call"]) and isinstance(x.get("r"), list) and isinstance(y.get("r"), list):
             x, y = dict(x, r=sorted(x["r"], key=json.dumps)), dict(y, r=sorted(y["r"], key=json.dumps))
         if x.get("r") != y.get("r") or x.get("ev") != y.get("ev"):
@@ -341,11 +472,11 @@ def compare(paper, soul):
             d = compare_events(a, b)
             STARTUP = False
         elif label.endswith("/calls"):
-            d = compare_calls(a, b)
+            d = compare_calls(a, b, label)
         elif label.endswith("/state"):
             d = compare_state(a, b)
         elif label.startswith(("api:", "fuzz:")) or label == "fuzzasync":
-            d = compare_calls(a, b)
+            d = compare_calls(a, b, label)
         elif label == "_coverage":
             continue
         else:

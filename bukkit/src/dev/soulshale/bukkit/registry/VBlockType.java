@@ -198,7 +198,8 @@ public abstract class VBlockType implements BlockType.Typed<BlockData> {
 
     @Override
     public boolean isBurnable() {
-        return has(SsData.block_type_flag.BURNABLE);
+        // Paper's answer is the block's ignitedByLava (a chest is burnable, though no fire spreads to it)
+        return has(SsData.block_type_flag.FLAMMABLE);
     }
 
     @Override

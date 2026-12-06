@@ -541,6 +541,9 @@ def prepare_template(args):
         shutil.rmtree(template, ignore_errors=True)
         os.makedirs(template)
         shutil.move(os.path.join(work, "world"), os.path.join(template, "world"))
+        # The probe's bot joined this run: no test starts with a player who played before.
+        for d in ("players", "playerdata", "advancements", "stats"):
+            shutil.rmtree(os.path.join(template, "world", d), ignore_errors=True)
         if os.path.isdir(os.path.join(work, "cache")):
             shutil.move(os.path.join(work, "cache"), os.path.join(template, "cache"))
         libs = os.path.join(work, "plugins", "bukkit", "libraries")

@@ -151,15 +151,21 @@ public interface VEntityMore extends Entity, VEntityBody.KEntity {
         }
         Map<String, Object> data = new java.util.LinkedHashMap<>(VEntityKinds.nbt(this));
         data.remove("UUID");
+        // the selected item is only in what NBT predicates compare, not in a player's saved data
+        if (this instanceof Player) {
+            data.remove("SelectedItem");
+        }
         return data;
     }
 
     @Override
     default String getAsString() {
-        Map<String, Object> data = summonData();
-        if (data == null) {
+        Map<String, Object> data = this instanceof Player
+                ? new java.util.LinkedHashMap<>(VEntityKinds.nbt(this)) : summonData();
+        if (data == null || data.isEmpty()) {
             return null;
         }
+        data.remove("UUID");
         // As Paper: the saved data without the position, its keys sorted (Vanilla's NBT printer)
         data.remove("Pos");
         data.put("id", getType().getKey().toString());
@@ -183,6 +189,12 @@ public interface VEntityMore extends Entity, VEntityBody.KEntity {
 
     @Override
     default org.bukkit.entity.EntitySnapshot createSnapshot() {
+        if (this instanceof VEntity v && (v.removedData != null
+                || !VWorldGaps.Unspawned.isUnspawned(this)
+                && !VEntityKinds.DETACHED.containsKey(getUniqueId()) && !isValid())) {
+            // as Paper: a removed entity (killed, discarded, converted) is not saved
+            return null;
+        }
         Map<String, Object> data = summonData();
         if (data == null) {
             return null;
@@ -390,7 +402,10 @@ public interface VEntityMore extends Entity, VEntityBody.KEntity {
         double dy = y - from.getY();
         double dz = z - from.getZ();
         double flat = Math.sqrt(dx * dx + dz * dz);
-        return new float[] {(float) Math.toDegrees(Math.atan2(dz, dx)) - 90, (float) -Math.toDegrees(Math.atan2(dy, flat))};
+        // Vanilla's arithmetic: Mth.atan2, degrees by the float pi, wrapped
+        double pi = (float) Math.PI;
+        return new float[] {VMath.wrapDegrees((float) (VMath.atan2(dz, dx) * 180.0F / pi) - 90.0F),
+            VMath.wrapDegrees((float) -(VMath.atan2(dy, flat) * 180.0F / pi))};
     }
 
     /** A player's {@code lookAt}: Vanilla turns the server's player at once too; the client answers with the same rotation. */

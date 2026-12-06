@@ -729,9 +729,10 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
         return get(SsEntities.prop.GLIDING) != 0;
     }
 
+    /** Vanilla's player: never swimming while flying or as a spectator. */
     @Override
     public boolean isSwimming() {
-        return get(SsEntities.prop.SWIMMING) != 0;
+        return get(SsEntities.prop.SWIMMING) != 0 && !isFlying() && getGameMode() != org.bukkit.GameMode.SPECTATOR;
     }
 
     @Override
@@ -1301,6 +1302,23 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
 
     /** Values set where the world could not be written (plugin commands, other threads), until the world takes them. */
     private final java.util.concurrent.ConcurrentHashMap<Integer, Double> pendingProps = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** A property the server may lack: where it cannot be read now (an async task), the last value read, else {@code fallback}. */
+    double get(int prop, double fallback) {
+        Double pending = pendingProps.get(prop);
+        if (pending != null) {
+            return pending;
+        }
+        Native.scratch();
+        int[] status = new int[1];
+        double v = Api.prop(uuid, prop, status);
+        if (status[0] == SsCore.status.OK) {
+            lastProps.put(prop, v);
+            return v;
+        }
+        Double last = lastProps.get(prop);
+        return last != null ? last : fallback;
+    }
 
     double get(int prop) {
         Double pending = pendingProps.get(prop);

@@ -1122,7 +1122,9 @@ public final class SelfTest {
                     && villager.getMemory(org.bukkit.entity.memory.MemoryKey.HOME) == null,
                     "brain memories as Vanilla saves them: " + Snbt.write(data));
             villager.setNoDamageTicks(7);
-            check(villager.getNoDamageTicks() == 7 && villager.getInvulnerableTime() == 7, "no damage ticks are the invulnerable time");
+            villager.setInvulnerableTime(3);
+            check(villager.getNoDamageTicks() == 7 && villager.getInvulnerableTime() == 3,
+                    "no damage ticks apart from the invulnerable time, as Paper");
             check(villager.getAsString().startsWith("{Brain:") && villager.getAsString().contains(",id:\"minecraft:villager\",")
                     && !villager.getAsString().contains("UUID")
                     && villager.createSnapshot().getEntityType() == org.bukkit.entity.EntityType.VILLAGER,

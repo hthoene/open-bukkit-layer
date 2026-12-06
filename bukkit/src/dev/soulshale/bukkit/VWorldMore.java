@@ -57,6 +57,10 @@ interface VWorldMore extends VWorldGaps, VWorldPaper, VWorldRound3 {
     /** Loads a chunk now; without {@code generate} only one that was generated in full. */
     @Override
     default boolean loadChunk(int x, int z, boolean generate) {
+        // Vanilla's worlds end at 30,000,000 blocks: no chunk is made beyond
+        if (generate && (Math.abs((long) x) > 1_875_000 || Math.abs((long) z) > 1_875_000)) {
+            throw new IllegalArgumentException("Chunk " + x + ", " + z + " is outside the world");
+        }
         return getChunkAt(x, z).load(generate);
     }
 

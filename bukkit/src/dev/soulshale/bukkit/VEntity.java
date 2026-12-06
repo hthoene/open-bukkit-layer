@@ -893,8 +893,9 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
 
     @Override
     public org.bukkit.block.BlockFace getFacing() {
-        // Vanilla's Direction.fromYRot.
-        return switch (Math.floorMod((int) Math.floor(getYaw() / 90.0 + 0.5), 4)) {
+        // Vanilla's getMotionDirection: Direction.fromYRot, a minecart's turned clockwise (its opposite's when flipped)
+        int turn = this instanceof org.bukkit.entity.Minecart ? (VEntityKinds.bool(this, "FlippedRotation") ? 3 : 1) : 0;
+        return switch (Math.floorMod((int) Math.floor(getYaw() / 90.0 + 0.5) + turn, 4)) {
             case 0 -> org.bukkit.block.BlockFace.SOUTH;
             case 1 -> org.bukkit.block.BlockFace.WEST;
             case 2 -> org.bukkit.block.BlockFace.NORTH;
@@ -1499,8 +1500,12 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
     @Override
     @SuppressWarnings("deprecation")
     public boolean setPassenger(Entity passenger) {
+        if (this.equals(passenger)) {
+            throw new IllegalArgumentException("Entity cannot ride itself.");
+        }
         eject();
-        return passenger != null && addPassenger(passenger);
+        // Vanilla's unforced mount: nothing rides a player (its type is not saved with the world)
+        return passenger != null && !(this instanceof org.bukkit.entity.Player) && addPassenger(passenger);
     }
 
     // ----- Names and messages
@@ -1853,8 +1858,10 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         if (SsEntities.add_effect(Ctx.current(), s.uuid(uuid), spec) != SsCore.status.OK) {
             return false;
         }
-        // Vanilla's addEffect: false when the effect it had stays as it was (a weaker or equal one)
-        return before == null || !before.equals(getPotionEffect(effect.getType()));
+        // Vanilla's addEffect: false when the effect it had stays as it was (a weaker or equal one, a
+        // cancelled event of a player's)
+        org.bukkit.potion.PotionEffect after = getPotionEffect(effect.getType());
+        return after != null && !after.equals(before);
     }
 
     public boolean addPotionEffects(java.util.Collection<org.bukkit.potion.PotionEffect> effects) {

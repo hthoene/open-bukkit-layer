@@ -302,6 +302,10 @@ public interface VPlayerPaper extends Player, VEntityCombat.KCombat, VEntityComb
     @Override
     default Set<Long> getSentChunkKeys() {
         NativeProps.players("Player.getSentChunkKeys");
+        int world = VEntityTraits.asyncWorld(this);
+        if (world >= 0) {
+            return Layer.server.scheduler.onWorldAndWait(world, this::getSentChunkKeys);
+        }
         Set<Long> keys = new HashSet<>();
         var s = Native.scratch();
         MemorySegment id = s.uuid(getUniqueId());

@@ -84,6 +84,10 @@ final class VEntityBody {
 
     static double number(Entity e, int prop, String what) {
         need(what);
+        int world = VEntityTraits.asyncWorld(e);
+        if (world >= 0) {
+            return Layer.server.scheduler.onWorldAndWait(world, () -> number(e, prop, what));
+        }
         return Api.number(VEntityGameActs.value(e, prop, what));
     }
 
@@ -378,10 +382,19 @@ final class VEntityBody {
     // ----- Players
 
     public interface KPlayer extends Player, KLiving {
-        /** The pose is no longer fixed: the player's next tick sets it from what it does. */
+        /** The pose is no longer fixed: at once the one Vanilla's {@code updatePlayerPose} picks from what it does. */
         @Override
         default void unsetFixedPose() {
             VEntityTraits.set(this, VEntityTraits.POSE_FIXED, false, "Player.unsetFixedPose");
+            org.bukkit.entity.Pose want = isSleeping() ? org.bukkit.entity.Pose.SLEEPING
+                    : isSwimming() ? org.bukkit.entity.Pose.SWIMMING
+                    : isGliding() ? org.bukkit.entity.Pose.FALL_FLYING
+                    : isRiptiding() ? org.bukkit.entity.Pose.SPIN_ATTACK
+                    : isSneaking() && !isFlying() ? org.bukkit.entity.Pose.SNEAKING
+                    : org.bukkit.entity.Pose.STANDING;
+            if (getPose() != want) {
+                setPose(want, false);
+            }
         }
 
         @Override

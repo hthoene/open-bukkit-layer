@@ -626,11 +626,27 @@ public class VItemStack extends ItemStack {
         nbt.put("DataVersion", org.bukkit.Bukkit.getUnsafe().getDataVersion());
         var out = new java.io.ByteArrayOutputStream();
         try (var gz = new java.util.zip.GZIPOutputStream(out)) {
-            gz.write(BinaryNbt.write(nbt));
+            gz.write(BinaryNbt.write(hashOrdered(nbt)));
         } catch (java.io.IOException e) {
             throw new java.io.UncheckedIOException(e);
         }
         return out.toByteArray();
+    }
+
+    /** NBT with every compound's keys in a {@link java.util.HashMap}'s order, as Vanilla's compound tags write them. */
+    @SuppressWarnings("unchecked")
+    private static <T> T hashOrdered(T v) {
+        if (v instanceof Map<?, ?> m) {
+            Map<String, Object> out = new java.util.HashMap<>();
+            m.forEach((k, x) -> out.put((String) k, hashOrdered(x)));
+            return (T) out;
+        }
+        if (v instanceof java.util.List<?> l) {
+            java.util.List<Object> out = new java.util.ArrayList<>(l.size());
+            l.forEach(x -> out.add(hashOrdered(x)));
+            return (T) out;
+        }
+        return v;
     }
 
     /** A stack of {@link #serializeAsBytes}: Paper's compressed NBT, or the SNBT older layers wrote. */

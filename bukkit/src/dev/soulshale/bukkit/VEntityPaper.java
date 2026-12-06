@@ -84,6 +84,9 @@ final class VEntityPaper {
         if (!On.ON) {
             return vanilla;
         }
+        if (e instanceof VPlayer p) {
+            return p.get(prop, vanilla);
+        }
         Native.scratch();
         int[] status = new int[1];
         double value = Api.prop(e.getUniqueId(), prop, status);

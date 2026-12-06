@@ -175,6 +175,10 @@ final class Fuzz {
             if (r instanceof CompletableFuture<?> f) {
                 r = f.isDone() && !f.isCompletedExceptionally() ? f.getNow(null) : "future";
             }
+            if (r instanceof String[] names && m.getName().equals("getGameRules")) {
+                // Paper answers in a hash order that changes from run to run
+                r = new java.util.TreeSet<>(java.util.Arrays.asList(names));
+            }
             rec.put("r", Norm.of(r, 1));
         } catch (InvocationTargetException e) {
             rec.put("r", "!" + e.getCause().getClass().getSimpleName());

@@ -498,6 +498,8 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
 
     /** A kept value that is no server property: Paper's persistent invisibility ({@code Entity.setInvisible}), which an armor stand's {@code setVisible(true)} does not lift. */
     static final int KEPT_PERSISTENT_INVISIBLE = -5;
+    /** A kept mark of an entity a plugin converted (a villager it zombified): no snapshot is made of it any more. */
+    static final int KEPT_CONVERTED = -6;
 
     public final void keep(int prop, double value) {
         java.util.Map<Integer, Double> k = kept;

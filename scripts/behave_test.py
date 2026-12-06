@@ -63,6 +63,7 @@ IGNORE_CALLS = {
     r"\.(isInDaylight)\(": "random per call (Vanilla's sun burn chance)",
     r"^villager\.(getReputations|rayTraceEntities)\(": "the battery converted the villager (zombify) before: Paper answers from the removed entity's stale state",
     r"^player[AB]\.getCompassTarget\(": "the generated world's spawn point",
+    r"^player[AB]\.getOrigin\(": "where the player first joined: a random spot of the generated world's spawn area",
     r"^player[AB]\.getSent(Chunks|ChunkKeys)\(": "the chunk ring follows the player's last tracked position (timing)",
     r"\.(getChunkSnapshot|getChunksTasks|getLoadedChunks|getChunkCount|getEntityCount|getTileEntityCount|getTickableTileEntityCount|getPlayerCount|getEntities|getLivingEntities|getPluginChunkTickets|getEntitiesByClass|getForceLoadedChunks)\(": "chunks and entities outside the test area",
 }
@@ -332,6 +333,9 @@ def entity_data(call, text):
         for m in a.get("modifiers") or []:
             if isinstance(m, dict):
                 m["amount"] = "#"
+    if isinstance(data.get("attributes"), list):
+        # Paper's attribute map is saved in a hash order that changes from run to run
+        data["attributes"] = sorted(data["attributes"], key=lambda a: json.dumps(a.get("id")) if isinstance(a, dict) else "")
     return data
 
 

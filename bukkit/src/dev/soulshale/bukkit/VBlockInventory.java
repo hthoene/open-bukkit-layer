@@ -181,9 +181,26 @@ public abstract class VBlockInventory extends VInventory {
         return size;
     }
 
+    /** The player whose {@code InventoryOpenEvent} of a block's menu runs: Paper counts it as a viewer already. */
+    static final ThreadLocal<VPlayer> OPENING = new ThreadLocal<>();
+
     @Override
     public List<HumanEntity> getViewers() {
-        return List.of();
+        if (snapshot != null || world == null) {
+            return List.of();
+        }
+        List<HumanEntity> out = new java.util.ArrayList<>();
+        for (VPlayer p : Layer.server.players.values()) {
+            if (p == OPENING.get() || p.openView != null && at(p.openView.getTopInventory().getLocation())) {
+                out.add(p);
+            }
+        }
+        return out;
+    }
+
+    /** Whether a menu's location is this block's. */
+    private boolean at(org.bukkit.Location l) {
+        return l != null && l.getWorld() == world && l.getBlockX() == x && l.getBlockY() == y && l.getBlockZ() == z;
     }
 
     @Override

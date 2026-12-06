@@ -1101,16 +1101,21 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
 
     @Override
     public org.bukkit.entity.LightningStrike strikeLightning(Location loc) {
-        return (org.bukkit.entity.LightningStrike) spawnType(loc, org.bukkit.entity.EntityType.LIGHTNING_BOLT);
+        return strike(loc, 0, "World.strikeLightning");
     }
 
     /** A bolt that only flashes and sounds: no fire, no damage ({@code LightningBolt.setVisualOnly}). */
     @Override
     public org.bukkit.entity.LightningStrike strikeLightningEffect(Location loc) {
+        return strike(loc, SsWorlds.lightning_flag.VISUAL_ONLY, "World.strikeLightningEffect");
+    }
+
+    /** A bolt a plugin strikes (the strike event's cause is {@code CUSTOM}, as in Paper). */
+    private org.bukkit.entity.LightningStrike strike(Location loc, int flags, String what) {
         var s = Native.scratch();
         MemorySegment out = s.alloc(SsCore.Uuid.SIZE);
         Ctx.check(SsWorlds.strike_lightning(Ctx.current(), Api.world(id), s.vec3(loc.getX(), loc.getY(), loc.getZ()),
-                SsWorlds.lightning_flag.VISUAL_ONLY, out), "World.strikeLightningEffect");
+                flags, out), what);
         return (org.bukkit.entity.LightningStrike) VEntity.create(this, Native.uuid(out),
                 org.bukkit.entity.EntityType.LIGHTNING_BOLT);
     }

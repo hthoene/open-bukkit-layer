@@ -513,7 +513,7 @@ final class WorldEvents {
 
     // ----- Explosions
 
-    private static final class Explode extends Cancellable {
+    static final class Explode extends Cancellable {
         private final List<Block> list;
         private final List<Block> original;
 
@@ -532,8 +532,8 @@ final class WorldEvents {
             List<Block> list = blocks(w, e, SsEvents.ExplodeEvent.blocks);
             ExplosionResult result = (e.get(JAVA_INT, SsEvents.ExplodeEvent.flags) & SsWorlds.explode_flag.BREAK_BLOCKS) != 0
                     ? ExplosionResult.DESTROY : ExplosionResult.KEEP;
-            float yield = radius > 0 ? 1.0f / radius : 1.0f;
             Entity source = entity(w, uuid(e, SsEvents.ExplodeEvent.source), null);
+            float yield = result == ExplosionResult.DESTROY && radius > 0 && decays(w, source) ? 1.0f / radius : 1.0f;
             Event event;
             if (source != null) {
                 if (!Events.listens(EntityExplodeEvent.class)) {
@@ -553,6 +553,19 @@ final class WorldEvents {
                         yield, result);
             }
             return new Explode(e, event, list);
+        }
+
+        /**
+         * Whether the blocks of an explosion drop only by chance (yield {@code 1 / radius}): the
+         * game rule of its kind, TNT's, a mob's or a block's (beds, anchors, end crystals).
+         */
+        static boolean decays(VWorld w, Entity source) {
+            org.bukkit.GameRule<Boolean> rule = source instanceof org.bukkit.entity.TNTPrimed
+                    || source instanceof org.bukkit.entity.minecart.ExplosiveMinecart ? org.bukkit.GameRules.TNT_EXPLOSION_DROP_DECAY
+                    : source == null || source instanceof org.bukkit.entity.EnderCrystal ? org.bukkit.GameRules.BLOCK_EXPLOSION_DROP_DECAY
+                    : org.bukkit.GameRules.MOB_EXPLOSION_DROP_DECAY;
+            Boolean on = w.getGameRuleValue(rule);
+            return on == null ? rule != org.bukkit.GameRules.TNT_EXPLOSION_DROP_DECAY : on;
         }
 
         /**
@@ -828,7 +841,7 @@ final class WorldEvents {
             event.setDeathSoundPitch(1.0f);
             event.setShouldDropExperience(true);
             try {
-                event.setShouldPlayDeathSound(!player.isSilent());
+                event.setShouldPlayDeathSound(!player.isSilent() && !Boolean.TRUE.equals(VPlayer.SET_HEALTH_DEATH.get()));
                 var max = player.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH);
                 event.setReviveHealth(max == null ? 20.0 : max.getValue());
             } catch (RuntimeException ex) {
@@ -1332,6 +1345,17 @@ final class WorldEvents {
             super(e, new InventoryOpenEvent(blockView(player, e, view)));
             this.player = player;
             this.view = view;
+        }
+
+        @Override
+        void stage(EventPriority p) {
+            VPlayer before = VBlockInventory.OPENING.get();
+            VBlockInventory.OPENING.set(player);
+            try {
+                super.stage(p);
+            } finally {
+                VBlockInventory.OPENING.set(before);
+            }
         }
 
         static MenuOpen of(MemorySegment e) {

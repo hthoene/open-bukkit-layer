@@ -57,7 +57,7 @@ final class PreLogin {
         try {
             MemorySegment e = header.reinterpret(SsEvents.LoginEvent.SIZE);
             Component refusal = refusal(Events.uuid(e, SsEvents.LoginEvent.player), Events.str(e, SsEvents.LoginEvent.name),
-                    Events.str(e, SsEvents.LoginEvent.address));
+                    Events.str(e, SsEvents.LoginEvent.address), hostname(e));
             if (refusal != null) {
                 e.set(JAVA_INT, SsCore.EventHeader.cancelled, 1);
                 Events.setText(e.get(ADDRESS, SsEvents.LoginEvent.message_out), Texts.json(refusal), SsCore.text_format.JSON);
@@ -68,9 +68,29 @@ final class PreLogin {
         return SsCore.status.OK;
     }
 
+    /** The address and port the client connected to (its handshake), empty when the server does not tell. */
+    static String hostname(MemorySegment e) {
+        return NativeProps.hasEvents18() ? Events.str(e, SsEvents.LoginEvent.hostname) : "";
+    }
+
+    /**
+     * Paper's {@code AsyncPlayerPreLoginEvent} with the login's connection and handshake host: the
+     * refusal message, or null when the login goes on.
+     */
+    static Component preLogin(String name, InetAddress inet, UUID id, PlayerProfile profile, String hostname) {
+        VLoginConnection connection = new VLoginConnection(profile, inet);
+        AsyncPlayerPreLoginEvent pre = new AsyncPlayerPreLoginEvent(name, inet, new java.net.InetSocketAddress(inet, 0), id,
+                false, profile, hostname, connection);
+        Layer.server.pluginManager.callEvent(pre);
+        if (pre.getLoginResult() != AsyncPlayerPreLoginEvent.Result.ALLOWED) {
+            return pre.kickMessage();
+        }
+        return connection.kick();
+    }
+
     /** Runs the pre-login listeners of a login: the refusal message, or null to let it go on. */
     @SuppressWarnings("deprecation")
-    static Component refusal(UUID id, String name, String address) {
+    static Component refusal(UUID id, String name, String address, String hostname) {
         InetAddress inet;
         try {
             inet = InetAddress.getByName(address.isEmpty() ? "127.0.0.1" : address);
@@ -78,11 +98,9 @@ final class PreLogin {
             inet = InetAddress.getLoopbackAddress();
         }
         if (Events.listens(AsyncPlayerPreLoginEvent.class)) {
-            PlayerProfile profile = VProfile.create(id, name);
-            AsyncPlayerPreLoginEvent pre = new AsyncPlayerPreLoginEvent(name, inet, inet, id, false, profile);
-            Layer.server.pluginManager.callEvent(pre);
-            if (pre.getLoginResult() != AsyncPlayerPreLoginEvent.Result.ALLOWED) {
-                return pre.kickMessage();
+            Component refused = preLogin(name, inet, id, VProfile.create(id, name), hostname);
+            if (refused != null) {
+                return refused;
             }
         }
         if (Events.listens(PlayerPreLoginEvent.class)) {

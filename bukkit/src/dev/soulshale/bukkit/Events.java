@@ -414,11 +414,10 @@ final class Events {
             // With a server that fires the pre-login on its login threads it ran there already.
             if (!PreLogin.async) {
                 if (listens(AsyncPlayerPreLoginEvent.class)) {
-                    AsyncPlayerPreLoginEvent pre = new AsyncPlayerPreLoginEvent(name, inet, inet, id, false, profile);
-                    Layer.server.pluginManager.callEvent(pre);
-                    if (pre.getLoginResult() != AsyncPlayerPreLoginEvent.Result.ALLOWED) {
+                    Component refused = PreLogin.preLogin(name, inet, id, profile, PreLogin.hostname(e));
+                    if (refused != null) {
                         cancel(true);
-                        setText(e.get(ADDRESS, SsEvents.LoginEvent.message_out), Texts.json(pre.kickMessage()), SsCore.text_format.JSON);
+                        setText(e.get(ADDRESS, SsEvents.LoginEvent.message_out), Texts.json(refused), SsCore.text_format.JSON);
                         preDenied = true;
                     }
                 }
@@ -426,7 +425,8 @@ final class Events {
                 preDenied |= cancelled() && !refusedBefore;
             }
             VPlayer player = Layer.server.pending(id, name);
-            login = new PlayerLoginEvent(player, address, inet, inet);
+            String hostname = PreLogin.hostname(e);
+            login = new PlayerLoginEvent(player, hostname.isEmpty() ? address : hostname, inet, inet);
             if (preDenied) {
                 // On Paper a refused pre-login ends the login: no later check or event lets it in.
                 return;
@@ -455,11 +455,12 @@ final class Events {
             boolean wasAllowed = login.getResult() == PlayerLoginEvent.Result.ALLOWED;
             Component before = login.kickMessage();
             Layer.server.pluginManager.call(login, p);
-            if (p == EventPriority.HIGHEST && login.getResult() == PlayerLoginEvent.Result.ALLOWED) {
+            // As Paper: the configuration phase's events come after the whole login event.
+            if (p == EventPriority.MONITOR && login.getResult() == PlayerLoginEvent.Result.ALLOWED) {
                 ClientEvents.initialConfigure(profile, inet);
                 Layer.server.linksEvent(profile, inet);
             }
-            if (p == EventPriority.HIGHEST && login.getResult() == PlayerLoginEvent.Result.ALLOWED
+            if (p == EventPriority.MONITOR && login.getResult() == PlayerLoginEvent.Result.ALLOWED
                     && listens(io.papermc.paper.event.connection.configuration.AsyncPlayerConnectionConfigureEvent.class)) {
                 // Paper's configuration phase comes after the login, before the join
                 VConfigConnection connection = new VConfigConnection(profile, inet);

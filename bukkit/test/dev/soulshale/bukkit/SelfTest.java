@@ -690,7 +690,7 @@ public final class SelfTest {
             all &= e.getValue().equals(Events.KINDS.get(e.getKey().getName().replace('.', '/')));
         }
         check(all, "protection event classes map to their native events");
-        check(PreLogin.refusal(java.util.UUID.randomUUID(), "Steve", "127.0.0.1") == null, "a pre-login nobody refuses goes on");
+        check(PreLogin.refusal(java.util.UUID.randomUUID(), "Steve", "127.0.0.1", "") == null, "a pre-login nobody refuses goes on");
         var plugin = (org.bukkit.plugin.Plugin) java.lang.reflect.Proxy.newProxyInstance(SelfTest.class.getClassLoader(),
                 new Class<?>[] {org.bukkit.plugin.Plugin.class}, (proxy, m, a) -> switch (m.getName()) {
                     case "getName" -> "Test";
@@ -705,7 +705,7 @@ public final class SelfTest {
         handlers.register(banned);
         try {
             check(net.kyori.adventure.text.Component.text("banned").equals(PreLogin.refusal(java.util.UUID.randomUUID(), "Steve",
-                    "127.0.0.1")), "a pre-login refusal and its message");
+                    "127.0.0.1", "")), "a pre-login refusal and its message");
         } finally {
             handlers.unregister(banned);
         }
@@ -1638,6 +1638,7 @@ public final class SelfTest {
         apiGaps736((VWorld) world);
         SelfTest739.run((VWorld) world);
         SelfTest746.run((VWorld) world);
+        SelfTest748.run((VWorld) world);
         worldParts();
         worldServerAccess(world);
         legacyMaterials(args.length > 1 ? args[1] : null);

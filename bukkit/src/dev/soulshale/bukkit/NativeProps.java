@@ -38,6 +38,7 @@ final class NativeProps {
         static final boolean RECIPES = on(SsRecipes.NAME, SsRecipes.MAJOR, 2);
         static final boolean DIFFICULTY = on(SsWorlds.NAME, SsWorlds.MAJOR, 11);
         static final boolean EVENT_CAUSES = on(SsEvents.NAME, SsEvents.MAJOR, 17);
+        static final boolean EVENTS_18 = on(SsEvents.NAME, SsEvents.MAJOR, 18);
 
         private static boolean on(String name, int major, int minor) {
             return !Native.table(name, major, minor).equals(MemorySegment.NULL);
@@ -74,6 +75,14 @@ final class NativeProps {
     /** Whether weather and difficulty events carry their cause (events 2.17). */
     static boolean hasEventCauses() {
         return Has.EVENT_CAUSES;
+    }
+
+    /**
+     * Whether login events carry the handshake's host, advancement events their announcement and
+     * regeneration events the fast flag (events 2.18).
+     */
+    static boolean hasEvents18() {
+        return Has.EVENTS_18;
     }
 
     static void players(String what) {

@@ -424,6 +424,11 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
             return true;
         }
         // A spawn waiting for its world's next tick is valid already, as in Paper.
+        return awaitsSpawn();
+    }
+
+    /** Whether this is the handle of an entity an event announces before it enters its world. */
+    boolean awaitsSpawn() {
         return pendingTick >= 0 && Layer.server.getCurrentTick() <= pendingTick + 1;
     }
 
@@ -1540,6 +1545,10 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         int[] status = new int[1];
         String json = Native.readString(buf -> status[0] = SsEntities.name(Ctx.current(), s.uuid(uuid), buf));
         if (status[0] == SsCore.status.NOT_FOUND) {
+            if (removedData == null && awaitsSpawn()) {
+                // an entity of an event before it enters its world (a lightning strike): no name yet
+                return null;
+            }
             // an entity out of its world (removed, a copy not spawned yet): the name in its kept data
             return VTileState.textOf(VEntityKinds.nbt(this).get("CustomName"));
         }

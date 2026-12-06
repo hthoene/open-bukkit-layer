@@ -188,6 +188,11 @@ final class ClientEvents {
                 flag(e, SsEvents.ClientOptionsEvent.text_filtering),
                 flag(e, SsEvents.ClientOptionsEvent.server_listings),
                 e.get(JAVA_INT, SsEvents.ClientOptionsEvent.particle_status));
+        if (!p.isOnline()) {
+            // As Paper: the options of the configuration phase reach the player without events.
+            p.clientOptions = o;
+            return null;
+        }
         java.util.List<Event> events = new java.util.ArrayList<>();
         if (Events.listens(PlayerClientOptionsChangeEvent.class)) {
             events.add(new PlayerClientOptionsChangeEvent(p, o.map()));

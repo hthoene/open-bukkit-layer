@@ -139,7 +139,7 @@ final class Events {
     private static final Set<String> PROTECTION = Set.of("org.bukkit.event.player.PlayerPickupArrowEvent",
             "org.bukkit.event.block.BlockDropItemEvent", "org.bukkit.event.player.PlayerHarvestBlockEvent",
             "org.bukkit.event.entity.AreaEffectCloudApplyEvent", "org.bukkit.event.entity.EntityInteractEvent",
-            "org.bukkit.event.player.PlayerEditBookEvent", "org.bukkit.event.player.PlayerVelocityEvent",
+            "org.bukkit.event.player.PlayerEditBookEvent",
             "org.bukkit.event.player.PlayerBucketEntityEvent", "org.bukkit.event.entity.EntityPlaceEvent",
             "org.bukkit.event.player.PlayerArmorStandManipulateEvent", "org.bukkit.event.player.PlayerDropItemEvent",
             "org.bukkit.event.entity.LingeringPotionSplashEvent", "io.papermc.paper.event.player.PlayerOpenSignEvent");
@@ -458,6 +458,7 @@ final class Events {
             Layer.server.pluginManager.call(login, p);
             if (p == EventPriority.HIGHEST && login.getResult() == PlayerLoginEvent.Result.ALLOWED) {
                 ClientEvents.initialConfigure(profile, inet);
+                Layer.server.linksEvent(profile, inet);
             }
             if (p == EventPriority.HIGHEST && login.getResult() == PlayerLoginEvent.Result.ALLOWED
                     && listens(io.papermc.paper.event.connection.configuration.AsyncPlayerConnectionConfigureEvent.class)) {

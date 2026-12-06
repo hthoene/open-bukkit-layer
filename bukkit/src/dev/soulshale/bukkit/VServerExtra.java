@@ -612,10 +612,33 @@ public abstract class VServerExtra implements Server, VServerPaper {
         return links;
     }
 
-    /** Sends the server links to a player that joined, when there are any. */
+    /** The links of the players' {@code PlayerLinksSendEvent}s, until they join. */
+    private final Map<java.util.UUID, org.bukkit.ServerLinks> joinLinks = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * Paper's {@code PlayerLinksSendEvent} of a player's configuration: the links it gets when it
+     * joins, which the plugins may change.
+     */
+    void linksEvent(com.destroystokyo.paper.profile.PlayerProfile profile, java.net.InetAddress address) {
+        if (!Events.listens(org.bukkit.event.player.PlayerLinksSendEvent.class) || profile.getId() == null) {
+            return;
+        }
+        org.bukkit.ServerLinks copy = links.copy();
+        getPluginManager().callEvent(new org.bukkit.event.player.PlayerLinksSendEvent(
+                new VConfigConnection(profile, address), copy));
+        if (joinLinks.size() > 1024) {
+            // logins that never joined
+            joinLinks.clear();
+        }
+        joinLinks.put(profile.getId(), copy);
+    }
+
+    /** Sends the server links (or those of its links event) to a player that joined, when there are any. */
     void sendLinks(org.bukkit.entity.Player player) {
-        if (!links.getLinks().isEmpty()) {
-            player.sendLinks(links);
+        org.bukkit.ServerLinks own = joinLinks.remove(player.getUniqueId());
+        org.bukkit.ServerLinks send = own == null ? links : own;
+        if (!send.getLinks().isEmpty()) {
+            player.sendLinks(send);
         }
     }
 }

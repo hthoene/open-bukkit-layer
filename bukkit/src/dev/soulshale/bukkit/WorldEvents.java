@@ -414,7 +414,9 @@ final class WorldEvents {
             if (item != null && item.isEmpty()) {
                 item = null;
             }
-            BlockFace face = onBlock && action != Action.PHYSICAL ? face(e.get(JAVA_INT, SsEvents.InteractEvent.face)) : BlockFace.SELF;
+            // Paper names SOUTH for a click into the air.
+            BlockFace face = onBlock && action != Action.PHYSICAL ? face(e.get(JAVA_INT, SsEvents.InteractEvent.face))
+                    : action == Action.PHYSICAL ? BlockFace.SELF : BlockFace.SOUTH;
             var event = new PlayerInteractEvent(player, action, item, block, face, off ? EquipmentSlot.OFF_HAND : EquipmentSlot.HAND,
                     cursor(e));
             if (action != Action.PHYSICAL) {
@@ -473,7 +475,11 @@ final class WorldEvents {
                 return null;
             }
             Block source = block(w, pos(e, SsEvents.FluidFlowEvent.from));
-            return new Simple(e, new BlockFromToEvent(source, block(w, pos(e, SsEvents.FluidFlowEvent.pos))));
+            Block to = block(w, pos(e, SsEvents.FluidFlowEvent.pos));
+            // A flow to a neighbour names its face (Paper's events of fluids), else SELF with the target.
+            org.bukkit.block.BlockFace face = source.getFace(to);
+            return new Simple(e, face != null && face != org.bukkit.block.BlockFace.SELF
+                    ? new BlockFromToEvent(source, face) : new BlockFromToEvent(source, to));
         }
 
         static Simple ignite(MemorySegment e) {

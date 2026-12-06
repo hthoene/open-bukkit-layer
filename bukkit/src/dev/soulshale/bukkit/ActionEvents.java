@@ -90,13 +90,16 @@ final class ActionEvents {
                 ThrownEggHatchEvent.class, PlayerJumpEvent.class)) {
             m.put(c, SsEvents.event.GAMEPLAY_ACTION);
         }
+        TickActionEvents.kinds(m);
     }
 
     static Events.State create(int kind, MemorySegment h) {
         return switch (kind) {
             case SsEvents.event.ENTITY_POTION_EFFECT -> effect(h.reinterpret(SsEvents.PotionEffectEvent.SIZE));
             case SsEvents.event.GAMEPLAY_ACTION, SsEvents.event.ENTITY_AIR_CHANGE,
-                    SsEvents.event.ENTITY_WORLD_CHANGE -> action(h.reinterpret(SsEvents.ActionEvent.SIZE));
+                    SsEvents.event.ENTITY_WORLD_CHANGE, SsEvents.event.CLIENT_TICK_END, SsEvents.event.ENTITY_MOVE,
+                    SsEvents.event.PLAYER_CHUNK_SEND, SsEvents.event.ENTITY_COLLIDE, SsEvents.event.ENTITY_EFFECT_TICK,
+                    SsEvents.event.ENTITY_JUMP, SsEvents.event.ENTITY_PATHFIND -> action(h.reinterpret(SsEvents.ActionEvent.SIZE));
             default -> null;
         };
     }
@@ -176,6 +179,7 @@ final class ActionEvents {
             case SsEvents.effect_cause.WITHER_ROSE -> EntityPotionEffectEvent.Cause.WITHER_ROSE;
             case SsEvents.effect_cause.NAUTILUS -> EntityPotionEffectEvent.Cause.NAUTILUS;
             case SsEvents.effect_cause.PATROL_CAPTAIN -> EntityPotionEffectEvent.Cause.PATROL_CAPTAIN;
+            case SsEvents.effect_cause.PLUGIN -> EntityPotionEffectEvent.Cause.PLUGIN;
             default -> EntityPotionEffectEvent.Cause.UNKNOWN;
         };
     }
@@ -327,6 +331,12 @@ final class ActionEvents {
                 yield EventStates.Fire.of(e, new PlayerLeashEntityEvent(a.entity, holder, p, a.hand()));
             }
             case SsEvents.gameplay_action.UNLEASH_ENTITY -> unleash(a);
+            case SsEvents.gameplay_action.CLIENT_TICK_END, SsEvents.gameplay_action.ENTITY_MOVE,
+                    SsEvents.gameplay_action.PLAYER_CHUNK_LOAD, SsEvents.gameplay_action.PLAYER_CHUNK_UNLOAD,
+                    SsEvents.gameplay_action.ENTITY_COLLIDE, SsEvents.gameplay_action.EFFECT_TICK,
+                    SsEvents.gameplay_action.ENTITY_JUMP, SsEvents.gameplay_action.ENTITY_PATHFIND,
+                    SsEvents.gameplay_action.PLAYER_VELOCITY, SsEvents.gameplay_action.FAIL_MOVE ->
+                    TickActionEvents.create(action, a);
             default -> ActionEventsMore.create(action, a);
         };
     }

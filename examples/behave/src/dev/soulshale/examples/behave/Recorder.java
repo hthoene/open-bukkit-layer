@@ -190,7 +190,10 @@ final class Recorder implements Listener {
         for (Method m : getters.computeIfAbsent(Norm.apiClass(e.getClass()), Recorder::gettersOf)) {
             Object v;
             try {
-                v = Norm.of(m.invoke(e), 1);
+                Object raw = m.invoke(e);
+                // The command list whole (it is longer than lists are kept): every command counts.
+                v = e instanceof org.bukkit.event.player.PlayerCommandSendEvent && raw instanceof java.util.Collection<?> c
+                        ? c.stream().map(String::valueOf).sorted().toList() : Norm.of(raw, 1);
             } catch (InvocationTargetException ex) {
                 v = "!" + ex.getCause().getClass().getSimpleName();
                 if (TRACE) {

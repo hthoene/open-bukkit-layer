@@ -40,6 +40,7 @@ final class NativeProps {
         static final boolean EVENT_CAUSES = on(SsEvents.NAME, SsEvents.MAJOR, 17);
         static final boolean EVENTS_18 = on(SsEvents.NAME, SsEvents.MAJOR, 18);
         static final boolean EVENTS_19 = on(SsEvents.NAME, SsEvents.MAJOR, 19);
+        static final boolean EVENTS_20 = on(SsEvents.NAME, SsEvents.MAJOR, 20);
 
         private static boolean on(String name, int major, int minor) {
             return !Native.table(name, major, minor).equals(MemorySegment.NULL);
@@ -89,6 +90,11 @@ final class NativeProps {
     /** Events 2.19: the experience pickup reads its cooldown back ({@code PlayerExpCooldownChangeEvent}). */
     static boolean hasEvents19() {
         return Has.EVENTS_19;
+    }
+
+    /** Events 2.20: a knockback's strength after the knockback resistance and its velocity before it. */
+    static boolean hasEvents20() {
+        return Has.EVENTS_20;
     }
 
     static void players(String what) {

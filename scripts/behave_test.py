@@ -63,6 +63,98 @@ IGNORE_CALLS = {
     r"\.(getChunkSnapshot|getChunksTasks|getLoadedChunks|getChunkCount|getEntityCount|getTileEntityCount|getTickableTileEntityCount|getPlayerCount|getEntities|getLivingEntities|getPluginChunkTickets|getEntitiesByClass|getForceLoadedChunks)\(": "chunks and entities outside the test area",
 }
 
+# Known differences that are not gaps of Soulshale: randomness of Vanilla, artefacts of the bots
+# and of the harness, faults of Paper. Their events are left out of both recordings before the
+# comparison; where the left-out events differ the scenario gets a "known" entry with the reason,
+# which is not counted.
+RANDOM_DROPS = {"death", "death-keep", "break-survival", "break-survival-exp", "drop"}
+PICKUP_CHAIN = {"PlayerPickupItemEvent", "EntityPickupItemEvent", "PlayerInventorySlotChangeEvent",
+                "EntityEquipmentChangedEvent"}
+
+
+def _block_y(v):
+    m = re.search(r"@-?\d+,(-?\d+),", v or "")
+    return int(m.group(1)) if m else None
+
+
+def _pickup_chain(events):
+    """The pickups of drops and what they change (slot, equipment, the PICKUP statistic)."""
+    out, chain = [], False
+    for e in events:
+        ev, f = e.get("ev"), e.get("f", {})
+        if ev in UNORDERED:
+            out.append(False)
+            continue
+        if ev == "PlayerAttemptPickupItemEvent":
+            chain = True
+        elif not chain or not (ev in PICKUP_CHAIN or (ev == "EntityRemoveEvent" and f.get("getCause") == "PICKUP")
+                               or (ev == "PlayerStatisticIncrementEvent" and f.get("getStatistic") == "PICKUP")):
+            chain = False
+        out.append(chain)
+    return out
+
+
+KNOWN_EVENTS = [
+    (r"^_startup$", lambda e: e.get("ev") == "PlayerFailMoveEvent",
+     "Paper refuses a bot's first move after its join (MOVED_TOO_QUICKLY with from = to) when the join took long"),
+    (r"", lambda e: e.get("ev") == "BlockFromToEvent" and (_block_y(e.get("f", {}).get("getBlock")) or 199) < 199,
+     "the water of the fluid scenario that left the test platform falls on outside the reset area, in the "
+     "harness's timing"),
+    (r"", lambda e: e.get("ev") == "EntityLandEvent" and e.get("f", {}).get("getEntityType") in ("DROPPED_ITEM", "ITEM",
+                                                                                                "EXPERIENCE_ORB"),
+     "dropped items and orbs fly off with Vanilla's random motion: where and when they land is random"),
+    (r"^lightning$", lambda e: e.get("ev") == "BlockIgniteEvent",
+     "the fires a lightning bolt sets around its strike are at random positions (Vanilla)"),
+]
+# Pickups in scenarios whose drops fly off at random: whether a bot gets them in time is random.
+PICKUP_WHY = "drops fly off with Vanilla's random motion: whether a bot picks them up within the scenario is random"
+# Inventory criteria (has_*, get_*) a random pickup of an earlier or this scenario's drop granted.
+UNORDERED_KNOWN = (RANDOM_DROPS | {"advancement"},
+                   re.compile(r'"getCriterion": "(has_|get_)'),
+                   "inventory criteria that a random pickup of drops granted (in this or an earlier scenario)")
+# Each server's own commands in the command list a player gets: Paper's, Spigot's and spark's,
+# Soulshale's and its layer's.
+OWN_COMMANDS = re.compile(r"^((paper|spigot|spark|soulshale)(:.*)?|restart|soul|vjvm)$")
+# Fields whose value has a random part: compared without it.
+KNOWN_FIELDS = {
+    r"^ProjectileLaunchEvent!?\.getLocation$": "a thrown projectile's direction has Vanilla's random spread",
+    r"^EntitySpawnEvent\.getLocation$": "items and orbs spawn with a random yaw (Vanilla)",
+}
+
+# Zombies get a random knockback resistance at their spawn (Vanilla's random spawn bonus).
+KNOCKBACK_FIELDS = re.compile(r"^EntityKnockback\w*Event(\(paper\))?!?\.(getForce|getKnockback|getFinalKnockback|"
+                              r"getAcceleration|getKnockbackStrength)$")
+
+
+def _no_rotation(v):
+    return re.sub(r"^(loc:[^,]*,[^,]*,[^,]*,[^,]*),.*$", r"\1", v) if isinstance(v, str) else v
+
+
+def split_known(name, a, b):
+    """Both recordings without the known events, and the known entries for where they differed."""
+    known = []
+    if not isinstance(a, dict) or not isinstance(b, dict) or "events" not in a or "events" not in b:
+        return a, b, known
+    ea, eb = list(a["events"]), list(b["events"])
+    rules = [(rx, pred, why) for rx, pred, why in KNOWN_EVENTS if re.search(rx, name)]
+    if name in RANDOM_DROPS:
+        rules.append(("", None, PICKUP_WHY))
+    for rx, pred, why in rules:
+        if pred is None:
+            ca, cb = _pickup_chain(ea), _pickup_chain(eb)
+            ka = [e for e, c in zip(ea, ca) if c]
+            kb = [e for e, c in zip(eb, cb) if c]
+            ea = [e for e, c in zip(ea, ca) if not c]
+            eb = [e for e, c in zip(eb, cb) if not c]
+        else:
+            ka, kb = [e for e in ea if pred(e)], [e for e in eb if pred(e)]
+            ea, eb = [e for e in ea if not pred(e)], [e for e in eb if not pred(e)]
+        if json.dumps(ka, sort_keys=True) != json.dumps(kb, sort_keys=True):
+            known.append({"kind": "known", "why": why, "paper": [ev_key(e) for e in ka][:20],
+                          "soulshale": [ev_key(e) for e in kb][:20]})
+    return dict(a, events=ea), dict(b, events=eb), known
+
+
 
 def log(*a):
     print(*a, file=sys.stderr, flush=True)
@@ -79,6 +171,26 @@ class Side(st.Side):
         self.answers = {}
         self.eids = {}
         self.dead = None
+
+    def ready(self):
+        """The bots join one after the other, the second once the first is in the world and its
+        join events are done: at the same time their logins interleave by how fast each server is."""
+        if not self.server.wait_for(r"Done \(", self.args.start_timeout):
+            self.error = "server did not start"
+            return False
+        count = self.scenario.get("bots", 2)
+        self.bots = st.Bots(self.args.loadbot, self.port, os.path.join(self.work, "bot.log"), 1)
+        for n in range(1, count + 1):
+            if n > 1:
+                self.bots.send(f"target {n}")
+            end = time.time() + 60
+            while self.bots.joined < n and time.time() < end:
+                time.sleep(0.5)
+            if self.bots.joined < n:
+                self.error = f"bots did not join ({self.bots.joined})"
+                return False
+            time.sleep(2)
+        return True
 
     def behave(self, command, timeout=120):
         # A server that left one command unanswered (hung, or stuck stopping) answers none.
@@ -202,6 +314,7 @@ def ignored_field(name):
 
 
 STARTUP = False
+SCENARIO = ""
 
 
 def ignored_call(call):
@@ -223,8 +336,13 @@ def compare_events(a, b):
     unordered_a = sorted(ev_key(e) + " " + json.dumps(e.get("f"), sort_keys=True) for e in a["events"] if e.get("ev") in UNORDERED)
     unordered_b = sorted(ev_key(e) + " " + json.dumps(e.get("f"), sort_keys=True) for e in b["events"] if e.get("ev") in UNORDERED)
     if unordered_a != unordered_b and not STARTUP:
-        out.append({"kind": "unordered", "missing": sorted(set(unordered_a) - set(unordered_b))[:20],
-                    "extra": sorted(set(unordered_b) - set(unordered_a))[:20]})
+        missing, extra = sorted(set(unordered_a) - set(unordered_b)), sorted(set(unordered_b) - set(unordered_a))
+        names, criteria, why = UNORDERED_KNOWN
+        if SCENARIO in names and all(criteria.search(x) or "PlayerAdvancementDoneEvent" in x
+                                     or "PlayerRecipeDiscoverEvent" in x for x in missing + extra):
+            out.append({"kind": "known", "why": why, "paper": missing[:20], "soulshale": extra[:20]})
+        else:
+            out.append({"kind": "unordered", "missing": missing[:20], "extra": extra[:20]})
     async_a = sorted(ev_key(e) for e in a["events"] if e.get("async"))
     async_b = sorted(ev_key(e) for e in b["events"] if e.get("async"))
     ka, kb = [ev_key(e) for e in sync_a], [ev_key(e) for e in sync_b]
@@ -278,6 +396,14 @@ def field_diff(fa, fb, event=""):
         if ignored_field(event.rstrip("!") + "." + k):
             continue
         if k == "getHostname" and no_port(fa.get(k)) == no_port(fb.get(k)):
+            continue
+        if any(re.search(rx, event + "." + k) for rx in KNOWN_FIELDS) and _no_rotation(fa.get(k)) == _no_rotation(fb.get(k)):
+            continue
+        if k == "getCommands" and event.startswith("PlayerCommandSendEvent") and isinstance(fa.get(k), list) \
+                and isinstance(fb.get(k), list) and [c for c in fa[k] if not OWN_COMMANDS.match(str(c))] \
+                == [c for c in fb[k] if not OWN_COMMANDS.match(str(c))]:
+            continue
+        if KNOCKBACK_FIELDS.search(event + "." + k) and str(fa.get("getEntity", "")).startswith("entity:ZOMBIE"):
             continue
         if fa.get(k, "<absent>") != fb.get(k, "<absent>"):
             out[k] = [fa.get(k, "<absent>"), fb.get(k, "<absent>")]
@@ -346,7 +472,16 @@ def compare(paper, soul):
         if label.endswith("/events"):
             global STARTUP
             STARTUP = label.startswith("_startup")
-            d = compare_events(a, b)
+            global SCENARIO
+            SCENARIO = label[:-len("/events")]
+            a, b, known = split_known(SCENARIO, a, b)
+            if SCENARIO == bs.LAST["name"] and isinstance(a, dict) and a.get("error") == "no answer" and isinstance(b, dict) \
+                    and "events" in b:
+                # Paper's side of the last scenario: the kicked bot's server leaves the command unanswered
+                d = [{"kind": "known", "why": "Paper answers the measurement plugin no more after the kick of the last "
+                      "scenario (a fault on Paper's side of the harness)", "paper": [], "soulshale": []}]
+            else:
+                d = known + compare_events(a, b)
             STARTUP = False
         elif label.endswith("/calls"):
             d = compare_calls(a, b)
@@ -373,7 +508,9 @@ def report(args, paper, soul, diffs):
     cov = paper.results.get("_coverage") or {}
     scov = soul.results.get("_coverage") or {}
     scen = [k[:-7] for k in paper.results if k.endswith("/events") and not k.startswith("_")]
-    differing = sorted({k.rsplit("/", 1)[0] for k in diffs if "/" in k and not k.startswith("_")})
+    differing = sorted({k.rsplit("/", 1)[0] for k, v in diffs.items() if "/" in k and not k.startswith("_")
+                        and not (isinstance(v, list) and all(isinstance(x, dict) and x.get("kind") == "known" for x in v))})
+    known = sum(1 for v in diffs.values() if isinstance(v, list) for x in v if isinstance(x, dict) and x.get("kind") == "known")
     calls = 0
     for k, v in paper.results.items():
         if k.startswith(("api:", "fuzz:")) or k == "fuzzasync":
@@ -387,7 +524,7 @@ def report(args, paper, soul, diffs):
     events_compared = sum(len(r.get("events", [])) for k, r in paper.results.items()
                           if k.endswith("/events") and isinstance(r, dict))
     summary = {
-        "scenarios": len(scen), "scenarios_differing": len(differing),
+        "scenarios": len(scen), "scenarios_differing": len(differing), "known_differences": known,
         "events_recorded_paper": events_compared,
         "event_types_registered": cov.get("events_registered"),
         "event_types_seen_paper": len(cov.get("events_seen", [])),

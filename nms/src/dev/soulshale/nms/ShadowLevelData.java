@@ -43,7 +43,7 @@ final class ShadowLevelData implements WritableLevelData {
 
     @Override
     public Difficulty getDifficulty() {
-        return Difficulty.byId(Nms.host().difficulty(dimension));
+        return Nms.PROBING.get() != null ? Difficulty.NORMAL : Difficulty.byId(Nms.host().difficulty(dimension));
     }
 
     @Override

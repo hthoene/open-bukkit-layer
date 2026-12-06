@@ -36,6 +36,7 @@ public final class FieldTypes {
     private com.comphenix.protocol.wrappers.EnumWrappers.Hand hand;
     private com.comphenix.protocol.wrappers.MovingObjectPositionBlock movingBlock;
     private com.comphenix.protocol.wrappers.ChunkCoordIntPair chunkCoord;
+    private PlayerCommand playerCommand;
 
     private static final Map<Kind, Field> FIELDS = new EnumMap<>(Kind.class);
 

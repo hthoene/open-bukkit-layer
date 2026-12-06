@@ -584,6 +584,69 @@ public final class Codecs {
                 Instant::now);
     }
 
+    /**
+     * A field of the Vanilla packet class that this packet does not send (the position's
+     * doubles of a rotation-only move): reads {@code value}, writes nothing.
+     */
+    private static Field absent(Kind kind, Object value) {
+        return f(kind, (in, b) -> value, (out, v, a) -> {}, () -> value);
+    }
+
+    /**
+     * The bits {@code masks} of one flags byte as booleans, the fields {@code first} on: the
+     * first reads and writes the byte, the others take their bit of it.
+     */
+    private static List<Field> flagBits(int first, int... masks) {
+        List<Field> out = new ArrayList<>();
+        for (int i = 0; i < masks.length; i++) {
+            int mask = masks[i];
+            if (i == 0) {
+                out.add(f(Kind.BOOLEAN, (in, b) -> (in.u8() & mask) != 0, (o, v, all) -> {
+                    int bits = 0;
+                    for (int j = 0; j < masks.length; j++) {
+                        if (Boolean.TRUE.equals(all[first + j])) {
+                            bits |= masks[j];
+                        }
+                    }
+                    o.u8(bits);
+                }, () -> false));
+            } else {
+                out.add(f(Kind.BOOLEAN, (in, b) -> (in.previousU8() & mask) != 0, (o, v, all) -> {}, () -> false));
+            }
+        }
+        return out;
+    }
+
+    private static Field playerCommand() {
+        return f(Kind.PLAYER_COMMAND, (in, b) -> PlayerCommand.values()[in.varInt()],
+                (out, v, a) -> out.varInt(((PlayerCommand) v).ordinal()), () -> PlayerCommand.START_SPRINTING);
+    }
+
+    /**
+     * A {@code move_player_*} packet as Vanilla's {@code ServerboundMovePlayerPacket} holds it:
+     * x, y, z, yRot, xRot, onGround, horizontalCollision, hasPos, hasRot; what the packet does not
+     * send is 0.
+     */
+    private static Codec move(boolean pos, boolean rot) {
+        List<Field> fields = new ArrayList<>();
+        for (int i = 0; i < 3; i++) {
+            fields.add(pos ? f64() : absent(Kind.DOUBLE, 0.0));
+        }
+        for (int i = 0; i < 2; i++) {
+            fields.add(rot ? f32() : absent(Kind.FLOAT, 0f));
+        }
+        fields.addAll(flagBits(5, 1, 2));
+        fields.add(absent(Kind.BOOLEAN, pos));
+        fields.add(absent(Kind.BOOLEAN, rot));
+        return new Codec(fields);
+    }
+
+    private static Codec codec(List<Field> head, Field... tail) {
+        List<Field> fields = new ArrayList<>(head);
+        fields.addAll(List.of(tail));
+        return new Codec(fields);
+    }
+
     private static Field hand() {
         return f(Kind.HAND, (in, b) -> EnumWrappers.Hand.values()[in.varInt()],
                 (out, v, a) -> out.varInt(((EnumWrappers.Hand) v).ordinal()), () -> EnumWrappers.Hand.MAIN_HAND);
@@ -632,6 +695,19 @@ public final class Codecs {
         CLIENTBOUND.put("sound_entity", new Codec(List.of(sound(), soundCategory(), varInt(), f32(), f32(), i64())));
         CLIENTBOUND.put("player_info_update", new Codec(List.of(infoActions(), infoData())));
         CLIENTBOUND.put("player_info_remove", new Codec(List.of(uuidList())));
+        CLIENTBOUND.put("set_health", new Codec(List.of(f32(), varInt(), f32())));
+        CLIENTBOUND.put("set_entity_motion", new Codec(List.of(varInt(), lpVec3())));
+        CLIENTBOUND.put("player_abilities", codec(flagBits(0, 1, 2, 4, 8), f32(), f32()));
+        CLIENTBOUND.put("ping", new Codec(List.of(int32())));
+        SERVERBOUND.put("move_player_pos", move(true, false));
+        SERVERBOUND.put("move_player_pos_rot", move(true, true));
+        SERVERBOUND.put("move_player_rot", move(false, true));
+        SERVERBOUND.put("move_player_status_only", move(false, false));
+        SERVERBOUND.put("player_command", new Codec(List.of(varInt(), playerCommand(), varInt())));
+        SERVERBOUND.put("interact", new Codec(List.of(varInt(), hand(), lpVec3(), bool())));
+        SERVERBOUND.put("player_abilities", new Codec(flagBits(0, 2)));
+        SERVERBOUND.put("pong", new Codec(List.of(int32())));
+        SERVERBOUND.put("use_item", new Codec(List.of(hand(), varInt(), f32(), f32())));
         SERVERBOUND.put("chat", new Codec(List.of(string(), instant(), i64())));
         SERVERBOUND.put("chat_command", new Codec(List.of(string())));
         SERVERBOUND.put("use_item_on", new Codec(List.of(hand(), blockHit(), varInt())));

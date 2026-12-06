@@ -76,7 +76,7 @@ final class VEntityState {
 
     static int conversionTime(org.bukkit.entity.Mob e) {
         if (!converting(e)) {
-            throw new IllegalStateException("Entity not converting");
+            throw VEntity.answer("Entity not converting");
         }
         return CONVERSION_TIME - integer(e, "TimeInOverworld", 0);
     }

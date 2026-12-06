@@ -671,9 +671,19 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
      * ({@link #goneValue}), else throws {@code e} on.
      */
     public static void gone(Object self, IllegalStateException e) {
-        if (!(self instanceof VEntity v) || !v.goneNow()) {
+        if (!(self instanceof VEntity v) || e.getClass() == IllegalStateException.class && ANSWERS.contains(e.getMessage()) || !v.goneNow()) {
             throw e;
         }
+    }
+
+    /** The messages of {@link IllegalStateException}s that are the API's answer itself, for a gone entity too (as Paper's). */
+    private static final java.util.Set<String> ANSWERS = java.util.Set.of("Entity not leashed", "Cannot wakeup if not sleeping",
+            "Entity not converting", "The entity is not converting");
+
+    /** An {@link IllegalStateException} the API answers ({@link #ANSWERS}): a gone entity's guard throws it on. */
+    static IllegalStateException answer(String message) {
+        assert ANSWERS.contains(message) : message;
+        return new IllegalStateException(message);
     }
 
     /** What plugins set while the entity was gone (property -> value), as Paper's detached entity keeps it; null when nothing. */
@@ -1281,12 +1291,9 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
 
     @Override
     public void remove() {
-        String before = removedData == null && !(this instanceof org.bukkit.entity.Player) ? NativeAccess.entityData(this) : null;
-        double gravity = 0;
-        try {
-            gravity = before == null ? 0 : getDefaultGravity();
-        } catch (RuntimeException e) {
-            // a server without the property: none kept
+        Object[] before = dataNow();
+        if (before == null && removedData == null) {
+            before = dyingData;
         }
         // Removing an entity that is already gone does nothing, as in Paper.
         write(() -> {
@@ -1295,10 +1302,40 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         }, "Entity.remove");
         NmsMode.removed(uuid);
         if (before != null) {
-            keep(KEPT_DEFAULT_GRAVITY, gravity);
-            removedRiders = new java.util.concurrent.CopyOnWriteArrayList<>();
-            removedData = java.util.Collections.synchronizedMap(new java.util.LinkedHashMap<>(Snbt.compound(before)));
+            keepData((String) before[0], (Double) before[1]);
         }
+    }
+
+    /** The data and default gravity of the entity now, to keep with {@link #keepData} when a call may take it away; null for a player or a gone entity. */
+    final Object[] dataNow() {
+        String before = removedData == null && !(this instanceof org.bukkit.entity.Player) ? NativeAccess.entityData(this) : null;
+        double gravity = 0;
+        try {
+            gravity = before == null ? 0 : getDefaultGravity();
+        } catch (RuntimeException e) {
+            // a server without the property: none kept
+        }
+        return before == null ? null : new Object[] {before, gravity};
+    }
+
+    /** Keeps the data read before a call ({@link #dataNow}) when the entity is gone after it (an armor stand's kill), as Paper's detached entity keeps its fields. */
+    final void keepIfGone(Object[] now) {
+        if (now != null && removedData == null) {
+            if (goneNow()) {
+                keepData((String) now[0], (Double) now[1]);
+            } else {
+                dyingData = now;
+            }
+        }
+    }
+
+    /** The data before a kill that left the entity dying: kept when it goes ({@link #remove}, {@link #detachData}). */
+    private volatile Object[] dyingData;
+
+    private void keepData(String before, double gravity) {
+        keep(KEPT_DEFAULT_GRAVITY, gravity);
+        removedRiders = new java.util.concurrent.CopyOnWriteArrayList<>();
+        removedData = java.util.Collections.synchronizedMap(new java.util.LinkedHashMap<>(Snbt.compound(before)));
     }
 
     /**
@@ -1310,6 +1347,14 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
 
     /** Starts {@link #removedData} empty for an entity that went without {@link #remove} (its data cannot be read any more). */
     final void detachData() {
+        Object[] dying = dyingData;
+        if (removedData == null && dying != null) {
+            synchronized (this) {
+                if (removedData == null) {
+                    keepData((String) dying[0], (Double) dying[1]);
+                }
+            }
+        }
         if (removedData == null) {
             synchronized (this) {
                 if (removedData == null) {
@@ -1705,6 +1750,9 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
     }
 
     public void setAI(boolean ai) {
+        if (!(this instanceof org.bukkit.entity.Mob)) {
+            return;
+        }
         setProp(SsEntities.prop.NO_AI, ai ? 0 : 1, "LivingEntity.setAI");
     }
 
@@ -1750,7 +1798,7 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
     public org.bukkit.entity.Entity getLeashHolder() {
         Object leash = nbt().get("leash");
         if (leash == null) {
-            throw new IllegalStateException("Entity not leashed");
+            throw answer("Entity not leashed");
         }
         if (leash instanceof java.util.Map<?, ?> m) {
             UUID holder = uuidOf(m.get("UUID"));
@@ -2300,9 +2348,17 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
 
     // ----- Firework rockets (NBT Life, LifeTime, FireworksItem, ShotAtAngle)
 
+    /** Merges into the entity's data; a removed or dead entity keeps it as Paper's detached entity keeps its fields. */
     private void mergeNbt(String snbt) {
+        if (editRemoved(this, d -> VEntityKinds.mergeInto(d, Snbt.compound(snbt)))) {
+            return;
+        }
         var s = Native.scratch();
-        SsEntities.merge_nbt(Ctx.current(), s.uuid(uuid), s.str(snbt));
+        int status = SsEntities.merge_nbt(Ctx.current(), s.uuid(uuid), s.str(snbt));
+        if (status == SsCore.status.NOT_FOUND && !(this instanceof org.bukkit.entity.Player) && goneNow()) {
+            detachData();
+            editRemoved(this, d -> VEntityKinds.mergeInto(d, Snbt.compound(snbt)));
+        }
     }
 
     @SuppressWarnings("unchecked")

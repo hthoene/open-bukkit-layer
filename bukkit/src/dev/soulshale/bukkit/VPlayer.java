@@ -1253,6 +1253,15 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
                 : new org.bukkit.Location(target.getWorld(), target.getBlockX(), target.getBlockY(), target.getBlockZ());
     }
 
+    /** As Paper: the compass points to the world spawn of the player's join or last respawn until a plugin sets it. */
+    void resetCompassTarget() {
+        try {
+            setCompassTarget(getWorld().getSpawnLocation());
+        } catch (RuntimeException e) {
+            compassTarget = null;
+        }
+    }
+
     @Override
     public org.bukkit.Location getCompassTarget() {
         org.bukkit.Location target = compassTarget;

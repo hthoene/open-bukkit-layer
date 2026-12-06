@@ -150,7 +150,7 @@ public abstract class VOfflinePlayer implements OfflinePlayer {
         return onList(SsServer.access_list.OPERATOR, uuid, name);
     }
 
-    /** {@code /op} or {@code /deop} by name, as the server's console runs them. */
+    /** As Paper: the operator list by the player's profile, also one without a known name. */
     @Override
     public void setOp(boolean value) {
         Player p = getPlayer();
@@ -159,10 +159,7 @@ public abstract class VOfflinePlayer implements OfflinePlayer {
             return;
         }
         String n = getName();
-        if (n != null) {
-            var s = Native.scratch();
-            SsCommands.run_console(Native.plugin, s.str((value ? "op " : "deop ") + n));
-        }
+        setOnList(SsServer.access_list.OPERATOR, uuid, n == null ? "" : n, value, "");
     }
 
     /**

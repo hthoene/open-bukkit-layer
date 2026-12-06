@@ -392,7 +392,10 @@ interface VWorldGaps extends World {
     default Collection<Player> getPlayersSeeingChunk(int x, int z) {
         List<Player> seeing = new ArrayList<>();
         int world = getViewDistance();
-        for (Player p : getPlayers()) {
+        for (VPlayer p : Layer.server.connectOrder) {
+            if (p.worldId() != ((VWorld) this).id) {
+                continue;
+            }
             Location l = p.getLocation();
             int distance = Math.clamp(p.getClientViewDistance(), 2, Math.max(2, world));
             long dx = Math.max(0, Math.abs(x - (l.getBlockX() >> 4)) - 2L);

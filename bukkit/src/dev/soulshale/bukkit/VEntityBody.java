@@ -348,7 +348,11 @@ final class VEntityBody {
         @Override
         default void kill(org.bukkit.damage.DamageSource damageSource) {
             VEntityKinds.notNull(damageSource, "Damage source");
+            Object[] before = this instanceof VEntity v ? v.dataNow() : null;
             damage(Float.MAX_VALUE, damageSource);
+            if (this instanceof VEntity v) {
+                v.keepIfGone(before);
+            }
         }
 
         /** {@code ItemStack.hurtAndBreak} of the slot's stack; viewers see it break. */

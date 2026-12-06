@@ -44,6 +44,8 @@ public abstract class VServer extends VServerAccess {
     final Map<UUID, VPlayer> players = new ConcurrentHashMap<>();
     /** The online players in the order they joined (Paper's player list order). */
     final List<VPlayer> joinOrder = new java.util.concurrent.CopyOnWriteArrayList<>();
+    /** The players in the order they joined, which a respawn does not change (the chunks' viewers). */
+    final List<VPlayer> connectOrder = new java.util.concurrent.CopyOnWriteArrayList<>();
     /** Players between login and join, with the time of their login. */
     private final Map<UUID, Pending> pending = new ConcurrentHashMap<>();
     /**
@@ -188,9 +190,12 @@ public abstract class VServer extends VServerAccess {
         VPlayer before = players.put(id, p);
         if (before != null) {
             joinOrder.remove(before);
+            connectOrder.remove(before);
         }
         joinOrder.remove(p);
         joinOrder.add(p);
+        connectOrder.remove(p);
+        connectOrder.add(p);
         offline.remove(id);
         offline.put(id, VOfflinePlayer.create(id, name));
         NmsMode.joined(id);
@@ -216,6 +221,7 @@ public abstract class VServer extends VServerAccess {
     void left(VPlayer player) {
         players.remove(player.getUniqueId(), player);
         joinOrder.remove(player);
+        connectOrder.remove(player);
         OffThreadReads.forget(player);
         VPlayerViews.forget(player.getUniqueId());
         VPlayerBorders.forget(player.getUniqueId());

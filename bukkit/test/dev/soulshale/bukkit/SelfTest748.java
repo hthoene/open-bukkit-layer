@@ -23,6 +23,23 @@ final class SelfTest748 {
         }
     }
 
+    /**
+     * Whether the call gets an answer: false when it reaches a server without the native call (the
+     * self test without a server), any other failure fails the test.
+     */
+    private static boolean serverAnswers(Runnable call) {
+        try {
+            call.run();
+            return true;
+        } catch (UnsupportedOperationException e) {
+            String m = String.valueOf(e.getMessage());
+            if (m.contains("too old") || m.contains("needs a newer server")) {
+                return false;
+            }
+            throw e;
+        }
+    }
+
     static void run(VWorld world) throws Exception {
         preLogin();
         explosionDecay(world);
@@ -32,14 +49,23 @@ final class SelfTest748 {
     /** A strike announced before the bolt enters the world has no name yet; a plugin's strike is a bolt. */
     private static void lightning(VWorld world) {
         var at = new org.bukkit.Location(world, 0.5, 300, 0.5);
+        if (!serverAnswers(() -> Layer.server.getCurrentTick())) {
+            check(!serverAnswers(() -> world.strikeLightning(at)), "lightning: a plugin's strike asks the server");
+            return;
+        }
         var pending = (VEntity) VEntity.pending(world, UUID.randomUUID(), org.bukkit.entity.EntityType.LIGHTNING_BOLT, at);
-        check(pending.awaitsSpawn() && pending.customName() == null, "lightning: an announced bolt has no name");
+        check(pending.awaitsSpawn(), "lightning: an announced bolt awaits its spawn");
+        check(pending.customName() == null, "lightning: an announced bolt has no name");
         var bolt = world.strikeLightning(at);
         check(bolt != null && bolt.getType() == org.bukkit.entity.EntityType.LIGHTNING_BOLT, "lightning: a plugin's strike");
     }
 
     /** The yield of an explosion's drops follows the decay game rule of its kind (TNT's is off by default). */
     private static void explosionDecay(VWorld world) {
+        if (!serverAnswers(() -> world.getGameRuleValue(org.bukkit.GameRules.BLOCK_EXPLOSION_DROP_DECAY))) {
+            check(!serverAnswers(() -> WorldEvents.Explode.decays(world, null)), "explosion decay: asks the server's game rule");
+            return;
+        }
         check(WorldEvents.Explode.decays(world, null) == world.getGameRuleValue(org.bukkit.GameRules.BLOCK_EXPLOSION_DROP_DECAY),
                 "explosion decay: blocks follow their game rule");
         Boolean before = world.getGameRuleValue(org.bukkit.GameRules.BLOCK_EXPLOSION_DROP_DECAY);

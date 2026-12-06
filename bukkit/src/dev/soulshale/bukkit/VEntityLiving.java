@@ -788,7 +788,11 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
 
     @Override
     default Sound getHurtSound() {
-        return getType() == EntityType.ARMOR_STAND ? VEntityMore.sound("entity.armor_stand.hit") : typeSound("hurt");
+        if (getType() == EntityType.ARMOR_STAND) {
+            return VEntityMore.sound("entity.armor_stand.hit");
+        }
+        Sound variant = VEntityMobs.variantSound(this, "hurt_sound");
+        return variant != null ? variant : typeSound("hurt");
     }
 
     /** A player's hurt sound depends on the damage: fire, drowning, sweet berry bushes and freezing have their own. */
@@ -812,7 +816,11 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
 
     @Override
     default Sound getDeathSound() {
-        return getType() == EntityType.ARMOR_STAND ? VEntityMore.sound("entity.armor_stand.break") : typeSound("death");
+        if (getType() == EntityType.ARMOR_STAND) {
+            return VEntityMore.sound("entity.armor_stand.break");
+        }
+        Sound variant = VEntityMobs.variantSound(this, "death_sound");
+        return variant != null ? variant : typeSound("death");
     }
 
     private String fallGroup() {

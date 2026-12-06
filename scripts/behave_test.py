@@ -105,6 +105,15 @@ KNOWN_EVENTS = [
      "dropped items and orbs fly off with Vanilla's random motion: where and when they land is random"),
     (r"^lightning$", lambda e: e.get("ev") == "BlockIgniteEvent",
      "the fires a lightning bolt sets around its strike are at random positions (Vanilla)"),
+    (r"^lightning$", lambda e: e.get("ev") == "EntityRemoveEvent" and e.get("f", {}).get("getEntityType") == "LIGHTNING_BOLT",
+     "how long a lightning bolt flashes is random (Vanilla), so when it is gone too"),
+    (r"^time$", lambda e: e.get("ev") in ("EntityCombustEvent", "EntityDamageEvent")
+     and e.get("f", {}).get("getEntityType") == "ZOMBIE",
+     "a zombie in daylight catches fire at random (Vanilla's sun burn roll) in the short day the scenario sets"),
+    (r"", lambda e: e.get("ev") == "EntityPathfindEvent" and e.get("f", {}).get("getTargetEntity") is None,
+     "a mob's random stroll (Vanilla's random)"),
+    (r"^potion$", lambda e: e.get("ev") == "EntityPotionEffectEvent" and e.get("f", {}).get("getAction") == "CLEARED",
+     "cleared effects come in the order of Vanilla's effect map, which hashes by identity (random per run)"),
 ]
 # Pickups in scenarios whose drops fly off at random: whether a bot gets them in time is random.
 PICKUP_WHY = "drops fly off with Vanilla's random motion: whether a bot picks them up within the scenario is random"
@@ -124,6 +133,11 @@ KNOWN_FIELDS = {
 # Zombies get a random knockback resistance at their spawn (Vanilla's random spawn bonus).
 KNOCKBACK_FIELDS = re.compile(r"^EntityKnockback\w*Event(\(paper\))?!?\.(getForce|getKnockback|getFinalKnockback|"
                               r"getAcceleration|getKnockbackStrength)$")
+
+
+def _stat_step(f):
+    a, b = f.get("getNewValue"), f.get("getPreviousValue")
+    return a - b if isinstance(a, int) and isinstance(b, int) else None
 
 
 def _no_rotation(v):
@@ -317,6 +331,19 @@ STARTUP = False
 SCENARIO = ""
 
 
+# Calls with valid arguments where Paper fails inside (its fault, not a behaviour to copy): the
+# broadcasts during the fuzzing, recursing without end for a permission with a space or
+# dereferencing a missing value.
+PAPER_FAULTS = {
+    r"^server\.(broadcast|broadcastMessage)\(": ("!NullPointerException", "!StackOverflowError"),
+}
+
+
+def paper_fault(call, answer):
+    return any(re.search(rx, call) and isinstance(answer, str) and answer.startswith(errors)
+               for rx, errors in PAPER_FAULTS.items())
+
+
 def ignored_call(call):
     return next((why for rx, why in IGNORE_CALLS.items() if re.search(rx, call)), None)
 
@@ -405,6 +432,11 @@ def field_diff(fa, fb, event=""):
             continue
         if KNOCKBACK_FIELDS.search(event + "." + k) and str(fa.get("getEntity", "")).startswith("entity:ZOMBIE"):
             continue
+        # The pickup statistic also counts the earlier scenarios' pickups, which were random:
+        # compared by the step.
+        if k in ("getNewValue", "getPreviousValue") and fa.get("getStatistic") == "PICKUP" \
+                and fb.get("getStatistic") == "PICKUP" and _stat_step(fa) == _stat_step(fb):
+            continue
         if fa.get(k, "<absent>") != fb.get(k, "<absent>"):
             out[k] = [fa.get(k, "<absent>"), fb.get(k, "<absent>")]
     return out
@@ -422,7 +454,7 @@ def compare_calls(a, b):
         if x.get("call") != y.get("call") or x.get("args") != y.get("args"):
             out.append({"call": x.get("call"), "paper": "different call sequence", "soulshale": y.get("call")})
             break
-        if ignored_call(x["call"]):
+        if ignored_call(x["call"]) or paper_fault(x["call"], x.get("r")):
             continue
         if re.search(UNORDERED_CALLS, x["call"]) and isinstance(x.get("r"), list) and isinstance(y.get("r"), list):
             x, y = dict(x, r=sorted(x["r"], key=json.dumps)), dict(y, r=sorted(y["r"], key=json.dumps))

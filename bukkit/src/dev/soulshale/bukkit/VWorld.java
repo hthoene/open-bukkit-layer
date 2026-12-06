@@ -965,24 +965,40 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
 
     // ----- Weather and game rules
 
+    /** {@code WeatherInfo.raining} and {@code thundering} of worlds 2.12. */
+    private static final long WEATHER_RAINING = SsWorlds.WeatherInfo.SIZE;
+    private static final long WEATHER_THUNDERING = WEATHER_RAINING + 4;
+
     /** The server's weather record (the same for every world, as in Vanilla). */
     private MemorySegment weather() {
         var s = Native.scratch();
-        MemorySegment out = s.alloc(SsWorlds.WeatherInfo.SIZE);
-        out.set(JAVA_INT, SsWorlds.WeatherInfo.size, (int) SsWorlds.WeatherInfo.SIZE);
+        long size = NativeProps.hasWeatherFlags() ? WEATHER_THUNDERING + 4 : SsWorlds.WeatherInfo.SIZE;
+        MemorySegment out = s.alloc(size);
+        out.set(JAVA_INT, SsWorlds.WeatherInfo.size, (int) size);
         Ctx.check(SsWorlds.weather(Native.plugin, Api.world(id), out), "World weather");
         return out;
     }
 
     @Override
     public boolean hasStorm() {
+        if (NativeProps.hasWeatherFlags()) {
+            return weather().get(JAVA_INT, WEATHER_RAINING) != 0;
+        }
         return weather().get(JAVA_INT, SsWorlds.WeatherInfo.weather) != SsWorlds.weather.CLEAR;
     }
 
+    /** The thunder flag, as on Paper also while it does not rain (worlds 2.12). */
     @Override
     public boolean isThundering() {
+        if (NativeProps.hasWeatherFlags()) {
+            return weather().get(JAVA_INT, WEATHER_THUNDERING) != 0;
+        }
         return weather().get(JAVA_INT, SsWorlds.WeatherInfo.weather) == SsWorlds.weather.THUNDER;
     }
+
+    /** {@code world_prop.RAINING} and {@code THUNDERING} of worlds 2.12. */
+    private static final int RAINING = 8;
+    private static final int THUNDERING = 9;
 
     @Override
     public boolean isClearWeather() {
@@ -1018,6 +1034,11 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
                         org.bukkit.event.weather.WeatherChangeEvent.Cause.PLUGIN).callEvent()) {
             return;
         }
+        if (NativeProps.hasWeatherFlags()) {
+            // As Paper: the thunder flag stays, the rain and clear durations start at 0.
+            NativeProps.setWorld(this, RAINING, () -> NativeProps.flag(storm), "World.setStorm");
+            return;
+        }
         // The host knows clear, rain and thunder (thunder rains): rain keeps a thunderstorm. As
         // Paper, the durations start at 0 (Vanilla's weather cycle picks new ones).
         Ctx.check(setWeather(!storm ? SsWorlds.weather.CLEAR : thunder ? SsWorlds.weather.THUNDER : SsWorlds.weather.RAIN, 0),
@@ -1030,6 +1051,11 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
         if (thundering != isThundering() && Events.listens(org.bukkit.event.weather.ThunderChangeEvent.class)
                 && !new org.bukkit.event.weather.ThunderChangeEvent(this, thundering,
                         org.bukkit.event.weather.ThunderChangeEvent.Cause.PLUGIN).callEvent()) {
+            return;
+        }
+        if (NativeProps.hasWeatherFlags()) {
+            // As Paper: the rain flag stays, the thunder and clear durations start at 0.
+            NativeProps.setWorld(this, THUNDERING, () -> NativeProps.flag(thundering), "World.setThundering");
             return;
         }
         Ctx.check(setWeather(thundering ? SsWorlds.weather.THUNDER : hasStorm() ? SsWorlds.weather.RAIN

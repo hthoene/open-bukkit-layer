@@ -69,6 +69,8 @@ IGNORE_CALLS = {
     r"\.(getStatistic)\(": "statistics count from the server start",
     r"\.(isInDaylight)\(": "random per call (Vanilla's sun burn chance)",
     r"^villager\.(getReputations|rayTraceEntities)\(": "the battery converted the villager (zombify) before: Paper answers from the removed entity's stale state",
+    r"^player[AB]\.getBodyYaw\(": "the body follows the bot's last moves and arm swings before the battery, tick by "
+                                "tick (timing): Paper answered -50 and -34.5 for the same player between runs",
     r"^player[AB]\.getCompassTarget\(": "the generated world's spawn point",
     r"^player[AB]\.getOrigin\(": "where the player first joined: a random spot of the generated world's spawn area",
     r"^player[AB]\.getSent(Chunks|ChunkKeys)\(": "the chunk ring follows the player's last tracked position (timing)",

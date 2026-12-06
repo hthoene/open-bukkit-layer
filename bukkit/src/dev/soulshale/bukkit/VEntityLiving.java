@@ -208,7 +208,7 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
     /** An attribute the entity's type does not have, at the attribute's default (MythicMobs; ABI 2.1). */
     @Override
     default void registerAttribute(org.bukkit.attribute.Attribute attribute) {
-        if (getAttribute(attribute) != null) {
+        if (VEntity.attributeQuiet(this, attribute) != null) {
             return;
         }
         int key = Api.key(attribute.getKey().toString());
@@ -676,7 +676,7 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
     /** Vanilla's {@code knockback}: lessened by the knockback resistance, away from the given direction. */
     @Override
     default void knockback(double strength, double directionX, double directionZ) {
-        var resistance = getAttribute(org.bukkit.attribute.Attribute.KNOCKBACK_RESISTANCE);
+        var resistance = VEntity.attributeQuiet(this, org.bukkit.attribute.Attribute.KNOCKBACK_RESISTANCE);
         strength *= 1 - (resistance == null ? 0 : resistance.getValue());
         if (strength <= 0) {
             return;
@@ -715,7 +715,7 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
             // Vanilla's LivingEntity.doHurtTarget of a non-mob (an armour stand) does not attack
             return;
         }
-        if (getAttribute(org.bukkit.attribute.Attribute.ATTACK_DAMAGE) == null) {
+        if (VEntity.attributeQuiet(this, org.bukkit.attribute.Attribute.ATTACK_DAMAGE) == null) {
             // as Vanilla's attribute lookup of a mob without attack damage (a pig, a villager)
             throw new IllegalArgumentException("Can't find attribute minecraft:attack_damage");
         }

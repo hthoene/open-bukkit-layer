@@ -1332,6 +1332,10 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         // removal's events come in the call (the server's later ones are left out).
         if (before != null && !Ctx.asyncTask()) {
             ApiEvents.removed(this);
+        } else if (!(this instanceof org.bukkit.entity.Player) && !Ctx.asyncTask()
+                && Events.listens(org.bukkit.event.entity.EntityRemoveEvent.class)) {
+            // Paper's setRemoved reports a plugin's removal of an entity that died before, too.
+            ApiEvents.call(new org.bukkit.event.entity.EntityRemoveEvent(this, org.bukkit.event.entity.EntityRemoveEvent.Cause.PLUGIN));
         }
         write(() -> {
             int status = SsEntities.remove(Ctx.current(), Native.scratch().uuid(uuid));
@@ -2075,9 +2079,22 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         if (attribute == null) {
             throw new IllegalArgumentException("attribute cannot be null");
         }
+        return attribute(attribute, true);
+    }
+
+    /** {@link #getAttribute} for the layer's own reads (Paper's {@code getAttributeValue}): no instance is made. */
+    static org.bukkit.attribute.AttributeInstance attributeQuiet(org.bukkit.entity.Entity entity, org.bukkit.attribute.Attribute attribute) {
+        return entity instanceof VEntity v ? v.attribute(attribute, false)
+                : entity instanceof org.bukkit.attribute.Attributable a ? a.getAttribute(attribute) : null;
+    }
+
+    private org.bukkit.attribute.AttributeInstance attribute(org.bukkit.attribute.Attribute attribute, boolean touch) {
+        if (attribute == null) {
+            throw new IllegalArgumentException("attribute cannot be null");
+        }
         if (Ctx.asyncTask()) {
             // asked from an async task (BetterHud's HUD updates): the entity's owner answers
-            return onOwner(() -> getAttribute(attribute), null);
+            return onOwner(() -> attribute(attribute, touch), null);
         }
         int key = Api.key(attribute.getKey().toString());
         var s = Native.scratch();
@@ -2085,7 +2102,38 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         if (key == 0 || SsEntities.attribute(Ctx.current(), s.uuid(uuid), key, out) != SsCore.status.OK) {
             return null;
         }
+        if (touch) {
+            touchAttribute(key);
+        }
         return VAttribute.create(this, attribute);
+    }
+
+    /** The attributes whose instance {@link #touchAttribute} made, null before the first. */
+    private java.util.Set<Integer> touchedAttributes;
+
+    /**
+     * Paper's {@code getAttribute} creates the entity's attribute instance ({@code AttributeMap.getInstance}), which
+     * its save lists from then on: once per attribute, again later when the server cannot write now.
+     */
+    private void touchAttribute(int key) {
+        java.util.Set<Integer> touched = touchedAttributes;
+        if (touched != null && touched.contains(key)) {
+            return;
+        }
+        int status;
+        try {
+            status = SsEntities.touch_attribute(Ctx.current(), Native.scratch().uuid(uuid), key);
+        } catch (UnsupportedOperationException e) {
+            status = SsCore.status.OK; // an older server keeps no instances: nothing to make
+        }
+        if (status == SsCore.status.WRONG_OWNER) {
+            return;
+        }
+        if (touched == null) {
+            touched = java.util.concurrent.ConcurrentHashMap.newKeySet();
+            touchedAttributes = touched;
+        }
+        touched.add(key);
     }
 
     /** The base and value of an attribute ({@link VAttribute}). */

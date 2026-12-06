@@ -868,7 +868,7 @@ final class WorldEvents {
             event.setShouldDropExperience(true);
             try {
                 event.setShouldPlayDeathSound(!player.isSilent() && !Boolean.TRUE.equals(VPlayer.SET_HEALTH_DEATH.get()));
-                var max = player.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH);
+                var max = VEntity.attributeQuiet(player, org.bukkit.attribute.Attribute.MAX_HEALTH);
                 event.setReviveHealth(max == null ? 20.0 : max.getValue());
             } catch (RuntimeException ex) {
                 event.setShouldPlayDeathSound(true);
@@ -967,7 +967,7 @@ final class WorldEvents {
                 var r = java.util.concurrent.ThreadLocalRandom.current();
                 boolean baby = victim instanceof org.bukkit.entity.Ageable a && !a.isAdult();
                 event.setDeathSoundPitch((r.nextFloat() - r.nextFloat()) * 0.2f + (baby ? 1.5f : 1.0f));
-                var max = victim.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH);
+                var max = VEntity.attributeQuiet(victim, org.bukkit.attribute.Attribute.MAX_HEALTH);
                 event.setReviveHealth(max == null ? 20.0 : max.getValue());
             } catch (RuntimeException ex) {
                 // the victim's data is not readable here: the event keeps its empty values

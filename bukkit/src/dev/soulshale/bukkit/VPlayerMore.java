@@ -328,9 +328,11 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
         return own < 0 ? getWorld().getViewDistance() : own;
     }
 
+    /** The player's own view distance ({@code setSendViewDistance}: Soulshale sends what it shows), else its world's. */
     @Override
     default int getSendViewDistance() {
-        return getWorld().getSendViewDistance();
+        int own = VEntityTraits.on() ? (int) VEntityTraits.number(this, VEntityTraits.PLAYER_VIEW_DISTANCE, "Player.getSendViewDistance") : -1;
+        return own < 0 ? getWorld().getSendViewDistance() : own;
     }
 
     /** The player's own simulation distance (Paper's {@code setSimulationDistance}), else its world's. */

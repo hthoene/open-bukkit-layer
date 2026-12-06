@@ -168,6 +168,24 @@ public abstract class VBlockType implements BlockType.Typed<BlockData> {
         static final boolean KNOWN = !Native.table(SsData.NAME, 2, 2).equals(MemorySegment.NULL);
     }
 
+    /**
+     * Bukkit's {@code isInteractable} (using the block can do something): the server's
+     * {@code INTERACTABLE} flag of data 2.4, read by value as {@link #hasCollision}.
+     */
+    @Override
+    public boolean isInteractable() {
+        if (!InteractableFlag.KNOWN) {
+            throw new UnsupportedOperationException("Soulshale: BlockType.isInteractable needs a newer server (data 2.4)");
+        }
+        return has(InteractableFlag.BIT);
+    }
+
+    /** Whether the server reports the interactable flag (data 2.4), read once. */
+    private static final class InteractableFlag {
+        static final int BIT = 2048;
+        static final boolean KNOWN = !Native.table(SsData.NAME, 2, 4).equals(MemorySegment.NULL);
+    }
+
     @Override
     public boolean isSolid() {
         return has(SsData.block_type_flag.SOLID);
@@ -249,6 +267,15 @@ public abstract class VBlockType implements BlockType.Typed<BlockData> {
     @Override
     public BlockData createBlockData() {
         return dev.soulshale.bukkit.VBlockData.of(info().defaultState());
+    }
+
+    @Override
+    public BlockData createBlockData(java.util.function.Consumer<? super BlockData> consumer) {
+        BlockData data = createBlockData();
+        if (consumer != null) {
+            consumer.accept(data);
+        }
+        return data;
     }
 
     /** Every state of the block, in state id order (a block's ids are consecutive, as Vanilla numbers them). */

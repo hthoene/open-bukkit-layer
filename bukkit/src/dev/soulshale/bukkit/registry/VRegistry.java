@@ -196,19 +196,83 @@ final class VRegistry<T extends Keyed> implements Registry<T> {
         return k != null ? k : keyOf(value);
     }
 
+    // ----- Paper's registry tags: the server's tags of this registry (data packs included)
+
+    /** The names of the server's tags of this registry ({@code minecraft:logs}). */
+    private List<String> tagNames() {
+        return VTag.members(key.key().asString(), "");
+    }
+
     @Override
     public boolean hasTag(TagKey<T> tag) {
-        return false;
+        return tag.registryKey().equals(key) && tagNames().contains(tag.key().asString());
     }
 
     @Override
     public Tag<T> getTag(TagKey<T> tag) {
-        throw new java.util.NoSuchElementException("Soulshale: registry tags are not available yet (" + tag + ")");
+        if (!hasTag(tag)) {
+            throw new java.util.NoSuchElementException("No tag " + tag.key().asString() + " in registry " + key.key().asString());
+        }
+        return tag(key, tag);
     }
 
     @Override
     public Collection<Tag<T>> getTags() {
-        return List.of();
+        List<Tag<T>> out = new java.util.ArrayList<>();
+        for (String name : tagNames()) {
+            out.add(tag(key, TagKey.create(key, net.kyori.adventure.key.Key.key(name))));
+        }
+        return out;
+    }
+
+    /** A tag of a registry with the entries the server resolves it to. */
+    static <T extends Keyed> Tag<T> tag(RegistryKey<T> registry, TagKey<T> tag) {
+        List<io.papermc.paper.registry.TypedKey<T>> values = new java.util.ArrayList<>();
+        for (String id : VTag.members(registry.key().asString(), tag.key().asString())) {
+            values.add(io.papermc.paper.registry.TypedKey.create(registry, net.kyori.adventure.key.Key.key(id)));
+        }
+        return new RegistryTag<>(registry, tag, List.copyOf(values));
+    }
+
+    /**
+     * A holder set of a data-driven definition as Paper's key set: a {@code #tag}, one id or a
+     * list of ids; empty when absent.
+     */
+    static <T extends Keyed> io.papermc.paper.registry.set.RegistryKeySet<T> holderSet(RegistryKey<T> registry,
+            com.google.gson.JsonElement e) {
+        if (e != null && e.isJsonPrimitive() && e.getAsString().startsWith("#")) {
+            return tag(registry, TagKey.create(registry, net.kyori.adventure.key.Key.key(e.getAsString().substring(1))));
+        }
+        List<io.papermc.paper.registry.TypedKey<T>> keys = new java.util.ArrayList<>();
+        if (e != null && e.isJsonArray()) {
+            e.getAsJsonArray().forEach(x -> keys.add(io.papermc.paper.registry.TypedKey.create(registry,
+                    net.kyori.adventure.key.Key.key(x.getAsString()))));
+        } else if (e != null && e.isJsonPrimitive()) {
+            keys.add(io.papermc.paper.registry.TypedKey.create(registry, net.kyori.adventure.key.Key.key(e.getAsString())));
+        }
+        return io.papermc.paper.registry.set.RegistrySet.keySet(registry, keys);
+    }
+
+    /** Paper's registry tag: its key and the keys of its entries. */
+    record RegistryTag<T extends Keyed>(RegistryKey<T> registryKey, TagKey<T> tagKey,
+            List<io.papermc.paper.registry.TypedKey<T>> values) implements Tag<T> {
+        @Override
+        public Collection<T> resolve(Registry<T> registry) {
+            List<T> out = new java.util.ArrayList<>();
+            for (io.papermc.paper.registry.TypedKey<T> k : values) {
+                T v = registry.get(NamespacedKey.fromString(k.key().asString()));
+                if (v == null) {
+                    throw new java.util.NoSuchElementException("No " + k.key().asString() + " in " + registryKey.key().asString());
+                }
+                out.add(v);
+            }
+            return java.util.Collections.unmodifiableList(out);
+        }
+
+        @Override
+        public boolean contains(io.papermc.paper.registry.TypedKey<T> valueKey) {
+            return values.contains(valueKey);
+        }
     }
 
     @Override

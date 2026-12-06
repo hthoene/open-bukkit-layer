@@ -18,18 +18,26 @@ import org.bukkit.plugin.Plugin;
 
 /**
  * The connection of a player who is logging in, for Paper's {@code AsyncPlayerConnectionConfigureEvent}
- * (fired with the login, before the join). Its client options are Vanilla's defaults: the client's
- * own arrive later. A plugin's {@link #disconnect} refuses the login.
+ * (fired with the login, before the join), or of a player a plugin sent back to configuration
+ * ({@code PlayerConnectionReconfigureEvent}, with its connection number). Its client options are
+ * Vanilla's defaults: the client's own arrive later. A plugin's {@link #disconnect} refuses the login.
  */
 final class VConfigConnection implements PlayerConfigurationConnection {
     private final PlayerProfile profile;
     private final InetAddress address;
+    /** The connection a plugin sent back to configuration ({@code network.reconfigure}); 0 at the login. */
+    final long reconfiguring;
     /** The message of a plugin's {@link #disconnect}, null while the player may join. */
     Component kick;
 
     VConfigConnection(PlayerProfile profile, InetAddress address) {
+        this(profile, address, 0);
+    }
+
+    VConfigConnection(PlayerProfile profile, InetAddress address, long reconfiguring) {
         this.profile = profile;
         this.address = address;
+        this.reconfiguring = reconfiguring;
     }
 
     @Override
@@ -49,7 +57,11 @@ final class VConfigConnection implements PlayerConfigurationConnection {
 
     @Override
     public void completeReconfiguration() {
-        throw new UnsupportedOperationException("Soulshale: the connection is not being reconfigured");
+        if (reconfiguring == 0) {
+            throw new UnsupportedOperationException("Soulshale: the connection is not being reconfigured");
+        }
+        // The layer's hold from reenterConfiguration; the client joins again once it is released.
+        ServerPackets.releaseReconfiguration(reconfiguring);
     }
 
     @Override

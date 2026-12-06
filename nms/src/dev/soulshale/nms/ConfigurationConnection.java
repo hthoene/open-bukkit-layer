@@ -59,7 +59,7 @@ final class ConfigurationConnection extends PaperCommonConnection<ServerConfigur
 
     @Override
     public void completeReconfiguration() {
-        throw unsupported("completeReconfiguration");
+        Nms.host().releaseConfiguration(channel.id);
     }
 
     @Override

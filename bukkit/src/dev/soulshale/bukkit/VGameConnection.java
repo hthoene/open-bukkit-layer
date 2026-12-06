@@ -111,9 +111,18 @@ public abstract class VGameConnection implements PlayerGameConnection {
         if (!player.isOnline()) {
             throw new IllegalStateException("The player is not connected");
         }
+        // Recorded first: the client's acknowledgement can arrive before reconfigure returns.
+        boolean added = ServerPackets.reconfiguring(player.getUniqueId(), player.getName());
         var s = dev.soulshale.jvm.Native.scratch();
-        Ctx.check(dev.soulshale.jvm.abi.SsNetwork.reconfigure(dev.soulshale.jvm.Native.plugin, s.uuid(player.getUniqueId())),
-                "PlayerGameConnection.reenterConfiguration");
+        try {
+            Ctx.check(dev.soulshale.jvm.abi.SsNetwork.reconfigure(dev.soulshale.jvm.Native.plugin, s.uuid(player.getUniqueId())),
+                    "PlayerGameConnection.reenterConfiguration");
+        } catch (RuntimeException e) {
+            if (added) {
+                ServerPackets.reconfigureFailed(player.getUniqueId());
+            }
+            throw e;
+        }
     }
 
     @Override

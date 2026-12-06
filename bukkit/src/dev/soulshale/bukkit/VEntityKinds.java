@@ -198,7 +198,7 @@ public final class VEntityKinds {
 
     /** Vanilla's merge: compounds merge key by key, other values replace. */
     @SuppressWarnings("unchecked")
-    private static void mergeInto(Map<String, Object> into, Map<String, Object> values) {
+    static void mergeInto(Map<String, Object> into, Map<String, Object> values) {
         values.forEach((k, v) -> {
             if (v instanceof Map<?, ?> m && into.get(k) instanceof Map<?, ?> old) {
                 Map<String, Object> copy = new LinkedHashMap<>((Map<String, Object>) old);

@@ -292,6 +292,9 @@ public interface VPlayerClient extends Player, VPlayerProgress {
                 ? l.getEyeLocation() : entity.getLocation();
         packet("minecraft:player_look_at", buf().varInt(anchor.ordinal()).f64(at.getX()).f64(at.getY()).f64(at.getZ()).bool(true)
                 .varInt(entity.getEntityId()).varInt(entityAnchor.ordinal()));
+        if (this instanceof VPlayer p) {
+            VEntityMore.turn(p, at.getX(), at.getY(), at.getZ(), anchor);
+        }
     }
 
     // ----- Chat completions and links

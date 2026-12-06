@@ -576,9 +576,20 @@ public final class Impl {
 
     /**
      * The property a one-argument void setter ({@code setX(v)}, or {@code x(v)} next to a getter
-     * {@code x()}) writes, null for other methods.
+     * {@code x()}) or a {@code setX(v, fireEvent)} next to {@code getX()} writes, null for other methods.
      */
     private static String detachedSetter(Method m) {
+        if (m.getParameterCount() == 2 && m.getParameterTypes()[1] == boolean.class) {
+            // setX(value, fireEvent): Paper's detached entity keeps the value as setX(value) does
+            String n = m.getName();
+            String key = n.length() > 3 && n.startsWith("set") && Character.isUpperCase(n.charAt(3)) ? n.substring(3) : null;
+            try {
+                return key != null && m.getReturnType() == void.class
+                        && m.getDeclaringClass().getMethod("get" + key).getReturnType() == m.getParameterTypes()[0] ? key : null;
+            } catch (NoSuchMethodException e) {
+                return null;
+            }
+        }
         if (m.getParameterCount() != 1 || m.getReturnType() != void.class) {
             return null;
         }

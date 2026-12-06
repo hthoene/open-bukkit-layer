@@ -70,9 +70,8 @@ interface VWorldGaps extends World {
 
     @Override
     default void setBlockData(int x, int y, int z, org.bukkit.block.data.BlockData data) {
-        if (data == null) {
-            throw new IllegalArgumentException("BlockData cannot be null");
-        }
+        // as Paper's world: no argument check, a missing data fails as it is used
+        java.util.Objects.requireNonNull(data, "blockData");
         self().getBlockAt(x, y, z).setBlockData(data);
     }
 

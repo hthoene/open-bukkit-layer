@@ -771,6 +771,9 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
     public <T> void spawnParticle(org.bukkit.Particle particle, double x, double y, double z, int count, double offsetX,
             double offsetY, double offsetZ, double extra, double extraY, double extraZ, T data, boolean force,
             org.bukkit.Particle.RandomizationType randomization) {
+        if (particle == null) {
+            throw new IllegalArgumentException("Particle cannot be null");
+        }
         VParticles.checkRandomization(randomization);
         VParticles.send(uuid, VParticles.text(particle, data), x, y, z, count, offsetX, offsetY, offsetZ, extra, force);
     }

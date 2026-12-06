@@ -48,7 +48,7 @@ final class VanillaPermissions {
             }, rec -> {
                 String node = Native.string(rec.asSlice(ServerCommands.PERMISSION, SsCore.Str.SIZE));
                 if (node.startsWith(PREFIX)) {
-                    boolean everyone = rec.get(JAVA_INT, ServerCommands.LEVEL) == 0;
+                    boolean everyone = rec.get(JAVA_INT, ServerCommands.LEVEL) == 0 && !PAPER_OP.contains(node);
                     commands.merge(node, everyone ? PermissionDefault.TRUE : PermissionDefault.OP,
                             (a, b) -> a == PermissionDefault.TRUE ? a : b);
                 }
@@ -89,6 +89,9 @@ final class VanillaPermissions {
             }
         }
     }
+
+    /** Commands everyone may run in Vanilla whose permission Paper still gives operators only. */
+    private static final java.util.Set<String> PAPER_OP = java.util.Set.of(PREFIX + "list", PREFIX + "random");
 
     /** The subcommands of Paper's /paper command, each with a permission node ("" is the command's own). */
     private static final java.util.List<String> PAPER_SUBCOMMANDS = java.util.List.of("", "heap", "entity", "reload", "version",

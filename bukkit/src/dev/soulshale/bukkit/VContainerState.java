@@ -43,7 +43,7 @@ public abstract class VContainerState extends VTileState implements Container {
     /** The loot table the container is filled from when it is first opened, null for none. */
     public org.bukkit.loot.LootTable getLootTable() {
         NamespacedKey key = get("LootTable") instanceof String s ? NamespacedKey.fromString(s) : null;
-        return key == null ? null : org.bukkit.Bukkit.getLootTable(key);
+        return key == null ? null : new VLootTable(key);
     }
 
     /** Null: none (a value that is no table name, as Vanilla reads {@code LootTable}). */

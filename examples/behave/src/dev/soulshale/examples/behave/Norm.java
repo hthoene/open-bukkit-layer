@@ -128,6 +128,9 @@ final class Norm {
         if (v instanceof CommandSender s) {
             return "sender:" + s.getName();
         }
+        if (v instanceof org.bukkit.permissions.PermissionAttachmentInfo i) {
+            return "perm:" + i.getPermission() + "=" + i.getValue();
+        }
         if (v instanceof Plugin p) {
             return "plugin:" + p.getName();
         }

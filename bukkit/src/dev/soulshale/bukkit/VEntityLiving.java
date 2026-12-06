@@ -439,7 +439,8 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
     @Override
     default ItemStack damageItemStack(ItemStack stack, int amount) {
         VEntityKinds.notNull(stack, "Stack");
-        boolean infinite = this instanceof Player p && p.getGameMode() == org.bukkit.GameMode.CREATIVE;
+        // as Paper: a plugin's damage also wears a creative player's stack
+        boolean infinite = false;
         // The item damage events of hurtAndBreak: cancelled, nothing changes.
         if (amount > 0 && !infinite && !stack.getType().isAir()) {
             if (this instanceof Player p && Events.listens(org.bukkit.event.player.PlayerItemDamageEvent.class)) {

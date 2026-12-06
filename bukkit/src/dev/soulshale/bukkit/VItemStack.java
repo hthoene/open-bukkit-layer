@@ -293,7 +293,7 @@ public class VItemStack extends ItemStack {
     @Override
     public ItemMeta getItemMeta() {
         pull();
-        if (type.isAir()) {
+        if (type.isAir() || amount <= 0) {
             return null;
         }
         return meta == null ? VItemMeta.create(type) : meta.clone();
@@ -302,7 +302,8 @@ public class VItemStack extends ItemStack {
     @Override
     public boolean hasItemMeta() {
         pull();
-        return meta != null && !meta.isEmpty();
+        // an empty stack has no meta, as Paper's
+        return amount > 0 && meta != null && !meta.isEmpty();
     }
 
     @Override
@@ -330,12 +331,14 @@ public class VItemStack extends ItemStack {
     @Override
     public io.papermc.paper.persistence.PersistentDataContainerView getPersistentDataContainer() {
         pull();
-        return meta == null ? new VPersistentData() : meta.data.copy();
+        // a view, as Paper's: changes go through editPersistentDataContainer
+        return new VPersistentDataView(meta == null ? new VPersistentData() : meta.data.copy());
     }
 
     @Override
     public boolean editPersistentDataContainer(Consumer<PersistentDataContainer> consumer) {
-        if (type.isAir()) {
+        pull();
+        if (type.isAir() || amount <= 0) {
             return false;
         }
         VItemMeta m = (VItemMeta) getItemMeta();
@@ -418,7 +421,12 @@ public class VItemStack extends ItemStack {
     @SuppressWarnings("unchecked")
     public <T> T getData(io.papermc.paper.datacomponent.DataComponentType.Valued<T> type) {
         String id = VComponents.id(type);
-        Object v = components().get(id);
+        Map<String, Object> c = components();
+        Object v = c.get(id);
+        if (v == null && !c.containsKey("!" + id) && !isEmpty()) {
+            // as Paper: the item type's default when the stack does not change it
+            return ItemDefaults.data(this.type.getKey(), type);
+        }
         return v == null ? null : (T) VComponents.read(id, v);
     }
 
@@ -430,15 +438,28 @@ public class VItemStack extends ItemStack {
 
     @Override
     public boolean hasData(io.papermc.paper.datacomponent.DataComponentType type) {
-        return components().containsKey(VComponents.id(type));
+        String id = VComponents.id(type);
+        Map<String, Object> c = components();
+        if (c.containsKey(id) || c.containsKey("!" + id) || isEmpty()) {
+            return c.containsKey(id) && !isEmpty();
+        }
+        // as Paper: the item type's default components count
+        return ItemDefaults.has(this.type.getKey(), type);
     }
 
     @Override
     public java.util.Set<io.papermc.paper.datacomponent.DataComponentType> getDataTypes() {
         java.util.Set<io.papermc.paper.datacomponent.DataComponentType> out = new java.util.LinkedHashSet<>();
+        if (isEmpty()) {
+            return out;
+        }
+        // as Paper: the item type's default components with the stack's changes
+        out.addAll(ItemDefaults.types(type.getKey()));
         for (String id : components().keySet()) {
-            var t = id.startsWith("!") ? null : VComponents.type(id);
-            if (t != null) {
+            var t = VComponents.type(id.startsWith("!") ? id.substring(1) : id);
+            if (t != null && id.startsWith("!")) {
+                out.remove(t);
+            } else if (t != null) {
                 out.add(t);
             }
         }

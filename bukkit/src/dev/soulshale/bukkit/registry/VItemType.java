@@ -2,6 +2,7 @@
 package dev.soulshale.bukkit.registry;
 
 import dev.soulshale.bukkit.Impl;
+import dev.soulshale.bukkit.ItemDefaults;
 import dev.soulshale.jvm.Native;
 import dev.soulshale.jvm.abi.*;
 import org.bukkit.inventory.ItemRarity;
@@ -108,6 +109,67 @@ public abstract class VItemType implements ItemType.Typed<ItemMeta> {
     @Override
     public org.bukkit.inventory.ItemStack createItemStack(int amount) {
         return dev.soulshale.bukkit.VItemStack.of(asMaterial(), amount);
+    }
+
+    @Override
+    public org.bukkit.inventory.ItemStack createItemStack(java.util.function.Consumer<? super ItemMeta> metaConfigurator) {
+        return createItemStack(1, metaConfigurator);
+    }
+
+    @Override
+    public org.bukkit.inventory.ItemStack createItemStack(int amount,
+            java.util.function.Consumer<? super ItemMeta> metaConfigurator) {
+        org.bukkit.inventory.ItemStack stack = createItemStack(amount);
+        ItemMeta meta = stack.getItemMeta();
+        if (meta != null) {
+            metaConfigurator.accept(meta);
+            stack.setItemMeta(meta);
+        }
+        return stack;
+    }
+
+    @Override
+    public Class<ItemMeta> getItemMetaClass() {
+        @SuppressWarnings("unchecked")
+        Class<ItemMeta> c = (Class<ItemMeta>) ItemDefaults.metaClass(asMaterial());
+        return c;
+    }
+
+    @Override
+    public boolean isFuel() {
+        return getBurnDuration() > 0;
+    }
+
+    @Override
+    public int getBurnDuration() {
+        return ItemDefaults.fuelTicks(key);
+    }
+
+    @Override
+    public float getCompostChance() {
+        return ItemDefaults.compostChance(key);
+    }
+
+    /** Creative tabs live in the client only; Paper answers this deprecated call the same for every item. */
+    @Override
+    @SuppressWarnings({"deprecation", "removal"})
+    public org.bukkit.inventory.CreativeCategory getCreativeCategory() {
+        return org.bukkit.inventory.CreativeCategory.BUILDING_BLOCKS;
+    }
+
+    @Override
+    public <T> T getDefaultData(io.papermc.paper.datacomponent.DataComponentType.Valued<T> type) {
+        return ItemDefaults.data(key, type);
+    }
+
+    @Override
+    public boolean hasDefaultData(io.papermc.paper.datacomponent.DataComponentType type) {
+        return ItemDefaults.has(key, type);
+    }
+
+    @Override
+    public java.util.Set<io.papermc.paper.datacomponent.DataComponentType> getDefaultDataTypes() {
+        return ItemDefaults.types(key);
     }
 
     @Override

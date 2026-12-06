@@ -200,9 +200,13 @@ public abstract class VInventoryView implements InventoryView {
         player.openInventory(this);
     }
 
+    /** A data slot of the menu (furnace progress, enchantment offers): only while the player has this view open. */
     @Override
     public boolean setProperty(Property prop, int value) {
-        return false;
+        if (player.getOpenInventory().getTopInventory() != top) {
+            return false;
+        }
+        return player.setWindowProperty(prop, value);
     }
 
     @Override

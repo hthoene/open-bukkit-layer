@@ -403,11 +403,65 @@ public final class Snbt {
                 yield a;
             }
             case String str -> new JsonPrimitive(str);
+            case byte[] arr -> {
+                JsonArray a = new JsonArray();
+                for (byte x : arr) {
+                    a.add(x);
+                }
+                yield a;
+            }
+            case int[] arr -> {
+                JsonArray a = new JsonArray();
+                for (int x : arr) {
+                    a.add(x);
+                }
+                yield a;
+            }
+            case long[] arr -> {
+                JsonArray a = new JsonArray();
+                for (long x : arr) {
+                    a.add(x);
+                }
+                yield a;
+            }
             case Byte n when n == 0 || n == 1 -> new JsonPrimitive(n == 1);
             case Boolean bool -> new JsonPrimitive(bool);
             case Number n -> new JsonPrimitive(n);
             case null -> JsonNull.INSTANCE;
             default -> new JsonPrimitive(v.toString());
         };
+    }
+
+    /** A JSON value as a value to write as SNBT: whole numbers as ints (longs when too big), others as doubles. */
+    public static Object fromJson(JsonElement e) {
+        if (e == null || e.isJsonNull()) {
+            return null;
+        }
+        if (e instanceof JsonObject o) {
+            Map<String, Object> m = new java.util.LinkedHashMap<>();
+            o.entrySet().forEach(x -> m.put(x.getKey(), fromJson(x.getValue())));
+            return m;
+        }
+        if (e instanceof JsonArray a) {
+            List<Object> l = new java.util.ArrayList<>();
+            a.forEach(x -> l.add(fromJson(x)));
+            return l;
+        }
+        JsonPrimitive p = e.getAsJsonPrimitive();
+        if (p.isBoolean()) {
+            return p.getAsBoolean();
+        }
+        if (p.isNumber()) {
+            java.math.BigDecimal d = p.getAsBigDecimal();
+            if (d.stripTrailingZeros().scale() <= 0) {
+                try {
+                    return d.intValueExact();
+                } catch (ArithmeticException tooBig) {
+                    return d.longValue();
+                }
+            }
+            return d.doubleValue();
+        }
+        return p.getAsString();
     }
 }

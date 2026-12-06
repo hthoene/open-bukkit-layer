@@ -582,6 +582,25 @@ final class VTileKinds {
             return null;
         }
 
+        /** The path of the spawned entity's id ({@code zombie}), null when the spawner spawns nothing. */
+        @Override
+        @Deprecated
+        public String getCreatureTypeName() {
+            if (get("SpawnData") instanceof Map<?, ?> d && d.get("entity") instanceof Map<?, ?> e) {
+                NamespacedKey k = key(e.get("id"));
+                return k == null ? null : k.getKey();
+            }
+            return null;
+        }
+
+        /** The type by its legacy name ({@code EntityType.fromName}); an unknown name empties the spawner. */
+        @Override
+        @Deprecated
+        @SuppressWarnings("deprecation")
+        public void setCreatureTypeByName(String creatureType) {
+            setSpawnedType(creatureType == null ? null : EntityType.fromName(creatureType));
+        }
+
         private void spawnData(Map<String, Object> entity) {
             put("SpawnData", new LinkedHashMap<>(Map.of("entity", entity)));
             put("SpawnPotentials", new ArrayList<>());

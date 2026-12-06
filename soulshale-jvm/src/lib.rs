@@ -128,8 +128,13 @@ idle-gc-delay = 60
 # classes); when the memory limit leaves less free, it writes the classes loaded first, as
 # many as fit. After a failed write it is tried again only when something changes or after 7 days.
 class-cache = true
-# Further options of the JVM (separated by spaces); they win over the ones above. -Xrs is
-# always added: signals stay with the server.
+# Java's Vector API (the jdk.incubator.vector module) for plugins with vectorized code: Iris
+# generates terrain with SIMD kernels when it is there. "auto": on when such a plugin is
+# installed (Iris); "on"; "off". `options` that name the module decide instead.
+vector-api = "auto"
+# Further options of the JVM, written as on a java command line (separated by spaces,
+# "--add-modules jdk.incubator.vector" works; jars go into class-path); they win over the ones
+# above. -Xrs is always added: signals stay with the server.
 options = ""
 # Jar and class of the Java plugin Boot starts (implements dev.soulshale.jvm.JvmPlugin).
 main-jar = "soulshale-bukkit.jar"
@@ -467,9 +472,14 @@ fn start(host: *const abi::HostRoot, plugin: abi::PluginId) -> Result<(), String
         config_int("jvm.heap-free"),
         config_int("jvm.idle-gc-delay"),
     ));
-    options.extend(user.split_whitespace().map(str::to_owned));
+    if vector_api(&config("jvm.vector-api"), &user, || {
+        dir.parent().is_some_and(vector_plugin_installed)
+    }) {
+        options.push("--add-modules=jdk.incubator.vector".to_owned());
+    }
+    options.extend(jni_options(plugin, &user));
     if let Ok(extra) = std::env::var("SOULSHALE_JVM_OPTIONS") {
-        options.extend(extra.split_whitespace().map(str::to_owned));
+        options.extend(jni_options(plugin, &extra));
     }
     let mapping = class_cache::mapping_options(&libjvm, &options);
     options.extend(mapping);
@@ -506,7 +516,9 @@ fn start(host: *const abi::HostRoot, plugin: abi::PluginId) -> Result<(), String
     signals::after_jvm(&saved);
     if rc != JNI_OK {
         return Err(format!(
-            "JNI_CreateJavaVM failed ({rc}), options {options:?}"
+            "JNI_CreateJavaVM failed ({rc}): the JVM did not accept an option; the line above \
+             names it. Check `options` under [jvm] in plugins/bukkit/config.toml (now {user:?}). \
+             All options: {options:?}"
         ));
     }
     VM.store(vm, Ordering::Release);
@@ -630,6 +642,114 @@ fn heap_heavy_jar(file: &str) -> bool {
         || stem.contains("terraformgenerator")
         || generator("iris")
         || generator("terra")
+}
+
+/// Java command line options that take their value as the next argument; the JVM's creation
+/// call takes them only as `option=value`.
+const SEPARATE_VALUE: [&str; 10] = [
+    "--add-modules",
+    "--add-opens",
+    "--add-exports",
+    "--add-reads",
+    "--limit-modules",
+    "--module-path",
+    "--upgrade-module-path",
+    "--patch-module",
+    "--enable-native-access",
+    "-p",
+];
+
+/// The options of a `java` command line (`jvm.options`, separated by spaces, "quotes" keep
+/// spaces) as the JVM's creation call takes them: `--add-modules jdk.incubator.vector` becomes
+/// `--add-modules=jdk.incubator.vector`; a class path (`-cp`) is left out with a warning: it
+/// belongs into `class-path`.
+fn jni_options(plugin: abi::PluginId, line: &str) -> Vec<String> {
+    let (options, dropped) = split_java_options(line);
+    for o in dropped {
+        log(
+            plugin,
+            abi::log_level::WARN,
+            &format!("jvm.options: {o} is left out; put the jars into class-path instead"),
+        );
+    }
+    options
+}
+
+/// [`jni_options`] without the logging: the options and the left out class path options.
+fn split_java_options(line: &str) -> (Vec<String>, Vec<String>) {
+    let mut words = Vec::new();
+    let mut word = String::new();
+    let mut quoted = false;
+    let mut any = false;
+    for c in line.chars() {
+        match c {
+            '"' => {
+                quoted = !quoted;
+                any = true;
+            }
+            c if c.is_whitespace() && !quoted => {
+                if any {
+                    words.push(std::mem::take(&mut word));
+                    any = false;
+                }
+            }
+            c => {
+                word.push(c);
+                any = true;
+            }
+        }
+    }
+    if any {
+        words.push(word);
+    }
+    let mut options = Vec::new();
+    let mut dropped = Vec::new();
+    let mut words = words.into_iter();
+    while let Some(w) = words.next() {
+        if matches!(w.as_str(), "-cp" | "-classpath" | "--class-path") {
+            let value = words.next().unwrap_or_default();
+            dropped.push(format!("{w} {value}"));
+        } else if SEPARATE_VALUE.contains(&w.as_str()) {
+            match words.next() {
+                Some(value) if w == "-p" => options.push(format!("--module-path={value}")),
+                Some(value) => options.push(format!("{w}={value}")),
+                None => options.push(w),
+            }
+        } else {
+            options.push(w);
+        }
+    }
+    (options, dropped)
+}
+
+/// Whether the JVM gets the Vector API module (`jvm.vector-api`): not when the admin's `options`
+/// name the module themselves; "auto" when [`vector_plugin_installed`] says so.
+fn vector_api(setting: &str, user: &str, installed: impl FnOnce() -> bool) -> bool {
+    if user.contains("jdk.incubator.vector") {
+        return false;
+    }
+    match setting {
+        "on" => true,
+        "off" => false,
+        _ => installed(),
+    }
+}
+
+/// Whether `plugins` holds a plugin with code for Java's Vector API (Iris' generation kernels).
+fn vector_plugin_installed(plugins: &Path) -> bool {
+    std::fs::read_dir(plugins).is_ok_and(|entries| {
+        entries
+            .flatten()
+            .any(|e| generator_jar(&e.file_name().to_string_lossy(), "iris"))
+    })
+}
+
+/// Whether a jar's file name is the plugin `prefix` (its name, then a separator or nothing).
+fn generator_jar(file: &str, prefix: &str) -> bool {
+    file.to_ascii_lowercase()
+        .strip_suffix(".jar")
+        .and_then(|stem| stem.strip_prefix(prefix))
+        .is_some_and(|rest| rest.is_empty() || rest.starts_with(['-', '_', ' ', '.']))
 }
 
 /// Memory in MiB kept free of the Java heap below the memory limit: the Rust server, the JVM's
@@ -902,6 +1022,50 @@ mod tests {
         ] {
             assert!(!heap_heavy_jar(jar), "{jar}");
         }
+    }
+
+    #[test]
+    fn java_options_take_their_values_with_an_equals_sign() {
+        let (options, dropped) = split_java_options(
+            "--add-modules jdk.incubator.vector  -Xss1m --add-opens=java.base/java.io=ALL-UNNAMED \
+             --add-exports java.base/sun.nio.ch=ALL-UNNAMED -p mods -cp a.jar \"-Dx=a b\"",
+        );
+        assert_eq!(
+            options,
+            [
+                "--add-modules=jdk.incubator.vector",
+                "-Xss1m",
+                "--add-opens=java.base/java.io=ALL-UNNAMED",
+                "--add-exports=java.base/sun.nio.ch=ALL-UNNAMED",
+                "--module-path=mods",
+                "-Dx=a b",
+            ]
+        );
+        assert_eq!(dropped, ["-cp a.jar"]);
+        assert!(split_java_options("  ").0.is_empty());
+    }
+
+    #[test]
+    fn vector_api_for_iris_unless_the_options_decide() {
+        assert!(generator_jar(
+            "Iris v4.3.8 [CraftBukkit] 26.1.2-26.3.jar",
+            "iris"
+        ));
+        assert!(!generator_jar("IrisShaders.jar", "iris"));
+        assert!(vector_api("auto", "", || true));
+        assert!(!vector_api("auto", "", || false));
+        assert!(vector_api("on", "-Xss1m", || false));
+        assert!(!vector_api("off", "", || true));
+        assert!(!vector_api(
+            "on",
+            "--add-modules jdk.incubator.vector",
+            || true
+        ));
+        assert!(!vector_api(
+            "auto",
+            "--limit-modules=java.base,jdk.incubator.vector",
+            || true
+        ));
     }
 
     #[test]

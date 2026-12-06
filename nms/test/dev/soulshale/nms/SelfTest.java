@@ -106,6 +106,15 @@ public final class SelfTest {
 
         check(java.lang.reflect.Modifier.isPublic(net.minecraft.world.entity.player.Player.class.getDeclaredField("gameProfile").getModifiers()),
                 "Paper's public Player.gameProfile");
+        // Iris finds these by their exact modifiers (protected int, private final List, protected final Either).
+        int height = net.minecraft.world.level.levelgen.structure.ScatteredFeaturePiece.class.getDeclaredField("heightPosition").getModifiers();
+        int children = net.minecraft.world.level.levelgen.structure.structures.OceanMonumentPieces.MonumentBuilding.class
+                .getDeclaredField("childPieces").getModifiers();
+        int template = net.minecraft.world.level.levelgen.structure.pools.SinglePoolElement.class.getDeclaredField("template").getModifiers();
+        check(java.lang.reflect.Modifier.isProtected(height) && !java.lang.reflect.Modifier.isFinal(height)
+                && java.lang.reflect.Modifier.isPrivate(children) && java.lang.reflect.Modifier.isFinal(children)
+                && java.lang.reflect.Modifier.isProtected(template) && java.lang.reflect.Modifier.isFinal(template),
+                "structure piece fields keep Vanilla's access (Iris)");
         check(net.minecraft.server.MinecraftServer.class.getMethod("getServer") != null, "Paper's MinecraftServer.getServer()");
         var team = new net.minecraft.world.scores.PlayerTeam(new net.minecraft.world.scores.Scoreboard(), "t");
         Object teamPacket = net.minecraft.network.protocol.game.ClientboundSetPlayerTeamPacket.class

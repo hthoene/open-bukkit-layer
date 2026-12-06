@@ -113,8 +113,11 @@ final class VEntityBody {
                 EntityType.NAUTILUS, EntityType.ZOMBIE_NAUTILUS, EntityType.PARROT);
     }
 
-    /** The hurt direction plugins gave players (Paper's {@code hurtDir}, which the server never uses). */
+    /** The hurt direction plugins gave players on a server without {@link #HURT_DIRECTION}. */
     private static final Map<Entity, Float> HURT_DIRECTIONS = new java.util.WeakHashMap<>();
+
+    /** {@code soulshale.entities} 2.14: a player's {@code hurtDir} (where its camera last tilted from a hit). */
+    static final int HURT_DIRECTION = 285;
 
     // ----- Why entities were removed (the server's remove events the layer saw)
 
@@ -299,12 +302,18 @@ final class VEntityBody {
         }
 
         /**
-         * {@code hurtDir}: only the client's hurt animation sets it, so the server's is 0; a
-         * player's is what a plugin set.
+         * {@code hurtDir}: only a player's camera tilts on the server ({@code indicateDamage}), so
+         * the other entities' is 0.
          */
         @Override
         default float getHurtDirection() {
             if (this instanceof Player) {
+                Native.scratch();
+                int[] status = new int[1];
+                double value = Api.prop(getUniqueId(), HURT_DIRECTION, status);
+                if (status[0] == dev.soulshale.jvm.abi.SsCore.status.OK) {
+                    return (float) value;
+                }
                 synchronized (HURT_DIRECTIONS) {
                     return HURT_DIRECTIONS.getOrDefault(this, 0f);
                 }
@@ -342,7 +351,10 @@ final class VEntityBody {
                 return;
             }
             EntityRegainHealthEvent event = new EntityRegainHealthEvent(this, amount, reason);
-            Bukkit.getPluginManager().callEvent(event);
+            if (!(this instanceof VEntity v && v.detached())) {
+                // as Paper: an entity out of its world (removed, converted) heals without the event
+                Bukkit.getPluginManager().callEvent(event);
+            }
             if (!event.isCancelled()) {
                 setHealth(Math.clamp(health + event.getAmount(), 0, getMaxHealth()));
             }
@@ -411,6 +423,10 @@ final class VEntityBody {
 
         @Override
         default void setHurtDirection(float hurtDirection) {
+            Native.scratch();
+            if (Api.setProp(getUniqueId(), HURT_DIRECTION, hurtDirection) == dev.soulshale.jvm.abi.SsCore.status.OK) {
+                return;
+            }
             synchronized (HURT_DIRECTIONS) {
                 HURT_DIRECTIONS.put(this, hurtDirection);
             }

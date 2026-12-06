@@ -1159,6 +1159,10 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
     public void setPose(org.bukkit.entity.Pose pose, boolean fixed) {
         VEntityKinds.notNull(pose, "Pose");
         ApiEvents.pose(this, getPose(), pose);
+        if (removedData != null) {
+            // as Paper's removed entity: the pose reads back what was set
+            keep(SsEntities.prop.POSE, pose.ordinal());
+        }
         VEntityTraits.set(this, VEntityTraits.POSE_FIXED, true, "Entity.setPose");
         setProp(SsEntities.prop.POSE, pose.ordinal(), "Entity.setPose");
         if (!fixed) {
@@ -1348,7 +1352,7 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
             return null;
         }
         return new Object[] {before, gravity, prop(SsEntities.prop.NO_DAMAGE_TICKS, 0), prop(SsEntities.prop.WIDTH, 0),
-            prop(SsEntities.prop.HEIGHT, 0)};
+            prop(SsEntities.prop.HEIGHT, 0), prop(SsEntities.prop.POSE, -1)};
     }
 
     /** Keeps the data read before a call ({@link #dataNow}) when the entity is gone after it (an armor stand's kill), as Paper's detached entity keeps its fields. */
@@ -1375,6 +1379,10 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         // and its size (its eyes, its box)
         keep(SsEntities.prop.WIDTH, (Double) data[3]);
         keep(SsEntities.prop.HEIGHT, (Double) data[4]);
+        if ((Double) data[5] >= 0) {
+            // and its pose (a dead one's DYING)
+            keep(SsEntities.prop.POSE, (Double) data[5]);
+        }
         removedRiders = new java.util.concurrent.CopyOnWriteArrayList<>();
         removedData = java.util.Collections.synchronizedMap(new java.util.LinkedHashMap<>(Snbt.compound(before)));
     }
@@ -1404,6 +1412,11 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
                 }
             }
         }
+    }
+
+    /** Paper's {@code valid} turned false: the entity left its world (removed, converted), its events are left out. */
+    final boolean detached() {
+        return removedData != null || kept(KEPT_CONVERTED, 0) != 0;
     }
 
     /** The passengers a plugin gave this entity after it removed it, as Paper's removed vehicle takes them. */
@@ -1477,6 +1490,15 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
             throw new IllegalArgumentException("Entity cannot ride itself.");
         }
         List<Entity> riders = removedRiders;
+        if (riders == null && kept(KEPT_CONVERTED, 0) != 0) {
+            // Paper's converted entity left its world at once: it takes passengers as a detached one
+            synchronized (this) {
+                if (removedRiders == null) {
+                    removedRiders = new java.util.concurrent.CopyOnWriteArrayList<>();
+                }
+                riders = removedRiders;
+            }
+        }
         if (riders != null) {
             // Paper's detached vehicle: the mount events still fire (the server's do in the world)
             return riders.contains(passenger) || ApiEvents.mount(passenger, this) && riders.add(passenger);

@@ -102,7 +102,6 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
         if (location == null || (location.getWorld() != null && location.getWorld() != this)) {
             return false;
         }
-        Location before = Events.listens(org.bukkit.event.world.SpawnChangeEvent.class) ? getSpawnLocation() : null;
         Native.scratch();
         MemorySegment at = WorldApi.location(id, location);
         try {
@@ -112,9 +111,7 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
         } catch (UnsupportedOperationException e) {
             return false;
         }
-        if (before != null) {
-            ApiEvents.call(new org.bukkit.event.world.SpawnChangeEvent(this, before));
-        }
+        // the server fires SpawnChangeEvent (SPAWN_CHANGE) when the spawn changes
         return true;
     }
 

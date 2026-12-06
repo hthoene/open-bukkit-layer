@@ -44,6 +44,7 @@ final class NativeProps {
         static final boolean EVENTS_20 = on(SsEvents.NAME, SsEvents.MAJOR, 20);
         static final boolean EVENTS_21 = on(SsEvents.NAME, SsEvents.MAJOR, 21);
         static final boolean EVENTS_22 = on(SsEvents.NAME, SsEvents.MAJOR, 22);
+        static final boolean EVENTS_23 = on(SsEvents.NAME, SsEvents.MAJOR, 23);
 
         private static boolean on(String name, int major, int minor) {
             return !Native.table(name, major, minor).equals(MemorySegment.NULL);
@@ -113,6 +114,11 @@ final class NativeProps {
     /** Events 2.22: the enderman's stare check, the riptide spin's hit and a block acting on an entity inside it. */
     static boolean hasEvents22() {
         return Has.EVENTS_22;
+    }
+
+    /** Events 2.23: the slime pathfinder events and the players' natural spawn radius. */
+    static boolean hasEvents23() {
+        return Has.EVENTS_23;
     }
 
     static void players(String what) {

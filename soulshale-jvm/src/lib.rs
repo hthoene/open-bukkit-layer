@@ -131,8 +131,8 @@ class-cache = true
 # Java's Vector API (the jdk.incubator.vector module) for plugins with vectorized code: Iris
 # generates terrain with SIMD kernels when it is there. "auto": on when such a plugin is
 # installed (Iris) and the CPU has 256-bit SIMD (AVX2, or SVE of 256 bits): with narrower
-# vectors (SSE, NEON) those kernels are slower than without; "on"; "off". `options` that name
-# the module decide instead.
+# vectors (SSE, NEON) those kernels are slower than without; "on"; "off". `options` (or
+# SOULSHALE_JVM_OPTIONS) that name the module decide instead.
 vector-api = "auto"
 # Further options of the JVM, written as on a java command line (separated by spaces,
 # "--add-modules jdk.incubator.vector" works; jars go into class-path); they win over the ones
@@ -474,7 +474,11 @@ fn start(host: *const abi::HostRoot, plugin: abi::PluginId) -> Result<(), String
         config_int("jvm.heap-free"),
         config_int("jvm.idle-gc-delay"),
     ));
-    if vector_api(&config("jvm.vector-api"), &user, || {
+    let admin = format!(
+        "{user} {}",
+        std::env::var("SOULSHALE_JVM_OPTIONS").unwrap_or_default()
+    );
+    if vector_api(&config("jvm.vector-api"), &admin, || {
         let installed = dir.parent().is_some_and(vector_plugin_installed);
         let wide = installed && wide_simd();
         if installed && !wide {

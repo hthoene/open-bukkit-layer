@@ -93,7 +93,7 @@ public final class SoulshaleFaweAdapter extends CachedBukkitAdapter implements B
     private volatile Map<String, Integer> biomeIds;
 
     public SoulshaleFaweAdapter() {
-        if (!"Soulshale".equals(Bukkit.getServer().getName())) {
+        if (!Bukkit.getServer().getName().startsWith("Soulshale")) {
             throw new IllegalStateException("Not running on Soulshale");
         }
     }

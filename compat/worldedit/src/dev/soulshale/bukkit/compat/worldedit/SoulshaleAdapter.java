@@ -75,7 +75,7 @@ public final class SoulshaleAdapter implements BukkitImplAdapter {
 
     public SoulshaleAdapter() {
         if (!Bukkit.getServer().getClass().getName().startsWith("org.bukkit.craftbukkit.CraftServer")
-                || !"Soulshale".equals(Bukkit.getServer().getName())) {
+                || !Bukkit.getServer().getName().startsWith("Soulshale")) {
             throw new IllegalStateException("Not running on Soulshale");
         }
     }

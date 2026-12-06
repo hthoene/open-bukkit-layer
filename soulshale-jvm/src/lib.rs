@@ -105,7 +105,7 @@ class-path = "soulshale-jvm.jar"
 # plugins, and with them the tick, for its whole length), "g1" (short pauses that stay short
 # with a large heap: for busy servers), "parallel", "z" (generational ZGC: needs much more
 # free heap), or "auto": g1 when a plugin that taps the network is installed (PacketEvents,
-# ProtocolLib: anti cheats keep copies of every player's world in the heap), a world generator
+# ProtocolLib, GrimAC: anti cheats keep copies of every player's world in the heap), a world generator
 # plugin (Iris, Terra, TerraformGenerator) or the server takes more than 50 players, else serial. A collector chosen in `options` wins.
 gc = "auto"
 # Compact object headers (Java 25): objects take less heap, at the same speed.
@@ -603,8 +603,8 @@ fn gc_option(user: &str) -> Option<Gc> {
 }
 
 /// Whether `plugins` holds a plugin that keeps a large, busy heap: one that taps the network
-/// (PacketEvents, ProtocolLib; an anti cheat, as a rule, fills the heap with per-player copies of
-/// the world) or a world generator (Iris, Terra, TerraformGenerator: gigabytes of live
+/// (PacketEvents, ProtocolLib, GrimAC with its own PacketEvents inside; an anti cheat, as a rule,
+/// fills the heap with per-player copies of the world) or a world generator (Iris, Terra, TerraformGenerator: gigabytes of live
 /// generation data on many threads, where each serial collection stops them all, #700).
 fn heap_heavy_installed(plugins: &Path) -> bool {
     std::fs::read_dir(plugins).is_ok_and(|entries| {
@@ -626,6 +626,7 @@ fn heap_heavy_jar(file: &str) -> bool {
     };
     stem.contains("packetevents")
         || stem.contains("protocollib")
+        || stem.contains("grimac")
         || stem.contains("terraformgenerator")
         || generator("iris")
         || generator("terra")
@@ -889,6 +890,7 @@ mod tests {
             "TerraformGenerator-19.jar",
             "packetevents-spigot-2.9.jar",
             "ProtocolLib.jar",
+            "grimac-bukkit-2.3.75.jar",
         ] {
             assert!(heap_heavy_jar(jar), "{jar}");
         }

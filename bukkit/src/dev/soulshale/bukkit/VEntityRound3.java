@@ -76,7 +76,6 @@ final class VEntityRound3 {
     static final int XP_ORB_REASON = 281;
     static final int XP_ORB_SOURCE = 282;
     static final int XP_ORB_TRIGGER = 283;
-    static final int SNIFFER_CAN_DIG = 284;
 
     static final int PIGLIN_ITEMS = 84;
     static final int PIGLIN_SET_ITEMS = 85;
@@ -431,7 +430,7 @@ final class VEntityRound3 {
 
         @Override
         default boolean canDig() {
-            return flag(this, SNIFFER_CAN_DIG, "Sniffer.canDig");
+            return actFlag(this, SNIFFER_DIG_POSITION, 1, null, null, "Sniffer.canDig");
         }
     }
 

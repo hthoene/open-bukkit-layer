@@ -46,7 +46,7 @@ public final class VBuildInfo implements ServerBuildInfo {
 
     @Override
     public String brandName() {
-        return "Soulshale";
+        return VServer.NAME;
     }
 
     @Override

@@ -479,6 +479,14 @@ final class Generators {
             long n = cells.byteSize() / 4;
             NmsBiomes.Source nms = NmsMode.running() ? NmsBiomes.of(info.getKey().toString()) : null;
             if (nms != null) {
+                if (nms.fill(chunkX, chunkZ, (i, key) -> {
+                    int id = ids.id(key);
+                    if (id >= 0 && i < n) {
+                        cells.setAtIndex(JAVA_INT, i, id);
+                    }
+                })) {
+                    return;
+                }
                 for (long i = 0; i < n; i++) {
                     int id = ids.id(nms.biome(chunkX * 4 + (int) (i & 3), (minY >> 2) + (int) (i >> 4),
                             chunkZ * 4 + (int) ((i >> 2) & 3)));

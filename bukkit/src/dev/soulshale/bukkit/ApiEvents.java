@@ -1,0 +1,193 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package dev.soulshale.bukkit;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
+import org.bukkit.Location;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Player;
+import org.bukkit.event.Cancellable;
+import org.bukkit.event.Event;
+import org.bukkit.event.entity.EntityPotionEffectEvent;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.util.Vector;
+
+/**
+ * The events Paper fires while a plugin's own API call changes something (a potion effect, a pose,
+ * a respawn point, a cooldown): the server's events for such a change would re-enter the
+ * plugin's call and are not delivered, so the layer fires them in the call, before the change,
+ * and a cancelled one stops it.
+ */
+final class ApiEvents {
+    private ApiEvents() {}
+
+    /** Fires {@code event}; false when it is cancelled. */
+    static boolean call(Event event) {
+        Layer.server.pluginManager.callEvent(event);
+        return !(event instanceof Cancellable c) || !c.isCancelled();
+    }
+
+    // ----- Potion effects
+
+    /** A plugin adds an effect; false when the event is cancelled. */
+    static boolean potionAdded(Entity entity, PotionEffect before, PotionEffect effect) {
+        if (!(entity instanceof LivingEntity living) || entity instanceof Player
+                || !Events.listens(EntityPotionEffectEvent.class)) {
+            return true;
+        }
+        boolean override = before != null && (effect.getAmplifier() > before.getAmplifier()
+                || effect.getAmplifier() == before.getAmplifier() && longer(effect, before));
+        return call(new EntityPotionEffectEvent(living, before, effect, null, EntityPotionEffectEvent.Cause.PLUGIN,
+                before == null ? EntityPotionEffectEvent.Action.ADDED : EntityPotionEffectEvent.Action.CHANGED, override));
+    }
+
+    private static boolean longer(PotionEffect a, PotionEffect b) {
+        return !b.isInfinite() && (a.isInfinite() || a.getDuration() > b.getDuration());
+    }
+
+    /** A plugin removes an effect; false when the event is cancelled. */
+    static boolean potionRemoved(Entity entity, PotionEffect before) {
+        if (before == null || !(entity instanceof LivingEntity living) || entity instanceof Player
+                || !Events.listens(EntityPotionEffectEvent.class)) {
+            return true;
+        }
+        return call(new EntityPotionEffectEvent(living, before, null, null, EntityPotionEffectEvent.Cause.PLUGIN,
+                EntityPotionEffectEvent.Action.REMOVED, false));
+    }
+
+    /** A plugin clears the effects: one event each; the effects whose event was not cancelled. */
+    static List<PotionEffect> potionsCleared(Entity entity, Collection<PotionEffect> effects) {
+        List<PotionEffect> out = new ArrayList<>(effects);
+        if (!(entity instanceof LivingEntity living) || !Events.listens(EntityPotionEffectEvent.class)) {
+            return out;
+        }
+        out.removeIf(e -> !call(new EntityPotionEffectEvent(living, e, null, null, EntityPotionEffectEvent.Cause.PLUGIN,
+                EntityPotionEffectEvent.Action.CLEARED, false)));
+        return out;
+    }
+
+    // ----- Entity state
+
+    /** A plugin changes an entity's pose (only a change fires). */
+    static void pose(Entity entity, org.bukkit.entity.Pose before, org.bukkit.entity.Pose pose) {
+        if (before != pose && Events.listens(org.bukkit.event.entity.EntityPoseChangeEvent.class)) {
+            call(new org.bukkit.event.entity.EntityPoseChangeEvent(entity, pose));
+        }
+    }
+
+    /** A plugin starts or stops an entity's swimming (only a change fires); false when cancelled. */
+    static boolean swim(LivingEntity entity, boolean before, boolean swimming) {
+        return before == swimming || !entity.isValid()
+                || !Events.listens(org.bukkit.event.entity.EntityToggleSwimEvent.class)
+                || call(new org.bukkit.event.entity.EntityToggleSwimEvent(entity, swimming));
+    }
+
+    /**
+     * A plugin pushes a living entity ({@code knockback}): Paper's and Bukkit's knockback events
+     * (cause unknown); the push to apply, or null when one is cancelled.
+     */
+    static Vector knockback(LivingEntity entity, double strength, Vector push) {
+        Vector out = push;
+        if (Events.listens(org.bukkit.event.entity.EntityKnockbackEvent.class)) {
+            var bukkit = new org.bukkit.event.entity.EntityKnockbackEvent(entity,
+                    org.bukkit.event.entity.EntityKnockbackEvent.KnockbackCause.UNKNOWN, strength, push.clone(), push.clone());
+            if (!call(bukkit)) {
+                return null;
+            }
+            out = bukkit.getFinalKnockback();
+        }
+        if (Events.listens(io.papermc.paper.event.entity.EntityKnockbackEvent.class)) {
+            var paper = new io.papermc.paper.event.entity.EntityKnockbackEvent(entity,
+                    io.papermc.paper.event.entity.EntityKnockbackEvent.Cause.UNKNOWN, out.clone());
+            if (!call(paper)) {
+                return null;
+            }
+            out = paper.getKnockback();
+        }
+        return out;
+    }
+
+    /** A plugin hides an entity from players by default: {@code PlayerHideEntityEvent} for each who saw it. */
+    static void hiddenByDefault(Entity entity) {
+        if (!Events.listens(org.bukkit.event.player.PlayerHideEntityEvent.class)) {
+            return;
+        }
+        for (Player p : Layer.server.getOnlinePlayers()) {
+            if (!p.equals(entity) && p.canSee(entity)) {
+                call(new org.bukkit.event.player.PlayerHideEntityEvent(p, entity));
+            }
+        }
+    }
+
+    // ----- Players
+
+    /** A plugin sets a respawn point; the point to set, or null when an event is cancelled. */
+    @SuppressWarnings("deprecation")
+    static Location respawn(Player player, Location at, boolean force) {
+        Location out = at;
+        if (Events.listens(org.bukkit.event.player.PlayerSpawnChangeEvent.class)) {
+            var bukkit = new org.bukkit.event.player.PlayerSpawnChangeEvent(player, out, force,
+                    org.bukkit.event.player.PlayerSpawnChangeEvent.Cause.PLUGIN);
+            if (!call(bukkit)) {
+                return null;
+            }
+            out = bukkit.getNewSpawn();
+        }
+        if (Events.listens(com.destroystokyo.paper.event.player.PlayerSetSpawnEvent.class)) {
+            var paper = new com.destroystokyo.paper.event.player.PlayerSetSpawnEvent(player,
+                    com.destroystokyo.paper.event.player.PlayerSetSpawnEvent.Cause.PLUGIN, out, force, false, null);
+            if (!call(paper)) {
+                return null;
+            }
+            out = paper.getLocation();
+        }
+        return out;
+    }
+
+    /** A plugin sets an item cooldown; the ticks to set, or -1 when the event is cancelled. */
+    static int cooldown(Player player, org.bukkit.Material material, String group, int ticks) {
+        org.bukkit.NamespacedKey key = org.bukkit.NamespacedKey.fromString(group);
+        if (key == null) {
+            return ticks;
+        }
+        io.papermc.paper.event.player.PlayerItemGroupCooldownEvent event;
+        if (material != null) {
+            if (!Events.listens(io.papermc.paper.event.player.PlayerItemCooldownEvent.class)) {
+                return ticks;
+            }
+            event = new io.papermc.paper.event.player.PlayerItemCooldownEvent(player, material, key, ticks);
+        } else {
+            if (!Events.listens(io.papermc.paper.event.player.PlayerItemGroupCooldownEvent.class)) {
+                return ticks;
+            }
+            event = new io.papermc.paper.event.player.PlayerItemGroupCooldownEvent(player, key, ticks);
+        }
+        return call(event) ? event.getCooldown() : -1;
+    }
+
+    /** A plugin sets the experience pickup cooldown; the ticks to set. */
+    static int expCooldown(Player player, int ticks) {
+        if (!Events.listens(org.bukkit.event.player.PlayerExpCooldownChangeEvent.class)) {
+            return ticks;
+        }
+        var event = new org.bukkit.event.player.PlayerExpCooldownChangeEvent(player, ticks,
+                org.bukkit.event.player.PlayerExpCooldownChangeEvent.ChangeReason.PLUGIN);
+        call(event);
+        return event.getNewCooldown();
+    }
+
+    /** A plugin opens a sign's editor: Paper's and Bukkit's events; false when one is cancelled. */
+    @SuppressWarnings("deprecation")
+    static boolean signOpened(Player player, org.bukkit.block.Sign sign, org.bukkit.block.sign.Side side) {
+        if (Events.listens(io.papermc.paper.event.player.PlayerOpenSignEvent.class)
+                && !call(new io.papermc.paper.event.player.PlayerOpenSignEvent(player, sign, side,
+                        io.papermc.paper.event.player.PlayerOpenSignEvent.Cause.PLUGIN))) {
+            return false;
+        }
+        return !Events.listens(org.bukkit.event.player.PlayerSignOpenEvent.class)
+                || call(new org.bukkit.event.player.PlayerSignOpenEvent(player, sign, side,
+                        org.bukkit.event.player.PlayerSignOpenEvent.Cause.PLUGIN));
+    }
+}

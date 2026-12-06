@@ -237,6 +237,9 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
     /** Swimming until the next tick ends it out of water, as in Vanilla. */
     @Override
     default void setSwimming(boolean swimming) {
+        if (!ApiEvents.swim(this, isSwimming(), swimming)) {
+            return;
+        }
         VEntityProps.set(this, SsEntities.prop.SWIMMING, swimming ? 1 : 0, "LivingEntity.setSwimming");
     }
 
@@ -614,6 +617,10 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
             return;
         }
         push.normalize().multiply(strength);
+        push = ApiEvents.knockback(this, strength, push);
+        if (push == null) {
+            return;
+        }
         Vector v = getVelocity();
         setVelocity(new Vector(v.getX() / 2 - push.getX(), isOnGround() ? Math.min(0.4, v.getY() / 2 + strength) : v.getY(),
                 v.getZ() / 2 - push.getZ()));
@@ -624,8 +631,13 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
         if (target == null || !target.getWorld().equals(getWorld())) {
             throw new IllegalArgumentException("The target must be in the entity's world");
         }
-        if (this instanceof Player) {
-            // `Player.attack`: the player's melee attack with its main hand, as a click does.
+        if (this instanceof Player player) {
+            // `Player.attack`: the player's melee attack with its main hand, as a click does
+            // (Paper's PrePlayerAttackEntityEvent first, fired here: the server's would re-enter this call).
+            if (Events.listens(io.papermc.paper.event.player.PrePlayerAttackEntityEvent.class)
+                    && !ApiEvents.call(new io.papermc.paper.event.player.PrePlayerAttackEntityEvent(player, target, true))) {
+                return;
+            }
             NativeProps.act(this, dev.soulshale.jvm.abi.SsEntities.entity_action.PLAYER_ATTACK, 0, target.getUniqueId(), null,
                     "LivingEntity.attack");
             return;

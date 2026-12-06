@@ -207,6 +207,10 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
         if (location.getWorld() == null) {
             throw new IllegalArgumentException("Location has no world");
         }
+        location = ApiEvents.respawn(this, location, force);
+        if (location == null || location.getWorld() == null) {
+            return;
+        }
         command("execute in " + location.getWorld().getKey() + " run spawnpoint " + getUniqueId() + " " + location.getBlockX()
                 + " " + location.getBlockY() + " " + location.getBlockZ() + " " + location.getYaw() + " " + location.getPitch());
     }

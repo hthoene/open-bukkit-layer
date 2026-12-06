@@ -139,7 +139,7 @@ final class VBlockSources {
                 motion = velocity.clone();
             }
             nbt.put("Motion", List.of(motion.getX(), motion.getY(), motion.getZ()));
-            T launched = (T) ((VWorld) block.getWorld()).spawnType(at, type, Snbt.write(nbt));
+            T launched = (T) ((VWorld) block.getWorld()).spawnType(at, type, Snbt.write(nbt), false);
             setShooter(launched.getUniqueId(), this);
             if (function != null) {
                 function.accept(launched);

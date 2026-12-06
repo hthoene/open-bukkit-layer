@@ -876,6 +876,8 @@ final class Events {
     private static final class Teleport extends State {
         private final PlayerTeleportEvent event;
         private Location to;
+        /** A plugin's teleport whose event fired in its call: only the follow-up runs. */
+        private boolean silent;
 
         private Teleport(MemorySegment e, VPlayer player) {
             super(e);
@@ -894,6 +896,8 @@ final class Events {
             PlayerTeleportEvent.TeleportCause pending = player.takeTeleportCause();
             event = new PlayerTeleportEvent(player, from, to.clone(), pending != null ? pending : cause);
             event.setCancelled(cancelled());
+            silent = cause == PlayerTeleportEvent.TeleportCause.PLUGIN
+                    && player.teleportsFired.getAndUpdate(n -> Math.max(0, n - 1)) > 0;
         }
 
         @Override
@@ -919,6 +923,9 @@ final class Events {
 
         @Override
         void stage(EventPriority p) {
+            if (silent) {
+                return;
+            }
             Layer.server.pluginManager.call(event, p);
             if (p == EventPriority.MONITOR) {
                 return;

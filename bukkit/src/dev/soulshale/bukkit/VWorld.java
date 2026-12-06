@@ -734,8 +734,19 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
 
     @Override
     public void setPVP(boolean pvp) {
+        String value = Boolean.toString(pvp);
+        // As Paper: the change of the pvp rule fires its event (without a sender).
+        org.bukkit.GameRule<?> rule = Events.listens(io.papermc.paper.event.world.WorldGameRuleChangeEvent.class)
+                ? org.bukkit.Registry.GAME_RULE.get(org.bukkit.NamespacedKey.minecraft("pvp")) : null;
+        if (rule != null) {
+            var event = new io.papermc.paper.event.world.WorldGameRuleChangeEvent(this, null, rule, value);
+            if (!ApiEvents.call(event)) {
+                return;
+            }
+            value = event.getValue();
+        }
         var s = Native.scratch();
-        Ctx.check(SsWorlds.set_game_rule(Native.plugin, Api.world(id), s.str("pvp"), s.str(Boolean.toString(pvp))),
+        Ctx.check(SsWorlds.set_game_rule(Native.plugin, Api.world(id), s.str("pvp"), s.str(value)),
                 "World.setPVP");
     }
 
@@ -1100,12 +1111,31 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
 
     /** Spawns an entity as {@code /summon} does, with its data as SNBT (empty for none). */
     Entity spawnType(Location loc, org.bukkit.entity.EntityType type, String nbt) {
+        return spawnType(loc, type, nbt, true);
+    }
+
+    /**
+     * {@link #spawnType(Location, org.bukkit.entity.EntityType, String)}; {@code launch} false
+     * when the caller fires a projectile's {@code ProjectileLaunchEvent} itself.
+     */
+    Entity spawnType(Location loc, org.bukkit.entity.EntityType type, String nbt, boolean launch) {
         if (type == null || !type.isSpawnable() || type == org.bukkit.entity.EntityType.PLAYER) {
             throw new IllegalArgumentException("Cannot spawn an entity of type " + type);
         }
         int kind = Api.key(type.getKey().toString());
         WorldEvents.spawnStarts();
-        Spawned spawned = spawnNative(loc, kind, nbt);
+        Boolean outer = WorldEvents.PLUGIN_SPAWN.get();
+        WorldEvents.PLUGIN_SPAWN.set(launch);
+        Spawned spawned;
+        try {
+            spawned = spawnNative(loc, kind, nbt);
+        } finally {
+            if (outer == null) {
+                WorldEvents.PLUGIN_SPAWN.remove();
+            } else {
+                WorldEvents.PLUGIN_SPAWN.set(outer);
+            }
+        }
         if (spawned.status != SsCore.status.OK && WorldEvents.spawnCancelled()) {
             // Paper: a spawn a listener cancelled still returns the entity, never added (isValid false).
             return VWorldGaps.Unspawned.create(this, type, loc, nbt.isEmpty() ? java.util.Map.of() : Snbt.compound(nbt));

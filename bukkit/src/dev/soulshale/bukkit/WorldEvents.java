@@ -978,6 +978,21 @@ final class WorldEvents {
                 return Events.listens(org.bukkit.event.entity.ItemSpawnEvent.class)
                         ? new Spawn(e, new org.bukkit.event.entity.ItemSpawnEvent(item, at)) : null;
             }
+            // Paper: a projectile's spawn is its launch (a thrown one's comes with the server's
+            // launch event; a plugin's spawn fires it here unless the plugin call fires its own),
+            // a vehicle's its VehicleCreateEvent, and lightning has only its strike event.
+            Boolean plugin = PLUGIN_SPAWN.get();
+            if (entity instanceof org.bukkit.entity.Projectile projectile) {
+                return Boolean.TRUE.equals(plugin) && Events.listens(org.bukkit.event.entity.ProjectileLaunchEvent.class)
+                        ? new Spawn(e, new org.bukkit.event.entity.ProjectileLaunchEvent(projectile)) : null;
+            }
+            if (entity instanceof org.bukkit.entity.LightningStrike) {
+                return null;
+            }
+            if (entity instanceof org.bukkit.entity.Vehicle vehicle && plugin != null) {
+                return Events.listens(org.bukkit.event.vehicle.VehicleCreateEvent.class)
+                        ? new Spawn(e, new org.bukkit.event.vehicle.VehicleCreateEvent(vehicle)) : null;
+            }
             return Events.listens(EntitySpawnEvent.class) ? new Spawn(e, new EntitySpawnEvent(entity)) : null;
         }
 
@@ -1001,6 +1016,12 @@ final class WorldEvents {
     static void spawnStarts() {
         Spawn.CANCELLED.remove();
     }
+
+    /**
+     * Set while a plugin's spawn runs on this thread: true when its spawn event of a projectile
+     * is the launch event, false when the plugin call fires that itself ({@code launchProjectile}).
+     */
+    static final ThreadLocal<Boolean> PLUGIN_SPAWN = new ThreadLocal<>();
 
     /** Whether listeners cancelled the spawn event of the plugin's spawn that just ran. */
     static boolean spawnCancelled() {

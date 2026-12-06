@@ -176,6 +176,7 @@ public interface VPlayerGaps extends Player {
 
     @Override
     default void setExpCooldown(int ticks) {
+        ticks = ApiEvents.expCooldown(this, ticks);
         VEntityTraits.set(this, VEntityTraits.PLAYER_EXP_COOLDOWN, ticks, "Player.setExpCooldown");
     }
 
@@ -246,6 +247,11 @@ public interface VPlayerGaps extends Player {
         Objects.requireNonNull(block, "Block cannot be null");
         if (!block.getWorld().equals(getWorld())) {
             throw new IllegalArgumentException("Cannot break blocks across worlds");
+        }
+        // Paper's BlockBreakEvent, fired here: the server's would re-enter this call.
+        if (!block.getType().isAir() && Events.listens(org.bukkit.event.block.BlockBreakEvent.class)
+                && !ApiEvents.call(new org.bukkit.event.block.BlockBreakEvent(block, this))) {
+            return false;
         }
         return VEntityTraits.actFlag(this, VEntityTraits.BREAK_BLOCK, 0, null, block.getLocation(), "Player.breakBlock");
     }

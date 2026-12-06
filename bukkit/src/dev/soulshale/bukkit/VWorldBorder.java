@@ -149,7 +149,34 @@ public abstract class VWorldBorder implements WorldBorder {
     @Override
     public void setSize(double size) {
         checkSize(size);
-        change(i -> fixedSize(i, size));
+        var event = bounds(io.papermc.paper.event.world.border.WorldBorderBoundsChangeEvent.Type.INSTANT_MOVE, size, 0);
+        if (event == null) {
+            change(i -> fixedSize(i, size));
+        } else if (!event.isCancelled()) {
+            change(i -> fixedSize(i, event.getNewSize()));
+        }
+    }
+
+    /** Paper's event of a size change; null when nobody listens (it is fired). */
+    private io.papermc.paper.event.world.border.WorldBorderBoundsChangeEvent bounds(
+            io.papermc.paper.event.world.border.WorldBorderBoundsChangeEvent.Type type, double size, long ticks) {
+        if (!Events.listens(io.papermc.paper.event.world.border.WorldBorderBoundsChangeEvent.class)) {
+            return null;
+        }
+        var event = new io.papermc.paper.event.world.border.WorldBorderBoundsChangeEvent(world, this, type, getSize(), size, ticks);
+        ApiEvents.call(event);
+        return event;
+    }
+
+    /** Paper's event of a center change; null when nobody listens (it is fired). */
+    private io.papermc.paper.event.world.border.WorldBorderCenterChangeEvent center(double x, double z) {
+        if (!Events.listens(io.papermc.paper.event.world.border.WorldBorderCenterChangeEvent.class)) {
+            return null;
+        }
+        var event = new io.papermc.paper.event.world.border.WorldBorderCenterChangeEvent(world, this, getCenter(),
+                new Location(world, x, 0, z));
+        ApiEvents.call(event);
+        return event;
     }
 
     /** Moves the border from its current size to {@code size} over {@code ticks} ticks. */
@@ -163,9 +190,15 @@ public abstract class VWorldBorder implements WorldBorder {
             setSize(size);
             return;
         }
+        var event = bounds(io.papermc.paper.event.world.border.WorldBorderBoundsChangeEvent.Type.STARTED_MOVE, size, ticks);
+        if (event != null && event.isCancelled()) {
+            return;
+        }
+        double target = event != null ? event.getNewSize() : size;
+        long duration = event != null ? event.getDurationTicks() : ticks;
         change(i -> {
-            i.set(JAVA_DOUBLE, SsWorlds.BorderInfo.target, size);
-            i.set(java.lang.foreign.ValueLayout.JAVA_LONG, SsWorlds.BorderInfo.lerp_ticks, ticks);
+            i.set(JAVA_DOUBLE, SsWorlds.BorderInfo.target, target);
+            i.set(java.lang.foreign.ValueLayout.JAVA_LONG, SsWorlds.BorderInfo.lerp_ticks, duration);
         });
     }
 
@@ -180,9 +213,15 @@ public abstract class VWorldBorder implements WorldBorder {
         if (Math.abs(x) > 2.9999984E7 || Math.abs(z) > 2.9999984E7) {
             throw new IllegalArgumentException("The border's center must be within 29999984 blocks");
         }
+        var event = center(x, z);
+        if (event != null && event.isCancelled()) {
+            return;
+        }
+        double cx = event != null ? event.getNewCenter().getX() : x;
+        double cz = event != null ? event.getNewCenter().getZ() : z;
         change(i -> {
-            i.set(JAVA_DOUBLE, SsWorlds.BorderInfo.center_x, x);
-            i.set(JAVA_DOUBLE, SsWorlds.BorderInfo.center_z, z);
+            i.set(JAVA_DOUBLE, SsWorlds.BorderInfo.center_x, cx);
+            i.set(JAVA_DOUBLE, SsWorlds.BorderInfo.center_z, cz);
         });
     }
 
@@ -218,10 +257,16 @@ public abstract class VWorldBorder implements WorldBorder {
     /** Vanilla's border of a new world. */
     @Override
     public void reset() {
+        // As Paper: the center's event, then the size's; a cancelled one keeps its part.
+        var moved = center(0, 0);
+        var sized = bounds(io.papermc.paper.event.world.border.WorldBorderBoundsChangeEvent.Type.INSTANT_MOVE, getMaxSize(), 0);
+        Location oldCenter = moved != null && moved.isCancelled() ? getCenter() : null;
+        double newSize = sized == null ? getMaxSize() : sized.isCancelled() ? getSize() : sized.getNewSize();
+        Location newCenter = moved == null ? new Location(world, 0, 0, 0) : oldCenter != null ? oldCenter : moved.getNewCenter();
         change(i -> {
-            i.set(JAVA_DOUBLE, SsWorlds.BorderInfo.center_x, 0);
-            i.set(JAVA_DOUBLE, SsWorlds.BorderInfo.center_z, 0);
-            fixedSize(i, getMaxSize());
+            i.set(JAVA_DOUBLE, SsWorlds.BorderInfo.center_x, newCenter.getX());
+            i.set(JAVA_DOUBLE, SsWorlds.BorderInfo.center_z, newCenter.getZ());
+            fixedSize(i, newSize);
             i.set(JAVA_DOUBLE, SsWorlds.BorderInfo.damage_per_block, 0.2);
             i.set(JAVA_DOUBLE, SsWorlds.BorderInfo.safe_zone, 5);
             i.set(JAVA_INT, SsWorlds.BorderInfo.warning_blocks, 5);

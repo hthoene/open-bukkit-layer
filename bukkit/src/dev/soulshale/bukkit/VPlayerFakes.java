@@ -222,14 +222,18 @@ public interface VPlayerFakes extends Player {
         return out.get(JAVA_INT, 0);
     }
 
-    private void cooldown(String group, int ticks) {
+    private void cooldown(org.bukkit.Material material, String group, int ticks) {
         if (ticks < 0) {
             throw new IllegalArgumentException("Cannot have negative cooldown");
+        }
+        int set = ApiEvents.cooldown(this, material, group, ticks);
+        if (set < 0) {
+            return;
         }
         UUID uuid = getUniqueId();
         onWorld(() -> {
             var s = Native.scratch();
-            return SsPlayers.set_cooldown(Ctx.current(), s.uuid(uuid), s.str(group), ticks);
+            return SsPlayers.set_cooldown(Ctx.current(), s.uuid(uuid), s.str(group), set);
         }, "Player.setCooldown");
     }
 
@@ -253,7 +257,7 @@ public interface VPlayerFakes extends Player {
 
     @Override
     default void setCooldown(Material material, int ticks) {
-        cooldown(group(material), ticks);
+        cooldown(material, group(material), ticks);
     }
 
     @Override
@@ -268,7 +272,7 @@ public interface VPlayerFakes extends Player {
 
     @Override
     default void setCooldown(ItemStack item, int ticks) {
-        cooldown(group(item), ticks);
+        cooldown(item.getType(), group(item), ticks);
     }
 
     @Override
@@ -278,7 +282,7 @@ public interface VPlayerFakes extends Player {
 
     @Override
     default void setCooldown(Key key, int ticks) {
-        cooldown(Objects.requireNonNull(key, "key").asString(), ticks);
+        cooldown(null, Objects.requireNonNull(key, "key").asString(), ticks);
     }
 
     // ----- Books and sign editors
@@ -318,6 +322,10 @@ public interface VPlayerFakes extends Player {
         }
         if (!sign.getWorld().equals(getWorld())) {
             throw new IllegalArgumentException("Sign must be in the same world as player is in");
+        }
+        Objects.requireNonNull(side, "side");
+        if (!ApiEvents.signOpened(this, sign, side)) {
+            return;
         }
         openSign(sign.getX(), sign.getY(), sign.getZ(), side);
     }

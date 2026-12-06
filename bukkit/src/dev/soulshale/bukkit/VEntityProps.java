@@ -56,7 +56,8 @@ final class VEntityProps {
         Native.scratch();
         int[] status = new int[1];
         double value = Api.prop(e.getUniqueId(), prop, status);
-        return status[0] == SsCore.status.OK ? value : e instanceof VEntity v ? v.kept(prop, fallback) : fallback;
+        Double own = e instanceof VEntity v ? v.keptValue(prop) : null;
+        return own != null ? own : status[0] == SsCore.status.OK ? value : fallback;
     }
 
     static boolean flag(Entity e, int prop) {
@@ -84,6 +85,9 @@ final class VEntityProps {
             throw new IllegalArgumentException(what + ": not possible for this entity or value");
         }
         Ctx.check(status, what);
+        if (e instanceof VEntity v) {
+            v.unkeep(prop);
+        }
     }
 
     /** The ticks left of a neutral mob's anger ({@code getRemainingPersistentAngerTime}). */

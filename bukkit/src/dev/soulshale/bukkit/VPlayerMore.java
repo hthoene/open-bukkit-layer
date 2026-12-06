@@ -299,9 +299,9 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
                 : "spectate " + entity.getUniqueId() + " " + getUniqueId());
     }
 
+    /** A console command, at once where this callback owns the world (as Paper's setters), else in its next tick. */
     private static void command(String line) {
-        var s = Native.scratch();
-        Ctx.check(SsCommands.run_console(Native.plugin, s.str(line)), line);
+        VanillaDispatch.run(Layer.server.getConsoleSender(), line);
     }
 
     // ----- The connection

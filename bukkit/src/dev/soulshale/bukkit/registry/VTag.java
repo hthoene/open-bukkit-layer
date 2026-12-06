@@ -50,6 +50,15 @@ public final class VTag<T extends Keyed> implements Tag<T> {
         };
     }
 
+    /** The server registry of a Bukkit tag registry name; an unknown name is an IllegalArgumentException, as on Paper. */
+    private static String known(String bukkit) {
+        String registry = bukkit == null ? null : registry(bukkit);
+        if (registry == null) {
+            throw new IllegalArgumentException("Unknown tag registry " + bukkit);
+        }
+        return registry;
+    }
+
     private static List<String> lines(String registry, String tag) {
         var s = Native.scratch();
         MemorySegment registryName = s.str(registry);
@@ -79,10 +88,7 @@ public final class VTag<T extends Keyed> implements Tag<T> {
     /** {@code Server.getTag}: null for an unknown registry or tag. */
     @SuppressWarnings("unchecked")
     public static <T extends Keyed> Tag<T> get(String bukkitRegistry, NamespacedKey key, Class<T> type) {
-        String registry = registry(bukkitRegistry);
-        if (registry == null) {
-            return null;
-        }
+        String registry = known(bukkitRegistry);
         String cacheKey = registry + "#" + key + "#" + type.getName();
         Tag<?> cached = CACHE.get(cacheKey);
         if (cached != null) {
@@ -106,8 +112,7 @@ public final class VTag<T extends Keyed> implements Tag<T> {
 
     /** {@code Server.getTags}: every tag of a registry. */
     public static <T extends Keyed> Iterable<Tag<T>> all(String bukkitRegistry, Class<T> type) {
-        String registry = registry(bukkitRegistry);
-        List<String> names = registry == null ? null : lines(registry, "");
+        List<String> names = lines(known(bukkitRegistry), "");
         List<Tag<T>> out = new ArrayList<>();
         if (names != null) {
             for (String n : names) {

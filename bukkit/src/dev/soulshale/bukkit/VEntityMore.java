@@ -227,7 +227,7 @@ public interface VEntityMore extends Entity, VEntityBody.KEntity {
         if (this instanceof org.bukkit.entity.LivingEntity l) {
             return l.getNoDamageTicks();
         }
-        return VEntityKinds.integer(this, "invulnerable_time", 0);
+        return this instanceof VEntity v ? (int) v.kept(VEntity.KEPT_INVULNERABLE_TIME, 0) : 0;
     }
 
     @Override
@@ -236,7 +236,10 @@ public interface VEntityMore extends Entity, VEntityBody.KEntity {
             l.setNoDamageTicks(ticks);
             return;
         }
-        VEntityKinds.merge(this, "invulnerable_time", ticks);
+        // Vanilla's invulnerableTime of other entities: neither saved nor sent, kept here as Paper keeps the field
+        if (this instanceof VEntity v) {
+            v.keep(VEntity.KEPT_INVULNERABLE_TIME, ticks);
+        }
     }
 
     @Override

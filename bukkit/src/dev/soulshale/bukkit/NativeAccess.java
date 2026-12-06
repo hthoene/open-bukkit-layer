@@ -328,6 +328,12 @@ public final class NativeAccess {
 
     /** An entity's data as SNBT ({@code /data get entity}), null when it is gone. */
     public static String entityData(Entity entity) {
+        java.util.Map<String, Object> removed = entity instanceof VEntity v ? v.removedData : null;
+        if (removed != null) {
+            synchronized (removed) {
+                return Snbt.write(removed);
+            }
+        }
         var s = Native.scratch();
         return Native.readString(buf -> SsEntities.nbt(Ctx.current(), s.uuid(entity.getUniqueId()), buf));
     }

@@ -187,10 +187,10 @@ public abstract class VItemFactory implements ItemFactory {
                 .build().serialize(name);
     }
 
-    /** The item's id and count; its data components are not part of the hover. */
+    /** Not for items with data components, as on Paper (Adventure's hover events replace it). */
     @Override
     public net.md_5.bungee.api.chat.hover.content.Content hoverContentOf(ItemStack itemStack) {
-        return new net.md_5.bungee.api.chat.hover.content.Item(itemStack.getType().getKey().toString(), itemStack.getAmount(), null);
+        throw new UnsupportedOperationException("BungeeCord's item hover content cannot hold data components");
     }
 
     @Override

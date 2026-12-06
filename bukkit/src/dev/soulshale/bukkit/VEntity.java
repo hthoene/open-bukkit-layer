@@ -353,6 +353,10 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
      */
     @Override
     public List<Entity> getPassengers() {
+        List<Entity> riders = removedRiders;
+        if (riders != null) {
+            return new ArrayList<>(riders);
+        }
         var s = Native.scratch();
         int[] status = new int[1];
         List<UUID> ids = EntityApi.uuids(sink -> SsEntities.passengers(Ctx.current(), s.uuid(uuid), sink), status);
@@ -416,8 +420,7 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         if (Layer.server.players.containsKey(uuid)) {
             return java.util.Map.of();
         }
-        String snbt = NativeAccess.entityData(this);
-        return Snbt.compound(snbt);
+        return VEntityKinds.nbt(this);
     }
 
     private static UUID uuidOf(Object o) {
@@ -431,15 +434,40 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         Native.scratch();
         int[] status = new int[1];
         double value = Api.prop(uuid, prop, status);
-        return status[0] == SsCore.status.OK ? value : kept(prop, fallback);
+        Double own = keptValue(prop);
+        if (own != null) {
+            return own;
+        }
+        return status[0] == SsCore.status.OK ? value : fallback;
+    }
+
+    /** The kept value of a property ({@link #keep}), null when none. */
+    final Double keptValue(int prop) {
+        java.util.Map<Integer, Double> k = kept;
+        return k == null ? null : k.get(prop);
+    }
+
+    /** The server took a value of the property again: the kept one goes. */
+    final void unkeep(int prop) {
+        java.util.Map<Integer, Double> k = kept;
+        if (k != null) {
+            k.remove(prop);
+        }
     }
 
     /**
      * Values of properties a plugin set that the server keeps no state for on this entity
-     * (Paper keeps every Entity and LivingEntity field on every entity, a player's AI flag, an
-     * item's freeze ticks): read back where the server has none, without effect. Null until one.
+     * (Paper keeps every Entity and LivingEntity field on every entity, a player's AI flag or
+     * silence, an item's freeze ticks): read back instead of the server's, without effect, until
+     * the server takes a value again. Null until one.
      */
     private volatile java.util.Map<Integer, Double> kept;
+
+    /** A kept value that is no server property: the invulnerable ticks of an entity that is not living. */
+    static final int KEPT_INVULNERABLE_TIME = -1;
+
+    /** A kept value that is no server property: the default gravity of an entity that was removed. */
+    static final int KEPT_DEFAULT_GRAVITY = -2;
 
     public final void keep(int prop, double value) {
         java.util.Map<Integer, Double> k = kept;
@@ -788,10 +816,11 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
             });
             return;
         }
-        if (status == SsCore.status.INVALID_ARGUMENT) {
+        if (status == SsCore.status.INVALID_ARGUMENT || status == SsCore.status.UNSUPPORTED) {
             keep(prop, value);
-        } else if (status != SsCore.status.UNSUPPORTED) {
+        } else {
             Ctx.check(status, what);
+            unkeep(prop);
         }
     }
 
@@ -1056,6 +1085,9 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
 
     @Override
     public double getDefaultGravity() {
+        if (removedData != null) {
+            return kept(KEPT_DEFAULT_GRAVITY, 0);
+        }
         return VEntityTraits.number(this, VEntityTraits.DEFAULT_GRAVITY, "Entity.getDefaultGravity");
     }
 
@@ -1153,16 +1185,19 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
     }
 
     /**
-     * Paper's asynchronous teleport: a player moves at once from any thread; another entity on
-     * its world's owner (now when this callback is it, else in the world's next tick).
+     * Paper's asynchronous teleport: a player moves at once from any thread, another entity in
+     * its world's next tick; the future completes in that tick (Paper's waits for the chunk), so
+     * code after the call never sees it done.
      */
     @Override
     public java.util.concurrent.CompletableFuture<Boolean> teleportAsync(Location location,
             org.bukkit.event.player.PlayerTeleportEvent.TeleportCause cause, io.papermc.paper.entity.TeleportFlag... flags) {
-        if (this instanceof org.bukkit.entity.Player || (!Ctx.current().equals(MemorySegment.NULL) && ownsWorld())) {
-            return java.util.concurrent.CompletableFuture.completedFuture(teleport(location, cause));
-        }
         var future = new java.util.concurrent.CompletableFuture<Boolean>();
+        if (this instanceof org.bukkit.entity.Player) {
+            boolean moved = teleport(location, cause);
+            Layer.server.scheduler.onWorld(worldId(), () -> future.complete(moved));
+            return future;
+        }
         Layer.server.scheduler.onWorld(worldId(), () -> {
             try {
                 future.complete(teleport(location, cause));
@@ -1171,17 +1206,6 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
             }
         });
         return future;
-    }
-
-    /** Whether the running callback owns this entity's world. */
-    private boolean ownsWorld() {
-        MemorySegment out = Native.scratch().alloc(SsCore.Owner.SIZE);
-        if (SsScheduler.current(Ctx.current(), out) != SsCore.status.OK) {
-            return false;
-        }
-        int kind = out.get(JAVA_INT, SsCore.Owner.kind);
-        return kind == SsCore.owner.EXCLUSIVE || (kind != SsCore.owner.GLOBAL && kind != SsCore.owner.BACKGROUND
-                && EntityApi.worldIndex(out, SsCore.Owner.world) == worldId());
     }
 
     @Override
@@ -1207,12 +1231,46 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
 
     @Override
     public void remove() {
+        String before = removedData == null && !(this instanceof org.bukkit.entity.Player) ? NativeAccess.entityData(this) : null;
+        double gravity = 0;
+        try {
+            gravity = before == null ? 0 : getDefaultGravity();
+        } catch (RuntimeException e) {
+            // a server without the property: none kept
+        }
         // Removing an entity that is already gone does nothing, as in Paper.
         write(() -> {
             int status = SsEntities.remove(Ctx.current(), Native.scratch().uuid(uuid));
             return status == SsCore.status.NOT_FOUND || status == SsCore.status.NOT_LOADED ? SsCore.status.OK : status;
         }, "Entity.remove");
         NmsMode.removed(uuid);
+        if (before != null) {
+            keep(KEPT_DEFAULT_GRAVITY, gravity);
+            removedRiders = new java.util.concurrent.CopyOnWriteArrayList<>();
+            removedData = java.util.Collections.synchronizedMap(new java.util.LinkedHashMap<>(Snbt.compound(before)));
+        }
+    }
+
+    /**
+     * The data of an entity this facade removed ({@link #remove}): Paper's removed entity keeps
+     * its fields, so plugins read back what it had and what they set since. Null while the
+     * entity is in its world.
+     */
+    volatile java.util.Map<String, Object> removedData;
+
+    /** The passengers a plugin gave this entity after it removed it, as Paper's removed vehicle takes them. */
+    private volatile List<Entity> removedRiders;
+
+    /** Changes the kept data of an entity a plugin removed; false (nothing done) for an entity in its world. */
+    static boolean editRemoved(Entity e, java.util.function.Consumer<java.util.Map<String, Object>> edit) {
+        java.util.Map<String, Object> data = e instanceof VEntity v ? v.removedData : null;
+        if (data == null) {
+            return false;
+        }
+        synchronized (data) {
+            edit.accept(data);
+        }
+        return true;
     }
 
     @Override
@@ -1270,21 +1328,38 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         if (passenger.equals(this)) {
             throw new IllegalArgumentException("Entity cannot ride itself.");
         }
+        List<Entity> riders = removedRiders;
+        if (riders != null) {
+            return riders.contains(passenger) || riders.add(passenger);
+        }
         var s = Native.scratch();
         MemorySegment rider = s.uuid(passenger.getUniqueId());
         return SsEntities.mount(Ctx.current(), rider, s.uuid(uuid)) == SsCore.status.OK;
     }
 
+    /** As Paper: the passenger stops riding whatever it rides, and the answer is true. */
     @Override
     public boolean removePassenger(Entity passenger) {
-        if (passenger == null || !this.equals(passenger.getVehicle())) {
+        if (passenger == null) {
             return false;
         }
-        return passenger.leaveVehicle();
+        List<Entity> riders = removedRiders;
+        if (riders != null) {
+            riders.remove(passenger);
+        } else {
+            passenger.leaveVehicle();
+        }
+        return true;
     }
 
     @Override
     public boolean eject() {
+        List<Entity> riders = removedRiders;
+        if (riders != null) {
+            boolean any = !riders.isEmpty();
+            riders.clear();
+            return any;
+        }
         boolean any = false;
         for (Entity p : getPassengers()) {
             any |= p.leaveVehicle();
@@ -1352,7 +1427,8 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         int[] status = new int[1];
         String json = Native.readString(buf -> status[0] = SsEntities.name(Ctx.current(), s.uuid(uuid), buf));
         if (status[0] == SsCore.status.NOT_FOUND) {
-            return null;
+            // an entity out of its world (removed, a copy not spawned yet): the name in its kept data
+            return VTileState.textOf(VEntityKinds.nbt(this).get("CustomName"));
         }
         Ctx.check(status[0], "Entity.customName");
         return net.kyori.adventure.text.serializer.gson.GsonComponentSerializer.gson().deserialize(json);
@@ -1425,6 +1501,9 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
     }
 
     private boolean writeTags(java.util.Set<String> tags) {
+        if (editRemoved(this, d -> d.put("Tags", new ArrayList<>(tags)))) {
+            return true;
+        }
         var s = Native.scratch();
         String snbt = "{Tags:" + Snbt.write(new ArrayList<>(tags)) + "}";
         return SsEntities.merge_nbt(Ctx.current(), s.uuid(uuid), s.str(snbt)) == SsCore.status.OK;
@@ -1573,6 +1652,19 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
 
     /** {@code soulshale.entities} 2.6 {@code LEASH}: false for an entity that takes no lead or a dead holder. */
     static boolean leash(org.bukkit.entity.Entity e, org.bukkit.entity.Entity holder) {
+        if (e instanceof VEntity v && v.removedData != null) {
+            // Paper's removed mob takes a lead like a live one (no wither)
+            if (!(e instanceof org.bukkit.entity.Mob) || e instanceof org.bukkit.entity.Wither) {
+                return false;
+            }
+            return editRemoved(e, d -> {
+                if (holder == null) {
+                    d.remove("leash");
+                } else {
+                    d.put("leash", new java.util.LinkedHashMap<>(java.util.Map.of("UUID", VEntityKinds.uuidNbt(holder.getUniqueId()))));
+                }
+            });
+        }
         if (holder != null && (holder.isDead() || !holder.getWorld().equals(e.getWorld()))) {
             return false;
         }

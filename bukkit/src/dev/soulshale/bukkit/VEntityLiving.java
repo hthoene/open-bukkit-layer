@@ -203,12 +203,17 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
     /** Vanilla's {@code invulnerableTime}: the ticks a new hit does no damage. */
     @Override
     default int getNoDamageTicks() {
-        return VEntityKinds.integer(this, "invulnerable_time", 0);
+        return this instanceof VEntity v && !VEntityKinds.DETACHED.containsKey(getUniqueId())
+                ? (int) v.prop(SsEntities.prop.NO_DAMAGE_TICKS, 0) : VEntityKinds.integer(this, "invulnerable_time", 0);
     }
 
     @Override
     default void setNoDamageTicks(int ticks) {
-        VEntityKinds.merge(this, "invulnerable_time", ticks);
+        if (this instanceof VEntity v && !VEntityKinds.DETACHED.containsKey(getUniqueId())) {
+            v.setProp(SsEntities.prop.NO_DAMAGE_TICKS, ticks, "LivingEntity.setNoDamageTicks");
+        } else {
+            VEntityKinds.merge(this, "invulnerable_time", ticks);
+        }
     }
 
     @Override
@@ -452,6 +457,9 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
     /** As {@code /waypoint modify}: a colour, or null for the default. */
     @Override
     default void setWaypointColor(org.bukkit.Color color) {
+        if (removedIcon("color", color == null ? null : color.asRGB())) {
+            return;
+        }
         waypoint(color == null ? "color reset" : String.format("color hex %06X", color.asRGB()));
     }
 
@@ -464,13 +472,30 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
 
     @Override
     default void setWaypointStyle(net.kyori.adventure.key.Key style) {
+        if (removedIcon("style", style == null ? null : style.asString())) {
+            return;
+        }
         waypoint(style == null ? "style reset" : "style set " + style.asString());
     }
 
+    /** The locator bar icon of an entity a plugin removed: kept in its data as Paper's removed entity keeps it. */
+    @SuppressWarnings("unchecked")
+    private boolean removedIcon(String key, Object value) {
+        return VEntity.editRemoved(this, d -> {
+            Map<String, Object> icon = d.get("locator_bar_icon") instanceof Map<?, ?> m
+                    ? new java.util.LinkedHashMap<>((Map<String, Object>) m) : new java.util.LinkedHashMap<>();
+            if (value == null) {
+                icon.remove(key);
+            } else {
+                icon.put(key, value);
+            }
+            d.put("locator_bar_icon", icon);
+        });
+    }
+
+    /** As {@code /waypoint modify}, at once where this callback owns the world (as Paper's setter), else in its next tick. */
     private void waypoint(String change) {
-        var s = Native.scratch();
-        Ctx.check(dev.soulshale.jvm.abi.SsCommands.run_console(Native.plugin, s.str("waypoint modify " + getUniqueId() + " " + change)),
-                "LivingEntity waypoint");
+        VanillaDispatch.run(Layer.server.getConsoleSender(), "waypoint modify " + getUniqueId() + " " + change);
     }
 
     /**
@@ -550,6 +575,10 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
     /** Vanilla's {@code yBodyRot}; a player's client turns its own body. */
     @Override
     default float getBodyYaw() {
+        Double own = this instanceof VEntity v ? v.keptValue(SsEntities.prop.BODY_YAW) : null;
+        if (own != null) {
+            return own.floatValue();
+        }
         Native.scratch();
         int[] status = new int[1];
         double value = Api.prop(getUniqueId(), SsEntities.prop.BODY_YAW, status);

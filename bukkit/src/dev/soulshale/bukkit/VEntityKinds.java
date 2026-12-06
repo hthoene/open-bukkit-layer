@@ -163,6 +163,9 @@ public final class VEntityKinds {
 
     /** Merges values into the entity's data ({@code /data merge entity}); nothing for an entity that is gone. */
     static void merge(Entity e, Map<String, Object> values) {
+        if (VEntity.editRemoved(e, d -> mergeInto(d, Snbt.compound(Snbt.write(values))))) {
+            return;
+        }
         Map<String, Object> detached = DETACHED.isEmpty() ? null : DETACHED.get(e.getUniqueId());
         if (detached != null) {
             mergeInto(detached, Snbt.compound(Snbt.write(values)));

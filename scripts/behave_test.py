@@ -52,6 +52,7 @@ IGNORE_CALLS = {
     r"^itemStack\.hashCode\(": "the hash of the implementation's item meta",
     r"^item\.(getYaw|getLocation|getFacing)\(": "random per spawn (Vanilla's item entity yaw)",
     r"^(pig|villager|zombie)\.isLeftHanded\(": "random per spawn (Vanilla's left-handed mobs)",
+    r"^pig\.getPossibleExperienceReward\(": "random per call (Vanilla's animal experience)",
     r"^pig\.(getSoundVariant|getAmbientSound|getHurtSound|getDeathSound)\(": "random per spawn (Vanilla's pig sound variant)",
     r"^pluginManager\.\w*(Permission|Perm)\w*\(|\.(addAttachment|recalculatePermissions)\(": "Paper's permission bookkeeping fails in itself (StackOverflowError, NullPointerException)",
     r"\.pointers\(\)": "Adventure's implementation class",

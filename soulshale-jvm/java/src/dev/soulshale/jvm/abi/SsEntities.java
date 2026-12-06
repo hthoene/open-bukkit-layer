@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.entities 2.11: its constants, records and functions. */
+/** Interface soulshale.entities 2.13: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SsEntities {
     private SsEntities() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 2;
-    public static final int VERSION_MINOR = 11;
+    public static final int VERSION_MINOR = 13;
 
     /** Constants prop. */
     public static final class prop {
@@ -184,6 +184,87 @@ public final class SsEntities {
         public static final int COMBAT_TAKING_DAMAGE = 216;
         public static final int COMBAT_DURATION = 217;
         public static final int COMBAT_LAST_DAMAGE_TIME = 218;
+        public static final int FOX_INTERESTED = 219;
+        public static final int FOX_LEAPING = 220;
+        public static final int FOX_FACEPLANTED = 221;
+        public static final int FOX_DEFENDING = 222;
+        public static final int PANDA_UNHAPPY_TICKS = 223;
+        public static final int PANDA_SNEEZE_TICKS = 224;
+        public static final int PANDA_EAT_TICKS = 225;
+        public static final int CAT_LYING = 226;
+        public static final int CAT_HEAD_UP = 227;
+        public static final int WOLF_INTERESTED = 228;
+        public static final int WOLF_WET = 229;
+        public static final int POLAR_BEAR_STANDING = 230;
+        public static final int LLAMA_CARAVAN_HEAD = 231;
+        public static final int LLAMA_CARAVAN_TAIL = 232;
+        public static final int WITCH_DRINKING = 233;
+        public static final int WITCH_POTION_TICKS = 234;
+        public static final int WOLOLO_TARGET = 235;
+        public static final int RAIDER_CELEBRATING = 236;
+        public static final int RAIDER_TICKS_OUTSIDE_RAID = 237;
+        public static final int CHARGING_CROSSBOW = 238;
+        public static final int BEE_ROLLING = 239;
+        public static final int BEE_TIME_SINCE_STING = 240;
+        public static final int DOLPHIN_TREASURE = 241;
+        public static final int TURTLE_GOING_HOME = 242;
+        public static final int TURTLE_LAYING_EGG = 243;
+        public static final int BAT_TARGET = 244;
+        public static final int SNIFFER_STATE = 245;
+        public static final int FROG_TONGUE_TARGET = 246;
+        public static final int CREEPER_SWELL = 247;
+        public static final int GUARDIAN_MOVING = 248;
+        public static final int GUARDIAN_BEAM_TARGET = 249;
+        public static final int WITHER_TARGET_CENTER = 250;
+        public static final int WITHER_TARGET_LEFT = 251;
+        public static final int WITHER_TARGET_RIGHT = 252;
+        public static final int HORSE_EATING = 253;
+        public static final int HORSE_REARING = 254;
+        public static final int COPPER_GOLEM_STATE = 255;
+        public static final int CREAKING_ACTIVE = 256;
+        public static final int FISH_SCHOOL_LEADER = 257;
+        public static final int FISH_SCHOOL_SIZE = 258;
+        public static final int FISH_MAX_SCHOOL_SIZE = 259;
+        public static final int TRIDENT_LOYALTY = 260;
+        public static final int TRIDENT_GLINT = 261;
+        public static final int LIGHTNING_FLASHES = 262;
+        public static final int LIGHTNING_LIFE = 263;
+        public static final int LIGHTNING_VISUAL_ONLY = 264;
+        public static final int FIREWORK_ATTACHED = 265;
+        public static final int DRAGON_DEATH_TICKS = 266;
+        public static final int VEX_OWNER = 267;
+        public static final int HOOK_MAX_DISTANCE = 268;
+        public static final int HOOK_RAIN_INFLUENCED = 269;
+        public static final int HOOK_SKY_INFLUENCED = 270;
+        public static final int GUARDIAN_LASER_TICKS = 271;
+        public static final int PHANTOM_SPAWNER = 272;
+        public static final int SKELETON_POWDER_SNOW_TICKS = 273;
+        public static final int SULFUR_CUBE_FUSE = 274;
+        public static final int TRADER_DRINKS_MILK = 275;
+        public static final int TRADER_DRINKS_POTION = 276;
+        public static final int WITHER_PORTALS = 277;
+        public static final int BEE_ROLLING_OVERRIDE = 278;
+        public static final int CUBE_WANDER = 279;
+        public static final int FALLING_BLOCK_AUTO_EXPIRE = 280;
+        public static final int XP_ORB_REASON = 281;
+        public static final int XP_ORB_SOURCE = 282;
+        public static final int XP_ORB_TRIGGER = 283;
+        public static final int SNIFFER_CAN_DIG = 284;
+    }
+
+    /** Constants xp_orb_reason. */
+    public static final class xp_orb_reason {
+        private xp_orb_reason() {}
+        public static final int UNKNOWN = 0;
+        public static final int PLAYER_DEATH = 1;
+        public static final int ENTITY_DEATH = 2;
+        public static final int FURNACE = 3;
+        public static final int BREED = 4;
+        public static final int VILLAGER_TRADE = 5;
+        public static final int FISHING = 6;
+        public static final int BLOCK_BREAK = 7;
+        public static final int EXP_BOTTLE = 8;
+        public static final int GRINDSTONE = 9;
     }
 
     /** Constants item_use_end. */
@@ -239,6 +320,24 @@ public final class SsEntities {
         public static final int COMBAT_SET_ENTRIES = 62;
         public static final int COMBAT_SIGNIFICANT_FALL = 63;
         public static final int SET_POST_EFFECTS = 64;
+        public static final int ARMADILLO_ROLL_UP = 65;
+        public static final int ARMADILLO_ROLL_OUT = 66;
+        public static final int CREAKING_ACTIVATE = 67;
+        public static final int CREAKING_DEACTIVATE = 68;
+        public static final int PIGLIN_ITEMS = 84;
+        public static final int PIGLIN_SET_ITEMS = 85;
+        public static final int SNIFFER_EXPLORED = 86;
+        public static final int SNIFFER_EXPLORE = 87;
+        public static final int SNIFFER_DIG_POSITION = 88;
+        public static final int SULFUR_CUBE_IGNITE = 89;
+        public static final int SULFUR_CUBE_SWALLOW = 90;
+        public static final int POTION_SPLASH = 91;
+        public static final int WITCH_DRINK = 92;
+        public static final int EXPLODE_POWER = 93;
+        public static final int PROJECTILE_HIT = 94;
+        public static final int PROJECTILE_CAN_HIT = 95;
+        public static final int HOOK_RESET = 96;
+        public static final int HOOK_RETRIEVE = 97;
         public static final int COMBAT_ENTRIES = 80;
         public static final int COMBAT_DEATH_MESSAGE = 81;
         public static final int COMBAT_FALL_LOCATION = 82;
@@ -389,7 +488,7 @@ public final class SsEntities {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.entities";
     public static final int MAJOR = 2;
-    public static final int MINOR = 11;
+    public static final int MINOR = 13;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, MINOR);

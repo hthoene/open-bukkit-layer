@@ -338,13 +338,34 @@ final class ClientEvents {
             return null;
         }
         String command = str(e, SsEvents.ServerCommandEvent.command);
-        CommandSender sender = Layer.server.getConsoleSender();
+        CommandSender sender = remote ? VRemoteConsole.of(rconAddress(e)) : Layer.server.getConsoleSender();
         ServerCommandEvent event = remote ? new RemoteServerCommandEvent(sender, command) : new ServerCommandEvent(sender, command);
         return EventStates.Fire.of(e, event, () -> {
             if (!event.getCommand().equals(command)) {
                 setText(e.get(ADDRESS, SsEvents.ServerCommandEvent.command_out), event.getCommand(), SsCore.text_format.PLAIN);
             }
         });
+    }
+
+    /** The RCON client's address ({@code ip:port}); null from a server that does not send it (events before 2.15). */
+    private static java.net.InetSocketAddress rconAddress(MemorySegment e) {
+        if (e.get(JAVA_INT, SsCore.EventHeader.size) < SsEvents.ServerCommandEvent.SIZE) {
+            return null;
+        }
+        String address = str(e, SsEvents.ServerCommandEvent.address);
+        int colon = address.lastIndexOf(':');
+        if (address.isEmpty() || colon < 0) {
+            return null;
+        }
+        try {
+            String host = address.substring(0, colon);
+            if (host.startsWith("[") && host.endsWith("]")) {
+                host = host.substring(1, host.length() - 1);
+            }
+            return new java.net.InetSocketAddress(inet(host), Integer.parseInt(address.substring(colon + 1)));
+        } catch (IllegalArgumentException ex) {
+            return null;
+        }
     }
 
     private static Events.State unknownCommand(MemorySegment e) {

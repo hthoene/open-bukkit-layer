@@ -81,4 +81,9 @@ public final class Materials {
         STATE[m.ordinal()] = id;
         return id;
     }
+
+    /** The Bukkit instrument of a note block {@code instrument} value ({@code harp}, {@code basedrum}...). */
+    public static org.bukkit.Instrument instrument(String value) {
+        return BlockSystemEvents.instrument(value);
+    }
 }

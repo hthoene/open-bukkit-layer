@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.blocks 2.6: its constants, records and functions. */
+/** Interface soulshale.blocks 2.7: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SsBlocks {
     private SsBlocks() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 2;
-    public static final int VERSION_MINOR = 6;
+    public static final int VERSION_MINOR = 7;
 
     /** Constants set_mode. */
     public static final class set_mode {
@@ -36,6 +36,24 @@ public final class SsBlocks {
         public static final int SIGN_EDITOR = 2;
         public static final int LID_OPEN = 3;
         public static final int CHEST_BLOCKED = 4;
+        public static final int FURNACE_COOK_SPEED = 5;
+        public static final int CAMPFIRE_STOPPED = 6;
+        public static final int BREWING_RECIPE_TIME = 7;
+        public static final int SCULK_LISTENER_RANGE = 8;
+        public static final int CREAKING_HEART_CREAKING = 9;
+        public static final int ENDER_CHEST_BLOCKED = 10;
+    }
+
+    /** Constants block_action. */
+    public static final class block_action {
+        private block_action() {}
+        public static final int JUKEBOX_START = 1;
+        public static final int JUKEBOX_EJECT = 2;
+        public static final int POT_WOBBLE = 3;
+        public static final int CATALYST_BLOOM = 4;
+        public static final int SHRIEKER_SHRIEK = 5;
+        public static final int CREAKING_HEART_SPAWN = 6;
+        public static final int CREAKING_HEART_SPREAD = 7;
     }
 
     /** Constants destroy_flag. */
@@ -83,6 +101,26 @@ public final class SsBlocks {
             JAVA_INT.withName("block")).withName("Light");
     }
 
+    /** Record BlockActionSpec: layout, size and field offsets. */
+    public static final class BlockActionSpec {
+        private BlockActionSpec() {}
+        public static final long SIZE = 64;
+        public static final long size = 0;
+        public static final long action = 4;
+        public static final long arg = 8;
+        public static final long target = 16;
+        public static final long at = 32;
+        public static final long data = 48;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            JAVA_INT.withName("size"),
+            JAVA_INT.withName("action"),
+            JAVA_LONG.withName("arg"),
+            SsCore.Uuid.LAYOUT.withName("target"),
+            SsCore.BlockPos.LAYOUT.withName("at"),
+            MemoryLayout.paddingLayout(4),
+            SsCore.Str.LAYOUT.withName("data")).withName("BlockActionSpec");
+    }
+
     /** Record BellState: layout, size and field offsets. */
     public static final class BellState {
         private BellState() {}
@@ -101,7 +139,7 @@ public final class SsBlocks {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.blocks";
     public static final int MAJOR = 2;
-    public static final int MINOR = 6;
+    public static final int MINOR = 7;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, MINOR);
@@ -579,6 +617,21 @@ public final class SsBlocks {
         Native.bump();
         try {
             return (int) H_set_prop.H.invokeExact(ctx, world, pos, prop, value);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_act {
+        static final MethodHandle H = Native.link(T.TABLE, 248, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.WorldHandle.LAYOUT, SsCore.BlockPos.LAYOUT, ADDRESS, ADDRESS), false);
+    }
+    /** blocks.act [write(world, pos)] -> Value (normal). */
+    public static int act(MemorySegment ctx, MemorySegment world, MemorySegment pos, MemorySegment spec, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_act.H.invokeExact(ctx, world, pos, spec, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

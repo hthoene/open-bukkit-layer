@@ -19,7 +19,7 @@ import org.bukkit.util.BoundingBox;
  * World methods around chunk tickets, chunk loads, weather durations and collision queries, on
  * top of {@link VWorld} (which implements this interface).
  */
-interface VWorldMore extends VWorldGaps, VWorldPaper {
+interface VWorldMore extends VWorldGaps, VWorldPaper, VWorldRound3 {
     private VWorld self() {
         return (VWorld) this;
     }
@@ -126,6 +126,9 @@ interface VWorldMore extends VWorldGaps, VWorldPaper {
     /** {@code hardcore} of server.properties: every world of the server is hardcore or none. */
     @Override
     default boolean isHardcore() {
+        if (VWorldRound3.On.ON) {
+            return NativeProps.worldNumber(this, VWorldRound3.HARDCORE, "World.isHardcore") != 0;
+        }
         return Layer.server.isHardcore();
     }
 

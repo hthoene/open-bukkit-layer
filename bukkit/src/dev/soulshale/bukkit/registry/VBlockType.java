@@ -236,6 +236,21 @@ public abstract class VBlockType implements BlockType.Typed<BlockData> {
         return true;
     }
 
+    /** The note block instrument of the block's default state (its {@code instrument} property). */
+    @Override
+    public org.bukkit.Instrument getInstrument() {
+        if (Native.table(SsData.NAME, SsData.MAJOR, 6).equals(MemorySegment.NULL)) {
+            throw new UnsupportedOperationException("Soulshale: BlockType.getInstrument needs a newer server (data 2.6)");
+        }
+        var s = Native.scratch();
+        if (SsData.registry_entry(Native.plugin, s.str("minecraft:block"), s.str(key.toString()), Native.sink(s)) != SsCore.status.OK
+                || !(com.google.gson.JsonParser.parseString(Native.sunk()) instanceof com.google.gson.JsonObject o)
+                || !(o.get("instrument") instanceof com.google.gson.JsonPrimitive p)) {
+            throw new IllegalStateException("The server knows no instrument of " + key);
+        }
+        return dev.soulshale.bukkit.Materials.instrument(p.getAsString());
+    }
+
     @Override
     @SuppressWarnings("deprecation")
     public Material asMaterial() {

@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.worlds 2.9: its constants, records and functions. */
+/** Interface soulshale.worlds 2.10: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SsWorlds {
     private SsWorlds() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 2;
-    public static final int VERSION_MINOR = 9;
+    public static final int VERSION_MINOR = 10;
 
     /** Constants world_prop. */
     public static final class world_prop {
@@ -24,6 +24,15 @@ public final class SsWorlds {
         public static final int VOID_DAMAGE_OFFSET = 3;
         public static final int BLOCK_ENTITIES = 4;
         public static final int TICKING_BLOCK_ENTITIES = 5;
+        public static final int HARDCORE = 6;
+    }
+
+    /** Constants poi_occupancy. */
+    public static final class poi_occupancy {
+        private poi_occupancy() {}
+        public static final int HAS_SPACE = 0;
+        public static final int IS_OCCUPIED = 1;
+        public static final int ANY = 2;
     }
 
     /** Constants data_scope. */
@@ -168,6 +177,7 @@ public final class SsWorlds {
     public static final class query_limits {
         private query_limits() {}
         public static final int MAX_EXTENT = 64;
+        public static final int MAX_POI_RADIUS = 256;
     }
 
     /** Record WorldCreate: layout, size and field offsets. */
@@ -463,10 +473,37 @@ public final class SsWorlds {
             JAVA_INT.withName("biome")).withName("BiomeHit");
     }
 
+    /** Record PoiHit: layout, size and field offsets. */
+    public static final class PoiHit {
+        private PoiHit() {}
+        public static final long SIZE = 16;
+        public static final long pos = 0;
+        public static final long kind = 12;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SsCore.BlockPos.LAYOUT.withName("pos"),
+            JAVA_INT.withName("kind")).withName("PoiHit");
+    }
+
+    /** Record ClockInfo: layout, size and field offsets. */
+    public static final class ClockInfo {
+        private ClockInfo() {}
+        public static final long SIZE = 24;
+        public static final long size = 0;
+        public static final long total_ticks = 8;
+        public static final long rate = 16;
+        public static final long paused = 20;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            JAVA_INT.withName("size"),
+            MemoryLayout.paddingLayout(4),
+            JAVA_LONG.withName("total_ticks"),
+            JAVA_FLOAT.withName("rate"),
+            JAVA_INT.withName("paused")).withName("ClockInfo");
+    }
+
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.worlds";
     public static final int MAJOR = 2;
-    public static final int MINOR = 9;
+    public static final int MINOR = 10;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, MINOR);
@@ -1175,6 +1212,66 @@ public final class SsWorlds {
         Native.bump();
         try {
             return (int) H_respawn_position.H.invokeExact(ctx, world, at, forced, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_poi {
+        static final MethodHandle H = Native.link(T.TABLE, 384, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.WorldHandle.LAYOUT, SsCore.BlockPos.LAYOUT, JAVA_INT, JAVA_INT, ADDRESS), false);
+    }
+    /** worlds.poi [read(world)] -> Each<PoiHit> (normal). */
+    public static int poi(MemorySegment ctx, MemorySegment world, MemorySegment center, int radius, int occupancy, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_poi.H.invokeExact(ctx, world, center, radius, occupancy, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_clock {
+        static final MethodHandle H = Native.link(T.TABLE, 392, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.WorldHandle.LAYOUT, JAVA_INT, ADDRESS), false);
+    }
+    /** worlds.clock [read(world)] -> ClockInfo (normal). */
+    public static int clock(MemorySegment ctx, MemorySegment world, int clock, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_clock.H.invokeExact(ctx, world, clock, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_set_clock {
+        static final MethodHandle H = Native.link(T.TABLE, 400, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.WorldHandle.LAYOUT, JAVA_INT, ADDRESS), false);
+    }
+    /** worlds.set_clock [write(world)] (normal). */
+    public static int set_clock(MemorySegment ctx, MemorySegment world, int clock, MemorySegment info) {
+        Native.bump();
+        try {
+            return (int) H_set_clock.H.invokeExact(ctx, world, clock, info);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_structure_at {
+        static final MethodHandle H = Native.link(T.TABLE, 408, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.WorldHandle.LAYOUT, SsCore.BlockPos.LAYOUT, SsCore.Str.LAYOUT, ADDRESS), false);
+    }
+    /** worlds.structure_at [write(world)] -> Bool (normal). */
+    public static int structure_at(MemorySegment ctx, MemorySegment world, MemorySegment pos, MemorySegment structure, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_structure_at.H.invokeExact(ctx, world, pos, structure, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

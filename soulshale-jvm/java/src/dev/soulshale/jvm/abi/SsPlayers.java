@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.players 2.8: its constants, records and functions. */
+/** Interface soulshale.players 2.9: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SsPlayers {
     private SsPlayers() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 2;
-    public static final int VERSION_MINOR = 8;
+    public static final int VERSION_MINOR = 9;
 
     /** Constants sound_source. */
     public static final class sound_source {
@@ -82,6 +82,13 @@ public final class SsPlayers {
         public static final int TOUCH = 2;
         public static final int GAMEPAD = 3;
         public static final int MOTION_CONTROLLER = 4;
+    }
+
+    /** Constants position_flag. */
+    public static final class position_flag {
+        private position_flag() {}
+        public static final int ALIVE = 1;
+        public static final int SPECTATOR = 2;
     }
 
     /** Constants sign_flag. */
@@ -327,10 +334,35 @@ public final class SsPlayers {
             JAVA_LONG.withName("last_seen")).withName("PlayTimes");
     }
 
+    /** Record PlayerPosition: layout, size and field offsets. */
+    public static final class PlayerPosition {
+        private PlayerPosition() {}
+        public static final long SIZE = 96;
+        public static final long size = 0;
+        public static final long player = 8;
+        public static final long world = 24;
+        public static final long pos = 32;
+        public static final long eye = 56;
+        public static final long yaw = 80;
+        public static final long pitch = 84;
+        public static final long flags = 88;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            JAVA_INT.withName("size"),
+            MemoryLayout.paddingLayout(4),
+            SsCore.Uuid.LAYOUT.withName("player"),
+            SsCore.WorldHandle.LAYOUT.withName("world"),
+            SsCore.Vec3.LAYOUT.withName("pos"),
+            SsCore.Vec3.LAYOUT.withName("eye"),
+            JAVA_FLOAT.withName("yaw"),
+            JAVA_FLOAT.withName("pitch"),
+            JAVA_INT.withName("flags"),
+            MemoryLayout.paddingLayout(4)).withName("PlayerPosition");
+    }
+
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.players";
     public static final int MAJOR = 2;
-    public static final int MINOR = 8;
+    public static final int MINOR = 9;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, MINOR);
@@ -961,6 +993,36 @@ public final class SsPlayers {
         Native.bump();
         try {
             return (int) H_sent_chunks.H.invokeExact(ctx, player, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_position {
+        static final MethodHandle H = Native.link(T.TABLE, 336, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.Uuid.LAYOUT, ADDRESS), false);
+    }
+    /** players.position [global] -> PlayerPosition (normal). */
+    public static int position(int plugin, MemorySegment player, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_position.H.invokeExact(plugin, player, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_positions {
+        static final MethodHandle H = Native.link(T.TABLE, 344, FunctionDescriptor.of(JAVA_INT, JAVA_INT, ADDRESS), false);
+    }
+    /** players.positions [global] -> Each<PlayerPosition> (normal). */
+    public static int positions(int plugin, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_positions.H.invokeExact(plugin, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

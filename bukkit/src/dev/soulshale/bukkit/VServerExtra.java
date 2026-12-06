@@ -290,6 +290,17 @@ public abstract class VServerExtra implements Server, VServerPaper {
             return (state() & SsServer.tick_flag.FROZEN) != 0;
         }
 
+        /** The ticks {@code /tick step} still runs while frozen; 0 when not stepping. */
+        @Override
+        public int getFrozenTicksToRun() {
+            if (Native.table(SsServer.NAME, SsServer.MAJOR, 5).equals(MemorySegment.NULL)) {
+                throw new UnsupportedOperationException("Soulshale: getFrozenTicksToRun needs a newer server (server 2.5)");
+            }
+            MemorySegment out = Native.scratch().alloc(4);
+            Ctx.check(SsServer.frozen_ticks_to_run(Native.plugin, out), "ServerTickManager.getFrozenTicksToRun");
+            return out.get(java.lang.foreign.ValueLayout.JAVA_INT, 0);
+        }
+
         @Override
         public boolean isSprinting() {
             return (state() & SsServer.tick_flag.SPRINTING) != 0;

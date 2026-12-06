@@ -98,6 +98,14 @@ final class NativeProps {
         return rec;
     }
 
+    static MemorySegment real(double v) {
+        MemorySegment rec = Native.scratchKept().alloc(SsCore.Value.SIZE);
+        rec.fill((byte) 0);
+        rec.set(JAVA_INT, SsCore.Value.tag, SsCore.value_tag.FLOAT);
+        rec.set(JAVA_DOUBLE, SsCore.Value.f, v);
+        return rec;
+    }
+
     static MemorySegment uuid(UUID id) {
         MemorySegment rec = Native.scratchKept().alloc(SsCore.Value.SIZE);
         rec.fill((byte) 0);
@@ -152,9 +160,14 @@ final class NativeProps {
 
     /** Runs a text action of entities 2.11 ({@code act_text}). */
     static String actText(Entity e, int action, String what) {
+        return actText(e, action, 0, what);
+    }
+
+    /** Runs a text action with an argument ({@code act_text}). */
+    static String actText(Entity e, int action, long arg, String what) {
         entities(what);
         var s = Native.scratch();
-        MemorySegment spec = spec(s, action, 0, null, null);
+        MemorySegment spec = spec(s, action, arg, null, null);
         MemorySegment id = s.uuid(e.getUniqueId());
         int[] status = {0};
         String text = Native.readString(buf -> status[0] = SsEntities.act_text(Ctx.current(), id, spec, buf));

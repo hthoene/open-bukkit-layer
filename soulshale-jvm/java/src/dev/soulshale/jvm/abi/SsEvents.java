@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.events 2.10: its constants, records and functions. */
+/** Interface soulshale.events 2.15: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SsEvents {
     private SsEvents() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 2;
-    public static final int VERSION_MINOR = 10;
+    public static final int VERSION_MINOR = 15;
 
     /** Constants event. */
     public static final class event {
@@ -73,6 +73,9 @@ public final class SsEvents {
         public static final int SERVER_COMMAND = 306;
         public static final int UNKNOWN_COMMAND = 307;
         public static final int PLAYER_PRE_LOGIN = 308;
+        public static final int VOICE_CONNECTED = 309;
+        public static final int VOICE_DISCONNECTED = 310;
+        public static final int VOICE_SPEAK = 311;
         public static final int ENTITY_DAMAGE = 513;
         public static final int ENTITY_DEATH = 514;
         public static final int ENTITY_SPAWN = 515;
@@ -228,6 +231,7 @@ public final class SsEvents {
         public static final int LIGHTNING_STRIKE = 1810;
         public static final int WORLD_PREGEN_START = 1811;
         public static final int WORLD_PREGEN_FINISH = 1812;
+        public static final int CHUNKS_SAVED = 1813;
         public static final int RAID_TRIGGER = 2049;
         public static final int RAID_SPAWN_WAVE = 2050;
         public static final int RAID_FINISH = 2051;
@@ -517,6 +521,9 @@ public final class SsEvents {
         public static final int BUCKET_ENTITY = 33;
         public static final int OPEN_SIGN = 34;
         public static final int LINGERING_SPLASH = 35;
+        public static final int ATTACK_COOLDOWN_RESET = 36;
+        public static final int ENTITY_LAND = 37;
+        public static final int POSE_CHANGE = 38;
     }
 
     /** Constants hanging_cause. */
@@ -653,6 +660,7 @@ public final class SsEvents {
     public static final class menu_flag {
         private menu_flag() {}
         public static final int PLUGIN = 1;
+        public static final int CLIENT = 2;
     }
 
     /** Constants recipe_book. */
@@ -898,7 +906,7 @@ public final class SsEvents {
     /** Record InteractEvent: layout, size and field offsets. */
     public static final class InteractEvent {
         private InteractEvent() {}
-        public static final long SIZE = 80;
+        public static final long SIZE = 112;
         public static final long header = 0;
         public static final long world = 12;
         public static final long player = 24;
@@ -908,6 +916,8 @@ public final class SsEvents {
         public static final long pos = 56;
         public static final long face = 68;
         public static final long state = 72;
+        public static final long cursor = 80;
+        public static final long has_cursor = 104;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             SsCore.EventHeader.LAYOUT.withName("header"),
             SsCore.WorldHandle.LAYOUT.withName("world"),
@@ -919,6 +929,9 @@ public final class SsEvents {
             SsCore.BlockPos.LAYOUT.withName("pos"),
             JAVA_INT.withName("face"),
             JAVA_INT.withName("state"),
+            MemoryLayout.paddingLayout(4),
+            SsCore.Vec3.LAYOUT.withName("cursor"),
+            JAVA_INT.withName("has_cursor"),
             MemoryLayout.paddingLayout(4)).withName("InteractEvent");
     }
 
@@ -3512,6 +3525,20 @@ public final class SsEvents {
             JAVA_INT.withName("generated")).withName("ChunkEvent");
     }
 
+    /** Record ChunksSavedEvent: layout, size and field offsets. */
+    public static final class ChunksSavedEvent {
+        private ChunksSavedEvent() {}
+        public static final long SIZE = 40;
+        public static final long header = 0;
+        public static final long world = 12;
+        public static final long chunks = 24;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SsCore.EventHeader.LAYOUT.withName("header"),
+            SsCore.WorldHandle.LAYOUT.withName("world"),
+            MemoryLayout.paddingLayout(4),
+            SsCore.Items.LAYOUT.withName("chunks")).withName("ChunksSavedEvent");
+    }
+
     /** Record WorldEvent: layout, size and field offsets. */
     public static final class WorldEvent {
         private WorldEvent() {}
@@ -3749,6 +3776,21 @@ public final class SsEvents {
             SsCore.Str.LAYOUT.withName("data")).withName("FormResponseEvent");
     }
 
+    /** Record VoiceEvent: layout, size and field offsets. */
+    public static final class VoiceEvent {
+        private VoiceEvent() {}
+        public static final long SIZE = 40;
+        public static final long header = 0;
+        public static final long player = 16;
+        public static final long whispering = 32;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SsCore.EventHeader.LAYOUT.withName("header"),
+            MemoryLayout.paddingLayout(4),
+            SsCore.Uuid.LAYOUT.withName("player"),
+            JAVA_INT.withName("whispering"),
+            MemoryLayout.paddingLayout(4)).withName("VoiceEvent");
+    }
+
     /** Record ClientOptionsEvent: layout, size and field offsets. */
     public static final class ClientOptionsEvent {
         private ClientOptionsEvent() {}
@@ -3902,16 +3944,18 @@ public final class SsEvents {
     /** Record ServerCommandEvent: layout, size and field offsets. */
     public static final class ServerCommandEvent {
         private ServerCommandEvent() {}
-        public static final long SIZE = 40;
+        public static final long SIZE = 56;
         public static final long header = 0;
         public static final long sender = 12;
         public static final long command = 16;
         public static final long command_out = 32;
+        public static final long address = 40;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             SsCore.EventHeader.LAYOUT.withName("header"),
             JAVA_INT.withName("sender"),
             SsCore.Str.LAYOUT.withName("command"),
-            ADDRESS.withName("command_out")).withName("ServerCommandEvent");
+            ADDRESS.withName("command_out"),
+            SsCore.Str.LAYOUT.withName("address")).withName("ServerCommandEvent");
     }
 
     /** Record UnknownCommandEvent: layout, size and field offsets. */
@@ -4019,7 +4063,7 @@ public final class SsEvents {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.events";
     public static final int MAJOR = 2;
-    public static final int MINOR = 10;
+    public static final int MINOR = 15;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, MINOR);

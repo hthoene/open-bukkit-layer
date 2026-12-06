@@ -72,6 +72,7 @@ public abstract class VBlockInventory extends VInventory {
             case "minecraft:blast_furnace" -> new Layout(InventoryType.BLAST_FURNACE, 3, null, InventorySlots.Furnace.class);
             case "minecraft:smoker" -> new Layout(InventoryType.SMOKER, 3, null, InventorySlots.Furnace.class);
             case "minecraft:brewing_stand" -> new Layout(InventoryType.BREWING, 5, null, InventorySlots.Brewer.class);
+            case "minecraft:shelf" -> new Layout(InventoryType.SHELF, 3, null, InventorySlots.Shelf.class);
             case "minecraft:chiseled_bookshelf" -> new Layout(InventoryType.CHISELED_BOOKSHELF, 6, null, InventorySlots.Bookshelf.class);
             case "minecraft:jukebox" -> new Layout(InventoryType.JUKEBOX, 1, "RecordItem", InventorySlots.Jukebox.class);
             case "minecraft:lectern" -> new Layout(InventoryType.LECTERN, 1, "Book", InventorySlots.Lectern.class);

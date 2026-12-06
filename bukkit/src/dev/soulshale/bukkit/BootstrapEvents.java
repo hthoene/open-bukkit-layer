@@ -328,10 +328,12 @@ final class BootstrapEvents {
         }
     }
 
+    /** A registry plugins add entries to in {@code compose()}: each entry becomes a file of the plugin's generated pack. */
     @SuppressWarnings({"unchecked", "rawtypes"})
-    private static RegistryComposeEvent<?, ?> compose(String plugin, RegistryKey<?> registry) {
-        WritableRegistry writable = (key, factory) -> {
-            TypedKey<?> typed = (TypedKey<?>) key;
+    record Writable(String plugin, RegistryKey<?> registry) implements WritableRegistry {
+        @Override
+        public void registerWith(TypedKey key, Consumer factory) {
+            TypedKey<?> typed = key;
             RegistryEntries.Builder builder = RegistryEntries.builder(registry);
             if (builder == null) {
                 throw new UnsupportedOperationException("Soulshale: plugins cannot add entries to " + registry.key()
@@ -356,7 +358,12 @@ final class BootstrapEvents {
             });
             PluginPacks.generate(plugin, "data/" + typed.key().namespace() + "/" + path(registry) + "/"
                     + typed.key().value() + ".json", builder.json());
-        };
+        }
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static RegistryComposeEvent<?, ?> compose(String plugin, RegistryKey<?> registry) {
+        WritableRegistry writable = new Writable(plugin, registry);
         return new RegistryComposeEvent() {
             @Override
             public WritableRegistry registry() {

@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.commands 2.1: its constants, records and functions. */
+/** Interface soulshale.commands 2.2: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SsCommands {
     private SsCommands() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 2;
-    public static final int VERSION_MINOR = 1;
+    public static final int VERSION_MINOR = 2;
 
     /** Constants node. */
     public static final class node {
@@ -207,6 +207,24 @@ public final class SsCommands {
             JAVA_INT.withName("result")).withName("CommandResult");
     }
 
+    /** Record ServerCommand: layout, size and field offsets. */
+    public static final class ServerCommand {
+        private ServerCommand() {}
+        public static final long SIZE = 48;
+        public static final long size = 0;
+        public static final long name = 8;
+        public static final long permission = 24;
+        public static final long level = 40;
+        public static final long alias = 44;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            JAVA_INT.withName("size"),
+            MemoryLayout.paddingLayout(4),
+            SsCore.Str.LAYOUT.withName("name"),
+            SsCore.Str.LAYOUT.withName("permission"),
+            JAVA_INT.withName("level"),
+            JAVA_INT.withName("alias")).withName("ServerCommand");
+    }
+
     /** Record SuggestRequest: layout, size and field offsets. */
     public static final class SuggestRequest {
         private SuggestRequest() {}
@@ -234,7 +252,7 @@ public final class SsCommands {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.commands";
     public static final int MAJOR = 2;
-    public static final int MINOR = 1;
+    public static final int MINOR = 2;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, MINOR);
@@ -328,6 +346,21 @@ public final class SsCommands {
         Native.bump();
         try {
             return (int) H_run.H.invokeExact(ctx, world, sender, line, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_server_commands {
+        static final MethodHandle H = Native.link(T.TABLE, 56, FunctionDescriptor.of(JAVA_INT, JAVA_INT, ADDRESS), false);
+    }
+    /** commands.server_commands [global] -> Each<ServerCommand> (normal). */
+    public static int server_commands(int plugin, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_server_commands.H.invokeExact(plugin, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

@@ -78,7 +78,9 @@ final class Events {
             Map.entry("org/bukkit/event/player/PlayerRespawnEvent", SsEvents.event.PLAYER_RESPAWN),
             Map.entry("com/destroystokyo/paper/event/player/PlayerPostRespawnEvent", SsEvents.event.PLAYER_RESPAWN),
             Map.entry("org/bukkit/event/entity/ArrowBodyCountChangeEvent", SsEvents.event.PLAYER_RESPAWN),
-            Map.entry("org/bukkit/event/player/PlayerChangedWorldEvent", SsEvents.event.PLAYER_CHANGE_WORLD));
+            Map.entry("org/bukkit/event/player/PlayerChangedWorldEvent", SsEvents.event.PLAYER_CHANGE_WORLD),
+            Map.entry("org/bukkit/event/world/AsyncStructureSpawnEvent", StructureEvents.KIND),
+            Map.entry("org/bukkit/event/world/AsyncStructureGenerateEvent", StructureEvents.KIND));
 
     /** True while Bukkit listeners of a menu event run: menu changes they make wait for the next tick. */
     static boolean inMenuEvent;
@@ -185,6 +187,12 @@ final class Events {
             for (int kind : kinds) {
                 if (kind == SsEvents.event.PLAYER_PRE_LOGIN && PreLogin.SUPPORTED) {
                     if (PreLogin.subscribe()) {
+                        subscribed.add(kind);
+                    }
+                    continue;
+                }
+                if (kind == StructureEvents.KIND) {
+                    if (StructureEvents.subscribe()) {
                         subscribed.add(kind);
                     }
                     continue;

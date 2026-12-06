@@ -45,6 +45,7 @@ final class NativeProps {
         static final boolean EVENTS_21 = on(SsEvents.NAME, SsEvents.MAJOR, 21);
         static final boolean EVENTS_22 = on(SsEvents.NAME, SsEvents.MAJOR, 22);
         static final boolean EVENTS_23 = on(SsEvents.NAME, SsEvents.MAJOR, 23);
+        static final boolean EVENTS_24 = on(SsEvents.NAME, SsEvents.MAJOR, 24);
 
         private static boolean on(String name, int major, int minor) {
             return !Native.table(name, major, minor).equals(MemorySegment.NULL);
@@ -119,6 +120,11 @@ final class NativeProps {
     /** Events 2.23: the slime pathfinder events and the players' natural spawn radius. */
     static boolean hasEvents23() {
         return Has.EVENTS_23;
+    }
+
+    /** Events 2.24: {@code STRUCTURE_GENERATE} on the generator threads, inside-block events of every block. */
+    static boolean hasEvents24() {
+        return Has.EVENTS_24;
     }
 
     static void players(String what) {

@@ -266,8 +266,9 @@ final class ActionEvents {
     }
 
     private static Events.State action(MemorySegment e) {
-        A a = new A(e, EntityEvents.entity(e, SsEvents.ActionEvent.entity),
-                EntityEvents.entity(e, SsEvents.ActionEvent.other), e.get(JAVA_INT, SsEvents.ActionEvent.cause));
+        A a = new A(e, EntityEvents.entity(e, SsEvents.ActionEvent.entity, SsEvents.ActionEvent.kind),
+                EntityEvents.entity(e, SsEvents.ActionEvent.other, SsEvents.ActionEvent.other_kind),
+                e.get(JAVA_INT, SsEvents.ActionEvent.cause));
         if (a.entity == null) {
             return null;
         }

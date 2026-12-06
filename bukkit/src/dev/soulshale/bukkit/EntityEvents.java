@@ -82,6 +82,23 @@ final class EntityEvents {
         return w == null ? null : WorldEvents.entity(w, id, null);
     }
 
+    /**
+     * The entity of a UUID field, its type from a key field: also one the world cannot be asked
+     * about at the moment (an item while the server moves it).
+     */
+    static Entity entity(MemorySegment e, long offset, long kindOffset) {
+        UUID id = uuid(e, offset);
+        if (id.equals(WorldEvents.NIL)) {
+            return null;
+        }
+        VPlayer p = Layer.server.players.get(id);
+        if (p != null) {
+            return p;
+        }
+        VWorld w = WorldEvents.contextWorld();
+        return w == null ? null : WorldEvents.entity(w, id, Api.keyName(e.get(JAVA_INT, kindOffset)));
+    }
+
     static Events.State create(int kind, MemorySegment h) {
         return switch (kind) {
             case SsEvents.event.ENTITY_PICKUP_ITEM -> pickup(h.reinterpret(SsEvents.PickupEvent.SIZE));

@@ -101,6 +101,21 @@ public abstract class VGameConnection implements PlayerGameConnection {
         player.sendPluginMessage(source, channel, message);
     }
 
+    /** Sends the player back into the configuration phase (Vanilla's {@code start_configuration}). */
+    @Override
+    public void reenterConfiguration() {
+        if (dev.soulshale.jvm.Native.table(dev.soulshale.jvm.abi.SsNetwork.NAME, dev.soulshale.jvm.abi.SsNetwork.MAJOR, 2)
+                .equals(java.lang.foreign.MemorySegment.NULL)) {
+            throw new UnsupportedOperationException("Soulshale: reenterConfiguration needs a newer server (network 2.2)");
+        }
+        if (!player.isOnline()) {
+            throw new IllegalStateException("The player is not connected");
+        }
+        var s = dev.soulshale.jvm.Native.scratch();
+        Ctx.check(dev.soulshale.jvm.abi.SsNetwork.reconfigure(dev.soulshale.jvm.Native.plugin, s.uuid(player.getUniqueId())),
+                "PlayerGameConnection.reenterConfiguration");
+    }
+
     @Override
     public Set<String> getListeningPluginChannels() {
         return player.getListeningPluginChannels();

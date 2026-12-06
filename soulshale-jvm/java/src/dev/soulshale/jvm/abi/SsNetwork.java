@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.network 2.1: its constants, records and functions. */
+/** Interface soulshale.network 2.2: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SsNetwork {
     private SsNetwork() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 2;
-    public static final int VERSION_MINOR = 1;
+    public static final int VERSION_MINOR = 2;
 
     /** Constants packet_state. */
     public static final class packet_state {
@@ -203,7 +203,7 @@ public final class SsNetwork {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.network";
     public static final int MAJOR = 2;
-    public static final int MINOR = 1;
+    public static final int MINOR = 2;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, MINOR);
@@ -447,6 +447,21 @@ public final class SsNetwork {
         Native.bump();
         try {
             return (int) H_release_configuration.H.invokeExact(plugin, connection);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_reconfigure {
+        static final MethodHandle H = Native.link(T.TABLE, 136, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.Uuid.LAYOUT), false);
+    }
+    /** network.reconfigure [global] (normal). */
+    public static int reconfigure(int plugin, MemorySegment player) {
+        Native.bump();
+        try {
+            return (int) H_reconfigure.H.invokeExact(plugin, player);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

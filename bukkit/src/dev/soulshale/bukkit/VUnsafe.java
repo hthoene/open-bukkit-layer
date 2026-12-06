@@ -39,9 +39,83 @@ public abstract class VUnsafe implements UnsafeValues {
         }
     }
 
+    /** As {@link #loadAdvancement(org.bukkit.NamespacedKey, String)}; with {@code persist} also saved in the {@code bukkit} data pack. */
+    @Override
+    public org.bukkit.advancement.Advancement loadAdvancement(net.kyori.adventure.key.Key key, String advancement, boolean persist) {
+        VEntityKinds.notNull(key, "Key");
+        VEntityKinds.notNull(advancement, "Advancement");
+        org.bukkit.advancement.Advancement loaded = loadAdvancement(new org.bukkit.NamespacedKey(key.namespace(), key.value()), advancement);
+        if (loaded != null && persist) {
+            UnsafeEntities.persist(key, advancement);
+        }
+        return loaded;
+    }
+
+    @Override
+    public java.util.List<org.bukkit.advancement.Advancement> loadAdvancements(
+            java.util.Map<net.kyori.adventure.key.Key, String> advancements, boolean persist) {
+        VEntityKinds.notNull(advancements, "Advancements");
+        java.util.List<org.bukkit.advancement.Advancement> out = new java.util.ArrayList<>();
+        for (var e : advancements.entrySet()) {
+            org.bukkit.advancement.Advancement a = loadAdvancement(e.getKey(), e.getValue(), persist);
+            if (a != null) {
+                out.add(a);
+            }
+        }
+        return out;
+    }
+
+    /** Removes the advancement and, when {@link #loadAdvancement(net.kyori.adventure.key.Key, String, boolean)} saved it, its file. */
     @Override
     public boolean removeAdvancement(org.bukkit.NamespacedKey key) {
-        return VAdvancements.remove(key);
+        boolean removed = VAdvancements.remove(key);
+        return UnsafeEntities.unpersist(key) || removed;
+    }
+
+    @Override
+    public byte[] serializeEntity(org.bukkit.entity.Entity entity, io.papermc.paper.entity.EntitySerializationFlag... flags) {
+        return UnsafeEntities.serialize(entity, flags);
+    }
+
+    @Override
+    public org.bukkit.entity.Entity deserializeEntity(byte[] data, org.bukkit.World world, boolean preserveUUID, boolean preservePassengers) {
+        return UnsafeEntities.deserialize(data, world, preserveUUID, preservePassengers);
+    }
+
+    /** A new id from the server's entity id counter, so custom packets never collide with an entity's. */
+    @Override
+    public int nextEntityId(org.bukkit.World world) {
+        if (Native.table(SsServer.NAME, SsServer.MAJOR, 5).equals(MemorySegment.NULL)) {
+            throw new UnsupportedOperationException("Soulshale: nextEntityId needs a newer server (server 2.5)");
+        }
+        MemorySegment out = Native.scratch().alloc(4);
+        Ctx.check(SsServer.next_entity_id(Native.plugin, out), "nextEntityId");
+        return out.get(JAVA_INT, 0);
+    }
+
+    /** The shown item: its type, count and the components the hover carries. */
+    @Override
+    public org.bukkit.inventory.ItemStack deserializeItemHover(net.kyori.adventure.text.event.HoverEvent.ShowItem hover) {
+        VEntityKinds.notNull(hover, "Hover");
+        java.util.Map<String, Object> nbt = new java.util.LinkedHashMap<>();
+        nbt.put("id", hover.item().asString());
+        nbt.put("count", hover.count());
+        java.util.Map<String, Object> components = new java.util.LinkedHashMap<>();
+        for (var e : hover.dataComponents().entrySet()) {
+            if (e.getValue() instanceof net.kyori.adventure.text.event.DataComponentValue.TagSerializable tag) {
+                components.put(e.getKey().asString(), Snbt.parse(tag.asBinaryTag().string()));
+            } else if (e.getValue() instanceof net.kyori.adventure.text.event.DataComponentValue.Removed) {
+                components.put("!" + e.getKey().asString(), java.util.Map.of());
+            }
+        }
+        if (!components.isEmpty()) {
+            nbt.put("components", components);
+        }
+        VItemStack stack = VItemStack.fromSnbt(Snbt.write(nbt));
+        if (stack.isEmpty()) {
+            throw new IllegalArgumentException("Not an item: " + hover.item());
+        }
+        return stack;
     }
 
     @Override

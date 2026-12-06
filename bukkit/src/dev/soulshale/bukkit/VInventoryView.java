@@ -133,6 +133,10 @@ public abstract class VInventoryView implements InventoryView {
         if (slot == eventSlot && Events.depth > 0) {
             return eventItem;
         }
+        if (slot >= countSlots()) {
+            // as Paper: the menu has no such slot
+            throw new IndexOutOfBoundsException("Index " + slot + " out of bounds for length " + countSlots());
+        }
         Inventory inv = getInventory(slot);
         if (inv == null) {
             return null;
@@ -144,6 +148,10 @@ public abstract class VInventoryView implements InventoryView {
 
     @Override
     public void setItem(int slot, ItemStack item) {
+        if (slot >= countSlots()) {
+            // as Paper: the menu has no such slot
+            throw new IndexOutOfBoundsException("Index " + slot + " out of bounds for length " + countSlots());
+        }
         if (slot == eventSlot && Events.depth > 0) {
             eventItem = item;
         }
@@ -203,6 +211,7 @@ public abstract class VInventoryView implements InventoryView {
     /** A data slot of the menu (furnace progress, enchantment offers): only while the player has this view open. */
     @Override
     public boolean setProperty(Property prop, int value) {
+        java.util.Objects.requireNonNull(prop, "prop");
         if (player.getOpenInventory().getTopInventory() != top) {
             return false;
         }

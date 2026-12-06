@@ -1644,13 +1644,14 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
      * rotations and asynchronous teleports, when the server moves the player.
      */
     boolean teleport(Location location, PlayerTeleportEvent.TeleportCause cause, boolean fireNow) {
-        if (location == null || !isOnline()) {
+        if (location == null || location.getWorld() == null) {
+            // as Paper's player: a location and its world are required
+            throw new IllegalArgumentException("location" + (location == null ? "" : ".world") + " cannot be null");
+        }
+        if (!isOnline()) {
             return false;
         }
-        Location to = location.getWorld() == null ? location.clone() : location;
-        if (to.getWorld() == null) {
-            to.setWorld(getWorld());
-        }
+        Location to = location;
         // As Paper: the event fires in the call; the server moves the player later and its own
         // event for this teleport is not fired again.
         boolean fired = fireNow && Events.listens(PlayerTeleportEvent.class);

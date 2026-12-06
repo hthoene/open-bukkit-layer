@@ -139,11 +139,16 @@ public abstract class VPlayerInventory extends VInventory implements PlayerInven
 
     @Override
     VItemStack slot(int index) {
-        return read(index);
+        // as Vanilla's inventory: a slot past its end is empty
+        return index >= SLOTS.length && index != MAIN_HAND ? null : read(index);
     }
 
     @Override
     void put(int index, VItemStack stack) {
+        if (index >= SLOTS.length && index != MAIN_HAND) {
+            // as Paper: reading past the end is empty, writing fails
+            throw new ArrayIndexOutOfBoundsException(index);
+        }
         write(name(index), stack);
     }
 

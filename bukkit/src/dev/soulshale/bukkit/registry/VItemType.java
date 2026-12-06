@@ -247,6 +247,22 @@ public abstract class VItemType implements ItemType.Typed<ItemMeta> {
         return true;
     }
 
+    /** What crafting leaves of this item in the grid ({@code Item.getCraftingRemainder}), from the item's registry data (data 2.6). */
+    @Override
+    public ItemType getCraftingRemainingItem() {
+        if (Native.table(SsData.NAME, SsData.MAJOR, 6).equals(MemorySegment.NULL)) {
+            throw new UnsupportedOperationException("Soulshale: ItemType.getCraftingRemainingItem needs a newer server (data 2.6)");
+        }
+        var s = Native.scratch();
+        if (SsData.registry_entry(Native.plugin, s.str("minecraft:item"), s.str(key.toString()), Native.sink(s)) != SsCore.status.OK
+                || !(com.google.gson.JsonParser.parseString(Native.sunk()) instanceof com.google.gson.JsonObject o)
+                || !(o.get("crafting_remainder") instanceof com.google.gson.JsonPrimitive p)) {
+            return null;
+        }
+        NamespacedKey remainder = NamespacedKey.fromString(p.getAsString());
+        return remainder == null ? null : Registry.ITEM.get(remainder);
+    }
+
     @Override
     @SuppressWarnings("deprecation")
     public Material asMaterial() {

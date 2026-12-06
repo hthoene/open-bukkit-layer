@@ -177,7 +177,7 @@ public abstract class SoulshaleArguments extends VanillaArguments {
             @Override
             public BlockInWorldPredicate parse(StringReader reader) throws CommandSyntaxException {
                 BlockInput in = readBlock(reader, true);
-                return (block, load) -> ArgumentValues.test(block, load, in.id(), in.tag(), in.properties(), in.nbt());
+                return new BlockTest(in);
             }
 
             @Override
@@ -185,6 +185,14 @@ public abstract class SoulshaleArguments extends VanillaArguments {
                 return List.of("stone", "minecraft:stone", "stone[foo=bar]", "#stone", "#stone[foo=bar]{baz=nbt}");
             }
         };
+    }
+
+    /** A parsed {@code block_predicate}, tested against blocks in a world. */
+    private record BlockTest(BlockInput in) implements BlockInWorldPredicate {
+        @Override
+        public Result testBlock(org.bukkit.block.Block block, boolean loadChunks) {
+            return ArgumentValues.test(block, loadChunks, in.id(), in.tag(), in.properties(), in.nbt());
+        }
     }
 
     /** One component test of an item predicate: exists ({@code value} null) or equals; {@code negate} inverts it. */

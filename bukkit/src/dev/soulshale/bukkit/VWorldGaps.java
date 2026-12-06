@@ -121,7 +121,11 @@ interface VWorldGaps extends World {
 
         /** A new entity of {@code type} at {@code at} with {@code data} (its summon data). */
         static Entity create(VWorld world, EntityType type, Location at, Map<String, Object> data) {
-            UUID id = UUID.randomUUID();
+            return create(world, type, at, data, UUID.randomUUID());
+        }
+
+        /** As {@link #create(VWorld, EntityType, Location, Map)}, with the entity's UUID. */
+        static Entity create(VWorld world, EntityType type, Location at, Map<String, Object> data, UUID id) {
             Map<String, Object> nbt = new LinkedHashMap<>(data);
             nbt.put("Pos", List.of(at.getX(), at.getY(), at.getZ()));
             nbt.putIfAbsent("Rotation", List.of(at.getYaw(), at.getPitch()));

@@ -58,6 +58,7 @@ public final class VEntityKinds {
         VEntityBody.register();
         VEntityCombat.register();
         VEntityMobState.register();
+        VEntityRound3.register();
         register(org.bukkit.entity.LivingEntity.class, VEntityLiving.class);
     }
 
@@ -182,6 +183,12 @@ public final class VEntityKinds {
                 var t = Native.scratch();
                 SsEntities.merge_nbt(Ctx.current(), t.uuid(id), t.str(snbt));
             });
+            return;
+        }
+        if (status == SsCore.status.NOT_FOUND && e instanceof VEntity v && !(e instanceof org.bukkit.entity.Player)) {
+            // gone without this facade removing it (killed, despawned): Paper's detached entity keeps what is set on it
+            v.detachData();
+            VEntity.editRemoved(e, d -> mergeInto(d, Snbt.compound(snbt)));
             return;
         }
         // INVALID_ARGUMENT: a player, whose data commands cannot change (Paper sets the field; nothing here)

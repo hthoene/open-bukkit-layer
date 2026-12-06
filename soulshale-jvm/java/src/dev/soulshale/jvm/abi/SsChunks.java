@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.chunks 2.3: its constants, records and functions. */
+/** Interface soulshale.chunks 2.4: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SsChunks {
     private SsChunks() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 2;
-    public static final int VERSION_MINOR = 3;
+    public static final int VERSION_MINOR = 4;
 
     /** Constants chunk_state. */
     public static final class chunk_state {
@@ -30,6 +30,12 @@ public final class SsChunks {
         private batch_flag() {}
         public static final int LOAD = 1;
         public static final int UPDATE = 2;
+    }
+
+    /** Constants chunk_limits. */
+    public static final class chunk_limits {
+        private chunk_limits() {}
+        public static final int MAX_CAPTURE_BATCH = 4096;
     }
 
     /** Constants chunk_request_flag. */
@@ -116,7 +122,7 @@ public final class SsChunks {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.chunks";
     public static final int MAJOR = 2;
-    public static final int MINOR = 3;
+    public static final int MINOR = 4;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, MINOR);
@@ -405,6 +411,36 @@ public final class SsChunks {
         Native.bump();
         try {
             return (int) H_loaded.H.invokeExact(ctx, world, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_capture_queued {
+        static final MethodHandle H = Native.link(T.TABLE, 160, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.WorldHandle.LAYOUT, SsCore.Items.LAYOUT, SsCore.Items.LAYOUT), false);
+    }
+    /** chunks.capture_queued [host] (normal). */
+    public static int capture_queued(int plugin, MemorySegment world, MemorySegment chunks, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_capture_queued.H.invokeExact(plugin, world, chunks, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_release_capture {
+        static final MethodHandle H = Native.link(T.TABLE, 168, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_LONG), false);
+    }
+    /** chunks.release_capture [host] (normal). */
+    public static int release_capture(int plugin, long capture) {
+        Native.bump();
+        try {
+            return (int) H_release_capture.H.invokeExact(plugin, capture);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

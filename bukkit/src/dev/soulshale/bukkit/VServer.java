@@ -365,6 +365,9 @@ public abstract class VServer extends VServerAccess {
     @Override
     public org.bukkit.inventory.Inventory createInventory(org.bukkit.inventory.InventoryHolder owner,
             org.bukkit.event.inventory.InventoryType type, String title) {
+        if (title == null) {
+            throw new IllegalArgumentException("title cannot be null");
+        }
         return createInventory(owner, type, Texts.legacy(title));
     }
 
@@ -383,6 +386,9 @@ public abstract class VServer extends VServerAccess {
 
     @Override
     public org.bukkit.inventory.Inventory createInventory(org.bukkit.inventory.InventoryHolder owner, int size, String title) {
+        if (title == null) {
+            throw new IllegalArgumentException("title cannot be null");
+        }
         return createInventory(owner, size, Texts.legacy(title));
     }
 
@@ -1317,7 +1323,9 @@ public abstract class VServer extends VServerAccess {
                     # ($1, $2-, ... are its arguments). Read at the start.
                     command-block-overrides: []
                     ignore-vanilla-permissions: false
-                    aliases: {}
+                    aliases:
+                      icanhasbukkit:
+                      - version $1-
                     """);
         } catch (java.io.IOException e) {
             Native.log(SsCore.log_level.WARN, "Could not write commands.yml: " + e);

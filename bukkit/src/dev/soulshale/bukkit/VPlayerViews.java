@@ -42,7 +42,9 @@ public interface VPlayerViews extends Player {
     }
 
     private void invert(Object plugin, Entity entity, boolean hide) {
-        Objects.requireNonNull(entity, "entity");
+        if (entity == null) {
+            throw new IllegalArgumentException("entity cannot be null");
+        }
         if (plugin instanceof Plugin p && !p.isEnabled()) {
             throw new IllegalArgumentException("Plugin (" + p.getName() + ") cannot change visibility while disabled");
         }

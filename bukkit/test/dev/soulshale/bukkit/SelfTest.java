@@ -1635,6 +1635,7 @@ public final class SelfTest {
         unsupported683((VWorld) world);
         unsupported692((VWorld) world);
         apiGaps736((VWorld) world);
+        SelfTest739.run((VWorld) world);
         worldParts();
         worldServerAccess(world);
         legacyMaterials(args.length > 1 ? args[1] : null);
@@ -1830,7 +1831,11 @@ public final class SelfTest {
             // #683: only a player's hurt direction can be set (Paper throws for other entities).
             "setHurtDirection",
             // #736: skeleton kinds and elder guardians are entity types (Paper throws for a change).
-            "setSkeletonType", "setElder");
+            "setSkeletonType", "setElder",
+            // #739: whether an arrow was shot from a crossbow follows from its weapon (the setter does nothing, as on Paper).
+            "setShotFromCrossbow",
+            // #739: as on Paper, a bite chance is between 0 and 1 (the test's double is 1.5), and it has no effect any more.
+            "setBiteChance");
 
     /**
      * Entity kinds (#529): every entity type's class implements its mixins without two of them
@@ -1893,7 +1898,10 @@ public final class SelfTest {
                         set.invoke(e, value);
                     } catch (java.lang.reflect.InvocationTargetException ex) {
                         if (ex.getCause() instanceof UnsupportedOperationException u && u.getMessage() != null
-                                && (u.getMessage().startsWith("Soulshale:") || u.getMessage().equals("Not supported by this entity."))) {
+                                && (u.getMessage().startsWith("Soulshale:") || u.getMessage().equals("Not supported by this entity.")
+                                        // #739: boat tunings and hopper minecart cooldowns, which Paper no longer supports either
+                                        || u.getMessage().equals("Not supported anymore")
+                                        || u.getMessage().equals("Hopper minecarts don't have cooldowns anymore"))) {
                             continue;
                         }
                         throw new AssertionError(type + " " + set.getName() + "(" + value + ")", ex.getCause());

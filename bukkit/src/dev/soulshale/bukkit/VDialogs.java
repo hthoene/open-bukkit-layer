@@ -72,6 +72,12 @@ public final class VDialogs implements InlinedRegistryBuilderProvider, DialogIns
 
     @Override
     public Dialog createDialog(Consumer<RegistryBuilderFactory<Dialog, ? extends DialogRegistryEntry.Builder>> value) {
+        return inline(value);
+    }
+
+    /** A dialog built in place (not registered). */
+    static Dialog inline(Consumer<RegistryBuilderFactory<Dialog, ? extends DialogRegistryEntry.Builder>> value) {
+        Objects.requireNonNull(value, "value");
         EntryBuilder builder = new EntryBuilder();
         value.accept(new RegistryBuilderFactory<>() {
             @Override
@@ -304,7 +310,23 @@ public final class VDialogs implements InlinedRegistryBuilderProvider, DialogIns
 
         @Override
         public RegistryValueSetBuilder<Dialog, DialogRegistryEntry.Builder> registryValueSet() {
-            throw new UnsupportedOperationException("Soulshale: inline dialog sets are not implemented yet");
+            return new ValueSetBuilder();
+        }
+    }
+
+    /** Inline dialogs for a dialog list, each built as {@code Dialog.create} builds one. */
+    static final class ValueSetBuilder implements RegistryValueSetBuilder<Dialog, DialogRegistryEntry.Builder> {
+        private final List<Dialog> dialogs = new ArrayList<>();
+
+        @Override
+        public ValueSetBuilder add(Consumer<RegistryBuilderFactory<Dialog, ? extends DialogRegistryEntry.Builder>> builder) {
+            dialogs.add(inline(builder));
+            return this;
+        }
+
+        @Override
+        public RegistryValueSet<Dialog> build() {
+            return RegistrySet.valueSet(io.papermc.paper.registry.RegistryKey.DIALOG, dialogs);
         }
     }
 

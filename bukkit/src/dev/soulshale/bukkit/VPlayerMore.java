@@ -119,6 +119,9 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
      */
     @Override
     default boolean canCriticalAttack(Entity target) {
+        if (target == null) {
+            throw new IllegalArgumentException("target cannot be null");
+        }
         return getFallDistance() > 0 && !isOnGround() && !isClimbing() && !isInWater()
                 && !hasPotionEffect(org.bukkit.potion.PotionEffectType.BLINDNESS) && !isInsideVehicle()
                 && target instanceof org.bukkit.entity.LivingEntity && !isSprinting();

@@ -40,7 +40,8 @@ public enum Kind {
     INSTANT(Instant.class),
     HAND(EnumWrappers.Hand.class),
     MOVING_BLOCK(MovingObjectPositionBlock.class),
-    CHUNK_COORD(com.comphenix.protocol.wrappers.ChunkCoordIntPair.class);
+    CHUNK_COORD(com.comphenix.protocol.wrappers.ChunkCoordIntPair.class),
+    PLAYER_COMMAND(PlayerCommand.class);
 
     /** The type plugins see. */
     public final Class<?> type;

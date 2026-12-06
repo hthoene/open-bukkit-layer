@@ -37,6 +37,14 @@ public final class Wire {
             return at < data.length;
         }
 
+        /** The byte read last (a flags byte that several fields share). */
+        public int previousU8() {
+            if (at == 0) {
+                throw new Malformed("no byte read yet");
+            }
+            return data[at - 1] & 0xff;
+        }
+
         public byte[] rest() {
             byte[] out = Arrays.copyOfRange(data, at, data.length);
             at = data.length;

@@ -129,9 +129,9 @@ public interface NmsHost {
 
     List<World> worlds();
 
-    /** What a player mirror shows of a player. */
+    /** What a player mirror shows of a player; {@code viewDistance}: the view distance its client asks for. */
     record Player(UUID uuid, String name, int entityId, String dimension, double x, double y, double z, float yaw,
-            float pitch, int gameMode, int ping, String skinValue, String skinSignature) {}
+            float pitch, int gameMode, int ping, String skinValue, String skinSignature, int viewDistance) {}
 
     /** An online player; null when offline. */
     Player player(UUID uuid);

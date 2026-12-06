@@ -31,8 +31,10 @@ import java.util.function.Consumer;
  * the access of a few fields Paper makes public. Every class, field and method of {@code net.minecraft}
  * is public ({@link Opened}): Spigot and Paper open many of them, and plugins compiled against those
  * servers use them directly. Mojang's existing code is never changed (except
- * that {@code DataFixers} builds its fixer on demand, {@link #dataFixers}, and that a structure
- * palette's block cache is concurrent, {@link #concurrentCache}) and nothing is written to disk.
+ * that {@code DataFixers} builds its fixer on demand, {@link #dataFixers}, that a structure
+ * palette's block cache is concurrent, {@link #concurrentCache}, and that {@code ChunkAccess}'
+ * constructors also set Paper's {@code locX}/{@code locZ}, {@link #chunkCoordinates}) and nothing
+ * is written to disk.
  */
 public final class MojangLoader extends URLClassLoader {
     static {
@@ -43,8 +45,10 @@ public final class MojangLoader extends URLClassLoader {
     public static final List<String> OWN = List.of(
             "net.minecraft.", "com.mojang.authlib.", "com.mojang.datafixers.", "com.mojang.serialization.",
             "com.mojang.logging.", "com.mojang.jtracy.", "com.mojang.math.", "com.mojang.blaze3d.", "io.netty.",
-            "io.papermc.paper.network.", "io.papermc.paper.connection.", "ca.spottedleaf.moonrise.common.time.",
-            "ca.spottedleaf.moonrise.patches.chunk_system.", "dev.soulshale.nms.");
+            "io.papermc.paper.network.", "io.papermc.paper.connection.", "io.papermc.paper.antixray.",
+            "ca.spottedleaf.moonrise.common.time.", "ca.spottedleaf.moonrise.common.util.",
+            "ca.spottedleaf.moonrise.common.PlatformHooks", "ca.spottedleaf.moonrise.patches.chunk_system.",
+            "ca.spottedleaf.moonrise.patches.starlight.", "ca.spottedleaf.concurrentutil.util.Priority", "dev.soulshale.nms.");
 
     private static final String BRIDGE = "dev/soulshale/nms/PaperBridge";
     private static final ClassDesc OBJECT = ClassDesc.of("java.lang.Object");
@@ -486,6 +490,87 @@ public final class MojangLoader extends URLClassLoader {
 
     private static final String TICK_DATA = "Lca/spottedleaf/moonrise/common/time/TickData;";
 
+    private static final String CHUNK_ACCESS = "net/minecraft/world/level/chunk/ChunkAccess";
+    private static final String SECTION = "net/minecraft/world/level/chunk/LevelChunkSection";
+    private static final String PALETTED = "net/minecraft/world/level/chunk/PalettedContainer";
+    private static final String PALETTED_RO = "net/minecraft/world/level/chunk/PalettedContainerRO";
+    private static final String FRIENDLY_BUF = "Lnet/minecraft/network/FriendlyByteBuf;";
+    private static final String PACKET_INFO = "Lio/papermc/paper/antixray/ChunkPacketInfo;";
+    private static final String NIBBLES = "[Lca/spottedleaf/moonrise/patches/starlight/light/SWMRNibbleArray;";
+
+    /** Paper's {@code write(buf, chunkPacketInfo, sectionY)}: Mojang's {@code write(buf)} (no anti-xray here). */
+    private static Member writeWithInfo(String owner) {
+        return delegate(owner, "write", "(" + FRIENDLY_BUF + PACKET_INFO + "I)V", "(" + FRIENDLY_BUF + ")V");
+    }
+
+    /** {@link #writeWithInfo} as a default method of the interface {@code PalettedContainerRO}. */
+    private static Member writeWithInfoDefault() {
+        return new Member("write", "(" + FRIENDLY_BUF + PACKET_INFO + "I)V", ClassFile.ACC_PUBLIC, code -> code
+                .aload(0)
+                .aload(1)
+                .invokeinterface(ClassDesc.ofInternalName(PALETTED_RO), "write",
+                        MethodTypeDesc.ofDescriptor("(" + FRIENDLY_BUF + ")V"))
+                .return_());
+    }
+
+    /**
+     * Paper's {@code PalettedContainer.codecRW(codec, strategy, default, presets)}: Mojang's
+     * {@code codecRW(codec, strategy, default)}; the presets only seed anti-xray palettes.
+     */
+    private static Member codecWithPresets() {
+        String codec = "Lcom/mojang/serialization/Codec;";
+        String strategy = "Lnet/minecraft/world/level/chunk/Strategy;";
+        return new Member("codecRW", "(" + codec + strategy + "Ljava/lang/Object;[Ljava/lang/Object;)" + codec,
+                ClassFile.ACC_PUBLIC | ClassFile.ACC_STATIC, code -> code
+                        .aload(0)
+                        .aload(1)
+                        .aload(2)
+                        .invokestatic(ClassDesc.ofInternalName(PALETTED), "codecRW",
+                                MethodTypeDesc.ofDescriptor("(" + codec + strategy + "Ljava/lang/Object;)" + codec))
+                        .areturn());
+    }
+
+    /** Paper's {@code ChunkAccess.setNoiseBiome(quartX, quartY, quartZ, biome)}: {@code PaperBridge.setNoiseBiome}. */
+    private static Member setNoiseBiome() {
+        return new Member("setNoiseBiome", "(IIILnet/minecraft/core/Holder;)V", ClassFile.ACC_PUBLIC, code -> code
+                .aload(0)
+                .iload(1)
+                .iload(2)
+                .iload(3)
+                .aload(4)
+                .invokestatic(ClassDesc.ofInternalName(BRIDGE), "setNoiseBiome", MethodTypeDesc.of(ConstantDescs.CD_void,
+                        OBJECT, ConstantDescs.CD_int, ConstantDescs.CD_int, ConstantDescs.CD_int, OBJECT))
+                .return_());
+    }
+
+    /** Paper's {@code starlight$set...Nibbles(nibbles)}: stores them in the field Paper keeps them in. */
+    private static Member setNibbles(String name, String field) {
+        return setter(CHUNK_ACCESS, name, field, NIBBLES);
+    }
+
+    /**
+     * {@code ChunkAccess} with Paper's {@code locX} and {@code locZ} set by its constructors (from
+     * {@code chunkPos}, as Paper's constructor sets them): after every {@code return} of a constructor.
+     */
+    private static byte[] chunkCoordinates(byte[] original, java.util.function.Function<ClassDesc, InputStream> resources) {
+        ClassFile cf = ClassFile.of(ClassFile.ClassHierarchyResolverOption.of(
+                java.lang.classfile.ClassHierarchyResolver.ofResourceParsing(resources)
+                        .orElse(java.lang.classfile.ClassHierarchyResolver.defaultResolver())));
+        ClassDesc self = ClassDesc.ofInternalName(CHUNK_ACCESS);
+        ClassDesc pos = ClassDesc.of("net.minecraft.world.level.ChunkPos");
+        return cf.transformClass(cf.parse(original), java.lang.classfile.ClassTransform.transformingMethodBodies(
+                m -> m.methodName().equalsString(ConstantDescs.INIT_NAME), (code, e) -> {
+                    if (e instanceof java.lang.classfile.instruction.ReturnInstruction) {
+                        for (String axis : new String[] {"x", "z"}) {
+                            code.aload(0).aload(0).getfield(self, "chunkPos", pos)
+                                    .invokevirtual(pos, axis, MethodTypeDesc.of(ConstantDescs.CD_int))
+                                    .putfield(self, "loc" + axis.toUpperCase(java.util.Locale.ROOT), ConstantDescs.CD_int);
+                        }
+                    }
+                    code.with(e);
+                }));
+    }
+
     /** Paper's additions by internal class name. */
     private static final Map<String, Addition> ADDITIONS = Map.ofEntries(
             add("net/minecraft/world/entity/Entity", List.of(
@@ -568,8 +653,10 @@ public final class MojangLoader extends URLClassLoader {
             add("net/minecraft/world/level/Level", List.of(
                     bridge("getWorld", "org/bukkit/craftbukkit/CraftWorld", "bukkitWorld", false),
                     bridge("getCraftServer", "org/bukkit/craftbukkit/CraftServer", "bukkitServer", false)),
-                    // Paper's world of the level (ProtocolLib's world converter reads it)
-                    List.of(new Field("world", "Lorg/bukkit/craftbukkit/CraftWorld;"))),
+                    // Paper's world of the level (ProtocolLib's world converter reads it) and its
+                    // anti-xray (view distance extenders ask it before they write a chunk packet)
+                    List.of(new Field("world", "Lorg/bukkit/craftbukkit/CraftWorld;"),
+                            new Field("chunkPacketBlockController", "Lio/papermc/paper/antixray/ChunkPacketBlockController;"))),
             add("net/minecraft/server/MinecraftServer", List.of(
                     bridge("getServer", "net/minecraft/server/MinecraftServer", "server", true),
                     // Paper's name of isStopped (Iris)
@@ -587,8 +674,39 @@ public final class MojangLoader extends URLClassLoader {
                             // Paper's flag that the server has stopped completely (Iris tests for it).
                             new Field("hasFullyShutdown", "Z", ClassFile.ACC_VOLATILE))),
             add("net/minecraft/server/level/ThreadedLevelLightEngine", List.of(relight()), List.of()),
-            add("net/minecraft/world/level/chunk/ChunkAccess", List.of(), List.of(new Field("persistentDataContainer",
-                    "Lorg/bukkit/craftbukkit/persistence/DirtyCraftPersistentDataContainer;"))),
+            // Paper's chunk coordinates, light (Starlight) and biome setter: view distance extenders
+            // (BetterView, FartherViewDistance) write chunk packets with them.
+            add(CHUNK_ACCESS, List.of(
+                    call("starlight$getBlockNibbles", "()" + NIBBLES, "blockNibbles"),
+                    call("starlight$getSkyNibbles", "()" + NIBBLES, "skyNibbles"),
+                    setNibbles("starlight$setBlockNibbles", "starlight$blockNibbles"),
+                    setNibbles("starlight$setSkyNibbles", "starlight$skyNibbles"),
+                    setNoiseBiome()),
+                    List.of(new Field("persistentDataContainer",
+                            "Lorg/bukkit/craftbukkit/persistence/DirtyCraftPersistentDataContainer;"),
+                            new Field("locX", "I"), new Field("locZ", "I"),
+                            new Field("starlight$blockNibbles", NIBBLES, ClassFile.ACC_VOLATILE),
+                            new Field("starlight$skyNibbles", NIBBLES, ClassFile.ACC_VOLATILE))),
+            add(SECTION, List.of(
+                    delegate(SECTION, "<init>", "(L" + PALETTED + ";L" + PALETTED + ";)V", "(L" + PALETTED + ";L" + PALETTED_RO + ";)V"),
+                    delegate(SECTION, "<init>", "(Lnet/minecraft/world/level/chunk/PalettedContainerFactory;"
+                            + "Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/ChunkPos;I)V",
+                            "(Lnet/minecraft/world/level/chunk/PalettedContainerFactory;)V"),
+                    writeWithInfo(SECTION)),
+                    List.of()),
+            add(PALETTED, List.of(writeWithInfo(PALETTED), codecWithPresets()), List.of()),
+            add(PALETTED_RO, List.of(writeWithInfoDefault()), List.of()),
+            add("net/minecraft/world/level/chunk/PalettedContainerFactory", List.of(
+                    call("biomeContainerRWCodec", "()Lcom/mojang/serialization/Codec;", "biomeContainerRWCodec")),
+                    List.of()),
+            add("net/minecraft/network/protocol/game/ClientboundLevelChunkPacketData", List.of(
+                    delegate("net/minecraft/network/protocol/game/ClientboundLevelChunkPacketData", "<init>",
+                            "(Lnet/minecraft/world/level/chunk/LevelChunk;" + PACKET_INFO + ")V",
+                            "(Lnet/minecraft/world/level/chunk/LevelChunk;)V")),
+                    List.of()),
+            add("net/minecraft/server/level/ChunkHolder", List.of(
+                    call("getFullChunkNow", "()Lnet/minecraft/world/level/chunk/LevelChunk;", "fullChunkNow")),
+                    List.of()),
             add(INGREDIENT, List.of(ofStacks()), List.of(new Field("soulshaleStacks", "Ljava/util/List;"))),
             add("net/minecraft/world/item/crafting/RecipeManager", List.of(
                     call("addRecipe", "(Lnet/minecraft/world/item/crafting/RecipeHolder;)V", "addRecipe")),
@@ -721,6 +839,8 @@ public final class MojangLoader extends URLClassLoader {
         byte[] bytes = addition == null ? original : add(original, addition, this::unchanged);
         if (path.equals(PALETTE)) {
             bytes = concurrentCache(bytes);
+        } else if (path.equals(CHUNK_ACCESS)) {
+            bytes = chunkCoordinates(bytes, this::unchanged);
         }
         return path.startsWith("net/minecraft/") ? opener.open(path, bytes) : bytes;
     }

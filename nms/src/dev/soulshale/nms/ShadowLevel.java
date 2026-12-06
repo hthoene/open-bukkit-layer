@@ -52,6 +52,9 @@ final class ShadowLevel extends ServerLevel {
         } catch (IllegalArgumentException e) {
             // no Bukkit world yet: getWorld() finds it later
         }
+        // Paper's anti-xray of the level: none here (view distance extenders ask it).
+        Fields.set(level, Level.class, "chunkPacketBlockController",
+                io.papermc.paper.antixray.ChunkPacketBlockController.NO_OPERATION_INSTANCE);
         ShadowLevelData data = new ShadowLevelData(dimension, key);
         Fields.set(level, Level.class, "levelData", data);
         setPaperLevelData(level, new io.papermc.paper.world.saveddata.PaperLevelOverrides(data));

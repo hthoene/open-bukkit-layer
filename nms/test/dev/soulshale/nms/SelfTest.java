@@ -176,6 +176,8 @@ public final class SelfTest {
         var attributes = (java.util.Map<?, ?>) Fields.get(player.getAttributes(),
                 net.minecraft.world.entity.ai.attributes.AttributeMap.class, "attributes");
         check(attributes.getClass().getSimpleName().equals("WatchedAttributes"), "attribute map of a mirror is watched (MythicMobs)");
+        paperChunks(level);
+        lateTap(uuid, player);
         channelListeners();
         objectHandlers();
         System.gc();
@@ -183,6 +185,166 @@ public final class SelfTest {
                 ManagementFactory.getClassLoadingMXBean().getLoadedClassCount());
         Nms.quit(uuid);
         System.exit(0);
+    }
+
+    /**
+     * Paper's chunk members that view distance extenders (BetterView, FartherViewDistance) write
+     * chunk packets with: coordinates, Starlight light, anti-xray, writable biome codecs, the
+     * section constructors and writers, chunk copies from chunk data and Moonrise's helpers.
+     */
+    @SuppressWarnings("unchecked")
+    private static void paperChunks(ServerLevel level) throws Throwable {
+        var factory = level.palettedContainerFactory();
+        var section = net.minecraft.world.level.chunk.LevelChunkSection.class
+                .getConstructor(net.minecraft.world.level.chunk.PalettedContainer.class, net.minecraft.world.level.chunk.PalettedContainer.class)
+                .newInstance(factory.createForBlockStates(), factory.createForBiomes());
+        section.setBlockState(1, 2, 3, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+        io.netty.buffer.ByteBuf plain = io.netty.buffer.Unpooled.buffer();
+        io.netty.buffer.ByteBuf paper = io.netty.buffer.Unpooled.buffer();
+        section.write(new net.minecraft.network.FriendlyByteBuf(plain));
+        Class<?> info = io.papermc.paper.antixray.ChunkPacketInfo.class;
+        net.minecraft.world.level.chunk.LevelChunkSection.class.getMethod("write", net.minecraft.network.FriendlyByteBuf.class, info, int.class)
+                .invoke(section, new net.minecraft.network.FriendlyByteBuf(paper), null, 0);
+        check(plain.equals(paper) && plain.readableBytes() == section.getSerializedSize(),
+                "Paper's LevelChunkSection(states, biomes) and write(buf, chunkPacketInfo, y)");
+        io.netty.buffer.ByteBuf biomes = io.netty.buffer.Unpooled.buffer();
+        net.minecraft.world.level.chunk.PalettedContainerRO.class.getMethod("write", net.minecraft.network.FriendlyByteBuf.class, info, int.class)
+                .invoke(section.getBiomes(), new net.minecraft.network.FriendlyByteBuf(biomes), null, 0);
+        check(biomes.readableBytes() > 0, "Paper's PalettedContainerRO.write(buf, chunkPacketInfo, y)");
+        var empty = net.minecraft.world.level.chunk.LevelChunkSection.class.getConstructor(
+                net.minecraft.world.level.chunk.PalettedContainerFactory.class, net.minecraft.world.level.Level.class,
+                net.minecraft.world.level.ChunkPos.class, int.class).newInstance(factory, level, new net.minecraft.world.level.ChunkPos(0, 0), 0);
+        check(empty.hasOnlyAir(), "Paper's LevelChunkSection(factory, level, pos, y)");
+        var rw = (com.mojang.serialization.Codec<net.minecraft.world.level.chunk.PalettedContainer<?>>) factory.getClass()
+                .getMethod("biomeContainerRWCodec").invoke(factory);
+        var encoded = factory.biomeContainerCodec().encodeStart(net.minecraft.nbt.NbtOps.INSTANCE, section.getBiomes()).getOrThrow();
+        check(rw.parse(net.minecraft.nbt.NbtOps.INSTANCE, encoded).getOrThrow() instanceof net.minecraft.world.level.chunk.PalettedContainer<?>,
+                "Paper's PalettedContainerFactory.biomeContainerRWCodec()");
+        Object presets = net.minecraft.world.level.chunk.PalettedContainer.class.getMethod("codecRW", com.mojang.serialization.Codec.class,
+                net.minecraft.world.level.chunk.Strategy.class, Object.class, Object[].class).invoke(null,
+                net.minecraft.world.level.block.state.BlockState.CODEC, factory.blockStatesStrategy(), factory.defaultBlockState(),
+                new Object[0]);
+        check(presets instanceof com.mojang.serialization.Codec<?>, "Paper's PalettedContainer.codecRW(codec, strategy, default, presets)");
+        Object controller = net.minecraft.world.level.Level.class.getField("chunkPacketBlockController").get(level);
+        check(controller == io.papermc.paper.antixray.ChunkPacketBlockController.NO_OPERATION_INSTANCE
+                && ((io.papermc.paper.antixray.ChunkPacketBlockController) controller).getPresetBlockStates(level,
+                        new net.minecraft.world.level.ChunkPos(0, 0), 0) == null, "Paper's Level.chunkPacketBlockController (no anti-xray)");
+
+        // A chunk as BetterView builds its empty one, and one made from chunk data.
+        var plains = level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.BIOME)
+                .getOrThrow(net.minecraft.world.level.biome.Biomes.PLAINS);
+        var emptyChunk = new net.minecraft.world.level.chunk.EmptyLevelChunk(level, new net.minecraft.world.level.ChunkPos(3, -2), plains);
+        var light = (ca.spottedleaf.moonrise.patches.starlight.light.SWMRNibbleArray[]) net.minecraft.world.level.chunk.ChunkAccess.class
+                .getMethod("starlight$getBlockNibbles").invoke(emptyChunk);
+        check(net.minecraft.world.level.chunk.ChunkAccess.class.getField("locX").getInt(emptyChunk) == 3
+                && net.minecraft.world.level.chunk.ChunkAccess.class.getField("locZ").getInt(emptyChunk) == -2
+                && light.length == ca.spottedleaf.moonrise.common.util.WorldUtil.getTotalLightSections(level)
+                && !light[1].isInitialisedVisible(), "Paper's ChunkAccess.locX/locZ and starlight$getBlockNibbles of a chunk without light");
+        net.minecraft.nbt.CompoundTag tag = new net.minecraft.nbt.CompoundTag();
+        tag.putString("Status", "minecraft:full");
+        tag.putInt("xPos", 5);
+        tag.putInt("zPos", 6);
+        tag.putBoolean("isLightOn", true);
+        net.minecraft.nbt.CompoundTag sectionTag = new net.minecraft.nbt.CompoundTag();
+        sectionTag.putByte("Y", (byte) 0);
+        sectionTag.put("block_states", factory.blockStatesContainerCodec().encodeStart(net.minecraft.nbt.NbtOps.INSTANCE,
+                section.getStates()).getOrThrow());
+        byte[] lit = new byte[2048];
+        java.util.Arrays.fill(lit, (byte) 0x77);
+        sectionTag.putByteArray("BlockLight", lit);
+        net.minecraft.nbt.ListTag sections = new net.minecraft.nbt.ListTag();
+        sections.add(sectionTag);
+        tag.put("sections", sections);
+        net.minecraft.world.level.chunk.LevelChunk copy = PaperChunks.copy(level, tag);
+        var copyLight = (ca.spottedleaf.moonrise.patches.starlight.light.SWMRNibbleArray[]) net.minecraft.world.level.chunk.ChunkAccess.class
+                .getMethod("starlight$getBlockNibbles").invoke(copy);
+        int lightIndex = -ca.spottedleaf.moonrise.common.util.WorldUtil.getMinLightSection(level);
+        check(copy.getBlockState(new net.minecraft.core.BlockPos(81, 2, 99)).is(net.minecraft.world.level.block.Blocks.STONE)
+                && copyLight[lightIndex].isInitialisedVisible() && copyLight[lightIndex].toVanillaNibble().get(0, 0, 0) == 7
+                && net.minecraft.world.level.chunk.ChunkAccess.class.getField("locX").getInt(copy) == 5,
+                "a chunk copy from chunk data, with its light (PlatformHooks.scheduleChunkLoad)");
+        var data = net.minecraft.network.protocol.game.ClientboundLevelChunkPacketData.class.getConstructor(
+                        net.minecraft.world.level.chunk.LevelChunk.class, info).newInstance(copy, null);
+        check(data != null, "Paper's ClientboundLevelChunkPacketData(chunk, chunkPacketInfo)");
+        var desert = level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.BIOME)
+                .getOrThrow(net.minecraft.world.level.biome.Biomes.DESERT);
+        net.minecraft.world.level.chunk.ChunkAccess.class.getMethod("setNoiseBiome", int.class, int.class, int.class,
+                net.minecraft.core.Holder.class).invoke(copy, 1, 0, 2, desert);
+        check(copy.getNoiseBiome(1, 0, 2).is(net.minecraft.world.level.biome.Biomes.DESERT)
+                && !copy.getNoiseBiome(0, 0, 0).is(net.minecraft.world.level.biome.Biomes.DESERT), "Paper's ChunkAccess.setNoiseBiome");
+        var map = level.getChunkSource().chunkMap;
+        check(map.getClass().getMethod("getVisibleChunkIfPresent", long.class).invoke(map, 0L) == null
+                && map.getClass().getMethod("upgradeChunkTag", net.minecraft.nbt.CompoundTag.class).invoke(map,
+                        net.minecraft.nbt.NbtUtils.addCurrentDataVersion(tag)) == tag,
+                "the shadow chunk map has no chunk holders and keeps current chunk data (FartherViewDistance, BetterView)");
+        check(ca.spottedleaf.moonrise.patches.chunk_system.scheduling.ChunkTaskScheduler.of(level).chunkHolderManager
+                .getChunkHolder(0L) == null, "Paper's ChunkHolderManager.getChunkHolder(key): no holders");
+    }
+
+    /**
+     * A plugin that adds its handlers to a player's channel in play (FartherViewDistance at join):
+     * the connection is tapped from then on, the handlers see Soulshale's packets as objects and
+     * drop them, and what the plugin sends passes them on its way to the client.
+     */
+    private static void lateTap(UUID uuid, ServerPlayer player) throws Throwable {
+        List<String> seen = new CopyOnWriteArrayList<>();
+        io.netty.channel.Channel own = channel(player);
+        check(own instanceof VirtualChannel && !Mirrors.pluginChannels().contains(uuid),
+                "a mirror's own channel with only Mojang's handlers is not tapped");
+        own.pipeline().addAfter("packet_handler", "selftest-late-write", new io.netty.channel.ChannelDuplexHandler() {
+            @Override
+            public void write(io.netty.channel.ChannelHandlerContext ctx, Object msg, io.netty.channel.ChannelPromise promise)
+                    throws Exception {
+                if (msg instanceof net.minecraft.network.protocol.game.ClientboundSetChunkCacheRadiusPacket p) {
+                    seen.add("radius " + p.getRadius());
+                    if (p.getRadius() != 32) {
+                        promise.setSuccess();
+                        return;
+                    }
+                }
+                super.write(ctx, msg, promise);
+            }
+        });
+        own.pipeline().addAfter("encoder", "selftest-late-read", new io.netty.channel.ChannelInboundHandlerAdapter() {
+            @Override
+            public void channelRead(io.netty.channel.ChannelHandlerContext ctx, Object msg) throws Exception {
+                if (msg instanceof net.minecraft.network.protocol.common.ServerboundKeepAlivePacket p && p.getId() == 77) {
+                    seen.add("keepalive 77");
+                    return;
+                }
+                super.channelRead(ctx, msg);
+            }
+        });
+        Taps.check();
+        byte[] radius = Nms.encode(new net.minecraft.network.protocol.game.ClientboundSetChunkCacheRadiusPacket(10));
+        check(Taps.packet(Taps.CLIENTBOUND, Taps.PLAY, 30, uuid, null, radius, null) == Taps.CANCEL
+                && seen.equals(List.of("radius 10")) && Taps.channel(uuid) != null
+                && channel(player) == Taps.channel(uuid)
+                && Taps.channel(uuid).pipeline().get("selftest-late-write") != null && !own.isOpen()
+                && Taps.channel(uuid).pipeline().get(io.netty.handler.flow.FlowControlHandler.class) == null,
+                "handlers added to a player's channel in play see Soulshale's packets from then on " + seen);
+        check(Taps.packet(Taps.SERVERBOUND, Taps.PLAY, 30, uuid, null,
+                Nms.encode(new net.minecraft.network.protocol.common.ServerboundKeepAlivePacket(77)), null) == Taps.CANCEL
+                && seen.contains("keepalive 77"), "and the client's packets");
+        SENT.remove(uuid);
+        player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetChunkCacheRadiusPacket(32));
+        for (int i = 0; i < 100 && SENT.getOrDefault(uuid, List.of()).isEmpty(); i++) {
+            Thread.sleep(10);
+        }
+        check(seen.contains("radius 32") && SENT.getOrDefault(uuid, List.of()).size() == 1,
+                "a packet the plugin sends passes its handlers to the client " + seen);
+        SENT.remove(uuid);
+        Nms.afterJoin(uuid);
+        for (int i = 0; i < 100 && SENT.getOrDefault(uuid, List.of()).isEmpty(); i++) {
+            Thread.sleep(10);
+        }
+        check(SENT.getOrDefault(uuid, List.of()).size() == 1,
+                "after the join listeners a tapped connection gets the chunk cache center once more (BetterView)");
+    }
+
+    private static io.netty.channel.Channel channel(ServerPlayer player) {
+        Object connection = Fields.get(player.connection, net.minecraft.server.network.ServerCommonPacketListenerImpl.class, "connection");
+        return (io.netty.channel.Channel) Fields.get(connection, net.minecraft.network.Connection.class, "channel");
     }
 
     /**
@@ -402,7 +564,7 @@ public final class SelfTest {
 
         @Override
         public Player player(UUID uuid) {
-            return new Player(uuid, "Tester", 42, "minecraft:overworld", 1.5, 70, 1.5, 0, 0, 0, 20, null, null);
+            return new Player(uuid, "Tester", 42, "minecraft:overworld", 1.5, 70, 1.5, 0, 0, 0, 20, null, null, 12);
         }
 
         @Override

@@ -224,6 +224,47 @@ final class Mirrors {
         return p;
     }
 
+    /**
+     * The online players whose mirror's own channel has a plugin's handler (FartherViewDistance
+     * adds its handlers at join, to a connection the tap did not see from its start): the tap
+     * moves them to a tapped channel ({@link #tapped}).
+     */
+    static java.util.Set<UUID> pluginChannels() {
+        java.util.Set<UUID> out = java.util.Set.of();
+        for (Map.Entry<UUID, PlayerMirror> e : PLAYERS.entrySet()) {
+            if (channel(e.getValue().player) instanceof VirtualChannel v && v.isActive() && v.pluginHandlers()) {
+                if (out.isEmpty()) {
+                    out = new java.util.HashSet<>();
+                }
+                out.add(e.getKey());
+            }
+        }
+        return out;
+    }
+
+    private static io.netty.channel.Channel channel(ServerPlayer p) {
+        Connection connection = (Connection) Fields.get(p.connection, ServerCommonPacketListenerImpl.class, "connection");
+        return (io.netty.channel.Channel) Fields.get(connection, Connection.class, "channel");
+    }
+
+    /**
+     * The player's connection is tapped from now on (in play): the mirror takes the tapped
+     * channel's connection, and the plugins' handlers move there from its own channel.
+     */
+    static java.util.List<String> tapped(UUID uuid, TapChannel tap) {
+        PlayerMirror m = PLAYERS.get(uuid);
+        if (m == null || !(channel(m.player) instanceof VirtualChannel own)) {
+            return java.util.List.of();
+        }
+        ServerGamePacketListenerImpl listener = m.player.connection;
+        Fields.set(tap.connection, Connection.class, "packetListener", listener);
+        Fields.set(listener, ServerCommonPacketListenerImpl.class, "connection", tap.connection);
+        return own.moveHandlers(tap, task -> tap.loop.call(() -> {
+            task.run();
+            return null;
+        }));
+    }
+
     private static GameProfile profile(NmsHost.Player info) {
         if (info.skinValue() == null || info.skinValue().isEmpty()) {
             return new GameProfile(info.uuid(), info.name());
@@ -258,6 +299,8 @@ final class Mirrors {
         p.setYHeadRot(info.yaw());
         Fields.set(p.gameMode, ServerPlayerGameMode.class, "gameModeForPlayer", GameType.byId(info.gameMode()));
         Fields.setInt(p.connection, ServerCommonPacketListenerImpl.class, "latency", info.ping());
+        // The client's view distance (ServerPlayer.requestedViewDistance(), as Mojang's updateOptions sets it)
+        Fields.setInt(p, ServerPlayer.class, "requestedViewDistance", info.viewDistance());
     }
 
     /** Every online player's mirror (created where missing), as {@code PlayerList.getPlayers()} shows them. */

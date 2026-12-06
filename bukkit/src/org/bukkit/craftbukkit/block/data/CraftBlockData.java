@@ -23,4 +23,9 @@ public abstract class CraftBlockData implements BlockData {
         NmsMode.require("CraftBlockData.fromData");
         return (CraftBlockData) dev.soulshale.bukkit.VBlockData.of(net.minecraft.world.level.block.Block.getId(state));
     }
+
+    /** Paper's name of {@link #fromData}. */
+    public static CraftBlockData createData(net.minecraft.world.level.block.state.BlockState state) {
+        return fromData(state);
+    }
 }

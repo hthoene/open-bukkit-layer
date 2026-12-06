@@ -34,11 +34,47 @@ final class ShadowChunkMap extends ChunkMap {
                 return java.util.Optional.empty();
             }
             try {
-                return java.util.Optional.of(net.minecraft.nbt.NbtIo.read(
-                        new java.io.DataInputStream(new java.io.ByteArrayInputStream(bytes))));
+                net.minecraft.nbt.CompoundTag tag = net.minecraft.nbt.NbtIo.read(
+                        new java.io.DataInputStream(new java.io.ByteArrayInputStream(bytes)));
+                if (tag.getBooleanOr("isLightOn", false)) {
+                    // Complete light, marked as Paper marks it (BetterView sends only lit chunks).
+                    tag.putInt(LIGHT_VERSION, ca.spottedleaf.moonrise.patches.starlight.util.SaveUtil.getLightVersion());
+                }
+                return java.util.Optional.of(tag);
             } catch (java.io.IOException e) {
                 throw new java.io.UncheckedIOException(e);
             }
         });
+    }
+
+    private static final String LIGHT_VERSION = "starlight.light_version";
+
+    /**
+     * Mojang's upgrade of chunk data to this version: {@link #read} gives it in this version
+     * already. Older data (a plugin's own) goes through the data fixer.
+     */
+    public net.minecraft.nbt.CompoundTag upgradeChunkTag(net.minecraft.nbt.CompoundTag tag) {
+        int version = net.minecraft.nbt.NbtUtils.getDataVersion(tag, -1);
+        int current = net.minecraft.SharedConstants.getCurrentVersion().dataVersion().version();
+        if (version >= current) {
+            return tag;
+        }
+        ShadowLevel level = (ShadowLevel) Fields.get(this, ChunkMap.class, "level");
+        net.minecraft.world.level.chunk.storage.SimpleRegionStorage.injectDatafixingContext(tag,
+                getChunkDataFixContextTag(level.dimension(), java.util.Optional.empty()));
+        net.minecraft.nbt.CompoundTag out = net.minecraft.util.datafix.DataFixTypes.CHUNK.update(
+                net.minecraft.util.datafix.DataFixers.getDataFixer(), tag, version, current);
+        out.remove("__context");
+        net.minecraft.nbt.NbtUtils.addDataVersion(out, current);
+        return out;
+    }
+
+    /**
+     * The chunk holder of a chunk: none, Soulshale keeps no Mojang chunk holders (as Paper's
+     * {@code ChunkHolderManager} here); plugins read chunks with {@link #read} then.
+     */
+    @Override
+    public net.minecraft.server.level.ChunkHolder getVisibleChunkIfPresent(long key) {
+        return null;
     }
 }

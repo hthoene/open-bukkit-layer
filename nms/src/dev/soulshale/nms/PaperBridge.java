@@ -310,4 +310,31 @@ public final class PaperBridge {
             }
         }
     }
+
+    /** {@code ChunkAccess.starlight$getBlockNibbles()} ({@link PaperChunks#nibbles}). */
+    public static Object blockNibbles(Object chunk) {
+        return PaperChunks.nibbles((net.minecraft.world.level.chunk.ChunkAccess) chunk, false);
+    }
+
+    /** {@code ChunkAccess.starlight$getSkyNibbles()} ({@link PaperChunks#nibbles}). */
+    public static Object skyNibbles(Object chunk) {
+        return PaperChunks.nibbles((net.minecraft.world.level.chunk.ChunkAccess) chunk, true);
+    }
+
+    /** {@code ChunkAccess.setNoiseBiome(quartX, quartY, quartZ, biome)} ({@link PaperChunks#setNoiseBiome}). */
+    @SuppressWarnings("unchecked")
+    public static void setNoiseBiome(Object chunk, int quartX, int quartY, int quartZ, Object biome) {
+        PaperChunks.setNoiseBiome((net.minecraft.world.level.chunk.ChunkAccess) chunk, quartX, quartY, quartZ,
+                (net.minecraft.core.Holder<net.minecraft.world.level.biome.Biome>) biome);
+    }
+
+    /** {@code ChunkHolder.getFullChunkNow()}. */
+    public static Object fullChunkNow(Object holder) {
+        return PaperChunks.fullChunkNow((net.minecraft.server.level.ChunkHolder) holder);
+    }
+
+    /** {@code PalettedContainerFactory.biomeContainerRWCodec()}. */
+    public static Object biomeContainerRWCodec(Object factory) {
+        return PaperChunks.biomeContainerRWCodec((net.minecraft.world.level.chunk.PalettedContainerFactory) factory);
+    }
 }

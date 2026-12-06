@@ -118,6 +118,8 @@ final class TapChannel extends AbstractChannel {
     volatile boolean gate;
     /** Frames written outside a fed packet while {@link #gate} is up (on the loop only). */
     private final ArrayList<byte[]> early = new ArrayList<>();
+    /** Tapped from play on, not from its handshake ({@code Taps.late}). */
+    volatile boolean late;
     /** Closed by Soulshale (the player left, the tap stopped): no kick back. */
     volatile boolean quiet;
     private volatile boolean open = true;

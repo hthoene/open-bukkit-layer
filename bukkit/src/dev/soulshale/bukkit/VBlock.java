@@ -72,6 +72,10 @@ public abstract class VBlock implements Block {
             // outside the world's bounds Vanilla reads void air
             return Materials.state(Material.VOID_AIR);
         }
+        int cached = BlockCache.state(world, x, y, z);
+        if (cached >= 0) {
+            return cached;
+        }
         if (Ctx.asyncTask()) {
             return Layer.server.scheduler.onWorldAndWait(world.id, this::stateId);
         }

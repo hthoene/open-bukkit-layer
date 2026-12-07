@@ -19,6 +19,7 @@ use soulshale_abi::v2;
 /// measurements.
 const CRITICAL: &[&str] = &[
     "blocks.get",
+    "blocks.read_key",
     "blocks.state_type",
     "entities.location",
     "entities.kind",

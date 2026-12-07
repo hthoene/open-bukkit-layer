@@ -73,6 +73,90 @@ public final class BenchPlugin extends JavaPlugin implements Listener {
         return r[2];
     }
 
+    /**
+     * Bulk reads as world scanners make them: every block of 14 × 14 loaded chunks (19.3 M
+     * {@code World.getBlockAt(..).getType()} calls) layer by layer (y outermost, as VoxelBench's
+     * cleanup) and column by column (y innermost), each once to warm up and once timed; then the
+     * same layers with every water block set to stone and back (reads between writes).
+     */
+    private void scan(List<String> out, String server, World world) {
+        for (int cx = -7; cx < 7; cx++) {
+            for (int cz = -7; cz < 7; cz++) {
+                world.getChunkAt(cx, cz).addPluginChunkTicket(this);
+            }
+        }
+        int min = world.getMinHeight();
+        int max = world.getMaxHeight();
+        for (int order = 0; order < 2; order++) {
+            long ns = 0;
+            long solid = 0;
+            for (int round = 0; round < 2; round++) {
+                long start = System.nanoTime();
+                solid = 0;
+                if (order == 0) {
+                    for (int y = max - 1; y >= min; y--) {
+                        for (int x = -112; x < 112; x++) {
+                            for (int z = -112; z < 112; z++) {
+                                solid += world.getBlockAt(x, y, z).getType().isAir() ? 0 : 1;
+                            }
+                        }
+                    }
+                } else {
+                    for (int x = -112; x < 112; x++) {
+                        for (int z = -112; z < 112; z++) {
+                            for (int y = min; y < max; y++) {
+                                solid += world.getBlockAt(x, y, z).getType().isAir() ? 0 : 1;
+                            }
+                        }
+                    }
+                }
+                ns = System.nanoTime() - start;
+            }
+            long calls = 224L * 224 * (max - min);
+            if (order == 0) {
+                long snapshot = 0;
+                for (int cx = -7; cx < 7; cx++) {
+                    for (int cz = -7; cz < 7; cz++) {
+                        org.bukkit.ChunkSnapshot chunk = world.getChunkAt(cx, cz).getChunkSnapshot();
+                        for (int y = min; y < max; y++) {
+                            for (int x = 0; x < 16; x++) {
+                                for (int z = 0; z < 16; z++) {
+                                    snapshot += chunk.getBlockType(x, y, z).isAir() ? 0 : 1;
+                                }
+                            }
+                        }
+                    }
+                }
+                out.add(server + " vbench scan check: chunk snapshots have " + snapshot + " blocks not air");
+            }
+            out.add(String.format("%s vbench scan %s (%d getType, %d not air): %d ms, %.1f ns per call", server,
+                    order == 0 ? "y outer" : "y inner", calls, solid, ns / 1_000_000, (double) ns / calls));
+        }
+        long start = System.nanoTime();
+        long reads = 0;
+        long writes = 0;
+        for (int y = 70; y >= 50; y--) {
+            for (int x = -112; x < 112; x++) {
+                for (int z = -112; z < 112; z++) {
+                    Block block = world.getBlockAt(x, y, z);
+                    reads++;
+                    if (block.getType() == Material.WATER) {
+                        block.setType(Material.STONE, false);
+                        block.setType(Material.WATER, false);
+                        writes += 2;
+                    }
+                }
+            }
+        }
+        out.add(String.format("%s vbench scan with writes (%d getType, %d setType): %d ms", server, reads, writes,
+                (System.nanoTime() - start) / 1_000_000));
+        for (int cx = -7; cx < 7; cx++) {
+            for (int cz = -7; cz < 7; cz++) {
+                world.getChunkAt(cx, cz).removePluginChunkTicket(this);
+            }
+        }
+    }
+
     private List<String> run() {
         List<String> out = new ArrayList<>();
         String server = getServer().getName();
@@ -93,6 +177,7 @@ public final class BenchPlugin extends JavaPlugin implements Listener {
             }
             return sink = h;
         })));
+        scan(out, server, world);
         Block high = world.getBlockAt(0, 300, 0);
         out.add(String.format("%s vbench Block.setType (physics on): %.1f ns", server, median(20_000, n -> {
             for (long i = 0; i < n; i++) {

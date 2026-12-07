@@ -86,6 +86,10 @@ public final class NativeAccess {
 
     /** The block state id at a position, -1 outside loaded chunks. */
     public static int state(World world, int x, int y, int z) {
+        int cached = BlockCache.state((VWorld) world, x, y, z);
+        if (cached >= 0) {
+            return cached;
+        }
         if (Ctx.asyncTask()) {
             return Layer.server.scheduler.onWorldAndWait(((VWorld) world).id, () -> state(world, x, y, z));
         }

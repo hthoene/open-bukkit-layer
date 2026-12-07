@@ -1,5 +1,5 @@
-//! Generates the Java bindings of the plugin ABI 2 from its layout data
-//! (`soulshale_abi::v2::UNITS`).
+//! Generates the Java bindings of the plugin ABI from its layout data
+//! (`soulshale_abi::UNITS`).
 //!
 //! `cargo run -p soulshale-jvm --bin soulshale-jvm-bindgen -- <java source dir>` writes one class
 //! per unit into `dev/soulshale/jvm/abi/`: `SsCore` (the shared records, constants and callback
@@ -12,7 +12,6 @@ use std::fmt::Write as _;
 use std::path::PathBuf;
 
 use soulshale_abi::layout::{self, Abi, StructLayout};
-use soulshale_abi::v2;
 
 /// Functions that only read and never call back into a plugin: linked as "critical" (no thread
 /// state transition). Each also gets a `<name>_transition` variant with a normal linkage, for
@@ -25,20 +24,6 @@ const CRITICAL: &[&str] = &[
     "entities.kind",
     "entities.get",
     "players.state",
-];
-
-/// The records of ABI 1 that ABI 2 shares (declared in `SsCore`).
-const SHARED: &[&str] = &[
-    "Str",
-    "Bytes",
-    "StrBuf",
-    "Uuid",
-    "BlockPos",
-    "Vec3",
-    "BlockBox",
-    "Aabb",
-    "EventHeader",
-    "ByteSink",
 ];
 
 const JAVA_KEYWORDS: &[&str] = &[
@@ -404,8 +389,8 @@ fn header(out: &mut String, class: &str, doc: &str, unit: &Abi) {
          /** {doc} */\n\
          @SuppressWarnings({{\"unused\", \"checkstyle:all\"}})\n\
          public final class {class} {{\n    private {class}() {{}}\n\n    /** The unit's version. */\n    public static final int VERSION_MAJOR = {};\n    public static final int VERSION_MINOR = {};\n",
-        v2::ABI_MAJOR,
-        v2::ABI_MINOR,
+        soulshale_abi::ABI_MAJOR,
+        soulshale_abi::ABI_MINOR,
         unit.major,
         unit.minor
     );
@@ -416,22 +401,15 @@ fn core_java(g: &Gen, core: &Abi) -> String {
     header(
         &mut out,
         "SsCore",
-        "The plugin ABI 2: shared records, constants and callback descriptors.",
+        "The plugin ABI: shared records, constants and callback descriptors.",
         core,
     );
     let _ = writeln!(
         out,
         "    public static final int ABI_MAJOR = {};\n    public static final int ABI_MINOR = {};\n",
-        v2::ABI_MAJOR,
-        v2::ABI_MINOR
+        soulshale_abi::ABI_MAJOR,
+        soulshale_abi::ABI_MINOR
     );
-    for name in SHARED {
-        let s = layout::STRUCTS
-            .iter()
-            .find(|s| s.name == *name)
-            .expect("shared record");
-        g.record(&mut out, s);
-    }
     out.push_str(
         "    /** Record Items (and ItemsMut): an array the caller passes. */\n    public static final class Items {\n        private Items() {}\n        public static final long SIZE = 16;\n        public static final long ptr = 0;\n        public static final long len = 8;\n        public static final StructLayout LAYOUT = MemoryLayout.structLayout(\n            ADDRESS.withName(\"ptr\"),\n            JAVA_LONG.withName(\"len\")).withName(\"Items\");\n    }\n\n\
          /** Record ListSink: receives a list one element after another. */\n    public static final class ListSink {\n        private ListSink() {}\n        public static final long SIZE = 24;\n        public static final long size = 0;\n        public static final long state = 8;\n        public static final long push = 16;\n        public static final StructLayout LAYOUT = MemoryLayout.structLayout(\n            JAVA_INT.withName(\"size\"),\n            MemoryLayout.paddingLayout(4),\n            ADDRESS.withName(\"state\"),\n            ADDRESS.withName(\"push\")).withName(\"ListSink\");\n        /** {@code push(state, item)}. */\n        public static final FunctionDescriptor PUSH = FunctionDescriptor.ofVoid(ADDRESS, ADDRESS);\n    }\n\n\
@@ -475,19 +453,9 @@ fn main() {
     let dir = dir
         .expect("usage: soulshale-jvm-bindgen [--check] <java source dir>")
         .join("dev/soulshale/jvm/abi");
-    let mut aliases: HashMap<&'static str, String> = layout::TYPES
-        .iter()
-        .map(|t| (t.name, t.definition.to_owned()))
-        .collect();
+    let mut aliases: HashMap<&'static str, String> = HashMap::new();
     let mut structs: HashMap<&'static str, (String, &'static StructLayout)> = HashMap::new();
-    for name in SHARED {
-        let s = layout::STRUCTS
-            .iter()
-            .find(|s| s.name == *name)
-            .expect("shared record");
-        structs.insert(s.name, ("SsCore".to_owned(), s));
-    }
-    for (area, unit) in v2::UNITS {
+    for (area, unit) in soulshale_abi::UNITS {
         let class = match unit.interfaces.first() {
             Some(i) => format!("Ss{}", i.table),
             None => "SsCore".to_owned(),
@@ -497,16 +465,12 @@ fn main() {
         }
         for s in unit.structs {
             let old = structs.insert(s.name, (class.clone(), s));
-            assert!(
-                old.is_none() || SHARED.contains(&s.name),
-                "record {} declared twice ({area})",
-                s.name
-            );
+            assert!(old.is_none(), "record {} declared twice ({area})", s.name);
         }
     }
     let g = Gen { aliases, structs };
     let mut files = Vec::new();
-    for (area, unit) in v2::UNITS {
+    for (area, unit) in soulshale_abi::UNITS {
         if unit.interfaces.is_empty() {
             files.push(("SsCore".to_owned(), core_java(&g, unit)));
         } else {

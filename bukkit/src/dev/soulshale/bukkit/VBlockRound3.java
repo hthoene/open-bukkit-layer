@@ -18,7 +18,7 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
 /**
- * The block states of {@code soulshale.blocks} 2.7 (#739): Paper's furnace cook speed, campfire
+ * The block states of {@code soulshale.blocks} 1.7 (#739): Paper's furnace cook speed, campfire
  * slots that do not cook, brewing time and sculk sensor range (live on a placed state, in the
  * snapshot's data under Paper's keys on a detached one), ender chests that are blocked, the
  * creaking heart's creaking, shelves' inventories and the block actions: jukeboxes, decorated pot

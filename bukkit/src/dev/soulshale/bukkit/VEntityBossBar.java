@@ -24,7 +24,7 @@ import org.bukkit.entity.Player;
 
 /**
  * The boss bar of an entity ({@code Boss.getBossBar}): a wither's, or the ender dragon's fight's,
- * read and changed on the server through {@code soulshale.bossbars} 2.1. The game keeps changing
+ * read and changed on the server through {@code soulshale.bossbars} 1.1. The game keeps changing
  * it as Vanilla does: the progress follows the boss's health, the players those near it.
  */
 final class VEntityBossBar implements BossBar {

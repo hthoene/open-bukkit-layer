@@ -38,7 +38,7 @@ import org.bukkit.util.BoundingBox;
 
 /**
  * The events protection plugins (WorldGuard, GriefPrevention, Towny) rely on, from the native
- * events of soulshale.events 2.10: placing and breaking item frames, paintings and leash knots
+ * events of soulshale.events 1.10: placing and breaking item frames, paintings and leash knots
  * ({@code HangingPlaceEvent}, {@code HangingBreakEvent}, {@code HangingBreakByEntityEvent}),
  * placing armour stands, end crystals, boats and minecarts ({@code EntityPlaceEvent}), taking
  * from and giving to armour stands ({@code PlayerArmorStandManipulateEvent}), dropping items

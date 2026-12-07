@@ -23,7 +23,7 @@ import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Mob;
 
 /**
- * Entity state of {@code soulshale.entities} 2.11 (#692): a living entity's combat tracker
+ * Entity state of {@code soulshale.entities} 1.11 (#692): a living entity's combat tracker
  * (Vanilla's {@code CombatTracker}, which the server keeps for players and mobs), Paper's friction
  * state, a mob's experience reward and whether it stands in daylight.
  */

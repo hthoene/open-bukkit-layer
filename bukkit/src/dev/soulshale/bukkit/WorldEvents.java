@@ -320,7 +320,7 @@ final class WorldEvents {
             Block against;
             EquipmentSlot slot;
             if (ProtectionEvents.SUPPORTED) {
-                // The item, hand and clicked block of the placement (soulshale.events 2.10).
+                // The item, hand and clicked block of the placement (soulshale.events 1.10).
                 hand = stack(e, SsEvents.PlayerBlockEvent.item);
                 int[] a = pos(e, SsEvents.PlayerBlockEvent.against);
                 against = block(w, a);

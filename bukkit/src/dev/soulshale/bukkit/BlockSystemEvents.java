@@ -69,7 +69,7 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
 /**
- * Native block events of ABI 2.2 → Bukkit and Paper block events: redstone, note blocks, bells,
+ * Native block events of ABI 1.2 → Bukkit and Paper block events: redstone, note blocks, bells,
  * TNT, sponges, cauldrons, physics, digging, dispensers, vibrations, vaults, beacons, targets,
  * composters and more.
  */

@@ -205,7 +205,7 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
         return hasLineOfSight(to);
     }
 
-    /** An attribute the entity's type does not have, at the attribute's default (MythicMobs; ABI 2.1). */
+    /** An attribute the entity's type does not have, at the attribute's default (MythicMobs; ABI 1.1). */
     @Override
     default void registerAttribute(org.bukkit.attribute.Attribute attribute) {
         if (VEntity.attributeQuiet(this, attribute) != null) {

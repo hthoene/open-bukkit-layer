@@ -444,8 +444,6 @@ def run_scenario(args, scenario, jars, port):
     else:
         out["diffs"] = compare(paper, soul)
         out["status"] = "differs" if out["diffs"] else "pass"
-    if scenario.get("needs_v2") and out["status"] == "differs":
-        out["status"] = "needs-2.0"
     return out
 
 

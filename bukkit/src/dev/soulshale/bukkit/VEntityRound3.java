@@ -51,7 +51,7 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
 /**
- * The entity states and actions of {@code soulshale.entities} 2.13 (#739): fishing hooks,
+ * The entity states and actions of {@code soulshale.entities} 1.13 (#739): fishing hooks,
  * guardian lasers, phantom spawners, piglin item lists, sniffer digging, sulfur cubes, wandering
  * traders, witches, withers, bees, cube mobs, falling blocks, experience orbs, projectile hits and
  * TNT minecarts, plus Paper's deprecated boat and hopper minecart methods. A server without

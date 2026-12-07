@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.blocks 2.8: its constants, records and functions. */
+/** Interface soulshale.blocks 2.9: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SsBlocks {
     private SsBlocks() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 2;
-    public static final int VERSION_MINOR = 8;
+    public static final int VERSION_MINOR = 9;
 
     /** Constants set_mode. */
     public static final class set_mode {
@@ -122,6 +122,17 @@ public final class SsBlocks {
             SsCore.Str.LAYOUT.withName("data")).withName("BlockActionSpec");
     }
 
+    /** Record ReadKey: layout, size and field offsets. */
+    public static final class ReadKey {
+        private ReadKey() {}
+        public static final long SIZE = 16;
+        public static final long table = 0;
+        public static final long epoch = 8;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            JAVA_LONG.withName("table"),
+            JAVA_LONG.withName("epoch")).withName("ReadKey");
+    }
+
     /** Record BellState: layout, size and field offsets. */
     public static final class BellState {
         private BellState() {}
@@ -140,7 +151,7 @@ public final class SsBlocks {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.blocks";
     public static final int MAJOR = 2;
-    public static final int MINOR = 8;
+    public static final int MINOR = 9;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, MINOR);
@@ -633,6 +644,33 @@ public final class SsBlocks {
         Native.bump();
         try {
             return (int) H_act.H.invokeExact(ctx, world, pos, spec, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_read_key {
+        static final MethodHandle H = Native.link(T.TABLE, 256, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.WorldHandle.LAYOUT, ADDRESS), true);
+    }
+    /** blocks.read_key [read(world)] -> ReadKey (critical). */
+    public static int read_key(MemorySegment ctx, MemorySegment world, MemorySegment out) {
+        try {
+            return (int) H_read_key.H.invokeExact(ctx, world, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        }
+    }
+
+    private static final class H_read_key_transition {
+        static final MethodHandle H = Native.link(T.TABLE, 256, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.WorldHandle.LAYOUT, ADDRESS), false);
+    }
+    /** blocks.read_key [read(world)] -> ReadKey (normal). */
+    public static int read_key_transition(MemorySegment ctx, MemorySegment world, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_read_key_transition.H.invokeExact(ctx, world, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

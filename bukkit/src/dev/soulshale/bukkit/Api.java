@@ -13,7 +13,7 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
 /**
- * Helpers around the plugin ABI 2 calls the layer makes in many places: keys, world handles,
+ * Helpers around the plugin ABI calls the layer makes in many places: keys, world handles,
  * item stack handles, property values and string results.
  */
 public final class Api {

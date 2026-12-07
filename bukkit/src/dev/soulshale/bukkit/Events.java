@@ -657,7 +657,7 @@ final class Events {
     static final class Chat extends State {
         /** {@code SsEvents.chat_format.CHAT_LINE}: a whole chat line, sent with a raw chat type. */
         private static final int CHAT_LINE = 2;
-        /** Whether the server knows {@link #CHAT_LINE} (soulshale.events 2.2; older ones ignore it). */
+        /** Whether the server knows {@link #CHAT_LINE} (soulshale.events 1.2; older ones ignore it). */
         private static final boolean CHAT_LINES =
                 !Native.table(SsEvents.NAME, SsEvents.MAJOR, 2).equals(MemorySegment.NULL);
 

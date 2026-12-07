@@ -38,7 +38,7 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
 /**
- * Entity state and actions of {@code soulshale.entities} 2.8 (#588), newer than the generated
+ * Entity state and actions of {@code soulshale.entities} 1.8 (#588), newer than the generated
  * bindings: spawn reason and origin, physics, mob flags (pandas, endermen, camels, dancing
  * piglins, allays and parrots), fishing hook timing, the wind charge's and TNT minecart's
  * explosion, ranged attacks, hanging entities and more. The server runs the game's own code for

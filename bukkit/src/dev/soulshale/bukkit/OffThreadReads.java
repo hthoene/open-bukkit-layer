@@ -74,7 +74,7 @@ final class OffThreadReads {
     }
 
     /**
-     * Whether the server answers {@code players.position} (ABI 2.9) from the position each world
+     * Whether the server answers {@code players.position} (ABI 1.9) from the position each world
      * publishes per tick, on any thread: then no world runs a refresh task for the reads.
      */
     private static final boolean PUBLISHED =

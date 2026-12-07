@@ -1851,7 +1851,7 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         return leash(this, holder);
     }
 
-    /** {@code soulshale.entities} 2.6 {@code LEASH}: false for an entity that takes no lead or a dead holder. */
+    /** {@code soulshale.entities} 1.6 {@code LEASH}: false for an entity that takes no lead or a dead holder. */
     static boolean leash(org.bukkit.entity.Entity e, org.bukkit.entity.Entity holder) {
         if (e instanceof VEntity v && v.removedData != null) {
             // Paper's removed mob takes a lead like a live one (no wither)
@@ -2401,7 +2401,7 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         mergeNbt("{CanPickUpLoot:" + pickup + "}");
     }
 
-    /** The ticks of invulnerability a full hit gives (Vanilla's 20, ABI 2.1). */
+    /** The ticks of invulnerability a full hit gives (Vanilla's 20, ABI 1.1). */
     public int getMaximumNoDamageTicks() {
         return (int) prop(SsEntities.prop.MAX_NO_DAMAGE_TICKS, 20);
     }
@@ -2410,7 +2410,7 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         setProp(SsEntities.prop.MAX_NO_DAMAGE_TICKS, ticks, "LivingEntity.setMaximumNoDamageTicks");
     }
 
-    /** Whether players see the entity unless a plugin shows or hides it for one (ABI 2.1). */
+    /** Whether players see the entity unless a plugin shows or hides it for one (ABI 1.1). */
     @Override
     public boolean isVisibleByDefault() {
         return prop(SsEntities.prop.VISIBLE_BY_DEFAULT, 1) != 0;

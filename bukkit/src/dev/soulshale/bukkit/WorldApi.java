@@ -10,7 +10,7 @@ import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
-/** Helpers around the plugin ABI 2 calls of worlds, blocks and chunks. */
+/** Helpers around the plugin ABI calls of worlds, blocks and chunks. */
 final class WorldApi {
     private WorldApi() {}
 

@@ -56,7 +56,7 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
 /**
- * Native world events of ABI 2.2 → Bukkit and Paper events: game events, loot, spawn point,
+ * Native world events of ABI 1.2 → Bukkit and Paper events: game events, loot, spawn point,
  * difficulty, game rules, the world border, lightning, raids, advancement criteria and
  * portals.
  */

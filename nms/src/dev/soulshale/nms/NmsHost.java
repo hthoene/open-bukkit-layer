@@ -42,7 +42,7 @@ public interface NmsHost {
 
     /**
      * Whether the server talks to a connection in any state ({@link #sendConnection} and the
-     * others; plugin interface {@code soulshale.network} 2.1).
+     * others; plugin interface {@code soulshale.network} 1.1).
      */
     default boolean connections() {
         return false;

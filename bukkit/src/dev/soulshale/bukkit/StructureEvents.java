@@ -31,7 +31,7 @@ import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
 /**
  * Paper's {@code AsyncStructureSpawnEvent} and Bukkit's {@code AsyncStructureGenerateEvent} on the
- * server's world generation threads ({@code STRUCTURE_GENERATE}, soulshale.events 2.24): before a
+ * server's world generation threads ({@code STRUCTURE_GENERATE}, soulshale.events 1.24): before a
  * structure places its part in a generating chunk, once per structure and chunk. A cancelled spawn
  * event leaves the part out; the block and entity transformers of the generate event go to the
  * server (soulshale.worldgen), which runs them on each block and entity the part places. The
@@ -42,10 +42,10 @@ import static java.lang.foreign.ValueLayout.JAVA_LONG;
 final class StructureEvents {
     private StructureEvents() {}
 
-    /** {@code event::STRUCTURE_GENERATE} (soulshale.events 2.24). */
+    /** {@code event::STRUCTURE_GENERATE} (soulshale.events 1.24). */
     static final int KIND = SsEvents.event.STRUCTURE_GENERATE;
 
-    /** Whether the server fires the structure events (soulshale.events 2.24 and soulshale.worldgen). */
+    /** Whether the server fires the structure events (soulshale.events 1.24 and soulshale.worldgen). */
     static final boolean SUPPORTED = NativeProps.hasEvents24() && SsWorldgen.available();
 
     private static final long BOUNDS = SsEvents.StructureGenerateEvent.bounds;

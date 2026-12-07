@@ -21,7 +21,7 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
 /**
- * The world calls of {@code soulshale.worlds} 2.10 (#739): world clocks, points of interest,
+ * The world calls of {@code soulshale.worlds} 1.10 (#739): world clocks, points of interest,
  * structure checks and the hardcore flag. A server without worlds 2.10 answers them with an
  * {@link UnsupportedOperationException}.
  */

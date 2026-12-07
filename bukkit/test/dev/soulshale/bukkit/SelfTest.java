@@ -783,7 +783,7 @@ public final class SelfTest {
     }
 
     /**
-     * The parts of recipes, advancements and the main scoreboard over ABI 2 that need no server
+     * The parts of recipes, advancements and the main scoreboard over the ABI that need no server
      * (#529): records, number formats, display slots, requirements. Their calls need the server.
      */
     private static void abi2Areas() {

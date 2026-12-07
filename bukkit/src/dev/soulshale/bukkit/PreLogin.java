@@ -26,7 +26,7 @@ import static java.lang.foreign.ValueLayout.JAVA_LONG;
 final class PreLogin {
     private PreLogin() {}
 
-    /** Whether the server fires the pre-login on its login threads (soulshale.events 2.10). */
+    /** Whether the server fires the pre-login on its login threads (soulshale.events 1.10). */
     static final boolean SUPPORTED = !Native.table(SsEvents.NAME, SsEvents.MAJOR, 10).equals(MemorySegment.NULL);
 
     /** The native kind the pre-login events come with: their own one where the server has it. */

@@ -36,7 +36,7 @@ import org.bukkit.potion.PotionEffectType;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 
 /**
- * The actions of soulshale.events 2.16 → Paper events: the frequent ones of players' clients
+ * The actions of soulshale.events 1.16 → Paper events: the frequent ones of players' clients
  * and mobs' ticks (each its own native kind, so a plugin that listens to one does not make the
  * server build the others) and the player velocity and failed moves ({@code GAMEPLAY_ACTION}).
  */

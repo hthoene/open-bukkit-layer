@@ -191,7 +191,7 @@ public abstract class VBlockData extends BlockProperties implements BlockData {
         return BlockFacts.destroySpeed(tool, state, considerEnchantments);
     }
 
-    /** {@code isFaceSturdy} on an empty level ({@code soulshale.blocks} 2.2). */
+    /** {@code isFaceSturdy} on an empty level ({@code soulshale.blocks} 1.2). */
     @Override
     public boolean isFaceSturdy(org.bukkit.block.BlockFace face, org.bukkit.block.BlockSupport support) {
         int f = BlockFacts.face(face);

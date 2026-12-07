@@ -12,7 +12,7 @@ import org.bukkit.Location;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
-/** Helpers for the entity, player and inventory calls of the plugin ABI 2. */
+/** Helpers for the entity, player and inventory calls of the plugin ABI. */
 final class EntityApi {
     private EntityApi() {}
 

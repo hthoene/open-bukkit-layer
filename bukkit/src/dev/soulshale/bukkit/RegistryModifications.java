@@ -30,7 +30,7 @@ import org.bukkit.plugin.Plugin;
 /**
  * Paper's {@code RegistryEntryAddEvent}: plugins change entries of the data-driven registries
  * before they are frozen. The handlers of the bootstrap are handed to the server at the end of
- * the layer's load ({@code soulshale.data} 2.7 {@code modify_registry}); the server calls them
+ * the layer's load ({@code soulshale.data} 1.7 {@code modify_registry}); the server calls them
  * once per start while it loads its data packs, with each entry as merged from every pack (with
  * the plugins' own composed entries). Handlers run by priority (monitor last), then in order of
  * registration; each gets the entry's builder filled from its JSON, and a changed entry goes back

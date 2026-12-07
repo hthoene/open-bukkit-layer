@@ -5,7 +5,6 @@ are in creative mode on a smooth stone platform at y 199 from (-4, -4) to (8, 4)
 (0.5, 200, 0.5), b at (3.5, 200, 0.5). Plugin names as on Hangar or Modrinth (catalogue titles).
 "mask": regular expressions replaced by "#" in recorded texts (random or timing values).
 "drop": regular expressions of chat and console lines left out (lines only timing produces).
-"needs_v2": a difference is listed as needing the layer on ABI 2.0 (menus, scoreboards).
 """
 
 NUMBERS = [r"\d+(\.\d+)?"]

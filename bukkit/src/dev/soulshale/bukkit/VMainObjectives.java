@@ -30,7 +30,7 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
 /**
- * The objectives and scores of the server's main scoreboard ({@code soulshale.scoreboard} 2.1):
+ * The objectives and scores of the server's main scoreboard ({@code soulshale.scoreboard} 1.1):
  * objectives and scores are live views by name, as CraftBukkit's are, so commands and plugins
  * see the same values.
  */

@@ -20,7 +20,7 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
 /**
- * Entity actions that no property or data merge gives ({@code soulshale.entities} 2.2
+ * Entity actions that no property or data merge gives ({@code soulshale.entities} 1.2
  * {@code act}): a creeper's explosion, shearing, a goat's ram and the villager actions.
  */
 final class VEntityActions {

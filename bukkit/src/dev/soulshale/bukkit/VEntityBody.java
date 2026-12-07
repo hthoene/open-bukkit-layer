@@ -44,7 +44,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.loot.LootTable;
 
 /**
- * Entity state of {@code soulshale.entities} 2.10 (#683) and what follows from what the layer
+ * Entity state of {@code soulshale.entities} 1.10 (#683) and what follows from what the layer
  * knows already: gravity and air drag, the sound source, a fixed pose, why an entity was removed,
  * its weapon and Paper's freeze tick lock for every entity; the arrows and stingers in a living
  * entity's body, healing, killing and its movement input; a mob's death loot table, despawning in
@@ -116,7 +116,7 @@ final class VEntityBody {
     /** The hurt direction plugins gave players on a server without {@link #HURT_DIRECTION}. */
     private static final Map<Entity, Float> HURT_DIRECTIONS = new java.util.WeakHashMap<>();
 
-    /** {@code soulshale.entities} 2.14: a player's {@code hurtDir} (where its camera last tilted from a hit). */
+    /** {@code soulshale.entities} 1.14: a player's {@code hurtDir} (where its camera last tilted from a hit). */
     static final int HURT_DIRECTION = 285;
 
     // ----- Why entities were removed (the server's remove events the layer saw)

@@ -31,7 +31,7 @@ import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
 /**
  * The entity state Paper adds to Vanilla's, which the server gives its behaviour
- * ({@code soulshale.entities} 2.7, newer than the generated bindings): whether a living
+ * ({@code soulshale.entities} 1.7, newer than the generated bindings): whether a living
  * entity collides and its exemptions, whether a mob is aware, whether a fireball or primed TNT sets
  * fire, a living entity's maximum air, a horse's maximum domestication, whether mobs pick an
  * item up, whether an armor stand ticks and moves, and a minecart's maximum speed and motion

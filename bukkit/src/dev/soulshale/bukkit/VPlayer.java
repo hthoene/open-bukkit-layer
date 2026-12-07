@@ -861,12 +861,12 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
         set(SsEntities.prop.NO_DAMAGE_TICKS, ticks);
     }
 
-    // Food regeneration and starvation rates (soulshale.entities 2.3); a server without them runs
+    // Food regeneration and starvation rates (soulshale.entities 1.3); a server without them runs
     // Vanilla's fixed 10, 80 and 80 ticks.
 
     /**
      * Whether the server keeps per-player food rates (asked once the first rate is used), and
-     * their properties (soulshale.entities 2.3, newer than the generated bindings).
+     * their properties (soulshale.entities 1.3, newer than the generated bindings).
      */
     private static final class FoodRates {
         static final boolean ON = !Native.table(SsEntities.NAME, SsEntities.MAJOR, 3).equals(MemorySegment.NULL);

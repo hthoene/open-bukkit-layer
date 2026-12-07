@@ -23,7 +23,7 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
 /**
- * Entity API that runs the game's own code ({@code soulshale.entities} 2.6): fishing hooks,
+ * Entity API that runs the game's own code ({@code soulshale.entities} 1.6): fishing hooks,
  * eyes of ender, a boat's status and the parts of the ender dragon. Leads and sleep live with
  * the entities and players they belong to.
  */

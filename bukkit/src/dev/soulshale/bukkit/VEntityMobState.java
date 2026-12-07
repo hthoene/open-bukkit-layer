@@ -44,7 +44,7 @@ import org.bukkit.entity.Wolf;
 import org.bukkit.inventory.ItemStack;
 
 /**
- * The states of single mob kinds of {@code soulshale.entities} 2.12 (#736): foxes, pandas, cats,
+ * The states of single mob kinds of {@code soulshale.entities} 1.12 (#736): foxes, pandas, cats,
  * wolves, polar bears, llama caravans, witches, evokers, raiders, piglins, bees, dolphins,
  * turtles, bats, sniffers, frogs, creepers, guardians, withers, horses, copper golems, creakings
  * and armadillos. The server keeps each where Vanilla does and runs the game's own code for the

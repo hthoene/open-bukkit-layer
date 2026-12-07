@@ -1,6 +1,6 @@
 //! `soulshale-jvm`: hosts a Java virtual machine inside Soulshale as an ordinary native plugin.
 //!
-//! The library talks to the server only through the public plugin ABI 2 (`soulshale-abi`). On
+//! The library talks to the server only through the public plugin ABI (`soulshale-abi`). On
 //! `load` it opens `libjvm` of a Java runtime, starts a JVM in the server process and hands the
 //! host's root table to `dev.soulshale.jvm.Boot`, which fetches the interface tables from it. From there on Java calls the host
 //! directly through the Foreign Function & Memory API with bindings generated from the ABI's
@@ -20,7 +20,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicPtr, AtomicUsize, Ordering};
 
 use jni_sys::{JNI_OK, JNIEnv, JavaVM, JavaVMInitArgs, JavaVMOption, jint, jvalue};
-use soulshale_abi::v2::{self as abi, Status, data, lifecycle, server, status};
+use soulshale_abi::{self as abi, Status, data, lifecycle, server, status};
 
 /// The ABI version and target this library was built for.
 struct Info(abi::PluginInfo);

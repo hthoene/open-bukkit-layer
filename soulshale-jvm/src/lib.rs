@@ -11,6 +11,7 @@
 //! server process.
 
 mod class_cache;
+mod hardware;
 #[cfg(unix)]
 mod signals;
 
@@ -104,15 +105,18 @@ class-path = "soulshale-jvm.jar"
 # Garbage collector: "serial" (least memory, for small servers; each collection stops the
 # plugins, and with them the tick, for its whole length), "g1" (short pauses that stay short
 # with a large heap: for busy servers), "parallel", "z" (generational ZGC: needs much more
-# free heap), or "auto": g1 when a plugin that taps the network is installed (PacketEvents,
-# ProtocolLib, GrimAC: anti cheats keep copies of every player's world in the heap), a world generator
-# plugin (Iris, Terra, TerraformGenerator) or the server takes more than 50 players, else serial. A collector chosen in `options` wins.
+# free heap), or "auto": g1 when the server has 3 or more CPU cores and 3 GiB or more of memory
+# of its own (its limit: cgroup, job object; else the machine's), when it takes more than 50
+# players, or when a plugin that taps the network (PacketEvents, ProtocolLib, GrimAC: anti cheats
+# keep copies of every player's world in the heap) or a world generator plugin (Iris, Terra,
+# TerraformGenerator) is installed; else serial. A collector chosen in `options` wins.
 gc = "auto"
 # Compact object headers (Java 25): objects take less heap, at the same speed.
 compact-object-headers = true
 # Largest Java heap in MiB (at least 64); 0: half of the memory limit (cgroup, also of a parent
-# slice) and, without one, half of the machine's memory, at most 2048; always leaving at least
-# 448 MiB of the limit to the server and the JVM's other memory.
+# slice, or job object) and, without one, half of the machine's memory, at most 8192 (2048 with
+# the serial collector); always leaving at least 448 MiB of the limit to the server and the JVM's
+# other memory. The heap grows only as far as the plugins need.
 max-heap = 0
 # Free heap in percent kept after a full garbage collection (MaxHeapFreeRatio; the heap
 # shrinks to that at once, MinHeapFreeRatio is half of it), 10..100.
@@ -446,13 +450,18 @@ fn start(host: *const abi::HostRoot, plugin: abi::PluginId) -> Result<(), String
     ];
     options.extend(runtime_options(java_feature(&home)));
     let user = config("jvm.options");
-    let gc = match gc_option(&user) {
-        Some(gc) => gc,
+    let admin = format!(
+        "{user} {}",
+        std::env::var("SOULSHALE_JVM_OPTIONS").unwrap_or_default()
+    );
+    let hw = hardware::Hardware::detect();
+    let (gc, why) = match gc_option(&admin) {
+        Some(gc) => (gc, "chosen in jvm.options".to_owned()),
         None => match config("jvm.gc").as_str() {
-            "serial" => Gc::Serial,
-            "parallel" => Gc::Parallel,
-            "g1" => Gc::G1,
-            "z" => Gc::Z,
+            "serial" => (Gc::Serial, "jvm.gc".to_owned()),
+            "parallel" => (Gc::Parallel, "jvm.gc".to_owned()),
+            "g1" => (Gc::G1, "jvm.gc".to_owned()),
+            "z" => (Gc::Z, "jvm.gc".to_owned()),
             other => {
                 if other != "auto" {
                     log(
@@ -461,41 +470,34 @@ fn start(host: *const abi::HostRoot, plugin: abi::PluginId) -> Result<(), String
                         &format!("jvm.gc = {other:?} unknown, using \"auto\""),
                     );
                 }
-                let mut stats = server::ServerStats {
-                    size: size_of::<server::ServerStats>() as u32,
-                    tick: 0,
-                    mspt: 0.0,
-                    tps: 0.0,
-                    tick_rate: 0.0,
-                    online: 0,
-                    max_players: 0,
-                };
-                // SAFETY: a valid out pointer for the call.
-                let max_players = match unsafe { (srv.stats)(plugin, &mut stats) } {
-                    status::OK => stats.max_players,
-                    _ => 0,
-                };
-                if max_players > BUSY_PLAYERS || dir.parent().is_some_and(heap_heavy_installed) {
-                    Gc::G1
-                } else {
-                    Gc::Serial
-                }
+                auto_gc(
+                    &hw,
+                    || max_players(srv, plugin),
+                    || dir.parent().is_some_and(heap_heavy_installed),
+                )
             }
         },
     };
-    let max_heap = match config_int("jvm.max-heap") {
-        mib if mib > 0 => mib.max(64),
-        _ => default_max_heap(),
+    let (max_heap, heap_why) = match config_int("jvm.max-heap") {
+        mib if mib > 0 => (mib.max(64), "jvm.max-heap".to_owned()),
+        _ => hw.default_heap(gc == Gc::Serial, rss_mib()),
     };
     // The JVM's own container detection may miss a limit on a parent slice: tell it the one
     // found here, so its other memory defaults agree with the heap (#634).
-    if let Some(limit) = cgroup_memory_limit() {
+    if let Some((limit, _)) = hardware::memory_limit() {
         options.push(format!("-XX:MaxRAM={limit}"));
     }
+    let heap = match heap_option(&admin) {
+        Some(xmx) => format!("{xmx} from jvm.options"),
+        None => format!("up to {max_heap} MiB ({heap_why})"),
+    };
     log(
         plugin,
         abi::log_level::INFO,
-        &format!("JVM memory: {gc:?} collector, heap up to {max_heap} MiB"),
+        &format!(
+            "JVM memory: {gc:?} collector ({why}), heap {heap}; hardware: {}",
+            hw.describe()
+        ),
     );
     options.extend(memory_options(
         gc,
@@ -504,10 +506,6 @@ fn start(host: *const abi::HostRoot, plugin: abi::PluginId) -> Result<(), String
         config_int("jvm.heap-free"),
         config_int("jvm.idle-gc-delay"),
     ));
-    let admin = format!(
-        "{user} {}",
-        std::env::var("SOULSHALE_JVM_OPTIONS").unwrap_or_default()
-    );
     if vector_api(&config("jvm.vector-api"), &admin, || {
         let installed = dir.parent().is_some_and(vector_plugin_installed);
         let wide = installed && wide_simd();
@@ -658,6 +656,56 @@ fn gc_option(user: &str) -> Option<Gc> {
         "-XX:+UseZGC" => Some(Gc::Z),
         _ => None,
     })
+}
+
+/// The collector of `jvm.gc = "auto"` and why (#845): G1 on hardware with enough cores and
+/// memory of its own ([`hardware::Hardware::strong`]), for a server that takes more than
+/// [`BUSY_PLAYERS`] players, or with a plugin that keeps a large, busy heap; else serial.
+fn auto_gc(
+    hw: &hardware::Hardware,
+    max_players: impl FnOnce() -> u32,
+    heap_heavy: impl FnOnce() -> bool,
+) -> (Gc, String) {
+    if hw.strong() {
+        return (Gc::G1, "auto: enough cores and memory".to_owned());
+    }
+    let players = max_players();
+    if players > BUSY_PLAYERS {
+        (Gc::G1, format!("auto: {players} player slots"))
+    } else if heap_heavy() {
+        (
+            Gc::G1,
+            "auto: a plugin with a large heap is installed".to_owned(),
+        )
+    } else {
+        (Gc::Serial, "auto: few cores or little memory".to_owned())
+    }
+}
+
+/// The server's player slots (0 where unknown).
+fn max_players(srv: &server::Server, plugin: abi::PluginId) -> u32 {
+    let mut stats = server::ServerStats {
+        size: size_of::<server::ServerStats>() as u32,
+        tick: 0,
+        mspt: 0.0,
+        tps: 0.0,
+        tick_rate: 0.0,
+        online: 0,
+        max_players: 0,
+    };
+    // SAFETY: a valid out pointer for the call.
+    match unsafe { (srv.stats)(plugin, &mut stats) } {
+        status::OK => stats.max_players,
+        _ => 0,
+    }
+}
+
+/// The last heap limit (`-Xmx`) the admin's options set, if any.
+fn heap_option(admin: &str) -> Option<&str> {
+    admin
+        .split_whitespace()
+        .rev()
+        .find(|o| o.starts_with("-Xmx") || o.starts_with("-XX:MaxHeapSize="))
 }
 
 /// Whether `plugins` holds a plugin that keeps a large, busy heap: one that taps the network
@@ -833,25 +881,12 @@ const NON_HEAP_RESERVE_MIB: u64 = 448;
 /// The JVM's own memory beside the heap, added to the process's current RSS (#634).
 const JVM_NON_HEAP_MIB: u64 = 192;
 
-/// The heap limit in MiB of `jvm.max-heap = 0`: half of the memory limit (cgroup), else half of
-/// the machine's memory (at most 2048 MiB), never the JVM's 1/4 of a large host; and never more
-/// than the limit leaves after [`NON_HEAP_RESERVE_MIB`] or the process's current memory plus
-/// [`JVM_NON_HEAP_MIB`], so heap and the rest fit under the limit together.
-fn default_max_heap() -> i64 {
-    let rss_mib = std::fs::read_to_string("/proc/self/status")
+/// The process's current memory (RSS) in MiB; 0 where unknown.
+fn rss_mib() -> u64 {
+    std::fs::read_to_string("/proc/self/status")
         .ok()
         .and_then(|s| kib_field(&s, "VmRSS:"))
-        .map_or(0, |kib| kib >> 10);
-    if let Some(limit) = cgroup_memory_limit() {
-        return heap_for_limit(limit >> 20, rss_mib, u64::MAX);
-    }
-    match std::fs::read_to_string("/proc/meminfo")
-        .ok()
-        .and_then(|m| kib_field(&m, "MemTotal:"))
-    {
-        Some(kib) => heap_for_limit(kib >> 10, rss_mib, 2048),
-        None => 2048,
-    }
+        .map_or(0, |kib| kib >> 10)
 }
 
 /// The heap in MiB for a memory limit in MiB: half of it, at most `cap`, leaving the reserve
@@ -871,6 +906,7 @@ fn kib_field(text: &str, name: &str) -> Option<u64> {
         .and_then(|v| v.trim().trim_end_matches("kB").trim().parse().ok())
 }
 
+#[cfg(not(windows))]
 /// The smallest memory limit in bytes of this process's cgroup and its parents (v2
 /// `memory.max` and `memory.high`, v1 `memory.limit_in_bytes`): under systemd the limit
 /// (`MemoryMax`) sits on the service's cgroup or a parent slice, not on the root the mount
@@ -880,6 +916,7 @@ fn cgroup_memory_limit() -> Option<u64> {
     cgroup_limit_in(Path::new("/sys/fs/cgroup"), &own)
 }
 
+#[cfg(not(windows))]
 /// [`cgroup_memory_limit`] for a cgroup mount and the text of `/proc/self/cgroup`.
 fn cgroup_limit_in(mount: &Path, own: &str) -> Option<u64> {
     let v2 = own.lines().find_map(|l| l.strip_prefix("0::"));
@@ -1056,6 +1093,7 @@ mod tests {
 
     /// A systemd service in a nested slice (#634): the limit sits on the service, a larger one
     /// on its slice, none on the mount root.
+    #[cfg(not(windows))]
     #[test]
     fn cgroup_limit_of_nested_systemd_service() {
         let mount = std::env::temp_dir().join(format!("soulshale-cgroup-{}", std::process::id()));

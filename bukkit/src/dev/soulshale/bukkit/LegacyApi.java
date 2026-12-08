@@ -18,6 +18,7 @@ import java.lang.classfile.Instruction;
 import java.lang.classfile.MethodModel;
 import java.lang.classfile.Opcode;
 import java.lang.classfile.constantpool.ClassEntry;
+import java.lang.classfile.constantpool.MemberRefEntry;
 import java.lang.classfile.constantpool.MethodRefEntry;
 import java.lang.classfile.constantpool.PoolEntry;
 import java.lang.classfile.constantpool.Utf8Entry;
@@ -66,7 +67,10 @@ import org.bukkit.plugin.PluginDescriptionFile;
  *   <li>method calls on a former class that is an interface now ({@code InventoryView}) become
  *       interface calls;
  *   <li>types that moved to another package ({@code org.spigotmc.event.entity.EntityMountEvent})
- *       get their new names.
+ *       get their new names;
+ *   <li>calls of methods and reads of static fields whose descriptor changed
+ *       ({@code SlimePathfindEvent.getEntity()} returned a {@code Slime}) go to their
+ *       {@link LegacyAdapters}.
  * </ul>
  *
  * <p>Plugins for the current API and jars that never name a former enum are not touched. Which
@@ -74,9 +78,12 @@ import org.bukkit.plugin.PluginDescriptionFile;
  */
 final class LegacyApi {
     /** Part of the cache key: raise when the rewritten bytecode changes. */
-    private static final int VERSION = 3;
+    private static final int VERSION = 4;
 
     private static final ClassDesc HELPERS = ClassDesc.of("dev.soulshale.bukkit.LegacyEnums");
+    private static final ClassDesc ADAPTERS = ClassDesc.of("dev.soulshale.bukkit.LegacyAdapters");
+    /** The {@link LegacyAdapters} by the replaced member's name and descriptor (or type). */
+    private static final Map<String, java.util.List<Adapter>> ADAPTED = adapters();
     private static final String ENUM_SET = "java/util/EnumSet";
     private static final String ENUM_MAP = "java/util/EnumMap";
     private static final String LEGACY_SET = "dev/soulshale/bukkit/LegacyEnumSet";
@@ -249,7 +256,9 @@ final class LegacyApi {
                 boolean former = false;
                 boolean collection = false;
                 for (PoolEntry p : model.constantPool()) {
-                    if (p instanceof ClassEntry c) {
+                    if (p instanceof MemberRefEntry r && ADAPTED.containsKey(signature(r))) {
+                        former = true;
+                    } else if (p instanceof ClassEntry c) {
                         String n = c.asInternalName();
                         former |= LegacyEnums.isFormer(n, api) || FORMER_CLASSES.contains(n) || MOVED.containsKey(n);
                         collection |= n.equals(ENUM_SET) || n.equals(ENUM_MAP);
@@ -336,6 +345,9 @@ final class LegacyApi {
         boolean former = false;
         boolean enumValueOf = false;
         for (PoolEntry p : model.constantPool()) {
+            if (p instanceof MemberRefEntry r && ADAPTED.containsKey(signature(r))) {
+                needed = true;
+            }
             if (p instanceof MethodRefEntry m) {
                 String owner = m.owner().asInternalName();
                 needed |= LegacyEnums.isFormer(owner, api) || FORMER_CLASSES.contains(owner)
@@ -384,6 +396,71 @@ final class LegacyApi {
             }
         }
         return out;
+    }
+
+    /** A {@link LegacyAdapters} method for the member {@code owner.member} of the older API. */
+    private record Adapter(String owner, boolean isStatic, String method, MethodTypeDesc type) {}
+
+    private static Map<String, java.util.List<Adapter>> adapters() {
+        Map<String, java.util.List<Adapter>> out = new java.util.HashMap<>();
+        for (java.lang.reflect.Method m : LegacyAdapters.class.getDeclaredMethods()) {
+            LegacyAdapters.Replaces r = m.getAnnotation(LegacyAdapters.Replaces.class);
+            if (r == null) {
+                continue;
+            }
+            String v = r.value();
+            int dot = v.indexOf('.');
+            String member = v.substring(dot + 1);
+            String owner = v.substring(0, dot);
+            String own = MethodTypeDesc.ofDescriptor(java.lang.invoke.MethodType.methodType(m.getReturnType(), m.getParameterTypes())
+                    .toMethodDescriptorString()).descriptorString();
+            // A static method's and a field's adapter has the member's own descriptor; an instance
+            // method's takes the receiver first.
+            boolean isStatic = member.contains(":") || own.equals(member.substring(member.indexOf('(')));
+            out.computeIfAbsent(member, k -> new java.util.ArrayList<>())
+                    .add(new Adapter(owner, isStatic, m.getName(), MethodTypeDesc.ofDescriptor(own)));
+        }
+        return Map.copyOf(out);
+    }
+
+    private static String signature(MemberRefEntry r) {
+        return r.name().stringValue() + (r instanceof java.lang.classfile.constantpool.FieldRefEntry ? ":" : "") + r.type().stringValue();
+    }
+
+    private final Map<String, Class<?>> apiTypes = new ConcurrentHashMap<>();
+
+    /** An API type by internal name, null for the plugin's own types (never loaded from here). */
+    private Class<?> apiType(String internal) {
+        Class<?> c = apiTypes.computeIfAbsent(internal, n -> {
+            try {
+                return Class.forName(n.replace('/', '.'), false, api);
+            } catch (ClassNotFoundException | LinkageError e) {
+                return Void.class;
+            }
+        });
+        return c == Void.class ? null : c;
+    }
+
+    /** The adapter of a use of {@code owner.member} (owner: the type named at the use, the member's or a subtype), or null. */
+    private Adapter adapter(String owner, String member, boolean isStatic) {
+        java.util.List<Adapter> candidates = ADAPTED.get(member);
+        if (candidates == null) {
+            return null;
+        }
+        for (Adapter a : candidates) {
+            if (a.isStatic != isStatic) {
+                continue;
+            }
+            if (a.owner.equals(owner)) {
+                return a;
+            }
+            Class<?> declared = apiType(a.owner);
+            Class<?> used = apiType(owner);
+            if (declared != null && used != null && declared.isAssignableFrom(used)) {
+                return a;
+            }
+        }
+        return null;
     }
 
     /**
@@ -470,6 +547,12 @@ final class LegacyApi {
             if (e instanceof InvokeInstruction ii) {
                 String owner = ii.owner().asInternalName();
                 String n = ii.name().stringValue();
+                Adapter a = ii.opcode() == Opcode.INVOKESPECIAL ? null
+                        : adapter(owner, n + ii.type().stringValue(), ii.opcode() == Opcode.INVOKESTATIC);
+                if (a != null) {
+                    b.invokestatic(ADAPTERS, a.method, a.type);
+                    return;
+                }
                 if (!ii.isInterface() && ii.opcode() == Opcode.INVOKEVIRTUAL && FORMER_CLASSES.contains(owner)) {
                     b.invokeinterface(ii.owner().asSymbol(), n, ii.typeSymbol());
                     return;
@@ -496,6 +579,12 @@ final class LegacyApi {
                         case INVOKESPECIAL -> b.invokespecial(ii.owner().asSymbol(), n, type);
                         default -> b.invokevirtual(ii.owner().asSymbol(), n, type);
                     }
+                    return;
+                }
+            } else if (e instanceof FieldInstruction f && f.opcode() == Opcode.GETSTATIC) {
+                Adapter a = adapter(f.owner().asInternalName(), f.name().stringValue() + ":" + f.type().stringValue(), true);
+                if (a != null) {
+                    b.invokestatic(ADAPTERS, a.method, a.type);
                     return;
                 }
             } else if (e instanceof InvokeDynamicInstruction indy) {

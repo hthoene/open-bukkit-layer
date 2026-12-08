@@ -6,7 +6,9 @@
 // interfaces that the API implements itself are left out). A method is
 //   implemented: a layer class that serves the interface has it and the method can return;
 //   throws:      every such method always throws (a stub naming the method);
-//   missing:     no layer class has it (the layer's generated classes throw for it).
+//   missing:     no layer class has it (the layer's generated classes throw for it);
+//   mismatch:    a layer class has the name and parameters but another return type (counted as
+//                missing: the JVM links calls by the full descriptor, so they never reach it).
 // Two more kinds of rows count what the interface scan alone does not see:
 //   classes:  the abstract methods (and the methods whose API body only throws) of the API classes
 //             the server subclasses: registry entry types (Enchantment, PotionEffectType, GameRule...,
@@ -20,7 +22,8 @@
 // whose generated subclasses take the subinterfaces of its interface at run time, e.g. every
 // entity interface for VEntity) serves the family's subinterfaces too.
 // Usage: java scripts/ApiCoverage.java <paper-api.jar> <layer classes dir> <out dir>
-//            [<family base>=<interface>]...
+//            [<family base>=<interface>]... [--check]
+// --check: fails when a method is a mismatch (the quick check).
 // Writes <out dir>/coverage.md (per package) and <out dir>/methods.tsv (every method with status).
 
 import java.io.IOException;
@@ -98,7 +101,12 @@ public class ApiCoverage {
             }
         }
         Map<String, String> families = new HashMap<>();
+        boolean check = false;
         for (int i = 3; i < args.length; i++) {
+            if (args[i].equals("--check")) {
+                check = true;
+                continue;
+            }
             String[] kv = args[i].split("=", 2);
             families.put(kv[0].replace('.', '/'), kv[1].replace('.', '/'));
         }
@@ -170,18 +178,9 @@ public class ApiCoverage {
                         || isObjectMethod(m)) {
                     continue;
                 }
-                String status = "missing";
-                for (Type c : candidates) {
-                    Method found = find(types, c.name, m.key());
-                    if (found != null) {
-                        if (found.returns) {
-                            status = "implemented";
-                            break;
-                        }
-                        status = "throws";
-                    }
-                }
-                rows.add(new Row("interfaces", pkg, simple(i), m.name + m.desc, status, ""));
+                String[] result = status(types, candidates.stream().map(Type::name).toList(), m);
+                String status = result[0];
+                rows.add(new Row("interfaces", pkg, simple(i), m.name + m.desc, status, result[1]));
                 rowStatus.put(i + "." + m.key(), status);
             }
         }
@@ -219,9 +218,19 @@ public class ApiCoverage {
                 .forEach(r -> tsv.append(r.pkg).append('\t').append(r.type).append('\t').append(r.method).append('\t')
                         .append(r.status).append('\t').append(r.kind).append('\t').append(r.via).append('\n'));
         Files.writeString(out.resolve("methods.tsv"), tsv.toString());
-        System.out.print(md);
+        if (!check) {
+            System.out.print(md);
+        }
         System.out.printf("%d types, %d methods: %.1f %% implemented (written to %s)%n",
                 rows.stream().map(r -> r.pkg + "." + r.type).distinct().count(), total[4], 100.0 * total[0] / total[4], out);
+        List<Row> mismatches = rows.stream().filter(r -> r.status.equals("mismatch")).toList();
+        for (Row r : mismatches) {
+            System.out.println("error: " + r.pkg + "." + r.type + "." + r.method + " is served by " + r.via
+                    + " (another return type): implement it with the API's descriptor");
+        }
+        if (check && !mismatches.isEmpty()) {
+            System.exit(1);
+        }
     }
 
     record Row(String kind, String pkg, String type, String method, String status, String via) {}
@@ -275,18 +284,9 @@ public class ApiCoverage {
                         || m.name.startsWith("<") || isObjectMethod(m) || (!abs && m.returns)) {
                     continue;
                 }
-                String status = "missing";
-                for (String l : candidates) {
-                    Method found = find(types, l, m.key());
-                    if (found != null) {
-                        if (found.returns) {
-                            status = "implemented";
-                            break;
-                        }
-                        status = "throws";
-                    }
-                }
-                rows.add(new Row("classes", pkg(c), simple(c), m.name + m.desc, status, ""));
+                String[] result = status(types, candidates, m);
+                String status = result[0];
+                rows.add(new Row("classes", pkg(c), simple(c), m.name + m.desc, status, result[1]));
                 rowStatus.put(c + "." + m.key(), status);
             }
         }
@@ -425,15 +425,49 @@ public class ApiCoverage {
         return out;
     }
 
+    /**
+     * {status, via} of an API method served by the candidates, matched by the full descriptor (the
+     * JVM links by it): a candidate whose method has the name and parameters but another return
+     * type does not serve it ("mismatch", via names that method), as calls compiled against the
+     * API never reach it.
+     */
+    static String[] status(Map<String, Type> types, List<String> candidates, Method m) {
+        String status = "missing";
+        String via = "";
+        // A covariant clone() is generated from the base's concrete clone() (Impl.of).
+        boolean cloneMethod = m.name.equals("clone") && m.desc.startsWith("()");
+        for (String c : candidates) {
+            Method found = find(types, c, m.name + m.desc, true);
+            if (found == null && cloneMethod) {
+                found = find(types, c, m.key(), false);
+            }
+            if (found != null) {
+                if (found.returns) {
+                    return new String[] {"implemented", ""};
+                }
+                status = "throws";
+            } else if (status.equals("missing") && (found = find(types, c, m.key(), false)) != null) {
+                via = c.replace('/', '.') + "." + found.name + found.desc;
+                status = "mismatch";
+            }
+        }
+        return new String[] {status, status.equals("mismatch") ? via : ""};
+    }
+
     /** The concrete method with the key in the class or its superclasses (layer or API), or a default method. */
     static Method find(Map<String, Type> types, String cls, String key) {
+        return find(types, cls, key, false);
+    }
+
+    /** As {@link #find(Map, String, String)}, by name and full descriptor when {@code exact}. */
+    static Method find(Map<String, Type> types, String cls, String key, boolean exact) {
         for (String n = cls; n != null; ) {
             Type t = types.get(n);
             if (t == null) {
                 break;
             }
             for (Method m : t.methods) {
-                if ((m.flags & ClassFile.ACC_ABSTRACT) == 0 && m.key().equals(key)) {
+                if ((m.flags & (ClassFile.ACC_ABSTRACT | ClassFile.ACC_STATIC)) == 0 && (exact ? m.name + m.desc : m.key()).equals(key)) {
                     return m;
                 }
             }
@@ -443,7 +477,8 @@ public class ApiCoverage {
             Type t = types.get(s);
             if (t.isInterface()) {
                 for (Method m : t.methods) {
-                    if ((m.flags & (ClassFile.ACC_ABSTRACT | ClassFile.ACC_STATIC)) == 0 && m.key().equals(key)) {
+                    if ((m.flags & (ClassFile.ACC_ABSTRACT | ClassFile.ACC_STATIC)) == 0
+                            && (exact ? m.name + m.desc : m.key()).equals(key)) {
                         return m;
                     }
                 }

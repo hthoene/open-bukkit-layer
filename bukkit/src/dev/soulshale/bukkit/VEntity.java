@@ -99,6 +99,38 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         });
     }
 
+    private static final java.util.Map<java.util.List<Object>, MethodHandle> ALSO_AS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * The entity as an instance of the API interface {@code extra} too (another object of the same
+     * entity, equal to it), for plugins built against an older API in which its type was one (a
+     * magma cube was a {@code Slime}).
+     */
+    static Entity alsoAs(VEntity e, Class<?> extra) {
+        EntityType type = e.knownType != null ? e.knownType : e.getType();
+        MethodHandle h = ALSO_AS.computeIfAbsent(java.util.List.of(type, extra), k -> {
+            try {
+                Class<? extends VEntity> base = NmsMode.running() && org.bukkit.entity.LivingEntity.class.isAssignableFrom(
+                        type.getEntityClass()) ? org.bukkit.craftbukkit.entity.CraftLivingEntity.class : VEntity.class;
+                java.util.List<Class<?>> interfaces = new java.util.ArrayList<>(java.util.List.of(VEntityKinds.interfaces(type)));
+                interfaces.add(extra);
+                Class<? extends VEntity> c = Impl.of(base, interfaces.toArray(Class<?>[]::new));
+                return java.lang.invoke.MethodHandles.privateLookupIn(c, java.lang.invoke.MethodHandles.lookup())
+                        .findConstructor(c, java.lang.invoke.MethodType.methodType(void.class, VWorld.class, UUID.class))
+                        .asType(java.lang.invoke.MethodType.methodType(VEntity.class, VWorld.class, UUID.class));
+            } catch (ReflectiveOperationException x) {
+                throw new IllegalStateException(x);
+            }
+        });
+        try {
+            VEntity view = (VEntity) h.invokeExact(e.world, e.uuid);
+            view.knownType = type;
+            return view;
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        }
+    }
+
     /**
      * NMS mode: generates the classes of the entity types whose CraftBukkit name has nested
      * classes plugins use ({@code CraftCow.CraftVariant}), so that the name resolves before the

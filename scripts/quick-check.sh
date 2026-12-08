@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Quick check (format and lint): Rust format and clippy, generated bindings up to date, no
-# hand-written ABI record positions, Java compiles without warnings.
+# hand-written ABI record positions, Java compiles without warnings, API signatures match.
 # SPDX-License-Identifier: Apache-2.0
 source "$(dirname "$0")/env.sh"
 python3 scripts/provenance.py headers
@@ -13,6 +13,11 @@ fetch_minecraft
 compile_java "$BUILD/check/jvm" "" soulshale-jvm/java/src
 compile_java "$BUILD/check/nms" "$CLASSPATH_LIBS:$CLASSPATH_MC" nms/src nms/test
 compile_java "$BUILD/check/bukkit" "$BUILD/check/jvm:$BUILD/check/nms:$CLASSPATH_LIBS:$CLASSPATH_MC" bukkit/src bukkit/test
+# Signatures (full descriptors): the layer serves the API's, and every older API member that
+# changed is adapted or listed as removed.
+bash scripts/api-coverage.sh --check "$BUILD/check/bukkit"
+fetch_legacy_api
+"$JAVA" scripts/ApiSignatures.java "$CLASSPATH_LEGACY_API" "$CLASSPATH_LIBS" "$BUILD/check/bukkit" scripts/api-signatures-baseline.txt
 for compat in compat/*/; do
     fetch_compat "$(basename "$compat")"
     STUBS=""

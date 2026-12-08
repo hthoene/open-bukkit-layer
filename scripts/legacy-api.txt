@@ -1,0 +1,14 @@
+# The older API that plugins may be built against (Paper 1.21.11 with its Adventure 4): the
+# signature check (scripts/ApiSignatures.java) compares it with the current one. Never shipped.
+# <group:artifact:version> <sha256> [<file version of a timestamped snapshot>]
+io.papermc.paper:paper-api:1.21.11-R0.1-SNAPSHOT c577b181c11a8674310e56c92a91e31c010b7f04c9bd10b91c3be18374401070 1.21.11-R0.1-20260511.115010-91
+net.kyori:adventure-api:4.26.1 551e536b9ea868f30e72c7900a309b35124ee7d4889fa3b3aed0910299751a26
+net.kyori:adventure-key:4.26.1 eec172d63db77b40eb7abeeb25f65eedea89bd30264d057b68b12fecb731be5e
+net.kyori:adventure-nbt:4.26.1 f26ef6bff5fcdd817902b4dfd353561d98cb131b4ecb67341ff00ef2ed1336f8
+net.kyori:adventure-text-logger-slf4j:4.26.1 009a99518d9b4f0ec54665f209724813bf98a2c1ff020aeabcf34a3699fd1dfa
+net.kyori:adventure-text-minimessage:4.26.1 1d43451e9af473252dc8af3e8084238d5ce68ad43af0e3b7383eb3d4b63fff9f
+net.kyori:adventure-text-serializer-commons:4.26.1 66527fef559da4d91cda692491034f903d5b01e835de1b091edfbb6b51cee5a2
+net.kyori:adventure-text-serializer-gson:4.26.1 e4a908dedc4acb4305083d916d362ddc2b21ecf452d577a0be665280bddae9fc
+net.kyori:adventure-text-serializer-json:4.26.1 55c64b4333d5d2968a0125b8f29dae7cfba15392d5f99f78dbaea711cb0d4dc2
+net.kyori:adventure-text-serializer-legacy:4.26.1 721107bc213572454df1bfbe438dba630e30457550c750b7a154b35dc3264aa8
+net.kyori:adventure-text-serializer-plain:4.26.1 39b9bfe5790f645605ff5464382c0e062476f48f9bfb2548801f275f12faf405

@@ -1,20 +1,29 @@
-# Shared settings of the scripts (sourced). Finds a Java 25 JDK and the library cache.
+# Shared settings of the scripts (sourced). Finds a JDK of the layer's Java release (`java` in
+# package/plugin.toml) or newer, and the library cache.
 # SPDX-License-Identifier: Apache-2.0
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
-# A JDK 25 or newer: $JAVA_HOME, a known location, or javac on the PATH.
-jdk25() { [[ -x "$1/bin/javac" ]] && "$1/bin/javac" -version 2>&1 | grep -qE 'javac (2[5-9]|[3-9][0-9])'; }
-if ! jdk25 "${JAVA_HOME:-/nonexistent}"; then
+# The layer's Java release; the classes are compiled for it.
+JAVA_RELEASE="$(sed -n 's/^java = \([0-9][0-9]*\)$/\1/p' "$ROOT/package/plugin.toml")"
+[[ -n "$JAVA_RELEASE" ]] || { echo "package/plugin.toml: no line java = <release>" >&2; exit 1; }
+# A JDK of that release or newer: $JAVA_HOME, a known location, or javac on the PATH.
+jdk_usable() {
+    local feature
+    [[ -x "$1/bin/javac" ]] || return 1
+    feature="$("$1/bin/javac" -version 2>&1 | sed -n 's/^javac \([0-9][0-9]*\).*/\1/p')"
+    [[ -n "$feature" ]] && ((feature >= JAVA_RELEASE))
+}
+if ! jdk_usable "${JAVA_HOME:-/nonexistent}"; then
     JAVA_HOME=""
-    for candidate in "$HOME/jdks/temurin-25-jdk" /usr/lib/jvm/java-25-openjdk-amd64 \
+    for candidate in "$HOME/jdks/temurin-$JAVA_RELEASE-jdk" "/usr/lib/jvm/java-$JAVA_RELEASE-openjdk-amd64" \
         "$(dirname "$(dirname "$(readlink -f "$(command -v javac || echo /nonexistent)")")")"; do
-        if jdk25 "$candidate"; then
+        if jdk_usable "$candidate"; then
             JAVA_HOME="$candidate"
             break
         fi
     done
-    [[ -n "$JAVA_HOME" ]] || { echo "a JDK 25 or newer is needed (set JAVA_HOME)" >&2; exit 1; }
+    [[ -n "$JAVA_HOME" ]] || { echo "a JDK $JAVA_RELEASE or newer is needed (set JAVA_HOME)" >&2; exit 1; }
 fi
 export JAVA_HOME
 JAVAC="$JAVA_HOME/bin/javac"
@@ -103,6 +112,6 @@ compile_java() {
     rm -rf "$out"
     mkdir -p "$out"
     # shellcheck disable=SC2046
-    "$JAVAC" --release 25 -encoding UTF-8 -Xlint:all,-deprecation,-removal,-serial,-processing,-options,-restricted,-path,-classfile -Werror \
+    "$JAVAC" --release "$JAVA_RELEASE" -encoding UTF-8 -Xlint:all,-deprecation,-removal,-serial,-processing,-options,-restricted,-path,-classfile -Werror \
         -cp "$cp" -d "$out" $(find "$@" -name '*.java')
 }

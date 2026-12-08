@@ -164,7 +164,7 @@ final class ServerPackets {
                 replace(ev, out);
             }
         } catch (Throwable t) {
-            Native.log(SsCore.log_level.ERROR, "A Bukkit network event failed: " + Native.trace(t));
+            RepeatedErrors.log(SsCore.log_level.ERROR, "A Bukkit network event failed", t);
         } finally {
             Ctx.set(previous);
             Native.epoch++;

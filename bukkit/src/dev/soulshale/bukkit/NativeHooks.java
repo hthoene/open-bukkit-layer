@@ -49,7 +49,7 @@ public final class NativeHooks {
                 hook.handle(header);
             }
         } catch (Throwable t) {
-            Native.log(SsCore.log_level.ERROR, "Native event hook failed: " + Native.trace(t));
+            RepeatedErrors.log(SsCore.log_level.ERROR, "Native event hook failed", t);
         } finally {
             Ctx.set(previous);
             Native.epoch++;

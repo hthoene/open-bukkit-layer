@@ -395,7 +395,7 @@ final class ChunkLoads {
         try {
             done.run();
         } catch (Throwable t) {
-            dev.soulshale.jvm.Native.log(SsCore.log_level.WARN, "A chunk load callback threw: " + dev.soulshale.jvm.Native.trace(t));
+            RepeatedErrors.log(SsCore.log_level.WARN, "A chunk load callback threw", t);
         }
     }
 }

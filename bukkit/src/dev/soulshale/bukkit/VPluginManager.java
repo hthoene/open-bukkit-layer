@@ -376,8 +376,8 @@ public abstract class VPluginManager implements org.bukkit.plugin.PluginManager 
             try {
                 listener.callEvent(event);
             } catch (Throwable t) {
-                Native.log(SsCore.log_level.ERROR, "Could not pass event " + event.getEventName() + " to "
-                        + listener.getPlugin().getPluginMeta().getDisplayName() + ": " + Native.trace(t));
+                RepeatedErrors.log(SsCore.log_level.ERROR, "Could not pass event " + event.getEventName() + " to "
+                        + listener.getPlugin().getPluginMeta().getDisplayName(), t);
             }
         }
     }

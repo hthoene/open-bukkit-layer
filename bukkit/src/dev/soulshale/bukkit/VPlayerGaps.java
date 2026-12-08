@@ -24,6 +24,15 @@ import org.bukkit.potion.PotionEffectType;
  * menu ({@code setWindowProperty}).
  */
 public interface VPlayerGaps extends Player {
+    /**
+     * Bukkit's {@code saveData}: writes the player's data file. The server writes every online
+     * player's at once ({@code savePlayers}), this one's included.
+     */
+    @Override
+    default void saveData() {
+        org.bukkit.Bukkit.getServer().savePlayers();
+    }
+
     // ----- Packets to this client only
 
     /** {@code update_mob_effect} of an entity, seen only by this player (Vanilla's flags: ambient, particles, icon). */

@@ -10,7 +10,7 @@ Run **Paper and Spigot plugins** on [Soulshale](https://github.com/hthoene/souls
 1. Put your Paper or Spigot plugin jars into the server's `plugins/` folder.
 2. Start Soulshale.
 
-That's all. Soulshale downloads this layer and, if needed, a Java 25 runtime by itself.
+That's all. Soulshale downloads this layer and, if needed, a Java runtime by itself.
 Without plugin jars there is no Java and no extra cost.
 
 More: [Spigot and Paper plugins](https://docs.soulshale.org/guides/spigot-paper-plugins) in the
@@ -42,7 +42,7 @@ Spigot plugins with it.
 
 ## Build from source
 
-Needs Rust (stable) and JDK 25.
+Needs Rust (stable) and a JDK of the Java release `java` in `package/plugin.toml` names, or newer.
 
 ```sh
 scripts/build.sh            # output in build/dist/plugins/

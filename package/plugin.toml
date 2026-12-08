@@ -6,5 +6,9 @@ version = "0.1.29"
 api = "1.0"
 # Base name of the library: libsoulshale_jvm.so
 library = "soulshale_jvm"
+# Oldest Java feature release the layer runs on, and the one it is compiled for. The only place
+# it is written: the build, Soulshale's plugins.bukkit.auto-setup (through its pin of the layer)
+# and the Soulshale server jar read it from here.
+java = 25
 # Bukkit plugins expect one main thread: every call into the layer is serialized.
 threading = "serialized"

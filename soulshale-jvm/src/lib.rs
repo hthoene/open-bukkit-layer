@@ -93,8 +93,9 @@ extern "C" fn upcall_loop(f: extern "C" fn(i32) -> i32, n: u64) -> u64 {
 /// Defaults of `plugins/<id>/config.toml`.
 const DEFAULT_CONFIG: &str = r#"# soulshale-jvm: the Java virtual machine inside Soulshale.
 [jvm]
-# Java home of a Java 25 or newer runtime; empty: the runtime in runtime/ (Soulshale's
-# plugins.bukkit.auto-setup unpacks one there), then $JAVA_HOME, then `java` on the PATH.
+# Java home of a runtime of the Java release `java` in plugin.toml names, or newer; empty: the
+# runtime in runtime/ (Soulshale's plugins.bukkit.auto-setup unpacks one there), then
+# $JAVA_HOME, then `java` on the PATH.
 java-home = ""
 # Jars on the JVM's class path, relative to this directory (separated by ':'; `dir/**` adds
 # every jar below `dir`). For an AOT cache (-XX:AOTCache) put everything here, e.g.
@@ -247,6 +248,14 @@ fn java_home(configured: &str, dir: &Path) -> Option<PathBuf> {
         .and_then(|java| java.parent()?.parent().map(Path::to_path_buf))
 }
 
+/// The layer's Java release: `java` of its plugin.toml, the one place that names it.
+fn java_release() -> u32 {
+    include_str!("../../package/plugin.toml")
+        .lines()
+        .find_map(|line| line.strip_prefix("java = ")?.trim().parse().ok())
+        .unwrap_or(0)
+}
+
 /// The Java feature release of a Java home (25, 27, ...) by its `release` file.
 fn java_feature(home: &Path) -> Option<u32> {
     let release = std::fs::read_to_string(home.join("release")).ok()?;
@@ -396,9 +405,19 @@ fn start(host: *const abi::HostRoot, plugin: abi::PluginId) -> Result<(), String
     let dir = PathBuf::from(
         read_string(|out| unsafe { (life.data_dir)(plugin, out) }).ok_or("no data directory")?,
     );
-    let home = java_home(&config("jvm.java-home"), &dir).ok_or(
-        "no Java runtime found: set jvm.java-home in config.toml or JAVA_HOME, or unpack a Java 25 or newer runtime into runtime/",
-    )?;
+    let java = java_release();
+    let home = java_home(&config("jvm.java-home"), &dir).ok_or_else(|| {
+        format!(
+            "no Java runtime found: set jvm.java-home in config.toml or JAVA_HOME, or unpack a \
+             Java {java} or newer runtime into runtime/"
+        )
+    })?;
+    if let Some(feature) = java_feature(&home).filter(|&feature| feature < java) {
+        return Err(format!(
+            "the Java runtime in {} is Java {feature}; the layer needs Java {java} or newer",
+            home.display()
+        ));
+    }
     let libjvm = libjvm(&home);
     let lib = match LIBJVM.get() {
         Some(_) => return Err("a JVM was already started in this process".to_owned()),
@@ -1135,6 +1154,11 @@ mod tests {
         ] {
             assert!(!heap_heavy_jar(jar), "{jar}");
         }
+    }
+
+    #[test]
+    fn plugin_toml_names_the_java_release() {
+        assert_ne!(java_release(), 0);
     }
 
     #[test]

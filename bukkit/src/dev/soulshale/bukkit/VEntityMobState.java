@@ -48,7 +48,7 @@ import org.bukkit.inventory.ItemStack;
  * wolves, polar bears, llama caravans, witches, evokers, raiders, piglins, bees, dolphins,
  * turtles, bats, sniffers, frogs, creepers, guardians, withers, horses, copper golems, creakings
  * and armadillos. The server keeps each where Vanilla does and runs the game's own code for the
- * actions; a server without entities 2.12 answers them with an
+ * actions; a server without entities 1.12 answers them with an
  * {@link UnsupportedOperationException}.
  */
 final class VEntityMobState {
@@ -107,14 +107,14 @@ final class VEntityMobState {
     static final int CREAKING_ACTIVATE = 67;
     static final int CREAKING_DEACTIVATE = 68;
 
-    /** Whether the server has entities 2.12 (asked once). */
+    /** Whether the server has entities 1.12 (asked once). */
     private static final class On {
         static final boolean ON = !Native.table(SsEntities.NAME, SsEntities.MAJOR, 12).equals(MemorySegment.NULL);
     }
 
     static void need(String what) {
         if (!On.ON) {
-            throw new UnsupportedOperationException("Soulshale: " + what + " needs a newer server (entities 2.12)");
+            throw new UnsupportedOperationException("Soulshale: " + what + " needs a newer server (entities 1.12)");
         }
     }
 

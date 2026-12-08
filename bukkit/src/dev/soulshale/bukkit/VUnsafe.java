@@ -86,7 +86,7 @@ public abstract class VUnsafe implements UnsafeValues {
     @Override
     public int nextEntityId(org.bukkit.World world) {
         if (Native.table(SsServer.NAME, SsServer.MAJOR, 5).equals(MemorySegment.NULL)) {
-            throw new UnsupportedOperationException("Soulshale: nextEntityId needs a newer server (server 2.5)");
+            throw new UnsupportedOperationException("Soulshale: nextEntityId needs a newer server (server 1.5)");
         }
         MemorySegment out = Native.scratch().alloc(4);
         Ctx.check(SsServer.next_entity_id(Native.plugin, out), "nextEntityId");

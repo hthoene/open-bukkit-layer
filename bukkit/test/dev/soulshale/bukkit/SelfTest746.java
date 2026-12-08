@@ -10,7 +10,7 @@ import net.kyori.adventure.text.format.TextDecoration;
 
 /**
  * #746: what the layer builds itself for the events (the chat message of the chat events, the
- * unknown command message) and the world difficulty, which reaches the server's worlds 2.11
+ * unknown command message) and the world difficulty, which reaches the server's worlds 1.11
  * property (without one: the old fallback answers).
  */
 final class SelfTest746 {
@@ -63,7 +63,7 @@ final class SelfTest746 {
             world.setDifficulty(before);
             check(world.getDifficulty() == before, "difficulty: set back");
         } else {
-            check(world.getDifficulty() != null, "difficulty: fallback without worlds 2.11");
+            check(world.getDifficulty() != null, "difficulty: fallback without worlds 1.11");
         }
     }
 }

@@ -151,39 +151,38 @@ public abstract class VBlockType implements BlockType.Typed<BlockData> {
     }
 
     /**
-     * Vanilla's {@code hasCollision}: the server's {@code COLLISION} flag of data 2.2 (a newer
-     * flag than the layer's bindings, so it is read by value).
+     * Vanilla's {@code hasCollision}: the server's {@code COLLISION} flag of data 1.2.
      */
     @Override
     public boolean hasCollision() {
         if (!CollisionFlag.KNOWN) {
-            throw new UnsupportedOperationException("Soulshale: BlockType.hasCollision needs a newer server");
+            throw new UnsupportedOperationException("Soulshale: BlockType.hasCollision needs a newer server (data 1.2)");
         }
         return has(CollisionFlag.BIT);
     }
 
-    /** Whether the server reports the collision flag (data 2.2), read once. */
+    /** Whether the server reports the collision flag (data 1.2), read once. */
     private static final class CollisionFlag {
-        static final int BIT = 1024;
-        static final boolean KNOWN = !Native.table(SsData.NAME, 2, 2).equals(MemorySegment.NULL);
+        static final int BIT = SsData.block_type_flag.COLLISION;
+        static final boolean KNOWN = !Native.table(SsData.NAME, SsData.MAJOR, 2).equals(MemorySegment.NULL);
     }
 
     /**
      * Bukkit's {@code isInteractable} (using the block can do something): the server's
-     * {@code INTERACTABLE} flag of data 2.4, read by value as {@link #hasCollision}.
+     * {@code INTERACTABLE} flag of data 1.4.
      */
     @Override
     public boolean isInteractable() {
         if (!InteractableFlag.KNOWN) {
-            throw new UnsupportedOperationException("Soulshale: BlockType.isInteractable needs a newer server (data 2.4)");
+            throw new UnsupportedOperationException("Soulshale: BlockType.isInteractable needs a newer server (data 1.4)");
         }
         return has(InteractableFlag.BIT);
     }
 
-    /** Whether the server reports the interactable flag (data 2.4), read once. */
+    /** Whether the server reports the interactable flag (data 1.4), read once. */
     private static final class InteractableFlag {
-        static final int BIT = 2048;
-        static final boolean KNOWN = !Native.table(SsData.NAME, 2, 4).equals(MemorySegment.NULL);
+        static final int BIT = SsData.block_type_flag.INTERACTABLE;
+        static final boolean KNOWN = !Native.table(SsData.NAME, SsData.MAJOR, 4).equals(MemorySegment.NULL);
     }
 
     @Override
@@ -241,7 +240,7 @@ public abstract class VBlockType implements BlockType.Typed<BlockData> {
     @Override
     public org.bukkit.Instrument getInstrument() {
         if (Native.table(SsData.NAME, SsData.MAJOR, 6).equals(MemorySegment.NULL)) {
-            throw new UnsupportedOperationException("Soulshale: BlockType.getInstrument needs a newer server (data 2.6)");
+            throw new UnsupportedOperationException("Soulshale: BlockType.getInstrument needs a newer server (data 1.6)");
         }
         var s = Native.scratch();
         if (SsData.registry_entry(Native.plugin, s.str("minecraft:block"), s.str(key.toString()), Native.sink(s)) != SsCore.status.OK

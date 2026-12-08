@@ -413,10 +413,10 @@ public abstract class VDataEntry {
             return order(other);
         }
     }
-    /** Facts of a built-in registry entry (data 2.6), asked of the server; the API says what {@code what} needs. */
+    /** Facts of a built-in registry entry (data 1.6), asked of the server; the API says what {@code what} needs. */
     final JsonObject builtinFacts(String what) {
         if (Native.table(SsData.NAME, SsData.MAJOR, 6).equals(java.lang.foreign.MemorySegment.NULL)) {
-            throw new UnsupportedOperationException("Soulshale: " + what + " needs a newer server (data 2.6)");
+            throw new UnsupportedOperationException("Soulshale: " + what + " needs a newer server (data 1.6)");
         }
         return definition();
     }

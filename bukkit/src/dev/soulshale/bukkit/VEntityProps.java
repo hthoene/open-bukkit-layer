@@ -26,7 +26,7 @@ import org.bukkit.entity.Vex;
 import org.bukkit.entity.Wolf;
 
 /**
- * The entity properties and calls of entities 2.3 and 2.4 (#550): damage with a source, tame,
+ * The entity properties and calls of entities 1.3 and 2.4 (#550): damage with a source, tame,
  * playing dead, spells, shivering, charging and the anger of neutral mobs.
  */
 final class VEntityProps {

@@ -34,7 +34,7 @@ final class WorldApi {
         return status == SsCore.status.OK ? found[0] : null;
     }
 
-    /** The dimension type of a {@code WorldInfo} (since worlds 2.7); its environment's from older servers. */
+    /** The dimension type of a {@code WorldInfo} (since worlds 1.7); its environment's from older servers. */
     private static String dimensionType(MemorySegment item) {
         if (item.get(JAVA_INT, SsWorlds.WorldInfo.size) >= SsWorlds.WorldInfo.dimension_type + SsCore.Str.SIZE) {
             String type = Native.string(item.asSlice(SsWorlds.WorldInfo.dimension_type, SsCore.Str.SIZE));

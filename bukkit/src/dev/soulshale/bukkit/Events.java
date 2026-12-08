@@ -92,7 +92,7 @@ final class Events {
     static final Set<Integer> subscribed = ConcurrentHashMap.newKeySet();
     private static final Set<Class<?>> warned = ConcurrentHashMap.newKeySet();
 
-    /** Whether the server takes subscriptions after load (events 2.14), from any thread. */
+    /** Whether the server takes subscriptions after load (events 1.14), from any thread. */
     private static final boolean LATE = !Native.table(SsEvents.NAME, SsEvents.MAJOR, 14).equals(MemorySegment.NULL);
 
     /** Whether the kinds found at load are subscribed: later listeners subscribe their own kind. */

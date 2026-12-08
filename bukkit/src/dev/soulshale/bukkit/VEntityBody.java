@@ -49,7 +49,7 @@ import org.bukkit.loot.LootTable;
  * its weapon and Paper's freeze tick lock for every entity; the arrows and stingers in a living
  * entity's body, healing, killing and its movement input; a mob's death loot table, despawning in
  * peaceful and burning in the sun; a pig's or strider's boost. The server runs the game's own
- * code for each; a server without entities 2.10 answers its parts with an
+ * code for each; a server without entities 1.10 answers its parts with an
  * {@link UnsupportedOperationException}.
  */
 final class VEntityBody {
@@ -71,14 +71,14 @@ final class VEntityBody {
     static final int MOVE_FORWARDS = 207;
     static final int PLAYER_AFFECTS_SPAWNING = 208;
 
-    /** Whether the server has entities 2.10 (asked once). */
+    /** Whether the server has entities 1.10 (asked once). */
     private static final class On {
         static final boolean ON = !Native.table(SsEntities.NAME, SsEntities.MAJOR, 10).equals(MemorySegment.NULL);
     }
 
     static void need(String what) {
         if (!On.ON) {
-            throw new UnsupportedOperationException("Soulshale: " + what + " needs a newer server (entities 2.10)");
+            throw new UnsupportedOperationException("Soulshale: " + what + " needs a newer server (entities 1.10)");
         }
     }
 

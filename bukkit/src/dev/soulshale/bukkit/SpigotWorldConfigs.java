@@ -10,12 +10,12 @@ import org.spigotmc.SpigotWorldConfig;
 /**
  * The {@link SpigotWorldConfig}s of the shadow levels (NMS mode, #846). Plugins write their
  * fields by reflection, which nothing sees; so a task compares {@code maxTntTicksPerTick} once a
- * tick and hands a change to the server as the world's TNT limit (worlds 2.13).
+ * tick and hands a change to the server as the world's TNT limit (worlds 1.13).
  */
 final class SpigotWorldConfigs {
     private SpigotWorldConfigs() {}
 
-    /** {@code world_prop.MAX_TNT_PER_TICK} of worlds 2.13: 0 is no limit. */
+    /** {@code world_prop.MAX_TNT_PER_TICK} of worlds 1.13: 0 is no limit. */
     private static final int MAX_TNT_PER_TICK = 10;
     private static final String WHAT = "spigotConfig.maxTntTicksPerTick";
 

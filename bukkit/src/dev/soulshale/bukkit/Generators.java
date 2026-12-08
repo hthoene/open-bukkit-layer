@@ -112,6 +112,14 @@ final class Generators {
         return NAME + ":" + (owner != null ? owner : generator.getClass().getSimpleName());
     }
 
+    /** Gives a new world the settings its generator made while it was created. */
+    static void created(World world) {
+        Instance i = BY_WORLD.get(world.getName());
+        if (i != null) {
+            i.applyStandIn(world);
+        }
+    }
+
     /** The generator of a world, null without a Bukkit one. */
     static ChunkGenerator generator(String world) {
         Instance i = BY_WORLD.get(world);
@@ -355,7 +363,14 @@ final class Generators {
             this.info = info;
             this.ids = ids;
             this.parallel = generator.isParallelCapable();
-            this.legacy = generator.getClass().getMethod("generateChunkData", World.class, Random.class,
+            Class<?> c = generator.getClass();
+            Class<?>[] args = {WorldInfo.class, Random.class, int.class, int.class, ChunkGenerator.ChunkData.class};
+            boolean steps = false;
+            for (String step : new String[] {"generateNoise", "generateSurface", "generateBedrock", "generateCaves"}) {
+                steps |= c.getMethod(step, args).getDeclaringClass() != ChunkGenerator.class;
+            }
+            // A generator with both keeps the old method for older servers only (it may throw).
+            this.legacy = !steps && c.getMethod("generateChunkData", World.class, Random.class,
                     int.class, int.class, ChunkGenerator.BiomeGrid.class).getDeclaringClass() != ChunkGenerator.class;
             List<BlockPopulator> defaults = null;
             try {
@@ -407,8 +422,6 @@ final class Generators {
                 p |= SsSlots.gen_step.NOISE;
             } else {
                 // Only the steps the generator implements: the others would copy the chunk for nothing.
-                Class<?> c = generator.getClass();
-                Class<?>[] args = {WorldInfo.class, Random.class, int.class, int.class, ChunkGenerator.ChunkData.class};
                 if (c.getMethod("generateNoise", args).getDeclaringClass() != ChunkGenerator.class) {
                     p |= SsSlots.gen_step.NOISE;
                 }
@@ -530,6 +543,27 @@ final class Generators {
         }
 
         private World standIn;
+        /** The settings the generator made on the stand-in ({method, args}), for the real world. */
+        private final List<Object[]> settings = java.util.Collections.synchronizedList(new ArrayList<>());
+
+        /** Gives the world the settings the generator made on its stand-in. */
+        void applyStandIn(World world) {
+            Object[][] all;
+            synchronized (settings) {
+                all = settings.toArray(Object[][]::new);
+                settings.clear();
+            }
+            for (Object[] call : all) {
+                java.lang.reflect.Method method = (java.lang.reflect.Method) call[0];
+                try {
+                    method.invoke(world, (Object[]) call[1]);
+                } catch (ReflectiveOperationException | RuntimeException e) {
+                    Throwable cause = e instanceof java.lang.reflect.InvocationTargetException t ? t.getCause() : e;
+                    Native.log(SsCore.log_level.WARN, "World " + info.getName() + ": World." + method.getName()
+                            + " of the generator while the world was created failed: " + cause);
+                }
+            }
+        }
 
         /**
          * The world a generator's {@code generateChunkData} gets while the world object does not
@@ -551,9 +585,18 @@ final class Generators {
                             case "key" -> info.key();
                             case "hashCode" -> System.identityHashCode(proxy);
                             case "equals" -> proxy == args[0];
+                            // The world has no populators yet: getDefaultPopulators gives them.
+                            case "getPopulators" -> new ArrayList<BlockPopulator>();
                             case "toString" -> "World{name=" + info.getName() + "}";
-                            default -> throw new UnsupportedOperationException("World." + method.getName()
-                                    + " while the world is being created");
+                            default -> {
+                                // A setting (PlotSquared sets spawn flags and limits): the world gets it once it exists.
+                                if (method.getName().startsWith("set") && method.getReturnType() == void.class) {
+                                    settings.add(new Object[] {method, args});
+                                    yield null;
+                                }
+                                throw new UnsupportedOperationException("World." + method.getName()
+                                        + " while the world is being created");
+                            }
                         });
                 standIn = w;
             }

@@ -205,7 +205,7 @@ public abstract class VChunkSnapshot implements ChunkSnapshot {
     private int light(byte[][] layer, int bx, int y, int bz) {
         checkXz(bx, bz);
         if (layer == null) {
-            throw new UnsupportedOperationException("Soulshale: the light of a chunk snapshot needs a newer server (chunks 2.3)");
+            throw new UnsupportedOperationException("Soulshale: the light of a chunk snapshot needs a newer server (chunks 1.3)");
         }
         int index = (y & 15) << 8 | bz << 4 | bx;
         int b = layer[section(y)][index >> 1];

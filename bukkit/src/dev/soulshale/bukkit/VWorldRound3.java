@@ -22,13 +22,13 @@ import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
 /**
  * The world calls of {@code soulshale.worlds} 1.10 (#739): world clocks, points of interest,
- * structure checks and the hardcore flag. A server without worlds 2.10 answers them with an
+ * structure checks and the hardcore flag. A server without worlds 1.10 answers them with an
  * {@link UnsupportedOperationException}.
  */
 interface VWorldRound3 extends World {
     int HARDCORE = 6;
 
-    /** Whether the server has worlds 2.10 (asked once). */
+    /** Whether the server has worlds 1.10 (asked once). */
     final class On {
         private On() {}
 
@@ -37,7 +37,7 @@ interface VWorldRound3 extends World {
 
     private static void need(String what) {
         if (!On.ON) {
-            throw new UnsupportedOperationException("Soulshale: " + what + " needs a newer server (worlds 2.10)");
+            throw new UnsupportedOperationException("Soulshale: " + what + " needs a newer server (worlds 1.10)");
         }
     }
 

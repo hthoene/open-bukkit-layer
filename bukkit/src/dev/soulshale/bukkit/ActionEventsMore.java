@@ -151,7 +151,7 @@ final class ActionEventsMore {
 
     /**
      * Paper's {@code PlayerPickupExperienceEvent}, then (when it goes through) Bukkit's
-     * {@code PlayerExpCooldownChangeEvent} of the pickup's cooldown, which a listener may change (events 2.19).
+     * {@code PlayerExpCooldownChangeEvent} of the pickup's cooldown, which a listener may change (events 1.19).
      */
     private static Events.State pickupExperience(ActionEvents.A a) {
         if (!(a.entity() instanceof Player p) || !(a.other() instanceof ExperienceOrb o)) {
@@ -181,7 +181,7 @@ final class ActionEventsMore {
         Vector push = a.vector();
         float strength = (float) a.amount();
         // Bukkit's final knockback is the velocity the entity ends with: its current one plus the push.
-        // Since events 2.20 the server tells the velocity the push starts from.
+        // Since events 1.20 the server tells the velocity the push starts from.
         Vector velocity = NativeProps.hasEvents20() ? a.from().toVector() : a.entity().getVelocity();
         Vector after = velocity.clone().add(push);
         List<Event> events = new ArrayList<>();

@@ -167,7 +167,7 @@ public final class SelfTest {
     }
 
     /**
-     * #736: the mob states of entities 2.12 and the built-in registry facts of data 2.5 reach the
+     * #736: the mob states of entities 1.12 and the built-in registry facts of data 1.5 reach the
      * server; what the layer answers itself (guardian kinds, Paper's refused legacy setters).
      */
     @SuppressWarnings("deprecation")
@@ -192,7 +192,7 @@ public final class SelfTest {
                 && wired(bee::isRolling) && wired(witch::isDrinkingPotion) && wired(panda::getUnhappyTicks)
                 && wired(creaking::isActive) && wired(armadillo::rollUp) && wired(cod::getSchoolSize)
                 && wired(guardian::isMoving) && wired(trident::getLoyaltyLevel) && wired(bolt::getFlashCount),
-                "mob states reach entities 2.12");
+                "mob states reach entities 1.12");
         check(!guardian.isElder() && elder.isElder() && guardian.getLaserDuration() == 80 && elder.getLaserDuration() == 60
                 && refuses(() -> guardian.setElder(true), UnsupportedOperationException.class),
                 "guardian kinds are entity types, laser durations as Vanilla");
@@ -206,7 +206,7 @@ public final class SelfTest {
         var ctor = effect.getDeclaredConstructor(org.bukkit.NamespacedKey.class, String.class);
         ctor.setAccessible(true);
         var speed = (org.bukkit.potion.PotionEffectType) ctor.newInstance(org.bukkit.NamespacedKey.minecraft("speed"), "effect.minecraft.speed");
-        check(wired(speed::getColor) && wired(speed::getEffectAttributes), "mob effect facts reach data 2.5");
+        check(wired(speed::getColor) && wired(speed::getEffectAttributes), "mob effect facts reach data 1.5");
         String[][] implemented = {
             {"dev.soulshale.bukkit.VMenuViews$Loom", "getSelectablePatterns"},
             {"dev.soulshale.bukkit.VMenuViews$Stonecutter", "getRecipes", "getRecipeAmount"},
@@ -476,7 +476,7 @@ public final class SelfTest {
                 "structure files under generated/<namespace>/structures");
     }
 
-    /** Per-player features (#543): the Player methods of players 2.4 are implemented, none left to the stub. */
+    /** Per-player features (#543): the Player methods of players 1.4 are implemented, none left to the stub. */
     private static void playerFeatures() throws NoSuchMethodException {
         check(VPlayerFakes.class.isAssignableFrom(VPlayer.class), "players implement the per-player features");
         Class<?> p = VPlayerFakes.class;
@@ -1616,10 +1616,10 @@ public final class SelfTest {
         check(player.getSaturatedRegenRate() == 10 && player.getUnsaturatedRegenRate() == 80 && player.getStarvationRate() == 80,
                 "Vanilla food regeneration rates");
         try {
-            player.saveData();
+            player.loadData();
             check(false, "unimplemented method throws");
         } catch (UnsupportedOperationException e) {
-            check(e.getMessage().contains("saveData") && e.getMessage().contains("not implemented"),
+            check(e.getMessage().contains("loadData") && e.getMessage().contains("not implemented"),
                     "unimplemented method throws: " + e.getMessage());
         }
         // Item stacks without Mojang's classes (#383): linking the item classes (verifying their code, as
@@ -1922,13 +1922,13 @@ public final class SelfTest {
     private static void entityKinds(VWorld world) throws Exception {
         check(VEntityKinds.conflicts().isEmpty(), "entity mixins do not collide: " + VEntityKinds.conflicts());
         // setYield: a large fireball keeps whole powers; setLastDamage: the server keeps it (checked below and in game).
-        // The entities 2.3/2.4 properties (gliding, tame, anger, ...): only the server keeps them.
+        // The entities 1.3/1.4 properties (gliding, tame, anger, ...): only the server keeps them.
         // setKnockbackStrength, setPlayerSpawned (endermites, #736): as on Paper, they do nothing.
         java.util.Set<String> skip = java.util.Set.of("setJumpStrength", "setAnger", "setYield", "setLastDamage", "setBodyYaw", "setSaddle",
                 "setGliding", "setSwimming", "setTamed", "setPlayingDead", "setSpell", "setCurrentSpell", "setShivering", "setCharging", "setAngry",
                 // A boat's wood is its entity type: Paper throws for a change.
                 "setWoodType", "setBoatType", "setKnockbackStrength", "setPlayerSpawned",
-                // The server's own state of hooks, eyes of ender and leads (entities 2.6): no detached data.
+                // The server's own state of hooks, eyes of ender and leads (entities 1.6): no detached data.
                 "setDropItem", "setDespawnTimer", "setTargetLocation", "setHookedEntity", "setWaitTime", "setTimeUntilBite",
                 "setLeashHolder");
         int pairs = 0;

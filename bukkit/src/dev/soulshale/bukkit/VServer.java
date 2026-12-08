@@ -1108,6 +1108,7 @@ public abstract class VServer extends VServerAccess {
         if (!initialized) {
             pluginManager.callEvent(new org.bukkit.event.world.WorldInitEvent(world));
         }
+        Generators.created(world);
         pluginManager.callEvent(new org.bukkit.event.world.WorldLoadEvent(world));
         return world;
     }

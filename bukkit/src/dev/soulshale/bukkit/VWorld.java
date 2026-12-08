@@ -681,10 +681,10 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
         return getWorldFolder().toPath();
     }
 
-    /** {@code world_prop.DIFFICULTY} of worlds 2.11. */
+    /** {@code world_prop.DIFFICULTY} of worlds 1.11. */
     private static final int DIFFICULTY = 7;
 
-    /** Without worlds 2.11: {@code difficulty} of server.properties, or what a plugin set since. */
+    /** Without worlds 1.11: {@code difficulty} of server.properties, or what a plugin set since. */
     private static volatile org.bukkit.Difficulty difficulty;
 
     @Override
@@ -869,7 +869,7 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
         autoSave = value;
     }
 
-    /** The world's view distance, the server's configured one before worlds 2.3. */
+    /** The world's view distance, the server's configured one before worlds 1.3. */
     @Override
     public int getViewDistance() {
         var s = Native.scratch();
@@ -910,7 +910,7 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
         sendViewDistance = viewDistance;
     }
 
-    /** The world's simulation distance, the server's configured one before worlds 2.3. */
+    /** The world's simulation distance, the server's configured one before worlds 1.3. */
     @Override
     public int getSimulationDistance() {
         var s = Native.scratch();
@@ -1006,7 +1006,7 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
         return weather().get(JAVA_INT, SsWorlds.WeatherInfo.weather) != SsWorlds.weather.CLEAR;
     }
 
-    /** The thunder flag, as on Paper also while it does not rain (worlds 2.12). */
+    /** The thunder flag, as on Paper also while it does not rain (worlds 1.12). */
     @Override
     public boolean isThundering() {
         if (NativeProps.hasWeatherFlags()) {
@@ -1015,7 +1015,7 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
         return weather().get(JAVA_INT, SsWorlds.WeatherInfo.weather) == SsWorlds.weather.THUNDER;
     }
 
-    /** {@code world_prop.RAINING} and {@code THUNDERING} of worlds 2.12. */
+    /** {@code world_prop.RAINING} and {@code THUNDERING} of worlds 1.12. */
     private static final int RAINING = 8;
     private static final int THUNDERING = 9;
 

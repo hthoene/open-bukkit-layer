@@ -41,7 +41,7 @@ import static java.lang.foreign.ValueLayout.JAVA_LONG;
 final class VEntityPaper {
     private VEntityPaper() {}
 
-    /** Whether the server has the properties, entities 2.7 (asked once the first is used). */
+    /** Whether the server has the properties, entities 1.7 (asked once the first is used). */
     private static final class On {
         static final boolean ON = !Native.table(SsEntities.NAME, SsEntities.MAJOR, 7).equals(MemorySegment.NULL);
     }

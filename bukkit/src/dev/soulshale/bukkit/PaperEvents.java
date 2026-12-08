@@ -31,7 +31,7 @@ import static java.lang.foreign.ValueLayout.ADDRESS;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 
 /**
- * Native events 2.11 → Paper events: attack cooldown resets, landings and pose changes (gameplay
+ * Native events 1.11 → Paper events: attack cooldown resets, landings and pose changes (gameplay
  * actions), and Paper's {@code PlayerLaunchProjectileEvent} of a projectile thrown from an item.
  */
 final class PaperEvents {

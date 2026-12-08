@@ -31,6 +31,15 @@ Some plugins reach into a server's internals. For those the layer ships its own 
 adapters (`plugins/bukkit/compat/soulshale-compat-<plugin>.jar`). They are made by Soulshale,
 not by the plugins' authors: please report problems with them to Soulshale, not to the plugin.
 
+## Use it in another server
+
+The layer is not tied to Soulshale. It talks to the server only through Soulshale's plugin
+interface, a plain C interface, so other server projects can host it as well and run Paper and
+Spigot plugins with it.
+
+> **Heads-up:** the interface is still being reworked to make this easier for other servers.
+> Expect breaking changes until that is done.
+
 ## Build from source
 
 Needs Rust (stable) and JDK 25.

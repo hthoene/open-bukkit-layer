@@ -1135,7 +1135,7 @@ final class NmsBridge implements NmsHost {
                 ev.set(JAVA_INT, SsNetwork.PacketEvent.cancelled, 1);
             }
         } catch (Throwable t) {
-            Native.log(SsCore.log_level.ERROR, "A packet of a plugin menu failed: " + Native.trace(t));
+            RepeatedErrors.log(SsCore.log_level.ERROR, "A packet of a plugin menu failed", t);
         }
         return SsCore.status.OK;
     }

@@ -2,11 +2,20 @@
 # Measures the share of the Paper API that the layer implements (scripts/ApiCoverage.java):
 # compiles the layer and writes build/api-coverage/coverage.md (per package) and methods.tsv
 # (every counted method with its status: implemented, throws, missing).
-# Usage: scripts/api-coverage.sh [--no-compile]
+# --check <classes dir>: only fails when a layer method serves an API method with another return
+# type (the quick check; the classes are compiled already).
+# Usage: scripts/api-coverage.sh [--no-compile | --check <classes dir>]
 # SPDX-License-Identifier: Apache-2.0
 source "$(dirname "$0")/env.sh"
 fetch_libraries
-if [[ "${1:-}" != --no-compile ]]; then
+CLASSES="$BUILD/coverage/bukkit"
+OUT="$BUILD/api-coverage"
+CHECK=""
+if [[ "${1:-}" == --check ]]; then
+    CLASSES="$2"
+    OUT="$BUILD/check/api-coverage"
+    CHECK=--check
+elif [[ "${1:-}" != --no-compile ]]; then
     fetch_minecraft
     compile_java "$BUILD/coverage/jvm" "" soulshale-jvm/java/src
     compile_java "$BUILD/coverage/nms" "$CLASSPATH_LIBS:$CLASSPATH_MC" nms/src
@@ -14,7 +23,7 @@ if [[ "${1:-}" != --no-compile ]]; then
 fi
 PAPER_API="$(tr ':' '\n' <<<"$CLASSPATH_LIBS" | grep '/paper-api-')"
 # Family bases: the layer makes their subclasses for every subinterface at run time (Impl.of).
-"$JAVA" scripts/ApiCoverage.java "$PAPER_API" "$BUILD/coverage/bukkit" "$BUILD/api-coverage" \
+"$JAVA" scripts/ApiCoverage.java "$PAPER_API" "$CLASSES" "$OUT" $CHECK \
     dev.soulshale.bukkit.VEntity=org.bukkit.entity.Entity \
     dev.soulshale.bukkit.VItemMeta=org.bukkit.inventory.meta.ItemMeta \
     dev.soulshale.bukkit.VBlockData=org.bukkit.block.data.BlockData \

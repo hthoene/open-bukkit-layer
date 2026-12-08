@@ -902,6 +902,11 @@ final class VEntityMobState {
 
     public interface KVexOwner extends org.bukkit.entity.Vex {
         @Override
+        default LivingEntity getOwner() {
+            return entity(this, VEX_OWNER, LivingEntity.class, "Vex.getOwner");
+        }
+
+        @Override
         default void setOwner(LivingEntity owner) {
             if (owner != null && !(owner instanceof org.bukkit.entity.Mob)) {
                 throw new IllegalArgumentException("A vex serves only mobs");

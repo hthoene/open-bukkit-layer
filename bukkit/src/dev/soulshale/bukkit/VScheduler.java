@@ -187,7 +187,7 @@ public abstract class VScheduler implements BukkitScheduler {
         try {
             task.body.run();
         } catch (Throwable t) {
-            Native.log(SsCore.log_level.WARN, "Task #" + task.id + " of " + (task.plugin == null ? "the layer" : task.plugin.getName()) + " threw: " + Native.trace(t));
+            RepeatedErrors.log(SsCore.log_level.WARN, "Task #" + task.id + " of " + (task.plugin == null ? "the layer" : task.plugin.getName()) + " threw", t);
         } finally {
             long took = (System.nanoTime() - start) / 1_000_000;
             // The server names only the layer: which plugin's task it was.

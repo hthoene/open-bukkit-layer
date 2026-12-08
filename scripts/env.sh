@@ -32,15 +32,15 @@ JAVA="$JAVA_HOME/bin/java"
 CACHE="${SOULSHALE_BUKKIT_CACHE:-$HOME/.cache/soulshale-bukkit}"
 BUILD="$ROOT/build"
 
-# Downloads the libraries of bukkit/resources/libraries.txt into the cache (checked by SHA-256)
-# and sets CLASSPATH_LIBS to them. The jars are never part of the repository or the build output.
-fetch_libraries() {
-    CLASSPATH_LIBS=""
-    local gav sha g a v path file
-    while read -r gav sha; do
+# Downloads the jars of a list (<group:artifact:version> <sha256> [<file version>], the file
+# version for a timestamped snapshot) into the cache (checked by SHA-256) and sets FETCHED to them.
+fetch_list() {
+    FETCHED=""
+    local gav sha fv g a v path file
+    while read -r gav sha fv; do
         [[ -z "$gav" || "$gav" == \#* ]] && continue
         IFS=: read -r g a v <<<"$gav"
-        path="${g//.//}/$a/$v/$a-$v.jar"
+        path="${g//.//}/$a/$v/$a-${fv:-$v}.jar"
         file="$CACHE/libraries/$path"
         if [[ ! -f "$file" ]] || [[ "$(sha256sum "$file" | cut -d' ' -f1)" != "$sha" ]]; then
             mkdir -p "$(dirname "$file")"
@@ -56,9 +56,23 @@ fetch_libraries() {
             rm -f "$file.part"
             [[ -n "$ok" ]] || { echo "cannot download $gav" >&2; exit 1; }
         fi
-        CLASSPATH_LIBS="$CLASSPATH_LIBS:$file"
-    done <bukkit/resources/libraries.txt
-    CLASSPATH_LIBS="${CLASSPATH_LIBS#:}"
+        FETCHED="$FETCHED:$file"
+    done <"$1"
+    FETCHED="${FETCHED#:}"
+}
+
+# Downloads the libraries of bukkit/resources/libraries.txt into the cache and sets
+# CLASSPATH_LIBS to them. The jars are never part of the repository or the build output.
+fetch_libraries() {
+    fetch_list bukkit/resources/libraries.txt
+    CLASSPATH_LIBS="$FETCHED"
+}
+
+# Downloads the older API that plugins may be built against (scripts/legacy-api.txt) and sets
+# CLASSPATH_LEGACY_API to it; only the signature check reads it.
+fetch_legacy_api() {
+    fetch_list scripts/legacy-api.txt
+    CLASSPATH_LEGACY_API="$FETCHED"
 }
 
 # Downloads the jars of a compat module (compat/<name>/libraries.txt: <url> <sha1> [bundle]) into

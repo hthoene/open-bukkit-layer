@@ -17,7 +17,7 @@ mod signals;
 
 use std::ffi::{CString, c_void};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicPtr, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicPtr, AtomicU32, AtomicUsize, Ordering};
 
 use jni_sys::{JNI_OK, JNIEnv, JavaVM, JavaVMInitArgs, JavaVMOption, jint, jvalue};
 use soulshale_abi::{self as abi, Status, data, lifecycle, server, status};
@@ -188,6 +188,41 @@ fn log(plugin: abi::PluginId, level: u32, message: &str) {
     }
 }
 
+/// The plugin's id, for the JVM's `abort` and `exit` hooks (they get nothing to name it by).
+static PLUGIN: AtomicU32 = AtomicU32::new(0);
+
+/// The JVM's crash report, in the server's logs folder next to `latest.log`.
+const ERROR_FILE: &str = "logs/hs_err_pid%p.log";
+
+/// Logs why the JVM is about to end the process, and gives the log's writer thread the time
+/// to write the line before it ends: a crash never ends without a line in the log.
+fn log_last(message: &str) {
+    log(
+        PLUGIN.load(Ordering::Relaxed),
+        abi::log_level::ERROR,
+        message,
+    );
+    std::thread::sleep(std::time::Duration::from_millis(300));
+}
+
+/// HotSpot's `abort` hook: the JVM crashed (its report is written) and ends the process.
+extern "C" fn jvm_abort() {
+    log_last(&format!(
+        "The JVM of the Bukkit layer crashed and ends the server; its crash report is {} \
+         (process {})",
+        ERROR_FILE.replace("%p", &std::process::id().to_string()),
+        std::process::id()
+    ));
+}
+
+/// The JVM's `exit` hook: Java code ended the process (`System.exit`, `Runtime.halt`).
+extern "C" fn jvm_exit(code: jint) {
+    log_last(&format!(
+        "Java code (a plugin) ended the server process with exit code {code} \
+         (System.exit or Runtime.halt)"
+    ));
+}
+
 fn str(s: &str) -> abi::Str {
     abi::Str {
         ptr: s.as_ptr(),
@@ -352,6 +387,7 @@ fn start(host: *const abi::HostRoot, plugin: abi::PluginId) -> Result<(), String
     // SAFETY: the host passes a valid root table that outlives the plugin.
     let root = unsafe { host.as_ref() }.ok_or("no host table")?;
     HOST.store(host as usize, Ordering::Relaxed);
+    PLUGIN.store(plugin, Ordering::Relaxed);
     let vm = VM.load(Ordering::Acquire);
     if !vm.is_null() {
         // SAFETY: the JVM started by this library keeps running.
@@ -544,6 +580,9 @@ fn start(host: *const abi::HostRoot, plugin: abi::PluginId) -> Result<(), String
     if let Ok(extra) = std::env::var("SOULSHALE_JVM_OPTIONS") {
         options.extend(jni_options(plugin, &extra));
     }
+    if !admin.contains("-XX:ErrorFile") {
+        options.push(format!("-XX:ErrorFile={ERROR_FILE}"));
+    }
     let mapping = class_cache::mapping_options(&libjvm, &options);
     options.extend(mapping);
     let _ = class_cache::private_cache(&dir);
@@ -562,6 +601,15 @@ fn start(host: *const abi::HostRoot, plugin: abi::PluginId) -> Result<(), String
             extraInfo: std::ptr::null_mut(),
         })
         .collect::<Vec<_>>();
+    // The JNI hooks: a line in the log before the JVM ends the process.
+    raw.push(JavaVMOption {
+        optionString: c"abort".as_ptr().cast_mut(),
+        extraInfo: jvm_abort as extern "C" fn() as *mut c_void,
+    });
+    raw.push(JavaVMOption {
+        optionString: c"exit".as_ptr().cast_mut(),
+        extraInfo: jvm_exit as extern "C" fn(jint) as *mut c_void,
+    });
     let mut args = JavaVMInitArgs {
         version: 0x0015_0000, // JNI_VERSION_21
         nOptions: raw.len() as jint,

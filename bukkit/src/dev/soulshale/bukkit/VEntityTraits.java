@@ -613,6 +613,21 @@ final class VEntityTraits {
             UUID id = uuid(this, LIGHTNING_CAUSE, "LightningStrike.getCausingEntity");
             return id == null ? null : VEntityKinds.entity(id);
         }
+
+        @Override
+        default LightningStrike.Spigot spigot() {
+            return LightningSpigot.INSTANCE;
+        }
+    }
+
+    /** A lightning strike's Spigot part: Vanilla strikes always thunder (there are no silent ones). */
+    static final class LightningSpigot extends LightningStrike.Spigot {
+        static final LightningSpigot INSTANCE = new LightningSpigot();
+
+        @Override
+        public boolean isSilent() {
+            return false;
+        }
     }
 
     public interface KMinecartDamage extends Minecart {

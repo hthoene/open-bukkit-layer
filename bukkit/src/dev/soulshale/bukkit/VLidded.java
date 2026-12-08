@@ -4,7 +4,7 @@ package dev.soulshale.bukkit;
 import dev.soulshale.jvm.abi.SsBlocks;
 
 /**
- * Paper's {@code Lidded} for chests, ender chests, barrels and shulker boxes (blocks 2.6): a plugin
+ * Paper's {@code Lidded} for chests, ender chests, barrels and shulker boxes (blocks 1.6): a plugin
  * holds the lid open like one more viewer until it closes it; {@code isOpen} is whether a plugin
  * holds it open.
  */

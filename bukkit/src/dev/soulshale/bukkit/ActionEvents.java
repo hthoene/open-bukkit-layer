@@ -60,7 +60,7 @@ import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 
 /**
- * Native events 2.4 → Bukkit and Paper events: status effects ({@code ENTITY_POTION_EFFECT})
+ * Native events 1.4 → Bukkit and Paper events: status effects ({@code ENTITY_POTION_EFFECT})
  * and the smaller actions of entities ({@code GAMEPLAY_ACTION}, {@code ENTITY_AIR_CHANGE},
  * {@code ENTITY_WORLD_CHANGE}), one record whose {@code action} names the event.
  */

@@ -364,7 +364,7 @@ final class ClientEvents {
         });
     }
 
-    /** The RCON client's address ({@code ip:port}); null from a server that does not send it (events before 2.15). */
+    /** The RCON client's address ({@code ip:port}); null from a server that does not send it (events before 1.15). */
     private static java.net.InetSocketAddress rconAddress(MemorySegment e) {
         if (e.get(JAVA_INT, SsCore.EventHeader.size) < SsEvents.ServerCommandEvent.SIZE) {
             return null;

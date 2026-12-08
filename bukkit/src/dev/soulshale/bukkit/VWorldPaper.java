@@ -24,7 +24,7 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
 
 /**
  * World methods of #692 on top of {@link VWorld}: Paper's void damage, the block entity counts,
- * lightning targets and the world's persistent data from the server (worlds 2.8); the chunks in
+ * lightning targets and the world's persistent data from the server (worlds 1.8); the chunks in
  * use, height maps, empty snapshots, plugin messages to the world's players, the monster flag,
  * Spigot's lightning and Vanilla's biome provider from what the layer has.
  */

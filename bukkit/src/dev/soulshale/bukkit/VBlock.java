@@ -384,7 +384,7 @@ public abstract class VBlock implements Block {
         return (byte) light()[1];
     }
 
-    /** {@code Biome.getTemperature(pos, seaLevel)}: the biome's temperature adjusted for the height (blocks 2.6). */
+    /** {@code Biome.getTemperature(pos, seaLevel)}: the biome's temperature adjusted for the height (blocks 1.6). */
     @Override
     public double getTemperature() {
         if (!NativeProps.hasBlocks()) {
@@ -491,7 +491,7 @@ public abstract class VBlock implements Block {
         }
     }
 
-    // ----- Breaking, drops, redstone, bone meal and ticks (blocks 2.1)
+    // ----- Breaking, drops, redstone, bone meal and ticks (blocks 1.1)
 
     /** Destroys the block as Vanilla does (flags from {@code SsBlocks.destroy_flag}); whether it changed. */
     private boolean destroy(ItemStack tool, int flags) {

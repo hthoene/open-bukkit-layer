@@ -20,7 +20,7 @@ import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
 /**
  * The persistent data of a world or a loaded chunk, kept by the server ({@code worlds.plugin_data}
- * 2.8): the world's in {@code level.dat} ({@code BukkitValues}, as Paper saves it), a chunk's with
+ * 1.8): the world's in {@code level.dat} ({@code BukkitValues}, as Paper saves it), a chunk's with
  * the chunk. Each read takes the stored compound, each change writes it back at once.
  */
 public final class VStoredData extends org.bukkit.craftbukkit.persistence.DirtyCraftPersistentDataContainer

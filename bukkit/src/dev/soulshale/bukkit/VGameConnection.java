@@ -106,7 +106,7 @@ public abstract class VGameConnection implements PlayerGameConnection {
     public void reenterConfiguration() {
         if (dev.soulshale.jvm.Native.table(dev.soulshale.jvm.abi.SsNetwork.NAME, dev.soulshale.jvm.abi.SsNetwork.MAJOR, 2)
                 .equals(java.lang.foreign.MemorySegment.NULL)) {
-            throw new UnsupportedOperationException("Soulshale: reenterConfiguration needs a newer server (network 2.2)");
+            throw new UnsupportedOperationException("Soulshale: reenterConfiguration needs a newer server (network 1.2)");
         }
         if (!player.isOnline()) {
             throw new IllegalStateException("The player is not connected");

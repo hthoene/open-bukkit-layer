@@ -19,7 +19,7 @@ import org.bukkit.inventory.Recipe;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
 /**
- * Server methods of #692 (server 2.4, recipes 2.2): the player limit, pause when empty and the
+ * Server methods of #692 (server 1.4, recipes 1.2): the player limit, pause when empty and the
  * respawn world set at run time, reloading the data packs' resources, whether worlds tick, and
  * crafting a grid without a menu with the server's recipes.
  */

@@ -294,7 +294,7 @@ public abstract class VServerExtra implements Server, VServerPaper {
         @Override
         public int getFrozenTicksToRun() {
             if (Native.table(SsServer.NAME, SsServer.MAJOR, 5).equals(MemorySegment.NULL)) {
-                throw new UnsupportedOperationException("Soulshale: getFrozenTicksToRun needs a newer server (server 2.5)");
+                throw new UnsupportedOperationException("Soulshale: getFrozenTicksToRun needs a newer server (server 1.5)");
             }
             MemorySegment out = Native.scratch().alloc(4);
             Ctx.check(SsServer.frozen_ticks_to_run(Native.plugin, out), "ServerTickManager.getFrozenTicksToRun");
@@ -375,7 +375,7 @@ public abstract class VServerExtra implements Server, VServerPaper {
         }
     }
 
-    // ----- Server settings of #588 (server 2.1)
+    // ----- Server settings of #588 (server 1.1)
 
     /** The plugins that keep the server from pausing while empty. */
     private final java.util.Set<String> noPausing = java.util.concurrent.ConcurrentHashMap.newKeySet();

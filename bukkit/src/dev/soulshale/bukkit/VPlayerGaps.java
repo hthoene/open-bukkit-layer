@@ -167,7 +167,7 @@ public interface VPlayerGaps extends Player {
         return true;
     }
 
-    // ----- Player state of entities 2.8
+    // ----- Player state of entities 1.8
 
     @Override
     default int getExpCooldown() {

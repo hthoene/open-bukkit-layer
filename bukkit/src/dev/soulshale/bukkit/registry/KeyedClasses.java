@@ -76,7 +76,7 @@ final class KeyedClasses {
         return new com.google.gson.JsonObject();
     }
 
-    /** Whether the server gives the facts of built-in registry entries (data 2.5, asked once). */
+    /** Whether the server gives the facts of built-in registry entries (data 1.5, asked once). */
     private static final class Builtin {
         static final boolean ON = !Native.table(dev.soulshale.jvm.abi.SsData.NAME, dev.soulshale.jvm.abi.SsData.MAJOR, 5)
                 .equals(java.lang.foreign.MemorySegment.NULL);
@@ -88,7 +88,7 @@ final class KeyedClasses {
      */
     static com.google.gson.JsonObject builtin(String registry, NamespacedKey key, String what) {
         if (!Builtin.ON) {
-            throw new UnsupportedOperationException("Soulshale: " + what + " needs a newer server (data 2.5)");
+            throw new UnsupportedOperationException("Soulshale: " + what + " needs a newer server (data 1.5)");
         }
         return definition(registry, key);
     }

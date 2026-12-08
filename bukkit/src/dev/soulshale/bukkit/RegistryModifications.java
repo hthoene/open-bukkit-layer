@@ -87,7 +87,7 @@ final class RegistryModifications {
                 int status = SsData.modify_registry(Native.plugin, spec);
                 if (status != SsCore.status.OK) {
                     Native.log(SsCore.log_level.WARN, "Soulshale: the entries of " + e.getKey() + " cannot be changed ("
-                            + (status == SsCore.status.UNSUPPORTED ? "the server is too old, it needs data 2.7"
+                            + (status == SsCore.status.UNSUPPORTED ? "the server is too old, it needs data 1.7"
                                     : String.valueOf(Native.lastError())) + "); the plugins' changes are left out");
                 }
             }

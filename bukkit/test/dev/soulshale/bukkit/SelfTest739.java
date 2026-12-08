@@ -11,7 +11,7 @@ import org.bukkit.Location;
 import org.bukkit.entity.EntityType;
 
 /**
- * #739: the calls of entities 2.13, blocks 2.7, worlds 2.10, server 2.5, network 2.2 and data 2.6
+ * #739: the calls of entities 1.13, blocks 1.7, worlds 1.10, server 1.5, network 1.2 and data 1.6
  * reach the server (here without one: their version check refuses), and what the layer answers
  * itself (argument checks, snapshot values, entity data, Paper's refusals and constants).
  */
@@ -86,12 +86,12 @@ final class SelfTest739 {
         org.bukkit.entity.Boat boat = entity(world, EntityType.OAK_BOAT);
         check(wired(hook::getMaxFishHookDistance) && wired(hook::isRainInfluenced) && wired(() -> hook.setSkyInfluenced(false))
                 && wired(hook::resetFishingState) && wired(() -> hook.retrieve(org.bukkit.inventory.EquipmentSlot.HAND)),
-                "fishing hook state and actions reach entities 2.13");
+                "fishing hook state and actions reach entities 1.13");
         check(refuses(() -> hook.retrieve(org.bukkit.inventory.EquipmentSlot.HEAD), IllegalArgumentException.class)
                 && refuses(() -> hook.setMaxFishHookDistance(0), IllegalArgumentException.class)
                 && refuses(() -> hook.setBiteChance(2), IllegalArgumentException.class),
                 "fishing hook arguments are checked");
-        allWired("mob states and actions reach entities 2.13", guardian::getLaserTicks, phantom::getSpawningEntity,
+        allWired("mob states and actions reach entities 1.13", guardian::getLaserTicks, phantom::getSpawningEntity,
                 piglin::getBarterList, () -> piglin.addMaterialOfInterest(org.bukkit.Material.GOLD_INGOT), skeleton::inPowderedSnowTime,
                 sniffer::getExploredLocations, sniffer::canDig, sniffer::findPossibleDigLocation, cube::getFuseTicks, cube::ignite,
                 potion::splash, trader::canDrinkMilk, () -> trader.setCanDrinkPotion(false), () -> witch.setDrinkingPotion(null),
@@ -137,7 +137,7 @@ final class SelfTest739 {
                 && wired(() -> pot.startWobble(org.bukkit.block.DecoratedPot.WobbleStyle.POSITIVE))
                 && wired(() -> catalyst.bloom(io.papermc.paper.math.Position.block(0, 64, 0), 5)) && wired(() -> shrieker.tryShriek(null))
                 && wired(heart::spawnCreaking) && wired(heart::spreadResin) && wired(heart::getCreaking) && wired(chest::isBlocked),
-                "block settings and actions reach blocks 2.7");
+                "block settings and actions reach blocks 1.7");
         check(java.util.Arrays.stream(VBlockRound3.KShelf.class.getDeclaredMethods()).anyMatch(m -> m.getName().equals("getSnapshotInventory")),
                 "shelf inventories");
     }
@@ -146,14 +146,14 @@ final class SelfTest739 {
     private static void worldAndServer(VWorld world) {
         Location origin = new Location(world, 0, 64, 0);
         check(wired(() -> Layer.server.getServerTickManager().getFrozenTicksToRun())
-                && wired(() -> org.bukkit.Bukkit.getUnsafe().nextEntityId(world)), "tick and entity id calls reach server 2.5");
+                && wired(() -> org.bukkit.Bukkit.getUnsafe().nextEntityId(world)), "tick and entity id calls reach server 1.5");
         var player = VPlayer.create(world, UUID.randomUUID(), "Steve");
-        check(wired(() -> VGameConnection.of(player).reenterConfiguration()), "reenterConfiguration reaches network 2.2");
+        check(wired(() -> VGameConnection.of(player).reenterConfiguration()), "reenterConfiguration reaches network 1.2");
         // The occupancy constants come from the server's API bridge (not there without a server).
         check(wired(() -> world.getFullTime(null)) && wired(() -> world.isClockPaused(null)) && wired(() -> world.setHardcore(true))
                 && wired(() -> world.locateAllPoiInRange(origin, p -> true, 16,
                         io.papermc.paper.entity.poi.PoiType.Occupancy.ANY)),
-                "clocks, hardcore and points of interest reach worlds 2.10");
+                "clocks, hardcore and points of interest reach worlds 1.10");
         check(refuses(() -> world.locateAllPoiInRange(origin, p -> true, 0, io.papermc.paper.entity.poi.PoiType.Occupancy.HAS_SPACE),
                 IllegalArgumentException.class) && io.papermc.paper.entity.poi.PoiType.Occupancy.IS_OCCUPIED != null,
                 "POI search arguments; occupancy constants exist");

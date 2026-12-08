@@ -9,7 +9,9 @@ past the record's end). Flagged outside the generated code:
   plain 0, adds a record's SIZE, or uses a constant or local variable defined that way;
 - a record size taken from a constant defined with a number (``reinterpret(FOO_SIZE)`` with
   ``FOO_SIZE = 112``);
-- a function linked by its table offset (``Native.link``) instead of the generated wrapper.
+- a function linked by its table offset (``Native.link``) instead of the generated wrapper;
+- an interface table looked up (``Native.table``) with a major version other than the generated
+  binding's ``MAJOR`` (a hand-written major finds nothing once the ABI's major differs).
 
 A number may only scale an index into an array of scalars (``4L * i``). A line that must stay (a layout that is not part of
 the plugin ABI) carries ``// abi-literal: <reason>`` on it or on the line above.
@@ -25,6 +27,8 @@ MARK = "abi-literal:"
 
 ACCESS = re.compile(r"\.(get|set|asSlice)\(\s*(?:(?:ValueLayout\.)?(?:JAVA_[A-Z_]+|ADDRESS)(?:\.\w+\([^()]*\))*\s*,\s*)?")
 LINK = re.compile(r"\bNative\.link\(")
+TABLE = re.compile(r"\bNative\.table\(")
+BOUND_MAJOR = re.compile(r"^(?:[\w.]*\.)?Ss\w+\.MAJOR$|^major$")
 RESIZE = re.compile(r"\.reinterpret\(")
 NUMBER = re.compile(r"(?<![\w.])(\d[\d_]*[lL]?|0[xX][0-9a-fA-F_]+[lL]?)(?![\w.])")
 SIZE_ = r"\(?[\w.]*\bSIZE\)?"
@@ -120,6 +124,11 @@ def check(path):
             continue
         if LINK.search(code):
             problems.append((i, "links a function by its table offset: use the generated wrapper"))
+        for m in TABLE.finditer(code):
+            first = argument(code, m.end())
+            major = argument(code, m.end() + len(first) + 1) if first is not None else None
+            if major is not None and not BOUND_MAJOR.match(major.strip()):
+                problems.append((i, f"table looked up with major `{major.strip()}`: use the binding's MAJOR"))
         for m in ACCESS.finditer(code):
             if m.group(0).rstrip().endswith("(") and m.group(1) != "asSlice":
                 continue  # get(...)/set(...) of something that is not a MemorySegment access

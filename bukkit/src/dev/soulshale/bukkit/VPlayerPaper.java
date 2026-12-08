@@ -31,8 +31,8 @@ import static java.lang.foreign.ValueLayout.JAVA_LONG;
 /**
  * Player methods of #692 on top of {@link VPlayer}: the warden warnings, enchantment seed and win
  * screen as the server keeps them, the attack cooldown, flying ticks, riptide, post effects and
- * the combat tracker (entities 2.11); the chunks the client has and the address it connected to
- * (players 2.8); mending with experience and the play connection.
+ * the combat tracker (entities 1.11); the chunks the client has and the address it connected to
+ * (players 1.8); mending with experience and the play connection.
  */
 public interface VPlayerPaper extends Player, VEntityCombat.KCombat, VEntityCombat.KFrictional {
     // ----- Saved player state

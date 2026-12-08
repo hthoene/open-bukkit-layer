@@ -55,7 +55,7 @@ import static java.lang.foreign.ValueLayout.JAVA_LONG;
  * guardian lasers, phantom spawners, piglin item lists, sniffer digging, sulfur cubes, wandering
  * traders, witches, withers, bees, cube mobs, falling blocks, experience orbs, projectile hits and
  * TNT minecarts, plus Paper's deprecated boat and hopper minecart methods. A server without
- * entities 2.13 answers the server-backed ones with an {@link UnsupportedOperationException}.
+ * entities 1.13 answers the server-backed ones with an {@link UnsupportedOperationException}.
  */
 final class VEntityRound3 {
     private VEntityRound3() {}
@@ -100,14 +100,14 @@ final class VEntityRound3 {
         ExperienceOrb.SpawnReason.GRINDSTONE,
     };
 
-    /** Whether the server has entities 2.13 (asked once). */
+    /** Whether the server has entities 1.13 (asked once). */
     private static final class On {
         static final boolean ON = !Native.table(SsEntities.NAME, SsEntities.MAJOR, 13).equals(MemorySegment.NULL);
     }
 
     static void need(String what) {
         if (!On.ON) {
-            throw new UnsupportedOperationException("Soulshale: " + what + " needs a newer server (entities 2.13)");
+            throw new UnsupportedOperationException("Soulshale: " + what + " needs a newer server (entities 1.13)");
         }
     }
 
@@ -166,7 +166,7 @@ final class VEntityRound3 {
         return VEntityTraits.uuid(e, prop, what);
     }
 
-    /** Runs an action of entities 2.13; the {@code Value} it wrote. */
+    /** Runs an action of entities 1.13; the {@code Value} it wrote. */
     static MemorySegment act(Entity e, int action, long arg, UUID target, String data, String what) {
         need(what);
         return onWorld(e, () -> NativeProps.act(e, action, arg, target, data, what));

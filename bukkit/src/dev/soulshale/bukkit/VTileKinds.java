@@ -1144,7 +1144,7 @@ final class VTileKinds {
             return out.get(java.lang.foreign.ValueLayout.JAVA_INT, 0) != 0;
         }
 
-        /** The bell's state now ({@code BellBlockEntity}, blocks 2.3 {@code bell}). */
+        /** The bell's state now ({@code BellBlockEntity}, blocks 1.3 {@code bell}). */
         private java.lang.foreign.MemorySegment bellState() {
             var s = dev.soulshale.jvm.Native.scratch();
             java.lang.foreign.MemorySegment pos = s.alloc(dev.soulshale.jvm.abi.SsCore.BlockPos.SIZE);

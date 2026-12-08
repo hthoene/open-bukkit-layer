@@ -22,7 +22,7 @@ import static java.lang.foreign.ValueLayout.JAVA_LONG;
  * slots that do not cook, brewing time and sculk sensor range (live on a placed state, in the
  * snapshot's data under Paper's keys on a detached one), ender chests that are blocked, the
  * creaking heart's creaking, shelves' inventories and the block actions: jukeboxes, decorated pot
- * wobbles, sculk blooms and shrieks, creaking spawns and resin. A server without blocks 2.7
+ * wobbles, sculk blooms and shrieks, creaking spawns and resin. A server without blocks 1.7
  * answers the server-backed ones with an {@link UnsupportedOperationException}.
  */
 final class VBlockRound3 {
@@ -43,14 +43,14 @@ final class VBlockRound3 {
     static final int CREAKING_HEART_SPAWN = 6;
     static final int CREAKING_HEART_SPREAD = 7;
 
-    /** Whether the server has blocks 2.7 (asked once). */
+    /** Whether the server has blocks 1.7 (asked once). */
     private static final class On {
         static final boolean ON = !Native.table(SsBlocks.NAME, SsBlocks.MAJOR, 7).equals(MemorySegment.NULL);
     }
 
     static void need(String what) {
         if (!On.ON) {
-            throw new UnsupportedOperationException("Soulshale: " + what + " needs a newer server (blocks 2.7)");
+            throw new UnsupportedOperationException("Soulshale: " + what + " needs a newer server (blocks 1.7)");
         }
     }
 

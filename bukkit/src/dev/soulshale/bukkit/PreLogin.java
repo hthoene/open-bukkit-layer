@@ -19,7 +19,7 @@ import static java.lang.foreign.ValueLayout.JAVA_LONG;
 /**
  * Bukkit's pre-login events ({@code AsyncPlayerPreLoginEvent}, then the deprecated {@code
  * PlayerPreLoginEvent}) on the server's login threads ({@code PLAYER_PRE_LOGIN}, soulshale.events
- * 2.10), as on Paper: handlers may wait (a ban database, an address lookup) without holding up a
+ * 1.10), as on Paper: handlers may wait (a ban database, an address lookup) without holding up a
  * tick, and several logins run at once. The handler runs outside the layer's lock and touches no
  * shared event state. A refusal is final: the server disconnects the player.
  */

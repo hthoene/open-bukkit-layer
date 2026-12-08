@@ -38,7 +38,7 @@ import static java.lang.foreign.ValueLayout.JAVA_FLOAT;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 
 /**
- * Native gameplay events (events 2.3) → Bukkit events: exhaustion, item durability, breaking
+ * Native gameplay events (events 1.3) → Bukkit events: exhaustion, item durability, breaking
  * and mending, experience levels, gliding, swimming and sitting, item despawning and merging,
  * spawn attempts and fishing.
  */

@@ -367,7 +367,7 @@ final class WorldEvents {
         }
     }
 
-    /** Where on the block the cursor of a use is (Bukkit's {@code getClickedPosition}); null for none (or before events 2.11). */
+    /** Where on the block the cursor of a use is (Bukkit's {@code getClickedPosition}); null for none (or before events 1.11). */
     private static org.bukkit.util.Vector cursor(MemorySegment e) {
         if (Integer.toUnsignedLong(e.get(JAVA_INT, SsCore.EventHeader.size)) < SsEvents.InteractEvent.SIZE) {
             return null;
@@ -1521,7 +1521,7 @@ final class WorldEvents {
             InventoryCloseEvent.Reason reason = player.closeReason != null ? player.closeReason
                     : client ? InventoryCloseEvent.Reason.PLAYER : InventoryCloseEvent.Reason.UNKNOWN;
             if (e.get(JAVA_INT, SsEvents.MenuEvent.container) == 0) {
-                // The player closed its own inventory (2.11).
+                // The player closed its own inventory (events 1.11).
                 return player.openView != null || !(player.getOpenInventory() instanceof VInventoryView own) ? null
                         : new MenuClose(e, player, own, reason);
             }

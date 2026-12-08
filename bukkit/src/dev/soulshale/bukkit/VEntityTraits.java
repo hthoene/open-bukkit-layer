@@ -107,7 +107,7 @@ final class VEntityTraits {
     static final int HANGING_REFRESH = 52;
     static final int CAN_USE_SLOT = 53;
 
-    /** Whether the server has entities 2.8 (asked once). */
+    /** Whether the server has entities 1.8 (asked once). */
     private static final class On {
         static final boolean ON = !Native.table(SsEntities.NAME, SsEntities.MAJOR, 8).equals(MemorySegment.NULL);
     }
@@ -118,7 +118,7 @@ final class VEntityTraits {
 
     static void need(String what) {
         if (!On.ON) {
-            throw new UnsupportedOperationException("Soulshale: " + what + " needs a newer server (entities 2.8)");
+            throw new UnsupportedOperationException("Soulshale: " + what + " needs a newer server (entities 1.8)");
         }
     }
 

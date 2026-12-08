@@ -418,7 +418,7 @@ interface VWorldGaps extends World {
         return getPlayersSeeingChunk(chunk.getX(), chunk.getZ());
     }
 
-    // ----- Natural spawning (worlds 2.5)
+    // ----- Natural spawning (worlds 1.5)
 
     /** The server's spawn category of Bukkit's; MISC has none (as on Paper). */
     private static int category(org.bukkit.entity.SpawnCategory c) {

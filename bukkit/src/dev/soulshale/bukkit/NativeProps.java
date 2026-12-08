@@ -22,7 +22,7 @@ import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
 /**
  * The calls of the newer interface versions the remaining Paper methods use (#692): entities
- * 2.11, blocks 2.6, worlds 2.8, players 2.8, server 2.4 and recipes 2.2. A server without one
+ * 1.11, blocks 1.6, worlds 1.8, players 1.8, server 1.4 and recipes 1.2. A server without one
  * answers the methods that need it with an {@link UnsupportedOperationException}.
  */
 final class NativeProps {
@@ -61,16 +61,16 @@ final class NativeProps {
     }
 
     static void entities(String what) {
-        need(Has.ENTITIES, what, "entities 2.11");
+        need(Has.ENTITIES, what, "entities 1.11");
     }
 
     static void blocks(String what) {
-        need(Has.BLOCKS, what, "blocks 2.6");
+        need(Has.BLOCKS, what, "blocks 1.6");
     }
 
     /**
      * The set mode bit that removes a replaced block entity without drops as Bukkit's
-     * {@code Block.setType} (blocks 2.8); 0 on older servers, which drop as Vanilla.
+     * {@code Block.setType} (blocks 1.8); 0 on older servers, which drop as Vanilla.
      */
     static int skipBlockEntityDrops() {
         return Has.BLOCKS_8 ? SsBlocks.set_mode.SKIP_BLOCK_ENTITY_DROPS : 0;
@@ -81,32 +81,32 @@ final class NativeProps {
     }
 
     static void worlds(String what) {
-        need(Has.WORLDS, what, "worlds 2.8");
+        need(Has.WORLDS, what, "worlds 1.8");
     }
 
-    /** Whether the server has the world difficulty property (worlds 2.11). */
+    /** Whether the server has the world difficulty property (worlds 1.11). */
     static boolean hasDifficulty() {
         return Has.DIFFICULTY;
     }
 
-    /** Whether the server has the rain and thunder flags as world properties (worlds 2.12). */
+    /** Whether the server has the rain and thunder flags as world properties (worlds 1.12). */
     static boolean hasWeatherFlags() {
         return Has.WEATHER_FLAGS;
     }
 
-    /** Whether the server has the TNT limit as a world property (worlds 2.13). */
+    /** Whether the server has the TNT limit as a world property (worlds 1.13). */
     static boolean hasTntLimit() {
         return Has.TNT_LIMIT;
     }
 
-    /** Whether weather and difficulty events carry their cause (events 2.17). */
+    /** Whether weather and difficulty events carry their cause (events 1.17). */
     static boolean hasEventCauses() {
         return Has.EVENT_CAUSES;
     }
 
     /**
      * Whether login events carry the handshake's host, advancement events their announcement and
-     * regeneration events the fast flag (events 2.18).
+     * regeneration events the fast flag (events 1.18).
      */
     static boolean hasEvents18() {
         return Has.EVENTS_18;
@@ -143,7 +143,7 @@ final class NativeProps {
     }
 
     static void players(String what) {
-        need(Has.PLAYERS, what, "players 2.8");
+        need(Has.PLAYERS, what, "players 1.8");
     }
 
     static boolean hasPlayers() {
@@ -151,11 +151,11 @@ final class NativeProps {
     }
 
     static void server(String what) {
-        need(Has.SERVER, what, "server 2.4");
+        need(Has.SERVER, what, "server 1.4");
     }
 
     static void recipes(String what) {
-        need(Has.RECIPES, what, "recipes 2.2");
+        need(Has.RECIPES, what, "recipes 1.2");
     }
 
     // ----- Values
@@ -219,7 +219,7 @@ final class NativeProps {
         return spec;
     }
 
-    /** Runs an action of entities 2.11; the {@code Value} it wrote. */
+    /** Runs an action of entities 1.11; the {@code Value} it wrote. */
     static MemorySegment act(Entity e, int action, long arg, UUID target, String data, String what) {
         entities(what);
         var s = Native.scratch();
@@ -237,7 +237,7 @@ final class NativeProps {
         return act(e, action, arg, null, null, what).get(JAVA_LONG, SsCore.Value.i);
     }
 
-    /** Runs a text action of entities 2.11 ({@code act_text}). */
+    /** Runs a text action of entities 1.11 ({@code act_text}). */
     static String actText(Entity e, int action, String what) {
         return actText(e, action, 0, what);
     }

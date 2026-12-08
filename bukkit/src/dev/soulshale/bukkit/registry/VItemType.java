@@ -247,11 +247,11 @@ public abstract class VItemType implements ItemType.Typed<ItemMeta> {
         return true;
     }
 
-    /** What crafting leaves of this item in the grid ({@code Item.getCraftingRemainder}), from the item's registry data (data 2.6). */
+    /** What crafting leaves of this item in the grid ({@code Item.getCraftingRemainder}), from the item's registry data (data 1.6). */
     @Override
     public ItemType getCraftingRemainingItem() {
         if (Native.table(SsData.NAME, SsData.MAJOR, 6).equals(MemorySegment.NULL)) {
-            throw new UnsupportedOperationException("Soulshale: ItemType.getCraftingRemainingItem needs a newer server (data 2.6)");
+            throw new UnsupportedOperationException("Soulshale: ItemType.getCraftingRemainingItem needs a newer server (data 1.6)");
         }
         var s = Native.scratch();
         if (SsData.registry_entry(Native.plugin, s.str("minecraft:item"), s.str(key.toString()), Native.sink(s)) != SsCore.status.OK

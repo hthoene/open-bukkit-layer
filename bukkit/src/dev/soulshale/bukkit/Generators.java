@@ -394,23 +394,26 @@ final class Generators {
                 }
             }
             this.regionPopulators = region.toArray(BlockPopulator[]::new);
+            // Paper asks per chunk (the variants with the chunk, which default to the plain ones);
+            // the server takes one answer for the world: the one of chunk 0/0. Structures' pieces
+            // come with the decorations only, as in Paper (the server's features step).
             int v = 0;
-            if (generator.shouldGenerateNoise()) {
+            if (generator.shouldGenerateNoise(info, new Random(info.getSeed()), 0, 0)) {
                 v |= SsSlots.gen_step.NOISE;
             }
-            if (generator.shouldGenerateSurface()) {
+            if (generator.shouldGenerateSurface(info, new Random(info.getSeed()), 0, 0)) {
                 v |= SsSlots.gen_step.SURFACE;
             }
-            if (generator.shouldGenerateCaves()) {
+            if (generator.shouldGenerateCaves(info, new Random(info.getSeed()), 0, 0)) {
                 v |= SsSlots.gen_step.CAVES;
             }
-            if (generator.shouldGenerateDecorations()) {
+            if (generator.shouldGenerateDecorations(info, new Random(info.getSeed()), 0, 0)) {
                 v |= SsSlots.gen_step.DECORATIONS;
             }
-            if (generator.shouldGenerateStructures()) {
+            if (generator.shouldGenerateStructures(info, new Random(info.getSeed()), 0, 0)) {
                 v |= SsSlots.gen_step.STRUCTURES;
             }
-            if (generator.shouldGenerateMobs()) {
+            if (generator.shouldGenerateMobs(info, new Random(info.getSeed()), 0, 0)) {
                 v |= SsSlots.gen_step.MOBS;
             }
             if (biomes == null) {

@@ -36,7 +36,7 @@ import org.bukkit.plugin.java.JavaPlugin;
  * {@code out.jsonl} of the data folder. Commands: {@code begin}, {@code end} (the events since
  * begin), {@code reset}, {@code state}, {@code eid <entity>}, {@code policy <event> <action>|clear},
  * {@code call <target> <method> [args]}, {@code seq <call>; <call>...} (in one tick), {@code api [target]}, {@code fuzz <seed> <n> [segment]},
- * {@code fuzzasync <seed> <n>}, {@code coverage}. Players can run {@code /bcmd [args]}.
+ * {@code fuzzasync <seed> <n>}, {@code coverage}, {@code genworld <kind> <seed> <radius>} ({@link GenWorlds}). Players can run {@code /bcmd [args]}.
  */
 public final class BehavePlugin extends JavaPlugin {
     static BehavePlugin INSTANCE;
@@ -120,6 +120,7 @@ public final class BehavePlugin extends JavaPlugin {
             case "api" -> fuzz.battery(a.length > 0 ? a[0] : "");
             case "fuzz" -> fuzz.random(Long.parseLong(a[0]), Integer.parseInt(a[1]), a.length > 2 ? Integer.parseInt(a[2]) : 25);
             case "coverage" -> coverage();
+            case "genworld" -> GenWorlds.run(a);
             default -> Map.of("error", "unknown command " + cmd);
         };
     }

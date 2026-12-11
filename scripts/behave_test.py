@@ -281,7 +281,7 @@ def run_steps(side, steps, results, label):
         word, _, rest = s.partition(" ")
         if word == "bh":
             r = side.behave(rest)
-            if rest.startswith("call "):
+            if rest.startswith(("call ", "genworld ")):
                 results.setdefault(label + "/calls", []).append(r)
             time.sleep(0.3)
         elif word in st.BOTS:

@@ -1576,7 +1576,7 @@ public final class SelfTest {
     public static void main(String[] args) throws Throwable {
         abiLayouts();
         bareLayer();
-        String packaged = java.nio.file.Files.readAllLines(new File(args[0], "bukkit/plugin.toml").toPath()).stream()
+        String packaged = java.nio.file.Files.readAllLines(new File(args[0], "openbukkit/plugin.toml").toPath()).stream()
                 .filter(l -> l.startsWith("version = ")).findFirst().orElseThrow().replace("version = ", "").replace("\"", "");
         check(new VBuildInfo().asString(io.papermc.paper.ServerBuildInfo.StringRepresentation.VERSION_FULL)
                 .equals(ServerGame.get().brand() + " 26.3 (Open Bukkit Layer " + packaged + ")"), "version string names the layer version " + packaged);

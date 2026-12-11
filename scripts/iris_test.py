@@ -240,7 +240,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--server", required=True, help="soulshale binary")
     ap.add_argument("--loadbot", required=True)
-    ap.add_argument("--layer", required=True, help="bukkit/ folder of this build")
+    ap.add_argument("--layer", required=True, help="openbukkit/ folder of this build")
     ap.add_argument("--iris", required=True, help="the Iris plugin jar")
     ap.add_argument("--java", required=True)
     ap.add_argument("--out", required=True)

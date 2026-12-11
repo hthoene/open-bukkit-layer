@@ -157,6 +157,8 @@ final class EventStates {
      */
     static final class Fire extends Events.State {
         private final List<Event> events;
+        /** Whether any of the events can be cancelled (their state is written back after each stage). */
+        private final boolean cancellable;
         private final Runnable after;
         private Runnable done;
         /** Whether an event after a cancelled one is not fired any further (Paper fires it only after one that went through). */
@@ -166,11 +168,14 @@ final class EventStates {
             super(header);
             this.events = events;
             this.after = after;
+            boolean any = false;
             for (Event e : events) {
                 if (e instanceof Cancellable c) {
                     c.setCancelled(cancelled());
+                    any = true;
                 }
             }
+            this.cancellable = any;
         }
 
         static Fire of(MemorySegment header, Event event) {
@@ -214,7 +219,7 @@ final class EventStates {
                 cancelled |= e instanceof Cancellable c && c.isCancelled();
             }
             if (p != EventPriority.MONITOR) {
-                if (events.stream().anyMatch(e -> e instanceof Cancellable)) {
+                if (cancellable) {
                     cancel(cancelled);
                 }
                 if (after != null) {

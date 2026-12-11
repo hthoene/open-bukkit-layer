@@ -349,6 +349,28 @@ unsafe fn open_libjvm(path: &Path) -> Result<libloading::Library, libloading::Er
     }
 }
 
+/// Whether a JVM library is already loaded in this process (before this library loads its
+/// own): another plugin started one, and a second JVM in the process binds its libraries to the
+/// first one's (Windows: the same `jvm.dll`/`java.dll` names) and crashes.
+fn foreign_jvm_loaded() -> bool {
+    #[cfg(windows)]
+    {
+        ["jvm.dll", "java.dll"]
+            .iter()
+            .any(|name| libloading::os::windows::Library::open_already_loaded(name).is_ok())
+    }
+    #[cfg(not(windows))]
+    {
+        let name = libloading::library_filename("jvm");
+        // SAFETY: RTLD_NOLOAD only looks up a library that is already loaded and runs no
+        // initialisers.
+        unsafe {
+            libloading::os::unix::Library::open(Some(&name), libc::RTLD_NOLOAD | libc::RTLD_LAZY)
+        }
+        .is_ok()
+    }
+}
+
 /// `libjvm`, loaded once and never unloaded (a JVM cannot be started twice in one process).
 static LIBJVM: std::sync::OnceLock<libloading::Library> = std::sync::OnceLock::new();
 
@@ -466,6 +488,14 @@ fn start(host: *const abi::HostRoot, plugin: abi::PluginId) -> Result<(), String
     let libjvm = libjvm(&home);
     let lib = if LIBJVM.get().is_some() {
         return Err("a JVM was already started in this process".to_owned());
+    } else if foreign_jvm_loaded() {
+        return Err(
+            "another plugin of this server has already loaded a Java runtime (for example a \
+             former Bukkit layer in plugins/bukkit): a second one in the same process crashes the \
+             server, so the Open Bukkit Layer does not start. Remove that plugin's folder and start \
+             again."
+                .to_owned(),
+        );
     } else {
         // SAFETY: libjvm's initialisers are safe to run.
         let lib = unsafe { open_libjvm(&libjvm) }
@@ -654,7 +684,7 @@ fn start(host: *const abi::HostRoot, plugin: abi::PluginId) -> Result<(), String
             home.display(),
             started.elapsed().as_millis(),
             match class_cache {
-                Some(class_cache::Use::Map(_)) => " (class cache in use)",
+                Some(class_cache::Use::Map(..)) => " (class cache in use)",
                 Some(class_cache::Use::Record(..)) => {
                     " (class cache: written after this start while nobody is online)"
                 }

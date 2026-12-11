@@ -6,7 +6,8 @@
 # (scripts/scenario-test.sh --suite). The plugin jars are pinned with their SHA-256 in
 # scripts/plugins.lock.json and cached. A Soulshale build plus 16 scenarios on two servers each
 # take far longer than a check run of the branches, so it runs nightly and by hand; the report
-# is the run's summary and an artifact, and the run fails when a scenario does not pass.
+# is the run's summary and an artifact, and the run fails when a scenario does not pass. Then
+# the startup time of a part of that set, first and second start (scripts/startup-bench.sh).
 name: plugin-suite
 
 on:
@@ -67,9 +68,19 @@ jobs:
           SOULSHALE_BIN: soulshale/target/release-fast/soulshale
           LOADBOT_BIN: soulshale/target/release-fast/loadbot
         run: scripts/scenario-test.sh --suite --jobs 2
+      # Startup time of the fixed plugin set without and with the JVM class cache: fails when a
+      # median start is slower than its limit or the class cache does not make it faster.
+      - name: Startup time
+        if: success() || failure()
+        env:
+          SOULSHALE_EULA: "true"
+          SOULSHALE_BIN: soulshale/target/release-fast/soulshale
+        run: scripts/startup-bench.sh --no-build
       - name: Report
         if: always()
-        run: cat build/scenario-test/report.md >> "$GITHUB_STEP_SUMMARY" || true
+        run: |
+          cat build/scenario-test/report.md >> "$GITHUB_STEP_SUMMARY" || true
+          cat build/startup-bench/report.md >> "$GITHUB_STEP_SUMMARY" || true
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
@@ -78,5 +89,7 @@ jobs:
             build/scenario-test/report.md
             build/scenario-test/report.json
             build/scenario-test/run/*/*/server.log
+            build/startup-bench/*.log
+            build/startup-bench/report.*
             build/scenario-test/run/*/*/logs/latest.log
           if-no-files-found: warn

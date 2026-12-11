@@ -13,6 +13,7 @@ import java.lang.constant.ConstantDescs;
 import java.lang.constant.MethodTypeDesc;
 import java.net.URL;
 import java.net.URLClassLoader;
+import java.security.CodeSigner;
 import java.security.CodeSource;
 import java.util.List;
 import java.util.Map;
@@ -1240,9 +1241,13 @@ public final class MojangLoader extends URLClassLoader {
             throw new ClassNotFoundException(name);
         }
         try {
+            java.net.URLConnection connection = url.openConnection();
+            if (connection instanceof java.net.JarURLConnection jar
+                    && copy.get(path, jar.getJarFileURL()) instanceof byte[] b) {
+                return defineClass(name, b, 0, b.length, new CodeSource(jar.getJarFileURL(), (CodeSigner[]) null));
+            }
             // The same code source as the jar's other classes (Mojang signs the server jar; a
             // package's classes must share their signers).
-            java.net.URLConnection connection = url.openConnection();
             byte[] original;
             try (InputStream in = connection.getInputStream()) {
                 original = in.readAllBytes();
@@ -1307,6 +1312,23 @@ public final class MojangLoader extends URLClassLoader {
         }
         return super.getResourceAsStream(name);
     }
+
+    /**
+     * A class file (internal name) as this loader defined it from Mojang's jars, changed, for the
+     * class cache (the JVM shares a class only if the bytes defined match the archived ones).
+     */
+    public byte[] definedClassFile(String path) {
+        if (CLASSES.containsKey(path) || !path.startsWith("net/minecraft/") && !ADDITIONS.containsKey(path)) {
+            return null;
+        }
+        Class<?> loaded = findLoadedClass(path.replace('/', '.'));
+        byte[] original = loaded != null && loaded.getClassLoader() == this ? classFile(path) : null;
+        byte[] bytes = original == null ? null : defined(path, original);
+        return java.util.Arrays.equals(bytes, original) ? null : bytes;
+    }
+
+    /** The class cache's copy of Mojang's classes as this loader defines them, if any. */
+    private final DefinedCopy copy = DefinedCopy.open();
 
     /** A class file as the jars hold it, for the class hierarchy of {@link #add} (not {@link #getResourceAsStream}, which adds). */
     private InputStream unchanged(ClassDesc type) {

@@ -323,6 +323,9 @@ final class ClassCache {
         Path snapshot = archive.resolveSibling("jvm-classes.classlist.dump");
         Path tmp = archive.resolveSibling("jvm-classes.jsa.tmp");
         Path log = archive.resolveSibling("jvm-classes.log");
+        // Mojang's classes as NMS mode defines them: for the dump, and later starts that map
+        // the archive read them from here (openbukkit-jvm passes it on with the archive).
+        Path mojang = archive.resolveSibling("jvm-classes-mojang.jar");
         try {
             boolean windows = File.separatorChar == '\\';
             List<String> command = new ArrayList<>();
@@ -358,10 +361,13 @@ final class ClassCache {
                     i++;
                 }
             }
-            Files.write(
-                    snapshot,
-                    loadable(new String(recorded, 0, end, java.nio.charset.StandardCharsets.UTF_8))
-                            .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            String recordedList = loadable(new String(recorded, 0, end, java.nio.charset.StandardCharsets.UTF_8));
+            try {
+                recordedList = withDefinedClasses(recordedList, mojang);
+            } catch (java.io.IOException e) {
+                Files.deleteIfExists(mojang); // Mojang's classes as the jar holds them, as before
+            }
+            Files.write(snapshot, recordedList.getBytes(java.nio.charset.StandardCharsets.UTF_8));
             Files.deleteIfExists(tmp);
             Process process = new ProcessBuilder(command)
                     .redirectErrorStream(true)
@@ -384,10 +390,12 @@ final class ClassCache {
             Files.deleteIfExists(snapshot);
             if (!done && server.stopping) {
                 Files.deleteIfExists(tmp);
+                Files.deleteIfExists(mojang);
                 return; // the next start records and writes again
             }
             if (!done || process.exitValue() != 0 || !Files.isRegularFile(tmp) || Files.size(tmp) == 0) {
                 Files.deleteIfExists(tmp);
+                Files.deleteIfExists(mojang);
                 failed(
                         archive,
                         (done
@@ -416,6 +424,11 @@ final class ClassCache {
                                     : "")
                             + "): the next starts load the Java classes faster");
         } catch (Throwable t) {
+            try {
+                Files.deleteIfExists(mojang);
+            } catch (java.io.IOException e) {
+                // the next write replaces it
+            }
             failed(archive, t + ")");
         }
     }
@@ -491,6 +504,56 @@ final class ClassCache {
                 }
             }
         }
+        return out.toString();
+    }
+
+    /**
+     * The class list with the Mojang classes that NMS mode changed as it defined them (opened,
+     * with Paper's members) read from {@code jar}, which gets these bytes: the dump then archives
+     * the classes as this JVM defines them. The JVM shares a class of a plugin's or Mojang's
+     * loader only when the bytes defined are exactly the archived ones; taken from Mojang's jar,
+     * they never were; later starts that map the archive define them from the jar. The other
+     * lines stay as they are; without such classes there is no jar.
+     */
+    static String withDefinedClasses(String list, Path jar) throws java.io.IOException {
+        StringBuilder out = new StringBuilder(list.length());
+        java.util.Set<String> written = new java.util.HashSet<>();
+        try (var zip = new java.util.zip.ZipOutputStream(Files.newOutputStream(jar))) {
+            for (String line : list.split("\n", -1)) {
+                if (line.isEmpty()) {
+                    continue;
+                }
+                int idAt = line.indexOf(" id: ");
+                int sourceAt = line.indexOf(" source: ");
+                String name = idAt > 0 && sourceAt > idAt && isClassLine(line) ? line.substring(0, idAt) : null;
+                byte[] bytes = name != null && !written.contains(name) ? NmsMode.definedClassFile(name) : null;
+                if (bytes == null) {
+                    out.append(line).append('\n');
+                    continue;
+                }
+                // Stored: later starts read them without inflating.
+                java.util.zip.ZipEntry entry = new java.util.zip.ZipEntry(name + ".class");
+                java.util.zip.CRC32 crc = new java.util.zip.CRC32();
+                crc.update(bytes);
+                entry.setMethod(java.util.zip.ZipEntry.STORED);
+                entry.setSize(bytes.length);
+                entry.setCompressedSize(bytes.length);
+                entry.setCrc(crc.getValue());
+                zip.putNextEntry(entry);
+                zip.write(bytes);
+                zip.closeEntry();
+                written.add(name);
+                out.append(line, 0, sourceAt + " source: ".length())
+                        .append(jar.toAbsolutePath())
+                        .append('\n');
+            }
+        }
+        if (written.isEmpty()) {
+            Files.deleteIfExists(jar);
+        }
+        Native.log(
+                SoulCore.log_level.DEBUG,
+                "JVM class cache: " + written.size() + " of Mojang's classes as NMS mode defines them");
         return out.toString();
     }
 

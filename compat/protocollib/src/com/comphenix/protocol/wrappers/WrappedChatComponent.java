@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.comphenix.protocol.wrappers;
 
-import dev.soulshale.bukkit.compat.protocollib.Nbt;
+import org.openbukkit.compat.protocollib.Nbt;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.gson.GsonComponentSerializer;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
@@ -44,7 +44,7 @@ public class WrappedChatComponent extends AbstractWrapper implements ClonableWra
         if (handle instanceof String s) {
             return fromJson(s);
         }
-        throw new IllegalArgumentException("Soulshale: not a chat component: " + handle);
+        throw new IllegalArgumentException("Open Bukkit Layer: not a chat component: " + handle);
     }
 
     public static WrappedChatComponent fromJson(String json) {

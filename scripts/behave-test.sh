@@ -19,26 +19,26 @@ source "$(dirname "$0")/env.sh"
 : "${LOADBOT_BIN:?set LOADBOT_BIN to the loadbot binary of the Soulshale repository}"
 [[ "${SOULSHALE_EULA:-}" == true ]] || { echo "set SOULSHALE_EULA=true to agree to the Minecraft EULA for the test servers" >&2; exit 1; }
 export SOULSHALE_EULA
-# The layer's ABI checks (dev.soulshale.jvm.Native.CHECKS) on the test server.
-export SOULSHALE_JVM_OPTIONS="${SOULSHALE_JVM_OPTIONS:-} -Dsoulshale.abi.checks=true"
+# The layer's ABI checks (org.openbukkit.jvm.Native.CHECKS) on the test server.
+export OPENBUKKIT_JVM_OPTIONS="${OPENBUKKIT_JVM_OPTIONS:-} -Dopenbukkit.abi.checks=true"
 ARGS=()
 BUILD_LAYER=1
 for a in "$@"; do
     if [[ "$a" == --no-build ]]; then BUILD_LAYER=""; else ARGS+=("$a"); fi
 done
-if [[ -n "$BUILD_LAYER" || ! -d "$BUILD/dist/plugins/bukkit" ]]; then
+if [[ -n "$BUILD_LAYER" || ! -d "$BUILD/dist/plugins/openbukkit" ]]; then
     "$ROOT/scripts/build.sh" >/dev/null
 fi
 fetch_libraries
 fetch_minecraft
 # Every event class of the API as a class literal in the plugin's jar: the layer subscribes to the
 # server events of the classes it finds in plugin jars at load.
-GEN="$BUILD/behave-gen/dev/soulshale/examples/behave"
+GEN="$BUILD/behave-gen/org/openbukkit/examples/behave"
 rm -rf "$BUILD/behave-gen"
 mkdir -p "$GEN"
 API_JAR="$(tr ':' '\n' <<<"$CLASSPATH_LIBS" | grep '/paper-api-')"
 {
-    echo "package dev.soulshale.examples.behave;"
+    echo "package org.openbukkit.examples.behave;"
     echo "final class AllEvents {"
     echo "    static final Class<?>[] ALL = {"
     "$JAR" --list --file "$API_JAR" | grep -E 'Event\.class$' | grep -v '\$' | sort | sed 's/\.class$//; s#/#.#g; s/^/        /; s/$/.class,/'
@@ -49,7 +49,7 @@ API_JAR="$(tr ':' '\n' <<<"$CLASSPATH_LIBS" | grep '/paper-api-')"
 } >"$GEN/AllEvents.java"
 compile_java "$BUILD/classes/behave" "$CLASSPATH_LIBS" examples/behave/src "$BUILD/behave-gen"
 cp -r examples/behave/resources/. "$BUILD/classes/behave/"
-"$JAR" --create --file "$BUILD/SoulshaleBehave.jar" -C "$BUILD/classes/behave" .
+"$JAR" --create --file "$BUILD/OpenBukkitBehave.jar" -C "$BUILD/classes/behave" .
 # The Paper build whose API the layer implements, checked by its SHA-256.
 API="$(grep -oP '^io\.papermc\.paper:paper-api:\K\S+' bukkit/resources/libraries.txt)"
 PAPER_VERSION="${API%%.build.*}"
@@ -64,8 +64,8 @@ if [[ ! -f "$PAPER_JAR" ]]; then
     mv "$PAPER_JAR.part" "$PAPER_JAR"
 fi
 exec python3 "$ROOT/scripts/behave_test.py" \
-    --server "$(realpath "$SOULSHALE_BIN")" --loadbot "$(realpath "$LOADBOT_BIN")" --layer "$BUILD/dist/plugins/bukkit" \
-    --probe "$BUILD/SoulshaleBehave.jar" --paper "$PAPER_JAR" --java-home "$JAVA_HOME" \
+    --server "$(realpath "$SOULSHALE_BIN")" --loadbot "$(realpath "$LOADBOT_BIN")" --layer "$BUILD/dist/plugins/openbukkit" \
+    --probe "$BUILD/OpenBukkitBehave.jar" --paper "$PAPER_JAR" --java-home "$JAVA_HOME" \
     --out "$BUILD/behave-test" --cache "$CACHE" --preload "${SOULSHALE_TEST_PRELOAD:-}" \
     --mojang "$PAPER_VERSION" "$(find "$CACHE/minecraft/$(grep -v '^#' nms/minecraft.txt | cut -d' ' -f3)" -maxdepth 1 -name server.jar)" \
     "${ARGS[@]}"

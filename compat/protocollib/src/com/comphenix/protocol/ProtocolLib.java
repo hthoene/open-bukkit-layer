@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.comphenix.protocol;
 
-import dev.soulshale.bukkit.compat.protocollib.Packets;
+import org.openbukkit.compat.protocollib.Packets;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.server.PluginDisableEvent;
@@ -22,7 +22,7 @@ public class ProtocolLib extends JavaPlugin implements Listener {
     @Override
     public void onEnable() {
         getServer().getPluginManager().registerEvents(this, this);
-        getLogger().info("ProtocolLib API " + getPluginMeta().getVersion() + " on Soulshale's packet interface (protocol "
+        getLogger().info("ProtocolLib API " + getPluginMeta().getVersion() + " on the Open Bukkit Layer's packet interface (protocol "
                 + Packets.protocolVersion() + ")");
     }
 

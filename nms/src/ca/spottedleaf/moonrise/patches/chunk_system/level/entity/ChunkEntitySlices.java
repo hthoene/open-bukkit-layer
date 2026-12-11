@@ -17,6 +17,6 @@ public final class ChunkEntitySlices {
 
     /** Whether no entity is in the chunk. */
     public boolean isEmpty() {
-        return dev.soulshale.nms.PaperMembers.chunkEntities(level, chunkX, chunkZ).length == 0;
+        return org.openbukkit.nms.PaperMembers.chunkEntities(level, chunkX, chunkZ).length == 0;
     }
 }

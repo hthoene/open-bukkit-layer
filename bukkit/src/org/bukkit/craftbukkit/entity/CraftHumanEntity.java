@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.bukkit.craftbukkit.entity;
 
-import dev.soulshale.bukkit.VWorld;
+import org.openbukkit.VWorld;
 import java.util.UUID;
 import org.bukkit.permissions.PermissibleBase;
 

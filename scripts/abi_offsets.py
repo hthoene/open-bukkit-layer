@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Fails on hand-written positions in native ABI records: the layer reads and writes records
-only through the generated bindings (soulshale-jvm/java/src/dev/soulshale/jvm/abi).
+only through the generated bindings (openbukkit-jvm/java/src/org/openbukkit/abi).
 
 A hand-made offset silently goes stale when the bindings change (#809: WeatherInfo fields read
 past the record's end). Flagged outside the generated code:
@@ -21,8 +21,8 @@ import pathlib
 import re
 import sys
 
-ROOTS = ["bukkit/src", "bukkit/test", "nms/src", "compat", "soulshale-jvm/java/src"]
-GENERATED = "/dev/soulshale/jvm/abi/"
+ROOTS = ["bukkit/src", "bukkit/test", "nms/src", "compat", "openbukkit-jvm/java/src"]
+GENERATED = "/org/openbukkit/abi/"
 MARK = "abi-literal:"
 
 ACCESS = re.compile(r"\.(get|set|asSlice)\(\s*(?:(?:ValueLayout\.)?(?:JAVA_[A-Z_]+|ADDRESS)(?:\.\w+\([^()]*\))*\s*,\s*)?")

@@ -1,0 +1,625 @@
+// SPDX-License-Identifier: Apache-2.0
+package org.openbukkit.nms;
+
+import java.io.PrintStream;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executor;
+import java.util.concurrent.ForkJoinPool;
+import java.util.stream.Stream;
+import net.minecraft.SharedConstants;
+import net.minecraft.commands.Commands;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.LayeredRegistryAccess;
+import net.minecraft.core.Registry;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.ProtocolInfo;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.protocol.game.GameProtocols;
+import net.minecraft.network.protocol.game.ServerGamePacketListener;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.RegistryDataLoader;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.Bootstrap;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.RegistryLayer;
+import net.minecraft.core.component.DataComponentInitializers;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.server.ReloadableServerRegistries;
+import net.minecraft.server.ReloadableServerResources;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.packs.PackResources;
+import net.minecraft.server.packs.PackType;
+import net.minecraft.server.packs.repository.PackRepository;
+import net.minecraft.server.packs.repository.ServerPacksSource;
+import net.minecraft.server.packs.resources.CloseableResourceManager;
+import net.minecraft.server.packs.resources.MultiPackResourceManager;
+import net.minecraft.server.permissions.LevelBasedPermissionSet;
+import net.minecraft.server.players.PlayerList;
+import net.minecraft.tags.TagLoader;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.flag.FeatureFlagSet;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.PlayerDataStorage;
+import net.minecraft.world.level.validation.DirectoryValidator;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+
+/**
+ * NMS mode: Mojang's real classes on top of Soulshale, without a second simulation. Two steps:
+ * {@link #bootstrap} (Mojang's built-in registries; no server needed, may run while Soulshale
+ * starts) and {@link #start} (the data-driven registries and tags from the same data packs
+ * Soulshale loaded, a consistency check against Soulshale's registries, the shadow
+ * {@code MinecraftServer} with a {@code ServerLevel} per world). Players and entities are
+ * {@link Mirrors}; effects go through {@link NmsHost}.
+ */
+public final class Nms {
+    private Nms() {}
+
+    private static volatile NmsHost host;
+    private static volatile RegistryAccess.Frozen registries;
+    private static ReloadableServerResources resources;
+    private static java.util.function.Supplier<ReloadableServerResources> pending;
+    private static ReloadableServerRegistries.Holder fullRegistries;
+    private static java.util.function.Supplier<ReloadableServerRegistries.Holder> pendingLoot;
+    private static volatile FeatureFlagSet features;
+    private static volatile ShadowServer server;
+    private static volatile PlayerDataStorage playerIo;
+    /** The shadow server object before {@link #start} fills it in ({@link #allocate}). */
+    private static volatile ShadowServer allocated;
+    private static volatile ProtocolInfo<ClientGamePacketListener> clientbound;
+    private static volatile ProtocolInfo<ServerGamePacketListener> serverbound;
+    private static final Map<String, ShadowLevel> LEVELS = new ConcurrentHashMap<>();
+
+    /** Mojang's static bootstrap (built-in registries, version). Once; any thread. */
+    public static synchronized void bootstrap(NmsHost host) {
+        if (Nms.host != null) {
+            return;
+        }
+        Nms.host = host;
+        PrintStream out = System.out;
+        PrintStream err = System.err;
+        try {
+            SharedConstants.tryDetectVersion();
+            // Mojang's development check that every entity and block entity type has a data
+            // fixer schema: it builds the whole data fixer at bootstrap (tens of MiB and seconds)
+            // and discards the result. A plugin that fixes old data builds it when it asks.
+            SharedConstants.CHECK_DATA_FIXER_SCHEMA = false;
+            Bootstrap.bootStrap();
+        } finally {
+            // Mojang's bootstrap routes System.out/err to its logger; the layer keeps its own.
+            System.setOut(out);
+            System.setErr(err);
+        }
+    }
+
+    /**
+     * Loads the data-driven registries from the world's data packs, checks them against
+     * Soulshale's and creates the shadow server and its levels.
+     *
+     * @param datapacks the world's {@code datapacks} folder
+     * @param packs the selected pack ids in load order (as in {@code level.dat})
+     * @return the differences to Soulshale's registries; empty when consistent (only then the
+     *     shadow server exists)
+     */
+    public static synchronized List<String> start(Path datapacks, List<String> packs) throws Exception {
+        Executor executor = ForkJoinPool.commonPool();
+        PackRepository repository = ServerPacksSource.createPackRepository(datapacks, new DirectoryValidator(p -> true));
+        repository.reload();
+        List<String> unknown = packs.stream().filter(id -> repository.getPack(id) == null).toList();
+        if (!unknown.isEmpty()) {
+            return List.of("data packs Mojang's loader does not find: " + unknown);
+        }
+        repository.setSelected(packs);
+        List<PackResources> opened = repository.openAllSelected();
+        CloseableResourceManager resourceManager = new MultiPackResourceManager(PackType.SERVER_DATA, opened);
+        LayeredRegistryAccess<RegistryLayer> initial = RegistryLayer.createRegistryAccess();
+        List<Registry.PendingTags<?>> staticTags =
+                TagLoader.loadTagsForExistingRegistries(resourceManager, initial.getLayer(RegistryLayer.STATIC));
+        RegistryAccess.Frozen worldContext = initial.getAccessForLoading(RegistryLayer.WORLD);
+        List<HolderLookup.RegistryLookup<?>> worldLookups = TagLoader.buildUpdatedLookups(worldContext, staticTags);
+        RegistryAccess.Frozen world =
+                RegistryDataLoader.load(resourceManager, worldLookups, RegistryDataLoader.WORLD_REGISTRIES, executor).join();
+        List<HolderLookup.RegistryLookup<?>> dimensionLookups =
+                Stream.concat(worldLookups.stream(), world.listRegistries()).toList();
+        RegistryAccess.Frozen dimensions = RegistryDataLoader.load(
+                resourceManager, dimensionLookups, RegistryDataLoader.DIMENSION_REGISTRIES, executor).join();
+        // As a server's world loader: the dimensions layer holds the default world preset's
+        // dimensions baked with the data packs' (Worlds looks the overworld's stem up in it).
+        RegistryAccess.Frozen baked = world.lookupOrThrow(Registries.WORLD_PRESET).getOrThrow(WorldPresets.NORMAL).value()
+                .createWorldDimensions().bake(dimensions.lookupOrThrow(Registries.LEVEL_STEM)).dimensionsRegistryAccess();
+        LayeredRegistryAccess<RegistryLayer> layers = initial.replaceFrom(RegistryLayer.WORLD, world, baked);
+        features = repository.getRequestedFeatureFlags();
+        // Item components and the tags of the static registries: what items, blocks and entities
+        // need. Loot tables (with predicates and item modifiers), recipes, advancements,
+        // functions and Mojang's command tree only load when a plugin asks (fullRegistries(),
+        // resources()).
+        HolderLookup.Provider withTags = HolderLookup.Provider.create(
+                TagLoader.buildUpdatedLookups(layers.getAccessForLoading(RegistryLayer.RELOADABLE), staticTags).stream());
+        List<DataComponentInitializers.PendingComponents<?>> components =
+                BuiltInRegistries.DATA_COMPONENT_INITIALIZERS.build(withTags);
+        staticTags.forEach(Registry.PendingTags::apply);
+        components.forEach(DataComponentInitializers.PendingComponents::apply);
+        pendingLoot = () -> new ReloadableServerRegistries.Holder(
+                ReloadableServerRegistries.reload(layers, staticTags, resourceManager, executor).join().lookupWithUpdatedTags());
+        pending = () -> {
+            ReloadableServerResources loaded = ReloadableServerResources.loadResources(resourceManager, layers, staticTags,
+                    features, Commands.CommandSelection.DEDICATED, LevelBasedPermissionSet.GAMEMASTER, executor, Runnable::run)
+                    .join();
+            loaded.updateComponentsAndStaticRegistryTags();
+            return loaded;
+        };
+        registries = layers.compositeAccess();
+        List<String> differences = check();
+        if (!differences.isEmpty()) {
+            return differences;
+        }
+        addRawChatType();
+        clientbound = GameProtocols.CLIENTBOUND_TEMPLATE.bind(RegistryFriendlyByteBuf.decorator(registries));
+        serverbound = GameProtocols.SERVERBOUND_TEMPLATE.bind(RegistryFriendlyByteBuf.decorator(registries),
+                new GameProtocols.Context() {
+                    @Override
+                    public boolean hasInfiniteMaterials() {
+                        return false;
+                    }
+
+                    @Override
+                    public boolean canUseCommandBlocks() {
+                        return false;
+                    }
+                });
+        ShadowServer s = (ShadowServer) allocate();
+        Fields.set(s, MinecraftServer.class, "registries", layers);
+        // Plugins wait for the server thread (Iris's shutdown boundary); the layer starts on it.
+        Fields.set(s, MinecraftServer.class, "serverThread", Thread.currentThread());
+        templates = () -> ShadowTemplates.create(resourceManager, layers.compositeAccess());
+        Fields.set(s, MinecraftServer.class, "levels", new LinkedHashMap<ResourceKey<Level>, ServerLevel>());
+        ShadowPlayerList players = Fields.allocate(ShadowPlayerList.class);
+        Fields.set(players, PlayerList.class, "server", s);
+        Fields.set(players, PlayerList.class, "players", new CopyOnWriteArrayList<ServerPlayer>());
+        Fields.set(players, PlayerList.class, "playersByUUID", new ConcurrentHashMap<UUID, ServerPlayer>());
+        Fields.set(players, PlayerList.class, "registries", layers);
+        Fields.set(s, MinecraftServer.class, "playerList", players);
+        // Plugins list the saved players by the folder of PlayerList.playerIo (Paper's getPlayerDir())
+        // and load and save offline players through it (Soulshale's files, ShadowPlayerIo).
+        PlayerDataStorage io = Fields.allocate(ShadowPlayerIo.class);
+        java.io.File playerDir = host.playerDataDir();
+        if (playerDir != null) {
+            Fields.set(io, PlayerDataStorage.class, "playerDir", playerDir);
+        }
+        Fields.set(players, PlayerList.class, "playerIo", io);
+        playerIo = io;
+        // Paper's MinecraftServer.server: the CraftServer.
+        Fields.set(s, MinecraftServer.class, "server", host.bukkitServer());
+        Fields.set(s, MinecraftServer.class, "options", options());
+        ShadowServerData.install(s, packs, features);
+        // Paper's worldLoaderContext: the data packs' registries, from which plugins build the
+        // dimensions of worlds they create (Worlds).
+        Fields.set(s, MinecraftServer.class, "worldLoaderContext", new net.minecraft.server.WorldLoader.DataLoadContext(
+                resourceManager, s.getWorldData().getDataConfiguration(), world, dimensions));
+        server = s;
+        EntityIds.init();
+        for (NmsHost.World w : host.worlds()) {
+            level(w.dimension(), w.type());
+        }
+        return List.of();
+    }
+
+    /**
+     * The shadow server object with its network ({@code MinecraftServer.SERVER}, {@code
+     * getConnection()}), before its registries and levels exist: PacketEvents reads it while
+     * plugins load. After {@link #bootstrap}.
+     */
+    public static synchronized MinecraftServer allocate() throws ReflectiveOperationException {
+        if (allocated == null) {
+            ShadowServer s = Fields.allocate(ShadowServer.class);
+            Taps.init(s);
+            MinecraftServer.class.getField("SERVER").set(null, s);
+            allocated = s;
+        }
+        return allocated;
+    }
+
+    /**
+     * Paper's {@code MinecraftServer.options}: the command line options, all at their defaults,
+     * which name the configuration files in the server folder (Iris raises timeouts in
+     * {@code spigot.yml} and {@code config/paper-global.yml}, which Paper always has: empty
+     * ones are created when they are missing).
+     */
+    private static joptsimple.OptionSet options() {
+        joptsimple.OptionParser parser = new joptsimple.OptionParser();
+        parser.allowsUnrecognizedOptions();
+        java.io.File paperConfig = new java.io.File("config");
+        String[][] files = {
+            {"config", "server.properties"}, {"plugins", "plugins"}, {"world-container", "."},
+            {"bukkit-settings", "bukkit.yml"}, {"commands-settings", "commands.yml"},
+            {"spigot-settings", "spigot.yml"}, {"paper-settings-directory", paperConfig.getPath()},
+        };
+        for (String[] f : files) {
+            parser.accepts(f[0]).withRequiredArg().ofType(java.io.File.class).defaultsTo(new java.io.File(f[1]));
+        }
+        for (java.nio.file.Path file : new java.nio.file.Path[] {
+            java.nio.file.Path.of("spigot.yml"), paperConfig.toPath().resolve("paper-global.yml")}) {
+            try {
+                if (!java.nio.file.Files.exists(file)) {
+                    java.nio.file.Files.createDirectories(file.toAbsolutePath().getParent());
+                    java.nio.file.Files.createFile(file);
+                }
+            } catch (java.io.IOException | RuntimeException e) {
+                // a read-only server folder: plugins that write the file report it themselves
+            }
+        }
+        return parser.parse();
+    }
+
+    /**
+     * Paper's chat type {@code minecraft:raw} (the content alone), after the data packs' chat
+     * types: Soulshale's {@code paper} profile sends plugin-formatted chat lines with it at that
+     * network id, and plugins that read chat packets (InteractiveChat) decode them through these
+     * registries. Without that profile no packet names it.
+     */
+    private static void addRawChatType() {
+        var chatTypes = (net.minecraft.core.MappedRegistry<net.minecraft.network.chat.ChatType>)
+                registries.lookupOrThrow(net.minecraft.core.registries.Registries.CHAT_TYPE);
+        var key = net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.CHAT_TYPE,
+                net.minecraft.resources.Identifier.withDefaultNamespace("raw"));
+        if (chatTypes.containsKey(key)) {
+            return;
+        }
+        var content = new net.minecraft.network.chat.ChatTypeDecoration("%s",
+                List.of(net.minecraft.network.chat.ChatTypeDecoration.Parameter.CONTENT), net.minecraft.network.chat.Style.EMPTY);
+        var raw = new net.minecraft.network.chat.ChatType(content, content);
+        // Registered after freezing, as freezing would (the value bound, no tags): the registry's tags are bound already.
+        Fields.set(chatTypes, net.minecraft.core.MappedRegistry.class, "frozen", Boolean.FALSE);
+        var holder = chatTypes.register(key, raw, net.minecraft.core.RegistrationInfo.BUILT_IN);
+        Fields.set(chatTypes, net.minecraft.core.MappedRegistry.class, "frozen", Boolean.TRUE);
+        try {
+            var bindValue = net.minecraft.core.Holder.Reference.class.getDeclaredMethod("bindValue", Object.class);
+            bindValue.setAccessible(true);
+            bindValue.invoke(holder, raw);
+            var bindTags = net.minecraft.core.Holder.Reference.class.getDeclaredMethod("bindTags", java.util.Collection.class);
+            bindTags.setAccessible(true);
+            bindTags.invoke(holder, java.util.Set.of());
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("cannot add the raw chat type", e);
+        }
+    }
+
+    /** Differences between Mojang's registries and Soulshale's (network ids must be equal). */
+    @SuppressWarnings("unchecked")
+    private static List<String> check() {
+        List<String> differences = new ArrayList<>();
+        for (RegistryAccess.RegistryEntry<?> entry : registries.registries().toList()) {
+            Registry<?> registry = entry.value();
+            if (registry.key().equals(Registries.LEVEL_STEM)) {
+                // the baked dimensions of the world preset; Soulshale lists the data packs' only
+                continue;
+            }
+            String name = registry.key().identifier().toString();
+            List<String> theirs = host.registryEntries(name);
+            if (theirs == null) {
+                continue;
+            }
+            List<String> ours = new ArrayList<>(registry.size());
+            for (Object value : registry) {
+                ours.add(((Registry<Object>) registry).getKey(value).toString());
+            }
+            if (!ours.equals(theirs)) {
+                differences.add(name + ": Mojang " + ours.size() + " entries, server " + theirs.size()
+                        + firstDifference(ours, theirs));
+            }
+        }
+        int states = Block.BLOCK_STATE_REGISTRY.size();
+        for (int id : new int[] {0, 1, states / 3, states / 2, states - 1}) {
+            BlockState state = Block.stateById(id);
+            String ours = net.minecraft.commands.arguments.blocks.BlockStateParser.serialize(state);
+            String theirs = host.blockStateName(id);
+            if (!ours.equals(theirs)) {
+                differences.add("block state " + id + ": Mojang " + ours + ", server " + theirs);
+            }
+        }
+        if (host.blockStateName(states) != null) {
+            differences.add("block states: the server has more than Mojang's " + states);
+        }
+        return differences;
+    }
+
+    private static String firstDifference(List<String> a, List<String> b) {
+        for (int i = 0; i < Math.min(a.size(), b.size()); i++) {
+            if (!a.get(i).equals(b.get(i))) {
+                return " (id " + i + ": " + a.get(i) + " / " + b.get(i) + ")";
+            }
+        }
+        return "";
+    }
+
+    static NmsHost host() {
+        return host;
+    }
+
+    /** Ends the threads of NMS mode (the layer is unloaded): the mirror channels' loop, Mojang's executors. */
+    public static void shutdown() {
+        MinecraftServer s = server;
+        if (s != null) {
+            try {
+                // Paper's flag that the server has stopped completely (Iris's shutdown hook waits for it).
+                MinecraftServer.class.getField("hasFullyShutdown").setBoolean(s, true);
+            } catch (ReflectiveOperationException e) {
+                // a server without NMS mode's additions
+            }
+        }
+        VirtualChannel.shutdown();
+        net.minecraft.util.Util.shutdownExecutors();
+    }
+
+    public static boolean running() {
+        return server != null;
+    }
+
+    public static MinecraftServer server() {
+        return server;
+    }
+
+    /** {@code PlayerList.playerIo}: player data files through Soulshale ({@link ShadowPlayerIo}). */
+    public static PlayerDataStorage playerIo() {
+        return playerIo;
+    }
+
+    public static RegistryAccess.Frozen registries() {
+        return registries;
+    }
+
+    private static volatile java.util.function.Supplier<net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager> templates;
+    private static volatile net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager structureTemplates;
+
+    /** Mojang's structure templates of the data packs (jigsaw pools, NBT structures); created on first use. */
+    static net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager structureTemplates() {
+        var t = structureTemplates;
+        if (t == null) {
+            synchronized (Nms.class) {
+                if (structureTemplates == null) {
+                    structureTemplates = templates.get();
+                }
+                t = structureTemplates;
+            }
+        }
+        return t;
+    }
+
+    /** The full server resources (recipes, advancements, functions, commands); loaded on first use. */
+    static synchronized ReloadableServerResources resources() {
+        if (resources == null) {
+            resources = pending.get();
+            pending = null;
+        }
+        return resources;
+    }
+
+    /** Mojang's reloadable registries (loot tables, predicates, item modifiers); loaded on first use. */
+    static synchronized ReloadableServerRegistries.Holder fullRegistries() {
+        if (fullRegistries == null) {
+            fullRegistries = pendingLoot.get();
+            pendingLoot = null;
+        }
+        return fullRegistries;
+    }
+
+    static FeatureFlagSet features() {
+        return features;
+    }
+
+    static ProtocolInfo<ClientGamePacketListener> clientbound() {
+        return clientbound;
+    }
+
+    static ProtocolInfo<ServerGamePacketListener> serverbound() {
+        return serverbound;
+    }
+
+    /**
+     * The wire body (packet id and fields) of one of Mojang's play packets, as Soulshale's
+     * protocol carries it ({@code PacketContainer.fromPacket}); null before the start or for a
+     * packet the play protocol cannot encode.
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public static byte[] encode(net.minecraft.network.protocol.Packet<?> packet) {
+        ProtocolInfo info = packet.type().flow() == net.minecraft.network.protocol.PacketFlow.CLIENTBOUND
+                ? clientbound : serverbound;
+        if (info == null) {
+            return null;
+        }
+        io.netty.buffer.ByteBuf buf = io.netty.buffer.Unpooled.buffer();
+        try {
+            info.codec().encode(buf, packet);
+            byte[] out = new byte[buf.readableBytes()];
+            buf.readBytes(out);
+            return out;
+        } catch (RuntimeException e) {
+            return null;
+        } finally {
+            buf.release();
+        }
+    }
+
+    static int maxPlayers() {
+        return host.maxPlayers();
+    }
+
+    /** The shadow level of a dimension (created for a world Soulshale loaded later). */
+    public static ShadowLevel level(String dimension) {
+        ShadowLevel level = LEVELS.get(dimension);
+        if (level != null) {
+            return level;
+        }
+        for (NmsHost.World w : host.worlds()) {
+            if (w.dimension().equals(dimension)) {
+                return level(dimension, w.type());
+            }
+        }
+        throw new IllegalArgumentException("no world " + dimension);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static synchronized ShadowLevel level(String dimension, String type) {
+        return LEVELS.computeIfAbsent(dimension, d -> {
+            ShadowLevel level = ShadowLevel.create(server, d, type);
+            ((Map<ResourceKey<Level>, ServerLevel>) Fields.get(server, MinecraftServer.class, "levels"))
+                    .put(level.dimension(), level);
+            return level;
+        });
+    }
+
+    /**
+     * Forgets the shadow level of a world Soulshale unloaded ({@code MinecraftServer.removeLevel}):
+     * a world created again later gets a new one.
+     */
+    @SuppressWarnings("unchecked")
+    static synchronized void dropLevel(String dimension) {
+        ShadowLevel level = LEVELS.remove(dimension);
+        if (level != null) {
+            ((Map<ResourceKey<Level>, ServerLevel>) Fields.get(server, MinecraftServer.class, "levels"))
+                    .remove(level.dimension(), level);
+        }
+    }
+
+    /** A loaded chunk of a world's shadow level ({@code CraftChunk.getHandle}); null when Soulshale has not loaded it. */
+    public static net.minecraft.world.level.chunk.LevelChunk chunk(String dimension, int x, int z) {
+        return ShadowChunk.of(level(dimension), x, z);
+    }
+
+    /** The profile of a player's mirror when a plugin changed it from the server's; null when unchanged. */
+    public static com.mojang.authlib.GameProfile changedProfile(UUID uuid) {
+        return Mirrors.changedProfile(uuid);
+    }
+
+    /** The mirror of an online player ({@code CraftPlayer.getHandle()}); null when offline. */
+    public static ServerPlayer player(UUID uuid) {
+        return Mirrors.player(uuid);
+    }
+
+    /** A player joined: the mirror, and the player's tapped connection is in play from now on. */
+    public static ServerPlayer joined(UUID uuid) {
+        Taps.joined(uuid);
+        return Mirrors.player(uuid);
+    }
+
+    /** A player's join listeners ran ({@link Taps#afterJoin}). */
+    public static void afterJoin(UUID uuid) {
+        Taps.afterJoin(uuid);
+    }
+
+    /** A player left. */
+    public static void quit(UUID uuid) {
+        ShadowMenus.quit(uuid);
+        ShadowInventories.quit(uuid);
+        Taps.quit(uuid);
+        Mirrors.quit(uuid);
+    }
+
+    private static int ticks;
+    private static boolean ticking;
+
+    /** Ticks counted while {@link #tick} runs. */
+    static int ticks() {
+        return ticks;
+    }
+
+    /** Has the host call {@link #tick} (plugin menus or synced inventories exist). */
+    static synchronized void ticking() {
+        if (!ticking) {
+            ticking = true;
+            host.ticking(true);
+        }
+    }
+
+    /**
+     * The start of a tick on the layer's server thread while plugin menus or synced inventories
+     * exist: the menus' packets, the inventories' sync, the menus' changes to the clients.
+     */
+    public static void tick() {
+        ticks++;
+        ShadowMenus.handlePackets();
+        ShadowInventories.tick();
+        ShadowMenus.broadcast();
+        synchronized (Nms.class) {
+            if (!ShadowMenus.any() && ShadowInventories.idle() && ticking) {
+                ticking = false;
+                host.ticking(false);
+            }
+        }
+    }
+
+    /**
+     * A serverbound menu packet of a player ({@link NmsHost#listenMenus}, any thread): true when
+     * it belongs to a menu a plugin runs; the server must then drop it.
+     */
+    public static boolean menuPacket(UUID player, byte[] body) {
+        return ShadowMenus.received(player, body);
+    }
+
+    /** The menu a plugin runs that a player sees ({@code AbstractContainerMenu}); null for none. */
+    public static Object pluginMenu(UUID player) {
+        return ShadowMenus.menu(player);
+    }
+
+    /** Closes the menu a plugin runs that a player sees (with its close event); false when there is none. */
+    public static boolean closePluginMenu(UUID player) {
+        return ShadowMenus.close(player);
+    }
+
+    /** The server opens a menu of its own for a player: a plugin's menu ends (no packet). */
+    public static void dropPluginMenu(UUID player) {
+        ShadowMenus.drop(player);
+    }
+
+    /** The mirror of a non-player entity ({@code CraftEntity.getHandle()}); null when Mojang cannot create its type. */
+    public static Entity entity(NmsHost.Entity info) {
+        return Mirrors.entity(info);
+    }
+
+    private static final Map<String, Class<?>> ENTITY_CLASSES = new ConcurrentHashMap<>();
+
+    /**
+     * The class of Mojang's entities of a type ({@code minecraft:item}: {@code ItemEntity}); null when it cannot be created.
+     * The probe entity never enters a level and skips the spawn checks: {@code canSpawn} reads the difficulty of a
+     * world this thread may not own, and monsters get their class in peaceful worlds too.
+     */
+    public static Class<?> entityClass(String type) {
+        return ENTITY_CLASSES.computeIfAbsent(type, t -> {
+            net.minecraft.world.entity.EntityType<?> et = BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.parse(t));
+            Entity e = et.create(level(host.worlds().getFirst().dimension()), new net.minecraft.world.entity.EntitySpawnRequest(
+                    net.minecraft.world.entity.EntitySpawnReason.LOAD, true));
+            return e == null ? Entity.class : e.getClass();
+        });
+    }
+
+    /** An entity was removed. */
+    public static void removed(UUID uuid) {
+        Mirrors.removed(uuid);
+    }
+
+    /** The server's average tick time in milliseconds (Paper's tick statistics, {@code TickData}). */
+    public static double averageTickMillis() {
+        return host.averageTickMillis();
+    }
+
+    /** The durations of the server's last 100 ticks in nanoseconds, newest first; null when unknown. */
+    public static long[] tickTimes() {
+        return host.tickTimes();
+    }
+
+    /** The {@code Identifier} of a key ({@code CraftNamespacedKey.toMinecraft}). */
+    public static Identifier id(String namespace, String key) {
+        return Identifier.fromNamespaceAndPath(namespace, key);
+    }
+}

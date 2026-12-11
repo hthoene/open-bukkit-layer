@@ -2,7 +2,7 @@
 """Behaviour comparison: what the Bukkit/Paper API delivers on Soulshale against real Paper 26.3.
 
 Started by scripts/behave-test.sh. A Paper and a Soulshale server (profile paper) run side by side,
-each with the measurement plugin SoulshaleBehave (examples/behave) and two bots. Phases:
+each with the measurement plugin OpenBukkitBehave (examples/behave) and two bots. Phases:
 
 1. Scenarios (scripts/behave_scenarios.py): from the same reset state, bot actions and API calls;
    recorded are every event (type, order, getter values, cancel state), what mutation policies
@@ -211,7 +211,7 @@ class Side(st.Side):
     def __init__(self, kind, args, port):
         scenario = {"name": "behave", "plugins": [], "bots": 2}
         super().__init__(kind, args, scenario, [], port)
-        self.out_path = os.path.join(self.work, "plugins", "SoulshaleBehave", "out.jsonl")
+        self.out_path = os.path.join(self.work, "plugins", "OpenBukkitBehave", "out.jsonl")
         self.read_pos = 0
         self.answers = {}
         self.eids = {}
@@ -777,7 +777,7 @@ def main():
     ap.add_argument("--server", required=True)
     ap.add_argument("--loadbot", required=True)
     ap.add_argument("--layer", required=True)
-    ap.add_argument("--probe", required=True, help="the SoulshaleBehave jar")
+    ap.add_argument("--probe", required=True, help="the OpenBukkitBehave jar")
     ap.add_argument("--paper", required=True)
     ap.add_argument("--java-home", required=True)
     ap.add_argument("--out", required=True)

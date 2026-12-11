@@ -3,9 +3,9 @@ package net.citizensnpcs.nms.v26_3_R1.util;
 
 import com.mojang.authlib.GameProfile;
 import com.mojang.authlib.GameProfileRepository;
-import dev.soulshale.bukkit.Npcs;
-import dev.soulshale.bukkit.compat.citizens.Bridge;
-import dev.soulshale.jvm.abi.*;
+import org.openbukkit.Npcs;
+import org.openbukkit.compat.citizens.Bridge;
+import org.openbukkit.abi.*;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -51,7 +51,7 @@ import org.bukkit.util.Vector;
 /**
  * Soulshale's bridge for Citizens, under the name Citizens loads for this Minecraft version: its
  * NPCs are Soulshale NPCs ({@code npc_spawn}), moved by Soulshale's pathfinding and physics.
- * Written for Soulshale; it contains no code of Citizens' own bridge. What it does not map is
+ * Written for the Open Bukkit Layer; it contains no code of Citizens' own bridge. What it does not map is
  * listed in {@code compat/citizens/README.md}.
  */
 public final class NMSImpl implements NMSBridge {

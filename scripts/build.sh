@@ -1,22 +1,22 @@
 #!/usr/bin/env bash
 # Builds the layer. Output in build/dist/plugins/: bukkit/ (the Soulshale plugin package:
-# plugin.toml, the library (libsoulshale_jvm.so/.dylib, soulshale_jvm.dll), soulshale-jvm.jar, soulshale-bukkit.jar, nms.jar) and the example
+# plugin.toml, the library (libopenbukkit_jvm.so/.dylib, openbukkit_jvm.dll), openbukkit-jvm.jar, openbukkit.jar, nms.jar) and the example
 # plugins HelloBukkit.jar and VBench.jar. Copy the contents into a server's plugins/ directory.
 # SPDX-License-Identifier: Apache-2.0
 source "$(dirname "$0")/env.sh"
 
-cargo build --release --locked -p soulshale-jvm
-cargo run --release --locked -q -p soulshale-jvm --bin soulshale-jvm-bindgen -- --check soulshale-jvm/java/src
+cargo build --release --locked -p openbukkit-jvm
+cargo run --release --locked -q -p openbukkit-jvm --bin openbukkit-jvm-bindgen -- --check openbukkit-jvm/java/src
 fetch_libraries
 fetch_minecraft
 
-compile_java "$BUILD/classes/jvm" "" soulshale-jvm/java/src
+compile_java "$BUILD/classes/jvm" "" openbukkit-jvm/java/src
 compile_java "$BUILD/classes/nms" "$CLASSPATH_LIBS:$CLASSPATH_MC" nms/src
 compile_java "$BUILD/classes/bukkit" "$BUILD/classes/jvm:$BUILD/classes/nms:$CLASSPATH_LIBS:$CLASSPATH_MC" bukkit/src
 "$JAVA" scripts/StripBridges.java "$BUILD/classes/bukkit"
 cp -r bukkit/resources/. "$BUILD/classes/bukkit/"
 # The layer version for the server version string (VBuildInfo).
-sed -n 's/^version = "\(.*\)"/\1/p' package/plugin.toml > "$BUILD/classes/bukkit/dev/soulshale/bukkit/layer-version"
+sed -n 's/^version = "\(.*\)"/\1/p' package/plugin.toml > "$BUILD/classes/bukkit/org/openbukkit/layer-version"
 for compat in compat/*/; do
     name="$(basename "$compat")"
     fetch_compat "$name"
@@ -41,20 +41,20 @@ cp -r examples/bench/resources/. "$BUILD/classes/bench/"
 
 DIST="$BUILD/dist/plugins"
 rm -rf "$BUILD/dist"
-mkdir -p "$DIST/bukkit"
-cp package/plugin.toml "$DIST/bukkit/"
+mkdir -p "$DIST/openbukkit"
+cp package/plugin.toml "$DIST/openbukkit/"
 case "$(uname -s)" in
-    Darwin) LIBRARY=libsoulshale_jvm.dylib ;;
-    MINGW* | MSYS* | CYGWIN*) LIBRARY=soulshale_jvm.dll ;;
-    *) LIBRARY=libsoulshale_jvm.so ;;
+    Darwin) LIBRARY=libopenbukkit_jvm.dylib ;;
+    MINGW* | MSYS* | CYGWIN*) LIBRARY=openbukkit_jvm.dll ;;
+    *) LIBRARY=libopenbukkit_jvm.so ;;
 esac
-cp "target/release/$LIBRARY" "$DIST/bukkit/"
-"$JAR" --create --file "$DIST/bukkit/soulshale-jvm.jar" -C "$BUILD/classes/jvm" .
-"$JAR" --create --file "$DIST/bukkit/soulshale-bukkit.jar" -C "$BUILD/classes/bukkit" .
-"$JAR" --create --file "$DIST/bukkit/nms.jar" -C "$BUILD/classes/nms" .
-mkdir -p "$DIST/bukkit/compat"
+cp "target/release/$LIBRARY" "$DIST/openbukkit/"
+"$JAR" --create --file "$DIST/openbukkit/openbukkit-jvm.jar" -C "$BUILD/classes/jvm" .
+"$JAR" --create --file "$DIST/openbukkit/openbukkit.jar" -C "$BUILD/classes/bukkit" .
+"$JAR" --create --file "$DIST/openbukkit/nms.jar" -C "$BUILD/classes/nms" .
+mkdir -p "$DIST/openbukkit/compat"
 for compat in "$BUILD"/classes/compat/*/; do
-    "$JAR" --create --file "$DIST/bukkit/compat/soulshale-compat-$(basename "$compat").jar" -C "$compat" .
+    "$JAR" --create --file "$DIST/openbukkit/compat/openbukkit-compat-$(basename "$compat").jar" -C "$compat" .
 done
 "$JAR" --create --file "$DIST/HelloBukkit.jar" -C "$BUILD/classes/hello" .
 "$JAR" --create --file "$DIST/VBench.jar" -C "$BUILD/classes/bench" .

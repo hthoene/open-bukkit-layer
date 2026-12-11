@@ -33,7 +33,7 @@ public interface PlatformHooks {
         @Override
         public void scheduleChunkLoad(ServerLevel level, int chunkX, int chunkZ, boolean gen, ChunkStatus toStatus,
                 boolean addTicket, Priority priority, Consumer<ChunkAccess> onComplete) {
-            dev.soulshale.nms.PaperChunks.load(level, chunkX, chunkZ, gen, onComplete);
+            org.openbukkit.nms.PaperChunks.load(level, chunkX, chunkZ, gen, onComplete);
         }
     }
 }

@@ -13,7 +13,7 @@ import org.bukkit.inventory.ItemStack;
 public class WrappedDataWatcher {
     public WrappedDataWatcher() {
         throw new UnsupportedOperationException(
-                "Soulshale: WrappedDataWatcher is not supported; use WrappedDataValue lists (ENTITY_METADATA)");
+                "Open Bukkit Layer: WrappedDataWatcher is not supported; use WrappedDataValue lists (ENTITY_METADATA)");
     }
 
     /** The type of a metadata value; its handle is the serializer's network id. */
@@ -78,8 +78,8 @@ public class WrappedDataWatcher {
             add(15, WrappedBlockData.class, true);
             add(19, Integer.class, true);
             add(20, EnumWrappers.EntityPose.class, false);
-            add(39, dev.soulshale.bukkit.compat.protocollib.Joml.VECTOR, false);
-            add(40, dev.soulshale.bukkit.compat.protocollib.Joml.QUATERNION, false);
+            add(39, org.openbukkit.compat.protocollib.Joml.VECTOR, false);
+            add(40, org.openbukkit.compat.protocollib.Joml.QUATERNION, false);
         }
 
         public Registry() {}
@@ -184,7 +184,7 @@ public class WrappedDataWatcher {
         private final Serializer serializer;
 
         public WrappedDataWatcherObject(Object handle) {
-            throw new UnsupportedOperationException("Soulshale: data watcher objects have no handle");
+            throw new UnsupportedOperationException("Open Bukkit Layer: data watcher objects have no handle");
         }
 
         public WrappedDataWatcherObject(int index, Serializer serializer) {

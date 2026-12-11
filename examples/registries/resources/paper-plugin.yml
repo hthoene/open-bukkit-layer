@@ -1,6 +1,6 @@
-name: SoulshaleRegistries
+name: OpenBukkitRegistries
 version: 1.0.0
-main: dev.soulshale.examples.registries.RegistriesPlugin
-bootstrapper: dev.soulshale.examples.registries.RegistriesBootstrap
+main: org.openbukkit.examples.registries.RegistriesPlugin
+bootstrapper: org.openbukkit.examples.registries.RegistriesBootstrap
 api-version: '26.3'
-description: Test helper of scripts/scenario-test.sh. Raises Sharpness to level 10 (RegistryEntryAddEvent) and adds the decorated pot pattern soulshale:probe (RegistryComposeEvent) in its bootstrap.
+description: Test helper of scripts/scenario-test.sh. Raises Sharpness to level 10 (RegistryEntryAddEvent) and adds the decorated pot pattern openbukkit:probe (RegistryComposeEvent) in its bootstrap.

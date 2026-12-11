@@ -30,7 +30,7 @@ public record PaperWorldLoader(MinecraftServer server, String levelId) {
      */
     public static LoadedWorldData loadWorldData(MinecraftServer server, ResourceKey<Level> dimension, String name) {
         UUID uuid = UUID.nameUUIDFromBytes(dimension.identifier().toString().getBytes(StandardCharsets.UTF_8));
-        return new LoadedWorldData(name, uuid, new PaperWorldPDC(new dev.soulshale.bukkit.VPersistentData()),
+        return new LoadedWorldData(name, uuid, new PaperWorldPDC(new org.openbukkit.VPersistentData()),
                 new PaperLevelOverrides((WritableLevelData) server.getWorldData().overworldData()));
     }
 
@@ -40,7 +40,7 @@ public record PaperWorldLoader(MinecraftServer server, String levelId) {
     /** The world generation settings a dimension's folder saved; null when it saved none. */
     public static WorldGenSettings loadWorldGenSettings(LevelStorageSource.LevelStorageAccess storage, HolderLookup.Provider registries,
             ResourceKey<Level> dimension) {
-        return dev.soulshale.nms.PaperMembers.readExistingSavedData(storage, dimension, registries, WorldGenSettings.TYPE)
+        return org.openbukkit.nms.PaperMembers.readExistingSavedData(storage, dimension, registries, WorldGenSettings.TYPE)
                 .result().orElse(null);
     }
 

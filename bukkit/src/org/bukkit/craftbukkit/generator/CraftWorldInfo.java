@@ -70,7 +70,7 @@ public class CraftWorldInfo implements WorldInfo {
     /** Vanilla's biome source of the world: it exists once the world does ({@code World.vanillaBiomeProvider()}). */
     @Override
     public BiomeProvider vanillaBiomeProvider() {
-        throw new UnsupportedOperationException("Soulshale: the vanilla biome provider of " + name + " exists once the world does");
+        throw new UnsupportedOperationException("Open Bukkit Layer: the vanilla biome provider of " + name + " exists once the world does");
     }
 
     public Set<FeatureFlag> getFeatureFlags() {

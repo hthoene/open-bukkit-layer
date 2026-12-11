@@ -3,7 +3,7 @@
 # finding names its reason.
 
 # Copyright lines naming these holders are ours.
-owners = ["Hannes Thöne", "Soulshale contributors"]
+owners = ["Hannes Thöne", "Open Bukkit Layer contributors"]
 
 [settings]
 kgram = 20
@@ -14,7 +14,7 @@ max_common = 40
 own_urls = ["https://github.com/hthoene/"]
 
 # Allowed SPDX identifiers per path prefix (the longest prefix wins): the JVM host, nms/ and
-# scripts/ are Apache-2.0 and must not contain GPL code; the Bukkit layer is GPL-3.0.
+# scripts/ are Apache-2.0 and must not contain GPL code; the Open Bukkit Layer is GPL-3.0.
 [licences]
 "" = ["Apache-2.0"]
 "bukkit/" = ["GPL-3.0-only"]
@@ -85,32 +85,32 @@ source = "mojang"
 anchor = "MASTER(\"master\"), MUSIC(\"music\"), RECORDS(\"record\"), WEATHER(\"weather\"), BLOCKS(\"block\"), HOSTILE(\"h"
 reason = "vanilla-data"
 [[clone]]
-path = "bukkit/src/dev/soulshale/bukkit/VBlock.java"
+path = "bukkit/src/org/openbukkit/VBlock.java"
 source = "craftbukkit"
 anchor = "return getRelative(face.getModX() * distance, face.getModY() * distance, face.getModZ() * distance);"
 reason = "api"
 [[clone]]
-path = "bukkit/src/dev/soulshale/bukkit/VPlayer.java"
+path = "bukkit/src/org/openbukkit/VPlayer.java"
 source = "glowstone"
 anchor = "public PermissionAttachment addAttachment(Plugin plugin, String name, boolean value, int ticks) {"
 reason = "api"
 [[clone]]
-path = "bukkit/src/dev/soulshale/bukkit/VEquipment.java"
+path = "bukkit/src/org/openbukkit/VEquipment.java"
 source = "craftbukkit"
 anchor = "public void setItemInOffHandDropChance(float chance) {"
 reason = "api"
 [[clone]]
-path = "bukkit/src/dev/soulshale/bukkit/VBannerState.java"
+path = "bukkit/src/org/openbukkit/VBannerState.java"
 source = "craftbukkit"
 anchor = "public void setPattern(int i, Pattern pattern) {"
 reason = "api"
 [[clone]]
-path = "bukkit/src/dev/soulshale/bukkit/VEntity.java"
+path = "bukkit/src/org/openbukkit/VEntity.java"
 source = "craftbukkit"
 anchor = "/** Messages to entities that are not players go nowhere, as on Paper. */"
 reason = "api"
 [[clone]]
-path = "bukkit/src/dev/soulshale/bukkit/BlockProperties.java"
+path = "bukkit/src/org/openbukkit/BlockProperties.java"
 source = "paper"
 anchor = "BlockFace.WEST_SOUTH_WEST, BlockFace.WEST, BlockFace.WEST_NORTH_WEST, BlockFace.NORTH_WEST, BlockFac"
 reason = "vanilla-data"

@@ -13,7 +13,7 @@ public final class SpigotConfig {
     private SpigotConfig() {}
 
     /** spigot.yml in the server folder (empty when there is none). */
-    public static YamlConfiguration config = dev.soulshale.bukkit.ConfigFiles.load(new File("spigot.yml"));
+    public static YamlConfiguration config = org.openbukkit.ConfigFiles.load(new File("spigot.yml"));
 
     /** {@code settings.bungeecord} of spigot.yml. */
     public static boolean bungee = config.getBoolean("settings.bungeecord");

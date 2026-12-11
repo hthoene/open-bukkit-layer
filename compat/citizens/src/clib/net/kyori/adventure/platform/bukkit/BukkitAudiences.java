@@ -11,12 +11,12 @@ import org.bukkit.plugin.Plugin;
  * facets that need Minecraft's internals): the audiences are the Bukkit senders themselves, which
  * get Citizens' messages as the server's own Adventure text (the bridge's {@code audiences}).
  * Citizens loads Adventure's Bukkit platform under this relocated name; this type comes first in
- * its class path. Written for Soulshale; no code of Adventure.
+ * its class path. Written for the Open Bukkit Layer; no code of Adventure.
  */
 public interface BukkitAudiences {
     /** The audiences of {@code plugin}: Citizens asks for them once, when it configures its messages. */
     static BukkitAudiences create(Plugin plugin) {
-        return dev.soulshale.bukkit.compat.citizens.Bridge.audiences(BukkitAudiences.class.getClassLoader());
+        return org.openbukkit.compat.citizens.Bridge.audiences(BukkitAudiences.class.getClassLoader());
     }
 
     Audience sender(CommandSender sender);

@@ -30,7 +30,7 @@ import urllib.parse
 import urllib.request
 import zipfile
 
-UA = "soulshale-bukkit-plugin-test"
+UA = "openbukkit-plugin-test"
 GAME_VERSIONS = ["26.3", "26.2", "26.1.2", "26.1.1", "26.1"]
 LOADERS = ["paper", "spigot", "bukkit", "purpur", "folia"]
 # Plugins that are neither on Hangar nor on Modrinth but are needed by many others.
@@ -340,8 +340,8 @@ allow-flight=true
 pause-when-empty-seconds=0
 """
 
-NOT_IMPLEMENTED = re.compile(r"Soulshale: (.+?) (?:is|are) not implemented yet")
-NEEDS_NMS = re.compile(r"Soulshale: (.+?) needs Minecraft's internals")
+NOT_IMPLEMENTED = re.compile(r"Open Bukkit Layer: (.+?) (?:is|are) not implemented yet")
+NEEDS_NMS = re.compile(r"Open Bukkit Layer: (.+?) needs Minecraft's internals")
 # Log errors that come from the test setup, not from the server: a plugin without its account
 # or token, without internet access, or noting what kind of server it runs on. Reported as notes.
 ENVIRONMENT = re.compile(
@@ -396,7 +396,7 @@ class Server:
         self.logpath = os.path.join(workdir, "server.log")
         self.logfile = open(self.logpath, "w")
         # The run tests the layer it built: keep the server from updating it to the pinned release.
-        env = dict(os.environ, SOULSHALE_PLUGINS__BUKKIT__AUTO_SETUP="false")
+        env = dict(os.environ, SOULSHALE_PLUGINS__OPENBUKKIT__AUTO_SETUP="false")
         self.proc = subprocess.Popen([binary], cwd=workdir, stdin=subprocess.PIPE, stdout=self.logfile,
                                      stderr=subprocess.STDOUT, env=env, text=True)
 
@@ -473,7 +473,7 @@ def run_case(args, name, jars, port):
     shutil.rmtree(work, ignore_errors=True)
     plugins = os.path.join(work, "plugins")
     os.makedirs(plugins)
-    layer = os.path.join(plugins, "bukkit")
+    layer = os.path.join(plugins, "openbukkit")
     os.makedirs(layer)
     if getattr(args, "libraries", None) and os.path.isdir(args.libraries):
         # Shared read-only, except the folder NMS mode unpacks Mojang's jar into (per run).
@@ -505,7 +505,7 @@ def run_case(args, name, jars, port):
             result["crash"] = server.proc.poll() is not None
             result["timeout"] = not result["crash"]
             return finish(server, result, work)
-        probe_file = os.path.join(plugins, "SoulshaleProbe", "plugins.json")
+        probe_file = os.path.join(plugins, "OpenBukkitProbe", "plugins.json")
         end = time.time() + 30
         while not os.path.exists(probe_file) and time.time() < end:
             time.sleep(0.5)
@@ -565,7 +565,7 @@ def prepare_template(args):
             shutil.rmtree(os.path.join(template, "world", d), ignore_errors=True)
         if os.path.isdir(os.path.join(work, "cache")):
             shutil.move(os.path.join(work, "cache"), os.path.join(template, "cache"))
-        libs = os.path.join(work, "plugins", "bukkit", "libraries")
+        libs = os.path.join(work, "plugins", "openbukkit", "libraries")
         if os.path.isdir(libs):
             shutil.move(libs, os.path.join(template, "libraries"))
         shutil.rmtree(work, ignore_errors=True)
@@ -663,7 +663,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--server", required=True)
     ap.add_argument("--loadbot", required=True)
-    ap.add_argument("--layer", required=True, help="the built plugins/bukkit directory")
+    ap.add_argument("--layer", required=True, help="the built plugins/openbukkit directory")
     ap.add_argument("--probe", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--cache", required=True)

@@ -33,7 +33,7 @@ public final class WorldFolderMigration {
     public static synchronized void warnAndDelayStartupMigration() {}
 
     private static IOException unsupported(String name) {
-        return new IOException("Soulshale: plugins cannot move the world folder " + name
+        return new IOException("Open Bukkit Layer: plugins cannot move the world folder " + name
                 + "; load the world through the server (extra-worlds) or its world import");
     }
 }

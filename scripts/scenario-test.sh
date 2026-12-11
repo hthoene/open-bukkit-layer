@@ -23,13 +23,13 @@ BUILD_LAYER=1
 for a in "$@"; do
     if [[ "$a" == --no-build ]]; then BUILD_LAYER=""; else ARGS+=("$a"); fi
 done
-if [[ -n "$BUILD_LAYER" || ! -d "$BUILD/dist/plugins/bukkit" ]]; then
+if [[ -n "$BUILD_LAYER" || ! -d "$BUILD/dist/plugins/openbukkit" ]]; then
     "$ROOT/scripts/build.sh" >/dev/null
 fi
 fetch_libraries
 compile_java "$BUILD/classes/probe" "$CLASSPATH_LIBS" examples/probe/src
 cp -r examples/probe/resources/. "$BUILD/classes/probe/"
-"$JAR" --create --file "$BUILD/SoulshaleProbe.jar" -C "$BUILD/classes/probe" .
+"$JAR" --create --file "$BUILD/OpenBukkitProbe.jar" -C "$BUILD/classes/probe" .
 # The local test plugins scenarios name as "local:<example>".
 compile_java "$BUILD/classes/registries" "$CLASSPATH_LIBS" examples/registries/src
 cp -r examples/registries/resources/. "$BUILD/classes/registries/"
@@ -50,6 +50,6 @@ if [[ ! -f "$PAPER_JAR" ]]; then
 fi
 CATALOGUE="$BUILD/plugin-test/catalogue.json"
 exec python3 "$ROOT/scripts/scenario_test.py" --server "$(realpath "$SOULSHALE_BIN")" \
-    --loadbot "$(realpath "$LOADBOT_BIN")" --layer "$BUILD/dist/plugins/bukkit" --probe "$BUILD/SoulshaleProbe.jar" --local "$BUILD/local-plugins" \
+    --loadbot "$(realpath "$LOADBOT_BIN")" --layer "$BUILD/dist/plugins/openbukkit" --probe "$BUILD/OpenBukkitProbe.jar" --local "$BUILD/local-plugins" \
     --paper "$PAPER_JAR" --java-home "$JAVA_HOME" --catalogue "$CATALOGUE" \
     --out "$BUILD/scenario-test" --cache "$CACHE" "${ARGS[@]}"

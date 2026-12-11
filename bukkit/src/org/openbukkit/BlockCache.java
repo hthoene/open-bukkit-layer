@@ -1,0 +1,223 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package org.openbukkit;
+
+import org.openbukkit.jvm.Native;
+import org.openbukkit.abi.SoulBlocks;
+import org.openbukkit.abi.SoulCore;
+import java.lang.foreign.Arena;
+import java.lang.foreign.MemorySegment;
+import java.util.Arrays;
+
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static java.lang.foreign.ValueLayout.JAVA_LONG;
+
+/**
+ * Block states read ahead by section for the thread that runs the current callback (#844): bulk
+ * reads ({@code World.getBlockAt(..).getType()} over whole areas) come from Java memory instead
+ * of one host call each. A section is read with one {@code blocks.get_box} and kept while the
+ * world's read key ({@code blocks.read_key}) stays the same: the server gives a new key with
+ * every change of a block or of the loaded chunks, whoever makes it (ticks, players, other
+ * plugins, world generation, other threads). While {@link Native#epoch} stands still no host
+ * call and no callback ran in between, so the key is only asked again after one; every write
+ * of the layer is such a call, so it drops what was read before. Threads that do not run the
+ * current callback (async tasks) read as before.
+ */
+final class BlockCache {
+    /** Where the states come from: the server, or a test's world. */
+    interface Source {
+        /** The world's read key (table, epoch) into {@code out}; false when it cannot be read now. */
+        boolean key(int world, long[] out);
+
+        /**
+         * The 4096 states of a section in section order ({@code (y * 16 + z) * 16 + x}) into
+         * {@code out}; false when its chunk is not loaded.
+         */
+        boolean section(int world, int sx, int sy, int sz, short[] out);
+    }
+
+    /** Cached sections: two ways per set, at most 8 KiB each (4 MiB per thread). */
+    private static final int SLOTS = 512;
+    private static final long EMPTY = Long.MIN_VALUE;
+    /** Reads straight from the server after the cache was dropped, before it fills again. */
+    private static final int WARM_UP = 16;
+    /** Fills judged at once: fewer than {@link #MIN_HITS} reads per fill do not pay for them. */
+    private static final int JUDGED = 16;
+    private static final int MIN_HITS = 32;
+    /** Reads straight from the server after fills did not pay. */
+    private static final int BACK_OFF = 4096;
+
+    private static final ThreadLocal<BlockCache> CACHES = ThreadLocal.withInitial(() -> new BlockCache(new Server()));
+    /** The cache last used, to skip the thread-local lookup while one thread reads. */
+    private static BlockCache last;
+
+    private final Thread thread = Thread.currentThread();
+    private final Source source;
+    private final long[] keys = new long[SLOTS];
+    private final short[][] states = new short[SLOTS][];
+    /** Per set: the way read last (the other one is replaced first). */
+    private final boolean[] recent = new boolean[SLOTS / 2];
+    private final long[] key = new long[2];
+    private int world = -1;
+    private long table;
+    private long epoch;
+    /** {@link Native#epoch} when the key was last confirmed; the cache is current while it is unchanged. */
+    private long confirmed = -1;
+    private boolean valid;
+    /** Misses read straight from the server before the next fill. */
+    private int direct;
+    private int fills;
+    private int hits;
+
+    BlockCache(Source source) {
+        this.source = source;
+        Arrays.fill(keys, EMPTY);
+    }
+
+    /**
+     * The state at a position of a loaded chunk inside the build height as the cache has it, or
+     * -1: the caller reads it from the server (another thread, a chunk that is not loaded, a
+     * world it cannot read now, or reads that do not pay for a cache).
+     */
+    static int state(VWorld w, int x, int y, int z) {
+        if (!Ctx.mine()) {
+            return -1;
+        }
+        BlockCache c = last;
+        if (c == null || c.thread != Thread.currentThread()) {
+            c = CACHES.get();
+            last = c;
+        }
+        return c.read(w.id, x, y, z, w.getMinHeight(), w.getMaxHeight());
+    }
+
+    int read(int w, int x, int y, int z, int minY, int maxY) {
+        if (y < minY || y >= maxY || !current(w)) {
+            return -1;
+        }
+        int sx = x >> 4;
+        int sy = y >> 4;
+        int sz = z >> 4;
+        long k = pack(sx, sy, sz);
+        int slot = slot(k);
+        if (keys[slot] != k) {
+            slot ^= 1;
+            if (keys[slot] != k) {
+                return miss(w, sx, sy, sz, k, x, y, z);
+            }
+        }
+        recent[slot >> 1] = (slot & 1) != 0;
+        hits++;
+        return states[slot][((y & 15) << 8) | ((z & 15) << 4) | (x & 15)] & 0xFFFF;
+    }
+
+    /** Whether the cache holds world {@code w} as the server has it now; asks the key after any host call. */
+    private boolean current(int w) {
+        if (valid && world == w && confirmed == Native.epoch) {
+            return true;
+        }
+        if (!source.key(w, key)) {
+            drop();
+            return false;
+        }
+        if (!valid || world != w || key[0] != table || key[1] != epoch) {
+            drop();
+            world = w;
+            table = key[0];
+            epoch = key[1];
+            valid = true;
+        }
+        confirmed = Native.epoch;
+        return true;
+    }
+
+    private int miss(int w, int sx, int sy, int sz, long k, int x, int y, int z) {
+        if (direct > 0) {
+            direct--;
+            return -1;
+        }
+        int slot = slot(k);
+        if (keys[slot] != EMPTY && (keys[slot ^ 1] == EMPTY || !recent[slot >> 1])) {
+            slot ^= 1;
+        }
+        short[] into = states[slot];
+        if (into == null) {
+            into = new short[4096];
+            states[slot] = into;
+        }
+        keys[slot] = EMPTY;
+        if (!source.section(w, sx, sy, sz, into)) {
+            // Not loaded: the server's read loads it (or answers for an unloaded chunk).
+            direct = WARM_UP;
+            return -1;
+        }
+        // The read is a host call: confirm that the key is still the one the section belongs to.
+        long t = table;
+        long e = epoch;
+        if (!current(w) || table != t || epoch != e) {
+            return -1;
+        }
+        keys[slot] = k;
+        recent[slot >> 1] = (slot & 1) != 0;
+        if (++fills == JUDGED) {
+            if (hits < JUDGED * MIN_HITS) {
+                direct = BACK_OFF;
+            }
+            fills = 0;
+            hits = 0;
+        }
+        return into[((y & 15) << 8) | ((z & 15) << 4) | (x & 15)] & 0xFFFF;
+    }
+
+    /** Forgets every section (the world changed or another world is read). */
+    private void drop() {
+        if (valid) {
+            Arrays.fill(keys, EMPTY);
+            valid = false;
+            direct = WARM_UP;
+        }
+    }
+
+    private static long pack(int sx, int sy, int sz) {
+        return ((long) (sx & 0x3FFFFF) << 42) | ((long) (sz & 0x3FFFFF) << 20) | (sy & 0xFFFFF);
+    }
+
+    /** The first way of the key's set (an even slot). */
+    private static int slot(long k) {
+        long h = k * 0x9E3779B97F4A7C15L;
+        return (int) (h >>> (64 - Integer.numberOfTrailingZeros(SLOTS))) & (SLOTS - 2);
+    }
+
+    /** The server's blocks of the world (owner thread of the running callback). */
+    private static final class Server implements Source {
+        private final MemorySegment keyOut = Arena.ofAuto().allocate(SoulBlocks.ReadKey.SIZE, 8);
+        private final MemorySegment buffer = Arena.ofAuto().allocate(4096L * 4, 4);
+
+        @Override
+        public boolean key(int world, long[] out) {
+            var s = Native.scratch();
+            if (SoulBlocks.read_key(Ctx.current(), s.world(Api.handle(world)), keyOut) != SoulCore.status.OK) {
+                return false;
+            }
+            out[0] = keyOut.get(JAVA_LONG, SoulBlocks.ReadKey.table);
+            out[1] = keyOut.get(JAVA_LONG, SoulBlocks.ReadKey.epoch);
+            return true;
+        }
+
+        @Override
+        public boolean section(int world, int sx, int sy, int sz, short[] out) {
+            var s = Native.scratch();
+            MemorySegment area = s.alloc(SoulCore.BlockBox.SIZE);
+            MemorySegment.copy(s.pos(sx << 4, sy << 4, sz << 4), 0, area, SoulCore.BlockBox.min, SoulCore.BlockPos.SIZE);
+            MemorySegment.copy(s.pos((sx << 4) + 15, (sy << 4) + 15, (sz << 4) + 15), 0, area, SoulCore.BlockBox.max,
+                    SoulCore.BlockPos.SIZE);
+            int status = SoulBlocks.get_box(Ctx.current(), s.world(Api.handle(world)), area, s.items(buffer, 4096));
+            if (status != SoulCore.status.OK || buffer.get(JAVA_INT, 0) == SoulCore.block_state.NONE) {
+                return false;
+            }
+            for (int i = 0; i < 4096; i++) {
+                out[i] = (short) buffer.getAtIndex(JAVA_INT, i);
+            }
+            return true;
+        }
+    }
+}

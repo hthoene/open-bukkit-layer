@@ -4,9 +4,9 @@ package com.comphenix.protocol.events;
 import com.comphenix.protocol.PacketType;
 import com.comphenix.protocol.reflect.FieldAccessException;
 import com.comphenix.protocol.reflect.StructureModifier;
-import dev.soulshale.bukkit.compat.protocollib.Codecs;
-import dev.soulshale.bukkit.compat.protocollib.Kind;
-import dev.soulshale.bukkit.compat.protocollib.Wire;
+import org.openbukkit.compat.protocollib.Codecs;
+import org.openbukkit.compat.protocollib.Kind;
+import org.openbukkit.compat.protocollib.Wire;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -50,7 +50,7 @@ public class PacketContainer extends AbstractStructure implements Serializable {
         public void set(int slot, Object value) {
             decode();
             if (value == null) {
-                throw new FieldAccessException("Soulshale: field " + slot + " of " + type.name() + " cannot be null");
+                throw new FieldAccessException("Open Bukkit Layer: field " + slot + " of " + type.name() + " cannot be null");
             }
             values[slot] = value;
             dirty = true;
@@ -142,16 +142,16 @@ public class PacketContainer extends AbstractStructure implements Serializable {
         if (packet instanceof PacketContainer p) {
             return p;
         }
-        dev.soulshale.bukkit.NmsMode.WirePacket w = wire(packet);
+        org.openbukkit.NmsMode.WirePacket w = wire(packet);
         return new PacketContainer(PacketType.byVanillaName(PacketType.Protocol.PLAY,
                 w.clientbound() ? PacketType.Sender.SERVER : PacketType.Sender.CLIENT, w.name()), w.body());
     }
 
-    private static dev.soulshale.bukkit.NmsMode.WirePacket wire(Object packet) {
-        dev.soulshale.bukkit.NmsMode.WirePacket w = dev.soulshale.bukkit.NmsMode.wire(packet);
+    private static org.openbukkit.NmsMode.WirePacket wire(Object packet) {
+        org.openbukkit.NmsMode.WirePacket w = org.openbukkit.NmsMode.wire(packet);
         if (w == null) {
-            throw new IllegalArgumentException("Soulshale: " + (packet == null ? "null" : packet.getClass().getName())
-                    + " is no Minecraft play packet Soulshale can encode");
+            throw new IllegalArgumentException("Open Bukkit Layer: " + (packet == null ? "null" : packet.getClass().getName())
+                    + " is no Minecraft play packet the Open Bukkit Layer can encode");
         }
         return w;
     }
@@ -175,7 +175,7 @@ public class PacketContainer extends AbstractStructure implements Serializable {
         } catch (RuntimeException e) {
             kinds = new Kind[0];
             values = new Object[0];
-            throw new FieldAccessException("Soulshale could not decode " + type + ": " + e.getMessage(), e);
+            throw new FieldAccessException("The Open Bukkit Layer could not decode " + type + ": " + e.getMessage(), e);
         }
     }
 
@@ -194,7 +194,7 @@ public class PacketContainer extends AbstractStructure implements Serializable {
             if (body != null) {
                 return body;
             }
-            throw new UnsupportedOperationException("Soulshale cannot build packets of type " + type
+            throw new UnsupportedOperationException("The Open Bukkit Layer cannot build packets of type " + type
                     + ": ProtocolLib's fields of this packet are not mapped");
         }
         int id = type.getCurrentId();

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.mvplugins.multiverse.core.world.entity;
 
-import dev.soulshale.bukkit.NativeAccess;
+import org.openbukkit.NativeAccess;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;

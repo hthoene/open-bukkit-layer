@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.bukkit.craftbukkit;
 
-import dev.soulshale.bukkit.NmsMode;
+import org.openbukkit.NmsMode;
 
 /** Compatibility name: equipment slots between Bukkit and Mojang (NMS mode). */
 public final class CraftEquipmentSlot {

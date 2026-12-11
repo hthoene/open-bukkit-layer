@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.bukkit.craftbukkit.entity;
 
-import dev.soulshale.bukkit.VWorld;
+import org.openbukkit.VWorld;
 import java.util.UUID;
 
 /**
@@ -43,7 +43,7 @@ public abstract class CraftPlayer extends CraftPlayerHandle {
      * its state); skin plugins look for this method to know they can change profiles at run time.
      */
     public void refreshPlayer() {
-        ((dev.soulshale.bukkit.VPlayer) this).refresh(true);
+        ((org.openbukkit.VPlayer) this).refresh(true);
     }
 
     /** The opposite of {@link #addChannel}; fires {@code PlayerUnregisterChannelEvent} when the channel was known. */

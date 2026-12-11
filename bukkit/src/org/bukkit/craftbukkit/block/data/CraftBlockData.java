@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.bukkit.craftbukkit.block.data;
 
-import dev.soulshale.bukkit.NmsMode;
+import org.openbukkit.NmsMode;
 import org.bukkit.block.data.BlockData;
 
 /** Compatibility name of block data: {@link #getState()} as Mojang's block state (NMS mode). */
@@ -21,7 +21,7 @@ public abstract class CraftBlockData implements BlockData {
 
     public static CraftBlockData fromData(net.minecraft.world.level.block.state.BlockState state) {
         NmsMode.require("CraftBlockData.fromData");
-        return (CraftBlockData) dev.soulshale.bukkit.VBlockData.of(net.minecraft.world.level.block.Block.getId(state));
+        return (CraftBlockData) org.openbukkit.VBlockData.of(net.minecraft.world.level.block.Block.getId(state));
     }
 
     /** Paper's name of {@link #fromData}. */

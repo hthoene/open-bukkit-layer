@@ -1,0 +1,60 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package org.openbukkit;
+
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.serializer.gson.GsonComponentSerializer;
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
+
+/** Text conversion between Bukkit's forms and the host's (plain or JSON). */
+public final class Texts {
+    private Texts() {}
+
+    /** JSON of a component. */
+    public static String json(Component c) {
+        return GsonComponentSerializer.gson().serialize(c);
+    }
+
+    /** A legacy string with section-sign codes as a component. */
+    public static Component legacy(String s) {
+        return LegacyComponentSerializer.legacySection().deserialize(s == null ? "" : s);
+    }
+
+    /** JSON of a legacy string with section-sign codes. */
+    public static String legacyJson(String s) {
+        return json(LegacyComponentSerializer.legacySection().deserialize(s));
+    }
+
+    /**
+     * The console's serializer: section-sign codes with hex colours as {@code §x§r§r§g§g§b§b}, which
+     * the server log shows as terminal colours (or strips where colours are off, and in log files).
+     */
+    private static final LegacyComponentSerializer CONSOLE = LegacyComponentSerializer.builder()
+            .character(LegacyComponentSerializer.SECTION_CHAR).hexColors().useUnusualXRepeatedCharacterHexFormat().build();
+
+    /** A component as a console line, colours as section-sign codes. */
+    public static String console(Component c) {
+        return CONSOLE.serialize(c);
+    }
+
+    /** {@code ComponentLogger}'s service: components logged by plugins keep their colours on the console. */
+    public static final class ConsoleLoggers implements net.kyori.adventure.text.logger.slf4j.ComponentLoggerProvider {
+        @Override
+        public net.kyori.adventure.text.logger.slf4j.ComponentLogger logger(LoggerHelper helper, String name) {
+            return helper.delegating(org.slf4j.LoggerFactory.getLogger(name), Texts::console);
+        }
+    }
+
+    /** BungeeCord chat components (Spigot's {@code spigot().sendMessage}) as one component. */
+    public static Component bungee(net.md_5.bungee.api.chat.BaseComponent... components) {
+        if (components == null || components.length == 0) {
+            return Component.empty();
+        }
+        try {
+            return GsonComponentSerializer.gson().deserialize(net.md_5.bungee.chat.ComponentSerializer.toString(components));
+        } catch (RuntimeException e) {
+            // JSON Adventure cannot read (FAWE's messages carry a "style" object): the text with its colours.
+            return LegacyComponentSerializer.legacySection().deserialize(
+                    net.md_5.bungee.api.chat.BaseComponent.toLegacyText(components));
+        }
+    }
+}

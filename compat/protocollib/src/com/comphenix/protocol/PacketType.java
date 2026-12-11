@@ -3,7 +3,7 @@ package com.comphenix.protocol;
 
 import com.comphenix.protocol.events.ConnectionSide;
 import com.comphenix.protocol.utility.MinecraftVersion;
-import dev.soulshale.bukkit.compat.protocollib.Packets;
+import org.openbukkit.compat.protocollib.Packets;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -155,7 +155,7 @@ public class PacketType implements Serializable, Cloneable, Comparable<PacketTyp
     }
 
     public static PacketType findLegacy(int packetId) {
-        throw new IllegalArgumentException("Soulshale: legacy packet ids are not supported");
+        throw new IllegalArgumentException("Open Bukkit Layer: legacy packet ids are not supported");
     }
 
     public static PacketType findLegacy(int packetId, Sender preference) {
@@ -209,7 +209,7 @@ public class PacketType implements Serializable, Cloneable, Comparable<PacketTyp
     }
 
     public static PacketType fromClass(Class<?> packetClass) {
-        throw new IllegalArgumentException("Soulshale: packets have no Minecraft classes (" + packetClass + ")");
+        throw new IllegalArgumentException("Open Bukkit Layer: packets have no Minecraft classes (" + packetClass + ")");
     }
 
     public static Collection<PacketType> fromName(String name) {

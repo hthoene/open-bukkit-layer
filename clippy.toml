@@ -3,3 +3,8 @@ allow-unwrap-in-tests = true
 allow-expect-in-tests = true
 allow-panic-in-tests = true
 too-many-lines-threshold = 150
+# A JNI environment only through openbukkit-jvm's attach::Attached: it attaches the calling thread
+# to the JVM (which takes the thread's stack bounds then) and detaches it again.
+disallowed-types = [
+    { path = "jni_sys::JNIEnv", reason = "use attach::Attached: the environment of an attached thread" },
+]

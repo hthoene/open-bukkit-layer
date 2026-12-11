@@ -78,6 +78,12 @@ def previous_layer(version, cache):
     return os.path.join(root, "openbukkit")
 
 
+def reference_version():
+    """The Minecraft version of nms/paper.txt: the one the load bot speaks."""
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "nms", "paper.txt")) as fh:
+        return next(line.split()[0] for line in fh if line.strip() and not line.startswith("#"))
+
+
 def paper_jar(cache, version):
     import json
     req = urllib.request.Request(f"https://fill.papermc.io/v3/projects/paper/versions/{version}/builds",
@@ -154,11 +160,17 @@ class Bot:
         self.err.close()
 
 
+def fail(args, what):
+    """A run that did not do its part: the check fails, it never passes without it."""
+    log(f"  {what}")
+    args.failures.append(what)
+
+
 def walk(args, server, port, work, phase):
     """A bot in the Iris world: walks, goes far away (the chunks unload) and comes back."""
     bot = Bot(args.loadbot, port, os.path.join(work, f"bot-{phase}.log"))
     if not server.wait_for(r"it\d+.*(logged in|joined the game)", 60):
-        log(f"  {phase}: the bot did not join")
+        fail(args, f"{phase}: the bot did not join")
     for cmd, wait in [(f"execute in iris:{WORLD} run tp @a 8 200 8", 60), (f"execute in iris:{WORLD} run tp @a 3000 200 3000", 30),
                       (f"execute in iris:{WORLD} run tp @a 8 200 8", 40)]:
         server.send(cmd)
@@ -188,20 +200,20 @@ def run_phase(args, target, work, phase, port, layer):
     server = Server(cmd, work, f"{phase}.log", env)
     try:
         if not server.wait_for(r"Done \(", args.start_timeout):
-            log(f"  {target} {phase}: the server did not start")
+            fail(args, f"{target} {phase}: the server did not start")
             return
         if phase == "setup":
             mark = len(server.text())
             server.send("iris download pack=overworld")
             if not server.wait_for(r"(?i)(installed|downloaded).*overworld|overworld.*(installed|downloaded)|restart",
                                    600, mark):
-                log(f"  {target} {phase}: Iris did not report the downloaded pack")
+                fail(args, f"{target} {phase}: Iris did not report the downloaded pack")
             time.sleep(5)
         elif phase == "create":
             mark = len(server.text())
             server.send(f"iris create name={WORLD} type=overworld seed=1337")
             if not server.wait_for(r"(?i)successfully created|created .*world|world .* created", 900, mark):
-                log(f"  {target} {phase}: Iris did not report the new world")
+                fail(args, f"{target} {phase}: Iris did not report the new world")
             walk(args, server, port, work, phase)
             mark = len(server.text())
             server.send(f"iris pregen start radius={args.radius} world={args.bukkit_world} gui=false")
@@ -229,7 +241,7 @@ def problems(path):
         if re.match(r"^(\[[^\]]*\]\s*)+:? ?(\t|  )", line):
             continue
         norm = re.sub(r"^(\[[^\]]*\]\s*)+:?\s*", "", line)
-        norm = re.sub(r"^\[bukkit\]\s*", "", norm)
+        norm = re.sub(r"^\[(?:open)?bukkit\]\s*", "", norm)
         norm = re.sub(r"\[STDERR\]\s*", "", norm)
         norm = re.sub(r"0x[0-9a-f]+|-?\d+", "#", norm).strip()
         out[norm] = out.get(norm, 0) + 1
@@ -246,7 +258,7 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--cache", required=True)
     ap.add_argument("--prev", default="0.1.21", help="layer release the world is created with ('' = this build)")
-    ap.add_argument("--paper", default="26.3", help="Paper version to compare with")
+    ap.add_argument("--paper", default=reference_version(), help="Paper version to compare with")
     ap.add_argument("--no-paper", action="store_true")
     ap.add_argument("--port", type=int, default=30063)
     ap.add_argument("--radius", type=int, default=512, help="pregeneration radius in blocks")
@@ -257,6 +269,7 @@ def main():
     ap.add_argument("--extra", action="append", default=[], help="another plugin jar for both servers")
     args = ap.parse_args()
     args.bukkit_world = f"world_iris_{WORLD}"
+    args.failures = []
     targets = ["soulshale"] + ([] if args.no_paper else ["paper"])
     if not args.no_paper:
         args.paper_jar = paper_jar(args.cache, args.paper)
@@ -321,7 +334,11 @@ def main():
                         else f"(layer {args.prev}, not this build) " if old else "")
                 report.append(f"- {n}x {note}`{line[:300]}`")
             report.append("")
-    report.append("**FAILED**: Soulshale shows problems Paper does not." if failed else "**PASSED**")
+    if args.failures:
+        failed = True
+        report += ["## Runs that did not do their part", ""] + [f"- {f}" for f in args.failures] + [""]
+    report.append("**FAILED**: Soulshale shows problems Paper does not, or a run did not do its part."
+                  if failed else "**PASSED**")
     with open(os.path.join(args.out, "report.md"), "w") as fh:
         fh.write("\n".join(report) + "\n")
     print("\n".join(report))

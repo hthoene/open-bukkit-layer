@@ -120,25 +120,39 @@ fetch_minecraft() {
     MC_SERVER_JAR="$(find "$dir/META-INF/versions" -name '*.jar' | head -n 1)"
 }
 
-# Downloads Paper's server of nms/paper.txt into the cache (checked by SHA-256; after
-# fetch_minecraft), patches Mojang's server jar into Paper's once (paperclip's patch-only mode,
-# nothing runs) and sets PAPER_SERVER_JAR to the result: scripts/PaperAdditions.java compares its
-# classes with Mojang's. Never part of the repository or the build output.
-fetch_paper() {
-    local version build url sha mc mcsha dir file
-    read -r version build url sha < <(grep -v '^#' nms/paper.txt)
-    read -r mc _ mcsha < <(grep -v '^#' nms/minecraft.txt)
-    if [[ "$version" != "$mc" ]]; then
-        echo "nms/paper.txt (Paper $version build $build) is not the Paper of Minecraft $mc" >&2
+# Downloads Paper's server of nms/paper.txt (Paper of the Minecraft version in nms/minecraft.txt,
+# the protocol the load bot speaks) into the cache, checked by SHA-256, and sets PAPER_JAR and
+# PAPER_VERSION to it: the reference server of the comparison tests. Never part of the
+# repository or the build output.
+fetch_paper_jar() {
+    local build url sha mc
+    read -r PAPER_VERSION build url sha < <(grep -v '^#' nms/paper.txt)
+    read -r mc _ < <(grep -v '^#' nms/minecraft.txt)
+    if [[ "$PAPER_VERSION" != "$mc" ]]; then
+        echo "nms/paper.txt (Paper $PAPER_VERSION build $build) is not the Paper of Minecraft $mc" >&2
         exit 1
     fi
-    file="$CACHE/paper/paper-$sha.jar"
-    if [[ ! -f "$file" ]] || [[ "$(sha256sum "$file" | cut -d' ' -f1)" != "$sha" ]]; then
+    PAPER_JAR="$CACHE/paper/paper-$sha.jar"
+    if [[ ! -f "$PAPER_JAR" ]] || [[ "$(sha256sum "$PAPER_JAR" | cut -d' ' -f1)" != "$sha" ]]; then
         mkdir -p "$CACHE/paper"
-        curl -fsSL -o "$file.part" "$url" && [[ "$(sha256sum "$file.part" | cut -d' ' -f1)" == "$sha" ]] \
-            || { rm -f "$file.part"; echo "cannot download $url" >&2; exit 1; }
-        mv "$file.part" "$file"
+        curl -fsSL -o "$PAPER_JAR.part" "$url" && [[ "$(sha256sum "$PAPER_JAR.part" | cut -d' ' -f1)" == "$sha" ]] \
+            || { rm -f "$PAPER_JAR.part"; echo "cannot download $url" >&2; exit 1; }
+        mv "$PAPER_JAR.part" "$PAPER_JAR"
     fi
+}
+
+# Downloads Paper's server of nms/paper.txt (fetch_paper_jar; after fetch_minecraft), patches
+# Mojang's server jar into Paper's once (paperclip's patch-only mode, nothing runs) and sets
+# PAPER_SERVER_JAR to the result: scripts/PaperAdditions.java compares its classes with Mojang's.
+# Never part of the repository or the build output.
+fetch_paper() {
+    local version sha mcsha dir file
+    fetch_paper_jar
+    version="$PAPER_VERSION"
+    file="$PAPER_JAR"
+    sha="$(basename "$file" .jar)"
+    sha="${sha#paper-}"
+    read -r _ _ mcsha < <(grep -v '^#' nms/minecraft.txt)
     dir="$CACHE/paper/patched-$sha"
     if [[ ! -f "$dir/.complete" ]]; then
         rm -rf "$dir"

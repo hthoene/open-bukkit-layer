@@ -3,12 +3,16 @@
 Soulshale, and what players and admins would see compared.
 
 Started by scripts/scenario-test.sh (which builds the layer and the probe plugin and downloads
-Paper). Per scenario (scripts/scenarios.py) two servers start at the same time, one Paper 26.3 and
-one Soulshale with the layer, each with the scenario's plugins, the probe plugin and the same world
+Paper). Per scenario (scripts/scenarios.py) two servers start at the same time, one Paper (the
+build of nms/paper.txt, the Minecraft version the load bot speaks) and one Soulshale with the layer, each with the scenario's plugins, the probe plugin and the same world
 seed. Bots (the Soulshale load bot with --log-chat) join, the steps run in both, and every
 recorded result is compared: the chat, titles, action bar, tab list and kicks the bots got, and
 the probe's answers (player state, blocks, entities, permissions, balances, placeholders, the
 output of console commands). Report in <out>/report.md and report.json.
+
+A side whose server does not start or whose bots do not join makes the scenario broken and the
+run fail (exit 1), as does a Paper side that leaves a plugin of the scenario disabled or unloaded
+(no reference to compare with) unless the scenario names that as its reference_gap.
 
 Step syntax (strings):
   con <command>            a console command (server stdin)
@@ -200,6 +204,7 @@ class Side:
         self.work = os.path.join(args.out, "run", re.sub(r"[^\w.-]", "_", scenario["name"]), kind)
         self.results = {}
         self.error = None
+        self.plugin_problem = None
         self.seq = 0
         self.server = None
         self.bots = None
@@ -274,7 +279,23 @@ class Side:
         if self.bots.joined < self.scenario.get("bots", 2):
             self.error = f"bots did not join ({self.bots.joined})"
             return False
+        self.plugin_problem = self.check_plugins()
         return True
+
+    def check_plugins(self):
+        """What keeps the plugins of this run from working: disabled ones and plugin jars that did
+        not load at all (the probe's plugin list against the jars in plugins/); None if all run."""
+        got = self.probe("plugins")
+        if not isinstance(got, dict) or "enabled" not in got:
+            return f"no plugin list from the probe ({got})"
+        jars = [f for f in os.listdir(os.path.join(self.work, "plugins")) if f.endswith(".jar")]
+        problems = []
+        if got["disabled"]:
+            problems.append("disabled: " + ", ".join(got["disabled"]))
+        loaded = len(got["enabled"]) + len(got["disabled"])
+        if loaded < len(jars):
+            problems.append(f"{len(jars) - loaded} of {len(jars)} plugin jars not loaded")
+        return "; ".join(problems) or None
 
     def probe(self, query, timeout=20):
         self.seq += 1
@@ -364,7 +385,7 @@ def step(side, s, masks, drop=()):
 # Console output lines: the log prefix of either server (time, thread, level, the layer's logger
 # name) is cut; lines of logins, chat, commands of players, stack frames and the slow tick and task
 # warnings (timing only, like Paper's "Can't keep up") are left out.
-LOG_PREFIX = re.compile(r"^\[\d\d:\d\d:\d\d(?: [A-Z]+)?\](?: \[[^\]]*/[A-Z]+\])?: (?:\[bukkit\] )?(?:System chat: )?")
+LOG_PREFIX = re.compile(r"^\[\d\d:\d\d:\d\d(?: [A-Z]+)?\](?: \[[^\]]*/[A-Z]+\])?: (?:\[(?:open)?bukkit\] )?(?:System chat: )?")
 LOG_NOISE = re.compile(r"issued server command|logged in|lost connection|UUID of player|Can't keep up|\[Not Secure\]"
                        r"|^\s+at |^\s*$|moved too quickly|Disconnecting|dropped \d+s after joining"
                        r"|synchronous chunk loads blocked the tick|stopped every world (for|\d+ more times)"
@@ -459,17 +480,30 @@ def run_scenario(args, scenario, jars, port):
     out = {"name": scenario["name"], "plugins": scenario["plugins"],
            "paper_error": paper.error,
            "soulshale_error": soul.error, "paper_errors": paper.errors, "soulshale_errors": soul.errors,
+           "paper_plugins": paper.plugin_problem, "soulshale_plugins": soul.plugin_problem,
            "paper": paper.results, "soulshale": soul.results}
-    if paper.error:
+    # A side that did not run, or a reference that does not run the scenario's plugins, leaves
+    # nothing to compare: never a pass.
+    failed = [f"{name} run failed: {e}" for name, e in (("Paper", paper.error), ("Soulshale", soul.error)) if e]
+    gap = scenario.get("reference_gap") if paper.plugin_problem else None
+    if paper.plugin_problem and not gap:
+        failed.append(f"Paper (the reference) has plugins not running: {paper.plugin_problem}")
+    if failed:
         out["status"] = "broken"
+        out["error"] = "; ".join(failed)
         return out
     out["new_errors"] = new_errors(paper, soul, scenario.get("mask", []))
-    if soul.error:
-        out["status"] = "differs"
-        out["diffs"] = {"_run": (None, soul.error)}
+    if gap:
+        # Soulshale alone: its plugins run, and no probe answers an error.
+        out["reference_gap"] = gap
+        out["diffs"] = {label: (None, v) for label, v in soul.results.items() if isinstance(v, dict) and "error" in v}
+        status = "no-reference"
     else:
         out["diffs"] = compare(paper, soul)
-        out["status"] = "differs" if out["diffs"] else "errors" if out["new_errors"] else "pass"
+        status = "pass"
+    if soul.plugin_problem:
+        out["diffs"]["_plugins"] = (paper.plugin_problem, soul.plugin_problem)
+    out["status"] = "differs" if out["diffs"] else "errors" if out["new_errors"] else status
     return out
 
 
@@ -478,8 +512,13 @@ def run_scenario(args, scenario, jars, port):
 def paper_template(args):
     """A Paper directory after one start: its libraries, patched jar and generated world."""
     template = os.path.join(args.out, "paper-template")
-    if os.path.isdir(os.path.join(template, "world")):
-        return template
+    # The template of another Paper jar (an earlier reference version) is made again.
+    stamp = os.path.join(template, "paper.source")
+    source = os.path.realpath(args.paper)
+    if os.path.isdir(os.path.join(template, "world")) and os.path.exists(stamp):
+        with open(stamp) as fh:
+            if fh.read() == source:
+                return template
     log("first Paper run: unpacking Paper and generating the world ...")
     shutil.rmtree(template, ignore_errors=True)
     os.makedirs(os.path.join(template, "plugins"))
@@ -506,6 +545,8 @@ def paper_template(args):
         p.wait(120)
     if not os.path.isdir(os.path.join(template, "world")):
         sys.exit(f"the Paper template run failed, see {template}/server.log")
+    with open(stamp, "w") as fh:
+        fh.write(source)
     return template
 
 
@@ -560,6 +601,7 @@ def main():
     ap.add_argument("--probe", required=True)
     ap.add_argument("--local", default="", help="folder of the local test plugins (local:<name>.jar)")
     ap.add_argument("--paper", required=True, help="the Paper server jar")
+    ap.add_argument("--paper-version", default="", help="its Minecraft version (for the report)")
     ap.add_argument("--java-home", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--cache", required=True)
@@ -625,7 +667,13 @@ def main():
     order = {s["name"]: i for i, s in enumerate(sc.SCENARIOS)}
     results.sort(key=lambda r: order.get(r["name"], 999))
     report(args, results)
-    if args.suite and any(r["status"] != "pass" for r in results):
+    broken = [r for r in results if r["status"] == "broken"]
+    for r in broken:
+        log(f"FAILED {r['name']}: {r['error']}")
+    for r in results:
+        if r["status"] == "no-reference":
+            log(f"no reference for {r['name']} ({r['reference_gap']}): Soulshale side checked alone")
+    if broken or args.suite and any(r["status"] not in ("pass", "no-reference") for r in results):
         sys.exit(1)
 
 
@@ -640,18 +688,20 @@ def report(args, results):
     count = {}
     for r in results:
         count[r["status"]] = count.get(r["status"], 0) + 1
-    lines = ["# Scenario test (Paper 26.3 vs. Soulshale)" + (": fixed set" if args.suite else ""), "",
+    lines = [f"# Scenario test (Paper {args.paper_version} vs. Soulshale)" + (": fixed set" if args.suite else ""), "",
              ", ".join(f"{v} {k}" for k, v in sorted(count.items())), "",
              "| Scenario | Plugins | Status | Differences |", "|---|---|---|---|"]
     for r in results:
         if r["status"] == "skip":
             detail = r["skip"]
         elif r["status"] == "broken":
-            detail = f"Paper run failed: {r['paper_error']}"
+            detail = r["error"]
         else:
             detail = ", ".join(sorted(r.get("diffs", {})))
             if r.get("new_errors"):
                 detail = (detail + "; " if detail else "") + f"{len(r['new_errors'])} errors only on Soulshale"
+            if r.get("reference_gap"):
+                detail = f"no reference: {r['reference_gap']}" + ("; " + detail if detail else "")
         lines.append(f"| {r['name']} | {', '.join(r['plugins'])} | {r['status']} | {short(detail)} |")
     errors = [r for r in results if r.get("new_errors")]
     if errors:

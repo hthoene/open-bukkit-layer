@@ -385,43 +385,7 @@ public final class MojangLoader extends URLClassLoader {
                         .return_());
     }
 
-    private static final String LOGIN_LISTENER = "net/minecraft/server/network/ServerLoginPacketListenerImpl";
-
-    /** Paper's {@code disconnect(String)} of a login: Mojang's {@code disconnect(Component.literal(reason))}. */
-    private static Member loginDisconnect() {
-        ClassDesc component = ClassDesc.ofInternalName(COMPONENT);
-        MethodTypeDesc literal = MethodTypeDesc.of(
-                ClassDesc.ofInternalName("net/minecraft/network/chat/MutableComponent"), ConstantDescs.CD_String);
-        return new Member(
-                "disconnect",
-                "(Ljava/lang/String;)V",
-                ClassFile.ACC_PUBLIC,
-                code -> code.aload(0)
-                        .aload(1)
-                        .invokestatic(component, "literal", literal, true)
-                        .invokevirtual(
-                                ClassDesc.ofInternalName(LOGIN_LISTENER),
-                                "disconnect",
-                                MethodTypeDesc.of(ConstantDescs.CD_void, component))
-                        .return_());
-    }
-
-    /**
-     * Paper's {@code startClientVerification(GameProfile)} of a login before Minecraft 26.4
-     * (Floodgate gives a Bedrock player's login its profile with it): Mojang's
-     * {@code startOfflineClientVerification}, which took its place.
-     */
-    private static Member startClientVerification() {
-        MethodTypeDesc type = MethodTypeDesc.ofDescriptor("(Lcom/mojang/authlib/GameProfile;)V");
-        return new Member(
-                "startClientVerification",
-                type.descriptorString(),
-                ClassFile.ACC_PUBLIC,
-                code -> code.aload(0)
-                        .aload(1)
-                        .invokespecial(ClassDesc.ofInternalName(LOGIN_LISTENER), "startOfflineClientVerification", type)
-                        .return_());
-    }
+    static final String LOGIN_LISTENER = "net/minecraft/server/network/ServerLoginPacketListenerImpl";
 
     /** A method {@code name descriptor} that does nothing and returns null (Paper's defaults of {@code Container}). */
     static Member nothing(String name, String descriptor) {
@@ -1077,8 +1041,8 @@ public final class MojangLoader extends URLClassLoader {
             add(
                     LOGIN_LISTENER,
                     List.of(
-                            loginDisconnect(),
-                            startClientVerification(),
+                            LoginMembers.disconnect(),
+                            LoginMembers.startClientVerification(),
                             nothing("callPlayerPreLoginEvents", "(Lcom/mojang/authlib/GameProfile;)V")),
                     List.of()),
             add("net/minecraft/server/players/PlayerList", List.of(), List.of(open("playerIo"))),

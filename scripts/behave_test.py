@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Behaviour comparison: what the Bukkit/Paper API delivers on Soulshale against real Paper 26.3.
+"""Behaviour comparison: what the Bukkit/Paper API delivers on Soulshale against real Paper (the
+build of nms/paper.txt). A side whose server does not start or whose bots do not join makes the
+run fail (exit 1).
 
 Started by scripts/behave-test.sh. A Paper and a Soulshale server (profile paper) run side by side,
 each with the measurement plugin OpenBukkitBehave (examples/behave) and two bots. Phases:
@@ -739,7 +741,7 @@ def report(args, paper, soul, diffs):
     with open(os.path.join(args.out, "report.json"), "w") as fh:
         json.dump({"summary": summary, "diffs": diffs, "paper": paper.results, "soulshale": soul.results,
                    "paper_errors": paper.errors, "soulshale_errors": soul.errors}, fh, indent=1, ensure_ascii=False)
-    lines = ["# Behaviour comparison (Paper 26.3 vs. Soulshale)", "",
+    lines = [f"# Behaviour comparison (Paper {args.paper_version} vs. Soulshale)", "",
              ", ".join(f"{k}: {v}" for k, v in summary.items() if v is not None), "",
              "## API calls that differ (by method, most first)", "",
              "| Method | Differences | First in segment | Example (args → Paper / Soulshale) |", "|---|---|---|---|"]
@@ -779,6 +781,7 @@ def main():
     ap.add_argument("--layer", required=True)
     ap.add_argument("--probe", required=True, help="the OpenBukkitBehave jar")
     ap.add_argument("--paper", required=True)
+    ap.add_argument("--paper-version", default="", help="its Minecraft version (for the report)")
     ap.add_argument("--java-home", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--cache", required=True)
@@ -818,6 +821,9 @@ def main():
     for t in threads:
         t.join()
     report(args, paper, soul, compare(paper, soul))
+    failed = [f"{name} run failed: {side.error}" for name, side in (("Paper", paper), ("Soulshale", soul)) if side.error]
+    if failed:
+        sys.exit("FAILED: " + "; ".join(failed))
 
 
 if __name__ == "__main__":

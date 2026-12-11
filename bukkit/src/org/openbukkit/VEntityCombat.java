@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.abi.SoulEntities;
 import io.papermc.paper.world.damagesource.CombatEntry;
 import io.papermc.paper.world.damagesource.CombatTracker;
 import io.papermc.paper.world.damagesource.FallLocationType;
@@ -21,6 +20,7 @@ import org.bukkit.damage.DamageType;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Mob;
+import org.openbukkit.abi.SoulEntities;
 
 /**
  * Entity state of {@code soulshale.entities} 1.11 (#692): a living entity's combat tracker
@@ -37,9 +37,16 @@ final class VEntityCombat {
     }
 
     /** Vanilla's fall locations in the order of their ids. */
-    private static final FallLocationType[] FALLS = {FallLocationType.GENERIC, FallLocationType.LADDER, FallLocationType.VINES,
-            FallLocationType.WEEPING_VINES, FallLocationType.TWISTING_VINES, FallLocationType.SCAFFOLDING,
-            FallLocationType.OTHER_CLIMBABLE, FallLocationType.WATER};
+    private static final FallLocationType[] FALLS = {
+        FallLocationType.GENERIC,
+        FallLocationType.LADDER,
+        FallLocationType.VINES,
+        FallLocationType.WEEPING_VINES,
+        FallLocationType.TWISTING_VINES,
+        FallLocationType.SCAFFOLDING,
+        FallLocationType.OTHER_CLIMBABLE,
+        FallLocationType.WATER
+    };
 
     static FallLocationType fall(String id) {
         for (FallLocationType f : FALLS) {
@@ -61,7 +68,8 @@ final class VEntityCombat {
     public interface KFrictional extends io.papermc.paper.entity.Frictional, Entity {
         @Override
         default TriState getFrictionState() {
-            return switch ((int) NativeProps.prop(this, SoulEntities.prop.FRICTION_STATE, "Frictional.getFrictionState")) {
+            return switch ((int)
+                    NativeProps.prop(this, SoulEntities.prop.FRICTION_STATE, "Frictional.getFrictionState")) {
                 case 0 -> TriState.FALSE;
                 case 1 -> TriState.TRUE;
                 default -> TriState.NOT_SET;
@@ -84,7 +92,8 @@ final class VEntityCombat {
         /** Vanilla's {@code getExperienceReward} as it would drop now (with the mob's equipment). */
         @Override
         default int getPossibleExperienceReward() {
-            return (int) NativeProps.actInt(this, SoulEntities.entity_action.XP_REWARD, 0, "Mob.getPossibleExperienceReward");
+            return (int) NativeProps.actInt(
+                    this, SoulEntities.entity_action.XP_REWARD, 0, "Mob.getPossibleExperienceReward");
         }
 
         /** Vanilla's {@code isSunBurnTick} without the burning: daylight on the mob's eyes, not in water or snow. */
@@ -95,7 +104,8 @@ final class VEntityCombat {
     }
 
     /** A combat entry (Paper's {@code CombatEntry}). */
-    record Entry(DamageSource source, float damage, FallLocationType fallLocation, float fallDistance) implements CombatEntry {
+    record Entry(DamageSource source, float damage, FallLocationType fallLocation, float fallDistance)
+            implements CombatEntry {
         @Override
         public DamageSource getDamageSource() {
             return source;
@@ -119,15 +129,24 @@ final class VEntityCombat {
 
     /** An entry of the server's SNBT ({@code entities.act_text COMBAT_ENTRIES}). */
     private static Entry entry(LivingEntity owner, Map<?, ?> m) {
-        DamageType type = m.get("type") instanceof String k ? Registry.DAMAGE_TYPE.get(NamespacedKey.fromString(k)) : null;
+        DamageType type =
+                m.get("type") instanceof String k ? Registry.DAMAGE_TYPE.get(NamespacedKey.fromString(k)) : null;
         Entity causing = entity(m.get("causing"));
         Entity direct = entity(m.get("direct"));
         Location at = m.get("pos") instanceof List<?> l && l.size() == 3
-                ? new Location(owner.getWorld(), num(l.get(0)), num(l.get(1)), num(l.get(2))) : null;
-        DamageSource source = new VBridge.VDamageSource(type != null ? type : DamageType.GENERIC, causing,
-                direct != null ? direct : causing, at, net.kyori.adventure.pointer.Pointers.empty());
-        return new Entry(source, (float) num(m.get("damage")),
-                m.get("fall_location") instanceof String f ? fall(f) : null, (float) num(m.get("fall_distance")));
+                ? new Location(owner.getWorld(), num(l.get(0)), num(l.get(1)), num(l.get(2)))
+                : null;
+        DamageSource source = new VBridge.VDamageSource(
+                type != null ? type : DamageType.GENERIC,
+                causing,
+                direct != null ? direct : causing,
+                at,
+                net.kyori.adventure.pointer.Pointers.empty());
+        return new Entry(
+                source,
+                (float) num(m.get("damage")),
+                m.get("fall_location") instanceof String f ? fall(f) : null,
+                (float) num(m.get("fall_distance")));
     }
 
     private static double num(Object v) {
@@ -166,7 +185,8 @@ final class VEntityCombat {
     static CombatEntry create(LivingEntity entity, DamageSource source, float damage) {
         VEntityKinds.notNull(entity, "entity");
         VEntityKinds.notNull(source, "damageSource");
-        return new Entry(source, damage, entity.getCombatTracker().calculateFallLocationType(), entity.getFallDistance());
+        return new Entry(
+                source, damage, entity.getCombatTracker().calculateFallLocationType(), entity.getFallDistance());
     }
 
     static CombatEntry create(DamageSource source, float damage, FallLocationType fall, float fallDistance) {
@@ -183,7 +203,8 @@ final class VEntityCombat {
 
         @Override
         public List<CombatEntry> getCombatEntries() {
-            String snbt = NativeProps.actText(entity, SoulEntities.entity_action.COMBAT_ENTRIES, "CombatTracker.getCombatEntries");
+            String snbt = NativeProps.actText(
+                    entity, SoulEntities.entity_action.COMBAT_ENTRIES, "CombatTracker.getCombatEntries");
             List<CombatEntry> out = new ArrayList<>();
             if (Snbt.parse(snbt.isEmpty() ? "[]" : snbt) instanceof List<?> l) {
                 for (Object o : l) {
@@ -201,7 +222,13 @@ final class VEntityCombat {
                 VEntityKinds.notNull(e, "combat entry");
                 list.add(tag(e));
             }
-            NativeProps.act(entity, SoulEntities.entity_action.COMBAT_SET_ENTRIES, append ? 1 : 0, null, Snbt.write(list), what);
+            NativeProps.act(
+                    entity,
+                    SoulEntities.entity_action.COMBAT_SET_ENTRIES,
+                    append ? 1 : 0,
+                    null,
+                    Snbt.write(list),
+                    what);
         }
 
         @Override
@@ -218,7 +245,10 @@ final class VEntityCombat {
 
         @Override
         public CombatEntry computeMostSignificantFall() {
-            long index = NativeProps.actInt(entity, SoulEntities.entity_action.COMBAT_SIGNIFICANT_FALL, 0,
+            long index = NativeProps.actInt(
+                    entity,
+                    SoulEntities.entity_action.COMBAT_SIGNIFICANT_FALL,
+                    0,
                     "CombatTracker.computeMostSignificantFall");
             List<CombatEntry> entries = index < 0 ? List.of() : getCombatEntries();
             return index >= 0 && index < entries.size() ? entries.get((int) index) : null;
@@ -231,7 +261,8 @@ final class VEntityCombat {
 
         @Override
         public boolean isTakingDamage() {
-            return NativeProps.prop(entity, SoulEntities.prop.COMBAT_TAKING_DAMAGE, "CombatTracker.isTakingDamage") != 0;
+            return NativeProps.prop(entity, SoulEntities.prop.COMBAT_TAKING_DAMAGE, "CombatTracker.isTakingDamage")
+                    != 0;
         }
 
         @Override
@@ -241,23 +272,30 @@ final class VEntityCombat {
 
         @Override
         public int getLastDamageTime() {
-            return (int) NativeProps.prop(entity, SoulEntities.prop.COMBAT_LAST_DAMAGE_TIME, "CombatTracker.getLastDamageTime");
+            return (int) NativeProps.prop(
+                    entity, SoulEntities.prop.COMBAT_LAST_DAMAGE_TIME, "CombatTracker.getLastDamageTime");
         }
 
         @Override
         public Component getDeathMessage() {
-            String json = NativeProps.actText(entity, SoulEntities.entity_action.COMBAT_DEATH_MESSAGE, "CombatTracker.getDeathMessage");
-            return json.isEmpty() ? Component.empty() : GsonComponentSerializer.gson().deserialize(json);
+            String json = NativeProps.actText(
+                    entity, SoulEntities.entity_action.COMBAT_DEATH_MESSAGE, "CombatTracker.getDeathMessage");
+            return json.isEmpty()
+                    ? Component.empty()
+                    : GsonComponentSerializer.gson().deserialize(json);
         }
 
         @Override
         public void resetCombatState() {
-            NativeProps.act(entity, SoulEntities.entity_action.COMBAT_RESET, 0, null, null, "CombatTracker.resetCombatState");
+            NativeProps.act(
+                    entity, SoulEntities.entity_action.COMBAT_RESET, 0, null, null, "CombatTracker.resetCombatState");
         }
 
         @Override
         public FallLocationType calculateFallLocationType() {
-            return fall(NativeProps.actText(entity, SoulEntities.entity_action.COMBAT_FALL_LOCATION,
+            return fall(NativeProps.actText(
+                    entity,
+                    SoulEntities.entity_action.COMBAT_FALL_LOCATION,
                     "CombatTracker.calculateFallLocationType"));
         }
     }

@@ -5,15 +5,15 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.mojang.authlib.GameProfile;
 import com.mojang.authlib.properties.Property;
-import org.openbukkit.Npcs;
-import org.openbukkit.VWorld;
-import org.openbukkit.abi.*;
 import java.util.UUID;
 import net.citizensnpcs.npc.skin.SkinPacketTracker;
 import net.citizensnpcs.npc.skin.SkinnableEntity;
 import net.citizensnpcs.util.SkinProperty;
 import org.bukkit.GameMode;
 import org.bukkit.entity.EntityType;
+import org.openbukkit.Npcs;
+import org.openbukkit.VWorld;
+import org.openbukkit.abi.*;
 
 /**
  * A Citizens player NPC: Soulshale's player NPC (a mannequin that clients see as a player with
@@ -62,7 +62,8 @@ public abstract class NpcHuman extends NpcMob implements SkinnableEntity {
 
     @Override
     public GameProfile gameProfile() {
-        com.google.common.collect.Multimap<String, Property> map = com.google.common.collect.LinkedHashMultimap.create();
+        com.google.common.collect.Multimap<String, Property> map =
+                com.google.common.collect.LinkedHashMultimap.create();
         if (texture != null) {
             map.put(texture.name, new Property(texture.name, texture.value, texture.signature));
         }

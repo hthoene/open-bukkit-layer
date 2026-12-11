@@ -43,14 +43,18 @@ final class SelfTest746 {
         check(m.color() == NamedTextColor.RED && m.children().size() == 3, "unknown command: red composite");
         check(m.children().get(0).equals(error), "unknown command: the error first");
         Component context = m.children().get(2);
-        check(context.color() == NamedTextColor.GRAY
-                && context.clickEvent() != null
-                && context.clickEvent().action() == ClickEvent.Action.SUGGEST_COMMAND
-                && context.clickEvent().payload() instanceof ClickEvent.Payload.Text p && p.value().equals("/nope 1"),
+        check(
+                context.color() == NamedTextColor.GRAY
+                        && context.clickEvent() != null
+                        && context.clickEvent().action() == ClickEvent.Action.SUGGEST_COMMAND
+                        && context.clickEvent().payload() instanceof ClickEvent.Payload.Text p
+                        && p.value().equals("/nope 1"),
                 "unknown command: context suggests the line");
-        check(context.children().get(0).hasDecoration(TextDecoration.UNDERLINED)
-                && context.children().get(1) instanceof TranslatableComponent t
-                && t.key().equals("command.context.here"), "unknown command: marked input and 'here'");
+        check(
+                context.children().get(0).hasDecoration(TextDecoration.UNDERLINED)
+                        && context.children().get(1) instanceof TranslatableComponent t
+                        && t.key().equals("command.context.here"),
+                "unknown command: marked input and 'here'");
         Component other = Component.translatable("command.unknown.argument");
         check(ClientEvents.unknownMessage(other, "x") == other, "unknown command: other errors unchanged");
     }

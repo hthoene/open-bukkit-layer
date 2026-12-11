@@ -5,7 +5,9 @@ import com.comphenix.protocol.PacketType;
 
 /** Which packets a listener wants: sent by the server, by the client, or both. */
 public enum ConnectionSide {
-    SERVER_SIDE, CLIENT_SIDE, BOTH;
+    SERVER_SIDE,
+    CLIENT_SIDE,
+    BOTH;
 
     public boolean isForClient() {
         return this == CLIENT_SIDE || this == BOTH;

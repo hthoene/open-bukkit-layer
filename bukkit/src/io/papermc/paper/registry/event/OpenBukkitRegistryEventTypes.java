@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package io.papermc.paper.registry.event;
 
-import org.openbukkit.PaperCommands;
 import io.papermc.paper.plugin.bootstrap.BootstrapContext;
 import io.papermc.paper.plugin.lifecycle.event.handler.LifecycleEventHandler;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEventType;
@@ -11,6 +10,7 @@ import io.papermc.paper.registry.TypedKey;
 import io.papermc.paper.registry.event.type.RegistryEntryAddConfiguration;
 import io.papermc.paper.registry.event.type.RegistryEntryAddEventType;
 import java.util.function.Predicate;
+import org.openbukkit.PaperCommands;
 
 /**
  * The registry lifecycle event types on Soulshale (found through {@link java.util.ServiceLoader};
@@ -41,9 +41,11 @@ public final class OpenBukkitRegistryEventTypes implements RegistryEventTypeProv
     }
 
     @Override
-    public <T, B extends RegistryBuilder<T>> LifecycleEventType.Prioritizable<BootstrapContext, RegistryComposeEvent<T, B>>
-            registryCompose(RegistryEventProvider<T, B> type) {
-        return PaperCommands.prioritized("registry_compose:" + type.registryKey().key().asString());
+    public <T, B extends RegistryBuilder<T>>
+            LifecycleEventType.Prioritizable<BootstrapContext, RegistryComposeEvent<T, B>> registryCompose(
+                    RegistryEventProvider<T, B> type) {
+        return PaperCommands.prioritized(
+                "registry_compose:" + type.registryKey().key().asString());
     }
 
     /**

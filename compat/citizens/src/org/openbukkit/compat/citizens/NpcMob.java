@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit.compat.citizens;
 
-import org.openbukkit.Npcs;
-import org.openbukkit.VEntity;
-import org.openbukkit.VWorld;
 import java.util.UUID;
 import net.citizensnpcs.api.npc.NPC;
 import net.citizensnpcs.npc.ai.NPCHolder;
 import org.bukkit.Location;
 import org.bukkit.entity.EntityType;
+import org.openbukkit.Npcs;
+import org.openbukkit.VEntity;
+import org.openbukkit.VWorld;
 
 /**
  * A Citizens NPC as a Soulshale entity: a mob of the NPC's type spawned with {@code npc_spawn}.
@@ -20,6 +20,7 @@ public abstract class NpcMob extends VEntity implements NPCHolder {
     EntityType type;
     /** Where it spawns ({@link #spawnAt}). */
     Location spawnAt;
+
     boolean spawned;
     /** Whether its Vanilla AI runs (Citizens' {@code useMinecraftAI}). */
     boolean ai;
@@ -51,7 +52,8 @@ public abstract class NpcMob extends VEntity implements NPCHolder {
     /** Adds the NPC to its world; false when the server refuses. */
     boolean spawn() {
         Npcs.register(this);
-        String key = type == EntityType.PLAYER ? "minecraft:player" : type.getKey().toString();
+        String key =
+                type == EntityType.PLAYER ? "minecraft:player" : type.getKey().toString();
         ai = npc != null && npc.useMinecraftAI();
         spawned = Npcs.spawn(spawnAt, getUniqueId(), key, profileName(), profileProperties(), false, ai);
         if (!spawned) {

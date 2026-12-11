@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.*;
+import static java.lang.foreign.MemoryLayout.PathElement.groupElement;
+import static java.lang.foreign.ValueLayout.ADDRESS;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+
 import java.io.File;
 import java.io.IOException;
 import java.lang.foreign.Arena;
@@ -26,10 +28,8 @@ import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.java.JavaPlugin;
-
-import static java.lang.foreign.MemoryLayout.PathElement.groupElement;
-import static java.lang.foreign.ValueLayout.ADDRESS;
-import static java.lang.foreign.ValueLayout.JAVA_INT;
+import org.openbukkit.abi.*;
+import org.openbukkit.jvm.Native;
 
 /**
  * The manager of single plugins behind the server's {@code soulshale plugins} command (the
@@ -43,6 +43,7 @@ final class PluginAdmin {
 
     /** The service name and its operations (the server's {@code manager_op}). */
     private static final String SERVICE = "soulshale.plugin-manager";
+
     private static final int ENABLE = 1;
     private static final int DISABLE = 2;
     private static final int RELOAD = 3;
@@ -51,10 +52,16 @@ final class PluginAdmin {
      * The service's records (the server's {@code ManagerTable} and {@code ManagerRequest}): not part
      * of the plugin ABI, so they are built from its generated layouts here.
      */
-    private static final StructLayout TABLE = MemoryLayout.structLayout(JAVA_INT.withName("size"),
-            MemoryLayout.paddingLayout(ADDRESS.byteSize() - JAVA_INT.byteSize()), ADDRESS.withName("run"));
-    private static final StructLayout REQUEST = MemoryLayout.structLayout(JAVA_INT.withName("size"),
-            JAVA_INT.withName("op"), SoulCore.Str.LAYOUT.withName("name"), ADDRESS.withName("sender"));
+    private static final StructLayout TABLE = MemoryLayout.structLayout(
+            JAVA_INT.withName("size"),
+            MemoryLayout.paddingLayout(ADDRESS.byteSize() - JAVA_INT.byteSize()),
+            ADDRESS.withName("run"));
+
+    private static final StructLayout REQUEST = MemoryLayout.structLayout(
+            JAVA_INT.withName("size"),
+            JAVA_INT.withName("op"),
+            SoulCore.Str.LAYOUT.withName("name"),
+            ADDRESS.withName("sender"));
     private static final long TABLE_SIZE = TABLE.byteOffset(groupElement("size"));
     private static final long TABLE_RUN = TABLE.byteOffset(groupElement("run"));
     private static final long REQUEST_SIZE = REQUEST.byteOffset(groupElement("size"));
@@ -70,11 +77,15 @@ final class PluginAdmin {
     static void provide() {
         MemorySegment table = Arena.global().allocate(TABLE);
         table.set(JAVA_INT, TABLE_SIZE, (int) TABLE.byteSize());
-        table.set(ADDRESS, TABLE_RUN, Native.upcall(PluginAdmin.class, "run", FunctionDescriptor.of(JAVA_INT, ADDRESS)));
-        int status = SoulLifecycle.provide_service(Native.plugin, Native.scratch().str(SERVICE), 1, table);
+        table.set(
+                ADDRESS, TABLE_RUN, Native.upcall(PluginAdmin.class, "run", FunctionDescriptor.of(JAVA_INT, ADDRESS)));
+        int status =
+                SoulLifecycle.provide_service(Native.plugin, Native.scratch().str(SERVICE), 1, table);
         if (status != SoulCore.status.OK) {
-            Native.log(SoulCore.log_level.WARN, "The server took no plugin manager (" + status
-                    + "): /soulshale plugins cannot act on Java plugins");
+            Native.log(
+                    SoulCore.log_level.WARN,
+                    "The server took no plugin manager (" + status
+                            + "): /soulshale plugins cannot act on Java plugins");
         }
     }
 
@@ -123,7 +134,8 @@ final class PluginAdmin {
     private static void tell(CommandSender who, NamedTextColor color, String text) {
         who.sendMessage(Component.text(text, color));
         if (who instanceof org.bukkit.entity.Player) {
-            Native.log(color == NamedTextColor.RED ? SoulCore.log_level.WARN : SoulCore.log_level.INFO,
+            Native.log(
+                    color == NamedTextColor.RED ? SoulCore.log_level.WARN : SoulCore.log_level.INFO,
                     "[" + who.getName() + "] " + text);
         }
     }
@@ -165,8 +177,10 @@ final class PluginAdmin {
     private static void disable(String name, CommandSender who) {
         JavaPlugin plugin = find(name);
         if (plugin == null) {
-            tell(who, NamedTextColor.RED, parkedCandidate(name) != null ? name + " is disabled already"
-                    : "No plugin named " + name);
+            tell(
+                    who,
+                    NamedTextColor.RED,
+                    parkedCandidate(name) != null ? name + " is disabled already" : "No plugin named " + name);
             return;
         }
         List<JavaPlugin> chain = new ArrayList<>(dependents(plugin));
@@ -180,9 +194,12 @@ final class PluginAdmin {
         }
         park(chain.stream().map(Plugin::getName).toList(), List.of());
         List<JavaPlugin> others = chain.subList(1, chain.size());
-        tell(who, NamedTextColor.GREEN, "Disabled " + plugin.getName()
-                + (others.isEmpty() ? "" : " and the plugins that need it: " + names(others))
-                + ". They stay disabled after a restart until /soulshale plugins enable <plugin>.");
+        tell(
+                who,
+                NamedTextColor.GREEN,
+                "Disabled " + plugin.getName()
+                        + (others.isEmpty() ? "" : " and the plugins that need it: " + names(others))
+                        + ". They stay disabled after a restart until /soulshale plugins enable <plugin>.");
     }
 
     private static void enable(String name, CommandSender who) {
@@ -207,9 +224,13 @@ final class PluginAdmin {
             return;
         }
         List<String> missing = plugin.getDescription().getDepend().stream()
-                .filter(d -> !manager().isPluginEnabled(d)).toList();
+                .filter(d -> !manager().isPluginEnabled(d))
+                .toList();
         if (!missing.isEmpty()) {
-            tell(who, NamedTextColor.RED, plugin.getName() + " needs " + String.join(", ", missing) + ": enable that first");
+            tell(
+                    who,
+                    NamedTextColor.RED,
+                    plugin.getName() + " needs " + String.join(", ", missing) + ": enable that first");
             return;
         }
         manager().enablePlugin(plugin);
@@ -218,9 +239,13 @@ final class PluginAdmin {
             tell(who, NamedTextColor.RED, plugin.getName() + " failed to enable (see the server log)");
             return;
         }
-        List<JavaPlugin> off = dependents(plugin).stream().filter(p -> !p.isEnabled()).toList();
-        tell(who, NamedTextColor.GREEN, "Enabled " + plugin.getName() + " " + plugin.getDescription().getVersion()
-                + (off.isEmpty() ? "" : "; still disabled: " + names(off)));
+        List<JavaPlugin> off =
+                dependents(plugin).stream().filter(p -> !p.isEnabled()).toList();
+        tell(
+                who,
+                NamedTextColor.GREEN,
+                "Enabled " + plugin.getName() + " " + plugin.getDescription().getVersion()
+                        + (off.isEmpty() ? "" : "; still disabled: " + names(off)));
     }
 
     private static void reload(String name, CommandSender who) {
@@ -303,8 +328,11 @@ final class PluginAdmin {
         }
         String name = c.description().getName();
         if (manager().getPlugin(name) != null) {
-            tell(who, NamedTextColor.RED, "A plugin named " + name + " is loaded already: /soulshale plugins reload "
-                    + name + " loads it anew");
+            tell(
+                    who,
+                    NamedTextColor.RED,
+                    "A plugin named " + name + " is loaded already: /soulshale plugins reload " + name
+                            + " loads it anew");
             return;
         }
         park(List.of(), List.of(name));
@@ -324,11 +352,17 @@ final class PluginAdmin {
         if (!layer().bare) {
             return false;
         }
-        tell(who, NamedTextColor.YELLOW, "Loading " + c.description().getName() + " " + c.description().getVersion()
-                + ": the Java plugin layer started without plugins and loads anew with it");
+        tell(
+                who,
+                NamedTextColor.YELLOW,
+                "Loading " + c.description().getName() + " " + c.description().getVersion()
+                        + ": the Java plugin layer started without plugins and loads anew with it");
         if (!Layer.server.dispatchCommand(who, "soulshale plugins reload")) {
-            tell(who, NamedTextColor.RED, "Could not reload the Java plugins: /soulshale plugins reload loads "
-                    + c.description().getName() + " with them");
+            tell(
+                    who,
+                    NamedTextColor.RED,
+                    "Could not reload the Java plugins: /soulshale plugins reload loads "
+                            + c.description().getName() + " with them");
         }
         return true;
     }
@@ -343,14 +377,18 @@ final class PluginAdmin {
         for (Layer.Candidate c : candidates) {
             String name = c.description().getName();
             List<String> missing = c.description().getDepend().stream()
-                    .filter(d -> !manager().isPluginEnabled(d) && !batch.contains(d)).toList();
+                    .filter(d -> !manager().isPluginEnabled(d) && !batch.contains(d))
+                    .toList();
             if (!missing.isEmpty()) {
                 tell(who, NamedTextColor.RED, name + " needs " + String.join(", ", missing) + "; it is not loaded");
                 continue;
             }
             if (!NmsMode.attached() && NmsMode.usesInternals(c.file(), Layer.replacedInternals(name)) != null) {
-                tell(who, NamedTextColor.RED, name + " uses Minecraft's internals, which are not loaded now: "
-                        + "/soulshale plugins reload loads it with them");
+                tell(
+                        who,
+                        NamedTextColor.RED,
+                        name + " uses Minecraft's internals, which are not loaded now: "
+                                + "/soulshale plugins reload loads it with them");
                 continue;
             }
             try {
@@ -364,7 +402,8 @@ final class PluginAdmin {
                     manager().parked.remove(name);
                 }
             } catch (Throwable t) {
-                Native.log(SoulCore.log_level.ERROR, "Could not load " + c.file().getName() + ": " + Native.trace(t));
+                Native.log(
+                        SoulCore.log_level.ERROR, "Could not load " + c.file().getName() + ": " + Native.trace(t));
                 tell(who, NamedTextColor.RED, name + " failed to load (see the server log)");
             }
         }
@@ -378,27 +417,43 @@ final class PluginAdmin {
             }
         }
         if (!enabled.isEmpty()) {
-            tell(who, NamedTextColor.GREEN, "Loaded and enabled " + String.join(", ", enabled.stream()
-                    .map(p -> p.getName() + " " + p.getDescription().getVersion()).toList()));
+            tell(
+                    who,
+                    NamedTextColor.GREEN,
+                    "Loaded and enabled "
+                            + String.join(
+                                    ", ",
+                                    enabled.stream()
+                                            .map(p -> p.getName() + " "
+                                                    + p.getDescription().getVersion())
+                                            .toList()));
         }
         if (layer.kinds.size() > kinds || layer.packetEvents.size() > packets) {
-            tell(who, NamedTextColor.YELLOW, "Some events these plugins listen to were not needed so far: "
-                    + "they reach them after /soulshale plugins reload");
+            tell(
+                    who,
+                    NamedTextColor.YELLOW,
+                    "Some events these plugins listen to were not needed so far: "
+                            + "they reach them after /soulshale plugins reload");
         }
     }
 
     private static void warnOnce(CommandSender who) {
         if (!warned) {
             warned = true;
-            tell(who, NamedTextColor.YELLOW, "Reloading a single plugin can break plugins that keep state in static "
-                    + "fields or in other plugins; /soulshale plugins reload loads all plugins anew and is the safe way.");
+            tell(
+                    who,
+                    NamedTextColor.YELLOW,
+                    "Reloading a single plugin can break plugins that keep state in static fields or in other plugins;"
+                            + " /soulshale plugins reload loads all plugins anew and is the safe way.");
         }
     }
 
     // ----- Plugin files
 
     private static Path pluginsDir() {
-        return Path.of(System.getProperty("openbukkit.jvm.dir")).toAbsolutePath().getParent();
+        return Path.of(System.getProperty("openbukkit.jvm.dir"))
+                .toAbsolutePath()
+                .getParent();
     }
 
     private static Layer.Candidate describe(File jar) {
@@ -464,7 +519,8 @@ final class PluginAdmin {
         names.addAll(add);
         names.removeIf(n -> remove.stream().anyMatch(n::equalsIgnoreCase));
         List<String> lines = new ArrayList<>();
-        lines.add("# Plugins disabled with /soulshale plugins disable: not loaded until enabled again. One name per line.");
+        lines.add("# Plugins disabled with /soulshale plugins disable: not loaded until enabled again. One name per"
+                + " line.");
         lines.addAll(names);
         try {
             if (names.isEmpty()) {

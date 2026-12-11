@@ -44,8 +44,8 @@ public final class PaperMembers {
     }
 
     /** Paper's {@code UserNameToIdResolver.getIfCached(name)}: a name the server knows, without asking Mojang. */
-    public static net.minecraft.server.players.NameAndId getIfCached(net.minecraft.server.players.UserNameToIdResolver resolver,
-            String name) {
+    public static net.minecraft.server.players.NameAndId getIfCached(
+            net.minecraft.server.players.UserNameToIdResolver resolver, String name) {
         org.bukkit.OfflinePlayer cached = org.bukkit.Bukkit.getOfflinePlayerIfCached(name);
         if (cached == null) {
             return null;
@@ -59,10 +59,14 @@ public final class PaperMembers {
      * count and its own components (the new item's defaults under them).
      */
     public static void setItem(ItemStack stack, net.minecraft.world.item.Item item) {
-        net.minecraft.core.component.DataComponentPatch patch =
-                ((net.minecraft.core.component.PatchedDataComponentMap) Fields.get(stack, ItemStack.class, "components")).asPatch();
+        net.minecraft.core.component.DataComponentPatch patch = ((net.minecraft.core.component.PatchedDataComponentMap)
+                        Fields.get(stack, ItemStack.class, "components"))
+                .asPatch();
         Fields.set(stack, ItemStack.class, "item", item.builtInRegistryHolder());
-        Fields.set(stack, ItemStack.class, "components",
+        Fields.set(
+                stack,
+                ItemStack.class,
+                "components",
                 net.minecraft.core.component.PatchedDataComponentMap.fromPatch(item.components(), patch));
     }
 
@@ -79,7 +83,8 @@ public final class PaperMembers {
      * breaking the block drops (Mojang's amounts of the blocks that drop experience, with the
      * tool's enchantments); none without {@code dropExperience}.
      */
-    public static int expDrop(Block block, BlockState state, ServerLevel level, BlockPos pos, ItemStack tool, boolean drop) {
+    public static int expDrop(
+            Block block, BlockState state, ServerLevel level, BlockPos pos, ItemStack tool, boolean drop) {
         if (!drop) {
             return 0;
         }
@@ -89,11 +94,11 @@ public final class PaperMembers {
         }
         net.minecraft.util.valueproviders.IntProvider range;
         if (block instanceof net.minecraft.world.level.block.DropExperienceBlock) {
-            range = (net.minecraft.util.valueproviders.IntProvider) Fields.get(block,
-                    net.minecraft.world.level.block.DropExperienceBlock.class, "xpRange");
+            range = (net.minecraft.util.valueproviders.IntProvider)
+                    Fields.get(block, net.minecraft.world.level.block.DropExperienceBlock.class, "xpRange");
         } else if (block instanceof net.minecraft.world.level.block.SculkCatalystBlock) {
-            range = (net.minecraft.util.valueproviders.IntProvider) Fields.get(block,
-                    net.minecraft.world.level.block.SculkCatalystBlock.class, "xpRange");
+            range = (net.minecraft.util.valueproviders.IntProvider)
+                    Fields.get(block, net.minecraft.world.level.block.SculkCatalystBlock.class, "xpRange");
         } else if (block instanceof net.minecraft.world.level.block.RedStoneOreBlock) {
             range = net.minecraft.util.valueproviders.UniformInt.of(1, 5);
         } else if (block instanceof net.minecraft.world.level.block.SculkSensorBlock
@@ -102,12 +107,15 @@ public final class PaperMembers {
         } else {
             return 0;
         }
-        return net.minecraft.world.item.enchantment.EnchantmentHelper.processBlockExperience(level, tool, range.sample(random));
+        return net.minecraft.world.item.enchantment.EnchantmentHelper.processBlockExperience(
+                level, tool, range.sample(random));
     }
 
     /** Paper's {@code ServerLevel.getTypeKey()}: the level stem of the level's dimension type. */
     public static ResourceKey<net.minecraft.world.level.dimension.LevelStem> typeKey(ServerLevel level) {
-        Identifier type = level.dimensionTypeRegistration().unwrapKey().map(ResourceKey::identifier)
+        Identifier type = level.dimensionTypeRegistration()
+                .unwrapKey()
+                .map(ResourceKey::identifier)
                 .orElse(level.dimension().identifier());
         if (type.getPath().equals("overworld_caves")) {
             type = Identifier.withDefaultNamespace("overworld");
@@ -120,7 +128,9 @@ public final class PaperMembers {
         if (level instanceof ShadowLevel shadow) {
             return ShadowChunk.of(shadow, x, z);
         }
-        return level.getChunkSource() instanceof net.minecraft.server.level.ServerChunkCache cache ? cache.getChunkNow(x, z) : null;
+        return level.getChunkSource() instanceof net.minecraft.server.level.ServerChunkCache cache
+                ? cache.getChunkNow(x, z)
+                : null;
     }
 
     public static LevelChunk chunkNow(ServerLevel level, int x, int z) {
@@ -190,30 +200,41 @@ public final class PaperMembers {
      * Paper's {@code BlockGetter.clip(context, filter)}: Mojang's ray trace that skips the blocks
      * {@code filter} rejects (a Bukkit block; none when the getter is no level).
      */
-    public static BlockHitResult clip(BlockGetter getter, ClipContext context, Predicate<? super org.bukkit.block.Block> filter) {
+    public static BlockHitResult clip(
+            BlockGetter getter, ClipContext context, Predicate<? super org.bukkit.block.Block> filter) {
         org.bukkit.World world = getter instanceof Level level ? world(level) : null;
-        return BlockGetter.traverseBlocks(context.getFrom(), context.getTo(), context, (c, pos) -> {
-            if (filter != null && world != null && !filter.test(world.getBlockAt(pos.getX(), pos.getY(), pos.getZ()))) {
-                return null;
-            }
-            BlockState state = getter.getBlockState(pos);
-            FluidState fluid = getter.getFluidState(pos);
-            Vec3 from = c.getFrom();
-            Vec3 to = c.getTo();
-            BlockHitResult block = getter.clipWithInteractionOverride(from, to, pos, c.getBlockShape(state, getter, pos), state);
-            BlockHitResult liquid = c.getFluidShape(fluid, getter, pos).clip(from, to, pos);
-            double toBlock = block == null ? Double.MAX_VALUE : from.distanceToSqr(block.getLocation());
-            double toLiquid = liquid == null ? Double.MAX_VALUE : from.distanceToSqr(liquid.getLocation());
-            return toBlock <= toLiquid ? block : liquid;
-        }, c -> {
-            Vec3 d = c.getFrom().subtract(c.getTo());
-            return BlockHitResult.miss(c.getTo(), net.minecraft.core.Direction.getApproximateNearest(d.x, d.y, d.z),
-                    BlockPos.containing(c.getTo()));
-        });
+        return BlockGetter.traverseBlocks(
+                context.getFrom(),
+                context.getTo(),
+                context,
+                (c, pos) -> {
+                    if (filter != null
+                            && world != null
+                            && !filter.test(world.getBlockAt(pos.getX(), pos.getY(), pos.getZ()))) {
+                        return null;
+                    }
+                    BlockState state = getter.getBlockState(pos);
+                    FluidState fluid = getter.getFluidState(pos);
+                    Vec3 from = c.getFrom();
+                    Vec3 to = c.getTo();
+                    BlockHitResult block = getter.clipWithInteractionOverride(
+                            from, to, pos, c.getBlockShape(state, getter, pos), state);
+                    BlockHitResult liquid = c.getFluidShape(fluid, getter, pos).clip(from, to, pos);
+                    double toBlock = block == null ? Double.MAX_VALUE : from.distanceToSqr(block.getLocation());
+                    double toLiquid = liquid == null ? Double.MAX_VALUE : from.distanceToSqr(liquid.getLocation());
+                    return toBlock <= toLiquid ? block : liquid;
+                },
+                c -> {
+                    Vec3 d = c.getFrom().subtract(c.getTo());
+                    return BlockHitResult.miss(
+                            c.getTo(),
+                            net.minecraft.core.Direction.getApproximateNearest(d.x, d.y, d.z),
+                            BlockPos.containing(c.getTo()));
+                });
     }
 
-    public static BlockHitResult clip(BlockGetter getter, ClipContext context, BlockPos hint,
-            Predicate<? super org.bukkit.block.Block> filter) {
+    public static BlockHitResult clip(
+            BlockGetter getter, ClipContext context, BlockPos hint, Predicate<? super org.bukkit.block.Block> filter) {
         return clip(getter, context, filter);
     }
 
@@ -236,21 +257,31 @@ public final class PaperMembers {
     }
 
     /** Paper's {@code ClientboundPlayerInfoUpdatePacket.updateListed(uuid, listed)}. */
-    public static net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket updateListed(java.util.UUID uuid,
-            boolean listed) {
-        var actions = java.util.EnumSet.of(net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket.Action.UPDATE_LISTED);
-        var entry = new net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket.Entry(uuid, null, listed, 0,
-                null, null, false, 0, null);
+    public static net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket updateListed(
+            java.util.UUID uuid, boolean listed) {
+        var actions = java.util.EnumSet.of(
+                net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket.Action.UPDATE_LISTED);
+        var entry = new net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket.Entry(
+                uuid, null, listed, 0, null, null, false, 0, null);
         var packet = Fields.allocate(net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket.class);
-        Fields.set(packet, net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket.class, "actions", actions);
-        Fields.set(packet, net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket.class, "entries", List.of(entry));
+        Fields.set(
+                packet,
+                net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket.class,
+                "actions",
+                actions);
+        Fields.set(
+                packet,
+                net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket.class,
+                "entries",
+                List.of(entry));
         return packet;
     }
 
     /** Paper's {@code SynchedEntityData.packAll()}: every value, set or default. */
     public static List<net.minecraft.network.syncher.SynchedEntityData.DataValue<?>> packAll(
             net.minecraft.network.syncher.SynchedEntityData data) {
-        Object[] items = (Object[]) Fields.get(data, net.minecraft.network.syncher.SynchedEntityData.class, "itemsById");
+        Object[] items =
+                (Object[]) Fields.get(data, net.minecraft.network.syncher.SynchedEntityData.class, "itemsById");
         List<net.minecraft.network.syncher.SynchedEntityData.DataValue<?>> out = new ArrayList<>(items.length);
         for (Object item : items) {
             out.add(((net.minecraft.network.syncher.SynchedEntityData.DataItem<?>) item).value());
@@ -264,24 +295,32 @@ public final class PaperMembers {
     }
 
     /** Paper's {@code AdvancementHolder.toBukkit()}. */
-    public static org.bukkit.advancement.Advancement bukkitAdvancement(net.minecraft.advancements.AdvancementHolder holder) {
+    public static org.bukkit.advancement.Advancement bukkitAdvancement(
+            net.minecraft.advancements.AdvancementHolder holder) {
         return org.bukkit.Bukkit.getAdvancement(key(holder.id()));
     }
 
     /** Paper's {@code RecipeMap.removeRecipe(id)}: the server's recipe goes. */
-    public static boolean removeRecipe(net.minecraft.world.item.crafting.RecipeMap map,
+    public static boolean removeRecipe(
+            net.minecraft.world.item.crafting.RecipeMap map,
             ResourceKey<net.minecraft.world.item.crafting.Recipe<?>> id) {
         return org.bukkit.Bukkit.removeRecipe(key(id.identifier()));
     }
 
     /** Paper's {@code RecipeMap.addRecipe(holder)}: Soulshale takes the recipe as on {@code RecipeManager.addRecipe}. */
-    public static void addRecipe(net.minecraft.world.item.crafting.RecipeMap map, net.minecraft.world.item.crafting.RecipeHolder<?> holder) {
+    public static void addRecipe(
+            net.minecraft.world.item.crafting.RecipeMap map, net.minecraft.world.item.crafting.RecipeHolder<?> holder) {
         PaperBridge.addRecipe(null, holder);
     }
 
     /** Paper's {@code MinecraftServer.setWeatherParameters(level, clear, weather, raining, thundering)} on that world. */
-    public static void setWeather(net.minecraft.server.MinecraftServer server, ServerLevel level, int clear, int weather,
-            boolean raining, boolean thundering) {
+    public static void setWeather(
+            net.minecraft.server.MinecraftServer server,
+            ServerLevel level,
+            int clear,
+            int weather,
+            boolean raining,
+            boolean thundering) {
         org.bukkit.World world = world(level);
         world.setStorm(raining);
         world.setThundering(thundering);
@@ -292,8 +331,11 @@ public final class PaperMembers {
 
     /** Paper's {@code GameRules.set(rule, value, level)}: the rule of that world. */
     @SuppressWarnings({"unchecked", "rawtypes"})
-    public static void setGameRule(net.minecraft.world.level.gamerules.GameRules rules,
-            net.minecraft.world.level.gamerules.GameRule<?> rule, Object value, ServerLevel level) {
+    public static void setGameRule(
+            net.minecraft.world.level.gamerules.GameRules rules,
+            net.minecraft.world.level.gamerules.GameRule<?> rule,
+            Object value,
+            ServerLevel level) {
         Identifier id = BuiltInRegistries.GAME_RULE.getKey(rule);
         org.bukkit.GameRule bukkit = id == null ? null : org.bukkit.Registry.GAME_RULE.get(key(id));
         if (bukkit == null) {
@@ -303,11 +345,15 @@ public final class PaperMembers {
     }
 
     /** Paper's {@code DamageSource.knownCause(cause)}: a copy of the source that carries a Bukkit damage cause. */
-    public static net.minecraft.world.damagesource.DamageSource knownCause(net.minecraft.world.damagesource.DamageSource source,
+    public static net.minecraft.world.damagesource.DamageSource knownCause(
+            net.minecraft.world.damagesource.DamageSource source,
             org.bukkit.event.entity.EntityDamageEvent.DamageCause cause) {
         var copy = Fields.allocate(net.minecraft.world.damagesource.DamageSource.class);
         for (String field : new String[] {"type", "causingEntity", "directEntity", "damageSourcePosition"}) {
-            Fields.set(copy, net.minecraft.world.damagesource.DamageSource.class, field,
+            Fields.set(
+                    copy,
+                    net.minecraft.world.damagesource.DamageSource.class,
+                    field,
                     Fields.get(source, net.minecraft.world.damagesource.DamageSource.class, field));
         }
         Fields.set(copy, net.minecraft.world.damagesource.DamageSource.class, "openbukkitKnownCause", cause);
@@ -316,8 +362,8 @@ public final class PaperMembers {
 
     public static org.bukkit.event.entity.EntityDamageEvent.DamageCause knownCause(
             net.minecraft.world.damagesource.DamageSource source) {
-        return (org.bukkit.event.entity.EntityDamageEvent.DamageCause) Fields.get(source,
-                net.minecraft.world.damagesource.DamageSource.class, "openbukkitKnownCause");
+        return (org.bukkit.event.entity.EntityDamageEvent.DamageCause)
+                Fields.get(source, net.minecraft.world.damagesource.DamageSource.class, "openbukkitKnownCause");
     }
 
     /** Paper's {@code Entity.getBukkitYaw()}: the entity's yaw as Bukkit gives it. */
@@ -347,7 +393,10 @@ public final class PaperMembers {
     /** Paper's {@code Entity.isCollidable(ignoreClimbing)}: whether others push it (living: alive, not climbing, collidable). */
     public static boolean isCollidable(Entity self, boolean ignoreClimbing) {
         if (self instanceof LivingEntity living) {
-            return living.isAlive() && !living.isSpectator() && (ignoreClimbing || !living.onClimbable()) && collides(living);
+            return living.isAlive()
+                    && !living.isSpectator()
+                    && (ignoreClimbing || !living.onClimbable())
+                    && collides(living);
         }
         return self.isPushable();
     }
@@ -357,30 +406,41 @@ public final class PaperMembers {
         if (!(self.level() instanceof ServerLevel level) || level instanceof ShadowLevel) {
             return null;
         }
-        var map = (it.unimi.dsi.fastutil.ints.Int2ObjectMap<?>) Fields.get(level.getChunkSource().chunkMap,
-                net.minecraft.server.level.ChunkMap.class, "entityMap");
+        var map = (it.unimi.dsi.fastutil.ints.Int2ObjectMap<?>)
+                Fields.get(level.getChunkSource().chunkMap, net.minecraft.server.level.ChunkMap.class, "entityMap");
         return map.get(self.getId());
     }
 
     /** Paper's {@code ContainerLevelAccess.getLocation()}: the block of the menu; null when it has none. */
     public static org.bukkit.Location location(net.minecraft.world.inventory.ContainerLevelAccess access) {
-        return access.evaluate((level, pos) -> new org.bukkit.Location(world(level), pos.getX(), pos.getY(), pos.getZ()))
+        return access.evaluate(
+                        (level, pos) -> new org.bukkit.Location(world(level), pos.getX(), pos.getY(), pos.getZ()))
                 .orElse(null);
     }
 
     /** Paper's static {@code BoneMealItem.applyBonemeal(context)}: bone meal used on the context's block. */
-    public static net.minecraft.world.InteractionResult applyBonemeal(net.minecraft.world.item.context.UseOnContext context) {
+    public static net.minecraft.world.InteractionResult applyBonemeal(
+            net.minecraft.world.item.context.UseOnContext context) {
         return net.minecraft.world.item.Items.BONE_MEAL.useOn(context);
     }
 
     /** Paper's {@code ItemStack.hurtAndBreak(amount, level, entity, onBreak)} for any living entity. */
-    public static void hurtAndBreak(ItemStack stack, int amount, ServerLevel level, LivingEntity entity,
+    public static void hurtAndBreak(
+            ItemStack stack,
+            int amount,
+            ServerLevel level,
+            LivingEntity entity,
             java.util.function.Consumer<ItemStack> onBreak) {
         stack.hurtAndBreak(amount, level, entity instanceof ServerPlayer player ? player : null, onBreak);
     }
 
-    public static void hurtAndBreak(ItemStack stack, int amount, ServerLevel level, LivingEntity entity,
-            java.util.function.Consumer<ItemStack> onBreak, boolean force) {
+    public static void hurtAndBreak(
+            ItemStack stack,
+            int amount,
+            ServerLevel level,
+            LivingEntity entity,
+            java.util.function.Consumer<ItemStack> onBreak,
+            boolean force) {
         hurtAndBreak(stack, amount, level, entity, onBreak);
     }
 
@@ -398,7 +458,9 @@ public final class PaperMembers {
         Object type = data.type();
         Identifier id = type instanceof net.minecraft.world.level.block.entity.BlockEntityType<?> block
                 ? BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(block)
-                : type instanceof net.minecraft.world.entity.EntityType<?> entity ? BuiltInRegistries.ENTITY_TYPE.getKey(entity) : null;
+                : type instanceof net.minecraft.world.entity.EntityType<?> entity
+                        ? BuiltInRegistries.ENTITY_TYPE.getKey(entity)
+                        : null;
         if (id != null) {
             tag.putString("id", id.toString());
         }
@@ -419,10 +481,12 @@ public final class PaperMembers {
     /** Paper's {@code PersistentEntitySectionManager.getEntities(chunk)}: the entities in a chunk's sections. */
     @SuppressWarnings("unchecked")
     public static <T extends net.minecraft.world.level.entity.EntityAccess> List<T> entities(
-            net.minecraft.world.level.entity.PersistentEntitySectionManager<T> manager, net.minecraft.world.level.ChunkPos pos) {
-        var storage = (net.minecraft.world.level.entity.EntitySectionStorage<T>) Fields.get(manager,
-                net.minecraft.world.level.entity.PersistentEntitySectionManager.class, "sectionStorage");
-        return storage.getExistingSectionsInChunk(pos.pack()).flatMap(net.minecraft.world.level.entity.EntitySection::getEntities)
+            net.minecraft.world.level.entity.PersistentEntitySectionManager<T> manager,
+            net.minecraft.world.level.ChunkPos pos) {
+        var storage = (net.minecraft.world.level.entity.EntitySectionStorage<T>) Fields.get(
+                manager, net.minecraft.world.level.entity.PersistentEntitySectionManager.class, "sectionStorage");
+        return storage.getExistingSectionsInChunk(pos.pack())
+                .flatMap(net.minecraft.world.level.entity.EntitySection::getEntities)
                 .toList();
     }
 
@@ -449,18 +513,36 @@ public final class PaperMembers {
      * becomes a view of that world's shadow level (its fields). A world of that key that is
      * loaded already gets no second level.
      */
-    public static void newLevel(ServerLevel self, net.minecraft.server.MinecraftServer server, java.util.concurrent.Executor executor,
+    public static void newLevel(
+            ServerLevel self,
+            net.minecraft.server.MinecraftServer server,
+            java.util.concurrent.Executor executor,
             net.minecraft.world.level.storage.LevelStorageSource.LevelStorageAccess storage,
-            net.minecraft.world.level.levelgen.WorldGenSettings settings, ResourceKey<Level> dimension,
-            net.minecraft.world.level.dimension.LevelStem stem, boolean debug, long biomeZoomSeed, List<?> spawners,
-            boolean tickTime, ResourceKey<net.minecraft.world.level.dimension.LevelStem> stemKey,
-            org.bukkit.World.Environment environment, org.bukkit.generator.ChunkGenerator generator,
-            org.bukkit.generator.BiomeProvider biomeProvider, net.minecraft.world.level.storage.SavedDataStorage savedData,
+            net.minecraft.world.level.levelgen.WorldGenSettings settings,
+            ResourceKey<Level> dimension,
+            net.minecraft.world.level.dimension.LevelStem stem,
+            boolean debug,
+            long biomeZoomSeed,
+            List<?> spawners,
+            boolean tickTime,
+            ResourceKey<net.minecraft.world.level.dimension.LevelStem> stemKey,
+            org.bukkit.World.Environment environment,
+            org.bukkit.generator.ChunkGenerator generator,
+            org.bukkit.generator.BiomeProvider biomeProvider,
+            net.minecraft.world.level.storage.SavedDataStorage savedData,
             Object worldData) {
         String key = dimension.identifier().toString();
         net.minecraft.world.level.levelgen.WorldOptions options = settings.options();
-        String created = Nms.host().createWorld(key, environment, options.seed(), options.generateStructures(),
-                generatorType(stem == null ? null : stem.generator()), generator, biomeProvider, worldData);
+        String created = Nms.host()
+                .createWorld(
+                        key,
+                        environment,
+                        options.seed(),
+                        options.generateStructures(),
+                        generatorType(stem == null ? null : stem.generator()),
+                        generator,
+                        biomeProvider,
+                        worldData);
         ShadowLevel shadow = Nms.level(created);
         Fields.set(shadow, ServerLevel.class, "worldGenSettings", settings);
         for (Class<?> type : new Class<?>[] {Level.class, ServerLevel.class}) {
@@ -497,7 +579,8 @@ public final class PaperMembers {
      * Paper's {@code MinecraftServer.initWorld(level, creator)}: Soulshale set the world up when
      * it created it (WorldInitEvent included); a spawn the creator forces is set now.
      */
-    public static void initWorld(net.minecraft.server.MinecraftServer server, ServerLevel level, org.bukkit.WorldCreator creator) {
+    public static void initWorld(
+            net.minecraft.server.MinecraftServer server, ServerLevel level, org.bukkit.WorldCreator creator) {
         if (creator == null || creator.forcedSpawnPosition() == null) {
             return;
         }
@@ -505,7 +588,8 @@ public final class PaperMembers {
         Float yaw = creator.forcedSpawnYaw();
         Float pitch = creator.forcedSpawnPitch();
         org.bukkit.World world = world(level);
-        world.setSpawnLocation(new org.bukkit.Location(world, at.x(), at.y(), at.z(), yaw == null ? 0 : yaw, pitch == null ? 0 : pitch));
+        world.setSpawnLocation(new org.bukkit.Location(
+                world, at.x(), at.y(), at.z(), yaw == null ? 0 : yaw, pitch == null ? 0 : pitch));
     }
 
     /** Paper's {@code MinecraftServer.prepareLevel(level)}: Soulshale prepared the world's spawn and sent WorldLoadEvent already. */
@@ -535,30 +619,38 @@ public final class PaperMembers {
      * type)}: saved data of one dimension's {@code data} folder, as Mojang's overload reads it
      * from the main world's; an error when the file is missing or unreadable.
      */
-    public static <T extends net.minecraft.world.level.saveddata.SavedData> com.mojang.serialization.DataResult<T> readExistingSavedData(
-            net.minecraft.world.level.storage.LevelStorageSource.LevelStorageAccess storage, ResourceKey<Level> dimension,
-            net.minecraft.core.HolderLookup.Provider registries, net.minecraft.world.level.saveddata.SavedDataType<T> type) {
+    public static <T extends net.minecraft.world.level.saveddata.SavedData>
+            com.mojang.serialization.DataResult<T> readExistingSavedData(
+                    net.minecraft.world.level.storage.LevelStorageSource.LevelStorageAccess storage,
+                    ResourceKey<Level> dimension,
+                    net.minecraft.core.HolderLookup.Provider registries,
+                    net.minecraft.world.level.saveddata.SavedDataType<T> type) {
         if (storage == null) {
             return com.mojang.serialization.DataResult.error(() -> "no world storage");
         }
-        java.nio.file.Path file = type.id().withSuffix(".dat").resolveAgainst(storage.getDimensionPath(dimension)
-                .resolve(net.minecraft.world.level.storage.LevelResource.DATA.id()));
+        java.nio.file.Path file = type.id()
+                .withSuffix(".dat")
+                .resolveAgainst(storage.getDimensionPath(dimension)
+                        .resolve(net.minecraft.world.level.storage.LevelResource.DATA.id()));
         net.minecraft.nbt.CompoundTag tag;
         try {
             tag = net.minecraft.nbt.NbtIo.readCompressed(file, net.minecraft.nbt.NbtAccounter.unlimitedHeap());
         } catch (java.io.IOException e) {
             return com.mojang.serialization.DataResult.error(() -> "Error reading " + file + ": " + e.getMessage());
         }
-        return type.codec().parse(net.minecraft.resources.RegistryOps.create(net.minecraft.nbt.NbtOps.INSTANCE, registries),
-                tag.getCompoundOrEmpty("data"));
+        return type.codec()
+                .parse(
+                        net.minecraft.resources.RegistryOps.create(net.minecraft.nbt.NbtOps.INSTANCE, registries),
+                        tag.getCompoundOrEmpty("data"));
     }
 
-    private static final java.util.Map<ResourceKey<Level>, io.papermc.paper.configuration.WorldConfiguration> WORLD_CONFIGS =
-            new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.util.Map<ResourceKey<Level>, io.papermc.paper.configuration.WorldConfiguration>
+            WORLD_CONFIGS = new java.util.concurrent.ConcurrentHashMap<>();
 
     /** Paper's {@code Level.paperConfig()}: the world's Paper settings, Paper's defaults. */
     public static io.papermc.paper.configuration.WorldConfiguration paperConfig(Level level) {
-        return WORLD_CONFIGS.computeIfAbsent(level.dimension(), k -> new io.papermc.paper.configuration.WorldConfiguration());
+        return WORLD_CONFIGS.computeIfAbsent(
+                level.dimension(), k -> new io.papermc.paper.configuration.WorldConfiguration());
     }
 
     /**
@@ -567,11 +659,19 @@ public final class PaperMembers {
      * yet is set with the server's updates; else, as the flags ask, the block is sent to the
      * players again (Soulshale ran the updates of the world's own changes).
      */
-    public static void notifyAndUpdatePhysics(Level level, BlockPos pos, LevelChunk chunk, BlockState old, BlockState now,
-            BlockState actual, int flags, int limit) {
+    public static void notifyAndUpdatePhysics(
+            Level level,
+            BlockPos pos,
+            LevelChunk chunk,
+            BlockState old,
+            BlockState now,
+            BlockState actual,
+            int flags,
+            int limit) {
         String dimension = level.dimension().identifier().toString();
         int id = Block.getId(actual);
-        if ((flags & Block.UPDATE_NEIGHBORS) != 0 && id != Nms.host().blockState(dimension, pos.getX(), pos.getY(), pos.getZ())) {
+        if ((flags & Block.UPDATE_NEIGHBORS) != 0
+                && id != Nms.host().blockState(dimension, pos.getX(), pos.getY(), pos.getZ())) {
             Nms.host().setBlockState(dimension, pos.getX(), pos.getY(), pos.getZ(), id);
         } else if ((flags & Block.UPDATE_CLIENTS) != 0 && (flags & Block.UPDATE_INVISIBLE) == 0) {
             Nms.host().resendBlock(dimension, pos.getX(), pos.getY(), pos.getZ());
@@ -583,18 +683,27 @@ public final class PaperMembers {
      * chunk in memory (a level up to {@code ChunkLevel.MAX_LEVEL}) keeps it loaded as the calling
      * plugin's chunk ticket; weaker ones do nothing.
      */
-    public static void addTicketAtLevel(net.minecraft.server.level.ServerChunkCache cache, net.minecraft.server.level.TicketType type,
-            net.minecraft.world.level.ChunkPos pos, int ticketLevel) {
+    public static void addTicketAtLevel(
+            net.minecraft.server.level.ServerChunkCache cache,
+            net.minecraft.server.level.TicketType type,
+            net.minecraft.world.level.ChunkPos pos,
+            int ticketLevel) {
         ticket(cache, pos, ticketLevel, true);
     }
 
     /** Paper's {@code ServerChunkCache.removeTicketAtLevel(type, pos, level)}: releases such a ticket. */
-    public static void removeTicketAtLevel(net.minecraft.server.level.ServerChunkCache cache, net.minecraft.server.level.TicketType type,
-            net.minecraft.world.level.ChunkPos pos, int ticketLevel) {
+    public static void removeTicketAtLevel(
+            net.minecraft.server.level.ServerChunkCache cache,
+            net.minecraft.server.level.TicketType type,
+            net.minecraft.world.level.ChunkPos pos,
+            int ticketLevel) {
         ticket(cache, pos, ticketLevel, false);
     }
 
-    private static void ticket(net.minecraft.server.level.ServerChunkCache cache, net.minecraft.world.level.ChunkPos pos, int ticketLevel,
+    private static void ticket(
+            net.minecraft.server.level.ServerChunkCache cache,
+            net.minecraft.world.level.ChunkPos pos,
+            int ticketLevel,
             boolean add) {
         org.bukkit.plugin.Plugin plugin = callingPlugin();
         if (ticketLevel > net.minecraft.server.level.ChunkLevel.MAX_LEVEL || plugin == null) {
@@ -615,7 +724,10 @@ public final class PaperMembers {
     /** The plugin whose code called into Mojang's classes; null when none did. */
     private static org.bukkit.plugin.Plugin callingPlugin() {
         return WALKER.walk(frames -> frames.map(StackWalker.StackFrame::getDeclaringClass)
-                .map(PaperMembers::plugin).filter(java.util.Objects::nonNull).findFirst().orElse(null));
+                .map(PaperMembers::plugin)
+                .filter(java.util.Objects::nonNull)
+                .findFirst()
+                .orElse(null));
     }
 
     private static org.bukkit.plugin.Plugin plugin(Class<?> type) {
@@ -636,23 +748,29 @@ public final class PaperMembers {
         return message.salt();
     }
 
-    public static net.kyori.adventure.chat.SignedMessage.Signature chatSignature(net.minecraft.network.chat.PlayerChatMessage message) {
+    public static net.kyori.adventure.chat.SignedMessage.Signature chatSignature(
+            net.minecraft.network.chat.PlayerChatMessage message) {
         net.minecraft.network.chat.MessageSignature signature = message.signature();
         return signature == null ? null : net.kyori.adventure.chat.SignedMessage.signature(signature.bytes());
     }
 
-    public static net.kyori.adventure.text.Component chatUnsignedContent(net.minecraft.network.chat.PlayerChatMessage message) {
+    public static net.kyori.adventure.text.Component chatUnsignedContent(
+            net.minecraft.network.chat.PlayerChatMessage message) {
         net.minecraft.network.chat.Component unsigned = message.unsignedContent();
-        return unsigned == null ? null
-                : net.kyori.adventure.text.serializer.gson.GsonComponentSerializer.gson().deserialize(Values.toJson(unsigned));
+        return unsigned == null
+                ? null
+                : net.kyori.adventure.text.serializer.gson.GsonComponentSerializer.gson()
+                        .deserialize(Values.toJson(unsigned));
     }
 
     public static String chatMessage(net.minecraft.network.chat.PlayerChatMessage message) {
         return message.signedContent();
     }
 
-    public static net.kyori.adventure.identity.Identity chatIdentity(net.minecraft.network.chat.PlayerChatMessage message) {
-        return message.isSystem() ? net.kyori.adventure.identity.Identity.nil()
+    public static net.kyori.adventure.identity.Identity chatIdentity(
+            net.minecraft.network.chat.PlayerChatMessage message) {
+        return message.isSystem()
+                ? net.kyori.adventure.identity.Identity.nil()
                 : net.kyori.adventure.identity.Identity.identity(message.sender());
     }
 
@@ -666,8 +784,8 @@ public final class PaperMembers {
 
         static {
             try {
-                FIELD = java.lang.invoke.MethodHandles.publicLookup().findStaticVarHandle(
-                        net.minecraft.server.MinecraftServer.class, "currentTick", int.class);
+                FIELD = java.lang.invoke.MethodHandles.publicLookup()
+                        .findStaticVarHandle(net.minecraft.server.MinecraftServer.class, "currentTick", int.class);
             } catch (ReflectiveOperationException e) {
                 throw new ExceptionInInitializerError(e);
             }

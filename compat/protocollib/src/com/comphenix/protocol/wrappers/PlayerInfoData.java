@@ -16,35 +16,68 @@ public class PlayerInfoData {
     private final int listOrder;
     private final WrappedRemoteChatSessionData chatSession;
 
-    public PlayerInfoData(WrappedGameProfile profile, int latency, EnumWrappers.NativeGameMode gameMode,
+    public PlayerInfoData(
+            WrappedGameProfile profile,
+            int latency,
+            EnumWrappers.NativeGameMode gameMode,
             WrappedChatComponent displayName) {
         this(profile.getUUID(), latency, true, gameMode, profile, displayName, true, 0, null);
     }
 
-    public PlayerInfoData(UUID profileId, int latency, boolean listed, EnumWrappers.NativeGameMode gameMode,
-            WrappedGameProfile profile, WrappedChatComponent displayName) {
+    public PlayerInfoData(
+            UUID profileId,
+            int latency,
+            boolean listed,
+            EnumWrappers.NativeGameMode gameMode,
+            WrappedGameProfile profile,
+            WrappedChatComponent displayName) {
         this(profileId, latency, listed, gameMode, profile, displayName, true, 0, null);
     }
 
-    public PlayerInfoData(UUID profileId, int latency, boolean listed, EnumWrappers.NativeGameMode gameMode,
-            WrappedGameProfile profile, WrappedChatComponent displayName, WrappedRemoteChatSessionData chatSession) {
+    public PlayerInfoData(
+            UUID profileId,
+            int latency,
+            boolean listed,
+            EnumWrappers.NativeGameMode gameMode,
+            WrappedGameProfile profile,
+            WrappedChatComponent displayName,
+            WrappedRemoteChatSessionData chatSession) {
         this(profileId, latency, listed, gameMode, profile, displayName, true, 0, chatSession);
     }
 
-    public PlayerInfoData(UUID profileId, int latency, boolean listed, EnumWrappers.NativeGameMode gameMode,
-            WrappedGameProfile profile, WrappedChatComponent displayName, int listOrder,
+    public PlayerInfoData(
+            UUID profileId,
+            int latency,
+            boolean listed,
+            EnumWrappers.NativeGameMode gameMode,
+            WrappedGameProfile profile,
+            WrappedChatComponent displayName,
+            int listOrder,
             WrappedRemoteChatSessionData chatSession) {
         this(profileId, latency, listed, gameMode, profile, displayName, true, listOrder, chatSession);
     }
 
-    public PlayerInfoData(UUID profileId, int latency, boolean listed, EnumWrappers.NativeGameMode gameMode,
-            WrappedGameProfile profile, WrappedChatComponent displayName, boolean showHat,
+    public PlayerInfoData(
+            UUID profileId,
+            int latency,
+            boolean listed,
+            EnumWrappers.NativeGameMode gameMode,
+            WrappedGameProfile profile,
+            WrappedChatComponent displayName,
+            boolean showHat,
             WrappedRemoteChatSessionData chatSession) {
         this(profileId, latency, listed, gameMode, profile, displayName, showHat, 0, chatSession);
     }
 
-    public PlayerInfoData(UUID profileId, int latency, boolean listed, EnumWrappers.NativeGameMode gameMode,
-            WrappedGameProfile profile, WrappedChatComponent displayName, boolean showHat, int listOrder,
+    public PlayerInfoData(
+            UUID profileId,
+            int latency,
+            boolean listed,
+            EnumWrappers.NativeGameMode gameMode,
+            WrappedGameProfile profile,
+            WrappedChatComponent displayName,
+            boolean showHat,
+            int listOrder,
             WrappedRemoteChatSessionData chatSession) {
         this.profileId = profileId;
         this.latency = latency;
@@ -100,9 +133,15 @@ public class PlayerInfoData {
 
     @Override
     public boolean equals(Object o) {
-        return o instanceof PlayerInfoData d && Objects.equals(d.profileId, profileId) && d.latency == latency
-                && d.listed == listed && d.gameMode == gameMode && Objects.equals(d.profile, profile)
-                && Objects.equals(d.displayName, displayName) && d.showHat == showHat && d.listOrder == listOrder
+        return o instanceof PlayerInfoData d
+                && Objects.equals(d.profileId, profileId)
+                && d.latency == latency
+                && d.listed == listed
+                && d.gameMode == gameMode
+                && Objects.equals(d.profile, profile)
+                && Objects.equals(d.displayName, displayName)
+                && d.showHat == showHat
+                && d.listOrder == listOrder
                 && Objects.equals(d.chatSession, chatSession);
     }
 

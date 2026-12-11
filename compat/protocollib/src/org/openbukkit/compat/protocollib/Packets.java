@@ -1,15 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit.compat.protocollib;
 
+import static java.lang.foreign.ValueLayout.ADDRESS;
+import static java.lang.foreign.ValueLayout.JAVA_BYTE;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static java.lang.foreign.ValueLayout.JAVA_LONG;
+
 import com.comphenix.protocol.PacketType;
 import com.comphenix.protocol.events.ListenerPriority;
 import com.comphenix.protocol.events.ListeningWhitelist;
 import com.comphenix.protocol.events.PacketContainer;
 import com.comphenix.protocol.events.PacketEvent;
 import com.comphenix.protocol.events.PacketListener;
-import org.openbukkit.Ctx;
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.*;
 import java.lang.foreign.MemorySegment;
 import java.lang.invoke.MethodHandle;
 import java.util.ArrayList;
@@ -24,11 +26,9 @@ import org.bukkit.Bukkit;
 import org.bukkit.World;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
-
-import static java.lang.foreign.ValueLayout.ADDRESS;
-import static java.lang.foreign.ValueLayout.JAVA_BYTE;
-import static java.lang.foreign.ValueLayout.JAVA_INT;
-import static java.lang.foreign.ValueLayout.JAVA_LONG;
+import org.openbukkit.Ctx;
+import org.openbukkit.abi.*;
+import org.openbukkit.jvm.Native;
 
 /**
  * ProtocolLib's packet listeners and packet sending on the Open Bukkit Layer's packet interface: one native
@@ -50,7 +50,8 @@ public final class Packets {
     public static String nameOf(PacketType.Protocol protocol, PacketType.Sender sender, int id) {
         var s = Native.scratch();
         MemorySegment buf = s.strBuf(128);
-        if (SoulNetwork.packet_name(Native.plugin, protocol.state(), sender.direction(), id, buf) != SoulCore.status.OK) {
+        if (SoulNetwork.packet_name(Native.plugin, protocol.state(), sender.direction(), id, buf)
+                != SoulCore.status.OK) {
             return null;
         }
         String name = Native.string(buf, true);
@@ -118,13 +119,18 @@ public final class Packets {
         }
         for (PacketType type : whitelist.getTypes()) {
             if (!type.isSupported()) {
-                warn(listener, "listens to " + type.name() + " (" + type.getProtocol() + "), which Minecraft "
-                        + Bukkit.getMinecraftVersion() + " does not have; ignored");
+                warn(
+                        listener,
+                        "listens to " + type.name() + " (" + type.getProtocol() + "), which Minecraft "
+                                + Bukkit.getMinecraftVersion() + " does not have; ignored");
                 continue;
             }
-            if (type.getProtocol() == PacketType.Protocol.PLAY && Codecs.of(type.isServer(), type.vanillaName()) == null) {
-                warn(listener, "listens to " + type.name() + ": the Open Bukkit Layer delivers it (cancel, replace) but maps "
-                        + "none of its fields");
+            if (type.getProtocol() == PacketType.Protocol.PLAY
+                    && Codecs.of(type.isServer(), type.vanillaName()) == null) {
+                warn(
+                        listener,
+                        "listens to " + type.name() + ": the Open Bukkit Layer delivers it (cancel, replace) but maps "
+                                + "none of its fields");
             }
             Subscription sub = SUBSCRIPTIONS.computeIfAbsent(type, Subscription::new);
             sub.listeners.add(new Entry(listener, whitelist.getPriority()));
@@ -151,7 +157,8 @@ public final class Packets {
         MemorySegment spec = s.alloc(SoulNetwork.PacketSpec.SIZE);
         spec.fill((byte) 0);
         spec.set(JAVA_INT, SoulNetwork.PacketSpec.size, (int) SoulNetwork.PacketSpec.SIZE);
-        spec.set(JAVA_INT, SoulNetwork.PacketSpec.direction, sub.type.getSender().direction());
+        spec.set(
+                JAVA_INT, SoulNetwork.PacketSpec.direction, sub.type.getSender().direction());
         spec.set(JAVA_INT, SoulNetwork.PacketSpec.state, sub.type.getProtocol().state());
         spec.set(JAVA_INT, SoulNetwork.PacketSpec.id, sub.type.getCurrentId());
         spec.set(JAVA_INT, SoulNetwork.PacketSpec.priority, SoulCore.priority.NORMAL);
@@ -162,7 +169,9 @@ public final class Packets {
         MemorySegment out = s.alloc(8);
         int status = SoulNetwork.subscribe(Native.plugin, spec, out);
         if (status != SoulCore.status.OK) {
-            Native.log(SoulCore.log_level.ERROR, "[ProtocolLib] Could not listen to " + sub.type + " (status " + status + ")");
+            Native.log(
+                    SoulCore.log_level.ERROR,
+                    "[ProtocolLib] Could not listen to " + sub.type + " (status " + status + ")");
             return;
         }
         sub.handle = out.get(JAVA_LONG, 0);
@@ -183,7 +192,10 @@ public final class Packets {
 
     public static synchronized void removeAll(org.bukkit.plugin.Plugin plugin) {
         for (PacketListener l : listeners()) {
-            if (l.getPlugin() == plugin || (l.getPlugin() != null && plugin != null && l.getPlugin().getName().equals(plugin.getName()))) {
+            if (l.getPlugin() == plugin
+                    || (l.getPlugin() != null
+                            && plugin != null
+                            && l.getPlugin().getName().equals(plugin.getName()))) {
                 remove(l);
             }
         }
@@ -200,8 +212,10 @@ public final class Packets {
     }
 
     private static void warn(PacketListener listener, String what) {
-        String text = "[ProtocolLib] " + (listener.getPlugin() == null ? "A plugin" : listener.getPlugin().getName()) + " "
-                + what;
+        String text = "[ProtocolLib] "
+                + (listener.getPlugin() == null
+                        ? "A plugin"
+                        : listener.getPlugin().getName()) + " " + what;
         if (WARNED.add(text)) {
             Native.log(SoulCore.log_level.WARN, text);
         }
@@ -221,15 +235,19 @@ public final class Packets {
             }
             MemorySegment ev = event.reinterpret(SoulNetwork.PacketEvent.SIZE);
             long len = ev.get(JAVA_LONG, SoulNetwork.PacketEvent.body + SoulCore.Bytes.len);
-            byte[] body = ev.get(ADDRESS, SoulNetwork.PacketEvent.body + SoulCore.Bytes.ptr).reinterpret(len).toArray(JAVA_BYTE);
+            byte[] body = ev.get(ADDRESS, SoulNetwork.PacketEvent.body + SoulCore.Bytes.ptr)
+                    .reinterpret(len)
+                    .toArray(JAVA_BYTE);
             UUID uuid = Native.uuid(ev.asSlice(SoulNetwork.PacketEvent.player, SoulCore.Uuid.SIZE));
             // A player who is still logging in (its login and first position packets) is no online
             // player yet; ProtocolLib's events name it all the same.
-            Player player = uuid.getMostSignificantBits() == 0 && uuid.getLeastSignificantBits() == 0 ? null
+            Player player = uuid.getMostSignificantBits() == 0 && uuid.getLeastSignificantBits() == 0
+                    ? null
                     : org.openbukkit.NativeAccess.joiningPlayer(uuid);
             boolean sending = sub.type.isServer();
             PacketContainer packet = PacketContainer.fromBody(sub.type, body);
-            PacketEvent pe = sending ? PacketEvent.fromServer(sub, packet, player) : PacketEvent.fromClient(sub, packet, player);
+            PacketEvent pe =
+                    sending ? PacketEvent.fromServer(sub, packet, player) : PacketEvent.fromClient(sub, packet, player);
             pe.initCancelled(ev.get(JAVA_INT, SoulNetwork.PacketEvent.cancelled) != 0);
             for (Entry e : sub.listeners) {
                 boolean monitor = e.priority() == ListenerPriority.MONITOR;
@@ -241,9 +259,12 @@ public final class Packets {
                         e.listener().onPacketReceiving(pe);
                     }
                 } catch (Throwable t) {
-                    String name = e.listener().getPlugin() == null ? "?" : e.listener().getPlugin().getName();
-                    Native.log(SoulCore.log_level.ERROR, "[ProtocolLib] " + name + " failed on " + sub.type.name() + ": "
-                            + Native.trace(t));
+                    String name = e.listener().getPlugin() == null
+                            ? "?"
+                            : e.listener().getPlugin().getName();
+                    Native.log(
+                            SoulCore.log_level.ERROR,
+                            "[ProtocolLib] " + name + " failed on " + sub.type.name() + ": " + Native.trace(t));
                 }
             }
             ev.set(JAVA_INT, SoulNetwork.PacketEvent.cancelled, pe.isCancelled() ? 1 : 0);
@@ -277,7 +298,9 @@ public final class Packets {
         bytes.set(JAVA_LONG, SoulCore.Bytes.len, body.length);
         int status = (int) set.invokeExact(out.get(ADDRESS, SoulNetwork.PacketOut.state), bytes);
         if (status != SoulCore.status.OK) {
-            Native.log(SoulCore.log_level.WARN, "[ProtocolLib] The server refused a changed packet (status " + status + ")");
+            Native.log(
+                    SoulCore.log_level.WARN,
+                    "[ProtocolLib] The server refused a changed packet (status " + status + ")");
         }
     }
 
@@ -286,7 +309,8 @@ public final class Packets {
     /** Sends a play packet to a player; {@code filters}: through the packet listeners. */
     public static void send(Player player, PacketContainer packet, boolean filters) {
         if (!packet.getType().isServer() || packet.getType().getProtocol() != PacketType.Protocol.PLAY) {
-            throw new IllegalArgumentException("The Open Bukkit Layer can only send play packets of the server, not " + packet.getType());
+            throw new IllegalArgumentException(
+                    "The Open Bukkit Layer can only send play packets of the server, not " + packet.getType());
         }
         call(player, packet.encode(), filters, true);
     }
@@ -294,7 +318,8 @@ public final class Packets {
     /** Feeds a play packet into a player's connection as if the client sent it. */
     public static void receive(Player player, PacketContainer packet, boolean filters) {
         if (!packet.getType().isClient() || packet.getType().getProtocol() != PacketType.Protocol.PLAY) {
-            throw new IllegalArgumentException("The Open Bukkit Layer can only receive play packets of the client, not " + packet.getType());
+            throw new IllegalArgumentException(
+                    "The Open Bukkit Layer can only receive play packets of the client, not " + packet.getType());
         }
         call(player, packet.encode(), filters, false);
     }
@@ -313,7 +338,8 @@ public final class Packets {
         bytes.set(ADDRESS, SoulCore.Bytes.ptr, data);
         bytes.set(JAVA_LONG, SoulCore.Bytes.len, body.length);
         int flags = filters ? 0 : SoulNetwork.packet_send.SKIP_LISTENERS;
-        int status = send ? SoulNetwork.send(Native.plugin, uuid, bytes, flags)
+        int status = send
+                ? SoulNetwork.send(Native.plugin, uuid, bytes, flags)
                 : SoulNetwork.receive(Native.plugin, uuid, bytes, flags);
         if (status == SoulCore.status.NOT_FOUND) {
             return;

@@ -100,7 +100,9 @@ public final class VMoreComponents {
     static Object read(Class<?> c, Object v) {
         if (c == FoodProperties.class) {
             Map<?, ?> m = (Map<?, ?>) v;
-            return new Food(m.get("nutrition") instanceof Number n ? n.intValue() : 0, number(m.get("saturation"), 0),
+            return new Food(
+                    m.get("nutrition") instanceof Number n ? n.intValue() : 0,
+                    number(m.get("saturation"), 0),
                     flag(m.get("can_always_eat"), false));
         }
         if (c == UseCooldown.class) {
@@ -109,13 +111,16 @@ public final class VMoreComponents {
         }
         if (c == Weapon.class) {
             Map<?, ?> m = (Map<?, ?>) v;
-            return new WeaponValue(m.get("item_damage_per_attack") instanceof Number n ? n.intValue() : 1,
+            return new WeaponValue(
+                    m.get("item_damage_per_attack") instanceof Number n ? n.intValue() : 1,
                     number(m.get("disable_blocking_for_seconds"), 0));
         }
         if (c == ItemContainerContents.class) {
             List<ItemStack> items = new ArrayList<>();
             for (Object o : list(v)) {
-                if (o instanceof Map<?, ?> m && m.get("slot") instanceof Number slot && m.get("item") instanceof Map<?, ?> item) {
+                if (o instanceof Map<?, ?> m
+                        && m.get("slot") instanceof Number slot
+                        && m.get("item") instanceof Map<?, ?> item) {
                     while (items.size() <= slot.intValue()) {
                         items.add(ItemStack.empty());
                     }
@@ -155,8 +160,12 @@ public final class VMoreComponents {
             Map<?, ?> m = (Map<?, ?>) v;
             List<Filtered<Component>> pages = new ArrayList<>();
             list(m.get("pages")).forEach(x -> pages.add(filtered(x, VItemMeta::text)));
-            return new Written(filtered(m.get("title"), String::valueOf), String.valueOf(m.get("author")),
-                    m.get("generation") instanceof Number n ? n.intValue() : 0, List.copyOf(pages), flag(m.get("resolved"), false));
+            return new Written(
+                    filtered(m.get("title"), String::valueOf),
+                    String.valueOf(m.get("author")),
+                    m.get("generation") instanceof Number n ? n.intValue() : 0,
+                    List.copyOf(pages),
+                    flag(m.get("resolved"), false));
         }
         if (c == PotDecorations.class) {
             ItemType[] sides = new ItemType[4];
@@ -182,17 +191,27 @@ public final class VMoreComponents {
         if (m.containsKey("allowed_entities")) {
             Object set = m.get("allowed_entities");
             if (set instanceof String s && s.startsWith("#")) {
-                throw new UnsupportedOperationException("Open Bukkit Layer: Equippable.allowedEntities of a tag is not implemented yet");
+                throw new UnsupportedOperationException(
+                        "Open Bukkit Layer: Equippable.allowedEntities of a tag is not implemented yet");
             }
             List<TypedKey<EntityType>> keys = new ArrayList<>();
-            (set instanceof String s ? List.of(s) : list(set)).forEach(x -> keys.add(TypedKey.create(RegistryKey.ENTITY_TYPE, String.valueOf(x))));
+            (set instanceof String s ? List.of(s) : list(set))
+                    .forEach(x -> keys.add(TypedKey.create(RegistryKey.ENTITY_TYPE, String.valueOf(x))));
             allowed = RegistrySet.keySet(RegistryKey.ENTITY_TYPE, keys);
         }
         Key sound = key(m.get("equip_sound"));
         Key shear = key(m.get("shearing_sound"));
-        return new Equip(slot(m.get("slot")), sound == null ? Key.key("item.armor.equip_generic") : sound, key(m.get("asset_id")),
-                key(m.get("camera_overlay")), allowed, flag(m.get("dispensable"), true), flag(m.get("swappable"), true),
-                flag(m.get("damage_on_hurt"), true), flag(m.get("equip_on_interact"), false), flag(m.get("can_be_sheared"), false),
+        return new Equip(
+                slot(m.get("slot")),
+                sound == null ? Key.key("item.armor.equip_generic") : sound,
+                key(m.get("asset_id")),
+                key(m.get("camera_overlay")),
+                allowed,
+                flag(m.get("dispensable"), true),
+                flag(m.get("swappable"), true),
+                flag(m.get("damage_on_hurt"), true),
+                flag(m.get("equip_on_interact"), false),
+                flag(m.get("can_be_sheared"), false),
                 shear == null ? Key.key("item.shears.snip") : shear);
     }
 
@@ -392,7 +411,8 @@ public final class VMoreComponents {
         }
     }
 
-    public record Written(Filtered<String> title, String author, int generation, List<Filtered<Component>> pages, boolean resolved)
+    public record Written(
+            Filtered<String> title, String author, int generation, List<Filtered<Component>> pages, boolean resolved)
             implements WrittenBookContent {
         @Override
         public Book asBook() {
@@ -406,9 +426,19 @@ public final class VMoreComponents {
 
     public record Loot(Key lootTable, long seed) implements SeededContainerLoot {}
 
-    public record Equip(EquipmentSlot slot, Key equipSound, Key assetId, Key cameraOverlay, RegistryKeySet<EntityType> allowedEntities,
-            boolean dispensable, boolean swappable, boolean damageOnHurt, boolean equipOnInteract, boolean canBeSheared,
-            Key shearSound) implements Equippable {
+    public record Equip(
+            EquipmentSlot slot,
+            Key equipSound,
+            Key assetId,
+            Key cameraOverlay,
+            RegistryKeySet<EntityType> allowedEntities,
+            boolean dispensable,
+            boolean swappable,
+            boolean damageOnHurt,
+            boolean equipOnInteract,
+            boolean canBeSheared,
+            Key shearSound)
+            implements Equippable {
         @Override
         public Equippable.Builder toBuilder() {
             return new EquipBuilder(this);
@@ -445,7 +475,17 @@ public final class VMoreComponents {
 
         /** A new equippable of a slot with Vanilla's defaults. */
         public EquipBuilder(EquipmentSlot slot) {
-            this(new Equip(slot, Key.key("item.armor.equip_generic"), null, null, null, true, true, true, false, false,
+            this(new Equip(
+                    slot,
+                    Key.key("item.armor.equip_generic"),
+                    null,
+                    null,
+                    null,
+                    true,
+                    true,
+                    true,
+                    false,
+                    false,
                     Key.key("item.shears.snip")));
         }
 
@@ -511,8 +551,18 @@ public final class VMoreComponents {
 
         @Override
         public Equippable build() {
-            return new Equip(slot, equipSound, assetId, cameraOverlay, allowed, dispensable, swappable, damageOnHurt,
-                    equipOnInteract, canBeSheared, shearSound);
+            return new Equip(
+                    slot,
+                    equipSound,
+                    assetId,
+                    cameraOverlay,
+                    allowed,
+                    dispensable,
+                    swappable,
+                    damageOnHurt,
+                    equipOnInteract,
+                    canBeSheared,
+                    shearSound);
         }
     }
 }

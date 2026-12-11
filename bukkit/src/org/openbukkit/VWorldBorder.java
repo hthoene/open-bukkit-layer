@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.*;
+import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+
 import java.lang.foreign.MemorySegment;
 import java.lang.invoke.MethodHandle;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.WorldBorder;
-
-import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
-import static java.lang.foreign.ValueLayout.JAVA_INT;
+import org.openbukkit.abi.*;
+import org.openbukkit.jvm.Native;
 
 /** A world's border, read from the server on every call and changed as {@code /worldborder} changes it. */
 public abstract class VWorldBorder implements WorldBorder {
@@ -90,7 +90,10 @@ public abstract class VWorldBorder implements WorldBorder {
     @Override
     public Location getCenter() {
         MemorySegment info = read();
-        return new Location(world, info.get(JAVA_DOUBLE, SoulWorlds.BorderInfo.center_x), 0,
+        return new Location(
+                world,
+                info.get(JAVA_DOUBLE, SoulWorlds.BorderInfo.center_x),
+                0,
                 info.get(JAVA_DOUBLE, SoulWorlds.BorderInfo.center_z));
     }
 
@@ -129,8 +132,10 @@ public abstract class VWorldBorder implements WorldBorder {
         double cz = info.get(JAVA_DOUBLE, SoulWorlds.BorderInfo.center_z);
         // WorldBorder.isWithinBounds: min inclusive, max exclusive.
         return location.getWorld() == world
-                && location.getX() >= cx - half && location.getX() < cx + half
-                && location.getZ() >= cz - half && location.getZ() < cz + half;
+                && location.getX() >= cx - half
+                && location.getX() < cx + half
+                && location.getZ() >= cz - half
+                && location.getZ() < cz + half;
     }
 
     // ----- Changes: the border as it is with one part changed, set at once.
@@ -174,7 +179,8 @@ public abstract class VWorldBorder implements WorldBorder {
         if (!Events.listens(io.papermc.paper.event.world.border.WorldBorderBoundsChangeEvent.class)) {
             return null;
         }
-        var event = new io.papermc.paper.event.world.border.WorldBorderBoundsChangeEvent(world, this, type, getSize(), size, ticks);
+        var event = new io.papermc.paper.event.world.border.WorldBorderBoundsChangeEvent(
+                world, this, type, getSize(), size, ticks);
         ApiEvents.call(event);
         return event;
     }
@@ -184,8 +190,8 @@ public abstract class VWorldBorder implements WorldBorder {
         if (!Events.listens(io.papermc.paper.event.world.border.WorldBorderCenterChangeEvent.class)) {
             return null;
         }
-        var event = new io.papermc.paper.event.world.border.WorldBorderCenterChangeEvent(world, this, getCenter(),
-                new Location(world, x, 0, z));
+        var event = new io.papermc.paper.event.world.border.WorldBorderCenterChangeEvent(
+                world, this, getCenter(), new Location(world, x, 0, z));
         ApiEvents.call(event);
         return event;
     }
@@ -201,7 +207,8 @@ public abstract class VWorldBorder implements WorldBorder {
             setSize(size);
             return;
         }
-        var event = bounds(io.papermc.paper.event.world.border.WorldBorderBoundsChangeEvent.Type.STARTED_MOVE, size, ticks);
+        var event =
+                bounds(io.papermc.paper.event.world.border.WorldBorderBoundsChangeEvent.Type.STARTED_MOVE, size, ticks);
         if (event != null && event.isCancelled()) {
             return;
         }
@@ -273,10 +280,12 @@ public abstract class VWorldBorder implements WorldBorder {
     public void reset() {
         // As Paper: the center's event, then the size's; a cancelled one keeps its part.
         var moved = center(0, 0);
-        var sized = bounds(io.papermc.paper.event.world.border.WorldBorderBoundsChangeEvent.Type.INSTANT_MOVE, getMaxSize(), 0);
+        var sized = bounds(
+                io.papermc.paper.event.world.border.WorldBorderBoundsChangeEvent.Type.INSTANT_MOVE, getMaxSize(), 0);
         Location oldCenter = moved != null && moved.isCancelled() ? getCenter() : null;
         double newSize = sized == null ? getMaxSize() : sized.isCancelled() ? getSize() : sized.getNewSize();
-        Location newCenter = moved == null ? new Location(world, 0, 0, 0) : oldCenter != null ? oldCenter : moved.getNewCenter();
+        Location newCenter =
+                moved == null ? new Location(world, 0, 0, 0) : oldCenter != null ? oldCenter : moved.getNewCenter();
         change(i -> {
             i.set(JAVA_DOUBLE, SoulWorlds.BorderInfo.center_x, newCenter.getX());
             i.set(JAVA_DOUBLE, SoulWorlds.BorderInfo.center_z, newCenter.getZ());
@@ -291,15 +300,17 @@ public abstract class VWorldBorder implements WorldBorder {
     /** {@code initialize_border} with this border as the server has it now (a player's own border removed). */
     ClientPackets.Packet initializePacket() {
         MemorySegment info = read();
-        return ClientPackets.of("minecraft:initialize_border", new ClientPackets.Buf()
-                .f64(info.get(JAVA_DOUBLE, SoulWorlds.BorderInfo.center_x))
-                .f64(info.get(JAVA_DOUBLE, SoulWorlds.BorderInfo.center_z))
-                .f64(info.get(JAVA_DOUBLE, SoulWorlds.BorderInfo.diameter))
-                .f64(info.get(JAVA_DOUBLE, SoulWorlds.BorderInfo.target))
-                .varLong(info.get(java.lang.foreign.ValueLayout.JAVA_LONG, SoulWorlds.BorderInfo.lerp_ticks))
-                .varInt(Layer.server.getMaxWorldSize())
-                .varInt(info.get(JAVA_INT, SoulWorlds.BorderInfo.warning_blocks))
-                .varInt(info.get(JAVA_INT, SoulWorlds.BorderInfo.warning_time) * 20));
+        return ClientPackets.of(
+                "minecraft:initialize_border",
+                new ClientPackets.Buf()
+                        .f64(info.get(JAVA_DOUBLE, SoulWorlds.BorderInfo.center_x))
+                        .f64(info.get(JAVA_DOUBLE, SoulWorlds.BorderInfo.center_z))
+                        .f64(info.get(JAVA_DOUBLE, SoulWorlds.BorderInfo.diameter))
+                        .f64(info.get(JAVA_DOUBLE, SoulWorlds.BorderInfo.target))
+                        .varLong(info.get(java.lang.foreign.ValueLayout.JAVA_LONG, SoulWorlds.BorderInfo.lerp_ticks))
+                        .varInt(Layer.server.getMaxWorldSize())
+                        .varInt(info.get(JAVA_INT, SoulWorlds.BorderInfo.warning_blocks))
+                        .varInt(info.get(JAVA_INT, SoulWorlds.BorderInfo.warning_time) * 20));
     }
 
     @Override

@@ -66,7 +66,10 @@ final class VServerLinks implements ServerLinks {
     public ServerLink addLink(Type type, URI url) {
         Objects.requireNonNull(type, "type");
         Objects.requireNonNull(url, "url");
-        Link l = new Link(type, Component.translatable("known_server_link." + type.name().toLowerCase(java.util.Locale.ROOT)), url);
+        Link l = new Link(
+                type,
+                Component.translatable("known_server_link." + type.name().toLowerCase(java.util.Locale.ROOT)),
+                url);
         links.add(l);
         return l;
     }

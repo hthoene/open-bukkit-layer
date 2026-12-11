@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.SoulCore;
-import org.openbukkit.abi.SoulEntities;
+import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static java.lang.foreign.ValueLayout.JAVA_LONG;
+
 import java.lang.foreign.MemorySegment;
 import java.lang.invoke.MethodHandle;
 import java.util.LinkedHashSet;
@@ -17,10 +18,9 @@ import org.bukkit.entity.EnderSignal;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.FishHook;
-
-import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
-import static java.lang.foreign.ValueLayout.JAVA_INT;
-import static java.lang.foreign.ValueLayout.JAVA_LONG;
+import org.openbukkit.abi.SoulCore;
+import org.openbukkit.abi.SoulEntities;
+import org.openbukkit.jvm.Native;
 
 /**
  * Entity API that runs the game's own code ({@code soulshale.entities} 1.6): fishing hooks,
@@ -79,8 +79,11 @@ final class VEntityGameActs {
     }
 
     static Location location(World world, MemorySegment v) {
-        return new Location(world, v.get(JAVA_DOUBLE, SoulCore.Value.v + SoulCore.Vec3.x),
-                v.get(JAVA_DOUBLE, SoulCore.Value.v + SoulCore.Vec3.y), v.get(JAVA_DOUBLE, SoulCore.Value.v + SoulCore.Vec3.z));
+        return new Location(
+                world,
+                v.get(JAVA_DOUBLE, SoulCore.Value.v + SoulCore.Vec3.x),
+                v.get(JAVA_DOUBLE, SoulCore.Value.v + SoulCore.Vec3.y),
+                v.get(JAVA_DOUBLE, SoulCore.Value.v + SoulCore.Vec3.z));
     }
 
     static void sameWorld(Entity e, Location l, String message) {
@@ -106,7 +109,9 @@ final class VEntityGameActs {
         default Entity getHookedEntity() {
             MemorySegment v = value(this, SoulEntities.prop.HOOK_HOOKED, "FishHook.getHookedEntity");
             UUID id = Native.uuid(v.asSlice(SoulCore.Value.uuid, SoulCore.Uuid.SIZE));
-            return id.getMostSignificantBits() == 0 && id.getLeastSignificantBits() == 0 ? null : VEntityKinds.entity(id);
+            return id.getMostSignificantBits() == 0 && id.getLeastSignificantBits() == 0
+                    ? null
+                    : VEntityKinds.entity(id);
         }
 
         @Override
@@ -116,14 +121,20 @@ final class VEntityGameActs {
             }
             MemorySegment rec = record(SoulCore.value_tag.UUID);
             if (entity != null) {
-                MemorySegment.copy(Native.scratchKept().uuid(entity.getUniqueId()), 0, rec, SoulCore.Value.uuid, SoulCore.Uuid.SIZE);
+                MemorySegment.copy(
+                        Native.scratchKept().uuid(entity.getUniqueId()),
+                        0,
+                        rec,
+                        SoulCore.Value.uuid,
+                        SoulCore.Uuid.SIZE);
             }
             set(this, SoulEntities.prop.HOOK_HOOKED, rec, "FishHook.setHookedEntity");
         }
 
         @Override
         default boolean pullHookedEntity() {
-            return VEntityActions.flag(this, SoulEntities.entity_action.HOOK_PULL, 0, null, "FishHook.pullHookedEntity");
+            return VEntityActions.flag(
+                    this, SoulEntities.entity_action.HOOK_PULL, 0, null, "FishHook.pullHookedEntity");
         }
 
         @Override
@@ -201,7 +212,9 @@ final class VEntityGameActs {
         default org.bukkit.entity.Boat.Status getStatus() {
             int status = integer(this, SoulEntities.prop.BOAT_STATUS, "Boat.getStatus");
             org.bukkit.entity.Boat.Status[] all = org.bukkit.entity.Boat.Status.values();
-            return status >= 0 && status + 1 < all.length ? all[status + 1] : org.bukkit.entity.Boat.Status.NOT_IN_WORLD;
+            return status >= 0 && status + 1 < all.length
+                    ? all[status + 1]
+                    : org.bukkit.entity.Boat.Status.NOT_IN_WORLD;
         }
     }
 
@@ -244,8 +257,8 @@ final class VEntityGameActs {
 
         @Override
         public Location getLocation() {
-            MemorySegment v = VEntityActions.act(parent, SoulEntities.entity_action.DRAGON_PART, index, null, null,
-                    "EnderDragonPart.getLocation");
+            MemorySegment v = VEntityActions.act(
+                    parent, SoulEntities.entity_action.DRAGON_PART, index, null, null, "EnderDragonPart.getLocation");
             return location(parent.getWorld(), v);
         }
 
@@ -272,7 +285,8 @@ final class VEntityGameActs {
 
         @Override
         public UUID getUniqueId() {
-            return UUID.nameUUIDFromBytes((parent.getUniqueId() + "/" + index).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            return UUID.nameUUIDFromBytes(
+                    (parent.getUniqueId() + "/" + index).getBytes(java.nio.charset.StandardCharsets.UTF_8));
         }
 
         @Override

@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
+import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+
 import com.destroystokyo.paper.event.entity.CreeperIgniteEvent;
 import com.destroystokyo.paper.event.entity.EndermanEscapeEvent;
 import com.destroystokyo.paper.event.entity.EntityAddToWorldEvent;
@@ -9,8 +12,6 @@ import com.destroystokyo.paper.event.entity.ThrownEggHatchEvent;
 import com.destroystokyo.paper.event.player.PlayerElytraBoostEvent;
 import com.destroystokyo.paper.event.player.PlayerJumpEvent;
 import com.destroystokyo.paper.event.player.PlayerPickupExperienceEvent;
-import org.openbukkit.abi.SoulCore;
-import org.openbukkit.abi.SoulEvents;
 import io.papermc.paper.event.player.PlayerItemCooldownEvent;
 import io.papermc.paper.event.player.PlayerItemGroupCooldownEvent;
 import io.papermc.paper.event.player.PlayerNameEntityEvent;
@@ -55,9 +56,8 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.util.Vector;
-
-import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
-import static java.lang.foreign.ValueLayout.JAVA_INT;
+import org.openbukkit.abi.SoulCore;
+import org.openbukkit.abi.SoulEvents;
 
 /**
  * Native events 1.4 → Bukkit and Paper events: status effects ({@code ENTITY_POTION_EFFECT})
@@ -73,22 +73,39 @@ final class ActionEvents {
         m.put(EntityAddToWorldEvent.class, SoulEvents.event.ENTITY_WORLD_CHANGE);
         m.put(EntityRemoveFromWorldEvent.class, SoulEvents.event.ENTITY_WORLD_CHANGE);
         m.put(EntityRemoveEvent.class, SoulEvents.event.ENTITY_WORLD_CHANGE);
-        for (Class<? extends Event> c : List.<Class<? extends Event>>of(ExplosionPrimeEvent.class,
-                EntityTeleportEvent.class, CreeperPowerEvent.class, SlimeSplitEvent.class,
-                EntityEnterLoveModeEvent.class, PlayerShearEntityEvent.class, PlayerLeashEntityEvent.class,
-                EntityUnleashEvent.class, PlayerUnleashEntityEvent.class, ExpBottleEvent.class,
-                FireworkExplodeEvent.class, PlayerPickupExperienceEvent.class,
+        for (Class<? extends Event> c : List.<Class<? extends Event>>of(
+                ExplosionPrimeEvent.class,
+                EntityTeleportEvent.class,
+                CreeperPowerEvent.class,
+                SlimeSplitEvent.class,
+                EntityEnterLoveModeEvent.class,
+                PlayerShearEntityEvent.class,
+                PlayerLeashEntityEvent.class,
+                EntityUnleashEvent.class,
+                PlayerUnleashEntityEvent.class,
+                ExpBottleEvent.class,
+                FireworkExplodeEvent.class,
+                PlayerPickupExperienceEvent.class,
                 org.bukkit.event.player.PlayerExpCooldownChangeEvent.class,
-                PlayerItemCooldownEvent.class, PlayerItemGroupCooldownEvent.class,
+                PlayerItemCooldownEvent.class,
+                PlayerItemGroupCooldownEvent.class,
                 io.papermc.paper.event.entity.EntityKnockbackEvent.class,
                 io.papermc.paper.event.entity.EntityPushedByEntityAttackEvent.class,
                 com.destroystokyo.paper.event.entity.EntityKnockbackByEntityEvent.class,
                 org.bukkit.event.entity.EntityKnockbackEvent.class,
-                org.bukkit.event.entity.EntityKnockbackByEntityEvent.class, PlayerElytraBoostEvent.class,
-                PlayerRiptideEvent.class, EntityBreakDoorEvent.class, SheepRegrowWoolEvent.class,
-                BatToggleSleepEvent.class, EnderDragonChangePhaseEvent.class, PlayerNameEntityEvent.class,
-                PlayerStopUsingItemEvent.class, EndermanEscapeEvent.class, CreeperIgniteEvent.class,
-                ThrownEggHatchEvent.class, PlayerJumpEvent.class)) {
+                org.bukkit.event.entity.EntityKnockbackByEntityEvent.class,
+                PlayerElytraBoostEvent.class,
+                PlayerRiptideEvent.class,
+                EntityBreakDoorEvent.class,
+                SheepRegrowWoolEvent.class,
+                BatToggleSleepEvent.class,
+                EnderDragonChangePhaseEvent.class,
+                PlayerNameEntityEvent.class,
+                PlayerStopUsingItemEvent.class,
+                EndermanEscapeEvent.class,
+                CreeperIgniteEvent.class,
+                ThrownEggHatchEvent.class,
+                PlayerJumpEvent.class)) {
             m.put(c, SoulEvents.event.GAMEPLAY_ACTION);
         }
         TickActionEvents.kinds(m);
@@ -97,11 +114,19 @@ final class ActionEvents {
     static Events.State create(int kind, MemorySegment h) {
         return switch (kind) {
             case SoulEvents.event.ENTITY_POTION_EFFECT -> effect(h.reinterpret(SoulEvents.PotionEffectEvent.SIZE));
-            case SoulEvents.event.GAMEPLAY_ACTION, SoulEvents.event.ENTITY_AIR_CHANGE,
-                    SoulEvents.event.ENTITY_WORLD_CHANGE, SoulEvents.event.CLIENT_TICK_END, SoulEvents.event.ENTITY_MOVE,
-                    SoulEvents.event.PLAYER_CHUNK_SEND, SoulEvents.event.ENTITY_COLLIDE, SoulEvents.event.ENTITY_EFFECT_TICK,
-                    SoulEvents.event.ENTITY_JUMP, SoulEvents.event.ENTITY_PATHFIND, TickActionEvents.KIND_ENDERMAN_ATTACK_PLAYER,
-                    TickActionEvents.KIND_ENTITY_INSIDE_BLOCK, TickActionEvents.KIND_SLIME_PATHFIND,
+            case SoulEvents.event.GAMEPLAY_ACTION,
+                    SoulEvents.event.ENTITY_AIR_CHANGE,
+                    SoulEvents.event.ENTITY_WORLD_CHANGE,
+                    SoulEvents.event.CLIENT_TICK_END,
+                    SoulEvents.event.ENTITY_MOVE,
+                    SoulEvents.event.PLAYER_CHUNK_SEND,
+                    SoulEvents.event.ENTITY_COLLIDE,
+                    SoulEvents.event.ENTITY_EFFECT_TICK,
+                    SoulEvents.event.ENTITY_JUMP,
+                    SoulEvents.event.ENTITY_PATHFIND,
+                    TickActionEvents.KIND_ENDERMAN_ATTACK_PLAYER,
+                    TickActionEvents.KIND_ENTITY_INSIDE_BLOCK,
+                    TickActionEvents.KIND_SLIME_PATHFIND,
                     TickActionEvents.KIND_PLAYER_NATURAL_SPAWN -> action(h.reinterpret(SoulEvents.ActionEvent.SIZE));
             default -> null;
         };
@@ -120,10 +145,20 @@ final class ActionEvents {
         if (type == null) {
             return null;
         }
-        PotionEffect old = state(e, type, SoulEvents.PotionEffectEvent.had_old, SoulEvents.PotionEffectEvent.old_amplifier,
-                SoulEvents.PotionEffectEvent.old_duration, SoulEvents.PotionEffectEvent.old_flags);
-        PotionEffect now = state(e, type, SoulEvents.PotionEffectEvent.has_new, SoulEvents.PotionEffectEvent.new_amplifier,
-                SoulEvents.PotionEffectEvent.new_duration, SoulEvents.PotionEffectEvent.new_flags);
+        PotionEffect old = state(
+                e,
+                type,
+                SoulEvents.PotionEffectEvent.had_old,
+                SoulEvents.PotionEffectEvent.old_amplifier,
+                SoulEvents.PotionEffectEvent.old_duration,
+                SoulEvents.PotionEffectEvent.old_flags);
+        PotionEffect now = state(
+                e,
+                type,
+                SoulEvents.PotionEffectEvent.has_new,
+                SoulEvents.PotionEffectEvent.new_amplifier,
+                SoulEvents.PotionEffectEvent.new_duration,
+                SoulEvents.PotionEffectEvent.new_flags);
         EntityPotionEffectEvent.Action action = switch (e.get(JAVA_INT, SoulEvents.PotionEffectEvent.action)) {
             case SoulEvents.effect_action.CHANGED -> EntityPotionEffectEvent.Action.CHANGED;
             case SoulEvents.effect_action.CLEARED -> EntityPotionEffectEvent.Action.CLEARED;
@@ -131,21 +166,30 @@ final class ActionEvents {
             default -> EntityPotionEffectEvent.Action.ADDED;
         };
         Entity source = EntityEvents.entity(e, SoulEvents.PotionEffectEvent.source);
-        EntityPotionEffectEvent event = new EntityPotionEffectEvent(who, old, now, source,
-                effectCause(e.get(JAVA_INT, SoulEvents.PotionEffectEvent.cause)), action,
+        EntityPotionEffectEvent event = new EntityPotionEffectEvent(
+                who,
+                old,
+                now,
+                source,
+                effectCause(e.get(JAVA_INT, SoulEvents.PotionEffectEvent.cause)),
+                action,
                 e.get(JAVA_INT, SoulEvents.PotionEffectEvent.replace) != 0);
-        return EventStates.Fire.of(e, event,
-                () -> e.set(JAVA_INT, SoulEvents.PotionEffectEvent.replace, event.isOverride() ? 1 : 0));
+        return EventStates.Fire.of(
+                e, event, () -> e.set(JAVA_INT, SoulEvents.PotionEffectEvent.replace, event.isOverride() ? 1 : 0));
     }
 
-    private static PotionEffect state(MemorySegment e, PotionEffectType type, long present, long amplifier,
-            long duration, long flagsAt) {
+    private static PotionEffect state(
+            MemorySegment e, PotionEffectType type, long present, long amplifier, long duration, long flagsAt) {
         if (e.get(JAVA_INT, present) == 0) {
             return null;
         }
         int flags = e.get(JAVA_INT, flagsAt);
-        return new PotionEffect(type, e.get(JAVA_INT, duration), e.get(JAVA_INT, amplifier),
-                (flags & SoulEntities_effect_flag.AMBIENT) != 0, (flags & SoulEntities_effect_flag.HIDE_PARTICLES) == 0,
+        return new PotionEffect(
+                type,
+                e.get(JAVA_INT, duration),
+                e.get(JAVA_INT, amplifier),
+                (flags & SoulEntities_effect_flag.AMBIENT) != 0,
+                (flags & SoulEntities_effect_flag.HIDE_PARTICLES) == 0,
                 (flags & SoulEntities_effect_flag.HIDE_ICON) == 0);
     }
 
@@ -236,8 +280,11 @@ final class ActionEvents {
                 return null;
             }
             long p = SoulEvents.ActionEvent.pos;
-            return entity.getWorld().getBlockAt(e.get(JAVA_INT, p + SoulCore.BlockPos.x),
-                    e.get(JAVA_INT, p + SoulCore.BlockPos.y), e.get(JAVA_INT, p + SoulCore.BlockPos.z));
+            return entity.getWorld()
+                    .getBlockAt(
+                            e.get(JAVA_INT, p + SoulCore.BlockPos.x),
+                            e.get(JAVA_INT, p + SoulCore.BlockPos.y),
+                            e.get(JAVA_INT, p + SoulCore.BlockPos.z));
         }
 
         EquipmentSlot hand() {
@@ -266,7 +313,9 @@ final class ActionEvents {
     }
 
     private static Events.State action(MemorySegment e) {
-        A a = new A(e, EntityEvents.entity(e, SoulEvents.ActionEvent.entity, SoulEvents.ActionEvent.kind),
+        A a = new A(
+                e,
+                EntityEvents.entity(e, SoulEvents.ActionEvent.entity, SoulEvents.ActionEvent.kind),
                 EntityEvents.entity(e, SoulEvents.ActionEvent.other, SoulEvents.ActionEvent.other_kind),
                 e.get(JAVA_INT, SoulEvents.ActionEvent.cause));
         if (a.entity == null) {
@@ -301,9 +350,11 @@ final class ActionEvents {
                 if (!Events.listens(CreeperPowerEvent.class) || !(a.entity instanceof Creeper c)) {
                     yield null;
                 }
-                yield EventStates.Fire.of(e, a.other instanceof LightningStrike l
-                        ? new CreeperPowerEvent(c, l, CreeperPowerEvent.PowerCause.LIGHTNING)
-                        : new CreeperPowerEvent(c, CreeperPowerEvent.PowerCause.SET_ON));
+                yield EventStates.Fire.of(
+                        e,
+                        a.other instanceof LightningStrike l
+                                ? new CreeperPowerEvent(c, l, CreeperPowerEvent.PowerCause.LIGHTNING)
+                                : new CreeperPowerEvent(c, CreeperPowerEvent.PowerCause.SET_ON));
             }
             case SoulEvents.gameplay_action.SLIME_SPLIT -> {
                 if (!Events.listens(SlimeSplitEvent.class) || !(a.entity instanceof Slime slime)) {
@@ -316,16 +367,18 @@ final class ActionEvents {
                 if (!Events.listens(EntityEnterLoveModeEvent.class) || !(a.entity instanceof Animals animal)) {
                     yield null;
                 }
-                EntityEnterLoveModeEvent ev = new EntityEnterLoveModeEvent(animal,
-                        a.other instanceof HumanEntity human ? human : null, a.value());
+                EntityEnterLoveModeEvent ev = new EntityEnterLoveModeEvent(
+                        animal, a.other instanceof HumanEntity human ? human : null, a.value());
                 yield EventStates.Fire.of(e, ev, () -> a.value(ev.getTicksInLove()));
             }
             case SoulEvents.gameplay_action.SHEAR_ENTITY -> {
-                if (!Events.listens(PlayerShearEntityEvent.class) || !(a.entity instanceof Player p) || a.other == null) {
+                if (!Events.listens(PlayerShearEntityEvent.class)
+                        || !(a.entity instanceof Player p)
+                        || a.other == null) {
                     yield null;
                 }
-                yield EventStates.Fire.of(e, new PlayerShearEntityEvent(p, a.other, a.item(), a.hand(),
-                        new ArrayList<>()));
+                yield EventStates.Fire.of(
+                        e, new PlayerShearEntityEvent(p, a.other, a.item(), a.hand(), new ArrayList<>()));
             }
             case SoulEvents.gameplay_action.LEASH_ENTITY -> {
                 Entity holder = EntityEvents.entity(e, SoulEvents.ActionEvent.holder);
@@ -335,16 +388,25 @@ final class ActionEvents {
                 yield EventStates.Fire.of(e, new PlayerLeashEntityEvent(a.entity, holder, p, a.hand()));
             }
             case SoulEvents.gameplay_action.UNLEASH_ENTITY -> unleash(a);
-            case SoulEvents.gameplay_action.CLIENT_TICK_END, SoulEvents.gameplay_action.ENTITY_MOVE,
-                    SoulEvents.gameplay_action.PLAYER_CHUNK_LOAD, SoulEvents.gameplay_action.PLAYER_CHUNK_UNLOAD,
-                    SoulEvents.gameplay_action.ENTITY_COLLIDE, SoulEvents.gameplay_action.EFFECT_TICK,
-                    SoulEvents.gameplay_action.ENTITY_JUMP, SoulEvents.gameplay_action.ENTITY_PATHFIND,
-                    SoulEvents.gameplay_action.PLAYER_VELOCITY, SoulEvents.gameplay_action.FAIL_MOVE,
-                    TickActionEvents.ENDERMAN_ATTACK_PLAYER, TickActionEvents.SPIN_ATTACK, TickActionEvents.INSIDE_BLOCK,
-                    TickActionEvents.SLIME_SWIM, TickActionEvents.SLIME_TARGET, TickActionEvents.SLIME_WANDER,
-                    TickActionEvents.SLIME_CHANGE_DIRECTION, TickActionEvents.PLAYER_NATURAL_SPAWN,
-                    TickActionEvents.ENTITY_INTERACT ->
-                    TickActionEvents.create(action, a);
+            case SoulEvents.gameplay_action.CLIENT_TICK_END,
+                    SoulEvents.gameplay_action.ENTITY_MOVE,
+                    SoulEvents.gameplay_action.PLAYER_CHUNK_LOAD,
+                    SoulEvents.gameplay_action.PLAYER_CHUNK_UNLOAD,
+                    SoulEvents.gameplay_action.ENTITY_COLLIDE,
+                    SoulEvents.gameplay_action.EFFECT_TICK,
+                    SoulEvents.gameplay_action.ENTITY_JUMP,
+                    SoulEvents.gameplay_action.ENTITY_PATHFIND,
+                    SoulEvents.gameplay_action.PLAYER_VELOCITY,
+                    SoulEvents.gameplay_action.FAIL_MOVE,
+                    TickActionEvents.ENDERMAN_ATTACK_PLAYER,
+                    TickActionEvents.SPIN_ATTACK,
+                    TickActionEvents.INSIDE_BLOCK,
+                    TickActionEvents.SLIME_SWIM,
+                    TickActionEvents.SLIME_TARGET,
+                    TickActionEvents.SLIME_WANDER,
+                    TickActionEvents.SLIME_CHANGE_DIRECTION,
+                    TickActionEvents.PLAYER_NATURAL_SPAWN,
+                    TickActionEvents.ENTITY_INTERACT -> TickActionEvents.create(action, a);
             default -> ActionEventsMore.create(action, a);
         };
     }

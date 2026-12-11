@@ -48,7 +48,9 @@ public class WrappedSignedProperty extends AbstractWrapper {
 
     @Override
     public boolean equals(Object o) {
-        return o instanceof WrappedSignedProperty p && Objects.equals(p.name, name) && Objects.equals(p.value, value)
+        return o instanceof WrappedSignedProperty p
+                && Objects.equals(p.name, name)
+                && Objects.equals(p.value, value)
                 && Objects.equals(p.signature, signature);
     }
 

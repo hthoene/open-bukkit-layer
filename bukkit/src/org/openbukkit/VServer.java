@@ -4,8 +4,6 @@ package org.openbukkit;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.*;
 import java.io.File;
 import java.lang.foreign.MemorySegment;
 import java.nio.file.Files;
@@ -38,6 +36,8 @@ import org.bukkit.plugin.SimpleServicesManager;
 import org.bukkit.plugin.messaging.Messenger;
 import org.bukkit.plugin.messaging.StandardMessenger;
 import org.bukkit.scheduler.BukkitScheduler;
+import org.openbukkit.abi.*;
+import org.openbukkit.jvm.Native;
 
 /** Soulshale as a Bukkit {@link Server} (its generated class is {@code org.bukkit.craftbukkit.CraftServer}). */
 public abstract class VServer extends VServerAccess {
@@ -52,13 +52,14 @@ public abstract class VServer extends VServerAccess {
      * Players who joined while the server runs, for offline-player lookups: at most
      * {@link #MAX_OFFLINE}, the ones who joined longest ago go first.
      */
-    private final Map<UUID, VOfflinePlayer> offline = java.util.Collections.synchronizedMap(
-            new java.util.LinkedHashMap<>(16, 0.75f, false) {
+    private final Map<UUID, VOfflinePlayer> offline =
+            java.util.Collections.synchronizedMap(new java.util.LinkedHashMap<>(16, 0.75f, false) {
                 @Override
                 protected boolean removeEldestEntry(Map.Entry<UUID, VOfflinePlayer> eldest) {
                     return size() > MAX_OFFLINE;
                 }
             });
+
     private static final int MAX_OFFLINE = 10_000;
     /**
      * A login whose join never came (the connection ended in between) is forgotten after this
@@ -67,9 +68,12 @@ public abstract class VServer extends VServerAccess {
     private static final long PENDING_NANOS = java.util.concurrent.TimeUnit.MINUTES.toNanos(10);
 
     private record Pending(VPlayer player, long since) {}
+
     private final List<VWorld> worlds = new ArrayList<>();
+
     @Impl.Mirrored
     SimpleCommandMap commandMap;
+
     VPluginManager pluginManager;
     final VScheduler scheduler = Impl.create(VScheduler.class);
     final VConsole console = Impl.create(VConsole.class);
@@ -78,18 +82,24 @@ public abstract class VServer extends VServerAccess {
     final StandardMessenger messenger = new StandardMessenger() {
         @Override
         public org.bukkit.plugin.messaging.PluginMessageListenerRegistration registerIncomingPluginChannel(
-                org.bukkit.plugin.Plugin plugin, String channel, org.bukkit.plugin.messaging.PluginMessageListener listener) {
+                org.bukkit.plugin.Plugin plugin,
+                String channel,
+                org.bukkit.plugin.messaging.PluginMessageListener listener) {
             var registration = super.registerIncomingPluginChannel(plugin, channel, listener);
             String id = validateAndCorrectChannel(channel);
-            int status = org.openbukkit.abi.SoulNetwork.register_channel(org.openbukkit.jvm.Native.plugin,
+            int status = org.openbukkit.abi.SoulNetwork.register_channel(
+                    org.openbukkit.jvm.Native.plugin,
                     org.openbukkit.jvm.Native.scratch().str(id));
             if (status != org.openbukkit.abi.SoulCore.status.OK) {
-                org.openbukkit.jvm.Native.log(org.openbukkit.abi.SoulCore.log_level.WARN, "Plugin messages on " + id + " of "
-                        + plugin.getName() + " will not arrive: the server did not accept the channel (status " + status + ")");
+                org.openbukkit.jvm.Native.log(
+                        org.openbukkit.abi.SoulCore.log_level.WARN,
+                        "Plugin messages on " + id + " of " + plugin.getName()
+                                + " will not arrive: the server did not accept the channel (status " + status + ")");
             }
             return registration;
         }
     };
+
     final VHelpMap helpMap = new VHelpMap();
     final VItemFactory itemFactory = Impl.create(VItemFactory.class);
     private final Logger logger = Layer.logger("Open Bukkit Layer");
@@ -113,7 +123,8 @@ public abstract class VServer extends VServerAccess {
                 org.bukkit.craftbukkit.inventory.SerializableMeta.class);
         org.bukkit.configuration.serialization.ConfigurationSerialization.registerClass(
                 org.bukkit.craftbukkit.CraftOfflinePlayer.class);
-        for (String old : new String[] {"org.openbukkit.VItemStack", "org.bukkit.craftbukkit.inventory.CraftItemStack"}) {
+        for (String old :
+                new String[] {"org.openbukkit.VItemStack", "org.bukkit.craftbukkit.inventory.CraftItemStack"}) {
             org.bukkit.configuration.serialization.ConfigurationSerialization.registerClass(
                     org.bukkit.inventory.ItemStack.class, old);
         }
@@ -280,7 +291,9 @@ public abstract class VServer extends VServerAccess {
     public String getVersion() {
         String pretend = PretendVersions.forCaller();
         String release = pretend == null ? MINECRAFT : PretendVersions.release(pretend);
-        return release + "-" + ServerGame.get().brand().toLowerCase(java.util.Locale.ROOT).replace(' ', '-') + " (MC: " + release + ")";
+        return release + "-"
+                + ServerGame.get().brand().toLowerCase(java.util.Locale.ROOT).replace(' ', '-') + " (MC: " + release
+                + ")";
     }
 
     @Override
@@ -307,13 +320,20 @@ public abstract class VServer extends VServerAccess {
     }
 
     @Override
-    public org.bukkit.boss.KeyedBossBar createBossBar(org.bukkit.NamespacedKey key, String title,
-            org.bukkit.boss.BarColor color, org.bukkit.boss.BarStyle style, org.bukkit.boss.BarFlag... flags) {
+    public org.bukkit.boss.KeyedBossBar createBossBar(
+            org.bukkit.NamespacedKey key,
+            String title,
+            org.bukkit.boss.BarColor color,
+            org.bukkit.boss.BarStyle style,
+            org.bukkit.boss.BarFlag... flags) {
         return VBossBar.create(key, title, color, style, flags);
     }
 
     @Override
-    public org.bukkit.boss.BossBar createBossBar(String title, org.bukkit.boss.BarColor color, org.bukkit.boss.BarStyle style,
+    public org.bukkit.boss.BossBar createBossBar(
+            String title,
+            org.bukkit.boss.BarColor color,
+            org.bukkit.boss.BarStyle style,
             org.bukkit.boss.BarFlag... flags) {
         return new VBossBars.PluginBar(title, color, style, flags);
     }
@@ -334,7 +354,8 @@ public abstract class VServer extends VServerAccess {
     }
 
     @Override
-    public <T extends org.bukkit.Keyed> org.bukkit.Tag<T> getTag(String registry, org.bukkit.NamespacedKey tag, Class<T> clazz) {
+    public <T extends org.bukkit.Keyed> org.bukkit.Tag<T> getTag(
+            String registry, org.bukkit.NamespacedKey tag, Class<T> clazz) {
         return org.openbukkit.registry.VTag.get(registry, tag, clazz);
     }
 
@@ -380,21 +401,23 @@ public abstract class VServer extends VServerAccess {
     }
 
     @Override
-    public org.bukkit.inventory.Inventory createInventory(org.bukkit.inventory.InventoryHolder owner,
-            org.bukkit.event.inventory.InventoryType type) {
+    public org.bukkit.inventory.Inventory createInventory(
+            org.bukkit.inventory.InventoryHolder owner, org.bukkit.event.inventory.InventoryType type) {
         return createInventory(owner, type, type.defaultTitle());
     }
 
     @Override
-    public org.bukkit.inventory.Inventory createInventory(org.bukkit.inventory.InventoryHolder owner,
-            org.bukkit.event.inventory.InventoryType type, Component title) {
+    public org.bukkit.inventory.Inventory createInventory(
+            org.bukkit.inventory.InventoryHolder owner,
+            org.bukkit.event.inventory.InventoryType type,
+            Component title) {
         int size = type == org.bukkit.event.inventory.InventoryType.CHEST ? 27 : type.getDefaultSize();
         return VCustomInventory.create(type, size, owner, title);
     }
 
     @Override
-    public org.bukkit.inventory.Inventory createInventory(org.bukkit.inventory.InventoryHolder owner,
-            org.bukkit.event.inventory.InventoryType type, String title) {
+    public org.bukkit.inventory.Inventory createInventory(
+            org.bukkit.inventory.InventoryHolder owner, org.bukkit.event.inventory.InventoryType type, String title) {
         if (title == null) {
             throw new IllegalArgumentException("title cannot be null");
         }
@@ -407,15 +430,18 @@ public abstract class VServer extends VServerAccess {
     }
 
     @Override
-    public org.bukkit.inventory.Inventory createInventory(org.bukkit.inventory.InventoryHolder owner, int size, Component title) {
+    public org.bukkit.inventory.Inventory createInventory(
+            org.bukkit.inventory.InventoryHolder owner, int size, Component title) {
         if (size < 9 || size > 54 || size % 9 != 0) {
-            throw new IllegalArgumentException("Chests must have a size that is a multiple of 9 between 9 and 54 slots (got " + size + ")");
+            throw new IllegalArgumentException(
+                    "Chests must have a size that is a multiple of 9 between 9 and 54 slots (got " + size + ")");
         }
         return VCustomInventory.create(org.bukkit.event.inventory.InventoryType.CHEST, size, owner, title);
     }
 
     @Override
-    public org.bukkit.inventory.Inventory createInventory(org.bukkit.inventory.InventoryHolder owner, int size, String title) {
+    public org.bukkit.inventory.Inventory createInventory(
+            org.bukkit.inventory.InventoryHolder owner, int size, String title) {
         if (title == null) {
             throw new IllegalArgumentException("title cannot be null");
         }
@@ -428,7 +454,8 @@ public abstract class VServer extends VServerAccess {
     }
 
     @Override
-    public org.bukkit.block.data.BlockData createBlockData(org.bukkit.Material material,
+    public org.bukkit.block.data.BlockData createBlockData(
+            org.bukkit.Material material,
             java.util.function.Consumer<? super org.bukkit.block.data.BlockData> consumer) {
         var data = createBlockData(material);
         if (consumer != null) {
@@ -572,7 +599,8 @@ public abstract class VServer extends VServerAccess {
         }
         try {
             return net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.legacySection()
-                    .serialize(net.kyori.adventure.text.serializer.gson.GsonComponentSerializer.gson().deserialize(json));
+                    .serialize(net.kyori.adventure.text.serializer.gson.GsonComponentSerializer.gson()
+                            .deserialize(json));
         } catch (RuntimeException e) {
             return json;
         }
@@ -592,7 +620,8 @@ public abstract class VServer extends VServerAccess {
         java.util.UUID id;
         try {
             String configured = property("resource-pack-id", "");
-            id = configured.isEmpty() ? java.util.UUID.nameUUIDFromBytes(url.getBytes(java.nio.charset.StandardCharsets.UTF_8))
+            id = configured.isEmpty()
+                    ? java.util.UUID.nameUUIDFromBytes(url.getBytes(java.nio.charset.StandardCharsets.UTF_8))
                     : java.util.UUID.fromString(configured);
         } catch (IllegalArgumentException e) {
             id = java.util.UUID.nameUUIDFromBytes(url.getBytes(java.nio.charset.StandardCharsets.UTF_8));
@@ -661,7 +690,9 @@ public abstract class VServer extends VServerAccess {
     @Override
     public String getMotd() {
         Component m = motd;
-        return m != null ? net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.legacySection().serialize(m)
+        return m != null
+                ? net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.legacySection()
+                        .serialize(m)
                 : property("motd", "A Minecraft Server");
     }
 
@@ -733,7 +764,8 @@ public abstract class VServer extends VServerAccess {
     @Override
     public void setWhitelist(boolean on) {
         Native.scratch();
-        Ctx.check(Api.accessSet(SoulServer.access_list.WHITELIST_ON, new UUID(0, 0), "", on, ""), "Server.setWhitelist");
+        Ctx.check(
+                Api.accessSet(SoulServer.access_list.WHITELIST_ON, new UUID(0, 0), "", on, ""), "Server.setWhitelist");
         whitelist = on;
     }
 
@@ -955,7 +987,8 @@ public abstract class VServer extends VServerAccess {
         try {
             Path file = Path.of("banned-ips.json");
             if (Files.isRegularFile(file)) {
-                for (var e : com.google.gson.JsonParser.parseString(Files.readString(file)).getAsJsonArray()) {
+                for (var e : com.google.gson.JsonParser.parseString(Files.readString(file))
+                        .getAsJsonArray()) {
                     if (e.isJsonObject() && e.getAsJsonObject().get("ip") != null) {
                         ips.add(e.getAsJsonObject().get("ip").getAsString());
                     }
@@ -974,13 +1007,20 @@ public abstract class VServer extends VServerAccess {
         try {
             Path file = Path.of("ops.json");
             if (Files.isRegularFile(file)) {
-                for (var e : com.google.gson.JsonParser.parseString(Files.readString(file)).getAsJsonArray()) {
+                for (var e : com.google.gson.JsonParser.parseString(Files.readString(file))
+                        .getAsJsonArray()) {
                     var o = e.isJsonObject() ? e.getAsJsonObject() : null;
                     if (o != null && o.get("uuid") != null) {
                         UUID id = UUID.fromString(o.get("uuid").getAsString());
                         VOfflinePlayer known = offline.get(id);
-                        ops.add(known != null ? known
-                                : VOfflinePlayer.create(id, o.get("name") != null ? o.get("name").getAsString() : null));
+                        ops.add(
+                                known != null
+                                        ? known
+                                        : VOfflinePlayer.create(
+                                                id,
+                                                o.get("name") != null
+                                                        ? o.get("name").getAsString()
+                                                        : null));
                     }
                 }
             }
@@ -1028,12 +1068,18 @@ public abstract class VServer extends VServerAccess {
             }
         }
         boolean keyed = !creator.key().getNamespace().equals(org.bukkit.NamespacedKey.MINECRAFT);
-        String generator = chunkGenerator == null ? null : Generators.forCreator(
-                keyed ? VWorld.paperName(creator.key().asString()) : creator.name(), chunkGenerator, biomeProvider);
+        String generator = chunkGenerator == null
+                ? null
+                : Generators.forCreator(
+                        keyed ? VWorld.paperName(creator.key().asString()) : creator.name(),
+                        chunkGenerator,
+                        biomeProvider);
         if (generator == null && (chunkGenerator != null || biomeProvider != null)) {
-            logger.warning("World " + creator.name() + ": " + (chunkGenerator == null
-                    ? "a biome provider without a chunk generator is not supported yet"
-                    : "the server has no named world generators") + "; the server's generator is used");
+            logger.warning("World " + creator.name() + ": "
+                    + (chunkGenerator == null
+                            ? "a biome provider without a chunk generator is not supported yet"
+                            : "the server has no named world generators")
+                    + "; the server's generator is used");
         }
         if (generator == null) {
             generator = switch (creator.type()) {
@@ -1052,40 +1098,59 @@ public abstract class VServer extends VServerAccess {
         String dimensionType = WorldStems.dimensionType(creator.name(), chunkGenerator);
         // As Paper: a creator key of another namespace (WorldCreator.ofKey, Iris's iris:<name>) is
         // the dimension's key, a dimension of the default world; else minecraft:<name>
-        String key = keyed ? creator.key().asString() : "minecraft:" + creator.name().toLowerCase(Locale.ROOT);
+        String key =
+                keyed ? creator.key().asString() : "minecraft:" + creator.name().toLowerCase(Locale.ROOT);
         int id;
         // Its own memory, not the thread's scratch: the WorldInitEvent of a plugin-generated
         // world runs plugins while the server creates it (initCreated).
         try (java.lang.foreign.Arena arena = java.lang.foreign.Arena.ofConfined()) {
             MemorySegment spec = arena.allocate(SoulWorlds.WorldCreate.SIZE, 8);
-            spec.set(java.lang.foreign.ValueLayout.JAVA_INT, SoulWorlds.WorldCreate.size, (int) SoulWorlds.WorldCreate.SIZE);
+            spec.set(java.lang.foreign.ValueLayout.JAVA_INT, SoulWorlds.WorldCreate.size, (int)
+                    SoulWorlds.WorldCreate.SIZE);
             str(arena, spec, SoulWorlds.WorldCreate.name, keyed ? key : creator.name());
             spec.set(java.lang.foreign.ValueLayout.JAVA_INT, SoulWorlds.WorldCreate.environment, environment);
             str(arena, spec, SoulWorlds.WorldCreate.generator, generator);
             spec.set(java.lang.foreign.ValueLayout.JAVA_LONG, SoulWorlds.WorldCreate.seed, creator.seed());
             // As Paper: a plugin generator's Vanilla parts are those of the creator's world type
-            int base = chunkGenerator == null ? 0 : switch (creator.type()) {
-                case FLAT -> SoulWorlds.world_create_flag.FLAT_BASE;
-                case AMPLIFIED -> SoulWorlds.world_create_flag.AMPLIFIED_BASE;
-                case LARGE_BIOMES -> SoulWorlds.world_create_flag.LARGE_BIOMES_BASE;
-                default -> 0;
-            };
-            spec.set(java.lang.foreign.ValueLayout.JAVA_INT, SoulWorlds.WorldCreate.flags,
-                    SoulWorlds.world_create_flag.SEED | base
+            int base = chunkGenerator == null
+                    ? 0
+                    : switch (creator.type()) {
+                        case FLAT -> SoulWorlds.world_create_flag.FLAT_BASE;
+                        case AMPLIFIED -> SoulWorlds.world_create_flag.AMPLIFIED_BASE;
+                        case LARGE_BIOMES -> SoulWorlds.world_create_flag.LARGE_BIOMES_BASE;
+                        default -> 0;
+                    };
+            spec.set(
+                    java.lang.foreign.ValueLayout.JAVA_INT,
+                    SoulWorlds.WorldCreate.flags,
+                    SoulWorlds.world_create_flag.SEED
+                            | base
                             | (creator.generateStructures() ? 0 : SoulWorlds.world_create_flag.NO_STRUCTURES));
             if (dimensionType != null) {
                 str(arena, spec, SoulWorlds.WorldCreate.dimension_type, dimensionType);
             }
             // As Paper: a new world takes the generator's fixed spawn instead of searching one
             // (which generates chunks while the server waits)
-            double[] spawn = chunkGenerator == null ? null
+            double[] spawn = chunkGenerator == null
+                    ? null
                     : Generators.fixedSpawn(chunkGenerator, creator.name(), creator.environment(), creator.seed());
             if (spawn != null) {
-                spec.set(java.lang.foreign.ValueLayout.JAVA_DOUBLE, SoulWorlds.WorldCreate.spawn + SoulCore.Vec3.x, spawn[0]);
-                spec.set(java.lang.foreign.ValueLayout.JAVA_DOUBLE, SoulWorlds.WorldCreate.spawn + SoulCore.Vec3.y, spawn[1]);
-                spec.set(java.lang.foreign.ValueLayout.JAVA_DOUBLE, SoulWorlds.WorldCreate.spawn + SoulCore.Vec3.z, spawn[2]);
+                spec.set(
+                        java.lang.foreign.ValueLayout.JAVA_DOUBLE,
+                        SoulWorlds.WorldCreate.spawn + SoulCore.Vec3.x,
+                        spawn[0]);
+                spec.set(
+                        java.lang.foreign.ValueLayout.JAVA_DOUBLE,
+                        SoulWorlds.WorldCreate.spawn + SoulCore.Vec3.y,
+                        spawn[1]);
+                spec.set(
+                        java.lang.foreign.ValueLayout.JAVA_DOUBLE,
+                        SoulWorlds.WorldCreate.spawn + SoulCore.Vec3.z,
+                        spawn[2]);
                 spec.set(java.lang.foreign.ValueLayout.JAVA_FLOAT, SoulWorlds.WorldCreate.spawn_yaw, (float) spawn[3]);
-                spec.set(java.lang.foreign.ValueLayout.JAVA_INT, SoulWorlds.WorldCreate.flags,
+                spec.set(
+                        java.lang.foreign.ValueLayout.JAVA_INT,
+                        SoulWorlds.WorldCreate.flags,
                         spec.get(java.lang.foreign.ValueLayout.JAVA_INT, SoulWorlds.WorldCreate.flags)
                                 | SoulWorlds.world_create_flag.SPAWN);
             }
@@ -1249,7 +1314,10 @@ public abstract class VServer extends VServerAccess {
     @Override
     public World getWorld(String name) {
         for (VWorld w : worlds) {
-            if (w != null && (w.getName().equalsIgnoreCase(name) || w.dimensionKey().equals(name) || name.equals(keyName(w)))) {
+            if (w != null
+                    && (w.getName().equalsIgnoreCase(name)
+                            || w.dimensionKey().equals(name)
+                            || name.equals(keyName(w)))) {
                 return w;
             }
         }
@@ -1367,7 +1435,9 @@ public abstract class VServer extends VServerAccess {
     public void reload() {
         PluginAdmin.reloadAll(getConsoleSender());
         reloadData();
-        getPluginManager().callEvent(new org.bukkit.event.server.ServerLoadEvent(org.bukkit.event.server.ServerLoadEvent.LoadType.RELOAD));
+        getPluginManager()
+                .callEvent(new org.bukkit.event.server.ServerLoadEvent(
+                        org.bukkit.event.server.ServerLoadEvent.LoadType.RELOAD));
     }
 
     /**
@@ -1390,14 +1460,14 @@ public abstract class VServer extends VServerAccess {
         }
         try {
             Files.writeString(COMMANDS_YML.toPath(), """
-                    # Command aliases of the Open Bukkit Layer: an alias runs the command lines in its list
-                    # ($1, $2-, ... are its arguments). Read at the start.
-                    command-block-overrides: []
-                    ignore-vanilla-permissions: false
-                    aliases:
-                      icanhasbukkit:
-                      - version $1-
-                    """);
+                # Command aliases of the Open Bukkit Layer: an alias runs the command lines in its list
+                # ($1, $2-, ... are its arguments). Read at the start.
+                command-block-overrides: []
+                ignore-vanilla-permissions: false
+                aliases:
+                  icanhasbukkit:
+                  - version $1-
+                """);
         } catch (java.io.IOException e) {
             Native.log(SoulCore.log_level.WARN, "Could not write commands.yml: " + e);
         }
@@ -1416,41 +1486,41 @@ public abstract class VServer extends VServerAccess {
         }
         try {
             Files.writeString(BUKKIT_YML.toPath(), """
-                    # Bukkit's settings file, for plugins that read it. Soulshale's own settings are in
-                    # server.properties and soulshale.toml.
-                    settings:
-                      allow-end: true
-                      warn-on-overload: true
-                      permissions-file: permissions.yml
-                      update-folder: update
-                      plugin-profiling: false
-                      connection-throttle: 4000
-                      query-plugins: true
-                      deprecated-verbose: default
-                      shutdown-message: Server closed
-                      minimum-api: none
-                      use-map-color-cache: true
-                    spawn-limits:
-                      monsters: 70
-                      animals: 10
-                      water-animals: 5
-                      water-ambient: 20
-                      water-underground-creature: 5
-                      axolotls: 5
-                      ambient: 15
-                    chunk-gc:
-                      period-in-ticks: 600
-                    ticks-per:
-                      animal-spawns: 400
-                      monster-spawns: 1
-                      water-spawns: 1
-                      water-ambient-spawns: 1
-                      water-underground-creature-spawns: 1
-                      axolotl-spawns: 1
-                      ambient-spawns: 1
-                      autosave: 6000
-                    aliases: now-in-commands.yml
-                    """);
+                # Bukkit's settings file, for plugins that read it. Soulshale's own settings are in
+                # server.properties and soulshale.toml.
+                settings:
+                  allow-end: true
+                  warn-on-overload: true
+                  permissions-file: permissions.yml
+                  update-folder: update
+                  plugin-profiling: false
+                  connection-throttle: 4000
+                  query-plugins: true
+                  deprecated-verbose: default
+                  shutdown-message: Server closed
+                  minimum-api: none
+                  use-map-color-cache: true
+                spawn-limits:
+                  monsters: 70
+                  animals: 10
+                  water-animals: 5
+                  water-ambient: 20
+                  water-underground-creature: 5
+                  axolotls: 5
+                  ambient: 15
+                chunk-gc:
+                  period-in-ticks: 600
+                ticks-per:
+                  animal-spawns: 400
+                  monster-spawns: 1
+                  water-spawns: 1
+                  water-ambient-spawns: 1
+                  water-underground-creature-spawns: 1
+                  axolotl-spawns: 1
+                  ambient-spawns: 1
+                  autosave: 6000
+                aliases: now-in-commands.yml
+                """);
         } catch (java.io.IOException e) {
             Native.log(SoulCore.log_level.WARN, "Could not write bukkit.yml: " + e);
         }
@@ -1468,7 +1538,8 @@ public abstract class VServer extends VServerAccess {
         }
         if (section != null) {
             for (String alias : section.getKeys(false)) {
-                List<String> lines = section.isList(alias) ? section.getStringList(alias) : List.of(section.getString(alias, ""));
+                List<String> lines =
+                        section.isList(alias) ? section.getStringList(alias) : List.of(section.getString(alias, ""));
                 List<String> commands = lines.stream().filter(l -> !l.isBlank()).toList();
                 if (!commands.isEmpty()) {
                     out.put(alias, commands.toArray(String[]::new));
@@ -1506,7 +1577,8 @@ public abstract class VServer extends VServerAccess {
     }
 
     @Override
-    public boolean isOwnedByCurrentRegion(World world, io.papermc.paper.math.Position position, int squareRadiusChunks) {
+    public boolean isOwnedByCurrentRegion(
+            World world, io.papermc.paper.math.Position position, int squareRadiusChunks) {
         return isPrimaryThread();
     }
 
@@ -1548,8 +1620,10 @@ public abstract class VServer extends VServerAccess {
     // ----- Settings plugins read
 
     /** Paper's default text for a missing command permission. */
-    private static final Component NO_PERMISSION = Component.text("I'm sorry, but you do not have permission to perform this command. "
-            + "Please contact the server administrators if you believe that this is in error.", net.kyori.adventure.text.format.NamedTextColor.RED);
+    private static final Component NO_PERMISSION = Component.text(
+            "I'm sorry, but you do not have permission to perform this command. "
+                    + "Please contact the server administrators if you believe that this is in error.",
+            net.kyori.adventure.text.format.NamedTextColor.RED);
 
     @Override
     public Component permissionMessage() {
@@ -1560,7 +1634,8 @@ public abstract class VServer extends VServerAccess {
     @SuppressWarnings("deprecation")
     public String getPermissionMessage() {
         // as Paper: spigot.yml's message with its ampersand colour codes
-        return net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.legacyAmpersand().serialize(NO_PERMISSION);
+        return net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.legacyAmpersand()
+                .serialize(NO_PERMISSION);
     }
 
     @Override

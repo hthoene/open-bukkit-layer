@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 package org.openbukkit.jvm;
 
-import org.openbukkit.abi.SoulCore;
+import static java.lang.foreign.ValueLayout.ADDRESS;
+
 import java.io.File;
 import java.lang.foreign.MemorySegment;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 import java.net.URL;
 import java.net.URLClassLoader;
-
-import static java.lang.foreign.ValueLayout.ADDRESS;
+import org.openbukkit.abi.SoulCore;
 
 /** Entry point called by the native library once the JVM is up. */
 public final class Boot {
@@ -20,6 +20,7 @@ public final class Boot {
     private static URLClassLoader main;
     /** The slots of the native call table ({@code CALLS} in lib.rs). */
     private static final int CALL_ENABLE = 0;
+
     private static final int CALL_DISABLE = 1;
     private static final int CALL_NOOP = 2;
     private static final int CALL_UPCALL_LOOP = 3;
@@ -50,14 +51,21 @@ public final class Boot {
                 MemorySegment table = MemorySegment.ofAddress(calls).reinterpret(CALLS * ADDRESS.byteSize());
                 var lookup = MethodHandles.lookup();
                 var type = MethodType.methodType(int.class, MemorySegment.class);
-                table.setAtIndex(ADDRESS, CALL_ENABLE, Native.upcall(lookup.findStatic(Boot.class, "enable", type), SoulCore.Fn.LifecycleFn));
-                table.setAtIndex(ADDRESS, CALL_DISABLE, Native.upcall(lookup.findStatic(Boot.class, "disable", type), SoulCore.Fn.LifecycleFn));
+                table.setAtIndex(
+                        ADDRESS,
+                        CALL_ENABLE,
+                        Native.upcall(lookup.findStatic(Boot.class, "enable", type), SoulCore.Fn.LifecycleFn));
+                table.setAtIndex(
+                        ADDRESS,
+                        CALL_DISABLE,
+                        Native.upcall(lookup.findStatic(Boot.class, "disable", type), SoulCore.Fn.LifecycleFn));
                 Native.noop = table.getAtIndex(ADDRESS, CALL_NOOP).address();
                 Native.upcallLoop = table.getAtIndex(ADDRESS, CALL_UPCALL_LOOP).address();
                 linked = true;
             }
             // The expanded class path, e.g. for the training run of an AOT cache.
-            java.nio.file.Files.writeString(java.nio.file.Path.of(System.getProperty("openbukkit.jvm.dir"), "class-path.txt"),
+            java.nio.file.Files.writeString(
+                    java.nio.file.Path.of(System.getProperty("openbukkit.jvm.dir"), "class-path.txt"),
                     System.getProperty("java.class.path"));
             String jar = System.getProperty("openbukkit.jvm.main-jar");
             String main = System.getProperty("openbukkit.jvm.main-class");
@@ -65,7 +73,8 @@ public final class Boot {
                     "openbukkit-jvm-main", new URL[] {new File(jar).toURI().toURL()}, Boot.class.getClassLoader());
             Boot.main = loader;
             Thread.currentThread().setContextClassLoader(loader);
-            JvmPlugin created = (JvmPlugin) Class.forName(main, true, loader).getConstructor().newInstance();
+            JvmPlugin created = (JvmPlugin)
+                    Class.forName(main, true, loader).getConstructor().newInstance();
             plugin = created;
             created.load();
             return SoulCore.status.OK;

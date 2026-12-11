@@ -17,11 +17,11 @@
 // (jar lists separated by ':'); --write writes the baseline from the current differences.
 
 import java.io.IOException;
+import java.lang.classfile.AnnotationValue;
 import java.lang.classfile.Attributes;
 import java.lang.classfile.ClassFile;
 import java.lang.classfile.ClassModel;
 import java.lang.classfile.MethodModel;
-import java.lang.classfile.AnnotationValue;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
@@ -39,7 +39,13 @@ import java.util.jar.JarFile;
 public class ApiSignatures {
     record Member(String name, String desc, int flags) {}
 
-    record Type(String name, int flags, String superName, List<String> interfaces, List<Member> methods, List<Member> fields) {}
+    record Type(
+            String name,
+            int flags,
+            String superName,
+            List<String> interfaces,
+            List<Member> methods,
+            List<Member> fields) {}
 
     static final String ADAPTERS = "org/openbukkit/LegacyAdapters";
     static final String REPLACES = "Lorg/openbukkit/LegacyAdapters$Replaces;";
@@ -90,7 +96,8 @@ public class ApiSignatures {
         }
         for (String r : adapterMethods.keySet()) {
             if (!differences.containsKey(r)) {
-                errors.add("LegacyAdapters replaces " + r + ", which the current API has (or the older one never had): remove the adapter");
+                errors.add("LegacyAdapters replaces " + r
+                        + ", which the current API has (or the older one never had): remove the adapter");
             }
         }
         if (write) {
@@ -106,7 +113,8 @@ public class ApiSignatures {
             for (String o : open) {
                 if (!baseline.contains(o)) {
                     errors.add("older API member gone from the current API: " + o
-                            + " (add an adapter to LegacyAdapters; only when Paper removed it without a counterpart, add the line to "
+                            + " (add an adapter to LegacyAdapters; only when Paper removed it without a counterpart,"
+                            + " add the line to "
                             + baselineFile + ")");
                 }
             }
@@ -125,18 +133,21 @@ public class ApiSignatures {
             }
             for (Member m : api.methods) {
                 if (visible(m.flags) && !m.name.equals("<clinit>") && find(layer, l.name, m, false) == null) {
-                    errors.add("layer class " + l.name + " lacks " + m.name + m.desc + " of the API class of that name");
+                    errors.add(
+                            "layer class " + l.name + " lacks " + m.name + m.desc + " of the API class of that name");
                 }
             }
             for (Member f : api.fields) {
                 if (visible(f.flags) && find(layer, l.name, f, true) == null) {
-                    errors.add("layer class " + l.name + " lacks the field " + f.name + ":" + f.desc + " of the API class of that name");
+                    errors.add("layer class " + l.name + " lacks the field " + f.name + ":" + f.desc
+                            + " of the API class of that name");
                 }
             }
         }
 
         int adapted = differences.size() - open.size();
-        System.out.printf("signatures: %d older API members differ in the current API, %d adapted, %d removed (baseline)%n",
+        System.out.printf(
+                "signatures: %d older API members differ in the current API, %d adapted, %d removed (baseline)%n",
                 differences.size(), adapted, open.size());
         if (!errors.isEmpty()) {
             errors.forEach(e -> System.out.println("error: " + e));
@@ -210,7 +221,8 @@ public class ApiSignatures {
     }
 
     static boolean visible(int flags) {
-        return (flags & (ClassFile.ACC_PUBLIC | ClassFile.ACC_PROTECTED)) != 0 && (flags & ClassFile.ACC_SYNTHETIC) == 0;
+        return (flags & (ClassFile.ACC_PUBLIC | ClassFile.ACC_PROTECTED)) != 0
+                && (flags & ClassFile.ACC_SYNTHETIC) == 0;
     }
 
     /** The member with the name and descriptor in the type or its supertypes (the JDK's through reflection). */
@@ -251,14 +263,17 @@ public class ApiSignatures {
             Class<?> c = Class.forName(owner.replace('/', '.'), false, null);
             if (field) {
                 for (var f : c.getFields()) {
-                    if (f.getName().equals(m.name) && f.getType().descriptorString().equals(m.desc)) {
+                    if (f.getName().equals(m.name)
+                            && f.getType().descriptorString().equals(m.desc)) {
                         return new Member(m.name, m.desc, f.getModifiers());
                     }
                 }
             } else {
                 for (var x : c.getMethods()) {
-                    if (x.getName().equals(m.name) && java.lang.invoke.MethodType.methodType(x.getReturnType(), x.getParameterTypes())
-                            .descriptorString().equals(m.desc)) {
+                    if (x.getName().equals(m.name)
+                            && java.lang.invoke.MethodType.methodType(x.getReturnType(), x.getParameterTypes())
+                                    .descriptorString()
+                                    .equals(m.desc)) {
                         return new Member(m.name, m.desc, x.getModifiers());
                     }
                 }
@@ -270,12 +285,14 @@ public class ApiSignatures {
     }
 
     static java.util.Optional<String> replaced(MethodModel m) {
-        return m.findAttribute(Attributes.runtimeVisibleAnnotations()).flatMap(a -> a.annotations().stream()
-                .filter(x -> x.className().stringValue().equals(REPLACES))
-                .flatMap(x -> x.elements().stream())
-                .filter(e -> e.name().stringValue().equals("value") && e.value() instanceof AnnotationValue.OfString)
-                .map(e -> ((AnnotationValue.OfString) e.value()).stringValue())
-                .findFirst());
+        return m.findAttribute(Attributes.runtimeVisibleAnnotations())
+                .flatMap(a -> a.annotations().stream()
+                        .filter(x -> x.className().stringValue().equals(REPLACES))
+                        .flatMap(x -> x.elements().stream())
+                        .filter(e ->
+                                e.name().stringValue().equals("value") && e.value() instanceof AnnotationValue.OfString)
+                        .map(e -> ((AnnotationValue.OfString) e.value()).stringValue())
+                        .findFirst());
     }
 
     static void readJar(String jar, Map<String, Type> out) throws IOException {
@@ -294,12 +311,23 @@ public class ApiSignatures {
         List<Member> methods = new ArrayList<>();
         List<Member> fields = new ArrayList<>();
         for (var m : c.methods()) {
-            methods.add(new Member(m.methodName().stringValue(), m.methodType().stringValue(), m.flags().flagsMask()));
+            methods.add(new Member(
+                    m.methodName().stringValue(),
+                    m.methodType().stringValue(),
+                    m.flags().flagsMask()));
         }
         for (var f : c.fields()) {
-            fields.add(new Member(f.fieldName().stringValue(), f.fieldType().stringValue(), f.flags().flagsMask()));
+            fields.add(new Member(
+                    f.fieldName().stringValue(),
+                    f.fieldType().stringValue(),
+                    f.flags().flagsMask()));
         }
-        return new Type(c.thisClass().asInternalName(), c.flags().flagsMask(), c.superclass().map(s -> s.asInternalName()).orElse(null),
-                c.interfaces().stream().map(i -> i.asInternalName()).toList(), methods, fields);
+        return new Type(
+                c.thisClass().asInternalName(),
+                c.flags().flagsMask(),
+                c.superclass().map(s -> s.asInternalName()).orElse(null),
+                c.interfaces().stream().map(i -> i.asInternalName()).toList(),
+                methods,
+                fields);
     }
 }

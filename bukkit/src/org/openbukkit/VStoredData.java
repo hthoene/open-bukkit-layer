@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.SoulCore;
-import org.openbukkit.abi.SoulWorlds;
+import static java.lang.foreign.ValueLayout.ADDRESS;
+import static java.lang.foreign.ValueLayout.JAVA_LONG;
+
 import java.io.IOException;
 import java.lang.foreign.MemorySegment;
 import java.util.Set;
@@ -14,9 +14,9 @@ import org.bukkit.World;
 import org.bukkit.persistence.PersistentDataAdapterContext;
 import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataType;
-
-import static java.lang.foreign.ValueLayout.ADDRESS;
-import static java.lang.foreign.ValueLayout.JAVA_LONG;
+import org.openbukkit.abi.SoulCore;
+import org.openbukkit.abi.SoulWorlds;
+import org.openbukkit.jvm.Native;
 
 /**
  * The persistent data of a world or a loaded chunk, kept by the server ({@code worlds.plugin_data}
@@ -48,7 +48,9 @@ public final class VStoredData extends org.bukkit.craftbukkit.persistence.DirtyC
     }
 
     private String what() {
-        return scope == SoulWorlds.data_scope.WORLD ? "World.getPersistentDataContainer" : "Chunk.getPersistentDataContainer";
+        return scope == SoulWorlds.data_scope.WORLD
+                ? "World.getPersistentDataContainer"
+                : "Chunk.getPersistentDataContainer";
     }
 
     /** The stored values. */
@@ -58,7 +60,9 @@ public final class VStoredData extends org.bukkit.craftbukkit.persistence.DirtyC
         }
         var s = Native.scratch();
         MemorySegment sink = Native.sink(s);
-        Ctx.check(SoulWorlds.plugin_data(Ctx.current(), s.world(Api.handle(((VWorld) world).id)), scope, x, z, sink), what());
+        Ctx.check(
+                SoulWorlds.plugin_data(Ctx.current(), s.world(Api.handle(((VWorld) world).id)), scope, x, z, sink),
+                what());
         return VPersistentData.fromNbt(BinaryNbt.read(Native.sunkBytes()));
     }
 
@@ -78,7 +82,9 @@ public final class VStoredData extends org.bukkit.craftbukkit.persistence.DirtyC
         MemorySegment rec = s.alloc(SoulCore.Bytes.SIZE);
         rec.set(ADDRESS, SoulCore.Bytes.ptr, raw);
         rec.set(JAVA_LONG, SoulCore.Bytes.len, bytes.length);
-        Ctx.check(SoulWorlds.set_plugin_data(Ctx.current(), s.world(Api.handle(((VWorld) world).id)), scope, x, z, rec), what());
+        Ctx.check(
+                SoulWorlds.set_plugin_data(Ctx.current(), s.world(Api.handle(((VWorld) world).id)), scope, x, z, rec),
+                what());
         dirty(true);
     }
 

@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.SoulCore;
-import org.openbukkit.abi.SoulPlayers;
+import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
+import static java.lang.foreign.ValueLayout.JAVA_FLOAT;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+
 import java.lang.foreign.MemorySegment;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -18,10 +19,9 @@ import org.bukkit.block.BlockFace;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
-
-import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
-import static java.lang.foreign.ValueLayout.JAVA_FLOAT;
-import static java.lang.foreign.ValueLayout.JAVA_INT;
+import org.openbukkit.abi.SoulCore;
+import org.openbukkit.abi.SoulPlayers;
+import org.openbukkit.jvm.Native;
 
 /**
  * Particles and level events (Bukkit's {@link Effect}s) for players: particles as {@code
@@ -32,17 +32,19 @@ final class VParticles {
 
     /** Vanilla's ranges of particles: 32 blocks, 512 when forced. */
     private static final double RANGE = 32;
+
     private static final double FORCED_RANGE = 512;
 
     /** A particle with its options as {@code /particle} takes it, e.g. {@code minecraft:dust{color:16711680,scale:1.0f}}. */
     static String text(Particle particle, Object data) {
         Class<?> type = particle.getDataType();
         if (data == null && type != Void.class) {
-            throw new IllegalArgumentException("The particle " + particle.getKey() + " needs data of " + type.getName());
+            throw new IllegalArgumentException(
+                    "The particle " + particle.getKey() + " needs data of " + type.getName());
         }
         if (data != null && !type.isInstance(data)) {
-            throw new IllegalArgumentException("The data of " + particle.getKey() + " must be " + type.getName() + ", was "
-                    + data.getClass().getName());
+            throw new IllegalArgumentException("The data of " + particle.getKey() + " must be " + type.getName()
+                    + ", was " + data.getClass().getName());
         }
         Map<String, Object> options = options(particle, data);
         return options.isEmpty() ? particle.getKey().toString() : particle.getKey() + Snbt.write(options);
@@ -51,7 +53,7 @@ final class VParticles {
     static Map<String, Object> options(Particle particle, Object data) {
         Map<String, Object> m = new LinkedHashMap<>();
         switch (data) {
-            case null -> { }
+            case null -> {}
             case Particle.DustTransition d -> {
                 m.put("from_color", d.getColor().asRGB());
                 m.put("to_color", d.getToColor().asRGB());
@@ -71,7 +73,12 @@ final class VParticles {
             case Float f -> m.put(particle == Particle.SCULK_CHARGE ? "roll" : "power", f);
             case Integer i -> m.put("delay", i);
             case Particle.Trail t -> {
-                m.put("target", List.of(t.getTarget().getX(), t.getTarget().getY(), t.getTarget().getZ()));
+                m.put(
+                        "target",
+                        List.of(
+                                t.getTarget().getX(),
+                                t.getTarget().getY(),
+                                t.getTarget().getZ()));
                 m.put("color", t.getColor().asRGB());
                 m.put("duration", t.getDuration());
             }
@@ -93,12 +100,15 @@ final class VParticles {
                         to.put("source_entity", uuid(e.getEntity().getUniqueId()));
                         to.put("y_offset", (float) e.getEntity().getHeight() / 2);
                     }
-                    default -> throw new IllegalArgumentException("Unknown vibration destination " + v.getDestination());
+                    default ->
+                        throw new IllegalArgumentException("Unknown vibration destination " + v.getDestination());
                 }
                 m.put("destination", to);
                 m.put("arrival_in_ticks", v.getArrivalTime());
             }
-            default -> throw new IllegalArgumentException("Particle data " + data.getClass().getName() + " is not supported");
+            default ->
+                throw new IllegalArgumentException(
+                        "Particle data " + data.getClass().getName() + " is not supported");
         }
         return m;
     }
@@ -110,8 +120,18 @@ final class VParticles {
     }
 
     /** Shows particles to one player. */
-    static void send(UUID player, String particle, double x, double y, double z, int count, double dx, double dy, double dz,
-            double speed, boolean force) {
+    static void send(
+            UUID player,
+            String particle,
+            double x,
+            double y,
+            double z,
+            int count,
+            double dx,
+            double dy,
+            double dz,
+            double speed,
+            boolean force) {
         var s = Native.scratch();
         MemorySegment spec = s.alloc(SoulPlayers.ParticleSpec.SIZE);
         spec.set(JAVA_INT, SoulPlayers.ParticleSpec.size, (int) SoulPlayers.ParticleSpec.SIZE);
@@ -131,7 +151,8 @@ final class VParticles {
     /** Bukkit's particle call: only the default spread can be sent (Vanilla's particle packet has no other). */
     static void checkRandomization(Particle.RandomizationType type) {
         if (type != null && type != Particle.RandomizationType.DEFAULT) {
-            throw new UnsupportedOperationException("Open Bukkit Layer: particle randomization " + type + " is not implemented yet");
+            throw new UnsupportedOperationException(
+                    "Open Bukkit Layer: particle randomization " + type + " is not implemented yet");
         }
     }
 
@@ -139,8 +160,21 @@ final class VParticles {
      * Shows particles to players of a world (the given ones, else all in it) within Vanilla's range,
      * leaving out those who cannot see {@code source}.
      */
-    static void spawn(VWorld world, Particle particle, List<Player> receivers, Player source, double x, double y, double z,
-            int count, double dx, double dy, double dz, double speed, Object data, boolean force) {
+    static void spawn(
+            VWorld world,
+            Particle particle,
+            List<Player> receivers,
+            Player source,
+            double x,
+            double y,
+            double z,
+            int count,
+            double dx,
+            double dy,
+            double dz,
+            double speed,
+            Object data,
+            boolean force) {
         String text = text(particle, data);
         double range = force ? FORCED_RANGE : RANGE;
         Iterable<? extends Player> to = receivers != null ? receivers : world.getPlayers();
@@ -163,33 +197,39 @@ final class VParticles {
     /** The data of a level event from Bukkit's form (a number, block, direction or colour). */
     static int effectData(Effect effect, Object data) {
         if (data != null && effect.getData() != null && !effect.getData().isInstance(data)) {
-            throw new IllegalArgumentException("The data of " + effect + " must be " + effect.getData().getName() + ", was "
-                    + data.getClass().getName());
+            throw new IllegalArgumentException("The data of " + effect + " must be "
+                    + effect.getData().getName() + ", was " + data.getClass().getName());
         }
         return switch (data) {
             case null -> 0;
             case Integer i -> i;
             case BlockData b -> ((VBlockData) b).stateId();
             case org.bukkit.Material m when m.isBlock() -> ((VBlockData) m.createBlockData()).stateId();
-            case BlockFace f -> switch (f) {
-                case DOWN -> 0;
-                case UP -> 1;
-                case NORTH -> 2;
-                case SOUTH -> 3;
-                case WEST -> 4;
-                case EAST -> 5;
-                default -> throw new IllegalArgumentException("A level event takes a cardinal direction, not " + f);
-            };
+            case BlockFace f ->
+                switch (f) {
+                    case DOWN -> 0;
+                    case UP -> 1;
+                    case NORTH -> 2;
+                    case SOUTH -> 3;
+                    case WEST -> 4;
+                    case EAST -> 5;
+                    default -> throw new IllegalArgumentException("A level event takes a cardinal direction, not " + f);
+                };
             case org.bukkit.Axis a -> a.ordinal();
             case Color c -> c.asRGB();
-            default -> throw new IllegalArgumentException("Level event data " + data.getClass().getName() + " is not supported");
+            default ->
+                throw new IllegalArgumentException(
+                        "Level event data " + data.getClass().getName() + " is not supported");
         };
     }
 
     /** Vanilla's level event packet (event id, block position, data, global). */
     static ClientPackets.Packet levelEvent(Effect effect, Location at, int data) {
-        long pos = ((long) (at.getBlockX() & 0x3FFFFFF) << 38) | ((long) (at.getBlockZ() & 0x3FFFFFF) << 12) | (at.getBlockY() & 0xFFF);
-        ClientPackets.Buf b = new ClientPackets.Buf().i32(effect.getId()).i64(pos).i32(data).bool(false);
+        long pos = ((long) (at.getBlockX() & 0x3FFFFFF) << 38)
+                | ((long) (at.getBlockZ() & 0x3FFFFFF) << 12)
+                | (at.getBlockY() & 0xFFF);
+        ClientPackets.Buf b =
+                new ClientPackets.Buf().i32(effect.getId()).i64(pos).i32(data).bool(false);
         return ClientPackets.of("minecraft:level_event", b);
     }
 

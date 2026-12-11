@@ -2,7 +2,6 @@
 package org.openbukkit;
 
 import com.destroystokyo.paper.event.entity.EntityRemoveFromWorldEvent;
-import org.openbukkit.abi.SoulEvents;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -20,6 +19,7 @@ import org.bukkit.event.entity.EntityPotionEffectEvent;
 import org.bukkit.event.entity.EntityRemoveEvent;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.util.Vector;
+import org.openbukkit.abi.SoulEvents;
 
 /**
  * The events Paper fires while a plugin's own API call changes something (a potion effect, a pose,
@@ -63,14 +63,22 @@ final class ApiEvents {
 
     /** A plugin adds an effect; false when the event is cancelled. */
     static boolean potionAdded(Entity entity, PotionEffect before, PotionEffect effect) {
-        if (!(entity instanceof LivingEntity living) || entity instanceof Player
+        if (!(entity instanceof LivingEntity living)
+                || entity instanceof Player
                 || !Events.listens(EntityPotionEffectEvent.class)) {
             return true;
         }
-        boolean override = before != null && (effect.getAmplifier() > before.getAmplifier()
-                || effect.getAmplifier() == before.getAmplifier() && longer(effect, before));
-        return call(new EntityPotionEffectEvent(living, before, effect, null, EntityPotionEffectEvent.Cause.PLUGIN,
-                before == null ? EntityPotionEffectEvent.Action.ADDED : EntityPotionEffectEvent.Action.CHANGED, override));
+        boolean override = before != null
+                && (effect.getAmplifier() > before.getAmplifier()
+                        || effect.getAmplifier() == before.getAmplifier() && longer(effect, before));
+        return call(new EntityPotionEffectEvent(
+                living,
+                before,
+                effect,
+                null,
+                EntityPotionEffectEvent.Cause.PLUGIN,
+                before == null ? EntityPotionEffectEvent.Action.ADDED : EntityPotionEffectEvent.Action.CHANGED,
+                override));
     }
 
     private static boolean longer(PotionEffect a, PotionEffect b) {
@@ -79,12 +87,20 @@ final class ApiEvents {
 
     /** A plugin removes an effect; false when the event is cancelled. */
     static boolean potionRemoved(Entity entity, PotionEffect before) {
-        if (before == null || !(entity instanceof LivingEntity living) || entity instanceof Player
+        if (before == null
+                || !(entity instanceof LivingEntity living)
+                || entity instanceof Player
                 || !Events.listens(EntityPotionEffectEvent.class)) {
             return true;
         }
-        return call(new EntityPotionEffectEvent(living, before, null, null, EntityPotionEffectEvent.Cause.PLUGIN,
-                EntityPotionEffectEvent.Action.REMOVED, false));
+        return call(new EntityPotionEffectEvent(
+                living,
+                before,
+                null,
+                null,
+                EntityPotionEffectEvent.Cause.PLUGIN,
+                EntityPotionEffectEvent.Action.REMOVED,
+                false));
     }
 
     /** A plugin clears the effects: one event each; the effects whose event was not cancelled. */
@@ -93,8 +109,14 @@ final class ApiEvents {
         if (!(entity instanceof LivingEntity living) || !Events.listens(EntityPotionEffectEvent.class)) {
             return out;
         }
-        out.removeIf(e -> !call(new EntityPotionEffectEvent(living, e, null, null, EntityPotionEffectEvent.Cause.PLUGIN,
-                EntityPotionEffectEvent.Action.CLEARED, false)));
+        out.removeIf(e -> !call(new EntityPotionEffectEvent(
+                living,
+                e,
+                null,
+                null,
+                EntityPotionEffectEvent.Cause.PLUGIN,
+                EntityPotionEffectEvent.Action.CLEARED,
+                false)));
         return out;
     }
 
@@ -145,7 +167,8 @@ final class ApiEvents {
      * vehicle) and {@code EntityMountEvent}; false when one is cancelled.
      */
     static boolean mount(Entity passenger, Entity vehicle) {
-        if (vehicle instanceof org.bukkit.entity.Vehicle v && Events.listens(org.bukkit.event.vehicle.VehicleEnterEvent.class)
+        if (vehicle instanceof org.bukkit.entity.Vehicle v
+                && Events.listens(org.bukkit.event.vehicle.VehicleEnterEvent.class)
                 && !call(new org.bukkit.event.vehicle.VehicleEnterEvent(v, passenger))) {
             return false;
         }
@@ -162,7 +185,8 @@ final class ApiEvents {
 
     /** A plugin starts or stops an entity's swimming (only a change fires); false when cancelled. */
     static boolean swim(LivingEntity entity, boolean before, boolean swimming) {
-        return before == swimming || !entity.isValid()
+        return before == swimming
+                || !entity.isValid()
                 || !Events.listens(org.bukkit.event.entity.EntityToggleSwimEvent.class)
                 || call(new org.bukkit.event.entity.EntityToggleSwimEvent(entity, swimming));
     }
@@ -174,16 +198,20 @@ final class ApiEvents {
     static Vector knockback(LivingEntity entity, double strength, Vector push) {
         Vector out = push;
         if (Events.listens(org.bukkit.event.entity.EntityKnockbackEvent.class)) {
-            var bukkit = new org.bukkit.event.entity.EntityKnockbackEvent(entity,
-                    org.bukkit.event.entity.EntityKnockbackEvent.KnockbackCause.UNKNOWN, strength, push.clone(), push.clone());
+            var bukkit = new org.bukkit.event.entity.EntityKnockbackEvent(
+                    entity,
+                    org.bukkit.event.entity.EntityKnockbackEvent.KnockbackCause.UNKNOWN,
+                    strength,
+                    push.clone(),
+                    push.clone());
             if (!call(bukkit)) {
                 return null;
             }
             out = bukkit.getFinalKnockback();
         }
         if (Events.listens(io.papermc.paper.event.entity.EntityKnockbackEvent.class)) {
-            var paper = new io.papermc.paper.event.entity.EntityKnockbackEvent(entity,
-                    io.papermc.paper.event.entity.EntityKnockbackEvent.Cause.UNKNOWN, out.clone());
+            var paper = new io.papermc.paper.event.entity.EntityKnockbackEvent(
+                    entity, io.papermc.paper.event.entity.EntityKnockbackEvent.Cause.UNKNOWN, out.clone());
             if (!call(paper)) {
                 return null;
             }
@@ -220,16 +248,21 @@ final class ApiEvents {
     static Location respawn(Player player, Location at, boolean force) {
         Location out = at;
         if (Events.listens(org.bukkit.event.player.PlayerSpawnChangeEvent.class)) {
-            var bukkit = new org.bukkit.event.player.PlayerSpawnChangeEvent(player, out, force,
-                    org.bukkit.event.player.PlayerSpawnChangeEvent.Cause.PLUGIN);
+            var bukkit = new org.bukkit.event.player.PlayerSpawnChangeEvent(
+                    player, out, force, org.bukkit.event.player.PlayerSpawnChangeEvent.Cause.PLUGIN);
             if (!call(bukkit)) {
                 return null;
             }
             out = bukkit.getNewSpawn();
         }
         if (Events.listens(com.destroystokyo.paper.event.player.PlayerSetSpawnEvent.class)) {
-            var paper = new com.destroystokyo.paper.event.player.PlayerSetSpawnEvent(player,
-                    com.destroystokyo.paper.event.player.PlayerSetSpawnEvent.Cause.PLUGIN, out, force, false, null);
+            var paper = new com.destroystokyo.paper.event.player.PlayerSetSpawnEvent(
+                    player,
+                    com.destroystokyo.paper.event.player.PlayerSetSpawnEvent.Cause.PLUGIN,
+                    out,
+                    force,
+                    false,
+                    null);
             if (!call(paper)) {
                 return null;
             }
@@ -264,8 +297,8 @@ final class ApiEvents {
         if (!Events.listens(org.bukkit.event.player.PlayerExpCooldownChangeEvent.class)) {
             return ticks;
         }
-        var event = new org.bukkit.event.player.PlayerExpCooldownChangeEvent(player, ticks,
-                org.bukkit.event.player.PlayerExpCooldownChangeEvent.ChangeReason.PLUGIN);
+        var event = new org.bukkit.event.player.PlayerExpCooldownChangeEvent(
+                player, ticks, org.bukkit.event.player.PlayerExpCooldownChangeEvent.ChangeReason.PLUGIN);
         call(event);
         return event.getNewCooldown();
     }
@@ -274,12 +307,12 @@ final class ApiEvents {
     @SuppressWarnings("deprecation")
     static boolean signOpened(Player player, org.bukkit.block.Sign sign, org.bukkit.block.sign.Side side) {
         if (Events.listens(io.papermc.paper.event.player.PlayerOpenSignEvent.class)
-                && !call(new io.papermc.paper.event.player.PlayerOpenSignEvent(player, sign, side,
-                        io.papermc.paper.event.player.PlayerOpenSignEvent.Cause.PLUGIN))) {
+                && !call(new io.papermc.paper.event.player.PlayerOpenSignEvent(
+                        player, sign, side, io.papermc.paper.event.player.PlayerOpenSignEvent.Cause.PLUGIN))) {
             return false;
         }
         return !Events.listens(org.bukkit.event.player.PlayerSignOpenEvent.class)
-                || call(new org.bukkit.event.player.PlayerSignOpenEvent(player, sign, side,
-                        org.bukkit.event.player.PlayerSignOpenEvent.Cause.PLUGIN));
+                || call(new org.bukkit.event.player.PlayerSignOpenEvent(
+                        player, sign, side, org.bukkit.event.player.PlayerSignOpenEvent.Cause.PLUGIN));
     }
 }

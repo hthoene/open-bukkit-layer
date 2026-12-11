@@ -85,8 +85,7 @@ final class PretendVersions {
         if (!any) {
             return null;
         }
-        return WALKER.walk(frames -> frames
-                .map(f -> f.getDeclaringClass().getClassLoader())
+        return WALKER.walk(frames -> frames.map(f -> f.getDeclaringClass().getClassLoader())
                 .filter(l -> l instanceof VPluginClassLoader)
                 .findFirst()
                 .map(l -> ((VPluginClassLoader) l).pretendVersion())

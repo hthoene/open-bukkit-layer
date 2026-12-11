@@ -47,12 +47,16 @@ public abstract class VSkullMetaHandle extends org.bukkit.craftbukkit.inventory.
             com.google.common.collect.ImmutableMultimap.Builder<String, com.mojang.authlib.properties.Property> props =
                     com.google.common.collect.ImmutableMultimap.builder();
             for (ProfileProperty pp : p.getProperties()) {
-                props.put(pp.getName(), new com.mojang.authlib.properties.Property(pp.getName(), pp.getValue(), pp.getSignature()));
+                props.put(
+                        pp.getName(),
+                        new com.mojang.authlib.properties.Property(pp.getName(), pp.getValue(), pp.getSignature()));
             }
             // As Vanilla's partial profiles: no id is the nil UUID, no name the empty one.
-            profile = net.minecraft.world.item.component.ResolvableProfile.createResolved(new com.mojang.authlib.GameProfile(
-                    p.getId() == null ? NIL : p.getId(), p.getName() == null ? "" : p.getName(),
-                    new com.mojang.authlib.properties.PropertyMap(props.build())));
+            profile = net.minecraft.world.item.component.ResolvableProfile.createResolved(
+                    new com.mojang.authlib.GameProfile(
+                            p.getId() == null ? NIL : p.getId(),
+                            p.getName() == null ? "" : p.getName(),
+                            new com.mojang.authlib.properties.PropertyMap(props.build())));
         }
         Impl.mirror(this);
     }

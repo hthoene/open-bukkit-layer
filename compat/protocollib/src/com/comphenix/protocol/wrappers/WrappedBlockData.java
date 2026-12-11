@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.comphenix.protocol.wrappers;
 
-import org.openbukkit.NativeAccess;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.block.data.BlockData;
+import org.openbukkit.NativeAccess;
 
 /** A block state; on Soulshale its handle is the numeric block state id. */
 public abstract class WrappedBlockData extends AbstractWrapper implements ClonableWrapper {

@@ -10,8 +10,9 @@ import org.bukkit.block.data.BlockData;
  */
 public abstract class VMovingPiston extends VTileState implements io.papermc.paper.block.MovingPiston {
     /** {@code Direction.from3DDataValue}: down, up, north, south, west, east. */
-    private static final BlockFace[] FACES = {BlockFace.DOWN, BlockFace.UP, BlockFace.NORTH, BlockFace.SOUTH,
-        BlockFace.WEST, BlockFace.EAST};
+    private static final BlockFace[] FACES = {
+        BlockFace.DOWN, BlockFace.UP, BlockFace.NORTH, BlockFace.SOUTH, BlockFace.WEST, BlockFace.EAST
+    };
 
     protected VMovingPiston(VWorld world, int x, int y, int z, int state) {
         super(world, x, y, z, state);

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.bukkit.craftbukkit.entity;
 
-import org.openbukkit.NmsMode;
 import org.bukkit.entity.Entity;
+import org.openbukkit.NmsMode;
 
 /**
  * {@link CraftEntity#getHandle()} (NMS mode), declared here and not in {@link CraftEntity}:

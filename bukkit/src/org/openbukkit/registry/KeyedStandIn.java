@@ -24,7 +24,8 @@ public final class KeyedStandIn implements InvocationHandler {
     /** An entry of an interface type outside any registry (e.g. {@code Biome.CUSTOM}). */
     @SuppressWarnings("unchecked")
     public static <T> T create(Class<T> type, NamespacedKey key, String kind) {
-        return (T) Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] {type}, new KeyedStandIn(key, type, kind));
+        return (T)
+                Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] {type}, new KeyedStandIn(key, type, kind));
     }
 
     static String translationKey(String kind, NamespacedKey key) {
@@ -69,7 +70,10 @@ public final class KeyedStandIn implements InvocationHandler {
                 break;
             case "name":
                 if (m.getParameterCount() == 0 && m.getReturnType() == String.class) {
-                    return key.getKey().toUpperCase(java.util.Locale.ROOT).replace('/', '_').replace('.', '_');
+                    return key.getKey()
+                            .toUpperCase(java.util.Locale.ROOT)
+                            .replace('/', '_')
+                            .replace('.', '_');
                 }
                 break;
             default:

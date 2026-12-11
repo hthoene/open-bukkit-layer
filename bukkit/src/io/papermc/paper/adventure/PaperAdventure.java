@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package io.papermc.paper.adventure;
 
-import org.openbukkit.NmsMode;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.gson.GsonComponentSerializer;
+import org.openbukkit.NmsMode;
 
 /**
  * Compatibility name of Paper's bridge between Adventure and Mojang's texts (NMS mode): through
@@ -15,7 +15,9 @@ public final class PaperAdventure {
 
     public static net.minecraft.network.chat.Component asVanilla(Component text) {
         NmsMode.require("PaperAdventure.asVanilla");
-        return text == null ? null : org.openbukkit.nms.Values.text(GsonComponentSerializer.gson().serialize(text));
+        return text == null
+                ? null
+                : org.openbukkit.nms.Values.text(GsonComponentSerializer.gson().serialize(text));
     }
 
     public static net.minecraft.world.scores.TeamColor asVanilla(net.kyori.adventure.text.format.NamedTextColor color) {
@@ -25,7 +27,9 @@ public final class PaperAdventure {
 
     public static Component asAdventure(net.minecraft.network.chat.Component text) {
         NmsMode.require("PaperAdventure.asAdventure");
-        return text == null ? Component.empty() : GsonComponentSerializer.gson().deserialize(org.openbukkit.nms.Values.toJson(text));
+        return text == null
+                ? Component.empty()
+                : GsonComponentSerializer.gson().deserialize(org.openbukkit.nms.Values.toJson(text));
     }
 
     public static net.minecraft.resources.Identifier asVanilla(Key key) {

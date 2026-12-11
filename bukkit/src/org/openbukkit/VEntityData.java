@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.*;
+import static java.lang.foreign.ValueLayout.ADDRESS;
+import static java.lang.foreign.ValueLayout.JAVA_BYTE;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static java.lang.foreign.ValueLayout.JAVA_LONG;
+
 import java.lang.foreign.MemorySegment;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -14,11 +17,8 @@ import org.bukkit.NamespacedKey;
 import org.bukkit.persistence.PersistentDataAdapterContext;
 import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataType;
-
-import static java.lang.foreign.ValueLayout.ADDRESS;
-import static java.lang.foreign.ValueLayout.JAVA_BYTE;
-import static java.lang.foreign.ValueLayout.JAVA_INT;
-import static java.lang.foreign.ValueLayout.JAVA_LONG;
+import org.openbukkit.abi.*;
+import org.openbukkit.jvm.Native;
 
 /**
  * The persistent data of an entity or player ({@code PersistentDataHolder}): stored by the
@@ -42,10 +42,12 @@ public abstract class VEntityData extends org.bukkit.craftbukkit.persistence.Cra
     public <P, C> void set(NamespacedKey key, PersistentDataType<P, C> type, C value) {
         if (Ctx.asyncTask()) {
             // An async task (LevelledMobs' spawn queue): Paper writes there; the entity's world does.
-            entity.onOwner(() -> {
-                set(key, type, value);
-                return null;
-            }, null);
+            entity.onOwner(
+                    () -> {
+                        set(key, type, value);
+                        return null;
+                    },
+                    null);
             return;
         }
         Object p = type.toPrimitive(value, this);
@@ -134,8 +136,8 @@ public abstract class VEntityData extends org.bukkit.craftbukkit.persistence.Cra
         one.set(key, type, value);
         Object nbt = one.toNbt().get(key.toString());
         if (!(nbt instanceof java.util.Map<?, ?>) && !(nbt instanceof java.util.List<?>)) {
-            throw new UnsupportedOperationException(
-                    "Open Bukkit Layer: entity persistent data of type " + type.getPrimitiveType().getSimpleName() + " is not stored yet");
+            throw new UnsupportedOperationException("Open Bukkit Layer: entity persistent data of type "
+                    + type.getPrimitiveType().getSimpleName() + " is not stored yet");
         }
         return nbt;
     }
@@ -160,12 +162,16 @@ public abstract class VEntityData extends org.bukkit.craftbukkit.persistence.Cra
         var s = Native.scratch();
         int[] kind = new int[1];
         byte[][] value = new byte[1][];
-        int status = Native.forEach(sink -> SoulEntities.data(Ctx.current(), s.uuid(entity.getUniqueId()), s.str(key.toString()), sink),
+        int status = Native.forEach(
+                sink -> SoulEntities.data(Ctx.current(), s.uuid(entity.getUniqueId()), s.str(key.toString()), sink),
                 item -> {
                     kind[0] = item.get(JAVA_INT, SoulCore.DataValue.kind);
                     long len = item.get(JAVA_LONG, SoulCore.DataValue.bytes + SoulCore.Bytes.len);
-                    value[0] = len == 0 ? new byte[0]
-                            : item.get(ADDRESS, SoulCore.DataValue.bytes + SoulCore.Bytes.ptr).reinterpret(len).toArray(JAVA_BYTE);
+                    value[0] = len == 0
+                            ? new byte[0]
+                            : item.get(ADDRESS, SoulCore.DataValue.bytes + SoulCore.Bytes.ptr)
+                                    .reinterpret(len)
+                                    .toArray(JAVA_BYTE);
                 });
         if (status == SoulCore.status.NOT_FOUND || value[0] == null) {
             return null;
@@ -191,7 +197,8 @@ public abstract class VEntityData extends org.bukkit.craftbukkit.persistence.Cra
                 b.asLongBuffer().get(a);
                 yield a;
             }
-            case SoulCore.data_type.COMPOUND, SoulCore.data_type.LIST -> new Nested(Snbt.parse(new String(b.array(), StandardCharsets.UTF_8)));
+            case SoulCore.data_type.COMPOUND, SoulCore.data_type.LIST ->
+                new Nested(Snbt.parse(new String(b.array(), StandardCharsets.UTF_8)));
             default -> null;
         };
     }
@@ -206,8 +213,9 @@ public abstract class VEntityData extends org.bukkit.craftbukkit.persistence.Cra
             return n.holder(key).get(key, type);
         }
         if (!type.getPrimitiveType().isInstance(p)) {
-            throw new IllegalArgumentException("The found tag instance (" + p.getClass().getSimpleName()
-                    + ") cannot store " + type.getPrimitiveType().getSimpleName());
+            throw new IllegalArgumentException(
+                    "The found tag instance (" + p.getClass().getSimpleName() + ") cannot store "
+                            + type.getPrimitiveType().getSimpleName());
         }
         return type.fromPrimitive(type.getPrimitiveType().cast(p), this);
     }
@@ -235,10 +243,12 @@ public abstract class VEntityData extends org.bukkit.craftbukkit.persistence.Cra
     @Override
     public void remove(NamespacedKey key) {
         if (Ctx.asyncTask()) {
-            entity.onOwner(() -> {
-                remove(key);
-                return null;
-            }, null);
+            entity.onOwner(
+                    () -> {
+                        remove(key);
+                        return null;
+                    },
+                    null);
             return;
         }
         var s = Native.scratch();
@@ -255,8 +265,11 @@ public abstract class VEntityData extends org.bukkit.craftbukkit.persistence.Cra
         }
         var s = Native.scratch();
         java.util.List<String> names = new java.util.ArrayList<>();
-        Ctx.check(Native.forEach(sink -> SoulEntities.data_keys(Ctx.current(), s.uuid(entity.getUniqueId()), sink),
-                item -> names.add(Native.string(item))), "PersistentDataContainer.getKeys");
+        Ctx.check(
+                Native.forEach(
+                        sink -> SoulEntities.data_keys(Ctx.current(), s.uuid(entity.getUniqueId()), sink),
+                        item -> names.add(Native.string(item))),
+                "PersistentDataContainer.getKeys");
         Set<NamespacedKey> keys = new LinkedHashSet<>();
         for (String line : names) {
             NamespacedKey k = line.isEmpty() ? null : NamespacedKey.fromString(line);
@@ -293,8 +306,10 @@ public abstract class VEntityData extends org.bukkit.craftbukkit.persistence.Cra
             case int[] v -> PersistentDataType.INTEGER_ARRAY;
             case long[] v -> PersistentDataType.LONG_ARRAY;
             case Nested n when n.nbt() instanceof java.util.Map<?, ?> -> PersistentDataType.TAG_CONTAINER;
-            case Nested n when n.nbt() instanceof java.util.List<?> l && !l.isEmpty() && l.getFirst() instanceof java.util.Map<?, ?> ->
-                    PersistentDataType.TAG_CONTAINER_ARRAY;
+            case Nested n
+            when n.nbt() instanceof java.util.List<?> l
+                    && !l.isEmpty()
+                    && l.getFirst() instanceof java.util.Map<?, ?> -> PersistentDataType.TAG_CONTAINER_ARRAY;
             default -> null;
         };
     }

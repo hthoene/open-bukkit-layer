@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.bukkit.craftbukkit.inventory;
 
-import org.openbukkit.NmsMode;
 import org.bukkit.NamespacedKey;
+import org.openbukkit.NmsMode;
 
 /** Compatibility name of the conversion between Mojang's and Bukkit's menu types (NMS mode). */
 public final class CraftMenuType {

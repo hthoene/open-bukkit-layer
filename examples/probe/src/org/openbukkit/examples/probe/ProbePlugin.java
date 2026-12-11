@@ -30,13 +30,15 @@ public final class ProbePlugin extends JavaPlugin {
 
     private void write() {
         Map<String, List<String>> commands = new TreeMap<>();
-        for (Map.Entry<String, Command> e : getServer().getCommandMap().getKnownCommands().entrySet()) {
+        for (Map.Entry<String, Command> e :
+                getServer().getCommandMap().getKnownCommands().entrySet()) {
             if (e.getKey().contains(":")) {
                 continue;
             }
             Plugin owner = e.getValue() instanceof PluginIdentifiableCommand p ? p.getPlugin() : null;
             if (owner != null && e.getKey().equals(e.getValue().getName())) {
-                commands.computeIfAbsent(owner.getName(), k -> new ArrayList<>()).add(e.getKey());
+                commands.computeIfAbsent(owner.getName(), k -> new ArrayList<>())
+                        .add(e.getKey());
             }
         }
         StringBuilder json = new StringBuilder("[");
@@ -47,9 +49,12 @@ public final class ProbePlugin extends JavaPlugin {
             if (json.length() > 1) {
                 json.append(',');
             }
-            json.append("{\"name\":").append(quote(p.getName()))
-                    .append(",\"version\":").append(quote(p.getPluginMeta().getVersion()))
-                    .append(",\"enabled\":").append(p.isEnabled())
+            json.append("{\"name\":")
+                    .append(quote(p.getName()))
+                    .append(",\"version\":")
+                    .append(quote(p.getPluginMeta().getVersion()))
+                    .append(",\"enabled\":")
+                    .append(p.isEnabled())
                     .append(",\"commands\":[");
             List<String> own = commands.getOrDefault(p.getName(), List.of());
             for (int i = 0; i < own.size(); i++) {

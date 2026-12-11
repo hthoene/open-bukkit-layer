@@ -14,6 +14,7 @@ import org.bukkit.scoreboard.RenderType;
 record VCriteria(String getName) implements Criteria {
     /** Vanilla's criteria that only the game sets. */
     private static final Set<String> READ_ONLY = Set.of("health", "food", "air", "armor", "xp", "level");
+
     private static final Map<String, VCriteria> BY_NAME = new ConcurrentHashMap<>();
 
     static Criteria of(String name) {

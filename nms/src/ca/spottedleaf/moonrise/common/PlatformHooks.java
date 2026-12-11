@@ -21,8 +21,15 @@ public interface PlatformHooks {
      * thread with it, null when it does not exist and is not generated. Soulshale loads the chunk
      * and hands over a copy of it: the server's chunk stays the server's.
      */
-    void scheduleChunkLoad(ServerLevel level, int chunkX, int chunkZ, boolean gen, ChunkStatus toStatus, boolean addTicket,
-            Priority priority, Consumer<ChunkAccess> onComplete);
+    void scheduleChunkLoad(
+            ServerLevel level,
+            int chunkX,
+            int chunkZ,
+            boolean gen,
+            ChunkStatus toStatus,
+            boolean addTicket,
+            Priority priority,
+            Consumer<ChunkAccess> onComplete);
 
     /** The hooks on Soulshale. */
     final class Shadow implements PlatformHooks {
@@ -31,8 +38,15 @@ public interface PlatformHooks {
         private Shadow() {}
 
         @Override
-        public void scheduleChunkLoad(ServerLevel level, int chunkX, int chunkZ, boolean gen, ChunkStatus toStatus,
-                boolean addTicket, Priority priority, Consumer<ChunkAccess> onComplete) {
+        public void scheduleChunkLoad(
+                ServerLevel level,
+                int chunkX,
+                int chunkZ,
+                boolean gen,
+                ChunkStatus toStatus,
+                boolean addTicket,
+                Priority priority,
+                Consumer<ChunkAccess> onComplete) {
             org.openbukkit.nms.PaperChunks.load(level, chunkX, chunkZ, gen, onComplete);
         }
     }

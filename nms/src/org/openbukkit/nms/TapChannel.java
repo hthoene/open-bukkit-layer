@@ -7,8 +7,8 @@ import io.netty.channel.AbstractChannel;
 import io.netty.channel.AbstractServerChannel;
 import io.netty.channel.ChannelConfig;
 import io.netty.channel.ChannelHandler;
-import io.netty.channel.ChannelInboundHandler;
 import io.netty.channel.ChannelHandlerContext;
+import io.netty.channel.ChannelInboundHandler;
 import io.netty.channel.ChannelMetadata;
 import io.netty.channel.ChannelOutboundBuffer;
 import io.netty.channel.ChannelOutboundHandler;
@@ -31,18 +31,18 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.network.Connection;
 import net.minecraft.network.DisconnectionDetails;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.PacketBundleUnpacker;
 import net.minecraft.network.PacketDecoder;
-import net.minecraft.network.PacketListener;
 import net.minecraft.network.PacketEncoder;
+import net.minecraft.network.PacketListener;
 import net.minecraft.network.ProtocolInfo;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.configuration.ConfigurationProtocols;
 import net.minecraft.network.UnconfiguredPipelineHandler;
-import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.BundlerInfo;
+import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.PacketFlow;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.protocol.configuration.ConfigurationProtocols;
 import net.minecraft.network.protocol.handshake.ClientIntent;
 import net.minecraft.network.protocol.handshake.ClientIntentionPacket;
 import net.minecraft.network.protocol.handshake.HandshakeProtocols;
@@ -105,6 +105,7 @@ final class TapChannel extends AbstractChannel {
     private boolean loginGiven;
     /** Paper's connection object while plugins configure the connection ({@link Configuration}). */
     volatile ConfigurationConnection configuration;
+
     volatile long lastPacket = System.nanoTime();
     /** Held while the state changes and while {@link Taps} asks whether the connection is open. */
     final Object stateLock = new Object();
@@ -123,6 +124,7 @@ final class TapChannel extends AbstractChannel {
     volatile boolean late;
     /** Closed by Soulshale (the player left, the tap stopped): no kick back. */
     volatile boolean quiet;
+
     private volatile boolean open = true;
     private Object fed;
     private boolean fedServerbound;
@@ -140,6 +142,7 @@ final class TapChannel extends AbstractChannel {
      * not have taken them yet, so the next fed packet goes behind them.
      */
     private boolean queued;
+
     private byte[] captured;
     /** While a clientbound packet is fed: where the frames plugins send meanwhile go. */
     private Taps.Around around;
@@ -222,8 +225,12 @@ final class TapChannel extends AbstractChannel {
         }
         loginGiven = Nms.host().loginProfile(id, p.id(), p.name(), properties.isEmpty() ? "" : properties.toString());
         if (!loginGiven) {
-            Nms.host().log(NmsHost.WARN, "A plugin gave the login of " + p.name()
-                    + " its profile, but the server does not take it (proxy forwarding, or a server too old)");
+            Nms.host()
+                    .log(
+                            NmsHost.WARN,
+                            "A plugin gave the login of " + p.name()
+                                    + " its profile, but the server does not take it (proxy forwarding, or a server"
+                                    + " too old)");
         }
         return loginGiven;
     }
@@ -252,7 +259,8 @@ final class TapChannel extends AbstractChannel {
             return;
         }
         ChannelPipeline p = pipeline();
-        String name = p.get("encoder") != null ? "encoder" : p.get("outbound_config") != null ? "outbound_config" : null;
+        String name =
+                p.get("encoder") != null ? "encoder" : p.get("outbound_config") != null ? "outbound_config" : null;
         if (name == null) {
             return;
         }
@@ -383,8 +391,10 @@ final class TapChannel extends AbstractChannel {
             }
             if (name.equals(serverbound ? DECODER : "encoder")) {
                 between = true;
-            } else if (between && (serverbound ? e.getValue() instanceof ChannelInboundHandler
-                    : e.getValue() instanceof ChannelOutboundHandler && !MOJANG_OUTBOUND.contains(name))) {
+            } else if (between
+                    && (serverbound
+                            ? e.getValue() instanceof ChannelInboundHandler
+                            : e.getValue() instanceof ChannelOutboundHandler && !MOJANG_OUTBOUND.contains(name))) {
                 return true;
             }
         }
@@ -397,7 +407,8 @@ final class TapChannel extends AbstractChannel {
             case Taps.HANDSHAKE -> serverbound ? HandshakeProtocols.SERVERBOUND : null;
             case Taps.STATUS -> serverbound ? StatusProtocols.SERVERBOUND : null;
             case Taps.LOGIN -> serverbound ? LoginProtocols.SERVERBOUND : null;
-            case Taps.CONFIGURATION -> serverbound ? ConfigurationProtocols.SERVERBOUND : ConfigurationProtocols.CLIENTBOUND;
+            case Taps.CONFIGURATION ->
+                serverbound ? ConfigurationProtocols.SERVERBOUND : ConfigurationProtocols.CLIENTBOUND;
             case Taps.PLAY -> serverbound ? Nms.serverbound() : Nms.clientbound();
             default -> null;
         };
@@ -416,7 +427,8 @@ final class TapChannel extends AbstractChannel {
         ByteBuf buf = Unpooled.wrappedBuffer(body);
         String why = "bytes left over";
         try {
-            Packet<?> packet = state == Taps.HANDSHAKE ? handshake(buf) : info.codec().decode(buf);
+            Packet<?> packet =
+                    state == Taps.HANDSHAKE ? handshake(buf) : info.codec().decode(buf);
             if (!buf.isReadable()) {
                 return packet;
             }
@@ -424,8 +436,11 @@ final class TapChannel extends AbstractChannel {
             why = e.toString();
         }
         if (UNREADABLE.add(key)) {
-            Nms.host().log(NmsHost.WARN, "Plugin handlers that work on packet objects do not see packet " + key
-                    + ", Mojang's codec cannot read it: " + why);
+            Nms.host()
+                    .log(
+                            NmsHost.WARN,
+                            "Plugin handlers that work on packet objects do not see packet " + key
+                                    + ", Mojang's codec cannot read it: " + why);
         }
         return null;
     }
@@ -459,8 +474,11 @@ final class TapChannel extends AbstractChannel {
             buf.readBytes(out);
             return out;
         } catch (RuntimeException e) {
-            Nms.host().log(NmsHost.WARN, "A plugin's serverbound packet " + packet.getClass().getSimpleName()
-                    + " cannot be encoded, it is dropped: " + e);
+            Nms.host()
+                    .log(
+                            NmsHost.WARN,
+                            "A plugin's serverbound packet " + packet.getClass().getSimpleName()
+                                    + " cannot be encoded, it is dropped: " + e);
             return null;
         } finally {
             buf.release();
@@ -520,7 +538,9 @@ final class TapChannel extends AbstractChannel {
             ReferenceCountUtil.release(frame);
             return true;
         }
-        if (!(msg instanceof ByteBuf buf) || !(fed instanceof ByteBuf original) || captured != null
+        if (!(msg instanceof ByteBuf buf)
+                || !(fed instanceof ByteBuf original)
+                || captured != null
                 || serverbound != fedServerbound
                 || (msg != original && original.refCnt() != 0)) {
             return false;
@@ -565,7 +585,8 @@ final class TapChannel extends AbstractChannel {
         }
 
         @Override
-        public void connect(ChannelHandlerContext ctx, SocketAddress remote, SocketAddress local, ChannelPromise promise) {
+        public void connect(
+                ChannelHandlerContext ctx, SocketAddress remote, SocketAddress local, ChannelPromise promise) {
             ctx.connect(remote, local, promise);
         }
 
@@ -805,7 +826,8 @@ final class TapChannel extends AbstractChannel {
                     host = host.substring(1, host.length() - 1);
                 }
                 try {
-                    return new InetSocketAddress(InetAddress.ofLiteral(host), Integer.parseInt(text.substring(colon + 1)));
+                    return new InetSocketAddress(
+                            InetAddress.ofLiteral(host), Integer.parseInt(text.substring(colon + 1)));
                 } catch (IllegalArgumentException e) {
                     // a virtual connection's own text
                 }

@@ -80,8 +80,9 @@ public abstract class VItemFactory implements ItemFactory {
         }
         String components = "";
         if (bracket >= 0 && s.endsWith("]")) {
-            components = ",components:{" + s.substring(bracket + 1, s.length() - 1)
-                    .replaceAll("(^|,)\\s*([a-z0-9_:.]+)\\s*=", "$1\"$2\":") + "}";
+            components = ",components:{"
+                    + s.substring(bracket + 1, s.length() - 1).replaceAll("(^|,)\\s*([a-z0-9_:.]+)\\s*=", "$1\"$2\":")
+                    + "}";
         }
         VItemStack v = VItemStack.fromSnbt("{id:" + Snbt.quote(id) + ",count:1" + components + "}");
         if (v.isEmpty()) {
@@ -107,7 +108,9 @@ public abstract class VItemFactory implements ItemFactory {
             name = name.decorate(net.kyori.adventure.text.format.TextDecoration.ITALIC);
         }
         Component bracketed = Component.translatable("chat.square_brackets", name);
-        return v.isEmpty() ? bracketed : bracketed.color(v.rarityColor()).hoverEvent(asHoverEvent(v, UnaryOperator.identity()));
+        return v.isEmpty()
+                ? bracketed
+                : bracketed.color(v.rarityColor()).hoverEvent(asHoverEvent(v, UnaryOperator.identity()));
     }
 
     /** The item's id, count and data components (the stack's changes to its type's), as Paper's. */
@@ -119,12 +122,18 @@ public abstract class VItemFactory implements ItemFactory {
         if (meta != null) {
             for (var e : meta.toComponents().entrySet()) {
                 boolean removed = e.getKey().startsWith("!");
-                net.kyori.adventure.key.Key key = net.kyori.adventure.key.Key.key(removed ? e.getKey().substring(1) : e.getKey());
-                components.put(key, removed ? net.kyori.adventure.text.event.DataComponentValue.removed()
-                        : net.kyori.adventure.text.serializer.gson.GsonDataComponentValue.gsonDataComponentValue(Snbt.json(e.getValue())));
+                net.kyori.adventure.key.Key key =
+                        net.kyori.adventure.key.Key.key(removed ? e.getKey().substring(1) : e.getKey());
+                components.put(
+                        key,
+                        removed
+                                ? net.kyori.adventure.text.event.DataComponentValue.removed()
+                                : net.kyori.adventure.text.serializer.gson.GsonDataComponentValue
+                                        .gsonDataComponentValue(Snbt.json(e.getValue())));
             }
         }
-        return HoverEvent.showItem(op.apply(HoverEvent.ShowItem.showItem(item.getType(), item.getAmount(), components)));
+        return HoverEvent.showItem(
+                op.apply(HoverEvent.ShowItem.showItem(item.getType(), item.getAmount(), components)));
     }
 
     @Override
@@ -134,7 +143,8 @@ public abstract class VItemFactory implements ItemFactory {
 
     /** {@code EnchantmentHelper.enchantItem}: as an enchanting table at that level (all enchantments with treasure). */
     @Override
-    public ItemStack enchantWithLevels(ItemStack itemStack, int levels, boolean allowTreasure, java.util.Random random) {
+    public ItemStack enchantWithLevels(
+            ItemStack itemStack, int levels, boolean allowTreasure, java.util.Random random) {
         if (itemStack == null) {
             throw new IllegalArgumentException("Argument 'itemStack' must not be null");
         }
@@ -155,8 +165,11 @@ public abstract class VItemFactory implements ItemFactory {
      * plugin's random as on Paper: a book becomes an enchanted book, earlier enchantments go.
      */
     @Override
-    public ItemStack enchantWithLevels(ItemStack itemStack, int levels,
-            io.papermc.paper.registry.set.RegistryKeySet<org.bukkit.enchantments.Enchantment> keySet, java.util.Random random) {
+    public ItemStack enchantWithLevels(
+            ItemStack itemStack,
+            int levels,
+            io.papermc.paper.registry.set.RegistryKeySet<org.bukkit.enchantments.Enchantment> keySet,
+            java.util.Random random) {
         if (itemStack == null || itemStack.isEmpty()) {
             throw new IllegalArgumentException("Argument 'itemStack' must not be null or empty");
         }
@@ -188,8 +201,10 @@ public abstract class VItemFactory implements ItemFactory {
         try {
             var s = org.openbukkit.jvm.Native.scratch();
             java.lang.foreign.MemorySegment out = s.alloc(8);
-            Ctx.check(org.openbukkit.abi.SoulItems.enchant_with_levels(org.openbukkit.jvm.Native.plugin, stack, levels,
-                    allowTreasure ? 1 : 0, seed, out), what);
+            Ctx.check(
+                    org.openbukkit.abi.SoulItems.enchant_with_levels(
+                            org.openbukkit.jvm.Native.plugin, stack, levels, allowTreasure ? 1 : 0, seed, out),
+                    what);
             return VItemStack.fromSnbt(Api.take(out.get(java.lang.foreign.ValueLayout.JAVA_LONG, 0)));
         } finally {
             Api.release(stack);
@@ -218,7 +233,12 @@ public abstract class VItemFactory implements ItemFactory {
         if (item == null || item.isEmpty()) {
             throw new IllegalArgumentException("Item must not be air");
         }
-        return enchant(item, level, allowTreasures, java.util.concurrent.ThreadLocalRandom.current().nextLong(), "ItemFactory.enchantItem");
+        return enchant(
+                item,
+                level,
+                allowTreasures,
+                java.util.concurrent.ThreadLocalRandom.current().nextLong(),
+                "ItemFactory.enchantItem");
     }
 
     /** The item's own name ({@code Item.getName}: its {@code item_name}, else its type's; no custom name) in English. */
@@ -230,10 +250,16 @@ public abstract class VItemFactory implements ItemFactory {
             item = ItemStack.empty();
         }
         VItemStack v = VItemStack.of(item);
-        Component name = v.hasItemMeta() && v.getItemMeta().hasItemName() ? v.getItemMeta().itemName()
-                : Component.translatable(item.getType().isAir() ? "block.minecraft.air" : item.getType().translationKey());
-        return net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.builder().flattener(Translations.FLATTENER)
-                .build().serialize(name);
+        Component name = v.hasItemMeta() && v.getItemMeta().hasItemName()
+                ? v.getItemMeta().itemName()
+                : Component.translatable(
+                        item.getType().isAir()
+                                ? "block.minecraft.air"
+                                : item.getType().translationKey());
+        return net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.builder()
+                .flattener(Translations.FLATTENER)
+                .build()
+                .serialize(name);
     }
 
     /** Not for items with data components, as on Paper (Adventure's hover events replace it). */
@@ -245,27 +271,37 @@ public abstract class VItemFactory implements ItemFactory {
     @Override
     public net.md_5.bungee.api.chat.hover.content.Content hoverContentOf(org.bukkit.entity.Entity entity) {
         net.kyori.adventure.text.Component name = entity.customName();
-        return hoverContentOf(entity, name == null ? null
-                : new net.md_5.bungee.api.chat.TextComponent(net.md_5.bungee.api.chat.TextComponent.fromLegacy(
-                        net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.legacySection().serialize(name))));
+        return hoverContentOf(
+                entity,
+                name == null
+                        ? null
+                        : new net.md_5.bungee.api.chat.TextComponent(net.md_5.bungee.api.chat.TextComponent.fromLegacy(
+                                net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.legacySection()
+                                        .serialize(name))));
     }
 
     @Override
-    public net.md_5.bungee.api.chat.hover.content.Content hoverContentOf(org.bukkit.entity.Entity entity, String customName) {
-        return hoverContentOf(entity, customName == null ? null
-                : new net.md_5.bungee.api.chat.TextComponent(net.md_5.bungee.api.chat.TextComponent.fromLegacy(customName)));
+    public net.md_5.bungee.api.chat.hover.content.Content hoverContentOf(
+            org.bukkit.entity.Entity entity, String customName) {
+        return hoverContentOf(
+                entity,
+                customName == null
+                        ? null
+                        : new net.md_5.bungee.api.chat.TextComponent(
+                                net.md_5.bungee.api.chat.TextComponent.fromLegacy(customName)));
     }
 
     @Override
-    public net.md_5.bungee.api.chat.hover.content.Content hoverContentOf(org.bukkit.entity.Entity entity,
-            net.md_5.bungee.api.chat.BaseComponent customName) {
-        return new net.md_5.bungee.api.chat.hover.content.Entity(entity.getType().getKey().toString(),
-                entity.getUniqueId().toString(), customName);
+    public net.md_5.bungee.api.chat.hover.content.Content hoverContentOf(
+            org.bukkit.entity.Entity entity, net.md_5.bungee.api.chat.BaseComponent customName) {
+        return new net.md_5.bungee.api.chat.hover.content.Entity(
+                entity.getType().getKey().toString(), entity.getUniqueId().toString(), customName);
     }
 
     @Override
-    public net.md_5.bungee.api.chat.hover.content.Content hoverContentOf(org.bukkit.entity.Entity entity,
-            net.md_5.bungee.api.chat.BaseComponent[] customName) {
-        return hoverContentOf(entity, customName == null ? null : new net.md_5.bungee.api.chat.TextComponent(customName));
+    public net.md_5.bungee.api.chat.hover.content.Content hoverContentOf(
+            org.bukkit.entity.Entity entity, net.md_5.bungee.api.chat.BaseComponent[] customName) {
+        return hoverContentOf(
+                entity, customName == null ? null : new net.md_5.bungee.api.chat.TextComponent(customName));
     }
 }

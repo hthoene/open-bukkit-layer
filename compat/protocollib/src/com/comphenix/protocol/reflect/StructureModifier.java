@@ -54,7 +54,9 @@ public class StructureModifier<T> {
         if (index < 0 || index >= slots.length) {
             throw new FieldAccessException("No field with type " + (type == null ? "Object" : type.getName())
                     + " exists at index " + index + " of " + (fields == null ? "this structure" : fields.describe())
-                    + (slots.length == 0 && fields != null ? " (the Open Bukkit Layer maps no such field of this packet)" : ""));
+                    + (slots.length == 0 && fields != null
+                            ? " (the Open Bukkit Layer maps no such field of this packet)"
+                            : ""));
         }
         return slots[index];
     }
@@ -67,7 +69,8 @@ public class StructureModifier<T> {
         }
         if (type == Object.class && value instanceof com.comphenix.protocol.wrappers.WrappedChatComponent text) {
             // the generic modifier reads text as Paper's (Adventure) component
-            return (T) net.kyori.adventure.text.serializer.gson.GsonComponentSerializer.gson().deserialize(text.getJson());
+            return (T) net.kyori.adventure.text.serializer.gson.GsonComponentSerializer.gson()
+                    .deserialize(text.getJson());
         }
         return (T) value;
     }
@@ -143,11 +146,12 @@ public class StructureModifier<T> {
     }
 
     public <R> StructureModifier<R> withType(Class<?> fieldType, EquivalentConverter<R> converter) {
-        return new StructureModifier<>(fields, fields == null ? new int[0] : fields.slots(fieldType), fieldType, converter);
+        return new StructureModifier<>(
+                fields, fields == null ? new int[0] : fields.slots(fieldType), fieldType, converter);
     }
 
-    public <R> StructureModifier<R> withParamType(Class<?> fieldType, EquivalentConverter<R> converter,
-            Class<?>... paramTypes) {
+    public <R> StructureModifier<R> withParamType(
+            Class<?> fieldType, EquivalentConverter<R> converter, Class<?>... paramTypes) {
         return withType(fieldType, converter);
     }
 
@@ -160,6 +164,7 @@ public class StructureModifier<T> {
 
     @Override
     public String toString() {
-        return "StructureModifier[fieldType=" + (type == null ? "Object" : type.getName()) + ", size=" + slots.length + "]";
+        return "StructureModifier[fieldType=" + (type == null ? "Object" : type.getName()) + ", size=" + slots.length
+                + "]";
     }
 }

@@ -29,7 +29,9 @@ public final class Joml {
 
     static Object quaternion(float x, float y, float z, float w) {
         try {
-            return QUATERNION.getConstructor(float.class, float.class, float.class, float.class).newInstance(x, y, z, w);
+            return QUATERNION
+                    .getConstructor(float.class, float.class, float.class, float.class)
+                    .newInstance(x, y, z, w);
         } catch (ReflectiveOperationException e) {
             return new float[] {x, y, z, w};
         }

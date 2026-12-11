@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.SoulCore;
-import org.openbukkit.abi.SoulEntities;
-import org.openbukkit.abi.SoulPlayers;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static java.lang.foreign.ValueLayout.JAVA_LONG;
+
 import io.papermc.paper.connection.PlayerGameConnection;
 import io.papermc.paper.entity.PlayerPostEffects;
 import java.lang.foreign.MemorySegment;
@@ -19,14 +18,14 @@ import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 import net.kyori.adventure.key.Key;
 import org.bukkit.Chunk;
-import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.Damageable;
-
-import static java.lang.foreign.ValueLayout.JAVA_INT;
-import static java.lang.foreign.ValueLayout.JAVA_LONG;
+import org.openbukkit.abi.SoulCore;
+import org.openbukkit.abi.SoulEntities;
+import org.openbukkit.abi.SoulPlayers;
+import org.openbukkit.jvm.Native;
 
 /**
  * Player methods of #692 on top of {@link VPlayer}: the warden warnings, enchantment seed and win
@@ -44,18 +43,21 @@ public interface VPlayerPaper extends Player, VEntityCombat.KCombat, VEntityComb
 
     @Override
     default void setWardenWarningCooldown(int cooldown) {
-        NativeProps.setProp(this, SoulEntities.prop.PLAYER_WARDEN_COOLDOWN, cooldown, "Player.setWardenWarningCooldown");
+        NativeProps.setProp(
+                this, SoulEntities.prop.PLAYER_WARDEN_COOLDOWN, cooldown, "Player.setWardenWarningCooldown");
     }
 
     @Override
     default void setWardenTimeSinceLastWarning(int time) {
-        NativeProps.setProp(this, SoulEntities.prop.PLAYER_WARDEN_SINCE_WARNING, time, "Player.setWardenTimeSinceLastWarning");
+        NativeProps.setProp(
+                this, SoulEntities.prop.PLAYER_WARDEN_SINCE_WARNING, time, "Player.setWardenTimeSinceLastWarning");
     }
 
     /** Vanilla's {@code WardenSpawnTracker.increaseWarningLevel}: at most level 4, with the cooldown. */
     @Override
     default void increaseWardenWarningLevel() {
-        NativeProps.act(this, SoulEntities.entity_action.WARDEN_WARN, 0, null, null, "Player.increaseWardenWarningLevel");
+        NativeProps.act(
+                this, SoulEntities.entity_action.WARDEN_WARN, 0, null, null, "Player.increaseWardenWarningLevel");
     }
 
     @Override
@@ -65,7 +67,8 @@ public interface VPlayerPaper extends Player, VEntityCombat.KCombat, VEntityComb
 
     @Override
     default void setHasSeenWinScreen(boolean hasSeenWinScreen) {
-        NativeProps.setProp(this, SoulEntities.prop.PLAYER_SEEN_CREDITS, hasSeenWinScreen ? 1 : 0, "Player.setHasSeenWinScreen");
+        NativeProps.setProp(
+                this, SoulEntities.prop.PLAYER_SEEN_CREDITS, hasSeenWinScreen ? 1 : 0, "Player.setHasSeenWinScreen");
     }
 
     // ----- Combat and movement
@@ -96,7 +99,13 @@ public interface VPlayerPaper extends Player, VEntityCombat.KCombat, VEntityComb
         if (attackItem != null && !attackItem.isEmpty()) {
             data.put("item", VEntityKinds.itemNbt(attackItem));
         }
-        NativeProps.act(this, SoulEntities.entity_action.RIPTIDE, duration, null, Snbt.write(data), "HumanEntity.startRiptideAttack");
+        NativeProps.act(
+                this,
+                SoulEntities.entity_action.RIPTIDE,
+                duration,
+                null,
+                Snbt.write(data),
+                "HumanEntity.startRiptideAttack");
     }
 
     /**
@@ -138,8 +147,14 @@ public interface VPlayerPaper extends Player, VEntityCombat.KCombat, VEntityComb
     }
 
     /** The slots a player wears or holds items in. */
-    EquipmentSlot[] PLAYER_SLOTS = {EquipmentSlot.HAND, EquipmentSlot.OFF_HAND, EquipmentSlot.FEET, EquipmentSlot.LEGS,
-            EquipmentSlot.CHEST, EquipmentSlot.HEAD};
+    EquipmentSlot[] PLAYER_SLOTS = {
+        EquipmentSlot.HAND,
+        EquipmentSlot.OFF_HAND,
+        EquipmentSlot.FEET,
+        EquipmentSlot.LEGS,
+        EquipmentSlot.CHEST,
+        EquipmentSlot.HEAD
+    };
 
     /** The {@code repair_with_xp} effect of the enchantments in their data pack entries. */
     final class Mending {
@@ -152,7 +167,8 @@ public interface VPlayerPaper extends Player, VEntityCombat.KCombat, VEntityComb
             }
             double factor = 0;
             for (var e : item.getEnchantments().entrySet()) {
-                com.google.gson.JsonObject entry = VWorld.registryEntry("minecraft:enchantment", e.getKey().getKey().toString());
+                com.google.gson.JsonObject entry = VWorld.registryEntry(
+                        "minecraft:enchantment", e.getKey().getKey().toString());
                 if (!(entry.get("effects") instanceof com.google.gson.JsonObject effects)
                         || !(effects.get("minecraft:repair_with_xp") instanceof com.google.gson.JsonArray list)
                         || !inSlots(entry.get("slots"), slot)) {
@@ -161,7 +177,8 @@ public interface VPlayerPaper extends Player, VEntityCombat.KCombat, VEntityComb
                 double value = 1;
                 boolean any = false;
                 for (var x : list) {
-                    if (x instanceof com.google.gson.JsonObject c && !c.has("requirements")
+                    if (x instanceof com.google.gson.JsonObject c
+                            && !c.has("requirements")
                             && c.get("effect") instanceof com.google.gson.JsonObject effect) {
                         value = apply(effect, value, e.getValue());
                         any = true;
@@ -191,7 +208,9 @@ public interface VPlayerPaper extends Player, VEntityCombat.KCombat, VEntityComb
                 return p.getAsDouble();
             }
             if (e instanceof com.google.gson.JsonObject o && o.get("base") != null) {
-                double above = o.get("per_level_above_first") != null ? o.get("per_level_above_first").getAsDouble() : 0;
+                double above = o.get("per_level_above_first") != null
+                        ? o.get("per_level_above_first").getAsDouble()
+                        : 0;
                 return o.get("base").getAsDouble() + above * (level - 1);
             }
             return 1;
@@ -211,8 +230,12 @@ public interface VPlayerPaper extends Player, VEntityCombat.KCombat, VEntityComb
                     case "hand" -> slot == EquipmentSlot.HAND || slot == EquipmentSlot.OFF_HAND;
                     case "mainhand" -> slot == EquipmentSlot.HAND;
                     case "offhand" -> slot == EquipmentSlot.OFF_HAND;
-                    case "armor" -> slot == EquipmentSlot.HEAD || slot == EquipmentSlot.CHEST || slot == EquipmentSlot.LEGS
-                            || slot == EquipmentSlot.FEET || slot == EquipmentSlot.BODY;
+                    case "armor" ->
+                        slot == EquipmentSlot.HEAD
+                                || slot == EquipmentSlot.CHEST
+                                || slot == EquipmentSlot.LEGS
+                                || slot == EquipmentSlot.FEET
+                                || slot == EquipmentSlot.BODY;
                     case "head" -> slot == EquipmentSlot.HEAD;
                     case "chest" -> slot == EquipmentSlot.CHEST;
                     case "legs" -> slot == EquipmentSlot.LEGS;
@@ -237,7 +260,8 @@ public interface VPlayerPaper extends Player, VEntityCombat.KCombat, VEntityComb
         Player self = this;
         return new PlayerPostEffects() {
             private List<Key> current() {
-                String text = NativeProps.actText(self, SoulEntities.entity_action.POST_EFFECTS, "PlayerPostEffects.values");
+                String text =
+                        NativeProps.actText(self, SoulEntities.entity_action.POST_EFFECTS, "PlayerPostEffects.values");
                 List<Key> out = new ArrayList<>();
                 for (String k : text.split(",")) {
                     if (!k.isEmpty()) {
@@ -252,8 +276,15 @@ public interface VPlayerPaper extends Player, VEntityCombat.KCombat, VEntityComb
                 for (Key k : keys) {
                     b.append(b.isEmpty() ? "" : ",").append(k.asString());
                 }
-                return NativeProps.act(self, SoulEntities.entity_action.SET_POST_EFFECTS, 0, null, b.toString(),
-                        "PlayerPostEffects.set").get(JAVA_LONG, SoulCore.Value.i) != 0;
+                return NativeProps.act(
+                                        self,
+                                        SoulEntities.entity_action.SET_POST_EFFECTS,
+                                        0,
+                                        null,
+                                        b.toString(),
+                                        "PlayerPostEffects.set")
+                                .get(JAVA_LONG, SoulCore.Value.i)
+                        != 0;
             }
 
             @Override
@@ -309,8 +340,11 @@ public interface VPlayerPaper extends Player, VEntityCombat.KCombat, VEntityComb
         Set<Long> keys = new HashSet<>();
         var s = Native.scratch();
         MemorySegment id = s.uuid(getUniqueId());
-        Ctx.check(Native.forEach(sink -> SoulPlayers.sent_chunks(Ctx.current(), id, sink),
-                item -> keys.add(item.reinterpret(8).get(JAVA_LONG, 0))), "Player.getSentChunkKeys");
+        Ctx.check(
+                Native.forEach(
+                        sink -> SoulPlayers.sent_chunks(Ctx.current(), id, sink),
+                        item -> keys.add(item.reinterpret(8).get(JAVA_LONG, 0))),
+                "Player.getSentChunkKeys");
         return keys;
     }
 

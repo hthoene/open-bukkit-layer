@@ -45,17 +45,31 @@ public abstract class VBridge implements InternalAPIBridge {
     }
 
     @Override
-    public <M, L> org.bukkit.GameRule<L> legacyGameRuleBridge(org.bukkit.GameRule<M> rule,
-            java.util.function.Function<L, M> fromLegacy, java.util.function.Function<M, L> toLegacy, Class<L> legacyClass) {
+    public <M, L> org.bukkit.GameRule<L> legacyGameRuleBridge(
+            org.bukkit.GameRule<M> rule,
+            java.util.function.Function<L, M> fromLegacy,
+            java.util.function.Function<M, L> toLegacy,
+            Class<L> legacyClass) {
         return LegacyGameRule.create(rule, fromLegacy, toLegacy, legacyClass);
     }
 
     /** Vanilla's damage effects ({@code DamageEffects}) and the sound each plays. */
     private static final java.util.Map<String, String> DAMAGE_SOUNDS = java.util.Map.of(
-            "hurt", "entity.player.hurt", "thorns", "enchant.thorns.hit", "drowning", "entity.player.hurt_drown",
-            "burning", "entity.player.hurt_on_fire", "poking", "entity.player.hurt_sweet_berry_bush",
-            "freezing", "entity.player.hurt_freeze");
-    private static final java.util.Map<String, VDamageEffect> DAMAGE_EFFECTS = new java.util.concurrent.ConcurrentHashMap<>();
+            "hurt",
+            "entity.player.hurt",
+            "thorns",
+            "enchant.thorns.hit",
+            "drowning",
+            "entity.player.hurt_drown",
+            "burning",
+            "entity.player.hurt_on_fire",
+            "poking",
+            "entity.player.hurt_sweet_berry_bush",
+            "freezing",
+            "entity.player.hurt_freeze");
+
+    private static final java.util.Map<String, VDamageEffect> DAMAGE_EFFECTS =
+            new java.util.concurrent.ConcurrentHashMap<>();
 
     /** A damage effect by its data pack name ({@code hurt}, {@code thorns}, ...). */
     public record VDamageEffect(String key) implements org.bukkit.damage.DamageEffect {
@@ -119,14 +133,17 @@ public abstract class VBridge implements InternalAPIBridge {
     }
 
     @Override
-    public io.papermc.paper.world.damagesource.CombatEntry createCombatEntry(org.bukkit.entity.LivingEntity entity,
-            DamageSource source, float damage) {
+    public io.papermc.paper.world.damagesource.CombatEntry createCombatEntry(
+            org.bukkit.entity.LivingEntity entity, DamageSource source, float damage) {
         return VEntityCombat.create(entity, source, damage);
     }
 
     @Override
-    public io.papermc.paper.world.damagesource.CombatEntry createCombatEntry(DamageSource source, float damage,
-            io.papermc.paper.world.damagesource.FallLocationType fallLocationType, float fallDistance) {
+    public io.papermc.paper.world.damagesource.CombatEntry createCombatEntry(
+            DamageSource source,
+            float damage,
+            io.papermc.paper.world.damagesource.FallLocationType fallLocationType,
+            float fallDistance) {
         return VEntityCombat.create(source, damage, fallLocationType, fallDistance);
     }
 
@@ -137,8 +154,8 @@ public abstract class VBridge implements InternalAPIBridge {
 
     @Override
     public org.bukkit.block.Biome constructLegacyCustomBiome() {
-        return org.openbukkit.registry.KeyedStandIn.create(org.bukkit.block.Biome.class,
-                org.bukkit.NamespacedKey.minecraft("custom"), "biome");
+        return org.openbukkit.registry.KeyedStandIn.create(
+                org.bukkit.block.Biome.class, org.bukkit.NamespacedKey.minecraft("custom"), "biome");
     }
 
     @Override
@@ -154,7 +171,9 @@ public abstract class VBridge implements InternalAPIBridge {
     @Override
     @SuppressWarnings("deprecation")
     public String getTranslationKey(EntityType type) {
-        return type.getKey() == null ? null : "entity.minecraft." + type.getKey().getKey();
+        return type.getKey() == null
+                ? null
+                : "entity.minecraft." + type.getKey().getKey();
     }
 
     /** A damage source built by a plugin. */

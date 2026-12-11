@@ -221,7 +221,8 @@ public class WrappedDataWatcher {
 
         @Override
         public boolean equals(Object o) {
-            return o instanceof WrappedDataWatcherObject w && w.index == index
+            return o instanceof WrappedDataWatcherObject w
+                    && w.index == index
                     && java.util.Objects.equals(w.serializer, serializer);
         }
 

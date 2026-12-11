@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.abi.SoulEvents;
-import org.openbukkit.abi.SoulWorlds;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static org.openbukkit.Events.world;
+
 import java.lang.foreign.MemorySegment;
 import java.util.ArrayList;
 import java.util.List;
@@ -15,9 +16,8 @@ import org.bukkit.event.world.ChunkUnloadEvent;
 import org.bukkit.event.world.PortalCreateEvent;
 import org.bukkit.event.world.WorldSaveEvent;
 import org.bukkit.event.world.WorldUnloadEvent;
-
-import static org.openbukkit.Events.world;
-import static java.lang.foreign.ValueLayout.JAVA_INT;
+import org.openbukkit.abi.SoulEvents;
+import org.openbukkit.abi.SoulWorlds;
 
 /**
  * Native world events → Bukkit events: chunks loading and unloading, worlds saving and
@@ -43,8 +43,10 @@ final class WorldStateEvents {
 
     static Events.State create(int kind, MemorySegment h) {
         return switch (kind) {
-            case SoulEvents.event.CHUNK_LOAD, SoulEvents.event.CHUNK_UNLOAD -> chunk(kind, h.reinterpret(SoulEvents.ChunkEvent.SIZE));
-            case SoulEvents.event.WORLD_SAVE, SoulEvents.event.WORLD_UNLOAD -> worldEvent(kind, h.reinterpret(SoulEvents.WorldEvent.SIZE));
+            case SoulEvents.event.CHUNK_LOAD, SoulEvents.event.CHUNK_UNLOAD ->
+                chunk(kind, h.reinterpret(SoulEvents.ChunkEvent.SIZE));
+            case SoulEvents.event.WORLD_SAVE, SoulEvents.event.WORLD_UNLOAD ->
+                worldEvent(kind, h.reinterpret(SoulEvents.WorldEvent.SIZE));
             case SoulEvents.event.WEATHER_CHANGE -> weather(h.reinterpret(SoulEvents.WeatherChangeEvent.SIZE));
             case SoulEvents.event.PORTAL_CREATE -> portal(h.reinterpret(SoulEvents.PortalCreateEvent.SIZE));
             case SoulEvents.event.TIME_SKIP -> timeSkip(h.reinterpret(SoulEvents.TimeSkipEvent.SIZE));
@@ -56,9 +58,14 @@ final class WorldStateEvents {
         boolean load = kind == SoulEvents.event.CHUNK_LOAD;
         VWorld w = world(e, SoulEvents.ChunkEvent.world);
         boolean generated = e.get(JAVA_INT, SoulEvents.ChunkEvent.generated) != 0;
-        if (w == null || !(load ? EventStates.listens(ChunkLoadEvent.class, org.bukkit.event.world.ChunkPopulateEvent.class,
-                org.bukkit.event.world.EntitiesLoadEvent.class)
-                : EventStates.listens(ChunkUnloadEvent.class, org.bukkit.event.world.EntitiesUnloadEvent.class))) {
+        if (w == null
+                || !(load
+                        ? EventStates.listens(
+                                ChunkLoadEvent.class,
+                                org.bukkit.event.world.ChunkPopulateEvent.class,
+                                org.bukkit.event.world.EntitiesLoadEvent.class)
+                        : EventStates.listens(
+                                ChunkUnloadEvent.class, org.bukkit.event.world.EntitiesUnloadEvent.class))) {
             return null;
         }
         var chunk = w.getChunkAt(e.get(JAVA_INT, SoulEvents.ChunkEvent.x), e.get(JAVA_INT, SoulEvents.ChunkEvent.z));
@@ -106,8 +113,9 @@ final class WorldStateEvents {
 
     private static Events.State timeSkip(MemorySegment e) {
         VWorld w = world(e, SoulEvents.TimeSkipEvent.world);
-        if (w == null || !EventStates.listens(org.bukkit.event.world.TimeSkipEvent.class,
-                org.bukkit.event.world.ClockTimeSkipEvent.class)) {
+        if (w == null
+                || !EventStates.listens(
+                        org.bukkit.event.world.TimeSkipEvent.class, org.bukkit.event.world.ClockTimeSkipEvent.class)) {
             return null;
         }
         var reason = switch (e.get(JAVA_INT, SoulEvents.TimeSkipEvent.reason)) {
@@ -118,8 +126,13 @@ final class WorldStateEvents {
         long ticks = e.get(java.lang.foreign.ValueLayout.JAVA_LONG, SoulEvents.TimeSkipEvent.ticks);
         // TimeSkipEvent is a ClockTimeSkipEvent: listeners of either get it.
         var event = new org.bukkit.event.world.TimeSkipEvent(w, clock(w), reason, ticks);
-        return EventStates.Fire.of(e, event,
-                () -> e.set(java.lang.foreign.ValueLayout.JAVA_LONG, SoulEvents.TimeSkipEvent.ticks, event.getSkipAmount()));
+        return EventStates.Fire.of(
+                e,
+                event,
+                () -> e.set(
+                        java.lang.foreign.ValueLayout.JAVA_LONG,
+                        SoulEvents.TimeSkipEvent.ticks,
+                        event.getSkipAmount()));
     }
 
     /**
@@ -132,12 +145,21 @@ final class WorldStateEvents {
             return null;
         }
         java.util.UUID id = Events.uuid(e, SoulEvents.PortalCreateEvent.entity);
-        org.bukkit.entity.Entity entity = id.getMostSignificantBits() == 0 && id.getLeastSignificantBits() == 0 ? null
+        org.bukkit.entity.Entity entity = id.getMostSignificantBits() == 0 && id.getLeastSignificantBits() == 0
+                ? null
                 : WorldEvents.entity(w, id, null);
-        org.bukkit.block.BlockState corner = WorldEvents.block(w, WorldEvents.pos(e, SoulEvents.PortalCreateEvent.pos)).getState();
+        org.bukkit.block.BlockState corner = WorldEvents.block(w, WorldEvents.pos(e, SoulEvents.PortalCreateEvent.pos))
+                .getState();
         corner.setType(org.bukkit.Material.NETHER_PORTAL);
-        return EventStates.Fire.of(e, new PortalCreateEvent(new java.util.ArrayList<>(java.util.List.of(corner)), w, entity,
-                entity == null ? PortalCreateEvent.CreateReason.FIRE : PortalCreateEvent.CreateReason.NETHER_PAIR));
+        return EventStates.Fire.of(
+                e,
+                new PortalCreateEvent(
+                        new java.util.ArrayList<>(java.util.List.of(corner)),
+                        w,
+                        entity,
+                        entity == null
+                                ? PortalCreateEvent.CreateReason.FIRE
+                                : PortalCreateEvent.CreateReason.NETHER_PAIR));
     }
 
     private static Events.State worldEvent(int kind, MemorySegment e) {
@@ -169,12 +191,12 @@ final class WorldStateEvents {
         }
         List<Event> events = new ArrayList<>();
         if (rainNow != (from != SoulWorlds.weather.CLEAR) && Events.listens(WeatherChangeEvent.class)) {
-            events.add(new WeatherChangeEvent(w, rainNow,
-                    command ? WeatherChangeEvent.Cause.COMMAND : WeatherChangeEvent.Cause.NATURAL));
+            events.add(new WeatherChangeEvent(
+                    w, rainNow, command ? WeatherChangeEvent.Cause.COMMAND : WeatherChangeEvent.Cause.NATURAL));
         }
         if (thunderNow != thunderBefore && Events.listens(ThunderChangeEvent.class)) {
-            events.add(new ThunderChangeEvent(w, thunderNow,
-                    command ? ThunderChangeEvent.Cause.COMMAND : ThunderChangeEvent.Cause.NATURAL));
+            events.add(new ThunderChangeEvent(
+                    w, thunderNow, command ? ThunderChangeEvent.Cause.COMMAND : ThunderChangeEvent.Cause.NATURAL));
         }
         return events.isEmpty() ? null : new EventStates.Fire(e, events, null);
     }

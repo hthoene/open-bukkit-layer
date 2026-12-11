@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit.compat.worldedit;
 
+import com.sk89q.worldedit.WorldEdit;
 import com.sk89q.worldedit.blocks.BaseItemStack;
 import com.sk89q.worldedit.bukkit.adapter.BukkitImplAdapter;
 import com.sk89q.worldedit.entity.BaseEntity;
@@ -28,9 +29,6 @@ import com.sk89q.worldedit.world.block.BlockTypes;
 import com.sk89q.worldedit.world.entity.EntityType;
 import com.sk89q.worldedit.world.item.ItemType;
 import com.sk89q.worldedit.world.registry.BlockMaterial;
-import org.openbukkit.NativeAccess;
-import org.openbukkit.VBlockData;
-import com.sk89q.worldedit.WorldEdit;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.HashMap;
@@ -57,6 +55,8 @@ import org.enginehub.linbus.tree.LinCompoundTag;
 import org.enginehub.linbus.tree.LinFloatTag;
 import org.enginehub.linbus.tree.LinListTag;
 import org.enginehub.linbus.tree.LinTagType;
+import org.openbukkit.NativeAccess;
+import org.openbukkit.VBlockData;
 
 /**
  * WorldEdit's Bukkit adapter for the Open Bukkit Layer: blocks by state id (no NMS), block entities and
@@ -146,7 +146,8 @@ public final class OpenBukkitAdapter implements BukkitImplAdapter {
                     continue;
                 }
                 Map<String, String> p = props(name);
-                p.forEach((n, v) -> values.computeIfAbsent(n, x -> new LinkedHashSet<>()).add(v));
+                p.forEach((n, v) ->
+                        values.computeIfAbsent(n, x -> new LinkedHashSet<>()).add(v));
                 ids.put(canonical(p), id);
             }
             Map<String, Property<?>> properties = new LinkedHashMap<>();
@@ -159,13 +160,19 @@ public final class OpenBukkitAdapter implements BukkitImplAdapter {
 
     private static Property<?> property(String name, List<String> values) {
         if (values.size() == 2 && values.contains("true") && values.contains("false")) {
-            return new BooleanProperty(name, List.of(Boolean.parseBoolean(values.get(0)), Boolean.parseBoolean(values.get(1))));
+            return new BooleanProperty(
+                    name, List.of(Boolean.parseBoolean(values.get(0)), Boolean.parseBoolean(values.get(1))));
         }
         if (values.stream().allMatch(v -> v.matches("-?\\d+"))) {
-            return new IntegerProperty(name, values.stream().map(Integer::valueOf).toList());
+            return new IntegerProperty(
+                    name, values.stream().map(Integer::valueOf).toList());
         }
         if (values.stream().allMatch(DIRECTIONS::contains)) {
-            return new DirectionalProperty(name, values.stream().map(v -> Direction.valueOf(v.toUpperCase(Locale.ROOT))).toList());
+            return new DirectionalProperty(
+                    name,
+                    values.stream()
+                            .map(v -> Direction.valueOf(v.toUpperCase(Locale.ROOT)))
+                            .toList());
         }
         return new EnumProperty(name, List.copyOf(values));
     }
@@ -214,7 +221,10 @@ public final class OpenBukkitAdapter implements BukkitImplAdapter {
         context.setTryLegacy(false);
         context.setPreferringWildcard(false);
         try {
-            return WorldEdit.getInstance().getBlockFactory().parseFromInput(name, context).toImmutableState();
+            return WorldEdit.getInstance()
+                    .getBlockFactory()
+                    .parseFromInput(name, context)
+                    .toImmutableState();
         } catch (InputParseException e) {
             return BlockTypes.AIR.getDefaultState();
         }
@@ -235,7 +245,8 @@ public final class OpenBukkitAdapter implements BukkitImplAdapter {
 
     @Override
     public BlockState getBlock(Location location) {
-        return state(NativeAccess.state(location.getWorld(), location.getBlockX(), location.getBlockY(), location.getBlockZ()));
+        return state(NativeAccess.state(
+                location.getWorld(), location.getBlockX(), location.getBlockY(), location.getBlockZ()));
     }
 
     @Override
@@ -244,7 +255,8 @@ public final class OpenBukkitAdapter implements BukkitImplAdapter {
         if (!hasBlockEntity(state.getBlockType())) {
             return state.toBaseBlock();
         }
-        String snbt = NativeAccess.blockEntity(location.getWorld(), location.getBlockX(), location.getBlockY(), location.getBlockZ());
+        String snbt = NativeAccess.blockEntity(
+                location.getWorld(), location.getBlockX(), location.getBlockY(), location.getBlockZ());
         if (snbt == null) {
             return state.toBaseBlock();
         }
@@ -276,7 +288,8 @@ public final class OpenBukkitAdapter implements BukkitImplAdapter {
 
     private static String translationKey(String prefix, String id) {
         int colon = id.indexOf(':');
-        return prefix + "." + id.substring(0, colon) + "." + id.substring(colon + 1).replace('/', '.');
+        return prefix + "." + id.substring(0, colon) + "."
+                + id.substring(colon + 1).replace('/', '.');
     }
 
     @Override
@@ -320,11 +333,16 @@ public final class OpenBukkitAdapter implements BukkitImplAdapter {
             for (String k : List.of("UUID", "Pos", "id", "UUIDMost", "UUIDLeast", "WorldUUIDMost", "WorldUUIDLeast")) {
                 b.remove(k);
             }
-            b.put("Rotation", LinListTag.builder(LinTagType.floatTag())
-                    .add(LinFloatTag.of(location.getYaw())).add(LinFloatTag.of(location.getPitch())).build());
+            b.put(
+                    "Rotation",
+                    LinListTag.builder(LinTagType.floatTag())
+                            .add(LinFloatTag.of(location.getYaw()))
+                            .add(LinFloatTag.of(location.getPitch()))
+                            .build());
             snbt = LinStringIO.writeToString(b.build());
         }
-        return NativeAccess.spawn(location.getWorld(), state.getType().id(), location.getX(), location.getY(), location.getZ(), snbt);
+        return NativeAccess.spawn(
+                location.getWorld(), state.getType().id(), location.getX(), location.getY(), location.getZ(), snbt);
     }
 
     // ----- Items
@@ -339,14 +357,16 @@ public final class OpenBukkitAdapter implements BukkitImplAdapter {
     @Override
     public BaseItemStack adapt(ItemStack itemStack) {
         ItemType type = ItemType.REGISTRY.get(itemStack.getType().getKey().toString());
-        return new BaseItemStack(type == null ? com.sk89q.worldedit.world.item.ItemTypes.AIR : type, itemStack.getAmount());
+        return new BaseItemStack(
+                type == null ? com.sk89q.worldedit.world.item.ItemTypes.AIR : type, itemStack.getAmount());
     }
 
     // ----- Biomes and the rest
 
     @Override
     public BiomeType getBiome(Location location) {
-        String key = NativeAccess.biome(location.getWorld(), location.getBlockX(), location.getBlockY(), location.getBlockZ());
+        String key = NativeAccess.biome(
+                location.getWorld(), location.getBlockX(), location.getBlockY(), location.getBlockZ());
         BiomeType b = key == null ? null : BiomeType.REGISTRY.get(key);
         return b != null ? b : BiomeType.REGISTRY.get("minecraft:plains");
     }

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.bukkit.craftbukkit.util;
 
-import org.openbukkit.NmsMode;
 import io.papermc.paper.adventure.PaperAdventure;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
+import org.openbukkit.NmsMode;
 
 /** Compatibility name: texts between legacy strings, JSON and Mojang's {@code Component} (NMS mode). */
 public final class CraftChatMessage {
@@ -47,6 +47,8 @@ public final class CraftChatMessage {
     }
 
     public static String fromComponent(net.minecraft.network.chat.Component text) {
-        return text == null ? "" : LegacyComponentSerializer.legacySection().serialize(PaperAdventure.asAdventure(text));
+        return text == null
+                ? ""
+                : LegacyComponentSerializer.legacySection().serialize(PaperAdventure.asAdventure(text));
     }
 }

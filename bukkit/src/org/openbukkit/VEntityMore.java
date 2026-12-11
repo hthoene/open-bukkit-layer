@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.*;
+import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+
 import java.lang.foreign.MemorySegment;
 import java.util.Collection;
 import java.util.List;
@@ -23,9 +24,8 @@ import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.util.BoundingBox;
-
-import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
-import static java.lang.foreign.ValueLayout.JAVA_INT;
+import org.openbukkit.abi.*;
+import org.openbukkit.jvm.Native;
 
 /**
  * What every entity answers besides {@link VEntity}'s members (#529): collisions with the world,
@@ -49,7 +49,9 @@ public interface VEntityMore extends Entity, VEntityBody.KEntity {
     }
 
     static ClientPackets.Packet entityEvent(Entity e, int event) {
-        return ClientPackets.of("minecraft:entity_event", new ClientPackets.Buf().i32(e.getEntityId()).u8(event & 0xFF));
+        return ClientPackets.of(
+                "minecraft:entity_event",
+                new ClientPackets.Buf().i32(e.getEntityId()).u8(event & 0xFF));
     }
 
     @Override
@@ -63,7 +65,8 @@ public interface VEntityMore extends Entity, VEntityBody.KEntity {
     @Override
     default void broadcastHurtAnimation(Collection<Player> players) {
         // Vanilla's hurt direction of the entity is not known to the layer: straight ahead.
-        ClientPackets.Packet packet = ClientPackets.of("minecraft:hurt_animation",
+        ClientPackets.Packet packet = ClientPackets.of(
+                "minecraft:hurt_animation",
                 new ClientPackets.Buf().varInt(getEntityId()).f32(0));
         for (Player p : players) {
             ClientPackets.send(p.getUniqueId(), packet);
@@ -96,7 +99,13 @@ public interface VEntityMore extends Entity, VEntityBody.KEntity {
         area.set(JAVA_DOUBLE, SoulCore.Aabb.max + SoulCore.Vec3.y, maxY);
         area.set(JAVA_DOUBLE, SoulCore.Aabb.max + SoulCore.Vec3.z, maxZ);
         MemorySegment out = s.alloc(4);
-        Ctx.check(SoulWorlds.box_check(Ctx.current(), Api.world(((VEntity) this).worldId()), area, SoulWorlds.collide_flag.BORDER, out),
+        Ctx.check(
+                SoulWorlds.box_check(
+                        Ctx.current(),
+                        Api.world(((VEntity) this).worldId()),
+                        area,
+                        SoulWorlds.collide_flag.BORDER,
+                        out),
                 "Entity collision check");
         return out.get(JAVA_INT, 0);
     }
@@ -106,15 +115,28 @@ public interface VEntityMore extends Entity, VEntityBody.KEntity {
         VEntityKinds.sameWorld(this, location);
         double half = getWidth() / 2;
         // Vanilla's noCollision of the moved box, shrunk by 1e-7 as it does.
-        return (boxCheck(location.getX() - half + 1e-7, location.getY() + 1e-7, location.getZ() - half + 1e-7,
-                location.getX() + half - 1e-7, location.getY() + getHeight() - 1e-7, location.getZ() + half - 1e-7)
-                & SoulWorlds.box_hit.COLLISION) != 0;
+        return (boxCheck(
+                                location.getX() - half + 1e-7,
+                                location.getY() + 1e-7,
+                                location.getZ() - half + 1e-7,
+                                location.getX() + half - 1e-7,
+                                location.getY() + getHeight() - 1e-7,
+                                location.getZ() + half - 1e-7)
+                        & SoulWorlds.box_hit.COLLISION)
+                != 0;
     }
 
     @Override
     default boolean wouldCollideUsing(BoundingBox box) {
-        return (boxCheck(box.getMinX() + 1e-7, box.getMinY() + 1e-7, box.getMinZ() + 1e-7, box.getMaxX() - 1e-7,
-                box.getMaxY() - 1e-7, box.getMaxZ() - 1e-7) & SoulWorlds.box_hit.COLLISION) != 0;
+        return (boxCheck(
+                                box.getMinX() + 1e-7,
+                                box.getMinY() + 1e-7,
+                                box.getMinZ() + 1e-7,
+                                box.getMaxX() - 1e-7,
+                                box.getMaxY() - 1e-7,
+                                box.getMaxZ() - 1e-7)
+                        & SoulWorlds.box_hit.COLLISION)
+                != 0;
     }
 
     // ----- Its data: snapshots and copies
@@ -160,14 +182,18 @@ public interface VEntityMore extends Entity, VEntityBody.KEntity {
 
     @Override
     default String getAsString() {
-        Map<String, Object> data = this instanceof Player
-                ? new java.util.LinkedHashMap<>(VEntityKinds.nbt(this)) : summonData();
+        Map<String, Object> data =
+                this instanceof Player ? new java.util.LinkedHashMap<>(VEntityKinds.nbt(this)) : summonData();
         if (data == null || data.isEmpty()) {
             return null;
         }
         data.remove("UUID");
-        if (this instanceof VPlayer p && data.get("Motion") instanceof List<?> m && m.size() == 3
-                && m.get(0) instanceof Number x && m.get(1) instanceof Number y && m.get(2) instanceof Number z
+        if (this instanceof VPlayer p
+                && data.get("Motion") instanceof List<?> m
+                && m.size() == 3
+                && m.get(0) instanceof Number x
+                && m.get(1) instanceof Number y
+                && m.get(2) instanceof Number z
                 && p.stoppedByTeleport(x.doubleValue(), y.doubleValue(), z.doubleValue())) {
             // as Paper: a teleport of this tick stopped the player
             data.put("Motion", List.of(0.0, 0.0, 0.0));
@@ -195,9 +221,12 @@ public interface VEntityMore extends Entity, VEntityBody.KEntity {
 
     @Override
     default org.bukkit.entity.EntitySnapshot createSnapshot() {
-        if (this instanceof VEntity v && (v.removedData != null || v.kept(VEntity.KEPT_CONVERTED, 0) != 0
-                || !VWorldGaps.Unspawned.isUnspawned(this)
-                && !VEntityKinds.DETACHED.containsKey(getUniqueId()) && !isValid())) {
+        if (this instanceof VEntity v
+                && (v.removedData != null
+                        || v.kept(VEntity.KEPT_CONVERTED, 0) != 0
+                        || !VWorldGaps.Unspawned.isUnspawned(this)
+                                && !VEntityKinds.DETACHED.containsKey(getUniqueId())
+                                && !isValid())) {
             // as Paper: a removed entity (killed, discarded, converted) is not saved
             return null;
         }
@@ -237,7 +266,8 @@ public interface VEntityMore extends Entity, VEntityBody.KEntity {
             if (to.getWorld() == null) {
                 throw new IllegalArgumentException("Location has no world");
             }
-            Entity e = NativeAccess.spawn(to.getWorld(), type.getKey().toString(), to.getX(), to.getY(), to.getZ(), snbt);
+            Entity e =
+                    NativeAccess.spawn(to.getWorld(), type.getKey().toString(), to.getX(), to.getY(), to.getZ(), snbt);
             if (e == null) {
                 throw new IllegalArgumentException("Could not spawn " + type + " at " + to);
             }
@@ -248,18 +278,19 @@ public interface VEntityMore extends Entity, VEntityBody.KEntity {
     /** A copy of the entity with all its data, in no world yet ({@code World.addEntity} spawns it). */
     @Override
     default Entity copy() {
-        org.bukkit.entity.EntitySnapshot snapshot = this instanceof VEntity v && v.kept(VEntity.KEPT_CONVERTED, 0) != 0
-                ? snapshotNow() : createSnapshot();
+        org.bukkit.entity.EntitySnapshot snapshot =
+                this instanceof VEntity v && v.kept(VEntity.KEPT_CONVERTED, 0) != 0 ? snapshotNow() : createSnapshot();
         if (snapshot == null) {
             throw new UnsupportedOperationException("Players cannot be copied");
         }
-        return VWorldGaps.Unspawned.create((VWorld) getWorld(), getType(), getLocation(), Snbt.compound(snapshot.getAsString()));
+        return VWorldGaps.Unspawned.create(
+                (VWorld) getWorld(), getType(), getLocation(), Snbt.compound(snapshot.getAsString()));
     }
 
     @Override
     default Entity copy(Location to) {
-        org.bukkit.entity.EntitySnapshot snapshot = this instanceof VEntity v && v.kept(VEntity.KEPT_CONVERTED, 0) != 0
-                ? snapshotNow() : createSnapshot();
+        org.bukkit.entity.EntitySnapshot snapshot =
+                this instanceof VEntity v && v.kept(VEntity.KEPT_CONVERTED, 0) != 0 ? snapshotNow() : createSnapshot();
         if (snapshot == null) {
             throw new UnsupportedOperationException("Players cannot be copied");
         }
@@ -304,10 +335,20 @@ public interface VEntityMore extends Entity, VEntityBody.KEntity {
     @Override
     default PistonMoveReaction getPistonMoveReaction() {
         return switch (getType()) {
-            case AREA_EFFECT_CLOUD, MARKER, ITEM_FRAME, GLOW_ITEM_FRAME, PAINTING, LEASH_KNOT, BLOCK_DISPLAY, ITEM_DISPLAY,
-                    TEXT_DISPLAY, INTERACTION -> PistonMoveReaction.IGNORE;
-            case PLAYER -> ((Player) this).getGameMode() == org.bukkit.GameMode.SPECTATOR ? PistonMoveReaction.IGNORE
-                    : PistonMoveReaction.MOVE;
+            case AREA_EFFECT_CLOUD,
+                    MARKER,
+                    ITEM_FRAME,
+                    GLOW_ITEM_FRAME,
+                    PAINTING,
+                    LEASH_KNOT,
+                    BLOCK_DISPLAY,
+                    ITEM_DISPLAY,
+                    TEXT_DISPLAY,
+                    INTERACTION -> PistonMoveReaction.IGNORE;
+            case PLAYER ->
+                ((Player) this).getGameMode() == org.bukkit.GameMode.SPECTATOR
+                        ? PistonMoveReaction.IGNORE
+                        : PistonMoveReaction.MOVE;
             default -> PistonMoveReaction.MOVE;
         };
     }
@@ -320,13 +361,16 @@ public interface VEntityMore extends Entity, VEntityBody.KEntity {
         if (this instanceof org.bukkit.entity.Item) {
             return org.bukkit.SoundCategory.AMBIENT;
         }
-        return this instanceof org.bukkit.entity.Enemy ? org.bukkit.SoundCategory.HOSTILE : org.bukkit.SoundCategory.NEUTRAL;
+        return this instanceof org.bukkit.entity.Enemy
+                ? org.bukkit.SoundCategory.HOSTILE
+                : org.bukkit.SoundCategory.NEUTRAL;
     }
 
     /** A sound event by key, null when the server has none of that name. */
     static org.bukkit.Sound sound(String key) {
         return io.papermc.paper.registry.RegistryAccess.registryAccess()
-                .getRegistry(io.papermc.paper.registry.RegistryKey.SOUND_EVENT).get(NamespacedKey.minecraft(key));
+                .getRegistry(io.papermc.paper.registry.RegistryKey.SOUND_EVENT)
+                .get(NamespacedKey.minecraft(key));
     }
 
     /** The prefix of the entity's swim and fall sounds: players', hostile mobs' or the generic ones. */
@@ -367,7 +411,8 @@ public interface VEntityMore extends Entity, VEntityBody.KEntity {
         if (!world.hasStorm() || world.getHighestBlockYAt(x, z, org.bukkit.HeightMap.MOTION_BLOCKING) >= y) {
             return false;
         }
-        com.google.gson.JsonObject biome = VWorld.registryEntry("minecraft:worldgen/biome", world.getBiome(x, y, z).getKey().toString());
+        com.google.gson.JsonObject biome = VWorld.registryEntry(
+                "minecraft:worldgen/biome", world.getBiome(x, y, z).getKey().toString());
         com.google.gson.JsonElement precipitation = biome.get("has_precipitation");
         return precipitation != null && precipitation.getAsBoolean() && world.getTemperature(x, y, z) >= 0.15;
     }
@@ -388,7 +433,8 @@ public interface VEntityMore extends Entity, VEntityBody.KEntity {
         double eye = this instanceof org.bukkit.entity.LivingEntity l ? l.getEyeHeight() : getHeight() * 0.85;
         Block b = at.getWorld().getBlockAt(at.getBlockX(), (int) Math.floor(at.getY() + eye), at.getBlockZ());
         Material type = b.getType();
-        return type == Material.WATER || type == Material.BUBBLE_COLUMN
+        return type == Material.WATER
+                || type == Material.BUBBLE_COLUMN
                 || b.getBlockData() instanceof org.bukkit.block.data.Waterlogged w && w.isWaterlogged();
     }
 
@@ -397,9 +443,16 @@ public interface VEntityMore extends Entity, VEntityBody.KEntity {
     @Override
     default void lookAt(double x, double y, double z, io.papermc.paper.entity.LookAnchor anchor) {
         if (this instanceof VPlayer p) {
-            ClientPackets.send(p.getUniqueId(), ClientPackets.of("minecraft:player_look_at",
-                    new ClientPackets.Buf().varInt(anchor.ordinal()).i64(Double.doubleToLongBits(x))
-                            .i64(Double.doubleToLongBits(y)).i64(Double.doubleToLongBits(z)).bool(false)));
+            ClientPackets.send(
+                    p.getUniqueId(),
+                    ClientPackets.of(
+                            "minecraft:player_look_at",
+                            new ClientPackets.Buf()
+                                    .varInt(anchor.ordinal())
+                                    .i64(Double.doubleToLongBits(x))
+                                    .i64(Double.doubleToLongBits(y))
+                                    .i64(Double.doubleToLongBits(z))
+                                    .bool(false)));
             turn(p, x, y, z, anchor);
             return;
         }
@@ -408,17 +461,22 @@ public interface VEntityMore extends Entity, VEntityBody.KEntity {
     }
 
     /** Vanilla's {@code lookAt} rotation (yaw, pitch) from the entity's feet or eyes to a point. */
-    private static float[] rotationTo(Entity e, double x, double y, double z, io.papermc.paper.entity.LookAnchor anchor) {
-        Location from = anchor == io.papermc.paper.entity.LookAnchor.EYES && e instanceof org.bukkit.entity.LivingEntity l
-                ? l.getEyeLocation() : e.getLocation();
+    private static float[] rotationTo(
+            Entity e, double x, double y, double z, io.papermc.paper.entity.LookAnchor anchor) {
+        Location from =
+                anchor == io.papermc.paper.entity.LookAnchor.EYES && e instanceof org.bukkit.entity.LivingEntity l
+                        ? l.getEyeLocation()
+                        : e.getLocation();
         double dx = x - from.getX();
         double dy = y - from.getY();
         double dz = z - from.getZ();
         double flat = Math.sqrt(dx * dx + dz * dz);
         // Vanilla's arithmetic: Mth.atan2, degrees by the float pi, wrapped
         double pi = (float) Math.PI;
-        return new float[] {VMath.wrapDegrees((float) (VMath.atan2(dz, dx) * 180.0F / pi) - 90.0F),
-            VMath.wrapDegrees((float) -(VMath.atan2(dy, flat) * 180.0F / pi))};
+        return new float[] {
+            VMath.wrapDegrees((float) (VMath.atan2(dz, dx) * 180.0F / pi) - 90.0F),
+            VMath.wrapDegrees((float) -(VMath.atan2(dy, flat) * 180.0F / pi))
+        };
     }
 
     /** A player's {@code lookAt}: Vanilla turns the server's player at once too; the client answers with the same rotation. */
@@ -433,10 +491,13 @@ public interface VEntityMore extends Entity, VEntityBody.KEntity {
      * ({@code RETAIN_PASSENGERS}); a rider leaves its vehicle unless {@code RETAIN_VEHICLE}.
      */
     @Override
-    default boolean teleport(Location location, org.bukkit.event.player.PlayerTeleportEvent.TeleportCause cause,
+    default boolean teleport(
+            Location location,
+            org.bukkit.event.player.PlayerTeleportEvent.TeleportCause cause,
             io.papermc.paper.entity.TeleportFlag... flags) {
         Set<io.papermc.paper.entity.TeleportFlag> set = Set.of(flags);
-        if (!set.contains(io.papermc.paper.entity.TeleportFlag.EntityState.RETAIN_PASSENGERS) && !getPassengers().isEmpty()) {
+        if (!set.contains(io.papermc.paper.entity.TeleportFlag.EntityState.RETAIN_PASSENGERS)
+                && !getPassengers().isEmpty()) {
             return false;
         }
         if (!set.contains(io.papermc.paper.entity.TeleportFlag.EntityState.RETAIN_VEHICLE) && isInsideVehicle()) {
@@ -454,11 +515,15 @@ public interface VEntityMore extends Entity, VEntityBody.KEntity {
         Component shown = name;
         if (team != null) {
             net.kyori.adventure.text.format.TextColor color = team.hasColor() ? team.color() : null;
-            shown = Component.empty().append(team.prefix()).append(color == null ? name : name.colorIfAbsent(color)).append(team.suffix());
+            shown = Component.empty()
+                    .append(team.prefix())
+                    .append(color == null ? name : name.colorIfAbsent(color))
+                    .append(team.suffix());
         }
         // Vanilla's getDisplayName: hovering shows the entity, shift-clicking inserts its UUID (a player's name)
         if (getType() != org.bukkit.entity.EntityType.UNKNOWN) {
-            shown = shown.hoverEvent(net.kyori.adventure.text.event.HoverEvent.showEntity(getType().getKey(), getUniqueId(), name));
+            shown = shown.hoverEvent(net.kyori.adventure.text.event.HoverEvent.showEntity(
+                    getType().getKey(), getUniqueId(), name));
         }
         if (this instanceof Player p) {
             return shown.insertion(p.getName())
@@ -483,7 +548,8 @@ public interface VEntityMore extends Entity, VEntityBody.KEntity {
         if (ALLIED.size() >= 1024 && !ALLIED.containsKey(getUniqueId())) {
             ALLIED.keySet().removeIf(id -> org.bukkit.Bukkit.getEntity(id) == null);
         }
-        ALLIED.computeIfAbsent(getUniqueId(), id -> new java.util.concurrent.ConcurrentHashMap<>()).put(key, rule);
+        ALLIED.computeIfAbsent(getUniqueId(), id -> new java.util.concurrent.ConcurrentHashMap<>())
+                .put(key, rule);
     }
 
     @Override

@@ -1,9 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static java.lang.foreign.ValueLayout.JAVA_LONG;
+import static org.openbukkit.Events.str;
+import static org.openbukkit.Events.uuid;
+import static org.openbukkit.Events.world;
+import static org.openbukkit.WorldEvents.block;
+import static org.openbukkit.WorldEvents.pos;
+
 import com.destroystokyo.paper.event.block.BeaconEffectEvent;
 import com.destroystokyo.paper.event.block.BlockDestroyEvent;
-import org.openbukkit.abi.SoulEvents;
 import io.papermc.paper.event.block.BeaconActivatedEvent;
 import io.papermc.paper.event.block.BeaconDeactivatedEvent;
 import io.papermc.paper.event.block.BellRevealRaiderEvent;
@@ -59,14 +66,7 @@ import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
-
-import static org.openbukkit.Events.str;
-import static org.openbukkit.Events.uuid;
-import static org.openbukkit.Events.world;
-import static org.openbukkit.WorldEvents.block;
-import static org.openbukkit.WorldEvents.pos;
-import static java.lang.foreign.ValueLayout.JAVA_INT;
-import static java.lang.foreign.ValueLayout.JAVA_LONG;
+import org.openbukkit.abi.SoulEvents;
 
 /**
  * Native block events of ABI 1.2 → Bukkit and Paper block events: redstone, note blocks, bells,
@@ -122,22 +122,26 @@ final class BlockSystemEvents {
             case SoulEvents.event.BELL_RESONATE -> resonate(h.reinterpret(SoulEvents.BellResonateEvent.SIZE));
             case SoulEvents.event.TNT_PRIME -> tnt(h.reinterpret(SoulEvents.TntPrimeEvent.SIZE));
             case SoulEvents.event.SPONGE_ABSORB -> sponge(h.reinterpret(SoulEvents.SpongeAbsorbEvent.SIZE));
-            case SoulEvents.event.MOISTURE_CHANGE, SoulEvents.event.FLUID_LEVEL_CHANGE, SoulEvents.event.DRAGON_EGG_FORM ->
-                    change(kind, h.reinterpret(SoulEvents.BlockChangeEvent.SIZE));
+            case SoulEvents.event.MOISTURE_CHANGE,
+                    SoulEvents.event.FLUID_LEVEL_CHANGE,
+                    SoulEvents.event.DRAGON_EGG_FORM -> change(kind, h.reinterpret(SoulEvents.BlockChangeEvent.SIZE));
             case SoulEvents.event.CAULDRON_LEVEL_CHANGE -> cauldron(h.reinterpret(SoulEvents.CauldronEvent.SIZE));
             case SoulEvents.event.BLOCK_PHYSICS -> physics(h.reinterpret(SoulEvents.PhysicsEvent.SIZE));
             case SoulEvents.event.BLOCK_DAMAGE, SoulEvents.event.BLOCK_DAMAGE_ABORT ->
-                    damage(kind, h.reinterpret(SoulEvents.BlockDamageEvent.SIZE));
+                damage(kind, h.reinterpret(SoulEvents.BlockDamageEvent.SIZE));
             case SoulEvents.event.BLOCK_CAN_BUILD -> canBuild(h.reinterpret(SoulEvents.CanBuildEvent.SIZE));
             case SoulEvents.event.BLOCK_DISPENSE_ARMOR, SoulEvents.event.BLOCK_SHEAR_ENTITY ->
-                    dispenseEntity(kind, h.reinterpret(SoulEvents.DispenseEntityEvent.SIZE));
+                dispenseEntity(kind, h.reinterpret(SoulEvents.DispenseEntityEvent.SIZE));
             case SoulEvents.event.BLOCK_DISPENSE_LOOT -> dispenseLoot(h.reinterpret(SoulEvents.LootEvent.SIZE));
             case SoulEvents.event.ENTITY_BLOCK_FORM -> entityForm(h.reinterpret(SoulEvents.EntityBlockFormEvent.SIZE));
             case SoulEvents.event.SCULK_BLOOM -> bloom(h.reinterpret(SoulEvents.SculkBloomEvent.SIZE));
             case SoulEvents.event.VAULT_DISPLAY_ITEM -> vaultItem(h.reinterpret(SoulEvents.BlockItemEvent.SIZE));
-            case SoulEvents.event.VAULT_CHANGE_STATE -> vaultState(h.reinterpret(SoulEvents.PlayerBlockChangeEvent.SIZE));
-            case SoulEvents.event.BEACON_ACTIVATE, SoulEvents.event.BEACON_DEACTIVATE, SoulEvents.event.BLOCK_FAILED_DISPENSE ->
-                    plain(kind, h.reinterpret(SoulEvents.PlayerBlockEvent.SIZE));
+            case SoulEvents.event.VAULT_CHANGE_STATE ->
+                vaultState(h.reinterpret(SoulEvents.PlayerBlockChangeEvent.SIZE));
+            case SoulEvents.event.BEACON_ACTIVATE,
+                    SoulEvents.event.BEACON_DEACTIVATE,
+                    SoulEvents.event.BLOCK_FAILED_DISPENSE ->
+                plain(kind, h.reinterpret(SoulEvents.PlayerBlockEvent.SIZE));
             case SoulEvents.event.BEACON_APPLY_EFFECT -> beacon(h.reinterpret(SoulEvents.BeaconApplyEvent.SIZE));
             default -> BlockSystemEventsMore.create(kind, h);
         };
@@ -153,9 +157,12 @@ final class BlockSystemEvents {
             return null;
         }
         Block block = block(w, pos(e, SoulEvents.RedstoneEvent.pos));
-        var event = new BlockRedstoneEvent(block, e.get(JAVA_INT, SoulEvents.RedstoneEvent.old_power),
+        var event = new BlockRedstoneEvent(
+                block,
+                e.get(JAVA_INT, SoulEvents.RedstoneEvent.old_power),
                 e.get(JAVA_INT, SoulEvents.RedstoneEvent.new_power));
-        return EventStates.Fire.of(e, event, () -> e.set(JAVA_INT, SoulEvents.RedstoneEvent.new_power, event.getNewCurrent()));
+        return EventStates.Fire.of(
+                e, event, () -> e.set(JAVA_INT, SoulEvents.RedstoneEvent.new_power, event.getNewCurrent()));
     }
 
     /** The Bukkit instrument of a note block's {@code instrument} value. */
@@ -185,7 +192,11 @@ final class BlockSystemEvents {
         Block block = block(w, pos(e, SoulEvents.NotePlayEvent.pos));
         int note = Math.clamp(e.get(JAVA_INT, SoulEvents.NotePlayEvent.note), 0, 24);
         var event = new NotePlayEvent(block, instrument(str(e, SoulEvents.NotePlayEvent.instrument)), new Note(note));
-        return EventStates.Fire.of(e, event, () -> e.set(JAVA_INT, SoulEvents.NotePlayEvent.note, event.getNote().getId()));
+        return EventStates.Fire.of(
+                e,
+                event,
+                () -> e.set(
+                        JAVA_INT, SoulEvents.NotePlayEvent.note, event.getNote().getId()));
     }
 
     private static Events.State bell(MemorySegment e) {
@@ -225,7 +236,8 @@ final class BlockSystemEvents {
                 raiders.add(null);
             }
         }
-        var resonate = new BellResonateEvent(block, new ArrayList<>(raiders.stream().filter(r -> r != null).toList()));
+        var resonate = new BellResonateEvent(
+                block, new ArrayList<>(raiders.stream().filter(r -> r != null).toList()));
         List<BellRevealRaiderEvent> reveals = new ArrayList<>();
         List<Event> events = new ArrayList<>();
         if (Events.listens(BellResonateEvent.class)) {
@@ -240,8 +252,10 @@ final class BlockSystemEvents {
                 }
             }
         }
-        MemorySegment mask = e.get(java.lang.foreign.ValueLayout.ADDRESS,
-                SoulEvents.BellResonateEvent.reveal + org.openbukkit.abi.SoulCore.Items.ptr).reinterpret(4L * n);
+        MemorySegment mask = e.get(
+                        java.lang.foreign.ValueLayout.ADDRESS,
+                        SoulEvents.BellResonateEvent.reveal + org.openbukkit.abi.SoulCore.Items.ptr)
+                .reinterpret(4L * n);
         return new EventStates.Fire(e, events, () -> {
             for (int i = 0; i < n; i++) {
                 LivingEntity r = raiders.get(i);
@@ -265,7 +279,8 @@ final class BlockSystemEvents {
         Block block = block(w, pos(e, SoulEvents.TntPrimeEvent.pos));
         Entity entity = WorldEvents.entity(w, uuid(e, SoulEvents.TntPrimeEvent.entity), null);
         Block source = e.get(JAVA_INT, SoulEvents.TntPrimeEvent.has_source) != 0
-                ? block(w, pos(e, SoulEvents.TntPrimeEvent.source)) : null;
+                ? block(w, pos(e, SoulEvents.TntPrimeEvent.source))
+                : null;
         int cause = e.get(JAVA_INT, SoulEvents.TntPrimeEvent.cause);
         TNTPrimeEvent.PrimeCause primeCause = switch (cause) {
             case SoulEvents.tnt_cause.REDSTONE -> TNTPrimeEvent.PrimeCause.REDSTONE;
@@ -282,9 +297,12 @@ final class BlockSystemEvents {
         }
         if (Events.listens(com.destroystokyo.paper.event.block.TNTPrimeEvent.class)) {
             var reason = switch (cause) {
-                case SoulEvents.tnt_cause.REDSTONE -> com.destroystokyo.paper.event.block.TNTPrimeEvent.PrimeReason.REDSTONE;
-                case SoulEvents.tnt_cause.EXPLOSION -> com.destroystokyo.paper.event.block.TNTPrimeEvent.PrimeReason.EXPLOSION;
-                case SoulEvents.tnt_cause.PROJECTILE -> com.destroystokyo.paper.event.block.TNTPrimeEvent.PrimeReason.PROJECTILE;
+                case SoulEvents.tnt_cause.REDSTONE ->
+                    com.destroystokyo.paper.event.block.TNTPrimeEvent.PrimeReason.REDSTONE;
+                case SoulEvents.tnt_cause.EXPLOSION ->
+                    com.destroystokyo.paper.event.block.TNTPrimeEvent.PrimeReason.EXPLOSION;
+                case SoulEvents.tnt_cause.PROJECTILE ->
+                    com.destroystokyo.paper.event.block.TNTPrimeEvent.PrimeReason.PROJECTILE;
                 case SoulEvents.tnt_cause.PLAYER -> com.destroystokyo.paper.event.block.TNTPrimeEvent.PrimeReason.ITEM;
                 default -> com.destroystokyo.paper.event.block.TNTPrimeEvent.PrimeReason.FIRE;
             };
@@ -307,13 +325,15 @@ final class BlockSystemEvents {
         }
         var event = new SpongeAbsorbEvent(block, states);
         int n = blocks.size();
-        MemorySegment mask = e.get(java.lang.foreign.ValueLayout.ADDRESS,
-                SoulEvents.SpongeAbsorbEvent.keep + org.openbukkit.abi.SoulCore.Items.ptr).reinterpret(4L * n);
+        MemorySegment mask = e.get(
+                        java.lang.foreign.ValueLayout.ADDRESS,
+                        SoulEvents.SpongeAbsorbEvent.keep + org.openbukkit.abi.SoulCore.Items.ptr)
+                .reinterpret(4L * n);
         return EventStates.Fire.of(e, event, () -> {
             for (int i = 0; i < n; i++) {
                 Block b = blocks.get(i);
-                boolean keep = event.getBlocks().stream().anyMatch(s -> s.getX() == b.getX() && s.getY() == b.getY()
-                        && s.getZ() == b.getZ());
+                boolean keep = event.getBlocks().stream()
+                        .anyMatch(s -> s.getX() == b.getX() && s.getY() == b.getY() && s.getZ() == b.getZ());
                 mask.setAtIndex(JAVA_INT, i, keep ? 1 : 0);
             }
         });
@@ -380,7 +400,9 @@ final class BlockSystemEvents {
         boolean abort = kind == SoulEvents.event.BLOCK_DAMAGE_ABORT;
         VWorld w = w(e, SoulEvents.BlockDamageEvent.world);
         Player player = Layer.server.players.get(uuid(e, SoulEvents.BlockDamageEvent.player));
-        if (w == null || player == null || !Events.listens(abort ? BlockDamageAbortEvent.class : BlockDamageEvent.class)) {
+        if (w == null
+                || player == null
+                || !Events.listens(abort ? BlockDamageAbortEvent.class : BlockDamageEvent.class)) {
             return null;
         }
         Block block = block(w, pos(e, SoulEvents.BlockDamageEvent.pos));
@@ -388,9 +410,15 @@ final class BlockSystemEvents {
         if (abort) {
             return EventStates.Fire.of(e, new BlockDamageAbortEvent(player, block, item));
         }
-        var event = new BlockDamageEvent(player, block, WorldEvents.face(e.get(JAVA_INT, SoulEvents.BlockDamageEvent.face)),
-                item, e.get(JAVA_INT, SoulEvents.BlockDamageEvent.insta_break) != 0);
-        return EventStates.Fire.of(e, event,
+        var event = new BlockDamageEvent(
+                player,
+                block,
+                WorldEvents.face(e.get(JAVA_INT, SoulEvents.BlockDamageEvent.face)),
+                item,
+                e.get(JAVA_INT, SoulEvents.BlockDamageEvent.insta_break) != 0);
+        return EventStates.Fire.of(
+                e,
+                event,
                 () -> e.set(JAVA_INT, SoulEvents.BlockDamageEvent.insta_break, event.getInstaBreak() ? 1 : 0));
     }
 
@@ -401,11 +429,16 @@ final class BlockSystemEvents {
         }
         Player player = Layer.server.players.get(uuid(e, SoulEvents.CanBuildEvent.player));
         Block block = block(w, pos(e, SoulEvents.CanBuildEvent.pos));
-        EquipmentSlot hand = e.get(JAVA_INT, SoulEvents.CanBuildEvent.hand) == 0 ? EquipmentSlot.HAND : EquipmentSlot.OFF_HAND;
-        var event = new BlockCanBuildEvent(block, player, VBlockData.of(e.get(JAVA_INT, SoulEvents.CanBuildEvent.state)),
-                e.get(JAVA_INT, SoulEvents.CanBuildEvent.buildable) != 0, hand);
-        return EventStates.Fire.of(e, event,
-                () -> e.set(JAVA_INT, SoulEvents.CanBuildEvent.buildable, event.isBuildable() ? 1 : 0));
+        EquipmentSlot hand =
+                e.get(JAVA_INT, SoulEvents.CanBuildEvent.hand) == 0 ? EquipmentSlot.HAND : EquipmentSlot.OFF_HAND;
+        var event = new BlockCanBuildEvent(
+                block,
+                player,
+                VBlockData.of(e.get(JAVA_INT, SoulEvents.CanBuildEvent.state)),
+                e.get(JAVA_INT, SoulEvents.CanBuildEvent.buildable) != 0,
+                hand);
+        return EventStates.Fire.of(
+                e, event, () -> e.set(JAVA_INT, SoulEvents.CanBuildEvent.buildable, event.isBuildable() ? 1 : 0));
     }
 
     private static Events.State dispenseEntity(int kind, MemorySegment e) {
@@ -418,11 +451,16 @@ final class BlockSystemEvents {
         ItemStack item = WorldEvents.stack(e, SoulEvents.DispenseEntityEvent.item);
         Entity entity = WorldEvents.entity(w, uuid(e, SoulEvents.DispenseEntityEvent.entity), null);
         if (armor) {
-            return entity instanceof LivingEntity l ? EventStates.Fire.of(e, new BlockDispenseArmorEvent(block, item, l)) : null;
+            return entity instanceof LivingEntity l
+                    ? EventStates.Fire.of(e, new BlockDispenseArmorEvent(block, item, l))
+                    : null;
         }
-        return entity == null ? null
-                : EventStates.Fire.of(e, new BlockShearEntityEvent(block, entity, item,
-                        WorldEvents.stacks(e, SoulEvents.DispenseEntityEvent.drops)));
+        return entity == null
+                ? null
+                : EventStates.Fire.of(
+                        e,
+                        new BlockShearEntityEvent(
+                                block, entity, item, WorldEvents.stacks(e, SoulEvents.DispenseEntityEvent.drops)));
     }
 
     private static Events.State dispenseLoot(MemorySegment e) {
@@ -437,7 +475,8 @@ final class BlockSystemEvents {
         var event = new BlockDispenseLootEvent(player, block, loot, lootTable(str(e, SoulEvents.LootEvent.loot_table)));
         return EventStates.Fire.of(e, event, () -> {
             if (!event.getDispensedLoot().equals(before)) {
-                WorldEvents.setStacks(e.get(java.lang.foreign.ValueLayout.ADDRESS, SoulEvents.LootEvent.drops_out),
+                WorldEvents.setStacks(
+                        e.get(java.lang.foreign.ValueLayout.ADDRESS, SoulEvents.LootEvent.drops_out),
                         event.getDispensedLoot());
             }
         });
@@ -471,7 +510,8 @@ final class BlockSystemEvents {
         if (entity == null) {
             return null;
         }
-        BlockState next = VBlockState.create(w, p[0], p[1], p[2], e.get(JAVA_INT, SoulEvents.EntityBlockFormEvent.new_state));
+        BlockState next =
+                VBlockState.create(w, p[0], p[1], p[2], e.get(JAVA_INT, SoulEvents.EntityBlockFormEvent.new_state));
         return EventStates.Fire.of(e, new EntityBlockFormEvent(entity, block(w, p), next));
     }
 
@@ -480,9 +520,10 @@ final class BlockSystemEvents {
         if (w == null || !Events.listens(SculkBloomEvent.class)) {
             return null;
         }
-        var event = new SculkBloomEvent(block(w, pos(e, SoulEvents.SculkBloomEvent.pos)),
-                e.get(JAVA_INT, SoulEvents.SculkBloomEvent.charge));
-        return EventStates.Fire.of(e, event, () -> e.set(JAVA_INT, SoulEvents.SculkBloomEvent.charge, event.getCharge()));
+        var event = new SculkBloomEvent(
+                block(w, pos(e, SoulEvents.SculkBloomEvent.pos)), e.get(JAVA_INT, SoulEvents.SculkBloomEvent.charge));
+        return EventStates.Fire.of(
+                e, event, () -> e.set(JAVA_INT, SoulEvents.SculkBloomEvent.charge, event.getCharge()));
     }
 
     private static Events.State vaultItem(MemorySegment e) {
@@ -523,9 +564,13 @@ final class BlockSystemEvents {
         }
         Player player = Layer.server.players.get(uuid(e, SoulEvents.PlayerBlockChangeEvent.player));
         Block block = block(w, pos(e, SoulEvents.PlayerBlockChangeEvent.pos));
-        return EventStates.Fire.of(e, new VaultChangeStateEvent(block, player,
-                vault(e.get(JAVA_INT, SoulEvents.PlayerBlockChangeEvent.old_state)),
-                vault(e.get(JAVA_INT, SoulEvents.PlayerBlockChangeEvent.new_state))));
+        return EventStates.Fire.of(
+                e,
+                new VaultChangeStateEvent(
+                        block,
+                        player,
+                        vault(e.get(JAVA_INT, SoulEvents.PlayerBlockChangeEvent.old_state)),
+                        vault(e.get(JAVA_INT, SoulEvents.PlayerBlockChangeEvent.new_state))));
     }
 
     private static Events.State plain(int kind, MemorySegment e) {
@@ -558,9 +603,16 @@ final class BlockSystemEvents {
         if (type == null) {
             return null;
         }
-        var effect = new PotionEffect(type, e.get(JAVA_INT, SoulEvents.BeaconApplyEvent.duration),
-                e.get(JAVA_INT, SoulEvents.BeaconApplyEvent.amplifier), true, true);
-        var event = new BeaconEffectEvent(block(w, pos(e, SoulEvents.BeaconApplyEvent.pos)), effect, player,
+        var effect = new PotionEffect(
+                type,
+                e.get(JAVA_INT, SoulEvents.BeaconApplyEvent.duration),
+                e.get(JAVA_INT, SoulEvents.BeaconApplyEvent.amplifier),
+                true,
+                true);
+        var event = new BeaconEffectEvent(
+                block(w, pos(e, SoulEvents.BeaconApplyEvent.pos)),
+                effect,
+                player,
                 e.get(JAVA_INT, SoulEvents.BeaconApplyEvent.primary) != 0);
         return EventStates.Fire.of(e, event, () -> {
             PotionEffect now = event.getEffect();

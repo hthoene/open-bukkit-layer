@@ -314,7 +314,6 @@ final class Fixture {
             quiet(() -> p.showPlayer(plugin, other));
             quiet(() -> p.showEntity(plugin, other));
         }
-
     }
 
     private static void resetBlocks(World w) {
@@ -359,7 +358,8 @@ final class Fixture {
         }));
         entities.put("stand", w.spawn(at(0.5, 1, -4.5), ArmorStand.class, e -> e.customName(Component.text("bstand"))));
         entities.put("villager", w.spawn(at(5.5, 1, -5.5), Villager.class, e -> still(e, "bvillager")));
-        entities.put("cart", w.spawn(at(-5.5, 1, 0.5), RideableMinecart.class, e -> e.customName(Component.text("bcart"))));
+        entities.put(
+                "cart", w.spawn(at(-5.5, 1, 0.5), RideableMinecart.class, e -> e.customName(Component.text("bcart"))));
         entities.put("item", w.dropItem(at(5.5, 1, 5.5), new ItemStack(Material.STONE, 2), e -> {
             e.setPickupDelay(Short.MAX_VALUE);
             e.setVelocity(new Vector());
@@ -385,7 +385,7 @@ final class Fixture {
         }
         quiet(() -> {
             List<org.bukkit.NamespacedKey> keys = new ArrayList<>();
-            for (Iterator<KeyedBossBar> it = Bukkit.getBossBars(); it.hasNext();) {
+            for (Iterator<KeyedBossBar> it = Bukkit.getBossBars(); it.hasNext(); ) {
                 keys.add(it.next().getKey());
             }
             keys.forEach(Bukkit::removeBossBar);
@@ -418,8 +418,11 @@ final class Fixture {
             for (int z = -8; z <= 8; z++) {
                 for (int y = Y - 1; y <= Y + 6; y++) {
                     Block b = w.getBlockAt(x, y, z);
-                    if (y == Y - 1 ? b.getType() != Material.SMOOTH_STONE : !b.getType().isAir()) {
-                        blocks.add(x + "," + y + "," + z + "=" + b.getBlockData().getAsString());
+                    if (y == Y - 1
+                            ? b.getType() != Material.SMOOTH_STONE
+                            : !b.getType().isAir()) {
+                        blocks.add(
+                                x + "," + y + "," + z + "=" + b.getBlockData().getAsString());
                     }
                 }
             }
@@ -430,10 +433,13 @@ final class Fixture {
             if (!(e instanceof Player)) {
                 Location l = e.getLocation();
                 // Items drop at random offsets: their kind and count only.
-                String at = e instanceof Item i ? "x" + i.getItemStack().getAmount()
+                String at = e instanceof Item i
+                        ? "x" + i.getItemStack().getAmount()
                         : "@" + Math.round(l.getX()) + "," + Math.round(l.getY()) + "," + Math.round(l.getZ());
-                ents.add(Norm.of(e) + at
-                        + (e.isDead() ? " dead" : "") + (e instanceof org.bukkit.entity.LivingEntity le ? " hp=" + Norm.r(le.getHealth()) : ""));
+                ents.add(Norm.of(e)
+                        + at
+                        + (e.isDead() ? " dead" : "")
+                        + (e instanceof org.bukkit.entity.LivingEntity le ? " hp=" + Norm.r(le.getHealth()) : ""));
             }
         }
         ents.sort(null);

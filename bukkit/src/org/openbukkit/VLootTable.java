@@ -6,9 +6,6 @@ import static java.lang.foreign.ValueLayout.JAVA_FLOAT;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.SoulCore;
-import org.openbukkit.abi.SoulLoot;
 import java.lang.foreign.MemorySegment;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -21,6 +18,9 @@ import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.loot.LootContext;
 import org.bukkit.loot.LootTable;
+import org.openbukkit.abi.SoulCore;
+import org.openbukkit.abi.SoulLoot;
+import org.openbukkit.jvm.Native;
 
 /**
  * A loot table of the loaded data packs ({@code Server.getLootTable}): rolls go to the host
@@ -40,15 +40,17 @@ public final class VLootTable implements LootTable {
      * origin before it rolls), else from Vanilla's tables for the minecraft namespace.
      */
     static boolean exists(NamespacedKey key) {
-        if (SoulLoot.available() && Ctx.current().address() != 0
+        if (SoulLoot.available()
+                && Ctx.current().address() != 0
                 && org.bukkit.Bukkit.getWorlds().stream().findFirst().orElse(null) instanceof VWorld world) {
             var s = Native.scratch();
             MemorySegment params = s.alloc(SoulLoot.LootParams.SIZE);
             params.fill((byte) 0);
             params.set(JAVA_INT, SoulLoot.LootParams.size, (int) SoulLoot.LootParams.SIZE);
             params.set(JAVA_DOUBLE, SoulLoot.LootParams.origin + SoulCore.Vec3.x, Double.NaN);
-            int status = Native.forEach(sink -> SoulLoot.roll(Ctx.current(), Api.world(world.id()), Api.key(key.toString()),
-                    params, sink), item -> Api.take(item.get(JAVA_LONG, 0)));
+            int status = Native.forEach(
+                    sink -> SoulLoot.roll(Ctx.current(), Api.world(world.id()), Api.key(key.toString()), params, sink),
+                    item -> Api.take(item.get(JAVA_LONG, 0)));
             if (status == SoulCore.status.NOT_FOUND || status == SoulCore.status.INVALID_ARGUMENT) {
                 return status == SoulCore.status.INVALID_ARGUMENT;
             }
@@ -71,7 +73,9 @@ public final class VLootTable implements LootTable {
 
     @Override
     public Collection<ItemStack> populateLoot(Random random, LootContext context) {
-        if (context == null || context.getLocation() == null || !(context.getLocation().getWorld() instanceof VWorld world)) {
+        if (context == null
+                || context.getLocation() == null
+                || !(context.getLocation().getWorld() instanceof VWorld world)) {
             throw new IllegalArgumentException("LootContext needs a location in a loaded world");
         }
         if (!SoulLoot.available()) {
@@ -88,12 +92,20 @@ public final class VLootTable implements LootTable {
         params.set(JAVA_DOUBLE, SoulLoot.LootParams.origin + SoulCore.Vec3.z, at.getZ());
         if (context.getLootedEntity() != null) {
             flags |= SoulLoot.loot_flag.ENTITY;
-            MemorySegment.copy(s.uuid(context.getLootedEntity().getUniqueId()), 0, params, SoulLoot.LootParams.entity,
+            MemorySegment.copy(
+                    s.uuid(context.getLootedEntity().getUniqueId()),
+                    0,
+                    params,
+                    SoulLoot.LootParams.entity,
                     SoulCore.Uuid.SIZE);
         }
         if (context.getKiller() != null) {
             flags |= SoulLoot.loot_flag.KILLER;
-            MemorySegment.copy(s.uuid(context.getKiller().getUniqueId()), 0, params, SoulLoot.LootParams.killer,
+            MemorySegment.copy(
+                    s.uuid(context.getKiller().getUniqueId()),
+                    0,
+                    params,
+                    SoulLoot.LootParams.killer,
                     SoulCore.Uuid.SIZE);
         }
         if (random != null) {
@@ -103,8 +115,9 @@ public final class VLootTable implements LootTable {
         params.set(JAVA_INT, SoulLoot.LootParams.flags, flags);
         params.set(JAVA_FLOAT, SoulLoot.LootParams.luck, context.getLuck());
         List<Long> handles = new ArrayList<>();
-        int status = Native.forEach(sink -> SoulLoot.roll(Ctx.current(), Api.world(world.id()), Api.key(key.toString()),
-                params, sink), item -> handles.add(item.get(JAVA_LONG, 0)));
+        int status = Native.forEach(
+                sink -> SoulLoot.roll(Ctx.current(), Api.world(world.id()), Api.key(key.toString()), params, sink),
+                item -> handles.add(item.get(JAVA_LONG, 0)));
         List<ItemStack> out = new ArrayList<>(handles.size());
         for (long handle : handles) {
             String snbt = Api.take(handle);

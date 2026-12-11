@@ -19,8 +19,8 @@ public interface PlayerLink {
 
     CompletableFuture<?> createLinkRequest(UUID javaId, String javaUsername, String bedrockUsername);
 
-    CompletableFuture<LinkRequestResult> verifyLinkRequest(UUID bedrockId, String javaUsername, String bedrockUsername,
-            String code);
+    CompletableFuture<LinkRequestResult> verifyLinkRequest(
+            UUID bedrockId, String javaUsername, String bedrockUsername, String code);
 
     String getName();
 

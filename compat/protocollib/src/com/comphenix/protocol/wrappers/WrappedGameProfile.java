@@ -29,7 +29,8 @@ public class WrappedGameProfile extends AbstractWrapper {
         WrappedGameProfile p = new WrappedGameProfile(player.getUniqueId(), player.getName());
         try {
             for (var property : player.getPlayerProfile().getProperties()) {
-                p.properties.put(property.getName(),
+                p.properties.put(
+                        property.getName(),
                         new WrappedSignedProperty(property.getName(), property.getValue(), property.getSignature()));
             }
         } catch (RuntimeException e) {
@@ -90,7 +91,9 @@ public class WrappedGameProfile extends AbstractWrapper {
 
     @Override
     public boolean equals(Object o) {
-        return o instanceof WrappedGameProfile p && Objects.equals(p.id, id) && Objects.equals(p.name, name)
+        return o instanceof WrappedGameProfile p
+                && Objects.equals(p.id, id)
+                && Objects.equals(p.name, name)
                 && p.properties.equals(properties);
     }
 }

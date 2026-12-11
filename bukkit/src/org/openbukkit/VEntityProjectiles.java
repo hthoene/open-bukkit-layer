@@ -181,7 +181,8 @@ final class VEntityProjectiles {
 
         @Override
         default void setPickupStatus(AbstractArrow.PickupStatus status) {
-            merge(this, "pickup", (byte) VEntityKinds.notNull(status, "Pickup status").ordinal());
+            merge(this, "pickup", (byte)
+                    VEntityKinds.notNull(status, "Pickup status").ordinal());
         }
 
         @Override
@@ -239,7 +240,8 @@ final class VEntityProjectiles {
             if (s != null) {
                 return s;
             }
-            return VEntityKinds.registry(io.papermc.paper.registry.RegistryKey.SOUND_EVENT,
+            return VEntityKinds.registry(
+                    io.papermc.paper.registry.RegistryKey.SOUND_EVENT,
                     this instanceof Trident ? "minecraft:item.trident.hit_ground" : "minecraft:entity.arrow.hit");
         }
 
@@ -362,8 +364,9 @@ final class VEntityProjectiles {
     }
 
     /** Vanilla's 3D direction ids. */
-    static final BlockFace[] DIRECTIONS = {BlockFace.DOWN, BlockFace.UP, BlockFace.NORTH, BlockFace.SOUTH, BlockFace.WEST,
-        BlockFace.EAST};
+    static final BlockFace[] DIRECTIONS = {
+        BlockFace.DOWN, BlockFace.UP, BlockFace.NORTH, BlockFace.SOUTH, BlockFace.WEST, BlockFace.EAST
+    };
 
     static int directionId(BlockFace face) {
         for (int i = 0; i < DIRECTIONS.length; i++) {
@@ -402,7 +405,9 @@ final class VEntityProjectiles {
 
         @Override
         default BlockFace getCurrentMovementDirection() {
-            return nbt(this).get("Dir") instanceof Number n && n.intValue() >= 0 && n.intValue() < 6 ? DIRECTIONS[n.intValue()] : null;
+            return nbt(this).get("Dir") instanceof Number n && n.intValue() >= 0 && n.intValue() < 6
+                    ? DIRECTIONS[n.intValue()]
+                    : null;
         }
 
         @Override
@@ -434,7 +439,9 @@ final class VEntityProjectiles {
         @Override
         default java.util.UUID getSpawningEntity() {
             java.util.UUID owner = VEntityKinds.uuid(nbt(this).get("Owner"));
-            return owner == null || owner.getMostSignificantBits() == 0 && owner.getLeastSignificantBits() == 0 ? null : owner;
+            return owner == null || owner.getMostSignificantBits() == 0 && owner.getLeastSignificantBits() == 0
+                    ? null
+                    : owner;
         }
 
         @Override
@@ -445,7 +452,11 @@ final class VEntityProjectiles {
 
         @Override
         default void setItem(ItemStack item) {
-            merge(this, "FireworksItem", VEntityKinds.itemNbt(item == null || item.isEmpty() ? ItemStack.of(Material.FIREWORK_ROCKET) : item));
+            merge(
+                    this,
+                    "FireworksItem",
+                    VEntityKinds.itemNbt(
+                            item == null || item.isEmpty() ? ItemStack.of(Material.FIREWORK_ROCKET) : item));
         }
     }
 
@@ -564,11 +575,15 @@ final class VEntityProjectiles {
         default void setBasePotionType(PotionType type) {
             if (type == null) {
                 if (nbt(this).get("potion_contents") instanceof Map<?, ?> p && p.containsKey("potion")) {
-                    throw new UnsupportedOperationException("Open Bukkit Layer: a cloud's base potion cannot be cleared yet");
+                    throw new UnsupportedOperationException(
+                            "Open Bukkit Layer: a cloud's base potion cannot be cleared yet");
                 }
                 return;
             }
-            merge(this, "potion_contents", new LinkedHashMap<>(Map.of("potion", type.getKey().toString())));
+            merge(
+                    this,
+                    "potion_contents",
+                    new LinkedHashMap<>(Map.of("potion", type.getKey().toString())));
         }
 
         @Override

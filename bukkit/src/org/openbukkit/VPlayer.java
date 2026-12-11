@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.*;
+import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static java.lang.foreign.ValueLayout.JAVA_LONG;
+
 import java.lang.foreign.MemorySegment;
 import java.lang.invoke.MethodHandle;
 import java.net.InetSocketAddress;
@@ -23,19 +25,25 @@ import org.bukkit.permissions.Permission;
 import org.bukkit.permissions.PermissionAttachment;
 import org.bukkit.permissions.PermissionAttachmentInfo;
 import org.bukkit.plugin.Plugin;
-
-import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
-import static java.lang.foreign.ValueLayout.JAVA_INT;
-import static java.lang.foreign.ValueLayout.JAVA_LONG;
+import org.openbukkit.abi.*;
+import org.openbukkit.jvm.Native;
 
 /** An online player as a Bukkit {@link Player}. Permissions go through its {@code perm} permissible. */
-public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer implements Player, VPlayerClient, VPlayerFakes, VPlayerMore, VPlayerViews, VPlayerDialogs, VPlayerBorders,
-        VPlayerGaps {
+public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer
+        implements Player,
+                VPlayerClient,
+                VPlayerFakes,
+                VPlayerMore,
+                VPlayerViews,
+                VPlayerDialogs,
+                VPlayerBorders,
+                VPlayerGaps {
     static final MethodHandle NEW = Impl.constructor(VPlayer.class, VWorld.class, UUID.class, String.class);
 
     private volatile String name;
     /** The profile a plugin gave the player ({@code setPlayerProfile}), null for its own. */
     private volatile com.destroystokyo.paper.profile.PlayerProfile profile;
+
     private String displayName;
     private Component displayComponent;
     private String listName;
@@ -141,7 +149,9 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
         }
         String newName = profile.getName() != null ? profile.getName() : name;
         var s = Native.scratch();
-        Ctx.check(SoulPlayers.set_profile(Ctx.current(), s.uuid(uuid), s.str(newName), s.str(properties.toString())), "Player.setPlayerProfile");
+        Ctx.check(
+                SoulPlayers.set_profile(Ctx.current(), s.uuid(uuid), s.str(newName), s.str(properties.toString())),
+                "Player.setPlayerProfile");
         this.name = newName;
         this.profile = profile.clone();
         if (refresh) {
@@ -160,7 +170,8 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
         if (status == SoulCore.status.WRONG_OWNER || Ctx.current().address() == 0) {
             Layer.server.scheduler.onWorld(worldId(), () -> {
                 if (isOnline()) {
-                    Ctx.check(SoulPlayers.refresh(Ctx.current(), Native.scratch().uuid(uuid), respawn ? 1 : 0),
+                    Ctx.check(
+                            SoulPlayers.refresh(Ctx.current(), Native.scratch().uuid(uuid), respawn ? 1 : 0),
                             "Player.refreshPlayer");
                 }
             });
@@ -195,7 +206,8 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
     @Override
     public void setDisplayName(String name) {
         displayName = name;
-        displayComponent = name == null ? null : LegacyComponentSerializer.legacySection().deserialize(name);
+        displayComponent =
+                name == null ? null : LegacyComponentSerializer.legacySection().deserialize(name);
         sendDisplayName();
     }
 
@@ -212,7 +224,8 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
     @Override
     public void displayName(Component name) {
         displayComponent = name;
-        displayName = name == null ? null : LegacyComponentSerializer.legacySection().serialize(name);
+        displayName =
+                name == null ? null : LegacyComponentSerializer.legacySection().serialize(name);
         sendDisplayName();
     }
 
@@ -220,8 +233,12 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
     private void sendDisplayName() {
         var s = Native.scratch();
         try {
-            SoulPlayers.set_display_name(Native.plugin, s.uuid(uuid),
-                    displayComponent == null ? s.text("", SoulCore.text_format.PLAIN) : EntityApi.json(s, Texts.json(displayComponent)));
+            SoulPlayers.set_display_name(
+                    Native.plugin,
+                    s.uuid(uuid),
+                    displayComponent == null
+                            ? s.text("", SoulCore.text_format.PLAIN)
+                            : EntityApi.json(s, Texts.json(displayComponent)));
         } catch (UnsupportedOperationException e) {
             olderServer("display names in chat");
         }
@@ -242,7 +259,10 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
     private void sendListName(String json) {
         var s = Native.scratch();
         try {
-            SoulPlayers.set_list_name(Native.plugin, s.uuid(uuid), json == null ? s.text("", SoulCore.text_format.PLAIN) : EntityApi.json(s, json));
+            SoulPlayers.set_list_name(
+                    Native.plugin,
+                    s.uuid(uuid),
+                    json == null ? s.text("", SoulCore.text_format.PLAIN) : EntityApi.json(s, json));
         } catch (UnsupportedOperationException e) {
             olderServer("player list names and their order");
         }
@@ -256,8 +276,10 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
      */
     static void olderServer(String what) {
         if (OLDER_SERVER.add(what)) {
-            Native.log(SoulCore.log_level.WARN, "This server is older than the Open Bukkit Layer: " + what
-                    + " set by plugins are not shown; update the server");
+            Native.log(
+                    SoulCore.log_level.WARN,
+                    "This server is older than the Open Bukkit Layer: " + what
+                            + " set by plugins are not shown; update the server");
         }
     }
 
@@ -288,7 +310,8 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
 
     @Override
     public void playerListName(Component name) {
-        listName = name == null ? null : LegacyComponentSerializer.legacySection().serialize(name);
+        listName =
+                name == null ? null : LegacyComponentSerializer.legacySection().serialize(name);
         sendListName(name == null ? null : Texts.json(name));
     }
 
@@ -372,11 +395,15 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
      */
     static void validateOutgoing(Plugin source, String channel, byte[] message) {
         var messenger = Layer.server.getMessenger();
-        if (source != null && channel != null && source.isEnabled() && !messenger.isOutgoingChannelRegistered(source, channel)) {
+        if (source != null
+                && channel != null
+                && source.isEnabled()
+                && !messenger.isOutgoingChannelRegistered(source, channel)) {
             try {
                 messenger.registerOutgoingPluginChannel(source, channel);
-                source.getLogger().warning("sends on plugin channel " + channel + " without registering it: "
-                        + "the Open Bukkit Layer registers it (Paper would refuse the message)");
+                source.getLogger()
+                        .warning("sends on plugin channel " + channel + " without registering it: "
+                                + "the Open Bukkit Layer registers it (Paper would refuse the message)");
             } catch (RuntimeException e) {
                 // an invalid or reserved channel: the check below reports it
             }
@@ -399,7 +426,9 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
     void registerChannels() {
         Set<String> incoming = Layer.server.getMessenger().getIncomingChannels();
         if (!incoming.isEmpty()) {
-            sendPayload("minecraft:register", String.join("\0", incoming).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            sendPayload(
+                    "minecraft:register",
+                    String.join("\0", incoming).getBytes(java.nio.charset.StandardCharsets.UTF_8));
         }
     }
 
@@ -479,7 +508,8 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
     }
 
     @Override
-    public void abandonConversation(org.bukkit.conversations.Conversation conversation,
+    public void abandonConversation(
+            org.bukkit.conversations.Conversation conversation,
             org.bukkit.conversations.ConversationAbandonedEvent details) {
         conversations.abandon(conversation, details);
     }
@@ -487,13 +517,17 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
     @Override
     public void kickPlayer(String reason) {
         var s = Native.scratch();
-        SoulPlayers.kick(Native.plugin, s.uuid(uuid), EntityApi.json(s, Texts.legacyJson(reason == null ? "" : reason)));
+        SoulPlayers.kick(
+                Native.plugin, s.uuid(uuid), EntityApi.json(s, Texts.legacyJson(reason == null ? "" : reason)));
     }
 
     @Override
     public void kick(Component reason) {
         var s = Native.scratch();
-        SoulPlayers.kick(Native.plugin, s.uuid(uuid), EntityApi.json(s, Texts.json(reason == null ? Component.empty() : reason)));
+        SoulPlayers.kick(
+                Native.plugin,
+                s.uuid(uuid),
+                EntityApi.json(s, Texts.json(reason == null ? Component.empty() : reason)));
     }
 
     @Override
@@ -530,7 +564,8 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
     public InetSocketAddress getAddress() {
         var s = Native.scratch();
         String[] text = new String[1];
-        int status = Native.forEach(sink -> SoulPlayers.client(Native.plugin, s.uuid(uuid), sink),
+        int status = Native.forEach(
+                sink -> SoulPlayers.client(Native.plugin, s.uuid(uuid), sink),
                 info -> text[0] = Native.string(info.asSlice(SoulPlayers.ClientInfo.address, SoulCore.Str.SIZE)));
         if (status != SoulCore.status.OK || text[0] == null || text[0].isEmpty()) {
             return address;
@@ -654,7 +689,9 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
     @Override
     public org.bukkit.Location getRespawnLocation(boolean loadLocationAndValidate) {
         String snbt = NativeAccess.entityData(this);
-        return snbt == null ? null : VOfflinePlayer.respawn(Snbt.compound(snbt).get("respawn"), loadLocationAndValidate);
+        return snbt == null
+                ? null
+                : VOfflinePlayer.respawn(Snbt.compound(snbt).get("respawn"), loadLocationAndValidate);
     }
 
     /**
@@ -790,14 +827,18 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
 
     /** The hand slot ({@code /item} name) a running interaction is about, and its item. */
     private String eventHandSlot;
+
     private VItemStack eventHandItem;
 
     void eventHand(String slot, org.bukkit.inventory.ItemStack item) {
         eventHandSlot = slot;
         // The event's item mirrors the hand, as Paper's does: its changes are written after the event.
-        eventHandItem = item == null || item.isEmpty() ? null
-                : VItemStack.of(item).mirror((VPlayerInventory) getInventory(),
-                        "weapon.offhand".equals(slot) ? 40 : VPlayerInventory.MAIN_HAND);
+        eventHandItem = item == null || item.isEmpty()
+                ? null
+                : VItemStack.of(item)
+                        .mirror(
+                                (VPlayerInventory) getInventory(),
+                                "weapon.offhand".equals(slot) ? 40 : VPlayerInventory.MAIN_HAND);
     }
 
     /** The item of a slot the core lent out to the running interaction, or null. */
@@ -850,8 +891,20 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
 
     /** Particles for this player only. */
     @Override
-    public <T> void spawnParticle(org.bukkit.Particle particle, double x, double y, double z, int count, double offsetX,
-            double offsetY, double offsetZ, double extra, double extraY, double extraZ, T data, boolean force,
+    public <T> void spawnParticle(
+            org.bukkit.Particle particle,
+            double x,
+            double y,
+            double z,
+            int count,
+            double offsetX,
+            double offsetY,
+            double offsetZ,
+            double extra,
+            double extraY,
+            double extraZ,
+            T data,
+            boolean force,
             org.bukkit.Particle.RandomizationType randomization) {
         if (particle == null) {
             throw new IllegalArgumentException("Particle cannot be null");
@@ -914,7 +967,8 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
      * their properties (soulshale.entities 1.3, newer than the generated bindings).
      */
     private static final class FoodRates {
-        static final boolean ON = !Native.table(SoulEntities.NAME, SoulEntities.MAJOR, 3).equals(MemorySegment.NULL);
+        static final boolean ON =
+                !Native.table(SoulEntities.NAME, SoulEntities.MAJOR, 3).equals(MemorySegment.NULL);
         static final int SATURATED = 80;
         static final int UNSATURATED = 81;
         static final int STARVATION = 82;
@@ -958,8 +1012,8 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
         if (FoodRates.ON) {
             set(prop, Math.max(ticks, 0));
         } else if (ticks != vanilla) {
-            throw new UnsupportedOperationException("Open Bukkit Layer: " + what + " is not implemented yet (only Vanilla's "
-                    + vanilla + " ticks)");
+            throw new UnsupportedOperationException(
+                    "Open Bukkit Layer: " + what + " is not implemented yet (only Vanilla's " + vanilla + " ticks)");
         }
     }
 
@@ -990,6 +1044,7 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
     org.bukkit.inventory.ItemStack launchStack;
     /** True while the layer opens a plugin menu: the core's close and open events of it are the layer's. */
     boolean openingMenu;
+
     VInventoryView pendingView;
 
     /** The item in a slot of the open menu, null when no menu is open. */
@@ -1043,8 +1098,8 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
 
     /** The player's own inventory as a view. */
     VInventoryView ownView() {
-        return VInventoryView.create(this, VMenuInventory.create(this, "minecraft:inventory"),
-                Component.translatable("container.crafting"));
+        return VInventoryView.create(
+                this, VMenuInventory.create(this, "minecraft:inventory"), Component.translatable("container.crafting"));
     }
 
     @Override
@@ -1064,7 +1119,8 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
             return getOpenInventory();
         }
         if (!(inventory instanceof VCustomInventory custom)) {
-            throw new UnsupportedOperationException("Open Bukkit Layer: only inventories made by Bukkit.createInventory can be opened yet");
+            throw new UnsupportedOperationException(
+                    "Open Bukkit Layer: only inventories made by Bukkit.createInventory can be opened yet");
         }
         VInventoryView view = VInventoryView.create(this, custom, custom.title);
         openView(view);
@@ -1080,7 +1136,8 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
             throw new IllegalArgumentException("InventoryView must belong to the opening player");
         }
         org.bukkit.event.inventory.InventoryType top = view.getTopInventory().getType();
-        if (top == org.bukkit.event.inventory.InventoryType.CRAFTING || top == org.bukkit.event.inventory.InventoryType.CREATIVE) {
+        if (top == org.bukkit.event.inventory.InventoryType.CRAFTING
+                || top == org.bukkit.event.inventory.InventoryType.CREATIVE) {
             // The player's own inventory: what was open closes, as when the client opens its inventory.
             closeInventory();
             return;
@@ -1139,7 +1196,12 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
             spec.set(JAVA_INT, SoulInventories.MenuSpec.size, (int) SoulInventories.MenuSpec.SIZE);
             MemorySegment.copy(s.str(menuType), 0, spec, SoulInventories.MenuSpec.menu_type, SoulCore.Str.SIZE);
             MemorySegment.copy(EntityApi.json(s, title), 0, spec, SoulInventories.MenuSpec.title, SoulCore.Text.SIZE);
-            MemorySegment.copy(s.items(s.alloc(SoulInventories.SlotItem.SIZE), 0), 0, spec, SoulInventories.MenuSpec.items, SoulCore.Items.SIZE);
+            MemorySegment.copy(
+                    s.items(s.alloc(SoulInventories.SlotItem.SIZE), 0),
+                    0,
+                    spec,
+                    SoulInventories.MenuSpec.items,
+                    SoulCore.Items.SIZE);
             spec.set(JAVA_LONG, SoulInventories.MenuSpec.container, container);
             if (view.top instanceof VMenuInventory m) {
                 if (m.bound != null) {
@@ -1149,7 +1211,12 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
                     spec.set(JAVA_INT, SoulInventories.MenuSpec.block + SoulCore.BlockPos.z, m.bound.getBlockZ());
                 }
                 if (m.merchant != null) {
-                    MemorySegment.copy(s.str(m.merchant.offersSnbt()), 0, spec, SoulInventories.MenuSpec.offers, SoulCore.Str.SIZE);
+                    MemorySegment.copy(
+                            s.str(m.merchant.offersSnbt()),
+                            0,
+                            spec,
+                            SoulInventories.MenuSpec.offers,
+                            SoulCore.Str.SIZE);
                     m.merchant.trader = this;
                 }
             }
@@ -1170,7 +1237,8 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
                 openView = view;
             } else {
                 if (status != SoulCore.status.OK) {
-                    Native.log(SoulCore.log_level.WARN, "Could not open a menu for " + name + " (status " + status + ")");
+                    Native.log(
+                            SoulCore.log_level.WARN, "Could not open a menu for " + name + " (status " + status + ")");
                 }
                 if (custom != null) {
                     custom.viewerLeft(this);
@@ -1279,7 +1347,8 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
         atOnceOrAfter(() -> {
             long handle = Api.stack(snbt);
             try {
-                return SoulInventories.set_menu_cursor(Ctx.current(), Native.scratch().uuid(uuid), handle);
+                return SoulInventories.set_menu_cursor(
+                        Ctx.current(), Native.scratch().uuid(uuid), handle);
             } finally {
                 Api.release(handle);
             }
@@ -1346,8 +1415,10 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
     /** A block position, as Paper keeps it. */
     @Override
     public void setCompassTarget(org.bukkit.Location target) {
-        compassTarget = target == null ? null
-                : new org.bukkit.Location(target.getWorld(), target.getBlockX(), target.getBlockY(), target.getBlockZ());
+        compassTarget = target == null
+                ? null
+                : new org.bukkit.Location(
+                        target.getWorld(), target.getBlockX(), target.getBlockY(), target.getBlockZ());
     }
 
     /** As Paper: the compass points to the world spawn of the player's join or last respawn until a plugin sets it. */
@@ -1380,13 +1451,25 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
      * placing, using), the core lends the player out and its properties cannot be read; handlers
      * then see the last known value (Vanilla's defaults before the first read).
      */
-    private final java.util.concurrent.ConcurrentHashMap<Integer, Double> lastProps = new java.util.concurrent.ConcurrentHashMap<>();
+    private final java.util.concurrent.ConcurrentHashMap<Integer, Double> lastProps =
+            new java.util.concurrent.ConcurrentHashMap<>();
 
     /** Vanilla's values of a new player, for properties not read yet. */
     private static final java.util.Map<Integer, Double> PROP_DEFAULTS = java.util.Map.of(
-            SoulEntities.prop.HEALTH, 20.0, SoulEntities.prop.MAX_HEALTH, 20.0, SoulEntities.prop.PLAYER_FOOD, 20.0,
-            SoulEntities.prop.PLAYER_SATURATION, 5.0, SoulEntities.prop.PLAYER_FLY_SPEED, 0.05,
-            SoulEntities.prop.PLAYER_WALK_SPEED, 0.1, SoulEntities.prop.AIR, 300.0);
+            SoulEntities.prop.HEALTH,
+            20.0,
+            SoulEntities.prop.MAX_HEALTH,
+            20.0,
+            SoulEntities.prop.PLAYER_FOOD,
+            20.0,
+            SoulEntities.prop.PLAYER_SATURATION,
+            5.0,
+            SoulEntities.prop.PLAYER_FLY_SPEED,
+            0.05,
+            SoulEntities.prop.PLAYER_WALK_SPEED,
+            0.1,
+            SoulEntities.prop.AIR,
+            300.0);
 
     private double lastProp(int prop) {
         Double last = lastProps.get(prop);
@@ -1394,7 +1477,8 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
     }
 
     /** Values set where the world could not be written (plugin commands, other threads), until the world takes them. */
-    private final java.util.concurrent.ConcurrentHashMap<Integer, Double> pendingProps = new java.util.concurrent.ConcurrentHashMap<>();
+    private final java.util.concurrent.ConcurrentHashMap<Integer, Double> pendingProps =
+            new java.util.concurrent.ConcurrentHashMap<>();
 
     /** A property the server may lack: where it cannot be read now (an async task), the last value read, else {@code fallback}. */
     double get(int prop, double fallback) {
@@ -1429,7 +1513,8 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
         // readable as a player. NOT_FOUND: the player is in no world right now (left or leaving,
         // dead and not respawned, between worlds); Paper's player object still answers then
         // (WorldGuard's heal flag reads the health of every online player in a sync task).
-        if (status[0] == SoulCore.status.INVALID_ARGUMENT || status[0] == SoulCore.status.NOT_FOUND
+        if (status[0] == SoulCore.status.INVALID_ARGUMENT
+                || status[0] == SoulCore.status.NOT_FOUND
                 || (Events.depth > 0 || leaving || !isOnline()) && status[0] == SoulCore.status.WRONG_OWNER) {
             return lastProp(prop);
         }
@@ -1524,12 +1609,15 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
         // Paper: the change event's cause is PLUGIN; a cancelled change leaves the mode, quietly.
         PlayerEvents.GAME_MODE_BY_PLUGIN.set(Boolean.TRUE);
         try {
-            set(SoulEntities.prop.PLAYER_GAME_MODE, switch (mode) {
-                case CREATIVE -> 1;
-                case ADVENTURE -> 2;
-                case SPECTATOR -> 3;
-                default -> 0;
-            }, true);
+            set(
+                    SoulEntities.prop.PLAYER_GAME_MODE,
+                    switch (mode) {
+                        case CREATIVE -> 1;
+                        case ADVENTURE -> 2;
+                        case SPECTATOR -> 3;
+                        default -> 0;
+                    },
+                    true);
         } finally {
             PlayerEvents.GAME_MODE_BY_PLUGIN.remove();
         }
@@ -1542,6 +1630,7 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
 
     /** {@link #setHealthScale}: the health the client shows its hearts for (kept, not sent: the client shows real health). */
     private volatile double healthScale = 20.0;
+
     private volatile boolean healthScaled;
 
     @Override
@@ -1643,7 +1732,8 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
     private int statistic(String criteria) {
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
-        Ctx.check(SoulPlayers.statistic(Ctx.current(), s.uuid(uuid), s.str(criteria), out),
+        Ctx.check(
+                SoulPlayers.statistic(Ctx.current(), s.uuid(uuid), s.str(criteria), out),
                 "Player statistic " + criteria);
         return out.get(JAVA_INT, 0);
     }
@@ -1652,10 +1742,12 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
         if (value < 0) {
             throw new IllegalArgumentException("Value must be greater than or equal to 0");
         }
-        write(() -> {
-            var s = Native.scratch();
-            return SoulPlayers.set_statistic(Ctx.current(), s.uuid(uuid), s.str(criteria), value);
-        }, "Player statistic " + criteria);
+        write(
+                () -> {
+                    var s = Native.scratch();
+                    return SoulPlayers.set_statistic(Ctx.current(), s.uuid(uuid), s.str(criteria), value);
+                },
+                "Player statistic " + criteria);
     }
 
     private void add(String criteria, int amount) {
@@ -1728,7 +1820,8 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
     }
 
     @Override
-    public void incrementStatistic(org.bukkit.Statistic statistic, org.bukkit.entity.EntityType entityType, int amount) {
+    public void incrementStatistic(
+            org.bukkit.Statistic statistic, org.bukkit.entity.EntityType entityType, int amount) {
         add(VStatistics.criteria(statistic, entityType), amount);
     }
 
@@ -1758,7 +1851,8 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
     }
 
     @Override
-    public void decrementStatistic(org.bukkit.Statistic statistic, org.bukkit.entity.EntityType entityType, int amount) {
+    public void decrementStatistic(
+            org.bukkit.Statistic statistic, org.bukkit.entity.EntityType entityType, int amount) {
         subtract(VStatistics.criteria(statistic, entityType), amount);
     }
 
@@ -1873,6 +1967,7 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
 
     /** A teleport to another world that the server applies in a later tick; null when none waits. */
     private Location teleportedTo;
+
     private int teleportTick;
 
     /**
@@ -2061,8 +2156,8 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
         return at;
     }
 
-    private List<org.bukkit.block.Block> lineOfSight(java.util.Set<org.bukkit.Material> transparent, int maxDistance,
-            int maxLength) {
+    private List<org.bukkit.block.Block> lineOfSight(
+            java.util.Set<org.bukkit.Material> transparent, int maxDistance, int maxLength) {
         if (maxDistance > 120) {
             maxDistance = 120;
         }
@@ -2083,7 +2178,8 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
     }
 
     @Override
-    public List<org.bukkit.block.Block> getLineOfSight(java.util.Set<org.bukkit.Material> transparent, int maxDistance) {
+    public List<org.bukkit.block.Block> getLineOfSight(
+            java.util.Set<org.bukkit.Material> transparent, int maxDistance) {
         return lineOfSight(transparent, maxDistance, 0);
     }
 
@@ -2094,7 +2190,8 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
     }
 
     @Override
-    public List<org.bukkit.block.Block> getLastTwoTargetBlocks(java.util.Set<org.bukkit.Material> transparent, int maxDistance) {
+    public List<org.bukkit.block.Block> getLastTwoTargetBlocks(
+            java.util.Set<org.bukkit.Material> transparent, int maxDistance) {
         return lineOfSight(transparent, maxDistance, 2);
     }
 
@@ -2128,10 +2225,10 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
         MemorySegment spec = s.alloc(SoulPlayers.TitleSpec.SIZE);
         spec.fill((byte) 0);
         spec.set(JAVA_INT, SoulPlayers.TitleSpec.size, (int) SoulPlayers.TitleSpec.SIZE);
-        spec.asSlice(SoulPlayers.TitleSpec.title, SoulCore.Text.SIZE).copyFrom(
-                EntityApi.json(s, title == null || title.isEmpty() ? "" : Texts.legacyJson(title)));
-        spec.asSlice(SoulPlayers.TitleSpec.subtitle, SoulCore.Text.SIZE).copyFrom(
-                EntityApi.json(s, subtitle == null || subtitle.isEmpty() ? "" : Texts.legacyJson(subtitle)));
+        spec.asSlice(SoulPlayers.TitleSpec.title, SoulCore.Text.SIZE)
+                .copyFrom(EntityApi.json(s, title == null || title.isEmpty() ? "" : Texts.legacyJson(title)));
+        spec.asSlice(SoulPlayers.TitleSpec.subtitle, SoulCore.Text.SIZE)
+                .copyFrom(EntityApi.json(s, subtitle == null || subtitle.isEmpty() ? "" : Texts.legacyJson(subtitle)));
         spec.set(JAVA_INT, SoulPlayers.TitleSpec.fade_in_ticks, fadeIn < 0 ? 10 : fadeIn);
         spec.set(JAVA_INT, SoulPlayers.TitleSpec.stay_ticks, stay < 0 ? 70 : stay);
         spec.set(JAVA_INT, SoulPlayers.TitleSpec.fade_out_ticks, fadeOut < 0 ? 20 : fadeOut);
@@ -2142,7 +2239,8 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
     @SuppressWarnings("deprecation")
     public void sendActionBar(String message) {
         var s = Native.scratch();
-        SoulPlayers.send_action_bar(Native.plugin, s.uuid(uuid), EntityApi.json(s, Texts.legacyJson(message == null ? "" : message)));
+        SoulPlayers.send_action_bar(
+                Native.plugin, s.uuid(uuid), EntityApi.json(s, Texts.legacyJson(message == null ? "" : message)));
     }
 
     // ----- Adventure's boss bars (VBossBars sends them)
@@ -2165,7 +2263,9 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
     @Override
     public void sendActionBar(Component message) {
         var s = Native.scratch();
-        SoulPlayers.send_action_bar(Native.plugin, s.uuid(uuid),
+        SoulPlayers.send_action_bar(
+                Native.plugin,
+                s.uuid(uuid),
                 EntityApi.json(s, Texts.json(message == null ? Component.empty() : message)));
     }
 
@@ -2185,7 +2285,10 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
         tabFooter = footer == null ? "" : footer;
         TAB_LISTS.remove(uuid);
         var s = Native.scratch();
-        SoulPlayers.set_tab_list(Native.plugin, s.uuid(uuid), EntityApi.json(s, Texts.legacyJson(tabHeader)),
+        SoulPlayers.set_tab_list(
+                Native.plugin,
+                s.uuid(uuid),
+                EntityApi.json(s, Texts.legacyJson(tabHeader)),
                 EntityApi.json(s, Texts.legacyJson(tabFooter)));
     }
 
@@ -2211,8 +2314,10 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
     private String tabText(int part, String set) {
         net.kyori.adventure.text.Component[] tab = TAB_LISTS.get(uuid);
         if (tab != null) {
-            String text = tab[part] == null ? ""
-                    : net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.legacySection().serialize(tab[part]);
+            String text = tab[part] == null
+                    ? ""
+                    : net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.legacySection()
+                            .serialize(tab[part]);
             return text.isEmpty() ? null : text;
         }
         return set.isEmpty() ? null : set;
@@ -2265,52 +2370,96 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
     }
 
     @Override
-    public void playSound(Location location, org.bukkit.Sound sound, org.bukkit.SoundCategory category, float volume,
-            float pitch, long seed) {
+    public void playSound(
+            Location location,
+            org.bukkit.Sound sound,
+            org.bukkit.SoundCategory category,
+            float volume,
+            float pitch,
+            long seed) {
         if (location != null && sound != null) {
-            sound(soundKey(sound), source(category), location.getX(), location.getY(), location.getZ(), volume, pitch, seed);
+            sound(
+                    soundKey(sound),
+                    source(category),
+                    location.getX(),
+                    location.getY(),
+                    location.getZ(),
+                    volume,
+                    pitch,
+                    seed);
         }
     }
 
     @Override
-    public void playSound(Location location, org.bukkit.Sound sound, org.bukkit.SoundCategory category, float volume,
-            float pitch) {
-        playSound(location, sound, category, volume, pitch, java.util.concurrent.ThreadLocalRandom.current().nextLong());
+    public void playSound(
+            Location location, org.bukkit.Sound sound, org.bukkit.SoundCategory category, float volume, float pitch) {
+        playSound(
+                location,
+                sound,
+                category,
+                volume,
+                pitch,
+                java.util.concurrent.ThreadLocalRandom.current().nextLong());
     }
 
     @Override
-    public void playSound(Location location, String sound, org.bukkit.SoundCategory category, float volume, float pitch,
-            long seed) {
+    public void playSound(
+            Location location, String sound, org.bukkit.SoundCategory category, float volume, float pitch, long seed) {
         if (location != null && sound != null) {
             sound(sound, source(category), location.getX(), location.getY(), location.getZ(), volume, pitch, seed);
         }
     }
 
     @Override
-    public void playSound(Location location, String sound, org.bukkit.SoundCategory category, float volume, float pitch) {
-        playSound(location, sound, category, volume, pitch, java.util.concurrent.ThreadLocalRandom.current().nextLong());
+    public void playSound(
+            Location location, String sound, org.bukkit.SoundCategory category, float volume, float pitch) {
+        playSound(
+                location,
+                sound,
+                category,
+                volume,
+                pitch,
+                java.util.concurrent.ThreadLocalRandom.current().nextLong());
     }
 
     @Override
-    public void playSound(org.bukkit.entity.Entity entity, org.bukkit.Sound sound, org.bukkit.SoundCategory category,
-            float volume, float pitch, long seed) {
+    public void playSound(
+            org.bukkit.entity.Entity entity,
+            org.bukkit.Sound sound,
+            org.bukkit.SoundCategory category,
+            float volume,
+            float pitch,
+            long seed) {
         playSound(entity.getLocation(), sound, category, volume, pitch, seed);
     }
 
     @Override
-    public void playSound(org.bukkit.entity.Entity entity, org.bukkit.Sound sound, org.bukkit.SoundCategory category,
-            float volume, float pitch) {
+    public void playSound(
+            org.bukkit.entity.Entity entity,
+            org.bukkit.Sound sound,
+            org.bukkit.SoundCategory category,
+            float volume,
+            float pitch) {
         playSound(entity.getLocation(), sound, category, volume, pitch);
     }
 
     @Override
-    public void playSound(org.bukkit.entity.Entity entity, String sound, org.bukkit.SoundCategory category, float volume,
-            float pitch, long seed) {
+    public void playSound(
+            org.bukkit.entity.Entity entity,
+            String sound,
+            org.bukkit.SoundCategory category,
+            float volume,
+            float pitch,
+            long seed) {
         playSound(entity.getLocation(), sound, category, volume, pitch, seed);
     }
 
     @Override
-    public void playSound(org.bukkit.entity.Entity entity, String sound, org.bukkit.SoundCategory category, float volume,
+    public void playSound(
+            org.bukkit.entity.Entity entity,
+            String sound,
+            org.bukkit.SoundCategory category,
+            float volume,
             float pitch) {
         playSound(entity.getLocation(), sound, category, volume, pitch);
     }
@@ -2324,7 +2473,10 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
     @Override
     public void stopSound(String sound, org.bukkit.SoundCategory category) {
         var s = Native.scratch();
-        SoulPlayers.stop_sound(Native.plugin, s.uuid(uuid), s.str(sound == null ? "" : sound),
+        SoulPlayers.stop_sound(
+                Native.plugin,
+                s.uuid(uuid),
+                s.str(sound == null ? "" : sound),
                 category == null ? SoulPlayers.sound_source.ANY : source(category));
     }
 
@@ -2371,12 +2523,14 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
         }
 
         @Override
-        public void sendMessage(net.md_5.bungee.api.ChatMessageType position, net.md_5.bungee.api.chat.BaseComponent component) {
+        public void sendMessage(
+                net.md_5.bungee.api.ChatMessageType position, net.md_5.bungee.api.chat.BaseComponent component) {
             sendMessage(position, new net.md_5.bungee.api.chat.BaseComponent[] {component});
         }
 
         @Override
-        public void sendMessage(net.md_5.bungee.api.ChatMessageType position, net.md_5.bungee.api.chat.BaseComponent... components) {
+        public void sendMessage(
+                net.md_5.bungee.api.ChatMessageType position, net.md_5.bungee.api.chat.BaseComponent... components) {
             if (position == net.md_5.bungee.api.ChatMessageType.ACTION_BAR) {
                 sendActionBar(Texts.bungee(components));
             } else {
@@ -2385,12 +2539,18 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
         }
 
         @Override
-        public void sendMessage(net.md_5.bungee.api.ChatMessageType position, UUID sender, net.md_5.bungee.api.chat.BaseComponent component) {
+        public void sendMessage(
+                net.md_5.bungee.api.ChatMessageType position,
+                UUID sender,
+                net.md_5.bungee.api.chat.BaseComponent component) {
             sendMessage(position, component);
         }
 
         @Override
-        public void sendMessage(net.md_5.bungee.api.ChatMessageType position, UUID sender, net.md_5.bungee.api.chat.BaseComponent... components) {
+        public void sendMessage(
+                net.md_5.bungee.api.ChatMessageType position,
+                UUID sender,
+                net.md_5.bungee.api.chat.BaseComponent... components) {
             sendMessage(position, components);
         }
     };

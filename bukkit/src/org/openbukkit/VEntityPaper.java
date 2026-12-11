@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.SoulCore;
-import org.openbukkit.abi.SoulEntities;
+import static java.lang.foreign.ValueLayout.JAVA_LONG;
+
 import java.lang.foreign.MemorySegment;
 import java.util.AbstractSet;
 import java.util.ArrayList;
@@ -26,8 +25,9 @@ import org.bukkit.entity.Mob;
 import org.bukkit.entity.SmallFireball;
 import org.bukkit.entity.TNTPrimed;
 import org.bukkit.util.Vector;
-
-import static java.lang.foreign.ValueLayout.JAVA_LONG;
+import org.openbukkit.abi.SoulCore;
+import org.openbukkit.abi.SoulEntities;
+import org.openbukkit.jvm.Native;
 
 /**
  * The entity state Paper adds to Vanilla's, which the server gives its behaviour
@@ -43,7 +43,8 @@ final class VEntityPaper {
 
     /** Whether the server has the properties, entities 1.7 (asked once the first is used). */
     private static final class On {
-        static final boolean ON = !Native.table(SoulEntities.NAME, SoulEntities.MAJOR, 7).equals(MemorySegment.NULL);
+        static final boolean ON =
+                !Native.table(SoulEntities.NAME, SoulEntities.MAJOR, 7).equals(MemorySegment.NULL);
     }
 
     static final int COLLIDABLE = 51;
@@ -137,10 +138,18 @@ final class VEntityPaper {
 
         private boolean change(int arg, UUID target) {
             if (!On.ON) {
-                throw new UnsupportedOperationException("Open Bukkit Layer: LivingEntity.getCollidableExemptions needs a newer server");
+                throw new UnsupportedOperationException(
+                        "Open Bukkit Layer: LivingEntity.getCollidableExemptions needs a newer server");
             }
-            return VEntityActions.act(entity, COLLIDABLE_EXEMPT, arg, target, null, "LivingEntity.getCollidableExemptions")
-                    .get(JAVA_LONG, SoulCore.Value.i) != 0;
+            return VEntityActions.act(
+                                    entity,
+                                    COLLIDABLE_EXEMPT,
+                                    arg,
+                                    target,
+                                    null,
+                                    "LivingEntity.getCollidableExemptions")
+                            .get(JAVA_LONG, SoulCore.Value.i)
+                    != 0;
         }
 
         @Override
@@ -157,7 +166,9 @@ final class VEntityPaper {
         public boolean add(UUID uuid) {
             Objects.requireNonNull(uuid, "uuid");
             boolean changed = change(1, uuid);
-            EXEMPTIONS.computeIfAbsent(entity.getUniqueId(), k -> ConcurrentHashMap.newKeySet()).add(uuid);
+            EXEMPTIONS
+                    .computeIfAbsent(entity.getUniqueId(), k -> ConcurrentHashMap.newKeySet())
+                    .add(uuid);
             return changed;
         }
 
@@ -258,7 +269,11 @@ final class VEntityPaper {
             if (max <= 0) {
                 throw new IllegalArgumentException("Max domestication (" + max + ") cannot be zero or less");
             }
-            VEntityPaper.set(this, MAX_DOMESTICATION, max, this instanceof Llama ? 30 : 100,
+            VEntityPaper.set(
+                    this,
+                    MAX_DOMESTICATION,
+                    max,
+                    this instanceof Llama ? 30 : 100,
                     "AbstractHorse.setMaxDomestication");
         }
     }

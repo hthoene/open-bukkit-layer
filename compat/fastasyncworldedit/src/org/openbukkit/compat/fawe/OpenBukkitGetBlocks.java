@@ -34,9 +34,9 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.bukkit.World;
 import org.enginehub.linbus.stream.LinBinaryIO;
 import org.enginehub.linbus.tree.LinCompoundTag;
+import org.enginehub.linbus.tree.LinIntTag;
 import org.enginehub.linbus.tree.LinListTag;
 import org.enginehub.linbus.tree.LinRootEntry;
-import org.enginehub.linbus.tree.LinIntTag;
 import org.enginehub.linbus.tree.LinTagType;
 
 /**
@@ -65,7 +65,12 @@ final class OpenBukkitGetBlocks extends CharGetBlocks {
         this(adapter, world, worldId, chunkX, chunkZ, null);
     }
 
-    private OpenBukkitGetBlocks(OpenBukkitFaweAdapter adapter, World world, int worldId, int chunkX, int chunkZ,
+    private OpenBukkitGetBlocks(
+            OpenBukkitFaweAdapter adapter,
+            World world,
+            int worldId,
+            int chunkX,
+            int chunkZ,
             BatchChunks.Snapshot snapshot) {
         super(world.getMinHeight() >> 4, (world.getMaxHeight() - 1) >> 4);
         init(chunkX, chunkZ);
@@ -86,8 +91,8 @@ final class OpenBukkitGetBlocks extends CharGetBlocks {
             synchronized (this) {
                 s = snapshot;
                 if (s == null) {
-                    s = BatchChunks.read(adapter, worldId, chunkX, chunkZ, getMinSectionPosition(), getSectionCount(),
-                            true, true);
+                    s = BatchChunks.read(
+                            adapter, worldId, chunkX, chunkZ, getMinSectionPosition(), getSectionCount(), true, true);
                     if (s == null) {
                         throw new IllegalStateException("Chunk " + chunkX + "," + chunkZ + " could not be loaded");
                     }
@@ -198,15 +203,20 @@ final class OpenBukkitGetBlocks extends CharGetBlocks {
             if (nbt != null && nbt.length > 0) {
                 LinCompoundTag root;
                 try {
-                    root = LinBinaryIO.readUsing(new DataInputStream(new ByteArrayInputStream(nbt)), LinRootEntry::readFrom).value();
+                    root = LinBinaryIO.readUsing(
+                                    new DataInputStream(new ByteArrayInputStream(nbt)), LinRootEntry::readFrom)
+                            .value();
                 } catch (IOException e) {
                     throw new UncheckedIOException(e);
                 }
                 LinListTag<LinCompoundTag> list = root.findListTag(BLOCK_ENTITIES, LinTagType.compoundTag());
                 for (LinCompoundTag tag : list == null ? List.<LinCompoundTag>of() : list.value()) {
-                    out.put(BlockVector3.at(tag.getTag("x", LinTagType.intTag()).valueAsInt(),
-                            tag.getTag("y", LinTagType.intTag()).valueAsInt(),
-                            tag.getTag("z", LinTagType.intTag()).valueAsInt()), FaweCompoundTag.of(tag));
+                    out.put(
+                            BlockVector3.at(
+                                    tag.getTag("x", LinTagType.intTag()).valueAsInt(),
+                                    tag.getTag("y", LinTagType.intTag()).valueAsInt(),
+                                    tag.getTag("z", LinTagType.intTag()).valueAsInt()),
+                            FaweCompoundTag.of(tag));
                 }
             }
             tiles = out;
@@ -286,8 +296,16 @@ final class OpenBukkitGetBlocks extends CharGetBlocks {
         boolean update = set.getSideEffectSet().shouldApply(SideEffect.NEIGHBORS);
         if (!ys.isEmpty() || blockEntities.length > 0) {
             int[] y = ys.stream().mapToInt(Integer::intValue).toArray();
-            BatchChunks.write(adapter, worldId, chunkX, chunkZ, y, blocks.toArray(char[][]::new),
-                    biomes.toArray(int[][]::new), blockEntities, update);
+            BatchChunks.write(
+                    adapter,
+                    worldId,
+                    chunkX,
+                    chunkZ,
+                    y,
+                    blocks.toArray(char[][]::new),
+                    biomes.toArray(int[][]::new),
+                    blockEntities,
+                    update);
         }
         if (!set.entities().isEmpty() || !set.getEntityRemoves().isEmpty()) {
             adapter.applyEntities(world, set.entities(), set.getEntityRemoves());
@@ -314,9 +332,13 @@ final class OpenBukkitGetBlocks extends CharGetBlocks {
             int x = (chunkX << 4) + (p.x() & 15);
             int z = (chunkZ << 4) + (p.z() & 15);
             list.add(e.getValue().linTag().toBuilder()
-                    .put("x", LinIntTag.of(x)).put("y", LinIntTag.of(p.y())).put("z", LinIntTag.of(z)).build());
+                    .put("x", LinIntTag.of(x))
+                    .put("y", LinIntTag.of(p.y()))
+                    .put("z", LinIntTag.of(z))
+                    .build());
         }
-        LinCompoundTag root = LinCompoundTag.builder().put(BLOCK_ENTITIES, list.build()).build();
+        LinCompoundTag root =
+                LinCompoundTag.builder().put(BLOCK_ENTITIES, list.build()).build();
         return new LinRootEntry("", root).writeToArray();
     }
 

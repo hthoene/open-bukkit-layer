@@ -155,7 +155,8 @@ final class Snbt {
         if (items.isEmpty()) {
             return LinListTag.empty(LinTagType.endTag());
         }
-        LinListTag.Builder builder = LinListTag.builder((LinTagType) items.get(0).type());
+        LinListTag.Builder builder =
+                LinListTag.builder((LinTagType) items.get(0).type());
         for (LinTag<?> item : items) {
             builder.add(item);
         }

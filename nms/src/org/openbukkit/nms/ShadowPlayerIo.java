@@ -36,7 +36,8 @@ final class ShadowPlayerIo extends PlayerDataStorage {
             return Optional.empty();
         }
         try {
-            return Optional.of(NbtIo.read(new DataInputStream(new ByteArrayInputStream(nbt)), NbtAccounter.unlimitedHeap()));
+            return Optional.of(
+                    NbtIo.read(new DataInputStream(new ByteArrayInputStream(nbt)), NbtAccounter.unlimitedHeap()));
         } catch (IOException e) {
             Nms.host().log(NmsHost.WARN, "Cannot read the player data of " + nameAndId.name() + ": " + e);
             return Optional.empty();
@@ -54,7 +55,11 @@ final class ShadowPlayerIo extends PlayerDataStorage {
             throw new IllegalStateException(e);
         }
         if (!Nms.host().savePlayerData(player.getUUID(), bytes.toByteArray())) {
-            Nms.host().log(NmsHost.WARN, "Player data of " + player.getPlainTextName() + " not saved: the player is online or joining");
+            Nms.host()
+                    .log(
+                            NmsHost.WARN,
+                            "Player data of " + player.getPlainTextName()
+                                    + " not saved: the player is online or joining");
         }
     }
 }

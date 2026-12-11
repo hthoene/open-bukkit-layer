@@ -18,14 +18,15 @@ final class InventorySlots {
         return type.isInstance(h) ? type.cast(h) : null;
     }
 
-
     /** The recipe the result of the player's open crafting or smithing menu comes from, null for none. */
     static org.bukkit.inventory.Recipe menuRecipe(Inventory inv) {
         if (!(inv instanceof VMenuInventory m)) {
             return null;
         }
-        java.lang.foreign.MemorySegment out = org.openbukkit.jvm.Native.scratch().alloc(4);
-        int status = org.openbukkit.abi.SoulInventories.menu_recipe(Ctx.current(), org.openbukkit.jvm.Native.scratch().uuid(m.player.getUniqueId()), out);
+        java.lang.foreign.MemorySegment out =
+                org.openbukkit.jvm.Native.scratch().alloc(4);
+        int status = org.openbukkit.abi.SoulInventories.menu_recipe(
+                Ctx.current(), org.openbukkit.jvm.Native.scratch().uuid(m.player.getUniqueId()), out);
         if (status != org.openbukkit.abi.SoulCore.status.OK) {
             return null;
         }
@@ -79,8 +80,11 @@ final class InventorySlots {
             }
             long stack = Api.stack(VItemStack.snbt(item));
             try {
-                java.lang.foreign.MemorySegment out = org.openbukkit.jvm.Native.scratch().alloc(4);
-                Ctx.check(org.openbukkit.abi.SoulItems.fuel_ticks(org.openbukkit.jvm.Native.plugin, stack, out), "FurnaceInventory.isFuel");
+                java.lang.foreign.MemorySegment out =
+                        org.openbukkit.jvm.Native.scratch().alloc(4);
+                Ctx.check(
+                        org.openbukkit.abi.SoulItems.fuel_ticks(org.openbukkit.jvm.Native.plugin, stack, out),
+                        "FurnaceInventory.isFuel");
                 return out.get(java.lang.foreign.ValueLayout.JAVA_INT, 0) > 0;
             } finally {
                 Api.release(stack);
@@ -98,8 +102,11 @@ final class InventorySlots {
                 case SMOKER -> org.bukkit.inventory.SmokingRecipe.class;
                 default -> org.bukkit.inventory.FurnaceRecipe.class;
             };
-            for (java.util.Iterator<org.bukkit.inventory.Recipe> it = org.bukkit.Bukkit.recipeIterator(); it.hasNext();) {
-                if (it.next() instanceof org.bukkit.inventory.CookingRecipe<?> r && kind.isInstance(r) && r.getInputChoice().test(item)) {
+            for (java.util.Iterator<org.bukkit.inventory.Recipe> it = org.bukkit.Bukkit.recipeIterator();
+                    it.hasNext(); ) {
+                if (it.next() instanceof org.bukkit.inventory.CookingRecipe<?> r
+                        && kind.isInstance(r)
+                        && r.getInputChoice().test(item)) {
                     return true;
                 }
             }
@@ -114,7 +121,9 @@ final class InventorySlots {
             VPlayer p = ((VMenuInventory) this).player;
             var s = org.openbukkit.jvm.Native.scratch();
             java.lang.foreign.MemorySegment out = s.alloc(org.openbukkit.abi.SoulInventories.MerchantMenuInfo.SIZE);
-            out.set(java.lang.foreign.ValueLayout.JAVA_INT, org.openbukkit.abi.SoulInventories.MerchantMenuInfo.size,
+            out.set(
+                    java.lang.foreign.ValueLayout.JAVA_INT,
+                    org.openbukkit.abi.SoulInventories.MerchantMenuInfo.size,
                     (int) org.openbukkit.abi.SoulInventories.MerchantMenuInfo.SIZE);
             int status = org.openbukkit.abi.SoulInventories.merchant(Ctx.current(), s.uuid(p.getUniqueId()), out);
             if (status == org.openbukkit.abi.SoulCore.status.NOT_FOUND) {
@@ -137,22 +146,28 @@ final class InventorySlots {
             if (info == null) {
                 return null;
             }
-            java.util.UUID id = org.openbukkit.jvm.Native.uuid(info.asSlice(org.openbukkit.abi.SoulInventories.MerchantMenuInfo.entity,
-                    org.openbukkit.abi.SoulCore.Uuid.SIZE));
+            java.util.UUID id = org.openbukkit.jvm.Native.uuid(info.asSlice(
+                    org.openbukkit.abi.SoulInventories.MerchantMenuInfo.entity, org.openbukkit.abi.SoulCore.Uuid.SIZE));
             return VEntityKinds.entity(id) instanceof org.bukkit.inventory.Merchant m ? m : null;
         }
 
         @Override
         default int getSelectedRecipeIndex() {
             java.lang.foreign.MemorySegment info = info();
-            return info == null ? -1 : info.get(java.lang.foreign.ValueLayout.JAVA_INT, org.openbukkit.abi.SoulInventories.MerchantMenuInfo.selected);
+            return info == null
+                    ? -1
+                    : info.get(
+                            java.lang.foreign.ValueLayout.JAVA_INT,
+                            org.openbukkit.abi.SoulInventories.MerchantMenuInfo.selected);
         }
 
         @Override
         default org.bukkit.inventory.MerchantRecipe getSelectedRecipe() {
             int index = getSelectedRecipeIndex();
             org.bukkit.inventory.Merchant merchant = getMerchant();
-            return index < 0 || merchant == null || index >= merchant.getRecipeCount() ? null : merchant.getRecipe(index);
+            return index < 0 || merchant == null || index >= merchant.getRecipeCount()
+                    ? null
+                    : merchant.getRecipe(index);
         }
     }
 
@@ -272,7 +287,8 @@ final class InventorySlots {
         @Override
         default void setMatrix(ItemStack[] items) {
             if (items.length > getSize() - 1) {
-                throw new IllegalArgumentException("Invalid inventory size (" + items.length + "); expected " + (getSize() - 1) + " or less");
+                throw new IllegalArgumentException(
+                        "Invalid inventory size (" + items.length + "); expected " + (getSize() - 1) + " or less");
             }
             for (int i = 0; i < getSize() - 1; i++) {
                 setItem(i + 1, i < items.length ? items[i] : null);

@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.*;
+import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
+import static java.lang.foreign.ValueLayout.JAVA_FLOAT;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static java.lang.foreign.ValueLayout.JAVA_LONG;
+
 import java.lang.foreign.MemorySegment;
 import java.lang.invoke.MethodHandle;
 import java.nio.charset.StandardCharsets;
@@ -16,11 +19,8 @@ import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
-
-import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
-import static java.lang.foreign.ValueLayout.JAVA_FLOAT;
-import static java.lang.foreign.ValueLayout.JAVA_INT;
-import static java.lang.foreign.ValueLayout.JAVA_LONG;
+import org.openbukkit.abi.*;
+import org.openbukkit.jvm.Native;
 
 /** A Soulshale world (dimension) as a Bukkit {@link World}: a thin wrapper around its id. */
 public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implements VWorldMore {
@@ -41,6 +41,7 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
      * the same tick (a pregenerator's chunk). World thread only.
      */
     long loadEventChunk = NO_CHUNK;
+
     static final long NO_CHUNK = Long.MIN_VALUE;
 
     static long packChunk(int x, int z) {
@@ -56,7 +57,10 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
             case "minecraft:overworld" -> level;
             case "minecraft:the_nether" -> level + "_nether";
             case "minecraft:the_end" -> level + "_the_end";
-            default -> key.startsWith("minecraft:") ? key.substring(key.indexOf(':') + 1).replace('/', '_') : paperName(key);
+            default ->
+                key.startsWith("minecraft:")
+                        ? key.substring(key.indexOf(':') + 1).replace('/', '_')
+                        : paperName(key);
         };
         this.uid = UUID.nameUUIDFromBytes(key.getBytes(StandardCharsets.UTF_8));
     }
@@ -68,7 +72,8 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
     static String paperName(String key) {
         String level = Layer.server == null ? "world" : Layer.server.levelName();
         int colon = key.indexOf(':');
-        return level + "_" + key.substring(0, colon) + "_" + key.substring(colon + 1).replace('/', '_');
+        return level + "_" + key.substring(0, colon) + "_"
+                + key.substring(colon + 1).replace('/', '_');
     }
 
     public int id() {
@@ -280,8 +285,11 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
         Native.scratch();
         List<org.bukkit.Chunk> out = new ArrayList<>();
         List<Long> packed = new ArrayList<>();
-        Ctx.check(Native.forEach(sink -> SoulChunks.force_loaded(Ctx.current(), Api.world(id), sink),
-                item -> packed.add(item.get(JAVA_LONG, 0))), "World.getForceLoadedChunks");
+        Ctx.check(
+                Native.forEach(
+                        sink -> SoulChunks.force_loaded(Ctx.current(), Api.world(id), sink),
+                        item -> packed.add(item.get(JAVA_LONG, 0))),
+                "World.getForceLoadedChunks");
         for (long p : packed) {
             out.add(getChunkAt((int) p, (int) (p >> 32)));
         }
@@ -337,14 +345,20 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
 
     @Override
     @SuppressWarnings("overloads") // Paper's own pair of overloads
-    public boolean generateTree(Location location, java.util.Random random, org.bukkit.TreeType type,
+    public boolean generateTree(
+            Location location,
+            java.util.Random random,
+            org.bukkit.TreeType type,
             java.util.function.Consumer<? super org.bukkit.block.BlockState> stateConsumer) {
         return Trees.place(this, location, random, type, stateConsumer, null);
     }
 
     @Override
     @SuppressWarnings("overloads") // Paper's own pair of overloads
-    public boolean generateTree(Location location, java.util.Random random, org.bukkit.TreeType type,
+    public boolean generateTree(
+            Location location,
+            java.util.Random random,
+            org.bukkit.TreeType type,
             java.util.function.Predicate<? super org.bukkit.block.BlockState> statePredicate) {
         return Trees.place(this, location, random, type, null, statePredicate);
     }
@@ -365,7 +379,8 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
     }
 
     @Override
-    public java.util.concurrent.CompletableFuture<io.papermc.paper.world.chunk.ChunkGenerationState> getChunkGenerationStateAsync(int x, int z) {
+    public java.util.concurrent.CompletableFuture<io.papermc.paper.world.chunk.ChunkGenerationState>
+            getChunkGenerationStateAsync(int x, int z) {
         if (!Ctx.current().equals(MemorySegment.NULL) && isChunkLoaded(x, z)) {
             return java.util.concurrent.CompletableFuture.completedFuture(getChunkGenerationState(x, z));
         }
@@ -373,7 +388,11 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
     }
 
     @Override
-    public void getChunkAtAsync(int x, int z, boolean generate, boolean urgent,
+    public void getChunkAtAsync(
+            int x,
+            int z,
+            boolean generate,
+            boolean urgent,
             java.util.function.Consumer<? super org.bukkit.Chunk> callback) {
         // With generate, the server loads or generates the chunk in its parallel chunk pipeline
         // and the callback runs on the global owner once it is loaded, as on Paper: chunk
@@ -438,14 +457,20 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
             throw new IllegalArgumentException("Location is from different world");
         }
         List<Entity> result = new ArrayList<>();
-        inBox(location.getX() - x, location.getY() - y, location.getZ() - z,
-                location.getX() + x, location.getY() + y, location.getZ() + z, result::add);
+        inBox(
+                location.getX() - x,
+                location.getY() - y,
+                location.getZ() - z,
+                location.getX() + x,
+                location.getY() + y,
+                location.getZ() + z,
+                result::add);
         return result;
     }
 
     @Override
-    public Collection<Entity> getNearbyEntities(Location location, double x, double y, double z,
-            java.util.function.Predicate<? super Entity> filter) {
+    public Collection<Entity> getNearbyEntities(
+            Location location, double x, double y, double z, java.util.function.Predicate<? super Entity> filter) {
         List<Entity> result = new ArrayList<>();
         for (Entity e : getNearbyEntities(location, x, y, z)) {
             if (filter == null || filter.test(e)) {
@@ -461,8 +486,8 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
     }
 
     @Override
-    public Collection<Entity> getNearbyEntities(org.bukkit.util.BoundingBox box,
-            java.util.function.Predicate<? super Entity> filter) {
+    public Collection<Entity> getNearbyEntities(
+            org.bukkit.util.BoundingBox box, java.util.function.Predicate<? super Entity> filter) {
         List<Entity> result = new ArrayList<>();
         inBox(box.getMinX(), box.getMinY(), box.getMinZ(), box.getMaxX(), box.getMaxY(), box.getMaxZ(), e -> {
             if (filter == null || filter.test(e)) {
@@ -522,8 +547,11 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
         if (Events.listens(org.bukkit.event.world.TimeSkipEvent.class)) {
             // Paper: a plugin's time change is a time skip (CUSTOM) listeners may change or cancel.
             long now = getFullTime();
-            var skip = new org.bukkit.event.world.TimeSkipEvent(this, WorldStateEvents.clock(this),
-                    org.bukkit.event.world.ClockTimeSkipEvent.SkipReason.CUSTOM, time - now);
+            var skip = new org.bukkit.event.world.TimeSkipEvent(
+                    this,
+                    WorldStateEvents.clock(this),
+                    org.bukkit.event.world.ClockTimeSkipEvent.SkipReason.CUSTOM,
+                    time - now);
             if (!skip.callEvent()) {
                 return;
             }
@@ -567,7 +595,13 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
             for (long area : areas) {
                 double x0 = (double) ((int) (area >> 32)) * side;
                 double z0 = (double) ((int) area) * side;
-                inBox(x0, getMinHeight(), z0, x0 + side, getMaxHeight(), z0 + side,
+                inBox(
+                        x0,
+                        getMinHeight(),
+                        z0,
+                        x0 + side,
+                        getMaxHeight(),
+                        z0 + side,
                         e -> found.putIfAbsent(e.getUniqueId(), e));
             }
         } catch (IllegalStateException e) {
@@ -621,7 +655,13 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
     }
 
     /** The entities whose bounding box meets a box; none for an inverted box (a negative radius), as on Paper. */
-    private void inBox(double x0, double y0, double z0, double x1, double y1, double z1,
+    private void inBox(
+            double x0,
+            double y0,
+            double z0,
+            double x1,
+            double y1,
+            double z1,
             java.util.function.Consumer<Entity> sink) {
         if (!(x0 <= x1 && y0 <= y1 && z0 <= z1)) {
             return;
@@ -631,7 +671,12 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
             // larger than the server answers for at once: every entity of the world whose position is in it
             for (Entity e : getEntities()) {
                 Location at = e.getLocation();
-                if (at.getX() >= x0 && at.getX() <= x1 && at.getY() >= y0 && at.getY() <= y1 && at.getZ() >= z0 && at.getZ() <= z1) {
+                if (at.getX() >= x0
+                        && at.getX() <= x1
+                        && at.getY() >= y0
+                        && at.getY() <= y1
+                        && at.getZ() >= z0
+                        && at.getZ() <= z1) {
                     sink.accept(e);
                 }
             }
@@ -642,11 +687,12 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
         MemorySegment world = Api.world(id);
         List<UUID> found = new ArrayList<>();
         List<Integer> kinds = new ArrayList<>();
-        Ctx.check(Native.forEach(each -> SoulEntities.in_box(Ctx.current(), world, area, SoulCore.key.NONE, each),
-                item -> {
-                    found.add(Native.uuid(item.asSlice(SoulEntities.EntityInfo.uuid, SoulCore.Uuid.SIZE)));
-                    kinds.add(item.get(JAVA_INT, SoulEntities.EntityInfo.kind));
-                }),
+        Ctx.check(
+                Native.forEach(
+                        each -> SoulEntities.in_box(Ctx.current(), world, area, SoulCore.key.NONE, each), item -> {
+                            found.add(Native.uuid(item.asSlice(SoulEntities.EntityInfo.uuid, SoulCore.Uuid.SIZE)));
+                            kinds.add(item.get(JAVA_INT, SoulEntities.EntityInfo.kind));
+                        }),
                 "getNearbyEntities");
         for (int i = 0; i < found.size(); i++) {
             UUID uuid = found.get(i);
@@ -691,7 +737,8 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
     @SuppressWarnings("deprecation")
     public org.bukkit.Difficulty getDifficulty() {
         if (NativeProps.hasDifficulty()) {
-            return org.bukkit.Difficulty.getByValue((int) NativeProps.worldNumber(this, DIFFICULTY, "World.getDifficulty"));
+            return org.bukkit.Difficulty.getByValue(
+                    (int) NativeProps.worldNumber(this, DIFFICULTY, "World.getDifficulty"));
         }
         org.bukkit.Difficulty d = difficulty;
         if (d != null) {
@@ -725,7 +772,9 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
             return;
         }
         var s = Native.scratch();
-        Ctx.check(SoulCommands.run_console(Native.plugin, s.str("difficulty " + value.name().toLowerCase(java.util.Locale.ROOT))),
+        Ctx.check(
+                SoulCommands.run_console(
+                        Native.plugin, s.str("difficulty " + value.name().toLowerCase(java.util.Locale.ROOT))),
                 "World.setDifficulty");
         difficulty = value;
     }
@@ -744,7 +793,8 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
     }
 
     /** Vanilla's game rules that exist only with an experimental feature (as their registration says). */
-    private static final java.util.Map<String, String> RULE_FEATURES = java.util.Map.of("max_minecart_speed", "minecraft:minecart_improvements");
+    private static final java.util.Map<String, String> RULE_FEATURES =
+            java.util.Map.of("max_minecart_speed", "minecraft:minecart_improvements");
 
     private boolean hasFeature(String key) {
         for (org.bukkit.FeatureFlag flag : getFeatureFlags()) {
@@ -773,7 +823,8 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
         String value = Boolean.toString(pvp);
         // As Paper: the change of the pvp rule fires its event (without a sender).
         org.bukkit.GameRule<?> rule = Events.listens(io.papermc.paper.event.world.WorldGameRuleChangeEvent.class)
-                ? org.bukkit.Registry.GAME_RULE.get(org.bukkit.NamespacedKey.minecraft("pvp")) : null;
+                ? org.bukkit.Registry.GAME_RULE.get(org.bukkit.NamespacedKey.minecraft("pvp"))
+                : null;
         if (rule != null) {
             var event = new io.papermc.paper.event.world.WorldGameRuleChangeEvent(this, null, rule, value);
             if (!ApiEvents.call(event)) {
@@ -782,8 +833,7 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
             value = event.getValue();
         }
         var s = Native.scratch();
-        Ctx.check(SoulWorlds.set_game_rule(Native.plugin, Api.world(id), s.str("pvp"), s.str(value)),
-                "World.setPVP");
+        Ctx.check(SoulWorlds.set_game_rule(Native.plugin, Api.world(id), s.str("pvp"), s.str(value)), "World.setPVP");
     }
 
     @Override
@@ -928,7 +978,8 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
     @Override
     public void setSimulationDistance(int simulationDistance) {
         checkDistance(simulationDistance, "Simulation");
-        Ctx.check(SoulWorlds.set_simulation_distance(Native.plugin, Api.world(id), simulationDistance),
+        Ctx.check(
+                SoulWorlds.set_simulation_distance(Native.plugin, Api.world(id), simulationDistance),
                 "World.setSimulationDistance");
     }
 
@@ -969,7 +1020,9 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
                 break;
             }
             org.bukkit.Material type = Materials.of(state);
-            if (type.isSolid() || type == org.bukkit.Material.WATER || type == org.bukkit.Material.LAVA
+            if (type.isSolid()
+                    || type == org.bukkit.Material.WATER
+                    || type == org.bukkit.Material.LAVA
                     || type == org.bukkit.Material.BUBBLE_COLUMN) {
                 return y;
             }
@@ -1017,6 +1070,7 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
 
     /** {@code world_prop.RAINING} and {@code THUNDERING} of worlds 1.12. */
     private static final int RAINING = 8;
+
     private static final int THUNDERING = 9;
 
     @Override
@@ -1041,16 +1095,17 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
 
     @Override
     public void setClearWeatherDuration(int duration) {
-        Ctx.check(setWeather(SoulWorlds.weather.CLEAR, Math.max(duration, 0)),
-                "World.setClearWeatherDuration");
+        Ctx.check(setWeather(SoulWorlds.weather.CLEAR, Math.max(duration, 0)), "World.setClearWeatherDuration");
     }
 
     @Override
     public void setStorm(boolean storm) {
         boolean thunder = isThundering();
-        if (storm != hasStorm() && Events.listens(org.bukkit.event.weather.WeatherChangeEvent.class)
-                && !new org.bukkit.event.weather.WeatherChangeEvent(this, storm,
-                        org.bukkit.event.weather.WeatherChangeEvent.Cause.PLUGIN).callEvent()) {
+        if (storm != hasStorm()
+                && Events.listens(org.bukkit.event.weather.WeatherChangeEvent.class)
+                && !new org.bukkit.event.weather.WeatherChangeEvent(
+                                this, storm, org.bukkit.event.weather.WeatherChangeEvent.Cause.PLUGIN)
+                        .callEvent()) {
             return;
         }
         if (NativeProps.hasWeatherFlags()) {
@@ -1060,16 +1115,23 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
         }
         // The host knows clear, rain and thunder (thunder rains): rain keeps a thunderstorm. As
         // Paper, the durations start at 0 (Vanilla's weather cycle picks new ones).
-        Ctx.check(setWeather(!storm ? SoulWorlds.weather.CLEAR : thunder ? SoulWorlds.weather.THUNDER : SoulWorlds.weather.RAIN, 0),
+        Ctx.check(
+                setWeather(
+                        !storm
+                                ? SoulWorlds.weather.CLEAR
+                                : thunder ? SoulWorlds.weather.THUNDER : SoulWorlds.weather.RAIN,
+                        0),
                 "World.setStorm");
     }
 
     /** Thunder off leaves the rain, as on Paper; thunder on rains (the host's thunder is a thunderstorm). */
     @Override
     public void setThundering(boolean thundering) {
-        if (thundering != isThundering() && Events.listens(org.bukkit.event.weather.ThunderChangeEvent.class)
-                && !new org.bukkit.event.weather.ThunderChangeEvent(this, thundering,
-                        org.bukkit.event.weather.ThunderChangeEvent.Cause.PLUGIN).callEvent()) {
+        if (thundering != isThundering()
+                && Events.listens(org.bukkit.event.weather.ThunderChangeEvent.class)
+                && !new org.bukkit.event.weather.ThunderChangeEvent(
+                                this, thundering, org.bukkit.event.weather.ThunderChangeEvent.Cause.PLUGIN)
+                        .callEvent()) {
             return;
         }
         if (NativeProps.hasWeatherFlags()) {
@@ -1077,8 +1139,13 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
             NativeProps.setWorld(this, THUNDERING, () -> NativeProps.flag(thundering), "World.setThundering");
             return;
         }
-        Ctx.check(setWeather(thundering ? SoulWorlds.weather.THUNDER : hasStorm() ? SoulWorlds.weather.RAIN
-                : SoulWorlds.weather.CLEAR, 0), "World.setThundering");
+        Ctx.check(
+                setWeather(
+                        thundering
+                                ? SoulWorlds.weather.THUNDER
+                                : hasStorm() ? SoulWorlds.weather.RAIN : SoulWorlds.weather.CLEAR,
+                        0),
+                "World.setThundering");
     }
 
     private int setWeather(int weather, int duration) {
@@ -1109,7 +1176,10 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
             return null;
         }
         text = text.strip();
-        return (T) (text.equals("true") || text.equals("false") ? (Object) Boolean.valueOf(text) : (Object) Integer.valueOf(text));
+        return (T)
+                (text.equals("true") || text.equals("false")
+                        ? (Object) Boolean.valueOf(text)
+                        : (Object) Integer.valueOf(text));
     }
 
     @Override
@@ -1177,10 +1247,12 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
     private org.bukkit.entity.LightningStrike strike(Location loc, int flags, String what) {
         var s = Native.scratch();
         MemorySegment out = s.alloc(SoulCore.Uuid.SIZE);
-        Ctx.check(SoulWorlds.strike_lightning(Ctx.current(), Api.world(id), s.vec3(loc.getX(), loc.getY(), loc.getZ()),
-                flags, out), what);
-        return (org.bukkit.entity.LightningStrike) VEntity.create(this, Native.uuid(out),
-                org.bukkit.entity.EntityType.LIGHTNING_BOLT);
+        Ctx.check(
+                SoulWorlds.strike_lightning(
+                        Ctx.current(), Api.world(id), s.vec3(loc.getX(), loc.getY(), loc.getZ()), flags, out),
+                what);
+        return (org.bukkit.entity.LightningStrike)
+                VEntity.create(this, Native.uuid(out), org.bukkit.entity.EntityType.LIGHTNING_BOLT);
     }
 
     // ----- Spawning. The host adds an entity at once: a plugin's function runs on the entity
@@ -1220,14 +1292,16 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
         }
         if (spawned.status != SoulCore.status.OK && WorldEvents.spawnCancelled()) {
             // Paper: a spawn a listener cancelled still returns the entity, never added (isValid false).
-            return VWorldGaps.Unspawned.create(this, type, loc, nbt.isEmpty() ? java.util.Map.of() : Snbt.compound(nbt));
+            return VWorldGaps.Unspawned.create(
+                    this, type, loc, nbt.isEmpty() ? java.util.Map.of() : Snbt.compound(nbt));
         }
         if (spawned.status == SoulCore.status.WRONG_OWNER && Ctx.current().address() != 0) {
             // An event fired while the world ticks, which only reads it: the entity comes in the
             // world's next tick, with its UUID chosen now so that the plugin gets it at once.
             UUID uuid = UUID.randomUUID();
             String withId = withUuid(nbt, uuid);
-            Layer.server.scheduler.onWorld(id, () -> Ctx.check(spawnNative(loc, kind, withId).status, "World.spawn " + type.getKey()));
+            Layer.server.scheduler.onWorld(
+                    id, () -> Ctx.check(spawnNative(loc, kind, withId).status, "World.spawn " + type.getKey()));
             return VEntity.pending(this, uuid, type, loc);
         }
         Ctx.check(spawned.status, "World.spawn " + type.getKey());
@@ -1273,15 +1347,20 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
             if (c == clazz) {
                 return t;
             }
-            if (fallback == null && c != null && t.isSpawnable() && clazz.isAssignableFrom(c)
-                    && clazz != Entity.class && clazz != org.bukkit.entity.LivingEntity.class) {
+            if (fallback == null
+                    && c != null
+                    && t.isSpawnable()
+                    && clazz.isAssignableFrom(c)
+                    && clazz != Entity.class
+                    && clazz != org.bukkit.entity.LivingEntity.class) {
                 fallback = t;
             }
         }
         return fallback;
     }
 
-    private <T extends Entity> T spawnClass(Location loc, Class<T> clazz, java.util.function.Consumer<? super T> function) {
+    private <T extends Entity> T spawnClass(
+            Location loc, Class<T> clazz, java.util.function.Consumer<? super T> function) {
         if (loc == null || clazz == null) {
             throw new IllegalArgumentException("Location and entity class cannot be null");
         }
@@ -1302,25 +1381,32 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
     }
 
     @Override
-    public <T extends Entity> T spawn(Location location, Class<T> clazz, java.util.function.Consumer<? super T> function,
+    public <T extends Entity> T spawn(
+            Location location,
+            Class<T> clazz,
+            java.util.function.Consumer<? super T> function,
             org.bukkit.event.entity.CreatureSpawnEvent.SpawnReason reason) {
         return spawnClass(location, clazz, function);
     }
 
     @Override
-    public <T extends Entity> T spawn(Location location, Class<T> clazz, boolean randomizeData,
-            java.util.function.Consumer<? super T> function) {
+    public <T extends Entity> T spawn(
+            Location location, Class<T> clazz, boolean randomizeData, java.util.function.Consumer<? super T> function) {
         return spawnClass(location, clazz, function);
     }
 
     @Override
-    public <T extends org.bukkit.entity.LivingEntity> T spawn(Location location, Class<T> clazz,
-            org.bukkit.event.entity.CreatureSpawnEvent.SpawnReason reason, boolean randomizeData,
+    public <T extends org.bukkit.entity.LivingEntity> T spawn(
+            Location location,
+            Class<T> clazz,
+            org.bukkit.event.entity.CreatureSpawnEvent.SpawnReason reason,
+            boolean randomizeData,
             java.util.function.Consumer<? super T> function) {
         return spawnClass(location, clazz, function);
     }
 
-    private boolean explode(double x, double y, double z, float power, boolean fire, boolean breakBlocks, Entity source) {
+    private boolean explode(
+            double x, double y, double z, float power, boolean fire, boolean breakBlocks, Entity source) {
         var s = Native.scratch();
         MemorySegment spec = s.alloc(SoulWorlds.ExplosionSpec.SIZE);
         spec.set(JAVA_INT, SoulWorlds.ExplosionSpec.size, (int) SoulWorlds.ExplosionSpec.SIZE);
@@ -1328,16 +1414,22 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
         spec.set(JAVA_DOUBLE, SoulWorlds.ExplosionSpec.center + SoulCore.Vec3.y, y);
         spec.set(JAVA_DOUBLE, SoulWorlds.ExplosionSpec.center + SoulCore.Vec3.z, z);
         spec.set(JAVA_FLOAT, SoulWorlds.ExplosionSpec.radius, power);
-        spec.set(JAVA_INT, SoulWorlds.ExplosionSpec.flags,
+        spec.set(
+                JAVA_INT,
+                SoulWorlds.ExplosionSpec.flags,
                 (breakBlocks ? SoulWorlds.explode_flag.BREAK_BLOCKS : 0) | (fire ? SoulWorlds.explode_flag.FIRE : 0));
-        MemorySegment.copy(s.uuid(source == null ? new UUID(0, 0) : source.getUniqueId()), 0, spec,
-                SoulWorlds.ExplosionSpec.source, SoulCore.Uuid.SIZE);
+        MemorySegment.copy(
+                s.uuid(source == null ? new UUID(0, 0) : source.getUniqueId()),
+                0,
+                spec,
+                SoulWorlds.ExplosionSpec.source,
+                SoulCore.Uuid.SIZE);
         return SoulWorlds.explode(Ctx.current(), Api.world(id), spec) == SoulCore.status.OK;
     }
 
     @Override
-    public boolean createExplosion(double x, double y, double z, float power, boolean setFire, boolean breakBlocks,
-            Entity source) {
+    public boolean createExplosion(
+            double x, double y, double z, float power, boolean setFire, boolean breakBlocks, Entity source) {
         return explode(x, y, z, power, setFire, breakBlocks, source);
     }
 
@@ -1347,7 +1439,12 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
     }
 
     @Override
-    public boolean createExplosion(Entity source, Location loc, float power, boolean setFire, boolean breakBlocks,
+    public boolean createExplosion(
+            Entity source,
+            Location loc,
+            float power,
+            boolean setFire,
+            boolean breakBlocks,
             boolean excludeSourceFromDamage) {
         return explode(loc.getX(), loc.getY(), loc.getZ(), power, setFire, breakBlocks, source);
     }
@@ -1359,11 +1456,16 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
      * are passed through.
      */
     @Override
-    public org.bukkit.util.RayTraceResult rayTraceBlocks(io.papermc.paper.math.Position start, org.bukkit.util.Vector direction,
-            double maxDistance, org.bukkit.FluidCollisionMode fluidCollisionMode, boolean ignorePassableBlocks,
+    public org.bukkit.util.RayTraceResult rayTraceBlocks(
+            io.papermc.paper.math.Position start,
+            org.bukkit.util.Vector direction,
+            double maxDistance,
+            org.bukkit.FluidCollisionMode fluidCollisionMode,
+            boolean ignorePassableBlocks,
             java.util.function.Predicate<? super Block> canCollide) {
         if (direction.lengthSquared() <= 0) {
-            throw new IllegalArgumentException("Direction's magnitude (" + direction.length() + ") need to be greater than 0");
+            throw new IllegalArgumentException(
+                    "Direction's magnitude (" + direction.length() + ") need to be greater than 0");
         }
         if (maxDistance <= 0) {
             return null;
@@ -1428,8 +1530,8 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
     }
 
     /** One ray of the host from a point along a normalized direction. */
-    private org.bukkit.util.RayTraceResult rayTraceOnce(double x, double y, double z, org.bukkit.util.Vector dir, double length,
-            int flags) {
+    private org.bukkit.util.RayTraceResult rayTraceOnce(
+            double x, double y, double z, org.bukkit.util.Vector dir, double length, int flags) {
         if (Ctx.asyncTask()) {
             return Layer.server.scheduler.onWorldAndWait(id, () -> rayTraceOnce(x, y, z, dir, length, flags));
         }
@@ -1450,10 +1552,14 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
         if (hit.get(JAVA_INT, SoulWorlds.RayHit.kind) != SoulWorlds.ray_hit.BLOCK) {
             return null;
         }
-        org.bukkit.util.Vector point = new org.bukkit.util.Vector(hit.get(JAVA_DOUBLE, SoulWorlds.RayHit.pos + SoulCore.Vec3.x),
-                hit.get(JAVA_DOUBLE, SoulWorlds.RayHit.pos + SoulCore.Vec3.y), hit.get(JAVA_DOUBLE, SoulWorlds.RayHit.pos + SoulCore.Vec3.z));
-        Block block = getBlockAt(hit.get(JAVA_INT, SoulWorlds.RayHit.block + SoulCore.BlockPos.x),
-                hit.get(JAVA_INT, SoulWorlds.RayHit.block + SoulCore.BlockPos.y), hit.get(JAVA_INT, SoulWorlds.RayHit.block + SoulCore.BlockPos.z));
+        org.bukkit.util.Vector point = new org.bukkit.util.Vector(
+                hit.get(JAVA_DOUBLE, SoulWorlds.RayHit.pos + SoulCore.Vec3.x),
+                hit.get(JAVA_DOUBLE, SoulWorlds.RayHit.pos + SoulCore.Vec3.y),
+                hit.get(JAVA_DOUBLE, SoulWorlds.RayHit.pos + SoulCore.Vec3.z));
+        Block block = getBlockAt(
+                hit.get(JAVA_INT, SoulWorlds.RayHit.block + SoulCore.BlockPos.x),
+                hit.get(JAVA_INT, SoulWorlds.RayHit.block + SoulCore.BlockPos.y),
+                hit.get(JAVA_INT, SoulWorlds.RayHit.block + SoulCore.BlockPos.z));
         org.bukkit.block.BlockFace face = switch (hit.get(JAVA_INT, SoulWorlds.RayHit.face)) {
             case 0 -> org.bukkit.block.BlockFace.DOWN;
             case 1 -> org.bukkit.block.BlockFace.UP;
@@ -1483,48 +1589,86 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
     }
 
     @Override
-    public void playSound(Location location, org.bukkit.Sound sound, org.bukkit.SoundCategory category, float volume,
-            float pitch, long seed) {
-        if (location != null && sound != null) {
-            sound(VPlayer.soundKey(sound), VPlayer.source(category), location.getX(), location.getY(), location.getZ(),
-                    volume, pitch, seed);
-        }
-    }
-
-    @Override
-    public void playSound(Location location, org.bukkit.Sound sound, org.bukkit.SoundCategory category, float volume,
-            float pitch) {
-        playSound(location, sound, category, volume, pitch, java.util.concurrent.ThreadLocalRandom.current().nextLong());
-    }
-
-    @Override
-    public void playSound(Location location, String sound, org.bukkit.SoundCategory category, float volume, float pitch,
+    public void playSound(
+            Location location,
+            org.bukkit.Sound sound,
+            org.bukkit.SoundCategory category,
+            float volume,
+            float pitch,
             long seed) {
         if (location != null && sound != null) {
-            sound(IdentifierException.check(sound), VPlayer.source(category), location.getX(), location.getY(),
-                    location.getZ(), volume, pitch, seed);
+            sound(
+                    VPlayer.soundKey(sound),
+                    VPlayer.source(category),
+                    location.getX(),
+                    location.getY(),
+                    location.getZ(),
+                    volume,
+                    pitch,
+                    seed);
         }
     }
 
     @Override
-    public void playSound(Location location, String sound, org.bukkit.SoundCategory category, float volume, float pitch) {
-        playSound(location, sound, category, volume, pitch, java.util.concurrent.ThreadLocalRandom.current().nextLong());
+    public void playSound(
+            Location location, org.bukkit.Sound sound, org.bukkit.SoundCategory category, float volume, float pitch) {
+        playSound(
+                location,
+                sound,
+                category,
+                volume,
+                pitch,
+                java.util.concurrent.ThreadLocalRandom.current().nextLong());
     }
 
     @Override
-    public void playSound(Entity entity, org.bukkit.Sound sound, org.bukkit.SoundCategory category, float volume, float pitch,
+    public void playSound(
+            Location location, String sound, org.bukkit.SoundCategory category, float volume, float pitch, long seed) {
+        if (location != null && sound != null) {
+            sound(
+                    IdentifierException.check(sound),
+                    VPlayer.source(category),
+                    location.getX(),
+                    location.getY(),
+                    location.getZ(),
+                    volume,
+                    pitch,
+                    seed);
+        }
+    }
+
+    @Override
+    public void playSound(
+            Location location, String sound, org.bukkit.SoundCategory category, float volume, float pitch) {
+        playSound(
+                location,
+                sound,
+                category,
+                volume,
+                pitch,
+                java.util.concurrent.ThreadLocalRandom.current().nextLong());
+    }
+
+    @Override
+    public void playSound(
+            Entity entity,
+            org.bukkit.Sound sound,
+            org.bukkit.SoundCategory category,
+            float volume,
+            float pitch,
             long seed) {
         playSound(entity.getLocation(), sound, category, volume, pitch, seed);
     }
 
     @Override
-    public void playSound(Entity entity, org.bukkit.Sound sound, org.bukkit.SoundCategory category, float volume, float pitch) {
+    public void playSound(
+            Entity entity, org.bukkit.Sound sound, org.bukkit.SoundCategory category, float volume, float pitch) {
         playSound(entity.getLocation(), sound, category, volume, pitch);
     }
 
     @Override
-    public void playSound(Entity entity, String sound, org.bukkit.SoundCategory category, float volume, float pitch,
-            long seed) {
+    public void playSound(
+            Entity entity, String sound, org.bukkit.SoundCategory category, float volume, float pitch, long seed) {
         playSound(entity.getLocation(), sound, category, volume, pitch, seed);
     }
 
@@ -1598,11 +1742,26 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
     // ----- Particles and level events
 
     @Override
-    public <T> void spawnParticle(org.bukkit.Particle particle, List<Player> receivers, Player source, double x, double y, double z,
-            int count, double offsetX, double offsetY, double offsetZ, double extra, double extraY, double extraZ, T data,
-            boolean force, org.bukkit.Particle.RandomizationType randomization) {
+    public <T> void spawnParticle(
+            org.bukkit.Particle particle,
+            List<Player> receivers,
+            Player source,
+            double x,
+            double y,
+            double z,
+            int count,
+            double offsetX,
+            double offsetY,
+            double offsetZ,
+            double extra,
+            double extraY,
+            double extraZ,
+            T data,
+            boolean force,
+            org.bukkit.Particle.RandomizationType randomization) {
         VParticles.checkRandomization(randomization);
-        VParticles.spawn(this, particle, receivers, source, x, y, z, count, offsetX, offsetY, offsetZ, extra, data, force);
+        VParticles.spawn(
+                this, particle, receivers, source, x, y, z, count, offsetX, offsetY, offsetZ, extra, data, force);
     }
 
     @Override
@@ -1618,7 +1777,9 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
     // ----- Items, falling blocks and arrows
 
     /** An item entity as Vanilla drops one: a little upward motion and the drop's pickup delay. */
-    private org.bukkit.entity.Item drop(Location at, org.bukkit.inventory.ItemStack item,
+    private org.bukkit.entity.Item drop(
+            Location at,
+            org.bukkit.inventory.ItemStack item,
             java.util.function.Consumer<? super org.bukkit.entity.Item> function) {
         if (item == null || item.isEmpty()) {
             throw new IllegalArgumentException("Cannot drop an empty item");
@@ -1631,7 +1792,8 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
         // Vanilla's item entity starts with a random yaw, whatever the location's
         Location turned = at.clone();
         turned.setYaw(random.nextFloat() * 360);
-        org.bukkit.entity.Item entity = (org.bukkit.entity.Item) spawnType(turned, org.bukkit.entity.EntityType.ITEM, Snbt.write(nbt));
+        org.bukkit.entity.Item entity =
+                (org.bukkit.entity.Item) spawnType(turned, org.bukkit.entity.EntityType.ITEM, Snbt.write(nbt));
         if (function != null) {
             function.accept(entity);
         }
@@ -1639,18 +1801,25 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
     }
 
     @Override
-    public org.bukkit.entity.Item dropItem(Location location, org.bukkit.inventory.ItemStack item,
+    public org.bukkit.entity.Item dropItem(
+            Location location,
+            org.bukkit.inventory.ItemStack item,
             java.util.function.Consumer<? super org.bukkit.entity.Item> function) {
         return drop(location, item, function);
     }
 
     /** Drops an item at a random place within the block of {@code location}. */
     @Override
-    public org.bukkit.entity.Item dropItemNaturally(Location location, org.bukkit.inventory.ItemStack item,
+    public org.bukkit.entity.Item dropItemNaturally(
+            Location location,
+            org.bukkit.inventory.ItemStack item,
             java.util.function.Consumer<? super org.bukkit.entity.Item> function) {
         java.util.Random random = java.util.concurrent.ThreadLocalRandom.current();
-        Location at = location.clone().add(random.nextDouble() * 0.5 - 0.25, random.nextDouble() * 0.5 - 0.25,
-                random.nextDouble() * 0.5 - 0.25);
+        Location at = location.clone()
+                .add(
+                        random.nextDouble() * 0.5 - 0.25,
+                        random.nextDouble() * 0.5 - 0.25,
+                        random.nextDouble() * 0.5 - 0.25);
         return drop(at, item, function);
     }
 
@@ -1662,7 +1831,8 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
         Map<String, Object> nbt = new java.util.LinkedHashMap<>();
         nbt.put("BlockState", VEntityKinds.blockDataNbt(data));
         nbt.put("Time", 1);
-        return (org.bukkit.entity.FallingBlock) spawnType(location, org.bukkit.entity.EntityType.FALLING_BLOCK, Snbt.write(nbt));
+        return (org.bukkit.entity.FallingBlock)
+                spawnType(location, org.bukkit.entity.EntityType.FALLING_BLOCK, Snbt.write(nbt));
     }
 
     @Override
@@ -1673,7 +1843,8 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
 
     @Override
     @SuppressWarnings("deprecation")
-    public org.bukkit.entity.FallingBlock spawnFallingBlock(Location location, org.bukkit.Material material, byte data) {
+    public org.bukkit.entity.FallingBlock spawnFallingBlock(
+            Location location, org.bukkit.Material material, byte data) {
         org.bukkit.block.data.BlockData block = material == null ? null : LegacyMaterials.blockData(material, data);
         if (block == null) {
             throw new IllegalArgumentException("Material must be a block, was " + material);
@@ -1683,26 +1854,34 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
 
     /** An arrow shot as Vanilla shoots projectiles: the direction with a random spread, times the speed. */
     @Override
-    public <T extends org.bukkit.entity.AbstractArrow> T spawnArrow(Location location, org.bukkit.util.Vector direction, float speed,
-            float spread, Class<T> clazz) {
+    public <T extends org.bukkit.entity.AbstractArrow> T spawnArrow(
+            Location location, org.bukkit.util.Vector direction, float speed, float spread, Class<T> clazz) {
         if (location == null || direction == null || clazz == null) {
             throw new IllegalArgumentException("Location, direction and arrow class cannot be null");
         }
         // as Paper: a spectral arrow or a trident when asked for one, otherwise a plain arrow
-        Class<? extends org.bukkit.entity.AbstractArrow> kind = org.bukkit.entity.SpectralArrow.class.isAssignableFrom(clazz)
-                ? org.bukkit.entity.SpectralArrow.class
-                : org.bukkit.entity.Trident.class.isAssignableFrom(clazz) ? org.bukkit.entity.Trident.class : org.bukkit.entity.Arrow.class;
+        Class<? extends org.bukkit.entity.AbstractArrow> kind =
+                org.bukkit.entity.SpectralArrow.class.isAssignableFrom(clazz)
+                        ? org.bukkit.entity.SpectralArrow.class
+                        : org.bukkit.entity.Trident.class.isAssignableFrom(clazz)
+                                ? org.bukkit.entity.Trident.class
+                                : org.bukkit.entity.Arrow.class;
         @SuppressWarnings("unchecked")
         T arrow = (T) spawn(location, kind);
         java.util.Random random = java.util.concurrent.ThreadLocalRandom.current();
         double deviation = 0.0172275 * spread;
-        org.bukkit.util.Vector motion = direction.clone().normalize().add(new org.bukkit.util.Vector(
-                deviation * (random.nextDouble() - random.nextDouble()), deviation * (random.nextDouble() - random.nextDouble()),
-                deviation * (random.nextDouble() - random.nextDouble()))).multiply(speed);
+        org.bukkit.util.Vector motion = direction
+                .clone()
+                .normalize()
+                .add(new org.bukkit.util.Vector(
+                        deviation * (random.nextDouble() - random.nextDouble()),
+                        deviation * (random.nextDouble() - random.nextDouble()),
+                        deviation * (random.nextDouble() - random.nextDouble())))
+                .multiply(speed);
         arrow.setVelocity(motion);
         double horizontal = Math.sqrt(motion.getX() * motion.getX() + motion.getZ() * motion.getZ());
-        arrow.setRotation((float) Math.toDegrees(Math.atan2(motion.getX(), motion.getZ())),
-                (float) Math.toDegrees(Math.atan2(motion.getY(), horizontal)));
+        arrow.setRotation((float) Math.toDegrees(Math.atan2(motion.getX(), motion.getZ())), (float)
+                Math.toDegrees(Math.atan2(motion.getY(), horizontal)));
         return arrow;
     }
 
@@ -1713,22 +1892,29 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
      * leaves out and spectators are skipped.
      */
     @Override
-    public org.bukkit.util.RayTraceResult rayTraceEntities(io.papermc.paper.math.Position start, org.bukkit.util.Vector direction,
-            double maxDistance, double raySize, java.util.function.Predicate<? super Entity> filter) {
+    public org.bukkit.util.RayTraceResult rayTraceEntities(
+            io.papermc.paper.math.Position start,
+            org.bukkit.util.Vector direction,
+            double maxDistance,
+            double raySize,
+            java.util.function.Predicate<? super Entity> filter) {
         if (maxDistance < 0 || direction.lengthSquared() == 0) {
             return null;
         }
         org.bukkit.util.Vector from = new org.bukkit.util.Vector(start.x(), start.y(), start.z());
         org.bukkit.util.Vector dir = direction.clone().normalize();
-        org.bukkit.util.BoundingBox area = org.bukkit.util.BoundingBox.of(from, from.clone().add(dir.clone().multiply(maxDistance)))
+        org.bukkit.util.BoundingBox area = org.bukkit.util.BoundingBox.of(
+                        from, from.clone().add(dir.clone().multiply(maxDistance)))
                 .expand(raySize);
         org.bukkit.util.RayTraceResult best = null;
         double bestDistance = Double.MAX_VALUE;
         for (Entity e : getNearbyEntities(area)) {
-            if ((filter != null && !filter.test(e)) || (e instanceof Player p && p.getGameMode() == org.bukkit.GameMode.SPECTATOR)) {
+            if ((filter != null && !filter.test(e))
+                    || (e instanceof Player p && p.getGameMode() == org.bukkit.GameMode.SPECTATOR)) {
                 continue;
             }
-            org.bukkit.util.RayTraceResult hit = e.getBoundingBox().expand(raySize).rayTrace(from, dir, maxDistance);
+            org.bukkit.util.RayTraceResult hit =
+                    e.getBoundingBox().expand(raySize).rayTrace(from, dir, maxDistance);
             if (hit != null) {
                 double d = hit.getHitPosition().distanceSquared(from);
                 if (d < bestDistance) {
@@ -1742,11 +1928,17 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
 
     /** Blocks first, then the entities in front of the block that was hit. */
     @Override
-    public org.bukkit.util.RayTraceResult rayTrace(io.papermc.paper.math.Position start, org.bukkit.util.Vector direction,
-            double maxDistance, org.bukkit.FluidCollisionMode fluidCollisionMode, boolean ignorePassableBlocks, double raySize,
-            java.util.function.Predicate<? super Entity> filter, java.util.function.Predicate<? super Block> canCollide) {
-        org.bukkit.util.RayTraceResult blocks = rayTraceBlocks(start, direction, maxDistance, fluidCollisionMode,
-                ignorePassableBlocks, canCollide);
+    public org.bukkit.util.RayTraceResult rayTrace(
+            io.papermc.paper.math.Position start,
+            org.bukkit.util.Vector direction,
+            double maxDistance,
+            org.bukkit.FluidCollisionMode fluidCollisionMode,
+            boolean ignorePassableBlocks,
+            double raySize,
+            java.util.function.Predicate<? super Entity> filter,
+            java.util.function.Predicate<? super Block> canCollide) {
+        org.bukkit.util.RayTraceResult blocks =
+                rayTraceBlocks(start, direction, maxDistance, fluidCollisionMode, ignorePassableBlocks, canCollide);
         double entityDistance = maxDistance;
         org.bukkit.util.Vector from = new org.bukkit.util.Vector(start.x(), start.y(), start.z());
         if (blocks != null) {
@@ -1768,7 +1960,15 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
         boolean blocks = c.targets.contains(io.papermc.paper.raytracing.RayTraceTarget.BLOCK);
         boolean entities = c.targets.contains(io.papermc.paper.raytracing.RayTraceTarget.ENTITY);
         if (blocks && entities) {
-            return rayTrace(start, c.direction, c.maxDistance, c.fluid, c.ignorePassable, c.raySize, c.entityFilter, c.blockFilter);
+            return rayTrace(
+                    start,
+                    c.direction,
+                    c.maxDistance,
+                    c.fluid,
+                    c.ignorePassable,
+                    c.raySize,
+                    c.entityFilter,
+                    c.blockFilter);
         }
         if (blocks) {
             return rayTraceBlocks(start, c.direction, c.maxDistance, c.fluid, c.ignorePassable, c.blockFilter);
@@ -1777,7 +1977,8 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
     }
 
     /** Paper's ray trace settings. */
-    private static final class RayTraceConfig implements io.papermc.paper.raytracing.PositionedRayTraceConfigurationBuilder {
+    private static final class RayTraceConfig
+            implements io.papermc.paper.raytracing.PositionedRayTraceConfigurationBuilder {
         Location start;
         org.bukkit.util.Vector direction;
         double maxDistance = -1;
@@ -1786,7 +1987,8 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
         double raySize;
         java.util.function.Predicate<? super Entity> entityFilter;
         java.util.function.Predicate<? super Block> blockFilter;
-        java.util.Set<io.papermc.paper.raytracing.RayTraceTarget> targets = java.util.EnumSet.allOf(io.papermc.paper.raytracing.RayTraceTarget.class);
+        java.util.Set<io.papermc.paper.raytracing.RayTraceTarget> targets =
+                java.util.EnumSet.allOf(io.papermc.paper.raytracing.RayTraceTarget.class);
 
         @Override
         public RayTraceConfig start(Location l) {
@@ -1816,7 +2018,8 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
         @Override
         public RayTraceConfig blockCollisionMode(io.papermc.paper.raytracing.BlockCollisionMode m) {
             if (m != io.papermc.paper.raytracing.BlockCollisionMode.COLLIDER) {
-                throw new UnsupportedOperationException("Open Bukkit Layer: block collision mode " + m + " is not implemented yet");
+                throw new UnsupportedOperationException(
+                        "Open Bukkit Layer: block collision mode " + m + " is not implemented yet");
             }
             return this;
         }
@@ -1846,7 +2049,8 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
         }
 
         @Override
-        public RayTraceConfig targets(io.papermc.paper.raytracing.RayTraceTarget first, io.papermc.paper.raytracing.RayTraceTarget... more) {
+        public RayTraceConfig targets(
+                io.papermc.paper.raytracing.RayTraceTarget first, io.papermc.paper.raytracing.RayTraceTarget... more) {
             targets = java.util.EnumSet.of(first, more);
             return this;
         }
@@ -1860,12 +2064,14 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
     volatile int borderWarningTicks = -1;
     /** The border as last read on the world's owner ({@code BorderInfo} bytes) and when (nanoTime), for other threads. */
     volatile byte[] borderLast;
+
     volatile long borderLastNanos;
 
     /** An entry of a data-driven registry as its JSON; empty when the server does not have it. */
     static com.google.gson.JsonObject registryEntry(String registry, String key) {
         var s = Native.scratch();
-        String json = Native.readString(buf -> SoulData.registry_entry(Native.plugin, s.str(registry), s.str(key), buf));
+        String json =
+                Native.readString(buf -> SoulData.registry_entry(Native.plugin, s.str(registry), s.str(key), buf));
         if (json != null && com.google.gson.JsonParser.parseString(json) instanceof com.google.gson.JsonObject o) {
             return o;
         }
@@ -1881,11 +2087,13 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
         if (d == null) {
             d = registryEntry("minecraft:dimension_type", key);
             if (d.isEmpty()) {
-                d = registryEntry("minecraft:dimension_type", switch (getEnvironment()) {
-                    case NETHER -> "minecraft:the_nether";
-                    case THE_END -> "minecraft:the_end";
-                    default -> "minecraft:overworld";
-                });
+                d = registryEntry(
+                        "minecraft:dimension_type",
+                        switch (getEnvironment()) {
+                            case NETHER -> "minecraft:the_nether";
+                            case THE_END -> "minecraft:the_end";
+                            default -> "minecraft:overworld";
+                        });
             }
             if (!d.isEmpty()) {
                 // not before the server has its data packs (an early call answers the defaults)
@@ -1899,18 +2107,22 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
     @Override
     public io.papermc.paper.world.WorldClock getDefaultClock() {
         com.google.gson.JsonElement e = dimension().get("default_clock");
-        org.bukkit.NamespacedKey k = e != null && e.isJsonPrimitive() ? org.bukkit.NamespacedKey.fromString(e.getAsString()) : null;
+        org.bukkit.NamespacedKey k =
+                e != null && e.isJsonPrimitive() ? org.bukkit.NamespacedKey.fromString(e.getAsString()) : null;
         if (k == null) {
             return null;
         }
         io.papermc.paper.world.WorldClock clock = io.papermc.paper.registry.RegistryAccess.registryAccess()
-                .getRegistry(io.papermc.paper.registry.RegistryKey.WORLD_CLOCK).get(k);
-        return clock != null ? clock : new io.papermc.paper.world.WorldClock() {
-            @Override
-            public org.bukkit.NamespacedKey getKey() {
-                return k;
-            }
-        };
+                .getRegistry(io.papermc.paper.registry.RegistryKey.WORLD_CLOCK)
+                .get(k);
+        return clock != null
+                ? clock
+                : new io.papermc.paper.world.WorldClock() {
+                    @Override
+                    public org.bukkit.NamespacedKey getKey() {
+                        return k;
+                    }
+                };
     }
 
     private boolean dimensionFlag(String field, boolean fallback) {
@@ -1964,7 +2176,8 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
     @Override
     public boolean isBedWorks() {
         return !(attribute("minecraft:gameplay/bed_rule") instanceof com.google.gson.JsonObject rule
-                && rule.get("can_sleep") != null && "never".equals(rule.get("can_sleep").getAsString()));
+                && rule.get("can_sleep") != null
+                && "never".equals(rule.get("can_sleep").getAsString()));
     }
 
     /** Piglins do not turn into zombified piglins (the {@code piglins_zombify} attribute). */
@@ -2004,7 +2217,8 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
         com.google.gson.JsonElement e = dimension().get("infiniburn");
         java.util.Set<org.bukkit.Material> out = java.util.EnumSet.noneOf(org.bukkit.Material.class);
         if (e != null && e.isJsonPrimitive()) {
-            for (String id : org.openbukkit.registry.VTag.members("minecraft:block", e.getAsString().replace("#", ""))) {
+            for (String id : org.openbukkit.registry.VTag.members(
+                    "minecraft:block", e.getAsString().replace("#", ""))) {
                 org.bukkit.Material m = org.bukkit.Material.matchMaterial(id);
                 if (m != null) {
                     out.add(m);
@@ -2017,14 +2231,18 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
     /** The base temperature of the biome at a position (its data pack entry), without height effects. */
     @Override
     public double getTemperature(int x, int y, int z) {
-        com.google.gson.JsonElement e = registryEntry("minecraft:worldgen/biome", getBiome(x, y, z).getKey().toString()).get("temperature");
+        com.google.gson.JsonElement e = registryEntry(
+                        "minecraft:worldgen/biome", getBiome(x, y, z).getKey().toString())
+                .get("temperature");
         return e != null && e.isJsonPrimitive() ? e.getAsDouble() : 0;
     }
 
     /** The downfall of the biome at a position (its data pack entry). */
     @Override
     public double getHumidity(int x, int y, int z) {
-        com.google.gson.JsonElement e = registryEntry("minecraft:worldgen/biome", getBiome(x, y, z).getKey().toString()).get("downfall");
+        com.google.gson.JsonElement e = registryEntry(
+                        "minecraft:worldgen/biome", getBiome(x, y, z).getKey().toString())
+                .get("downfall");
         return e != null && e.isJsonPrimitive() ? e.getAsDouble() : 0;
     }
 }

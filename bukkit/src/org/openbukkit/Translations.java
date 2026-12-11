@@ -4,9 +4,6 @@ package org.openbukkit;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.SoulCore;
-import org.openbukkit.abi.SoulHosting;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.lang.foreign.MemorySegment;
@@ -27,6 +24,9 @@ import net.kyori.adventure.text.TranslationArgument;
 import net.kyori.adventure.text.flattener.ComponentFlattener;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import org.openbukkit.abi.SoulCore;
+import org.openbukkit.abi.SoulHosting;
+import org.openbukkit.jvm.Native;
 
 /**
  * The server's English language table ({@code en_us} of Mojang's server jar) for Adventure's
@@ -62,13 +62,16 @@ final class Translations {
 
     private static Map<String, String> read(Path jar) {
         try (ZipFile outer = new ZipFile(jar.toFile())) {
-            ZipEntry inner = outer.stream().filter(e -> e.getName().startsWith("META-INF/versions/")
-                    && e.getName().endsWith(".jar")).findFirst().orElse(null);
+            ZipEntry inner = outer.stream()
+                    .filter(e -> e.getName().startsWith("META-INF/versions/")
+                            && e.getName().endsWith(".jar"))
+                    .findFirst()
+                    .orElse(null);
             if (inner == null) {
                 return lang(outer.getInputStream(outer.getEntry("assets/minecraft/lang/en_us.json")));
             }
             try (ZipInputStream in = new ZipInputStream(outer.getInputStream(inner))) {
-                for (ZipEntry e; (e = in.getNextEntry()) != null;) {
+                for (ZipEntry e; (e = in.getNextEntry()) != null; ) {
                     if (e.getName().equals("assets/minecraft/lang/en_us.json")) {
                         return lang(in);
                     }
@@ -81,7 +84,8 @@ final class Translations {
     }
 
     private static Map<String, String> lang(InputStream in) {
-        JsonObject o = JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject();
+        JsonObject o = JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8))
+                .getAsJsonObject();
         Map<String, String> out = new HashMap<>(o.size() * 2);
         for (Map.Entry<String, JsonElement> e : o.entrySet()) {
             out.put(e.getKey(), e.getValue().getAsString());
@@ -168,14 +172,18 @@ final class Translations {
     public static final class Legacy implements LegacyComponentSerializer.Provider {
         @Override
         public LegacyComponentSerializer legacyAmpersand() {
-            return LegacyComponentSerializer.builder().character(LegacyComponentSerializer.AMPERSAND_CHAR)
-                    .flattener(FLATTENER).build();
+            return LegacyComponentSerializer.builder()
+                    .character(LegacyComponentSerializer.AMPERSAND_CHAR)
+                    .flattener(FLATTENER)
+                    .build();
         }
 
         @Override
         public LegacyComponentSerializer legacySection() {
-            return LegacyComponentSerializer.builder().character(LegacyComponentSerializer.SECTION_CHAR)
-                    .flattener(FLATTENER).build();
+            return LegacyComponentSerializer.builder()
+                    .character(LegacyComponentSerializer.SECTION_CHAR)
+                    .flattener(FLATTENER)
+                    .build();
         }
 
         @Override

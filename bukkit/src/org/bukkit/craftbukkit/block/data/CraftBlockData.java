@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.bukkit.craftbukkit.block.data;
 
-import org.openbukkit.NmsMode;
 import org.bukkit.block.data.BlockData;
+import org.openbukkit.NmsMode;
 
 /** Compatibility name of block data: {@link #getState()} as Mojang's block state (NMS mode). */
 public abstract class CraftBlockData implements BlockData {

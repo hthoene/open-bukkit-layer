@@ -2,12 +2,10 @@
 package org.openbukkit.registry;
 
 import com.google.common.collect.Iterators;
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.*;
-import java.lang.foreign.MemorySegment;
 import io.papermc.paper.registry.RegistryKey;
 import io.papermc.paper.registry.tag.Tag;
 import io.papermc.paper.registry.tag.TagKey;
+import java.lang.foreign.MemorySegment;
 import java.lang.reflect.Modifier;
 import java.lang.reflect.Proxy;
 import java.util.Collection;
@@ -24,6 +22,8 @@ import org.bukkit.NamespacedKey;
 import org.bukkit.Registry;
 import org.bukkit.block.BlockType;
 import org.bukkit.inventory.ItemType;
+import org.openbukkit.abi.*;
+import org.openbukkit.jvm.Native;
 
 /**
  * A registry of the server, by name (e.g. {@code minecraft:enchantment}). Entries are created on
@@ -65,7 +65,8 @@ final class VRegistry<T extends Keyed> implements Registry<T> {
         }
         String kind = registry.key().value();
         String prefix = kind.substring(kind.lastIndexOf('/') + 1);
-        Function<NamespacedKey, Object> data = type.isInterface() ? VDataEntry.factory(type, registry.key().asString()) : null;
+        Function<NamespacedKey, Object> data =
+                type.isInterface() ? VDataEntry.factory(type, registry.key().asString()) : null;
         if (data != null) {
             return k -> {
                 initialize(type);
@@ -79,14 +80,16 @@ final class VRegistry<T extends Keyed> implements Registry<T> {
                 // proxy is never made while its class is half initialised.
                 initialize(type);
                 try {
-                    return (T) Proxy.newProxyInstance(type.getClassLoader(), faces[0], new KeyedStandIn(k, type, prefix));
+                    return (T)
+                            Proxy.newProxyInstance(type.getClassLoader(), faces[0], new KeyedStandIn(k, type, prefix));
                 } catch (RuntimeException | Error e) {
                     if (faces[0].length == 1) {
                         throw e;
                     }
                     // A sub-interface the proxy cannot implement: fall back to the type alone.
                     faces[0] = new Class<?>[] {type};
-                    return (T) Proxy.newProxyInstance(type.getClassLoader(), faces[0], new KeyedStandIn(k, type, prefix));
+                    return (T)
+                            Proxy.newProxyInstance(type.getClassLoader(), faces[0], new KeyedStandIn(k, type, prefix));
                 }
             };
         }
@@ -211,7 +214,8 @@ final class VRegistry<T extends Keyed> implements Registry<T> {
     @Override
     public Tag<T> getTag(TagKey<T> tag) {
         if (!hasTag(tag)) {
-            throw new java.util.NoSuchElementException("No tag " + tag.key().asString() + " in registry " + key.key().asString());
+            throw new java.util.NoSuchElementException("No tag " + tag.key().asString() + " in registry "
+                    + key.key().asString());
         }
         return tag(key, tag);
     }
@@ -238,31 +242,39 @@ final class VRegistry<T extends Keyed> implements Registry<T> {
      * A holder set of a data-driven definition as Paper's key set: a {@code #tag}, one id or a
      * list of ids; empty when absent.
      */
-    static <T extends Keyed> io.papermc.paper.registry.set.RegistryKeySet<T> holderSet(RegistryKey<T> registry,
-            com.google.gson.JsonElement e) {
+    static <T extends Keyed> io.papermc.paper.registry.set.RegistryKeySet<T> holderSet(
+            RegistryKey<T> registry, com.google.gson.JsonElement e) {
         if (e != null && e.isJsonPrimitive() && e.getAsString().startsWith("#")) {
-            return tag(registry, TagKey.create(registry, net.kyori.adventure.key.Key.key(e.getAsString().substring(1))));
+            return tag(
+                    registry,
+                    TagKey.create(
+                            registry,
+                            net.kyori.adventure.key.Key.key(e.getAsString().substring(1))));
         }
         List<io.papermc.paper.registry.TypedKey<T>> keys = new java.util.ArrayList<>();
         if (e != null && e.isJsonArray()) {
-            e.getAsJsonArray().forEach(x -> keys.add(io.papermc.paper.registry.TypedKey.create(registry,
-                    net.kyori.adventure.key.Key.key(x.getAsString()))));
+            e.getAsJsonArray()
+                    .forEach(x -> keys.add(io.papermc.paper.registry.TypedKey.create(
+                            registry, net.kyori.adventure.key.Key.key(x.getAsString()))));
         } else if (e != null && e.isJsonPrimitive()) {
-            keys.add(io.papermc.paper.registry.TypedKey.create(registry, net.kyori.adventure.key.Key.key(e.getAsString())));
+            keys.add(io.papermc.paper.registry.TypedKey.create(
+                    registry, net.kyori.adventure.key.Key.key(e.getAsString())));
         }
         return io.papermc.paper.registry.set.RegistrySet.keySet(registry, keys);
     }
 
     /** Paper's registry tag: its key and the keys of its entries. */
-    record RegistryTag<T extends Keyed>(RegistryKey<T> registryKey, TagKey<T> tagKey,
-            List<io.papermc.paper.registry.TypedKey<T>> values) implements Tag<T> {
+    record RegistryTag<T extends Keyed>(
+            RegistryKey<T> registryKey, TagKey<T> tagKey, List<io.papermc.paper.registry.TypedKey<T>> values)
+            implements Tag<T> {
         @Override
         public Collection<T> resolve(Registry<T> registry) {
             List<T> out = new java.util.ArrayList<>();
             for (io.papermc.paper.registry.TypedKey<T> k : values) {
                 T v = registry.get(NamespacedKey.fromString(k.key().asString()));
                 if (v == null) {
-                    throw new java.util.NoSuchElementException("No " + k.key().asString() + " in " + registryKey.key().asString());
+                    throw new java.util.NoSuchElementException("No " + k.key().asString() + " in "
+                            + registryKey.key().asString());
                 }
                 out.add(v);
             }

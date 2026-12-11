@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package io.papermc.paper.world.flag;
 
-import org.openbukkit.NmsMode;
 import java.util.LinkedHashSet;
 import java.util.Set;
 import net.kyori.adventure.key.Key;
 import org.bukkit.FeatureFlag;
 import org.bukkit.Keyed;
+import org.openbukkit.NmsMode;
 
 /**
  * Paper's feature flag provider ({@code FeatureDependant.requiredFeatures()}) and its bridge
@@ -20,8 +20,9 @@ public final class PaperFeatureFlagProviderImpl implements FeatureFlagProvider {
     @Override
     public Set<FeatureFlag> requiredFeatures(FeatureDependant dependant) {
         if (!NmsMode.running()) {
-            throw new UnsupportedOperationException("Open Bukkit Layer: FeatureDependant.requiredFeatures needs Minecraft's "
-                    + "registries (NMS mode), which this server has not started");
+            throw new UnsupportedOperationException(
+                    "Open Bukkit Layer: FeatureDependant.requiredFeatures needs Minecraft's "
+                            + "registries (NMS mode), which this server has not started");
         }
         return Mojang.requiredFeatures(dependant);
     }
@@ -40,10 +41,12 @@ public final class PaperFeatureFlagProviderImpl implements FeatureFlagProvider {
                 default -> null;
             };
             if (registry == null || !(dependant instanceof Keyed keyed)) {
-                throw new UnsupportedOperationException("Open Bukkit Layer: required features of " + dependant + " are not known");
+                throw new UnsupportedOperationException(
+                        "Open Bukkit Layer: required features of " + dependant + " are not known");
             }
             org.bukkit.NamespacedKey key = keyed.getKey();
-            Object value = registry.getValue(net.minecraft.resources.Identifier.fromNamespaceAndPath(key.getNamespace(), key.getKey()));
+            Object value = registry.getValue(
+                    net.minecraft.resources.Identifier.fromNamespaceAndPath(key.getNamespace(), key.getKey()));
             if (!(value instanceof net.minecraft.world.flag.FeatureElement element)) {
                 throw new IllegalArgumentException("Minecraft has no " + key);
             }

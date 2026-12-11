@@ -4,9 +4,6 @@ package org.openbukkit.registry;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import org.openbukkit.LegacyEnums;
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.SoulData;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -23,6 +20,9 @@ import org.bukkit.Sound;
 import org.bukkit.inventory.meta.trim.TrimMaterial;
 import org.bukkit.inventory.meta.trim.TrimPattern;
 import org.bukkit.map.MapCursor;
+import org.openbukkit.LegacyEnums;
+import org.openbukkit.abi.SoulData;
+import org.openbukkit.jvm.Native;
 
 /**
  * A registry entry of an interface type whose facts are the server's: its key, its protocol id
@@ -106,7 +106,8 @@ public abstract class VDataEntry {
         if (d == null) {
             d = new JsonObject();
             var s = Native.scratch();
-            String json = Native.readString(buf -> SoulData.registry_entry(Native.plugin, s.str(registry), s.str(key.toString()), buf));
+            String json = Native.readString(
+                    buf -> SoulData.registry_entry(Native.plugin, s.str(registry), s.str(key.toString()), buf));
             if (json != null && JsonParser.parseString(json) instanceof JsonObject o) {
                 d = o;
             }
@@ -118,7 +119,9 @@ public abstract class VDataEntry {
     /** A text field of the definition, null when absent. */
     final Component text(String field) {
         JsonElement e = definition().get(field);
-        return e == null || e.isJsonNull() ? null : GsonComponentSerializer.gson().deserializeFromTree(e);
+        return e == null || e.isJsonNull()
+                ? null
+                : GsonComponentSerializer.gson().deserializeFromTree(e);
     }
 
     /** The translation key of a text field ({@code {"translate": ...}}), else one made from the key. */
@@ -279,7 +282,8 @@ public abstract class VDataEntry {
 
         @Override
         public org.bukkit.damage.DamageScaling getDamageScaling() {
-            return org.bukkit.damage.DamageScaling.valueOf(string("scaling", "never").toUpperCase(Locale.ROOT));
+            return org.bukkit.damage.DamageScaling.valueOf(
+                    string("scaling", "never").toUpperCase(Locale.ROOT));
         }
 
         @Override
@@ -289,7 +293,8 @@ public abstract class VDataEntry {
 
         @Override
         public org.bukkit.damage.DeathMessageType getDeathMessageType() {
-            return org.bukkit.damage.DeathMessageType.valueOf(string("death_message_type", "default").toUpperCase(Locale.ROOT));
+            return org.bukkit.damage.DeathMessageType.valueOf(
+                    string("death_message_type", "default").toUpperCase(Locale.ROOT));
         }
 
         @Override
@@ -349,14 +354,19 @@ public abstract class VDataEntry {
         public io.papermc.paper.world.WorldClock clock() {
             JsonElement e = definition().get("clock");
             NamespacedKey k = e != null && e.isJsonPrimitive() ? NamespacedKey.fromString(e.getAsString()) : null;
-            return k == null ? null : io.papermc.paper.registry.RegistryAccess.registryAccess()
-                    .getRegistry(io.papermc.paper.registry.RegistryKey.WORLD_CLOCK).get(k);
+            return k == null
+                    ? null
+                    : io.papermc.paper.registry.RegistryAccess.registryAccess()
+                            .getRegistry(io.papermc.paper.registry.RegistryKey.WORLD_CLOCK)
+                            .get(k);
         }
 
         @Override
         public java.util.OptionalInt periodTicks() {
             JsonElement e = definition().get("period_ticks");
-            return e != null && e.isJsonPrimitive() ? java.util.OptionalInt.of(e.getAsInt()) : java.util.OptionalInt.empty();
+            return e != null && e.isJsonPrimitive()
+                    ? java.util.OptionalInt.of(e.getAsInt())
+                    : java.util.OptionalInt.empty();
         }
     }
 
@@ -382,21 +392,50 @@ public abstract class VDataEntry {
      * pattern had before it was a registry (banner NBT of old versions), else its key.
      */
     static final class VPatternType extends VDataEntry implements org.bukkit.block.banner.PatternType {
-        private static final Map<String, String> IDENTIFIERS = Map.ofEntries(Map.entry("base", "b"),
-                Map.entry("square_bottom_left", "bl"), Map.entry("square_bottom_right", "br"),
-                Map.entry("square_top_left", "tl"), Map.entry("square_top_right", "tr"), Map.entry("stripe_bottom", "bs"),
-                Map.entry("stripe_top", "ts"), Map.entry("stripe_left", "ls"), Map.entry("stripe_right", "rs"),
-                Map.entry("stripe_center", "cs"), Map.entry("stripe_middle", "ms"), Map.entry("stripe_downright", "drs"),
-                Map.entry("stripe_downleft", "dls"), Map.entry("small_stripes", "ss"), Map.entry("cross", "cr"),
-                Map.entry("straight_cross", "sc"), Map.entry("triangle_bottom", "bt"), Map.entry("triangle_top", "tt"),
-                Map.entry("triangles_bottom", "bts"), Map.entry("triangles_top", "tts"), Map.entry("diagonal_left", "ld"),
-                Map.entry("diagonal_up_right", "rd"), Map.entry("diagonal_up_left", "lud"), Map.entry("diagonal_right", "rud"),
-                Map.entry("circle", "mc"), Map.entry("rhombus", "mr"), Map.entry("half_vertical", "vh"),
-                Map.entry("half_horizontal", "hh"), Map.entry("half_vertical_right", "vhr"),
-                Map.entry("half_horizontal_bottom", "hhb"), Map.entry("border", "bo"), Map.entry("curly_border", "cbo"),
-                Map.entry("creeper", "cre"), Map.entry("gradient", "gra"), Map.entry("gradient_up", "gru"),
-                Map.entry("bricks", "bri"), Map.entry("skull", "sku"), Map.entry("flower", "flo"), Map.entry("mojang", "moj"),
-                Map.entry("globe", "glb"), Map.entry("piglin", "pig"), Map.entry("flow", "flw"), Map.entry("guster", "gus"));
+        private static final Map<String, String> IDENTIFIERS = Map.ofEntries(
+                Map.entry("base", "b"),
+                Map.entry("square_bottom_left", "bl"),
+                Map.entry("square_bottom_right", "br"),
+                Map.entry("square_top_left", "tl"),
+                Map.entry("square_top_right", "tr"),
+                Map.entry("stripe_bottom", "bs"),
+                Map.entry("stripe_top", "ts"),
+                Map.entry("stripe_left", "ls"),
+                Map.entry("stripe_right", "rs"),
+                Map.entry("stripe_center", "cs"),
+                Map.entry("stripe_middle", "ms"),
+                Map.entry("stripe_downright", "drs"),
+                Map.entry("stripe_downleft", "dls"),
+                Map.entry("small_stripes", "ss"),
+                Map.entry("cross", "cr"),
+                Map.entry("straight_cross", "sc"),
+                Map.entry("triangle_bottom", "bt"),
+                Map.entry("triangle_top", "tt"),
+                Map.entry("triangles_bottom", "bts"),
+                Map.entry("triangles_top", "tts"),
+                Map.entry("diagonal_left", "ld"),
+                Map.entry("diagonal_up_right", "rd"),
+                Map.entry("diagonal_up_left", "lud"),
+                Map.entry("diagonal_right", "rud"),
+                Map.entry("circle", "mc"),
+                Map.entry("rhombus", "mr"),
+                Map.entry("half_vertical", "vh"),
+                Map.entry("half_horizontal", "hh"),
+                Map.entry("half_vertical_right", "vhr"),
+                Map.entry("half_horizontal_bottom", "hhb"),
+                Map.entry("border", "bo"),
+                Map.entry("curly_border", "cbo"),
+                Map.entry("creeper", "cre"),
+                Map.entry("gradient", "gra"),
+                Map.entry("gradient_up", "gru"),
+                Map.entry("bricks", "bri"),
+                Map.entry("skull", "sku"),
+                Map.entry("flower", "flo"),
+                Map.entry("mojang", "moj"),
+                Map.entry("globe", "glb"),
+                Map.entry("piglin", "pig"),
+                Map.entry("flow", "flw"),
+                Map.entry("guster", "gus"));
 
         VPatternType(NamespacedKey key, String registry) {
             super(key, registry);
@@ -457,7 +496,10 @@ public abstract class VDataEntry {
 
         @Override
         public String name() {
-            return key.getKey().toUpperCase(java.util.Locale.ROOT).replace('/', '_').replace('.', '_');
+            return key.getKey()
+                    .toUpperCase(java.util.Locale.ROOT)
+                    .replace('/', '_')
+                    .replace('.', '_');
         }
 
         @Override
@@ -510,7 +552,7 @@ public abstract class VDataEntry {
     /** A data component type: whether item stacks save it. */
     static final class VComponentType extends VDataEntry
             implements io.papermc.paper.datacomponent.DataComponentType.Valued<Object>,
-            io.papermc.paper.datacomponent.DataComponentType.NonValued {
+                    io.papermc.paper.datacomponent.DataComponentType.NonValued {
         VComponentType(NamespacedKey key, String registry) {
             super(key, registry);
         }

@@ -30,20 +30,29 @@ public record PaperWorldLoader(MinecraftServer server, String levelId) {
      */
     public static LoadedWorldData loadWorldData(MinecraftServer server, ResourceKey<Level> dimension, String name) {
         UUID uuid = UUID.nameUUIDFromBytes(dimension.identifier().toString().getBytes(StandardCharsets.UTF_8));
-        return new LoadedWorldData(name, uuid, new PaperWorldPDC(new org.openbukkit.VPersistentData()),
-                new PaperLevelOverrides((WritableLevelData) server.getWorldData().overworldData()));
+        return new LoadedWorldData(
+                name,
+                uuid,
+                new PaperWorldPDC(new org.openbukkit.VPersistentData()),
+                new PaperLevelOverrides(
+                        (WritableLevelData) server.getWorldData().overworldData()));
     }
 
     /** Loads the worlds of the server folder: Soulshale loaded them before plugins enable. */
     public void loadInitialWorlds() {}
 
     /** The world generation settings a dimension's folder saved; null when it saved none. */
-    public static WorldGenSettings loadWorldGenSettings(LevelStorageSource.LevelStorageAccess storage, HolderLookup.Provider registries,
+    public static WorldGenSettings loadWorldGenSettings(
+            LevelStorageSource.LevelStorageAccess storage,
+            HolderLookup.Provider registries,
             ResourceKey<Level> dimension) {
-        return org.openbukkit.nms.PaperMembers.readExistingSavedData(storage, dimension, registries, WorldGenSettings.TYPE)
-                .result().orElse(null);
+        return org.openbukkit.nms.PaperMembers.readExistingSavedData(
+                        storage, dimension, registries, WorldGenSettings.TYPE)
+                .result()
+                .orElse(null);
     }
 
     /** A world's data before its level exists: its Bukkit name, UUID, persistent data and level data. */
-    public record LoadedWorldData(String bukkitName, UUID uuid, PaperWorldPDC pdc, PaperLevelOverrides levelOverrides) {}
+    public record LoadedWorldData(
+            String bukkitName, UUID uuid, PaperWorldPDC pdc, PaperLevelOverrides levelOverrides) {}
 }

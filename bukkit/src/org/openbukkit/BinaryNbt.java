@@ -111,7 +111,9 @@ final class BinaryNbt {
             case Map<?, ?> m -> 10;
             case int[] a -> 11;
             case long[] a -> 12;
-            default -> throw new IllegalArgumentException("No NBT value: " + v.getClass().getName());
+            default ->
+                throw new IllegalArgumentException(
+                        "No NBT value: " + v.getClass().getName());
         };
     }
 
@@ -163,7 +165,9 @@ final class BinaryNbt {
                     out.writeLong(l);
                 }
             }
-            default -> throw new IllegalArgumentException("No NBT value: " + v.getClass().getName());
+            default ->
+                throw new IllegalArgumentException(
+                        "No NBT value: " + v.getClass().getName());
         }
     }
 }

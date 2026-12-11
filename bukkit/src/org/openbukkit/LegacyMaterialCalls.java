@@ -6,7 +6,6 @@ import java.lang.classfile.ClassFile;
 import java.lang.classfile.ClassHierarchyResolver;
 import java.lang.classfile.ClassModel;
 import java.lang.classfile.ClassTransform;
-import java.lang.classfile.CodeBuilder;
 import java.lang.classfile.CodeElement;
 import java.lang.classfile.CodeTransform;
 import java.lang.classfile.MethodModel;
@@ -52,7 +51,8 @@ public final class LegacyMaterialCalls {
     private static final ClassDesc SELF = ClassDesc.of("org.openbukkit.LegacyMaterialCalls");
     private static final byte[] NAME = MATERIAL.getBytes(StandardCharsets.ISO_8859_1);
     private static final MethodTypeDesc MATERIAL_MATERIAL = MethodTypeDesc.of(CD_MATERIAL, CD_MATERIAL);
-    private static final MethodTypeDesc MATERIAL_BYTE_MATERIAL = MethodTypeDesc.of(CD_MATERIAL, CD_MATERIAL, ConstantDescs.CD_byte);
+    private static final MethodTypeDesc MATERIAL_BYTE_MATERIAL =
+            MethodTypeDesc.of(CD_MATERIAL, CD_MATERIAL, ConstantDescs.CD_byte);
     private static final Material[] ALL = Material.values();
     private static final Material[] LEGACY = java.util.Arrays.copyOfRange(ALL, LegacyMaterials.FIRST, ALL.length);
     private static volatile Map<Integer, Material> byId;
@@ -78,7 +78,8 @@ public final class LegacyMaterialCalls {
         if (name == null) {
             return null;
         }
-        Material m = Material.getMaterial(name.startsWith(Material.LEGACY_PREFIX) ? name : Material.LEGACY_PREFIX + name);
+        Material m =
+                Material.getMaterial(name.startsWith(Material.LEGACY_PREFIX) ? name : Material.LEGACY_PREFIX + name);
         if (m != null) {
             return m;
         }
@@ -171,8 +172,14 @@ public final class LegacyMaterialCalls {
                     if (owner.equals(MATERIAL) && redirected(ii) != null) {
                         any = true;
                     } else if (bridges && takesMaterial(ii)) {
-                        calls.computeIfAbsent(new Call(ii.opcode(), ii.owner().asSymbol(), ii.name().stringValue(), ii.typeSymbol(),
-                                ii.isInterface()), k -> "openbukkit$legacy$" + calls.size());
+                        calls.computeIfAbsent(
+                                new Call(
+                                        ii.opcode(),
+                                        ii.owner().asSymbol(),
+                                        ii.name().stringValue(),
+                                        ii.typeSymbol(),
+                                        ii.isInterface()),
+                                k -> "openbukkit$legacy$" + calls.size());
                         any = true;
                     } else if (returnsMaterial(ii)) {
                         any = true;
@@ -201,10 +208,15 @@ public final class LegacyMaterialCalls {
                         return;
                     }
                 }
-                String bridge = calls.get(new Call(ii.opcode(), ii.owner().asSymbol(), ii.name().stringValue(), ii.typeSymbol(),
+                String bridge = calls.get(new Call(
+                        ii.opcode(),
+                        ii.owner().asSymbol(),
+                        ii.name().stringValue(),
+                        ii.typeSymbol(),
                         ii.isInterface()));
                 if (bridge != null) {
-                    b.invokestatic(self, bridge, bridgeType(ii.opcode(), ii.owner().asSymbol(), ii.typeSymbol()));
+                    b.invokestatic(
+                            self, bridge, bridgeType(ii.opcode(), ii.owner().asSymbol(), ii.typeSymbol()));
                     return;
                 }
                 if (returnsMaterial(ii)) {
@@ -217,17 +229,23 @@ public final class LegacyMaterialCalls {
         };
         ClassTransform transform = ClassTransform.transformingMethodBodies(code);
         if (!calls.isEmpty()) {
-            transform = transform.andThen(ClassTransform.endHandler(cb -> calls.forEach((call, name) -> bridge(cb, call, name))));
+            transform = transform.andThen(
+                    ClassTransform.endHandler(cb -> calls.forEach((call, name) -> bridge(cb, call, name))));
         }
-        ClassHierarchyResolver files = ClassHierarchyResolver.ofResourceParsing(d -> plugin == null ? null : plugin.classFile(
-                d.descriptorString().substring(1, d.descriptorString().length() - 1)));
+        ClassHierarchyResolver files = ClassHierarchyResolver.ofResourceParsing(d -> plugin == null
+                ? null
+                : plugin.classFile(
+                        d.descriptorString().substring(1, d.descriptorString().length() - 1)));
         ClassFile cf = ClassFile.of(ClassFile.ClassHierarchyResolverOption.of(ClassHierarchyResolver.defaultResolver()
-                .orElse(files).orElse(d -> ClassHierarchyResolver.ClassHierarchyInfo.ofClass(ConstantDescs.CD_Object))));
+                .orElse(files)
+                .orElse(d -> ClassHierarchyResolver.ClassHierarchyInfo.ofClass(ConstantDescs.CD_Object))));
         try {
             return cf.transformClass(model, transform);
         } catch (RuntimeException e) {
-            org.openbukkit.jvm.Native.log(org.openbukkit.abi.SoulCore.log_level.WARN, "Class " + model.thisClass().asInternalName()
-                    + " could not be adapted to legacy materials (" + e + "); it is loaded as it is");
+            org.openbukkit.jvm.Native.log(
+                    org.openbukkit.abi.SoulCore.log_level.WARN,
+                    "Class " + model.thisClass().asInternalName() + " could not be adapted to legacy materials (" + e
+                            + "); it is loaded as it is");
             return bytes;
         }
     }
@@ -249,17 +267,22 @@ public final class LegacyMaterialCalls {
     private static MethodTypeDesc redirected(InvokeInstruction ii) {
         String n = ii.name().stringValue() + ii.type().stringValue();
         return switch (n) {
-            case "values()[Lorg/bukkit/Material;", "valueOf(Ljava/lang/String;)Lorg/bukkit/Material;",
-                    "getMaterial(Ljava/lang/String;)Lorg/bukkit/Material;", "matchMaterial(Ljava/lang/String;)Lorg/bukkit/Material;" ->
-                    ii.opcode() == Opcode.INVOKESTATIC ? ii.typeSymbol() : null;
-            case "ordinal()I" -> ii.opcode() == Opcode.INVOKEVIRTUAL ? MethodTypeDesc.of(ConstantDescs.CD_int, CD_MATERIAL) : null;
+            case "values()[Lorg/bukkit/Material;",
+                    "valueOf(Ljava/lang/String;)Lorg/bukkit/Material;",
+                    "getMaterial(Ljava/lang/String;)Lorg/bukkit/Material;",
+                    "matchMaterial(Ljava/lang/String;)Lorg/bukkit/Material;" ->
+                ii.opcode() == Opcode.INVOKESTATIC ? ii.typeSymbol() : null;
+            case "ordinal()I" ->
+                ii.opcode() == Opcode.INVOKEVIRTUAL ? MethodTypeDesc.of(ConstantDescs.CD_int, CD_MATERIAL) : null;
             default -> null;
         };
     }
 
     /** An API method (not of {@code Material}, {@code MaterialData} or {@code UnsafeValues}). */
     private static boolean api(String owner) {
-        return owner.startsWith("org/bukkit/") && !owner.equals(MATERIAL) && !owner.startsWith("org/bukkit/material/")
+        return owner.startsWith("org/bukkit/")
+                && !owner.equals(MATERIAL)
+                && !owner.startsWith("org/bukkit/material/")
                 && !owner.equals("org/bukkit/UnsafeValues");
     }
 
@@ -268,7 +291,8 @@ public final class LegacyMaterialCalls {
     }
 
     private static boolean takesMaterial(InvokeInstruction ii) {
-        return ii.opcode() != Opcode.INVOKESPECIAL && api(ii.owner().asInternalName())
+        return ii.opcode() != Opcode.INVOKESPECIAL
+                && api(ii.owner().asInternalName())
                 && ii.typeSymbol().parameterList().contains(CD_MATERIAL);
     }
 
@@ -283,7 +307,9 @@ public final class LegacyMaterialCalls {
     /** {@code private static} bridge: converts the materials, calls the method, converts a returned material. */
     private static void bridge(ClassBuilder cb, Call call, String name) {
         MethodTypeDesc type = bridgeType(call.opcode, call.owner, call.type);
-        boolean items = items(call.owner.descriptorString().substring(1, call.owner.descriptorString().length() - 1));
+        boolean items = items(call.owner
+                .descriptorString()
+                .substring(1, call.owner.descriptorString().length() - 1));
         cb.withMethodBody(name, type, ClassFile.ACC_PRIVATE | ClassFile.ACC_STATIC | ClassFile.ACC_SYNTHETIC, b -> {
             List<ClassDesc> params = new ArrayList<>(type.parameterList());
             int slot = 0;

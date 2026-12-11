@@ -1,7 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.jvm.Native;
+import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static java.lang.foreign.ValueLayout.JAVA_LONG;
+
+import java.lang.foreign.MemorySegment;
+import java.util.UUID;
+import java.util.function.Supplier;
+import org.bukkit.World;
+import org.bukkit.entity.Entity;
 import org.openbukkit.abi.SoulBlocks;
 import org.openbukkit.abi.SoulCore;
 import org.openbukkit.abi.SoulEntities;
@@ -10,15 +18,7 @@ import org.openbukkit.abi.SoulPlayers;
 import org.openbukkit.abi.SoulRecipes;
 import org.openbukkit.abi.SoulServer;
 import org.openbukkit.abi.SoulWorlds;
-import java.lang.foreign.MemorySegment;
-import java.util.UUID;
-import java.util.function.Supplier;
-import org.bukkit.World;
-import org.bukkit.entity.Entity;
-
-import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
-import static java.lang.foreign.ValueLayout.JAVA_INT;
-import static java.lang.foreign.ValueLayout.JAVA_LONG;
+import org.openbukkit.jvm.Native;
 
 /**
  * The calls of the newer interface versions the remaining Paper methods use (#692): entities
@@ -56,7 +56,8 @@ final class NativeProps {
 
     private static void need(boolean on, String what, String version) {
         if (!on) {
-            throw new UnsupportedOperationException("Open Bukkit Layer: " + what + " needs a newer server (" + version + ")");
+            throw new UnsupportedOperationException(
+                    "Open Bukkit Layer: " + what + " needs a newer server (" + version + ")");
         }
     }
 
@@ -272,7 +273,8 @@ final class NativeProps {
     private static MemorySegment blockValue(World world, int x, int y, int z, int prop, String what) {
         var s = Native.scratch();
         MemorySegment out = s.alloc(SoulCore.Value.SIZE);
-        int status = SoulBlocks.prop(Ctx.current(), s.world(Api.handle(((VWorld) world).id)), s.pos(x, y, z), prop, out);
+        int status =
+                SoulBlocks.prop(Ctx.current(), s.world(Api.handle(((VWorld) world).id)), s.pos(x, y, z), prop, out);
         if (status == SoulCore.status.NOT_FOUND || status == SoulCore.status.INVALID_ARGUMENT) {
             return null;
         }
@@ -284,8 +286,8 @@ final class NativeProps {
     static double blockNumber(World world, int x, int y, int z, int prop, double fallback, String what) {
         blocks(what);
         if (Ctx.asyncTask()) {
-            return Layer.server.scheduler.onWorldAndWait(((VWorld) world).id,
-                    () -> blockNumber(world, x, y, z, prop, fallback, what));
+            return Layer.server.scheduler.onWorldAndWait(
+                    ((VWorld) world).id, () -> blockNumber(world, x, y, z, prop, fallback, what));
         }
         MemorySegment v = blockValue(world, x, y, z, prop, what);
         return v == null ? fallback : Api.number(v);
@@ -295,7 +297,8 @@ final class NativeProps {
     static UUID blockUuid(World world, int x, int y, int z, int prop, String what) {
         blocks(what);
         if (Ctx.asyncTask()) {
-            return Layer.server.scheduler.onWorldAndWait(((VWorld) world).id, () -> blockUuid(world, x, y, z, prop, what));
+            return Layer.server.scheduler.onWorldAndWait(
+                    ((VWorld) world).id, () -> blockUuid(world, x, y, z, prop, what));
         }
         MemorySegment v = blockValue(world, x, y, z, prop, what);
         return v == null ? null : uuidOf(v);
@@ -306,8 +309,8 @@ final class NativeProps {
         blocks(what);
         int status = setBlockNow(world, x, y, z, prop, value);
         if (status == SoulCore.status.WRONG_OWNER && Ctx.asyncTask()) {
-            return Layer.server.scheduler.onWorldAndWait(((VWorld) world).id,
-                    () -> setBlock(world, x, y, z, prop, value, what));
+            return Layer.server.scheduler.onWorldAndWait(
+                    ((VWorld) world).id, () -> setBlock(world, x, y, z, prop, value, what));
         }
         if (status == SoulCore.status.NOT_FOUND || status == SoulCore.status.INVALID_ARGUMENT) {
             return false;

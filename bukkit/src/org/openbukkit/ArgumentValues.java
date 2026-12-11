@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.*;
 import io.papermc.paper.command.brigadier.argument.predicate.BlockInWorldPredicate;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -15,6 +13,8 @@ import org.bukkit.block.Block;
 import org.bukkit.block.BlockState;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.inventory.ItemStack;
+import org.openbukkit.abi.*;
+import org.openbukkit.jvm.Native;
 
 /**
  * The values behind Paper's {@code blockState}, {@code blockInWorldPredicate} and
@@ -51,7 +51,8 @@ public final class ArgumentValues {
         if (key == null) {
             return false;
         }
-        return tag ? Bukkit.getTag(Tag.REGISTRY_BLOCKS, key, Material.class) != null
+        return tag
+                ? Bukkit.getTag(Tag.REGISTRY_BLOCKS, key, Material.class) != null
                 : org.bukkit.Registry.MATERIAL.get(key) instanceof Material m && m.isBlock();
     }
 
@@ -60,8 +61,13 @@ public final class ArgumentValues {
      * properties have the given values and its block entity data contains {@code nbt} (null:
      * no test); {@code UNLOADED_CHUNK} when the chunk is not loaded and may not be.
      */
-    public static BlockInWorldPredicate.Result test(Block block, boolean load, String id, boolean tag,
-            Map<String, String> properties, Map<String, Object> nbt) {
+    public static BlockInWorldPredicate.Result test(
+            Block block,
+            boolean load,
+            String id,
+            boolean tag,
+            Map<String, String> properties,
+            Map<String, Object> nbt) {
         if (!load && !block.getWorld().isChunkLoaded(block.getX() >> 4, block.getZ() >> 4)) {
             return BlockInWorldPredicate.Result.UNLOADED_CHUNK;
         }
@@ -152,7 +158,8 @@ public final class ArgumentValues {
         long stack = Api.stack(VItemStack.snbt(item));
         String value;
         try {
-            value = Native.readString(buf -> SoulItems.component(Native.plugin, stack, Native.scratchKept().str(component), buf));
+            value = Native.readString(buf -> SoulItems.component(
+                    Native.plugin, stack, Native.scratchKept().str(component), buf));
         } finally {
             Api.release(stack);
         }
@@ -178,7 +185,8 @@ public final class ArgumentValues {
         if (key == null) {
             return false;
         }
-        return tag ? Bukkit.getTag(Tag.REGISTRY_ITEMS, key, Material.class) != null
+        return tag
+                ? Bukkit.getTag(Tag.REGISTRY_ITEMS, key, Material.class) != null
                 : org.bukkit.Registry.MATERIAL.get(key) instanceof Material m && m.isItem();
     }
 }

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.jvm.Native;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
+import org.openbukkit.jvm.Native;
 
 /**
  * Errors that can repeat on every call (a broken listener throws for each event, a timer task on
@@ -16,6 +16,7 @@ final class RepeatedErrors {
     private static final long SUMMARY_NANOS = 60_000_000_000L;
     /** Kinds kept; beyond them, errors of new kinds are logged in full each time. */
     private static final int MAX_KINDS = 4096;
+
     private static final ConcurrentHashMap<String, Kind> KINDS = new ConcurrentHashMap<>();
 
     private RepeatedErrors() {}
@@ -31,8 +32,12 @@ final class RepeatedErrors {
         Kind kind = KINDS.get(key);
         if (kind == null) {
             if (KINDS.size() >= MAX_KINDS || KINDS.putIfAbsent(key, new Kind()) == null) {
-                Native.log(level, what + ": " + Native.trace(t)
-                        + (KINDS.size() < MAX_KINDS ? "(repeats of this error are counted and summarised once a minute)" : ""));
+                Native.log(
+                        level,
+                        what + ": " + Native.trace(t)
+                                + (KINDS.size() < MAX_KINDS
+                                        ? "(repeats of this error are counted and summarised once a minute)"
+                                        : ""));
                 return;
             }
             kind = KINDS.get(key);
@@ -42,8 +47,10 @@ final class RepeatedErrors {
         long since = kind.since;
         if (now - since >= SUMMARY_NANOS && kind.repeats.compareAndSet(n, 0)) {
             kind.since = now;
-            Native.log(level, what + ": the same error (" + t + ") again " + n + " time" + (n == 1 ? "" : "s") + " in the last "
-                    + (now - since) / 1_000_000_000L + " s");
+            Native.log(
+                    level,
+                    what + ": the same error (" + t + ") again " + n + " time" + (n == 1 ? "" : "s") + " in the last "
+                            + (now - since) / 1_000_000_000L + " s");
         }
     }
 

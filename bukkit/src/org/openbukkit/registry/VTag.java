@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit.registry;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.*;
 import java.lang.foreign.MemorySegment;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -20,6 +18,8 @@ import org.bukkit.NamespacedKey;
 import org.bukkit.Registry;
 import org.bukkit.Tag;
 import org.bukkit.entity.EntityType;
+import org.openbukkit.abi.*;
+import org.openbukkit.jvm.Native;
 
 /** A tag of the server's data packs as a Bukkit {@link Tag} (entries resolved on first use). */
 public final class VTag<T extends Keyed> implements Tag<T> {
@@ -85,9 +85,10 @@ public final class VTag<T extends Keyed> implements Tag<T> {
     /** Whether a server tag (e.g. {@code minecraft:curse} of {@code minecraft:enchantment}) holds an entry. */
     static boolean has(String registry, String tag, NamespacedKey entry) {
         return MEMBERS.computeIfAbsent(registry + "#" + tag, k -> {
-            List<String> l = lines(registry, tag);
-            return l == null ? java.util.Set.of() : java.util.Set.copyOf(l);
-        }).contains(entry.toString());
+                    List<String> l = lines(registry, tag);
+                    return l == null ? java.util.Set.of() : java.util.Set.copyOf(l);
+                })
+                .contains(entry.toString());
     }
 
     /** {@code Server.getTag}: null for an unknown registry or tag. */

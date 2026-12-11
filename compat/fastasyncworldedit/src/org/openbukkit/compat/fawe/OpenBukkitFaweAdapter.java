@@ -30,11 +30,6 @@ import com.sk89q.worldedit.world.block.BlockTypesCache;
 import com.sk89q.worldedit.world.entity.EntityType;
 import com.sk89q.worldedit.world.item.ItemType;
 import com.sk89q.worldedit.world.registry.BlockMaterial;
-import org.openbukkit.NativeAccess;
-import org.openbukkit.VBlockData;
-import org.openbukkit.VWorld;
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.*;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -70,6 +65,11 @@ import org.enginehub.linbus.tree.LinListTag;
 import org.enginehub.linbus.tree.LinStringTag;
 import org.enginehub.linbus.tree.LinTag;
 import org.enginehub.linbus.tree.LinTagType;
+import org.openbukkit.NativeAccess;
+import org.openbukkit.VBlockData;
+import org.openbukkit.VWorld;
+import org.openbukkit.abi.*;
+import org.openbukkit.jvm.Native;
 
 /**
  * FastAsyncWorldEdit's Bukkit adapter for the Open Bukkit Layer. Chunks are read and written as whole
@@ -136,7 +136,8 @@ public final class OpenBukkitFaweAdapter extends CachedBukkitAdapter implements 
                     continue;
                 }
                 Map<String, String> p = props(name);
-                p.forEach((n, v) -> values.computeIfAbsent(n, x -> new LinkedHashSet<>()).add(v));
+                p.forEach((n, v) ->
+                        values.computeIfAbsent(n, x -> new LinkedHashSet<>()).add(v));
                 ids.put(canonical(p), id);
             }
             Map<String, Property<?>> properties = new LinkedHashMap<>();
@@ -149,13 +150,20 @@ public final class OpenBukkitFaweAdapter extends CachedBukkitAdapter implements 
 
     private static Property<?> property(String name, List<String> values) {
         if (values.size() == 2 && values.contains("true") && values.contains("false")) {
-            return new BooleanProperty(name, new ArrayList<>(List.of(Boolean.parseBoolean(values.get(0)), Boolean.parseBoolean(values.get(1)))));
+            return new BooleanProperty(
+                    name,
+                    new ArrayList<>(List.of(Boolean.parseBoolean(values.get(0)), Boolean.parseBoolean(values.get(1)))));
         }
         if (values.stream().allMatch(v -> v.matches("-?\\d+"))) {
-            return new IntegerProperty(name, new ArrayList<>(values.stream().map(Integer::valueOf).toList()));
+            return new IntegerProperty(
+                    name, new ArrayList<>(values.stream().map(Integer::valueOf).toList()));
         }
         if (values.stream().allMatch(DIRECTIONS::contains)) {
-            return new DirectionalProperty(name, new ArrayList<>(values.stream().map(v -> Direction.valueOf(v.toUpperCase(Locale.ROOT))).toList()));
+            return new DirectionalProperty(
+                    name,
+                    new ArrayList<>(values.stream()
+                            .map(v -> Direction.valueOf(v.toUpperCase(Locale.ROOT)))
+                            .toList()));
         }
         return new EnumProperty(name, new ArrayList<>(values));
     }
@@ -186,8 +194,10 @@ public final class OpenBukkitFaweAdapter extends CachedBukkitAdapter implements 
     public OptionalInt getInternalBlockStateId(BlockState state) {
         TypeInfo info = info(state.getBlockType().id());
         Map<String, String> p = new HashMap<>();
-        state.getStates().forEach((prop, value) -> p.put(prop.getName(),
-                value instanceof Direction d ? d.name().toLowerCase(Locale.ROOT) : String.valueOf(value)));
+        state.getStates()
+                .forEach((prop, value) -> p.put(
+                        prop.getName(),
+                        value instanceof Direction d ? d.name().toLowerCase(Locale.ROOT) : String.valueOf(value)));
         Integer id = info.ids().get(canonical(p));
         return id == null ? OptionalInt.empty() : OptionalInt.of(id);
     }
@@ -281,8 +291,8 @@ public final class OpenBukkitFaweAdapter extends CachedBukkitAdapter implements 
 
     @Override
     public BlockState getBlock(Location location) {
-        return state(onOwner(() -> NativeAccess.state(location.getWorld(), location.getBlockX(), location.getBlockY(),
-                location.getBlockZ())));
+        return state(onOwner(() -> NativeAccess.state(
+                location.getWorld(), location.getBlockX(), location.getBlockY(), location.getBlockZ())));
     }
 
     @Override
@@ -291,8 +301,8 @@ public final class OpenBukkitFaweAdapter extends CachedBukkitAdapter implements 
         if (!hasBlockEntity(state.getBlockType())) {
             return state.toBaseBlock();
         }
-        String snbt = onOwner(() -> NativeAccess.blockEntity(location.getWorld(), location.getBlockX(), location.getBlockY(),
-                location.getBlockZ()));
+        String snbt = onOwner(() -> NativeAccess.blockEntity(
+                location.getWorld(), location.getBlockX(), location.getBlockY(), location.getBlockZ()));
         LinCompoundTag tag = snbt == null ? null : tag(snbt);
         return tag == null ? state.toBaseBlock() : state.toBaseBlock(LazyReference.computed(tag));
     }
@@ -339,7 +349,9 @@ public final class OpenBukkitFaweAdapter extends CachedBukkitAdapter implements 
         if (table == null) {
             java.lang.foreign.MemorySegment registry = Native.scratch().str("minecraft:worldgen/biome");
             List<String> entries = Native.strings(sink -> SoulData.registry_entries(Native.plugin, registry, sink));
-            List<String> keys = entries == null ? List.of() : entries.stream().filter(l -> !l.isEmpty()).toList();
+            List<String> keys = entries == null
+                    ? List.of()
+                    : entries.stream().filter(l -> !l.isEmpty()).toList();
             Map<String, Integer> ids = new HashMap<>();
             table = new BiomeType[keys.size()];
             for (int i = 0; i < table.length; i++) {
@@ -379,8 +391,8 @@ public final class OpenBukkitFaweAdapter extends CachedBukkitAdapter implements 
 
     @Override
     public BiomeType getBiome(Location location) {
-        String key = onOwner(() -> NativeAccess.biome(location.getWorld(), location.getBlockX(), location.getBlockY(),
-                location.getBlockZ()));
+        String key = onOwner(() -> NativeAccess.biome(
+                location.getWorld(), location.getBlockX(), location.getBlockY(), location.getBlockZ()));
         BiomeType b = key == null ? null : BiomeType.REGISTRY.get(key);
         return b != null ? b : BiomeType.REGISTRY.get("minecraft:plains");
     }
@@ -419,8 +431,13 @@ public final class OpenBukkitFaweAdapter extends CachedBukkitAdapter implements 
     }
 
     private static List<Entity> entitiesIn(World world, int chunkX, int chunkZ) {
-        BoundingBox box = new BoundingBox(chunkX << 4, world.getMinHeight(), chunkZ << 4,
-                (chunkX << 4) + 16, world.getMaxHeight(), (chunkZ << 4) + 16);
+        BoundingBox box = new BoundingBox(
+                chunkX << 4,
+                world.getMinHeight(),
+                chunkZ << 4,
+                (chunkX << 4) + 16,
+                world.getMaxHeight(),
+                (chunkZ << 4) + 16);
         List<Entity> out = new ArrayList<>();
         for (Entity e : world.getNearbyEntities(box)) {
             if (!(e instanceof Player)) {
@@ -443,8 +460,13 @@ public final class OpenBukkitFaweAdapter extends CachedBukkitAdapter implements 
                 String snbt = NativeAccess.entityData(e);
                 LinCompoundTag tag = snbt == null ? null : tag(snbt);
                 if (tag != null) {
-                    out.put(e.getUniqueId(), FaweCompoundTag.of(tag.toBuilder()
-                            .put("id", LinStringTag.of(e.getType().getKey().toString())).build()));
+                    out.put(
+                            e.getUniqueId(),
+                            FaweCompoundTag.of(tag.toBuilder()
+                                    .put(
+                                            "id",
+                                            LinStringTag.of(e.getType().getKey().toString()))
+                                    .build()));
                 }
             }
             return out;
@@ -471,8 +493,13 @@ public final class OpenBukkitFaweAdapter extends CachedBukkitAdapter implements 
                 for (String k : List.of("UUID", "Pos", "id")) {
                     b.remove(k);
                 }
-                NativeAccess.spawn(world, type.value(), pos.get(0).valueAsDouble(), pos.get(1).valueAsDouble(),
-                        pos.get(2).valueAsDouble(), LinStringIO.writeToString(b.build()));
+                NativeAccess.spawn(
+                        world,
+                        type.value(),
+                        pos.get(0).valueAsDouble(),
+                        pos.get(1).valueAsDouble(),
+                        pos.get(2).valueAsDouble(),
+                        LinStringIO.writeToString(b.build()));
             }
             return null;
         });
@@ -501,20 +528,25 @@ public final class OpenBukkitFaweAdapter extends CachedBukkitAdapter implements 
             for (String k : List.of("UUID", "Pos", "id", "UUIDMost", "UUIDLeast", "WorldUUIDMost", "WorldUUIDLeast")) {
                 b.remove(k);
             }
-            b.put("Rotation", LinListTag.builder(LinTagType.floatTag())
-                    .add(LinFloatTag.of(location.getYaw())).add(LinFloatTag.of(location.getPitch())).build());
+            b.put(
+                    "Rotation",
+                    LinListTag.builder(LinTagType.floatTag())
+                            .add(LinFloatTag.of(location.getYaw()))
+                            .add(LinFloatTag.of(location.getPitch()))
+                            .build());
             snbt = LinStringIO.writeToString(b.build());
         }
         String data = snbt;
-        return onOwner(() -> NativeAccess.spawn(location.getWorld(), state.getType().id(), location.getX(), location.getY(),
-                location.getZ(), data));
+        return onOwner(() -> NativeAccess.spawn(
+                location.getWorld(), state.getType().id(), location.getX(), location.getY(), location.getZ(), data));
     }
 
     // ----- Names
 
     private static String translationKey(String prefix, String id) {
         int colon = id.indexOf(':');
-        return prefix + "." + id.substring(0, colon) + "." + id.substring(colon + 1).replace('/', '.');
+        return prefix + "." + id.substring(0, colon) + "."
+                + id.substring(colon + 1).replace('/', '.');
     }
 
     @Override
@@ -545,7 +577,8 @@ public final class OpenBukkitFaweAdapter extends CachedBukkitAdapter implements 
     @Override
     public BaseItemStack adapt(ItemStack itemStack) {
         ItemType type = ItemType.REGISTRY.get(itemStack.getType().getKey().toString());
-        return new BaseItemStack(type == null ? com.sk89q.worldedit.world.item.ItemTypes.AIR : type, itemStack.getAmount());
+        return new BaseItemStack(
+                type == null ? com.sk89q.worldedit.world.item.ItemTypes.AIR : type, itemStack.getAmount());
     }
 
     // ----- The rest
@@ -571,8 +604,8 @@ public final class OpenBukkitFaweAdapter extends CachedBukkitAdapter implements 
     };
 
     @Override
-    public void sendFakeNBT(Player player, BlockVector3 pos, com.sk89q.worldedit.blocks.TileEntityBlock block,
-            LinCompoundTag nbtData) {
+    public void sendFakeNBT(
+            Player player, BlockVector3 pos, com.sk89q.worldedit.blocks.TileEntityBlock block, LinCompoundTag nbtData) {
         // No fake block entity data (WorldEdit CUI structure blocks).
     }
 

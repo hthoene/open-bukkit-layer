@@ -10,7 +10,8 @@ import org.bukkit.inventory.InventoryView;
  * changes. {@link #loadData} and {@link #saveData} go through the shadow server's {@code
  * playerIo}, i.e. Soulshale's data file (saves only while the player is offline).
  */
-public abstract class DetachedPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer implements org.bukkit.entity.Player {
+public abstract class DetachedPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer
+        implements org.bukkit.entity.Player {
     /** Paper's {@code CraftEntity.entity}: the Mojang player. */
     protected net.minecraft.world.entity.Entity entity;
 
@@ -22,7 +23,9 @@ public abstract class DetachedPlayer extends org.bukkit.craftbukkit.entity.Craft
 
     @Override
     public String getName() {
-        return ((net.minecraft.server.level.ServerPlayer) entity).getGameProfile().name();
+        return ((net.minecraft.server.level.ServerPlayer) entity)
+                .getGameProfile()
+                .name();
     }
 
     private final org.bukkit.entity.Player.Spigot spigot = new org.bukkit.entity.Player.Spigot() {};
@@ -45,9 +48,10 @@ public abstract class DetachedPlayer extends org.bukkit.craftbukkit.entity.Craft
     /** Reads the player's saved data into the handle (CraftBukkit's {@code loadData}). */
     public void loadData() {
         var player = (net.minecraft.server.level.ServerPlayer) entity;
-        org.openbukkit.nms.Nms.playerIo().load(player.nameAndId()).ifPresent(tag -> player.load(
-                net.minecraft.world.level.storage.TagValueInput.create(net.minecraft.util.ProblemReporter.DISCARDING,
-                        player.registryAccess(), tag)));
+        org.openbukkit.nms.Nms.playerIo()
+                .load(player.nameAndId())
+                .ifPresent(tag -> player.load(net.minecraft.world.level.storage.TagValueInput.create(
+                        net.minecraft.util.ProblemReporter.DISCARDING, player.registryAccess(), tag)));
     }
 
     /** Saves the handle as the player's data (CraftBukkit's {@code saveData}); refused while it is online. */

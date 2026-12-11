@@ -1,8 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.*;
+import static java.lang.foreign.ValueLayout.ADDRESS;
+import static java.lang.foreign.ValueLayout.JAVA_BYTE;
+import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static java.lang.foreign.ValueLayout.JAVA_LONG;
+
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.lang.invoke.MethodHandle;
@@ -14,12 +18,8 @@ import java.util.Locale;
 import java.util.Map;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
-
-import static java.lang.foreign.ValueLayout.ADDRESS;
-import static java.lang.foreign.ValueLayout.JAVA_BYTE;
-import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
-import static java.lang.foreign.ValueLayout.JAVA_INT;
-import static java.lang.foreign.ValueLayout.JAVA_LONG;
+import org.openbukkit.abi.*;
+import org.openbukkit.jvm.Native;
 
 /**
  * Bukkit commands on Soulshale. Every label of the command map (aliases, {@code plugin:label}
@@ -42,6 +42,7 @@ final class Commands {
     static final int PROVIDERS = 32_768;
     /** Permission node prefix of the trees: the provider answers it for the label after it. */
     private static final String NODE = "openbukkit.command:";
+
     private static final List<String> LABELS = new ArrayList<>();
     private static final java.util.Set<String> KNOWN = new java.util.HashSet<>();
     private static MemorySegment execute;
@@ -63,8 +64,11 @@ final class Commands {
         }
         Map<String, Integer> trees = new java.util.LinkedHashMap<>();
         for (String label : Layer.server.commandMap.getKnownCommands().keySet()) {
-            if (LABELS.size() < PROVIDERS - 1 && label.length() <= 64 && !label.isEmpty()
-                    && label.chars().noneMatch(Character::isWhitespace) && KNOWN.add(label)) {
+            if (LABELS.size() < PROVIDERS - 1
+                    && label.length() <= 64
+                    && !label.isEmpty()
+                    && label.chars().noneMatch(Character::isWhitespace)
+                    && KNOWN.add(label)) {
                 LABELS.add(label);
                 trees.put(label, LABELS.size());
             }
@@ -79,13 +83,22 @@ final class Commands {
                 int level = number == DIAG ? 4 : 0;
                 String permission = number == DIAG ? "" : NODE + tree.getKey();
                 var brigadier = number == DIAG ? null : PaperCommands.brigadier(command(tree.getKey()));
-                List<CommandTrees.Node> shape = brigadier == null ? null
-                        : CommandTrees.of(tree.getKey(), brigadier, permission);
+                List<CommandTrees.Node> shape =
+                        brigadier == null ? null : CommandTrees.of(tree.getKey(), brigadier, permission);
                 if (shape == null) {
                     shape = List.of(
-                            new CommandTrees.Node(-1, SoulCommands.node.LITERAL, tree.getKey(), 0, null, null, true, 0, permission),
-                            new CommandTrees.Node(0, SoulCommands.node.ARGUMENT, "args", SoulCommands.arg.GREEDY_STRING, null, null,
-                                    true, number, ""));
+                            new CommandTrees.Node(
+                                    -1, SoulCommands.node.LITERAL, tree.getKey(), 0, null, null, true, 0, permission),
+                            new CommandTrees.Node(
+                                    0,
+                                    SoulCommands.node.ARGUMENT,
+                                    "args",
+                                    SoulCommands.arg.GREEDY_STRING,
+                                    null,
+                                    null,
+                                    true,
+                                    number,
+                                    ""));
                 }
                 long stride = SoulCommands.CommandNode.SIZE;
                 MemorySegment nodes = arena.allocate(stride * shape.size(), 8);
@@ -102,8 +115,10 @@ final class Commands {
                 int status = SoulCommands.add(Native.plugin, spec);
                 if (status == SoulCore.status.WRONG_PHASE) {
                     late = false;
-                    Native.log(SoulCore.log_level.WARN, "The server takes no commands after the start: "
-                            + "commands registered in onEnable work but are not in the players' command list");
+                    Native.log(
+                            SoulCore.log_level.WARN,
+                            "The server takes no commands after the start: "
+                                    + "commands registered in onEnable work but are not in the players' command list");
                     break;
                 } else if (status == SoulCore.status.OK) {
                     added++;
@@ -128,7 +143,10 @@ final class Commands {
         MemorySegment text = arena.allocateFrom(JAVA_BYTE, bytes);
         n.set(ADDRESS, SoulCommands.CommandNode.name + SoulCore.Str.ptr, text);
         n.set(JAVA_LONG, SoulCommands.CommandNode.name + SoulCore.Str.len, bytes.length);
-        n.set(JAVA_INT, SoulCommands.CommandNode.arg_type, node.kind() == SoulCommands.node.ARGUMENT ? node.argType() : 0);
+        n.set(
+                JAVA_INT,
+                SoulCommands.CommandNode.arg_type,
+                node.kind() == SoulCommands.node.ARGUMENT ? node.argType() : 0);
         if (node.min() != null) {
             n.set(JAVA_INT, SoulCommands.CommandNode.has_min, 1);
             n.set(JAVA_DOUBLE, SoulCommands.CommandNode.min, node.min());
@@ -166,19 +184,21 @@ final class Commands {
             return Layer.server.console;
         }
         if (kind == SoulCommands.sender.PLAYER) {
-            VPlayer p = Layer.server.players.get(Native.uuid(rec.asSlice(SoulCommands.Sender.entity, SoulCore.Uuid.SIZE)));
+            VPlayer p =
+                    Layer.server.players.get(Native.uuid(rec.asSlice(SoulCommands.Sender.entity, SoulCore.Uuid.SIZE)));
             if (p != null) {
                 return p;
             }
         } else if (kind == SoulCommands.sender.ENTITY) {
             // `/execute as` a non-player entity: the original sender is not known here.
-            org.bukkit.entity.Entity e = Layer.server.getEntity(
-                    Native.uuid(rec.asSlice(SoulCommands.Sender.entity, SoulCore.Uuid.SIZE)));
+            org.bukkit.entity.Entity e =
+                    Layer.server.getEntity(Native.uuid(rec.asSlice(SoulCommands.Sender.entity, SoulCore.Uuid.SIZE)));
             if (e != null) {
                 return VSenders.proxied(Layer.server.console, e);
             }
         } else if (kind == SoulCommands.sender.COMMAND_BLOCK) {
-            VWorld world = Layer.server.world(rec.get(JAVA_INT, SoulCommands.Sender.world + SoulCore.WorldHandle.index));
+            VWorld world =
+                    Layer.server.world(rec.get(JAVA_INT, SoulCommands.Sender.world + SoulCore.WorldHandle.index));
             if (world != null) {
                 return VSenders.block(world.getBlockAt(
                         (int) Math.floor(rec.get(JAVA_DOUBLE, SoulCommands.Sender.pos + SoulCore.Vec3.x)),
@@ -228,15 +248,18 @@ final class Commands {
         try {
             return Layer.server.commandMap.dispatch(who, line);
         } catch (org.bukkit.command.CommandException e) {
-            Native.log(SoulCore.log_level.ERROR, e.getMessage() + ": " + Native.trace(e.getCause() != null ? e.getCause() : e));
+            Native.log(
+                    SoulCore.log_level.ERROR,
+                    e.getMessage() + ": " + Native.trace(e.getCause() != null ? e.getCause() : e));
             // Paper's answer to a command that threw (Brigadier's generic failure).
-            who.sendMessage(net.kyori.adventure.text.Component.translatable("command.failed",
-                    net.kyori.adventure.text.format.NamedTextColor.RED));
+            who.sendMessage(net.kyori.adventure.text.Component.translatable(
+                    "command.failed", net.kyori.adventure.text.format.NamedTextColor.RED));
             return false;
         }
     }
 
-    private static final org.apache.logging.log4j.Logger COMMAND_LOG = org.apache.logging.log4j.LogManager.getLogger("Minecraft");
+    private static final org.apache.logging.log4j.Logger COMMAND_LOG =
+            org.apache.logging.log4j.LogManager.getLogger("Minecraft");
 
     /** A player's Bukkit command: runs on the main thread at the start of the next tick. */
     static void runAsPlayer(VPlayer player, String line) {
@@ -279,8 +302,8 @@ final class Commands {
             }
             MemorySegment s = sink.reinterpret(SoulCore.ListSink.SIZE);
             long fn = s.get(ADDRESS, SoulCore.ListSink.push).address();
-            MethodHandle add = ADDERS.computeIfAbsent(fn,
-                    a -> Native.LINKER.downcallHandle(MemorySegment.ofAddress(a), SoulCore.ListSink.PUSH));
+            MethodHandle add = ADDERS.computeIfAbsent(
+                    fn, a -> Native.LINKER.downcallHandle(MemorySegment.ofAddress(a), SoulCore.ListSink.PUSH));
             MemorySegment state = s.get(ADDRESS, SoulCore.ListSink.state);
             try (Arena arena = Arena.ofConfined()) {
                 for (String option : found) {
@@ -315,8 +338,8 @@ final class Commands {
             return async.getCompletions();
         }
         List<String> found = Layer.server.commandMap.tabComplete(who, line);
-        var event = new org.bukkit.event.server.TabCompleteEvent(who, "/" + line,
-                found == null ? new ArrayList<>() : new ArrayList<>(found), true, at);
+        var event = new org.bukkit.event.server.TabCompleteEvent(
+                who, "/" + line, found == null ? new ArrayList<>() : new ArrayList<>(found), true, at);
         Layer.server.pluginManager.callEvent(event);
         return event.isCancelled() ? List.of() : event.getCompletions();
     }
@@ -326,8 +349,10 @@ final class Commands {
         var fn = Native.upcall(Commands.class, "permission", SoulSlots.Fn.PermissionFn);
         int status = SoulSlots.permissions(Native.plugin, fn, MemorySegment.NULL);
         if (status != SoulCore.status.OK) {
-            Native.log(SoulCore.log_level.WARN, "Another plugin provides permissions (" + status
-                    + "): server commands do not see Bukkit permissions");
+            Native.log(
+                    SoulCore.log_level.WARN,
+                    "Another plugin provides permissions (" + status
+                            + "): server commands do not see Bukkit permissions");
         }
     }
 
@@ -341,7 +366,9 @@ final class Commands {
                 if (required != null) {
                     answer = required ? SoulCommands.permission.ALLOW : SoulCommands.permission.DENY;
                 } else if (name.startsWith(NODE)) {
-                    answer = mayUse(p, name.substring(NODE.length())) ? SoulCommands.permission.ALLOW : SoulCommands.permission.DENY;
+                    answer = mayUse(p, name.substring(NODE.length()))
+                            ? SoulCommands.permission.ALLOW
+                            : SoulCommands.permission.DENY;
                 } else if (p.isPermissionSet(name) || Layer.server.pluginManager.getPermission(name) != null) {
                     // a registered permission's default counts too (Paper's minecraft.command.list is for operators)
                     answer = p.hasPermission(name) ? SoulCommands.permission.ALLOW : SoulCommands.permission.DENY;
@@ -357,7 +384,9 @@ final class Commands {
     /** Paper's {@code canUse} of a Bukkit command tree: known, its plugin enabled, permitted. */
     private static boolean mayUse(VPlayer p, String label) {
         Command c = Layer.server.commandMap.getCommand(label);
-        if (c == null || c instanceof org.bukkit.command.PluginIdentifiableCommand pc && !pc.getPlugin().isEnabled()) {
+        if (c == null
+                || c instanceof org.bukkit.command.PluginIdentifiableCommand pc
+                        && !pc.getPlugin().isEnabled()) {
             return false;
         }
         return c.testPermissionSilent(p);

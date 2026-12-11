@@ -29,6 +29,7 @@ final class VBossBars {
 
     /** Vanilla's boss event operations. */
     static final int ADD = 0;
+
     static final int REMOVE = 1;
     static final int PROGRESS = 2;
     static final int NAME = 3;
@@ -46,7 +47,12 @@ final class VBossBars {
     static ClientPackets.Buf fields(UUID id, int op, Look look) {
         ClientPackets.Buf b = new ClientPackets.Buf().uuid(id).varInt(op);
         switch (op) {
-            case ADD -> b.component(look.name).f32(look.progress).varInt(look.color).varInt(look.overlay).u8(look.flags);
+            case ADD ->
+                b.component(look.name)
+                        .f32(look.progress)
+                        .varInt(look.color)
+                        .varInt(look.overlay)
+                        .u8(look.flags);
             case PROGRESS -> b.f32(look.progress);
             case NAME -> b.component(look.name);
             case STYLE -> b.varInt(look.color).varInt(look.overlay);
@@ -79,7 +85,12 @@ final class VBossBars {
                     case CREATE_WORLD_FOG -> 4;
                 };
             }
-            return new Look(bar.name(), bar.progress(), bar.color().ordinal(), bar.overlay().ordinal(), flags);
+            return new Look(
+                    bar.name(),
+                    bar.progress(),
+                    bar.color().ordinal(),
+                    bar.overlay().ordinal(),
+                    flags);
         }
 
         void send(int op) {

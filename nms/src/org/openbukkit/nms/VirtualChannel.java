@@ -30,9 +30,24 @@ final class VirtualChannel extends AbstractChannel {
     private final SocketAddress remote;
     private volatile boolean open = true;
     /** The names Mojang gives its handlers ({@code HandlerNames}); any other handler is a plugin's. */
-    private static final java.util.Set<String> MOJANG = java.util.Set.of("decompress", "compress", "decoder", "encoder",
-            "inbound_config", "outbound_config", "splitter", "prepender", "decrypt", "encrypt", "unbundler", "bundler",
-            "packet_handler", "timeout", "legacy_query", "latency", "hackfix");
+    private static final java.util.Set<String> MOJANG = java.util.Set.of(
+            "decompress",
+            "compress",
+            "decoder",
+            "encoder",
+            "inbound_config",
+            "outbound_config",
+            "splitter",
+            "prepender",
+            "decrypt",
+            "encrypt",
+            "unbundler",
+            "bundler",
+            "packet_handler",
+            "timeout",
+            "legacy_query",
+            "latency",
+            "hackfix");
 
     /** Mojang's handler: by name, or its unnamed flow control (a tapped channel has none). */
     private static boolean mojang(String name, io.netty.channel.ChannelHandler handler) {
@@ -62,7 +77,8 @@ final class VirtualChannel extends AbstractChannel {
      */
     java.util.List<String> moveHandlers(io.netty.channel.Channel to, java.util.function.Consumer<Runnable> onLoop) {
         java.util.List<String> moved = new java.util.ArrayList<>();
-        java.util.List<java.util.Map.Entry<String, io.netty.channel.ChannelHandler>> entries = new java.util.ArrayList<>();
+        java.util.List<java.util.Map.Entry<String, io.netty.channel.ChannelHandler>> entries =
+                new java.util.ArrayList<>();
         pipeline().forEach(entries::add);
         String previous = null;
         for (var e : entries) {

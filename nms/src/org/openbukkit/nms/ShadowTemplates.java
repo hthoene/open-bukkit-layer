@@ -26,8 +26,11 @@ final class ShadowTemplates {
 
     static StructureTemplateManager create(ResourceManager resources, RegistryAccess registries) {
         StructureTemplateManager manager = Fields.allocate(StructureTemplateManager.class);
-        ResourceManagerTemplateSource source = new ResourceManagerTemplateSource(LAZY_FIXER,
-                registries.lookupOrThrow(Registries.BLOCK), resources, new FileToIdConverter("structure", ".nbt"));
+        ResourceManagerTemplateSource source = new ResourceManagerTemplateSource(
+                LAZY_FIXER,
+                registries.lookupOrThrow(Registries.BLOCK),
+                resources,
+                new FileToIdConverter("structure", ".nbt"));
         Fields.set(manager, StructureTemplateManager.class, "structureRepository", new ConcurrentHashMap<>());
         Fields.set(manager, StructureTemplateManager.class, "resourceManagerSource", source);
         Fields.set(manager, StructureTemplateManager.class, "sources", List.of(source));

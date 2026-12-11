@@ -5,7 +5,6 @@ import com.destroystokyo.paper.profile.PlayerProfile;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import org.openbukkit.abi.*;
 import java.net.InetAddress;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -22,6 +21,7 @@ import java.util.Set;
 import java.util.UUID;
 import org.bukkit.BanEntry;
 import org.bukkit.BanList;
+import org.openbukkit.abi.*;
 
 /**
  * The server's ban lists as Bukkit's {@link BanList}s: entries as the server keeps them in its
@@ -65,7 +65,11 @@ abstract class VBanList<T> implements BanList<T> {
             }
             for (JsonElement e : JsonParser.parseString(Files.readString(path)).getAsJsonArray()) {
                 if (e instanceof JsonObject o) {
-                    VBanEntry<T> entry = entry(o, text(o, "reason"), text(o, "source"), date(text(o, "created")),
+                    VBanEntry<T> entry = entry(
+                            o,
+                            text(o, "reason"),
+                            text(o, "source"),
+                            date(text(o, "created")),
                             date(text(o, "expires")));
                     if (entry != null) {
                         out.add(entry);
@@ -102,7 +106,8 @@ abstract class VBanList<T> implements BanList<T> {
         }
         for (VBanEntry<T> e : read()) {
             String[] other = key(e.getBanTarget());
-            boolean same = key[0] != null && other != null && other[0] != null ? key[0].equals(other[0])
+            boolean same = key[0] != null && other != null && other[0] != null
+                    ? key[0].equals(other[0])
                     : other != null && key[1] != null && key[1].equalsIgnoreCase(other[1]);
             if (same) {
                 return e;
@@ -134,7 +139,11 @@ abstract class VBanList<T> implements BanList<T> {
 
     @Override
     public BanEntry<T> addBan(T target, String reason, Duration duration, String source) {
-        return ban(target, reason, duration == null ? null : Date.from(Instant.now().plus(duration)), source);
+        return ban(
+                target,
+                reason,
+                duration == null ? null : Date.from(Instant.now().plus(duration)),
+                source);
     }
 
     @Override
@@ -163,7 +172,8 @@ abstract class VBanList<T> implements BanList<T> {
     @Override
     public boolean isBanned(T target) {
         String[] key = target == null ? null : key(target);
-        return key != null && VOfflinePlayer.onList(list, key[0] == null ? new UUID(0, 0) : UUID.fromString(key[0]), key[1]);
+        return key != null
+                && VOfflinePlayer.onList(list, key[0] == null ? new UUID(0, 0) : UUID.fromString(key[0]), key[1]);
     }
 
     @Override
@@ -175,7 +185,8 @@ abstract class VBanList<T> implements BanList<T> {
     public void pardon(T target) {
         String[] key = target == null ? null : key(target);
         if (key != null) {
-            VOfflinePlayer.setOnList(list, key[0] == null ? new UUID(0, 0) : UUID.fromString(key[0]), key[1], false, "");
+            VOfflinePlayer.setOnList(
+                    list, key[0] == null ? new UUID(0, 0) : UUID.fromString(key[0]), key[1], false, "");
         }
     }
 
@@ -200,9 +211,17 @@ abstract class VBanList<T> implements BanList<T> {
                 return null;
             }
             String name = text(o, "name");
-            return uuid == null ? null
-                    : VBanEntry.listed(VProfile.create(uuid, name), SoulServer.access_list.BAN, uuid, name == null ? "" : name, reason,
-                            source, created, expires);
+            return uuid == null
+                    ? null
+                    : VBanEntry.listed(
+                            VProfile.create(uuid, name),
+                            SoulServer.access_list.BAN,
+                            uuid,
+                            name == null ? "" : name,
+                            reason,
+                            source,
+                            created,
+                            expires);
         }
 
         @Override
@@ -244,23 +263,27 @@ abstract class VBanList<T> implements BanList<T> {
 
         @Override
         @SuppressWarnings("unchecked")
-        public <E extends BanEntry<? super PlayerProfile>> E addBan(org.bukkit.profile.PlayerProfile target, String reason,
-                Date expires, String source) {
+        public <E extends BanEntry<? super PlayerProfile>> E addBan(
+                org.bukkit.profile.PlayerProfile target, String reason, Date expires, String source) {
             return (E) ban(paper(target), reason, expires, source);
         }
 
         @Override
         @SuppressWarnings("unchecked")
-        public <E extends BanEntry<? super PlayerProfile>> E addBan(org.bukkit.profile.PlayerProfile target, String reason,
-                Instant expires, String source) {
+        public <E extends BanEntry<? super PlayerProfile>> E addBan(
+                org.bukkit.profile.PlayerProfile target, String reason, Instant expires, String source) {
             return (E) ban(paper(target), reason, expires == null ? null : Date.from(expires), source);
         }
 
         @Override
         @SuppressWarnings("unchecked")
-        public <E extends BanEntry<? super PlayerProfile>> E addBan(org.bukkit.profile.PlayerProfile target, String reason,
-                Duration duration, String source) {
-            return (E) ban(paper(target), reason, duration == null ? null : Date.from(Instant.now().plus(duration)), source);
+        public <E extends BanEntry<? super PlayerProfile>> E addBan(
+                org.bukkit.profile.PlayerProfile target, String reason, Duration duration, String source) {
+            return (E) ban(
+                    paper(target),
+                    reason,
+                    duration == null ? null : Date.from(Instant.now().plus(duration)),
+                    source);
         }
 
         @Override
@@ -289,9 +312,17 @@ abstract class VBanList<T> implements BanList<T> {
         @Override
         VBanEntry<InetAddress> entry(JsonObject o, String reason, String source, Date created, Date expires) {
             InetAddress address = parse(text(o, "ip"));
-            return address == null ? null
-                    : VBanEntry.listed(address, SoulServer.access_list.IP_BAN, new UUID(0, 0), address.getHostAddress(), reason, source,
-                            created, expires);
+            return address == null
+                    ? null
+                    : VBanEntry.listed(
+                            address,
+                            SoulServer.access_list.IP_BAN,
+                            new UUID(0, 0),
+                            address.getHostAddress(),
+                            reason,
+                            source,
+                            created,
+                            expires);
         }
 
         @Override

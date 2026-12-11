@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.*;
-import java.lang.foreign.MemorySegment;
-import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
-
 import static java.lang.foreign.ValueLayout.ADDRESS;
 import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
+
+import java.lang.foreign.MemorySegment;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import org.openbukkit.abi.*;
+import org.openbukkit.jvm.Native;
 
 /**
  * Helpers around the plugin ABI calls the layer makes in many places: keys, world handles,

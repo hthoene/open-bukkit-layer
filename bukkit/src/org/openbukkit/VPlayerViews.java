@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.SoulCore;
-import org.openbukkit.abi.SoulPlayers;
 import io.papermc.paper.datacomponent.DataComponentTypes;
 import io.papermc.paper.datacomponent.item.BlocksAttacks;
 import java.util.Map;
@@ -15,6 +12,9 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
+import org.openbukkit.abi.SoulCore;
+import org.openbukkit.abi.SoulPlayers;
+import org.openbukkit.jvm.Native;
 
 /**
  * What a player sees of others: entities and players hidden from it by plugins (Paper keeps a set
@@ -36,9 +36,12 @@ public interface VPlayerViews extends Player {
     }
 
     private Set<Object> inverters(UUID target, boolean create) {
-        Map<UUID, Set<Object>> mine = create ? INVERTED.computeIfAbsent(getUniqueId(), k -> new ConcurrentHashMap<>())
+        Map<UUID, Set<Object>> mine = create
+                ? INVERTED.computeIfAbsent(getUniqueId(), k -> new ConcurrentHashMap<>())
                 : INVERTED.getOrDefault(getUniqueId(), Map.of());
-        return create ? mine.computeIfAbsent(target, k -> ConcurrentHashMap.newKeySet()) : mine.getOrDefault(target, Set.of());
+        return create
+                ? mine.computeIfAbsent(target, k -> ConcurrentHashMap.newKeySet())
+                : mine.getOrDefault(target, Set.of());
     }
 
     private void invert(Object plugin, Entity entity, boolean hide) {
@@ -86,7 +89,8 @@ public interface VPlayerViews extends Player {
     private void setHidden(UUID entity, boolean hidden) {
         UUID viewer = getUniqueId();
         Native.scratch();
-        if (send(viewer, entity, hidden) == SoulCore.status.WRONG_OWNER || Ctx.current().address() == 0) {
+        if (send(viewer, entity, hidden) == SoulCore.status.WRONG_OWNER
+                || Ctx.current().address() == 0) {
             Layer.server.scheduler.onWorld(((VPlayer) this).worldId(), () -> {
                 if (isOnline()) {
                     Native.scratch();
@@ -125,7 +129,8 @@ public interface VPlayerViews extends Player {
 
     @Override
     default boolean canSee(Entity entity) {
-        return entity.isVisibleByDefault() == inverters(entity.getUniqueId(), false).isEmpty();
+        return entity.isVisibleByDefault()
+                == inverters(entity.getUniqueId(), false).isEmpty();
     }
 
     @Override
@@ -143,8 +148,10 @@ public interface VPlayerViews extends Player {
     @Override
     default boolean unlistPlayer(Player other) {
         Objects.requireNonNull(other, "other");
-        if (!isOnline() || !canSee(other)
-                || !UNLISTED.computeIfAbsent(getUniqueId(), k -> ConcurrentHashMap.newKeySet()).add(other.getUniqueId())) {
+        if (!isOnline()
+                || !canSee(other)
+                || !UNLISTED.computeIfAbsent(getUniqueId(), k -> ConcurrentHashMap.newKeySet())
+                        .add(other.getUniqueId())) {
             return false;
         }
         sendListed(other.getUniqueId(), false);
@@ -167,8 +174,11 @@ public interface VPlayerViews extends Player {
 
     /** {@code player_info_update} with only {@code UPDATE_LISTED} (action 3 of 8: one bit set byte). */
     private void sendListed(UUID other, boolean listed) {
-        ClientPackets.send(getUniqueId(), ClientPackets.of("minecraft:player_info_update",
-                new ClientPackets.Buf().u8(1 << 3).varInt(1).uuid(other).bool(listed)));
+        ClientPackets.send(
+                getUniqueId(),
+                ClientPackets.of(
+                        "minecraft:player_info_update",
+                        new ClientPackets.Buf().u8(1 << 3).varInt(1).uuid(other).bool(listed)));
     }
 
     // ----- Blocking

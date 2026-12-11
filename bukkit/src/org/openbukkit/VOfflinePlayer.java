@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.*;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static java.lang.foreign.ValueLayout.JAVA_LONG;
+
 import java.lang.foreign.MemorySegment;
 import java.lang.invoke.MethodHandle;
 import java.util.Map;
 import java.util.UUID;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
-
-import static java.lang.foreign.ValueLayout.JAVA_INT;
-import static java.lang.foreign.ValueLayout.JAVA_LONG;
+import org.openbukkit.abi.*;
+import org.openbukkit.jvm.Native;
 
 /** A player who is not online (known by UUID, maybe by name). */
 public abstract class VOfflinePlayer extends org.bukkit.craftbukkit.CraftOfflinePlayer implements OfflinePlayer {
@@ -84,7 +84,8 @@ public abstract class VOfflinePlayer extends org.bukkit.craftbukkit.CraftOffline
     static boolean whitelisted(UUID uuid) {
         boolean[] found = {false};
         Native.scratch();
-        Native.forEach(sink -> SoulServer.access_list(Native.plugin, SoulServer.access_list.WHITELIST, sink),
+        Native.forEach(
+                sink -> SoulServer.access_list(Native.plugin, SoulServer.access_list.WHITELIST, sink),
                 item -> found[0] |= uuid.equals(Native.uuid(item)));
         return found[0];
     }
@@ -98,7 +99,8 @@ public abstract class VOfflinePlayer extends org.bukkit.craftbukkit.CraftOffline
     static boolean onList(int list, UUID uuid, String name) {
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
-        return SoulServer.access_get(Native.plugin, list, s.uuid(uuid), s.str(name == null ? "" : name), out) == SoulCore.status.OK
+        return SoulServer.access_get(Native.plugin, list, s.uuid(uuid), s.str(name == null ? "" : name), out)
+                        == SoulCore.status.OK
                 && out.get(JAVA_INT, 0) != 0;
     }
 
@@ -108,27 +110,32 @@ public abstract class VOfflinePlayer extends org.bukkit.craftbukkit.CraftOffline
     }
 
     @SuppressWarnings("unchecked")
-    static <E extends org.bukkit.BanEntry<? super com.destroystokyo.paper.profile.PlayerProfile>> E ban(OfflinePlayer player,
-            String reason, java.util.Date expires, String source) {
+    static <E extends org.bukkit.BanEntry<? super com.destroystokyo.paper.profile.PlayerProfile>> E ban(
+            OfflinePlayer player, String reason, java.util.Date expires, String source) {
         return (E) VBanEntry.player(player.getUniqueId(), player.getName(), reason, expires, source);
     }
 
     @Override
-    public <E extends org.bukkit.BanEntry<? super com.destroystokyo.paper.profile.PlayerProfile>> E ban(String reason,
-            java.util.Date expires, String source) {
+    public <E extends org.bukkit.BanEntry<? super com.destroystokyo.paper.profile.PlayerProfile>> E ban(
+            String reason, java.util.Date expires, String source) {
         return ban(this, reason, expires, source);
     }
 
     @Override
-    public <E extends org.bukkit.BanEntry<? super com.destroystokyo.paper.profile.PlayerProfile>> E ban(String reason,
-            java.time.Instant expires, String source) {
+    public <E extends org.bukkit.BanEntry<? super com.destroystokyo.paper.profile.PlayerProfile>> E ban(
+            String reason, java.time.Instant expires, String source) {
         return ban(reason, expires == null ? null : java.util.Date.from(expires), source);
     }
 
     @Override
-    public <E extends org.bukkit.BanEntry<? super com.destroystokyo.paper.profile.PlayerProfile>> E ban(String reason,
-            java.time.Duration duration, String source) {
-        return ban(reason, duration == null ? null : java.util.Date.from(java.time.Instant.now().plus(duration)), source);
+    public <E extends org.bukkit.BanEntry<? super com.destroystokyo.paper.profile.PlayerProfile>> E ban(
+            String reason, java.time.Duration duration, String source) {
+        return ban(
+                reason,
+                duration == null
+                        ? null
+                        : java.util.Date.from(java.time.Instant.now().plus(duration)),
+                source);
     }
 
     /** Where the player died last, from the saved data of the player. */
@@ -142,7 +149,9 @@ public abstract class VOfflinePlayer extends org.bukkit.craftbukkit.CraftOffline
         if (SoulPlayers.saved_data(Native.plugin, s.uuid(uuid), Native.sink(s)) != SoulCore.status.OK) {
             return null;
         }
-        return BinaryNbt.read(Native.sunkBytes()).get("LastDeathLocation") instanceof Map<?, ?> m ? VEntityLiving.globalPos(m) : null;
+        return BinaryNbt.read(Native.sunkBytes()).get("LastDeathLocation") instanceof Map<?, ?> m
+                ? VEntityLiving.globalPos(m)
+                : null;
     }
 
     @Override
@@ -190,7 +199,8 @@ public abstract class VOfflinePlayer extends org.bukkit.craftbukkit.CraftOffline
         var s = Native.scratch();
         MemorySegment out = s.alloc(SoulCore.Location.SIZE);
         MemorySegment from = WorldApi.location(world.id, at);
-        int status = SoulWorlds.respawn_position(Ctx.current(), s.world(Api.handle(world.id)), from, forced ? 1 : 0, out);
+        int status =
+                SoulWorlds.respawn_position(Ctx.current(), s.world(Api.handle(world.id)), from, forced ? 1 : 0, out);
         if (status == SoulCore.status.NOT_FOUND) {
             return null;
         }
@@ -259,8 +269,8 @@ public abstract class VOfflinePlayer extends org.bukkit.craftbukkit.CraftOffline
             return new VPersistentDataView(online.getPersistentDataContainer());
         }
         Map<String, Object> data = saved();
-        return new VPersistentDataView(VPersistentData.fromNbt(data != null && data.get("BukkitValues") instanceof Map<?, ?> m
-                ? (Map<String, Object>) m : Map.of()));
+        return new VPersistentDataView(VPersistentData.fromNbt(
+                data != null && data.get("BukkitValues") instanceof Map<?, ?> m ? (Map<String, Object>) m : Map.of()));
     }
 
     // ----- Statistics: an online player's, else those in the player's statistics file
@@ -280,7 +290,11 @@ public abstract class VOfflinePlayer extends org.bukkit.craftbukkit.CraftOffline
 
     /** The statistics file of the player in the main world's folder. */
     private java.nio.file.Path statsFile() {
-        return Layer.server.getLevelDirectory().resolve("players").resolve("stats").resolve(uuid + ".json");
+        return Layer.server
+                .getLevelDirectory()
+                .resolve("players")
+                .resolve("stats")
+                .resolve(uuid + ".json");
     }
 
     /** The file's {@code stats} object and the whole file. */
@@ -290,8 +304,10 @@ public abstract class VOfflinePlayer extends org.bukkit.craftbukkit.CraftOffline
             return new com.google.gson.JsonObject();
         }
         try {
-            return com.google.gson.JsonParser.parseString(java.nio.file.Files.readString(file)) instanceof com.google.gson.JsonObject o
-                    ? o : new com.google.gson.JsonObject();
+            return com.google.gson.JsonParser.parseString(java.nio.file.Files.readString(file))
+                            instanceof com.google.gson.JsonObject o
+                    ? o
+                    : new com.google.gson.JsonObject();
         } catch (java.io.IOException | com.google.gson.JsonParseException e) {
             throw new IllegalStateException("Could not read the statistics of " + uuid + ": " + e.getMessage(), e);
         }
@@ -300,15 +316,21 @@ public abstract class VOfflinePlayer extends org.bukkit.craftbukkit.CraftOffline
     /** {@code minecraft.custom:minecraft.jump} as the file's type and key ({@code minecraft:custom}, {@code minecraft:jump}). */
     private static String[] statKey(String criteria) {
         int colon = criteria.indexOf(':');
-        return new String[] {criteria.substring(0, colon).replaceFirst("\\.", ":"),
-                criteria.substring(colon + 1).replaceFirst("\\.", ":")};
+        return new String[] {
+            criteria.substring(0, colon).replaceFirst("\\.", ":"),
+            criteria.substring(colon + 1).replaceFirst("\\.", ":")
+        };
     }
 
     private int offlineStat(String criteria) {
         String[] k = statKey(criteria);
         com.google.gson.JsonObject root = statsJson();
-        return root.get("stats") instanceof com.google.gson.JsonObject stats && stats.get(k[0]) instanceof com.google.gson.JsonObject type
-                && type.get(k[1]) instanceof com.google.gson.JsonPrimitive v && v.isNumber() ? v.getAsInt() : 0;
+        return root.get("stats") instanceof com.google.gson.JsonObject stats
+                        && stats.get(k[0]) instanceof com.google.gson.JsonObject type
+                        && type.get(k[1]) instanceof com.google.gson.JsonPrimitive v
+                        && v.isNumber()
+                ? v.getAsInt()
+                : 0;
     }
 
     private void setOfflineStat(String criteria, int value) {
@@ -461,7 +483,8 @@ public abstract class VOfflinePlayer extends org.bukkit.craftbukkit.CraftOffline
     }
 
     @Override
-    public void incrementStatistic(org.bukkit.Statistic statistic, org.bukkit.entity.EntityType entityType, int amount) {
+    public void incrementStatistic(
+            org.bukkit.Statistic statistic, org.bukkit.entity.EntityType entityType, int amount) {
         String criteria = VStatistics.criteria(statistic, entityType);
         positive(amount);
         Player p = getPlayer();
@@ -478,7 +501,8 @@ public abstract class VOfflinePlayer extends org.bukkit.craftbukkit.CraftOffline
     }
 
     @Override
-    public void decrementStatistic(org.bukkit.Statistic statistic, org.bukkit.entity.EntityType entityType, int amount) {
+    public void decrementStatistic(
+            org.bukkit.Statistic statistic, org.bukkit.entity.EntityType entityType, int amount) {
         String criteria = VStatistics.criteria(statistic, entityType);
         positive(amount);
         Player p = getPlayer();

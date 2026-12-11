@@ -124,7 +124,8 @@ public final class VFolia {
 
     private static void enabled(Plugin plugin) {
         if (plugin == null || !plugin.isEnabled()) {
-            throw new IllegalStateException("Plugin " + (plugin == null ? "null" : plugin.getName()) + " is not enabled");
+            throw new IllegalStateException(
+                    "Plugin " + (plugin == null ? "null" : plugin.getName()) + " is not enabled");
         }
     }
 
@@ -149,7 +150,8 @@ public final class VFolia {
         private final Map<Plugin, java.util.Set<FTask>> tasks = new ConcurrentHashMap<>();
 
         private FTask track(FTask task) {
-            tasks.computeIfAbsent(task.getOwningPlugin(), p -> ConcurrentHashMap.newKeySet()).add(task);
+            tasks.computeIfAbsent(task.getOwningPlugin(), p -> ConcurrentHashMap.newKeySet())
+                    .add(task);
             return task;
         }
 
@@ -170,7 +172,8 @@ public final class VFolia {
         }
 
         @Override
-        public ScheduledTask runAtFixedRate(Plugin plugin, Consumer<ScheduledTask> task, long initialDelayTicks, long periodTicks) {
+        public ScheduledTask runAtFixedRate(
+                Plugin plugin, Consumer<ScheduledTask> task, long initialDelayTicks, long periodTicks) {
             checkDelay(initialDelayTicks);
             checkDelay(periodTicks);
             return track(onWorld(plugin, VScheduler.GLOBAL, task, initialDelayTicks, periodTicks));
@@ -201,14 +204,21 @@ public final class VFolia {
         }
 
         @Override
-        public ScheduledTask runDelayed(Plugin plugin, World world, int chunkX, int chunkZ, Consumer<ScheduledTask> task, long delayTicks) {
+        public ScheduledTask runDelayed(
+                Plugin plugin, World world, int chunkX, int chunkZ, Consumer<ScheduledTask> task, long delayTicks) {
             checkDelay(delayTicks);
             return onWorld(plugin, worldId(world), task, delayTicks, 0);
         }
 
         @Override
-        public ScheduledTask runAtFixedRate(Plugin plugin, World world, int chunkX, int chunkZ, Consumer<ScheduledTask> task,
-                long initialDelayTicks, long periodTicks) {
+        public ScheduledTask runAtFixedRate(
+                Plugin plugin,
+                World world,
+                int chunkX,
+                int chunkZ,
+                Consumer<ScheduledTask> task,
+                long initialDelayTicks,
+                long periodTicks) {
             checkDelay(initialDelayTicks);
             checkDelay(periodTicks);
             return onWorld(plugin, worldId(world), task, initialDelayTicks, periodTicks);
@@ -227,15 +237,19 @@ public final class VFolia {
             FTask task = new FTask(plugin, period > 0);
             java.util.Set<FTask> own = tasks.computeIfAbsent(plugin, p -> ConcurrentHashMap.newKeySet());
             own.add(task);
-            Runnable once = () -> Layer.server.scheduler.async(plugin, () -> {
-                try {
-                    task.runOnce(body);
-                } finally {
-                    if (period <= 0) {
-                        own.remove(task);
-                    }
-                }
-            }, 0, 0);
+            Runnable once = () -> Layer.server.scheduler.async(
+                    plugin,
+                    () -> {
+                        try {
+                            task.runOnce(body);
+                        } finally {
+                            if (period <= 0) {
+                                own.remove(task);
+                            }
+                        }
+                    },
+                    0,
+                    0);
             ScheduledFuture<?> future = period > 0
                     ? TIMER.scheduleAtFixedRate(once, delay, period, unit)
                     : TIMER.schedule(once, delay, unit);
@@ -257,7 +271,8 @@ public final class VFolia {
         }
 
         @Override
-        public ScheduledTask runAtFixedRate(Plugin plugin, Consumer<ScheduledTask> task, long initialDelay, long period, TimeUnit unit) {
+        public ScheduledTask runAtFixedRate(
+                Plugin plugin, Consumer<ScheduledTask> task, long initialDelay, long period, TimeUnit unit) {
             if (period <= 0) {
                 throw new IllegalArgumentException("Period must be > 0");
             }
@@ -301,34 +316,45 @@ public final class VFolia {
         }
 
         @Override
-        public ScheduledTask runDelayed(Plugin plugin, Consumer<ScheduledTask> task, Runnable retired, long delayTicks) {
+        public ScheduledTask runDelayed(
+                Plugin plugin, Consumer<ScheduledTask> task, Runnable retired, long delayTicks) {
             checkDelay(delayTicks);
             return schedule(plugin, task, retired, delayTicks, 0);
         }
 
         @Override
-        public ScheduledTask runAtFixedRate(Plugin plugin, Consumer<ScheduledTask> task, Runnable retired,
-                long initialDelayTicks, long periodTicks) {
+        public ScheduledTask runAtFixedRate(
+                Plugin plugin,
+                Consumer<ScheduledTask> task,
+                Runnable retired,
+                long initialDelayTicks,
+                long periodTicks) {
             checkDelay(initialDelayTicks);
             checkDelay(periodTicks);
             return schedule(plugin, task, retired, initialDelayTicks, periodTicks);
         }
 
-        private ScheduledTask schedule(Plugin plugin, Consumer<ScheduledTask> task, Runnable retired, long delay, long period) {
+        private ScheduledTask schedule(
+                Plugin plugin, Consumer<ScheduledTask> task, Runnable retired, long delay, long period) {
             if (!entity.isValid()) {
                 return null;
             }
             FTask[] self = new FTask[1];
-            self[0] = onWorld(plugin, worldId(entity.getWorld()), t -> {
-                if (entity.isValid()) {
-                    task.accept(t);
-                } else {
-                    self[0].retire();
-                    if (retired != null) {
-                        retired.run();
-                    }
-                }
-            }, delay, period);
+            self[0] = onWorld(
+                    plugin,
+                    worldId(entity.getWorld()),
+                    t -> {
+                        if (entity.isValid()) {
+                            task.accept(t);
+                        } else {
+                            self[0].retire();
+                            if (retired != null) {
+                                retired.run();
+                            }
+                        }
+                    },
+                    delay,
+                    period);
             return self[0];
         }
     }

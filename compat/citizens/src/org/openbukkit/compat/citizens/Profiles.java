@@ -25,7 +25,8 @@ import java.util.UUID;
  * thread, never from a tick.
  */
 final class Profiles implements GameProfileRepository {
-    private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
+    private static final HttpClient HTTP =
+            HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
     private static final String BY_NAME = "https://api.mojang.com/users/profiles/minecraft/";
     private static final String SESSION = "https://sessionserver.mojang.com/session/minecraft/profile/";
 
@@ -34,8 +35,13 @@ final class Profiles implements GameProfileRepository {
     private Profiles() {}
 
     private static JsonElement get(String url) throws IOException, InterruptedException {
-        HttpResponse<String> r = HTTP.send(HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(10))
-                .header("Accept", "application/json").GET().build(), HttpResponse.BodyHandlers.ofString());
+        HttpResponse<String> r = HTTP.send(
+                HttpRequest.newBuilder(URI.create(url))
+                        .timeout(Duration.ofSeconds(10))
+                        .header("Accept", "application/json")
+                        .GET()
+                        .build(),
+                HttpResponse.BodyHandlers.ofString());
         if (r.statusCode() == 204 || r.statusCode() == 404) {
             return null;
         }
@@ -56,7 +62,8 @@ final class Profiles implements GameProfileRepository {
             try {
                 Optional<com.mojang.authlib.services.response.NameAndId> found = findProfileByName(name);
                 if (found.isPresent()) {
-                    callback.onProfileLookupSucceeded(found.get().name(), found.get().id());
+                    callback.onProfileLookupSucceeded(
+                            found.get().name(), found.get().id());
                 } else {
                     callback.onProfileLookupFailed(name, new IOException("no such profile: " + name));
                 }
@@ -77,8 +84,8 @@ final class Profiles implements GameProfileRepository {
                 return Optional.empty();
             }
             JsonObject o = e.getAsJsonObject();
-            return Optional.of(new com.mojang.authlib.services.response.NameAndId(uuid(o.get("id").getAsString()),
-                    o.get("name").getAsString()));
+            return Optional.of(new com.mojang.authlib.services.response.NameAndId(
+                    uuid(o.get("id").getAsString()), o.get("name").getAsString()));
         } catch (IOException e) {
             throw new IllegalStateException(e.getMessage(), e);
         } catch (InterruptedException e) {
@@ -97,12 +104,18 @@ final class Profiles implements GameProfileRepository {
             return profile;
         }
         JsonObject o = e.getAsJsonObject();
-        com.google.common.collect.Multimap<String, Property> map = com.google.common.collect.LinkedHashMultimap.create();
+        com.google.common.collect.Multimap<String, Property> map =
+                com.google.common.collect.LinkedHashMultimap.create();
         JsonArray props = o.has("properties") ? o.getAsJsonArray("properties") : new JsonArray();
         for (JsonElement p : props) {
             JsonObject q = p.getAsJsonObject();
             String n = q.get("name").getAsString();
-            map.put(n, new Property(n, q.get("value").getAsString(), q.has("signature") ? q.get("signature").getAsString() : null));
+            map.put(
+                    n,
+                    new Property(
+                            n,
+                            q.get("value").getAsString(),
+                            q.has("signature") ? q.get("signature").getAsString() : null));
         }
         String name = o.has("name") ? o.get("name").getAsString() : profile.name();
         return new GameProfile(profile.id(), name, new PropertyMap(map));

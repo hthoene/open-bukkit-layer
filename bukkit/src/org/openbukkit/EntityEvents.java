@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.abi.SoulEvents;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static org.openbukkit.Events.uuid;
+
 import java.lang.foreign.MemorySegment;
 import java.util.ArrayList;
 import java.util.List;
@@ -37,9 +39,7 @@ import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.event.vehicle.VehicleEnterEvent;
 import org.bukkit.event.vehicle.VehicleExitEvent;
 import org.bukkit.inventory.ItemStack;
-
-import static org.openbukkit.Events.uuid;
-import static java.lang.foreign.ValueLayout.JAVA_INT;
+import org.openbukkit.abi.SoulEvents;
 
 /**
  * Native entity events → Bukkit events: picking up items, taming, breeding, portals,
@@ -110,7 +110,8 @@ final class EntityEvents {
             case SoulEvents.event.SHEEP_DYE_WOOL -> dye(h.reinterpret(SoulEvents.SheepDyeEvent.SIZE));
             case SoulEvents.event.PROJECTILE_LAUNCH -> launch(h.reinterpret(SoulEvents.ProjectileLaunchEvent.SIZE));
             case SoulEvents.event.PROJECTILE_HIT -> hit(h.reinterpret(SoulEvents.ProjectileHitEvent.SIZE));
-            case SoulEvents.event.VEHICLE_ENTER, SoulEvents.event.VEHICLE_EXIT -> vehicle(kind, h.reinterpret(SoulEvents.VehicleEvent.SIZE));
+            case SoulEvents.event.VEHICLE_ENTER, SoulEvents.event.VEHICLE_EXIT ->
+                vehicle(kind, h.reinterpret(SoulEvents.VehicleEvent.SIZE));
             default -> null;
         };
     }
@@ -133,7 +134,8 @@ final class EntityEvents {
             return null;
         }
         int count = e.get(JAVA_INT, SoulEvents.PickupEvent.count);
-        int remaining = Math.max(0, WorldEvents.stack(e, SoulEvents.PickupEvent.item).getAmount() - count);
+        int remaining =
+                Math.max(0, WorldEvents.stack(e, SoulEvents.PickupEvent.item).getAmount() - count);
         // Paper: a player's attempt first, then the old player event and the entity event.
         List<Event> events = new ArrayList<>();
         if (who instanceof Player p) {
@@ -161,7 +163,8 @@ final class EntityEvents {
     }
 
     private static Events.State tame(MemorySegment e) {
-        if (!Events.listens(EntityTameEvent.class) || !(entity(e, SoulEvents.TameEvent.entity) instanceof LivingEntity animal)
+        if (!Events.listens(EntityTameEvent.class)
+                || !(entity(e, SoulEvents.TameEvent.entity) instanceof LivingEntity animal)
                 || !(entity(e, SoulEvents.TameEvent.owner) instanceof AnimalTamer owner)) {
             return null;
         }
@@ -169,7 +172,8 @@ final class EntityEvents {
     }
 
     private static Events.State breed(MemorySegment e) {
-        if (!Events.listens(EntityBreedEvent.class) || !(entity(e, SoulEvents.BreedEvent.child) instanceof LivingEntity child)
+        if (!Events.listens(EntityBreedEvent.class)
+                || !(entity(e, SoulEvents.BreedEvent.child) instanceof LivingEntity child)
                 || !(entity(e, SoulEvents.BreedEvent.mother) instanceof LivingEntity mother)
                 || !(entity(e, SoulEvents.BreedEvent.father) instanceof LivingEntity father)) {
             return null;
@@ -177,9 +181,10 @@ final class EntityEvents {
         LivingEntity breeder = entity(e, SoulEvents.BreedEvent.breeder) instanceof LivingEntity l ? l : null;
         // The food the breeder used is gone by now: Paper reports the item in hand, which the
         // record does not carry.
-        EntityBreedEvent event = new EntityBreedEvent(child, mother, father, breeder, null,
-                e.get(JAVA_INT, SoulEvents.BreedEvent.experience));
-        return EventStates.Fire.of(e, event, () -> e.set(JAVA_INT, SoulEvents.BreedEvent.experience, event.getExperience()));
+        EntityBreedEvent event = new EntityBreedEvent(
+                child, mother, father, breeder, null, e.get(JAVA_INT, SoulEvents.BreedEvent.experience));
+        return EventStates.Fire.of(
+                e, event, () -> e.set(JAVA_INT, SoulEvents.BreedEvent.experience, event.getExperience()));
     }
 
     private static Events.State portal(MemorySegment e) {
@@ -232,7 +237,8 @@ final class EntityEvents {
         }
         // Paper's zap events come first for a lightning conversion.
         Event zap = e.get(JAVA_INT, SoulEvents.TransformEvent.reason) == SoulEvents.transform_reason.LIGHTNING
-                ? ActionEventsMore.zap(from, to) : null;
+                ? ActionEventsMore.zap(from, to)
+                : null;
         if (!Events.listens(EntityTransformEvent.class)) {
             return zap == null ? null : EventStates.Fire.of(e, zap);
         }
@@ -250,12 +256,12 @@ final class EntityEvents {
         };
         List<Entity> all = new ArrayList<>(List.of(to));
         EntityTransformEvent transform = new EntityTransformEvent(from, all, reason);
-        return zap == null ? EventStates.Fire.of(e, transform)
-                : new EventStates.Fire(e, List.of(zap, transform), null);
+        return zap == null ? EventStates.Fire.of(e, transform) : new EventStates.Fire(e, List.of(zap, transform), null);
     }
 
     private static Events.State resurrect(MemorySegment e) {
-        if (!Events.listens(EntityResurrectEvent.class) || !(entity(e, SoulEvents.EntityEvent.entity) instanceof LivingEntity who)) {
+        if (!Events.listens(EntityResurrectEvent.class)
+                || !(entity(e, SoulEvents.EntityEvent.entity) instanceof LivingEntity who)) {
             return null;
         }
         return EventStates.Fire.of(e, new EntityResurrectEvent(who, totemHand(who)));
@@ -272,16 +278,19 @@ final class EntityEvents {
             return org.bukkit.inventory.EquipmentSlot.HAND;
         }
         return eq.getItemInOffHand().hasData(io.papermc.paper.datacomponent.DataComponentTypes.DEATH_PROTECTION)
-                ? org.bukkit.inventory.EquipmentSlot.OFF_HAND : null;
+                ? org.bukkit.inventory.EquipmentSlot.OFF_HAND
+                : null;
     }
 
     private static Events.State dye(MemorySegment e) {
-        if (!Events.listens(SheepDyeWoolEvent.class) || !(entity(e, SoulEvents.SheepDyeEvent.entity) instanceof Sheep sheep)) {
+        if (!Events.listens(SheepDyeWoolEvent.class)
+                || !(entity(e, SoulEvents.SheepDyeEvent.entity) instanceof Sheep sheep)) {
             return null;
         }
         DyeColor color;
         try {
-            color = DyeColor.valueOf(Events.str(e, SoulEvents.SheepDyeEvent.color).toUpperCase(Locale.ROOT));
+            color = DyeColor.valueOf(
+                    Events.str(e, SoulEvents.SheepDyeEvent.color).toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException ex) {
             return null;
         }
@@ -300,7 +309,8 @@ final class EntityEvents {
         }
         // Paper: the player's launch of the projectile it made, then its launch into the world.
         List<Event> events = new ArrayList<>();
-        Event launch = player ? PaperEvents.launched(projectile, entity(e, SoulEvents.ProjectileLaunchEvent.shooter)) : null;
+        Event launch =
+                player ? PaperEvents.launched(projectile, entity(e, SoulEvents.ProjectileLaunchEvent.shooter)) : null;
         if (launch != null) {
             events.add(launch);
         }

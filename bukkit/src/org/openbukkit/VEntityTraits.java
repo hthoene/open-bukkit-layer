@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static java.lang.foreign.ValueLayout.JAVA_LONG;
 import static org.openbukkit.VEntityKinds.merge;
 import static org.openbukkit.VEntityKinds.nbt;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.SoulCore;
-import org.openbukkit.abi.SoulEntities;
 import java.lang.foreign.MemorySegment;
 import java.util.UUID;
 import org.bukkit.Location;
@@ -33,9 +32,9 @@ import org.bukkit.entity.Player;
 import org.bukkit.entity.SulfurCube;
 import org.bukkit.entity.Warden;
 import org.bukkit.entity.minecart.ExplosiveMinecart;
-
-import static java.lang.foreign.ValueLayout.JAVA_INT;
-import static java.lang.foreign.ValueLayout.JAVA_LONG;
+import org.openbukkit.abi.SoulCore;
+import org.openbukkit.abi.SoulEntities;
+import org.openbukkit.jvm.Native;
 
 /**
  * Entity state and actions of {@code soulshale.entities} 1.8 (#588), newer than the generated
@@ -109,7 +108,8 @@ final class VEntityTraits {
 
     /** Whether the server has entities 1.8 (asked once). */
     private static final class On {
-        static final boolean ON = !Native.table(SoulEntities.NAME, SoulEntities.MAJOR, 8).equals(MemorySegment.NULL);
+        static final boolean ON =
+                !Native.table(SoulEntities.NAME, SoulEntities.MAJOR, 8).equals(MemorySegment.NULL);
     }
 
     static boolean on() {
@@ -118,7 +118,8 @@ final class VEntityTraits {
 
     static void need(String what) {
         if (!On.ON) {
-            throw new UnsupportedOperationException("Open Bukkit Layer: " + what + " needs a newer server (entities 1.8)");
+            throw new UnsupportedOperationException(
+                    "Open Bukkit Layer: " + what + " needs a newer server (entities 1.8)");
         }
     }
 
@@ -226,7 +227,9 @@ final class VEntityTraits {
     static Location location(Entity e, int prop, String what) {
         need(what);
         MemorySegment v = VEntityGameActs.value(e, prop, what);
-        return v.get(JAVA_INT, SoulCore.Value.tag) == SoulCore.value_tag.VEC3 ? VEntityGameActs.location(e.getWorld(), v) : null;
+        return v.get(JAVA_INT, SoulCore.Value.tag) == SoulCore.value_tag.VEC3
+                ? VEntityGameActs.location(e.getWorld(), v)
+                : null;
     }
 
     /** Sets a vector property, or none for null. */
@@ -269,7 +272,8 @@ final class VEntityTraits {
         @Override
         default org.bukkit.Sound getAmbientSound() {
             org.bukkit.NamespacedKey type = getType().getKey();
-            org.bukkit.NamespacedKey key = new org.bukkit.NamespacedKey(type.getNamespace(), "entity." + type.getKey() + ".ambient");
+            org.bukkit.NamespacedKey key =
+                    new org.bukkit.NamespacedKey(type.getNamespace(), "entity." + type.getKey() + ".ambient");
             return org.bukkit.Registry.SOUNDS.get(key);
         }
 
@@ -299,7 +303,13 @@ final class VEntityTraits {
         @Override
         default void rangedAttack(LivingEntity target, float charge) {
             VEntityKinds.notNull(target, "Target");
-            act(this, RANGED_ATTACK, Math.round(charge * 1000.0), target.getUniqueId(), null, "RangedEntity.rangedAttack");
+            act(
+                    this,
+                    RANGED_ATTACK,
+                    Math.round(charge * 1000.0),
+                    target.getUniqueId(),
+                    null,
+                    "RangedEntity.rangedAttack");
         }
 
         /** Paper's: raising the hands is the mob's aggressive flag. */
@@ -483,7 +493,9 @@ final class VEntityTraits {
         @Override
         default void setMinWaitTime(int min) {
             if (min < 0 || min > getMaxWaitTime()) {
-                throw new IllegalArgumentException("The minimum wait time should be higher than or equal to 0 and lower than the maximum wait time");
+                throw new IllegalArgumentException(
+                        "The minimum wait time should be higher than or equal to 0 and lower than the maximum wait"
+                                + " time");
             }
             set(this, HOOK_MIN_WAIT, min, "FishHook.setMinWaitTime");
         }
@@ -496,7 +508,8 @@ final class VEntityTraits {
         @Override
         default void setMaxWaitTime(int max) {
             if (max < 0 || max < getMinWaitTime()) {
-                throw new IllegalArgumentException("The maximum wait time should be higher than or equal to 0 and the minimum wait time");
+                throw new IllegalArgumentException(
+                        "The maximum wait time should be higher than or equal to 0 and the minimum wait time");
             }
             set(this, HOOK_MAX_WAIT, max, "FishHook.setMaxWaitTime");
         }
@@ -504,7 +517,8 @@ final class VEntityTraits {
         @Override
         default void setWaitTime(int min, int max) {
             if (min < 0 || max < 0 || min > max) {
-                throw new IllegalArgumentException("The minimum/maximum wait time should be higher than or equal to 0 and the minimum wait time");
+                throw new IllegalArgumentException(
+                        "The minimum/maximum wait time should be higher than or equal to 0 and the minimum wait time");
             }
             set(this, HOOK_MAX_WAIT, max, "FishHook.setWaitTime");
             set(this, HOOK_MIN_WAIT, min, "FishHook.setWaitTime");
@@ -518,7 +532,9 @@ final class VEntityTraits {
         @Override
         default void setMinLureTime(int min) {
             if (min < 0 || min > getMaxLureTime()) {
-                throw new IllegalArgumentException("The minimum lure time should be higher than or equal to 0 and lower than the maximum lure time");
+                throw new IllegalArgumentException(
+                        "The minimum lure time should be higher than or equal to 0 and lower than the maximum lure"
+                                + " time");
             }
             set(this, HOOK_MIN_LURE_TIME, min, "FishHook.setMinLureTime");
         }
@@ -531,7 +547,8 @@ final class VEntityTraits {
         @Override
         default void setMaxLureTime(int max) {
             if (max < 0 || max < getMinLureTime()) {
-                throw new IllegalArgumentException("The maximum lure time should be higher than or equal to 0 and the minimum lure time");
+                throw new IllegalArgumentException(
+                        "The maximum lure time should be higher than or equal to 0 and the minimum lure time");
             }
             set(this, HOOK_MAX_LURE_TIME, max, "FishHook.setMaxLureTime");
         }
@@ -539,7 +556,8 @@ final class VEntityTraits {
         @Override
         default void setLureTime(int min, int max) {
             if (min < 0 || max < 0 || min > max) {
-                throw new IllegalArgumentException("The minimum/maximum lure time should be higher than or equal to 0 and the minimum lure time");
+                throw new IllegalArgumentException(
+                        "The minimum/maximum lure time should be higher than or equal to 0 and the minimum lure time");
             }
             set(this, HOOK_MAX_LURE_TIME, max, "FishHook.setLureTime");
             set(this, HOOK_MIN_LURE_TIME, min, "FishHook.setLureTime");
@@ -553,7 +571,8 @@ final class VEntityTraits {
         @Override
         default void setMinLureAngle(float min) {
             if (min > getMaxLureAngle()) {
-                throw new IllegalArgumentException("The minimum lure angle should be lower than the maximum lure angle");
+                throw new IllegalArgumentException(
+                        "The minimum lure angle should be lower than the maximum lure angle");
             }
             set(this, HOOK_MIN_LURE_ANGLE, min, "FishHook.setMinLureAngle");
         }
@@ -566,7 +585,8 @@ final class VEntityTraits {
         @Override
         default void setMaxLureAngle(float max) {
             if (max < getMinLureAngle()) {
-                throw new IllegalArgumentException("The minimum lure angle should be lower than the maximum lure angle");
+                throw new IllegalArgumentException(
+                        "The minimum lure angle should be lower than the maximum lure angle");
             }
             set(this, HOOK_MAX_LURE_ANGLE, max, "FishHook.setMaxLureAngle");
         }
@@ -574,7 +594,8 @@ final class VEntityTraits {
         @Override
         default void setLureAngle(float min, float max) {
             if (min > max) {
-                throw new IllegalArgumentException("The minimum lure angle should be lower than the maximum lure angle");
+                throw new IllegalArgumentException(
+                        "The minimum lure angle should be lower than the maximum lure angle");
             }
             set(this, HOOK_MAX_LURE_ANGLE, max, "FishHook.setLureAngle");
             set(this, HOOK_MIN_LURE_ANGLE, min, "FishHook.setLureAngle");
@@ -646,7 +667,11 @@ final class VEntityTraits {
         /** Paper's podium override (where the dragon's phases fly to land); null: the world's exit portal. */
         @Override
         default void setPodium(Location location) {
-            setLocation(this, DRAGON_PODIUM, location == null ? null : location.getBlock().getLocation(), "EnderDragon.setPodium");
+            setLocation(
+                    this,
+                    DRAGON_PODIUM,
+                    location == null ? null : location.getBlock().getLocation(),
+                    "EnderDragon.setPodium");
         }
     }
 
@@ -675,21 +700,23 @@ final class VEntityTraits {
     /** Item frames save their 3D facing ({@code Facing}), the others their horizontal one ({@code facing}). */
     static void face(Hanging h, BlockFace face) {
         if (h instanceof ItemFrame) {
-            merge(h, "Facing", (byte) switch (face) {
-                case DOWN -> 0;
-                case UP -> 1;
-                case NORTH -> 2;
-                case SOUTH -> 3;
-                case WEST -> 4;
-                default -> 5;
-            });
+            merge(h, "Facing", (byte)
+                    switch (face) {
+                        case DOWN -> 0;
+                        case UP -> 1;
+                        case NORTH -> 2;
+                        case SOUTH -> 3;
+                        case WEST -> 4;
+                        default -> 5;
+                    });
         } else {
-            merge(h, "facing", (byte) switch (face) {
-                case SOUTH -> 0;
-                case WEST -> 1;
-                case NORTH -> 2;
-                default -> 3;
-            });
+            merge(h, "facing", (byte)
+                    switch (face) {
+                        case SOUTH -> 0;
+                        case WEST -> 1;
+                        case NORTH -> 2;
+                        default -> 3;
+                    });
         }
     }
 

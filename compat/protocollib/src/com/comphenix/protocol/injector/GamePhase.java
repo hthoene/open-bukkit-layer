@@ -3,7 +3,9 @@ package com.comphenix.protocol.injector;
 
 /** When a listener receives packets. */
 public enum GamePhase {
-    LOGIN, PLAYING, BOTH;
+    LOGIN,
+    PLAYING,
+    BOTH;
 
     public boolean hasLogin() {
         return this == LOGIN || this == BOTH;

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.*;
 import java.lang.foreign.MemorySegment;
+import org.openbukkit.abi.*;
+import org.openbukkit.jvm.Native;
 
 /**
  * The context of the native callback that is running plugin code. Owner-bound host calls
@@ -51,12 +51,13 @@ public final class Ctx {
      * Per thread: whether Java started it (its first frame is a {@link Thread}'s {@code run} or
      * the JDK's), not the server calling in (whose first frame is the layer's callback).
      */
-    private static final ThreadLocal<Boolean> STARTED_BY_JAVA = ThreadLocal.withInitial(() -> StackWalker
-            .getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE)
-            .walk(s -> s.reduce((a, b) -> b))
-            .map(f -> Thread.class.isAssignableFrom(f.getDeclaringClass()) || f.getClassName().startsWith("java.")
-                    || f.getClassName().startsWith("jdk."))
-            .orElse(false));
+    private static final ThreadLocal<Boolean> STARTED_BY_JAVA =
+            ThreadLocal.withInitial(() -> StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE)
+                    .walk(s -> s.reduce((a, b) -> b))
+                    .map(f -> Thread.class.isAssignableFrom(f.getDeclaringClass())
+                            || f.getClassName().startsWith("java.")
+                            || f.getClassName().startsWith("jdk."))
+                    .orElse(false));
 
     /** Throws for a failed owner-bound call. */
     public static void check(int status, String what) {
@@ -64,8 +65,9 @@ public final class Ctx {
             return;
         }
         throw switch (status) {
-            case SoulCore.status.WRONG_OWNER -> new IllegalStateException(
-                    what + ": not allowed from this thread or task (the world is owned by another task)");
+            case SoulCore.status.WRONG_OWNER ->
+                new IllegalStateException(
+                        what + ": not allowed from this thread or task (the world is owned by another task)");
             case SoulCore.status.NOT_FOUND -> new IllegalStateException(what + ": not loaded or not found");
             case SoulCore.status.UNSUPPORTED -> {
                 String message = Native.lastError();

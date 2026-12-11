@@ -68,10 +68,12 @@ final class SelfTest844 {
             }
             check(all && w.sections == 1, "a section is read once and its blocks come from the cache: " + w.sections);
             int keys = w.keys;
-            check(cache.read(1, -3, 4, 20, -64, 320) == w.at(-3, 4, 20) && w.keys == keys,
+            check(
+                    cache.read(1, -3, 4, 20, -64, 320) == w.at(-3, 4, 20) && w.keys == keys,
                     "without a host call the key is not asked again");
             Native.epoch++;
-            check(cache.read(1, -3, 4, 20, -64, 320) == w.at(-3, 4, 20) && w.keys == keys + 1 && w.sections == 1,
+            check(
+                    cache.read(1, -3, 4, 20, -64, 320) == w.at(-3, 4, 20) && w.keys == keys + 1 && w.sections == 1,
                     "after a host call the same key keeps the cache");
             w.generation++;
             w.epoch++;
@@ -82,16 +84,19 @@ final class SelfTest844 {
                 check(s == -1 || s == w.at(-3, 4, 20), "a changed world is never read from the old cache: " + s);
                 changed += s == -1 ? 1 : 0;
             }
-            check(changed == 16 && w.sections == 2, "a new key drops the cache; it fills again after a few reads: "
-                    + changed + " " + w.sections);
-            check(cache.read(1, 0, 400, 0, -64, 320) == -1 && cache.read(1, 0, -65, 0, -64, 320) == -1,
+            check(
+                    changed == 16 && w.sections == 2,
+                    "a new key drops the cache; it fills again after a few reads: " + changed + " " + w.sections);
+            check(
+                    cache.read(1, 0, 400, 0, -64, 320) == -1 && cache.read(1, 0, -65, 0, -64, 320) == -1,
                     "outside the build height the server answers");
             int sections = w.sections;
             check(cache.read(2, -3, 4, 20, -64, 320) == -1, "another world drops the cache");
             for (int i = 0; i < 16; i++) {
                 cache.read(2, -3, 4, 20, -64, 320);
             }
-            check(cache.read(2, -3, 4, 20, -64, 320) == w.at(-3, 4, 20) && w.sections == sections + 1,
+            check(
+                    cache.read(2, -3, 4, 20, -64, 320) == w.at(-3, 4, 20) && w.sections == sections + 1,
                     "the other world's section is read");
             w.loaded = false;
             check(cache.read(2, 500, 4, 20, -64, 320) == -1, "a chunk that is not loaded goes to the server");

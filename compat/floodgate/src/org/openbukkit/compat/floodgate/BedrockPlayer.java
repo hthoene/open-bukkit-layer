@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit.compat.floodgate;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.*;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+
 import java.lang.foreign.MemorySegment;
 import java.util.Map;
 import java.util.UUID;
@@ -13,8 +13,8 @@ import org.geysermc.floodgate.util.DeviceOs;
 import org.geysermc.floodgate.util.InputMode;
 import org.geysermc.floodgate.util.LinkedPlayer;
 import org.geysermc.floodgate.util.UiProfile;
-
-import static java.lang.foreign.ValueLayout.JAVA_INT;
+import org.openbukkit.abi.*;
+import org.openbukkit.jvm.Native;
 
 /** A player of Soulshale's Bedrock frontend, from what the frontend learnt at the login. */
 final class BedrockPlayer implements FloodgatePlayer {
@@ -45,7 +45,8 @@ final class BedrockPlayer implements FloodgatePlayer {
     static BedrockPlayer lookup(UUID uuid) {
         var s = Native.scratch();
         BedrockPlayer[] out = new BedrockPlayer[1];
-        int status = Native.forEach(sink -> SoulBedrock.player(Native.plugin, s.uuid(uuid), sink),
+        int status = Native.forEach(
+                sink -> SoulBedrock.player(Native.plugin, s.uuid(uuid), sink),
                 facts -> out[0] = new BedrockPlayer(uuid, facts));
         return status == SoulCore.status.OK ? out[0] : null;
     }

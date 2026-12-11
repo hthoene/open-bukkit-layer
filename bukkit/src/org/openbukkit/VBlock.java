@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.*;
+import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
+import static java.lang.foreign.ValueLayout.JAVA_FLOAT;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static java.lang.foreign.ValueLayout.JAVA_LONG;
+
 import java.lang.foreign.MemorySegment;
 import java.lang.invoke.MethodHandle;
 import org.bukkit.Location;
@@ -11,11 +14,8 @@ import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.inventory.ItemStack;
-
-import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
-import static java.lang.foreign.ValueLayout.JAVA_FLOAT;
-import static java.lang.foreign.ValueLayout.JAVA_INT;
-import static java.lang.foreign.ValueLayout.JAVA_LONG;
+import org.openbukkit.abi.*;
+import org.openbukkit.jvm.Native;
 
 /** A block position of a world as a Bukkit {@link Block}; reads and writes go to the host. */
 public abstract class VBlock implements Block {
@@ -179,7 +179,8 @@ public abstract class VBlock implements Block {
         pos.set(JAVA_INT, SoulCore.BlockPos.y, y);
         pos.set(JAVA_INT, SoulCore.BlockPos.z, z);
         MemorySegment out = s.alloc(4);
-        Ctx.check(SoulBlocks.destroy_progress(Ctx.current(), Api.world(world.id), pos, s.uuid(player.getUniqueId()), out),
+        Ctx.check(
+                SoulBlocks.destroy_progress(Ctx.current(), Api.world(world.id), pos, s.uuid(player.getUniqueId()), out),
                 "Block.getBreakSpeed");
         return out.get(JAVA_FLOAT, 0);
     }
@@ -211,8 +212,14 @@ public abstract class VBlock implements Block {
             boolean lx = (corner & 4) == 0;
             boolean ly = (corner & 2) == 0;
             boolean lz = (corner & 1) == 0;
-            double d = fiddledDistance(seed, lx ? qx : qx + 1, ly ? qy : qy + 1, lz ? qz : qz + 1,
-                    lx ? fx : fx - 1, ly ? fy : fy - 1, lz ? fz : fz - 1);
+            double d = fiddledDistance(
+                    seed,
+                    lx ? qx : qx + 1,
+                    ly ? qy : qy + 1,
+                    lz ? qz : qz + 1,
+                    lx ? fx : fx - 1,
+                    ly ? fy : fy - 1,
+                    lz ? fz : fz - 1);
             if (nearest > d) {
                 best = corner;
                 nearest = d;
@@ -232,9 +239,14 @@ public abstract class VBlock implements Block {
     /** {@code BiomeManager.obfuscateSeed}: the first 8 bytes (little-endian) of SHA-256 of the seed's little-endian bytes. */
     private static long zoomSeed(long seed) {
         try {
-            byte[] in = java.nio.ByteBuffer.allocate(8).order(java.nio.ByteOrder.LITTLE_ENDIAN).putLong(seed).array();
+            byte[] in = java.nio.ByteBuffer.allocate(8)
+                    .order(java.nio.ByteOrder.LITTLE_ENDIAN)
+                    .putLong(seed)
+                    .array();
             byte[] hash = java.security.MessageDigest.getInstance("SHA-256").digest(in);
-            return java.nio.ByteBuffer.wrap(hash, 0, 8).order(java.nio.ByteOrder.LITTLE_ENDIAN).getLong();
+            return java.nio.ByteBuffer.wrap(hash, 0, 8)
+                    .order(java.nio.ByteOrder.LITTLE_ENDIAN)
+                    .getLong();
         } catch (java.security.NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);
         }
@@ -334,7 +346,9 @@ public abstract class VBlock implements Block {
     @Override
     public BlockFace getFace(Block block) {
         for (BlockFace face : BlockFace.values()) {
-            if (block.getX() == x + face.getModX() && block.getY() == y + face.getModY() && block.getZ() == z + face.getModZ()) {
+            if (block.getX() == x + face.getModX()
+                    && block.getY() == y + face.getModY()
+                    && block.getZ() == z + face.getModZ()) {
                 return face;
             }
         }
@@ -390,8 +404,14 @@ public abstract class VBlock implements Block {
         if (!NativeProps.hasBlocks()) {
             return world.getTemperature(x, y, z);
         }
-        return NativeProps.blockNumber(world, x, y, z, org.openbukkit.abi.SoulBlocks.block_prop.TEMPERATURE,
-                world.getTemperature(x, y, z), "Block.getTemperature");
+        return NativeProps.blockNumber(
+                world,
+                x,
+                y,
+                z,
+                org.openbukkit.abi.SoulBlocks.block_prop.TEMPERATURE,
+                world.getTemperature(x, y, z),
+                "Block.getTemperature");
     }
 
     @Override
@@ -440,8 +460,8 @@ public abstract class VBlock implements Block {
     // ----- Metadata (Metadatable): per block position, kept for the server's lifetime as
     // Bukkit's block metadata store does.
 
-    private static final java.util.Map<Block, java.util.Map<String, java.util.List<org.bukkit.metadata.MetadataValue>>> METADATA =
-            new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.util.Map<Block, java.util.Map<String, java.util.List<org.bukkit.metadata.MetadataValue>>>
+            METADATA = new java.util.concurrent.ConcurrentHashMap<>();
 
     @Override
     public void setMetadata(String key, org.bukkit.metadata.MetadataValue value) {
@@ -499,7 +519,8 @@ public abstract class VBlock implements Block {
         try {
             var s = Native.scratch();
             MemorySegment out = s.alloc(4);
-            Ctx.check(SoulBlocks.destroy(Ctx.current(), Api.world(world.id), pos(s), handle, s.uuid(NIL), flags, out),
+            Ctx.check(
+                    SoulBlocks.destroy(Ctx.current(), Api.world(world.id), pos(s), handle, s.uuid(NIL), flags, out),
                     "Block.breakNaturally");
             return out.get(JAVA_INT, 0) != 0;
         } finally {
@@ -536,7 +557,8 @@ public abstract class VBlock implements Block {
     @Override
     public boolean breakNaturally(ItemStack tool, boolean triggerEffect, boolean dropExperience, boolean forceEffect) {
         boolean drops = tool == null || BlockFacts.preferredTool(tool, stateId());
-        int flags = (drops ? SoulBlocks.destroy_flag.DROP_ITEMS : 0) | (dropExperience ? SoulBlocks.destroy_flag.DROP_XP : 0)
+        int flags = (drops ? SoulBlocks.destroy_flag.DROP_ITEMS : 0)
+                | (dropExperience ? SoulBlocks.destroy_flag.DROP_XP : 0)
                 | (triggerEffect && (drops || forceEffect) ? SoulBlocks.destroy_flag.EFFECTS : 0);
         return destroy(tool, flags) && drops;
     }
@@ -568,7 +590,8 @@ public abstract class VBlock implements Block {
             MemorySegment pos = pos(s);
             MemorySegment breaker = s.uuid(entity == null ? NIL : entity.getUniqueId());
             MemorySegment handleWorld = Api.world(world.id);
-            int status = Native.forEach(sink -> SoulBlocks.drops(Ctx.current(), handleWorld, pos, handle, breaker, sink),
+            int status = Native.forEach(
+                    sink -> SoulBlocks.drops(Ctx.current(), handleWorld, pos, handle, breaker, sink),
                     item -> stacks.add(item.get(JAVA_LONG, 0)));
             if (status == SoulCore.status.NOT_LOADED || status == SoulCore.status.NOT_FOUND) {
                 stacks.forEach(Api::release);
@@ -621,7 +644,8 @@ public abstract class VBlock implements Block {
         }
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
-        int status = SoulBlocks.can_survive(Ctx.current(), Api.world(world.id), pos(s), ((VBlockData) data).stateId(), out);
+        int status =
+                SoulBlocks.can_survive(Ctx.current(), Api.world(world.id), pos(s), ((VBlockData) data).stateId(), out);
         if (status == SoulCore.status.NOT_LOADED) {
             return false;
         }
@@ -706,7 +730,9 @@ public abstract class VBlock implements Block {
     public boolean applyBoneMeal(BlockFace face) {
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
-        Ctx.check(SoulBlocks.bone_meal(Ctx.current(), Api.world(world.id), pos(s), face(face), out), "Block.applyBoneMeal");
+        Ctx.check(
+                SoulBlocks.bone_meal(Ctx.current(), Api.world(world.id), pos(s), face(face), out),
+                "Block.applyBoneMeal");
         return out.get(JAVA_INT, 0) != 0;
     }
 
@@ -788,7 +814,8 @@ public abstract class VBlock implements Block {
             }
         }
         // no shape: Paper's empty box at the origin
-        return !own.isEmpty() ? new org.bukkit.util.BoundingBox(lo[0], lo[1], lo[2], hi[0], hi[1], hi[2])
+        return !own.isEmpty()
+                ? new org.bukkit.util.BoundingBox(lo[0], lo[1], lo[2], hi[0], hi[1], hi[2])
                 : new org.bukkit.util.BoundingBox();
     }
 
@@ -843,7 +870,10 @@ public abstract class VBlock implements Block {
      * SOURCE_ONLY} also its fluid); the blocks before it are passed through.
      */
     @Override
-    public org.bukkit.util.RayTraceResult rayTrace(org.bukkit.Location start, org.bukkit.util.Vector direction, double maxDistance,
+    public org.bukkit.util.RayTraceResult rayTrace(
+            org.bukkit.Location start,
+            org.bukkit.util.Vector direction,
+            double maxDistance,
             org.bukkit.FluidCollisionMode fluidCollisionMode) {
         if (start == null || direction == null) {
             throw new IllegalArgumentException("start and direction cannot be null");
@@ -874,9 +904,14 @@ public abstract class VBlock implements Block {
             return null;
         }
         double from = Math.max(0, enter - 1.0e-4);
-        io.papermc.paper.math.Position at = io.papermc.paper.math.Position.fine(p[0] + d[0] * from, p[1] + d[1] * from,
-                p[2] + d[2] * from);
-        return world.rayTraceBlocks(at, dir, Math.min(maxDistance, exit + 1.0e-4) - from, fluidCollisionMode, false,
+        io.papermc.paper.math.Position at =
+                io.papermc.paper.math.Position.fine(p[0] + d[0] * from, p[1] + d[1] * from, p[2] + d[2] * from);
+        return world.rayTraceBlocks(
+                at,
+                dir,
+                Math.min(maxDistance, exit + 1.0e-4) - from,
+                fluidCollisionMode,
+                false,
                 hit -> hit.getX() == x && hit.getY() == y && hit.getZ() == z);
     }
 }

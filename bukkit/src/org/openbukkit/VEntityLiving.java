@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.SoulCore;
-import org.openbukkit.abi.SoulEntities;
 import java.lang.foreign.MemorySegment;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -28,6 +25,9 @@ import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.util.RayTraceResult;
 import org.bukkit.util.Vector;
+import org.openbukkit.abi.SoulCore;
+import org.openbukkit.abi.SoulEntities;
+import org.openbukkit.jvm.Native;
 
 /**
  * What every living entity answers besides {@link VEntity}'s members (#529): eyes and what they
@@ -122,15 +122,17 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
     }
 
     @Override
-    default BlockFace getTargetBlockFace(int maxDistance, com.destroystokyo.paper.block.TargetBlockInfo.FluidMode mode) {
+    default BlockFace getTargetBlockFace(
+            int maxDistance, com.destroystokyo.paper.block.TargetBlockInfo.FluidMode mode) {
         return getTargetBlockFace(maxDistance, fluids(mode));
     }
 
     @Override
-    default com.destroystokyo.paper.block.TargetBlockInfo getTargetBlockInfo(int maxDistance,
-            com.destroystokyo.paper.block.TargetBlockInfo.FluidMode mode) {
+    default com.destroystokyo.paper.block.TargetBlockInfo getTargetBlockInfo(
+            int maxDistance, com.destroystokyo.paper.block.TargetBlockInfo.FluidMode mode) {
         RayTraceResult hit = rayTraceBlocks(maxDistance, fluids(mode));
-        return hit == null || hit.getHitBlock() == null ? null
+        return hit == null || hit.getHitBlock() == null
+                ? null
                 : new com.destroystokyo.paper.block.TargetBlockInfo(hit.getHitBlock(), hit.getHitBlockFace());
     }
 
@@ -147,22 +149,35 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
         Vector dir = eye.getDirection();
         UUID self = getUniqueId();
         Vector from = eye.toVector();
-        RayTraceResult hit = getWorld().rayTraceEntities(eye, dir, maxDistance,
-                e -> !e.getUniqueId().equals(self) && pickable(e) && !e.getBoundingBox().contains(from));
+        RayTraceResult hit = getWorld()
+                .rayTraceEntities(
+                        eye,
+                        dir,
+                        maxDistance,
+                        e -> !e.getUniqueId().equals(self)
+                                && pickable(e)
+                                && !e.getBoundingBox().contains(from));
         if (hit == null || ignoreBlocks) {
             return hit;
         }
         RayTraceResult block = getWorld().rayTraceBlocks(eye, dir, maxDistance, FluidCollisionMode.NEVER, true);
-        return block != null && block.getHitPosition().distanceSquared(eye.toVector())
-                < hit.getHitPosition().distanceSquared(eye.toVector()) ? null : hit;
+        return block != null
+                        && block.getHitPosition().distanceSquared(eye.toVector())
+                                < hit.getHitPosition().distanceSquared(eye.toVector())
+                ? null
+                : hit;
     }
 
     /** Vanilla's {@code isPickable}: what a player's crosshair can target (no items, orbs, projectiles, markers or spectators). */
     private static boolean pickable(Entity e) {
-        return !(e instanceof org.bukkit.entity.Item || e instanceof org.bukkit.entity.ExperienceOrb
-                || e instanceof org.bukkit.entity.Projectile || e instanceof org.bukkit.entity.AreaEffectCloud
-                || e instanceof org.bukkit.entity.Marker || e instanceof org.bukkit.entity.Display
-                || e instanceof org.bukkit.entity.LightningStrike || e instanceof org.bukkit.entity.EvokerFangs
+        return !(e instanceof org.bukkit.entity.Item
+                || e instanceof org.bukkit.entity.ExperienceOrb
+                || e instanceof org.bukkit.entity.Projectile
+                || e instanceof org.bukkit.entity.AreaEffectCloud
+                || e instanceof org.bukkit.entity.Marker
+                || e instanceof org.bukkit.entity.Display
+                || e instanceof org.bukkit.entity.LightningStrike
+                || e instanceof org.bukkit.entity.EvokerFangs
                 || e instanceof org.bukkit.entity.ArmorStand a && a.isMarker()
                 || e instanceof org.bukkit.entity.Player p && p.getGameMode() == org.bukkit.GameMode.SPECTATOR
                 || e.isDead());
@@ -177,7 +192,8 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
     @Override
     default com.destroystokyo.paper.entity.TargetEntityInfo getTargetEntityInfo(int maxDistance, boolean ignoreBlocks) {
         RayTraceResult hit = rayTraceEntities(maxDistance, ignoreBlocks);
-        return hit == null || hit.getHitEntity() == null ? null
+        return hit == null || hit.getHitEntity() == null
+                ? null
                 : new com.destroystokyo.paper.entity.TargetEntityInfo(hit.getHitEntity(), hit.getHitPosition());
     }
 
@@ -213,7 +229,8 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
         }
         int key = Api.key(attribute.getKey().toString());
         var s = Native.scratch();
-        Ctx.check(SoulEntities.register_attribute(Ctx.current(), s.uuid(getUniqueId()), key, s.alloc(4)),
+        Ctx.check(
+                SoulEntities.register_attribute(Ctx.current(), s.uuid(getUniqueId()), key, s.alloc(4)),
                 "Attributable.registerAttribute");
     }
 
@@ -223,7 +240,8 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
     @Override
     default int getNoDamageTicks() {
         return this instanceof VEntity v && !VEntityKinds.DETACHED.containsKey(getUniqueId())
-                ? (int) v.prop(SoulEntities.prop.NO_DAMAGE_TICKS, 0) : VEntityKinds.integer(this, "invulnerable_time", 0);
+                ? (int) v.prop(SoulEntities.prop.NO_DAMAGE_TICKS, 0)
+                : VEntityKinds.integer(this, "invulnerable_time", 0);
     }
 
     @Override
@@ -287,8 +305,10 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
         if (Tag.CLIMBABLE.isTagged(feet.getType())) {
             return true;
         }
-        if (feet.getBlockData() instanceof org.bukkit.block.data.type.TrapDoor door && door.isOpen()
-                && feet.getRelative(BlockFace.DOWN).getBlockData() instanceof org.bukkit.block.data.type.Ladder ladder) {
+        if (feet.getBlockData() instanceof org.bukkit.block.data.type.TrapDoor door
+                && door.isOpen()
+                && feet.getRelative(BlockFace.DOWN).getBlockData()
+                        instanceof org.bukkit.block.data.type.Ladder ladder) {
             return ladder.getFacing() == door.getFacing();
         }
         return false;
@@ -309,7 +329,8 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
     }
 
     private boolean tagged(String tag) {
-        Tag<EntityType> t = org.bukkit.Bukkit.getTag(Tag.REGISTRY_ENTITY_TYPES, NamespacedKey.minecraft(tag), EntityType.class);
+        Tag<EntityType> t =
+                org.bukkit.Bukkit.getTag(Tag.REGISTRY_ENTITY_TYPES, NamespacedKey.minecraft(tag), EntityType.class);
         return t != null && t.isTagged(getType());
     }
 
@@ -325,7 +346,8 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
     @Override
     @SuppressWarnings("unchecked")
     default <T> T getMemory(org.bukkit.entity.memory.MemoryKey<T> key) {
-        if (!(VEntityKinds.nbt(this).get("Brain") instanceof Map<?, ?> brain && brain.get("memories") instanceof Map<?, ?> memories
+        if (!(VEntityKinds.nbt(this).get("Brain") instanceof Map<?, ?> brain
+                && brain.get("memories") instanceof Map<?, ?> memories
                 && memories.get(key.getKey().toString()) instanceof Map<?, ?> memory)) {
             return null;
         }
@@ -373,7 +395,10 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
             }
             return;
         }
-        if (!(value instanceof Boolean || value instanceof Integer || value instanceof Long || value instanceof java.util.UUID
+        if (!(value instanceof Boolean
+                || value instanceof Integer
+                || value instanceof Long
+                || value instanceof java.util.UUID
                 || value instanceof org.bukkit.Location)) {
             // as Paper: only values of the memory types map, whatever the key's own type
             throw new UnsupportedOperationException("Do not know how to map " + value);
@@ -432,7 +457,8 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
         VEntityTraits.need("LivingEntity.setKiller");
         MemorySegment rec = VEntityGameActs.record(SoulCore.value_tag.UUID);
         if (killer != null) {
-            MemorySegment.copy(Native.scratchKept().uuid(killer.getUniqueId()), 0, rec, SoulCore.Value.uuid, SoulCore.Uuid.SIZE);
+            MemorySegment.copy(
+                    Native.scratchKept().uuid(killer.getUniqueId()), 0, rec, SoulCore.Value.uuid, SoulCore.Uuid.SIZE);
         }
         VEntityGameActs.set(this, VEntityTraits.KILLER, rec, "LivingEntity.setKiller");
     }
@@ -471,7 +497,8 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
         try {
             var s = Native.scratch();
             MemorySegment out = s.alloc(8);
-            Ctx.check(org.openbukkit.abi.SoulItems.damage_item(Native.plugin, handle, amount, infinite ? 1 : 0, out),
+            Ctx.check(
+                    org.openbukkit.abi.SoulItems.damage_item(Native.plugin, handle, amount, infinite ? 1 : 0, out),
                     "LivingEntity.damageItemStack");
             return VItemStack.fromSnbt(Api.take(out.get(java.lang.foreign.ValueLayout.JAVA_LONG, 0)));
         } finally {
@@ -507,14 +534,17 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
             case BODY -> 6;
             case SADDLE -> 7;
         };
-        return VEntityTraits.actFlag(this, VEntityTraits.CAN_USE_SLOT, id, null, null, "LivingEntity.canUseEquipmentSlot");
+        return VEntityTraits.actFlag(
+                this, VEntityTraits.CAN_USE_SLOT, id, null, null, "LivingEntity.canUseEquipmentSlot");
     }
 
     /** The colour of the entity on the locator bar ({@code locator_bar_icon}), null for its default. */
     @Override
     default org.bukkit.Color getWaypointColor() {
-        return VEntityKinds.nbt(this).get("locator_bar_icon") instanceof Map<?, ?> icon && icon.get("color") instanceof Number c
-                ? org.bukkit.Color.fromRGB(c.intValue() & 0xFFFFFF) : null;
+        return VEntityKinds.nbt(this).get("locator_bar_icon") instanceof Map<?, ?> icon
+                        && icon.get("color") instanceof Number c
+                ? org.bukkit.Color.fromRGB(c.intValue() & 0xFFFFFF)
+                : null;
     }
 
     /** As {@code /waypoint modify}: a colour, or null for the default. */
@@ -528,8 +558,10 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
 
     @Override
     default net.kyori.adventure.key.Key getWaypointStyle() {
-        String style = VEntityKinds.nbt(this).get("locator_bar_icon") instanceof Map<?, ?> icon && icon.get("style") instanceof String s
-                ? s : "minecraft:default";
+        String style = VEntityKinds.nbt(this).get("locator_bar_icon") instanceof Map<?, ?> icon
+                        && icon.get("style") instanceof String s
+                ? s
+                : "minecraft:default";
         return net.kyori.adventure.key.Key.key(style);
     }
 
@@ -546,7 +578,8 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
     private boolean removedIcon(String key, Object value) {
         return VEntity.editRemoved(this, d -> {
             Map<String, Object> icon = d.get("locator_bar_icon") instanceof Map<?, ?> m
-                    ? new java.util.LinkedHashMap<>((Map<String, Object>) m) : new java.util.LinkedHashMap<>();
+                    ? new java.util.LinkedHashMap<>((Map<String, Object>) m)
+                    : new java.util.LinkedHashMap<>();
             if (value == null) {
                 icon.remove(key);
             } else {
@@ -612,7 +645,11 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
 
     @Override
     default void setMaximumAir(int ticks) {
-        VEntityPaper.set(this, VEntityPaper.MAX_AIR, Math.max(ticks, 0), VEntityPaper.vanillaMaxAir(this),
+        VEntityPaper.set(
+                this,
+                VEntityPaper.MAX_AIR,
+                Math.max(ticks, 0),
+                VEntityPaper.vanillaMaxAir(this),
                 "LivingEntity.setMaximumAir");
     }
 
@@ -691,7 +728,9 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
             return;
         }
         Vector v = getVelocity();
-        setVelocity(new Vector(v.getX() / 2 - push.getX(), isOnGround() ? Math.min(0.4, v.getY() / 2 + strength) : v.getY(),
+        setVelocity(new Vector(
+                v.getX() / 2 - push.getX(),
+                isOnGround() ? Math.min(0.4, v.getY() / 2 + strength) : v.getY(),
                 v.getZ() / 2 - push.getZ()));
     }
 
@@ -704,10 +743,16 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
             // `Player.attack`: the player's melee attack with its main hand, as a click does
             // (Paper's PrePlayerAttackEntityEvent first, fired here: the server's would re-enter this call).
             if (Events.listens(io.papermc.paper.event.player.PrePlayerAttackEntityEvent.class)
-                    && !ApiEvents.call(new io.papermc.paper.event.player.PrePlayerAttackEntityEvent(player, target, true))) {
+                    && !ApiEvents.call(
+                            new io.papermc.paper.event.player.PrePlayerAttackEntityEvent(player, target, true))) {
                 return;
             }
-            NativeProps.act(this, org.openbukkit.abi.SoulEntities.entity_action.PLAYER_ATTACK, 0, target.getUniqueId(), null,
+            NativeProps.act(
+                    this,
+                    org.openbukkit.abi.SoulEntities.entity_action.PLAYER_ATTACK,
+                    0,
+                    target.getUniqueId(),
+                    null,
                     "LivingEntity.attack");
             return;
         }
@@ -726,19 +771,34 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
 
     @Override
     default void playHurtAnimation(float yaw) {
-        VEntityMore.broadcast(this, ClientPackets.of("minecraft:hurt_animation",
-                new ClientPackets.Buf().varInt(getEntityId()).f32(yaw + 90)), true);
+        VEntityMore.broadcast(
+                this,
+                ClientPackets.of(
+                        "minecraft:hurt_animation",
+                        new ClientPackets.Buf().varInt(getEntityId()).f32(yaw + 90)),
+                true);
     }
 
     @Override
     default void playPickupItemAnimation(org.bukkit.entity.Item item, int quantity) {
-        VEntityMore.broadcast(this, ClientPackets.of("minecraft:take_item_entity",
-                new ClientPackets.Buf().varInt(item.getEntityId()).varInt(getEntityId()).varInt(quantity)), true);
+        VEntityMore.broadcast(
+                this,
+                ClientPackets.of(
+                        "minecraft:take_item_entity",
+                        new ClientPackets.Buf()
+                                .varInt(item.getEntityId())
+                                .varInt(getEntityId())
+                                .varInt(quantity)),
+                true);
     }
 
     private void swing(int animation) {
-        VEntityMore.broadcast(this, ClientPackets.of("minecraft:animate",
-                new ClientPackets.Buf().varInt(getEntityId()).u8(animation)), true);
+        VEntityMore.broadcast(
+                this,
+                ClientPackets.of(
+                        "minecraft:animate",
+                        new ClientPackets.Buf().varInt(getEntityId()).u8(animation)),
+                true);
     }
 
     @Override
@@ -841,13 +901,15 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
 
     @Override
     default Sound getFallDamageSoundSmall() {
-        return getType() == EntityType.ARMOR_STAND ? VEntityMore.sound("entity.armor_stand.fall")
+        return getType() == EntityType.ARMOR_STAND
+                ? VEntityMore.sound("entity.armor_stand.fall")
                 : VEntityMore.sound(fallGroup() + "small_fall");
     }
 
     @Override
     default Sound getFallDamageSoundBig() {
-        return getType() == EntityType.ARMOR_STAND ? VEntityMore.sound("entity.armor_stand.fall")
+        return getType() == EntityType.ARMOR_STAND
+                ? VEntityMore.sound("entity.armor_stand.fall")
                 : VEntityMore.sound(fallGroup() + "big_fall");
     }
 
@@ -864,7 +926,8 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
     /** The sound of consuming the item: food's eating sound, else the drinking one (Vanilla's default consumables). */
     @Override
     default Sound getEatingSound(ItemStack item) {
-        return VEntityMore.sound(item != null && item.getType().isEdible() ? "entity.generic.eat" : "entity.generic.drink");
+        return VEntityMore.sound(
+                item != null && item.getType().isEdible() ? "entity.generic.eat" : "entity.generic.drink");
     }
 
     /** Vanilla's volumes: slimes by size, ghasts and the dragon loud, the others 1. */

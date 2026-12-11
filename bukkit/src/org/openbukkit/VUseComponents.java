@@ -81,7 +81,9 @@ public final class VUseComponents {
     // ----- Reading helpers
 
     private static List<?> list(Object v) {
-        return v instanceof List<?> l ? l : v instanceof int[] a ? java.util.Arrays.stream(a).boxed().toList() : List.of();
+        return v instanceof List<?> l
+                ? l
+                : v instanceof int[] a ? java.util.Arrays.stream(a).boxed().toList() : List.of();
     }
 
     /** A value that is either one entry or a list of them. */
@@ -134,7 +136,8 @@ public final class VUseComponents {
         @Override
         public Collection<TypedKey<T>> values() {
             List<TypedKey<T>> out = new ArrayList<>();
-            for (String id : org.openbukkit.registry.VTag.members(registryKey().key().asString(), tagKey.key().asString())) {
+            for (String id : org.openbukkit.registry.VTag.members(
+                    registryKey().key().asString(), tagKey.key().asString())) {
                 out.add(TypedKey.create(registryKey(), Key.key(id)));
             }
             return out;
@@ -201,7 +204,8 @@ public final class VUseComponents {
             }
             case "remove_effects" -> new RemoveEffects(keySet(m.get("effects"), RegistryKey.MOB_EFFECT));
             case "clear_all_effects" -> ClearEffects.INSTANCE;
-            case "teleport_randomly" -> new Teleport(number(m.get("diameter"), 16), flag(m.get("directional_particles"), true));
+            case "teleport_randomly" ->
+                new Teleport(number(m.get("diameter"), 16), flag(m.get("directional_particles"), true));
             case "play_sound" -> new PlaySound(sound(m.get("sound")));
             default -> null;
         };
@@ -253,9 +257,11 @@ public final class VUseComponents {
         return l;
     }
 
-    public record ApplyEffects(List<PotionEffect> effects, float probability) implements ConsumeEffect.ApplyStatusEffects {}
+    public record ApplyEffects(List<PotionEffect> effects, float probability)
+            implements ConsumeEffect.ApplyStatusEffects {}
 
-    public record RemoveEffects(RegistryKeySet<PotionEffectType> removeEffects) implements ConsumeEffect.RemoveStatusEffects {}
+    public record RemoveEffects(RegistryKeySet<PotionEffectType> removeEffects)
+            implements ConsumeEffect.RemoveStatusEffects {}
 
     public enum ClearEffects implements ConsumeEffect.ClearAllStatusEffects {
         INSTANCE
@@ -273,11 +279,16 @@ public final class VUseComponents {
         if (c == Consumable.class) {
             ItemUseAnimation animation = ItemUseAnimation.EAT;
             if (m.get("animation") != null) {
-                animation = ItemUseAnimation.valueOf(String.valueOf(m.get("animation")).toUpperCase(Locale.ROOT));
+                animation = ItemUseAnimation.valueOf(
+                        String.valueOf(m.get("animation")).toUpperCase(Locale.ROOT));
             }
             Key s = sound(m.get("sound"));
-            return new Cons(number(m.get("consume_seconds"), 1.6f), animation, s == null ? EAT_SOUND : s,
-                    flag(m.get("has_consume_particles"), true), consumeEffects(m.get("on_consume_effects")));
+            return new Cons(
+                    number(m.get("consume_seconds"), 1.6f),
+                    animation,
+                    s == null ? EAT_SOUND : s,
+                    flag(m.get("has_consume_particles"), true),
+                    consumeEffects(m.get("on_consume_effects")));
         }
         if (c == DeathProtection.class) {
             return new Death(consumeEffects(m.get("death_effects")));
@@ -286,36 +297,63 @@ public final class VUseComponents {
             List<Tool.Rule> rules = new ArrayList<>();
             list(m.get("rules")).forEach(x -> {
                 Map<?, ?> r = map(x);
-                TriState drops = r.containsKey("correct_for_drops") ? TriState.byBoolean(flag(r.get("correct_for_drops"), false)) : TriState.NOT_SET;
-                rules.add(new Rule(keySet(r.get("blocks"), RegistryKey.BLOCK), r.get("speed") instanceof Number n ? n.floatValue() : null, drops));
+                TriState drops = r.containsKey("correct_for_drops")
+                        ? TriState.byBoolean(flag(r.get("correct_for_drops"), false))
+                        : TriState.NOT_SET;
+                rules.add(new Rule(
+                        keySet(r.get("blocks"), RegistryKey.BLOCK),
+                        r.get("speed") instanceof Number n ? n.floatValue() : null,
+                        drops));
             });
-            return new ToolValue(number(m.get("default_mining_speed"), 1), integer(m.get("damage_per_block"), 1), List.copyOf(rules),
+            return new ToolValue(
+                    number(m.get("default_mining_speed"), 1),
+                    integer(m.get("damage_per_block"), 1),
+                    List.copyOf(rules),
                     flag(m.get("can_destroy_blocks_in_creative"), true));
         }
         if (c == BlocksAttacks.class) {
             return blocksAttacks(m);
         }
         if (c == KineticWeapon.class) {
-            return new Kinetic(integer(m.get("contact_cooldown_ticks"), 10), integer(m.get("delay_ticks"), 0),
-                    condition(m.get("dismount_conditions")), condition(m.get("knockback_conditions")),
-                    condition(m.get("damage_conditions")), number(m.get("forward_movement"), 0), number(m.get("damage_multiplier"), 1),
-                    sound(m.get("sound")), sound(m.get("hit_sound")));
+            return new Kinetic(
+                    integer(m.get("contact_cooldown_ticks"), 10),
+                    integer(m.get("delay_ticks"), 0),
+                    condition(m.get("dismount_conditions")),
+                    condition(m.get("knockback_conditions")),
+                    condition(m.get("damage_conditions")),
+                    number(m.get("forward_movement"), 0),
+                    number(m.get("damage_multiplier"), 1),
+                    sound(m.get("sound")),
+                    sound(m.get("hit_sound")));
         }
         if (c == PiercingWeapon.class) {
-            return new Piercing(flag(m.get("deals_knockback"), true), flag(m.get("dismounts"), false), sound(m.get("sound")),
+            return new Piercing(
+                    flag(m.get("deals_knockback"), true),
+                    flag(m.get("dismounts"), false),
+                    sound(m.get("sound")),
                     sound(m.get("hit_sound")));
         }
         if (c == AttackRange.class) {
-            return new Range(number(m.get("min_reach"), 0), number(m.get("max_reach"), 3), number(m.get("min_creative_reach"), 0),
-                    number(m.get("max_creative_reach"), 5), number(m.get("hitbox_margin"), 0.3f), number(m.get("mob_factor"), 1));
+            return new Range(
+                    number(m.get("min_reach"), 0),
+                    number(m.get("max_reach"), 3),
+                    number(m.get("min_creative_reach"), 0),
+                    number(m.get("max_creative_reach"), 5),
+                    number(m.get("hitbox_margin"), 0.3f),
+                    number(m.get("mob_factor"), 1));
         }
         if (c == SwingAnimation.class) {
-            SwingAnimation.Animation type = m.get("type") == null ? SwingAnimation.Animation.WHACK
-                    : SwingAnimation.Animation.valueOf(String.valueOf(m.get("type")).toUpperCase(Locale.ROOT));
+            SwingAnimation.Animation type = m.get("type") == null
+                    ? SwingAnimation.Animation.WHACK
+                    : SwingAnimation.Animation.valueOf(
+                            String.valueOf(m.get("type")).toUpperCase(Locale.ROOT));
             return new Swing(type, integer(m.get("duration"), 6));
         }
         if (c == UseEffects.class) {
-            return new Use(flag(m.get("can_sprint"), false), flag(m.get("interact_vibrations"), true), number(m.get("speed_multiplier"), 0.2f));
+            return new Use(
+                    flag(m.get("can_sprint"), false),
+                    flag(m.get("interact_vibrations"), true),
+                    number(m.get("speed_multiplier"), 0.2f));
         }
         if (c == DamageResistant.class) {
             return new Resistant(keySet(m.get("types"), RegistryKey.DAMAGE_TYPE));
@@ -327,7 +365,8 @@ public final class VUseComponents {
             return new RepairableValue(keySet(m.get("items"), RegistryKey.ITEM));
         }
         if (c == MobVisibility.class) {
-            return new Visibility(keySet(m.get("targeting_entity_types"), RegistryKey.ENTITY_TYPE), number(m.get("visibility"), 0));
+            return new Visibility(
+                    keySet(m.get("targeting_entity_types"), RegistryKey.ENTITY_TYPE), number(m.get("visibility"), 0));
         }
         if (c == VillagerFood.class) {
             return new Food(integer(m.get("nutrition"), 0));
@@ -358,14 +397,18 @@ public final class VUseComponents {
             while (lines.size() < 4) {
                 lines.add(Component.empty());
             }
-            DyeColor color = m.get("color") == null ? DyeColor.BLACK : DyeColor.valueOf(String.valueOf(m.get("color")).toUpperCase(Locale.ROOT));
+            DyeColor color = m.get("color") == null
+                    ? DyeColor.BLACK
+                    : DyeColor.valueOf(String.valueOf(m.get("color")).toUpperCase(Locale.ROOT));
             return new Sign(List.copyOf(lines), color, flag(m.get("has_glowing_text"), false));
         }
         if (c == ItemAdventurePredicate.class) {
             List<BlockPredicate> predicates = new ArrayList<>();
             oneOrList(v).forEach(x -> {
                 Object blocks = map(x).get("blocks");
-                predicates.add(BlockPredicate.predicate().blocks(blocks == null ? null : keySet(blocks, RegistryKey.BLOCK)).build());
+                predicates.add(BlockPredicate.predicate()
+                        .blocks(blocks == null ? null : keySet(blocks, RegistryKey.BLOCK))
+                        .build());
             });
             return new Adventure(List.copyOf(predicates));
         }
@@ -386,7 +429,10 @@ public final class VUseComponents {
                 Map<?, ?> e = map(x);
                 MapCursor.Type type = registered(Registry.MAP_DECORATION_TYPE, e.get("type"));
                 if (type != null) {
-                    out.put(String.valueOf(k), new Decoration(type, number(e.get("x"), 0), number(e.get("z"), 0), number(e.get("rotation"), 0)));
+                    out.put(
+                            String.valueOf(k),
+                            new Decoration(
+                                    type, number(e.get("x"), 0), number(e.get("z"), 0), number(e.get("rotation"), 0)));
                 }
             });
             return new Decorations(java.util.Collections.unmodifiableMap(out));
@@ -406,7 +452,10 @@ public final class VUseComponents {
         if (!(v instanceof Map<?, ?> m)) {
             return null;
         }
-        return new Condition(integer(m.get("max_duration_ticks"), 0), number(m.get("min_speed"), 0), number(m.get("min_relative_speed"), 0));
+        return new Condition(
+                integer(m.get("max_duration_ticks"), 0),
+                number(m.get("min_speed"), 0),
+                number(m.get("min_relative_speed"), 0));
     }
 
     private static Blocking blocksAttacks(Map<?, ?> m) {
@@ -414,19 +463,28 @@ public final class VUseComponents {
         if (m.containsKey("damage_reductions")) {
             list(m.get("damage_reductions")).forEach(x -> {
                 Map<?, ?> r = map(x);
-                reductions.add(new Reduction(r.containsKey("type") ? keySet(r.get("type"), RegistryKey.DAMAGE_TYPE) : null,
-                        number(r.get("horizontal_blocking_angle"), 90), number(r.get("base"), 0), number(r.get("factor"), 0)));
+                reductions.add(new Reduction(
+                        r.containsKey("type") ? keySet(r.get("type"), RegistryKey.DAMAGE_TYPE) : null,
+                        number(r.get("horizontal_blocking_angle"), 90),
+                        number(r.get("base"), 0),
+                        number(r.get("factor"), 0)));
             });
         } else {
             reductions.add(new Reduction(null, 90, 0, 1));
         }
         DamageFunction damage = new DamageFunction(1, 0, 1);
         if (m.get("item_damage") instanceof Map<?, ?> d) {
-            damage = new DamageFunction(number(d.get("threshold"), 0), number(d.get("base"), 0), number(d.get("factor"), 0));
+            damage = new DamageFunction(
+                    number(d.get("threshold"), 0), number(d.get("base"), 0), number(d.get("factor"), 0));
         }
-        return new Blocking(number(m.get("block_delay_seconds"), 0), number(m.get("disable_cooldown_scale"), 1), List.copyOf(reductions),
-                damage, m.containsKey("bypassed_by") ? keySet(m.get("bypassed_by"), RegistryKey.DAMAGE_TYPE) : null,
-                sound(m.get("block_sound")), sound(m.get("disabled_sound")));
+        return new Blocking(
+                number(m.get("block_delay_seconds"), 0),
+                number(m.get("disable_cooldown_scale"), 1),
+                List.copyOf(reductions),
+                damage,
+                m.containsKey("bypassed_by") ? keySet(m.get("bypassed_by"), RegistryKey.DAMAGE_TYPE) : null,
+                sound(m.get("block_sound")),
+                sound(m.get("disabled_sound")));
     }
 
     private static Modifiers modifiers(Object v) {
@@ -439,9 +497,13 @@ public final class VUseComponents {
             if (attribute == null || id == null) {
                 continue;
             }
-            EquipmentSlotGroup slot = e.get("slot") == null ? null : EquipmentSlotGroup.getByName(String.valueOf(e.get("slot")));
-            AttributeModifier modifier = new AttributeModifier(id, e.get("amount") instanceof Number n ? n.doubleValue() : 0,
-                    VItemMeta.operation(e.get("operation")), slot == null ? EquipmentSlotGroup.ANY : slot);
+            EquipmentSlotGroup slot =
+                    e.get("slot") == null ? null : EquipmentSlotGroup.getByName(String.valueOf(e.get("slot")));
+            AttributeModifier modifier = new AttributeModifier(
+                    id,
+                    e.get("amount") instanceof Number n ? n.doubleValue() : 0,
+                    VItemMeta.operation(e.get("operation")),
+                    slot == null ? EquipmentSlotGroup.ANY : slot);
             out.add(new ModifierEntry(attribute, modifier, display(e.get("display"))));
         }
         return new Modifiers(List.copyOf(out));
@@ -549,7 +611,8 @@ public final class VUseComponents {
                 Map<String, Object> m = new LinkedHashMap<>();
                 List<Object> lines = new ArrayList<>();
                 for (int i = 0; i < 4; i++) {
-                    lines.add(VItemMeta.snbtText(i < s.lines().size() ? s.lines().get(i) : Component.empty()));
+                    lines.add(
+                            VItemMeta.snbtText(i < s.lines().size() ? s.lines().get(i) : Component.empty()));
                 }
                 m.put("messages", lines);
                 m.put("color", s.color().name().toLowerCase(Locale.ROOT));
@@ -660,8 +723,13 @@ public final class VUseComponents {
 
     // ----- Values
 
-    public record Cons(float consumeSeconds, ItemUseAnimation animation, Key sound, boolean hasConsumeParticles,
-            List<ConsumeEffect> consumeEffects) implements Consumable {
+    public record Cons(
+            float consumeSeconds,
+            ItemUseAnimation animation,
+            Key sound,
+            boolean hasConsumeParticles,
+            List<ConsumeEffect> consumeEffects)
+            implements Consumable {
         @Override
         public Consumable.Builder toBuilder() {
             return new ConsBuilder(this);
@@ -767,7 +835,8 @@ public final class VUseComponents {
 
     public record Rule(RegistryKeySet<BlockType> blocks, Float speed, TriState correctForDrops) implements Tool.Rule {}
 
-    public record ToolValue(float defaultMiningSpeed, int damagePerBlock, List<Tool.Rule> rules, boolean canDestroyBlocksInCreative)
+    public record ToolValue(
+            float defaultMiningSpeed, int damagePerBlock, List<Tool.Rule> rules, boolean canDestroyBlocksInCreative)
             implements Tool {}
 
     /** The builder of {@link ToolValue}. */
@@ -900,8 +969,14 @@ public final class VUseComponents {
         }
     }
 
-    public record Blocking(float blockDelaySeconds, float disableCooldownScale, List<DamageReduction> damageReductions,
-            ItemDamageFunction itemDamage, RegistryKeySet<DamageType> bypassedBy, Key blockSound, Key disableSound)
+    public record Blocking(
+            float blockDelaySeconds,
+            float disableCooldownScale,
+            List<DamageReduction> damageReductions,
+            ItemDamageFunction itemDamage,
+            RegistryKeySet<DamageType> bypassedBy,
+            Key blockSound,
+            Key disableSound)
             implements BlocksAttacks {}
 
     /** The builder of {@link Blocking}. */
@@ -978,11 +1053,20 @@ public final class VUseComponents {
         }
     }
 
-    public record Condition(int maxDurationTicks, float minSpeed, float minRelativeSpeed) implements KineticWeapon.Condition {}
+    public record Condition(int maxDurationTicks, float minSpeed, float minRelativeSpeed)
+            implements KineticWeapon.Condition {}
 
-    public record Kinetic(int contactCooldownTicks, int delayTicks, KineticWeapon.Condition dismountConditions,
-            KineticWeapon.Condition knockbackConditions, KineticWeapon.Condition damageConditions, float forwardMovement,
-            float damageMultiplier, Key sound, Key hitSound) implements KineticWeapon {}
+    public record Kinetic(
+            int contactCooldownTicks,
+            int delayTicks,
+            KineticWeapon.Condition dismountConditions,
+            KineticWeapon.Condition knockbackConditions,
+            KineticWeapon.Condition damageConditions,
+            float forwardMovement,
+            float damageMultiplier,
+            Key sound,
+            Key hitSound)
+            implements KineticWeapon {}
 
     /** The builder of {@link Kinetic}. */
     public static final class KineticBuilder implements KineticWeapon.Builder {
@@ -1062,7 +1146,8 @@ public final class VUseComponents {
         }
     }
 
-    public record Piercing(boolean dealsKnockback, boolean dismounts, Key sound, Key hitSound) implements PiercingWeapon {}
+    public record Piercing(boolean dealsKnockback, boolean dismounts, Key sound, Key hitSound)
+            implements PiercingWeapon {}
 
     /** The builder of {@link Piercing}. */
     public static final class PiercingBuilder implements PiercingWeapon.Builder {
@@ -1101,8 +1186,14 @@ public final class VUseComponents {
         }
     }
 
-    public record Range(float minReach, float maxReach, float minCreativeReach, float maxCreativeReach, float hitboxMargin,
-            float mobFactor) implements AttackRange {}
+    public record Range(
+            float minReach,
+            float maxReach,
+            float minCreativeReach,
+            float maxCreativeReach,
+            float hitboxMargin,
+            float mobFactor)
+            implements AttackRange {}
 
     /** The builder of {@link Range}. */
     public static final class RangeBuilder implements AttackRange.Builder {
@@ -1231,7 +1322,8 @@ public final class VUseComponents {
 
     public record RepairableValue(RegistryKeySet<ItemType> types) implements Repairable {}
 
-    public record Visibility(RegistryKeySet<EntityType> targetingEntityTypes, float visibility) implements MobVisibility {}
+    public record Visibility(RegistryKeySet<EntityType> targetingEntityTypes, float visibility)
+            implements MobVisibility {}
 
     public record Food(int nutrition) implements VillagerFood {}
 
@@ -1354,7 +1446,8 @@ public final class VUseComponents {
         }
     }
 
-    public record Decoration(MapCursor.Type type, double x, double z, float rotation) implements MapDecorations.DecorationEntry {}
+    public record Decoration(MapCursor.Type type, double x, double z, float rotation)
+            implements MapDecorations.DecorationEntry {}
 
     public record Decorations(Map<String, MapDecorations.DecorationEntry> decorations) implements MapDecorations {
         @Override
@@ -1403,9 +1496,13 @@ public final class VUseComponents {
         private final List<ItemAttributeModifiers.Entry> entries = new ArrayList<>();
 
         @Override
-        public ItemAttributeModifiers.Builder addModifier(Attribute attribute, AttributeModifier modifier, EquipmentSlotGroup slot,
+        public ItemAttributeModifiers.Builder addModifier(
+                Attribute attribute,
+                AttributeModifier modifier,
+                EquipmentSlotGroup slot,
                 AttributeModifierDisplay display) {
-            AttributeModifier m = modifier.getSlotGroup() == slot ? modifier
+            AttributeModifier m = modifier.getSlotGroup() == slot
+                    ? modifier
                     : new AttributeModifier(modifier.getKey(), modifier.getAmount(), modifier.getOperation(), slot);
             entries.add(new ModifierEntry(attribute, m, display));
             return this;

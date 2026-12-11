@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.SoulBlocks;
-import org.openbukkit.abi.SoulCore;
+import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static java.lang.foreign.ValueLayout.JAVA_LONG;
+
 import java.lang.foreign.MemorySegment;
 import java.util.UUID;
 import org.bukkit.Location;
@@ -12,10 +13,9 @@ import org.bukkit.block.TileState;
 import org.bukkit.entity.Creaking;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
-
-import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
-import static java.lang.foreign.ValueLayout.JAVA_INT;
-import static java.lang.foreign.ValueLayout.JAVA_LONG;
+import org.openbukkit.abi.SoulBlocks;
+import org.openbukkit.abi.SoulCore;
+import org.openbukkit.jvm.Native;
 
 /**
  * The block states of {@code soulshale.blocks} 1.7 (#739): Paper's furnace cook speed, campfire
@@ -45,12 +45,14 @@ final class VBlockRound3 {
 
     /** Whether the server has blocks 1.7 (asked once). */
     private static final class On {
-        static final boolean ON = !Native.table(SoulBlocks.NAME, SoulBlocks.MAJOR, 7).equals(MemorySegment.NULL);
+        static final boolean ON =
+                !Native.table(SoulBlocks.NAME, SoulBlocks.MAJOR, 7).equals(MemorySegment.NULL);
     }
 
     static void need(String what) {
         if (!On.ON) {
-            throw new UnsupportedOperationException("Open Bukkit Layer: " + what + " needs a newer server (blocks 1.7)");
+            throw new UnsupportedOperationException(
+                    "Open Bukkit Layer: " + what + " needs a newer server (blocks 1.7)");
         }
     }
 
@@ -76,9 +78,16 @@ final class VBlockRound3 {
             return;
         }
         need(what);
-        NativeProps.setBlock(s.getWorld(), s.getX(), s.getY(), s.getZ(), prop,
-                () -> value == Math.rint(value) && prop != FURNACE_COOK_SPEED ? NativeProps.integer((long) value)
-                        : NativeProps.real(value), what);
+        NativeProps.setBlock(
+                s.getWorld(),
+                s.getX(),
+                s.getY(),
+                s.getZ(),
+                prop,
+                () -> value == Math.rint(value) && prop != FURNACE_COOK_SPEED
+                        ? NativeProps.integer((long) value)
+                        : NativeProps.real(value),
+                what);
     }
 
     /** Runs a block action on a placed state; the {@code Value} it wrote. */
@@ -86,8 +95,8 @@ final class VBlockRound3 {
         placed(s);
         need(what);
         if (Ctx.asyncTask()) {
-            return Layer.server.scheduler.onWorldAndWait(((VWorld) s.getWorld()).id,
-                    () -> act(s, action, arg, target, at, what));
+            return Layer.server.scheduler.onWorldAndWait(
+                    ((VWorld) s.getWorld()).id, () -> act(s, action, arg, target, at, what));
         }
         var n = Native.scratch();
         MemorySegment spec = n.alloc(SoulBlocks.BlockActionSpec.SIZE);
@@ -99,11 +108,16 @@ final class VBlockRound3 {
             MemorySegment.copy(n.uuid(target), 0, spec, SoulBlocks.BlockActionSpec.target, SoulCore.Uuid.SIZE);
         }
         if (at != null) {
-            MemorySegment.copy(n.pos(at[0], at[1], at[2]), 0, spec, SoulBlocks.BlockActionSpec.at, SoulCore.BlockPos.SIZE);
+            MemorySegment.copy(
+                    n.pos(at[0], at[1], at[2]), 0, spec, SoulBlocks.BlockActionSpec.at, SoulCore.BlockPos.SIZE);
         }
         MemorySegment out = n.alloc(SoulCore.Value.SIZE);
-        int status = SoulBlocks.act(Ctx.current(), n.world(Api.handle(((VWorld) s.getWorld()).id)),
-                n.pos(s.getX(), s.getY(), s.getZ()), spec, out);
+        int status = SoulBlocks.act(
+                Ctx.current(),
+                n.world(Api.handle(((VWorld) s.getWorld()).id)),
+                n.pos(s.getX(), s.getY(), s.getZ()),
+                spec,
+                out);
         if (status == SoulCore.status.INVALID_ARGUMENT) {
             throw new IllegalStateException(what + ": the block is not of this kind any more");
         }
@@ -120,7 +134,11 @@ final class VBlockRound3 {
     public interface KFurnaceSpeed extends org.bukkit.block.Furnace {
         @Override
         default double getCookSpeedMultiplier() {
-            return number((VTileState) this, FURNACE_COOK_SPEED, "Paper.CookSpeedMultiplier", 1.0,
+            return number(
+                    (VTileState) this,
+                    FURNACE_COOK_SPEED,
+                    "Paper.CookSpeedMultiplier",
+                    1.0,
                     "Furnace.getCookSpeedMultiplier");
         }
 
@@ -129,7 +147,12 @@ final class VBlockRound3 {
             if (!(multiplier >= 0) || multiplier > 200) {
                 throw new IllegalArgumentException("The multiplier must be between 0 and 200");
             }
-            set((VTileState) this, FURNACE_COOK_SPEED, "Paper.CookSpeedMultiplier", multiplier, multiplier,
+            set(
+                    (VTileState) this,
+                    FURNACE_COOK_SPEED,
+                    "Paper.CookSpeedMultiplier",
+                    multiplier,
+                    multiplier,
                     "Furnace.setCookSpeedMultiplier");
         }
     }
@@ -137,7 +160,11 @@ final class VBlockRound3 {
     public interface KBrewTime extends org.bukkit.block.BrewingStand {
         @Override
         default int getRecipeBrewTime() {
-            return (int) number((VTileState) this, BREWING_RECIPE_TIME, "Paper.RecipeBrewTime", 400,
+            return (int) number(
+                    (VTileState) this,
+                    BREWING_RECIPE_TIME,
+                    "Paper.RecipeBrewTime",
+                    400,
                     "BrewingStand.getRecipeBrewTime");
         }
 
@@ -146,15 +173,21 @@ final class VBlockRound3 {
             if (time <= 0) {
                 throw new IllegalArgumentException("The recipe brew time must be positive");
             }
-            set((VTileState) this, BREWING_RECIPE_TIME, "Paper.RecipeBrewTime", time, time, "BrewingStand.setRecipeBrewTime");
+            set(
+                    (VTileState) this,
+                    BREWING_RECIPE_TIME,
+                    "Paper.RecipeBrewTime",
+                    time,
+                    time,
+                    "BrewingStand.setRecipeBrewTime");
         }
     }
 
     public interface KSculkRange extends org.bukkit.block.SculkSensor {
         @Override
         default int getListenerRange() {
-            return (int) number((VTileState) this, SCULK_LISTENER_RANGE, "Paper.ListenerRange", 8,
-                    "SculkSensor.getListenerRange");
+            return (int) number(
+                    (VTileState) this, SCULK_LISTENER_RANGE, "Paper.ListenerRange", 8, "SculkSensor.getListenerRange");
         }
 
         @Override
@@ -162,13 +195,20 @@ final class VBlockRound3 {
             if (range <= 0) {
                 throw new IllegalArgumentException("The range must be positive");
             }
-            set((VTileState) this, SCULK_LISTENER_RANGE, "Paper.ListenerRange", range, range, "SculkSensor.setListenerRange");
+            set(
+                    (VTileState) this,
+                    SCULK_LISTENER_RANGE,
+                    "Paper.ListenerRange",
+                    range,
+                    range,
+                    "SculkSensor.setListenerRange");
         }
     }
 
     public interface KCampfireSlots extends org.bukkit.block.Campfire {
         private int stopped() {
-            return (int) number((VTileState) this, CAMPFIRE_STOPPED, "Paper.StopCooking", 0, "Campfire.isCookingDisabled");
+            return (int)
+                    number((VTileState) this, CAMPFIRE_STOPPED, "Paper.StopCooking", 0, "Campfire.isCookingDisabled");
         }
 
         private void stopped(int mask, String what) {
@@ -219,8 +259,9 @@ final class VBlockRound3 {
         default boolean isBlocked() {
             placed(this);
             need("EnderChest.isBlocked");
-            return NativeProps.blockNumber(getWorld(), getX(), getY(), getZ(), ENDER_CHEST_BLOCKED, 0,
-                    "EnderChest.isBlocked") != 0;
+            return NativeProps.blockNumber(
+                            getWorld(), getX(), getY(), getZ(), ENDER_CHEST_BLOCKED, 0, "EnderChest.isBlocked")
+                    != 0;
         }
     }
 
@@ -250,14 +291,24 @@ final class VBlockRound3 {
         @Override
         default void bloom(Block block, int charges) {
             VEntityKinds.notNull(block, "Block");
-            act(this, CATALYST_BLOOM, charges, null, new int[] {block.getX(), block.getY(), block.getZ()},
+            act(
+                    this,
+                    CATALYST_BLOOM,
+                    charges,
+                    null,
+                    new int[] {block.getX(), block.getY(), block.getZ()},
                     "SculkCatalyst.bloom");
         }
 
         @Override
         default void bloom(io.papermc.paper.math.Position position, int charges) {
             VEntityKinds.notNull(position, "Position");
-            act(this, CATALYST_BLOOM, charges, null, new int[] {position.blockX(), position.blockY(), position.blockZ()},
+            act(
+                    this,
+                    CATALYST_BLOOM,
+                    charges,
+                    null,
+                    new int[] {position.blockX(), position.blockY(), position.blockZ()},
                     "SculkCatalyst.bloom");
         }
     }
@@ -265,7 +316,13 @@ final class VBlockRound3 {
     public interface KShriek extends org.bukkit.block.SculkShrieker {
         @Override
         default void tryShriek(Player player) {
-            act(this, SHRIEKER_SHRIEK, 0, player == null ? null : player.getUniqueId(), null, "SculkShrieker.tryShriek");
+            act(
+                    this,
+                    SHRIEKER_SHRIEK,
+                    0,
+                    player == null ? null : player.getUniqueId(),
+                    null,
+                    "SculkShrieker.tryShriek");
         }
     }
 
@@ -276,8 +333,8 @@ final class VBlockRound3 {
                 return null;
             }
             need("CreakingHeart.getCreaking");
-            UUID id = NativeProps.blockUuid(getWorld(), getX(), getY(), getZ(), CREAKING_HEART_CREAKING,
-                    "CreakingHeart.getCreaking");
+            UUID id = NativeProps.blockUuid(
+                    getWorld(), getX(), getY(), getZ(), CREAKING_HEART_CREAKING, "CreakingHeart.getCreaking");
             return id == null || !(VEntityKinds.entity(id) instanceof Creaking c) ? null : c;
         }
 
@@ -288,8 +345,14 @@ final class VBlockRound3 {
                 throw new IllegalArgumentException("The creaking is in another world");
             }
             need("CreakingHeart.setCreaking");
-            NativeProps.setBlock(getWorld(), getX(), getY(), getZ(), CREAKING_HEART_CREAKING,
-                    () -> NativeProps.uuid(creaking == null ? null : creaking.getUniqueId()), "CreakingHeart.setCreaking");
+            NativeProps.setBlock(
+                    getWorld(),
+                    getX(),
+                    getY(),
+                    getZ(),
+                    CREAKING_HEART_CREAKING,
+                    () -> NativeProps.uuid(creaking == null ? null : creaking.getUniqueId()),
+                    "CreakingHeart.setCreaking");
         }
 
         @Override
@@ -309,8 +372,11 @@ final class VBlockRound3 {
             if (v.get(JAVA_INT, SoulCore.Value.tag) != SoulCore.value_tag.VEC3) {
                 return null;
             }
-            return new Location(getWorld(), v.get(JAVA_DOUBLE, SoulCore.Value.v + SoulCore.Vec3.x),
-                    v.get(JAVA_DOUBLE, SoulCore.Value.v + SoulCore.Vec3.y), v.get(JAVA_DOUBLE, SoulCore.Value.v + SoulCore.Vec3.z));
+            return new Location(
+                    getWorld(),
+                    v.get(JAVA_DOUBLE, SoulCore.Value.v + SoulCore.Vec3.x),
+                    v.get(JAVA_DOUBLE, SoulCore.Value.v + SoulCore.Vec3.y),
+                    v.get(JAVA_DOUBLE, SoulCore.Value.v + SoulCore.Vec3.z));
         }
     }
 
@@ -319,12 +385,14 @@ final class VBlockRound3 {
     public interface KShelf extends org.bukkit.block.Shelf {
         @Override
         default org.bukkit.inventory.ShelfInventory getInventory() {
-            return (org.bukkit.inventory.ShelfInventory) VBlockInventory.create((VTileState) this, "minecraft:shelf", isPlaced());
+            return (org.bukkit.inventory.ShelfInventory)
+                    VBlockInventory.create((VTileState) this, "minecraft:shelf", isPlaced());
         }
 
         @Override
         default org.bukkit.inventory.ShelfInventory getSnapshotInventory() {
-            return (org.bukkit.inventory.ShelfInventory) VBlockInventory.create((VTileState) this, "minecraft:shelf", false);
+            return (org.bukkit.inventory.ShelfInventory)
+                    VBlockInventory.create((VTileState) this, "minecraft:shelf", false);
         }
     }
 }

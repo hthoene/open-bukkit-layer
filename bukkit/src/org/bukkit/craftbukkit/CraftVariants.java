@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.bukkit.craftbukkit;
 
-import org.openbukkit.NmsMode;
 import io.papermc.paper.registry.RegistryAccess;
 import io.papermc.paper.registry.RegistryKey;
 import org.bukkit.Keyed;
+import org.openbukkit.NmsMode;
 
 /**
  * Bukkit's registry values and Mojang's holders of the same registry, by key (NMS mode): what the
@@ -21,9 +21,12 @@ public final class CraftVariants {
     }
 
     /** The Bukkit value of Mojang's holder. */
-    public static <B extends Keyed> B toBukkit(RegistryKey<B> key, String registry, net.minecraft.core.Holder<?> holder) {
+    public static <B extends Keyed> B toBukkit(
+            RegistryKey<B> key, String registry, net.minecraft.core.Holder<?> holder) {
         NmsMode.require("CraftBukkit " + registry + " conversion");
         org.bukkit.NamespacedKey k = NmsMode.registryKey(registry, holder.value());
-        return k == null ? null : RegistryAccess.registryAccess().getRegistry(key).get(k);
+        return k == null
+                ? null
+                : RegistryAccess.registryAccess().getRegistry(key).get(k);
     }
 }

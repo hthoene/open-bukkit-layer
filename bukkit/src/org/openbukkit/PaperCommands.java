@@ -7,8 +7,6 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.Suggestion;
 import com.mojang.brigadier.tree.CommandNode;
 import com.mojang.brigadier.tree.LiteralCommandNode;
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.*;
 import io.papermc.paper.command.brigadier.BasicCommand;
 import io.papermc.paper.command.brigadier.CommandRegistrationFlag;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
@@ -38,6 +36,8 @@ import org.bukkit.command.PluginIdentifiableCommand;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
+import org.openbukkit.abi.*;
+import org.openbukkit.jvm.Native;
 
 /**
  * Paper's lifecycle events with the {@code COMMANDS} registrar: Brigadier commands and
@@ -102,14 +102,14 @@ public final class PaperCommands {
     }
 
     /** {@code LifecycleEventTypeProvider.monitor}. */
-    public static <O extends LifecycleEventOwner, E extends LifecycleEvent> LifecycleEventType.Monitorable<O, E> monitor(
-            String name) {
+    public static <O extends LifecycleEventOwner, E extends LifecycleEvent>
+            LifecycleEventType.Monitorable<O, E> monitor(String name) {
         return new MonitorType<>(name);
     }
 
     /** {@code LifecycleEventTypeProvider.prioritized}. */
-    public static <O extends LifecycleEventOwner, E extends LifecycleEvent> LifecycleEventType.Prioritizable<O, E>
-            prioritized(String name) {
+    public static <O extends LifecycleEventOwner, E extends LifecycleEvent>
+            LifecycleEventType.Prioritizable<O, E> prioritized(String name) {
         return new Type<>(name);
     }
 
@@ -117,14 +117,20 @@ public final class PaperCommands {
     public static TagEventTypeProvider tagProvider() {
         return new TagEventTypeProvider() {
             @Override
-            public <T> LifecycleEventType.Prioritizable<io.papermc.paper.plugin.bootstrap.BootstrapContext,
-                    ReloadableRegistrarEvent<io.papermc.paper.tag.PreFlattenTagRegistrar<T>>> preFlatten(RegistryKey<T> key) {
+            public <T>
+                    LifecycleEventType.Prioritizable<
+                                    io.papermc.paper.plugin.bootstrap.BootstrapContext,
+                                    ReloadableRegistrarEvent<io.papermc.paper.tag.PreFlattenTagRegistrar<T>>>
+                            preFlatten(RegistryKey<T> key) {
                 return new Type<>(BootstrapEvents.TAGS_PRE + key.key().asString());
             }
 
             @Override
-            public <T> LifecycleEventType.Prioritizable<io.papermc.paper.plugin.bootstrap.BootstrapContext,
-                    ReloadableRegistrarEvent<io.papermc.paper.tag.PostFlattenTagRegistrar<T>>> postFlatten(RegistryKey<T> key) {
+            public <T>
+                    LifecycleEventType.Prioritizable<
+                                    io.papermc.paper.plugin.bootstrap.BootstrapContext,
+                                    ReloadableRegistrarEvent<io.papermc.paper.tag.PostFlattenTagRegistrar<T>>>
+                            postFlatten(RegistryKey<T> key) {
                 return new Type<>(BootstrapEvents.TAGS_POST + key.key().asString());
             }
         };
@@ -141,8 +147,10 @@ public final class PaperCommands {
         }
         if (BootstrapEvents.handles(c.type)) {
             if (PluginPacks.finished()) {
-                Native.log(SoulCore.log_level.WARN, plugin.getName() + " registered a handler of " + c.type
-                        + " after the bootstrap: it never runs");
+                Native.log(
+                        SoulCore.log_level.WARN,
+                        plugin.getName() + " registered a handler of " + c.type
+                                + " after the bootstrap: it never runs");
             } else {
                 BootstrapEvents.fire(plugin, c.type, c.handler::run);
             }
@@ -161,7 +169,9 @@ public final class PaperCommands {
         started = true;
         List<Registered> commands;
         synchronized (HANDLERS) {
-            commands = HANDLERS.stream().filter(r -> COMMANDS.equals(r.config.type)).toList();
+            commands = HANDLERS.stream()
+                    .filter(r -> COMMANDS.equals(r.config.type))
+                    .toList();
         }
         fire(commands, ReloadableRegistrarEvent.Cause.INITIAL);
     }
@@ -176,7 +186,9 @@ public final class PaperCommands {
         }
         List<Registered> commands;
         synchronized (HANDLERS) {
-            commands = HANDLERS.stream().filter(r -> COMMANDS.equals(r.config.type)).toList();
+            commands = HANDLERS.stream()
+                    .filter(r -> COMMANDS.equals(r.config.type))
+                    .toList();
         }
         fire(commands, ReloadableRegistrarEvent.Cause.RELOAD);
     }
@@ -203,8 +215,9 @@ public final class PaperCommands {
             try {
                 r.config.handler.run(event);
             } catch (Throwable t) {
-                Native.log(SoulCore.log_level.ERROR, "Command registration of " + r.plugin.getName() + " failed: "
-                        + Native.trace(t));
+                Native.log(
+                        SoulCore.log_level.ERROR,
+                        "Command registration of " + r.plugin.getName() + " failed: " + Native.trace(t));
             }
         }
         if (!org.openbukkit.Commands.register()) {
@@ -222,8 +235,11 @@ public final class PaperCommands {
         /** The source of a sender; in NMS mode Mojang's source as well, as on Paper (command libraries rely on it). */
         static CommandSourceStack of(CommandSender sender) {
             Entity e = sender instanceof Entity entity ? entity : null;
-            Location at = e != null ? e.getLocation() : Layer.server.getWorlds().isEmpty() ? null
-                    : Layer.server.getWorlds().getFirst().getSpawnLocation();
+            Location at = e != null
+                    ? e.getLocation()
+                    : Layer.server.getWorlds().isEmpty()
+                            ? null
+                            : Layer.server.getWorlds().getFirst().getSpawnLocation();
             if (NmsMode.running()) {
                 return NmsMode.paperSource(sender, at, e);
             }
@@ -250,7 +266,9 @@ public final class PaperCommands {
             if (executor instanceof Player p) {
                 return p;
             }
-            throw CommandSyntaxException.BUILT_IN_EXCEPTIONS.dispatcherUnknownCommand().create();
+            throw CommandSyntaxException.BUILT_IN_EXCEPTIONS
+                    .dispatcherUnknownCommand()
+                    .create();
         }
 
         @Override
@@ -258,7 +276,9 @@ public final class PaperCommands {
             if (executor != null) {
                 return executor;
             }
-            throw CommandSyntaxException.BUILT_IN_EXCEPTIONS.dispatcherUnknownCommand().create();
+            throw CommandSyntaxException.BUILT_IN_EXCEPTIONS
+                    .dispatcherUnknownCommand()
+                    .create();
         }
 
         @Override
@@ -301,20 +321,27 @@ public final class PaperCommands {
         }
 
         @Override
-        public Set<String> register(LiteralCommandNode<CommandSourceStack> node, String description,
-                Collection<String> aliases) {
+        public Set<String> register(
+                LiteralCommandNode<CommandSourceStack> node, String description, Collection<String> aliases) {
             return registerWithFlags(plugin.getPluginMeta(), node, description, aliases, Set.of());
         }
 
         @Override
-        public Set<String> register(PluginMeta meta, LiteralCommandNode<CommandSourceStack> node, String description,
+        public Set<String> register(
+                PluginMeta meta,
+                LiteralCommandNode<CommandSourceStack> node,
+                String description,
                 Collection<String> aliases) {
             return registerWithFlags(meta, node, description, aliases, Set.of());
         }
 
         @Override
-        public Set<String> registerWithFlags(PluginMeta meta, LiteralCommandNode<CommandSourceStack> node,
-                String description, Collection<String> aliases, Set<CommandRegistrationFlag> flags) {
+        public Set<String> registerWithFlags(
+                PluginMeta meta,
+                LiteralCommandNode<CommandSourceStack> node,
+                String description,
+                Collection<String> aliases,
+                Set<CommandRegistrationFlag> flags) {
             String label = node.getLiteral().toLowerCase(Locale.ROOT);
             List<String> names = new ArrayList<>();
             names.add(label);
@@ -333,7 +360,8 @@ public final class PaperCommands {
                     try {
                         DISPATCHER.execute(line, Source.of(sender));
                     } catch (CommandSyntaxException e) {
-                        sender.sendMessage(io.papermc.paper.command.brigadier.OpenBukkitMessages.of(e).colorIfAbsent(NamedTextColor.RED));
+                        sender.sendMessage(io.papermc.paper.command.brigadier.OpenBukkitMessages.of(e)
+                                .colorIfAbsent(NamedTextColor.RED));
                     }
                     return true;
                 }
@@ -343,7 +371,8 @@ public final class PaperCommands {
                     String line = used + " " + String.join(" ", args);
                     var parse = DISPATCHER.parse(line, Source.of(sender));
                     return DISPATCHER.getCompletionSuggestions(parse).join().getList().stream()
-                            .map(Suggestion::getText).toList();
+                            .map(Suggestion::getText)
+                            .toList();
                 }
 
                 @Override
@@ -361,8 +390,8 @@ public final class PaperCommands {
         }
 
         @Override
-        public Set<String> register(PluginMeta meta, String label, String description, Collection<String> aliases,
-                BasicCommand basic) {
+        public Set<String> register(
+                PluginMeta meta, String label, String description, Collection<String> aliases, BasicCommand basic) {
             String namespace = meta.getName().toLowerCase(Locale.ROOT).replace(' ', '_');
             var command = new Wrapped(label.toLowerCase(Locale.ROOT), description, aliases, plugin, null) {
                 @Override
@@ -373,7 +402,8 @@ public final class PaperCommands {
                     try {
                         basic.execute(Source.of(sender), args);
                     } catch (CommandSyntaxException e) {
-                        sender.sendMessage(io.papermc.paper.command.brigadier.OpenBukkitMessages.of(e).colorIfAbsent(NamedTextColor.RED));
+                        sender.sendMessage(io.papermc.paper.command.brigadier.OpenBukkitMessages.of(e)
+                                .colorIfAbsent(NamedTextColor.RED));
                     }
                     return true;
                 }
@@ -395,8 +425,8 @@ public final class PaperCommands {
             return Set.copyOf(names);
         }
 
-        private static LiteralCommandNode<CommandSourceStack> copy(LiteralCommandNode<CommandSourceStack> node,
-                String name) {
+        private static LiteralCommandNode<CommandSourceStack> copy(
+                LiteralCommandNode<CommandSourceStack> node, String name) {
             var b = LiteralArgumentBuilder.<CommandSourceStack>literal(name)
                     .requires(node.getRequirement())
                     .executes(node.getCommand());
@@ -416,7 +446,11 @@ public final class PaperCommands {
         /** The Brigadier tree; null for a {@link BasicCommand}. */
         final LiteralCommandNode<CommandSourceStack> tree;
 
-        Wrapped(String name, String description, Collection<String> aliases, Plugin plugin,
+        Wrapped(
+                String name,
+                String description,
+                Collection<String> aliases,
+                Plugin plugin,
                 LiteralCommandNode<CommandSourceStack> tree) {
             super(name, description == null ? "" : description, "/" + name, new ArrayList<>(aliases));
             this.plugin = plugin;
@@ -438,5 +472,4 @@ public final class PaperCommands {
             return false;
         }
     }
-
 }

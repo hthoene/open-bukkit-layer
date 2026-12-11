@@ -48,7 +48,8 @@ final class VEntityMobs {
         VEntityKinds.register(Breedable.class, KBreedable.class);
         VEntityKinds.register(Animals.class, KAnimals.class);
         VEntityKinds.register(Tameable.class, KTameable.class);
-        VEntityKinds.register(Sittable.class, KSittable.class, EntityType.PANDA, EntityType.CAMEL, EntityType.CAMEL_HUSK);
+        VEntityKinds.register(
+                Sittable.class, KSittable.class, EntityType.PANDA, EntityType.CAMEL, EntityType.CAMEL_HUSK);
         VEntityKinds.register(io.papermc.paper.entity.CollarColorable.class, KCollarColorable.class);
         VEntityKinds.register(io.papermc.paper.entity.Leashable.class, KLeashable.class);
         VEntityKinds.register(io.papermc.paper.entity.Bucketable.class, KBucketable.class);
@@ -129,7 +130,8 @@ final class VEntityMobs {
     }
 
     /** The sound variants' entries as the server loaded them, by registry and entry. */
-    private static final Map<String, com.google.gson.JsonObject> SOUND_SETS = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final Map<String, com.google.gson.JsonObject> SOUND_SETS =
+            new java.util.concurrent.ConcurrentHashMap<>();
 
     /**
      * A sound of the sound variant of a pig, cow, chicken, cat or wolf ({@code field}, e.g.
@@ -149,16 +151,20 @@ final class VEntityMobs {
             return null;
         }
         String name = registry.key().asString();
-        com.google.gson.JsonObject set = SOUND_SETS.computeIfAbsent(name + " " + entry, k -> VWorld.registryEntry(name, entry));
+        com.google.gson.JsonObject set =
+                SOUND_SETS.computeIfAbsent(name + " " + entry, k -> VWorld.registryEntry(name, entry));
         boolean baby = e instanceof Ageable a && !a.isAdult();
-        com.google.gson.JsonObject sounds = set.get(baby ? "baby_sounds" : "adult_sounds") instanceof com.google.gson.JsonObject o
-                ? o : set;
+        com.google.gson.JsonObject sounds =
+                set.get(baby ? "baby_sounds" : "adult_sounds") instanceof com.google.gson.JsonObject o ? o : set;
         if (!(sounds.get(field) instanceof com.google.gson.JsonPrimitive p)) {
             return null;
         }
         NamespacedKey key = NamespacedKey.fromString(p.getAsString());
-        return key == null ? null : io.papermc.paper.registry.RegistryAccess.registryAccess()
-                .getRegistry(RegistryKey.SOUND_EVENT).get(key);
+        return key == null
+                ? null
+                : io.papermc.paper.registry.RegistryAccess.registryAccess()
+                        .getRegistry(RegistryKey.SOUND_EVENT)
+                        .get(key);
     }
 
     static void putVariant(Entity e, String key, Keyed value) {
@@ -185,12 +191,14 @@ final class VEntityMobs {
     }
 
     static Villager.Profession profession(Entity e) {
-        Villager.Profession p = VEntityKinds.registry(RegistryKey.VILLAGER_PROFESSION, villagerData(e).get("profession"));
+        Villager.Profession p = VEntityKinds.registry(
+                RegistryKey.VILLAGER_PROFESSION, villagerData(e).get("profession"));
         return p == null ? VEntityKinds.registry(RegistryKey.VILLAGER_PROFESSION, "minecraft:none") : p;
     }
 
     static Villager.Type villagerType(Entity e) {
-        Villager.Type t = VEntityKinds.registry(RegistryKey.VILLAGER_TYPE, villagerData(e).get("type"));
+        Villager.Type t =
+                VEntityKinds.registry(RegistryKey.VILLAGER_TYPE, villagerData(e).get("type"));
         return t == null ? VEntityKinds.registry(RegistryKey.VILLAGER_TYPE, "minecraft:plains") : t;
     }
 
@@ -295,7 +303,8 @@ final class VEntityMobs {
 
         @Override
         default void setCollarColor(DyeColor color) {
-            merge(this, "CollarColor", (byte) VEntityKinds.notNull(color, "Color").ordinal());
+            merge(this, "CollarColor", (byte)
+                    VEntityKinds.notNull(color, "Color").ordinal());
         }
     }
 
@@ -382,7 +391,8 @@ final class VEntityMobs {
 
         @Override
         default void lookAt(org.bukkit.entity.Entity at, float yawSpeed, float pitchMax) {
-            org.bukkit.Location l = at instanceof org.bukkit.entity.LivingEntity e ? e.getEyeLocation() : at.getLocation();
+            org.bukkit.Location l =
+                    at instanceof org.bukkit.entity.LivingEntity e ? e.getEyeLocation() : at.getLocation();
             lookAt(l.getX(), l.getY(), l.getZ(), yawSpeed, pitchMax);
         }
 
@@ -556,7 +566,8 @@ final class VEntityMobs {
     public interface KSalmon extends Salmon {
         @Override
         default Salmon.Variant getVariant() {
-            Salmon.Variant v = VEntityKinds.named(Salmon.Variant.class, nbt(this).get("type"));
+            Salmon.Variant v =
+                    VEntityKinds.named(Salmon.Variant.class, nbt(this).get("type"));
             return v == null ? Salmon.Variant.MEDIUM : v;
         }
 
@@ -628,7 +639,10 @@ final class VEntityMobs {
         @Override
         default void setColor(Horse.Color color) {
             int v = integer(this, "Variant", 0);
-            merge(this, "Variant", v & ~0xff | VEntityKinds.notNull(color, "Color").ordinal());
+            merge(
+                    this,
+                    "Variant",
+                    v & ~0xff | VEntityKinds.notNull(color, "Color").ordinal());
         }
 
         @Override
@@ -639,7 +653,10 @@ final class VEntityMobs {
         @Override
         default void setStyle(Horse.Style style) {
             int v = integer(this, "Variant", 0);
-            merge(this, "Variant", v & 0xff | VEntityKinds.notNull(style, "Style").ordinal() << 8);
+            merge(
+                    this,
+                    "Variant",
+                    v & 0xff | VEntityKinds.notNull(style, "Style").ordinal() << 8);
         }
 
         /** A horse never carries a chest (Paper: false). */
@@ -725,7 +742,9 @@ final class VEntityMobs {
         Map<UUID, Map<ReputationType, Integer>> by = new LinkedHashMap<>();
         if (nbt(e).get("Gossips") instanceof List<?> l) {
             for (Object o : l) {
-                if (o instanceof Map<?, ?> g && VEntityKinds.uuid(g.get("Target")) != null && g.get("Value") instanceof Number v) {
+                if (o instanceof Map<?, ?> g
+                        && VEntityKinds.uuid(g.get("Target")) != null
+                        && g.get("Value") instanceof Number v) {
                     ReputationType t = VEntityKinds.named(ReputationType.class, g.get("Type"));
                     if (t != null) {
                         by.computeIfAbsent(VEntityKinds.uuid(g.get("Target")), k -> new EnumMap<>(ReputationType.class))
@@ -1400,7 +1419,11 @@ final class VEntityMobs {
 
         @Override
         default void setPatternColor(DyeColor color) {
-            merge(this, "Variant", fishVariant(this) & 0x00ffffff | VEntityKinds.notNull(color, "Color").ordinal() << 24);
+            merge(
+                    this,
+                    "Variant",
+                    fishVariant(this) & 0x00ffffff
+                            | VEntityKinds.notNull(color, "Color").ordinal() << 24);
         }
 
         @Override
@@ -1410,7 +1433,11 @@ final class VEntityMobs {
 
         @Override
         default void setBodyColor(DyeColor color) {
-            merge(this, "Variant", fishVariant(this) & 0xff00ffff | VEntityKinds.notNull(color, "Color").ordinal() << 16);
+            merge(
+                    this,
+                    "Variant",
+                    fishVariant(this) & 0xff00ffff
+                            | VEntityKinds.notNull(color, "Color").ordinal() << 16);
         }
 
         @Override
@@ -1435,7 +1462,8 @@ final class VEntityMobs {
                 if (o instanceof Map<?, ?> m) {
                     PotionEffectType t = VEntityKinds.registry(RegistryKey.MOB_EFFECT, m.get("id"));
                     if (t != null) {
-                        out.add(SuspiciousEffectEntry.create(t, m.get("duration") instanceof Number d ? d.intValue() : 160));
+                        out.add(SuspiciousEffectEntry.create(
+                                t, m.get("duration") instanceof Number d ? d.intValue() : 160));
                     }
                 }
             }
@@ -1457,7 +1485,8 @@ final class VEntityMobs {
     public interface KMushroomCow extends MushroomCow {
         @Override
         default MushroomCow.Variant getVariant() {
-            MushroomCow.Variant v = VEntityKinds.named(MushroomCow.Variant.class, nbt(this).get("Type"));
+            MushroomCow.Variant v =
+                    VEntityKinds.named(MushroomCow.Variant.class, nbt(this).get("Type"));
             return v == null ? MushroomCow.Variant.RED : v;
         }
 
@@ -1926,7 +1955,8 @@ final class VEntityMobs {
     public interface KArmadillo extends Armadillo {
         @Override
         default Armadillo.State getState() {
-            Armadillo.State s = VEntityKinds.named(Armadillo.State.class, nbt(this).get("state"));
+            Armadillo.State s =
+                    VEntityKinds.named(Armadillo.State.class, nbt(this).get("state"));
             return s == null ? Armadillo.State.IDLE : s;
         }
     }

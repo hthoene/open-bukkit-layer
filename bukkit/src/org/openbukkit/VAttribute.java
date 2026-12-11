@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.*;
 import java.lang.invoke.MethodHandle;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.attribute.AttributeModifier;
+import org.openbukkit.abi.*;
+import org.openbukkit.jvm.Native;
 
 /**
  * An attribute of a living entity, read from and written to the server: base, value and its
@@ -104,7 +104,8 @@ public abstract class VAttribute implements AttributeInstance {
 
     @Override
     public void addModifier(AttributeModifier modifier) {
-        entity.attributeModifier(attribute, modifier.getKey(), modifier.getAmount(), operation(modifier.getOperation()), true);
+        entity.attributeModifier(
+                attribute, modifier.getKey(), modifier.getAmount(), operation(modifier.getOperation()), true);
     }
 
     @Override

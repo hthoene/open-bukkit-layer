@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.SoulCore;
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.IOException;
@@ -11,6 +9,8 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
+import org.openbukkit.abi.SoulCore;
+import org.openbukkit.jvm.Native;
 import org.yaml.snakeyaml.error.MarkedYAMLException;
 
 /**
@@ -23,8 +23,12 @@ public final class ConfigFiles {
 
     /** The files checked at the start. */
     static final List<String> FILES = List.of(
-            "bukkit.yml", "spigot.yml", "commands.yml", "paper.yml",
-            "config/paper-global.yml", "config/paper-world-defaults.yml");
+            "bukkit.yml",
+            "spigot.yml",
+            "commands.yml",
+            "paper.yml",
+            "config/paper-global.yml",
+            "config/paper-world-defaults.yml");
 
     /** What a plugin gets instead of a broken file. */
     private static final Map<String, String> INSTEAD = Map.of(
@@ -66,9 +70,11 @@ public final class ConfigFiles {
     /** The report of the broken file {@code path}. */
     static String message(String path, Exception e) {
         String name = path.replace(File.separatorChar, '/');
-        String instead = INSTEAD.getOrDefault(name, name.startsWith("config/paper") || name.equals("paper.yml")
-                ? "Paper's defaults" : "the defaults");
-        String what = e instanceof IOException ? "could not be read (" + e.getMessage() + ")"
+        String instead = INSTEAD.getOrDefault(
+                name,
+                name.startsWith("config/paper") || name.equals("paper.yml") ? "Paper's defaults" : "the defaults");
+        String what = e instanceof IOException
+                ? "could not be read (" + e.getMessage() + ")"
                 : "is no valid YAML (" + problem(e) + ")";
         return "Could not load " + name + ": it " + what + "; plugins get " + instead
                 + " until it is fixed. The file is left as it is.";
@@ -77,8 +83,8 @@ public final class ConfigFiles {
     /** Where and what the YAML error is. */
     private static String problem(Exception e) {
         if (e.getCause() instanceof MarkedYAMLException m && m.getProblemMark() != null) {
-            return "line " + (m.getProblemMark().getLine() + 1) + ", column " + (m.getProblemMark().getColumn() + 1)
-                    + ": " + m.getProblem();
+            return "line " + (m.getProblemMark().getLine() + 1) + ", column "
+                    + (m.getProblemMark().getColumn() + 1) + ": " + m.getProblem();
         }
         String message = String.valueOf(e.getMessage());
         int newline = message.indexOf('\n');

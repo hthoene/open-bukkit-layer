@@ -25,8 +25,8 @@ public final class DataFixerLease {
 
     static {
         try {
-            BUILD = MethodHandles.publicLookup().findStatic(DataFixers.class, "openbukkit$clinit",
-                    MethodType.methodType(void.class));
+            BUILD = MethodHandles.publicLookup()
+                    .findStatic(DataFixers.class, "openbukkit$clinit", MethodType.methodType(void.class));
         } catch (ReflectiveOperationException e) {
             throw new ExceptionInInitializerError(e);
         }
@@ -34,11 +34,14 @@ public final class DataFixerLease {
 
     /** DataFixerUpper's classes with static caches. */
     private static final String[] CACHES = {
-        "com.mojang.datafixers.types.Type", "com.mojang.datafixers.functions.Fold", "com.mojang.datafixers.DSL$Instances"
+        "com.mojang.datafixers.types.Type",
+        "com.mojang.datafixers.functions.Fold",
+        "com.mojang.datafixers.DSL$Instances"
     };
 
     /** Guarded by {@code DataFixers.class}. */
     private static long keepNanos = TimeUnit.SECONDS.toNanos(60);
+
     private static long lastUse;
     private static boolean built;
     private static boolean watched;
@@ -60,7 +63,8 @@ public final class DataFixerLease {
                 throw new IllegalStateException("Mojang's data fixer could not be built", t);
             }
             built = true;
-            log("built Mojang's data fixer in " + (System.nanoTime() - start) / 1_000_000 + " ms (a plugin upgrades old data)");
+            log("built Mojang's data fixer in " + (System.nanoTime() - start) / 1_000_000
+                    + " ms (a plugin upgrades old data)");
         }
         lastUse = System.nanoTime();
         if (!watched && keepNanos > 0) {
@@ -118,7 +122,8 @@ public final class DataFixerLease {
             try {
                 Class<?> owner = Class.forName(name, false, DSL.class.getClassLoader());
                 for (java.lang.reflect.Field f : owner.getDeclaredFields()) {
-                    if (java.lang.reflect.Modifier.isStatic(f.getModifiers()) && Map.class.isAssignableFrom(f.getType())) {
+                    if (java.lang.reflect.Modifier.isStatic(f.getModifiers())
+                            && Map.class.isAssignableFrom(f.getType())) {
                         f.setAccessible(true);
                         ((Map<?, ?>) f.get(null)).clear();
                     }

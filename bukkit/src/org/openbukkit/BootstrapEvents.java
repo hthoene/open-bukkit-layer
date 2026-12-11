@@ -4,8 +4,6 @@ package org.openbukkit;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.*;
 import io.papermc.paper.datapack.DatapackRegistrar;
 import io.papermc.paper.plugin.lifecycle.event.LifecycleEvent;
 import io.papermc.paper.plugin.lifecycle.event.registrar.RegistrarEvent;
@@ -33,6 +31,8 @@ import java.util.function.Consumer;
 import net.kyori.adventure.key.Key;
 import org.bukkit.Keyed;
 import org.bukkit.plugin.Plugin;
+import org.openbukkit.abi.*;
+import org.openbukkit.jvm.Native;
 
 /**
  * The lifecycle events of bootstrappers that act before the server loads its data packs:
@@ -56,7 +56,9 @@ final class BootstrapEvents {
 
     /** Whether the layer fires handlers of this type at hand-over. */
     static boolean handles(String type) {
-        return type.equals(DATAPACK_DISCOVERY) || type.startsWith(TAGS_PRE) || type.startsWith(TAGS_POST)
+        return type.equals(DATAPACK_DISCOVERY)
+                || type.startsWith(TAGS_PRE)
+                || type.startsWith(TAGS_POST)
                 || type.startsWith(COMPOSE);
     }
 
@@ -97,8 +99,9 @@ final class BootstrapEvents {
         try {
             handler.accept(event);
         } catch (Throwable t) {
-            Native.log(SoulCore.log_level.ERROR, "Lifecycle event " + type + " of " + plugin.getName() + " failed: "
-                    + Native.trace(t));
+            Native.log(
+                    SoulCore.log_level.ERROR,
+                    "Lifecycle event " + type + " of " + plugin.getName() + " failed: " + Native.trace(t));
         }
     }
 
@@ -106,7 +109,8 @@ final class BootstrapEvents {
     static RegistryKey<?> registryKey(String name) {
         for (var field : RegistryKey.class.getFields()) {
             try {
-                if (field.get(null) instanceof RegistryKey<?> k && k.key().asString().equals(name)) {
+                if (field.get(null) instanceof RegistryKey<?> k
+                        && k.key().asString().equals(name)) {
                     return k;
                 }
             } catch (IllegalAccessException e) {
@@ -124,17 +128,20 @@ final class BootstrapEvents {
             String prefix = "data/";
             String infix = "/tags/" + p + "/";
             Map<String, List<String>> out = new LinkedHashMap<>();
-            for (var f : VanillaJar.read(n -> n.startsWith(prefix) && n.contains(infix) && n.endsWith(".json")).entrySet()) {
+            for (var f : VanillaJar.read(n -> n.startsWith(prefix) && n.contains(infix) && n.endsWith(".json"))
+                    .entrySet()) {
                 String name = f.getKey();
                 String ns = name.substring(prefix.length(), name.indexOf('/', prefix.length()));
                 String id = ns + ":" + name.substring(name.indexOf(infix) + infix.length(), name.length() - 5);
                 List<String> entries = new ArrayList<>();
-                if (VanillaJar.json(Map.of(name, f.getValue()), name) instanceof JsonObject o && o.get("values") instanceof JsonArray values) {
+                if (VanillaJar.json(Map.of(name, f.getValue()), name) instanceof JsonObject o
+                        && o.get("values") instanceof JsonArray values) {
                     for (JsonElement v : values) {
                         if (v.isJsonPrimitive()) {
                             entries.add(v.getAsString());
                         } else if (v instanceof JsonObject e && e.has("id")) {
-                            boolean required = !e.has("required") || e.get("required").getAsBoolean();
+                            boolean required =
+                                    !e.has("required") || e.get("required").getAsBoolean();
                             entries.add((required ? "" : "?") + e.get("id").getAsString());
                         }
                     }
@@ -158,7 +165,8 @@ final class BootstrapEvents {
     private static <T> TagEntry<T> entry(RegistryKey<T> registry, String raw) {
         boolean required = !raw.startsWith("?");
         String s = required ? raw : raw.substring(1);
-        return s.startsWith("#") ? TagEntry.tagEntry(TagKey.create(registry, Key.key(s.substring(1))), required)
+        return s.startsWith("#")
+                ? TagEntry.tagEntry(TagKey.create(registry, Key.key(s.substring(1))), required)
                 : TagEntry.valueEntry(TypedKey.create(registry, Key.key(s)), required);
     }
 
@@ -180,8 +188,8 @@ final class BootstrapEvents {
     }
 
     /** Records a plugin's change of a tag: {@code replace} for a set tag, else the entries are added. */
-    private static synchronized void change(String plugin, RegistryKey<?> registry, Key tag, List<String> entries,
-            boolean replace) {
+    private static synchronized void change(
+            String plugin, RegistryKey<?> registry, Key tag, List<String> entries, boolean replace) {
         Map<String, List<String>> tags = tags(path(registry));
         List<String> now = replace ? new ArrayList<>() : new ArrayList<>(tags.getOrDefault(tag.asString(), List.of()));
         now.addAll(entries);
@@ -241,12 +249,22 @@ final class BootstrapEvents {
 
         @Override
         public void addToTag(TagKey<T> tag, Collection<TagEntry<T>> entries) {
-            change(plugin, registryKey, tag.key(), entries.stream().map(BootstrapEvents::raw).toList(), false);
+            change(
+                    plugin,
+                    registryKey,
+                    tag.key(),
+                    entries.stream().map(BootstrapEvents::raw).toList(),
+                    false);
         }
 
         @Override
         public void setTag(TagKey<T> tag, Collection<TagEntry<T>> entries) {
-            change(plugin, registryKey, tag.key(), entries.stream().map(BootstrapEvents::raw).toList(), true);
+            change(
+                    plugin,
+                    registryKey,
+                    tag.key(),
+                    entries.stream().map(BootstrapEvents::raw).toList(),
+                    true);
         }
     }
 
@@ -281,12 +299,22 @@ final class BootstrapEvents {
 
         @Override
         public void addToTag(TagKey<T> tag, Collection<TypedKey<T>> entries) {
-            change(plugin, registryKey, tag.key(), entries.stream().map(k -> k.key().asString()).toList(), false);
+            change(
+                    plugin,
+                    registryKey,
+                    tag.key(),
+                    entries.stream().map(k -> k.key().asString()).toList(),
+                    false);
         }
 
         @Override
         public void setTag(TagKey<T> tag, Collection<TypedKey<T>> entries) {
-            change(plugin, registryKey, tag.key(), entries.stream().map(k -> k.key().asString()).toList(), true);
+            change(
+                    plugin,
+                    registryKey,
+                    tag.key(),
+                    entries.stream().map(k -> k.key().asString()).toList(),
+                    true);
         }
     }
 
@@ -335,8 +363,8 @@ final class BootstrapEvents {
             TypedKey<?> typed = key;
             RegistryEntries.Builder builder = RegistryEntries.builder(registry);
             if (builder == null) {
-                throw new UnsupportedOperationException("Open Bukkit Layer: plugins cannot add entries to " + registry.key()
-                        + " yet");
+                throw new UnsupportedOperationException(
+                        "Open Bukkit Layer: plugins cannot add entries to " + registry.key() + " yet");
             }
             factory.accept(new RegistryBuilderFactory() {
                 @Override
@@ -346,7 +374,8 @@ final class BootstrapEvents {
 
                 @Override
                 public RegistryBuilder copyFrom(TypedKey from) {
-                    String file = "data/" + from.key().namespace() + "/" + path(registry) + "/" + from.key().value() + ".json";
+                    String file = "data/" + from.key().namespace() + "/" + path(registry) + "/"
+                            + from.key().value() + ".json";
                     Map<String, byte[]> read = VanillaJar.read(file::equals);
                     if (!(VanillaJar.json(read, file) instanceof JsonObject o)) {
                         throw new IllegalArgumentException("No such entry: " + from.key());
@@ -355,8 +384,11 @@ final class BootstrapEvents {
                     return (RegistryBuilder) builder;
                 }
             });
-            PluginPacks.generate(plugin, "data/" + typed.key().namespace() + "/" + path(registry) + "/"
-                    + typed.key().value() + ".json", builder.json());
+            PluginPacks.generate(
+                    plugin,
+                    "data/" + typed.key().namespace() + "/" + path(registry) + "/"
+                            + typed.key().value() + ".json",
+                    builder.json());
         }
     }
 

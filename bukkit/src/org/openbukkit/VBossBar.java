@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.*;
+import static java.lang.foreign.ValueLayout.ADDRESS;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static java.lang.foreign.ValueLayout.JAVA_LONG;
+
 import java.lang.foreign.MemorySegment;
 import java.lang.invoke.MethodHandle;
 import java.util.ArrayList;
@@ -22,10 +24,8 @@ import org.bukkit.boss.BarFlag;
 import org.bukkit.boss.BarStyle;
 import org.bukkit.boss.KeyedBossBar;
 import org.bukkit.entity.Player;
-
-import static java.lang.foreign.ValueLayout.ADDRESS;
-import static java.lang.foreign.ValueLayout.JAVA_INT;
-import static java.lang.foreign.ValueLayout.JAVA_LONG;
+import org.openbukkit.abi.*;
+import org.openbukkit.jvm.Native;
 
 /**
  * A custom boss bar of the server ({@code /bossbar}) by key: a live view of Soulshale's boss bar,
@@ -71,7 +71,9 @@ public abstract class VBossBar implements KeyedBossBar {
     /** Creates a boss bar ({@code Server.createBossBar}). */
     static KeyedBossBar create(NamespacedKey key, String title, BarColor color, BarStyle style, BarFlag... flags) {
         var s = Native.scratch();
-        int st = SoulBossBars.create(Native.plugin, s.str(key.toString()),
+        int st = SoulBossBars.create(
+                Native.plugin,
+                s.str(key.toString()),
                 s.text(Texts.legacyJson(title == null ? "" : title), SoulCore.text_format.JSON));
         if (st != SoulCore.status.OK) {
             throw new IllegalArgumentException("Boss bar " + key + " already exists");
@@ -102,17 +104,21 @@ public abstract class VBossBar implements KeyedBossBar {
             long state = SoulBossBars.BossBarInfo.state;
             MemorySegment items = rec.asSlice(SoulBossBars.BossBarInfo.players, SoulCore.Items.SIZE);
             long n = items.get(JAVA_LONG, SoulCore.Items.len);
-            MemorySegment data = n == 0 ? MemorySegment.NULL : items.get(ADDRESS, SoulCore.Items.ptr).reinterpret(n * SoulCore.Uuid.SIZE);
+            MemorySegment data = n == 0
+                    ? MemorySegment.NULL
+                    : items.get(ADDRESS, SoulCore.Items.ptr).reinterpret(n * SoulCore.Uuid.SIZE);
             List<UUID> players = new ArrayList<>((int) n);
             for (long i = 0; i < n; i++) {
                 players.add(Native.uuid(data.asSlice(i * SoulCore.Uuid.SIZE, SoulCore.Uuid.SIZE)));
             }
-            out[0] = new Info(Native.string(rec.asSlice(SoulBossBars.BossBarInfo.name, SoulCore.Str.SIZE)),
+            out[0] = new Info(
+                    Native.string(rec.asSlice(SoulBossBars.BossBarInfo.name, SoulCore.Str.SIZE)),
                     rec.get(JAVA_INT, state + SoulBossBars.BossBarState.value),
                     rec.get(JAVA_INT, state + SoulBossBars.BossBarState.max),
                     rec.get(JAVA_INT, state + SoulBossBars.BossBarState.color),
                     rec.get(JAVA_INT, state + SoulBossBars.BossBarState.style),
-                    rec.get(JAVA_INT, state + SoulBossBars.BossBarState.visible) != 0, players);
+                    rec.get(JAVA_INT, state + SoulBossBars.BossBarState.visible) != 0,
+                    players);
         });
         return status == SoulCore.status.OK ? out[0] : null;
     }
@@ -149,13 +155,16 @@ public abstract class VBossBar implements KeyedBossBar {
 
     @Override
     public String getTitle() {
-        return LegacyComponentSerializer.legacySection().serialize(GsonComponentSerializer.gson().deserialize(info().name()));
+        return LegacyComponentSerializer.legacySection()
+                .serialize(GsonComponentSerializer.gson().deserialize(info().name()));
     }
 
     @Override
     public void setTitle(String title) {
         var s = Native.scratch();
-        SoulBossBars.set_name(Native.plugin, s.str(key.toString()),
+        SoulBossBars.set_name(
+                Native.plugin,
+                s.str(key.toString()),
                 s.text(Texts.legacyJson(title == null ? "" : title), SoulCore.text_format.JSON));
     }
 
@@ -209,8 +218,8 @@ public abstract class VBossBar implements KeyedBossBar {
         if (progress < 0.0 || progress > 1.0) {
             throw new IllegalArgumentException("Progress must be between 0.0 and 1.0 (" + progress + ")");
         }
-        set(state -> state.set(JAVA_INT, SoulBossBars.BossBarState.value,
-                (int) Math.round(progress * Math.max(1, state.get(JAVA_INT, SoulBossBars.BossBarState.max)))));
+        set(state -> state.set(JAVA_INT, SoulBossBars.BossBarState.value, (int)
+                Math.round(progress * Math.max(1, state.get(JAVA_INT, SoulBossBars.BossBarState.max)))));
     }
 
     @Override

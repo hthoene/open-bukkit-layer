@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.bukkit.craftbukkit.entity;
 
-import org.openbukkit.VWorld;
 import java.util.UUID;
+import org.openbukkit.VWorld;
 
 /**
  * Compatibility name of mannequins: plugins test entities against it ({@code instanceof}

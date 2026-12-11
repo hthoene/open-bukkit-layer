@@ -2,12 +2,12 @@
 package org.openbukkit;
 
 import java.lang.invoke.MethodHandle;
-import org.openbukkit.jvm.Native;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockState;
+import org.openbukkit.jvm.Native;
 
 /** A block's state at one moment (a snapshot of its state id), as Bukkit's {@link BlockState}. */
 public abstract class VBlockState extends org.bukkit.craftbukkit.block.CraftBlockState {
@@ -164,8 +164,8 @@ public abstract class VBlockState extends org.bukkit.craftbukkit.block.CraftBloc
     }
 
     @Override
-    public java.util.Collection<org.bukkit.inventory.ItemStack> getDrops(org.bukkit.inventory.ItemStack tool,
-            org.bukkit.entity.Entity entity) {
+    public java.util.Collection<org.bukkit.inventory.ItemStack> getDrops(
+            org.bukkit.inventory.ItemStack tool, org.bukkit.entity.Entity entity) {
         return getBlock().getDrops(tool, entity);
     }
 
@@ -244,7 +244,8 @@ public abstract class VBlockState extends org.bukkit.craftbukkit.block.CraftBloc
             // A copy, or the state of an item (BlockStateMeta): setBlockState stores it.
             return false;
         }
-        if (!force && NativeAccess.state(world, x, y, z) != state
+        if (!force
+                && NativeAccess.state(world, x, y, z) != state
                 && Materials.of(NativeAccess.state(world, x, y, z)) != getType()) {
             return false;
         }

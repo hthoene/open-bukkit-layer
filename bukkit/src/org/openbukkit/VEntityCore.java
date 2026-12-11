@@ -4,9 +4,6 @@ package org.openbukkit;
 import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.SoulCore;
-import org.openbukkit.abi.SoulData;
 import java.lang.foreign.MemorySegment;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -19,6 +16,9 @@ import org.bukkit.entity.Projectile;
 import org.bukkit.entity.SpawnCategory;
 import org.bukkit.potion.PotionData;
 import org.bukkit.potion.PotionType;
+import org.openbukkit.abi.SoulCore;
+import org.openbukkit.abi.SoulData;
+import org.openbukkit.jvm.Native;
 
 /**
  * Entity facts from Vanilla's data (#550): spawn categories and attribute defaults, entity
@@ -51,8 +51,10 @@ final class VEntityCore {
             if (kind == 0 || SoulData.entity_type(Native.plugin, kind, info) != SoulCore.status.OK) {
                 return NO_DIMENSIONS;
             }
-            return new float[] {info.get(java.lang.foreign.ValueLayout.JAVA_FLOAT, SoulData.EntityTypeInfo.height),
-                    info.get(java.lang.foreign.ValueLayout.JAVA_FLOAT, SoulData.EntityTypeInfo.eye_height)};
+            return new float[] {
+                info.get(java.lang.foreign.ValueLayout.JAVA_FLOAT, SoulData.EntityTypeInfo.height),
+                info.get(java.lang.foreign.ValueLayout.JAVA_FLOAT, SoulData.EntityTypeInfo.eye_height)
+            };
         });
         return dims.length == 0 ? null : dims;
     }
@@ -95,7 +97,8 @@ final class VEntityCore {
         var s = Native.scratch();
         MemorySegment info = s.alloc(SoulData.AttributeInfo.SIZE);
         info.set(JAVA_INT, SoulData.AttributeInfo.size, (int) SoulData.AttributeInfo.SIZE);
-        Ctx.check(key == 0 ? SoulCore.status.NOT_FOUND : SoulData.attribute(Native.plugin, key, info),
+        Ctx.check(
+                key == 0 ? SoulCore.status.NOT_FOUND : SoulData.attribute(Native.plugin, key, info),
                 "Attribute " + name);
         double value = info.get(JAVA_DOUBLE, SoulData.AttributeInfo.default_value);
         ATTRIBUTE_DEFAULTS.put(name, value);

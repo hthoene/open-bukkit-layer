@@ -62,7 +62,9 @@ public class WrappedDataValue extends AbstractWrapper {
 
     @Override
     public boolean equals(Object o) {
-        return o instanceof WrappedDataValue v && v.index == index && java.util.Objects.equals(v.serializer, serializer)
+        return o instanceof WrappedDataValue v
+                && v.index == index
+                && java.util.Objects.equals(v.serializer, serializer)
                 && java.util.Objects.equals(v.value, value);
     }
 

@@ -70,8 +70,9 @@ public final class LegacyAdapters {
         return tagKey(blocks.bypassedBy());
     }
 
-    @Replaces("io/papermc/paper/datacomponent/item/BlocksAttacks$Builder.bypassedBy(Lio/papermc/paper/registry/tag/TagKey;)"
-            + "Lio/papermc/paper/datacomponent/item/BlocksAttacks$Builder;")
+    @Replaces(
+            "io/papermc/paper/datacomponent/item/BlocksAttacks$Builder.bypassedBy(Lio/papermc/paper/registry/tag/TagKey;)"
+                + "Lio/papermc/paper/datacomponent/item/BlocksAttacks$Builder;")
     public static BlocksAttacks.Builder bypassedBy(BlocksAttacks.Builder builder, TagKey<DamageType> tag) {
         return builder.bypassedBy(keySet(tag));
     }
@@ -81,8 +82,9 @@ public final class LegacyAdapters {
         return tagKey(resistant.types());
     }
 
-    @Replaces("io/papermc/paper/datacomponent/item/DamageResistant.damageResistant(Lio/papermc/paper/registry/tag/TagKey;)"
-            + "Lio/papermc/paper/datacomponent/item/DamageResistant;")
+    @Replaces(
+            "io/papermc/paper/datacomponent/item/DamageResistant.damageResistant(Lio/papermc/paper/registry/tag/TagKey;)"
+                + "Lio/papermc/paper/datacomponent/item/DamageResistant;")
     public static DamageResistant damageResistant(TagKey<DamageType> tag) {
         return DamageResistant.damageResistant(keySet(tag));
     }
@@ -92,7 +94,9 @@ public final class LegacyAdapters {
     }
 
     private static <T extends org.bukkit.Keyed> RegistryKeySet<T> keySet(TagKey<T> tag) {
-        return tag == null ? null : RegistryAccess.registryAccess().getRegistry(tag.registryKey()).getTag(tag);
+        return tag == null
+                ? null
+                : RegistryAccess.registryAccess().getRegistry(tag.registryKey()).getTag(tag);
     }
 
     // ----- Adventure 5 sends messages without a sender identity (the client no longer uses it).
@@ -123,42 +127,50 @@ public final class LegacyAdapters {
 
     // ----- Click event actions have a type of their own each (the constants were of the enum type).
 
-    @Replaces("net/kyori/adventure/text/event/ClickEvent$Action.OPEN_URL:Lnet/kyori/adventure/text/event/ClickEvent$Action;")
+    @Replaces(
+            "net/kyori/adventure/text/event/ClickEvent$Action.OPEN_URL:Lnet/kyori/adventure/text/event/ClickEvent$Action;")
     public static ClickEvent.Action<?> openUrl() {
         return ClickEvent.Action.OPEN_URL;
     }
 
-    @Replaces("net/kyori/adventure/text/event/ClickEvent$Action.OPEN_FILE:Lnet/kyori/adventure/text/event/ClickEvent$Action;")
+    @Replaces(
+            "net/kyori/adventure/text/event/ClickEvent$Action.OPEN_FILE:Lnet/kyori/adventure/text/event/ClickEvent$Action;")
     public static ClickEvent.Action<?> openFile() {
         return ClickEvent.Action.OPEN_FILE;
     }
 
-    @Replaces("net/kyori/adventure/text/event/ClickEvent$Action.RUN_COMMAND:Lnet/kyori/adventure/text/event/ClickEvent$Action;")
+    @Replaces(
+            "net/kyori/adventure/text/event/ClickEvent$Action.RUN_COMMAND:Lnet/kyori/adventure/text/event/ClickEvent$Action;")
     public static ClickEvent.Action<?> runCommand() {
         return ClickEvent.Action.RUN_COMMAND;
     }
 
-    @Replaces("net/kyori/adventure/text/event/ClickEvent$Action.SUGGEST_COMMAND:Lnet/kyori/adventure/text/event/ClickEvent$Action;")
+    @Replaces(
+            "net/kyori/adventure/text/event/ClickEvent$Action.SUGGEST_COMMAND:Lnet/kyori/adventure/text/event/ClickEvent$Action;")
     public static ClickEvent.Action<?> suggestCommand() {
         return ClickEvent.Action.SUGGEST_COMMAND;
     }
 
-    @Replaces("net/kyori/adventure/text/event/ClickEvent$Action.CHANGE_PAGE:Lnet/kyori/adventure/text/event/ClickEvent$Action;")
+    @Replaces(
+            "net/kyori/adventure/text/event/ClickEvent$Action.CHANGE_PAGE:Lnet/kyori/adventure/text/event/ClickEvent$Action;")
     public static ClickEvent.Action<?> changePage() {
         return ClickEvent.Action.CHANGE_PAGE;
     }
 
-    @Replaces("net/kyori/adventure/text/event/ClickEvent$Action.COPY_TO_CLIPBOARD:Lnet/kyori/adventure/text/event/ClickEvent$Action;")
+    @Replaces(
+            "net/kyori/adventure/text/event/ClickEvent$Action.COPY_TO_CLIPBOARD:Lnet/kyori/adventure/text/event/ClickEvent$Action;")
     public static ClickEvent.Action<?> copyToClipboard() {
         return ClickEvent.Action.COPY_TO_CLIPBOARD;
     }
 
-    @Replaces("net/kyori/adventure/text/event/ClickEvent$Action.SHOW_DIALOG:Lnet/kyori/adventure/text/event/ClickEvent$Action;")
+    @Replaces(
+            "net/kyori/adventure/text/event/ClickEvent$Action.SHOW_DIALOG:Lnet/kyori/adventure/text/event/ClickEvent$Action;")
     public static ClickEvent.Action<?> showDialog() {
         return ClickEvent.Action.SHOW_DIALOG;
     }
 
-    @Replaces("net/kyori/adventure/text/event/ClickEvent$Action.CUSTOM:Lnet/kyori/adventure/text/event/ClickEvent$Action;")
+    @Replaces(
+            "net/kyori/adventure/text/event/ClickEvent$Action.CUSTOM:Lnet/kyori/adventure/text/event/ClickEvent$Action;")
     public static ClickEvent.Action<?> custom() {
         return ClickEvent.Action.CUSTOM;
     }

@@ -14,11 +14,15 @@ public final class RegistriesBootstrap implements PluginBootstrap {
     @Override
     public void bootstrap(BootstrapContext context) {
         var lifecycle = context.getLifecycleManager();
-        lifecycle.registerEventHandler(RegistryEvents.ENCHANTMENT.entryAdd()
+        lifecycle.registerEventHandler(RegistryEvents.ENCHANTMENT
+                .entryAdd()
                 .newHandler(event -> event.builder().maxLevel(10))
                 .filter(EnchantmentKeys.SHARPNESS));
-        lifecycle.registerEventHandler(RegistryEvents.DECORATED_POT_PATTERN.compose().newHandler(event ->
-                event.registry().register(TypedKey.create(RegistryKey.DECORATED_POT_PATTERN, Key.key("openbukkit:probe")),
-                        b -> b.assetId(Key.key("openbukkit:probe_pottery_pattern")))));
+        lifecycle.registerEventHandler(RegistryEvents.DECORATED_POT_PATTERN
+                .compose()
+                .newHandler(event -> event.registry()
+                        .register(
+                                TypedKey.create(RegistryKey.DECORATED_POT_PATTERN, Key.key("openbukkit:probe")),
+                                b -> b.assetId(Key.key("openbukkit:probe_pottery_pattern")))));
     }
 }

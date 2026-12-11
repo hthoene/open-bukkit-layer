@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.SoulCore;
-import org.openbukkit.abi.SoulWorlds;
+import static java.lang.foreign.ValueLayout.JAVA_FLOAT;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static java.lang.foreign.ValueLayout.JAVA_LONG;
+
 import io.papermc.paper.entity.poi.PoiSearchResult;
 import io.papermc.paper.entity.poi.PoiType;
 import io.papermc.paper.world.WorldClock;
@@ -15,10 +16,9 @@ import java.util.function.Supplier;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
 import org.bukkit.World;
-
-import static java.lang.foreign.ValueLayout.JAVA_FLOAT;
-import static java.lang.foreign.ValueLayout.JAVA_INT;
-import static java.lang.foreign.ValueLayout.JAVA_LONG;
+import org.openbukkit.abi.SoulCore;
+import org.openbukkit.abi.SoulWorlds;
+import org.openbukkit.jvm.Native;
 
 /**
  * The world calls of {@code soulshale.worlds} 1.10 (#739): world clocks, points of interest,
@@ -32,12 +32,14 @@ interface VWorldRound3 extends World {
     final class On {
         private On() {}
 
-        static final boolean ON = !Native.table(SoulWorlds.NAME, SoulWorlds.MAJOR, 10).equals(MemorySegment.NULL);
+        static final boolean ON =
+                !Native.table(SoulWorlds.NAME, SoulWorlds.MAJOR, 10).equals(MemorySegment.NULL);
     }
 
     private static void need(String what) {
         if (!On.ON) {
-            throw new UnsupportedOperationException("Open Bukkit Layer: " + what + " needs a newer server (worlds 1.10)");
+            throw new UnsupportedOperationException(
+                    "Open Bukkit Layer: " + what + " needs a newer server (worlds 1.10)");
         }
     }
 
@@ -69,14 +71,18 @@ interface VWorldRound3 extends World {
             out.fill((byte) 0);
             out.set(JAVA_INT, SoulWorlds.ClockInfo.size, (int) SoulWorlds.ClockInfo.SIZE);
             int key = Api.key(clock.getKey().toString());
-            int status = key == 0 ? SoulCore.status.NOT_FOUND
+            int status = key == 0
+                    ? SoulCore.status.NOT_FOUND
                     : SoulWorlds.clock(Ctx.current(), s.world(Api.handle(worldId())), key, out);
             if (status == SoulCore.status.NOT_FOUND) {
                 throw new IllegalArgumentException("This world has no clock " + clock.getKey());
             }
             Ctx.check(status, what);
-            return new Object[] {out.get(JAVA_LONG, SoulWorlds.ClockInfo.total_ticks),
-                out.get(JAVA_FLOAT, SoulWorlds.ClockInfo.rate), out.get(JAVA_INT, SoulWorlds.ClockInfo.paused) != 0};
+            return new Object[] {
+                out.get(JAVA_LONG, SoulWorlds.ClockInfo.total_ticks),
+                out.get(JAVA_FLOAT, SoulWorlds.ClockInfo.rate),
+                out.get(JAVA_INT, SoulWorlds.ClockInfo.paused) != 0
+            };
         });
     }
 
@@ -143,15 +149,20 @@ interface VWorldRound3 extends World {
     }
 
     @Override
-    default boolean hasStructureAt(io.papermc.paper.math.Position position, org.bukkit.generator.structure.Structure structure) {
+    default boolean hasStructureAt(
+            io.papermc.paper.math.Position position, org.bukkit.generator.structure.Structure structure) {
         VEntityKinds.notNull(position, "Position");
         VEntityKinds.notNull(structure, "Structure");
         need("World.hasStructureAt");
         return onWorld(() -> {
             var s = Native.scratch();
             MemorySegment out = s.alloc(4);
-            int status = SoulWorlds.structure_at(Ctx.current(), s.world(Api.handle(worldId())),
-                    s.pos(position.blockX(), position.blockY(), position.blockZ()), s.str(structure.getKey().toString()), out);
+            int status = SoulWorlds.structure_at(
+                    Ctx.current(),
+                    s.world(Api.handle(worldId())),
+                    s.pos(position.blockX(), position.blockY(), position.blockZ()),
+                    s.str(structure.getKey().toString()),
+                    out);
             if (status == SoulCore.status.NOT_FOUND) {
                 return false;
             }
@@ -183,17 +194,25 @@ interface VWorldRound3 extends World {
         return onWorld(() -> {
             var s = Native.scratch();
             List<PoiSearchResult> out = new ArrayList<>();
-            int status = Native.forEach(sink -> SoulWorlds.poi(Ctx.current(), s.world(Api.handle(worldId())), pos(s, origin),
-                    radius, occ, sink), item -> {
+            int status = Native.forEach(
+                    sink -> SoulWorlds.poi(
+                            Ctx.current(), s.world(Api.handle(worldId())), pos(s, origin), radius, occ, sink),
+                    item -> {
                         String key = Api.keyName(item.get(JAVA_INT, SoulWorlds.PoiHit.kind));
                         NamespacedKey k = key == null ? null : NamespacedKey.fromString(key);
-                        PoiType type = k == null ? null : io.papermc.paper.registry.RegistryAccess.registryAccess()
-                                .getRegistry(io.papermc.paper.registry.RegistryKey.POINT_OF_INTEREST_TYPE).get(k);
+                        PoiType type = k == null
+                                ? null
+                                : io.papermc.paper.registry.RegistryAccess.registryAccess()
+                                        .getRegistry(io.papermc.paper.registry.RegistryKey.POINT_OF_INTEREST_TYPE)
+                                        .get(k);
                         if (type != null) {
-                            out.add(new PoiResult(type, new Location(this,
-                                    item.get(JAVA_INT, SoulWorlds.PoiHit.pos + SoulCore.BlockPos.x),
-                                    item.get(JAVA_INT, SoulWorlds.PoiHit.pos + SoulCore.BlockPos.y),
-                                    item.get(JAVA_INT, SoulWorlds.PoiHit.pos + SoulCore.BlockPos.z))));
+                            out.add(new PoiResult(
+                                    type,
+                                    new Location(
+                                            this,
+                                            item.get(JAVA_INT, SoulWorlds.PoiHit.pos + SoulCore.BlockPos.x),
+                                            item.get(JAVA_INT, SoulWorlds.PoiHit.pos + SoulCore.BlockPos.y),
+                                            item.get(JAVA_INT, SoulWorlds.PoiHit.pos + SoulCore.BlockPos.z))));
                         }
                     });
             Ctx.check(status, what);
@@ -213,8 +232,8 @@ interface VWorldRound3 extends World {
     }
 
     @Override
-    default List<PoiSearchResult> locateAllPoiInRange(Location origin, Predicate<PoiType> poiTypePredicate, int radius,
-            PoiType.Occupancy occupancy) {
+    default List<PoiSearchResult> locateAllPoiInRange(
+            Location origin, Predicate<PoiType> poiTypePredicate, int radius, PoiType.Occupancy occupancy) {
         VEntityKinds.notNull(poiTypePredicate, "Predicate");
         List<PoiSearchResult> out = new ArrayList<>();
         for (PoiSearchResult r : poi(origin, radius, occupancy, "World.locateAllPoiInRange")) {

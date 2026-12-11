@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.*;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static java.lang.foreign.ValueLayout.JAVA_LONG;
+
 import java.lang.foreign.MemorySegment;
 import java.util.ArrayList;
 import java.util.List;
 import org.bukkit.Location;
 import org.bukkit.TreeType;
 import org.bukkit.block.BlockState;
-
-import static java.lang.foreign.ValueLayout.JAVA_INT;
-import static java.lang.foreign.ValueLayout.JAVA_LONG;
+import org.openbukkit.abi.*;
+import org.openbukkit.jvm.Native;
 
 /**
  * {@code generateTree}: Vanilla's configured tree features of the data packs, placed by the
@@ -79,8 +79,10 @@ final class Trees {
         }
         spec.set(JAVA_INT, SoulWorlds.FeatureSpec.flags, flags);
         List<Placed> out = new ArrayList<>();
-        int status = Native.forEach(sink -> SoulWorlds.place_feature(Ctx.current(), Api.world(world.id), spec, sink),
-                item -> out.add(new Placed(item.get(JAVA_INT, SoulWorlds.FeatureBlock.pos + SoulCore.BlockPos.x),
+        int status = Native.forEach(
+                sink -> SoulWorlds.place_feature(Ctx.current(), Api.world(world.id), spec, sink),
+                item -> out.add(new Placed(
+                        item.get(JAVA_INT, SoulWorlds.FeatureBlock.pos + SoulCore.BlockPos.x),
                         item.get(JAVA_INT, SoulWorlds.FeatureBlock.pos + SoulCore.BlockPos.y),
                         item.get(JAVA_INT, SoulWorlds.FeatureBlock.pos + SoulCore.BlockPos.z),
                         item.get(JAVA_INT, SoulWorlds.FeatureBlock.state))));
@@ -104,11 +106,17 @@ final class Trees {
      * {@code RegionAccessor.generateTree} with a consumer or a predicate: each planned block as a
      * state the consumer may change, set unless the predicate refuses it.
      */
-    static boolean place(VWorld world, Location at, java.util.Random random, TreeType type,
-            java.util.function.Consumer<? super BlockState> consumer, java.util.function.Predicate<? super BlockState> predicate) {
+    static boolean place(
+            VWorld world,
+            Location at,
+            java.util.Random random,
+            TreeType type,
+            java.util.function.Consumer<? super BlockState> consumer,
+            java.util.function.Predicate<? super BlockState> predicate) {
         List<Placed> blocks = place(world, at, random, type, true);
         for (Placed p : blocks) {
-            BlockState state = VBlock.withState(world, p.x(), p.y(), p.z(), p.state()).getState();
+            BlockState state =
+                    VBlock.withState(world, p.x(), p.y(), p.z(), p.state()).getState();
             if (consumer != null) {
                 consumer.accept(state);
             }

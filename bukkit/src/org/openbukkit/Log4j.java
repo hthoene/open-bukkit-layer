@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.*;
 import org.apache.logging.log4j.Level;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.core.LogEvent;
@@ -12,6 +10,8 @@ import org.apache.logging.log4j.core.config.AbstractConfiguration;
 import org.apache.logging.log4j.core.config.ConfigurationSource;
 import org.apache.logging.log4j.core.config.LoggerConfig;
 import org.apache.logging.log4j.core.config.Property;
+import org.openbukkit.abi.*;
+import org.openbukkit.jvm.Native;
 
 /**
  * The console as on Paper: Log4j Core is the logging back end, with one logger context for the
@@ -62,7 +62,8 @@ final class Log4j {
         @Override
         public void append(LogEvent event) {
             Level level = event.getLevel();
-            int out = level.isMoreSpecificThan(Level.ERROR) ? SoulCore.log_level.ERROR
+            int out = level.isMoreSpecificThan(Level.ERROR)
+                    ? SoulCore.log_level.ERROR
                     : level.isMoreSpecificThan(Level.WARN) ? SoulCore.log_level.WARN : SoulCore.log_level.INFO;
             String text = event.getMessage() == null ? "" : event.getMessage().getFormattedMessage();
             if (event.getThrown() != null) {
@@ -86,10 +87,10 @@ final class Log4j {
         }
         stdout = System.out;
         stderr = System.err;
-        System.setOut(new java.io.PrintStream(new LineStream("STDOUT", Level.INFO, stdout), true,
-                java.nio.charset.StandardCharsets.UTF_8));
-        System.setErr(new java.io.PrintStream(new LineStream("STDERR", Level.WARN, stderr), true,
-                java.nio.charset.StandardCharsets.UTF_8));
+        System.setOut(new java.io.PrintStream(
+                new LineStream("STDOUT", Level.INFO, stdout), true, java.nio.charset.StandardCharsets.UTF_8));
+        System.setErr(new java.io.PrintStream(
+                new LineStream("STDERR", Level.WARN, stderr), true, java.nio.charset.StandardCharsets.UTF_8));
     }
 
     /** Gives the process its own streams back. */
@@ -169,10 +170,13 @@ final class Log4j {
     /** Logs a JUL record through Log4j (its root logger's filters and the appender). */
     static void log(String logger, java.util.logging.Level julLevel, String message, Throwable thrown) {
         int v = julLevel.intValue();
-        Level level = v >= java.util.logging.Level.SEVERE.intValue() ? Level.ERROR
-                : v >= java.util.logging.Level.WARNING.intValue() ? Level.WARN
-                : v >= java.util.logging.Level.INFO.intValue() ? Level.INFO
-                : v >= java.util.logging.Level.FINE.intValue() ? Level.DEBUG : Level.TRACE;
+        Level level = v >= java.util.logging.Level.SEVERE.intValue()
+                ? Level.ERROR
+                : v >= java.util.logging.Level.WARNING.intValue()
+                        ? Level.WARN
+                        : v >= java.util.logging.Level.INFO.intValue()
+                                ? Level.INFO
+                                : v >= java.util.logging.Level.FINE.intValue() ? Level.DEBUG : Level.TRACE;
         LogManager.getLogger(logger == null ? "" : logger).log(level, message, thrown);
     }
 }

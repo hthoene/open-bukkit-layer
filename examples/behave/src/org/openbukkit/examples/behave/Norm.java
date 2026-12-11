@@ -43,8 +43,7 @@ final class Norm {
     private static final int MAX_ITEMS = 40;
     private static final GsonComponentSerializer GSON = GsonComponentSerializer.gson();
 
-    private Norm() {
-    }
+    private Norm() {}
 
     static Object of(Object v) {
         return of(v, 0);
@@ -119,8 +118,8 @@ final class Norm {
             return "vec:" + r(vec.getX()) + "," + r(vec.getY()) + "," + r(vec.getZ());
         }
         if (v instanceof BoundingBox box) {
-            return "box:" + r(box.getMinX()) + "," + r(box.getMinY()) + "," + r(box.getMinZ()) + ","
-                    + r(box.getMaxX()) + "," + r(box.getMaxY()) + "," + r(box.getMaxZ());
+            return "box:" + r(box.getMinX()) + "," + r(box.getMinY()) + "," + r(box.getMinZ()) + "," + r(box.getMaxX())
+                    + "," + r(box.getMaxY()) + "," + r(box.getMaxZ());
         }
         if (v instanceof PotionEffect e) {
             return "effect:" + e.getType().getKey() + "," + e.getAmplifier() + "," + e.getDuration();
@@ -162,7 +161,8 @@ final class Norm {
             return out;
         }
         if (v instanceof Collection<?> c) {
-            return collection(c, c instanceof java.util.Set<?> || c.getClass().getName().contains("Set"), depth);
+            return collection(
+                    c, c instanceof java.util.Set<?> || c.getClass().getName().contains("Set"), depth);
         }
         if (v.getClass().isArray()) {
             List<Object> list = new ArrayList<>();
@@ -211,7 +211,10 @@ final class Norm {
         if (i == null) {
             return null;
         }
-        StringBuilder s = new StringBuilder("item:").append(i.getType().name()).append("x").append(i.getAmount());
+        StringBuilder s = new StringBuilder("item:")
+                .append(i.getType().name())
+                .append("x")
+                .append(i.getAmount());
         if (i.getType().isItem() && !i.getType().isAir() && i.hasItemMeta()) {
             s.append(meta(i.getItemMeta()));
         }
@@ -241,7 +244,10 @@ final class Norm {
             s.append("unbreakable;");
         }
         if (!m.getPersistentDataContainer().isEmpty()) {
-            s.append("pdc=").append(new java.util.TreeSet<>(m.getPersistentDataContainer().getKeys())).append(";");
+            s.append("pdc=")
+                    .append(new java.util.TreeSet<>(
+                            m.getPersistentDataContainer().getKeys()))
+                    .append(";");
         }
         return s.append("}").toString();
     }
@@ -264,8 +270,10 @@ final class Norm {
     }
 
     static String plain(Component c) {
-        return c == null ? "null"
-                : net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(c);
+        return c == null
+                ? "null"
+                : net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText()
+                        .serialize(c);
     }
 
     static double r(double d) {
@@ -323,7 +331,8 @@ final class Norm {
         return null;
     }
 
-    private static final java.security.CodeSource API = Bukkit.class.getProtectionDomain().getCodeSource();
+    private static final java.security.CodeSource API =
+            Bukkit.class.getProtectionDomain().getCodeSource();
     private static final Map<Class<?>, Boolean> API_CLASSES = new java.util.concurrent.ConcurrentHashMap<>();
 
     /** Part of the Paper API jar (where {@code org.bukkit.Bukkit} comes from) or of Adventure. */
@@ -333,8 +342,11 @@ final class Norm {
             if (n.startsWith("net.kyori.")) {
                 return true;
             }
-            if (!(n.startsWith("org.bukkit.") || n.startsWith("io.papermc.paper.") || n.startsWith("com.destroystokyo.paper.")
-                    || n.startsWith("org.spigotmc.")) || n.contains(".craftbukkit.")) {
+            if (!(n.startsWith("org.bukkit.")
+                            || n.startsWith("io.papermc.paper.")
+                            || n.startsWith("com.destroystokyo.paper.")
+                            || n.startsWith("org.spigotmc."))
+                    || n.contains(".craftbukkit.")) {
                 return false;
             }
             java.security.CodeSource cs = k.getProtectionDomain().getCodeSource();

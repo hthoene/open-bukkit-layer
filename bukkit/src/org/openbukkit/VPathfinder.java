@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+
 import com.destroystokyo.paper.entity.Pathfinder;
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.*;
 import java.lang.foreign.MemorySegment;
 import java.util.ArrayList;
 import java.util.List;
@@ -12,8 +12,8 @@ import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Mob;
-
-import static java.lang.foreign.ValueLayout.JAVA_INT;
+import org.openbukkit.abi.*;
+import org.openbukkit.jvm.Native;
 
 /**
  * Paper's {@link Pathfinder} of a mob on {@code soulshale.ai}: the mob's own navigation finds
@@ -85,7 +85,8 @@ final class VPathfinder implements Pathfinder {
                 next[0] = points.size();
             }
             reaches[0] = (flags & SoulAi.path_point.REACHES) != 0;
-            points.add(new Location(world,
+            points.add(new Location(
+                    world,
                     item.get(JAVA_INT, pos + SoulCore.BlockPos.x),
                     item.get(JAVA_INT, pos + SoulCore.BlockPos.y),
                     item.get(JAVA_INT, pos + SoulCore.BlockPos.z)));
@@ -128,8 +129,14 @@ final class VPathfinder implements Pathfinder {
             return null;
         }
         var s = Native.scratch();
-        return points(sink -> SoulAi.find_path(Ctx.current(), s.uuid(uuid()), s.vec3(loc.getX(), loc.getY(), loc.getZ()),
-                Math.max(0, Math.min(256, radius)), sink), loc.clone());
+        return points(
+                sink -> SoulAi.find_path(
+                        Ctx.current(),
+                        s.uuid(uuid()),
+                        s.vec3(loc.getX(), loc.getY(), loc.getZ()),
+                        Math.max(0, Math.min(256, radius)),
+                        sink),
+                loc.clone());
     }
 
     @Override
@@ -161,7 +168,9 @@ final class VPathfinder implements Pathfinder {
     private int navFlags() {
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
-        return SoulAi.nav_flags(Ctx.current(), s.uuid(uuid()), out) == SoulCore.status.OK ? out.get(JAVA_INT, 0) : SoulAi.nav_flag.PASS_DOORS;
+        return SoulAi.nav_flags(Ctx.current(), s.uuid(uuid()), out) == SoulCore.status.OK
+                ? out.get(JAVA_INT, 0)
+                : SoulAi.nav_flag.PASS_DOORS;
     }
 
     private void setNavFlag(int flag, boolean on) {

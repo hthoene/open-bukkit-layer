@@ -32,10 +32,12 @@ public final class PaperBridge {
 
         static {
             try {
-                Class<?> type = Class.forName("org.bukkit.craftbukkit.entity.CraftEntity", false,
+                Class<?> type = Class.forName(
+                        "org.bukkit.craftbukkit.entity.CraftEntity",
+                        false,
                         net.minecraft.world.entity.Entity.class.getClassLoader());
-                FIELD = java.lang.invoke.MethodHandles.publicLookup().findVarHandle(net.minecraft.world.entity.Entity.class,
-                        "bukkitEntity", type);
+                FIELD = java.lang.invoke.MethodHandles.publicLookup()
+                        .findVarHandle(net.minecraft.world.entity.Entity.class, "bukkitEntity", type);
             } catch (ReflectiveOperationException e) {
                 throw new ExceptionInInitializerError(e);
             }
@@ -53,8 +55,13 @@ public final class PaperBridge {
      */
     public static void internalTeleport(Object listener, Object location) {
         org.bukkit.Location l = (org.bukkit.Location) location;
-        teleport(((net.minecraft.server.network.ServerGamePacketListenerImpl) listener).player, l.getX(), l.getY(),
-                l.getZ(), l.getYaw(), l.getPitch());
+        teleport(
+                ((net.minecraft.server.network.ServerGamePacketListenerImpl) listener).player,
+                l.getX(),
+                l.getY(),
+                l.getZ(),
+                l.getYaw(),
+                l.getPitch());
     }
 
     /** Paper's {@code internalTeleport(PositionMoveRotation, Set<Relative>)}: as above, relative to where the player is. */
@@ -68,8 +75,8 @@ public final class PaperBridge {
         teleport(player, to.position().x, to.position().y, to.position().z, to.yRot(), to.xRot());
     }
 
-    private static void teleport(net.minecraft.server.level.ServerPlayer player, double x, double y, double z, float yaw,
-            float pitch) {
+    private static void teleport(
+            net.minecraft.server.level.ServerPlayer player, double x, double y, double z, float yaw, float pitch) {
         player.snapTo(x, y, z, yaw, pitch);
         if (player.level() instanceof ShadowLevel level) {
             Nms.host().internalTeleport(player.getUUID(), level.dimensionName(), x, y, z, yaw, pitch);
@@ -151,9 +158,11 @@ public final class PaperBridge {
                 var lookup = java.lang.invoke.MethodHandles.publicLookup();
                 Class<?> type = net.minecraft.network.protocol.common.custom.DiscardedPayload.class;
                 DATA = lookup.findVarHandle(type, "data", byte[].class);
-                NEW = lookup.findConstructor(type, java.lang.invoke.MethodType.methodType(void.class,
-                        net.minecraft.resources.Identifier.class, byte[].class)).asType(
-                        java.lang.invoke.MethodType.methodType(Object.class, Object.class, byte[].class));
+                NEW = lookup.findConstructor(
+                                type,
+                                java.lang.invoke.MethodType.methodType(
+                                        void.class, net.minecraft.resources.Identifier.class, byte[].class))
+                        .asType(java.lang.invoke.MethodType.methodType(Object.class, Object.class, byte[].class));
             } catch (ReflectiveOperationException e) {
                 throw new ExceptionInInitializerError(e);
             }
@@ -180,8 +189,11 @@ public final class PaperBridge {
      */
     public static void blockEntityLoaded(Object entity, Object input) {
         var blockEntity = (net.minecraft.world.level.block.entity.BlockEntity) entity;
-        BukkitValues.FIELD.set(blockEntity, ((net.minecraft.world.level.storage.ValueInput) input)
-                .read(BukkitValues.KEY, net.minecraft.nbt.CompoundTag.CODEC).orElse(null));
+        BukkitValues.FIELD.set(
+                blockEntity,
+                ((net.minecraft.world.level.storage.ValueInput) input)
+                        .read(BukkitValues.KEY, net.minecraft.nbt.CompoundTag.CODEC)
+                        .orElse(null));
         if (blockEntity.getLevel() instanceof ShadowLevel level) {
             level.saveBlockEntity(blockEntity);
         }
@@ -191,8 +203,8 @@ public final class PaperBridge {
     public static void blockEntitySaved(Object entity, Object output) {
         var values = (net.minecraft.nbt.CompoundTag) BukkitValues.FIELD.get(entity);
         if (values != null && !values.isEmpty()) {
-            ((net.minecraft.world.level.storage.ValueOutput) output).store(BukkitValues.KEY,
-                    net.minecraft.nbt.CompoundTag.CODEC, values);
+            ((net.minecraft.world.level.storage.ValueOutput) output)
+                    .store(BukkitValues.KEY, net.minecraft.nbt.CompoundTag.CODEC, values);
         }
     }
 
@@ -203,9 +215,11 @@ public final class PaperBridge {
 
         static {
             try {
-                FIELD = java.lang.invoke.MethodHandles.publicLookup().findVarHandle(
-                        net.minecraft.world.level.block.entity.BlockEntity.class, "openbukkitBukkitValues",
-                        net.minecraft.nbt.CompoundTag.class);
+                FIELD = java.lang.invoke.MethodHandles.publicLookup()
+                        .findVarHandle(
+                                net.minecraft.world.level.block.entity.BlockEntity.class,
+                                "openbukkitBukkitValues",
+                                net.minecraft.nbt.CompoundTag.class);
             } catch (ReflectiveOperationException e) {
                 throw new ExceptionInInitializerError(e);
             }
@@ -232,8 +246,9 @@ public final class PaperBridge {
     @SuppressWarnings("unchecked")
     public static Object ofStacks(Object stacks) {
         List<ItemStack> list = (List<ItemStack>) stacks;
-        net.minecraft.world.item.crafting.Ingredient ingredient = net.minecraft.world.item.crafting.Ingredient.of(
-                net.minecraft.core.HolderSet.direct(list.stream().map(ItemStack::typeHolder).distinct().toList()));
+        net.minecraft.world.item.crafting.Ingredient ingredient =
+                net.minecraft.world.item.crafting.Ingredient.of(net.minecraft.core.HolderSet.direct(
+                        list.stream().map(ItemStack::typeHolder).distinct().toList()));
         Stacks.FIELD.set(ingredient, list.stream().map(ItemStack::copy).toList());
         return ingredient;
     }
@@ -249,8 +264,9 @@ public final class PaperBridge {
 
         static {
             try {
-                FIELD = java.lang.invoke.MethodHandles.publicLookup().findVarHandle(
-                        net.minecraft.world.item.crafting.Ingredient.class, "openbukkitStacks", List.class);
+                FIELD = java.lang.invoke.MethodHandles.publicLookup()
+                        .findVarHandle(
+                                net.minecraft.world.item.crafting.Ingredient.class, "openbukkitStacks", List.class);
             } catch (ReflectiveOperationException e) {
                 throw new ExceptionInInitializerError(e);
             }
@@ -264,9 +280,18 @@ public final class PaperBridge {
      */
     public static void addRecipe(Object manager, Object holder) {
         if (!Nms.host().addRecipe(holder)) {
-            Nms.host().log(NmsHost.WARN, "RecipeManager.addRecipe: " + ((net.minecraft.world.item.crafting.RecipeHolder<?>) holder)
-                    .value().getClass().getSimpleName() + " recipes are not taken yet ("
-                    + ((net.minecraft.world.item.crafting.RecipeHolder<?>) holder).id().identifier() + ")");
+            Nms.host()
+                    .log(
+                            NmsHost.WARN,
+                            "RecipeManager.addRecipe: "
+                                    + ((net.minecraft.world.item.crafting.RecipeHolder<?>) holder)
+                                            .value()
+                                            .getClass()
+                                            .getSimpleName()
+                                    + " recipes are not taken yet ("
+                                    + ((net.minecraft.world.item.crafting.RecipeHolder<?>) holder)
+                                            .id()
+                                            .identifier() + ")");
         }
     }
 
@@ -358,8 +383,10 @@ public final class PaperBridge {
     /** {@code ChunkAccess.setNoiseBiome(quartX, quartY, quartZ, biome)} ({@link PaperChunks#setNoiseBiome}). */
     @SuppressWarnings("unchecked")
     public static void setNoiseBiome(Object chunk, int quartX, int quartY, int quartZ, Object biome) {
-        PaperChunks.setNoiseBiome((net.minecraft.world.level.chunk.ChunkAccess) chunk, quartX, quartY, quartZ,
-                (net.minecraft.core.Holder<net.minecraft.world.level.biome.Biome>) biome);
+        PaperChunks.setNoiseBiome(
+                (net.minecraft.world.level.chunk.ChunkAccess) chunk, quartX, quartY, quartZ, (net.minecraft.core.Holder<
+                                net.minecraft.world.level.biome.Biome>)
+                        biome);
     }
 
     /** {@code ChunkHolder.getFullChunkNow()}. */

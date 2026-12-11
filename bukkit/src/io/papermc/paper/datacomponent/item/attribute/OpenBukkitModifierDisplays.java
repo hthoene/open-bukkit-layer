@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package io.papermc.paper.datacomponent.item.attribute;
 
-import org.openbukkit.VUseComponents;
 import net.kyori.adventure.text.ComponentLike;
+import org.openbukkit.VUseComponents;
 
 /**
  * The displays of attribute modifiers on Soulshale (found through {@link java.util.ServiceLoader};

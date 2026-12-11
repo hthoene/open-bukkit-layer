@@ -29,7 +29,10 @@ public final class Texts {
      * the server log shows as terminal colours (or strips where colours are off, and in log files).
      */
     private static final LegacyComponentSerializer CONSOLE = LegacyComponentSerializer.builder()
-            .character(LegacyComponentSerializer.SECTION_CHAR).hexColors().useUnusualXRepeatedCharacterHexFormat().build();
+            .character(LegacyComponentSerializer.SECTION_CHAR)
+            .hexColors()
+            .useUnusualXRepeatedCharacterHexFormat()
+            .build();
 
     /** A component as a console line, colours as section-sign codes. */
     public static String console(Component c) {
@@ -50,11 +53,12 @@ public final class Texts {
             return Component.empty();
         }
         try {
-            return GsonComponentSerializer.gson().deserialize(net.md_5.bungee.chat.ComponentSerializer.toString(components));
+            return GsonComponentSerializer.gson()
+                    .deserialize(net.md_5.bungee.chat.ComponentSerializer.toString(components));
         } catch (RuntimeException e) {
             // JSON Adventure cannot read (FAWE's messages carry a "style" object): the text with its colours.
-            return LegacyComponentSerializer.legacySection().deserialize(
-                    net.md_5.bungee.api.chat.BaseComponent.toLegacyText(components));
+            return LegacyComponentSerializer.legacySection()
+                    .deserialize(net.md_5.bungee.api.chat.BaseComponent.toLegacyText(components));
         }
     }
 }

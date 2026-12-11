@@ -56,7 +56,9 @@ final class NmsBiomes {
          */
         boolean fill(int chunkX, int chunkZ, Cells cells) {
             Capture chunk = new Capture(new ChunkPos(chunkX, chunkZ), level, this, cells);
-            generator.createBiomes(level.getChunkSource().randomState(), Blender.empty(), level.structureManager(), chunk)
+            generator
+                    .createBiomes(
+                            level.getChunkSource().randomState(), Blender.empty(), level.structureManager(), chunk)
                     .join();
             return chunk.filled;
         }
@@ -87,7 +89,9 @@ final class NmsBiomes {
                     for (int y = 0; y < 4; y++) {
                         for (int z = 0; z < 4; z++) {
                             int cy = s * 4 + y;
-                            cells.set((cy << 4) | (z << 2) | x, source.key(resolver.getNoiseBiome(qx + x, qy + cy, qz + z)));
+                            cells.set(
+                                    (cy << 4) | (z << 2) | x,
+                                    source.key(resolver.getNoiseBiome(qx + x, qy + cy, qz + z)));
                         }
                     }
                 }
@@ -109,7 +113,8 @@ final class NmsBiomes {
         }
         ServerChunkCache chunks = level.getChunkSource();
         ChunkGenerator generator = chunks.getGenerator();
-        if (generator == null || generator.getClass() == CustomChunkGenerator.class
+        if (generator == null
+                || generator.getClass() == CustomChunkGenerator.class
                 || !(generator instanceof CustomChunkGenerator)) {
             return null;
         }
@@ -117,8 +122,11 @@ final class NmsBiomes {
         if (known != null && known.generator == generator) {
             return known;
         }
-        Source created = new Source(generator, generator.getBiomeSource().createUncachedResolver(chunks.randomState()),
-                level, new ConcurrentHashMap<>());
+        Source created = new Source(
+                generator,
+                generator.getBiomeSource().createUncachedResolver(chunks.randomState()),
+                level,
+                new ConcurrentHashMap<>());
         SOURCES.put(dimension, created);
         return created;
     }

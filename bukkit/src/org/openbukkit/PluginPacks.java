@@ -3,8 +3,6 @@ package org.openbukkit;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.*;
 import io.papermc.paper.datapack.Datapack;
 import io.papermc.paper.datapack.DatapackRegistrar;
 import io.papermc.paper.datapack.DatapackSource;
@@ -27,6 +25,8 @@ import java.util.Set;
 import java.util.function.Consumer;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.gson.GsonComponentSerializer;
+import org.openbukkit.abi.*;
+import org.openbukkit.jvm.Native;
 
 /**
  * The data packs of plugins, as folders of the world's {@code datapacks} folder that the server
@@ -41,6 +41,7 @@ final class PluginPacks {
 
     /** The file that marks a pack as a plugin's (its text: the pack's title). */
     static final String MARKER = ".openbukkit-pack";
+
     private static final Set<String> PROVIDED = new HashSet<>();
     private static final Map<String, Generated> GENERATED = new LinkedHashMap<>();
     private static boolean finished;
@@ -120,7 +121,8 @@ final class PluginPacks {
         }
 
         @Override
-        public DiscoveredDatapack discoverPack(Path path, String id, Consumer<Configurer> configurer) throws IOException {
+        public DiscoveredDatapack discoverPack(Path path, String id, Consumer<Configurer> configurer)
+                throws IOException {
             return discoverPack(plugin, path, id, configurer);
         }
 
@@ -204,9 +206,11 @@ final class PluginPacks {
                     }
                 }
             }
-            Files.writeString(target.resolve(MARKER), GsonComponentSerializer.gson().serialize(title));
+            Files.writeString(
+                    target.resolve(MARKER), GsonComponentSerializer.gson().serialize(title));
             PROVIDED.add(folder);
-            DiscoveredDatapack pack = VDatapacks.of("file/" + folder, title, VDatapacks.meta(target), DatapackSource.PLUGIN);
+            DiscoveredDatapack pack =
+                    VDatapacks.of("file/" + folder, title, VDatapacks.meta(target), DatapackSource.PLUGIN);
             discovered.put(pack.getName(), pack);
             return pack;
         }
@@ -214,7 +218,10 @@ final class PluginPacks {
 
     /** Sets a file of a plugin's generated pack (a tag or a registry entry). */
     static synchronized void generate(String plugin, String path, JsonElement content) {
-        GENERATED.computeIfAbsent(plugin, p -> new Generated(p, new LinkedHashMap<>())).files().put(path, content);
+        GENERATED
+                .computeIfAbsent(plugin, p -> new Generated(p, new LinkedHashMap<>()))
+                .files()
+                .put(path, content);
     }
 
     /** A file of a plugin's generated pack so far; null when none. */
@@ -250,7 +257,8 @@ final class PluginPacks {
                     Files.createDirectories(file.getParent());
                     Files.writeString(file, f.getValue().toString(), StandardCharsets.UTF_8);
                 }
-                Files.writeString(target.resolve(MARKER), GsonComponentSerializer.gson().serialize(Component.text(g.plugin())));
+                Files.writeString(
+                        target.resolve(MARKER), GsonComponentSerializer.gson().serialize(Component.text(g.plugin())));
                 PROVIDED.add(name);
             } catch (IOException e) {
                 Native.log(SoulCore.log_level.ERROR, "Could not write the data pack of " + g.plugin() + ": " + e);
@@ -262,9 +270,11 @@ final class PluginPacks {
         }
         try (var files = Files.list(folder)) {
             for (Path p : files.toList()) {
-                if (Files.isRegularFile(p.resolve(MARKER)) && !PROVIDED.contains(p.getFileName().toString())) {
-                    Native.log(SoulCore.log_level.INFO, "Removing the data pack of a plugin that no longer provides it: "
-                            + p.getFileName());
+                if (Files.isRegularFile(p.resolve(MARKER))
+                        && !PROVIDED.contains(p.getFileName().toString())) {
+                    Native.log(
+                            SoulCore.log_level.INFO,
+                            "Removing the data pack of a plugin that no longer provides it: " + p.getFileName());
                     delete(p);
                 }
             }

@@ -81,6 +81,8 @@ public final class VBuildInfo implements ServerBuildInfo {
 
     @Override
     public String asString(StringRepresentation representation) {
-        return representation == StringRepresentation.VERSION_SIMPLE ? "26.3" : ServerGame.get().brand() + " 26.3 (Open Bukkit Layer " + LAYER_VERSION + ")";
+        return representation == StringRepresentation.VERSION_SIMPLE
+                ? "26.3"
+                : ServerGame.get().brand() + " 26.3 (Open Bukkit Layer " + LAYER_VERSION + ")";
     }
 }

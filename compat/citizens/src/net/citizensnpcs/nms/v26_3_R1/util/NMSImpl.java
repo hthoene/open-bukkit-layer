@@ -3,9 +3,6 @@ package net.citizensnpcs.nms.v26_3_R1.util;
 
 import com.mojang.authlib.GameProfile;
 import com.mojang.authlib.GameProfileRepository;
-import org.openbukkit.Npcs;
-import org.openbukkit.compat.citizens.Bridge;
-import org.openbukkit.abi.*;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -47,6 +44,9 @@ import org.bukkit.inventory.InventoryView;
 import org.bukkit.inventory.meta.SkullMeta;
 import org.bukkit.scoreboard.Team;
 import org.bukkit.util.Vector;
+import org.openbukkit.Npcs;
+import org.openbukkit.abi.*;
+import org.openbukkit.compat.citizens.Bridge;
 
 /**
  * Soulshale's bridge for Citizens, under the name Citizens loads for this Minecraft version: its
@@ -118,18 +118,20 @@ public final class NMSImpl implements NMSBridge {
     // ----- Navigation and movement
 
     @Override
-    public MCNavigationStrategy.MCNavigator getTargetNavigator(Entity entity, Location dest, NavigatorParameters params) {
+    public MCNavigationStrategy.MCNavigator getTargetNavigator(
+            Entity entity, Location dest, NavigatorParameters params) {
         return Bridge.toPoint(entity, dest, params);
     }
 
     @Override
-    public MCNavigationStrategy.MCNavigator getTargetNavigator(Entity entity, Iterable<Vector> path,
-            NavigatorParameters params) {
+    public MCNavigationStrategy.MCNavigator getTargetNavigator(
+            Entity entity, Iterable<Vector> path, NavigatorParameters params) {
         return Bridge.toPoint(entity, Bridge.last(entity, path), params);
     }
 
     @Override
-    public MCTargetStrategy.TargetNavigator getTargetNavigator(Entity entity, Entity target, NavigatorParameters params) {
+    public MCTargetStrategy.TargetNavigator getTargetNavigator(
+            Entity entity, Entity target, NavigatorParameters params) {
         return Bridge.toEntity(entity, target, params);
     }
 
@@ -166,8 +168,7 @@ public final class NMSImpl implements NMSBridge {
     public void setNavigationType(Entity entity, NMS.MinecraftNavigationType type) {}
 
     @Override
-    public void updateNavigationWorld(Entity entity, World world) {
-    }
+    public void updateNavigationWorld(Entity entity, World world) {}
 
     @Override
     public void updatePathfindingRange(NPC npc, float range) {
@@ -298,12 +299,14 @@ public final class NMSImpl implements NMSBridge {
 
     @Override
     public float getHeadYaw(Entity entity) {
-        return (float) Npcs.get(entity, SoulEntities.prop.HEAD_YAW, entity.getLocation().getYaw());
+        return (float) Npcs.get(
+                entity, SoulEntities.prop.HEAD_YAW, entity.getLocation().getYaw());
     }
 
     @Override
     public float getYaw(Entity entity) {
-        return (float) Npcs.get(entity, SoulEntities.prop.YAW, entity.getLocation().getYaw());
+        return (float)
+                Npcs.get(entity, SoulEntities.prop.YAW, entity.getLocation().getYaw());
     }
 
     @Override
@@ -329,8 +332,8 @@ public final class NMSImpl implements NMSBridge {
     }
 
     @Override
-    public void sendPositionUpdate(Entity entity, Iterable<Player> to, boolean position, Float bodyYaw, Float pitch,
-            Float headYaw) {
+    public void sendPositionUpdate(
+            Entity entity, Iterable<Player> to, boolean position, Float bodyYaw, Float pitch, Float headYaw) {
         // The server sends the NPC's rotation to everyone who sees it (gap: per player).
         if (bodyYaw != null) {
             Npcs.set(entity, SoulEntities.prop.YAW, bodyYaw);

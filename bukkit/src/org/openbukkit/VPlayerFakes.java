@@ -4,9 +4,6 @@ package org.openbukkit;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.SoulCore;
-import org.openbukkit.abi.SoulPlayers;
 import io.papermc.paper.datacomponent.DataComponentTypes;
 import io.papermc.paper.datacomponent.item.UseCooldown;
 import java.lang.foreign.MemorySegment;
@@ -31,6 +28,9 @@ import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
+import org.openbukkit.abi.SoulCore;
+import org.openbukkit.abi.SoulPlayers;
+import org.openbukkit.jvm.Native;
 
 /**
  * What one player alone sees through {@code soulshale.players} 1.4: fake blocks, signs and
@@ -109,9 +109,11 @@ public interface VPlayerFakes extends Player {
         spec.set(JAVA_INT, SoulPlayers.SignSpec.size, (int) SoulPlayers.SignSpec.SIZE);
         MemorySegment.copy(s.items(lines, 4), 0, spec, SoulPlayers.SignSpec.front, SoulCore.Items.SIZE);
         MemorySegment.copy(s.items(lines, 0), 0, spec, SoulPlayers.SignSpec.back, SoulCore.Items.SIZE);
-        MemorySegment.copy(s.str(color.name().toLowerCase(Locale.ROOT)), 0, spec, SoulPlayers.SignSpec.color, SoulCore.Str.SIZE);
+        MemorySegment.copy(
+                s.str(color.name().toLowerCase(Locale.ROOT)), 0, spec, SoulPlayers.SignSpec.color, SoulCore.Str.SIZE);
         spec.set(JAVA_INT, SoulPlayers.SignSpec.flags, glowing ? SoulPlayers.sign_flag.GLOWING : 0);
-        SoulPlayers.send_sign(Native.plugin, s.uuid(getUniqueId()), s.pos(loc.getBlockX(), loc.getBlockY(), loc.getBlockZ()), spec);
+        SoulPlayers.send_sign(
+                Native.plugin, s.uuid(getUniqueId()), s.pos(loc.getBlockX(), loc.getBlockY(), loc.getBlockZ()), spec);
     }
 
     @Override
@@ -255,10 +257,12 @@ public interface VPlayerFakes extends Player {
             return;
         }
         UUID uuid = getUniqueId();
-        onWorld(() -> {
-            var s = Native.scratch();
-            return SoulPlayers.set_cooldown(Ctx.current(), s.uuid(uuid), s.str(group), set);
-        }, "Player.setCooldown");
+        onWorld(
+                () -> {
+                    var s = Native.scratch();
+                    return SoulPlayers.set_cooldown(Ctx.current(), s.uuid(uuid), s.str(group), set);
+                },
+                "Player.setCooldown");
     }
 
     private static String group(Material material) {
@@ -319,23 +323,28 @@ public interface VPlayerFakes extends Player {
         }
         UUID uuid = getUniqueId();
         String snbt = VItemStack.snbt(book);
-        onWorld(() -> {
-            long stack = Api.stack(snbt);
-            try {
-                return SoulPlayers.open_book(Ctx.current(), Native.scratchKept().uuid(uuid), stack);
-            } finally {
-                Api.release(stack);
-            }
-        }, "Player.openBook");
+        onWorld(
+                () -> {
+                    long stack = Api.stack(snbt);
+                    try {
+                        return SoulPlayers.open_book(
+                                Ctx.current(), Native.scratchKept().uuid(uuid), stack);
+                    } finally {
+                        Api.release(stack);
+                    }
+                },
+                "Player.openBook");
     }
 
     private void openSign(int x, int y, int z, Side side) {
         UUID uuid = getUniqueId();
         boolean front = Objects.requireNonNull(side, "side") == Side.FRONT;
-        onWorld(() -> {
-            var s = Native.scratch();
-            return SoulPlayers.open_sign(Ctx.current(), s.uuid(uuid), s.pos(x, y, z), front ? 1 : 0);
-        }, "Player.openSign");
+        onWorld(
+                () -> {
+                    var s = Native.scratch();
+                    return SoulPlayers.open_sign(Ctx.current(), s.uuid(uuid), s.pos(x, y, z), front ? 1 : 0);
+                },
+                "Player.openSign");
     }
 
     @Override

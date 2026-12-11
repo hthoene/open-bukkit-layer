@@ -25,7 +25,9 @@ public final class Train {
                     for (String p : prefixes) {
                         if (name.startsWith(p)) {
                             try {
-                                Class.forName(name.substring(0, name.length() - 6).replace('/', '.'), false,
+                                Class.forName(
+                                        name.substring(0, name.length() - 6).replace('/', '.'),
+                                        false,
                                         Train.class.getClassLoader());
                                 loaded++;
                             } catch (Throwable ignored) {

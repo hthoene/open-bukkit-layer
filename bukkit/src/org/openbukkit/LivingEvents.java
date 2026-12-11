@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.abi.SoulCore;
-import org.openbukkit.abi.SoulEvents;
+import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
+import static java.lang.foreign.ValueLayout.JAVA_FLOAT;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static org.openbukkit.Events.uuid;
+
 import java.lang.foreign.MemorySegment;
 import java.util.HashMap;
 import java.util.Map;
@@ -23,11 +26,8 @@ import org.bukkit.event.entity.EntityShootBowEvent;
 import org.bukkit.event.entity.FoodLevelChangeEvent;
 import org.bukkit.event.entity.PotionSplashEvent;
 import org.bukkit.inventory.EquipmentSlot;
-
-import static org.openbukkit.Events.uuid;
-import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
-import static java.lang.foreign.ValueLayout.JAVA_FLOAT;
-import static java.lang.foreign.ValueLayout.JAVA_INT;
+import org.openbukkit.abi.SoulCore;
+import org.openbukkit.abi.SoulEvents;
 
 /**
  * Native events of living things → Bukkit events: food level, regained health, catching fire,
@@ -79,9 +79,12 @@ final class LivingEvents {
             return null;
         }
         var item = WorldEvents.stack(e, SoulEvents.FoodLevelEvent.item);
-        var event = new FoodLevelChangeEvent(who, e.get(JAVA_INT, SoulEvents.FoodLevelEvent.food_level),
+        var event = new FoodLevelChangeEvent(
+                who,
+                e.get(JAVA_INT, SoulEvents.FoodLevelEvent.food_level),
                 item.getType().isAir() ? null : item);
-        return EventStates.Fire.of(e, event, () -> e.set(JAVA_INT, SoulEvents.FoodLevelEvent.food_level, event.getFoodLevel()));
+        return EventStates.Fire.of(
+                e, event, () -> e.set(JAVA_INT, SoulEvents.FoodLevelEvent.food_level, event.getFoodLevel()));
     }
 
     private static Events.State regain(MemorySegment e) {
@@ -101,9 +104,10 @@ final class LivingEvents {
             default -> EntityRegainHealthEvent.RegainReason.CUSTOM;
         };
         boolean fast = NativeProps.hasEvents18() && e.get(JAVA_INT, SoulEvents.RegainHealthEvent.fast) != 0;
-        var event = new EntityRegainHealthEvent(who, e.get(JAVA_FLOAT, SoulEvents.RegainHealthEvent.amount), reason, fast);
-        return EventStates.Fire.of(e, event,
-                () -> e.set(JAVA_FLOAT, SoulEvents.RegainHealthEvent.amount, (float) event.getAmount()));
+        var event =
+                new EntityRegainHealthEvent(who, e.get(JAVA_FLOAT, SoulEvents.RegainHealthEvent.amount), reason, fast);
+        return EventStates.Fire.of(
+                e, event, () -> e.set(JAVA_FLOAT, SoulEvents.RegainHealthEvent.amount, (float) event.getAmount()));
     }
 
     private static Events.State combust(MemorySegment e) {
@@ -115,14 +119,19 @@ final class LivingEvents {
         EntityCombustEvent event = switch (e.get(JAVA_INT, SoulEvents.CombustEvent.cause)) {
             case SoulEvents.combust_cause.ENTITY -> {
                 Entity by = entity(e, SoulEvents.CombustEvent.combuster);
-                yield by == null ? new EntityCombustEvent(who, seconds) : new EntityCombustByEntityEvent(by, who, seconds);
+                yield by == null
+                        ? new EntityCombustEvent(who, seconds)
+                        : new EntityCombustByEntityEvent(by, who, seconds);
             }
-            case SoulEvents.combust_cause.BLOCK -> who.getWorld() instanceof VWorld w
-                    ? new EntityCombustByBlockEvent(WorldEvents.block(w, WorldEvents.pos(e, SoulEvents.CombustEvent.pos)), who, seconds)
-                    : new EntityCombustEvent(who, seconds);
+            case SoulEvents.combust_cause.BLOCK ->
+                who.getWorld() instanceof VWorld w
+                        ? new EntityCombustByBlockEvent(
+                                WorldEvents.block(w, WorldEvents.pos(e, SoulEvents.CombustEvent.pos)), who, seconds)
+                        : new EntityCombustEvent(who, seconds);
             default -> new EntityCombustEvent(who, seconds);
         };
-        return EventStates.Fire.of(e, event, () -> e.set(JAVA_FLOAT, SoulEvents.CombustEvent.seconds, event.getDuration()));
+        return EventStates.Fire.of(
+                e, event, () -> e.set(JAVA_FLOAT, SoulEvents.CombustEvent.seconds, event.getDuration()));
     }
 
     private static Events.State shoot(MemorySegment e) {
@@ -132,13 +141,22 @@ final class LivingEvents {
             return null;
         }
         Location at = shooter.getEyeLocation();
-        Entity projectile = VEntity.pending(w, uuid(e, SoulEvents.ShootBowEvent.projectile),
-                VEntity.typeOf(WorldEvents.key(e, SoulEvents.ShootBowEvent.projectile_kind)), at);
-        EquipmentSlot hand = e.get(JAVA_INT, SoulEvents.ShootBowEvent.hand) == SoulCore.hand.OFF ? EquipmentSlot.OFF_HAND
+        Entity projectile = VEntity.pending(
+                w,
+                uuid(e, SoulEvents.ShootBowEvent.projectile),
+                VEntity.typeOf(WorldEvents.key(e, SoulEvents.ShootBowEvent.projectile_kind)),
+                at);
+        EquipmentSlot hand = e.get(JAVA_INT, SoulEvents.ShootBowEvent.hand) == SoulCore.hand.OFF
+                ? EquipmentSlot.OFF_HAND
                 : EquipmentSlot.HAND;
-        var event = new EntityShootBowEvent(shooter, WorldEvents.stack(e, SoulEvents.ShootBowEvent.bow),
-                WorldEvents.stack(e, SoulEvents.ShootBowEvent.consumable), projectile, hand,
-                e.get(JAVA_FLOAT, SoulEvents.ShootBowEvent.force), true);
+        var event = new EntityShootBowEvent(
+                shooter,
+                WorldEvents.stack(e, SoulEvents.ShootBowEvent.bow),
+                WorldEvents.stack(e, SoulEvents.ShootBowEvent.consumable),
+                projectile,
+                hand,
+                e.get(JAVA_FLOAT, SoulEvents.ShootBowEvent.force),
+                true);
         return EventStates.Fire.of(e, event);
     }
 
@@ -154,13 +172,16 @@ final class LivingEvents {
             return null;
         }
         Block block = WorldEvents.block(w, WorldEvents.pos(e, SoulEvents.ChangeBlockEvent.pos));
-        return EventStates.Fire.of(e,
-                new EntityChangeBlockEvent(who, block, VBlockData.of(e.get(JAVA_INT, SoulEvents.ChangeBlockEvent.state))));
+        return EventStates.Fire.of(
+                e,
+                new EntityChangeBlockEvent(
+                        who, block, VBlockData.of(e.get(JAVA_INT, SoulEvents.ChangeBlockEvent.state))));
     }
 
     /** The potion's reach: plugins may change the intensities (0 or less leaves an entity out). */
     private static Events.State splash(MemorySegment e) {
-        if (!Events.listens(PotionSplashEvent.class) || !(entity(e, SoulEvents.PotionSplashEvent.potion) instanceof ThrownPotion potion)) {
+        if (!Events.listens(PotionSplashEvent.class)
+                || !(entity(e, SoulEvents.PotionSplashEvent.potion) instanceof ThrownPotion potion)) {
             return null;
         }
         int n = WorldEvents.count(e, SoulEvents.PotionSplashEvent.entities);

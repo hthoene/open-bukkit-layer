@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.SoulAdvancements;
-import org.openbukkit.abi.SoulCore;
-import org.openbukkit.abi.SoulPlayers;
+import static java.lang.foreign.ValueLayout.ADDRESS;
+import static java.lang.foreign.ValueLayout.JAVA_FLOAT;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static java.lang.foreign.ValueLayout.JAVA_LONG;
+
 import java.lang.foreign.MemorySegment;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -25,11 +26,10 @@ import org.bukkit.advancement.AdvancementProgress;
 import org.bukkit.advancement.AdvancementRequirement;
 import org.bukkit.advancement.AdvancementRequirements;
 import org.bukkit.inventory.ItemStack;
-
-import static java.lang.foreign.ValueLayout.ADDRESS;
-import static java.lang.foreign.ValueLayout.JAVA_FLOAT;
-import static java.lang.foreign.ValueLayout.JAVA_INT;
-import static java.lang.foreign.ValueLayout.JAVA_LONG;
+import org.openbukkit.abi.SoulAdvancements;
+import org.openbukkit.abi.SoulCore;
+import org.openbukkit.abi.SoulPlayers;
+import org.openbukkit.jvm.Native;
 
 /**
  * The server's advancements ({@code soulshale.advancements}): each as Bukkit's {@link Advancement}
@@ -56,7 +56,9 @@ final class VAdvancements {
     }
 
     private static Component text(String json) {
-        return json == null || json.isEmpty() ? Component.empty() : GsonComponentSerializer.gson().deserialize(json);
+        return json == null || json.isEmpty()
+                ? Component.empty()
+                : GsonComponentSerializer.gson().deserialize(json);
     }
 
     private static NamespacedKey key(String id) {
@@ -79,7 +81,8 @@ final class VAdvancements {
     /** An advancement by key; null for an unknown one. */
     static Advancement get(NamespacedKey key) {
         if (!available()) {
-            throw new UnsupportedOperationException("Open Bukkit Layer: the server does not offer advancements to plugins");
+            throw new UnsupportedOperationException(
+                    "Open Bukkit Layer: the server does not offer advancements to plugins");
         }
         var s = Native.scratch();
         VAdvancement[] out = new VAdvancement[1];
@@ -90,11 +93,16 @@ final class VAdvancements {
                 long icon = rec.get(JAVA_LONG, d + SoulAdvancements.AdvancementDisplay.icon);
                 String iconSnbt = Api.take(icon);
                 int frame = rec.get(JAVA_INT, d + SoulAdvancements.AdvancementDisplay.frame);
-                display = new VAdvancementDisplay(text(str(rec, d + SoulAdvancements.AdvancementDisplay.title)),
-                        text(str(rec, d + SoulAdvancements.AdvancementDisplay.description)), iconSnbt,
+                display = new VAdvancementDisplay(
+                        text(str(rec, d + SoulAdvancements.AdvancementDisplay.title)),
+                        text(str(rec, d + SoulAdvancements.AdvancementDisplay.description)),
+                        iconSnbt,
                         key(str(rec, d + SoulAdvancements.AdvancementDisplay.background)),
-                        frame == SoulAdvancements.advancement_frame.CHALLENGE ? AdvancementDisplayType.CHALLENGE
-                                : frame == SoulAdvancements.advancement_frame.GOAL ? AdvancementDisplayType.GOAL : AdvancementDisplayType.TASK,
+                        frame == SoulAdvancements.advancement_frame.CHALLENGE
+                                ? AdvancementDisplayType.CHALLENGE
+                                : frame == SoulAdvancements.advancement_frame.GOAL
+                                        ? AdvancementDisplayType.GOAL
+                                        : AdvancementDisplayType.TASK,
                         rec.get(JAVA_INT, d + SoulAdvancements.AdvancementDisplay.show_toast) != 0,
                         rec.get(JAVA_INT, d + SoulAdvancements.AdvancementDisplay.announce_to_chat) != 0,
                         rec.get(JAVA_INT, d + SoulAdvancements.AdvancementDisplay.hidden) != 0,
@@ -106,15 +114,23 @@ final class VAdvancements {
             long r = SoulAdvancements.AdvancementInfo.requirements;
             long n = rec.get(JAVA_LONG, r + SoulCore.Items.len);
             if (n > 0) {
-                MemorySegment data = rec.get(ADDRESS, r + SoulCore.Items.ptr).reinterpret(n * SoulAdvancements.AdvancementRequirement.SIZE);
+                MemorySegment data = rec.get(ADDRESS, r + SoulCore.Items.ptr)
+                        .reinterpret(n * SoulAdvancements.AdvancementRequirement.SIZE);
                 for (long i = 0; i < n; i++) {
-                    requirements.add(new VRequirement(List.copyOf(strs(data,
-                            i * SoulAdvancements.AdvancementRequirement.SIZE + SoulAdvancements.AdvancementRequirement.criteria))));
+                    requirements.add(new VRequirement(List.copyOf(strs(
+                            data,
+                            i * SoulAdvancements.AdvancementRequirement.SIZE
+                                    + SoulAdvancements.AdvancementRequirement.criteria))));
                 }
             }
-            out[0] = new VAdvancement(key, key(str(rec, SoulAdvancements.AdvancementInfo.parent)),
-                    key(str(rec, SoulAdvancements.AdvancementInfo.root)), List.copyOf(strs(rec, SoulAdvancements.AdvancementInfo.children)),
-                    List.copyOf(strs(rec, SoulAdvancements.AdvancementInfo.criteria)), List.copyOf(requirements), display,
+            out[0] = new VAdvancement(
+                    key,
+                    key(str(rec, SoulAdvancements.AdvancementInfo.parent)),
+                    key(str(rec, SoulAdvancements.AdvancementInfo.root)),
+                    List.copyOf(strs(rec, SoulAdvancements.AdvancementInfo.children)),
+                    List.copyOf(strs(rec, SoulAdvancements.AdvancementInfo.criteria)),
+                    List.copyOf(requirements),
+                    display,
                     text(str(rec, SoulAdvancements.AdvancementInfo.name)));
         });
         return status == SoulCore.status.OK ? out[0] : null;
@@ -127,7 +143,8 @@ final class VAdvancements {
      */
     static Advancement load(NamespacedKey key, String json) {
         if (!available()) {
-            throw new UnsupportedOperationException("Open Bukkit Layer: the server does not offer advancements to plugins");
+            throw new UnsupportedOperationException(
+                    "Open Bukkit Layer: the server does not offer advancements to plugins");
         }
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
@@ -149,7 +166,8 @@ final class VAdvancements {
         }
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
-        return SoulAdvancements.remove(Native.plugin, s.str(key.toString()), out) == SoulCore.status.OK && out.get(JAVA_INT, 0) != 0;
+        return SoulAdvancements.remove(Native.plugin, s.str(key.toString()), out) == SoulCore.status.OK
+                && out.get(JAVA_INT, 0) != 0;
     }
 
     /** All advancements, read one by one as the iterator goes. */
@@ -183,9 +201,16 @@ final class VAdvancements {
     record Requirements(List<AdvancementRequirement> getRequirements) implements AdvancementRequirements {}
 
     /** An advancement: its tree by keys, criteria, requirements and display. */
-    record VAdvancement(NamespacedKey getKey, NamespacedKey parent, NamespacedKey root, List<String> children,
-            List<String> getCriteria, List<AdvancementRequirement> requirements, VAdvancementDisplay getDisplay,
-            Component name) implements Advancement {
+    record VAdvancement(
+            NamespacedKey getKey,
+            NamespacedKey parent,
+            NamespacedKey root,
+            List<String> children,
+            List<String> getCriteria,
+            List<AdvancementRequirement> requirements,
+            VAdvancementDisplay getDisplay,
+            Component name)
+            implements Advancement {
         @Override
         public AdvancementRequirements getRequirements() {
             return new Requirements(requirements);
@@ -239,9 +264,18 @@ final class VAdvancements {
     }
 
     /** How an advancement shows, as Paper's and Bukkit's display. */
-    record VAdvancementDisplay(Component title, Component description, String iconSnbt, NamespacedKey backgroundPath,
-            AdvancementDisplayType getType, boolean doesShowToast, boolean doesAnnounceToChat, boolean isHidden, float getX,
-            float getY, Component displayName)
+    record VAdvancementDisplay(
+            Component title,
+            Component description,
+            String iconSnbt,
+            NamespacedKey backgroundPath,
+            AdvancementDisplayType getType,
+            boolean doesShowToast,
+            boolean doesAnnounceToChat,
+            boolean isHidden,
+            float getX,
+            float getY,
+            Component displayName)
             implements io.papermc.paper.advancement.AdvancementDisplay, org.bukkit.advancement.AdvancementDisplay {
         @Override
         public Frame frame() {
@@ -289,11 +323,18 @@ final class VAdvancements {
         private Map<String, Long> criteria() {
             Map<String, Long> out = new LinkedHashMap<>();
             var s = Native.scratch();
-            Ctx.check(Native.forEach(sink -> SoulAdvancements.progress(Ctx.current(), s.uuid(player),
-                    s.str(getAdvancement.getKey().toString()), sink), rec -> out.put(
-                            str(rec, SoulAdvancements.CriterionProgress.criterion),
-                            rec.get(JAVA_INT, SoulAdvancements.CriterionProgress.done) != 0
-                                    ? rec.get(JAVA_LONG, SoulAdvancements.CriterionProgress.obtained) : null)),
+            Ctx.check(
+                    Native.forEach(
+                            sink -> SoulAdvancements.progress(
+                                    Ctx.current(),
+                                    s.uuid(player),
+                                    s.str(getAdvancement.getKey().toString()),
+                                    sink),
+                            rec -> out.put(
+                                    str(rec, SoulAdvancements.CriterionProgress.criterion),
+                                    rec.get(JAVA_INT, SoulAdvancements.CriterionProgress.done) != 0
+                                            ? rec.get(JAVA_LONG, SoulAdvancements.CriterionProgress.obtained)
+                                            : null)),
                     "advancement progress");
             return out;
         }
@@ -320,8 +361,14 @@ final class VAdvancements {
                 return false;
             }
             var s = Native.scratch();
-            Ctx.check(SoulPlayers.set_advancement(Ctx.current(), s.uuid(player), s.str(getAdvancement.getKey().toString()),
-                    s.str(criterion), granted ? 1 : 0), "advancement criterion");
+            Ctx.check(
+                    SoulPlayers.set_advancement(
+                            Ctx.current(),
+                            s.uuid(player),
+                            s.str(getAdvancement.getKey().toString()),
+                            s.str(criterion),
+                            granted ? 1 : 0),
+                    "advancement criterion");
             return true;
         }
 

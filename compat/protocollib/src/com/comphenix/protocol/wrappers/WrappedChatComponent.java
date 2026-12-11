@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.comphenix.protocol.wrappers;
 
-import org.openbukkit.compat.protocollib.Nbt;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.gson.GsonComponentSerializer;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
+import org.openbukkit.compat.protocollib.Nbt;
 
 /**
  * A text component as JSON. On the wire components are NBT; a component read from a packet keeps
@@ -60,7 +60,8 @@ public class WrappedChatComponent extends AbstractWrapper implements ClonableWra
     }
 
     public static WrappedChatComponent fromLegacyText(String message) {
-        return fromJson(GsonComponentSerializer.gson().serialize(LegacyComponentSerializer.legacySection().deserialize(message)));
+        return fromJson(GsonComponentSerializer.gson()
+                .serialize(LegacyComponentSerializer.legacySection().deserialize(message)));
     }
 
     public String getJson() {

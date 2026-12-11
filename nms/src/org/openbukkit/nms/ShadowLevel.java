@@ -42,7 +42,8 @@ final class ShadowLevel extends ServerLevel {
         ShadowLevel level = Fields.allocate(ShadowLevel.class);
         level.dimensionName = dimension;
         var registries = Nms.registries();
-        Holder<DimensionType> typeHolder = registries.lookupOrThrow(Registries.DIMENSION_TYPE)
+        Holder<DimensionType> typeHolder = registries
+                .lookupOrThrow(Registries.DIMENSION_TYPE)
                 .getOrThrow(ResourceKey.create(Registries.DIMENSION_TYPE, Identifier.parse(type)));
         ResourceKey<Level> key = ResourceKey.create(Registries.DIMENSION, Identifier.parse(dimension));
         Fields.set(level, Level.class, "dimension", key);
@@ -52,7 +53,8 @@ final class ShadowLevel extends ServerLevel {
         } catch (IllegalArgumentException e) {
             // no Bukkit world yet: getWorld() finds it later
         }
-        // Paper's capture map and world UUID (NMS mode adds the fields; the constructor that sets them does not run here).
+        // Paper's capture map and world UUID (NMS mode adds the fields; the constructor that sets them does not run
+        // here).
         Fields.set(level, Level.class, "capturedBlockStates", new java.util.LinkedHashMap<>());
         if (Fields.get(level, Level.class, "world") instanceof org.bukkit.World world) {
             Fields.set(level, ServerLevel.class, "uuid", world.getUID());
@@ -62,7 +64,10 @@ final class ShadowLevel extends ServerLevel {
             Fields.set(level, Level.class, "spigotConfig", spigotConfig);
         }
         // Paper's anti-xray of the level: none here (view distance extenders ask it).
-        Fields.set(level, Level.class, "chunkPacketBlockController",
+        Fields.set(
+                level,
+                Level.class,
+                "chunkPacketBlockController",
                 io.papermc.paper.antixray.ChunkPacketBlockController.NO_OPERATION_INSTANCE);
         ShadowLevelData data = new ShadowLevelData(dimension, key);
         Fields.set(level, Level.class, "levelData", data);
@@ -72,8 +77,14 @@ final class ShadowLevel extends ServerLevel {
         Fields.set(level, Level.class, "damageSources", new DamageSources(registries));
         Fields.set(level, Level.class, "palettedContainerFactory", PalettedContainerFactory.create(registries));
         Fields.set(level, Level.class, "random", RandomSource.create());
-        Fields.set(level, Level.class, "biomeManager", new net.minecraft.world.level.biome.BiomeManager(level,
-                net.minecraft.world.level.biome.BiomeManager.obfuscateSeed(Nms.host().seed(dimension))));
+        Fields.set(
+                level,
+                Level.class,
+                "biomeManager",
+                new net.minecraft.world.level.biome.BiomeManager(
+                        level,
+                        net.minecraft.world.level.biome.BiomeManager.obfuscateSeed(
+                                Nms.host().seed(dimension))));
         Fields.set(level, Level.class, "soundSeedGenerator", RandomSource.createThreadSafe());
         Fields.set(level, Level.class, "thread", Thread.currentThread());
         Fields.set(level, Level.class, "blockEntityTickers", new CopyOnWriteArrayList<>());
@@ -82,30 +93,53 @@ final class ShadowLevel extends ServerLevel {
         Fields.set(level, ServerLevel.class, "players", new CopyOnWriteArrayList<ServerPlayer>());
         Fields.set(level, ServerLevel.class, "dragonParts", new it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap<>());
         // Entities plugins add (a sit plugin's seat) register as waypoints.
-        Fields.set(level, ServerLevel.class, "waypointManager", new net.minecraft.server.waypoints.ServerWaypointManager());
-        // Mojang's custom spawners (phantoms, patrols, cats); Soulshale spawns those itself, plugins may set them (Iris)
+        Fields.set(
+                level,
+                ServerLevel.class,
+                "waypointManager",
+                new net.minecraft.server.waypoints.ServerWaypointManager());
+        // Mojang's custom spawners (phantoms, patrols, cats); Soulshale spawns those itself, plugins may set them
+        // (Iris)
         Fields.set(level, ServerLevel.class, "customSpawners", new java.util.ArrayList<>());
         // Paper's worldGenSettings (NMS mode adds the field): the world's seed with the default
         // world preset's dimensions, as the shadow server's getWorldGenSettings()
-        Fields.set(level, ServerLevel.class, "worldGenSettings", new net.minecraft.world.level.levelgen.WorldGenSettings(
-                new net.minecraft.world.level.levelgen.WorldOptions(Nms.host().seed(dimension), true, false),
-                registries.lookupOrThrow(Registries.WORLD_PRESET)
-                        .getOrThrow(net.minecraft.world.level.levelgen.presets.WorldPresets.NORMAL).value().createWorldDimensions()));
+        Fields.set(
+                level,
+                ServerLevel.class,
+                "worldGenSettings",
+                new net.minecraft.world.level.levelgen.WorldGenSettings(
+                        new net.minecraft.world.level.levelgen.WorldOptions(
+                                Nms.host().seed(dimension), true, false),
+                        registries
+                                .lookupOrThrow(Registries.WORLD_PRESET)
+                                .getOrThrow(net.minecraft.world.level.levelgen.presets.WorldPresets.NORMAL)
+                                .value()
+                                .createWorldDimensions()));
         ShadowTracking.install(level);
         ShadowGeneration.install(level, type);
         ShadowEntities.install(level);
         // Mobs read it while they are created (a villager's brain schedule); only the dimension's static
         // layers: the shadow level has no clocks or weather of its own.
-        Fields.set(level, ServerLevel.class, "environmentAttributes",
-                net.minecraft.world.attribute.EnvironmentAttributeSystem.builder().addStaticLayers(level).build());
+        Fields.set(
+                level,
+                ServerLevel.class,
+                "environmentAttributes",
+                net.minecraft.world.attribute.EnvironmentAttributeSystem.builder()
+                        .addStaticLayers(level)
+                        .build());
         return level;
     }
 
     /** Paper's {@code serverLevelData} (type {@code PaperLevelOverrides}), the field NMS mode adds beside Mojang's of that name. */
-    private static void setPaperLevelData(ServerLevel level, io.papermc.paper.world.saveddata.PaperLevelOverrides data) {
+    private static void setPaperLevelData(
+            ServerLevel level, io.papermc.paper.world.saveddata.PaperLevelOverrides data) {
         try {
-            java.lang.invoke.MethodHandles.publicLookup().findVarHandle(ServerLevel.class, "serverLevelData",
-                    io.papermc.paper.world.saveddata.PaperLevelOverrides.class).set(level, data);
+            java.lang.invoke.MethodHandles.publicLookup()
+                    .findVarHandle(
+                            ServerLevel.class,
+                            "serverLevelData",
+                            io.papermc.paper.world.saveddata.PaperLevelOverrides.class)
+                    .set(level, data);
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException(e);
         }
@@ -135,7 +169,9 @@ final class ShadowLevel extends ServerLevel {
      * that a player mounts posts {@code entity_mount} here).
      */
     @Override
-    public void gameEvent(Holder<net.minecraft.world.level.gameevent.GameEvent> event, net.minecraft.world.phys.Vec3 pos,
+    public void gameEvent(
+            Holder<net.minecraft.world.level.gameevent.GameEvent> event,
+            net.minecraft.world.phys.Vec3 pos,
             net.minecraft.world.level.gameevent.GameEvent.Context context) {}
 
     /**
@@ -152,7 +188,8 @@ final class ShadowLevel extends ServerLevel {
 
     /** Whether the calling thread is a Netty event loop (not the server's): it never waits for a world. */
     static boolean networkThread() {
-        return io.netty.util.internal.ThreadExecutorMap.currentExecutor() != null && !Nms.host().isServerThread();
+        return io.netty.util.internal.ThreadExecutorMap.currentExecutor() != null
+                && !Nms.host().isServerThread();
     }
 
     @Override
@@ -234,8 +271,8 @@ final class ShadowLevel extends ServerLevel {
         }
         try {
             var tag = net.minecraft.nbt.TagParser.parseCompoundFully(snbt);
-            var entity = net.minecraft.world.level.block.entity.BlockEntity.loadStatic(pos.immutable(),
-                    getBlockState(pos), tag, registryAccess());
+            var entity = net.minecraft.world.level.block.entity.BlockEntity.loadStatic(
+                    pos.immutable(), getBlockState(pos), tag, registryAccess());
             if (entity != null) {
                 entity.setLevel(this);
             }

@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.*;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static java.lang.foreign.ValueLayout.JAVA_SHORT;
+
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import org.bukkit.ChunkSnapshot;
@@ -10,9 +11,8 @@ import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.block.Biome;
 import org.bukkit.block.data.BlockData;
-
-import static java.lang.foreign.ValueLayout.JAVA_INT;
-import static java.lang.foreign.ValueLayout.JAVA_SHORT;
+import org.openbukkit.abi.*;
+import org.openbukkit.jvm.Native;
 
 /**
  * A chunk's blocks and biomes as they were when it was taken ({@code Chunk.getChunkSnapshot}):
@@ -24,8 +24,17 @@ public abstract class VChunkSnapshot implements ChunkSnapshot {
     private static final java.lang.invoke.MethodHandle NEW = Impl.constructor(VChunkSnapshot.class, Taken.class);
 
     /** What was read of the chunk. */
-    record Taken(VWorld world, int x, int z, int minSection, int[][] palettes, short[][] indices, int[][] biomes, long fullTime,
-            byte[][] sky, byte[][] block) {}
+    record Taken(
+            VWorld world,
+            int x,
+            int z,
+            int minSection,
+            int[][] palettes,
+            short[][] indices,
+            int[][] biomes,
+            long fullTime,
+            byte[][] sky,
+            byte[][] block) {}
 
     private final String worldName;
     private final NamespacedKey worldKey;
@@ -39,9 +48,11 @@ public abstract class VChunkSnapshot implements ChunkSnapshot {
     private final short[][] indices;
     /** Per section: 64 numeric biome ids. */
     private final int[][] biomes;
+
     private final BlockData[][] data;
     /** Per section: 2048 bytes of sky / block light (two blocks a byte), null when the server gave none. */
     private final byte[][] sky;
+
     private final byte[][] block;
 
     protected VChunkSnapshot(Taken t) {
@@ -105,7 +116,8 @@ public abstract class VChunkSnapshot implements ChunkSnapshot {
             short[][] indices = new short[count][];
             int[][] biomes = new int[count][];
             for (int i = 0; i < count; i++) {
-                int len = sections.get(JAVA_INT, SoulChunks.ChunkSection.SIZE * i + SoulChunks.ChunkSection.palette_len);
+                int len =
+                        sections.get(JAVA_INT, SoulChunks.ChunkSection.SIZE * i + SoulChunks.ChunkSection.palette_len);
                 palettes[i] = palette[i].asSlice(0, 4L * len).toArray(JAVA_INT);
                 indices[i] = len == 1 ? null : index[i].toArray(JAVA_SHORT);
                 biomes[i] = biome[i].toArray(JAVA_INT);
@@ -119,8 +131,17 @@ public abstract class VChunkSnapshot implements ChunkSnapshot {
         int count = (world.getMaxHeight() - world.getMinHeight()) >> 4;
         Sections s = sections(world, x, z, true);
         byte[][][] light = light(world, x, z, count);
-        Taken t = new Taken(world, x, z, world.getMinHeight() >> 4, s.palettes(), s.indices(), s.biomes(), world.getFullTime(),
-                light == null ? null : light[0], light == null ? null : light[1]);
+        Taken t = new Taken(
+                world,
+                x,
+                z,
+                world.getMinHeight() >> 4,
+                s.palettes(),
+                s.indices(),
+                s.biomes(),
+                world.getFullTime(),
+                light == null ? null : light[0],
+                light == null ? null : light[1]);
         try {
             return (VChunkSnapshot) NEW.invokeExact(t);
         } catch (Throwable e) {
@@ -205,7 +226,8 @@ public abstract class VChunkSnapshot implements ChunkSnapshot {
     private int light(byte[][] layer, int bx, int y, int bz) {
         checkXz(bx, bz);
         if (layer == null) {
-            throw new UnsupportedOperationException("Open Bukkit Layer: the light of a chunk snapshot needs a newer server (chunks 1.3)");
+            throw new UnsupportedOperationException(
+                    "Open Bukkit Layer: the light of a chunk snapshot needs a newer server (chunks 1.3)");
         }
         int index = (y & 15) << 8 | bz << 4 | bx;
         int b = layer[section(y)][index >> 1];
@@ -322,7 +344,9 @@ public abstract class VChunkSnapshot implements ChunkSnapshot {
             }
             int base = (s + minSection) << 4;
             for (int y = base + 15; y >= base; y--) {
-                if (!VBlockData.of(palettes[s][paletteIndex(s, bx, y, bz)]).getMaterial().isAir()) {
+                if (!VBlockData.of(palettes[s][paletteIndex(s, bx, y, bz)])
+                        .getMaterial()
+                        .isAir()) {
                     return y;
                 }
             }
@@ -334,7 +358,8 @@ public abstract class VChunkSnapshot implements ChunkSnapshot {
     public Biome getBiome(int bx, int y, int bz) {
         checkXz(bx, bz);
         if (biomes == null) {
-            throw new IllegalStateException("ChunkSnapshot created without biome. Please call getSnapshot with includeBiome=true");
+            throw new IllegalStateException(
+                    "ChunkSnapshot created without biome. Please call getSnapshot with includeBiome=true");
         }
         int s = section(y);
         return biomeIds().biome(biomes[s][(((y & 15) >> 2) * 4 + (bz >> 2)) * 4 + (bx >> 2)]);
@@ -365,14 +390,16 @@ public abstract class VChunkSnapshot implements ChunkSnapshot {
     public double getRawBiomeTemperature(int bx, int y, int bz) {
         checkXz(bx, bz);
         if (biomes == null) {
-            throw new IllegalStateException("ChunkSnapshot created without biome. Please call getSnapshot with includeBiome=true");
+            throw new IllegalStateException(
+                    "ChunkSnapshot created without biome. Please call getSnapshot with includeBiome=true");
         }
         section(y);
         org.bukkit.World world = org.bukkit.Bukkit.getWorld(worldKey);
         if (world == null) {
             throw new IllegalStateException("The world " + worldName + " is not loaded");
         }
-        return temperatures.computeIfAbsent(((y - (minSection << 4)) << 8) | (bz << 4) | bx,
+        return temperatures.computeIfAbsent(
+                ((y - (minSection << 4)) << 8) | (bz << 4) | bx,
                 k -> world.getBlockAt((x << 4) + bx, y, (z << 4) + bz).getTemperature());
     }
 

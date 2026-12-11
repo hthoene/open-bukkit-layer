@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.*;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
@@ -46,6 +44,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
 import org.bukkit.plugin.PluginDescriptionFile;
+import org.openbukkit.abi.*;
+import org.openbukkit.jvm.Native;
 
 /**
  * Loads plugins built against an older Bukkit API (an {@code api-version} below the server's, or
@@ -84,6 +84,7 @@ final class LegacyApi {
     private static final ClassDesc ADAPTERS = ClassDesc.of("org.openbukkit.LegacyAdapters");
     /** The {@link LegacyAdapters} by the replaced member's name and descriptor (or type). */
     private static final Map<String, java.util.List<Adapter>> ADAPTED = adapters();
+
     private static final String ENUM_SET = "java/util/EnumSet";
     private static final String ENUM_MAP = "java/util/EnumMap";
     private static final String LEGACY_SET = "org/openbukkit/LegacyEnumSet";
@@ -100,11 +101,16 @@ final class LegacyApi {
     /** A moved type as a class name or in a descriptor or signature. */
     private static final java.util.regex.Pattern MOVED_NAME =
             java.util.regex.Pattern.compile("org/spigotmc/event/entity/Entity(?:Dism|M)ountEvent(?=[;<]|$)");
-    private static final MethodTypeDesc OBJECT_STRING = MethodTypeDesc.ofDescriptor("(Ljava/lang/Object;)Ljava/lang/String;");
+
+    private static final MethodTypeDesc OBJECT_STRING =
+            MethodTypeDesc.ofDescriptor("(Ljava/lang/Object;)Ljava/lang/String;");
     private static final MethodTypeDesc OBJECT_INT = MethodTypeDesc.ofDescriptor("(Ljava/lang/Object;)I");
-    private static final MethodTypeDesc OBJECT_OBJECT_INT = MethodTypeDesc.ofDescriptor("(Ljava/lang/Object;Ljava/lang/Object;)I");
-    private static final MethodTypeDesc OBJECT_CLASS = MethodTypeDesc.ofDescriptor("(Ljava/lang/Object;)Ljava/lang/Class;");
-    private static final MethodTypeDesc CLASS_ARRAY = MethodTypeDesc.ofDescriptor("(Ljava/lang/Class;)[Ljava/lang/Object;");
+    private static final MethodTypeDesc OBJECT_OBJECT_INT =
+            MethodTypeDesc.ofDescriptor("(Ljava/lang/Object;Ljava/lang/Object;)I");
+    private static final MethodTypeDesc OBJECT_CLASS =
+            MethodTypeDesc.ofDescriptor("(Ljava/lang/Object;)Ljava/lang/Class;");
+    private static final MethodTypeDesc CLASS_ARRAY =
+            MethodTypeDesc.ofDescriptor("(Ljava/lang/Class;)[Ljava/lang/Object;");
     private static final MethodTypeDesc CLASS_STRING_OBJECT =
             MethodTypeDesc.ofDescriptor("(Ljava/lang/Class;Ljava/lang/String;)Ljava/lang/Object;");
 
@@ -117,6 +123,7 @@ final class LegacyApi {
     private final boolean collections;
     /** Rewritten classes; null without a cache. */
     private final Path classes;
+
     private final Map<String, Boolean> warned = new ConcurrentHashMap<>();
 
     private LegacyApi(String plugin, VPluginClassLoader loader, boolean uses, boolean collections, Path classes) {
@@ -129,7 +136,8 @@ final class LegacyApi {
         // loading classes. Types nobody knows count as plain classes.
         ClassHierarchyResolver files = ClassHierarchyResolver.ofResourceParsing(d -> loader.classFile(internal(d)));
         this.classFile = ClassFile.of(ClassFile.ClassHierarchyResolverOption.of(ClassHierarchyResolver.defaultResolver()
-                .orElse(files).orElse(d -> ClassHierarchyResolver.ClassHierarchyInfo.ofClass(ConstantDescs.CD_Object))
+                .orElse(files)
+                .orElse(d -> ClassHierarchyResolver.ClassHierarchyInfo.ofClass(ConstantDescs.CD_Object))
                 .cached(ConcurrentHashMap::new)));
     }
 
@@ -181,7 +189,11 @@ final class LegacyApi {
         if (!known.contains("uses")) {
             return null;
         }
-        return new LegacyApi(description.getName(), loader, true, known.contains("collections"),
+        return new LegacyApi(
+                description.getName(),
+                loader,
+                true,
+                known.contains("collections"),
                 dir != null ? dir.resolve("classes") : null);
     }
 
@@ -197,13 +209,22 @@ final class LegacyApi {
         }
         try {
             MessageDigest sha = MessageDigest.getInstance("SHA-256");
-            StringBuilder key = new StringBuilder().append(VERSION).append('\n').append(jar.getAbsolutePath()).append('\n')
+            StringBuilder key = new StringBuilder()
+                    .append(VERSION)
+                    .append('\n')
+                    .append(jar.getAbsolutePath())
+                    .append('\n')
                     .append(sha256(jar));
             for (Class<?> c : new Class<?>[] {LegacyApi.class, org.bukkit.Bukkit.class}) {
                 var source = c.getProtectionDomain().getCodeSource();
                 if (source != null && source.getLocation() != null) {
                     File f = new File(source.getLocation().toURI());
-                    key.append('\n').append(f.getAbsolutePath()).append(' ').append(f.length()).append(' ').append(f.lastModified());
+                    key.append('\n')
+                            .append(f.getAbsolutePath())
+                            .append(' ')
+                            .append(f.length())
+                            .append(' ')
+                            .append(f.lastModified());
                 }
             }
             String name = plugin.replaceAll("[^A-Za-z0-9_.-]", "_");
@@ -212,7 +233,8 @@ final class LegacyApi {
             Path dir = root.resolve(name + "-" + hash);
             if (!Files.isDirectory(dir) && Files.isDirectory(root)) {
                 try (var old = Files.list(root)) {
-                    for (Path p : old.filter(p -> p.getFileName().toString().startsWith(name + "-")).toList()) {
+                    for (Path p : old.filter(p -> p.getFileName().toString().startsWith(name + "-"))
+                            .toList()) {
                         delete(p);
                     }
                 }
@@ -291,17 +313,23 @@ final class LegacyApi {
                 if (!(e instanceof Instruction i)) {
                     continue;
                 }
-                if (i instanceof ConstantInstruction c && c.constantValue() instanceof ClassDesc d && !d.isPrimitive()
+                if (i instanceof ConstantInstruction c
+                        && c.constantValue() instanceof ClassDesc d
+                        && !d.isPrimitive()
                         && !d.isArray()) {
                     former = LegacyEnums.isFormer(internal(d), api);
                 } else if (i instanceof FieldInstruction f && f.opcode() == Opcode.GETSTATIC) {
                     former = LegacyEnums.isFormer(f.owner().asInternalName(), api)
-                            && f.typeSymbol().descriptorString().equals("L" + f.owner().asInternalName() + ";");
+                            && f.typeSymbol()
+                                    .descriptorString()
+                                    .equals("L" + f.owner().asInternalName() + ";");
                 } else if (i instanceof NewReferenceArrayInstruction a) {
                     former = LegacyEnums.isFormer(a.componentType().asInternalName(), api);
                 } else if (i instanceof InvokeInstruction ii) {
                     String owner = ii.owner().asInternalName();
-                    if (former && (owner.equals(ENUM_SET) || (owner.equals(ENUM_MAP) && ii.name().equalsString("<init>")))) {
+                    if (former
+                            && (owner.equals(ENUM_SET)
+                                    || (owner.equals(ENUM_MAP) && ii.name().equalsString("<init>")))) {
                         return true;
                     }
                     former = false;
@@ -350,7 +378,8 @@ final class LegacyApi {
             }
             if (p instanceof MethodRefEntry m) {
                 String owner = m.owner().asInternalName();
-                needed |= LegacyEnums.isFormer(owner, api) || FORMER_CLASSES.contains(owner)
+                needed |= LegacyEnums.isFormer(owner, api)
+                        || FORMER_CLASSES.contains(owner)
                         || (owner.equals("java/lang/Class") && m.name().equalsString("getEnumConstants"));
                 enumValueOf |= owner.equals("java/lang/Enum") && m.name().equalsString("valueOf");
             } else if (p instanceof ClassEntry c) {
@@ -358,7 +387,10 @@ final class LegacyApi {
                 former |= LegacyEnums.isFormer(n, api);
                 remap |= collections && (n.equals(ENUM_SET) || n.equals(ENUM_MAP));
                 moved |= MOVED.containsKey(n);
-            } else if (collections && !remap && p instanceof Utf8Entry u && COLLECTION_NAME.matcher(u.stringValue()).find()) {
+            } else if (collections
+                    && !remap
+                    && p instanceof Utf8Entry u
+                    && COLLECTION_NAME.matcher(u.stringValue()).find()) {
                 // Only in a descriptor (a call of a method that returns an EnumMap): renamed too,
                 // or it no longer matches the renamed method.
                 remap = true;
@@ -380,8 +412,10 @@ final class LegacyApi {
             out = classFile.transformClass(model, transform);
         } catch (RuntimeException e) {
             if (warned.putIfAbsent(name, true) == null) {
-                Native.log(SoulCore.log_level.WARN, plugin + ": class " + name + " could not be adapted to the current API ("
-                        + e + "); it is loaded as it is");
+                Native.log(
+                        SoulCore.log_level.WARN,
+                        plugin + ": class " + name + " could not be adapted to the current API (" + e
+                                + "); it is loaded as it is");
             }
             return bytes;
         }
@@ -412,8 +446,10 @@ final class LegacyApi {
             int dot = v.indexOf('.');
             String member = v.substring(dot + 1);
             String owner = v.substring(0, dot);
-            String own = MethodTypeDesc.ofDescriptor(java.lang.invoke.MethodType.methodType(m.getReturnType(), m.getParameterTypes())
-                    .toMethodDescriptorString()).descriptorString();
+            String own = MethodTypeDesc.ofDescriptor(
+                            java.lang.invoke.MethodType.methodType(m.getReturnType(), m.getParameterTypes())
+                                    .toMethodDescriptorString())
+                    .descriptorString();
             // A static method's and a field's adapter has the member's own descriptor; an instance
             // method's takes the receiver first.
             boolean isStatic = member.contains(":") || own.equals(member.substring(member.indexOf('(')));
@@ -424,7 +460,9 @@ final class LegacyApi {
     }
 
     private static String signature(MemberRefEntry r) {
-        return r.name().stringValue() + (r instanceof java.lang.classfile.constantpool.FieldRefEntry ? ":" : "") + r.type().stringValue();
+        return r.name().stringValue()
+                + (r instanceof java.lang.classfile.constantpool.FieldRefEntry ? ":" : "")
+                + r.type().stringValue();
     }
 
     private final Map<String, Class<?>> apiTypes = new ConcurrentHashMap<>();
@@ -487,7 +525,9 @@ final class LegacyApi {
                 String utf = readUtf(in, pos + 3, size - 3);
                 String renamed = utf;
                 if (collections) {
-                    renamed = COLLECTION_NAME.matcher(renamed).replaceAll(r -> r.group(1).equals("Set") ? LEGACY_SET : LEGACY_MAP);
+                    renamed = COLLECTION_NAME
+                            .matcher(renamed)
+                            .replaceAll(r -> r.group(1).equals("Set") ? LEGACY_SET : LEGACY_MAP);
                 }
                 if (moved) {
                     renamed = MOVED_NAME.matcher(renamed).replaceAll(r -> MOVED.get(r.group()));
@@ -537,7 +577,8 @@ final class LegacyApi {
             if (valueOf != null) {
                 InvokeInstruction pending = valueOf;
                 valueOf = null;
-                if (e instanceof TypeCheckInstruction t && t.opcode() == Opcode.CHECKCAST
+                if (e instanceof TypeCheckInstruction t
+                        && t.opcode() == Opcode.CHECKCAST
                         && LegacyEnums.isFormer(t.type().asInternalName(), api)) {
                     b.invokestatic(HELPERS, "valueOf", CLASS_STRING_OBJECT);
                 } else {
@@ -547,7 +588,8 @@ final class LegacyApi {
             if (e instanceof InvokeInstruction ii) {
                 String owner = ii.owner().asInternalName();
                 String n = ii.name().stringValue();
-                Adapter a = ii.opcode() == Opcode.INVOKESPECIAL ? null
+                Adapter a = ii.opcode() == Opcode.INVOKESPECIAL
+                        ? null
                         : adapter(owner, n + ii.type().stringValue(), ii.opcode() == Opcode.INVOKESTATIC);
                 if (a != null) {
                     b.invokestatic(ADAPTERS, a.method, a.type);
@@ -565,15 +607,18 @@ final class LegacyApi {
                     valueOf = ii;
                     return;
                 }
-                if (owner.equals("java/lang/Class") && n.equals("getEnumConstants") && ii.opcode() == Opcode.INVOKEVIRTUAL) {
+                if (owner.equals("java/lang/Class")
+                        && n.equals("getEnumConstants")
+                        && ii.opcode() == Opcode.INVOKEVIRTUAL) {
                     b.invokestatic(HELPERS, "getEnumConstants", CLASS_ARRAY);
                     return;
                 }
-                if (collections && (owner.equals(LEGACY_SET) || owner.equals(LEGACY_MAP))
+                if (collections
+                        && (owner.equals(LEGACY_SET) || owner.equals(LEGACY_MAP))
                         && ii.type().stringValue().contains("Ljava/lang/Enum;")) {
                     // EnumSet.of(Enum) etc.: the stand-ins take Object, so interface values verify.
-                    MethodTypeDesc type = MethodTypeDesc.ofDescriptor(ii.type().stringValue()
-                            .replace("Ljava/lang/Enum;", "Ljava/lang/Object;"));
+                    MethodTypeDesc type = MethodTypeDesc.ofDescriptor(
+                            ii.type().stringValue().replace("Ljava/lang/Enum;", "Ljava/lang/Object;"));
                     switch (ii.opcode()) {
                         case INVOKESTATIC -> b.invokestatic(ii.owner().asSymbol(), n, type);
                         case INVOKESPECIAL -> b.invokespecial(ii.owner().asSymbol(), n, type);
@@ -582,7 +627,10 @@ final class LegacyApi {
                     return;
                 }
             } else if (e instanceof FieldInstruction f && f.opcode() == Opcode.GETSTATIC) {
-                Adapter a = adapter(f.owner().asInternalName(), f.name().stringValue() + ":" + f.type().stringValue(), true);
+                Adapter a = adapter(
+                        f.owner().asInternalName(),
+                        f.name().stringValue() + ":" + f.type().stringValue(),
+                        true);
                 if (a != null) {
                     b.invokestatic(ADAPTERS, a.method, a.type);
                     return;
@@ -591,22 +639,32 @@ final class LegacyApi {
                 ConstantDesc[] args = indy.bootstrapArgs().toArray(ConstantDesc[]::new);
                 boolean changed = false;
                 for (int i = 0; i < args.length; i++) {
-                    if (args[i] instanceof DirectMethodHandleDesc h && FORMER_CLASSES.contains(internal(h.owner()))
+                    if (args[i] instanceof DirectMethodHandleDesc h
+                            && FORMER_CLASSES.contains(internal(h.owner()))
                             && h.kind() == DirectMethodHandleDesc.Kind.VIRTUAL) {
-                        args[i] = MethodHandleDesc.ofMethod(DirectMethodHandleDesc.Kind.INTERFACE_VIRTUAL, h.owner(),
-                                h.methodName(), MethodTypeDesc.ofDescriptor(h.lookupDescriptor()));
+                        args[i] = MethodHandleDesc.ofMethod(
+                                DirectMethodHandleDesc.Kind.INTERFACE_VIRTUAL,
+                                h.owner(),
+                                h.methodName(),
+                                MethodTypeDesc.ofDescriptor(h.lookupDescriptor()));
                         changed = true;
-                    } else if (args[i] instanceof DirectMethodHandleDesc h && LegacyEnums.isFormer(internal(h.owner()), api)
-                            && (h.kind() == DirectMethodHandleDesc.Kind.VIRTUAL || h.kind() == DirectMethodHandleDesc.Kind.STATIC)) {
-                        args[i] = MethodHandleDesc.ofMethod(h.kind() == DirectMethodHandleDesc.Kind.VIRTUAL
-                                ? DirectMethodHandleDesc.Kind.INTERFACE_VIRTUAL : DirectMethodHandleDesc.Kind.INTERFACE_STATIC,
-                                h.owner(), h.methodName(), MethodTypeDesc.ofDescriptor(h.lookupDescriptor()));
+                    } else if (args[i] instanceof DirectMethodHandleDesc h
+                            && LegacyEnums.isFormer(internal(h.owner()), api)
+                            && (h.kind() == DirectMethodHandleDesc.Kind.VIRTUAL
+                                    || h.kind() == DirectMethodHandleDesc.Kind.STATIC)) {
+                        args[i] = MethodHandleDesc.ofMethod(
+                                h.kind() == DirectMethodHandleDesc.Kind.VIRTUAL
+                                        ? DirectMethodHandleDesc.Kind.INTERFACE_VIRTUAL
+                                        : DirectMethodHandleDesc.Kind.INTERFACE_STATIC,
+                                h.owner(),
+                                h.methodName(),
+                                MethodTypeDesc.ofDescriptor(h.lookupDescriptor()));
                         changed = true;
                     }
                 }
                 if (changed) {
-                    b.invokedynamic(DynamicCallSiteDesc.of(indy.bootstrapMethod(), indy.name().stringValue(),
-                            indy.typeSymbol(), args));
+                    b.invokedynamic(DynamicCallSiteDesc.of(
+                            indy.bootstrapMethod(), indy.name().stringValue(), indy.typeSymbol(), args));
                     return;
                 }
             }
@@ -628,10 +686,11 @@ final class LegacyApi {
                 case INVOKEVIRTUAL -> {
                     switch (n + d) {
                         case "name()Ljava/lang/String;", "toString()Ljava/lang/String;" ->
-                                b.invokestatic(HELPERS, "name", OBJECT_STRING);
+                            b.invokestatic(HELPERS, "name", OBJECT_STRING);
                         case "ordinal()I" -> b.invokestatic(HELPERS, "ordinal", OBJECT_INT);
                         case "compareTo(Ljava/lang/Enum;)I" -> b.invokestatic(HELPERS, "compareTo", OBJECT_OBJECT_INT);
-                        case "getDeclaringClass()Ljava/lang/Class;" -> b.invokestatic(HELPERS, "getDeclaringClass", OBJECT_CLASS);
+                        case "getDeclaringClass()Ljava/lang/Class;" ->
+                            b.invokestatic(HELPERS, "getDeclaringClass", OBJECT_CLASS);
                         default -> b.invokeinterface(o, n, ii.typeSymbol());
                     }
                 }
@@ -639,7 +698,10 @@ final class LegacyApi {
                     if (n.equals("values") && d.equals("()[L" + owner + ";")) {
                         b.ldc(o).invokestatic(HELPERS, "values", CLASS_ARRAY).checkcast(o.arrayType());
                     } else if (n.equals("valueOf") && d.equals("(Ljava/lang/String;)L" + owner + ";")) {
-                        b.ldc(o).swap().invokestatic(HELPERS, "valueOf", CLASS_STRING_OBJECT).checkcast(o);
+                        b.ldc(o)
+                                .swap()
+                                .invokestatic(HELPERS, "valueOf", CLASS_STRING_OBJECT)
+                                .checkcast(o);
                     } else {
                         b.invokestatic(o, n, ii.typeSymbol(), true);
                     }

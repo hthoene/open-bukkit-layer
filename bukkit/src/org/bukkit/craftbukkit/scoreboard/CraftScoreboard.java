@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.bukkit.craftbukkit.scoreboard;
 
-import org.openbukkit.NmsMode;
 import org.bukkit.scoreboard.Scoreboard;
+import org.openbukkit.NmsMode;
 
 /**
  * Compatibility name of the main scoreboard: {@link #getHandle()} is the shadow server's

@@ -18,11 +18,14 @@ final class Detached {
     private static final byte[] PLAYER_NAME = CRAFT_PLAYER.getBytes(StandardCharsets.ISO_8859_1);
     private static final byte[] HUMAN_NAME = CRAFT_HUMAN.getBytes(StandardCharsets.ISO_8859_1);
     private static final byte[][] NAMES = {PLAYER_NAME, HUMAN_NAME};
-    private static final byte[] ENTITY_PREFIX = "org/bukkit/craftbukkit/entity/Craft".getBytes(StandardCharsets.ISO_8859_1);
+    private static final byte[] ENTITY_PREFIX =
+            "org/bukkit/craftbukkit/entity/Craft".getBytes(StandardCharsets.ISO_8859_1);
 
     /** The world a detached player's level stands for; the main world when there is none. */
     static VWorld world(net.minecraft.world.entity.player.Player handle) {
-        String dimension = handle.level() == null ? null : handle.level().dimension().identifier().toString();
+        String dimension = handle.level() == null
+                ? null
+                : handle.level().dimension().identifier().toString();
         VWorld first = null;
         for (org.bukkit.World w : Layer.server.getWorlds()) {
             VWorld v = (VWorld) w;
@@ -37,8 +40,8 @@ final class Detached {
     }
 
     /** The view of a detached player's own menu (CraftBukkit's {@code getOpenInventory()}). */
-    static org.bukkit.inventory.InventoryView view(org.bukkit.entity.HumanEntity human,
-            net.minecraft.world.entity.player.Player handle) {
+    static org.bukkit.inventory.InventoryView view(
+            org.bukkit.entity.HumanEntity human, net.minecraft.world.entity.player.Player handle) {
         return DetachedView.create(human, handle.containerMenu);
     }
 

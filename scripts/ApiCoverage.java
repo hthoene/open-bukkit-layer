@@ -57,8 +57,14 @@ public class ApiCoverage {
         }
     }
 
-    record Type(String name, int flags, String superName, List<String> interfaces, List<Method> methods,
-            Set<String> referenced, boolean api) {
+    record Type(
+            String name,
+            int flags,
+            String superName,
+            List<String> interfaces,
+            List<Method> methods,
+            Set<String> referenced,
+            boolean api) {
         boolean isInterface() {
             return (flags & ClassFile.ACC_INTERFACE) != 0;
         }
@@ -70,16 +76,31 @@ public class ApiCoverage {
 
     /** API interfaces that plugins implement (callbacks, plugin classes), never the server. */
     static final List<String> PLUGIN_SIDE = List.of(
-            "org/bukkit/command/CommandExecutor", "org/bukkit/command/TabCompleter", "org/bukkit/command/TabExecutor",
-            "org/bukkit/event/Listener", "org/bukkit/plugin/EventExecutor", "org/bukkit/plugin/Plugin",
-            "org/bukkit/plugin/PluginLoader", "org/bukkit/configuration/serialization/ConfigurationSerializable",
-            "org/bukkit/conversations/", "org/bukkit/metadata/MetadataValue", "org/bukkit/plugin/messaging/PluginMessageListener",
-            "org/bukkit/help/HelpTopicFactory", "org/bukkit/util/Consumer", "io/papermc/paper/plugin/bootstrap/",
-            "io/papermc/paper/plugin/loader/", "io/papermc/paper/plugin/provider/", "io/papermc/paper/plugin/lifecycle/event/handler/",
-            "io/papermc/paper/command/brigadier/BasicCommand", "io/papermc/paper/chat/ChatRenderer",
-            "org/bukkit/persistence/PersistentDataType", "io/papermc/paper/plugin/entrypoint/",
-            "io/papermc/paper/plugin/configuration/", "org/bukkit/permissions/PermissionRemovedExecutor",
-            "org/bukkit/util/BlockTransformer", "org/bukkit/util/EntityTransformer");
+            "org/bukkit/command/CommandExecutor",
+            "org/bukkit/command/TabCompleter",
+            "org/bukkit/command/TabExecutor",
+            "org/bukkit/event/Listener",
+            "org/bukkit/plugin/EventExecutor",
+            "org/bukkit/plugin/Plugin",
+            "org/bukkit/plugin/PluginLoader",
+            "org/bukkit/configuration/serialization/ConfigurationSerializable",
+            "org/bukkit/conversations/",
+            "org/bukkit/metadata/MetadataValue",
+            "org/bukkit/plugin/messaging/PluginMessageListener",
+            "org/bukkit/help/HelpTopicFactory",
+            "org/bukkit/util/Consumer",
+            "io/papermc/paper/plugin/bootstrap/",
+            "io/papermc/paper/plugin/loader/",
+            "io/papermc/paper/plugin/provider/",
+            "io/papermc/paper/plugin/lifecycle/event/handler/",
+            "io/papermc/paper/command/brigadier/BasicCommand",
+            "io/papermc/paper/chat/ChatRenderer",
+            "org/bukkit/persistence/PersistentDataType",
+            "io/papermc/paper/plugin/entrypoint/",
+            "io/papermc/paper/plugin/configuration/",
+            "org/bukkit/permissions/PermissionRemovedExecutor",
+            "org/bukkit/util/BlockTransformer",
+            "org/bukkit/util/EntityTransformer");
 
     static final Pattern CLASS_REF = Pattern.compile("L([\\w/$]+)[<;]");
 
@@ -174,11 +195,13 @@ public class ApiCoverage {
             });
             String pkg = i.substring(0, i.lastIndexOf('/')).replace('/', '.');
             for (Method m : t.methods) {
-                if ((m.flags & ClassFile.ACC_ABSTRACT) == 0 || (m.flags & ClassFile.ACC_SYNTHETIC) != 0
+                if ((m.flags & ClassFile.ACC_ABSTRACT) == 0
+                        || (m.flags & ClassFile.ACC_SYNTHETIC) != 0
                         || isObjectMethod(m)) {
                     continue;
                 }
-                String[] result = status(types, candidates.stream().map(Type::name).toList(), m);
+                String[] result =
+                        status(types, candidates.stream().map(Type::name).toList(), m);
                 String status = result[0];
                 rows.add(new Row("interfaces", pkg, simple(i), m.name + m.desc, status, result[1]));
                 rowStatus.put(i + "." + m.key(), status);
@@ -197,14 +220,17 @@ public class ApiCoverage {
                 case "indirect" -> 3;
                 default -> 2;
             };
-            for (int[] c : List.of(perPackage.computeIfAbsent(r.pkg, k -> new int[5]),
-                    perKind.computeIfAbsent(r.kind, k -> new int[5]), total)) {
+            for (int[] c : List.of(
+                    perPackage.computeIfAbsent(r.pkg, k -> new int[5]),
+                    perKind.computeIfAbsent(r.kind, k -> new int[5]),
+                    total)) {
                 c[idx]++;
                 c[4]++;
             }
         }
         StringBuilder md = new StringBuilder();
-        String head = " | Methods | Implemented | Throws | Missing | Indirect | % |\n|---|---:|---:|---:|---:|---:|---:|\n";
+        String head =
+                " | Methods | Implemented | Throws | Missing | Indirect | % |\n|---|---:|---:|---:|---:|---:|---:|\n";
         md.append("| Package").append(head);
         perPackage.forEach((p, c) -> md.append(line(p, c)));
         md.append(line("**Total**", total));
@@ -214,16 +240,34 @@ public class ApiCoverage {
         Files.createDirectories(out);
         Files.writeString(out.resolve("coverage.md"), md.toString());
         StringBuilder tsv = new StringBuilder("package\ttype\tmethod\tstatus\tkind\tvia\n");
-        rows.stream().sorted(java.util.Comparator.comparing(Row::pkg).thenComparing(Row::type).thenComparing(Row::method))
-                .forEach(r -> tsv.append(r.pkg).append('\t').append(r.type).append('\t').append(r.method).append('\t')
-                        .append(r.status).append('\t').append(r.kind).append('\t').append(r.via).append('\n'));
+        rows.stream()
+                .sorted(java.util.Comparator.comparing(Row::pkg)
+                        .thenComparing(Row::type)
+                        .thenComparing(Row::method))
+                .forEach(r -> tsv.append(r.pkg)
+                        .append('\t')
+                        .append(r.type)
+                        .append('\t')
+                        .append(r.method)
+                        .append('\t')
+                        .append(r.status)
+                        .append('\t')
+                        .append(r.kind)
+                        .append('\t')
+                        .append(r.via)
+                        .append('\n'));
         Files.writeString(out.resolve("methods.tsv"), tsv.toString());
         if (!check) {
             System.out.print(md);
         }
-        System.out.printf("%d types, %d methods: %.1f %% implemented (written to %s)%n",
-                rows.stream().map(r -> r.pkg + "." + r.type).distinct().count(), total[4], 100.0 * total[0] / total[4], out);
-        List<Row> mismatches = rows.stream().filter(r -> r.status.equals("mismatch")).toList();
+        System.out.printf(
+                "%d types, %d methods: %.1f %% implemented (written to %s)%n",
+                rows.stream().map(r -> r.pkg + "." + r.type).distinct().count(),
+                total[4],
+                100.0 * total[0] / total[4],
+                out);
+        List<Row> mismatches =
+                rows.stream().filter(r -> r.status.equals("mismatch")).toList();
         for (Row r : mismatches) {
             System.out.println("error: " + r.pkg + "." + r.type + "." + r.method + " is served by " + r.via
                     + " (another return type): implement it with the API's descriptor");
@@ -236,8 +280,8 @@ public class ApiCoverage {
     record Row(String kind, String pkg, String type, String method, String status, String via) {}
 
     static String line(String name, int[] c) {
-        return String.format("| %s | %d | %d | %d | %d | %d | %.1f |%n", name, c[4], c[0], c[1], c[2], c[3],
-                100.0 * c[0] / c[4]);
+        return String.format(
+                "| %s | %d | %d | %d | %d | %d | %.1f |%n", name, c[4], c[0], c[1], c[2], c[3], 100.0 * c[0] / c[4]);
     }
 
     static String pkg(String type) {
@@ -280,8 +324,11 @@ public class ApiCoverage {
             candidates.add(c);
             for (Method m : t.methods) {
                 boolean abs = (m.flags & ClassFile.ACC_ABSTRACT) != 0;
-                if ((m.flags & ClassFile.ACC_PUBLIC) == 0 || (m.flags & (ClassFile.ACC_STATIC | ClassFile.ACC_SYNTHETIC)) != 0
-                        || m.name.startsWith("<") || isObjectMethod(m) || (!abs && m.returns)) {
+                if ((m.flags & ClassFile.ACC_PUBLIC) == 0
+                        || (m.flags & (ClassFile.ACC_STATIC | ClassFile.ACC_SYNTHETIC)) != 0
+                        || m.name.startsWith("<")
+                        || isObjectMethod(m)
+                        || (!abs && m.returns)) {
                     continue;
                 }
                 String[] result = status(types, candidates, m);
@@ -296,8 +343,12 @@ public class ApiCoverage {
      * The API's own concrete methods that reach counted methods: implemented when all reached
      * counted methods are, "indirect" otherwise. Default methods the layer overrides are left out.
      */
-    static void delegateRows(Map<String, Type> types, Set<String> reached, Map<String, List<Type>> serving,
-            List<Row> rows, Map<String, String> rowStatus) {
+    static void delegateRows(
+            Map<String, Type> types,
+            Set<String> reached,
+            Map<String, List<Type>> serving,
+            List<Row> rows,
+            Map<String, String> rowStatus) {
         // Node state: 0 = reaches nothing counted, 1 = reaches only implemented ones, 2 = reaches a gap.
         Map<String, Integer> state = new HashMap<>();
         Map<String, String> via = new HashMap<>();
@@ -348,31 +399,43 @@ public class ApiCoverage {
             }
         }
         for (Type t : types.values()) {
-            if (!t.api || !t.isPublic() || PLUGIN_SIDE.stream().anyMatch(t.name::startsWith)
+            if (!t.api
+                    || !t.isPublic()
+                    || PLUGIN_SIDE.stream().anyMatch(t.name::startsWith)
                     || (t.isInterface() && !reached.contains(t.name))) {
                 continue;
             }
             for (Method m : t.methods) {
                 String k = t.name + "." + m.name + m.desc;
                 int s = state.getOrDefault(k, 0);
-                if (s == 0 || (m.flags & (ClassFile.ACC_PUBLIC | ClassFile.ACC_PROTECTED)) == 0
-                        || (m.flags & ClassFile.ACC_SYNTHETIC) != 0 || m.name.equals("<clinit>")) {
+                if (s == 0
+                        || (m.flags & (ClassFile.ACC_PUBLIC | ClassFile.ACC_PROTECTED)) == 0
+                        || (m.flags & ClassFile.ACC_SYNTHETIC) != 0
+                        || m.name.equals("<clinit>")) {
                     continue;
                 }
-                if (t.isInterface() && serving.getOrDefault(t.name, List.of()).stream()
-                        .anyMatch(l -> l.methods.stream().anyMatch(lm -> (lm.flags & ClassFile.ACC_ABSTRACT) == 0
-                                && lm.key().equals(m.key())))) {
+                if (t.isInterface()
+                        && serving.getOrDefault(t.name, List.of()).stream()
+                                .anyMatch(l -> l.methods.stream()
+                                        .anyMatch(lm -> (lm.flags & ClassFile.ACC_ABSTRACT) == 0
+                                                && lm.key().equals(m.key())))) {
                     continue;
                 }
                 String v = s == 2 ? via.getOrDefault(k, "") : "";
-                rows.add(new Row("delegates", pkg(t.name), simple(t.name), m.name + m.desc,
-                        s == 2 ? "indirect" : "implemented", v.replace('/', '.')));
+                rows.add(new Row(
+                        "delegates",
+                        pkg(t.name),
+                        simple(t.name),
+                        m.name + m.desc,
+                        s == 2 ? "indirect" : "implemented",
+                        v.replace('/', '.')));
             }
         }
     }
 
     /** What a call reaches: "row:" + a counted row's key, "api:" + an API method with code, or "". */
-    static String resolve(Map<String, Type> types, String call, Map<String, String> rowStatus, Map<String, Method> nodes) {
+    static String resolve(
+            Map<String, Type> types, String call, Map<String, String> rowStatus, Map<String, Method> nodes) {
         int dot = call.indexOf('.');
         String owner = call.substring(0, dot);
         String nameDesc = call.substring(dot + 1);
@@ -467,7 +530,8 @@ public class ApiCoverage {
                 break;
             }
             for (Method m : t.methods) {
-                if ((m.flags & (ClassFile.ACC_ABSTRACT | ClassFile.ACC_STATIC)) == 0 && (exact ? m.name + m.desc : m.key()).equals(key)) {
+                if ((m.flags & (ClassFile.ACC_ABSTRACT | ClassFile.ACC_STATIC)) == 0
+                        && (exact ? m.name + m.desc : m.key()).equals(key)) {
                     return m;
                 }
             }
@@ -497,16 +561,21 @@ public class ApiCoverage {
             boolean returns = m.findAttribute(Attributes.code())
                     .map(code -> ((CodeModel) code).elementStream().anyMatch(e -> e instanceof ReturnInstruction))
                     .orElse(false);
-            String sig = m.findAttribute(Attributes.signature()).map(s -> s.signature().stringValue()).orElse(null);
+            String sig = m.findAttribute(Attributes.signature())
+                    .map(s -> s.signature().stringValue())
+                    .orElse(null);
             List<String> calls = new ArrayList<>();
             if (api) {
-                m.findAttribute(Attributes.code()).ifPresent(code -> ((CodeModel) code).elementStream().forEach(e -> {
-                    if (e instanceof InvokeInstruction ii) {
-                        calls.add(ii.owner().asInternalName() + "." + ii.name().stringValue() + ii.type().stringValue());
-                    }
-                }));
+                m.findAttribute(Attributes.code())
+                        .ifPresent(code -> ((CodeModel) code).elementStream().forEach(e -> {
+                            if (e instanceof InvokeInstruction ii) {
+                                calls.add(ii.owner().asInternalName() + "."
+                                        + ii.name().stringValue() + ii.type().stringValue());
+                            }
+                        }));
             }
-            methods.add(new Method(m.methodName().stringValue(), m.methodType().stringValue(), flags, returns, sig, calls));
+            methods.add(
+                    new Method(m.methodName().stringValue(), m.methodType().stringValue(), flags, returns, sig, calls));
             if (api && isPublicType && (flags & (ClassFile.ACC_PUBLIC | ClassFile.ACC_PROTECTED)) != 0) {
                 String desc = m.methodType().stringValue();
                 refs(desc.substring(desc.indexOf(')') + 1), referenced);
@@ -519,13 +588,19 @@ public class ApiCoverage {
             for (var f : c.fields()) {
                 if ((f.flags().flagsMask() & ClassFile.ACC_PUBLIC) != 0) {
                     refs(f.fieldType().stringValue(), referenced);
-                    f.findAttribute(Attributes.signature()).ifPresent(s -> refs(s.signature().stringValue(), referenced));
+                    f.findAttribute(Attributes.signature())
+                            .ifPresent(s -> refs(s.signature().stringValue(), referenced));
                 }
             }
         }
-        return new Type(c.thisClass().asInternalName(), c.flags().flagsMask(),
+        return new Type(
+                c.thisClass().asInternalName(),
+                c.flags().flagsMask(),
                 c.superclass().map(s -> s.asInternalName()).orElse(null),
-                c.interfaces().stream().map(i -> i.asInternalName()).toList(), methods, referenced, api);
+                c.interfaces().stream().map(i -> i.asInternalName()).toList(),
+                methods,
+                referenced,
+                api);
     }
 
     static void refs(String descriptor, Set<String> out) {

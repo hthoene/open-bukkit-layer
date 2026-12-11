@@ -51,8 +51,14 @@ public final class VPluginClassLoader extends URLClassLoader implements Configur
         return bytes;
     }
 
-    VPluginClassLoader(File file, PluginDescriptionFile description, File dataFolder, Logger logger, ClassLoader parent,
-            ClassLoader libraries) throws java.net.MalformedURLException {
+    VPluginClassLoader(
+            File file,
+            PluginDescriptionFile description,
+            File dataFolder,
+            Logger logger,
+            ClassLoader parent,
+            ClassLoader libraries)
+            throws java.net.MalformedURLException {
         super(description.getName(), new URL[] {file.toURI().toURL()}, parent);
         this.file = file;
         this.description = description;
@@ -128,18 +134,26 @@ public final class VPluginClassLoader extends URLClassLoader implements Configur
     private void missingServerClass(String name) {
         boolean mojang = name.startsWith("net.minecraft.");
         boolean craft = name.startsWith("org.bukkit.craftbukkit.");
-        if (warnedMissing || !(mojang || craft) || name.startsWith("net.minecraft.client.")
-                || name.startsWith("net.minecraft.server.v1_") || name.startsWith("org.bukkit.craftbukkit.v1_")
-                || name.lastIndexOf('.') == "net.minecraft.server".length() || (mojang && !NmsMode.attached())
-                || StackWalker.getInstance().walk(s -> s.anyMatch(f -> f.getClassName().equals("java.lang.Class")))) {
+        if (warnedMissing
+                || !(mojang || craft)
+                || name.startsWith("net.minecraft.client.")
+                || name.startsWith("net.minecraft.server.v1_")
+                || name.startsWith("org.bukkit.craftbukkit.v1_")
+                || name.lastIndexOf('.') == "net.minecraft.server".length()
+                || (mojang && !NmsMode.attached())
+                || StackWalker.getInstance()
+                        .walk(s -> s.anyMatch(f -> f.getClassName().equals("java.lang.Class")))) {
             return;
         }
         warnedMissing = true;
-        logger.warning(mojang
-                ? description.getFullName() + " needs Minecraft's " + name + ", which Minecraft " + VServer.MINECRAFT
-                        + " does not have: the plugin is built for another Minecraft version, and what uses that class fails"
-                : description.getFullName() + " needs Paper's internal " + name + ", which the Open Bukkit Layer does not have: "
-                        + "what uses that class fails");
+        logger.warning(
+                mojang
+                        ? description.getFullName() + " needs Minecraft's " + name + ", which Minecraft "
+                                + VServer.MINECRAFT
+                                + " does not have: the plugin is built for another Minecraft version, and what uses"
+                                + " that class fails"
+                        : description.getFullName() + " needs Paper's internal " + name
+                                + ", which the Open Bukkit Layer does not have: " + "what uses that class fails");
     }
 
     /** Adapts this plugin's classes to the current API when it is built against an older one. */
@@ -274,14 +288,18 @@ public final class VPluginClassLoader extends URLClassLoader implements Configur
      * can (NMS mode starts for such plugins), so without NMS mode the probing plugin, and only it,
      * finds an empty class of that name. With NMS mode the real class comes first.
      */
-    private static final java.util.Map<String, String> MARKERS = java.util.Map.of(
-            "Essentials", "net.minecraft.server.MinecraftServer");
+    private static final java.util.Map<String, String> MARKERS =
+            java.util.Map.of("Essentials", "net.minecraft.server.MinecraftServer");
 
     /** An empty public final class named {@code name}, defined in this loader. */
     private Class<?> marker(String name) {
-        byte[] bytes = java.lang.classfile.ClassFile.of().build(java.lang.constant.ClassDesc.of(name),
-                cls -> cls.withFlags(java.lang.reflect.AccessFlag.PUBLIC, java.lang.reflect.AccessFlag.FINAL,
-                        java.lang.reflect.AccessFlag.SUPER));
+        byte[] bytes = java.lang.classfile.ClassFile.of()
+                .build(
+                        java.lang.constant.ClassDesc.of(name),
+                        cls -> cls.withFlags(
+                                java.lang.reflect.AccessFlag.PUBLIC,
+                                java.lang.reflect.AccessFlag.FINAL,
+                                java.lang.reflect.AccessFlag.SUPER));
         return defineClass(name, bytes, 0, bytes.length);
     }
 

@@ -5,9 +5,6 @@ import static java.lang.foreign.ValueLayout.JAVA_FLOAT;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.SoulCore;
-import org.openbukkit.abi.SoulRaids;
 import java.lang.foreign.MemorySegment;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -19,6 +16,9 @@ import org.bukkit.Raid;
 import org.bukkit.boss.BossBar;
 import org.bukkit.entity.Raider;
 import org.bukkit.persistence.PersistentDataContainer;
+import org.openbukkit.abi.SoulCore;
+import org.openbukkit.abi.SoulRaids;
+import org.openbukkit.jvm.Native;
 
 /**
  * A raid of a world ({@code soulshale.raids}). Its getters read the raid's state as it is now;
@@ -32,8 +32,17 @@ public final class VRaid implements Raid {
     private final int id;
     private Info info;
 
-    private record Info(int x, int y, int z, int status, int badOmen, int spawnedGroups, int totalGroups,
-            boolean started, long activeTicks, float totalHealth) {}
+    private record Info(
+            int x,
+            int y,
+            int z,
+            int status,
+            int badOmen,
+            int spawnedGroups,
+            int totalGroups,
+            boolean started,
+            long activeTicks,
+            float totalHealth) {}
 
     private VRaid(VWorld world, int id, Info info) {
         this.world = world;
@@ -47,7 +56,8 @@ public final class VRaid implements Raid {
         if (!SoulRaids.available()) {
             return out;
         }
-        int status = Native.forEach(sink -> SoulRaids.list(Ctx.current(), Api.world(world.id()), sink),
+        int status = Native.forEach(
+                sink -> SoulRaids.list(Ctx.current(), Api.world(world.id()), sink),
                 rec -> out.add(new VRaid(world, rec.get(JAVA_INT, SoulRaids.RaidInfo.id), info(rec))));
         Ctx.check(status, "World.getRaids");
         return out;
@@ -92,11 +102,17 @@ public final class VRaid implements Raid {
 
     private static Info info(MemorySegment rec) {
         long c = SoulRaids.RaidInfo.center;
-        return new Info(rec.get(JAVA_INT, c + SoulCore.BlockPos.x), rec.get(JAVA_INT, c + SoulCore.BlockPos.y),
-                rec.get(JAVA_INT, c + SoulCore.BlockPos.z), rec.get(JAVA_INT, SoulRaids.RaidInfo.status),
-                rec.get(JAVA_INT, SoulRaids.RaidInfo.bad_omen_level), rec.get(JAVA_INT, SoulRaids.RaidInfo.groups_spawned),
-                rec.get(JAVA_INT, SoulRaids.RaidInfo.total_groups), rec.get(JAVA_INT, SoulRaids.RaidInfo.started) != 0,
-                rec.get(JAVA_LONG, SoulRaids.RaidInfo.active_ticks), rec.get(JAVA_FLOAT, SoulRaids.RaidInfo.total_health));
+        return new Info(
+                rec.get(JAVA_INT, c + SoulCore.BlockPos.x),
+                rec.get(JAVA_INT, c + SoulCore.BlockPos.y),
+                rec.get(JAVA_INT, c + SoulCore.BlockPos.z),
+                rec.get(JAVA_INT, SoulRaids.RaidInfo.status),
+                rec.get(JAVA_INT, SoulRaids.RaidInfo.bad_omen_level),
+                rec.get(JAVA_INT, SoulRaids.RaidInfo.groups_spawned),
+                rec.get(JAVA_INT, SoulRaids.RaidInfo.total_groups),
+                rec.get(JAVA_INT, SoulRaids.RaidInfo.started) != 0,
+                rec.get(JAVA_LONG, SoulRaids.RaidInfo.active_ticks),
+                rec.get(JAVA_FLOAT, SoulRaids.RaidInfo.total_health));
     }
 
     /** The raid's state as it is now. */

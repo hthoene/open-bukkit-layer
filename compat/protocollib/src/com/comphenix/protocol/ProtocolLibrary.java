@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.comphenix.protocol;
 
-import org.openbukkit.compat.protocollib.OpenBukkitProtocolManager;
 import org.bukkit.plugin.Plugin;
+import org.openbukkit.compat.protocollib.OpenBukkitProtocolManager;
 
 /** The entry point of ProtocolLib's API. */
 public class ProtocolLibrary {

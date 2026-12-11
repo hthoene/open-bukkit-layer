@@ -87,7 +87,8 @@ public final class VDialogs implements InlinedRegistryBuilderProvider, DialogIns
 
             @Override
             public EntryBuilder copyFrom(TypedKey<Dialog> key) {
-                throw new UnsupportedOperationException("Open Bukkit Layer: copying the registered dialog " + key.key() + " is not implemented yet");
+                throw new UnsupportedOperationException(
+                        "Open Bukkit Layer: copying the registered dialog " + key.key() + " is not implemented yet");
             }
         });
         if (builder.base == null || builder.type == null) {
@@ -97,20 +98,32 @@ public final class VDialogs implements InlinedRegistryBuilderProvider, DialogIns
     }
 
     @Override
-    public MusicInstrument createInstrument(Consumer<RegistryBuilderFactory<MusicInstrument,
-            ? extends io.papermc.paper.registry.data.InstrumentRegistryEntry.Builder>> value) {
+    public MusicInstrument createInstrument(
+            Consumer<
+                            RegistryBuilderFactory<
+                                    MusicInstrument,
+                                    ? extends io.papermc.paper.registry.data.InstrumentRegistryEntry.Builder>>
+                    value) {
         throw new UnsupportedOperationException("Open Bukkit Layer: inline music instruments are not implemented yet");
     }
 
     @Override
-    public TrimMaterial createTrimMaterial(Consumer<RegistryBuilderFactory<TrimMaterial,
-            ? extends io.papermc.paper.registry.data.TrimMaterialRegistryEntry.Builder>> value) {
+    public TrimMaterial createTrimMaterial(
+            Consumer<
+                            RegistryBuilderFactory<
+                                    TrimMaterial,
+                                    ? extends io.papermc.paper.registry.data.TrimMaterialRegistryEntry.Builder>>
+                    value) {
         throw new UnsupportedOperationException("Open Bukkit Layer: inline trim materials are not implemented yet");
     }
 
     @Override
-    public TrimPattern createTrimPattern(Consumer<RegistryBuilderFactory<TrimPattern,
-            ? extends io.papermc.paper.registry.data.TrimPatternRegistryEntry.Builder>> value) {
+    public TrimPattern createTrimPattern(
+            Consumer<
+                            RegistryBuilderFactory<
+                                    TrimPattern,
+                                    ? extends io.papermc.paper.registry.data.TrimPatternRegistryEntry.Builder>>
+                    value) {
         throw new UnsupportedOperationException("Open Bukkit Layer: inline trim patterns are not implemented yet");
     }
 
@@ -130,7 +143,9 @@ public final class VDialogs implements InlinedRegistryBuilderProvider, DialogIns
         CALLBACKS.values().removeIf(c -> c.until < now);
         UUID id = UUID.randomUUID();
         long lifetime = options.lifetime().toMillis();
-        CALLBACKS.put(id, new Callback(callback, new int[] {options.uses()}, lifetime <= 0 ? Long.MAX_VALUE : now + lifetime));
+        CALLBACKS.put(
+                id,
+                new Callback(callback, new int[] {options.uses()}, lifetime <= 0 ? Long.MAX_VALUE : now + lifetime));
         return new Custom(Key.key(CALLBACK_PREFIX + id), null);
     }
 
@@ -175,7 +190,8 @@ public final class VDialogs implements InlinedRegistryBuilderProvider, DialogIns
     }
 
     @Override
-    public SingleOptionDialogInput.Builder singleOptionBuilder(String key, Component label, List<SingleOptionDialogInput.OptionEntry> entries) {
+    public SingleOptionDialogInput.Builder singleOptionBuilder(
+            String key, Component label, List<SingleOptionDialogInput.OptionEntry> entries) {
         return new OptionBuilder(key, label, List.copyOf(entries));
     }
 
@@ -234,8 +250,15 @@ public final class VDialogs implements InlinedRegistryBuilderProvider, DialogIns
         }
     }
 
-    record Base(Component title, Component externalTitle, boolean canCloseWithEscape, boolean pause,
-            DialogBase.DialogAfterAction afterAction, List<DialogBody> body, List<DialogInput> inputs) implements DialogBase {}
+    record Base(
+            Component title,
+            Component externalTitle,
+            boolean canCloseWithEscape,
+            boolean pause,
+            DialogBase.DialogAfterAction afterAction,
+            List<DialogBody> body,
+            List<DialogInput> inputs)
+            implements DialogBase {}
 
     record Button(Component label, Component tooltip, int width, DialogAction action) implements ActionButton {}
 
@@ -247,27 +270,55 @@ public final class VDialogs implements InlinedRegistryBuilderProvider, DialogIns
 
     record Message(Component contents, int width) implements PlainMessageDialogBody {}
 
-    record ItemBody(ItemStack item, PlainMessageDialogBody description, boolean showDecorations, boolean showTooltip,
-            int width, int height) implements ItemDialogBody {}
+    record ItemBody(
+            ItemStack item,
+            PlainMessageDialogBody description,
+            boolean showDecorations,
+            boolean showTooltip,
+            int width,
+            int height)
+            implements ItemDialogBody {}
 
-    record Bool(String key, Component label, boolean initial, String onTrue, String onFalse) implements BooleanDialogInput {}
+    record Bool(String key, Component label, boolean initial, String onTrue, String onFalse)
+            implements BooleanDialogInput {}
 
-    record Range(String key, int width, Component label, String labelFormat, float start, float end, Float initial,
-            Float step) implements NumberRangeDialogInput {}
+    record Range(
+            String key,
+            int width,
+            Component label,
+            String labelFormat,
+            float start,
+            float end,
+            Float initial,
+            Float step)
+            implements NumberRangeDialogInput {}
 
-    record Option(String key, int width, List<SingleOptionDialogInput.OptionEntry> entries, Component label,
-            boolean labelVisible) implements SingleOptionDialogInput {}
+    record Option(
+            String key,
+            int width,
+            List<SingleOptionDialogInput.OptionEntry> entries,
+            Component label,
+            boolean labelVisible)
+            implements SingleOptionDialogInput {}
 
     record OptionEntry(String id, Component display, boolean initial) implements SingleOptionDialogInput.OptionEntry {}
 
-    record Text(String key, int width, Component label, boolean labelVisible, String initial, int maxLength,
-            TextDialogInput.MultilineOptions multiline) implements TextDialogInput {}
+    record Text(
+            String key,
+            int width,
+            Component label,
+            boolean labelVisible,
+            String initial,
+            int maxLength,
+            TextDialogInput.MultilineOptions multiline)
+            implements TextDialogInput {}
 
     record Multiline(Integer maxLines, Integer height) implements TextDialogInput.MultilineOptions {}
 
     record Confirmation(ActionButton yesButton, ActionButton noButton) implements ConfirmationType {}
 
-    record DialogList(RegistrySet<Dialog> dialogs, ActionButton exitAction, int columns, int buttonWidth) implements DialogListType {}
+    record DialogList(RegistrySet<Dialog> dialogs, ActionButton exitAction, int columns, int buttonWidth)
+            implements DialogListType {}
 
     record Multi(List<ActionButton> actions, ActionButton exitAction, int columns) implements MultiActionType {}
 
@@ -319,7 +370,8 @@ public final class VDialogs implements InlinedRegistryBuilderProvider, DialogIns
         private final List<Dialog> dialogs = new ArrayList<>();
 
         @Override
-        public ValueSetBuilder add(Consumer<RegistryBuilderFactory<Dialog, ? extends DialogRegistryEntry.Builder>> builder) {
+        public ValueSetBuilder add(
+                Consumer<RegistryBuilderFactory<Dialog, ? extends DialogRegistryEntry.Builder>> builder) {
             dialogs.add(inline(builder));
             return this;
         }
@@ -711,7 +763,8 @@ public final class VDialogs implements InlinedRegistryBuilderProvider, DialogIns
         if (dialog instanceof Dialog d) {
             return d.getKey().toString();
         }
-        throw new IllegalArgumentException("Open Bukkit Layer: unknown dialog " + dialog.getClass().getName());
+        throw new IllegalArgumentException(
+                "Open Bukkit Layer: unknown dialog " + dialog.getClass().getName());
     }
 
     static Map<String, Object> definition(DialogBase base, DialogType type) {
@@ -745,7 +798,9 @@ public final class VDialogs implements InlinedRegistryBuilderProvider, DialogIns
                 m.put("columns", t.columns());
                 m.put("button_width", t.buttonWidth());
             }
-            default -> throw new IllegalArgumentException("Open Bukkit Layer: unknown dialog type " + type.getClass().getName());
+            default ->
+                throw new IllegalArgumentException("Open Bukkit Layer: unknown dialog type "
+                        + type.getClass().getName());
         }
         m.put("title", text(base.title()));
         if (base.externalTitle() != null) {
@@ -806,7 +861,9 @@ public final class VDialogs implements InlinedRegistryBuilderProvider, DialogIns
                 }
             }
             case DialogAction.StaticAction s -> click(m, s.value());
-            default -> throw new IllegalArgumentException("Open Bukkit Layer: unknown dialog action " + a.getClass().getName());
+            default ->
+                throw new IllegalArgumentException("Open Bukkit Layer: unknown dialog action "
+                        + a.getClass().getName());
         }
         return m;
     }
@@ -824,12 +881,15 @@ public final class VDialogs implements InlinedRegistryBuilderProvider, DialogIns
                     m.put("payload", Snbt.parse(c.nbt().string()));
                 }
             }
-            case ClickEvent.Payload.Text t -> m.put(switch (name) {
-                case "open_url" -> "url";
-                case "copy_to_clipboard" -> "value";
-                case "open_file" -> "path";
-                default -> "command";
-            }, t.value());
+            case ClickEvent.Payload.Text t ->
+                m.put(
+                        switch (name) {
+                            case "open_url" -> "url";
+                            case "copy_to_clipboard" -> "value";
+                            case "open_file" -> "path";
+                            default -> "command";
+                        },
+                        t.value());
             default -> throw new IllegalArgumentException("Open Bukkit Layer: unknown click event " + e);
         }
     }
@@ -846,14 +906,22 @@ public final class VDialogs implements InlinedRegistryBuilderProvider, DialogIns
                 m.put("type", "minecraft:item");
                 m.put("item", Snbt.parse(VItemStack.of(i.item()).toSnbt()));
                 if (i.description() != null) {
-                    m.put("description", Map.of("contents", text(i.description().contents()), "width", i.description().width()));
+                    m.put(
+                            "description",
+                            Map.of(
+                                    "contents",
+                                    text(i.description().contents()),
+                                    "width",
+                                    i.description().width()));
                 }
                 m.put("show_decorations", i.showDecorations());
                 m.put("show_tooltip", i.showTooltip());
                 m.put("width", i.width());
                 m.put("height", i.height());
             }
-            default -> throw new IllegalArgumentException("Open Bukkit Layer: unknown dialog body " + b.getClass().getName());
+            default ->
+                throw new IllegalArgumentException(
+                        "Open Bukkit Layer: unknown dialog body " + b.getClass().getName());
         }
         return m;
     }
@@ -918,7 +986,9 @@ public final class VDialogs implements InlinedRegistryBuilderProvider, DialogIns
                     m.put("initial", t.initial());
                 }
             }
-            default -> throw new IllegalArgumentException("Open Bukkit Layer: unknown dialog input " + in.getClass().getName());
+            default ->
+                throw new IllegalArgumentException("Open Bukkit Layer: unknown dialog input "
+                        + in.getClass().getName());
         }
         return m;
     }

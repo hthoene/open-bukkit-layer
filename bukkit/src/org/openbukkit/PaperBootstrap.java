@@ -36,8 +36,13 @@ final class PaperBootstrap {
     }
 
     /** A plugin's context as Paper gives it to loaders and bootstrappers. */
-    private record Context(PluginDescriptionFile meta, Path data, ComponentLogger logger, Path source,
-            List<LifecycleEventHandlerConfiguration<?>> handlers) implements BootstrapContext {
+    private record Context(
+            PluginDescriptionFile meta,
+            Path data,
+            ComponentLogger logger,
+            Path source,
+            List<LifecycleEventHandlerConfiguration<?>> handlers)
+            implements BootstrapContext {
         @Override
         public PluginMeta getConfiguration() {
             return meta;
@@ -70,7 +75,11 @@ final class PaperBootstrap {
     }
 
     private static Context context(File jar, PluginDescriptionFile description, File data) {
-        return new Context(description, data.toPath(), ComponentLogger.logger(description.getName()), jar.toPath(),
+        return new Context(
+                description,
+                data.toPath(),
+                ComponentLogger.logger(description.getName()),
+                jar.toPath(),
                 new ArrayList<>());
     }
 
@@ -78,13 +87,18 @@ final class PaperBootstrap {
      * The libraries the plugin's loader asks for, as a class loader (null when none), resolved
      * as Paper does: each library registers its paths. The loader class comes from the jar alone.
      */
-    static ClassLoader libraries(File jar, PluginDescriptionFile description, File data, String loaderClass) throws Exception {
+    static ClassLoader libraries(File jar, PluginDescriptionFile description, File data, String loaderClass)
+            throws Exception {
         Context context = context(jar, description, data);
         List<Path> paths = new ArrayList<>();
-        try (URLClassLoader own = new LoaderClassLoader(description.getName() + "-loader", new URL[] {jar.toURI().toURL()},
+        try (URLClassLoader own = new LoaderClassLoader(
+                description.getName() + "-loader",
+                new URL[] {jar.toURI().toURL()},
                 PaperBootstrap.class.getClassLoader())) {
-            PluginLoader loader = Class.forName(loaderClass, true, own).asSubclass(PluginLoader.class)
-                    .getDeclaredConstructor().newInstance();
+            PluginLoader loader = Class.forName(loaderClass, true, own)
+                    .asSubclass(PluginLoader.class)
+                    .getDeclaredConstructor()
+                    .newInstance();
             List<ClassPathLibrary> wanted = new ArrayList<>();
             loader.classloader(new PluginClasspathBuilder() {
                 @Override
@@ -128,10 +142,13 @@ final class PaperBootstrap {
     }
 
     /** Runs the plugin's bootstrapper (from its class loader). */
-    static PaperBootstrap bootstrap(ClassLoader loader, File jar, PluginDescriptionFile description, File data,
-            String bootstrapClass) throws Exception {
-        PluginBootstrap bootstrapper = Class.forName(bootstrapClass, true, loader).asSubclass(PluginBootstrap.class)
-                .getDeclaredConstructor().newInstance();
+    static PaperBootstrap bootstrap(
+            ClassLoader loader, File jar, PluginDescriptionFile description, File data, String bootstrapClass)
+            throws Exception {
+        PluginBootstrap bootstrapper = Class.forName(bootstrapClass, true, loader)
+                .asSubclass(PluginBootstrap.class)
+                .getDeclaredConstructor()
+                .newInstance();
         Context context = context(jar, description, data);
         withoutServer(() -> bootstrapper.bootstrap(context));
         return new PaperBootstrap(bootstrapper, context);

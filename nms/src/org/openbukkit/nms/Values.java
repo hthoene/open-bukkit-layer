@@ -26,7 +26,9 @@ public final class Values {
         }
         try {
             CompoundTag tag = TagParser.parseCompoundFully(snbt);
-            return ItemStack.CODEC.parse(Nms.registries().createSerializationContext(NbtOps.INSTANCE), tag).getOrThrow();
+            return ItemStack.CODEC
+                    .parse(Nms.registries().createSerializationContext(NbtOps.INSTANCE), tag)
+                    .getOrThrow();
         } catch (com.mojang.brigadier.exceptions.CommandSyntaxException e) {
             throw new IllegalArgumentException("item SNBT: " + e.getMessage(), e);
         }
@@ -37,7 +39,9 @@ public final class Values {
         if (stack == null || stack.isEmpty()) {
             return "";
         }
-        Tag tag = ItemStack.CODEC.encodeStart(Nms.registries().createSerializationContext(NbtOps.INSTANCE), stack).getOrThrow();
+        Tag tag = ItemStack.CODEC
+                .encodeStart(Nms.registries().createSerializationContext(NbtOps.INSTANCE), stack)
+                .getOrThrow();
         return tag.toString();
     }
 

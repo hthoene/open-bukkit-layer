@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.SoulCore;
 import org.bukkit.generator.ChunkGenerator;
 import org.bukkit.plugin.java.JavaPlugin;
+import org.openbukkit.abi.SoulCore;
+import org.openbukkit.jvm.Native;
 
 /**
  * The dimension type of a world a plugin creates with its own generator. Bukkit has no API for
@@ -28,7 +28,8 @@ final class WorldStems {
         }
         try {
             String plugin = JavaPlugin.getProvidingPlugin(generator.getClass()).getName();
-            Class<?> policies = Class.forName(VOLMLIB_POLICIES, true, generator.getClass().getClassLoader());
+            Class<?> policies =
+                    Class.forName(VOLMLIB_POLICIES, true, generator.getClass().getClassLoader());
             Object policy = policies.getMethod("policy", String.class).invoke(null, plugin);
             if (policy == null) {
                 return null;
@@ -36,12 +37,16 @@ final class WorldStems {
             Object staged = Class.forName(VOLMLIB_POLICY, true, policies.getClassLoader())
                     .getMethod("stagedWorld", String.class, ChunkGenerator.class, boolean.class)
                     .invoke(policy, world, generator, false);
-            return staged == null ? null : (String) staged.getClass().getMethod("dimensionTypeKey").invoke(staged);
+            return staged == null
+                    ? null
+                    : (String) staged.getClass().getMethod("dimensionTypeKey").invoke(staged);
         } catch (ClassNotFoundException | IllegalArgumentException e) {
             return null;
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
-            Native.log(SoulCore.log_level.WARN, "World " + world + ": the dimension type its plugin staged could not be read ("
-                    + e + "); the environment's is used");
+            Native.log(
+                    SoulCore.log_level.WARN,
+                    "World " + world + ": the dimension type its plugin staged could not be read (" + e
+                            + "); the environment's is used");
             return null;
         }
     }

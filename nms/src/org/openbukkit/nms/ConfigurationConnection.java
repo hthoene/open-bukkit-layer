@@ -39,8 +39,8 @@ final class ConfigurationConnection extends PaperCommonConnection<ServerConfigur
     }
 
     private static UnsupportedOperationException unsupported(String what) {
-        return new UnsupportedOperationException("PlayerConfigurationConnection." + what
-                + " is not supported by the Open Bukkit Layer yet");
+        return new UnsupportedOperationException(
+                "PlayerConfigurationConnection." + what + " is not supported by the Open Bukkit Layer yet");
     }
 
     @Override
@@ -99,7 +99,8 @@ final class ConfigurationConnection extends PaperCommonConnection<ServerConfigur
 
     @Override
     public void sendPluginMessage(Plugin source, String channel, byte[] message) {
-        packetListener.send(new ClientboundCustomPayloadPacket(PaperBridge.discarded(Identifier.parse(channel), message)));
+        packetListener.send(
+                new ClientboundCustomPayloadPacket(PaperBridge.discarded(Identifier.parse(channel), message)));
     }
 
     @Override

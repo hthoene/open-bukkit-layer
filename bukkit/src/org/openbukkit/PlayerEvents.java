@@ -1,8 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.abi.SoulCore;
-import org.openbukkit.abi.SoulEvents;
+import static java.lang.foreign.ValueLayout.ADDRESS;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static org.openbukkit.Events.str;
+import static org.openbukkit.Events.uuid;
+import static org.openbukkit.Events.world;
+
 import io.papermc.paper.event.player.PrePlayerAttackEntityEvent;
 import java.lang.foreign.MemorySegment;
 import java.util.Map;
@@ -29,12 +33,8 @@ import org.bukkit.event.player.PlayerToggleFlightEvent;
 import org.bukkit.event.player.PlayerToggleSneakEvent;
 import org.bukkit.event.player.PlayerToggleSprintEvent;
 import org.bukkit.inventory.EquipmentSlot;
-
-import static org.openbukkit.Events.str;
-import static org.openbukkit.Events.uuid;
-import static org.openbukkit.Events.world;
-import static java.lang.foreign.ValueLayout.ADDRESS;
-import static java.lang.foreign.ValueLayout.JAVA_INT;
+import org.openbukkit.abi.SoulCore;
+import org.openbukkit.abi.SoulEvents;
 
 /**
  * Native player events → Bukkit events: sneaking, sprinting, flying, the held slot, eating and
@@ -71,8 +71,10 @@ final class PlayerEvents {
 
     static Events.State create(int kind, MemorySegment h) {
         return switch (kind) {
-            case SoulEvents.event.PLAYER_TOGGLE_SNEAK, SoulEvents.event.PLAYER_TOGGLE_SPRINT, SoulEvents.event.PLAYER_TOGGLE_FLIGHT ->
-                    toggle(kind, h.reinterpret(SoulEvents.PlayerToggleEvent.SIZE));
+            case SoulEvents.event.PLAYER_TOGGLE_SNEAK,
+                    SoulEvents.event.PLAYER_TOGGLE_SPRINT,
+                    SoulEvents.event.PLAYER_TOGGLE_FLIGHT ->
+                toggle(kind, h.reinterpret(SoulEvents.PlayerToggleEvent.SIZE));
             case SoulEvents.event.PLAYER_ITEM_HELD -> held(h.reinterpret(SoulEvents.ItemHeldEvent.SIZE));
             case SoulEvents.event.PLAYER_ITEM_CONSUME -> consume(h.reinterpret(SoulEvents.PlayerItemEvent.SIZE));
             case SoulEvents.event.PLAYER_KICK -> kick(h.reinterpret(SoulEvents.KickEvent.SIZE));
@@ -81,14 +83,17 @@ final class PlayerEvents {
             case SoulEvents.event.PLAYER_SWAP_HANDS -> swap(h.reinterpret(SoulEvents.SwapHandsEvent.SIZE));
             case SoulEvents.event.PLAYER_EXP_CHANGE -> exp(h.reinterpret(SoulEvents.ExpChangeEvent.SIZE));
             case SoulEvents.event.PLAYER_ATTACK_ENTITY -> attack(h.reinterpret(SoulEvents.InteractEntityEvent.SIZE));
-            case SoulEvents.event.PLAYER_BED_ENTER, SoulEvents.event.PLAYER_BED_LEAVE, SoulEvents.event.PLAYER_SPAWN_CHANGE ->
-                    bed(kind, h.reinterpret(SoulEvents.PlayerBlockEvent.SIZE));
+            case SoulEvents.event.PLAYER_BED_ENTER,
+                    SoulEvents.event.PLAYER_BED_LEAVE,
+                    SoulEvents.event.PLAYER_SPAWN_CHANGE -> bed(kind, h.reinterpret(SoulEvents.PlayerBlockEvent.SIZE));
             case SoulEvents.event.PLAYER_CHANGE_WORLD -> changeWorld(h.reinterpret(SoulEvents.PlayerWorldEvent.SIZE));
             case SoulEvents.event.PLAYER_GAME_MODE_CHANGE -> gameMode(h.reinterpret(SoulEvents.GameModeEvent.SIZE));
-            case SoulEvents.event.PLAYER_ADVANCEMENT_DONE -> advancement(h.reinterpret(SoulEvents.AdvancementEvent.SIZE));
+            case SoulEvents.event.PLAYER_ADVANCEMENT_DONE ->
+                advancement(h.reinterpret(SoulEvents.AdvancementEvent.SIZE));
             case SoulEvents.event.PLAYER_CUSTOM_CLICK -> customClick(h.reinterpret(SoulEvents.CustomClickEvent.SIZE));
-            case SoulEvents.event.PLAYER_LAUNCH_PROJECTILE -> PaperEvents.aboutToLaunch(
-                    player(h.reinterpret(SoulEvents.LaunchProjectileEvent.SIZE), SoulEvents.LaunchProjectileEvent.player));
+            case SoulEvents.event.PLAYER_LAUNCH_PROJECTILE ->
+                PaperEvents.aboutToLaunch(player(
+                        h.reinterpret(SoulEvents.LaunchProjectileEvent.SIZE), SoulEvents.LaunchProjectileEvent.player));
             default -> null;
         };
     }
@@ -100,8 +105,10 @@ final class PlayerEvents {
             return null;
         }
         Event event = switch (kind) {
-            case SoulEvents.event.PLAYER_TOGGLE_SNEAK -> Events.listens(PlayerToggleSneakEvent.class) ? new PlayerToggleSneakEvent(p, on) : null;
-            case SoulEvents.event.PLAYER_TOGGLE_SPRINT -> Events.listens(PlayerToggleSprintEvent.class) ? new PlayerToggleSprintEvent(p, on) : null;
+            case SoulEvents.event.PLAYER_TOGGLE_SNEAK ->
+                Events.listens(PlayerToggleSneakEvent.class) ? new PlayerToggleSneakEvent(p, on) : null;
+            case SoulEvents.event.PLAYER_TOGGLE_SPRINT ->
+                Events.listens(PlayerToggleSprintEvent.class) ? new PlayerToggleSprintEvent(p, on) : null;
             default -> Events.listens(PlayerToggleFlightEvent.class) ? new PlayerToggleFlightEvent(p, on) : null;
         };
         return EventStates.Fire.of(e, event);
@@ -112,8 +119,12 @@ final class PlayerEvents {
         if (p == null || !Events.listens(PlayerItemHeldEvent.class)) {
             return null;
         }
-        return EventStates.Fire.of(e, new PlayerItemHeldEvent(p, e.get(JAVA_INT, SoulEvents.ItemHeldEvent.previous),
-                e.get(JAVA_INT, SoulEvents.ItemHeldEvent.slot)));
+        return EventStates.Fire.of(
+                e,
+                new PlayerItemHeldEvent(
+                        p,
+                        e.get(JAVA_INT, SoulEvents.ItemHeldEvent.previous),
+                        e.get(JAVA_INT, SoulEvents.ItemHeldEvent.slot)));
     }
 
     static EquipmentSlot hand(int hand) {
@@ -125,8 +136,12 @@ final class PlayerEvents {
         if (p == null || !Events.listens(PlayerItemConsumeEvent.class)) {
             return null;
         }
-        return EventStates.Fire.of(e, new PlayerItemConsumeEvent(p, WorldEvents.stack(e, SoulEvents.PlayerItemEvent.item),
-                hand(e.get(JAVA_INT, SoulEvents.PlayerItemEvent.hand))));
+        return EventStates.Fire.of(
+                e,
+                new PlayerItemConsumeEvent(
+                        p,
+                        WorldEvents.stack(e, SoulEvents.PlayerItemEvent.item),
+                        hand(e.get(JAVA_INT, SoulEvents.PlayerItemEvent.hand))));
     }
 
     private static Events.State kick(MemorySegment e) {
@@ -135,11 +150,20 @@ final class PlayerEvents {
             return null;
         }
         Component reason = Events.fromJson(str(e, SoulEvents.KickEvent.reason));
-        PlayerKickEvent event = new PlayerKickEvent(p, reason, Component.translatable("multiplayer.player.left",
-                net.kyori.adventure.text.format.NamedTextColor.YELLOW, p.displayName()), PlayerKickEvent.Cause.PLUGIN);
+        PlayerKickEvent event = new PlayerKickEvent(
+                p,
+                reason,
+                Component.translatable(
+                        "multiplayer.player.left",
+                        net.kyori.adventure.text.format.NamedTextColor.YELLOW,
+                        p.displayName()),
+                PlayerKickEvent.Cause.PLUGIN);
         return EventStates.Fire.of(e, event, () -> {
             if (!event.reason().equals(reason)) {
-                Events.setText(e.get(ADDRESS, SoulEvents.KickEvent.reason_out), Texts.json(event.reason()), SoulCore.text_format.JSON);
+                Events.setText(
+                        e.get(ADDRESS, SoulEvents.KickEvent.reason_out),
+                        Texts.json(event.reason()),
+                        SoulCore.text_format.JSON);
             }
         });
     }
@@ -172,8 +196,11 @@ final class PlayerEvents {
      * and the times counted every tick.
      */
     private static boolean highFrequency(String name) {
-        return name.endsWith("_one_cm") || name.endsWith(":minecraft.play_time") || name.endsWith(":minecraft.total_world_time")
-                || name.endsWith(":minecraft.time_since_death") || name.endsWith(":minecraft.time_since_rest")
+        return name.endsWith("_one_cm")
+                || name.endsWith(":minecraft.play_time")
+                || name.endsWith(":minecraft.total_world_time")
+                || name.endsWith(":minecraft.time_since_death")
+                || name.endsWith(":minecraft.time_since_rest")
                 || name.endsWith(":minecraft.sneak_time");
     }
 
@@ -183,9 +210,11 @@ final class PlayerEvents {
             return null;
         }
         PlayerResourcePackStatusEvent.Status status = switch (e.get(JAVA_INT, SoulEvents.ResourcePackEvent.status)) {
-            case SoulEvents.resource_pack_status.SUCCESSFULLY_LOADED -> PlayerResourcePackStatusEvent.Status.SUCCESSFULLY_LOADED;
+            case SoulEvents.resource_pack_status.SUCCESSFULLY_LOADED ->
+                PlayerResourcePackStatusEvent.Status.SUCCESSFULLY_LOADED;
             case SoulEvents.resource_pack_status.DECLINED -> PlayerResourcePackStatusEvent.Status.DECLINED;
-            case SoulEvents.resource_pack_status.FAILED_DOWNLOAD -> PlayerResourcePackStatusEvent.Status.FAILED_DOWNLOAD;
+            case SoulEvents.resource_pack_status.FAILED_DOWNLOAD ->
+                PlayerResourcePackStatusEvent.Status.FAILED_DOWNLOAD;
             case SoulEvents.resource_pack_status.ACCEPTED -> PlayerResourcePackStatusEvent.Status.ACCEPTED;
             case SoulEvents.resource_pack_status.DOWNLOADED -> PlayerResourcePackStatusEvent.Status.DOWNLOADED;
             case SoulEvents.resource_pack_status.INVALID_URL -> PlayerResourcePackStatusEvent.Status.INVALID_URL;
@@ -196,7 +225,8 @@ final class PlayerEvents {
         if (!Events.listens(PlayerResourcePackStatusEvent.class)) {
             return null;
         }
-        return EventStates.Fire.of(e, new PlayerResourcePackStatusEvent(p, uuid(e, SoulEvents.ResourcePackEvent.pack), status));
+        return EventStates.Fire.of(
+                e, new PlayerResourcePackStatusEvent(p, uuid(e, SoulEvents.ResourcePackEvent.pack), status));
     }
 
     private static Events.State swap(MemorySegment e) {
@@ -205,8 +235,12 @@ final class PlayerEvents {
             return null;
         }
         // The event carries the items each hand gets.
-        return EventStates.Fire.of(e, new PlayerSwapHandItemsEvent(p, WorldEvents.stack(e, SoulEvents.SwapHandsEvent.off_hand),
-                WorldEvents.stack(e, SoulEvents.SwapHandsEvent.main_hand)));
+        return EventStates.Fire.of(
+                e,
+                new PlayerSwapHandItemsEvent(
+                        p,
+                        WorldEvents.stack(e, SoulEvents.SwapHandsEvent.off_hand),
+                        WorldEvents.stack(e, SoulEvents.SwapHandsEvent.main_hand)));
     }
 
     private static Events.State exp(MemorySegment e) {
@@ -215,8 +249,10 @@ final class PlayerEvents {
             return null;
         }
         Entity orb = WorldEvents.entity((VWorld) p.getWorld(), uuid(e, SoulEvents.ExpChangeEvent.orb), null);
-        PlayerExpChangeEvent event = new PlayerExpChangeEvent(p, orb, e.get(JAVA_INT, SoulEvents.ExpChangeEvent.amount));
-        return EventStates.Fire.of(e, event, () -> e.set(JAVA_INT, SoulEvents.ExpChangeEvent.amount, event.getAmount()));
+        PlayerExpChangeEvent event =
+                new PlayerExpChangeEvent(p, orb, e.get(JAVA_INT, SoulEvents.ExpChangeEvent.amount));
+        return EventStates.Fire.of(
+                e, event, () -> e.set(JAVA_INT, SoulEvents.ExpChangeEvent.amount, event.getAmount()));
     }
 
     private static Events.State attack(MemorySegment e) {
@@ -236,12 +272,22 @@ final class PlayerEvents {
         }
         Block bed = WorldEvents.block(w, WorldEvents.pos(e, SoulEvents.PlayerBlockEvent.pos));
         Event event = switch (kind) {
-            case SoulEvents.event.PLAYER_BED_ENTER -> Events.listens(PlayerBedEnterEvent.class)
-                    ? new PlayerBedEnterEvent(p, bed, PlayerBedEnterEvent.BedEnterResult.OK, new BedAction()) : null;
-            case SoulEvents.event.PLAYER_BED_LEAVE -> Events.listens(PlayerBedLeaveEvent.class) ? new PlayerBedLeaveEvent(p, bed, true) : null;
-            default -> Events.listens(PlayerSpawnChangeEvent.class) ? new PlayerSpawnChangeEvent(p, bed.getLocation(), false,
-                    bed.getType() == org.bukkit.Material.RESPAWN_ANCHOR ? PlayerSpawnChangeEvent.Cause.RESPAWN_ANCHOR
-                            : PlayerSpawnChangeEvent.Cause.BED) : null;
+            case SoulEvents.event.PLAYER_BED_ENTER ->
+                Events.listens(PlayerBedEnterEvent.class)
+                        ? new PlayerBedEnterEvent(p, bed, PlayerBedEnterEvent.BedEnterResult.OK, new BedAction())
+                        : null;
+            case SoulEvents.event.PLAYER_BED_LEAVE ->
+                Events.listens(PlayerBedLeaveEvent.class) ? new PlayerBedLeaveEvent(p, bed, true) : null;
+            default ->
+                Events.listens(PlayerSpawnChangeEvent.class)
+                        ? new PlayerSpawnChangeEvent(
+                                p,
+                                bed.getLocation(),
+                                false,
+                                bed.getType() == org.bukkit.Material.RESPAWN_ANCHOR
+                                        ? PlayerSpawnChangeEvent.Cause.RESPAWN_ANCHOR
+                                        : PlayerSpawnChangeEvent.Cause.BED)
+                        : null;
         };
         return EventStates.Fire.of(e, event);
     }
@@ -273,16 +319,21 @@ final class PlayerEvents {
             return null;
         }
         // Changes the server makes itself come from commands (the native event has no cause).
-        var cause = Boolean.TRUE.equals(GAME_MODE_BY_PLUGIN.get()) ? PlayerGameModeChangeEvent.Cause.PLUGIN
+        var cause = Boolean.TRUE.equals(GAME_MODE_BY_PLUGIN.get())
+                ? PlayerGameModeChangeEvent.Cause.PLUGIN
                 : PlayerGameModeChangeEvent.Cause.COMMAND;
-        return EventStates.Fire.of(e, new PlayerGameModeChangeEvent(p, gameMode(e.get(JAVA_INT, SoulEvents.GameModeEvent.to)),
-                cause, null));
+        return EventStates.Fire.of(
+                e,
+                new PlayerGameModeChangeEvent(p, gameMode(e.get(JAVA_INT, SoulEvents.GameModeEvent.to)), cause, null));
     }
 
     private static Events.State advancement(MemorySegment e) {
         VPlayer p = player(e, SoulEvents.AdvancementEvent.player);
         NamespacedKey key = NamespacedKey.fromString(str(e, SoulEvents.AdvancementEvent.advancement));
-        if (p == null || key == null || !Events.listens(PlayerAdvancementDoneEvent.class) || !VAdvancements.available()) {
+        if (p == null
+                || key == null
+                || !Events.listens(PlayerAdvancementDoneEvent.class)
+                || !VAdvancements.available()) {
             return null;
         }
         var a = VAdvancements.get(key);
@@ -299,8 +350,10 @@ final class PlayerEvents {
         return EventStates.Fire.of(e, event, () -> {
             Component now = event.message();
             if (!java.util.Objects.equals(now, message)) {
-                Events.setText(e.get(java.lang.foreign.ValueLayout.ADDRESS, SoulEvents.AdvancementEvent.message_out),
-                        now == null ? "" : Texts.json(now), SoulCore.text_format.JSON);
+                Events.setText(
+                        e.get(java.lang.foreign.ValueLayout.ADDRESS, SoulEvents.AdvancementEvent.message_out),
+                        now == null ? "" : Texts.json(now),
+                        SoulCore.text_format.JSON);
             }
         });
     }
@@ -310,7 +363,9 @@ final class PlayerEvents {
         VPlayer p = player(e, SoulEvents.CustomClickEvent.player);
         String id = str(e, SoulEvents.CustomClickEvent.id);
         String payload = str(e, SoulEvents.CustomClickEvent.payload);
-        if (p == null || VDialogs.runCallback(id, payload, p) || !Events.listens(io.papermc.paper.event.player.PlayerCustomClickEvent.class)) {
+        if (p == null
+                || VDialogs.runCallback(id, payload, p)
+                || !Events.listens(io.papermc.paper.event.player.PlayerCustomClickEvent.class)) {
             return null;
         }
         net.kyori.adventure.key.Key key = net.kyori.adventure.key.Key.key(id);
@@ -321,7 +376,10 @@ final class PlayerEvents {
     static final class CustomClick extends io.papermc.paper.event.player.PlayerCustomClickEvent {
         private final String payload;
 
-        CustomClick(net.kyori.adventure.key.Key id, io.papermc.paper.connection.PlayerCommonConnection connection, String payload) {
+        CustomClick(
+                net.kyori.adventure.key.Key id,
+                io.papermc.paper.connection.PlayerCommonConnection connection,
+                String payload) {
             super(id, connection);
             this.payload = payload;
         }

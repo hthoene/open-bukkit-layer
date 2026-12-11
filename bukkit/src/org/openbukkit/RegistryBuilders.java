@@ -128,7 +128,9 @@ final class RegistryBuilders {
 
         Component text(String field) {
             JsonElement e = json.get(field);
-            return e == null ? Component.empty() : GsonComponentSerializer.gson().deserializeFromTree(e);
+            return e == null
+                    ? Component.empty()
+                    : GsonComponentSerializer.gson().deserializeFromTree(e);
         }
 
         void text(String field, Component value) {
@@ -137,7 +139,9 @@ final class RegistryBuilders {
 
         /** A texture asset field: {@code asset_id}-style identifier. */
         static ClientTextureAsset asset(JsonObject o, String field) {
-            return o.get(field) instanceof JsonPrimitive p ? ClientTextureAsset.clientTextureAsset(Key.key(p.getAsString())) : null;
+            return o.get(field) instanceof JsonPrimitive p
+                    ? ClientTextureAsset.clientTextureAsset(Key.key(p.getAsString()))
+                    : null;
         }
 
         static void asset(JsonObject o, String field, ClientTextureAsset asset) {
@@ -167,7 +171,12 @@ final class RegistryBuilders {
             json.addProperty(field, key.key().asString());
         }
 
-        void sound(String field, Consumer<io.papermc.paper.registry.RegistryBuilderFactory<Sound, ? extends SoundEventRegistryEntry.Builder>> inline) {
+        void sound(
+                String field,
+                Consumer<
+                                io.papermc.paper.registry.RegistryBuilderFactory<
+                                        Sound, ? extends SoundEventRegistryEntry.Builder>>
+                        inline) {
             SoundBuilder b = new SoundBuilder();
             inline.accept(new io.papermc.paper.registry.RegistryBuilderFactory<>() {
                 @Override
@@ -562,7 +571,11 @@ final class RegistryBuilders {
         }
 
         @Override
-        public Instrument soundEvent(Consumer<io.papermc.paper.registry.RegistryBuilderFactory<Sound, ? extends SoundEventRegistryEntry.Builder>> inline) {
+        public Instrument soundEvent(
+                Consumer<
+                                io.papermc.paper.registry.RegistryBuilderFactory<
+                                        Sound, ? extends SoundEventRegistryEntry.Builder>>
+                        inline) {
             sound("sound_event", inline);
             return this;
         }
@@ -635,7 +648,11 @@ final class RegistryBuilders {
         }
 
         @Override
-        public JukeboxSong soundEvent(Consumer<io.papermc.paper.registry.RegistryBuilderFactory<Sound, ? extends SoundEventRegistryEntry.Builder>> inline) {
+        public JukeboxSong soundEvent(
+                Consumer<
+                                io.papermc.paper.registry.RegistryBuilderFactory<
+                                        Sound, ? extends SoundEventRegistryEntry.Builder>>
+                        inline) {
             sound("sound_event", inline);
             return this;
         }
@@ -815,7 +832,9 @@ final class RegistryBuilders {
 
         @Override
         public OptionalInt periodTicks() {
-            return json.get("period_ticks") instanceof JsonPrimitive p ? OptionalInt.of(p.getAsInt()) : OptionalInt.empty();
+            return json.get("period_ticks") instanceof JsonPrimitive p
+                    ? OptionalInt.of(p.getAsInt())
+                    : OptionalInt.empty();
         }
 
         @Override
@@ -825,10 +844,16 @@ final class RegistryBuilders {
                 for (Map.Entry<String, JsonElement> e : markers.entrySet()) {
                     // A marker is its ticks, or {ticks, show_in_commands}.
                     if (e.getValue() instanceof JsonObject o) {
-                        out.put(Key.key(e.getKey()), TimelineRegistryEntry.TimeMarker.of(o.get("ticks").getAsInt(),
-                                o.has("show_in_commands") && o.get("show_in_commands").getAsBoolean()));
+                        out.put(
+                                Key.key(e.getKey()),
+                                TimelineRegistryEntry.TimeMarker.of(
+                                        o.get("ticks").getAsInt(),
+                                        o.has("show_in_commands")
+                                                && o.get("show_in_commands").getAsBoolean()));
                     } else {
-                        out.put(Key.key(e.getKey()), TimelineRegistryEntry.TimeMarker.of(e.getValue().getAsInt(), false));
+                        out.put(
+                                Key.key(e.getKey()),
+                                TimelineRegistryEntry.TimeMarker.of(e.getValue().getAsInt(), false));
                     }
                 }
             }

@@ -3,11 +3,7 @@ package org.openbukkit;
 
 import static java.lang.foreign.ValueLayout.ADDRESS;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
-import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.SoulCore;
-import org.openbukkit.abi.SoulNetwork;
 import java.lang.foreign.MemorySegment;
 import java.util.Map;
 import java.util.Set;
@@ -17,6 +13,9 @@ import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.WorldBorder;
 import org.bukkit.entity.Player;
+import org.openbukkit.abi.SoulCore;
+import org.openbukkit.abi.SoulNetwork;
+import org.openbukkit.jvm.Native;
 
 /**
  * Borders of single players ({@link Player#setWorldBorder}): a border of no world, made by
@@ -40,7 +39,9 @@ public interface VPlayerBorders extends Player {
             Virtual old = BORDERS.remove(id);
             if (old != null) {
                 old.viewers.remove(id);
-                ClientPackets.send(id, ((VWorldBorder) getWorld().getWorldBorder()).initializePacket(),
+                ClientPackets.send(
+                        id,
+                        ((VWorldBorder) getWorld().getWorldBorder()).initializePacket(),
                         SoulNetwork.packet_send.SKIP_LISTENERS);
             }
             return;
@@ -73,9 +74,14 @@ public interface VPlayerBorders extends Player {
     final class Listener {
         private Listener() {}
 
-        private static final String[] PACKETS = {"minecraft:initialize_border", "minecraft:set_border_center",
-            "minecraft:set_border_lerp_size", "minecraft:set_border_size", "minecraft:set_border_warning_delay",
-            "minecraft:set_border_warning_distance"};
+        private static final String[] PACKETS = {
+            "minecraft:initialize_border",
+            "minecraft:set_border_center",
+            "minecraft:set_border_lerp_size",
+            "minecraft:set_border_size",
+            "minecraft:set_border_warning_delay",
+            "minecraft:set_border_warning_distance"
+        };
         private static boolean started;
 
         static synchronized void start() {
@@ -89,8 +95,13 @@ public interface VPlayerBorders extends Player {
             MemorySegment handle = s.alloc(8);
             MemorySegment id = s.alloc(4);
             for (String name : PACKETS) {
-                if (SoulNetwork.packet_id(Native.plugin, SoulNetwork.packet_state.PLAY, SoulNetwork.packet_direction.CLIENTBOUND,
-                        s.str(name), id) != SoulCore.status.OK) {
+                if (SoulNetwork.packet_id(
+                                Native.plugin,
+                                SoulNetwork.packet_state.PLAY,
+                                SoulNetwork.packet_direction.CLIENTBOUND,
+                                s.str(name),
+                                id)
+                        != SoulCore.status.OK) {
                     continue;
                 }
                 spec.fill((byte) 0);
@@ -100,7 +111,9 @@ public interface VPlayerBorders extends Player {
                 spec.set(JAVA_INT, SoulNetwork.PacketSpec.id, id.get(JAVA_INT, 0));
                 spec.set(JAVA_INT, SoulNetwork.PacketSpec.priority, SoulCore.priority.NORMAL);
                 // Runs on the network threads; it only reads a concurrent map.
-                spec.set(JAVA_INT, SoulNetwork.PacketSpec.flags,
+                spec.set(
+                        JAVA_INT,
+                        SoulNetwork.PacketSpec.flags,
                         SoulNetwork.packet_listen.IGNORE_CANCELLED | SoulNetwork.packet_listen.CONCURRENT);
                 spec.set(ADDRESS, SoulNetwork.PacketSpec.run, run);
                 SoulNetwork.subscribe(Native.plugin, spec, handle);
@@ -151,9 +164,19 @@ public interface VPlayerBorders extends Player {
 
         private synchronized void sendTo(UUID player) {
             long left = remaining();
-            ClientPackets.send(player, ClientPackets.of("minecraft:initialize_border", new ClientPackets.Buf()
-                    .f64(centerX).f64(centerZ).f64(getSize()).f64(to).varLong(left)
-                    .varInt(Layer.server.getMaxWorldSize()).varInt(warningBlocks).varInt(warningTicks)),
+            ClientPackets.send(
+                    player,
+                    ClientPackets.of(
+                            "minecraft:initialize_border",
+                            new ClientPackets.Buf()
+                                    .f64(centerX)
+                                    .f64(centerZ)
+                                    .f64(getSize())
+                                    .f64(to)
+                                    .varLong(left)
+                                    .varInt(Layer.server.getMaxWorldSize())
+                                    .varInt(warningBlocks)
+                                    .varInt(warningTicks)),
                     SoulNetwork.packet_send.SKIP_LISTENERS);
         }
 
@@ -290,8 +313,10 @@ public interface VPlayerBorders extends Player {
         @Override
         public synchronized boolean isInside(Location location) {
             double half = getSize() / 2;
-            return location.getX() >= centerX - half && location.getX() < centerX + half
-                    && location.getZ() >= centerZ - half && location.getZ() < centerZ + half;
+            return location.getX() >= centerX - half
+                    && location.getX() < centerX + half
+                    && location.getZ() >= centerZ - half
+                    && location.getZ() < centerZ + half;
         }
 
         @Override

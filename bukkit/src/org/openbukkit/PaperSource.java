@@ -21,7 +21,13 @@ final class PaperSource extends CommandSourceStack implements io.papermc.paper.c
     private final Entity executor;
 
     private PaperSource(CommandSourceStack base, CommandSender sender, Location location, Entity executor) {
-        super(source(base), base.getPosition(), base.getRotation(), base.getLevel(), base.permissions(), base.getServer(),
+        super(
+                source(base),
+                base.getPosition(),
+                base.getRotation(),
+                base.getLevel(),
+                base.permissions(),
+                base.getServer(),
                 base.getEntity());
         this.sender = sender;
         this.location = location;
@@ -105,7 +111,8 @@ final class PaperSource extends CommandSourceStack implements io.papermc.paper.c
 
     @Override
     public void sendFailure(ComponentLike message) {
-        sender.sendMessage(net.kyori.adventure.text.Component.empty().color(net.kyori.adventure.text.format.NamedTextColor.RED)
+        sender.sendMessage(net.kyori.adventure.text.Component.empty()
+                .color(net.kyori.adventure.text.format.NamedTextColor.RED)
                 .append(message));
     }
 }

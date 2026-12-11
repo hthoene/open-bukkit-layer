@@ -41,10 +41,24 @@ import org.bukkit.scoreboard.Team;
 public final class VPluginScoreboard implements Scoreboard {
     private static final LegacyComponentSerializer LEGACY = LegacyComponentSerializer.legacySection();
     /** Vanilla's {@code ChatFormatting} colours in id order (team colours, team display slots). */
-    static final List<NamedTextColor> COLORS = List.of(NamedTextColor.BLACK, NamedTextColor.DARK_BLUE,
-            NamedTextColor.DARK_GREEN, NamedTextColor.DARK_AQUA, NamedTextColor.DARK_RED, NamedTextColor.DARK_PURPLE,
-            NamedTextColor.GOLD, NamedTextColor.GRAY, NamedTextColor.DARK_GRAY, NamedTextColor.BLUE, NamedTextColor.GREEN,
-            NamedTextColor.AQUA, NamedTextColor.RED, NamedTextColor.LIGHT_PURPLE, NamedTextColor.YELLOW, NamedTextColor.WHITE);
+    static final List<NamedTextColor> COLORS = List.of(
+            NamedTextColor.BLACK,
+            NamedTextColor.DARK_BLUE,
+            NamedTextColor.DARK_GREEN,
+            NamedTextColor.DARK_AQUA,
+            NamedTextColor.DARK_RED,
+            NamedTextColor.DARK_PURPLE,
+            NamedTextColor.GOLD,
+            NamedTextColor.GRAY,
+            NamedTextColor.DARK_GRAY,
+            NamedTextColor.BLUE,
+            NamedTextColor.GREEN,
+            NamedTextColor.AQUA,
+            NamedTextColor.RED,
+            NamedTextColor.LIGHT_PURPLE,
+            NamedTextColor.YELLOW,
+            NamedTextColor.WHITE);
+
     private static final int MAX_NAME = Short.MAX_VALUE;
     /**
      * Vanilla's {@code Team.Visibility} id of each {@link Team.OptionStatus} (applying visibility
@@ -117,7 +131,8 @@ public final class VPluginScoreboard implements Scoreboard {
     }
 
     private static ClientPackets.Packet slotPacket(DisplaySlot slot, String objective) {
-        return ClientPackets.of("minecraft:set_display_objective",
+        return ClientPackets.of(
+                "minecraft:set_display_objective",
                 new ClientPackets.Buf().varInt(slotId(slot)).string(objective));
     }
 
@@ -145,7 +160,8 @@ public final class VPluginScoreboard implements Scoreboard {
     }
 
     @Override
-    public synchronized Objective registerNewObjective(String name, Criteria criteria, Component displayName, RenderType renderType) {
+    public synchronized Objective registerNewObjective(
+            String name, Criteria criteria, Component displayName, RenderType renderType) {
         // an empty name is allowed, as on Paper
         if (name == null) {
             throw new IllegalArgumentException("Objective name cannot be null");
@@ -176,7 +192,11 @@ public final class VPluginScoreboard implements Scoreboard {
 
     @Override
     public Objective registerNewObjective(String name, String criteria, String displayName, RenderType renderType) {
-        return registerNewObjective(name, criteria, LEGACY.deserialize(java.util.Objects.requireNonNull(displayName, "displayName")), renderType);
+        return registerNewObjective(
+                name,
+                criteria,
+                LEGACY.deserialize(java.util.Objects.requireNonNull(displayName, "displayName")),
+                renderType);
     }
 
     @Override
@@ -276,7 +296,9 @@ public final class VPluginScoreboard implements Scoreboard {
             any |= o.scores.remove(entry) != null;
         }
         if (any) {
-            broadcast(() -> ClientPackets.of("minecraft:reset_score", new ClientPackets.Buf().string(entry).bool(false)));
+            broadcast(() -> ClientPackets.of(
+                    "minecraft:reset_score",
+                    new ClientPackets.Buf().string(entry).bool(false)));
         }
     }
 
@@ -387,6 +409,7 @@ public final class VPluginScoreboard implements Scoreboard {
         NumberFormat format;
         /** Paper's plugin objectives update their display name from the criterion by default. */
         boolean autoUpdate = true;
+
         final Map<String, Data> scores = new LinkedHashMap<>();
         boolean registered = true;
 
@@ -414,7 +437,11 @@ public final class VPluginScoreboard implements Scoreboard {
         }
 
         ClientPackets.Packet scorePacket(String entry, Data d) {
-            ClientPackets.Buf b = new ClientPackets.Buf().string(entry).string(name).varInt(d.value).bool(d.display != null);
+            ClientPackets.Buf b = new ClientPackets.Buf()
+                    .string(entry)
+                    .string(name)
+                    .varInt(d.value)
+                    .bool(d.display != null);
             if (d.display != null) {
                 b.component(d.display);
             }
@@ -701,7 +728,8 @@ public final class VPluginScoreboard implements Scoreboard {
             synchronized (VPluginScoreboard.this) {
                 if (data() != null) {
                     objective.scores.remove(entry);
-                    broadcast(() -> ClientPackets.of("minecraft:reset_score",
+                    broadcast(() -> ClientPackets.of(
+                            "minecraft:reset_score",
                             new ClientPackets.Buf().string(entry).bool(true).string(objective.name)));
                 }
             }
@@ -805,8 +833,12 @@ public final class VPluginScoreboard implements Scoreboard {
         ClientPackets.Packet packet(int method, Collection<String> members) {
             ClientPackets.Buf b = new ClientPackets.Buf().string(name).u8(method);
             if (method == 0 || method == 2) {
-                b.component(displayName).component(prefix).component(suffix)
-                        .varInt(VISIBILITY_ID[nameTags.ordinal()]).varInt(collision.ordinal()).bool(color != null);
+                b.component(displayName)
+                        .component(prefix)
+                        .component(suffix)
+                        .varInt(VISIBILITY_ID[nameTags.ordinal()])
+                        .varInt(collision.ordinal())
+                        .bool(color != null);
                 if (color != null) {
                     b.varInt(COLORS.indexOf(color));
                 }
@@ -943,7 +975,9 @@ public final class VPluginScoreboard implements Scoreboard {
         public ChatColor getColor() {
             synchronized (VPluginScoreboard.this) {
                 live();
-                return color == null ? ChatColor.RESET : ChatColor.valueOf(NamedTextColor.NAMES.key(color).toUpperCase(Locale.ROOT));
+                return color == null
+                        ? ChatColor.RESET
+                        : ChatColor.valueOf(NamedTextColor.NAMES.key(color).toUpperCase(Locale.ROOT));
             }
         }
 
@@ -952,7 +986,10 @@ public final class VPluginScoreboard implements Scoreboard {
             if (c == null || c.isFormat()) {
                 throw new IllegalArgumentException("Color must be a color, not a format");
             }
-            color(c == ChatColor.RESET ? null : NamedTextColor.NAMES.value(c.name().toLowerCase(Locale.ROOT)));
+            color(
+                    c == ChatColor.RESET
+                            ? null
+                            : NamedTextColor.NAMES.value(c.name().toLowerCase(Locale.ROOT)));
         }
 
         @Override
@@ -992,7 +1029,8 @@ public final class VPluginScoreboard implements Scoreboard {
         @Override
         @SuppressWarnings("deprecation")
         public NameTagVisibility getNameTagVisibility() {
-            return NameTagVisibility.values()[VISIBILITY_ID[getOption(Option.NAME_TAG_VISIBILITY).ordinal()]];
+            return NameTagVisibility.values()[
+                    VISIBILITY_ID[getOption(Option.NAME_TAG_VISIBILITY).ordinal()]];
         }
 
         @Override

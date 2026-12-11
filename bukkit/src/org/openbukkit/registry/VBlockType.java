@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit.registry;
 
-import org.openbukkit.Impl;
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.*;
+import static java.lang.foreign.ValueLayout.JAVA_FLOAT;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+
 import java.lang.foreign.MemorySegment;
 import java.lang.invoke.MethodHandle;
 import java.util.Locale;
@@ -14,9 +14,9 @@ import org.bukkit.World;
 import org.bukkit.block.BlockType;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.inventory.ItemType;
-
-import static java.lang.foreign.ValueLayout.JAVA_FLOAT;
-import static java.lang.foreign.ValueLayout.JAVA_INT;
+import org.openbukkit.Impl;
+import org.openbukkit.abi.*;
+import org.openbukkit.jvm.Native;
 
 /** A block type with its Vanilla facts, read once from the server ({@code data.block_type}). */
 public abstract class VBlockType implements BlockType.Typed<BlockData> {
@@ -69,7 +69,8 @@ public abstract class VBlockType implements BlockType.Typed<BlockData> {
         if (status != SoulCore.status.OK) {
             return null;
         }
-        return new Info(info.get(JAVA_INT, SoulData.BlockTypeInfo.default_state),
+        return new Info(
+                info.get(JAVA_INT, SoulData.BlockTypeInfo.default_state),
                 info.get(JAVA_INT, SoulData.BlockTypeInfo.flags),
                 info.get(JAVA_FLOAT, SoulData.BlockTypeInfo.hardness),
                 info.get(JAVA_FLOAT, SoulData.BlockTypeInfo.blast_resistance),
@@ -98,7 +99,8 @@ public abstract class VBlockType implements BlockType.Typed<BlockData> {
         if (i == LATER) {
             i = read(key);
             if (i == null || i == LATER) {
-                throw new IllegalStateException("Open Bukkit Layer: the facts of block " + key + " are not available yet");
+                throw new IllegalStateException(
+                        "Open Bukkit Layer: the facts of block " + key + " are not available yet");
             }
             info = i;
         }
@@ -156,7 +158,8 @@ public abstract class VBlockType implements BlockType.Typed<BlockData> {
     @Override
     public boolean hasCollision() {
         if (!CollisionFlag.KNOWN) {
-            throw new UnsupportedOperationException("Open Bukkit Layer: BlockType.hasCollision needs a newer server (data 1.2)");
+            throw new UnsupportedOperationException(
+                    "Open Bukkit Layer: BlockType.hasCollision needs a newer server (data 1.2)");
         }
         return has(CollisionFlag.BIT);
     }
@@ -164,7 +167,8 @@ public abstract class VBlockType implements BlockType.Typed<BlockData> {
     /** Whether the server reports the collision flag (data 1.2), read once. */
     private static final class CollisionFlag {
         static final int BIT = SoulData.block_type_flag.COLLISION;
-        static final boolean KNOWN = !Native.table(SoulData.NAME, SoulData.MAJOR, 2).equals(MemorySegment.NULL);
+        static final boolean KNOWN =
+                !Native.table(SoulData.NAME, SoulData.MAJOR, 2).equals(MemorySegment.NULL);
     }
 
     /**
@@ -174,7 +178,8 @@ public abstract class VBlockType implements BlockType.Typed<BlockData> {
     @Override
     public boolean isInteractable() {
         if (!InteractableFlag.KNOWN) {
-            throw new UnsupportedOperationException("Open Bukkit Layer: BlockType.isInteractable needs a newer server (data 1.4)");
+            throw new UnsupportedOperationException(
+                    "Open Bukkit Layer: BlockType.isInteractable needs a newer server (data 1.4)");
         }
         return has(InteractableFlag.BIT);
     }
@@ -182,7 +187,8 @@ public abstract class VBlockType implements BlockType.Typed<BlockData> {
     /** Whether the server reports the interactable flag (data 1.4), read once. */
     private static final class InteractableFlag {
         static final int BIT = SoulData.block_type_flag.INTERACTABLE;
-        static final boolean KNOWN = !Native.table(SoulData.NAME, SoulData.MAJOR, 4).equals(MemorySegment.NULL);
+        static final boolean KNOWN =
+                !Native.table(SoulData.NAME, SoulData.MAJOR, 4).equals(MemorySegment.NULL);
     }
 
     @Override
@@ -240,10 +246,12 @@ public abstract class VBlockType implements BlockType.Typed<BlockData> {
     @Override
     public org.bukkit.Instrument getInstrument() {
         if (Native.table(SoulData.NAME, SoulData.MAJOR, 6).equals(MemorySegment.NULL)) {
-            throw new UnsupportedOperationException("Open Bukkit Layer: BlockType.getInstrument needs a newer server (data 1.6)");
+            throw new UnsupportedOperationException(
+                    "Open Bukkit Layer: BlockType.getInstrument needs a newer server (data 1.6)");
         }
         var s = Native.scratch();
-        if (SoulData.registry_entry(Native.plugin, s.str("minecraft:block"), s.str(key.toString()), Native.sink(s)) != SoulCore.status.OK
+        if (SoulData.registry_entry(Native.plugin, s.str("minecraft:block"), s.str(key.toString()), Native.sink(s))
+                        != SoulCore.status.OK
                 || !(com.google.gson.JsonParser.parseString(Native.sunk()) instanceof com.google.gson.JsonObject o)
                 || !(o.get("instrument") instanceof com.google.gson.JsonPrimitive p)) {
             throw new IllegalStateException("The server knows no instrument of " + key);
@@ -311,7 +319,7 @@ public abstract class VBlockType implements BlockType.Typed<BlockData> {
 
     @Override
     public BlockData createBlockData(String data) {
-        return org.openbukkit.VBlockData.parse(data == null || data.isEmpty() ? key.toString()
-                : data.startsWith("[") ? key + data : data);
+        return org.openbukkit.VBlockData.parse(
+                data == null || data.isEmpty() ? key.toString() : data.startsWith("[") ? key + data : data);
     }
 }

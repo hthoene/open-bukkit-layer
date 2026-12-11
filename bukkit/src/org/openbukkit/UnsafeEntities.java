@@ -63,7 +63,8 @@ final class UnsafeEntities {
                 throw new IllegalArgumentException("Cannot serialize a player without the PLAYER flag");
             }
         } else if (MISC.contains(entity.getType()) && !flags.contains(EntitySerializationFlag.MISC)) {
-            throw new IllegalArgumentException("Cannot serialize misc non-saveable entity " + entity.getType() + " without the MISC flag");
+            throw new IllegalArgumentException(
+                    "Cannot serialize misc non-saveable entity " + entity.getType() + " without the MISC flag");
         }
         if (!flags.contains(EntitySerializationFlag.FORCE)) {
             if (root && !entity.isValid()) {
@@ -110,7 +111,10 @@ final class UnsafeEntities {
             stripUuids(nbt);
         }
         List<?> pos = nbt.get("Pos") instanceof List<?> l && l.size() == 3 ? l : List.of(0.0, 0.0, 0.0);
-        Location at = new Location(world, ((Number) pos.get(0)).doubleValue(), ((Number) pos.get(1)).doubleValue(),
+        Location at = new Location(
+                world,
+                ((Number) pos.get(0)).doubleValue(),
+                ((Number) pos.get(1)).doubleValue(),
                 ((Number) pos.get(2)).doubleValue());
         java.util.UUID kept = preserveUUID ? VEntityKinds.uuid(uuid) : null;
         java.util.UUID id = kept != null ? kept : java.util.UUID.randomUUID();
@@ -146,7 +150,11 @@ final class UnsafeEntities {
     // ----- Persisted advancements
 
     private static Path file(net.kyori.adventure.key.Key key) {
-        return VDatapacks.folder().resolve(PACK).resolve("data").resolve(key.namespace()).resolve("advancement")
+        return VDatapacks.folder()
+                .resolve(PACK)
+                .resolve("data")
+                .resolve(key.namespace())
+                .resolve("advancement")
                 .resolve(key.value() + ".json");
     }
 
@@ -157,14 +165,18 @@ final class UnsafeEntities {
             Path meta = pack.resolve("pack.mcmeta");
             if (!Files.exists(meta)) {
                 Files.createDirectories(pack);
-                Files.writeString(meta, "{\"pack\":{\"description\":\"Data pack for resources provided by Bukkit plugins\","
-                        + "\"min_format\":82,\"max_format\":" + Integer.MAX_VALUE + "}}", StandardCharsets.UTF_8);
+                Files.writeString(
+                        meta,
+                        "{\"pack\":{\"description\":\"Data pack for resources provided by Bukkit plugins\","
+                                + "\"min_format\":82,\"max_format\":" + Integer.MAX_VALUE + "}}",
+                        StandardCharsets.UTF_8);
             }
             Path file = file(key);
             Files.createDirectories(file.getParent());
             Files.writeString(file, json, StandardCharsets.UTF_8);
         } catch (IOException e) {
-            org.openbukkit.jvm.Native.log(org.openbukkit.abi.SoulCore.log_level.WARN,
+            org.openbukkit.jvm.Native.log(
+                    org.openbukkit.abi.SoulCore.log_level.WARN,
                     "Could not save advancement " + key.asString() + ": " + e.getMessage());
         }
     }

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 package org.openbukkit.jvm;
 
-import org.openbukkit.abi.SoulCore;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
@@ -11,6 +10,7 @@ import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.ForkJoinPool;
 import java.util.concurrent.ForkJoinWorkerThread;
+import org.openbukkit.abi.SoulCore;
 
 /**
  * Clears what an unloaded Java plugin left behind in the JVM, so that its classes can be
@@ -29,9 +29,12 @@ final class Leftovers {
 
     /** {@code Thread.holder.task}, {@code ThreadPoolExecutor.Worker.this$0}: readable with the JVM's add-opens. */
     private static final Field HOLDER = field(Thread.class, "holder");
+
     private static final Field TASK = HOLDER == null ? null : field(HOLDER.getType(), "task");
     /** {@code Thread.threadLocals} and {@code inheritableThreadLocals}. */
-    private static final Field[] LOCALS = {field(Thread.class, "threadLocals"), field(Thread.class, "inheritableThreadLocals")};
+    private static final Field[] LOCALS = {
+        field(Thread.class, "threadLocals"), field(Thread.class, "inheritableThreadLocals")
+    };
 
     private static Field field(Class<?> owner, String name) {
         try {
@@ -69,7 +72,8 @@ final class Leftovers {
                 continue;
             }
             Object task = task(t);
-            boolean owned = old(t.getContextClassLoader(), root, seen) || old(t.getClass().getClassLoader(), root, seen)
+            boolean owned = old(t.getContextClassLoader(), root, seen)
+                    || old(t.getClass().getClassLoader(), root, seen)
                     || (task != null && old(task.getClass().getClassLoader(), root, seen));
             ExecutorService executor = executor(task);
             if (!owned && executor instanceof java.util.concurrent.ThreadPoolExecutor pool) {
@@ -101,11 +105,15 @@ final class Leftovers {
             left.add(t.getName());
         }
         if (locals > 0) {
-            Native.log(SoulCore.log_level.INFO, "openbukkit-jvm: dropped " + locals + " thread-local value(s) of the old plugins");
+            Native.log(
+                    SoulCore.log_level.INFO,
+                    "openbukkit-jvm: dropped " + locals + " thread-local value(s) of the old plugins");
         }
         if (stopped > 0) {
-            Native.log(SoulCore.log_level.INFO, "openbukkit-jvm: stopped " + stopped + " thread(s) the old plugins left running: "
-                    + String.join(", ", left));
+            Native.log(
+                    SoulCore.log_level.INFO,
+                    "openbukkit-jvm: stopped " + stopped + " thread(s) the old plugins left running: "
+                            + String.join(", ", left));
         }
     }
 
@@ -137,7 +145,8 @@ final class Leftovers {
     private static void stopMysqlCleanup(ClassLoader loader) {
         try {
             Class.forName("com.mysql.cj.jdbc.AbandonedConnectionCleanupThread", false, loader)
-                    .getMethod("uncheckedShutdown").invoke(null);
+                    .getMethod("uncheckedShutdown")
+                    .invoke(null);
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
             // not MySQL's driver
         }
@@ -215,7 +224,12 @@ final class Leftovers {
                             f.setAccessible(true);
                             if (f.get(a) instanceof java.util.concurrent.ThreadPoolExecutor pool
                                     && (old(pool.getThreadFactory().getClass().getClassLoader(), root, seen)
-                                    || old(pool.getRejectedExecutionHandler().getClass().getClassLoader(), root, seen))) {
+                                            || old(
+                                                    pool.getRejectedExecutionHandler()
+                                                            .getClass()
+                                                            .getClassLoader(),
+                                                    root,
+                                                    seen))) {
                                 pools.add(pool);
                             }
                         }
@@ -279,9 +293,12 @@ final class Leftovers {
                 if (map == null) {
                     return;
                 }
-                map.keySet().removeIf(k -> k instanceof Thread t && (old(t.getContextClassLoader(), root, seen)
-                        || old(t.getClass().getClassLoader(), root, seen)
-                        || (task(t) != null && old(task(t).getClass().getClassLoader(), root, seen))));
+                map.keySet()
+                        .removeIf(k -> k instanceof Thread t
+                                && (old(t.getContextClassLoader(), root, seen)
+                                        || old(t.getClass().getClassLoader(), root, seen)
+                                        || (task(t) != null
+                                                && old(task(t).getClass().getClassLoader(), root, seen))));
             }
         } catch (ReflectiveOperationException | RuntimeException e) {
             // left registered
@@ -330,7 +347,8 @@ final class Leftovers {
             return known;
         }
         seen.put(loader, false);
-        boolean result = loader == root || old(loader.getClass().getClassLoader(), root, seen)
+        boolean result = loader == root
+                || old(loader.getClass().getClassLoader(), root, seen)
                 || old(loader.getParent(), root, seen);
         seen.put(loader, result);
         return result;

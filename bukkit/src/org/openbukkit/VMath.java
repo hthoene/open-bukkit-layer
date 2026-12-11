@@ -15,8 +15,7 @@ final class VMath {
         }
     }
 
-    private VMath() {
-    }
+    private VMath() {}
 
     /** Vanilla's {@code Mth.atan2}: the arc tangent from a table and one correction step. */
     static double atan2(double y, double x) {

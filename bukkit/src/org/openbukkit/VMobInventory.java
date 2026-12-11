@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.SoulCore;
 import java.lang.invoke.MethodHandle;
 import java.util.List;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.HumanEntity;
 import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.inventory.InventoryHolder;
+import org.openbukkit.abi.SoulCore;
+import org.openbukkit.jvm.Native;
 
 /**
  * The 8 slots of a villager's or wandering trader's own inventory ({@code AbstractVillager.getInventory}),
@@ -45,7 +45,8 @@ public abstract class VMobInventory extends VInventory {
 
     @Override
     void put(int index, VItemStack stack) {
-        Ctx.check(EntityApi.setSlot(mob.getUniqueId(), "mob.inventory." + index, stack == null ? "{}" : stack.toSnbt()),
+        Ctx.check(
+                EntityApi.setSlot(mob.getUniqueId(), "mob.inventory." + index, stack == null ? "{}" : stack.toSnbt()),
                 "Inventory.setItem");
     }
 

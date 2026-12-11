@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.jvm.Native;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+
 import java.lang.foreign.MemorySegment;
 import java.lang.invoke.MethodHandle;
 import java.util.ArrayList;
@@ -18,8 +19,7 @@ import org.bukkit.block.data.BlockData;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.generator.LimitedRegion;
-
-import static java.lang.foreign.ValueLayout.JAVA_INT;
+import org.openbukkit.jvm.Native;
 
 /**
  * The {@link LimitedRegion} a {@code BlockPopulator} gets: the server's arrays of the 3×3 chunks
@@ -29,8 +29,16 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
  * not part of the area: there are none, and spawning or placing them is not supported.
  */
 public abstract class VLimitedRegion implements LimitedRegion {
-    private static final MethodHandle NEW = Impl.constructor(VLimitedRegion.class, MemorySegment.class,
-            MemorySegment.class, int.class, int.class, int.class, int.class, GenBiomes.class, World.class);
+    private static final MethodHandle NEW = Impl.constructor(
+            VLimitedRegion.class,
+            MemorySegment.class,
+            MemorySegment.class,
+            int.class,
+            int.class,
+            int.class,
+            int.class,
+            GenBiomes.class,
+            World.class);
     private static final int W = 48;
 
     private final MemorySegment blocks;
@@ -42,8 +50,15 @@ public abstract class VLimitedRegion implements LimitedRegion {
     private final GenBiomes ids;
     private final World world;
 
-    protected VLimitedRegion(MemorySegment blocks, MemorySegment biomes, int minY, int height, int chunkX, int chunkZ,
-            GenBiomes ids, World world) {
+    protected VLimitedRegion(
+            MemorySegment blocks,
+            MemorySegment biomes,
+            int minY,
+            int height,
+            int chunkX,
+            int chunkZ,
+            GenBiomes ids,
+            World world) {
         this.blocks = blocks;
         this.biomes = biomes;
         this.minY = minY;
@@ -54,8 +69,15 @@ public abstract class VLimitedRegion implements LimitedRegion {
         this.world = world;
     }
 
-    static VLimitedRegion of(MemorySegment blocks, MemorySegment biomes, int minY, int height, int chunkX, int chunkZ,
-            GenBiomes ids, World world) {
+    static VLimitedRegion of(
+            MemorySegment blocks,
+            MemorySegment biomes,
+            int minY,
+            int height,
+            int chunkX,
+            int chunkZ,
+            GenBiomes ids,
+            World world) {
         try {
             return (VLimitedRegion) NEW.invokeExact(blocks, biomes, minY, height, chunkX, chunkZ, ids, world);
         } catch (Throwable t) {
@@ -99,8 +121,8 @@ public abstract class VLimitedRegion implements LimitedRegion {
     private void set(int x, int y, int z, int state) {
         long i = index(x, y, z);
         if (i < 0) {
-            throw new IllegalArgumentException("Position " + x + " " + y + " " + z + " is outside the region of chunk "
-                    + chunkX + " " + chunkZ);
+            throw new IllegalArgumentException(
+                    "Position " + x + " " + y + " " + z + " is outside the region of chunk " + chunkX + " " + chunkZ);
         }
         blocks.setAtIndex(JAVA_INT, i, state);
     }
@@ -152,8 +174,13 @@ public abstract class VLimitedRegion implements LimitedRegion {
 
     @Override
     public void setBlockData(int x, int y, int z, BlockData data) {
-        set(x, y, z, data instanceof VBlockData v ? v.stateId()
-                : ((VBlockData) VBlockData.parse(data.getAsString())).stateId());
+        set(
+                x,
+                y,
+                z,
+                data instanceof VBlockData v
+                        ? v.stateId()
+                        : ((VBlockData) VBlockData.parse(data.getAsString())).stateId());
     }
 
     /** The block there as a state of no world (the chunk is still generating, its block entities are not made yet). */
@@ -185,7 +212,8 @@ public abstract class VLimitedRegion implements LimitedRegion {
             java.util.Map<String, Object> nbt = new java.util.LinkedHashMap<>(tile.nbt());
             nbt.keySet().removeAll(java.util.List.of("id", "x", "y", "z", "components"));
             if (!nbt.isEmpty() || !tile.getPersistentDataContainer().isEmpty()) {
-                throw new UnsupportedOperationException("Open Bukkit Layer: block entity data cannot be set in a generating region");
+                throw new UnsupportedOperationException(
+                        "Open Bukkit Layer: block entity data cannot be set in a generating region");
             }
         }
         setBlockData(x, y, z, state.getBlockData());

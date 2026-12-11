@@ -263,8 +263,9 @@ final class VEntityMobsMore {
     public interface KArrowContents extends Arrow {
         private Map<String, Object> contents() {
             Object raw = nbt(this).get("item") instanceof Map<?, ?> item
-                    && item.get("components") instanceof Map<?, ?> components
-                    ? components.get("minecraft:potion_contents") : null;
+                            && item.get("components") instanceof Map<?, ?> components
+                    ? components.get("minecraft:potion_contents")
+                    : null;
             return VEntityMobsMore.contents(raw);
         }
 
@@ -282,7 +283,8 @@ final class VEntityMobsMore {
             Map<String, Object> c = contents();
             if (color == null) {
                 if (c.containsKey("custom_color")) {
-                    throw new UnsupportedOperationException("Open Bukkit Layer: an arrow's color cannot be cleared yet");
+                    throw new UnsupportedOperationException(
+                            "Open Bukkit Layer: an arrow's color cannot be cleared yet");
                 }
                 return;
             }
@@ -324,7 +326,8 @@ final class VEntityMobsMore {
             Map<String, Object> c = contents();
             if (type == null) {
                 if (c.containsKey("potion")) {
-                    throw new UnsupportedOperationException("Open Bukkit Layer: an arrow's base potion cannot be cleared yet");
+                    throw new UnsupportedOperationException(
+                            "Open Bukkit Layer: an arrow's base potion cannot be cleared yet");
                 }
                 return;
             }
@@ -356,7 +359,12 @@ final class VEntityMobsMore {
         default void resetOffers() {
             merge(this, "Offers", Map.of("Recipes", List.of()));
             // A wandering trader has no levels: the server refuses the call, its offers stay empty.
-            VEntityActions.act(this, org.openbukkit.abi.SoulEntities.entity_action.VILLAGER_ADD_TRADES, 1, null, null,
+            VEntityActions.act(
+                    this,
+                    org.openbukkit.abi.SoulEntities.entity_action.VILLAGER_ADD_TRADES,
+                    1,
+                    null,
+                    null,
                     org.openbukkit.jvm.Native.scratch().alloc(org.openbukkit.abi.SoulCore.Value.SIZE));
         }
 
@@ -406,9 +414,14 @@ final class VEntityMobsMore {
 
     /** An offer as Vanilla's codec reads it, with its defaults for absent fields. */
     static MerchantRecipe recipe(Map<?, ?> m) {
-        MerchantRecipe r = new MerchantRecipe(VEntityKinds.item(m.get("sell")), number(m, "uses", 0), number(m, "maxUses", 4),
-                !(m.get("rewardExp") instanceof Number n) || n.intValue() != 0, number(m, "xp", 1),
-                m.get("priceMultiplier") instanceof Number n ? n.floatValue() : 0, number(m, "demand", 0),
+        MerchantRecipe r = new MerchantRecipe(
+                VEntityKinds.item(m.get("sell")),
+                number(m, "uses", 0),
+                number(m, "maxUses", 4),
+                !(m.get("rewardExp") instanceof Number n) || n.intValue() != 0,
+                number(m, "xp", 1),
+                m.get("priceMultiplier") instanceof Number n ? n.floatValue() : 0,
+                number(m, "demand", 0),
                 number(m, "specialPrice", 0));
         List<ItemStack> ingredients = new ArrayList<>();
         ingredients.add(VEntityKinds.item(m.get("buy")));
@@ -422,12 +435,16 @@ final class VEntityMobsMore {
     /** An offer with every field written; costs as {@code ItemCost} ({@code id}, {@code count}, {@code components}). */
     static Map<String, Object> offerNbt(MerchantRecipe r) {
         List<ItemStack> ingredients = r.getIngredients();
-        if (ingredients.isEmpty() || ingredients.getFirst() == null || ingredients.getFirst().isEmpty()) {
+        if (ingredients.isEmpty()
+                || ingredients.getFirst() == null
+                || ingredients.getFirst().isEmpty()) {
             throw new IllegalArgumentException("A merchant recipe needs an ingredient");
         }
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("buy", cost(ingredients.getFirst()));
-        if (ingredients.size() > 1 && ingredients.get(1) != null && !ingredients.get(1).isEmpty()) {
+        if (ingredients.size() > 1
+                && ingredients.get(1) != null
+                && !ingredients.get(1).isEmpty()) {
             m.put("buyB", cost(ingredients.get(1)));
         }
         m.put("sell", VEntityKinds.itemNbt(r.getResult()));

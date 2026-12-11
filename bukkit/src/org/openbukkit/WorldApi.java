@@ -1,36 +1,45 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.*;
-import java.lang.foreign.MemorySegment;
-
 import static java.lang.foreign.ValueLayout.ADDRESS;
 import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
+
+import java.lang.foreign.MemorySegment;
+import org.openbukkit.abi.*;
+import org.openbukkit.jvm.Native;
 
 /** Helpers around the plugin ABI calls of worlds, blocks and chunks. */
 final class WorldApi {
     private WorldApi() {}
 
     /** What the server tells about a world ({@code SoulWorlds.WorldInfo}). */
-    record Info(int environment, int flags, long seed, String dimension, String folder, int minY, int height,
+    record Info(
+            int environment,
+            int flags,
+            long seed,
+            String dimension,
+            String folder,
+            int minY,
+            int height,
             String dimensionType) {}
 
     /** A world's info; null when the server does not know the world. */
     static Info info(int world) {
         Native.scratch();
         Info[] found = {null};
-        int status = Native.forEach(sink -> SoulWorlds.info(Native.plugin, Api.world(world), sink), item -> found[0] = new Info(
-                item.get(JAVA_INT, SoulWorlds.WorldInfo.environment),
-                item.get(JAVA_INT, SoulWorlds.WorldInfo.flags),
-                item.get(JAVA_LONG, SoulWorlds.WorldInfo.seed),
-                Native.string(item.asSlice(SoulWorlds.WorldInfo.dimension, SoulCore.Str.SIZE)),
-                Native.string(item.asSlice(SoulWorlds.WorldInfo.folder, SoulCore.Str.SIZE)),
-                item.get(JAVA_INT, SoulWorlds.WorldInfo.min_y),
-                item.get(JAVA_INT, SoulWorlds.WorldInfo.height),
-                dimensionType(item)));
+        int status = Native.forEach(
+                sink -> SoulWorlds.info(Native.plugin, Api.world(world), sink),
+                item -> found[0] = new Info(
+                        item.get(JAVA_INT, SoulWorlds.WorldInfo.environment),
+                        item.get(JAVA_INT, SoulWorlds.WorldInfo.flags),
+                        item.get(JAVA_LONG, SoulWorlds.WorldInfo.seed),
+                        Native.string(item.asSlice(SoulWorlds.WorldInfo.dimension, SoulCore.Str.SIZE)),
+                        Native.string(item.asSlice(SoulWorlds.WorldInfo.folder, SoulCore.Str.SIZE)),
+                        item.get(JAVA_INT, SoulWorlds.WorldInfo.min_y),
+                        item.get(JAVA_INT, SoulWorlds.WorldInfo.height),
+                        dimensionType(item)));
         return status == SoulCore.status.OK ? found[0] : null;
     }
 

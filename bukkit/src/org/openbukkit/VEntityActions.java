@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.SoulCore;
-import org.openbukkit.abi.SoulEntities;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static java.lang.foreign.ValueLayout.JAVA_LONG;
+
 import java.lang.foreign.MemorySegment;
 import java.util.UUID;
 import net.kyori.adventure.sound.Sound;
@@ -15,9 +15,9 @@ import org.bukkit.entity.Goat;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Villager;
 import org.bukkit.entity.ZombieVillager;
-
-import static java.lang.foreign.ValueLayout.JAVA_INT;
-import static java.lang.foreign.ValueLayout.JAVA_LONG;
+import org.openbukkit.abi.SoulCore;
+import org.openbukkit.abi.SoulEntities;
+import org.openbukkit.jvm.Native;
 
 /**
  * Entity actions that no property or data merge gives ({@code soulshale.entities} 1.2
@@ -78,7 +78,11 @@ final class VEntityActions {
     public interface KShearable extends io.papermc.paper.entity.Shearable {
         @Override
         default void shear(Sound.Source source) {
-            flag(this, SoulEntities.entity_action.SHEAR, VEntityKinds.notNull(source, "Source").ordinal(), null,
+            flag(
+                    this,
+                    SoulEntities.entity_action.SHEAR,
+                    VEntityKinds.notNull(source, "Source").ordinal(),
+                    null,
                     "Shearable.shear");
         }
 
@@ -93,7 +97,12 @@ final class VEntityActions {
     public interface KGoatActs extends Goat {
         @Override
         default void ram(LivingEntity target) {
-            act(this, SoulEntities.entity_action.GOAT_RAM, 0, VEntityKinds.notNull(target, "Target").getUniqueId(), null,
+            act(
+                    this,
+                    SoulEntities.entity_action.GOAT_RAM,
+                    0,
+                    VEntityKinds.notNull(target, "Target").getUniqueId(),
+                    null,
                     "Goat.ram");
         }
     }
@@ -105,10 +114,11 @@ final class VEntityActions {
                 throw new IllegalArgumentException("Level earned must be positive");
             }
             if (getVillagerLevel() + amount > 5) {
-                throw new IllegalArgumentException("Final level reached after the donation (" + (getVillagerLevel()
-                        + amount) + ") must be between [1, 5]");
+                throw new IllegalArgumentException("Final level reached after the donation ("
+                        + (getVillagerLevel() + amount) + ") must be between [1, 5]");
             }
-            return flag(this, SoulEntities.entity_action.VILLAGER_INCREASE_LEVEL, amount, null, "Villager.increaseLevel");
+            return flag(
+                    this, SoulEntities.entity_action.VILLAGER_INCREASE_LEVEL, amount, null, "Villager.increaseLevel");
         }
 
         @Override

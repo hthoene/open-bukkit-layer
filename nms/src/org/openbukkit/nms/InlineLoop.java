@@ -100,13 +100,17 @@ final class InlineLoop extends AbstractEventLoop {
 
     @Override
     public <V> ScheduledFuture<V> schedule(Callable<V> callable, long delay, TimeUnit unit) {
-        return VirtualChannel.loop().schedule(() -> call(() -> {
-            try {
-                return callable.call();
-            } catch (Exception e) {
-                throw new RuntimeException(e);
-            }
-        }), delay, unit);
+        return VirtualChannel.loop()
+                .schedule(
+                        () -> call(() -> {
+                            try {
+                                return callable.call();
+                            } catch (Exception e) {
+                                throw new RuntimeException(e);
+                            }
+                        }),
+                        delay,
+                        unit);
     }
 
     @Override

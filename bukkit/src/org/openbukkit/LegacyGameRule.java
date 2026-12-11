@@ -11,8 +11,8 @@ import org.bukkit.NamespacedKey;
  * {@code DISABLE_PLAYER_MOVEMENT_CHECK} for the inverted {@code player_movement_check}).
  */
 public abstract class LegacyGameRule<M, L> extends GameRule<L> {
-    private static final MethodHandle NEW = Impl.constructor(LegacyGameRule.class, GameRule.class, Function.class,
-            Function.class, Class.class);
+    private static final MethodHandle NEW =
+            Impl.constructor(LegacyGameRule.class, GameRule.class, Function.class, Function.class, Class.class);
 
     final GameRule<M> modern;
     private final Function<L, M> fromLegacy;
@@ -27,7 +27,8 @@ public abstract class LegacyGameRule<M, L> extends GameRule<L> {
     }
 
     @SuppressWarnings("unchecked")
-    static <M, L> GameRule<L> create(GameRule<M> modern, Function<L, M> fromLegacy, Function<M, L> toLegacy, Class<L> type) {
+    static <M, L> GameRule<L> create(
+            GameRule<M> modern, Function<L, M> fromLegacy, Function<M, L> toLegacy, Class<L> type) {
         try {
             return (GameRule<L>) (LegacyGameRule<M, L>) NEW.invoke(modern, fromLegacy, toLegacy, type);
         } catch (Throwable t) {

@@ -143,7 +143,9 @@ public final class OpenBukkitProtocolManager implements ProtocolManager {
         double max = (double) view * view;
         Location at = entity.getLocation();
         for (Player p : Bukkit.getOnlinePlayers()) {
-            if (p != entity && p.getWorld().equals(entity.getWorld()) && p.getLocation().distanceSquared(at) <= max) {
+            if (p != entity
+                    && p.getWorld().equals(entity.getWorld())
+                    && p.getLocation().distanceSquared(at) <= max) {
                 out.add(p);
             }
         }
@@ -174,7 +176,8 @@ public final class OpenBukkitProtocolManager implements ProtocolManager {
     public void verifyWhitelist(PacketListener listener, ListeningWhitelist whitelist) {
         for (PacketType type : whitelist.getTypes()) {
             if (!type.isSupported()) {
-                throw new IllegalArgumentException("Minecraft " + Bukkit.getMinecraftVersion() + " has no packet " + type);
+                throw new IllegalArgumentException(
+                        "Minecraft " + Bukkit.getMinecraftVersion() + " has no packet " + type);
             }
         }
     }

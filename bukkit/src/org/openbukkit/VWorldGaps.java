@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.SoulChunks;
-import org.openbukkit.abi.SoulCore;
-import org.openbukkit.abi.SoulWorlds;
+import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static java.lang.foreign.ValueLayout.JAVA_LONG;
+
 import java.lang.foreign.MemorySegment;
 import java.lang.ref.Cleaner;
 import java.util.ArrayList;
@@ -22,10 +22,10 @@ import org.bukkit.block.data.Waterlogged;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
-
-import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
-import static java.lang.foreign.ValueLayout.JAVA_INT;
-import static java.lang.foreign.ValueLayout.JAVA_LONG;
+import org.openbukkit.abi.SoulChunks;
+import org.openbukkit.abi.SoulCore;
+import org.openbukkit.abi.SoulWorlds;
+import org.openbukkit.jvm.Native;
 
 /**
  * World methods of #588 on top of {@link VWorld} (which implements this interface): entities
@@ -322,7 +322,11 @@ interface VWorldGaps extends World {
             org.bukkit.util.Vector flow = new org.bukkit.util.Vector(x, 0, z);
             if (falling) {
                 for (org.bukkit.block.BlockFace face : HORIZONTAL) {
-                    if (solidFace(block.getRelative(face), face) || solidFace(block.getRelative(org.bukkit.block.BlockFace.UP).getRelative(face), face)) {
+                    if (solidFace(block.getRelative(face), face)
+                            || solidFace(
+                                    block.getRelative(org.bukkit.block.BlockFace.UP)
+                                            .getRelative(face),
+                                    face)) {
                         flow = normalize(flow).add(new org.bukkit.util.Vector(0, -6, 0));
                         break;
                     }
@@ -343,8 +347,12 @@ interface VWorldGaps extends World {
             return len < 1.0E-5 ? new org.bukkit.util.Vector() : v.multiply(1 / len);
         }
 
-        private static final org.bukkit.block.BlockFace[] HORIZONTAL = {org.bukkit.block.BlockFace.NORTH,
-                org.bukkit.block.BlockFace.SOUTH, org.bukkit.block.BlockFace.WEST, org.bukkit.block.BlockFace.EAST};
+        private static final org.bukkit.block.BlockFace[] HORIZONTAL = {
+            org.bukkit.block.BlockFace.NORTH,
+            org.bukkit.block.BlockFace.SOUTH,
+            org.bukkit.block.BlockFace.WEST,
+            org.bukkit.block.BlockFace.EAST
+        };
     }
 
     // ----- Biomes and chunk viewers
@@ -372,11 +380,13 @@ interface VWorldGaps extends World {
     @Override
     default java.util.Set<org.bukkit.FeatureFlag> getFeatureFlags() {
         java.util.Set<org.bukkit.FeatureFlag> out = new java.util.LinkedHashSet<>();
-        org.bukkit.FeatureFlag vanilla = org.bukkit.FeatureFlag.ALL_FLAGS.value(net.kyori.adventure.key.Key.key("minecraft:vanilla"));
+        org.bukkit.FeatureFlag vanilla =
+                org.bukkit.FeatureFlag.ALL_FLAGS.value(net.kyori.adventure.key.Key.key("minecraft:vanilla"));
         if (vanilla != null) {
             out.add(vanilla);
         }
-        for (io.papermc.paper.datapack.Datapack pack : org.bukkit.Bukkit.getDatapackManager().getEnabledPacks()) {
+        for (io.papermc.paper.datapack.Datapack pack :
+                org.bukkit.Bukkit.getDatapackManager().getEnabledPacks()) {
             out.addAll(pack.getRequiredFeatures());
         }
         return java.util.Collections.unmodifiableSet(out);
@@ -387,7 +397,15 @@ interface VWorldGaps extends World {
     @SuppressWarnings("deprecation")
     default void setBiome(int x, int z, org.bukkit.block.Biome biome) {
         VEntityKinds.notNull(biome, "Biome");
-        NativeAccess.setBiome(self(), x, getMinHeight(), z, x, getMaxHeight() - 1, z, biome.getKey().toString());
+        NativeAccess.setBiome(
+                self(),
+                x,
+                getMinHeight(),
+                z,
+                x,
+                getMaxHeight() - 1,
+                z,
+                biome.getKey().toString());
     }
 
     /**
@@ -447,7 +465,8 @@ interface VWorldGaps extends World {
     @Override
     default int getSpawnLimit(org.bukkit.entity.SpawnCategory category) {
         int c = category(category);
-        return worldInt(out -> SoulWorlds.spawn_limit(Ctx.current(), Api.world(self().id), c, out), "World.getSpawnLimit");
+        return worldInt(
+                out -> SoulWorlds.spawn_limit(Ctx.current(), Api.world(self().id), c, out), "World.getSpawnLimit");
     }
 
     @Override
@@ -459,13 +478,17 @@ interface VWorldGaps extends World {
     @Override
     default long getTicksPerSpawns(org.bukkit.entity.SpawnCategory category) {
         int c = category(category);
-        return worldInt(out -> SoulWorlds.ticks_per_spawn(Ctx.current(), Api.world(self().id), c, out), "World.getTicksPerSpawns");
+        return worldInt(
+                out -> SoulWorlds.ticks_per_spawn(Ctx.current(), Api.world(self().id), c, out),
+                "World.getTicksPerSpawns");
     }
 
     @Override
     default void setTicksPerSpawns(org.bukkit.entity.SpawnCategory category, int ticks) {
         int c = category(category);
-        Ctx.check(SoulWorlds.set_ticks_per_spawn(Ctx.current(), Api.world(self().id), c, ticks), "World.setTicksPerSpawns");
+        Ctx.check(
+                SoulWorlds.set_ticks_per_spawn(Ctx.current(), Api.world(self().id), c, ticks),
+                "World.setTicksPerSpawns");
     }
 
     /** The {@code spawn_flag} bits of what natural spawning spawns here. */
@@ -475,13 +498,15 @@ interface VWorldGaps extends World {
 
     @Override
     default void setSpawnFlags(boolean allowMonsters, boolean allowAnimals) {
-        int flags = (allowMonsters ? SoulWorlds.spawn_flag.MONSTERS : 0) | (allowAnimals ? SoulWorlds.spawn_flag.ANIMALS : 0);
+        int flags = (allowMonsters ? SoulWorlds.spawn_flag.MONSTERS : 0)
+                | (allowAnimals ? SoulWorlds.spawn_flag.ANIMALS : 0);
         Ctx.check(SoulWorlds.set_spawn_flags(Ctx.current(), Api.world(self().id), flags), "World.setSpawnFlags");
     }
 
     @Override
     default boolean hasBonusChest() {
-        return worldInt(out -> SoulWorlds.bonus_chest(Ctx.current(), Api.world(self().id), out), "World.hasBonusChest") != 0;
+        return worldInt(out -> SoulWorlds.bonus_chest(Ctx.current(), Api.world(self().id), out), "World.hasBonusChest")
+                != 0;
     }
 
     /** {@code Level.gameEvent}: vibrations, sculk sensors and wardens react to it. */
@@ -495,7 +520,13 @@ interface VWorldGaps extends World {
         pos.set(JAVA_DOUBLE, SoulCore.Vec3.y, position.getY());
         pos.set(JAVA_DOUBLE, SoulCore.Vec3.z, position.getZ());
         MemorySegment source = s.uuid(sourceEntity == null ? new UUID(0, 0) : sourceEntity.getUniqueId());
-        Ctx.check(SoulWorlds.game_event(Ctx.current(), Api.world(self().id), Api.key(gameEvent.getKey().toString()), pos, source),
+        Ctx.check(
+                SoulWorlds.game_event(
+                        Ctx.current(),
+                        Api.world(self().id),
+                        Api.key(gameEvent.getKey().toString()),
+                        pos,
+                        source),
                 "World.sendGameEvent");
     }
 
@@ -510,31 +541,39 @@ interface VWorldGaps extends World {
         from.set(JAVA_INT, SoulCore.BlockPos.z, origin.getBlockZ());
         MemorySegment out = s.alloc(SoulWorlds.StructureHit.SIZE);
         out.set(JAVA_INT, SoulWorlds.StructureHit.size, (int) SoulWorlds.StructureHit.SIZE);
-        int status = SoulWorlds.locate_structure(Ctx.current(), Api.world(self().id), from, s.str(structure), radius,
-                findUnexplored ? 1 : 0, out);
+        int status = SoulWorlds.locate_structure(
+                Ctx.current(), Api.world(self().id), from, s.str(structure), radius, findUnexplored ? 1 : 0, out);
         if (status == SoulCore.status.NOT_FOUND) {
             return null;
         }
         Ctx.check(status, "World.locateNearestStructure");
         long p = SoulWorlds.StructureHit.pos;
-        Location at = new Location(this, out.get(JAVA_INT, p + SoulCore.BlockPos.x), out.get(JAVA_INT, p + SoulCore.BlockPos.y),
+        Location at = new Location(
+                this,
+                out.get(JAVA_INT, p + SoulCore.BlockPos.x),
+                out.get(JAVA_INT, p + SoulCore.BlockPos.y),
                 out.get(JAVA_INT, p + SoulCore.BlockPos.z));
         String key = Api.keyName(out.get(JAVA_INT, SoulWorlds.StructureHit.structure));
-        org.bukkit.generator.structure.Structure found = key == null ? null
-                : org.bukkit.Registry.STRUCTURE.get(org.bukkit.NamespacedKey.fromString(key));
+        org.bukkit.generator.structure.Structure found =
+                key == null ? null : org.bukkit.Registry.STRUCTURE.get(org.bukkit.NamespacedKey.fromString(key));
         return new StructureResult(found, at);
     }
 
     /** A biome {@code locateNearestBiome} found. */
-    record BiomeHit(org.bukkit.block.Biome getBiome, Location getLocation) implements org.bukkit.util.BiomeSearchResult {}
+    record BiomeHit(org.bukkit.block.Biome getBiome, Location getLocation)
+            implements org.bukkit.util.BiomeSearchResult {}
 
     /**
      * {@code /locate biome}'s search ({@code findClosestBiome3d}) with the given radius and
      * sampling intervals; the radius at most {@code /locate}'s 6400 blocks.
      */
     @Override
-    default org.bukkit.util.BiomeSearchResult locateNearestBiome(Location origin, int radius, int horizontalInterval,
-            int verticalInterval, org.bukkit.block.Biome... biomes) {
+    default org.bukkit.util.BiomeSearchResult locateNearestBiome(
+            Location origin,
+            int radius,
+            int horizontalInterval,
+            int verticalInterval,
+            org.bukkit.block.Biome... biomes) {
         VEntityKinds.notNull(origin, "Origin");
         StringBuilder ids = new StringBuilder();
         for (org.bukkit.block.Biome b : biomes) {
@@ -565,15 +604,20 @@ interface VWorldGaps extends World {
         }
         Ctx.check(status, "World.locateNearestBiome");
         long p = SoulWorlds.BiomeHit.pos;
-        Location at = new Location(this, out.get(JAVA_INT, p + SoulCore.BlockPos.x), out.get(JAVA_INT, p + SoulCore.BlockPos.y),
+        Location at = new Location(
+                this,
+                out.get(JAVA_INT, p + SoulCore.BlockPos.x),
+                out.get(JAVA_INT, p + SoulCore.BlockPos.y),
                 out.get(JAVA_INT, p + SoulCore.BlockPos.z));
         String key = Api.keyName(out.get(JAVA_INT, SoulWorlds.BiomeHit.biome));
-        org.bukkit.block.Biome found = key == null ? null : org.bukkit.Registry.BIOME.get(org.bukkit.NamespacedKey.fromString(key));
+        org.bukkit.block.Biome found =
+                key == null ? null : org.bukkit.Registry.BIOME.get(org.bukkit.NamespacedKey.fromString(key));
         return found == null ? null : new BiomeHit(found, at);
     }
 
     /** The nearest of several searches, by horizontal distance to the origin. */
-    private StructureResult nearest(Location origin, java.util.List<String> structures, int radius, boolean findUnexplored) {
+    private StructureResult nearest(
+            Location origin, java.util.List<String> structures, int radius, boolean findUnexplored) {
         StructureResult best = null;
         for (String structure : structures) {
             StructureResult r = locate(origin, structure, radius, findUnexplored);
@@ -591,8 +635,8 @@ interface VWorldGaps extends World {
     }
 
     @Override
-    default org.bukkit.util.StructureSearchResult locateNearestStructure(Location origin, org.bukkit.generator.structure.Structure structure,
-            int radius, boolean findUnexplored) {
+    default org.bukkit.util.StructureSearchResult locateNearestStructure(
+            Location origin, org.bukkit.generator.structure.Structure structure, int radius, boolean findUnexplored) {
         VEntityKinds.notNull(origin, "Origin");
         VEntityKinds.notNull(structure, "Structure");
         return locate(origin, structure.getKey().toString(), radius, findUnexplored);
@@ -600,8 +644,8 @@ interface VWorldGaps extends World {
 
     /** Every structure of the type, the nearest found. */
     @Override
-    default org.bukkit.util.StructureSearchResult locateNearestStructure(Location origin, org.bukkit.generator.structure.StructureType type,
-            int radius, boolean findUnexplored) {
+    default org.bukkit.util.StructureSearchResult locateNearestStructure(
+            Location origin, org.bukkit.generator.structure.StructureType type, int radius, boolean findUnexplored) {
         VEntityKinds.notNull(origin, "Origin");
         VEntityKinds.notNull(type, "StructureType");
         java.util.List<String> ids = new ArrayList<>();
@@ -616,7 +660,8 @@ interface VWorldGaps extends World {
     /** The legacy types as Paper maps them: to the structures (or their tags) of the type. */
     @Override
     @SuppressWarnings("deprecation")
-    default Location locateNearestStructure(Location origin, org.bukkit.StructureType type, int radius, boolean findUnexplored) {
+    default Location locateNearestStructure(
+            Location origin, org.bukkit.StructureType type, int radius, boolean findUnexplored) {
         VEntityKinds.notNull(origin, "Origin");
         VEntityKinds.notNull(type, "StructureType");
         String id = switch (type.getName()) {
@@ -644,20 +689,27 @@ interface VWorldGaps extends World {
             return Layer.server.scheduler.onWorldAndWait(self().id, () -> getStructures(x, z));
         }
         List<org.bukkit.generator.structure.GeneratedStructure> out = new ArrayList<>();
-        int status = Native.forEach(sink -> SoulChunks.structures(Ctx.current(), Api.world(self().id), x, z, sink), item -> {
-            MemorySegment r = item.reinterpret(SoulChunks.StructureRef.SIZE);
-            String key = Api.keyName(r.get(JAVA_INT, SoulChunks.StructureRef.structure));
-            org.bukkit.generator.structure.Structure st = key == null ? null
-                    : org.bukkit.Registry.STRUCTURE.get(org.bukkit.NamespacedKey.fromString(key));
-            if (st != null) {
-                long min = SoulChunks.StructureRef.min;
-                long max = SoulChunks.StructureRef.max;
-                out.add(new Generated(st, new org.bukkit.util.BoundingBox(r.get(JAVA_INT, min + SoulCore.BlockPos.x),
-                        r.get(JAVA_INT, min + SoulCore.BlockPos.y), r.get(JAVA_INT, min + SoulCore.BlockPos.z),
-                        r.get(JAVA_INT, max + SoulCore.BlockPos.x) + 1, r.get(JAVA_INT, max + SoulCore.BlockPos.y) + 1,
-                        r.get(JAVA_INT, max + SoulCore.BlockPos.z) + 1)));
-            }
-        });
+        int status =
+                Native.forEach(sink -> SoulChunks.structures(Ctx.current(), Api.world(self().id), x, z, sink), item -> {
+                    MemorySegment r = item.reinterpret(SoulChunks.StructureRef.SIZE);
+                    String key = Api.keyName(r.get(JAVA_INT, SoulChunks.StructureRef.structure));
+                    org.bukkit.generator.structure.Structure st = key == null
+                            ? null
+                            : org.bukkit.Registry.STRUCTURE.get(org.bukkit.NamespacedKey.fromString(key));
+                    if (st != null) {
+                        long min = SoulChunks.StructureRef.min;
+                        long max = SoulChunks.StructureRef.max;
+                        out.add(new Generated(
+                                st,
+                                new org.bukkit.util.BoundingBox(
+                                        r.get(JAVA_INT, min + SoulCore.BlockPos.x),
+                                        r.get(JAVA_INT, min + SoulCore.BlockPos.y),
+                                        r.get(JAVA_INT, min + SoulCore.BlockPos.z),
+                                        r.get(JAVA_INT, max + SoulCore.BlockPos.x) + 1,
+                                        r.get(JAVA_INT, max + SoulCore.BlockPos.y) + 1,
+                                        r.get(JAVA_INT, max + SoulCore.BlockPos.z) + 1)));
+                    }
+                });
         if (status != SoulCore.status.OK && status != SoulCore.status.NOT_LOADED) {
             Ctx.check(status, "World.getStructures");
         }
@@ -665,8 +717,8 @@ interface VWorldGaps extends World {
     }
 
     @Override
-    default Collection<org.bukkit.generator.structure.GeneratedStructure> getStructures(int x, int z,
-            org.bukkit.generator.structure.Structure structure) {
+    default Collection<org.bukkit.generator.structure.GeneratedStructure> getStructures(
+            int x, int z, org.bukkit.generator.structure.Structure structure) {
         VEntityKinds.notNull(structure, "Structure");
         List<org.bukkit.generator.structure.GeneratedStructure> out = new ArrayList<>();
         for (org.bukkit.generator.structure.GeneratedStructure g : getStructures(x, z)) {
@@ -704,8 +756,11 @@ interface VWorldGaps extends World {
     /** The loaded (full) chunks, as {@code chunks.loaded} packs them. */
     default long[] loadedChunkKeys() {
         List<Long> keys = new ArrayList<>();
-        Ctx.check(Native.forEach(sink -> SoulChunks.loaded(Ctx.current(), Api.world(self().id), sink),
-                item -> keys.add(item.reinterpret(8).get(JAVA_LONG, 0))), "World.getLoadedChunks");
+        Ctx.check(
+                Native.forEach(
+                        sink -> SoulChunks.loaded(Ctx.current(), Api.world(self().id), sink),
+                        item -> keys.add(item.reinterpret(8).get(JAVA_LONG, 0))),
+                "World.getLoadedChunks");
         long[] out = new long[keys.size()];
         for (int i = 0; i < out.length; i++) {
             out[i] = keys.get(i);

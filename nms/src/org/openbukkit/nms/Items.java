@@ -32,7 +32,9 @@ public final class Items {
         if (!(snapshot instanceof Seen seen)) {
             return !stack.isEmpty() || snapshot != null;
         }
-        return stack.isEmpty() || stack.typeHolder() != seen.item || stack.getCount() != seen.count
+        return stack.isEmpty()
+                || stack.typeHolder() != seen.item
+                || stack.getCount() != seen.count
                 || !stack.getComponentsPatch().equals(seen.patch);
     }
 
@@ -50,8 +52,12 @@ public final class Items {
         }
         if (target.isEmpty() || target.typeHolder() != source.typeHolder()) {
             Fields.set(target, ItemStack.class, "item", source.typeHolder());
-            Fields.set(target, ItemStack.class, "components",
-                    PatchedDataComponentMap.fromPatch(source.typeHolder().value().components(), source.getComponentsPatch()));
+            Fields.set(
+                    target,
+                    ItemStack.class,
+                    "components",
+                    PatchedDataComponentMap.fromPatch(
+                            source.typeHolder().value().components(), source.getComponentsPatch()));
         } else {
             ((PatchedDataComponentMap) target.getComponents()).restorePatch(source.getComponentsPatch());
         }

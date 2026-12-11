@@ -135,7 +135,8 @@ public final class VPersistentData extends org.bukkit.craftbukkit.persistence.Di
         }
         P p = primitive(v, type.getPrimitiveType());
         if (p == null) {
-            throw new IllegalArgumentException("The value of " + key + " is not a " + type.getPrimitiveType().getSimpleName());
+            throw new IllegalArgumentException("The value of " + key + " is not a "
+                    + type.getPrimitiveType().getSimpleName());
         }
         return type.fromPrimitive(p, this);
     }

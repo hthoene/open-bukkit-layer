@@ -1,26 +1,24 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
+import static java.lang.foreign.ValueLayout.ADDRESS;
 import static java.lang.foreign.ValueLayout.JAVA_BYTE;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
-import static java.lang.foreign.ValueLayout.ADDRESS;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.*;
-import org.openbukkit.nms.Items;
-import org.openbukkit.nms.Nms;
-import org.openbukkit.nms.NmsHost;
 import java.lang.foreign.MemorySegment;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 import net.minecraft.world.item.ItemStack;
 import org.bukkit.Location;
 import org.bukkit.craftbukkit.inventory.CraftItemStack;
-
+import org.openbukkit.abi.*;
+import org.openbukkit.jvm.Native;
+import org.openbukkit.nms.Items;
+import org.openbukkit.nms.Nms;
+import org.openbukkit.nms.NmsHost;
 
 /**
  * The layer's side of NMS mode: Soulshale's state and effects for the shadow server, through
@@ -75,9 +73,16 @@ final class NmsBridge implements NmsHost {
             return mirror;
         }
         Location at = entity.getLocation();
-        net.minecraft.world.entity.Entity mirror = Nms.entity(new NmsHost.Entity(entity.getUniqueId(),
-                entity.getType().getKey().toString(), entity.getEntityId(), ((VWorld) at.getWorld()).dimensionKey(),
-                at.getX(), at.getY(), at.getZ(), at.getYaw(), at.getPitch()));
+        net.minecraft.world.entity.Entity mirror = Nms.entity(new NmsHost.Entity(
+                entity.getUniqueId(),
+                entity.getType().getKey().toString(),
+                entity.getEntityId(),
+                ((VWorld) at.getWorld()).dimensionKey(),
+                at.getX(),
+                at.getY(),
+                at.getZ(),
+                at.getYaw(),
+                at.getPitch()));
         if (mirror == null) {
             throw new UnsupportedOperationException("CraftEntity.getHandle: no Mojang class for " + entity.getType());
         }
@@ -106,8 +111,12 @@ final class NmsBridge implements NmsHost {
             return null;
         }
         byte[] body = Nms.encode(p);
-        return body == null ? null : new NmsMode.WirePacket(p.type().id().getPath(),
-                p.type().flow() == net.minecraft.network.protocol.PacketFlow.CLIENTBOUND, body);
+        return body == null
+                ? null
+                : new NmsMode.WirePacket(
+                        p.type().id().getPath(),
+                        p.type().flow() == net.minecraft.network.protocol.PacketFlow.CLIENTBOUND,
+                        body);
     }
 
     static Object commandSource(org.bukkit.command.CommandSender sender) {
@@ -117,8 +126,8 @@ final class NmsBridge implements NmsHost {
         return Nms.server().createCommandSourceStack();
     }
 
-    static io.papermc.paper.command.brigadier.CommandSourceStack paperSource(org.bukkit.command.CommandSender sender,
-            org.bukkit.Location at, org.bukkit.entity.Entity executor) {
+    static io.papermc.paper.command.brigadier.CommandSourceStack paperSource(
+            org.bukkit.command.CommandSender sender, org.bukkit.Location at, org.bukkit.entity.Entity executor) {
         return PaperSource.of(commandSource(sender), sender, at, executor);
     }
 
@@ -206,16 +215,18 @@ final class NmsBridge implements NmsHost {
         }
         if (v.plain()) {
             org.bukkit.NamespacedKey key = v.getType().getKey();
-            return new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(
-                    Nms.id(key.getNamespace(), key.getKey())), v.getAmount());
+            return new ItemStack(
+                    net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(
+                            Nms.id(key.getNamespace(), key.getKey())),
+                    v.getAmount());
         }
         return org.openbukkit.nms.Values.item(v.rawSnbt());
     }
 
     @SuppressWarnings("unchecked")
     private static net.minecraft.core.Registry<Object> registry(String registry) {
-        return (net.minecraft.core.Registry<Object>) (Object) Nms.registries().lookupOrThrow(
-                net.minecraft.resources.ResourceKey.createRegistryKey(Nms.id("minecraft", registry)));
+        return (net.minecraft.core.Registry<Object>) (Object) Nms.registries()
+                .lookupOrThrow(net.minecraft.resources.ResourceKey.createRegistryKey(Nms.id("minecraft", registry)));
     }
 
     static Object registryValue(String registry, org.bukkit.NamespacedKey key) {
@@ -257,15 +268,25 @@ final class NmsBridge implements NmsHost {
         List<org.bukkit.potion.PotionEffect> effects = new ArrayList<>();
         boolean instant = !potion.getEffects().isEmpty();
         for (var e : potion.getEffects()) {
-            org.bukkit.NamespacedKey type = registryKey("mob_effect", e.getEffect().value());
-            effects.add(new org.bukkit.potion.PotionEffect(org.bukkit.Registry.EFFECT.get(type), e.getDuration(),
-                    e.getAmplifier(), e.isAmbient(), e.isVisible(), e.showIcon()));
+            org.bukkit.NamespacedKey type =
+                    registryKey("mob_effect", e.getEffect().value());
+            effects.add(new org.bukkit.potion.PotionEffect(
+                    org.bukkit.Registry.EFFECT.get(type),
+                    e.getDuration(),
+                    e.getAmplifier(),
+                    e.isAmbient(),
+                    e.isVisible(),
+                    e.showIcon()));
             instant &= e.getEffect().value().isInstantaneous();
         }
-        boolean upgradeable = !key.getKey().startsWith("strong_") && !key.getKey().startsWith("long_")
-                && registryValue("potion", new org.bukkit.NamespacedKey(key.getNamespace(), "strong_" + key.getKey())) != null;
-        boolean extendable = !key.getKey().startsWith("strong_") && !key.getKey().startsWith("long_")
-                && registryValue("potion", new org.bukkit.NamespacedKey(key.getNamespace(), "long_" + key.getKey())) != null;
+        boolean upgradeable = !key.getKey().startsWith("strong_")
+                && !key.getKey().startsWith("long_")
+                && registryValue("potion", new org.bukkit.NamespacedKey(key.getNamespace(), "strong_" + key.getKey()))
+                        != null;
+        boolean extendable = !key.getKey().startsWith("strong_")
+                && !key.getKey().startsWith("long_")
+                && registryValue("potion", new org.bukkit.NamespacedKey(key.getNamespace(), "long_" + key.getKey()))
+                        != null;
         boolean isInstant = instant;
         List<org.bukkit.potion.PotionEffect> list = List.copyOf(effects);
         return new org.bukkit.potion.PotionType.InternalPotionData() {
@@ -320,7 +341,10 @@ final class NmsBridge implements NmsHost {
 
     @Override
     public void log(int level, String message) {
-        Native.log(level == ERROR ? SoulCore.log_level.ERROR : level == WARN ? SoulCore.log_level.WARN : SoulCore.log_level.INFO,
+        Native.log(
+                level == ERROR
+                        ? SoulCore.log_level.ERROR
+                        : level == WARN ? SoulCore.log_level.WARN : SoulCore.log_level.INFO,
                 "[NMS] " + message);
     }
 
@@ -345,7 +369,11 @@ final class NmsBridge implements NmsHost {
     @Override
     public void sendPacket(UUID player, byte[] body, boolean skipListeners) {
         var s = Native.scratch();
-        SoulNetwork.send(Native.plugin, s.uuid(player), bytes(s, body), skipListeners ? SoulNetwork.packet_send.SKIP_LISTENERS : 0);
+        SoulNetwork.send(
+                Native.plugin,
+                s.uuid(player),
+                bytes(s, body),
+                skipListeners ? SoulNetwork.packet_send.SKIP_LISTENERS : 0);
     }
 
     private static MemorySegment bytes(Native.Scratch s, byte[] body) {
@@ -365,20 +393,23 @@ final class NmsBridge implements NmsHost {
     @Override
     public boolean sendConnection(long connection, byte[] body) {
         return connections()
-                && SoulNetwork.send_connection(Native.plugin, connection, bytes(Native.scratch(), body), 0) == SoulCore.status.OK;
+                && SoulNetwork.send_connection(Native.plugin, connection, bytes(Native.scratch(), body), 0)
+                        == SoulCore.status.OK;
     }
 
     @Override
     public boolean receiveConnection(long connection, byte[] body) {
         return connections()
-                && SoulNetwork.receive_connection(Native.plugin, connection, bytes(Native.scratch(), body), 0) == SoulCore.status.OK;
+                && SoulNetwork.receive_connection(Native.plugin, connection, bytes(Native.scratch(), body), 0)
+                        == SoulCore.status.OK;
     }
 
     @Override
     public boolean loginProfile(long connection, UUID id, String name, String properties) {
         var s = Native.scratch();
-        return connections() && SoulNetwork.set_login_profile(Native.plugin, connection, s.uuid(id), s.str(name),
-                s.str(properties)) == SoulCore.status.OK;
+        return connections()
+                && SoulNetwork.set_login_profile(Native.plugin, connection, s.uuid(id), s.str(name), s.str(properties))
+                        == SoulCore.status.OK;
     }
 
     @Override
@@ -397,25 +428,31 @@ final class NmsBridge implements NmsHost {
     public boolean connectionOpen(long connection) {
         // Releasing a hold the layer does not have changes nothing; it tells a closed
         // connection (NOT_FOUND).
-        return !connections() || SoulNetwork.release_configuration(Native.plugin, connection) != SoulCore.status.NOT_FOUND;
+        return !connections()
+                || SoulNetwork.release_configuration(Native.plugin, connection) != SoulCore.status.NOT_FOUND;
     }
 
     @Override
     public boolean configuresConnections() {
         return io.papermc.paper.event.connection.configuration.PlayerConnectionInitialConfigureEvent.getHandlerList()
-                .getRegisteredListeners().length > 0;
+                        .getRegisteredListeners()
+                        .length
+                > 0;
     }
 
     @Override
     public void initialConfigure(Object connection) {
-        Layer.server.pluginManager.callEvent(new io.papermc.paper.event.connection.configuration
-                .PlayerConnectionInitialConfigureEvent((io.papermc.paper.connection.PlayerConfigurationConnection) connection));
+        Layer.server.pluginManager.callEvent(
+                new io.papermc.paper.event.connection.configuration.PlayerConnectionInitialConfigureEvent(
+                        (io.papermc.paper.connection.PlayerConfigurationConnection) connection));
     }
 
     @Override
     public boolean validatesConfiguration() {
         return io.papermc.paper.event.connection.PlayerConnectionValidateLoginEvent.getHandlerList()
-                .getRegisteredListeners().length > 0;
+                        .getRegisteredListeners()
+                        .length
+                > 0;
     }
 
     @Override
@@ -427,14 +464,17 @@ final class NmsBridge implements NmsHost {
             return null;
         }
         net.kyori.adventure.text.Component message = event.getKickMessage();
-        return Texts.json(message == null ? net.kyori.adventure.text.Component.translatable("multiplayer.disconnect.generic")
-                : message);
+        return Texts.json(
+                message == null
+                        ? net.kyori.adventure.text.Component.translatable("multiplayer.disconnect.generic")
+                        : message);
     }
 
     @Override
     public void configurationMessage(Object connection, String channel, byte[] data) {
-        Layer.server.getMessenger().dispatchIncomingMessage((io.papermc.paper.connection.PlayerConnection) connection,
-                channel, data);
+        Layer.server
+                .getMessenger()
+                .dispatchIncomingMessage((io.papermc.paper.connection.PlayerConnection) connection, channel, data);
     }
 
     /** The states and directions of the network tap: every packet a connection has. */
@@ -456,9 +496,11 @@ final class NmsBridge implements NmsHost {
      * ({@code InlineLoop}), it sets no {@link Ctx} and leaves {@link Native#epoch} alone.
      */
     private static final int CONCURRENT = SoulNetwork.packet_listen.CONCURRENT;
+
     private static final long[] tapHandles = new long[TAPPED.length];
     /** Whether the tap listens: it fires {@code PlayerConnectionInitialConfigureEvent} with the real connection. */
     static volatile boolean tapping;
+
     private static MemorySegment tapUpcall;
 
     @Override
@@ -515,17 +557,27 @@ final class NmsBridge implements NmsHost {
                 return SoulCore.status.OK;
             }
             long len = ev.get(JAVA_LONG, SoulNetwork.PacketEvent.body + SoulCore.Bytes.len);
-            byte[] body = ev.get(ADDRESS, SoulNetwork.PacketEvent.body + SoulCore.Bytes.ptr).reinterpret(len).toArray(JAVA_BYTE);
+            byte[] body = ev.get(ADDRESS, SoulNetwork.PacketEvent.body + SoulCore.Bytes.ptr)
+                    .reinterpret(len)
+                    .toArray(JAVA_BYTE);
             UUID player = Native.uuid(ev.asSlice(SoulNetwork.PacketEvent.player, SoulCore.Uuid.SIZE));
             if (player.getMostSignificantBits() == 0 && player.getLeastSignificantBits() == 0) {
                 player = null;
             }
             int direction = ev.get(JAVA_INT, SoulNetwork.PacketEvent.direction);
             int state = ev.get(JAVA_INT, SoulNetwork.PacketEvent.state);
-            org.openbukkit.nms.Taps.Around around = direction == SoulNetwork.packet_direction.CLIENTBOUND
-                    && state == SoulNetwork.packet_state.PLAY ? (after, b) -> ServerPackets.insert(ev, after, b) : null;
-            byte[] out = org.openbukkit.nms.Taps.packet(direction, state, ev.get(JAVA_LONG, SoulNetwork.PacketEvent.connection),
-                    player, Native.string(ev.asSlice(SoulNetwork.PacketEvent.address, SoulCore.Str.SIZE)), body, around);
+            org.openbukkit.nms.Taps.Around around =
+                    direction == SoulNetwork.packet_direction.CLIENTBOUND && state == SoulNetwork.packet_state.PLAY
+                            ? (after, b) -> ServerPackets.insert(ev, after, b)
+                            : null;
+            byte[] out = org.openbukkit.nms.Taps.packet(
+                    direction,
+                    state,
+                    ev.get(JAVA_LONG, SoulNetwork.PacketEvent.connection),
+                    player,
+                    Native.string(ev.asSlice(SoulNetwork.PacketEvent.address, SoulCore.Str.SIZE)),
+                    body,
+                    around);
             if (out == org.openbukkit.nms.Taps.CANCEL) {
                 ev.set(JAVA_INT, SoulNetwork.PacketEvent.cancelled, 1);
             } else if (out != null) {
@@ -552,7 +604,8 @@ final class NmsBridge implements NmsHost {
     static final class TapErrors {
         private static final long INTERVAL_NANOS = java.util.concurrent.TimeUnit.MINUTES.toNanos(1);
         private static final int MAX_KINDS = 64;
-        private final java.util.concurrent.ConcurrentHashMap<String, long[]> seen = new java.util.concurrent.ConcurrentHashMap<>();
+        private final java.util.concurrent.ConcurrentHashMap<String, long[]> seen =
+                new java.util.concurrent.ConcurrentHashMap<>();
 
         void report(Throwable t) {
             StackTraceElement[] trace = t.getStackTrace();
@@ -573,8 +626,11 @@ final class NmsBridge implements NmsHost {
                 state[0] = now;
                 state[1] = 0;
             }
-            Native.log(SoulCore.log_level.ERROR, "A Netty handler of a plugin failed, the packet is dropped"
-                    + (suppressed > 0 ? " (" + suppressed + " more like it since the last report)" : "") + ": " + Native.trace(t));
+            Native.log(
+                    SoulCore.log_level.ERROR,
+                    "A Netty handler of a plugin failed, the packet is dropped"
+                            + (suppressed > 0 ? " (" + suppressed + " more like it since the last report)" : "") + ": "
+                            + Native.trace(t));
         }
     }
 
@@ -632,8 +688,21 @@ final class NmsBridge implements NmsHost {
             ping = 0;
             view = 2;
         }
-        return new NmsHost.Player(uuid, p.getName(), p.getEntityId(), ((VWorld) at.getWorld()).dimensionKey(), at.getX(),
-                at.getY(), at.getZ(), at.getYaw(), at.getPitch(), mode, ping, null, null, view);
+        return new NmsHost.Player(
+                uuid,
+                p.getName(),
+                p.getEntityId(),
+                ((VWorld) at.getWorld()).dimensionKey(),
+                at.getX(),
+                at.getY(),
+                at.getZ(),
+                at.getYaw(),
+                at.getPitch(),
+                mode,
+                ping,
+                null,
+                null,
+                view);
     }
 
     @Override
@@ -726,8 +795,10 @@ final class NmsBridge implements NmsHost {
         java.util.Collection<org.bukkit.entity.Entity> all;
         try {
             VWorld w = world(dimension);
-            all = box == null ? w.getEntities()
-                    : w.getNearbyEntities(new org.bukkit.util.BoundingBox(box[0], box[1], box[2], box[3], box[4], box[5]));
+            all = box == null
+                    ? w.getEntities()
+                    : w.getNearbyEntities(
+                            new org.bukkit.util.BoundingBox(box[0], box[1], box[2], box[3], box[4], box[5]));
         } catch (IllegalStateException e) {
             return null;
         }
@@ -760,7 +831,8 @@ final class NmsBridge implements NmsHost {
         for (org.bukkit.entity.Player p : w.getPlayers()) {
             org.bukkit.Location l = p.getLocation();
             int view = p.getViewDistance();
-            if (Math.abs((l.getBlockX() >> 4) - (x >> 4)) <= view && Math.abs((l.getBlockZ() >> 4) - (z >> 4)) <= view) {
+            if (Math.abs((l.getBlockX() >> 4) - (x >> 4)) <= view
+                    && Math.abs((l.getBlockZ() >> 4) - (z >> 4)) <= view) {
                 p.sendBlockChange(at, data);
             }
         }
@@ -804,7 +876,8 @@ final class NmsBridge implements NmsHost {
 
     @Override
     public void registerAttribute(UUID entity, String attribute) {
-        org.bukkit.attribute.Attribute a = org.bukkit.Registry.ATTRIBUTE.get(org.bukkit.NamespacedKey.fromString(attribute));
+        org.bukkit.attribute.Attribute a =
+                org.bukkit.Registry.ATTRIBUTE.get(org.bukkit.NamespacedKey.fromString(attribute));
         if (a != null && Layer.server.getEntity(entity) instanceof org.bukkit.entity.LivingEntity living) {
             living.registerAttribute(a);
         }
@@ -819,14 +892,20 @@ final class NmsBridge implements NmsHost {
         net.minecraft.world.item.ItemStackTemplate result;
         try {
             result = (net.minecraft.world.item.ItemStackTemplate)
-                    net.minecraft.world.item.crafting.SmithingTransformRecipe.class.getField("result").get(r);
+                    net.minecraft.world.item.crafting.SmithingTransformRecipe.class
+                            .getField("result")
+                            .get(r);
         } catch (ReflectiveOperationException e) {
             return false;
         }
-        org.bukkit.NamespacedKey key = org.bukkit.NamespacedKey.fromString(h.id().identifier().toString());
+        org.bukkit.NamespacedKey key =
+                org.bukkit.NamespacedKey.fromString(h.id().identifier().toString());
         Layer.server.removeRecipe(key);
-        return Layer.server.addRecipe(new org.bukkit.inventory.SmithingTransformRecipe(key, toBukkit(result.create(), false),
-                choice(r.templateIngredient()), choice(java.util.Optional.of(r.baseIngredient())),
+        return Layer.server.addRecipe(new org.bukkit.inventory.SmithingTransformRecipe(
+                key,
+                toBukkit(result.create(), false),
+                choice(r.templateIngredient()),
+                choice(java.util.Optional.of(r.baseIngredient())),
                 choice(r.additionIngredient())));
     }
 
@@ -838,26 +917,37 @@ final class NmsBridge implements NmsHost {
         }
         List<ItemStack> stacks = org.openbukkit.nms.PaperBridge.stacks(ingredient.get());
         if (stacks != null && !stacks.isEmpty()) {
-            return new org.bukkit.inventory.RecipeChoice.ExactChoice(stacks.stream().map(st -> toBukkit(st, false)).toList());
+            return new org.bukkit.inventory.RecipeChoice.ExactChoice(
+                    stacks.stream().map(st -> toBukkit(st, false)).toList());
         }
-        List<org.bukkit.Material> materials = ingredient.get().items()
-                .map(item -> item.unwrapKey().map(k -> org.bukkit.Material.matchMaterial(k.identifier().toString())).orElse(null))
-                .filter(java.util.Objects::nonNull).toList();
-        return materials.isEmpty() ? org.bukkit.inventory.RecipeChoice.empty()
+        List<org.bukkit.Material> materials = ingredient
+                .get()
+                .items()
+                .map(item -> item.unwrapKey()
+                        .map(k ->
+                                org.bukkit.Material.matchMaterial(k.identifier().toString()))
+                        .orElse(null))
+                .filter(java.util.Objects::nonNull)
+                .toList();
+        return materials.isEmpty()
+                ? org.bukkit.inventory.RecipeChoice.empty()
                 : new org.bukkit.inventory.RecipeChoice.MaterialChoice(materials);
     }
 
     /** A world a Bukkit plugin generates: CraftBukkit's wrapper of the Vanilla generator, which plugins look for (Iris). */
     @Override
-    public net.minecraft.world.level.chunk.ChunkGenerator chunkGenerator(String dimension,
-            net.minecraft.server.level.ServerLevel level, net.minecraft.world.level.chunk.ChunkGenerator vanilla) {
+    public net.minecraft.world.level.chunk.ChunkGenerator chunkGenerator(
+            String dimension,
+            net.minecraft.server.level.ServerLevel level,
+            net.minecraft.world.level.chunk.ChunkGenerator vanilla) {
         org.bukkit.generator.ChunkGenerator generator;
         try {
             generator = world(dimension).getGenerator();
         } catch (RuntimeException e) {
             return vanilla;
         }
-        return generator == null ? vanilla
+        return generator == null
+                ? vanilla
                 : new org.bukkit.craftbukkit.generator.CustomChunkGenerator(level, vanilla, generator);
     }
 
@@ -951,8 +1041,16 @@ final class NmsBridge implements NmsHost {
             return null;
         }
         Location at = e.getLocation();
-        return new NmsHost.Entity(e.getUniqueId(), type, e.getEntityId(), dimension, at.getX(), at.getY(), at.getZ(),
-                at.getYaw(), at.getPitch());
+        return new NmsHost.Entity(
+                e.getUniqueId(),
+                type,
+                e.getEntityId(),
+                dimension,
+                at.getX(),
+                at.getY(),
+                at.getZ(),
+                at.getYaw(),
+                at.getPitch());
     }
 
     @Override
@@ -971,7 +1069,8 @@ final class NmsBridge implements NmsHost {
     public void teleport(UUID player, String dimension, double x, double y, double z, float yaw, float pitch) {
         VPlayer p = Layer.server.players.get(player);
         if (p != null) {
-            p.teleport(new Location(world(dimension), x, y, z, yaw, pitch),
+            p.teleport(
+                    new Location(world(dimension), x, y, z, yaw, pitch),
                     org.bukkit.event.player.PlayerTeleportEvent.TeleportCause.UNKNOWN);
         }
     }
@@ -1019,7 +1118,8 @@ final class NmsBridge implements NmsHost {
         }
         com.destroystokyo.paper.profile.PlayerProfile profile = VProfile.create(player.getUniqueId(), changed.name());
         for (com.mojang.authlib.properties.Property p : changed.properties().values()) {
-            profile.setProperty(new com.destroystokyo.paper.profile.ProfileProperty(p.name(), p.value(), p.signature()));
+            profile.setProperty(
+                    new com.destroystokyo.paper.profile.ProfileProperty(p.name(), p.value(), p.signature()));
         }
         try {
             player.applyProfile(profile, false);
@@ -1045,17 +1145,30 @@ final class NmsBridge implements NmsHost {
     }
 
     @Override
-    public String createWorld(String key, org.bukkit.World.Environment environment, long seed, boolean structures, String type,
-            org.bukkit.generator.ChunkGenerator generator, org.bukkit.generator.BiomeProvider biomeProvider, Object worldData) {
+    public String createWorld(
+            String key,
+            org.bukkit.World.Environment environment,
+            long seed,
+            boolean structures,
+            String type,
+            org.bukkit.generator.ChunkGenerator generator,
+            org.bukkit.generator.BiomeProvider biomeProvider,
+            Object worldData) {
         for (org.bukkit.World w : Layer.server.getWorlds()) {
             if (((VWorld) w).dimensionKey().equals(key)) {
-                throw new IllegalStateException("Open Bukkit Layer: the world " + key + " is loaded already; a second level of it is not created");
+                throw new IllegalStateException("Open Bukkit Layer: the world " + key
+                        + " is loaded already; a second level of it is not created");
             }
         }
         org.bukkit.WorldCreator creator = new org.bukkit.WorldCreator(org.bukkit.NamespacedKey.fromString(key))
-                .environment(environment).seed(seed).generateStructures(structures).type(org.bukkit.WorldType.valueOf(type))
-                .generator(generator).biomeProvider(biomeProvider);
-        if (worldData instanceof io.papermc.paper.world.PaperWorldLoader.LoadedWorldData data && data.levelOverrides() != null) {
+                .environment(environment)
+                .seed(seed)
+                .generateStructures(structures)
+                .type(org.bukkit.WorldType.valueOf(type))
+                .generator(generator)
+                .biomeProvider(biomeProvider);
+        if (worldData instanceof io.papermc.paper.world.PaperWorldLoader.LoadedWorldData data
+                && data.levelOverrides() != null) {
             creator.hardcore(data.levelOverrides().isHardcore());
         }
         return ((VWorld) Layer.server.createWorld(creator)).dimensionKey();
@@ -1158,8 +1271,17 @@ final class NmsBridge implements NmsHost {
     }
 
     /** The serverbound packets of menus ({@link Nms#menuPacket}). */
-    private static final String[] MENU_PACKETS = {"container_click", "container_close", "container_button_click",
-        "container_slot_state_changed", "place_recipe", "rename_item", "select_trade", "set_beacon", "bundle_item_selected"};
+    private static final String[] MENU_PACKETS = {
+        "container_click",
+        "container_close",
+        "container_button_click",
+        "container_slot_state_changed",
+        "place_recipe",
+        "rename_item",
+        "select_trade",
+        "set_beacon",
+        "bundle_item_selected"
+    };
 
     @Override
     public synchronized boolean listenMenus() {
@@ -1169,7 +1291,12 @@ final class NmsBridge implements NmsHost {
         MemorySegment id = s.alloc(4);
         MemorySegment handle = s.alloc(8);
         for (String name : MENU_PACKETS) {
-            if (SoulNetwork.packet_id(Native.plugin, SoulNetwork.packet_state.PLAY, SoulNetwork.packet_direction.SERVERBOUND, s.str(name), id)
+            if (SoulNetwork.packet_id(
+                            Native.plugin,
+                            SoulNetwork.packet_state.PLAY,
+                            SoulNetwork.packet_direction.SERVERBOUND,
+                            s.str(name),
+                            id)
                     != SoulCore.status.OK) {
                 log(WARN, "The server has no packet " + name + " for plugin menus");
                 continue;
@@ -1204,7 +1331,9 @@ final class NmsBridge implements NmsHost {
                 return SoulCore.status.OK;
             }
             long len = ev.get(JAVA_LONG, SoulNetwork.PacketEvent.body + SoulCore.Bytes.len);
-            byte[] body = ev.get(ADDRESS, SoulNetwork.PacketEvent.body + SoulCore.Bytes.ptr).reinterpret(len).toArray(JAVA_BYTE);
+            byte[] body = ev.get(ADDRESS, SoulNetwork.PacketEvent.body + SoulCore.Bytes.ptr)
+                    .reinterpret(len)
+                    .toArray(JAVA_BYTE);
             if (Nms.menuPacket(player, body)) {
                 ev.set(JAVA_INT, SoulNetwork.PacketEvent.cancelled, 1);
             }
@@ -1234,8 +1363,8 @@ final class NmsBridge implements NmsHost {
         var m = (net.minecraft.world.inventory.AbstractContainerMenu) menu;
         org.bukkit.event.inventory.ClickType type = WorldEvents.clickType(input, button, slot);
         org.bukkit.inventory.ItemStack cursor = toBukkit(m.getCarried(), false);
-        org.bukkit.inventory.ItemStack current = slot >= 0 && slot < m.slots.size()
-                ? toBukkit(m.getSlot(slot).getItem(), false) : null;
+        org.bukkit.inventory.ItemStack current =
+                slot >= 0 && slot < m.slots.size() ? toBukkit(m.getSlot(slot).getItem(), false) : null;
         var action = WorldEvents.action(type, current, cursor, slot);
         var slotType = view.getSlotType(slot);
         var event = type == org.bukkit.event.inventory.ClickType.NUMBER_KEY
@@ -1256,15 +1385,19 @@ final class NmsBridge implements NmsHost {
     /** Bukkit views of menus without their own, by menu (as CraftBukkit keeps one per menu). */
     private static final java.util.Map<Object, org.bukkit.inventory.InventoryView> VIEWS =
             java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+
     private static final java.lang.invoke.MethodHandle NEW_VIEW = Impl.constructor(
-            org.bukkit.craftbukkit.inventory.CraftInventoryView.class, VPlayer.class, VInventory.class,
-            net.kyori.adventure.text.Component.class, Object.class);
+            org.bukkit.craftbukkit.inventory.CraftInventoryView.class,
+            VPlayer.class,
+            VInventory.class,
+            net.kyori.adventure.text.Component.class,
+            Object.class);
 
     @Override
     public Object bukkitView(Object menu) {
         if (menu instanceof net.minecraft.world.inventory.InventoryMenu inventory) {
-            VPlayer owner = Layer.server.players.get(((net.minecraft.world.entity.player.Player)
-                    Paper.get(Paper.MENU_OWNER, inventory)).getUUID());
+            VPlayer owner = Layer.server.players.get(
+                    ((net.minecraft.world.entity.player.Player) Paper.get(Paper.MENU_OWNER, inventory)).getUUID());
             return owner == null ? null : owner.ownView();
         }
         org.bukkit.inventory.InventoryView known = VIEWS.get(menu);
@@ -1282,12 +1415,14 @@ final class NmsBridge implements NmsHost {
             return null;
         }
         var m = (net.minecraft.world.inventory.AbstractContainerMenu) menu;
-        net.minecraft.world.Container top = m.slots.isEmpty() ? new net.minecraft.world.SimpleContainer(0)
-                : m.getSlot(0).container;
+        net.minecraft.world.Container top =
+                m.slots.isEmpty() ? new net.minecraft.world.SimpleContainer(0) : m.getSlot(0).container;
         try {
-            var view = (org.bukkit.inventory.InventoryView) NEW_VIEW.invoke(viewer,
+            var view = (org.bukkit.inventory.InventoryView) NEW_VIEW.invoke(
+                    viewer,
                     (VInventory) new org.bukkit.craftbukkit.inventory.CraftInventory(top),
-                    net.kyori.adventure.text.Component.empty(), menu);
+                    net.kyori.adventure.text.Component.empty(),
+                    menu);
             VIEWS.put(menu, view);
             return view;
         } catch (Throwable t) {
@@ -1339,8 +1474,8 @@ final class NmsBridge implements NmsHost {
             return;
         }
         var menu = p.containerMenu;
-        p.connection.send(new net.minecraft.network.protocol.game.ClientboundOpenScreenPacket(menu.containerId,
-                menu.getType(), org.bukkit.craftbukkit.util.CraftChatMessage.fromString(title)[0]));
+        p.connection.send(new net.minecraft.network.protocol.game.ClientboundOpenScreenPacket(
+                menu.containerId, menu.getType(), org.bukkit.craftbukkit.util.CraftChatMessage.fromString(title)[0]));
         menu.sendAllDataToRemote();
     }
 
@@ -1352,8 +1487,8 @@ final class NmsBridge implements NmsHost {
     }
 
     static void containerSet(Object container, int slot, VItemStack stack) {
-        ((net.minecraft.world.Container) container).setItem(slot,
-                stack == null || stack.isEmpty() ? ItemStack.EMPTY : (ItemStack) toMojang(stack));
+        ((net.minecraft.world.Container) container)
+                .setItem(slot, stack == null || stack.isEmpty() ? ItemStack.EMPTY : (ItemStack) toMojang(stack));
     }
 
     static int containerSize(Object container) {
@@ -1387,7 +1522,13 @@ final class NmsBridge implements NmsHost {
      * handle); a plugin's container or menu may override them.
      */
     private static final class Paper {
-        static final java.lang.invoke.MethodHandle BUKKIT_VIEW, VIEWERS, OWNER, LOCATION, SET_MAX_STACK, ON_OPEN, ON_CLOSE;
+        static final java.lang.invoke.MethodHandle BUKKIT_VIEW,
+                VIEWERS,
+                OWNER,
+                LOCATION,
+                SET_MAX_STACK,
+                ON_OPEN,
+                ON_CLOSE;
         static final java.lang.reflect.Field MENU_OWNER;
 
         static {
@@ -1395,16 +1536,24 @@ final class NmsBridge implements NmsHost {
             Class<?> container = net.minecraft.world.Container.class;
             Class<?> human = org.bukkit.craftbukkit.entity.CraftHumanEntity.class;
             try {
-                BUKKIT_VIEW = lookup.findVirtual(net.minecraft.world.inventory.AbstractContainerMenu.class, "getBukkitView",
+                BUKKIT_VIEW = lookup.findVirtual(
+                        net.minecraft.world.inventory.AbstractContainerMenu.class,
+                        "getBukkitView",
                         java.lang.invoke.MethodType.methodType(org.bukkit.inventory.InventoryView.class));
-                VIEWERS = lookup.findVirtual(container, "getViewers", java.lang.invoke.MethodType.methodType(List.class));
-                OWNER = lookup.findVirtual(container, "getOwner",
+                VIEWERS =
+                        lookup.findVirtual(container, "getViewers", java.lang.invoke.MethodType.methodType(List.class));
+                OWNER = lookup.findVirtual(
+                        container,
+                        "getOwner",
                         java.lang.invoke.MethodType.methodType(org.bukkit.inventory.InventoryHolder.class));
-                LOCATION = lookup.findVirtual(container, "getLocation", java.lang.invoke.MethodType.methodType(Location.class));
-                SET_MAX_STACK = lookup.findVirtual(container, "setMaxStackSize",
-                        java.lang.invoke.MethodType.methodType(void.class, int.class));
-                ON_OPEN = lookup.findVirtual(container, "onOpen", java.lang.invoke.MethodType.methodType(void.class, human));
-                ON_CLOSE = lookup.findVirtual(container, "onClose", java.lang.invoke.MethodType.methodType(void.class, human));
+                LOCATION = lookup.findVirtual(
+                        container, "getLocation", java.lang.invoke.MethodType.methodType(Location.class));
+                SET_MAX_STACK = lookup.findVirtual(
+                        container, "setMaxStackSize", java.lang.invoke.MethodType.methodType(void.class, int.class));
+                ON_OPEN = lookup.findVirtual(
+                        container, "onOpen", java.lang.invoke.MethodType.methodType(void.class, human));
+                ON_CLOSE = lookup.findVirtual(
+                        container, "onClose", java.lang.invoke.MethodType.methodType(void.class, human));
                 MENU_OWNER = net.minecraft.world.inventory.InventoryMenu.class.getDeclaredField("owner");
                 MENU_OWNER.setAccessible(true);
             } catch (ReflectiveOperationException e) {

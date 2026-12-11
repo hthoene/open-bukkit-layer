@@ -21,6 +21,7 @@ import net.minecraft.world.level.material.FluidState;
  */
 final class ShadowChunk extends LevelChunk {
     private LevelChunkSection[] shadowSections;
+
     private ShadowChunk() {
         super(null, null);
         throw new AssertionError("allocated, never constructed");
@@ -70,7 +71,8 @@ final class ShadowChunk extends LevelChunk {
         if (chunk == null) {
             return null;
         }
-        LevelChunkSection[] sections = new LevelChunkSection[Math.min(level.getSectionsCount(), blocks.palettes().length)];
+        LevelChunkSection[] sections =
+                new LevelChunkSection[Math.min(level.getSectionsCount(), blocks.palettes().length)];
         for (int i = 0; i < sections.length; i++) {
             sections[i] = BlocksSection.of(blocks.palettes()[i], blocks.indices()[i]);
         }
@@ -83,7 +85,8 @@ final class ShadowChunk extends LevelChunk {
         LevelChunkSection[] sections = shadowSections;
         if (sections != null && sections.length > 0 && sections[0] instanceof BlocksSection) {
             int index = getSectionIndex(pos.getY());
-            return index < 0 || index >= sections.length ? net.minecraft.world.level.block.Blocks.VOID_AIR.defaultBlockState()
+            return index < 0 || index >= sections.length
+                    ? net.minecraft.world.level.block.Blocks.VOID_AIR.defaultBlockState()
                     : sections[index].getBlockState(pos.getX() & 15, pos.getY() & 15, pos.getZ() & 15);
         }
         return getLevel().getBlockState(pos);
@@ -98,8 +101,11 @@ final class ShadowChunk extends LevelChunk {
             ChunkPos pos = getPos();
             sections = new LevelChunkSection[level.getSectionsCount()];
             for (int i = 0; i < sections.length; i++) {
-                sections[i] = ShadowSection.of(level, pos.getMinBlockX(),
-                        SectionPos.sectionToBlockCoord(level.getMinSectionY() + i), pos.getMinBlockZ());
+                sections[i] = ShadowSection.of(
+                        level,
+                        pos.getMinBlockX(),
+                        SectionPos.sectionToBlockCoord(level.getMinSectionY() + i),
+                        pos.getMinBlockZ());
             }
             shadowSections = sections;
         }

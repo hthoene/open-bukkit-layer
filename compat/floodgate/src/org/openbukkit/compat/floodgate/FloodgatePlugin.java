@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit.compat.floodgate;
 
-import org.openbukkit.NativeHooks;
-import org.openbukkit.abi.*;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -13,6 +11,8 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.geysermc.floodgate.api.InstanceHolder;
+import org.openbukkit.NativeHooks;
+import org.openbukkit.abi.*;
 
 /**
  * Floodgate on Soulshale: the Floodgate API for the Bedrock players of the server's own Bedrock
@@ -33,9 +33,11 @@ public final class FloodgatePlugin extends JavaPlugin implements Listener {
     public void onEnable() {
         writeKey();
         getServer().getPluginManager().registerEvents(this, this);
-        getLogger().info(OpenBukkitFloodgateApi.SUPPORTED
-                ? "Floodgate API " + getPluginMeta().getVersion() + " on the server's Bedrock frontend"
-                : "Floodgate API without Bedrock players: the server has no Bedrock interface");
+        getLogger()
+                .info(
+                        OpenBukkitFloodgateApi.SUPPORTED
+                                ? "Floodgate API " + getPluginMeta().getVersion() + " on the server's Bedrock frontend"
+                                : "Floodgate API without Bedrock players: the server has no Bedrock interface");
     }
 
     /**

@@ -37,17 +37,25 @@ public final class NmsLinkCheck {
     private NmsLinkCheck() {}
 
     /** Classes to skip, e.g. adapters for other Minecraft versions: {@code -Dexclude=<regex>}. */
-    private static final java.util.regex.Pattern EXCLUDE =
-            System.getProperty("exclude") == null ? null : java.util.regex.Pattern.compile(System.getProperty("exclude"));
+    private static final java.util.regex.Pattern EXCLUDE = System.getProperty("exclude") == null
+            ? null
+            : java.util.regex.Pattern.compile(System.getProperty("exclude"));
 
-    private static final List<String> INTERNAL = List.of("net/minecraft/", "com/mojang/", "org/bukkit/craftbukkit/",
-            "io/papermc/paper/adventure/", "io/papermc/paper/util/", "ca/spottedleaf/", "io/netty/");
+    private static final List<String> INTERNAL = List.of(
+            "net/minecraft/",
+            "com/mojang/",
+            "org/bukkit/craftbukkit/",
+            "io/papermc/paper/adventure/",
+            "io/papermc/paper/util/",
+            "ca/spottedleaf/",
+            "io/netty/");
 
     public static void main(String[] args) throws Exception {
         LayerLoader layer = new LayerLoader(urls(args[0]), ClassLoader.getPlatformClassLoader());
-        Class<?> type = Class.forName("org.openbukkit.nms.boot.MojangLoader", true,
-                new java.net.URLClassLoader(urls(args[1]), layer.own()));
-        ClassLoader mojang = (ClassLoader) type.getConstructor(URL[].class, ClassLoader.class).newInstance(urls(args[1]), layer.own());
+        Class<?> type = Class.forName(
+                "org.openbukkit.nms.boot.MojangLoader", true, new java.net.URLClassLoader(urls(args[1]), layer.own()));
+        ClassLoader mojang = (ClassLoader)
+                type.getConstructor(URL[].class, ClassLoader.class).newInstance(urls(args[1]), layer.own());
         Method owns = type.getMethod("owns", String.class);
         layer.attach(mojang, name -> {
             try {
@@ -79,7 +87,8 @@ public final class NmsLinkCheck {
         try (JarFile file = new JarFile(jar)) {
             for (JarEntry e : Collections.list(file.entries())) {
                 String name = e.getName();
-                if (!name.endsWith(".class") || packages.stream().noneMatch(name::startsWith)
+                if (!name.endsWith(".class")
+                        || packages.stream().noneMatch(name::startsWith)
                         || (EXCLUDE != null && EXCLUDE.matcher(name).find())) {
                     continue;
                 }
@@ -97,7 +106,8 @@ public final class NmsLinkCheck {
                         refs++;
                         String problem = resolve(loader, owner, ref);
                         if (problem != null) {
-                            missing.computeIfAbsent(problem, k -> new java.util.TreeSet<>()).add(simple(user));
+                            missing.computeIfAbsent(problem, k -> new java.util.TreeSet<>())
+                                    .add(simple(user));
                         }
                     } else if (entry instanceof ClassEntry c) {
                         String owner = c.asInternalName();
@@ -106,15 +116,16 @@ public final class NmsLinkCheck {
                         }
                         refs++;
                         if (load(loader, owner) == null) {
-                            missing.computeIfAbsent("class " + owner, k -> new java.util.TreeSet<>()).add(simple(user));
+                            missing.computeIfAbsent("class " + owner, k -> new java.util.TreeSet<>())
+                                    .add(simple(user));
                         }
                     }
                 }
             }
         }
         System.out.printf("== %s %s: %d references, %d unresolved%n", jar.getName(), packages, refs, missing.size());
-        missing.forEach((k, v) -> System.out.println("  " + k + "   <- " + String.join(", ", v.stream().limit(3).toList())
-                + (v.size() > 3 ? " +" + (v.size() - 3) : "")));
+        missing.forEach((k, v) -> System.out.println("  " + k + "   <- "
+                + String.join(", ", v.stream().limit(3).toList()) + (v.size() > 3 ? " +" + (v.size() - 3) : "")));
     }
 
     private static String simple(String internal) {
@@ -152,13 +163,16 @@ public final class NmsLinkCheck {
                 }
                 if (field) {
                     for (Field f : k.getDeclaredFields()) {
-                        if (f.getName().equals(member) && f.getType().descriptorString().equals(desc)) {
+                        if (f.getName().equals(member)
+                                && f.getType().descriptorString().equals(desc)) {
                             return null;
                         }
                     }
                 } else if (member.equals("<init>")) {
                     for (Constructor<?> m : k.getDeclaredConstructors()) {
-                        if (MethodType.methodType(void.class, m.getParameterTypes()).descriptorString().equals(desc)) {
+                        if (MethodType.methodType(void.class, m.getParameterTypes())
+                                .descriptorString()
+                                .equals(desc)) {
                             return null;
                         }
                     }
@@ -166,7 +180,9 @@ public final class NmsLinkCheck {
                 } else {
                     for (Method m : k.getDeclaredMethods()) {
                         if (m.getName().equals(member)
-                                && MethodType.methodType(m.getReturnType(), m.getParameterTypes()).descriptorString().equals(desc)) {
+                                && MethodType.methodType(m.getReturnType(), m.getParameterTypes())
+                                        .descriptorString()
+                                        .equals(desc)) {
                             return null;
                         }
                     }

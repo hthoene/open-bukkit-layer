@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.*;
-import java.io.IOException;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
 import java.net.URL;
@@ -20,6 +17,8 @@ import java.util.Map;
 import org.bukkit.Material;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.material.MaterialData;
+import org.openbukkit.abi.*;
+import org.openbukkit.jvm.Native;
 
 /**
  * Pre-1.13 ("legacy") materials with their data values and today's materials and block states,
@@ -34,9 +33,11 @@ public final class LegacyMaterials {
 
     /** Part of the cache file name: raise when the table's content changes. */
     private static final int VERSION = 1;
+
     private static final Material[] ALL = Material.values();
     /** Ordinal of the first legacy material (Bukkit declares them last). */
     static final int FIRST = Material.LEGACY_AIR.ordinal();
+
     private static final int COUNT = ALL.length - FIRST;
 
     private static volatile Table table;
@@ -45,7 +46,12 @@ public final class LegacyMaterials {
     private record Variant(int index, Map<String, String> props) {}
 
     /** The converted table; arrays by legacy index, or by modern ordinal for the reverse ones. */
-    private record Table(Material[] item, Material[] block, String[] state, Material[] legacyItem, Material[] legacyBlock,
+    private record Table(
+            Material[] item,
+            Material[] block,
+            String[] state,
+            Material[] legacyItem,
+            Material[] legacyBlock,
             Map<Material, List<Variant>> variants) {}
 
     /** The table, made or read on first use. */
@@ -86,12 +92,16 @@ public final class LegacyMaterials {
             Path tmp = Files.createTempFile(dir, "legacy-materials", ".tmp");
             Files.write(tmp, lines, StandardCharsets.UTF_8);
             Files.move(tmp, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-            Native.log(SoulCore.log_level.INFO, "Legacy material support: converted the pre-1.13 materials with Minecraft's data fixers in "
-                    + (System.nanoTime() - start) / 1_000_000 + " ms (once per Minecraft version)");
+            Native.log(
+                    SoulCore.log_level.INFO,
+                    "Legacy material support: converted the pre-1.13 materials with Minecraft's data fixers in "
+                            + (System.nanoTime() - start) / 1_000_000 + " ms (once per Minecraft version)");
             return parse(lines);
         } catch (Throwable e) {
-            Native.log(SoulCore.log_level.WARN, "Legacy material support without Minecraft's data fixers (legacy materials map by name only): "
-                    + e);
+            Native.log(
+                    SoulCore.log_level.WARN,
+                    "Legacy material support without Minecraft's data fixers (legacy materials map by name only): "
+                            + e);
             return parse(List.of());
         }
     }
@@ -105,27 +115,46 @@ public final class LegacyMaterials {
      */
     static List<String> extract(URL[] jars) throws Exception {
         List<String> lines = new ArrayList<>();
-        try (URLClassLoader mc = new URLClassLoader("openbukkit-legacy-materials", jars, ClassLoader.getPlatformClassLoader())) {
-            mc.loadClass("net.minecraft.SharedConstants").getMethod("tryDetectVersion").invoke(null);
-            Object version = mc.loadClass("net.minecraft.SharedConstants").getMethod("getCurrentVersion").invoke(null);
-            Object dataVersion = mc.loadClass("net.minecraft.WorldVersion").getMethod("dataVersion").invoke(version);
-            int current = (int) mc.loadClass("net.minecraft.world.level.storage.DataVersion").getMethod("version").invoke(dataVersion);
+        try (URLClassLoader mc =
+                new URLClassLoader("openbukkit-legacy-materials", jars, ClassLoader.getPlatformClassLoader())) {
+            mc.loadClass("net.minecraft.SharedConstants")
+                    .getMethod("tryDetectVersion")
+                    .invoke(null);
+            Object version = mc.loadClass("net.minecraft.SharedConstants")
+                    .getMethod("getCurrentVersion")
+                    .invoke(null);
+            Object dataVersion = mc.loadClass("net.minecraft.WorldVersion")
+                    .getMethod("dataVersion")
+                    .invoke(version);
+            int current = (int) mc.loadClass("net.minecraft.world.level.storage.DataVersion")
+                    .getMethod("version")
+                    .invoke(dataVersion);
             Class<?> dynamic = mc.loadClass("com.mojang.serialization.Dynamic");
             Class<?> opsType = mc.loadClass("com.mojang.serialization.DynamicOps");
-            Object ops = mc.loadClass("com.mojang.serialization.JavaOps").getField("INSTANCE").get(null);
+            Object ops = mc.loadClass("com.mojang.serialization.JavaOps")
+                    .getField("INSTANCE")
+                    .get(null);
             Constructor<?> newDynamic = dynamic.getConstructor(opsType, Object.class);
             Method convert = dynamic.getMethod("convert", opsType);
             Method value = dynamic.getMethod("getValue");
             Class<?> references = mc.loadClass("net.minecraft.util.datafix.fixes.References");
             Object itemName = references.getField("ITEM_NAME").get(null);
             Object blockState = references.getField("BLOCK_STATE").get(null);
-            Object fixer = mc.loadClass("net.minecraft.util.datafix.DataFixers").getMethod("getDataFixer").invoke(null);
-            Method update = mc.loadClass("com.mojang.datafixers.DataFixer").getMethod("update",
-                    mc.loadClass("com.mojang.datafixers.DSL$TypeReference"), dynamic, int.class, int.class);
+            Object fixer = mc.loadClass("net.minecraft.util.datafix.DataFixers")
+                    .getMethod("getDataFixer")
+                    .invoke(null);
+            Method update = mc.loadClass("com.mojang.datafixers.DataFixer")
+                    .getMethod(
+                            "update",
+                            mc.loadClass("com.mojang.datafixers.DSL$TypeReference"),
+                            dynamic,
+                            int.class,
+                            int.class);
             Class<?> blocks = mc.loadClass("net.minecraft.util.datafix.fixes.BlockStateData");
             Method flattened = blocks.getMethod("getTag", int.class);
             Method blockName = blocks.getMethod("upgradeBlock", String.class);
-            Method itemOfId = mc.loadClass("net.minecraft.util.datafix.fixes.ItemIdFix").getMethod("getItem", int.class);
+            Method itemOfId =
+                    mc.loadClass("net.minecraft.util.datafix.fixes.ItemIdFix").getMethod("getItem", int.class);
             Method flattenItem = mc.loadClass("net.minecraft.util.datafix.fixes.ItemStackTheFlatteningFix")
                     .getMethod("updateItem", String.class, int.class);
             for (int i = FIRST; i < ALL.length; i++) {
@@ -140,14 +169,19 @@ public final class LegacyMaterials {
                         if (name == null) {
                             name = (String) blockName.invoke(null, old);
                         }
-                        Object fixed = value.invoke(update.invoke(fixer, itemName, newDynamic.newInstance(ops,
-                                name.equals(old) ? old : name), name.equals(old) ? 102 : 1451, current));
+                        Object fixed = value.invoke(update.invoke(
+                                fixer,
+                                itemName,
+                                newDynamic.newInstance(ops, name.equals(old) ? old : name),
+                                name.equals(old) ? 102 : 1451,
+                                current));
                         item = fixed instanceof String s ? s : "-";
                     }
                     String state = "-";
                     if (id < 256) {
                         // The block of 1.13's flattening (data version 1451), then upgraded.
-                        Object tag = update.invoke(fixer, blockState, flattened.invoke(null, id << 4 | data), 1451, current);
+                        Object tag =
+                                update.invoke(fixer, blockState, flattened.invoke(null, id << 4 | data), 1451, current);
                         state = stateString(value.invoke(convert.invoke(tag, ops)));
                     }
                     lines.add(m.name() + ' ' + data + ' ' + item + ' ' + state);
@@ -170,7 +204,11 @@ public final class LegacyMaterials {
         StringBuilder b = new StringBuilder(n);
         if (props instanceof Map<?, ?> p && !p.isEmpty()) {
             b.append('[');
-            new java.util.TreeMap<>(p).forEach((k, v) -> b.append(b.charAt(b.length() - 1) == '[' ? "" : ",").append(k).append('=').append(v));
+            new java.util.TreeMap<>(p)
+                    .forEach((k, v) -> b.append(b.charAt(b.length() - 1) == '[' ? "" : ",")
+                            .append(k)
+                            .append('=')
+                            .append(v));
             b.append(']');
         }
         return b.toString();
@@ -204,7 +242,8 @@ public final class LegacyMaterials {
         for (int i = 0; i < COUNT; i++) {
             Material same = Material.getMaterial(ALL[FIRST + i].name().substring(Material.LEGACY_PREFIX.length()));
             if (same == null) {
-                String to = LegacyNames.newName("org/bukkit/Material", ALL[FIRST + i].name().substring(Material.LEGACY_PREFIX.length()));
+                String to = LegacyNames.newName(
+                        "org/bukkit/Material", ALL[FIRST + i].name().substring(Material.LEGACY_PREFIX.length()));
                 same = to != null ? Material.getMaterial(to) : null;
             }
             if (same != null && item[i * 16] == null && block[i * 16] == null) {
@@ -277,7 +316,9 @@ public final class LegacyMaterials {
         int base = index(material, 0);
         Material[] first = itemPriority ? t.item : t.block;
         Material[] second = itemPriority ? t.block : t.item;
-        Material m = first[at] != null ? first[at] : second[at] != null ? second[at] : first[base] != null ? first[base] : second[base];
+        Material m = first[at] != null
+                ? first[at]
+                : second[at] != null ? second[at] : first[base] != null ? first[base] : second[base];
         return m != null ? m : Material.AIR;
     }
 

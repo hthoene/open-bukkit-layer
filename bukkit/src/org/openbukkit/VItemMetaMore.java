@@ -43,7 +43,10 @@ public interface VItemMetaMore extends BlockDataMeta {
         for (var e : props.entrySet()) {
             String name = String.valueOf(e.getKey());
             if (own.containsKey(name)) {
-                state.append(state.isEmpty() ? "" : ",").append(name).append('=').append(e.getValue());
+                state.append(state.isEmpty() ? "" : ",")
+                        .append(name)
+                        .append('=')
+                        .append(e.getValue());
             }
         }
         return state.isEmpty() ? base : Bukkit.createBlockData(type, "[" + state + "]");
@@ -81,7 +84,8 @@ public interface VItemMetaMore extends BlockDataMeta {
 
     default net.md_5.bungee.api.chat.BaseComponent[] getDisplayNameComponent() {
         Component name = meta().displayName();
-        return name == null ? new net.md_5.bungee.api.chat.BaseComponent[0]
+        return name == null
+                ? new net.md_5.bungee.api.chat.BaseComponent[0]
                 : net.md_5.bungee.chat.ComponentSerializer.parse(Texts.json(name));
     }
 
@@ -263,7 +267,8 @@ public interface VItemMetaMore extends BlockDataMeta {
     }
 
     @Override
-    default void setDamageResistantTypes(io.papermc.paper.registry.set.RegistryKeySet<org.bukkit.damage.DamageType> types) {
+    default void setDamageResistantTypes(
+            io.papermc.paper.registry.set.RegistryKeySet<org.bukkit.damage.DamageType> types) {
         if (types == null) {
             meta().tags().remove("minecraft:damage_resistant");
             return;

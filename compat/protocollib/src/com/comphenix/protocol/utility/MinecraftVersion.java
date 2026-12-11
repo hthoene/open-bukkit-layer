@@ -132,7 +132,9 @@ public final class MinecraftVersion implements Comparable<MinecraftVersion>, Ser
     }
 
     public String getVersion() {
-        return development == null ? major + "." + minor + "." + build : major + "." + minor + "." + build + "-" + development;
+        return development == null
+                ? major + "." + minor + "." + build
+                : major + "." + minor + "." + build + "-" + development;
     }
 
     @Override

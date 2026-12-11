@@ -4,8 +4,6 @@ package org.openbukkit;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.*;
 import java.io.IOException;
 import java.io.InputStream;
 import java.lang.foreign.MemorySegment;
@@ -17,6 +15,8 @@ import java.util.function.Predicate;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 import java.util.zip.ZipInputStream;
+import org.openbukkit.abi.*;
+import org.openbukkit.jvm.Native;
 
 /**
  * Files of the Vanilla server jar the server runs with (the data of the built-in data pack), for
@@ -38,9 +38,10 @@ final class VanillaJar {
         }
         try (ZipFile jar = new ZipFile(Native.string(buf, true))) {
             ZipEntry inner = null;
-            for (Enumeration<? extends ZipEntry> e = jar.entries(); e.hasMoreElements();) {
+            for (Enumeration<? extends ZipEntry> e = jar.entries(); e.hasMoreElements(); ) {
                 ZipEntry entry = e.nextElement();
-                if (entry.getName().startsWith("META-INF/versions/") && entry.getName().endsWith(".jar")) {
+                if (entry.getName().startsWith("META-INF/versions/")
+                        && entry.getName().endsWith(".jar")) {
                     inner = entry;
                 } else if (wanted.test(entry.getName())) {
                     try (InputStream in = jar.getInputStream(entry)) {
@@ -50,7 +51,7 @@ final class VanillaJar {
             }
             if (inner != null) {
                 try (ZipInputStream in = new ZipInputStream(jar.getInputStream(inner))) {
-                    for (ZipEntry entry; (entry = in.getNextEntry()) != null;) {
+                    for (ZipEntry entry; (entry = in.getNextEntry()) != null; ) {
                         if (!entry.isDirectory() && wanted.test(entry.getName())) {
                             out.put(entry.getName(), in.readAllBytes());
                         }
@@ -95,7 +96,8 @@ final class VanillaJar {
         Map<String, JsonObject> out = new java.util.TreeMap<>();
         for (String name : meta().keySet()) {
             if (name.endsWith("/pack.mcmeta")) {
-                String pack = name.substring("data/minecraft/datapacks/".length(), name.length() - "/pack.mcmeta".length());
+                String pack =
+                        name.substring("data/minecraft/datapacks/".length(), name.length() - "/pack.mcmeta".length());
                 if (json(meta(), name) instanceof JsonObject o) {
                     out.put(pack, o);
                 }
@@ -110,7 +112,10 @@ final class VanillaJar {
             if (p.isJsonObject()) {
                 JsonObject o = p.getAsJsonObject();
                 if (o.has("data_major")) {
-                    return new int[] {o.get("data_major").getAsInt(), o.has("data_minor") ? o.get("data_minor").getAsInt() : 0};
+                    return new int[] {
+                        o.get("data_major").getAsInt(),
+                        o.has("data_minor") ? o.get("data_minor").getAsInt() : 0
+                    };
                 }
                 if (o.has("data")) {
                     return new int[] {o.get("data").getAsInt(), 0};

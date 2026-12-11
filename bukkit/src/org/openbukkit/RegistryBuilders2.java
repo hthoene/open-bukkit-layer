@@ -91,14 +91,17 @@ final class RegistryBuilders2 {
                 }
                 throw new IllegalStateException("A dialog needs a base and a type");
             }
-            return new Gson().toJsonTree(VDialogs.definition(entry.base(), entry.type())).getAsJsonObject();
+            return new Gson()
+                    .toJsonTree(VDialogs.definition(entry.base(), entry.type()))
+                    .getAsJsonObject();
         }
 
         @Override
         public DialogBase base() {
             if (loaded != null && entry.base() == null) {
-                throw new UnsupportedOperationException("Open Bukkit Layer: a dialog read from a data pack cannot be shown "
-                        + "as the API's objects; set its base and type anew");
+                throw new UnsupportedOperationException(
+                        "Open Bukkit Layer: a dialog read from a data pack cannot be shown "
+                                + "as the API's objects; set its base and type anew");
             }
             return entry.base();
         }
@@ -106,8 +109,9 @@ final class RegistryBuilders2 {
         @Override
         public DialogType type() {
             if (loaded != null && entry.type() == null) {
-                throw new UnsupportedOperationException("Open Bukkit Layer: a dialog read from a data pack cannot be shown "
-                        + "as the API's objects; set its base and type anew");
+                throw new UnsupportedOperationException(
+                        "Open Bukkit Layer: a dialog read from a data pack cannot be shown "
+                                + "as the API's objects; set its base and type anew");
             }
             return entry.type();
         }
@@ -131,13 +135,18 @@ final class RegistryBuilders2 {
     }
 
     /** {@code minecraft:sulfur_cube_archetype}, Vanilla's {@code SulfurCubeArchetype} fields. */
-    static final class SulfurArchetype extends RegistryBuilders.Json implements SulfurCubeArchetypeRegistryEntry.Builder {
+    static final class SulfurArchetype extends RegistryBuilders.Json
+            implements SulfurCubeArchetypeRegistryEntry.Builder {
         SulfurArchetype() {
             json.add("items", new JsonArray());
             json.add("knockback_modifiers", knockback(KnockbackModifiers.of(0.33F, 0.06F)));
-            json.add("sound_settings", sounds(SoundSettings.of(
-                    soundKey("minecraft:entity.sulfur_cube.regular.hit"), soundKey("minecraft:entity.sulfur_cube.regular.push"),
-                    0.2F, 0.5F)));
+            json.add(
+                    "sound_settings",
+                    sounds(SoundSettings.of(
+                            soundKey("minecraft:entity.sulfur_cube.regular.hit"),
+                            soundKey("minecraft:entity.sulfur_cube.regular.push"),
+                            0.2F,
+                            0.5F)));
         }
 
         private static TypedKey<org.bukkit.Sound> soundKey(String id) {
@@ -199,10 +208,15 @@ final class RegistryBuilders2 {
                 for (JsonElement e : a) {
                     if (e instanceof JsonObject o) {
                         NamespacedKey id = NamespacedKey.fromString(o.get("id").getAsString());
-                        var modifier = new AttributeModifier(id, o.get("amount").getAsDouble(),
+                        var modifier = new AttributeModifier(
+                                id,
+                                o.get("amount").getAsDouble(),
                                 operation(o.get("operation").getAsString()));
-                        out.add(AttributeEntry.of(TypedKey.create(RegistryKey.ATTRIBUTE,
-                                Key.key(o.get("attribute").getAsString())), modifier));
+                        out.add(AttributeEntry.of(
+                                TypedKey.create(
+                                        RegistryKey.ATTRIBUTE,
+                                        Key.key(o.get("attribute").getAsString())),
+                                modifier));
                     }
                 }
             }
@@ -217,7 +231,9 @@ final class RegistryBuilders2 {
         @Override
         public ExplosionSettings explosion() {
             if (json.get("explosion") instanceof JsonObject o) {
-                return ExplosionSettings.of(o.get("power").getAsInt(), o.get("causes_fire").getAsBoolean(),
+                return ExplosionSettings.of(
+                        o.get("power").getAsInt(),
+                        o.get("causes_fire").getAsBoolean(),
                         o.get("fuse").getAsInt());
             }
             return null;
@@ -227,10 +243,17 @@ final class RegistryBuilders2 {
         public ContactDamage contactDamage() {
             if (json.get("contact_damage") instanceof JsonObject o) {
                 JsonElement amount = o.get("amount");
-                float value = amount instanceof JsonPrimitive p ? p.getAsFloat()
-                        : amount instanceof JsonObject a && a.has("value") ? a.get("value").getAsFloat() : 0.0F;
-                return ContactDamage.of(TypedKey.create(RegistryKey.DAMAGE_TYPE, Key.key(o.get("damage_type").getAsString())),
-                        value, o.get("attribute_to_source").getAsBoolean());
+                float value = amount instanceof JsonPrimitive p
+                        ? p.getAsFloat()
+                        : amount instanceof JsonObject a && a.has("value")
+                                ? a.get("value").getAsFloat()
+                                : 0.0F;
+                return ContactDamage.of(
+                        TypedKey.create(
+                                RegistryKey.DAMAGE_TYPE,
+                                Key.key(o.get("damage_type").getAsString())),
+                        value,
+                        o.get("attribute_to_source").getAsBoolean());
             }
             return null;
         }
@@ -244,8 +267,11 @@ final class RegistryBuilders2 {
         @Override
         public SoundSettings soundSettings() {
             JsonObject o = json.get("sound_settings") instanceof JsonObject s ? s : new JsonObject();
-            return SoundSettings.of(soundKey(soundId(o.get("hit_sound"))), soundKey(soundId(o.get("push_sound"))),
-                    f(o, "push_sound_impulse_threshold"), f(o, "push_sound_cooldown"));
+            return SoundSettings.of(
+                    soundKey(soundId(o.get("hit_sound"))),
+                    soundKey(soundId(o.get("push_sound"))),
+                    f(o, "push_sound_impulse_threshold"),
+                    f(o, "push_sound_cooldown"));
         }
 
         @Override

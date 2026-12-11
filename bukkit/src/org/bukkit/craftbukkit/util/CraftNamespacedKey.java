@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.bukkit.craftbukkit.util;
 
-import org.openbukkit.NmsMode;
 import org.bukkit.NamespacedKey;
+import org.openbukkit.NmsMode;
 
 /** Compatibility name: keys between Bukkit's {@link NamespacedKey} and Mojang's {@code Identifier} (NMS mode). */
 public final class CraftNamespacedKey {

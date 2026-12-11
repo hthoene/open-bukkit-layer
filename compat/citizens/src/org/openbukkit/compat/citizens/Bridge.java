@@ -4,8 +4,6 @@ package org.openbukkit.compat.citizens;
 import com.mojang.authlib.GameProfile;
 import com.mojang.authlib.GameProfileRepository;
 import com.mojang.authlib.properties.Property;
-import org.openbukkit.Npcs;
-import org.openbukkit.abi.*;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -29,15 +27,33 @@ import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.meta.SkullMeta;
 import org.bukkit.util.Vector;
+import org.openbukkit.Npcs;
+import org.openbukkit.abi.*;
 
 /** What the Citizens bridge ({@code NMSImpl}) does on Soulshale, in the adapter's own package. */
 public final class Bridge {
     private Bridge() {}
 
     /** Vanilla's poses in protocol order (Citizens names them as Vanilla does). */
-    private static final List<String> POSES = List.of("STANDING", "FALL_FLYING", "SLEEPING", "SWIMMING", "SPIN_ATTACK",
-            "CROUCHING", "LONG_JUMPING", "DYING", "CROAKING", "USING_TONGUE", "SITTING", "ROARING", "SNIFFING",
-            "EMERGING", "DIGGING", "SLIDING", "SHOOTING", "INHALING");
+    private static final List<String> POSES = List.of(
+            "STANDING",
+            "FALL_FLYING",
+            "SLEEPING",
+            "SWIMMING",
+            "SPIN_ATTACK",
+            "CROUCHING",
+            "LONG_JUMPING",
+            "DYING",
+            "CROAKING",
+            "USING_TONGUE",
+            "SITTING",
+            "ROARING",
+            "SNIFFING",
+            "EMERGING",
+            "DIGGING",
+            "SLIDING",
+            "SHOOTING",
+            "INHALING");
 
     /** Every living type (and players) gets Soulshale's controller; armor stands are no NPCs here. */
     public static void registerControllers() {
@@ -95,7 +111,9 @@ public final class Bridge {
     /** An Adventure audience (Citizens' relocated type) of Bukkit senders. */
     private static Object audience(ClassLoader loader, Class<?> type, java.util.List<Object> to) {
         return java.lang.reflect.Proxy.newProxyInstance(loader, new Class<?>[] {type}, (p, m, args) -> {
-            if (args != null && args.length >= 1 && (m.getName().equals("sendMessage") || m.getName().equals("sendActionBar"))) {
+            if (args != null
+                    && args.length >= 1
+                    && (m.getName().equals("sendMessage") || m.getName().equals("sendActionBar"))) {
                 net.kyori.adventure.text.Component text = toNative(args[args.length == 1 ? 0 : args.length - 1]);
                 if (text == null && args.length > 1) {
                     text = toNative(args[0]);
@@ -125,7 +143,11 @@ public final class Bridge {
         if (type == boolean.class) {
             return false;
         }
-        if (type == int.class || type == long.class || type == short.class || type == byte.class || type == char.class) {
+        if (type == int.class
+                || type == long.class
+                || type == short.class
+                || type == byte.class
+                || type == char.class) {
             return 0;
         }
         if (type == float.class || type == double.class) {
@@ -151,10 +173,12 @@ public final class Bridge {
             if (!type.isInstance(component)) {
                 return null;
             }
-            Class<?> gson = Class.forName("clib.net.kyori.adventure.text.serializer.gson.GsonComponentSerializer", true, loader);
+            Class<?> gson = Class.forName(
+                    "clib.net.kyori.adventure.text.serializer.gson.GsonComponentSerializer", true, loader);
             Object serializer = gson.getMethod("gson").invoke(null);
             Object json = gson.getMethod("serialize", type).invoke(serializer, component);
-            return net.kyori.adventure.text.serializer.gson.GsonComponentSerializer.gson().deserialize((String) json);
+            return net.kyori.adventure.text.serializer.gson.GsonComponentSerializer.gson()
+                    .deserialize((String) json);
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
             return null;
         }
@@ -164,7 +188,8 @@ public final class Bridge {
      * The spawned NPCs: they are updated every tick ({@link #tick}). By identity: entities are
      * equal by UUID, and a respawned NPC has the old one's.
      */
-    private static final java.util.Set<NpcMob> SPAWNED = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+    private static final java.util.Set<NpcMob> SPAWNED =
+            java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
 
     /**
      * Updates the spawned NPCs every tick, as Citizens' own entities do from their tick on Paper
@@ -259,7 +284,8 @@ public final class Bridge {
      * movement_speed}; a player NPC's is a player's 0.1).
      */
     public static double modifier(Entity entity, double speed) {
-        double base = entity instanceof NpcHuman ? 0.1
+        double base = entity instanceof NpcHuman
+                ? 0.1
                 : entity instanceof LivingEntity l ? attribute(l, "movement_speed", 0) : 0;
         return base > 0 ? speed / base : 1.0;
     }
@@ -345,11 +371,14 @@ public final class Bridge {
         if (p == null) {
             return null;
         }
-        com.google.common.collect.Multimap<String, Property> map = com.google.common.collect.LinkedHashMultimap.create();
+        com.google.common.collect.Multimap<String, Property> map =
+                com.google.common.collect.LinkedHashMultimap.create();
         for (var q : p.getProperties()) {
             map.put(q.getName(), new Property(q.getName(), q.getValue(), q.getSignature()));
         }
-        return new GameProfile(p.getId() == null ? new UUID(0, 0) : p.getId(), p.getName() == null ? "" : p.getName(),
+        return new GameProfile(
+                p.getId() == null ? new UUID(0, 0) : p.getId(),
+                p.getName() == null ? "" : p.getName(),
                 new com.mojang.authlib.properties.PropertyMap(map));
     }
 

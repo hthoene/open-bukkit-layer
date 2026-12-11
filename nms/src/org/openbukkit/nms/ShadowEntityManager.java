@@ -40,8 +40,8 @@ final class ShadowEntityManager extends PersistentEntitySectionManager<Entity> {
         tag.remove("Pos");
         tag.remove("Passengers");
         String type = EntityType.getKey(entity.getType()).toString();
-        NmsHost.Entity info = Nms.host().spawnEntity(level.dimensionName(), type, entity.getX(), entity.getY(),
-                entity.getZ(), tag.toString());
+        NmsHost.Entity info = Nms.host()
+                .spawnEntity(level.dimensionName(), type, entity.getX(), entity.getY(), entity.getZ(), tag.toString());
         if (info == null) {
             return false;
         }

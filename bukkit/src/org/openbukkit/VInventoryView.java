@@ -31,7 +31,8 @@ public abstract class VInventoryView implements InventoryView {
     static VInventoryView create(VPlayer player, VInventory top, Component title) {
         try {
             @SuppressWarnings("unchecked")
-            Class<VInventoryView> typed = top instanceof VMenuInventory m ? (Class<VInventoryView>) VMenuViews.viewClass(m.menuType) : null;
+            Class<VInventoryView> typed =
+                    top instanceof VMenuInventory m ? (Class<VInventoryView>) VMenuViews.viewClass(m.menuType) : null;
             VInventoryView view = Impl.of(typed != null ? typed : VInventoryView.class)
                     .getDeclaredConstructor(VPlayer.class, VInventory.class, Component.class)
                     .newInstance(player, top, title);
@@ -52,9 +53,11 @@ public abstract class VInventoryView implements InventoryView {
         if (own() || top instanceof VMountInventory || top instanceof VMobInventory) {
             return null;
         }
-        String key = top instanceof VMenuInventory m ? m.menuType
+        String key = top instanceof VMenuInventory m
+                ? m.menuType
                 : top instanceof VCustomInventory || top.getType() == InventoryType.CHEST
-                        ? VCustomInventory.menuType(top.getType().name(), top.getSize()) : null;
+                        ? VCustomInventory.menuType(top.getType().name(), top.getSize())
+                        : null;
         if (key != null) {
             org.bukkit.NamespacedKey k = org.bukkit.NamespacedKey.fromString(key);
             return k == null ? null : org.bukkit.Registry.MENU.get(k);
@@ -132,7 +135,9 @@ public abstract class VInventoryView implements InventoryView {
             if (top.getType() == InventoryType.CRAFTING || top.getType() == InventoryType.WORKBENCH) {
                 return slot == 0 ? InventoryType.SlotType.RESULT : InventoryType.SlotType.CRAFTING;
             }
-            return slot == VMenuViews.resultSlot(top.getType()) ? InventoryType.SlotType.RESULT : InventoryType.SlotType.CONTAINER;
+            return slot == VMenuViews.resultSlot(top.getType())
+                    ? InventoryType.SlotType.RESULT
+                    : InventoryType.SlotType.CONTAINER;
         }
         int index = convertSlot(slot);
         if (index < 9) {
@@ -196,8 +201,8 @@ public abstract class VInventoryView implements InventoryView {
         nbt.put("Item", VEntityKinds.itemNbt(item));
         nbt.put("PickupDelay", (short) 40);
         nbt.put("Thrower", VEntityKinds.uuidNbt(player.getUniqueId()));
-        var drop = (org.bukkit.entity.Item) VWorldGaps.Unspawned.create((VWorld) player.getWorld(),
-                org.bukkit.entity.EntityType.ITEM, at, nbt);
+        var drop = (org.bukkit.entity.Item)
+                VWorldGaps.Unspawned.create((VWorld) player.getWorld(), org.bukkit.entity.EntityType.ITEM, at, nbt);
         if (ApiEvents.call(new org.bukkit.event.player.PlayerDropItemEvent(player, drop))) {
             VWorldGaps.Unspawned.spawn(drop, null, player.getWorld());
         }
@@ -230,6 +235,7 @@ public abstract class VInventoryView implements InventoryView {
      * read while the core hands the click to plugins.
      */
     private int eventSlot = Integer.MIN_VALUE;
+
     private ItemStack eventItem;
 
     void eventItem(int slot, ItemStack item) {

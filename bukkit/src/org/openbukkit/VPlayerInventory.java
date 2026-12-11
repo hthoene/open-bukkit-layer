@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.*;
 import java.lang.invoke.MethodHandle;
 import java.util.List;
 import org.bukkit.entity.HumanEntity;
@@ -11,13 +9,16 @@ import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
+import org.openbukkit.abi.*;
+import org.openbukkit.jvm.Native;
 
 /**
  * A player's inventory in Bukkit's slot order (0–8 hotbar, 9–35 main, 36–39 boots to helmet, 40
  * off hand, 41 body, 42 saddle: Vanilla's {@code Inventory.EQUIPMENT_SLOT_MAPPING}); every slot
  * is read from and written to the server ({@code /item} slot names).
  */
-public abstract class VPlayerInventory extends VInventory implements PlayerInventory, org.bukkit.inventory.EntityEquipment {
+public abstract class VPlayerInventory extends VInventory
+        implements PlayerInventory, org.bukkit.inventory.EntityEquipment {
     private static final MethodHandle NEW = Impl.constructor(VPlayerInventory.class, VPlayer.class);
     private static final String[] SLOTS = new String[43];
     /** The slot number of the selected hotbar slot ({@code weapon.mainhand}) for mirrors. */
@@ -68,7 +69,9 @@ public abstract class VPlayerInventory extends VInventory implements PlayerInven
             return false;
         }
         int status = EntityApi.slot(player.getUniqueId(), SLOTS[0], new String[1]);
-        return status == SoulCore.status.UNSUPPORTED || status == SoulCore.status.WRONG_OWNER || status == SoulCore.status.NOT_FOUND;
+        return status == SoulCore.status.UNSUPPORTED
+                || status == SoulCore.status.WRONG_OWNER
+                || status == SoulCore.status.NOT_FOUND;
     }
 
     /** Runs a change after the running event when the inventory is lent out to it. */
@@ -116,7 +119,8 @@ public abstract class VPlayerInventory extends VInventory implements PlayerInven
             int status = EntityApi.slot(player.getUniqueId(), slot, snbt);
             if (status == SoulCore.status.OK) {
                 lastRead.put(slot, snbt[0]);
-            } else if ((status == SoulCore.status.WRONG_PHASE || status == SoulCore.status.WRONG_OWNER) && lastRead.containsKey(slot)) {
+            } else if ((status == SoulCore.status.WRONG_PHASE || status == SoulCore.status.WRONG_OWNER)
+                    && lastRead.containsKey(slot)) {
                 // A packet listener on a network thread (InteractiveChat showing the item in a
                 // chat line): the server cannot read now, Paper would answer; the last read stands in.
                 snbt[0] = lastRead.get(slot);
@@ -132,8 +136,11 @@ public abstract class VPlayerInventory extends VInventory implements PlayerInven
         int w = player.worldId();
         String snbt = stack == null ? "{}" : stack.toSnbt();
         int status = EntityApi.setSlot(player.getUniqueId(), slot, snbt);
-        if (status != SoulCore.status.OK && Events.depth > 0 && (status == SoulCore.status.UNSUPPORTED
-                || status == SoulCore.status.WRONG_OWNER || status == SoulCore.status.NOT_FOUND)) {
+        if (status != SoulCore.status.OK
+                && Events.depth > 0
+                && (status == SoulCore.status.UNSUPPORTED
+                        || status == SoulCore.status.WRONG_OWNER
+                        || status == SoulCore.status.NOT_FOUND)) {
             pending.put(slot, snbt);
             Layer.server.scheduler.onWorld(w, () -> {
                 pending.remove(slot, snbt);

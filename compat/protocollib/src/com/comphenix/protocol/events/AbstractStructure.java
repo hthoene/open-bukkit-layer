@@ -11,8 +11,6 @@ import com.comphenix.protocol.wrappers.WrappedBlockData;
 import com.comphenix.protocol.wrappers.WrappedChatComponent;
 import com.comphenix.protocol.wrappers.WrappedDataValue;
 import com.comphenix.protocol.wrappers.WrappedGameProfile;
-import org.openbukkit.compat.protocollib.Kind;
-import org.openbukkit.compat.protocollib.Packets;
 import java.time.Instant;
 import java.util.List;
 import java.util.Set;
@@ -24,6 +22,8 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.util.Vector;
+import org.openbukkit.compat.protocollib.Kind;
+import org.openbukkit.compat.protocollib.Packets;
 
 /**
  * Typed access to the fields of a packet. On Soulshale the fields are those Soulshale maps for the

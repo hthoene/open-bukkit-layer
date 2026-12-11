@@ -34,12 +34,13 @@ final class ShadowServer extends DedicatedServer {
     }
 
     /** Where Mojang's packet handlers check their thread ({@code PacketUtils.ensureRunningOnSameThread}). */
-    private static final net.minecraft.network.PacketProcessor PROCESSOR = new net.minecraft.network.PacketProcessor(null) {
-        @Override
-        public boolean isSameThread() {
-            return Nms.host().isServerThread();
-        }
-    };
+    private static final net.minecraft.network.PacketProcessor PROCESSOR =
+            new net.minecraft.network.PacketProcessor(null) {
+                @Override
+                public boolean isSameThread() {
+                    return Nms.host().isServerThread();
+                }
+            };
 
     @Override
     public net.minecraft.network.PacketProcessor packetProcessor() {
@@ -65,18 +66,26 @@ final class ShadowServer extends DedicatedServer {
         net.minecraft.world.level.levelgen.WorldGenSettings w = worldGen;
         int count = levels().size();
         if (w == null || worldGenLevels != count) {
-            var dimensions = new java.util.LinkedHashMap<net.minecraft.resources.ResourceKey<net.minecraft.world.level.dimension.LevelStem>,
+            var dimensions = new java.util.LinkedHashMap<
+                    net.minecraft.resources.ResourceKey<net.minecraft.world.level.dimension.LevelStem>,
                     net.minecraft.world.level.dimension.LevelStem>(Nms.registries()
                     .lookupOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET)
-                    .getOrThrow(net.minecraft.world.level.levelgen.presets.WorldPresets.NORMAL).value()
-                    .createWorldDimensions().dimensions());
+                    .getOrThrow(net.minecraft.world.level.levelgen.presets.WorldPresets.NORMAL)
+                    .value()
+                    .createWorldDimensions()
+                    .dimensions());
             for (net.minecraft.server.level.ServerLevel level : levels().values()) {
-                dimensions.put(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.LEVEL_STEM,
-                        level.dimension().identifier()), new net.minecraft.world.level.dimension.LevelStem(
-                        level.dimensionTypeRegistration(), level.getChunkSource().getGenerator()));
+                dimensions.put(
+                        net.minecraft.resources.ResourceKey.create(
+                                net.minecraft.core.registries.Registries.LEVEL_STEM,
+                                level.dimension().identifier()),
+                        new net.minecraft.world.level.dimension.LevelStem(
+                                level.dimensionTypeRegistration(),
+                                level.getChunkSource().getGenerator()));
             }
             w = new net.minecraft.world.level.levelgen.WorldGenSettings(
-                    new net.minecraft.world.level.levelgen.WorldOptions(Nms.host().seed("minecraft:overworld"), true, false),
+                    new net.minecraft.world.level.levelgen.WorldOptions(
+                            Nms.host().seed("minecraft:overworld"), true, false),
                     new net.minecraft.world.level.levelgen.WorldDimensions(dimensions));
             worldGen = w;
             worldGenLevels = count;
@@ -85,13 +94,19 @@ final class ShadowServer extends DedicatedServer {
     }
 
     @SuppressWarnings("unchecked")
-    private java.util.Map<net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level>, net.minecraft.server.level.ServerLevel> levels() {
-        return (java.util.Map<net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level>, net.minecraft.server.level.ServerLevel>)
+    private java.util.Map<
+                    net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level>,
+                    net.minecraft.server.level.ServerLevel>
+            levels() {
+        return (java.util.Map<
+                        net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level>,
+                        net.minecraft.server.level.ServerLevel>)
                 Fields.get(this, net.minecraft.server.MinecraftServer.class, "levels");
     }
 
     @Override
-    public net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager getStructureTemplateManager() {
+    public net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager
+            getStructureTemplateManager() {
         return Nms.structureTemplates();
     }
 

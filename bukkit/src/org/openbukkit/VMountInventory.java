@@ -7,20 +7,21 @@ import org.bukkit.entity.AbstractNautilus;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Horse;
 import org.bukkit.entity.Llama;
+import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.inventory.AbstractHorseInventory;
 import org.bukkit.inventory.ArmoredSaddledMountInventory;
 import org.bukkit.inventory.HorseInventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.LlamaInventory;
-import org.bukkit.event.inventory.InventoryType;
 
 /**
  * The inventory of a mount (horses, llamas, nautiluses) over its slots as {@code /item} names
  * them: slot 0 is the saddle, slot 1 the body armour (a llama's decor), then the chest's slots
  * ({@code horse.0}, ... as far as the server has them).
  */
-public abstract class VMountInventory extends VInventory implements AbstractHorseInventory, ArmoredSaddledMountInventory {
+public abstract class VMountInventory extends VInventory
+        implements AbstractHorseInventory, ArmoredSaddledMountInventory {
     private static final String SADDLE = "saddle";
     private static final String BODY = "armor.body";
     /** The most chest slots a mount has (Vanilla's 15 of a donkey, with room). */
@@ -55,7 +56,9 @@ public abstract class VMountInventory extends VInventory implements AbstractHors
     public int getSize() {
         int chest = 0;
         String[] snbt = new String[1];
-        while (chest < MAX_CHEST && EntityApi.slot(mount.getUniqueId(), name(chest + 2), snbt) == org.openbukkit.abi.SoulCore.status.OK) {
+        while (chest < MAX_CHEST
+                && EntityApi.slot(mount.getUniqueId(), name(chest + 2), snbt)
+                        == org.openbukkit.abi.SoulCore.status.OK) {
             chest++;
         }
         return 2 + chest;

@@ -8,7 +8,8 @@ import net.minecraft.server.network.ServerCommonPacketListenerImpl;
  * behind a connection ({@code packetListener}), which plugins read (Emotecraft, by a
  * {@code VarHandle} on this field).
  */
-public abstract class PaperCommonConnection<T extends ServerCommonPacketListenerImpl> implements PlayerCommonConnection {
+public abstract class PaperCommonConnection<T extends ServerCommonPacketListenerImpl>
+        implements PlayerCommonConnection {
     protected final T packetListener;
 
     protected PaperCommonConnection(T packetListener) {

@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.jvm.Native;
 import java.lang.invoke.MethodHandle;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 import org.bukkit.NamespacedKey;
 import org.bukkit.World;
 import org.bukkit.generator.WorldInfo;
+import org.openbukkit.jvm.Native;
 
 /** The {@link WorldInfo} a Bukkit generator gets: the world it generates, without a world object. */
 public abstract class VGenWorldInfo implements WorldInfo {
-    private static final MethodHandle NEW = Impl.constructor(VGenWorldInfo.class, String.class, String.class,
-            long.class, int.class, int.class);
+    private static final MethodHandle NEW =
+            Impl.constructor(VGenWorldInfo.class, String.class, String.class, long.class, int.class, int.class);
 
     private final String name;
     private final String key;

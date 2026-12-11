@@ -3,9 +3,6 @@ package org.openbukkit;
 
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.SoulCore;
-import org.openbukkit.abi.SoulInventories;
 import java.lang.foreign.MemorySegment;
 import java.util.ArrayList;
 import java.util.List;
@@ -13,6 +10,9 @@ import net.kyori.adventure.text.Component;
 import org.bukkit.entity.HumanEntity;
 import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.inventory.InventoryHolder;
+import org.openbukkit.abi.SoulCore;
+import org.openbukkit.abi.SoulInventories;
+import org.openbukkit.jvm.Native;
 
 /**
  * An inventory a plugin created ({@code Bukkit.createInventory}): its items live here. While
@@ -29,6 +29,7 @@ public abstract class VCustomInventory extends VInventory {
     final List<HumanEntity> viewers = new ArrayList<>();
     /** The server's container while players look at it (0: none) and the version of it {@link #items} holds. */
     private long container;
+
     private long seen;
 
     protected VCustomInventory(InventoryType type, int size, InventoryHolder holder, Component title) {
@@ -108,7 +109,8 @@ public abstract class VCustomInventory extends VInventory {
     private long version() {
         MemorySegment out = Native.scratch().alloc(8);
         return SoulInventories.container_version(Native.plugin, container, out) == SoulCore.status.OK
-                ? out.get(JAVA_LONG, 0) : seen;
+                ? out.get(JAVA_LONG, 0)
+                : seen;
     }
 
     /** Reads the container's slots again when clicks or other changes changed them. */

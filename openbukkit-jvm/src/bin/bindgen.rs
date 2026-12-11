@@ -6,6 +6,12 @@
 //! descriptors) and `Ss<Interface>` (the unit's constants, record layouts with field offsets,
 //! callback descriptors and one Foreign Function & Memory downcall per function of its table).
 //! With `--check` it fails when the files on disk differ.
+#![allow(
+    clippy::expect_used,
+    clippy::panic,
+    reason = "developer tool over the compiled-in ABI layout data: an unknown type is a bug in \
+              the generator to fix, not input to handle"
+)]
 
 use std::collections::HashMap;
 use std::fmt::Write as _;
@@ -132,12 +138,12 @@ impl Gen {
         }
     }
 
-    fn layout(&self, ty: &Ty) -> String {
+    fn layout(ty: &Ty) -> String {
         match ty {
             Ty::Value(l, _, _) => (*l).to_string(),
             Ty::Struct(class, name) => format!("{class}.{name}.LAYOUT"),
             Ty::Array(elem, n) => {
-                format!("MemoryLayout.sequenceLayout({n}, {})", self.layout(elem))
+                format!("MemoryLayout.sequenceLayout({n}, {})", Self::layout(elem))
             }
         }
     }
@@ -205,15 +211,15 @@ impl Gen {
         (params, ret)
     }
 
-    fn descriptor(&self, params: &[Ty], ret: Option<&Ty>) -> String {
+    fn descriptor(params: &[Ty], ret: Option<&Ty>) -> String {
         let args = params
             .iter()
-            .map(|p| self.layout(p))
+            .map(Self::layout)
             .collect::<Vec<_>>()
             .join(", ");
         match ret {
-            Some(r) if args.is_empty() => format!("FunctionDescriptor.of({})", self.layout(r)),
-            Some(r) => format!("FunctionDescriptor.of({}, {args})", self.layout(r)),
+            Some(r) if args.is_empty() => format!("FunctionDescriptor.of({})", Self::layout(r)),
+            Some(r) => format!("FunctionDescriptor.of({}, {args})", Self::layout(r)),
             None => format!("FunctionDescriptor.ofVoid({args})"),
         }
     }
@@ -231,7 +237,7 @@ impl Gen {
                 members.push(format!("MemoryLayout.paddingLayout({})", f.offset - at));
             }
             let ty = self.ty(f.ty);
-            members.push(format!("{}.withName(\"{}\")", self.layout(&ty), f.name));
+            members.push(format!("{}.withName(\"{}\")", Self::layout(&ty), f.name));
             at = f.offset + self.size(&ty);
             let _ = writeln!(
                 out,
@@ -301,7 +307,7 @@ impl Gen {
                     out,
                     "        public static final FunctionDescriptor {} = {};",
                     t.name,
-                    self.descriptor(&params, ret.as_ref())
+                    Self::descriptor(&params, ret.as_ref())
                 );
             }
             out.push_str("    }\n\n");
@@ -327,7 +333,7 @@ impl Gen {
                 params.push(Self::out_param(r));
             }
             let ret = Ty::Value("JAVA_INT", "int", 4);
-            let desc = self.descriptor(&params, Some(&ret));
+            let desc = Self::descriptor(&params, Some(&ret));
             let critical = CRITICAL.contains(&format!("{area}.{}", f.name).as_str());
             let mut variants = vec![(f.name.to_owned(), critical)];
             if critical {
@@ -362,7 +368,7 @@ impl Gen {
                 };
                 let result = f
                     .result
-                    .map_or(String::new(), |r| format!(" -> {}", r.replace(" ", "")));
+                    .map_or(String::new(), |r| format!(" -> {}", r.replace(' ', "")));
                 let _ = writeln!(
                     out,
                     "    /** {area}.{} [{}]{result} ({}). */\n    public static int {}({decl}) {{\n        {enter}try {{\n            return (int) H_{name}.H.invokeExact({pass});\n        }} catch (Throwable t) {{\n            throw Native.rethrow(t);\n        }}{leave}\n    }}\n",

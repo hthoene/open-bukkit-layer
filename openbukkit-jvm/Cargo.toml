@@ -9,6 +9,9 @@ license = "Apache-2.0"
 publish = false
 default-run = "openbukkit-jvm-bindgen"
 
+[lints]
+workspace = true
+
 [lib]
 crate-type = ["cdylib", "rlib"]
 

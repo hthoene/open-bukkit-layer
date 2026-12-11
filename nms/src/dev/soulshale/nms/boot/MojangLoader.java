@@ -806,13 +806,17 @@ public final class MojangLoader extends URLClassLoader {
                     List.of()),
             dataFixers());
 
+    /** Classes Paper adds to Mojang's packages, built whole by internal name ({@link PaperMemberTable#classes}). */
+    private static final Map<String, java.util.function.Supplier<byte[]>> CLASSES = PaperMemberTable.classes();
+
     /**
-     * The members this loader adds to Mojang's classes: {@code method <owner> <name><descriptor>}
-     * and {@code field <owner> <name>:<descriptor>} ({@code scripts/PaperAdditions.java} compares
-     * them with the members Paper's server adds).
+     * The classes and members this loader adds to Mojang's: {@code class <name>}, {@code method
+     * <owner> <name><descriptor>} and {@code field <owner> <name>:<descriptor>}
+     * ({@code scripts/PaperAdditions.java} compares them with what Paper's server adds).
      */
     public static java.util.Set<String> added() {
         java.util.Set<String> out = new java.util.TreeSet<>();
+        CLASSES.keySet().forEach(c -> out.add("class " + c));
         ADDITIONS.forEach((owner, addition) -> {
             addition.members.forEach(m -> out.add("method " + owner + " " + m.name + m.descriptor));
             addition.fields.stream().filter(f -> f.descriptor != null)
@@ -906,6 +910,10 @@ public final class MojangLoader extends URLClassLoader {
     @Override
     protected Class<?> findClass(String name) throws ClassNotFoundException {
         String path = name.replace('.', '/');
+        java.util.function.Supplier<byte[]> whole = CLASSES.get(path);
+        if (whole != null) {
+            return defineWhole(name, path, whole.get());
+        }
         if (!ADDITIONS.containsKey(path) && !path.startsWith("net/minecraft/")) {
             return super.findClass(name);
         }
@@ -930,6 +938,24 @@ public final class MojangLoader extends URLClassLoader {
         } catch (IOException e) {
             throw new ClassNotFoundException(name, e);
         }
+    }
+
+    /**
+     * A class of {@link #CLASSES}, with the code source of its outer class: a package's classes
+     * share their signers (Mojang signs the server jar).
+     */
+    private Class<?> defineWhole(String name, String path, byte[] bytes) throws ClassNotFoundException {
+        int nested = path.indexOf('$');
+        URL outer = findResource((nested < 0 ? path : path.substring(0, nested)) + ".class");
+        CodeSource source = null;
+        try {
+            if (outer != null && outer.openConnection() instanceof java.net.JarURLConnection jar) {
+                source = new CodeSource(jar.getJarFileURL(), jar.getJarEntry().getCodeSigners());
+            }
+        } catch (IOException e) {
+            throw new ClassNotFoundException(name, e);
+        }
+        return defineClass(name, bytes, 0, bytes.length, source);
     }
 
     /** The class file as this loader defines it: with Paper's additions, opened. */

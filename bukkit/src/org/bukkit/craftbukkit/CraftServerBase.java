@@ -24,4 +24,14 @@ public abstract class CraftServerBase extends VServer {
     public net.minecraft.server.dedicated.DedicatedPlayerList getHandle() {
         return getServer().getPlayerList();
     }
+
+    /** The chunk generator bukkit.yml names for a world ({@code worlds.<name>.generator}); null when none. */
+    public org.bukkit.generator.ChunkGenerator getGenerator(String world) {
+        return namedChunkGenerator(world);
+    }
+
+    /** The biome provider of the generator bukkit.yml names for a world; null when none. */
+    public org.bukkit.generator.BiomeProvider getBiomeProvider(String world) {
+        return namedBiomeProvider(world);
+    }
 }

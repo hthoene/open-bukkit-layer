@@ -32,6 +32,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.RegistryLayer;
 import net.minecraft.core.component.DataComponentInitializers;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.server.ReloadableServerRegistries;
 import net.minecraft.server.ReloadableServerResources;
 import net.minecraft.server.level.ServerLevel;
@@ -52,6 +53,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.PlayerDataStorage;
 import net.minecraft.world.level.validation.DirectoryValidator;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
 
 /**
  * NMS mode: Mojang's real classes on top of Soulshale, without a second simulation. Two steps:
@@ -132,7 +134,11 @@ public final class Nms {
                 Stream.concat(worldLookups.stream(), world.listRegistries()).toList();
         RegistryAccess.Frozen dimensions = RegistryDataLoader.load(
                 resourceManager, dimensionLookups, RegistryDataLoader.DIMENSION_REGISTRIES, executor).join();
-        LayeredRegistryAccess<RegistryLayer> layers = initial.replaceFrom(RegistryLayer.WORLD, world, dimensions);
+        // As a server's world loader: the dimensions layer holds the default world preset's
+        // dimensions baked with the data packs' (Worlds looks the overworld's stem up in it).
+        RegistryAccess.Frozen baked = world.lookupOrThrow(Registries.WORLD_PRESET).getOrThrow(WorldPresets.NORMAL).value()
+                .createWorldDimensions().bake(dimensions.lookupOrThrow(Registries.LEVEL_STEM)).dimensionsRegistryAccess();
+        LayeredRegistryAccess<RegistryLayer> layers = initial.replaceFrom(RegistryLayer.WORLD, world, baked);
         features = repository.getRequestedFeatureFlags();
         // Item components and the tags of the static registries: what items, blocks and entities
         // need. Loot tables (with predicates and item modifiers), recipes, advancements,
@@ -197,6 +203,10 @@ public final class Nms {
         Fields.set(s, MinecraftServer.class, "server", host.bukkitServer());
         Fields.set(s, MinecraftServer.class, "options", options());
         ShadowServerData.install(s, packs, features);
+        // Paper's worldLoaderContext: the data packs' registries, from which plugins build the
+        // dimensions of worlds they create (Worlds).
+        Fields.set(s, MinecraftServer.class, "worldLoaderContext", new net.minecraft.server.WorldLoader.DataLoadContext(
+                resourceManager, s.getWorldData().getDataConfiguration(), world, dimensions));
         server = s;
         EntityIds.init();
         for (NmsHost.World w : host.worlds()) {
@@ -291,6 +301,10 @@ public final class Nms {
         List<String> differences = new ArrayList<>();
         for (RegistryAccess.RegistryEntry<?> entry : registries.registries().toList()) {
             Registry<?> registry = entry.value();
+            if (registry.key().equals(Registries.LEVEL_STEM)) {
+                // the baked dimensions of the world preset; Soulshale lists the data packs' only
+                continue;
+            }
             String name = registry.key().identifier().toString();
             List<String> theirs = host.registryEntries(name);
             if (theirs == null) {
@@ -463,6 +477,19 @@ public final class Nms {
                     .put(level.dimension(), level);
             return level;
         });
+    }
+
+    /**
+     * Forgets the shadow level of a world Soulshale unloaded ({@code MinecraftServer.removeLevel}):
+     * a world created again later gets a new one.
+     */
+    @SuppressWarnings("unchecked")
+    static synchronized void dropLevel(String dimension) {
+        ShadowLevel level = LEVELS.remove(dimension);
+        if (level != null) {
+            ((Map<ResourceKey<Level>, ServerLevel>) Fields.get(server, MinecraftServer.class, "levels"))
+                    .remove(level.dimension(), level);
+        }
     }
 
     /** A loaded chunk of a world's shadow level ({@code CraftChunk.getHandle}); null when Soulshale has not loaded it. */

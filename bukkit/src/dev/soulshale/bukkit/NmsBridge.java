@@ -1045,6 +1045,23 @@ final class NmsBridge implements NmsHost {
     }
 
     @Override
+    public String createWorld(String key, org.bukkit.World.Environment environment, long seed, boolean structures, String type,
+            org.bukkit.generator.ChunkGenerator generator, org.bukkit.generator.BiomeProvider biomeProvider, Object worldData) {
+        for (org.bukkit.World w : Layer.server.getWorlds()) {
+            if (((VWorld) w).dimensionKey().equals(key)) {
+                throw new IllegalStateException("Soulshale: the world " + key + " is loaded already; a second level of it is not created");
+            }
+        }
+        org.bukkit.WorldCreator creator = new org.bukkit.WorldCreator(org.bukkit.NamespacedKey.fromString(key))
+                .environment(environment).seed(seed).generateStructures(structures).type(org.bukkit.WorldType.valueOf(type))
+                .generator(generator).biomeProvider(biomeProvider);
+        if (worldData instanceof io.papermc.paper.world.PaperWorldLoader.LoadedWorldData data && data.levelOverrides() != null) {
+            creator.hardcore(data.levelOverrides().isHardcore());
+        }
+        return ((VWorld) Layer.server.createWorld(creator)).dimensionKey();
+    }
+
+    @Override
     public Object newPersistentData() {
         return new VPersistentData();
     }

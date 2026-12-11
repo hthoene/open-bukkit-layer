@@ -1017,21 +1017,13 @@ public abstract class VServer extends VServerAccess {
         org.bukkit.generator.ChunkGenerator chunkGenerator = creator.generator();
         org.bukkit.generator.BiomeProvider biomeProvider = creator.biomeProvider();
         if (chunkGenerator == null) {
-            // As CraftBukkit: the generator bukkit.yml names for the world (worlds.<name>.generator,
-            // Plugin[:id]); plugins that create their worlds again at a start rely on it (Iris)
-            String named = ConfigFiles.load(BUKKIT_YML)
-                    .getString("worlds." + creator.name() + ".generator");
-            if (named != null && !named.isBlank()) {
-                int colon = named.indexOf(':');
-                org.bukkit.plugin.Plugin plugin = pluginManager.getPlugin(colon < 0 ? named : named.substring(0, colon));
-                String id = colon < 0 ? null : named.substring(colon + 1);
-                if (plugin != null && plugin.isEnabled()) {
-                    chunkGenerator = plugin.getDefaultWorldGenerator(creator.name(), id);
-                    if (biomeProvider == null) {
-                        biomeProvider = plugin.getDefaultBiomeProvider(creator.name(), id);
-                    }
-                } else {
-                    logger.warning("World " + creator.name() + ": the generator " + named + " of bukkit.yml is not an enabled plugin");
+            // As CraftBukkit: the generator bukkit.yml names for the world; plugins that create
+            // their worlds again at a start rely on it (Iris)
+            Map.Entry<org.bukkit.plugin.Plugin, String> named = namedGenerator(creator.name());
+            if (named != null) {
+                chunkGenerator = named.getKey().getDefaultWorldGenerator(creator.name(), named.getValue());
+                if (biomeProvider == null) {
+                    biomeProvider = named.getKey().getDefaultBiomeProvider(creator.name(), named.getValue());
                 }
             }
         }
@@ -1119,6 +1111,36 @@ public abstract class VServer extends VServerAccess {
         Generators.created(world);
         pluginManager.callEvent(new org.bukkit.event.world.WorldLoadEvent(world));
         return world;
+    }
+
+    /**
+     * The plugin and generator id bukkit.yml names for a world ({@code worlds.<name>.generator},
+     * {@code Plugin[:id]}); null when it names none or no enabled plugin.
+     */
+    private Map.Entry<org.bukkit.plugin.Plugin, String> namedGenerator(String world) {
+        String named = ConfigFiles.load(BUKKIT_YML).getString("worlds." + world + ".generator");
+        if (named == null || named.isBlank()) {
+            return null;
+        }
+        int colon = named.indexOf(':');
+        org.bukkit.plugin.Plugin plugin = pluginManager.getPlugin(colon < 0 ? named : named.substring(0, colon));
+        if (plugin == null || !plugin.isEnabled()) {
+            logger.warning("World " + world + ": the generator " + named + " of bukkit.yml is not an enabled plugin");
+            return null;
+        }
+        return new java.util.AbstractMap.SimpleImmutableEntry<>(plugin, colon < 0 ? null : named.substring(colon + 1));
+    }
+
+    /** CraftBukkit's {@code getGenerator(world)}: the chunk generator bukkit.yml names for a world; null when none. */
+    protected final org.bukkit.generator.ChunkGenerator namedChunkGenerator(String world) {
+        Map.Entry<org.bukkit.plugin.Plugin, String> named = namedGenerator(world);
+        return named == null ? null : named.getKey().getDefaultWorldGenerator(world, named.getValue());
+    }
+
+    /** CraftBukkit's {@code getBiomeProvider(world)}: the biome provider of the generator bukkit.yml names; null when none. */
+    protected final org.bukkit.generator.BiomeProvider namedBiomeProvider(String world) {
+        Map.Entry<org.bukkit.plugin.Plugin, String> named = namedGenerator(world);
+        return named == null ? null : named.getKey().getDefaultBiomeProvider(world, named.getValue());
     }
 
     /** The world {@link #createWorld} is creating on this thread. */
@@ -1227,11 +1249,21 @@ public abstract class VServer extends VServerAccess {
     @Override
     public World getWorld(String name) {
         for (VWorld w : worlds) {
-            if (w != null && (w.getName().equalsIgnoreCase(name) || w.dimensionKey().equals(name))) {
+            if (w != null && (w.getName().equalsIgnoreCase(name) || w.dimensionKey().equals(name) || name.equals(keyName(w)))) {
                 return w;
             }
         }
         return null;
+    }
+
+    /**
+     * The name Paper's {@code WorldCreator(NamespacedKey)} gives a world of another namespace than
+     * {@code minecraft} ({@code <namespace>_<path>}): plugins look a world they created by key up
+     * by it (Worlds).
+     */
+    private static String keyName(VWorld w) {
+        String key = w.dimensionKey();
+        return key.startsWith("minecraft:") ? null : key.replace(':', '_');
     }
 
     @Override

@@ -12,9 +12,25 @@ import net.minecraft.world.level.storage.WritableLevelData;
  */
 public final class PaperLevelOverrides implements WritableLevelData {
     private final WritableLevelData data;
+    private volatile Boolean hardcore;
+    private volatile boolean initialized = true;
 
     public PaperLevelOverrides(WritableLevelData data) {
         this.data = data;
+    }
+
+    /** Overrides the world's hardcore flag for this view (a world a plugin is about to create). */
+    public void setHardcore(boolean hardcore) {
+        this.hardcore = hardcore;
+    }
+
+    /** Whether the world's spawn was set up; Soulshale sets it up when it creates the world. */
+    public boolean isInitialized() {
+        return initialized;
+    }
+
+    public void setInitialized(boolean initialized) {
+        this.initialized = initialized;
     }
 
     @Override
@@ -34,7 +50,8 @@ public final class PaperLevelOverrides implements WritableLevelData {
 
     @Override
     public boolean isHardcore() {
-        return data.isHardcore();
+        Boolean h = hardcore;
+        return h != null ? h : data.isHardcore();
     }
 
     @Override

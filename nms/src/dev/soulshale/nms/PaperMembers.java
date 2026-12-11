@@ -439,6 +439,223 @@ public final class PaperMembers {
         return new int[net.minecraft.world.entity.MobCategory.values().length];
     }
 
+    // Worlds plugins create (Paper's ServerLevel constructor and MinecraftServer's level methods)
+
+    /**
+     * Paper's {@code ServerLevel(server, executor, storage, worldGenSettings, dimension, stem,
+     * debug, biomeZoomSeed, spawners, tickTime, stemKey, environment, generator, biomeProvider,
+     * savedData, worldData)}: Soulshale creates the world (as Bukkit's {@code createWorld} with
+     * the key, seed, structures, generator type and the plugin's generator), and the new level
+     * becomes a view of that world's shadow level (its fields). A world of that key that is
+     * loaded already gets no second level.
+     */
+    public static void newLevel(ServerLevel self, net.minecraft.server.MinecraftServer server, java.util.concurrent.Executor executor,
+            net.minecraft.world.level.storage.LevelStorageSource.LevelStorageAccess storage,
+            net.minecraft.world.level.levelgen.WorldGenSettings settings, ResourceKey<Level> dimension,
+            net.minecraft.world.level.dimension.LevelStem stem, boolean debug, long biomeZoomSeed, List<?> spawners,
+            boolean tickTime, ResourceKey<net.minecraft.world.level.dimension.LevelStem> stemKey,
+            org.bukkit.World.Environment environment, org.bukkit.generator.ChunkGenerator generator,
+            org.bukkit.generator.BiomeProvider biomeProvider, net.minecraft.world.level.storage.SavedDataStorage savedData,
+            Object worldData) {
+        String key = dimension.identifier().toString();
+        net.minecraft.world.level.levelgen.WorldOptions options = settings.options();
+        String created = Nms.host().createWorld(key, environment, options.seed(), options.generateStructures(),
+                generatorType(stem == null ? null : stem.generator()), generator, biomeProvider, worldData);
+        ShadowLevel shadow = Nms.level(created);
+        Fields.set(shadow, ServerLevel.class, "worldGenSettings", settings);
+        for (Class<?> type : new Class<?>[] {Level.class, ServerLevel.class}) {
+            for (java.lang.reflect.Field f : type.getDeclaredFields()) {
+                if (!java.lang.reflect.Modifier.isStatic(f.getModifiers())) {
+                    Fields.set(self, type, f.getName(), Fields.get(shadow, type, f.getName()));
+                }
+            }
+        }
+    }
+
+    /** The {@code WorldType} name of a Mojang chunk generator (a custom one: the normal world). */
+    private static String generatorType(net.minecraft.world.level.chunk.ChunkGenerator generator) {
+        if (generator instanceof net.minecraft.world.level.levelgen.FlatLevelSource) {
+            return "FLAT";
+        }
+        if (generator instanceof net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator noise) {
+            if (noise.stable(net.minecraft.world.level.levelgen.NoiseGeneratorSettings.AMPLIFIED)) {
+                return "AMPLIFIED";
+            }
+            if (noise.stable(net.minecraft.world.level.levelgen.NoiseGeneratorSettings.LARGE_BIOMES)) {
+                return "LARGE_BIOMES";
+            }
+        }
+        return "NORMAL";
+    }
+
+    /** Paper's {@code MinecraftServer.addLevel(level)}: the world's shadow level is the server's level of its dimension. */
+    public static void addLevel(net.minecraft.server.MinecraftServer server, ServerLevel level) {
+        Nms.level(level.dimension().identifier().toString());
+    }
+
+    /**
+     * Paper's {@code MinecraftServer.initWorld(level, creator)}: Soulshale set the world up when
+     * it created it (WorldInitEvent included); a spawn the creator forces is set now.
+     */
+    public static void initWorld(net.minecraft.server.MinecraftServer server, ServerLevel level, org.bukkit.WorldCreator creator) {
+        if (creator == null || creator.forcedSpawnPosition() == null) {
+            return;
+        }
+        io.papermc.paper.math.Position at = creator.forcedSpawnPosition();
+        Float yaw = creator.forcedSpawnYaw();
+        Float pitch = creator.forcedSpawnPitch();
+        org.bukkit.World world = world(level);
+        world.setSpawnLocation(new org.bukkit.Location(world, at.x(), at.y(), at.z(), yaw == null ? 0 : yaw, pitch == null ? 0 : pitch));
+    }
+
+    /** Paper's {@code MinecraftServer.prepareLevel(level)}: Soulshale prepared the world's spawn and sent WorldLoadEvent already. */
+    public static void prepareLevel(net.minecraft.server.MinecraftServer server, ServerLevel level) {}
+
+    /**
+     * Paper's {@code MinecraftServer.removeLevel(level)}: the world leaves the server. Soulshale
+     * unloads it as Bukkit's {@code unloadWorld(world, true)} (its chunks and entities saved by
+     * the server); the shadow level, which holds no blocks or entities of its own, is forgotten
+     * once the world is gone. A world that cannot unload (players in it) stays.
+     */
+    public static void removeLevel(net.minecraft.server.MinecraftServer server, ServerLevel level) {
+        String dimension = level.dimension().identifier().toString();
+        org.bukkit.World world;
+        try {
+            world = world(level);
+        } catch (IllegalArgumentException e) {
+            world = null;
+        }
+        if (world == null || org.bukkit.Bukkit.unloadWorld(world, true)) {
+            Nms.dropLevel(dimension);
+        }
+    }
+
+    /**
+     * Paper's {@code LevelStorageSource.readExistingSavedData(storage, dimension, registries,
+     * type)}: saved data of one dimension's {@code data} folder, as Mojang's overload reads it
+     * from the main world's; an error when the file is missing or unreadable.
+     */
+    public static <T extends net.minecraft.world.level.saveddata.SavedData> com.mojang.serialization.DataResult<T> readExistingSavedData(
+            net.minecraft.world.level.storage.LevelStorageSource.LevelStorageAccess storage, ResourceKey<Level> dimension,
+            net.minecraft.core.HolderLookup.Provider registries, net.minecraft.world.level.saveddata.SavedDataType<T> type) {
+        if (storage == null) {
+            return com.mojang.serialization.DataResult.error(() -> "no world storage");
+        }
+        java.nio.file.Path file = type.id().withSuffix(".dat").resolveAgainst(storage.getDimensionPath(dimension)
+                .resolve(net.minecraft.world.level.storage.LevelResource.DATA.id()));
+        net.minecraft.nbt.CompoundTag tag;
+        try {
+            tag = net.minecraft.nbt.NbtIo.readCompressed(file, net.minecraft.nbt.NbtAccounter.unlimitedHeap());
+        } catch (java.io.IOException e) {
+            return com.mojang.serialization.DataResult.error(() -> "Error reading " + file + ": " + e.getMessage());
+        }
+        return type.codec().parse(net.minecraft.resources.RegistryOps.create(net.minecraft.nbt.NbtOps.INSTANCE, registries),
+                tag.getCompoundOrEmpty("data"));
+    }
+
+    private static final java.util.Map<ResourceKey<Level>, io.papermc.paper.configuration.WorldConfiguration> WORLD_CONFIGS =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Paper's {@code Level.paperConfig()}: the world's Paper settings, Paper's defaults. */
+    public static io.papermc.paper.configuration.WorldConfiguration paperConfig(Level level) {
+        return WORLD_CONFIGS.computeIfAbsent(level.dimension(), k -> new io.papermc.paper.configuration.WorldConfiguration());
+    }
+
+    /**
+     * Paper's {@code Level.notifyAndUpdatePhysics(pos, chunk, old, new, actual, flags, limit)}:
+     * what a block change does after the block is in the chunk. The block that is not the world's
+     * yet is set with the server's updates; else, as the flags ask, the block is sent to the
+     * players again (Soulshale ran the updates of the world's own changes).
+     */
+    public static void notifyAndUpdatePhysics(Level level, BlockPos pos, LevelChunk chunk, BlockState old, BlockState now,
+            BlockState actual, int flags, int limit) {
+        String dimension = level.dimension().identifier().toString();
+        int id = Block.getId(actual);
+        if ((flags & Block.UPDATE_NEIGHBORS) != 0 && id != Nms.host().blockState(dimension, pos.getX(), pos.getY(), pos.getZ())) {
+            Nms.host().setBlockState(dimension, pos.getX(), pos.getY(), pos.getZ(), id);
+        } else if ((flags & Block.UPDATE_CLIENTS) != 0 && (flags & Block.UPDATE_INVISIBLE) == 0) {
+            Nms.host().resendBlock(dimension, pos.getX(), pos.getY(), pos.getZ());
+        }
+    }
+
+    /**
+     * Paper's {@code ServerChunkCache.addTicketAtLevel(type, pos, level)}: a ticket that keeps the
+     * chunk in memory (a level up to {@code ChunkLevel.MAX_LEVEL}) keeps it loaded as the calling
+     * plugin's chunk ticket; weaker ones do nothing.
+     */
+    public static void addTicketAtLevel(net.minecraft.server.level.ServerChunkCache cache, net.minecraft.server.level.TicketType type,
+            net.minecraft.world.level.ChunkPos pos, int ticketLevel) {
+        ticket(cache, pos, ticketLevel, true);
+    }
+
+    /** Paper's {@code ServerChunkCache.removeTicketAtLevel(type, pos, level)}: releases such a ticket. */
+    public static void removeTicketAtLevel(net.minecraft.server.level.ServerChunkCache cache, net.minecraft.server.level.TicketType type,
+            net.minecraft.world.level.ChunkPos pos, int ticketLevel) {
+        ticket(cache, pos, ticketLevel, false);
+    }
+
+    private static void ticket(net.minecraft.server.level.ServerChunkCache cache, net.minecraft.world.level.ChunkPos pos, int ticketLevel,
+            boolean add) {
+        org.bukkit.plugin.Plugin plugin = callingPlugin();
+        if (ticketLevel > net.minecraft.server.level.ChunkLevel.MAX_LEVEL || plugin == null) {
+            return;
+        }
+        org.bukkit.World world = world(cache.getLevel());
+        Nms.host().runOnServer(() -> {
+            if (add) {
+                world.addPluginChunkTicket(pos.x(), pos.z(), plugin);
+            } else {
+                world.removePluginChunkTicket(pos.x(), pos.z(), plugin);
+            }
+        });
+    }
+
+    private static final StackWalker WALKER = StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE);
+
+    /** The plugin whose code called into Mojang's classes; null when none did. */
+    private static org.bukkit.plugin.Plugin callingPlugin() {
+        return WALKER.walk(frames -> frames.map(StackWalker.StackFrame::getDeclaringClass)
+                .map(PaperMembers::plugin).filter(java.util.Objects::nonNull).findFirst().orElse(null));
+    }
+
+    private static org.bukkit.plugin.Plugin plugin(Class<?> type) {
+        try {
+            return org.bukkit.plugin.java.JavaPlugin.getProvidingPlugin(type);
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            return null;
+        }
+    }
+
+    // PlayerChatMessage.AdventureView: the Adventure view of a chat message
+
+    public static java.time.Instant chatTimestamp(net.minecraft.network.chat.PlayerChatMessage message) {
+        return message.timeStamp();
+    }
+
+    public static long chatSalt(net.minecraft.network.chat.PlayerChatMessage message) {
+        return message.salt();
+    }
+
+    public static net.kyori.adventure.chat.SignedMessage.Signature chatSignature(net.minecraft.network.chat.PlayerChatMessage message) {
+        net.minecraft.network.chat.MessageSignature signature = message.signature();
+        return signature == null ? null : net.kyori.adventure.chat.SignedMessage.signature(signature.bytes());
+    }
+
+    public static net.kyori.adventure.text.Component chatUnsignedContent(net.minecraft.network.chat.PlayerChatMessage message) {
+        net.minecraft.network.chat.Component unsigned = message.unsignedContent();
+        return unsigned == null ? null
+                : net.kyori.adventure.text.serializer.gson.GsonComponentSerializer.gson().deserialize(Values.toJson(unsigned));
+    }
+
+    public static String chatMessage(net.minecraft.network.chat.PlayerChatMessage message) {
+        return message.signedContent();
+    }
+
+    public static net.kyori.adventure.identity.Identity chatIdentity(net.minecraft.network.chat.PlayerChatMessage message) {
+        return message.isSystem() ? net.kyori.adventure.identity.Identity.nil()
+                : net.kyori.adventure.identity.Identity.identity(message.sender());
+    }
+
     /** The current tick of {@code MinecraftServer.currentTick}, set each tick while NMS mode runs. */
     public static void serverTick(int tick) {
         CurrentTick.FIELD.set(tick);

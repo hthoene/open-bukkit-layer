@@ -116,6 +116,12 @@ public class PaperAdditions {
         }
         for (String b : built) {
             String[] parts = b.split(" ", 3);
+            if (parts[0].equals("class")) {
+                if (!additions.contains(b)) {
+                    errors.add("the layer adds a class Paper does not have: " + b);
+                }
+                continue;
+            }
             if (!additions.contains(b) && !mojangHas(mojang, b) && !parts[2].startsWith("soulshale") && !KEPT.contains(b)
                     && declaring(paper, parts[1], parts[2], parts[0].equals("field")) == null) {
                 errors.add("the layer adds a member Paper does not have (changed signature?): " + b);
@@ -173,6 +179,10 @@ public class PaperAdditions {
         if (mojang.containsKey(p[1])) {
             return declaring(mojang, p[1], p[2], field) != null || isBuilt(ref, built, mojang) ? null : "a missing member";
         }
+        if (built.contains("class " + p[1])) {
+            // a class the layer builds whole: its members are its own
+            return null;
+        }
         Path file = nmsClasses.resolve(p[1] + ".class");
         if (!Files.exists(file)) {
             return p[1].startsWith(MC) || p[1].startsWith("dev/soulshale/") ? "a missing class" : null;
@@ -192,7 +202,7 @@ public class PaperAdditions {
     static boolean isBuilt(String addition, Set<String> built, Map<String, Type> mojang) {
         String[] p = addition.split(" ", 3);
         if (p[0].equals("class")) {
-            return false;
+            return built.contains(addition);
         }
         Deque<String> queue = new ArrayDeque<>(List.of(p[1]));
         Set<String> seen = new HashSet<>();

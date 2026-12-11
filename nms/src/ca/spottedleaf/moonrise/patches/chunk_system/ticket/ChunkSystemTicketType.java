@@ -13,4 +13,9 @@ public interface ChunkSystemTicketType<T> {
     static <T> TicketType create(String name, Comparator<T> identifierComparator, long timeout, int flags) {
         return new TicketType(timeout, flags);
     }
+
+    /** A ticket type without timeout that keeps its chunks loaded (FAWE's relighter makes one). */
+    static <T> TicketType create(String name, Comparator<T> identifierComparator) {
+        return new TicketType(TicketType.NO_TIMEOUT, TicketType.FLAG_LOADING);
+    }
 }

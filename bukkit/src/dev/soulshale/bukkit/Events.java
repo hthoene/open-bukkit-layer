@@ -204,8 +204,10 @@ final class Events {
                     spec.set(ADDRESS, SsEvents.SubscribeSpec.user, MemorySegment.ofAddress(p.ordinal()));
                     int status = SsEvents.subscribe(Native.plugin, spec, out);
                     if (status != SsCore.status.OK && p == EventPriority.MONITOR) {
-                        // an event of a newer server than this one
-                        Native.log(SsCore.log_level.DEBUG, "The server does not deliver native event " + kind);
+                        // An event of a newer server than this one, or one the server never fires
+                        // (UNSUPPORTED, events 1.25): its Bukkit events never come.
+                        Native.log(SsCore.log_level.DEBUG, "The server does not deliver native event " + kind
+                                + (status == SsCore.status.UNSUPPORTED ? " (it never fires it)" : ""));
                         continue kinds;
                     }
                     Ctx.check(status, "subscribe");

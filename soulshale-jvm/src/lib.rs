@@ -404,7 +404,9 @@ fn start(host: *const abi::HostRoot, plugin: abi::PluginId) -> Result<(), String
                 lifecycle::Lifecycle::MAJOR,
                 0,
             )?,
-            table::<server::Server>(root, plugin, server::Server::NAME, server::Server::MAJOR, 0)?,
+            // Optional: only the size of the heap looks at the server's player slots.
+            table::<server::Server>(root, plugin, server::Server::NAME, server::Server::MAJOR, 0)
+                .ok(),
         )
     };
     // SAFETY: valid strings for the calls.
@@ -750,7 +752,10 @@ fn auto_gc(
 }
 
 /// The server's player slots (0 where unknown).
-fn max_players(srv: &server::Server, plugin: abi::PluginId) -> u32 {
+fn max_players(srv: Option<&server::Server>, plugin: abi::PluginId) -> u32 {
+    let Some(srv) = srv else {
+        return 0;
+    };
     let mut stats = server::ServerStats {
         size: size_of::<server::ServerStats>() as u32,
         tick: 0,

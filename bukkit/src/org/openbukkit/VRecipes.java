@@ -412,7 +412,15 @@ final class VRecipes {
         Native.forEach(sink -> SoulRecipes.info(Native.plugin, s.str(key.toString()), sink), rec -> {
             String snbt = Api.take(rec.get(JAVA_LONG, SoulRecipes.Recipe.result));
             ItemStack result = snbt.isEmpty() ? ItemStack.empty() : VItemStack.fromSnbt(snbt);
-            out[0] = recipe(key, rec, result);
+            if (!snbt.isEmpty() && result.isEmpty()) {
+                // an item newer than the API's materials (Bukkit's recipes need a result)
+                return;
+            }
+            try {
+                out[0] = recipe(key, rec, result);
+            } catch (IllegalArgumentException e) {
+                // an ingredient newer than the API's materials
+            }
         });
         return out[0];
     }

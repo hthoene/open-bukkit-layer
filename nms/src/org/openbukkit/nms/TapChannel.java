@@ -457,7 +457,17 @@ final class TapChannel extends AbstractChannel {
         int protocol = b.readVarInt();
         String host = b.readUtf(Short.MAX_VALUE);
         int port = b.readUnsignedShort();
-        return new ClientIntentionPacket(protocol, host, port, ClientIntent.byId(b.readVarInt()));
+        int intent = b.readVarInt();
+        return new ClientIntentionPacket(
+                protocol,
+                host,
+                port,
+                switch (intent) {
+                    case 1 -> ClientIntent.STATUS;
+                    case 2 -> ClientIntent.LOGIN;
+                    case 3 -> ClientIntent.TRANSFER;
+                    default -> throw new IllegalArgumentException("unknown intent " + intent);
+                });
     }
 
     /** A serverbound packet as Soulshale's body; null when Mojang's codec cannot write it. */

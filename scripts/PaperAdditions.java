@@ -57,11 +57,13 @@ public class PaperAdditions {
     static final String MC = "net/minecraft/";
 
     /**
-     * Members the layer adds that Paper 26.3 does not have, on purpose: older Paper members that
-     * plugins still use (TabTPS reads tickTimes*, Floodgate calls callPlayerPreLoginEvents) and
-     * the fields behind Paper's Starlight getters.
+     * Members the layer adds that Paper does not have, on purpose: older Paper members that
+     * plugins still use (TabTPS reads tickTimes*, Floodgate calls callPlayerPreLoginEvents,
+     * VoxelBench raises spigotConfig.maxTntTicksPerTick) and the fields behind Paper's Starlight
+     * getters.
      */
     static final Set<String> KEPT = Set.of(
+            "field net/minecraft/world/level/Level spigotConfig:Lorg/spigotmc/SpigotWorldConfig;",
             "field net/minecraft/server/MinecraftServer tickTimes5s:Lca/spottedleaf/moonrise/common/time/TickData;",
             "field net/minecraft/server/MinecraftServer tickTimes15s:Lca/spottedleaf/moonrise/common/time/TickData;",
             "field net/minecraft/server/MinecraftServer tickTimes1m:Lca/spottedleaf/moonrise/common/time/TickData;",

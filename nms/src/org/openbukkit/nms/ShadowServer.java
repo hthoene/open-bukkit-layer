@@ -217,7 +217,12 @@ final class ShadowServer extends DedicatedServer {
             synchronized (this) {
                 if (services == null) {
                     File dir = new File(System.getProperty("openbukkit.jvm.dir", "."));
-                    services = Services.create(MinecraftServicesDiscoveryService.create(Proxy.NO_PROXY), dir);
+                    services = Services.create(
+                            MinecraftServicesDiscoveryService.create(
+                                    Proxy.NO_PROXY,
+                                    net.minecraft.SharedConstants.getCurrentVersion()
+                                            .id()),
+                            dir);
                 }
                 s = services;
             }

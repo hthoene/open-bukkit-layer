@@ -492,7 +492,8 @@ public final class SelfTest {
         check(
                 new VBuildInfo()
                         .asString(io.papermc.paper.ServerBuildInfo.StringRepresentation.VERSION_FULL)
-                        .equals(ServerGame.get().brand() + " 26.3 (Open Bukkit Layer " + packaged + ")"),
+                        .equals(ServerGame.get().brand() + " "
+                                + ServerGame.get().minecraft() + " (Open Bukkit Layer " + packaged + ")"),
                 "version string names the layer version " + packaged);
         for (Class<?> c : new Class<?>[] {
             VServer.class,

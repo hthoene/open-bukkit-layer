@@ -178,12 +178,17 @@ final class VRegistry<T extends Keyed> implements Registry<T> {
             return v;
         }
         Set<NamespacedKey> known = names();
-        if (!known.isEmpty() && !known.contains(k)) {
+        boolean gone = !known.isEmpty() && !known.contains(k);
+        if (gone && !inConstants()) {
             return null;
         }
         v = factory.apply(k);
         if (v == null) {
             return null;
+        }
+        if (gone) {
+            keys.put(v, k);
+            return v;
         }
         T prev = entries.putIfAbsent(k, v);
         if (prev != null) {
@@ -191,6 +196,19 @@ final class VRegistry<T extends Keyed> implements Registry<T> {
         }
         keys.put(v, k);
         return v;
+    }
+
+    private static final StackWalker WALKER = StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE);
+
+    /**
+     * Whether the type's own constants ask (its class initialiser): a constant of the API whose
+     * entry this Minecraft version no longer has ({@code Fluid.FLOWING_WATER} and
+     * {@code Sound.INTENTIONALLY_EMPTY} since 26.4) gets a stand-in, so that the class still
+     * initialises; plugins asking for that key get null.
+     */
+    private boolean inConstants() {
+        return WALKER.walk(frames -> frames.anyMatch(
+                f -> f.getDeclaringClass() == type && f.getMethodName().equals("<clinit>")));
     }
 
     @Override

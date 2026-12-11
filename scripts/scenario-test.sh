@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # Scenario test: the core features of the most used plugins, the same scripted steps on Paper 26.3
-# and on Soulshale with this layer, and what players and admins see compared (scripts/scenarios.py,
+# and on a host with this layer, and what players and admins see compared (scripts/scenarios.py,
 # scripts/scenario_test.py). Report in build/scenario-test/report.md and report.json.
-# Needs a Soulshale server binary, its load bot (tools/loadbot, with --log-chat) and
-# SOULSHALE_EULA=true (you agree to the Minecraft EULA for the test servers):
-#   SOULSHALE_EULA=true SOULSHALE_BIN=<soulshale> LOADBOT_BIN=<loadbot> scripts/scenario-test.sh [options]
-# Options: --only <scenario,...>, --jobs <n> (scenarios at the same time, two servers each,
+# Needs the host (SERVER_CMD, see host_server in env.sh; docs/hosting.md says what it must do), the
+# load bot (tools/loadbot in the Soulshale repository, with --log-chat) and EULA=true (you agree to
+# the Minecraft EULA for the test servers):
+#   EULA=true SERVER_CMD=<command> LOADBOT_BIN=<loadbot> scripts/scenario-test.sh [options]
+#   EULA=true SOULSHALE_BIN=<soulshale> LOADBOT_BIN=<loadbot> scripts/scenario-test.sh [options]
+# Options: --only <scenario,...>, --ready <regex> (the host's log line once it runs), --jobs <n> (scenarios at the same time, two servers each,
 # default 3), --port <first port> (default 30900; uses up to 2 + 2 * jobs ports), --no-build,
 # --suite (the fixed set of scripts/scenarios.py SUITE with the jars pinned in
 # scripts/plugins.lock.json only, checksums verified; exits 1 unless every scenario passes),
@@ -13,10 +15,8 @@
 # Paper and the plugin jars are downloaded at test time into the cache, never into the repository.
 # SPDX-License-Identifier: Apache-2.0
 source "$(dirname "$0")/env.sh"
-: "${SOULSHALE_BIN:?set SOULSHALE_BIN to the soulshale server binary}"
+host_server
 : "${LOADBOT_BIN:?set LOADBOT_BIN to the loadbot binary of the Soulshale repository}"
-[[ "${SOULSHALE_EULA:-}" == true ]] || { echo "set SOULSHALE_EULA=true to agree to the Minecraft EULA for the test servers" >&2; exit 1; }
-export SOULSHALE_EULA
 PAPER_VERSION="${PAPER_VERSION:-26.3}"
 ARGS=()
 BUILD_LAYER=1
@@ -49,7 +49,7 @@ if [[ ! -f "$PAPER_JAR" ]]; then
     mv "$PAPER_JAR.part" "$PAPER_JAR"
 fi
 CATALOGUE="$BUILD/plugin-test/catalogue.json"
-exec python3 "$ROOT/scripts/scenario_test.py" --server "$(realpath "$SOULSHALE_BIN")" \
+exec python3 "$ROOT/scripts/scenario_test.py" --server "$SERVER" \
     --loadbot "$(realpath "$LOADBOT_BIN")" --layer "$BUILD/dist/plugins/openbukkit" --probe "$BUILD/OpenBukkitProbe.jar" --local "$BUILD/local-plugins" \
     --paper "$PAPER_JAR" --java-home "$JAVA_HOME" --catalogue "$CATALOGUE" \
     --out "$BUILD/scenario-test" --cache "$CACHE" "${ARGS[@]}"

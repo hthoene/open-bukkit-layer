@@ -50,8 +50,13 @@ The layer talks to the server only through a C interface. The interface is defin
 header [`soulshale.h`](https://github.com/hthoene/soulshale/blob/dev/crates/soulshale-abi/include/soulshale.h)
 and the docs of each function. Its names (`soulshale.*` interfaces, `Soul*` types) are part of the
 interface. Any server that implements it can load the layer and run Paper and Spigot plugins
-with it; the [host guide](https://github.com/hthoene/soulshale/blob/dev/docs/plugins-host.md)
-explains how.
+with it:
+
+- [Host the layer](docs/hosting.md): what the layer needs first, the events to fire first, the
+  JVM inside your process (threads, signals, memory) and the smoke test with real plugins;
+- [Capability matrix](docs/capabilities.md): interface functions → Bukkit API → plugins;
+- the [host guide](https://github.com/hthoene/soulshale/blob/dev/docs/plugins-host.md) of the
+  interface, and `soulshale-plugin-host`, which does most of the work for a Rust server.
 
 > **Heads-up:** the interface is still being reworked to make hosting easier. Expect breaking
 > changes until that is done.
@@ -63,8 +68,9 @@ Needs Rust (stable) and a JDK of the Java release `java` in `package/plugin.toml
 ```sh
 scripts/build.sh            # output in build/dist/plugins/
 scripts/api-coverage.sh     # share of the Paper API implemented, per package (build/api-coverage/)
-SOULSHALE_EULA=true SOULSHALE_BIN=<soulshale> LOADBOT_BIN=<loadbot> scripts/plugin-test.sh
-                            # runs the most used plugins on a Soulshale host (build/plugin-test/report.md)
+EULA=true SERVER_CMD=<host> LOADBOT_BIN=<loadbot> scripts/plugin-test.sh
+                            # runs the most used plugins on a host (build/plugin-test/report.md)
+scripts/capabilities.sh     # capability matrix (docs/capabilities.md)
 python3 scripts/provenance.py headers   # no foreign licence headers or Minecraft files
 python3 scripts/provenance.py clones    # clone detection against related projects (slow)
 ```

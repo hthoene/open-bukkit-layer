@@ -29,6 +29,7 @@ import concurrent.futures
 import json
 import os
 import re
+import shlex
 import shutil
 import socket
 import struct
@@ -253,7 +254,7 @@ class Side:
         if self.kind == "paper":
             cmd = [os.path.join(self.args.java_home, "bin", "java"), "-Xmx1G", "-jar", "paper.jar", "--nogui"]
         else:
-            cmd = [self.args.server]
+            cmd = shlex.split(self.args.server)
         self.server = pt.Server.__new__(pt.Server)
         self.server.workdir, self.server.port = self.work, self.port
         self.server.logpath = os.path.join(self.work, "server.log")
@@ -262,7 +263,7 @@ class Side:
                                             stderr=subprocess.STDOUT, text=True)
 
     def ready(self):
-        if not self.server.wait_for(r"Done \(", self.args.start_timeout):
+        if not self.server.wait_for(self.args.ready if self.kind != "paper" else pt.READY, self.args.start_timeout):
             self.error = "server did not start"
             return False
         self.bots = Bots(self.args.loadbot, self.port, os.path.join(self.work, "bot.log"),
@@ -510,7 +511,7 @@ def paper_template(args):
 
 def soulshale_template(args):
     """The plugin test's template (world, Vanilla data, layer libraries) in this layout."""
-    ns = argparse.Namespace(server=args.server, loadbot=args.loadbot, layer=args.layer, probe=args.probe,
+    ns = argparse.Namespace(server=args.server, ready=args.ready, loadbot=args.loadbot, layer=args.layer, probe=args.probe,
                             out=os.path.join(args.out, "soulshale"), port=args.port, start_timeout=args.start_timeout,
                             max_commands=0)
     os.makedirs(ns.out, exist_ok=True)
@@ -552,7 +553,8 @@ def resolve_jars(args, store, catalogue, names):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--server", required=True)
+    ap.add_argument("--server", required=True, help="the command that starts the host in the current directory")
+    ap.add_argument("--ready", default=pt.READY, help="regular expression of the host's log line once it runs")
     ap.add_argument("--loadbot", required=True)
     ap.add_argument("--layer", required=True)
     ap.add_argument("--probe", required=True)

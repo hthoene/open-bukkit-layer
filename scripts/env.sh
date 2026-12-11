@@ -163,3 +163,19 @@ compile_java() {
     "$JAVAC" --release "$JAVA_RELEASE" -encoding UTF-8 -Xlint:all,-deprecation,-removal,-serial,-processing,-options,-restricted,-path,-classfile -Werror \
         -cp "$cp" -d "$out" $(find "$@" -name '*.java')
 }
+
+# The host the test scripts run: SERVER_CMD (any host, an absolute command; it runs in the test
+# server's folder) or SOULSHALE_BIN (a Soulshale binary). Needs EULA=true (or SOULSHALE_EULA=true):
+# you agree to the Minecraft EULA for the test servers. Sets SERVER.
+host_server() {
+    if [[ -n "${SERVER_CMD:-}" ]]; then
+        SERVER="$SERVER_CMD"
+    elif [[ -n "${SOULSHALE_BIN:-}" ]]; then
+        SERVER="$(realpath "$SOULSHALE_BIN")"
+    else
+        echo "set SERVER_CMD to the command that starts your host (or SOULSHALE_BIN to a Soulshale binary)" >&2
+        exit 1
+    fi
+    [[ "${EULA:-${SOULSHALE_EULA:-}}" == true ]] || { echo "set EULA=true to agree to the Minecraft EULA for the test servers" >&2; exit 1; }
+    export SOULSHALE_EULA=true
+}

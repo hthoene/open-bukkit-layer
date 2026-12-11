@@ -82,6 +82,8 @@ final class Generators {
                 Native.upcall(Generators.class, "steps", SsSlots.Fn.GeneratorStepsFn));
         spec.set(ADDRESS, SsSlots.GeneratorSpec.run_step,
                 Native.upcall(Generators.class, "runStep", SsSlots.Fn.GeneratorStepFn));
+        spec.set(ADDRESS, SsSlots.GeneratorSpec.biomes,
+                Native.upcall(Generators.class, "biomesAt", SsSlots.Fn.GeneratorBiomesFn));
         int status = SsSlots.generator(Native.plugin, spec);
         if (status != SsCore.status.OK) {
             Native.log(SsCore.log_level.WARN, "Could not register the world generator " + NAME + " (" + status + ")");
@@ -302,6 +304,30 @@ final class Generators {
         return SsCore.status.OK;
     }
 
+    /**
+     * The provider's biomes at single cells for the server's structures (Paper's custom biome
+     * source answers their biome checks): one id per position, ids it has none for keep the
+     * pre-filled default.
+     */
+    private static int biomesAt(MemorySegment instance, MemorySegment positions, MemorySegment out) {
+        Instance g = INSTANCES.get(instance.address());
+        if (g == null) {
+            return SsCore.status.INVALID_ARGUMENT;
+        }
+        try {
+            long n = Math.min(positions.get(JAVA_LONG, SsCore.Items.len), out.get(JAVA_LONG, SsCore.Items.len));
+            if (n > 0) {
+                g.cellBiomes(positions.get(ADDRESS, SsCore.Items.ptr).reinterpret(n * SsCore.BlockPos.SIZE),
+                        out.get(ADDRESS, SsCore.Items.ptr).reinterpret(n * JAVA_INT.byteSize()), n);
+            }
+            return SsCore.status.OK;
+        } catch (Throwable t) {
+            Native.log(SsCore.log_level.ERROR, "The biome provider of world " + g.info.getName() + " failed: "
+                    + Native.trace(t));
+            return SsCore.status.ERROR;
+        }
+    }
+
     private static int runStep(MemorySegment instance, int step, MemorySegment chunks) {
         Instance g = INSTANCES.get(instance.address());
         if (g == null) {
@@ -519,6 +545,24 @@ final class Generators {
                 int id = ids.id(biomes.getBiome(info, chunkX * 16 + qx * 4, minY + qy * 4, chunkZ * 16 + qz * 4));
                 if (id >= 0) {
                     cells.setAtIndex(JAVA_INT, i, id);
+                }
+            }
+        }
+
+        /** The biomes at {@code n} block positions (cell corners) into {@code out}, as {@link #fillBiomes}. */
+        void cellBiomes(MemorySegment positions, MemorySegment out, long n) {
+            if (biomes == null) {
+                return;
+            }
+            NmsBiomes.Source nms = NmsMode.running() ? NmsBiomes.of(info.getKey().toString()) : null;
+            for (long i = 0; i < n; i++) {
+                long at = i * SsCore.BlockPos.SIZE;
+                int x = positions.get(JAVA_INT, at + SsCore.BlockPos.x);
+                int y = positions.get(JAVA_INT, at + SsCore.BlockPos.y);
+                int z = positions.get(JAVA_INT, at + SsCore.BlockPos.z);
+                int id = nms != null ? ids.id(nms.biome(x >> 2, y >> 2, z >> 2)) : ids.id(biomes.getBiome(info, x, y, z));
+                if (id >= 0) {
+                    out.setAtIndex(JAVA_INT, i, id);
                 }
             }
         }

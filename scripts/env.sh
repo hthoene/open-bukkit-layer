@@ -154,10 +154,9 @@ fetch_paper() {
 }
 
 # Downloads the Java tools of scripts/java-tools.txt into the cache (checked by SHA-256) and sets
-# FORMAT_CP (the formatter), CHECKSTYLE_JAR and ERRORPRONE_CP to them. Never part of the build output.
+# FORMAT_CP (the formatter) and ERRORPRONE_CP (the javac plugin) to them. Never part of the build output.
 fetch_java_tools() {
     FORMAT_CP=""
-    CHECKSTYLE_JAR=""
     ERRORPRONE_CP=""
     local tool url sha file
     while read -r tool url sha; do
@@ -172,7 +171,6 @@ fetch_java_tools() {
         fi
         case "$tool" in
             format) FORMAT_CP="$FORMAT_CP:$file" ;;
-            checkstyle) CHECKSTYLE_JAR="$file" ;;
             errorprone) ERRORPRONE_CP="$ERRORPRONE_CP:$file" ;;
             *) echo "scripts/java-tools.txt: unknown tool $tool" >&2; exit 1 ;;
         esac

@@ -13,7 +13,7 @@ for p in api code file parser tree util; do
     exports+=("--add-exports=jdk.compiler/com.sun.tools.javac.$p=ALL-UNNAMED")
 done
 mapfile -t files < <(java_sources)
-if ! "$JAVA" "${exports[@]}" -cp "$FORMAT_CP" com.palantir.javaformat.java.Main --palantir "${mode[@]}" "${files[@]}"; then
+if ! "$JAVA" -Xmx384m "${exports[@]}" -cp "$FORMAT_CP" com.palantir.javaformat.java.Main --palantir "${mode[@]}" "${files[@]}"; then
     echo "Java sources above are not formatted: run scripts/format.sh" >&2
     exit 1
 fi

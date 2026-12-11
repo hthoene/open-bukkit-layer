@@ -11,8 +11,6 @@ format https://repo.maven.apache.org/maven2/com/fasterxml/jackson/core/jackson-a
 format https://repo.maven.apache.org/maven2/com/fasterxml/jackson/datatype/jackson-datatype-guava/2.22.4/jackson-datatype-guava-2.22.4.jar 844d10482f84dc5a423124a766512a5dfe2ba20672343b64e884daf1afa9ee5a
 format https://repo.maven.apache.org/maven2/com/fasterxml/jackson/datatype/jackson-datatype-jdk8/2.22.4/jackson-datatype-jdk8-2.22.4.jar 2dea0c4f0a5dafaf1bd8b5e694090fe0043c29ba04367dbd38ec0869aca2bce9
 format https://repo.maven.apache.org/maven2/com/fasterxml/jackson/module/jackson-module-parameter-names/2.22.4/jackson-module-parameter-names-2.22.4.jar 577cab851e0fd0e86efc51e63debf2155a8b7d0b5e177b64a4a12c89ccd4c328
-# checkstyle: Checkstyle (LGPL-2.1-or-later) with its libraries in one jar: file and method lengths.
-checkstyle https://github.com/checkstyle/checkstyle/releases/download/checkstyle-14.5.0/checkstyle-14.5.0-all.jar 7c0244e749b5265b0ee0c5af17b9eedfe89cb67224b7b25403953d0fa98f2b01
 # errorprone: Error Prone (Apache-2.0) with its dataflow library (GPL-2.0 with Classpath Exception), a javac plugin.
 errorprone https://repo.maven.apache.org/maven2/com/google/errorprone/error_prone_core/2.53.0/error_prone_core-2.53.0-with-dependencies.jar 061d7c4d4207d4f028809a0db7d6e7c9611530bdc5df38d606306c2cdebeb21c
 errorprone https://repo.maven.apache.org/maven2/io/github/eisop/dataflow-errorprone/3.41.0-eisop1/dataflow-errorprone-3.41.0-eisop1.jar 10434fba4e53f55fa9c76904cde414b918932548c9dfc4e2d634ac05ff7a7d10

@@ -189,6 +189,10 @@ public final class NativeAccess {
         int def = info.get(JAVA_INT, SsData.BlockTypeInfo.default_state);
         int count = info.get(JAVA_INT, SsData.BlockTypeInfo.state_count);
         int flags = info.get(JAVA_INT, SsData.BlockTypeInfo.flags);
+        if (Integer.toUnsignedLong(info.get(JAVA_INT, SsData.BlockTypeInfo.size)) >= SsData.BlockTypeInfo.first_state + 4) {
+            // data 1.8: the server says where the states start.
+            return new int[] {def, info.get(JAVA_INT, SsData.BlockTypeInfo.first_state), count, flags};
+        }
         int first = def;
         String prefix = key + "[";
         while (first > 0 && first > def - count) {

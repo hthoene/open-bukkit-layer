@@ -247,18 +247,20 @@ public final class Layer implements JvmPlugin {
         kinds.addAll(baseKinds(bare));
         if (!bare) {
             // The channels clients listen on (Player.getListeningPluginChannels).
-            for (String c : List.of("minecraft:register", "minecraft:unregister")) {
-                dev.soulshale.jvm.abi.SsNetwork.register_channel(Native.plugin, Native.scratch().str(c));
-            }
-            Commands.providePermissions();
+            optional("plugin channels", () -> {
+                for (String c : List.of("minecraft:register", "minecraft:unregister")) {
+                    dev.soulshale.jvm.abi.SsNetwork.register_channel(Native.plugin, Native.scratch().str(c));
+                }
+            });
+            optional("permission providers", Commands::providePermissions);
         }
-        Commands.register();
-        PluginAdmin.provide();
-        Generators.register();
+        optional("commands", Commands::register);
+        optional("services", PluginAdmin::provide);
+        optional("world generators", Generators::register);
         WorldEvents.implied(kinds);
-        Events.subscribe(kinds);
-        NativeHooks.subscribe();
-        ServerPackets.install(packetEvents);
+        optional("events", () -> Events.subscribe(kinds));
+        optional("events", NativeHooks::subscribe);
+        optional("packet listeners", () -> ServerPackets.install(packetEvents));
         if (eventScan != null) {
             eventScan.write();
         }
@@ -271,6 +273,20 @@ public final class Layer implements JvmPlugin {
         }
         Native.log(SsCore.log_level.INFO, "Loaded " + plugins.size() + " Bukkit plugin(s) in "
                 + (System.nanoTime() - start) / 1_000_000 + " ms; native events " + kinds);
+    }
+
+    /**
+     * Runs a step of the start that needs a part of the plugin API the server may not offer
+     * (another server than Soulshale): without it the layer starts anyway, and only the Bukkit
+     * functions that need that part throw {@link UnsupportedOperationException}.
+     */
+    private static void optional(String what, Runnable step) {
+        try {
+            step.run();
+        } catch (UnsupportedOperationException e) {
+            Native.log(SsCore.log_level.WARN, "The server does not offer " + what + " to plugins (" + e.getMessage()
+                    + "): Bukkit plugins that use them get UnsupportedOperationException");
+        }
     }
 
     /**

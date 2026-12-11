@@ -263,7 +263,7 @@ public abstract class VServer extends VServerAccess {
      * for plugins that look for a known server name, and only letters, digits, spaces, dots, underscores and hyphens,
      * so tools that accept only such names (VoxelBench's report) show it.
      */
-    static final String NAME = "Soulshale - Paper-compatible";
+    static final String NAME = ServerGame.get().brand() + " - Paper-compatible";
 
     @Override
     public String getName() {
@@ -272,7 +272,7 @@ public abstract class VServer extends VServerAccess {
     }
 
     /** The Minecraft version the server implements. */
-    static final String MINECRAFT = "26.3";
+    static final String MINECRAFT = ServerGame.get().minecraft();
 
     // The versions: a plugin that refuses newer ones may be told an older one (PretendVersions).
 
@@ -280,7 +280,7 @@ public abstract class VServer extends VServerAccess {
     public String getVersion() {
         String pretend = PretendVersions.forCaller();
         String release = pretend == null ? MINECRAFT : PretendVersions.release(pretend);
-        return release + "-soulshale (MC: " + release + ")";
+        return release + "-" + ServerGame.get().brand().toLowerCase(java.util.Locale.ROOT).replace(' ', '-') + " (MC: " + release + ")";
     }
 
     @Override

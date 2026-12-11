@@ -156,14 +156,15 @@ public abstract class VUnsafe implements UnsafeValues {
 
     @Override
     public int getDataVersion() {
-        return 5023;
+        return ServerGame.get().dataVersion();
     }
 
     @Override
     public int getProtocolVersion() {
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
-        return SsNetwork.protocol_version(Native.plugin, out) == SsCore.status.OK ? out.get(JAVA_INT, 0) : 777;
+        return SsNetwork.protocol_version(Native.plugin, out) == SsCore.status.OK ? out.get(JAVA_INT, 0)
+                : ServerGame.get().protocol();
     }
 
     /** A plugin without api-version is a legacy one ({@code UnsafeValues.isLegacyPlugin}), as on Paper. */

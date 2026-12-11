@@ -470,6 +470,11 @@ public final class Nms {
         return ShadowChunk.of(level(dimension), x, z);
     }
 
+    /** The profile of a player's mirror when a plugin changed it from the server's; null when unchanged. */
+    public static com.mojang.authlib.GameProfile changedProfile(UUID uuid) {
+        return Mirrors.changedProfile(uuid);
+    }
+
     /** The mirror of an online player ({@code CraftPlayer.getHandle()}); null when offline. */
     public static ServerPlayer player(UUID uuid) {
         return Mirrors.player(uuid);

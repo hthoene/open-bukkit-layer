@@ -83,6 +83,7 @@ final class Mirrors {
         }
         ServerPlayer p = m.player;
         BY_ID.remove(p.getId(), p);
+        PaperMembers.valid(p, false);
         Nms.server().getPlayerList().getPlayers().remove(p);
         Nms.server().getPlayerList().getPlayersByUUID().remove(uuid);
         if (p.level() instanceof ShadowLevel level) {
@@ -163,6 +164,7 @@ final class Mirrors {
                 e = old;
             } else {
                 BY_ID.put(info.entityId(), e);
+                PaperMembers.valid(e, true);
             }
         }
         if (e.level() instanceof ShadowLevel level && !level.dimensionName().equals(info.dimension())) {
@@ -177,6 +179,7 @@ final class Mirrors {
         Entity e = ENTITIES.remove(uuid);
         if (e != null) {
             BY_ID.remove(e.getId(), e);
+            PaperMembers.valid(e, false);
             for (Entity rider : e.getPassengers()) {
                 Fields.set(rider, Entity.class, "vehicle", null);
             }
@@ -191,12 +194,14 @@ final class Mirrors {
         e.setId(info.entityId());
         ENTITIES.put(info.uuid(), e);
         BY_ID.put(info.entityId(), e);
+        PaperMembers.valid(e, true);
     }
 
     private static ServerPlayer create(NmsHost.Player info) {
         ShadowLevel level = Nms.level(info.dimension());
         ServerPlayer p = new ServerPlayer(Nms.server(), level, profile(info), ClientInformation.createDefault());
         p.setId(info.entityId());
+        PaperMembers.valid(p, true);
         watchAttributes(p);
         ShadowListener listener = Fields.allocate(ShadowListener.class);
         Fields.set(listener, ServerCommonPacketListenerImpl.class, "server", Nms.server());
@@ -265,14 +270,62 @@ final class Mirrors {
         }));
     }
 
+    /** The player's profile as the server has it: its name and properties (the skin in {@code textures}). */
     private static GameProfile profile(NmsHost.Player info) {
-        if (info.skinValue() == null || info.skinValue().isEmpty()) {
-            return new GameProfile(info.uuid(), info.name());
+        ImmutableMultimap.Builder<String, Property> properties = ImmutableMultimap.builder();
+        String json = Nms.host().profileProperties(info.uuid());
+        if (json != null) {
+            for (Property p : properties(json)) {
+                properties.put(p.name(), p);
+            }
+        } else if (info.skinValue() != null && !info.skinValue().isEmpty()) {
+            properties.put("textures", info.skinSignature() == null || info.skinSignature().isEmpty()
+                    ? new Property("textures", info.skinValue())
+                    : new Property("textures", info.skinValue(), info.skinSignature()));
         }
-        Property textures = info.skinSignature() == null || info.skinSignature().isEmpty()
-                ? new Property("textures", info.skinValue())
-                : new Property("textures", info.skinValue(), info.skinSignature());
-        return new GameProfile(info.uuid(), info.name(), new PropertyMap(ImmutableMultimap.of("textures", textures)));
+        return new GameProfile(info.uuid(), info.name(), new PropertyMap(properties.build()));
+    }
+
+    private static List<Property> properties(String json) {
+        List<Property> out = new java.util.ArrayList<>();
+        try {
+            for (com.google.gson.JsonElement e : com.google.gson.JsonParser.parseString(json).getAsJsonArray()) {
+                com.google.gson.JsonObject o = e.getAsJsonObject();
+                com.google.gson.JsonElement sig = o.get("signature");
+                out.add(new Property(o.get("name").getAsString(), o.get("value").getAsString(),
+                        sig == null || sig.isJsonNull() ? null : sig.getAsString()));
+            }
+        } catch (RuntimeException e) {
+            return List.of();
+        }
+        return out;
+    }
+
+    /**
+     * The profile of an online player's mirror when its name or properties differ from the
+     * server's (a skin plugin replaced them by reflection); null when they are the same or the
+     * server's are unknown.
+     */
+    static GameProfile changedProfile(UUID uuid) {
+        PlayerMirror m = PLAYERS.get(uuid);
+        if (m == null) {
+            return null;
+        }
+        GameProfile mirror = m.player.getGameProfile();
+        String json = Nms.host().profileProperties(uuid);
+        NmsHost.Player info = Nms.host().player(uuid);
+        if (json == null || info == null) {
+            return null;
+        }
+        java.util.Set<List<String>> server = new java.util.HashSet<>();
+        for (Property p : properties(json)) {
+            server.add(java.util.Arrays.asList(p.name(), p.value(), p.signature()));
+        }
+        java.util.Set<List<String>> own = new java.util.HashSet<>();
+        for (Property p : mirror.properties().values()) {
+            own.add(java.util.Arrays.asList(p.name(), p.value(), p.signature()));
+        }
+        return own.equals(server) && mirror.name().equals(info.name()) ? null : mirror;
     }
 
     private static void add(ServerPlayer p) {

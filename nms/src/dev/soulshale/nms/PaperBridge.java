@@ -48,6 +48,40 @@ public final class PaperBridge {
     }
 
     /**
+     * Paper's {@code ServerGamePacketListenerImpl.internalTeleport(Location)}: the server moves
+     * the player in its world, without a teleport event (the location's world is not used).
+     */
+    public static void internalTeleport(Object listener, Object location) {
+        org.bukkit.Location l = (org.bukkit.Location) location;
+        teleport(((net.minecraft.server.network.ServerGamePacketListenerImpl) listener).player, l.getX(), l.getY(),
+                l.getZ(), l.getYaw(), l.getPitch());
+    }
+
+    /** Paper's {@code internalTeleport(PositionMoveRotation, Set<Relative>)}: as above, relative to where the player is. */
+    @SuppressWarnings("unchecked")
+    public static void internalTeleport(Object listener, Object pos, Object relatives) {
+        var player = ((net.minecraft.server.network.ServerGamePacketListenerImpl) listener).player;
+        var to = net.minecraft.world.entity.PositionMoveRotation.calculateAbsolute(
+                net.minecraft.world.entity.PositionMoveRotation.of(player),
+                (net.minecraft.world.entity.PositionMoveRotation) pos,
+                (java.util.Set<net.minecraft.world.entity.Relative>) relatives);
+        teleport(player, to.position().x, to.position().y, to.position().z, to.yRot(), to.xRot());
+    }
+
+    private static void teleport(net.minecraft.server.level.ServerPlayer player, double x, double y, double z, float yaw,
+            float pitch) {
+        player.snapTo(x, y, z, yaw, pitch);
+        if (player.level() instanceof ShadowLevel level) {
+            Nms.host().internalTeleport(player.getUUID(), level.dimensionName(), x, y, z, yaw, pitch);
+        }
+    }
+
+    /** {@code ServerPlayer.resetSentInfo()}: Soulshale sends the player's client its state again. */
+    public static void resetSentInfo(Object player) {
+        Nms.host().resendState(((net.minecraft.world.entity.Entity) player).getUUID());
+    }
+
+    /**
      * Paper's {@code ServerGamePacketListenerImpl.handleCommand(command)}: the player runs the
      * command (with or without its slash) as if the client sent it, command events included.
      */

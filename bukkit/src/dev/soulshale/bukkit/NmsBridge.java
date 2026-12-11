@@ -315,6 +315,7 @@ final class NmsBridge implements NmsHost {
 
     static void quit(UUID player) {
         Nms.quit(player);
+        RESENT.remove(player);
     }
 
     @Override
@@ -972,6 +973,62 @@ final class NmsBridge implements NmsHost {
         if (p != null) {
             p.teleport(new Location(world(dimension), x, y, z, yaw, pitch),
                     org.bukkit.event.player.PlayerTeleportEvent.TeleportCause.UNKNOWN);
+        }
+    }
+
+    @Override
+    public void internalTeleport(UUID player, String dimension, double x, double y, double z, float yaw, float pitch) {
+        VPlayer p = Layer.server.players.get(player);
+        if (p != null) {
+            syncProfile(p);
+            p.teleportSilently(new Location(world(dimension), x, y, z, yaw, pitch));
+        }
+    }
+
+    /** The tick each player's state was last sent again ({@link #resendState}): once per tick is enough. */
+    private static final java.util.Map<UUID, Integer> RESENT = new java.util.concurrent.ConcurrentHashMap<>();
+
+    @Override
+    public void resendState(UUID player) {
+        VPlayer p = Layer.server.players.get(player);
+        if (p == null) {
+            RESENT.remove(player);
+            return;
+        }
+        int tick = Layer.server.getCurrentTick();
+        Integer last = RESENT.put(player, tick);
+        if (last == null || last != tick) {
+            syncProfile(p);
+            p.refresh(false);
+        }
+    }
+
+    @Override
+    public String profileProperties(UUID player) {
+        return VScoreboard.read((s, buf) -> SsPlayers.profile_properties(Native.plugin, s.uuid(player), buf));
+    }
+
+    /**
+     * The profile of the player's mirror, when a plugin changed it (skin plugins replace its
+     * properties by reflection): the server takes it, everyone sees the player anew.
+     */
+    static void syncProfile(VPlayer player) {
+        com.mojang.authlib.GameProfile changed = Nms.changedProfile(player.getUniqueId());
+        if (changed == null) {
+            return;
+        }
+        com.destroystokyo.paper.profile.PlayerProfile profile = VProfile.create(player.getUniqueId(), changed.name());
+        for (com.mojang.authlib.properties.Property p : changed.properties().values()) {
+            profile.setProperty(new com.destroystokyo.paper.profile.ProfileProperty(p.name(), p.value(), p.signature()));
+        }
+        try {
+            player.applyProfile(profile, false);
+        } catch (IllegalStateException e) {
+            Layer.server.scheduler.onWorld(player.worldId(), () -> {
+                if (player.isOnline()) {
+                    player.applyProfile(profile, false);
+                }
+            });
         }
     }
 

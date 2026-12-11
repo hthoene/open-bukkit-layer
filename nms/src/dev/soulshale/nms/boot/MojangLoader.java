@@ -50,38 +50,71 @@ public final class MojangLoader extends URLClassLoader {
             "ca.spottedleaf.moonrise.common.PlatformHooks", "ca.spottedleaf.moonrise.patches.chunk_system.",
             "ca.spottedleaf.moonrise.patches.starlight.", "ca.spottedleaf.concurrentutil.util.Priority", "dev.soulshale.nms.");
 
-    private static final String BRIDGE = "dev/soulshale/nms/PaperBridge";
-    private static final ClassDesc OBJECT = ClassDesc.of("java.lang.Object");
+    static final String BRIDGE = "dev/soulshale/nms/PaperBridge";
+    static final ClassDesc OBJECT = ClassDesc.of("java.lang.Object");
 
     /** A member Paper adds: its name, descriptor, access flags and code. */
-    private record Member(String name, String descriptor, int flags, Consumer<CodeBuilder> code) {}
+    record Member(String name, String descriptor, int flags, Consumer<CodeBuilder> code) {}
 
     /** A field Paper adds or makes public and non-final ({@code descriptor} null: an existing field). */
-    private record Field(String name, String descriptor, int flags) {
+    record Field(String name, String descriptor, int flags) {
         Field(String name, String descriptor) {
             this(name, descriptor, 0);
         }
     }
 
     /**
+     * The initial value of a field Paper adds ({@code value} leaves it on the stack): set at the
+     * end of each constructor (a static field: of the static initializer).
+     */
+    record Init(String field, String descriptor, boolean isStatic, Consumer<CodeBuilder> value) {}
+
+    /**
      * Paper's additions to one class; {@code opened}: existing methods Paper makes public;
      * {@code renamed}: existing methods (or the static initializer) that become public under
-     * {@link #renamed(String)}, for a new member of the old name that wraps them.
+     * {@link #renamed(String)}, for a new member of the old name that wraps them; {@code inits}:
+     * initial values of added fields.
      */
-    private record Addition(List<Member> members, List<Field> fields, List<String> opened, List<String> renamed) {}
+    record Addition(List<Member> members, List<Field> fields, List<String> opened, List<String> renamed, List<Init> inits) {
+        Addition(List<Member> members, List<Field> fields, List<String> opened, List<String> renamed) {
+            this(members, fields, opened, renamed, List.of());
+        }
+
+        Addition and(Addition other) {
+            return new Addition(join(members, other.members), join(fields, other.fields), join(opened, other.opened),
+                    join(renamed, other.renamed), join(inits, other.inits));
+        }
+
+        private static <T> List<T> join(List<T> a, List<T> b) {
+            return b.isEmpty() ? a : java.util.stream.Stream.concat(a.stream(), b.stream()).toList();
+        }
+    }
+
+    /** The entries by class, the entries of one class joined ({@link PaperMemberTable} adds to classes listed here). */
+    @SafeVarargs
+    private static Map<String, Addition> merged(List<Map.Entry<String, Addition>> more, Map.Entry<String, Addition>... entries) {
+        Map<String, Addition> out = new java.util.HashMap<>();
+        for (Map.Entry<String, Addition> e : entries) {
+            out.merge(e.getKey(), e.getValue(), Addition::and);
+        }
+        for (Map.Entry<String, Addition> e : more) {
+            out.merge(e.getKey(), e.getValue(), Addition::and);
+        }
+        return Map.copyOf(out);
+    }
 
     /** The new name of a {@code renamed} method: {@code soulshale$<name>}, {@code soulshale$clinit}. */
     private static String renamed(String name) {
         return "soulshale$" + (name.equals("<clinit>") ? "clinit" : name);
     }
 
-    private static ClassDesc type(String internal) {
+    static ClassDesc type(String internal) {
         return ClassDesc.ofDescriptor(internal.length() == 1 || internal.startsWith("[") || internal.startsWith("L")
                 ? internal : "L" + internal + ";");
     }
 
     /** {@code name()ret} returning {@code (ret) PaperBridge.bridge(this)} (static: {@code bridge()}). */
-    private static Member bridge(String name, String ret, String bridge, boolean isStatic) {
+    static Member bridge(String name, String ret, String bridge, boolean isStatic) {
         ClassDesc r = type(ret);
         if (isStatic) {
             return new Member(name, "()" + r.descriptorString(), ClassFile.ACC_PUBLIC | ClassFile.ACC_STATIC, code -> code
@@ -100,7 +133,7 @@ public final class MojangLoader extends URLClassLoader {
      * An overload or constructor {@code name descriptor} that calls the existing {@code name target}
      * on {@code owner} with its leading parameters (Paper's extra trailing parameters are ignored).
      */
-    private static Member delegate(String owner, String name, String descriptor, String target) {
+    static Member delegate(String owner, String name, String descriptor, String target) {
         MethodTypeDesc own = MethodTypeDesc.ofDescriptor(descriptor);
         MethodTypeDesc to = MethodTypeDesc.ofDescriptor(target);
         ClassDesc self = ClassDesc.ofInternalName(owner);
@@ -248,8 +281,18 @@ public final class MojangLoader extends URLClassLoader {
                 .areturn());
     }
 
+    /** {@code name()V}: the renamed original, then {@code PaperBridge.bridge(this)} ({@code ServerPlayer.resetSentInfo()}). */
+    private static Member then(String owner, String name, String bridge) {
+        return new Member(name, "()V", ClassFile.ACC_PUBLIC, code -> code
+                .aload(0)
+                .invokevirtual(ClassDesc.ofInternalName(owner), renamed(name), MethodTypeDesc.of(ConstantDescs.CD_void))
+                .aload(0)
+                .invokestatic(ClassDesc.ofInternalName(BRIDGE), bridge, MethodTypeDesc.of(ConstantDescs.CD_void, OBJECT))
+                .return_());
+    }
+
     /** {@code name()ret} returning the field {@code field} of type {@code fieldType} (Paper's {@code getContents()}). */
-    private static Member getter(String owner, String name, String ret, String field, String fieldType) {
+    static Member getter(String owner, String name, String ret, String field, String fieldType) {
         return new Member(name, "()" + type(ret).descriptorString(), ClassFile.ACC_PUBLIC, code -> code
                 .aload(0)
                 .getfield(ClassDesc.ofInternalName(owner), field, type(fieldType))
@@ -257,7 +300,7 @@ public final class MojangLoader extends URLClassLoader {
     }
 
     /** {@code name(value)V} storing its argument in the field {@code field} of type {@code fieldType} (Paper's {@code setTitle}). */
-    private static Member setter(String owner, String name, String field, String fieldType) {
+    static Member setter(String owner, String name, String field, String fieldType) {
         ClassDesc t = type(fieldType);
         return new Member(name, "(" + t.descriptorString() + ")V", ClassFile.ACC_PUBLIC, code -> code
                 .aload(0)
@@ -283,7 +326,7 @@ public final class MojangLoader extends URLClassLoader {
     }
 
     /** A method {@code name descriptor} that does nothing and returns null (Paper's defaults of {@code Container}). */
-    private static Member nothing(String name, String descriptor) {
+    static Member nothing(String name, String descriptor) {
         MethodTypeDesc type = MethodTypeDesc.ofDescriptor(descriptor);
         return new Member(name, descriptor, ClassFile.ACC_PUBLIC, code -> {
             if (type.returnType().equals(ConstantDescs.CD_void)) {
@@ -295,7 +338,7 @@ public final class MojangLoader extends URLClassLoader {
     }
 
     /** {@code name(Object...)ret} calling the static {@code PaperBridge.bridge(this, args...)} with the same arguments. */
-    private static Member call(String name, String descriptor, String bridge) {
+    static Member call(String name, String descriptor, String bridge) {
         MethodTypeDesc type = MethodTypeDesc.ofDescriptor(descriptor);
         ClassDesc[] params = new ClassDesc[type.parameterCount() + 1];
         java.util.Arrays.fill(params, OBJECT);
@@ -572,7 +615,7 @@ public final class MojangLoader extends URLClassLoader {
     }
 
     /** Paper's additions by internal class name. */
-    private static final Map<String, Addition> ADDITIONS = Map.ofEntries(
+    private static final Map<String, Addition> ADDITIONS = merged(PaperMemberTable.entries(),
             add("net/minecraft/world/entity/Entity", List.of(
                     bridge("getBukkitEntity", "org/bukkit/craftbukkit/entity/CraftEntity", "bukkitEntity", false),
                     bridge("getBukkitEntityRaw", "org/bukkit/craftbukkit/entity/CraftEntity", "bukkitEntity", false)),
@@ -592,11 +635,13 @@ public final class MojangLoader extends URLClassLoader {
                     touched(PLAYER, "getEnderChestInventory", "net/minecraft/world/inventory/PlayerEnderChestContainer",
                             "enderChest")),
                     List.of(open("gameProfile")), List.of(), List.of("getInventory", "getEnderChestInventory"))),
+            // resetSentInfo: Soulshale sends the client its state again (skin plugins call it
+            // after their own respawn packet; the mirror's own values are not the player's).
             Map.entry(SERVER_PLAYER, new Addition(List.of(
                     bridge("getBukkitEntity", "org/bukkit/craftbukkit/entity/CraftPlayer", "bukkitEntity", false),
-                    nextContainerCounter()),
+                    nextContainerCounter(), then(SERVER_PLAYER, "resetSentInfo", "resetSentInfo")),
                     List.of(new Field("listName", "Lnet/minecraft/network/chat/Component;")),
-                    List.of("initMenu"), List.of())),
+                    List.of("initMenu"), List.of("resetSentInfo"))),
             add("net/minecraft/world/level/storage/PlayerDataStorage", List.of(
                     getter("net/minecraft/world/level/storage/PlayerDataStorage", "getPlayerDir", "java/io/File",
                             "playerDir", "java/io/File")),
@@ -720,7 +765,6 @@ public final class MojangLoader extends URLClassLoader {
                     chunkLoaded()),
                     List.of()),
             add("net/minecraft/server/level/ServerLevel", List.of(
-                    nothing("getChunkIfLoaded", "(II)Lnet/minecraft/world/level/chunk/LevelChunk;"),
                     chunkTaskScheduler()),
                     List.of(new Field("serverLevelData", "Lio/papermc/paper/world/saveddata/PaperLevelOverrides;")),
                     List.of("getEntities")),
@@ -746,7 +790,11 @@ public final class MojangLoader extends URLClassLoader {
                     bridge("getCraftPlayer", "org/bukkit/craftbukkit/entity/CraftPlayer", "craftPlayer", false),
                     // Paper's command and chat of the player as if the client sent them (InteractiveChat)
                     call("handleCommand", "(Ljava/lang/String;)V", "handleCommand"),
-                    chatAsPlayer()),
+                    chatAsPlayer(),
+                    // Paper's teleports without event (SkinsRestorer after its respawn packet, GSit)
+                    call("internalTeleport", "(Lorg/bukkit/Location;)V", "internalTeleport"),
+                    call("internalTeleport", "(Lnet/minecraft/world/entity/PositionMoveRotation;Ljava/util/Set;)V",
+                            "internalTeleport")),
                     List.of()),
             Map.entry(DISCARDED, new Addition(List.of(discardedWithData(), getter(DISCARDED, "data", "[B", "data", "[B"),
                     discardedCodec()), List.of(new Field("data", "[B")), List.of(), List.of("codec"))),
@@ -757,6 +805,55 @@ public final class MojangLoader extends URLClassLoader {
                     bridge("getBukkitSender", "org/bukkit/command/CommandSender", "bukkitSender", false)),
                     List.of()),
             dataFixers());
+
+    /**
+     * The members this loader adds to Mojang's classes: {@code method <owner> <name><descriptor>}
+     * and {@code field <owner> <name>:<descriptor>} ({@code scripts/PaperAdditions.java} compares
+     * them with the members Paper's server adds).
+     */
+    public static java.util.Set<String> added() {
+        java.util.Set<String> out = new java.util.TreeSet<>();
+        ADDITIONS.forEach((owner, addition) -> {
+            addition.members.forEach(m -> out.add("method " + owner + " " + m.name + m.descriptor));
+            addition.fields.stream().filter(f -> f.descriptor != null)
+                    .forEach(f -> out.add("field " + owner + " " + f.name + ":" + f.descriptor));
+        });
+        return out;
+    }
+
+    /**
+     * The methods and fields the added members' code uses, in the form of {@link #added()}
+     * ({@code scripts/PaperAdditions.java} checks that each exists, so a wrong descriptor fails
+     * the check instead of a plugin's call).
+     */
+    public static java.util.Set<String> references() {
+        java.util.Set<String> out = new java.util.TreeSet<>();
+        ClassFile cf = ClassFile.of(ClassFile.StackMapsOption.DROP_STACK_MAPS);
+        ADDITIONS.forEach((owner, addition) -> {
+            byte[] bytes = cf.build(ClassDesc.ofInternalName(owner), cb -> {
+                for (Member m : addition.members) {
+                    cb.withMethodBody(m.name, MethodTypeDesc.ofDescriptor(m.descriptor), m.flags, m.code);
+                }
+                int n = 0;
+                for (Init i : addition.inits) {
+                    cb.withMethodBody("init$" + n++, ConstantDescs.MTD_void, ClassFile.ACC_STATIC, code -> {
+                        i.value().accept(code);
+                        code.return_();
+                    });
+                }
+            });
+            for (java.lang.classfile.MethodModel m : cf.parse(bytes).methods()) {
+                m.code().ifPresent(code -> code.forEach(e -> {
+                    if (e instanceof java.lang.classfile.instruction.InvokeInstruction i) {
+                        out.add("method " + i.owner().asInternalName() + " " + i.name().stringValue() + i.type().stringValue());
+                    } else if (e instanceof java.lang.classfile.instruction.FieldInstruction f) {
+                        out.add("field " + f.owner().asInternalName() + " " + f.name().stringValue() + ":" + f.type().stringValue());
+                    }
+                }));
+            }
+        });
+        return out;
+    }
 
     private final ClassLoader shared;
     private final Opened opener = new Opened(this::classFile);
@@ -942,6 +1039,14 @@ public final class MojangLoader extends URLClassLoader {
                 } else if (e instanceof java.lang.classfile.AccessFlags f
                         && model.thisClass().asInternalName().equals(TRACKED_ENTITY)) {
                     cb.withFlags((f.flagsMask() & ~(ClassFile.ACC_PRIVATE | ClassFile.ACC_PROTECTED)) | ClassFile.ACC_PUBLIC);
+                } else if (e instanceof java.lang.classfile.MethodModel m && initializes(addition, m.methodName().stringValue())) {
+                    boolean isStatic = m.methodName().equalsString(ConstantDescs.CLASS_INIT_NAME);
+                    cb.transformMethod(m, java.lang.classfile.MethodTransform.transformingCode((code, ce) -> {
+                        if (ce instanceof java.lang.classfile.instruction.ReturnInstruction) {
+                            initialize(code, self, addition, isStatic);
+                        }
+                        code.with(ce);
+                    }));
                 } else if (e instanceof java.lang.classfile.MethodModel m && addition.opened.contains(m.methodName().stringValue())) {
                     int flags = (m.flags().flagsMask() & ~(ClassFile.ACC_PRIVATE | ClassFile.ACC_PROTECTED)) | ClassFile.ACC_PUBLIC;
                     cb.withMethod(m.methodName(), m.methodType(), flags, mb -> m.forEach(me -> {
@@ -961,7 +1066,37 @@ public final class MojangLoader extends URLClassLoader {
             for (Member m : addition.members) {
                 cb.withMethodBody(m.name, MethodTypeDesc.ofDescriptor(m.descriptor), m.flags, m.code);
             }
+            if (addition.inits.stream().anyMatch(Init::isStatic) && model.methods().stream()
+                    .noneMatch(m -> m.methodName().equalsString(ConstantDescs.CLASS_INIT_NAME))) {
+                cb.withMethodBody(ConstantDescs.CLASS_INIT_NAME, ConstantDescs.MTD_void, ClassFile.ACC_STATIC, code -> {
+                    initialize(code, self, addition, true);
+                    code.return_();
+                });
+            }
         });
+    }
+
+    /** Whether {@code method} (a constructor or the static initializer) sets initial values of added fields. */
+    private static boolean initializes(Addition addition, String method) {
+        boolean isStatic = method.equals(ConstantDescs.CLASS_INIT_NAME);
+        return (isStatic || method.equals(ConstantDescs.INIT_NAME)) && !addition.renamed.contains(method)
+                && addition.inits.stream().anyMatch(i -> i.isStatic() == isStatic);
+    }
+
+    private static void initialize(CodeBuilder code, ClassDesc self, Addition addition, boolean isStatic) {
+        for (Init i : addition.inits) {
+            if (i.isStatic() != isStatic) {
+                continue;
+            }
+            if (isStatic) {
+                i.value().accept(code);
+                code.putstatic(self, i.field(), ClassDesc.ofDescriptor(i.descriptor()));
+            } else {
+                code.aload(0);
+                i.value().accept(code);
+                code.putfield(self, i.field(), ClassDesc.ofDescriptor(i.descriptor()));
+            }
+        }
     }
 
     private static boolean opens(Addition addition, String field) {

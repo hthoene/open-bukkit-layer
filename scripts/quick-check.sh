@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Quick check (format and lint): Rust format and clippy, generated bindings up to date, no
-# hand-written ABI record positions, Java compiles without warnings, API signatures match.
+# hand-written ABI record positions, Java compiles without warnings, API signatures match, Paper's
+# additions to Mojang's classes are built or listed.
 # SPDX-License-Identifier: Apache-2.0
 source "$(dirname "$0")/env.sh"
 python3 scripts/provenance.py headers
@@ -12,6 +13,10 @@ fetch_libraries
 fetch_minecraft
 compile_java "$BUILD/check/jvm" "" soulshale-jvm/java/src
 compile_java "$BUILD/check/nms" "$CLASSPATH_LIBS:$CLASSPATH_MC" nms/src nms/test
+# Paper's additions to Mojang's classes: NMS mode builds each one or lists it as open, and every
+# member it adds resolves (Paper's signature, existing targets).
+fetch_paper
+"$JAVA" scripts/PaperAdditions.java "$PAPER_SERVER_JAR" "$MC_SERVER_JAR" "$BUILD/check/nms" nms/paper-additions.txt
 compile_java "$BUILD/check/bukkit" "$BUILD/check/jvm:$BUILD/check/nms:$CLASSPATH_LIBS:$CLASSPATH_MC" bukkit/src bukkit/test
 # Signatures (full descriptors): the layer serves the API's, and every older API member that
 # changed is adapted or listed as removed.

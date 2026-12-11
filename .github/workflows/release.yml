@@ -21,7 +21,11 @@ jobs:
   # The native library, on a runner of each target. The Java parts are the same everywhere and
   # are built once by `package`.
   library:
+    # The builds take about a minute; a stuck runner fails instead of running for 6 hours. A job
+    # that got no runner at all is started again by release-retry.yml.
+    timeout-minutes: 30
     strategy:
+      fail-fast: false
       matrix:
         include:
           # Ubuntu 22.04 (glibc 2.35): the library must load next to Soulshale's glibc build
@@ -56,6 +60,7 @@ jobs:
   package:
     needs: library
     runs-on: ubuntu-22.04
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       # The JDK pinned by version and SHA-256 (Eclipse Temurin), not the newest one of the day.
@@ -109,6 +114,7 @@ jobs:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
     needs: package
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: write
       # Build provenance attestations and the keyless signature of SHA256SUMS.

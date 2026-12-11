@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.players 1.11: its constants, records and functions. */
+/** Interface soulshale.players 1.12: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SsPlayers {
     private SsPlayers() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 11;
+    public static final int VERSION_MINOR = 12;
 
     /** Constants sound_source. */
     public static final class sound_source {
@@ -362,7 +362,7 @@ public final class SsPlayers {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.players";
     public static final int MAJOR = 1;
-    public static final int MINOR = 11;
+    public static final int MINOR = 12;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, MINOR);
@@ -1053,6 +1053,21 @@ public final class SsPlayers {
         Native.bump();
         try {
             return (int) H_profile_properties.H.invokeExact(plugin, player, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_load_data {
+        static final MethodHandle H = Native.link(T.TABLE, 368, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT), false);
+    }
+    /** players.load_data [write(player)] (normal). */
+    public static int load_data(MemorySegment ctx, MemorySegment player) {
+        Native.bump();
+        try {
+            return (int) H_load_data.H.invokeExact(ctx, player);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

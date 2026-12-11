@@ -2,6 +2,7 @@
 package dev.soulshale.examples.behave;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.TreeMap;
@@ -11,6 +12,9 @@ import org.bukkit.ChunkSnapshot;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.WorldCreator;
+import org.bukkit.WorldType;
+import org.bukkit.block.Biome;
+import org.bukkit.generator.BiomeProvider;
 import org.bukkit.generator.ChunkGenerator;
 import org.bukkit.generator.WorldInfo;
 import org.bukkit.generator.structure.GeneratedStructure;
@@ -21,7 +25,9 @@ import org.bukkit.generator.structure.GeneratedStructure;
  * structures whose starts touch them. Kinds: {@code plots} (a flat stone floor, Vanilla structures
  * on, decorations off: PlotSquared's switches; Paper places no structure pieces), {@code void}
  * (nothing at all, as void generators of world managers), {@code terrain} (Vanilla noise, surface
- * and caves, no decorations, structures or mobs).
+ * and caves, no decorations, structures or mobs), {@code flat} (Vanilla terrain and structures of
+ * the flat world type), {@code desert} (Vanilla terrain and structures with a biome provider that
+ * gives only deserts: the structures check its biomes).
  */
 final class GenWorlds {
     private GenWorlds() {}
@@ -46,10 +52,17 @@ final class GenWorlds {
             case "plots" -> new Switches(false, true, true);
             case "void" -> new Switches(false, false, false);
             case "terrain" -> new Switches(true, false, false);
+            case "flat", "desert" -> new Switches(true, true, false);
             default -> throw new IllegalArgumentException("unknown generator kind " + kind);
         };
         String name = "bh_gen_" + kind + "_" + seed;
-        World world = Bukkit.createWorld(new WorldCreator(name).seed(seed).generator(generator));
+        WorldCreator creator = new WorldCreator(name).seed(seed).generator(generator);
+        if (kind.equals("flat")) {
+            creator.type(WorldType.FLAT);
+        } else if (kind.equals("desert")) {
+            creator.biomeProvider(new Deserts());
+        }
+        World world = Bukkit.createWorld(creator);
         if (world == null) {
             return "!world " + name + " was not created";
         }
@@ -80,6 +93,19 @@ final class GenWorlds {
         // counts is what the generator's switches let into its blocks.
         BehavePlugin.INSTANCE.recorder.take();
         return out;
+    }
+
+    /** Deserts everywhere. */
+    static final class Deserts extends BiomeProvider {
+        @Override
+        public Biome getBiome(WorldInfo info, int x, int y, int z) {
+            return Biome.DESERT;
+        }
+
+        @Override
+        public List<Biome> getBiomes(WorldInfo info) {
+            return List.of(Biome.DESERT);
+        }
     }
 
     /** A generator with fixed switches; {@code floor} fills stone up to y 63 over bedrock. */

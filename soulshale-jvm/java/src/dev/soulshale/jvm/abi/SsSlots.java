@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.slots 1.0: its constants, records and functions. */
+/** Interface soulshale.slots 1.1: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SsSlots {
     private SsSlots() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 0;
+    public static final int VERSION_MINOR = 1;
 
     /** Constants gen_stage. */
     public static final class gen_stage {
@@ -106,7 +106,7 @@ public final class SsSlots {
     /** Record GeneratorSpec: layout, size and field offsets. */
     public static final class GeneratorSpec {
         private GeneratorSpec() {}
-        public static final long SIZE = 72;
+        public static final long SIZE = 80;
         public static final long size = 0;
         public static final long name = 8;
         public static final long flags = 24;
@@ -115,6 +115,7 @@ public final class SsSlots {
         public static final long destroy = 48;
         public static final long steps = 56;
         public static final long run_step = 64;
+        public static final long biomes = 72;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             JAVA_INT.withName("size"),
             MemoryLayout.paddingLayout(4),
@@ -125,7 +126,8 @@ public final class SsSlots {
             ADDRESS.withName("create"),
             ADDRESS.withName("destroy"),
             ADDRESS.withName("steps"),
-            ADDRESS.withName("run_step")).withName("GeneratorSpec");
+            ADDRESS.withName("run_step"),
+            ADDRESS.withName("biomes")).withName("GeneratorSpec");
     }
 
     /** Record PopulatorSpec: layout, size and field offsets. */
@@ -150,6 +152,7 @@ public final class SsSlots {
         public static final FunctionDescriptor GeneratorDestroyFn = FunctionDescriptor.ofVoid(ADDRESS);
         public static final FunctionDescriptor GeneratorStepsFn = FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS);
         public static final FunctionDescriptor GeneratorStepFn = FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_INT, SsCore.Items.LAYOUT);
+        public static final FunctionDescriptor GeneratorBiomesFn = FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Items.LAYOUT, SsCore.Items.LAYOUT);
         public static final FunctionDescriptor PopulateFn = FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, SsCore.Items.LAYOUT);
         public static final FunctionDescriptor PermissionFn = FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, SsCore.Str.LAYOUT, ADDRESS);
     }
@@ -157,7 +160,7 @@ public final class SsSlots {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.slots";
     public static final int MAJOR = 1;
-    public static final int MINOR = 0;
+    public static final int MINOR = 1;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, MINOR);

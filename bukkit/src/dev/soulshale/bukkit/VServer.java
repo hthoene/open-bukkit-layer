@@ -1071,8 +1071,16 @@ public abstract class VServer extends VServerAccess {
             spec.set(java.lang.foreign.ValueLayout.JAVA_INT, SsWorlds.WorldCreate.environment, environment);
             str(arena, spec, SsWorlds.WorldCreate.generator, generator);
             spec.set(java.lang.foreign.ValueLayout.JAVA_LONG, SsWorlds.WorldCreate.seed, creator.seed());
+            // As Paper: a plugin generator's Vanilla parts are those of the creator's world type
+            int base = chunkGenerator == null ? 0 : switch (creator.type()) {
+                case FLAT -> SsWorlds.world_create_flag.FLAT_BASE;
+                case AMPLIFIED -> SsWorlds.world_create_flag.AMPLIFIED_BASE;
+                case LARGE_BIOMES -> SsWorlds.world_create_flag.LARGE_BIOMES_BASE;
+                default -> 0;
+            };
             spec.set(java.lang.foreign.ValueLayout.JAVA_INT, SsWorlds.WorldCreate.flags,
-                    SsWorlds.world_create_flag.SEED | (creator.generateStructures() ? 0 : SsWorlds.world_create_flag.NO_STRUCTURES));
+                    SsWorlds.world_create_flag.SEED | base
+                            | (creator.generateStructures() ? 0 : SsWorlds.world_create_flag.NO_STRUCTURES));
             if (dimensionType != null) {
                 str(arena, spec, SsWorlds.WorldCreate.dimension_type, dimensionType);
             }

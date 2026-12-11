@@ -37,7 +37,8 @@ SCENARIOS = [
     {"name": "command-console-cancel", "steps": ["bh policy ServerCommandEvent cancel", "con say cancelled"]},
     # ---------------------------------------------------------------- plugin world generators
     {"name": "generator-switches", "steps": ["bh genworld plots 914 6", "bh genworld void 914 2",
-                                             "bh genworld terrain 914 2"]},
+                                             "bh genworld terrain 914 2", "bh genworld flat 914 2",
+                                             "bh genworld desert 914 4"]},
     # ---------------------------------------------------------------- blocks
     {"name": "place", "steps": [give("STONEx16"), "a !slot 0", "a !use 1 199 1 1", "a !use 1 200 1 1"]},
     {"name": "place-cancel", "steps": [give("STONEx16"), "bh policy BlockPlaceEvent cancel", "a !use 1 199 1 1"]},

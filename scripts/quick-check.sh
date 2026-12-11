@@ -9,13 +9,13 @@ source "$(dirname "$0")/env.sh"
 python3 scripts/provenance.py headers
 bash scripts/format.sh --check
 # shellcheck disable=SC2046
-"$JAVA" -Xmx256m scripts/SizeCheck.java $(find bukkit nms openbukkit-jvm/java compat examples scripts -name '*.java')
+"$JAVA" -Xmx256m scripts/SizeCheck.java $(find bukkit nms openbukkit-jvm/java compat examples scripts embedding/java/src -name '*.java')
 fetch_java_tools
 JAVA_ANALYSIS=1
 bash scripts/names.sh
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
-cargo run -q -p openbukkit-jvm --bin openbukkit-jvm-bindgen -- --check openbukkit-jvm/java/src
+cargo run -q -p openbukkit-jvm --bin openbukkit-jvm-bindgen -- --check --header embedding/include/soulshale.h openbukkit-jvm/java/src
 python3 scripts/abi_offsets.py
 fetch_libraries
 fetch_minecraft

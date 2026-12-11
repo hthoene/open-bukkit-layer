@@ -21,7 +21,7 @@ import pathlib
 import re
 import sys
 
-ROOTS = ["bukkit/src", "bukkit/test", "nms/src", "compat", "openbukkit-jvm/java/src"]
+ROOTS = ["bukkit/src", "bukkit/test", "nms/src", "compat", "openbukkit-jvm/java/src", "embedding/java/src"]
 GENERATED = "/org/openbukkit/abi/"
 MARK = "abi-literal:"
 

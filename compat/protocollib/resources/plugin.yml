@@ -1,7 +1,7 @@
 name: ProtocolLib
 version: 5.4.0
 description: ProtocolLib's API on the server's packet interface (the Open Bukkit Layer's own implementation).
-authors: [Soulshale]
+authors: [Open Bukkit Layer]
 main: com.comphenix.protocol.ProtocolLib
 load: STARTUP
 api-version: "1.13"

@@ -1,8 +1,8 @@
 # Release of the layer: a tag v<version> (the version of package/plugin.toml and Cargo.toml)
-# builds the archive openbukkit-<version>-<target>.tar.gz for each target Soulshale ships
-# (Linux, Windows, macOS) and publishes them with SHA256SUMS as a GitHub release. Soulshale pins a
-# release with these hashes (crates/soulshale-server/openbukkit.txt) and downloads it when
-# plugins/ holds Paper or Spigot plugins. A manual run is a dry run: the archives become workflow
+# builds the archive openbukkit-<version>-<target>.tar.gz for each target (Linux, Windows, macOS)
+# and publishes them with SHA256SUMS as a GitHub release. Hosts pin a release with these hashes
+# (Soulshale: crates/soulshale-server/openbukkit.txt) and download it when plugins/ holds Paper or
+# Spigot plugins. A manual run is a dry run: the archives become workflow
 # artifacts. A tag also gets build provenance attestations of the archives and a keyless
 # Sigstore signature of SHA256SUMS (SHA256SUMS.sigstore.json). Only a pushed tag publishes (a
 # manual run on a tag stays a dry run), and tag builds restore no build caches: what is published

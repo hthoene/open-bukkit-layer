@@ -172,6 +172,6 @@ public final class ItemDefaults {
 
     /** {@code ItemType.getItemMetaClass}: the meta interface the layer gives stacks of {@code type}. */
     public static Class<? extends ItemMeta> metaClass(Material type) {
-        return VItemMeta.metaInterface(type);
+        return VItemMetaReading.metaInterface(type);
     }
 }

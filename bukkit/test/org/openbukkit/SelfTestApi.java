@@ -229,7 +229,7 @@ final class SelfTestApi {
             {"org.openbukkit.registry.KeyedClasses$Struct", "getStructureType"},
             {"org.openbukkit.VInventoryView", "setProperty"},
             {"org.openbukkit.VUnsafe", "serializeItemAsJson", "deserializeItemFromJson"},
-            {"org.openbukkit.VTileKinds$VSpawner", "getCreatureTypeName", "setCreatureTypeByName"},
+            {"org.openbukkit.VTileMachines$VSpawner", "getCreatureTypeName", "setCreatureTypeByName"},
         };
         for (String[] c : implemented) {
             Class<?> type = Class.forName(c[0]);

@@ -55,6 +55,8 @@ with it:
 - [Host the layer](docs/hosting.md): what the layer needs first, the events to fire first, the
   JVM inside your process (threads, signals, memory) and the smoke test with real plugins;
 - [Capability matrix](docs/capabilities.md): interface functions → Bukkit API → plugins;
+- [Embedding in other languages](docs/embedding.md): the generated C header, bindings for Go,
+  C#, Java, Python and TypeScript, and a small example host in each;
 - the [host guide](https://github.com/hthoene/soulshale/blob/dev/docs/plugins-host.md) of the
   interface, and `soulshale-plugin-host`, which does most of the work for a Rust server.
 
@@ -71,12 +73,13 @@ scripts/api-coverage.sh     # share of the Paper API implemented, per package (b
 EULA=true SERVER_CMD=<host> LOADBOT_BIN=<loadbot> scripts/plugin-test.sh
                             # runs the most used plugins on a host (build/plugin-test/report.md)
 scripts/capabilities.sh     # capability matrix (docs/capabilities.md)
+scripts/embedding.sh        # bindings of other languages, runs each example host
 python3 scripts/provenance.py headers   # no foreign licence headers or Minecraft files
 python3 scripts/provenance.py clones    # clone detection against related projects (slow)
 ```
 
 ## License
 
-The JVM host (`openbukkit-jvm/`) and `scripts/` are Apache-2.0; everything else, including the
-Bukkit/Paper API implementation, is GPL-3.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE). No code is copied from CraftBukkit,
+The JVM host (`openbukkit-jvm/`), the embedding kit (`embedding/`) and `scripts/` are
+Apache-2.0; everything else, including the Bukkit/Paper API implementation, is GPL-3.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE). No code is copied from CraftBukkit,
 Spigot, Paper or Folia.

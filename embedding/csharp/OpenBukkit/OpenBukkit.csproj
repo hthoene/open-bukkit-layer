@@ -1,0 +1,17 @@
+<!-- A thin host for plugin libraries of the C plugin interface, on the P/Invoke bindings that
+     ClangSharp generates from soulshale.h into ../generated/ (scripts/embedding.sh).
+     SPDX-License-Identifier: Apache-2.0 -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- The generated bindings document nothing. -->
+    <NoWarn>CS1591</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../generated/*.cs" />
+  </ItemGroup>
+</Project>

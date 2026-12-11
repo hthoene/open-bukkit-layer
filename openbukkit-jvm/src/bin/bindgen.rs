@@ -8,7 +8,8 @@
 //! A unit whose class would be longer than [`MAX_LINES`] keeps its functions in its class and puts
 //! its constants and records into `<class>Part1`, `<class>Part2`, ...: the class extends the first
 //! part and each part the next, so `SoulEvents.PlayerItemEvent` still names a record of a part.
-//! With `--check` it fails when the files on disk differ.
+//! With `--header <path>` it also writes the C header of the ABI (`soulshale.h`) there. With
+//! `--check` it fails when the files on disk differ.
 #![allow(
     clippy::expect_used,
     clippy::panic,
@@ -548,15 +549,20 @@ fn main() {
     let mut args = std::env::args().skip(1);
     let mut check = false;
     let mut dir = None;
-    for a in args.by_ref() {
+    let mut header = None;
+    while let Some(a) = args.next() {
         if a == "--check" {
             check = true;
+        } else if a == "--header" {
+            header = args.next().map(PathBuf::from);
         } else {
             dir = Some(PathBuf::from(a));
         }
     }
     let dir = dir
-        .expect("usage: openbukkit-jvm-bindgen [--check] <java source dir>")
+        .expect(
+            "usage: openbukkit-jvm-bindgen [--check] [--header <soulshale.h>] <java source dir>",
+        )
         .join("org/openbukkit/abi");
     let mut aliases: HashMap<&'static str, String> = HashMap::new();
     let mut structs: HashMap<&'static str, (String, &'static StructLayout)> = HashMap::new();
@@ -583,6 +589,18 @@ fn main() {
         }
     }
     let mut stale = false;
+    if let Some(path) = header {
+        // The C header of the pinned ABI, for hosts in other languages (embedding/).
+        let text = soulshale_abi::cheader::render(soulshale_abi::UNITS);
+        if check {
+            if std::fs::read_to_string(&path).ok().as_deref() != Some(text.as_str()) {
+                eprintln!("{} is out of date: run scripts/bindgen.sh", path.display());
+                stale = true;
+            }
+        } else {
+            std::fs::write(&path, text).expect("write the C header");
+        }
+    }
     for (class, text) in files {
         let path = dir.join(format!("{class}.java"));
         if check {

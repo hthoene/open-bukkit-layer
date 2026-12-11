@@ -1,0 +1,14 @@
+{
+  "name": "openbukkit-host",
+  "version": "0.0.0",
+  "private": true,
+  "description": "A thin host for plugin libraries of the C plugin interface, on koffi bindings generated from soulshale.h",
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "dependencies": {
+    "koffi": "3.5.0"
+  }
+}

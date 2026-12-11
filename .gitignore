@@ -3,3 +3,7 @@
 __pycache__/
 /bukkit.yml
 /commands.yml
+/embedding/*/generated/
+/embedding/typescript/node_modules/
+/embedding/csharp/*/bin/
+/embedding/csharp/*/obj/

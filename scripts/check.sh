@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Full check: build everything, Rust tests, and the layer's self test (generates every API
-# implementation class and reads the example plugins, without a server).
+# Full check: build everything, Rust tests, the layer's self test (generates every API
+# implementation class and reads the example plugins, without a server) and the example hosts in
+# other languages (scripts/embedding.sh).
 # SPDX-License-Identifier: Apache-2.0
 source "$(dirname "$0")/env.sh"
 "$ROOT/scripts/build.sh"
@@ -13,4 +14,6 @@ compile_java "$BUILD/classes/test" "$BUILD/classes/jvm:$BUILD/classes/bukkit:$CL
 "$JAVA" --enable-native-access=ALL-UNNAMED -Dopenbukkit.abi.checks=true \
     -cp "$BUILD/classes/test:$BUILD/classes/jvm:$BUILD/classes/bukkit:$CLASSPATH_LIBS" \
     org.openbukkit.SelfTest "$BUILD/dist/plugins" "$CLASSPATH_MC"
+# Hosts in other languages: bindings generated from the C header, every example host runs.
+"$ROOT/scripts/embedding.sh"
 echo "check passed"

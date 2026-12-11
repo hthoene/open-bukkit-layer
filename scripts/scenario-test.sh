@@ -6,7 +6,10 @@
 # SOULSHALE_EULA=true (you agree to the Minecraft EULA for the test servers):
 #   SOULSHALE_EULA=true SOULSHALE_BIN=<soulshale> LOADBOT_BIN=<loadbot> scripts/scenario-test.sh [options]
 # Options: --only <scenario,...>, --jobs <n> (scenarios at the same time, two servers each,
-# default 3), --port <first port> (default 30900; uses up to 2 + 2 * jobs ports), --no-build.
+# default 3), --port <first port> (default 30900; uses up to 2 + 2 * jobs ports), --no-build,
+# --suite (the fixed set of scripts/scenarios.py SUITE with the jars pinned in
+# scripts/plugins.lock.json only, checksums verified; exits 1 unless every scenario passes),
+# --pin (renews scripts/plugins.lock.json, see scripts/plugin_lock.py).
 # Paper and the plugin jars are downloaded at test time into the cache, never into the repository.
 # SPDX-License-Identifier: Apache-2.0
 source "$(dirname "$0")/env.sh"
@@ -32,6 +35,9 @@ compile_java "$BUILD/classes/registries" "$CLASSPATH_LIBS" examples/registries/s
 cp -r examples/registries/resources/. "$BUILD/classes/registries/"
 mkdir -p "$BUILD/local-plugins"
 "$JAR" --create --file "$BUILD/local-plugins/registries.jar" -C "$BUILD/classes/registries" .
+compile_java "$BUILD/classes/packets" "$CLASSPATH_LIBS:$BUILD/classes/compat/protocollib" examples/packets/src
+cp -r examples/packets/resources/. "$BUILD/classes/packets/"
+"$JAR" --create --file "$BUILD/local-plugins/packets.jar" -C "$BUILD/classes/packets" .
 # The newest stable Paper build of the version, checked by its SHA-256.
 read -r PAPER_URL PAPER_SHA < <(curl -fsSL "https://fill.papermc.io/v3/projects/paper/versions/$PAPER_VERSION/builds/latest" \
     | python3 -c 'import json,sys; d=json.load(sys.stdin)["downloads"]["server:default"]; print(d["url"], d["checksums"]["sha256"])')

@@ -102,6 +102,17 @@ final class ScenarioProbe implements CommandExecutor {
                 yield out;
             }
             case "registry" -> registry(a[0], a[1]);
+            case "skin" -> {
+                Player p = Bukkit.getPlayerExact(a[0]);
+                yield p == null ? null : skin(p);
+            }
+            case "loaddata" -> {
+                Player p = Bukkit.getPlayerExact(a[0]);
+                if (p != null) {
+                    p.loadData();
+                }
+                yield p != null;
+            }
             default -> Map.of("error", "unknown query " + kind);
         };
     }
@@ -186,6 +197,18 @@ final class ScenarioProbe implements CommandExecutor {
         m.put("openTitle", PLAIN.serialize(p.getOpenInventory().title()));
         m.put("openItems", items(top));
         return m;
+    }
+
+    /** The skin texture URL of a player's profile (its {@code textures} property), null for none. */
+    private static Object skin(Player p) {
+        for (var property : p.getPlayerProfile().getProperties()) {
+            if (property.getName().equals("textures")) {
+                String json = new String(java.util.Base64.getDecoder().decode(property.getValue()), StandardCharsets.UTF_8);
+                java.util.regex.Matcher m = java.util.regex.Pattern.compile("\"url\"\\s*:\\s*\"([^\"]+)\"").matcher(json);
+                return m.find() ? m.group(1) : "textures without a skin";
+            }
+        }
+        return null;
     }
 
     private static Map<String, String> items(Inventory inv) {

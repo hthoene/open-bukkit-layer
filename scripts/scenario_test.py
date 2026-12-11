@@ -38,6 +38,7 @@ import threading
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import plugin_lock  # noqa: E402
 import plugin_test as pt  # noqa: E402
 import scenarios as sc  # noqa: E402
 
@@ -411,8 +412,27 @@ def run_side(side):
     finally:
         side.stop()
         text = side.server.text() if side.server else ""
-        side.errors = [pt.strip_ansi(l).strip()[:300] for l in text.splitlines()
-                       if "/ERROR]" in l or "ERROR]:" in l or l.startswith("Exception in thread")][:10]
+        side.all_errors = [pt.strip_ansi(l).strip()[:300] for l in text.splitlines()
+                           if "/ERROR]" in l or "ERROR]:" in l or l.startswith("Exception in thread")]
+        side.errors = side.all_errors[:10]
+
+
+def error_key(line, masks):
+    """An error line without its log prefix, numbers and the logger names either server adds."""
+    line = LOG_PREFIX.sub("", pt.strip_ansi(line))
+    line = re.sub(r"^\[[\w .-]+\] ", "", line)
+    return re.sub(r"\d+", "#", mask(line, masks))
+
+
+def new_errors(paper, soul, masks):
+    """The error lines of Soulshale's log that Paper's log has not (the plugin fails on both
+    otherwise), without those the test setup causes (pt.ENVIRONMENT)."""
+    seen = {error_key(l, masks) for l in paper.all_errors}
+    out = []
+    for l in soul.all_errors:
+        if error_key(l, masks) not in seen and not pt.ENVIRONMENT.search(l) and l not in out:
+            out.append(l)
+    return out
 
 
 def compare(paper, soul):
@@ -433,17 +453,20 @@ def run_scenario(args, scenario, jars, port):
         t.start()
     for t in threads:
         t.join()
-    out = {"name": scenario["name"], "plugins": scenario["plugins"], "paper_error": paper.error,
+    out = {"name": scenario["name"], "plugins": scenario["plugins"],
+           "paper_error": paper.error,
            "soulshale_error": soul.error, "paper_errors": paper.errors, "soulshale_errors": soul.errors,
            "paper": paper.results, "soulshale": soul.results}
     if paper.error:
         out["status"] = "broken"
-    elif soul.error:
+        return out
+    out["new_errors"] = new_errors(paper, soul, scenario.get("mask", []))
+    if soul.error:
         out["status"] = "differs"
         out["diffs"] = {"_run": (None, soul.error)}
     else:
         out["diffs"] = compare(paper, soul)
-        out["status"] = "differs" if out["diffs"] else "pass"
+        out["status"] = "differs" if out["diffs"] else "errors" if out["new_errors"] else "pass"
     return out
 
 
@@ -510,9 +533,12 @@ def resolve_jars(args, store, catalogue, names):
                 return None, f"{n}: not built"
             jars.append(jar)
             continue
-        entry = next((c for c in catalogue if pt.norm(c["title"]) == pt.norm(n) or pt.norm(c["slug"]) == pt.norm(n)),
-                     None) or pt.find_by_name(n)
-        got = store.fetch(entry) if entry else {"skip": "not found"}
+        if isinstance(store, plugin_lock.LockedStore):
+            got = store.lookup(n)
+        else:
+            entry = next((c for c in catalogue if pt.norm(c["title"]) == pt.norm(n) or pt.norm(c["slug"]) == pt.norm(n)),
+                         None) or pt.find_by_name(n)
+            got = store.fetch(entry) if entry else {"skip": "not found"}
         if "jar" not in got:
             return None, f"{n}: {got['skip']}"
         more, why = store.closure(got)
@@ -538,7 +564,16 @@ def main():
     ap.add_argument("--port", type=int, default=30900)
     ap.add_argument("--only", default="", help="comma separated scenario names")
     ap.add_argument("--start-timeout", type=int, default=240)
+    ap.add_argument("--suite", action="store_true",
+                    help="the fixed set (scenarios.SUITE) with the pinned jars of --lock only; exit 1 unless all pass")
+    ap.add_argument("--lock", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "plugins.lock.json"))
+    ap.add_argument("--pin", action="store_true", help="renew --lock for the fixed set (see plugin_lock.py) and stop")
     args = ap.parse_args()
+    if args.pin:
+        names = sorted({p for s in sc.SCENARIOS if s["name"] in sc.SUITE for p in s["plugins"] if ":" not in p})
+        lock = plugin_lock.load(args.lock) if os.path.exists(args.lock) else {}
+        plugin_lock.save(args.lock, plugin_lock.pin(lock, names))
+        return
     pt.CACHE_DIR = args.cache
     os.makedirs(args.out, exist_ok=True)
     catalogue = []
@@ -546,12 +581,17 @@ def main():
         with open(args.catalogue) as fh:
             catalogue = json.load(fh)
     scenarios = sc.SCENARIOS
+    if args.suite:
+        scenarios = [s for s in scenarios if s["name"] in sc.SUITE]
     if args.only:
         wanted = {pt.norm(x) for x in args.only.split(",")}
         scenarios = [s for s in scenarios if pt.norm(s["name"]) in wanted]
     args.paper_template = paper_template(args)
     args.soulshale_template = soulshale_template(args)
-    store = pt.Store(os.path.join(args.cache, "plugin-test"))
+    if args.suite:
+        store = plugin_lock.LockedStore(args.cache, plugin_lock.load(args.lock), args.java_home)
+    else:
+        store = pt.Store(os.path.join(args.cache, "plugin-test"))
     results = []
     todo = []
     for s in scenarios:
@@ -581,6 +621,8 @@ def main():
     order = {s["name"]: i for i, s in enumerate(sc.SCENARIOS)}
     results.sort(key=lambda r: order.get(r["name"], 999))
     report(args, results)
+    if args.suite and any(r["status"] != "pass" for r in results):
+        sys.exit(1)
 
 
 def short(v, n=300):
@@ -594,7 +636,7 @@ def report(args, results):
     count = {}
     for r in results:
         count[r["status"]] = count.get(r["status"], 0) + 1
-    lines = ["# Scenario test (Paper 26.3 vs. Soulshale)", "",
+    lines = ["# Scenario test (Paper 26.3 vs. Soulshale)" + (": fixed set" if args.suite else ""), "",
              ", ".join(f"{v} {k}" for k, v in sorted(count.items())), "",
              "| Scenario | Plugins | Status | Differences |", "|---|---|---|---|"]
     for r in results:
@@ -604,7 +646,18 @@ def report(args, results):
             detail = f"Paper run failed: {r['paper_error']}"
         else:
             detail = ", ".join(sorted(r.get("diffs", {})))
+            if r.get("new_errors"):
+                detail = (detail + "; " if detail else "") + f"{len(r['new_errors'])} errors only on Soulshale"
         lines.append(f"| {r['name']} | {', '.join(r['plugins'])} | {r['status']} | {short(detail)} |")
+    errors = [r for r in results if r.get("new_errors")]
+    if errors:
+        lines += ["", "## Errors only Soulshale logged", ""]
+        for r in errors:
+            lines += [f"### {r['name']}", ""] + [f"- `{short(e, 300)}`" for e in r["new_errors"][:15]] + [""]
+    if args.suite:
+        lock = plugin_lock.load(args.lock)
+        lines += ["", "## Pinned plugins", "", "| Plugin | Version | SHA-256 |", "|---|---|---|"]
+        lines += [f"| {k} | {e.get('version', '')} | `{e.get('sha256', '')[:16]}` |" for k, e in sorted(lock.items())]
     lines += ["", "## Differences", ""]
     for r in results:
         for label, (a, b) in sorted(r.get("diffs", {}).items()):

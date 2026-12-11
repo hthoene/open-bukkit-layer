@@ -1,0 +1,9 @@
+name: SoulshalePackets
+version: 1.0.0
+main: dev.soulshale.examples.packets.PacketsPlugin
+api-version: '1.21'
+depend: [ProtocolLib]
+description: Test helper of scripts/scenario-test.sh. Uses ProtocolLib as plugins do - drops incoming chat with "secret" in it, hides system messages with "hidden" in them and sends a title packet with /plsend.
+commands:
+  plsend:
+    description: Sends a title packet through ProtocolLib to the player.

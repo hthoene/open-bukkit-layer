@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Plugin test: runs the most used Paper/Spigot plugins on Soulshale, one server per plugin.
+"""Plugin test: runs the most used Paper/Spigot plugins on a host of the layer, one server per plugin.
 
 Started by scripts/plugin-test.sh (which builds the layer and the probe plugin). Steps:
 1. Catalogue: the most downloaded plugins for Minecraft 26.x on Hangar and Modrinth (merged by
@@ -20,6 +20,7 @@ import hashlib
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -31,6 +32,8 @@ import urllib.request
 import zipfile
 
 UA = "openbukkit-plugin-test"
+# The line a host logs once it accepts players (Vanilla's "Done (<seconds>s)!").
+READY = r"Done \("
 GAME_VERSIONS = ["26.3", "26.2", "26.1.2", "26.1.1", "26.1"]
 LOADERS = ["paper", "spigot", "bukkit", "purpur", "folia"]
 # Plugins that are neither on Hangar nor on Modrinth but are needed by many others.
@@ -397,7 +400,7 @@ class Server:
         self.logfile = open(self.logpath, "w")
         # The run tests the layer it built: keep the server from updating it to the pinned release.
         env = dict(os.environ, SOULSHALE_PLUGINS__OPENBUKKIT__AUTO_SETUP="false")
-        self.proc = subprocess.Popen([binary], cwd=workdir, stdin=subprocess.PIPE, stdout=self.logfile,
+        self.proc = subprocess.Popen(shlex.split(binary), cwd=workdir, stdin=subprocess.PIPE, stdout=self.logfile,
                                      stderr=subprocess.STDOUT, env=env, text=True)
 
     def text(self):
@@ -498,10 +501,12 @@ def run_case(args, name, jars, port):
         shutil.copytree(args.world, os.path.join(work, "world"), symlinks=True)
     with open(os.path.join(work, "server.properties"), "w") as fh:
         fh.write(PROPERTIES.format(port=port))
+    with open(os.path.join(work, "eula.txt"), "w") as fh:
+        fh.write("eula=true\n")
     result = {"crash": False, "joined": False, "commands": []}
     server = Server(args.server, work, port)
     try:
-        if not server.wait_for(r"Done \(", args.start_timeout):
+        if not server.wait_for(args.ready, args.start_timeout):
             result["crash"] = server.proc.poll() is not None
             result["timeout"] = not result["crash"]
             return finish(server, result, work)
@@ -661,7 +666,8 @@ def status(result, tested):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--server", required=True)
+    ap.add_argument("--server", required=True, help="the command that starts the host in the current directory")
+    ap.add_argument("--ready", default=READY, help="regular expression of the host's log line once it runs")
     ap.add_argument("--loadbot", required=True)
     ap.add_argument("--layer", required=True, help="the built plugins/openbukkit directory")
     ap.add_argument("--probe", required=True)

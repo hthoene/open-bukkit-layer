@@ -65,18 +65,33 @@ def log(*a):
     print(*a, file=sys.stderr, flush=True)
 
 
-def http(url, attempts=4):
+def http(url, attempts=7):
+    """GET with retries: network errors and rate limits (429, 503, GitHub's 403 with no requests
+    left) wait as the server asks (Retry-After, X-RateLimit-Reset), else 2, 5, 11, 23, ... s."""
     for i in range(attempts):
         try:
             req = urllib.request.Request(url, headers={"User-Agent": UA})
             with urllib.request.urlopen(req, timeout=60) as r:
                 return r.read()
         except Exception as e:  # noqa: BLE001 - network errors of any kind are retried
-            if i == attempts - 1:
+            code = getattr(e, "code", None)
+            if i == attempts - 1 or code in (400, 401, 404, 410):
                 raise
-            if getattr(e, "code", None) == 404:
+            headers = getattr(e, "headers", None) or {}
+            limited = code == 429 or (code == 403 and headers.get("X-RateLimit-Remaining") == "0")
+            if code == 403 and not limited:
                 raise
-            time.sleep(2 + 3 * i)
+            wait = 2 + 3 * (2 ** i - 1)
+            try:
+                if headers.get("Retry-After"):
+                    wait = max(wait, int(headers["Retry-After"]))
+                elif limited and headers.get("X-RateLimit-Reset"):
+                    wait = max(wait, int(headers["X-RateLimit-Reset"]) - int(time.time()))
+            except ValueError:
+                pass
+            wait = min(wait, 300)
+            log(f"{url}: {e}; again in {wait} s")
+            time.sleep(wait)
     return b""
 
 
@@ -280,6 +295,11 @@ class Store:
                 self.by_name.setdefault(norm(n), got)
         return got
 
+    def lookup(self, name):
+        """A plugin by name that no fetched jar provides: found on Hangar, Modrinth or in KNOWN."""
+        entry = find_by_name(name)
+        return self.fetch(entry) if entry else {"skip": "not found"}
+
     def closure(self, got):
         """The jars a plugin needs (its own first), or a reason why a dependency is missing."""
         jars, done = [got["jar"]], {norm(got["meta"]["name"])}
@@ -298,8 +318,7 @@ class Store:
             with self.lock:
                 dep = self.by_name.get(norm(name))
             if dep is None:
-                entry = find_by_name(name)
-                dep = self.fetch(entry) if entry else {"skip": "not found"}
+                dep = self.lookup(name)
                 if "jar" not in dep:
                     return None, f"needs {name} ({dep['skip']})"
             if dep["jar"] not in jars:

@@ -258,4 +258,62 @@ SCENARIOS = [
         "a /enchant pt00000 minecraft:sharpness 11", "wait 1", "chat enchant",
         "probe sword player pt00000",
     ]},
+    # Paper's Player.loadData: the saved data file read again over the online player.
+    {"name": "Player.loadData", "plugins": [], "steps": [
+        "con give pt00000 diamond 5", "con give pt00000 iron_sword 1", "con effect give pt00000 speed 600 1",
+        "wait 1", "con save-all", "wait 3",
+        "con clear pt00000", "con effect clear pt00000", "con tp pt00000 5.5 200 -2.5", "wait 2",
+        "probe changed player pt00000",
+        "probe load loaddata pt00000", "wait 3", "probe loaded player pt00000",
+        "probe none loaddata pt00001", "wait 2", "probe none_b player pt00001", "chat chat",
+    ]},
+    # The fixed set (SUITE) beyond the scenarios above: plot worlds, skins, packets, NPCs and
+    # block logs.
+    {"name": "PlotSquared", "plugins": ["PlotSquared", "WorldEdit", "Multiverse-Core"], "mask": NUMBERS,
+     "drop": [r"[Gg]enerat", r"Preparing", r"took \d+"], "steps": [
+        "con mv create plots normal -s 7 -g PlotSquared", "wait 40", "probe worlds worlds",
+        "con mv tp pt00000 plots", "con mv tp pt00001 plots", "wait 5", "chat _tp",
+        "a /plot auto", "wait 8", "probe auto player pt00000", "chat auto",
+        # The generated plot world around the first plot: plot top, wall and road.
+        "probe ground blocks plots -27 60 -49 -18 66 -40",
+        "a /plot info", "wait 2", "chat info",
+        "b /plot auto", "wait 8", "probe auto_b player pt00001", "chat auto_b",
+        "a /plot home", "wait 5", "probe home player pt00000", "chat home",
+        "a /plot list mine", "wait 2", "chat list",
+        "run plots plot list all",
+    ]},
+    {"name": "SkinsRestorer", "plugins": ["SkinsRestorer"], "steps": [
+        "wait 3", "a /skin set Notch", "wait 10", "probe set skin pt00000", "chat set",
+        "a /skin clear", "wait 8", "probe cleared skin pt00000", "chat clear",
+        "b /skin set jeb_", "wait 10", "probe set_b skin pt00001", "chat set_b",
+    ]},
+    {"name": "ProtocolLib", "plugins": ["ProtocolLib", "local:packets"], "steps": [
+        "b hello there", "wait 1", "b my secret word", "wait 2", "chat incoming",
+        "con tellraw @a \"visible line\"", "con tellraw @a \"hidden line\"", "wait 2", "chat outgoing",
+        "a /plsend", "wait 2", "chat title",
+        "run version protocol version",
+    ], "mask": [r"(?<=ProtocolLib )\d\S*"]},
+    {"name": "Citizens", "plugins": ["Citizens"], "steps": [
+        "wait 3", "a /npc create ScenBob", "wait 3", "probe created entities world 0.5 200 0.5 4", "chat create",
+        "a /npc type zombie", "wait 3", "probe zombie entities world 0.5 200 0.5 4", "chat type",
+        "con tp pt00000 4.5 200 2.5", "wait 1", "a /npc tphere", "wait 2", "probe moved entities world 4.5 200 2.5 2",
+        "a /npc list", "wait 1", "chat list",
+        "a /npc remove", "wait 2", "probe removed entities world 4.5 200 2.5 4", "chat remove",
+    ]},
+    {"name": "CoreProtect", "plugins": ["CoreProtect"], "mask": NUMBERS, "steps": [
+        "wait 5", "con setblock 2 200 2 stone", "con setblock 3 200 2 oak_planks", "wait 1",
+        "b !dig 2 200 2", "wait 1", "b !dig 3 200 2", "wait 8",
+        "probe dug blocks world 2 200 2 3 200 2",
+        "a /co lookup u:pt00001 t:1h", "wait 4", "chat lookup",
+        "a /co rollback u:pt00001 t:1h r:20", "wait 8", "probe rolled_back blocks world 2 200 2 3 200 2", "chat rollback",
+        "a /co inspect", "wait 1", "chat inspect",
+    ]},
+]
+
+# The fixed set: popular plugins with their main commands, run every night (CI) with the jars
+# pinned in scripts/plugins.lock.json (scripts/scenario-test.sh --suite).
+SUITE = [
+    "Baseline (no plugins)", "Player.loadData", "WorldEdit", "PlotSquared", "Multiverse-Core", "LuckPerms",
+    "EssentialsX", "EssentialsX Chat", "SkinsRestorer", "ProtocolLib", "Citizens", "CoreProtect", "WorldGuard",
+    "DecentHolograms", "CommandPanels", "PlaceholderAPI",
 ]

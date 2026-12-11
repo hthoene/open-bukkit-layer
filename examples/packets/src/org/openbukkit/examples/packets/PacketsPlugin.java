@@ -17,7 +17,8 @@ import org.bukkit.plugin.java.JavaPlugin;
 /**
  * ProtocolLib as plugins use it: a listener on incoming chat that drops messages with "secret"
  * and tells the sender, a listener on outgoing system messages that drops those with "hidden",
- * and {@code /plsend} that sends a title packet it built itself.
+ * {@code /plsend} that sends a title packet it built itself and {@code /pltypes} that names the
+ * packet types ProtocolLib knows but cannot find on this server.
  */
 public final class PacketsPlugin extends JavaPlugin {
     private ProtocolManager packets;
@@ -49,6 +50,18 @@ public final class PacketsPlugin extends JavaPlugin {
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        if (command.getName().equals("pltypes")) {
+            java.util.List<String> unresolved = new java.util.ArrayList<>();
+            for (PacketType type : PacketType.values()) {
+                if (!type.isSupported()) {
+                    unresolved.add(
+                            type.getProtocol().name() + "/" + type.getSender().name() + "/" + type.name());
+                }
+            }
+            java.util.Collections.sort(unresolved);
+            sender.sendMessage("unresolved packet types (" + unresolved.size() + "): " + String.join(", ", unresolved));
+            return true;
+        }
         if (!(sender instanceof Player player)) {
             return false;
         }

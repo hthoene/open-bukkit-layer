@@ -141,6 +141,17 @@ public final class Layer implements JvmPlugin {
 
     @Override
     public void load() throws Exception {
+        // As on Paper, plugins load on the main thread: Bukkit.isPrimaryThread holds while they do.
+        Ctx.loading(true);
+        try {
+            loadAll();
+        } finally {
+            Ctx.loading(false);
+        }
+    }
+
+    /** Finds, creates and loads the plugins and installs what the layer offers the server. */
+    private void loadAll() throws Exception {
         long start = System.nanoTime();
         instance = this;
         java.util.concurrent.CompletableFuture<Void> drivers = jdbcDrivers();

@@ -31,6 +31,24 @@ public final class Ctx {
         Native.owner = ctx.equals(MemorySegment.NULL) ? null : Thread.currentThread();
     }
 
+    /** The thread that loads the plugins (constructors, bootstrappers, {@code onLoad}); null otherwise. */
+    private static volatile Thread loading;
+
+    /** Marks this thread as the one loading the plugins, or with false, no thread. */
+    static void loading(boolean on) {
+        loading = on ? Thread.currentThread() : null;
+    }
+
+    /**
+     * Whether this thread is the server's main thread as plugins see it ({@code Bukkit.isPrimaryThread}):
+     * it runs a callback, or it loads the plugins, which Paper does on its main thread
+     * (ProtocolLib registers the packet types it meets in {@code onLoad} at once there, and
+     * schedules them otherwise).
+     */
+    public static boolean primary() {
+        return !current().equals(MemorySegment.NULL) || loading == Thread.currentThread();
+    }
+
     /** Whether this thread runs the current callback, so {@link #current} is its context. */
     public static boolean mine() {
         return Native.owner == Thread.currentThread();

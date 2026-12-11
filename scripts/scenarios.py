@@ -308,6 +308,8 @@ SCENARIOS = [
         "b hello there", "wait 1", "b my secret word", "wait 2", "chat incoming",
         "con tellraw @a \"visible line\"", "con tellraw @a \"hidden line\"", "wait 2", "chat outgoing",
         "a /plsend", "wait 2", "chat title",
+        # Every packet type ProtocolLib knows resolves to a packet of this release as on Paper.
+        "a /pltypes", "wait 2", "chat types",
         "run version protocol version",
     ], "mask": [r"(?<=ProtocolLib )\d\S*"]},
     {"name": "Citizens", "plugins": ["Citizens"],

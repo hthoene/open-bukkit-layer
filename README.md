@@ -1,8 +1,9 @@
 # Open Bukkit Layer
 
-**Paper and Spigot plugins for any server.** The Open Bukkit Layer implements the Bukkit, Spigot
-and Paper API on top of a server's plugin interface. It runs today on
-[Soulshale](https://github.com/hthoene/soulshale).
+**Run Paper and Spigot plugins on any Minecraft Java server through a stable C interface.** The
+Open Bukkit Layer implements the Bukkit, Spigot and Paper API on top of a plain C plugin
+interface. A server that offers this interface loads the layer as a native library, and the
+layer runs the plugin jars in a Java virtual machine of its own.
 
 Not affiliated with Mojang, Microsoft or the Bukkit project. "Bukkit" only describes the plugin
 API the layer is compatible with.
@@ -12,14 +13,13 @@ API the layer is compatible with.
 
 ## Use it
 
-1. Put your Paper or Spigot plugin jars into the server's `plugins/` folder.
-2. Start Soulshale.
+1. Run a server that hosts the layer (see [Servers that host it](#servers-that-host-it)).
+2. Put your Paper or Spigot plugin jars into the server's `plugins/` folder.
+3. Start the server.
 
-That's all. Soulshale downloads the Open Bukkit Layer and, if needed, a Java runtime by itself.
-Without plugin jars there is no Java and no extra cost.
-
-More: [Spigot and Paper plugins](https://docs.soulshale.org/guides/spigot-paper-plugins) in the
-Soulshale documentation.
+The layer lives in `plugins/openbukkit/` (settings in `plugins/openbukkit/config.toml`). It needs
+a Java runtime of the release `java` in `package/plugin.toml` names, or newer; hosts can install
+one by themselves. Without plugin jars there is no Java and no extra cost.
 
 ## What works
 
@@ -36,14 +36,25 @@ Some plugins reach into a server's internals. For those the layer ships its own 
 adapters (`plugins/openbukkit/compat/openbukkit-compat-<plugin>.jar`). They are made by the Open
 Bukkit Layer, not by the plugins' authors: please report problems with them here, not to the plugin.
 
-## Use it in another server
+## Servers that host it
 
-The Open Bukkit Layer is not tied to Soulshale. It talks to the server only through Soulshale's
-plugin interface, a plain C interface, so other server projects can host it as well and run Paper
-and Spigot plugins with it.
+- [Soulshale](https://github.com/hthoene/soulshale): downloads the layer and, if needed, a Java
+  runtime by itself as soon as `plugins/` holds Paper or Spigot plugins. See
+  [Spigot and Paper plugins](https://docs.soulshale.org/guides/spigot-paper-plugins) in its
+  documentation.
 
-> **Heads-up:** the interface is still being reworked to make this easier for other servers.
-> Expect breaking changes until that is done.
+## Build a host
+
+The layer talks to the server only through a C interface. The interface is defined in the
+[`soulshale-abi`](https://github.com/hthoene/soulshale/tree/dev/crates/soulshale-abi) crate: the
+header [`soulshale.h`](https://github.com/hthoene/soulshale/blob/dev/crates/soulshale-abi/include/soulshale.h)
+and the docs of each function. Its names (`soulshale.*` interfaces, `Soul*` types) are part of the
+interface. Any server that implements it can load the layer and run Paper and Spigot plugins
+with it; the [host guide](https://github.com/hthoene/soulshale/blob/dev/docs/plugins-host.md)
+explains how.
+
+> **Heads-up:** the interface is still being reworked to make hosting easier. Expect breaking
+> changes until that is done.
 
 ## Build from source
 
@@ -53,7 +64,7 @@ Needs Rust (stable) and a JDK of the Java release `java` in `package/plugin.toml
 scripts/build.sh            # output in build/dist/plugins/
 scripts/api-coverage.sh     # share of the Paper API implemented, per package (build/api-coverage/)
 SOULSHALE_EULA=true SOULSHALE_BIN=<soulshale> LOADBOT_BIN=<loadbot> scripts/plugin-test.sh
-                            # runs the most used plugins on Soulshale (build/plugin-test/report.md)
+                            # runs the most used plugins on a Soulshale host (build/plugin-test/report.md)
 python3 scripts/provenance.py headers   # no foreign licence headers or Minecraft files
 python3 scripts/provenance.py clones    # clone detection against related projects (slow)
 ```

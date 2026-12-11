@@ -350,8 +350,8 @@ public final class Layer implements JvmPlugin {
         Candidate geyser = found.get("Geyser-Spigot");
         if (geyser != null && ownBedrock()) {
             Native.log(SoulCore.log_level.WARN, geyser.file.getName() + ": Geyser accepts Bedrock players as a plugin,"
-                    + " and so does Soulshale's own Bedrock frontend ([bedrock] enabled in soulshale.toml). Use one of"
-                    + " them: on the same port (Geyser's bedrock.port, Soulshale's [bedrock] port) the second cannot start");
+                    + " and so does the server's own Bedrock frontend ([bedrock] enabled in soulshale.toml). Use one of"
+                    + " them: on the same port (Geyser's bedrock.port, the server's [bedrock] port) the second cannot start");
         }
     }
 
@@ -584,7 +584,7 @@ public final class Layer implements JvmPlugin {
         String needs = m.find() ? "Java " + (Integer.parseInt(m.group(1)) - 44) : "a newer Java";
         return "it is built for " + needs + ", the layer runs on Java " + Runtime.version().feature() + " ("
                 + System.getProperty("java.home") + "). Set jvm.java-home in plugins/openbukkit/config.toml to a " + needs
-                + " or newer runtime, or let plugins.openbukkit.auto-setup install the one Soulshale ships into "
+                + " or newer runtime, or let the server's plugins.openbukkit.auto-setup install a matching one into "
                 + "plugins/openbukkit/runtime/ (without jvm.java-home and JAVA_HOME) [" + e.getMessage() + "]";
     }
 

@@ -2,7 +2,7 @@ name: VBench
 version: 1.0.0
 main: org.openbukkit.examples.bench.BenchPlugin
 api-version: '26.3'
-description: Measures the cost of common Bukkit API calls; the same jar runs on Paper and on Soulshale.
+description: Measures the cost of common Bukkit API calls; the same jar runs on Paper and on the Open Bukkit Layer.
 commands:
   vbench:
     description: Runs the measurements on the main thread (needs chunk 0 0 loaded and an entity near 0 65 0).

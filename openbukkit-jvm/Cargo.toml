@@ -1,6 +1,6 @@
 [package]
 name = "openbukkit-jvm"
-description = "The JVM host of the Open Bukkit Layer: a native plugin of the Soulshale plugin ABI that hosts a Java virtual machine, with generated Java bindings for the ABI."
+description = "The JVM host of the Open Bukkit Layer: a native plugin for the C plugin interface defined in soulshale-abi that hosts a Java virtual machine, with generated Java bindings for the interface."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

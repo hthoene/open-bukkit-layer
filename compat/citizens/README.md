@@ -2,9 +2,9 @@
 
 Lets [Citizens](https://citizensnpcs.co) run on the Open Bukkit Layer without NMS mode. Citizens loads one
 bridge per Minecraft version (`net.citizensnpcs.nms.<version>.util.NMSImpl`); this adapter
-provides the Open Bukkit Layer's own bridge under that name. Its NPCs are Soulshale NPCs (`npc_spawn`, ABI
-1.27): mob NPCs are mobs of their type, player NPCs are Soulshale's player NPCs (a mannequin on
-the server that clients see as a player with the NPC's skin). They move with Soulshale's
+provides the Open Bukkit Layer's own bridge under that name. Its NPCs are the server's NPCs (`npc_spawn`, ABI
+1.27): mob NPCs are mobs of their type, player NPCs are the server's player NPCs (a mannequin on
+the server that clients see as a player with the NPC's skin). They move with the server's
 pathfinding and physics; Citizens' own A* pathfinder (`useNewPathfinder`) steers them through
 `mob_move_to`. Skins are fetched from Mojang's public profile services; Mojang's `authlib` comes
 from Minecraft's server jar on the user's machine.

@@ -402,7 +402,7 @@ final class SelfTestApi {
                     "BlockData." + m + " is implemented");
         }
         check(
-                VEntityMobs.KWither.class.getMethod("getBossBar").isDefault()
+                VEntityMonsters.KWither.class.getMethod("getBossBar").isDefault()
                         && VEntityState.KEnderDragon.class
                                 .getMethod("getBossBar")
                                 .isDefault(),

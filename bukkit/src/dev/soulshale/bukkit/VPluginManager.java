@@ -343,21 +343,31 @@ public abstract class VPluginManager implements org.bukkit.plugin.PluginManager 
         Events.listened(event);
     }
 
-    /** The handler list of an event class (its static {@code getHandlerList()}). */
+    /**
+     * The handler list of an event class (its static {@code getHandlerList()}), looked up once per
+     * class: events ask for it each time they are fired.
+     */
     static HandlerList handlers(Class<?> type) {
-        for (Class<?> c = type; c != null && Event.class.isAssignableFrom(c); c = c.getSuperclass()) {
-            try {
-                Method m = c.getDeclaredMethod("getHandlerList");
-                m.setAccessible(true);
-                return (HandlerList) m.invoke(null);
-            } catch (NoSuchMethodException e) {
-                // try the superclass
-            } catch (ReflectiveOperationException e) {
-                throw new IllegalStateException(e);
-            }
-        }
-        throw new org.bukkit.plugin.IllegalPluginAccessException(type.getName() + " has no static getHandlerList()");
+        return HANDLER_LISTS.get(type);
     }
+
+    private static final ClassValue<HandlerList> HANDLER_LISTS = new ClassValue<>() {
+        @Override
+        protected HandlerList computeValue(Class<?> type) {
+            for (Class<?> c = type; c != null && Event.class.isAssignableFrom(c); c = c.getSuperclass()) {
+                try {
+                    Method m = c.getDeclaredMethod("getHandlerList");
+                    m.setAccessible(true);
+                    return (HandlerList) m.invoke(null);
+                } catch (NoSuchMethodException e) {
+                    // try the superclass
+                } catch (ReflectiveOperationException e) {
+                    throw new IllegalStateException(e);
+                }
+            }
+            throw new org.bukkit.plugin.IllegalPluginAccessException(type.getName() + " has no static getHandlerList()");
+        }
+    };
 
     @Override
     public void callEvent(Event event) {

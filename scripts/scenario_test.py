@@ -361,11 +361,13 @@ def step(side, s, masks, drop=()):
 
 
 # Console output lines: the log prefix of either server (time, thread, level, the layer's logger
-# name) is cut; lines of logins, chat, commands of players and stack frames are left out.
+# name) is cut; lines of logins, chat, commands of players, stack frames and the slow tick and task
+# warnings (timing only, like Paper's "Can't keep up") are left out.
 LOG_PREFIX = re.compile(r"^\[\d\d:\d\d:\d\d(?: [A-Z]+)?\](?: \[[^\]]*/[A-Z]+\])?: (?:\[bukkit\] )?(?:System chat: )?")
 LOG_NOISE = re.compile(r"issued server command|logged in|lost connection|UUID of player|Can't keep up|\[Not Secure\]"
                        r"|^\s+at |^\s*$|moved too quickly|Disconnecting|dropped \d+s after joining"
-                       r"|synchronous chunk loads blocked the tick|stopped every world for")
+                       r"|synchronous chunk loads blocked the tick|stopped every world (for|\d+ more times)"
+                       r"|ms on the server thread; further slow ones|more slow tasks of ")
 RUN_WAIT = 4.0
 
 

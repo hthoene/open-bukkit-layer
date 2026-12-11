@@ -1,10 +1,21 @@
 #!/usr/bin/env bash
 # Quick check (format and lint): Rust format and clippy, generated bindings up to date, no
 # hand-written ABI record positions, no two-letter ABI name prefix, Java compiles without
-# warnings, API signatures match, Paper's additions to Mojang's classes are built or listed.
+# warnings and passes Error Prone's error checks, Java is formatted (scripts/format.sh) and keeps the
+# size limits (scripts/checkstyle.xml), API signatures match, Paper's additions to Mojang's
+# classes are built or listed.
 # SPDX-License-Identifier: Apache-2.0
 source "$(dirname "$0")/env.sh"
 python3 scripts/provenance.py headers
+# Java format and size limits run next to the rest; their results are awaited at the end.
+mkdir -p "$BUILD"
+fetch_java_tools
+bash scripts/format.sh --check &
+format_check=$!
+find bukkit nms openbukkit-jvm/java compat examples scripts -name '*.java' -print0 \
+    | xargs -0 "$JAVA" -jar "$CHECKSTYLE_JAR" -c scripts/checkstyle.xml >"$BUILD/checkstyle.log" 2>&1 &
+size_check=$!
+JAVA_ANALYSIS=1
 bash scripts/names.sh
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
@@ -35,4 +46,6 @@ for compat in compat/*/; do
 done
 compile_java "$BUILD/check/examples" "$CLASSPATH_LIBS" examples/hello/src examples/bench/src examples/probe/src examples/behave/src examples/registries/src
 compile_java "$BUILD/check/examples-packets" "$CLASSPATH_LIBS:$BUILD/check/compat-protocollib" examples/packets/src
+wait "$format_check"
+wait "$size_check" || { grep -v '^Starting audit\|^Audit done' "$BUILD/checkstyle.log" >&2; exit 1; }
 echo "quick check passed"

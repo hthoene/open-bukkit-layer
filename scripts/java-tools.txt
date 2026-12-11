@@ -1,0 +1,18 @@
+# Java tools of the quick check (scripts/quick-check.sh), never shipped: <tool> <url> <sha256>.
+# format: Palantir Java Format (Apache-2.0) and its libraries (Apache-2.0, BSD-3-Clause).
+format https://repo.maven.apache.org/maven2/com/palantir/javaformat/palantir-java-format/2.103.0/palantir-java-format-2.103.0.jar 19efbe85c7c51676f5b9b939762baacb3752eb9c39af1a2b38243acc41d1f552
+format https://repo.maven.apache.org/maven2/com/palantir/javaformat/palantir-java-format-spi/2.103.0/palantir-java-format-spi-2.103.0.jar 16f8d1c4b9d9d4a9faf93c27254249d65899b30a311493d2469f65ea784636ca
+format https://repo.maven.apache.org/maven2/com/google/guava/guava/33.7.2-jre/guava-33.7.2-jre.jar b530942257fb935f8b2cfaa5f8eb5bd59c555fd8e8d01b8ce98912e077ea606c
+format https://repo.maven.apache.org/maven2/com/google/guava/failureaccess/1.0.3/failureaccess-1.0.3.jar cbfc3906b19b8f55dd7cfd6dfe0aa4532e834250d7f080bd8d211a3e246b59cb
+format https://repo.maven.apache.org/maven2/org/functionaljava/functionaljava/5.0/functionaljava-5.0.jar 377ad140e7d26ba04fadf219b09d7e1c74bc0232fa4010b20c1c79db11f9670e
+format https://repo.maven.apache.org/maven2/com/fasterxml/jackson/core/jackson-core/2.22.4/jackson-core-2.22.4.jar 2d30c375cddea9657a1e1ef97547a2694b663b355facb4de53a097782b312d1a
+format https://repo.maven.apache.org/maven2/com/fasterxml/jackson/core/jackson-databind/2.22.4/jackson-databind-2.22.4.jar d4cbf8947087f305869826801913abdc50735a1fab2074a1993e7bc67ca974a3
+format https://repo.maven.apache.org/maven2/com/fasterxml/jackson/core/jackson-annotations/2.22/jackson-annotations-2.22.jar 21ddb598807d3a51a876704eb979d9296e1c6a6f47ab1826ff88c6d6a127a2d0
+format https://repo.maven.apache.org/maven2/com/fasterxml/jackson/datatype/jackson-datatype-guava/2.22.4/jackson-datatype-guava-2.22.4.jar 844d10482f84dc5a423124a766512a5dfe2ba20672343b64e884daf1afa9ee5a
+format https://repo.maven.apache.org/maven2/com/fasterxml/jackson/datatype/jackson-datatype-jdk8/2.22.4/jackson-datatype-jdk8-2.22.4.jar 2dea0c4f0a5dafaf1bd8b5e694090fe0043c29ba04367dbd38ec0869aca2bce9
+format https://repo.maven.apache.org/maven2/com/fasterxml/jackson/module/jackson-module-parameter-names/2.22.4/jackson-module-parameter-names-2.22.4.jar 577cab851e0fd0e86efc51e63debf2155a8b7d0b5e177b64a4a12c89ccd4c328
+# checkstyle: Checkstyle (LGPL-2.1-or-later) with its libraries in one jar: file and method lengths.
+checkstyle https://github.com/checkstyle/checkstyle/releases/download/checkstyle-14.5.0/checkstyle-14.5.0-all.jar 7c0244e749b5265b0ee0c5af17b9eedfe89cb67224b7b25403953d0fa98f2b01
+# errorprone: Error Prone (Apache-2.0) with its dataflow library (GPL-2.0 with Classpath Exception), a javac plugin.
+errorprone https://repo.maven.apache.org/maven2/com/google/errorprone/error_prone_core/2.53.0/error_prone_core-2.53.0-with-dependencies.jar 061d7c4d4207d4f028809a0db7d6e7c9611530bdc5df38d606306c2cdebeb21c
+errorprone https://repo.maven.apache.org/maven2/io/github/eisop/dataflow-errorprone/3.41.0-eisop1/dataflow-errorprone-3.41.0-eisop1.jar 10434fba4e53f55fa9c76904cde414b918932548c9dfc4e2d634ac05ff7a7d10

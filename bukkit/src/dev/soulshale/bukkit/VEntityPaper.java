@@ -2,8 +2,8 @@
 package dev.soulshale.bukkit;
 
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.SsCore;
-import dev.soulshale.jvm.abi.SsEntities;
+import dev.soulshale.jvm.abi.SoulCore;
+import dev.soulshale.jvm.abi.SoulEntities;
 import java.lang.foreign.MemorySegment;
 import java.util.AbstractSet;
 import java.util.ArrayList;
@@ -43,7 +43,7 @@ final class VEntityPaper {
 
     /** Whether the server has the properties, entities 1.7 (asked once the first is used). */
     private static final class On {
-        static final boolean ON = !Native.table(SsEntities.NAME, SsEntities.MAJOR, 7).equals(MemorySegment.NULL);
+        static final boolean ON = !Native.table(SoulEntities.NAME, SoulEntities.MAJOR, 7).equals(MemorySegment.NULL);
     }
 
     static final int COLLIDABLE = 51;
@@ -90,7 +90,7 @@ final class VEntityPaper {
         Native.scratch();
         int[] status = new int[1];
         double value = Api.prop(e.getUniqueId(), prop, status);
-        return status[0] == SsCore.status.OK ? value : vanilla;
+        return status[0] == SoulCore.status.OK ? value : vanilla;
     }
 
     static void set(Entity e, int prop, double value, double vanilla, String what) {
@@ -140,7 +140,7 @@ final class VEntityPaper {
                 throw new UnsupportedOperationException("Soulshale: LivingEntity.getCollidableExemptions needs a newer server");
             }
             return VEntityActions.act(entity, COLLIDABLE_EXEMPT, arg, target, null, "LivingEntity.getCollidableExemptions")
-                    .get(JAVA_LONG, SsCore.Value.i) != 0;
+                    .get(JAVA_LONG, SoulCore.Value.i) != 0;
         }
 
         @Override

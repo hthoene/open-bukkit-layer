@@ -68,10 +68,10 @@ public final class VTag<T extends Keyed> implements Tag<T> {
         var s = Native.scratch();
         MemorySegment registryName = s.str(registry);
         if (tag.isEmpty()) {
-            return Native.strings(sink -> SsData.registry_tags(Native.plugin, registryName, sink));
+            return Native.strings(sink -> SoulData.registry_tags(Native.plugin, registryName, sink));
         }
         MemorySegment tagName = s.str(tag);
-        return Native.strings(sink -> SsData.tag_entries(Native.plugin, registryName, tagName, sink));
+        return Native.strings(sink -> SoulData.tag_entries(Native.plugin, registryName, tagName, sink));
     }
 
     /** The entry ids of a server tag ({@code minecraft:block}, {@code minecraft:logs}); empty for an unknown one. */

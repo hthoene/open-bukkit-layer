@@ -183,10 +183,10 @@ final class VBlockSources {
             return Layer.server.scheduler.onWorldAndWait(world.id, () -> blockCall(world, x, y, z, call, what));
         }
         var s = dev.soulshale.jvm.Native.scratch();
-        java.lang.foreign.MemorySegment pos = s.alloc(dev.soulshale.jvm.abi.SsCore.BlockPos.SIZE);
-        pos.set(java.lang.foreign.ValueLayout.JAVA_INT, dev.soulshale.jvm.abi.SsCore.BlockPos.x, x);
-        pos.set(java.lang.foreign.ValueLayout.JAVA_INT, dev.soulshale.jvm.abi.SsCore.BlockPos.y, y);
-        pos.set(java.lang.foreign.ValueLayout.JAVA_INT, dev.soulshale.jvm.abi.SsCore.BlockPos.z, z);
+        java.lang.foreign.MemorySegment pos = s.alloc(dev.soulshale.jvm.abi.SoulCore.BlockPos.SIZE);
+        pos.set(java.lang.foreign.ValueLayout.JAVA_INT, dev.soulshale.jvm.abi.SoulCore.BlockPos.x, x);
+        pos.set(java.lang.foreign.ValueLayout.JAVA_INT, dev.soulshale.jvm.abi.SoulCore.BlockPos.y, y);
+        pos.set(java.lang.foreign.ValueLayout.JAVA_INT, dev.soulshale.jvm.abi.SoulCore.BlockPos.z, z);
         java.lang.foreign.MemorySegment out = s.alloc(4);
         Ctx.check(call.call(Ctx.current(), Api.world(world.id), pos, out), what);
         return out.get(java.lang.foreign.ValueLayout.JAVA_INT, 0) != 0;
@@ -210,7 +210,7 @@ final class VBlockSources {
                 throw new IllegalStateException("The block state is not placed");
             }
             return getBlock().getType() == Material.DISPENSER
-                    && blockCall(world, x, y, z, dev.soulshale.jvm.abi.SsBlocks::dispense, "Dispenser.dispense");
+                    && blockCall(world, x, y, z, dev.soulshale.jvm.abi.SoulBlocks::dispense, "Dispenser.dispense");
         }
     }
 
@@ -226,7 +226,7 @@ final class VBlockSources {
                 throw new IllegalStateException("The block state is not placed");
             }
             if (getBlock().getType() == Material.DROPPER) {
-                blockCall(world, x, y, z, dev.soulshale.jvm.abi.SsBlocks::dispense, "Dropper.drop");
+                blockCall(world, x, y, z, dev.soulshale.jvm.abi.SoulBlocks::dispense, "Dropper.drop");
             }
         }
     }

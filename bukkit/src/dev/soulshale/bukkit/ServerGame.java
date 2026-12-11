@@ -4,8 +4,8 @@ package dev.soulshale.bukkit;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.SsCore;
-import dev.soulshale.jvm.abi.SsData;
+import dev.soulshale.jvm.abi.SoulCore;
+import dev.soulshale.jvm.abi.SoulData;
 
 /**
  * What the server is ({@code data.game}, data 1.8): the Minecraft version, data and protocol version, and the
@@ -28,13 +28,13 @@ record ServerGame(String minecraft, int dataVersion, int protocol, String brand,
         ServerGame[] found = {null};
         try {
             Native.scratch();
-            int status = Native.forEach(sink -> SsData.game(Native.plugin, sink), item -> found[0] = new ServerGame(
-                    Native.string(item.asSlice(SsData.GameInfo.minecraft, SsCore.Str.SIZE)),
-                    item.get(JAVA_INT, SsData.GameInfo.data_version),
-                    item.get(JAVA_INT, SsData.GameInfo.protocol),
-                    Native.string(item.asSlice(SsData.GameInfo.brand, SsCore.Str.SIZE)),
-                    Native.string(item.asSlice(SsData.GameInfo.version, SsCore.Str.SIZE))));
-            if (status != SsCore.status.OK || found[0] == null) {
+            int status = Native.forEach(sink -> SoulData.game(Native.plugin, sink), item -> found[0] = new ServerGame(
+                    Native.string(item.asSlice(SoulData.GameInfo.minecraft, SoulCore.Str.SIZE)),
+                    item.get(JAVA_INT, SoulData.GameInfo.data_version),
+                    item.get(JAVA_INT, SoulData.GameInfo.protocol),
+                    Native.string(item.asSlice(SoulData.GameInfo.brand, SoulCore.Str.SIZE)),
+                    Native.string(item.asSlice(SoulData.GameInfo.version, SoulCore.Str.SIZE))));
+            if (status != SoulCore.status.OK || found[0] == null) {
                 return SOULSHALE;
             }
         } catch (UnsupportedOperationException e) {

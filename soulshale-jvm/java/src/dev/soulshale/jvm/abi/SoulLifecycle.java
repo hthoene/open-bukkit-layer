@@ -9,8 +9,8 @@ import static java.lang.foreign.ValueLayout.*;
 
 /** Interface soulshale.lifecycle 1.0: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
-public final class SsLifecycle {
-    private SsLifecycle() {}
+public final class SoulLifecycle {
+    private SoulLifecycle() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
@@ -26,8 +26,8 @@ public final class SsLifecycle {
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             JAVA_INT.withName("size"),
             MemoryLayout.paddingLayout(4),
-            SsCore.Str.LAYOUT.withName("id"),
-            SsCore.Str.LAYOUT.withName("version")).withName("PluginEntry");
+            SoulCore.Str.LAYOUT.withName("id"),
+            SoulCore.Str.LAYOUT.withName("version")).withName("PluginEntry");
     }
 
     /** Record ServiceInfo: layout, size and field offsets. */
@@ -94,7 +94,7 @@ public final class SsLifecycle {
     }
 
     private static final class H_provide_service {
-        static final MethodHandle H = Native.link(T.TABLE, 24, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.Str.LAYOUT, JAVA_INT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, 24, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Str.LAYOUT, JAVA_INT, ADDRESS), false);
     }
     /** lifecycle.provide_service [host] (normal). */
     public static int provide_service(int plugin, MemorySegment name, int version, MemorySegment table) {
@@ -109,7 +109,7 @@ public final class SsLifecycle {
     }
 
     private static final class H_withdraw_service {
-        static final MethodHandle H = Native.link(T.TABLE, 32, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.Str.LAYOUT), false);
+        static final MethodHandle H = Native.link(T.TABLE, 32, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Str.LAYOUT), false);
     }
     /** lifecycle.withdraw_service [host] (normal). */
     public static int withdraw_service(int plugin, MemorySegment name) {
@@ -124,7 +124,7 @@ public final class SsLifecycle {
     }
 
     private static final class H_find_service {
-        static final MethodHandle H = Native.link(T.TABLE, 40, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.Str.LAYOUT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, 40, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Str.LAYOUT, ADDRESS), false);
     }
     /** lifecycle.find_service [host] -> ServiceInfo (normal). */
     public static int find_service(int plugin, MemorySegment name, MemorySegment out) {

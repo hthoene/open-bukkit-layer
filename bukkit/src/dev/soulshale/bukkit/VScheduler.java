@@ -25,7 +25,7 @@ import static java.lang.foreign.ValueLayout.JAVA_LONG;
 public abstract class VScheduler implements BukkitScheduler {
     /** The world index that stands for the global owner in {@link #sync}. */
     static final int GLOBAL = -1;
-    private static final MemorySegment RUN = Native.upcall(VScheduler.class, "run", SsScheduler.Fn.TaskFn);
+    private static final MemorySegment RUN = Native.upcall(VScheduler.class, "run", SoulScheduler.Fn.TaskFn);
     private static final AtomicInteger IDS = new AtomicInteger();
     static final Map<Integer, Task> TASKS = new ConcurrentHashMap<>();
     private final ExecutorService async = Executors.newCachedThreadPool(AsyncThread::new);
@@ -106,7 +106,7 @@ public abstract class VScheduler implements BukkitScheduler {
             cancelled = true;
             TASKS.remove(id);
             if (sync) {
-                SsScheduler.cancel(Native.plugin, nativeId);
+                SoulScheduler.cancel(Native.plugin, nativeId);
             }
         }
     }
@@ -137,7 +137,7 @@ public abstract class VScheduler implements BukkitScheduler {
                 SlowTasks seen = SEEN.get(plugin);
                 if (seen == null) {
                     SEEN.put(plugin, new SlowTasks());
-                    Native.log(SsCore.log_level.WARN, "Task of " + plugin + " (" + name(task) + ") ran " + took
+                    Native.log(SoulCore.log_level.WARN, "Task of " + plugin + " (" + name(task) + ") ran " + took
                             + " ms on the server thread; further slow ones within " + WINDOW_MS / 1000 + " s are counted");
                     return;
                 }
@@ -158,7 +158,7 @@ public abstract class VScheduler implements BukkitScheduler {
                     SlowTasks seen = e.getValue();
                     boolean ended = all || now - seen.since >= WINDOW_MS;
                     if (ended && seen.count > 0) {
-                        Native.log(SsCore.log_level.WARN, seen.count + " more slow tasks of " + e.getKey() + " in "
+                        Native.log(SoulCore.log_level.WARN, seen.count + " more slow tasks of " + e.getKey() + " in "
                                 + (now - seen.since) / 1000 + " s: " + seen.total + " ms in total, the longest "
                                 + seen.longest + " ms (" + seen.longestTask + ")");
                     }
@@ -178,7 +178,7 @@ public abstract class VScheduler implements BukkitScheduler {
     private static int run(MemorySegment user, MemorySegment ctx) {
         Task task = TASKS.get((int) user.address());
         if (task == null || task.cancelled) {
-            return SsCore.status.OK;
+            return SoulCore.status.OK;
         }
         MemorySegment previous = Ctx.current();
         Ctx.set(ctx);
@@ -187,7 +187,7 @@ public abstract class VScheduler implements BukkitScheduler {
         try {
             task.body.run();
         } catch (Throwable t) {
-            RepeatedErrors.log(SsCore.log_level.WARN, "Task #" + task.id + " of " + (task.plugin == null ? "the layer" : task.plugin.getName()) + " threw", t);
+            RepeatedErrors.log(SoulCore.log_level.WARN, "Task #" + task.id + " of " + (task.plugin == null ? "the layer" : task.plugin.getName()) + " threw", t);
         } finally {
             long took = (System.nanoTime() - start) / 1_000_000;
             // The server names only the layer: which plugin's task it was. The layer's own tasks
@@ -201,7 +201,7 @@ public abstract class VScheduler implements BukkitScheduler {
                 TASKS.remove(task.id);
             }
         }
-        return SsCore.status.OK;
+        return SoulCore.status.OK;
     }
 
     /** Cancels every task and ends the async threads (the layer is unloaded). */
@@ -231,21 +231,21 @@ public abstract class VScheduler implements BukkitScheduler {
         Task task = new Task(plugin, body, true, period > 0);
         TASKS.put(task.id, task);
         var s = Native.scratch();
-        MemorySegment spec = s.alloc(SsScheduler.TaskSpec.SIZE);
+        MemorySegment spec = s.alloc(SoulScheduler.TaskSpec.SIZE);
         spec.fill((byte) 0);
-        spec.set(JAVA_INT, SsScheduler.TaskSpec.size, (int) SsScheduler.TaskSpec.SIZE);
-        spec.set(JAVA_INT, SsScheduler.TaskSpec.owner + SsCore.Owner.kind, world == GLOBAL ? SsCore.owner.EXCLUSIVE : SsCore.owner.WORLD);
+        spec.set(JAVA_INT, SoulScheduler.TaskSpec.size, (int) SoulScheduler.TaskSpec.SIZE);
+        spec.set(JAVA_INT, SoulScheduler.TaskSpec.owner + SoulCore.Owner.kind, world == GLOBAL ? SoulCore.owner.EXCLUSIVE : SoulCore.owner.WORLD);
         if (world != GLOBAL) {
             long handle = Api.handle(world);
-            spec.set(JAVA_INT, SsScheduler.TaskSpec.owner + SsCore.Owner.world + SsCore.WorldHandle.index, (int) handle);
-            spec.set(JAVA_INT, SsScheduler.TaskSpec.owner + SsCore.Owner.world + SsCore.WorldHandle.generation, (int) (handle >>> 32));
+            spec.set(JAVA_INT, SoulScheduler.TaskSpec.owner + SoulCore.Owner.world + SoulCore.WorldHandle.index, (int) handle);
+            spec.set(JAVA_INT, SoulScheduler.TaskSpec.owner + SoulCore.Owner.world + SoulCore.WorldHandle.generation, (int) (handle >>> 32));
         }
-        spec.set(JAVA_LONG, SsScheduler.TaskSpec.delay_ticks, Math.max(delay, 0));
-        spec.set(JAVA_LONG, SsScheduler.TaskSpec.period_ticks, Math.max(period, 0));
-        spec.set(ADDRESS, SsScheduler.TaskSpec.run, RUN);
-        spec.set(ADDRESS, SsScheduler.TaskSpec.user, MemorySegment.ofAddress(task.id));
+        spec.set(JAVA_LONG, SoulScheduler.TaskSpec.delay_ticks, Math.max(delay, 0));
+        spec.set(JAVA_LONG, SoulScheduler.TaskSpec.period_ticks, Math.max(period, 0));
+        spec.set(ADDRESS, SoulScheduler.TaskSpec.run, RUN);
+        spec.set(ADDRESS, SoulScheduler.TaskSpec.user, MemorySegment.ofAddress(task.id));
         MemorySegment out = s.alloc(8);
-        Ctx.check(SsScheduler.schedule(Native.plugin, spec, out), "schedule");
+        Ctx.check(SoulScheduler.schedule(Native.plugin, spec, out), "schedule");
         task.nativeId = out.get(JAVA_LONG, 0);
         return task;
     }

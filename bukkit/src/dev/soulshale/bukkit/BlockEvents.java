@@ -2,8 +2,8 @@
 package dev.soulshale.bukkit;
 
 import com.google.gson.JsonArray;
-import dev.soulshale.jvm.abi.SsCore;
-import dev.soulshale.jvm.abi.SsEvents;
+import dev.soulshale.jvm.abi.SoulCore;
+import dev.soulshale.jvm.abi.SoulEvents;
 import java.lang.foreign.MemorySegment;
 import java.util.ArrayList;
 import java.util.List;
@@ -42,63 +42,63 @@ final class BlockEvents {
     private BlockEvents() {}
 
     static void kinds(Map<Class<? extends Event>, Integer> m) {
-        m.put(BlockGrowEvent.class, SsEvents.event.BLOCK_GROW);
-        m.put(BlockFormEvent.class, SsEvents.event.BLOCK_FORM);
-        m.put(BlockSpreadEvent.class, SsEvents.event.BLOCK_SPREAD);
-        m.put(BlockFadeEvent.class, SsEvents.event.BLOCK_FADE);
-        m.put(LeavesDecayEvent.class, SsEvents.event.LEAVES_DECAY);
-        m.put(BlockFertilizeEvent.class, SsEvents.event.BLOCK_FERTILIZE);
-        m.put(StructureGrowEvent.class, SsEvents.event.STRUCTURE_GROW);
-        m.put(SignChangeEvent.class, SsEvents.event.SIGN_CHANGE);
-        m.put(BlockDispenseEvent.class, SsEvents.event.BLOCK_DISPENSE);
+        m.put(BlockGrowEvent.class, SoulEvents.event.BLOCK_GROW);
+        m.put(BlockFormEvent.class, SoulEvents.event.BLOCK_FORM);
+        m.put(BlockSpreadEvent.class, SoulEvents.event.BLOCK_SPREAD);
+        m.put(BlockFadeEvent.class, SoulEvents.event.BLOCK_FADE);
+        m.put(LeavesDecayEvent.class, SoulEvents.event.LEAVES_DECAY);
+        m.put(BlockFertilizeEvent.class, SoulEvents.event.BLOCK_FERTILIZE);
+        m.put(StructureGrowEvent.class, SoulEvents.event.STRUCTURE_GROW);
+        m.put(SignChangeEvent.class, SoulEvents.event.SIGN_CHANGE);
+        m.put(BlockDispenseEvent.class, SoulEvents.event.BLOCK_DISPENSE);
     }
 
     static Events.State create(int kind, MemorySegment h) {
         return switch (kind) {
-            case SsEvents.event.BLOCK_GROW, SsEvents.event.BLOCK_FORM, SsEvents.event.BLOCK_SPREAD, SsEvents.event.BLOCK_FADE,
-                    SsEvents.event.LEAVES_DECAY -> change(kind, h.reinterpret(SsEvents.BlockChangeEvent.SIZE));
-            case SsEvents.event.BLOCK_FERTILIZE -> fertilize(h.reinterpret(SsEvents.PlayerBlockEvent.SIZE));
-            case SsEvents.event.STRUCTURE_GROW -> structure(h.reinterpret(SsEvents.StructureGrowEvent.SIZE));
-            case SsEvents.event.SIGN_CHANGE -> sign(h.reinterpret(SsEvents.SignChangeEvent.SIZE));
-            case SsEvents.event.BLOCK_DISPENSE -> dispense(h.reinterpret(SsEvents.DispenseEvent.SIZE));
-            case SsEvents.event.BLOCK_DROP -> PaperEvents.blockDrop(h.reinterpret(SsEvents.BlockDropEvent.SIZE));
+            case SoulEvents.event.BLOCK_GROW, SoulEvents.event.BLOCK_FORM, SoulEvents.event.BLOCK_SPREAD, SoulEvents.event.BLOCK_FADE,
+                    SoulEvents.event.LEAVES_DECAY -> change(kind, h.reinterpret(SoulEvents.BlockChangeEvent.SIZE));
+            case SoulEvents.event.BLOCK_FERTILIZE -> fertilize(h.reinterpret(SoulEvents.PlayerBlockEvent.SIZE));
+            case SoulEvents.event.STRUCTURE_GROW -> structure(h.reinterpret(SoulEvents.StructureGrowEvent.SIZE));
+            case SoulEvents.event.SIGN_CHANGE -> sign(h.reinterpret(SoulEvents.SignChangeEvent.SIZE));
+            case SoulEvents.event.BLOCK_DISPENSE -> dispense(h.reinterpret(SoulEvents.DispenseEvent.SIZE));
+            case SoulEvents.event.BLOCK_DROP -> PaperEvents.blockDrop(h.reinterpret(SoulEvents.BlockDropEvent.SIZE));
             default -> null;
         };
     }
 
     private static Events.State change(int kind, MemorySegment e) {
         Class<? extends Event> type = switch (kind) {
-            case SsEvents.event.BLOCK_GROW -> BlockGrowEvent.class;
-            case SsEvents.event.BLOCK_FORM -> BlockFormEvent.class;
-            case SsEvents.event.BLOCK_SPREAD -> BlockSpreadEvent.class;
-            case SsEvents.event.BLOCK_FADE -> BlockFadeEvent.class;
+            case SoulEvents.event.BLOCK_GROW -> BlockGrowEvent.class;
+            case SoulEvents.event.BLOCK_FORM -> BlockFormEvent.class;
+            case SoulEvents.event.BLOCK_SPREAD -> BlockSpreadEvent.class;
+            case SoulEvents.event.BLOCK_FADE -> BlockFadeEvent.class;
             default -> LeavesDecayEvent.class;
         };
-        VWorld w = world(e, SsEvents.BlockChangeEvent.world);
+        VWorld w = world(e, SoulEvents.BlockChangeEvent.world);
         if (w == null || !Events.listens(type)) {
             return null;
         }
-        int[] p = WorldEvents.pos(e, SsEvents.BlockChangeEvent.pos);
+        int[] p = WorldEvents.pos(e, SoulEvents.BlockChangeEvent.pos);
         Block block = WorldEvents.block(w, p);
-        BlockState next = VBlockState.create(w, p[0], p[1], p[2], e.get(JAVA_INT, SsEvents.BlockChangeEvent.new_state));
+        BlockState next = VBlockState.create(w, p[0], p[1], p[2], e.get(JAVA_INT, SoulEvents.BlockChangeEvent.new_state));
         Event event = switch (kind) {
-            case SsEvents.event.BLOCK_GROW -> new BlockGrowEvent(block, next);
-            case SsEvents.event.BLOCK_FORM -> new BlockFormEvent(block, next);
+            case SoulEvents.event.BLOCK_GROW -> new BlockGrowEvent(block, next);
+            case SoulEvents.event.BLOCK_FORM -> new BlockFormEvent(block, next);
             // The record has no source block: the block itself stands for it.
-            case SsEvents.event.BLOCK_SPREAD -> new BlockSpreadEvent(block, block, next);
-            case SsEvents.event.BLOCK_FADE -> new BlockFadeEvent(block, next);
+            case SoulEvents.event.BLOCK_SPREAD -> new BlockSpreadEvent(block, block, next);
+            case SoulEvents.event.BLOCK_FADE -> new BlockFadeEvent(block, next);
             default -> new LeavesDecayEvent(block);
         };
         return EventStates.Fire.of(e, event);
     }
 
     private static Events.State fertilize(MemorySegment e) {
-        VWorld w = world(e, SsEvents.PlayerBlockEvent.world);
+        VWorld w = world(e, SoulEvents.PlayerBlockEvent.world);
         if (w == null || !Events.listens(BlockFertilizeEvent.class)) {
             return null;
         }
-        Player player = Layer.server.players.get(uuid(e, SsEvents.PlayerBlockEvent.player));
-        Block block = WorldEvents.block(w, WorldEvents.pos(e, SsEvents.PlayerBlockEvent.pos));
+        Player player = Layer.server.players.get(uuid(e, SoulEvents.PlayerBlockEvent.player));
+        Block block = WorldEvents.block(w, WorldEvents.pos(e, SoulEvents.PlayerBlockEvent.pos));
         // The changed blocks are not known before the bone meal applies: the list is empty.
         return EventStates.Fire.of(e, new BlockFertilizeEvent(block, player, new ArrayList<>()));
     }
@@ -124,36 +124,36 @@ final class BlockEvents {
     }
 
     private static Events.State structure(MemorySegment e) {
-        VWorld w = world(e, SsEvents.StructureGrowEvent.world);
+        VWorld w = world(e, SoulEvents.StructureGrowEvent.world);
         if (w == null || !Events.listens(StructureGrowEvent.class)) {
             return null;
         }
-        int[] p = WorldEvents.pos(e, SsEvents.StructureGrowEvent.pos);
-        Material from = Materials.of(e.get(JAVA_INT, SsEvents.StructureGrowEvent.state));
-        Player player = Layer.server.players.get(uuid(e, SsEvents.StructureGrowEvent.player));
+        int[] p = WorldEvents.pos(e, SoulEvents.StructureGrowEvent.pos);
+        Material from = Materials.of(e.get(JAVA_INT, SoulEvents.StructureGrowEvent.state));
+        Player player = Layer.server.players.get(uuid(e, SoulEvents.StructureGrowEvent.player));
         // The blocks of the tree are not known before it grows: the list is empty.
         return EventStates.Fire.of(e, new StructureGrowEvent(new org.bukkit.Location(w, p[0], p[1], p[2]), tree(from),
                 player != null, player, new ArrayList<>()));
     }
 
     private static Events.State sign(MemorySegment e) {
-        VWorld w = world(e, SsEvents.SignChangeEvent.world);
-        Player player = Layer.server.players.get(uuid(e, SsEvents.SignChangeEvent.player));
+        VWorld w = world(e, SoulEvents.SignChangeEvent.world);
+        Player player = Layer.server.players.get(uuid(e, SoulEvents.SignChangeEvent.player));
         if (w == null || player == null || !Events.listens(SignChangeEvent.class)) {
             return null;
         }
-        Block block = WorldEvents.block(w, WorldEvents.pos(e, SsEvents.SignChangeEvent.pos));
+        Block block = WorldEvents.block(w, WorldEvents.pos(e, SoulEvents.SignChangeEvent.pos));
         List<Component> lines = new ArrayList<>();
-        int n = WorldEvents.count(e, SsEvents.SignChangeEvent.lines);
-        MemorySegment data = WorldEvents.items(e, SsEvents.SignChangeEvent.lines, SsCore.Str.SIZE);
+        int n = WorldEvents.count(e, SoulEvents.SignChangeEvent.lines);
+        MemorySegment data = WorldEvents.items(e, SoulEvents.SignChangeEvent.lines, SoulCore.Str.SIZE);
         for (int i = 0; i < n; i++) {
-            lines.add(Component.text(dev.soulshale.jvm.Native.string(data.asSlice(i * SsCore.Str.SIZE, SsCore.Str.SIZE))));
+            lines.add(Component.text(dev.soulshale.jvm.Native.string(data.asSlice(i * SoulCore.Str.SIZE, SoulCore.Str.SIZE))));
         }
         while (lines.size() < 4) {
             lines.add(Component.empty());
         }
         List<Component> before = List.copyOf(lines);
-        Side side = e.get(JAVA_INT, SsEvents.SignChangeEvent.front) != 0 ? Side.FRONT : Side.BACK;
+        Side side = e.get(JAVA_INT, SoulEvents.SignChangeEvent.front) != 0 ? Side.FRONT : Side.BACK;
         SignChangeEvent event = new SignChangeEvent(block, player, lines, side);
         return EventStates.Fire.of(e, event, () -> {
             if (!event.lines().equals(before)) {
@@ -162,24 +162,24 @@ final class BlockEvents {
                     out.add(net.kyori.adventure.text.serializer.gson.GsonComponentSerializer.gson()
                             .serializeToTree(c == null ? Component.empty() : c));
                 }
-                Events.setText(e.get(ADDRESS, SsEvents.SignChangeEvent.lines_out), out.toString(), SsCore.text_format.JSON);
+                Events.setText(e.get(ADDRESS, SoulEvents.SignChangeEvent.lines_out), out.toString(), SoulCore.text_format.JSON);
             }
         });
     }
 
     private static Events.State dispense(MemorySegment e) {
-        VWorld w = world(e, SsEvents.DispenseEvent.world);
+        VWorld w = world(e, SoulEvents.DispenseEvent.world);
         if (w == null || !Events.listens(BlockDispenseEvent.class)) {
             return null;
         }
-        Block block = WorldEvents.block(w, WorldEvents.pos(e, SsEvents.DispenseEvent.pos));
-        ItemStack item = WorldEvents.stack(e, SsEvents.DispenseEvent.item);
+        Block block = WorldEvents.block(w, WorldEvents.pos(e, SoulEvents.DispenseEvent.pos));
+        ItemStack item = WorldEvents.stack(e, SoulEvents.DispenseEvent.item);
         ItemStack[] written = {item.clone()};
         BlockDispenseEvent event = new BlockDispenseEvent(block, item, new Vector());
         return EventStates.Fire.of(e, event, () -> {
             if (!event.getItem().equals(written[0])) {
                 written[0] = event.getItem().clone();
-                e.set(JAVA_LONG, SsEvents.DispenseEvent.item, Api.stack(VItemStack.snbt(written[0])));
+                e.set(JAVA_LONG, SoulEvents.DispenseEvent.item, Api.stack(VItemStack.snbt(written[0])));
             }
         });
     }

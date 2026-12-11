@@ -3,7 +3,7 @@ package dev.soulshale.bukkit;
 
 import com.destroystokyo.paper.event.server.ServerTickEndEvent;
 import com.destroystokyo.paper.event.server.ServerTickStartEvent;
-import dev.soulshale.jvm.abi.SsServer;
+import dev.soulshale.jvm.abi.SoulServer;
 import java.lang.foreign.MemorySegment;
 import org.bukkit.Bukkit;
 
@@ -33,11 +33,11 @@ final class ServerTicks {
 
     private static void between() {
         MemorySegment stats = VServerExtra.stats();
-        long tick = stats.get(JAVA_LONG, SsServer.ServerStats.tick);
+        long tick = stats.get(JAVA_LONG, SoulServer.ServerStats.tick);
         if (tick <= 0 || tick == ended) {
             return;
         }
-        long interval = Math.round(1e9 / Math.max(stats.get(JAVA_DOUBLE, SsServer.ServerStats.tick_rate), 0.1));
+        long interval = Math.round(1e9 / Math.max(stats.get(JAVA_DOUBLE, SoulServer.ServerStats.tick_rate), 0.1));
         long nanos = Layer.server.getTickTimes()[(int) (tick % 100)];
         if (ended >= 0) {
             Bukkit.getPluginManager().callEvent(new ServerTickEndEvent((int) tick, nanos / 1e6, interval - nanos));

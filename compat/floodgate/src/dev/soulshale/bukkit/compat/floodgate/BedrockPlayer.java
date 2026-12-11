@@ -31,27 +31,27 @@ final class BedrockPlayer implements FloodgatePlayer {
 
     private BedrockPlayer(UUID uuid, MemorySegment facts) {
         this.uuid = uuid;
-        javaName = text(facts, SsBedrock.BedrockPlayer.java_name);
-        username = text(facts, SsBedrock.BedrockPlayer.username);
-        xuid = text(facts, SsBedrock.BedrockPlayer.xuid);
-        version = text(facts, SsBedrock.BedrockPlayer.version);
-        language = text(facts, SsBedrock.BedrockPlayer.language);
-        deviceOs = DeviceOs.fromId(facts.get(JAVA_INT, SsBedrock.BedrockPlayer.device_os));
-        uiProfile = UiProfile.fromId(facts.get(JAVA_INT, SsBedrock.BedrockPlayer.ui_profile));
-        inputMode = InputMode.fromId(facts.get(JAVA_INT, SsBedrock.BedrockPlayer.input_mode));
+        javaName = text(facts, SoulBedrock.BedrockPlayer.java_name);
+        username = text(facts, SoulBedrock.BedrockPlayer.username);
+        xuid = text(facts, SoulBedrock.BedrockPlayer.xuid);
+        version = text(facts, SoulBedrock.BedrockPlayer.version);
+        language = text(facts, SoulBedrock.BedrockPlayer.language);
+        deviceOs = DeviceOs.fromId(facts.get(JAVA_INT, SoulBedrock.BedrockPlayer.device_os));
+        uiProfile = UiProfile.fromId(facts.get(JAVA_INT, SoulBedrock.BedrockPlayer.ui_profile));
+        inputMode = InputMode.fromId(facts.get(JAVA_INT, SoulBedrock.BedrockPlayer.input_mode));
     }
 
     /** The frontend's facts about a player; null for a Java player or one not online. */
     static BedrockPlayer lookup(UUID uuid) {
         var s = Native.scratch();
         BedrockPlayer[] out = new BedrockPlayer[1];
-        int status = Native.forEach(sink -> SsBedrock.player(Native.plugin, s.uuid(uuid), sink),
+        int status = Native.forEach(sink -> SoulBedrock.player(Native.plugin, s.uuid(uuid), sink),
                 facts -> out[0] = new BedrockPlayer(uuid, facts));
-        return status == SsCore.status.OK ? out[0] : null;
+        return status == SoulCore.status.OK ? out[0] : null;
     }
 
     private static String text(MemorySegment rec, long offset) {
-        return Native.string(rec.asSlice(offset, SsCore.Str.SIZE));
+        return Native.string(rec.asSlice(offset, SoulCore.Str.SIZE));
     }
 
     @Override

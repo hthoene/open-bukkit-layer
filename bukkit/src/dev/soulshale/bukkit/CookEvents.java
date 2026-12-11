@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package dev.soulshale.bukkit;
 
-import dev.soulshale.jvm.abi.SsCore;
-import dev.soulshale.jvm.abi.SsEvents;
+import dev.soulshale.jvm.abi.SoulCore;
+import dev.soulshale.jvm.abi.SoulEvents;
 import java.lang.foreign.MemorySegment;
 import java.util.Map;
 import java.util.UUID;
@@ -45,27 +45,27 @@ final class CookEvents {
 
     static void kinds(Map<Class<? extends Event>, Integer> m) {
         // One handler list (InventoryBlockStartEvent's): EventStates.implied adds all three starts.
-        m.put(InventoryBlockStartEvent.class, SsEvents.event.FURNACE_START_SMELT);
-        m.put(FurnaceStartSmeltEvent.class, SsEvents.event.FURNACE_START_SMELT);
-        m.put(CampfireStartEvent.class, SsEvents.event.CAMPFIRE_START);
-        m.put(BrewingStartEvent.class, SsEvents.event.BREWING_START);
+        m.put(InventoryBlockStartEvent.class, SoulEvents.event.FURNACE_START_SMELT);
+        m.put(FurnaceStartSmeltEvent.class, SoulEvents.event.FURNACE_START_SMELT);
+        m.put(CampfireStartEvent.class, SoulEvents.event.CAMPFIRE_START);
+        m.put(BrewingStartEvent.class, SoulEvents.event.BREWING_START);
         // Its handler list is FurnaceSmeltEvent's too: EventStates.implied adds the furnace one.
-        m.put(BlockCookEvent.class, SsEvents.event.CAMPFIRE_COOK);
-        m.put(BrewingStandFuelEvent.class, SsEvents.event.BREWING_FUEL);
-        m.put(InventoryPickupItemEvent.class, SsEvents.event.INVENTORY_PICKUP_ITEM);
-        m.put(HopperInventorySearchEvent.class, SsEvents.event.HOPPER_SEARCH);
-        m.put(CrafterCraftEvent.class, SsEvents.event.CRAFTER_CRAFT);
+        m.put(BlockCookEvent.class, SoulEvents.event.CAMPFIRE_COOK);
+        m.put(BrewingStandFuelEvent.class, SoulEvents.event.BREWING_FUEL);
+        m.put(InventoryPickupItemEvent.class, SoulEvents.event.INVENTORY_PICKUP_ITEM);
+        m.put(HopperInventorySearchEvent.class, SoulEvents.event.HOPPER_SEARCH);
+        m.put(CrafterCraftEvent.class, SoulEvents.event.CRAFTER_CRAFT);
     }
 
     static Events.State create(int kind, MemorySegment h) {
         return switch (kind) {
-            case SsEvents.event.FURNACE_START_SMELT, SsEvents.event.CAMPFIRE_START, SsEvents.event.BREWING_START ->
-                    start(kind, h.reinterpret(SsEvents.CookStartEvent.SIZE));
-            case SsEvents.event.CAMPFIRE_COOK -> cook(h.reinterpret(SsEvents.SmeltEvent.SIZE));
-            case SsEvents.event.BREWING_FUEL -> fuel(h.reinterpret(SsEvents.BrewFuelEvent.SIZE));
-            case SsEvents.event.INVENTORY_PICKUP_ITEM -> pickup(h.reinterpret(SsEvents.ContainerPickupEvent.SIZE));
-            case SsEvents.event.HOPPER_SEARCH -> search(h.reinterpret(SsEvents.HopperSearchEvent.SIZE));
-            case SsEvents.event.CRAFTER_CRAFT -> crafter(h.reinterpret(SsEvents.CrafterCraftEvent.SIZE));
+            case SoulEvents.event.FURNACE_START_SMELT, SoulEvents.event.CAMPFIRE_START, SoulEvents.event.BREWING_START ->
+                    start(kind, h.reinterpret(SoulEvents.CookStartEvent.SIZE));
+            case SoulEvents.event.CAMPFIRE_COOK -> cook(h.reinterpret(SoulEvents.SmeltEvent.SIZE));
+            case SoulEvents.event.BREWING_FUEL -> fuel(h.reinterpret(SoulEvents.BrewFuelEvent.SIZE));
+            case SoulEvents.event.INVENTORY_PICKUP_ITEM -> pickup(h.reinterpret(SoulEvents.ContainerPickupEvent.SIZE));
+            case SoulEvents.event.HOPPER_SEARCH -> search(h.reinterpret(SoulEvents.HopperSearchEvent.SIZE));
+            case SoulEvents.event.CRAFTER_CRAFT -> crafter(h.reinterpret(SoulEvents.CrafterCraftEvent.SIZE));
             default -> null;
         };
     }
@@ -77,70 +77,70 @@ final class CookEvents {
 
     /** The ticks it takes can be changed; a furnace or campfire whose recipe is unknown fires nothing. */
     private static Events.State start(int kind, MemorySegment e) {
-        VWorld w = world(e, SsEvents.CookStartEvent.world);
+        VWorld w = world(e, SoulEvents.CookStartEvent.world);
         if (w == null || !Events.listens(InventoryBlockStartEvent.class)) {
             return null;
         }
-        Block block = WorldEvents.block(w, WorldEvents.pos(e, SsEvents.CookStartEvent.pos));
-        ItemStack input = WorldEvents.stack(e, SsEvents.CookStartEvent.input);
-        int ticks = e.get(JAVA_INT, SsEvents.CookStartEvent.ticks);
-        Recipe recipe = kind == SsEvents.event.BREWING_START ? null : recipe(str(e, SsEvents.CookStartEvent.recipe));
+        Block block = WorldEvents.block(w, WorldEvents.pos(e, SoulEvents.CookStartEvent.pos));
+        ItemStack input = WorldEvents.stack(e, SoulEvents.CookStartEvent.input);
+        int ticks = e.get(JAVA_INT, SoulEvents.CookStartEvent.ticks);
+        Recipe recipe = kind == SoulEvents.event.BREWING_START ? null : recipe(str(e, SoulEvents.CookStartEvent.recipe));
         java.util.function.IntSupplier now;
         Event event;
-        if (kind == SsEvents.event.BREWING_START) {
+        if (kind == SoulEvents.event.BREWING_START) {
             BrewingStartEvent brew = new BrewingStartEvent(block, input, ticks);
             now = brew::getBrewingTime;
             event = brew;
-        } else if (kind == SsEvents.event.CAMPFIRE_START && recipe instanceof CampfireRecipe r) {
+        } else if (kind == SoulEvents.event.CAMPFIRE_START && recipe instanceof CampfireRecipe r) {
             CampfireStartEvent camp = new CampfireStartEvent(block, input, r);
             camp.setTotalCookTime(ticks);
             now = camp::getTotalCookTime;
             event = camp;
-        } else if (kind == SsEvents.event.FURNACE_START_SMELT && recipe instanceof CookingRecipe<?> r) {
+        } else if (kind == SoulEvents.event.FURNACE_START_SMELT && recipe instanceof CookingRecipe<?> r) {
             FurnaceStartSmeltEvent smelt = new FurnaceStartSmeltEvent(block, input, r, ticks);
             now = smelt::getTotalCookTime;
             event = smelt;
         } else {
             return null;
         }
-        return EventStates.Fire.of(e, event, () -> e.set(JAVA_INT, SsEvents.CookStartEvent.ticks, now.getAsInt()));
+        return EventStates.Fire.of(e, event, () -> e.set(JAVA_INT, SoulEvents.CookStartEvent.ticks, now.getAsInt()));
     }
 
     private static Events.State cook(MemorySegment e) {
-        VWorld w = world(e, SsEvents.SmeltEvent.world);
+        VWorld w = world(e, SoulEvents.SmeltEvent.world);
         if (w == null || !Events.listens(BlockCookEvent.class)) {
             return null;
         }
-        Block block = WorldEvents.block(w, WorldEvents.pos(e, SsEvents.SmeltEvent.pos));
-        ItemStack result = WorldEvents.stack(e, SsEvents.SmeltEvent.result);
-        BlockCookEvent event = new BlockCookEvent(block, WorldEvents.stack(e, SsEvents.SmeltEvent.input), result);
-        return EventStates.Fire.of(e, event, ContainerEvents.stackBack(e, SsEvents.SmeltEvent.result, event::getResult, result));
+        Block block = WorldEvents.block(w, WorldEvents.pos(e, SoulEvents.SmeltEvent.pos));
+        ItemStack result = WorldEvents.stack(e, SoulEvents.SmeltEvent.result);
+        BlockCookEvent event = new BlockCookEvent(block, WorldEvents.stack(e, SoulEvents.SmeltEvent.input), result);
+        return EventStates.Fire.of(e, event, ContainerEvents.stackBack(e, SoulEvents.SmeltEvent.result, event::getResult, result));
     }
 
     private static Events.State fuel(MemorySegment e) {
-        VWorld w = world(e, SsEvents.BrewFuelEvent.world);
+        VWorld w = world(e, SoulEvents.BrewFuelEvent.world);
         if (w == null || !Events.listens(BrewingStandFuelEvent.class)) {
             return null;
         }
-        Block block = WorldEvents.block(w, WorldEvents.pos(e, SsEvents.BrewFuelEvent.pos));
-        BrewingStandFuelEvent event = new BrewingStandFuelEvent(block, WorldEvents.stack(e, SsEvents.BrewFuelEvent.fuel),
-                e.get(JAVA_INT, SsEvents.BrewFuelEvent.power));
-        event.setConsuming(e.get(JAVA_INT, SsEvents.BrewFuelEvent.consume) != 0);
+        Block block = WorldEvents.block(w, WorldEvents.pos(e, SoulEvents.BrewFuelEvent.pos));
+        BrewingStandFuelEvent event = new BrewingStandFuelEvent(block, WorldEvents.stack(e, SoulEvents.BrewFuelEvent.fuel),
+                e.get(JAVA_INT, SoulEvents.BrewFuelEvent.power));
+        event.setConsuming(e.get(JAVA_INT, SoulEvents.BrewFuelEvent.consume) != 0);
         return EventStates.Fire.of(e, event, () -> {
-            e.set(JAVA_INT, SsEvents.BrewFuelEvent.power, event.getFuelPower());
-            e.set(JAVA_INT, SsEvents.BrewFuelEvent.consume, event.isConsuming() ? 1 : 0);
+            e.set(JAVA_INT, SoulEvents.BrewFuelEvent.power, event.getFuelPower());
+            e.set(JAVA_INT, SoulEvents.BrewFuelEvent.consume, event.isConsuming() ? 1 : 0);
         });
     }
 
     private static Events.State pickup(MemorySegment e) {
-        VWorld w = world(e, SsEvents.ContainerPickupEvent.world);
+        VWorld w = world(e, SoulEvents.ContainerPickupEvent.world);
         if (w == null || !Events.listens(InventoryPickupItemEvent.class)) {
             return null;
         }
-        UUID cart = uuid(e, SsEvents.ContainerPickupEvent.minecart);
+        UUID cart = uuid(e, SoulEvents.ContainerPickupEvent.minecart);
         Entity minecart = cart.equals(WorldEvents.NIL) ? null : WorldEvents.entity(w, cart, null);
-        Inventory inv = ContainerEvents.inventoryAt(w, e, SsEvents.ContainerPickupEvent.pos, minecart);
-        if (inv == null || !(WorldEvents.entity(w, uuid(e, SsEvents.ContainerPickupEvent.entity), "minecraft:item") instanceof Item item)) {
+        Inventory inv = ContainerEvents.inventoryAt(w, e, SoulEvents.ContainerPickupEvent.pos, minecart);
+        if (inv == null || !(WorldEvents.entity(w, uuid(e, SoulEvents.ContainerPickupEvent.entity), "minecraft:item") instanceof Item item)) {
             return null;
         }
         return EventStates.Fire.of(e, new InventoryPickupItemEvent(inv, item));
@@ -160,15 +160,15 @@ final class CookEvents {
      * block's. Other inventories (entities, plugins' own) cannot be used: they are ignored.
      */
     private static Events.State search(MemorySegment e) {
-        VWorld w = world(e, SsEvents.HopperSearchEvent.world);
+        VWorld w = world(e, SoulEvents.HopperSearchEvent.world);
         if (w == null || !Events.listens(HopperInventorySearchEvent.class)) {
             return null;
         }
-        int flags = e.get(JAVA_INT, SsEvents.HopperSearchEvent.flags);
-        Block hopper = WorldEvents.block(w, WorldEvents.pos(e, SsEvents.HopperSearchEvent.pos));
-        Block searched = WorldEvents.block(w, WorldEvents.pos(e, SsEvents.HopperSearchEvent.search));
-        Inventory found = (flags & SsEvents.hopper_search.FOUND) != 0 && searched.getState() instanceof Container c ? c.getInventory() : null;
-        var type = (flags & SsEvents.hopper_search.DESTINATION) != 0 ? HopperInventorySearchEvent.ContainerType.DESTINATION
+        int flags = e.get(JAVA_INT, SoulEvents.HopperSearchEvent.flags);
+        Block hopper = WorldEvents.block(w, WorldEvents.pos(e, SoulEvents.HopperSearchEvent.pos));
+        Block searched = WorldEvents.block(w, WorldEvents.pos(e, SoulEvents.HopperSearchEvent.search));
+        Inventory found = (flags & SoulEvents.hopper_search.FOUND) != 0 && searched.getState() instanceof Container c ? c.getInventory() : null;
+        var type = (flags & SoulEvents.hopper_search.DESTINATION) != 0 ? HopperInventorySearchEvent.ContainerType.DESTINATION
                 : HopperInventorySearchEvent.ContainerType.SOURCE;
         HopperInventorySearchEvent event = new HopperInventorySearchEvent(found, type, hopper, searched);
         Inventory[] last = {found};
@@ -178,32 +178,32 @@ final class CookEvents {
                 return;
             }
             last[0] = now;
-            int f = e.get(JAVA_INT, SsEvents.HopperSearchEvent.flags);
+            int f = e.get(JAVA_INT, SoulEvents.HopperSearchEvent.flags);
             if (now == null) {
-                e.set(JAVA_INT, SsEvents.HopperSearchEvent.flags, f & ~SsEvents.hopper_search.FOUND);
+                e.set(JAVA_INT, SoulEvents.HopperSearchEvent.flags, f & ~SoulEvents.hopper_search.FOUND);
                 return;
             }
             Block b = blockOf(now, w);
             if (b != null) {
-                long p = SsEvents.HopperSearchEvent.search;
-                e.set(JAVA_INT, p + SsCore.BlockPos.x, b.getX());
-                e.set(JAVA_INT, p + SsCore.BlockPos.y, b.getY());
-                e.set(JAVA_INT, p + SsCore.BlockPos.z, b.getZ());
-                e.set(JAVA_INT, SsEvents.HopperSearchEvent.flags, f | SsEvents.hopper_search.FOUND);
+                long p = SoulEvents.HopperSearchEvent.search;
+                e.set(JAVA_INT, p + SoulCore.BlockPos.x, b.getX());
+                e.set(JAVA_INT, p + SoulCore.BlockPos.y, b.getY());
+                e.set(JAVA_INT, p + SoulCore.BlockPos.z, b.getZ());
+                e.set(JAVA_INT, SoulEvents.HopperSearchEvent.flags, f | SoulEvents.hopper_search.FOUND);
             }
         });
     }
 
     /** The result can be changed; a crafter whose recipe is unknown fires nothing. */
     private static Events.State crafter(MemorySegment e) {
-        VWorld w = world(e, SsEvents.CrafterCraftEvent.world);
+        VWorld w = world(e, SoulEvents.CrafterCraftEvent.world);
         if (w == null || !Events.listens(CrafterCraftEvent.class)
-                || !(recipe(str(e, SsEvents.CrafterCraftEvent.recipe)) instanceof CraftingRecipe recipe)) {
+                || !(recipe(str(e, SoulEvents.CrafterCraftEvent.recipe)) instanceof CraftingRecipe recipe)) {
             return null;
         }
-        Block block = WorldEvents.block(w, WorldEvents.pos(e, SsEvents.CrafterCraftEvent.pos));
-        ItemStack result = WorldEvents.stack(e, SsEvents.CrafterCraftEvent.result);
+        Block block = WorldEvents.block(w, WorldEvents.pos(e, SoulEvents.CrafterCraftEvent.pos));
+        ItemStack result = WorldEvents.stack(e, SoulEvents.CrafterCraftEvent.result);
         CrafterCraftEvent event = new CrafterCraftEvent(block, recipe, result);
-        return EventStates.Fire.of(e, event, ContainerEvents.stackBack(e, SsEvents.CrafterCraftEvent.result, event::getResult, result));
+        return EventStates.Fire.of(e, event, ContainerEvents.stackBack(e, SoulEvents.CrafterCraftEvent.result, event::getResult, result));
     }
 }

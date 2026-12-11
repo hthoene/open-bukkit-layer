@@ -50,12 +50,12 @@ final class RegistryModifications {
     static synchronized void add(Plugin plugin, EntryAdd<?> config) {
         String registry = config.registry().key().asString();
         if (installed) {
-            Native.log(SsCore.log_level.WARN, plugin.getName() + " registered a handler of registry_entry_add:"
+            Native.log(SoulCore.log_level.WARN, plugin.getName() + " registered a handler of registry_entry_add:"
                     + registry + " after the bootstrap: it never runs");
             return;
         }
         if (RegistryEntries.builder(config.registry()) == null) {
-            Native.log(SsCore.log_level.WARN, "Soulshale: plugins cannot change entries of " + registry
+            Native.log(SoulCore.log_level.WARN, "Soulshale: plugins cannot change entries of " + registry
                     + " (it is not loaded from data packs); the handler of " + plugin.getName() + " never runs");
             return;
         }
@@ -74,20 +74,20 @@ final class RegistryModifications {
         if (HANDLERS.isEmpty()) {
             return;
         }
-        MemorySegment run = Native.upcall(RegistryModifications.class, "modify", SsData.Fn.RegistryEntryFn);
+        MemorySegment run = Native.upcall(RegistryModifications.class, "modify", SoulData.Fn.RegistryEntryFn);
         for (var e : HANDLERS.entrySet()) {
             for (String entry : entries(e.getValue())) {
                 var s = Native.scratchKept();
-                MemorySegment spec = s.alloc(SsData.RegistryModifierSpec.SIZE);
+                MemorySegment spec = s.alloc(SoulData.RegistryModifierSpec.SIZE);
                 spec.fill((byte) 0);
-                spec.set(JAVA_INT, SsData.RegistryModifierSpec.size, (int) SsData.RegistryModifierSpec.SIZE);
-                spec.asSlice(SsData.RegistryModifierSpec.registry, SsCore.Str.SIZE).copyFrom(s.str(e.getKey()));
-                spec.asSlice(SsData.RegistryModifierSpec.entry, SsCore.Str.SIZE).copyFrom(s.str(entry));
-                spec.set(ADDRESS, SsData.RegistryModifierSpec.run, run);
-                int status = SsData.modify_registry(Native.plugin, spec);
-                if (status != SsCore.status.OK) {
-                    Native.log(SsCore.log_level.WARN, "Soulshale: the entries of " + e.getKey() + " cannot be changed ("
-                            + (status == SsCore.status.UNSUPPORTED ? "the server is too old, it needs data 1.7"
+                spec.set(JAVA_INT, SoulData.RegistryModifierSpec.size, (int) SoulData.RegistryModifierSpec.SIZE);
+                spec.asSlice(SoulData.RegistryModifierSpec.registry, SoulCore.Str.SIZE).copyFrom(s.str(e.getKey()));
+                spec.asSlice(SoulData.RegistryModifierSpec.entry, SoulCore.Str.SIZE).copyFrom(s.str(entry));
+                spec.set(ADDRESS, SoulData.RegistryModifierSpec.run, run);
+                int status = SoulData.modify_registry(Native.plugin, spec);
+                if (status != SoulCore.status.OK) {
+                    Native.log(SoulCore.log_level.WARN, "Soulshale: the entries of " + e.getKey() + " cannot be changed ("
+                            + (status == SoulCore.status.UNSUPPORTED ? "the server is too old, it needs data 1.7"
                                     : String.valueOf(Native.lastError())) + "); the plugins' changes are left out");
                 }
             }
@@ -124,9 +124,9 @@ final class RegistryModifications {
                 Events.setText(out, changed, 0);
             }
         } catch (Throwable t) {
-            Native.log(SsCore.log_level.ERROR, "Changing a registry entry failed: " + Native.trace(t));
+            Native.log(SoulCore.log_level.ERROR, "Changing a registry entry failed: " + Native.trace(t));
         }
-        return SsCore.status.OK;
+        return SoulCore.status.OK;
     }
 
     /** The entry {@code id} of {@code registry} as the handlers change it; null when unchanged. */
@@ -149,7 +149,7 @@ final class RegistryModifications {
             try {
                 config.run(event);
             } catch (Throwable t) {
-                Native.log(SsCore.log_level.ERROR, "registry_entry_add:" + registry + " of " + h.plugin.getName()
+                Native.log(SoulCore.log_level.ERROR, "registry_entry_add:" + registry + " of " + h.plugin.getName()
                         + " failed for " + id + ": " + Native.trace(t));
             }
         }

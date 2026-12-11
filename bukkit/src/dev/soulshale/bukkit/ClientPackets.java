@@ -38,8 +38,8 @@ final class ClientPackets {
         return IDS.computeIfAbsent(name, n -> {
             var s = Native.scratch();
             MemorySegment out = s.alloc(4);
-            return SsNetwork.packet_id(Native.plugin, SsNetwork.packet_state.PLAY, SsNetwork.packet_direction.CLIENTBOUND, s.str(n), out)
-                    == SsCore.status.OK ? out.get(JAVA_INT, 0) : -1;
+            return SoulNetwork.packet_id(Native.plugin, SoulNetwork.packet_state.PLAY, SoulNetwork.packet_direction.CLIENTBOUND, s.str(n), out)
+                    == SoulCore.status.OK ? out.get(JAVA_INT, 0) : -1;
         });
     }
 
@@ -72,10 +72,10 @@ final class ClientPackets {
         byte[] b = packet.body;
         MemorySegment data = s.alloc(b.length);
         MemorySegment.copy(b, 0, data, java.lang.foreign.ValueLayout.JAVA_BYTE, 0, b.length);
-        MemorySegment bytes = s.alloc(SsCore.Bytes.SIZE);
-        bytes.set(java.lang.foreign.ValueLayout.ADDRESS, SsCore.Bytes.ptr, data);
-        bytes.set(java.lang.foreign.ValueLayout.JAVA_LONG, SsCore.Bytes.len, b.length);
-        return SsNetwork.send(Native.plugin, s.uuid(player), bytes, flags) == SsCore.status.OK;
+        MemorySegment bytes = s.alloc(SoulCore.Bytes.SIZE);
+        bytes.set(java.lang.foreign.ValueLayout.ADDRESS, SoulCore.Bytes.ptr, data);
+        bytes.set(java.lang.foreign.ValueLayout.JAVA_LONG, SoulCore.Bytes.len, b.length);
+        return SoulNetwork.send(Native.plugin, s.uuid(player), bytes, flags) == SoulCore.status.OK;
     }
 
     /** Packet fields in the protocol's encoding. */

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package dev.soulshale.bukkit;
 
-import dev.soulshale.jvm.abi.SsEvents;
+import dev.soulshale.jvm.abi.SoulEvents;
 import java.lang.foreign.MemorySegment;
 import java.util.ArrayList;
 import java.util.List;
@@ -50,22 +50,22 @@ final class EntityEvents {
     private EntityEvents() {}
 
     static void kinds(Map<Class<? extends Event>, Integer> m) {
-        m.put(EntityPickupItemEvent.class, SsEvents.event.ENTITY_PICKUP_ITEM);
-        m.put(org.bukkit.event.player.PlayerAttemptPickupItemEvent.class, SsEvents.event.ENTITY_PICKUP_ITEM);
-        m.put(legacyPickupClass(), SsEvents.event.ENTITY_PICKUP_ITEM);
-        m.put(EntityTameEvent.class, SsEvents.event.ENTITY_TAME);
-        m.put(EntityBreedEvent.class, SsEvents.event.ENTITY_BREED);
-        m.put(EntityPortalEvent.class, SsEvents.event.ENTITY_PORTAL);
-        m.put(PlayerPortalEvent.class, SsEvents.event.ENTITY_PORTAL);
-        m.put(EntityTransformEvent.class, SsEvents.event.ENTITY_TRANSFORM);
-        m.put(EntityResurrectEvent.class, SsEvents.event.ENTITY_RESURRECT);
-        m.put(SheepDyeWoolEvent.class, SsEvents.event.SHEEP_DYE_WOOL);
-        m.put(ProjectileLaunchEvent.class, SsEvents.event.PROJECTILE_LAUNCH);
-        m.put(ProjectileHitEvent.class, SsEvents.event.PROJECTILE_HIT);
-        m.put(VehicleEnterEvent.class, SsEvents.event.VEHICLE_ENTER);
-        m.put(EntityMountEvent.class, SsEvents.event.VEHICLE_ENTER);
-        m.put(VehicleExitEvent.class, SsEvents.event.VEHICLE_EXIT);
-        m.put(EntityDismountEvent.class, SsEvents.event.VEHICLE_EXIT);
+        m.put(EntityPickupItemEvent.class, SoulEvents.event.ENTITY_PICKUP_ITEM);
+        m.put(org.bukkit.event.player.PlayerAttemptPickupItemEvent.class, SoulEvents.event.ENTITY_PICKUP_ITEM);
+        m.put(legacyPickupClass(), SoulEvents.event.ENTITY_PICKUP_ITEM);
+        m.put(EntityTameEvent.class, SoulEvents.event.ENTITY_TAME);
+        m.put(EntityBreedEvent.class, SoulEvents.event.ENTITY_BREED);
+        m.put(EntityPortalEvent.class, SoulEvents.event.ENTITY_PORTAL);
+        m.put(PlayerPortalEvent.class, SoulEvents.event.ENTITY_PORTAL);
+        m.put(EntityTransformEvent.class, SoulEvents.event.ENTITY_TRANSFORM);
+        m.put(EntityResurrectEvent.class, SoulEvents.event.ENTITY_RESURRECT);
+        m.put(SheepDyeWoolEvent.class, SoulEvents.event.SHEEP_DYE_WOOL);
+        m.put(ProjectileLaunchEvent.class, SoulEvents.event.PROJECTILE_LAUNCH);
+        m.put(ProjectileHitEvent.class, SoulEvents.event.PROJECTILE_HIT);
+        m.put(VehicleEnterEvent.class, SoulEvents.event.VEHICLE_ENTER);
+        m.put(EntityMountEvent.class, SoulEvents.event.VEHICLE_ENTER);
+        m.put(VehicleExitEvent.class, SoulEvents.event.VEHICLE_EXIT);
+        m.put(EntityDismountEvent.class, SoulEvents.event.VEHICLE_EXIT);
     }
 
     /** An entity of the event's world (the context's), a player wherever it is; null for none. */
@@ -101,16 +101,16 @@ final class EntityEvents {
 
     static Events.State create(int kind, MemorySegment h) {
         return switch (kind) {
-            case SsEvents.event.ENTITY_PICKUP_ITEM -> pickup(h.reinterpret(SsEvents.PickupEvent.SIZE));
-            case SsEvents.event.ENTITY_TAME -> tame(h.reinterpret(SsEvents.TameEvent.SIZE));
-            case SsEvents.event.ENTITY_BREED -> breed(h.reinterpret(SsEvents.BreedEvent.SIZE));
-            case SsEvents.event.ENTITY_PORTAL -> portal(h.reinterpret(SsEvents.PortalEvent.SIZE));
-            case SsEvents.event.ENTITY_TRANSFORM -> transform(h.reinterpret(SsEvents.TransformEvent.SIZE));
-            case SsEvents.event.ENTITY_RESURRECT -> resurrect(h.reinterpret(SsEvents.EntityEvent.SIZE));
-            case SsEvents.event.SHEEP_DYE_WOOL -> dye(h.reinterpret(SsEvents.SheepDyeEvent.SIZE));
-            case SsEvents.event.PROJECTILE_LAUNCH -> launch(h.reinterpret(SsEvents.ProjectileLaunchEvent.SIZE));
-            case SsEvents.event.PROJECTILE_HIT -> hit(h.reinterpret(SsEvents.ProjectileHitEvent.SIZE));
-            case SsEvents.event.VEHICLE_ENTER, SsEvents.event.VEHICLE_EXIT -> vehicle(kind, h.reinterpret(SsEvents.VehicleEvent.SIZE));
+            case SoulEvents.event.ENTITY_PICKUP_ITEM -> pickup(h.reinterpret(SoulEvents.PickupEvent.SIZE));
+            case SoulEvents.event.ENTITY_TAME -> tame(h.reinterpret(SoulEvents.TameEvent.SIZE));
+            case SoulEvents.event.ENTITY_BREED -> breed(h.reinterpret(SoulEvents.BreedEvent.SIZE));
+            case SoulEvents.event.ENTITY_PORTAL -> portal(h.reinterpret(SoulEvents.PortalEvent.SIZE));
+            case SoulEvents.event.ENTITY_TRANSFORM -> transform(h.reinterpret(SoulEvents.TransformEvent.SIZE));
+            case SoulEvents.event.ENTITY_RESURRECT -> resurrect(h.reinterpret(SoulEvents.EntityEvent.SIZE));
+            case SoulEvents.event.SHEEP_DYE_WOOL -> dye(h.reinterpret(SoulEvents.SheepDyeEvent.SIZE));
+            case SoulEvents.event.PROJECTILE_LAUNCH -> launch(h.reinterpret(SoulEvents.ProjectileLaunchEvent.SIZE));
+            case SoulEvents.event.PROJECTILE_HIT -> hit(h.reinterpret(SoulEvents.ProjectileHitEvent.SIZE));
+            case SoulEvents.event.VEHICLE_ENTER, SoulEvents.event.VEHICLE_EXIT -> vehicle(kind, h.reinterpret(SoulEvents.VehicleEvent.SIZE));
             default -> null;
         };
     }
@@ -120,7 +120,7 @@ final class EntityEvents {
         @SuppressWarnings("deprecation")
         boolean legacy = Events.listens(org.bukkit.event.player.PlayerPickupItemEvent.class);
         if (!Events.listens(EntityPickupItemEvent.class) && !attempt && !legacy
-                || !(entity(e, SsEvents.PickupEvent.entity) instanceof LivingEntity who)) {
+                || !(entity(e, SoulEvents.PickupEvent.entity) instanceof LivingEntity who)) {
             return null;
         }
         // the picker's world: a player's tick names no world of its own
@@ -128,12 +128,12 @@ final class EntityEvents {
         if (w == null && who.getWorld() instanceof VWorld own) {
             w = own;
         }
-        Entity picked = WorldEvents.entity(w, uuid(e, SsEvents.PickupEvent.item_entity), "minecraft:item");
+        Entity picked = WorldEvents.entity(w, uuid(e, SoulEvents.PickupEvent.item_entity), "minecraft:item");
         if (!(picked instanceof Item item)) {
             return null;
         }
-        int count = e.get(JAVA_INT, SsEvents.PickupEvent.count);
-        int remaining = Math.max(0, WorldEvents.stack(e, SsEvents.PickupEvent.item).getAmount() - count);
+        int count = e.get(JAVA_INT, SoulEvents.PickupEvent.count);
+        int remaining = Math.max(0, WorldEvents.stack(e, SoulEvents.PickupEvent.item).getAmount() - count);
         // Paper: a player's attempt first, then the old player event and the entity event.
         List<Event> events = new ArrayList<>();
         if (who instanceof Player p) {
@@ -161,49 +161,49 @@ final class EntityEvents {
     }
 
     private static Events.State tame(MemorySegment e) {
-        if (!Events.listens(EntityTameEvent.class) || !(entity(e, SsEvents.TameEvent.entity) instanceof LivingEntity animal)
-                || !(entity(e, SsEvents.TameEvent.owner) instanceof AnimalTamer owner)) {
+        if (!Events.listens(EntityTameEvent.class) || !(entity(e, SoulEvents.TameEvent.entity) instanceof LivingEntity animal)
+                || !(entity(e, SoulEvents.TameEvent.owner) instanceof AnimalTamer owner)) {
             return null;
         }
         return EventStates.Fire.of(e, new EntityTameEvent(animal, owner));
     }
 
     private static Events.State breed(MemorySegment e) {
-        if (!Events.listens(EntityBreedEvent.class) || !(entity(e, SsEvents.BreedEvent.child) instanceof LivingEntity child)
-                || !(entity(e, SsEvents.BreedEvent.mother) instanceof LivingEntity mother)
-                || !(entity(e, SsEvents.BreedEvent.father) instanceof LivingEntity father)) {
+        if (!Events.listens(EntityBreedEvent.class) || !(entity(e, SoulEvents.BreedEvent.child) instanceof LivingEntity child)
+                || !(entity(e, SoulEvents.BreedEvent.mother) instanceof LivingEntity mother)
+                || !(entity(e, SoulEvents.BreedEvent.father) instanceof LivingEntity father)) {
             return null;
         }
-        LivingEntity breeder = entity(e, SsEvents.BreedEvent.breeder) instanceof LivingEntity l ? l : null;
+        LivingEntity breeder = entity(e, SoulEvents.BreedEvent.breeder) instanceof LivingEntity l ? l : null;
         // The food the breeder used is gone by now: Paper reports the item in hand, which the
         // record does not carry.
         EntityBreedEvent event = new EntityBreedEvent(child, mother, father, breeder, null,
-                e.get(JAVA_INT, SsEvents.BreedEvent.experience));
-        return EventStates.Fire.of(e, event, () -> e.set(JAVA_INT, SsEvents.BreedEvent.experience, event.getExperience()));
+                e.get(JAVA_INT, SoulEvents.BreedEvent.experience));
+        return EventStates.Fire.of(e, event, () -> e.set(JAVA_INT, SoulEvents.BreedEvent.experience, event.getExperience()));
     }
 
     private static Events.State portal(MemorySegment e) {
-        Entity who = entity(e, SsEvents.PortalEvent.entity);
+        Entity who = entity(e, SoulEvents.PortalEvent.entity);
         if (who == null) {
             return null;
         }
-        Location from = Events.location(e, SsEvents.PortalEvent.from);
-        Location to = Events.location(e, SsEvents.PortalEvent.to);
-        int portal = e.get(JAVA_INT, SsEvents.PortalEvent.portal);
+        Location from = Events.location(e, SoulEvents.PortalEvent.from);
+        Location to = Events.location(e, SoulEvents.PortalEvent.to);
+        int portal = e.get(JAVA_INT, SoulEvents.PortalEvent.portal);
         EntityPortalEvent event;
         if (who instanceof Player p) {
             if (!Events.listens(PlayerPortalEvent.class)) {
                 return null;
             }
             PlayerTeleportEvent.TeleportCause cause = switch (portal) {
-                case SsEvents.portal_kind.END -> PlayerTeleportEvent.TeleportCause.END_PORTAL;
-                case SsEvents.portal_kind.END_GATEWAY -> PlayerTeleportEvent.TeleportCause.END_GATEWAY;
+                case SoulEvents.portal_kind.END -> PlayerTeleportEvent.TeleportCause.END_PORTAL;
+                case SoulEvents.portal_kind.END_GATEWAY -> PlayerTeleportEvent.TeleportCause.END_GATEWAY;
                 default -> PlayerTeleportEvent.TeleportCause.NETHER_PORTAL;
             };
             PlayerPortalEvent pe = new PlayerPortalEvent(p, from, to, cause);
             return EventStates.Fire.of(e, pe, () -> {
                 if (pe.getTo() != null) {
-                    Events.writeLocation(e, SsEvents.PortalEvent.to, pe.getTo());
+                    Events.writeLocation(e, SoulEvents.PortalEvent.to, pe.getTo());
                 }
             });
         }
@@ -211,41 +211,41 @@ final class EntityEvents {
             return null;
         }
         PortalType type = switch (portal) {
-            case SsEvents.portal_kind.END -> PortalType.ENDER;
-            case SsEvents.portal_kind.END_GATEWAY -> PortalType.END_GATEWAY;
+            case SoulEvents.portal_kind.END -> PortalType.ENDER;
+            case SoulEvents.portal_kind.END_GATEWAY -> PortalType.END_GATEWAY;
             default -> PortalType.NETHER;
         };
         event = new EntityPortalEvent(who, from, to, 128, true, 16, type);
         EntityPortalEvent ev = event;
         return EventStates.Fire.of(e, ev, () -> {
             if (ev.getTo() != null) {
-                Events.writeLocation(e, SsEvents.PortalEvent.to, ev.getTo());
+                Events.writeLocation(e, SoulEvents.PortalEvent.to, ev.getTo());
             }
         });
     }
 
     private static Events.State transform(MemorySegment e) {
-        Entity from = entity(e, SsEvents.TransformEvent.entity);
-        Entity to = entity(e, SsEvents.TransformEvent.new_entity);
+        Entity from = entity(e, SoulEvents.TransformEvent.entity);
+        Entity to = entity(e, SoulEvents.TransformEvent.new_entity);
         if (from == null || to == null) {
             return null;
         }
         // Paper's zap events come first for a lightning conversion.
-        Event zap = e.get(JAVA_INT, SsEvents.TransformEvent.reason) == SsEvents.transform_reason.LIGHTNING
+        Event zap = e.get(JAVA_INT, SoulEvents.TransformEvent.reason) == SoulEvents.transform_reason.LIGHTNING
                 ? ActionEventsMore.zap(from, to) : null;
         if (!Events.listens(EntityTransformEvent.class)) {
             return zap == null ? null : EventStates.Fire.of(e, zap);
         }
-        EntityTransformEvent.TransformReason reason = switch (e.get(JAVA_INT, SsEvents.TransformEvent.reason)) {
-            case SsEvents.transform_reason.CURED -> EntityTransformEvent.TransformReason.CURED;
-            case SsEvents.transform_reason.INFECTION -> EntityTransformEvent.TransformReason.INFECTION;
-            case SsEvents.transform_reason.DROWNED -> EntityTransformEvent.TransformReason.DROWNED;
-            case SsEvents.transform_reason.FROZEN -> EntityTransformEvent.TransformReason.FROZEN;
-            case SsEvents.transform_reason.LIGHTNING -> EntityTransformEvent.TransformReason.LIGHTNING;
-            case SsEvents.transform_reason.PIGLIN_ZOMBIFIED -> EntityTransformEvent.TransformReason.PIGLIN_ZOMBIFIED;
-            case SsEvents.transform_reason.SHEARED -> EntityTransformEvent.TransformReason.SHEARED;
-            case SsEvents.transform_reason.SPLIT -> EntityTransformEvent.TransformReason.SPLIT;
-            case SsEvents.transform_reason.METAMORPHOSIS -> EntityTransformEvent.TransformReason.METAMORPHOSIS;
+        EntityTransformEvent.TransformReason reason = switch (e.get(JAVA_INT, SoulEvents.TransformEvent.reason)) {
+            case SoulEvents.transform_reason.CURED -> EntityTransformEvent.TransformReason.CURED;
+            case SoulEvents.transform_reason.INFECTION -> EntityTransformEvent.TransformReason.INFECTION;
+            case SoulEvents.transform_reason.DROWNED -> EntityTransformEvent.TransformReason.DROWNED;
+            case SoulEvents.transform_reason.FROZEN -> EntityTransformEvent.TransformReason.FROZEN;
+            case SoulEvents.transform_reason.LIGHTNING -> EntityTransformEvent.TransformReason.LIGHTNING;
+            case SoulEvents.transform_reason.PIGLIN_ZOMBIFIED -> EntityTransformEvent.TransformReason.PIGLIN_ZOMBIFIED;
+            case SoulEvents.transform_reason.SHEARED -> EntityTransformEvent.TransformReason.SHEARED;
+            case SoulEvents.transform_reason.SPLIT -> EntityTransformEvent.TransformReason.SPLIT;
+            case SoulEvents.transform_reason.METAMORPHOSIS -> EntityTransformEvent.TransformReason.METAMORPHOSIS;
             default -> EntityTransformEvent.TransformReason.UNKNOWN;
         };
         List<Entity> all = new ArrayList<>(List.of(to));
@@ -255,7 +255,7 @@ final class EntityEvents {
     }
 
     private static Events.State resurrect(MemorySegment e) {
-        if (!Events.listens(EntityResurrectEvent.class) || !(entity(e, SsEvents.EntityEvent.entity) instanceof LivingEntity who)) {
+        if (!Events.listens(EntityResurrectEvent.class) || !(entity(e, SoulEvents.EntityEvent.entity) instanceof LivingEntity who)) {
             return null;
         }
         return EventStates.Fire.of(e, new EntityResurrectEvent(who, totemHand(who)));
@@ -276,16 +276,16 @@ final class EntityEvents {
     }
 
     private static Events.State dye(MemorySegment e) {
-        if (!Events.listens(SheepDyeWoolEvent.class) || !(entity(e, SsEvents.SheepDyeEvent.entity) instanceof Sheep sheep)) {
+        if (!Events.listens(SheepDyeWoolEvent.class) || !(entity(e, SoulEvents.SheepDyeEvent.entity) instanceof Sheep sheep)) {
             return null;
         }
         DyeColor color;
         try {
-            color = DyeColor.valueOf(Events.str(e, SsEvents.SheepDyeEvent.color).toUpperCase(Locale.ROOT));
+            color = DyeColor.valueOf(Events.str(e, SoulEvents.SheepDyeEvent.color).toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException ex) {
             return null;
         }
-        Player player = entity(e, SsEvents.SheepDyeEvent.player) instanceof Player p ? p : null;
+        Player player = entity(e, SoulEvents.SheepDyeEvent.player) instanceof Player p ? p : null;
         return EventStates.Fire.of(e, new SheepDyeWoolEvent(sheep, color, player));
     }
 
@@ -294,13 +294,13 @@ final class EntityEvents {
         if (!Events.listens(ProjectileLaunchEvent.class) && !player) {
             return null;
         }
-        Entity projectile = entity(e, SsEvents.ProjectileLaunchEvent.projectile);
+        Entity projectile = entity(e, SoulEvents.ProjectileLaunchEvent.projectile);
         if (projectile == null) {
             return null;
         }
         // Paper: the player's launch of the projectile it made, then its launch into the world.
         List<Event> events = new ArrayList<>();
-        Event launch = player ? PaperEvents.launched(projectile, entity(e, SsEvents.ProjectileLaunchEvent.shooter)) : null;
+        Event launch = player ? PaperEvents.launched(projectile, entity(e, SoulEvents.ProjectileLaunchEvent.shooter)) : null;
         if (launch != null) {
             events.add(launch);
         }
@@ -312,28 +312,28 @@ final class EntityEvents {
 
     private static Events.State hit(MemorySegment e) {
         if (!Events.listens(ProjectileHitEvent.class)
-                || !(entity(e, SsEvents.ProjectileHitEvent.projectile) instanceof Projectile projectile)) {
+                || !(entity(e, SoulEvents.ProjectileHitEvent.projectile) instanceof Projectile projectile)) {
             return null;
         }
-        Entity target = entity(e, SsEvents.ProjectileHitEvent.entity);
+        Entity target = entity(e, SoulEvents.ProjectileHitEvent.entity);
         Block block = null;
         org.bukkit.block.BlockFace face = null;
         if (target == null && projectile.getWorld() instanceof VWorld w) {
-            block = WorldEvents.block(w, WorldEvents.pos(e, SsEvents.ProjectileHitEvent.pos));
-            face = WorldEvents.face(e.get(JAVA_INT, SsEvents.ProjectileHitEvent.face));
+            block = WorldEvents.block(w, WorldEvents.pos(e, SoulEvents.ProjectileHitEvent.pos));
+            face = WorldEvents.face(e.get(JAVA_INT, SoulEvents.ProjectileHitEvent.face));
         }
         return EventStates.Fire.of(e, new ProjectileHitEvent(projectile, target, block, face));
     }
 
     private static Events.State vehicle(int kind, MemorySegment e) {
-        boolean enter = kind == SsEvents.event.VEHICLE_ENTER;
+        boolean enter = kind == SoulEvents.event.VEHICLE_ENTER;
         boolean mount = Events.listens(enter ? EntityMountEvent.class : EntityDismountEvent.class);
         boolean vehicleEvent = Events.listens(enter ? VehicleEnterEvent.class : VehicleExitEvent.class);
         if (!mount && !vehicleEvent) {
             return null;
         }
-        Entity passenger = entity(e, SsEvents.VehicleEvent.passenger);
-        Entity vehicle = entity(e, SsEvents.VehicleEvent.vehicle);
+        Entity passenger = entity(e, SoulEvents.VehicleEvent.passenger);
+        Entity vehicle = entity(e, SoulEvents.VehicleEvent.vehicle);
         if (passenger == null || vehicle == null) {
             return null;
         }

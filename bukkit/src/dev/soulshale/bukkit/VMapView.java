@@ -2,8 +2,8 @@
 package dev.soulshale.bukkit;
 
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.SsCore;
-import dev.soulshale.jvm.abi.SsMaps;
+import dev.soulshale.jvm.abi.SoulCore;
+import dev.soulshale.jvm.abi.SoulMaps;
 import java.lang.foreign.MemorySegment;
 import java.lang.invoke.MethodHandle;
 import java.util.ArrayList;
@@ -73,7 +73,7 @@ public abstract class VMapView extends org.bukkit.craftbukkit.map.CraftMapView {
         org.bukkit.Location spawn = world.getSpawnLocation();
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
-        Ctx.check(SsMaps.create(Native.plugin, Api.key(((VWorld) world).dimensionKey()), spawn.getBlockX(), spawn.getBlockZ(),
+        Ctx.check(SoulMaps.create(Native.plugin, Api.key(((VWorld) world).dimensionKey()), spawn.getBlockX(), spawn.getBlockZ(),
                 3, 0, out), "Server.createMap");
         VMapView view = of(out.get(JAVA_INT, 0));
         Bukkit.getPluginManager().callEvent(new org.bukkit.event.server.MapInitializeEvent(view));
@@ -85,15 +85,15 @@ public abstract class VMapView extends org.bukkit.craftbukkit.map.CraftMapView {
     /** {flags, scale, centre x, centre z, dimension key}; null without map data. */
     private static int[] info(int id) {
         var s = Native.scratch();
-        MemorySegment out = s.alloc(SsMaps.MapInfo.SIZE);
-        out.set(JAVA_INT, SsMaps.MapInfo.size, (int) SsMaps.MapInfo.SIZE);
-        if (SsMaps.info(Native.plugin, id, out) != SsCore.status.OK) {
+        MemorySegment out = s.alloc(SoulMaps.MapInfo.SIZE);
+        out.set(JAVA_INT, SoulMaps.MapInfo.size, (int) SoulMaps.MapInfo.SIZE);
+        if (SoulMaps.info(Native.plugin, id, out) != SoulCore.status.OK) {
             return null;
         }
         return new int[] {
-            out.get(JAVA_INT, SsMaps.MapInfo.flags), out.get(JAVA_INT, SsMaps.MapInfo.scale),
-            out.get(JAVA_INT, SsMaps.MapInfo.center_x), out.get(JAVA_INT, SsMaps.MapInfo.center_z),
-            out.get(JAVA_INT, SsMaps.MapInfo.dimension),
+            out.get(JAVA_INT, SoulMaps.MapInfo.flags), out.get(JAVA_INT, SoulMaps.MapInfo.scale),
+            out.get(JAVA_INT, SoulMaps.MapInfo.center_x), out.get(JAVA_INT, SoulMaps.MapInfo.center_z),
+            out.get(JAVA_INT, SoulMaps.MapInfo.dimension),
         };
     }
 
@@ -110,14 +110,14 @@ public abstract class VMapView extends org.bukkit.craftbukkit.map.CraftMapView {
         int[] info = info();
         change.accept(info);
         var s = Native.scratch();
-        MemorySegment rec = s.alloc(SsMaps.MapInfo.SIZE);
-        rec.set(JAVA_INT, SsMaps.MapInfo.size, (int) SsMaps.MapInfo.SIZE);
-        rec.set(JAVA_INT, SsMaps.MapInfo.flags, info[0]);
-        rec.set(JAVA_INT, SsMaps.MapInfo.scale, info[1]);
-        rec.set(JAVA_INT, SsMaps.MapInfo.center_x, info[2]);
-        rec.set(JAVA_INT, SsMaps.MapInfo.center_z, info[3]);
-        rec.set(JAVA_INT, SsMaps.MapInfo.dimension, info[4]);
-        Ctx.check(SsMaps.set_info(Native.plugin, id, rec), "MapView change");
+        MemorySegment rec = s.alloc(SoulMaps.MapInfo.SIZE);
+        rec.set(JAVA_INT, SoulMaps.MapInfo.size, (int) SoulMaps.MapInfo.SIZE);
+        rec.set(JAVA_INT, SoulMaps.MapInfo.flags, info[0]);
+        rec.set(JAVA_INT, SoulMaps.MapInfo.scale, info[1]);
+        rec.set(JAVA_INT, SoulMaps.MapInfo.center_x, info[2]);
+        rec.set(JAVA_INT, SoulMaps.MapInfo.center_z, info[3]);
+        rec.set(JAVA_INT, SoulMaps.MapInfo.dimension, info[4]);
+        Ctx.check(SoulMaps.set_info(Native.plugin, id, rec), "MapView change");
     }
 
     private boolean flag(int flag) {
@@ -191,32 +191,32 @@ public abstract class VMapView extends org.bukkit.craftbukkit.map.CraftMapView {
 
     @Override
     public boolean isTrackingPosition() {
-        return flag(SsMaps.map_flag.TRACKING_POSITION);
+        return flag(SoulMaps.map_flag.TRACKING_POSITION);
     }
 
     @Override
     public void setTrackingPosition(boolean tracking) {
-        setFlag(SsMaps.map_flag.TRACKING_POSITION, tracking);
+        setFlag(SoulMaps.map_flag.TRACKING_POSITION, tracking);
     }
 
     @Override
     public boolean isUnlimitedTracking() {
-        return flag(SsMaps.map_flag.UNLIMITED_TRACKING);
+        return flag(SoulMaps.map_flag.UNLIMITED_TRACKING);
     }
 
     @Override
     public void setUnlimitedTracking(boolean unlimited) {
-        setFlag(SsMaps.map_flag.UNLIMITED_TRACKING, unlimited);
+        setFlag(SoulMaps.map_flag.UNLIMITED_TRACKING, unlimited);
     }
 
     @Override
     public boolean isLocked() {
-        return flag(SsMaps.map_flag.LOCKED);
+        return flag(SoulMaps.map_flag.LOCKED);
     }
 
     @Override
     public void setLocked(boolean locked) {
-        setFlag(SsMaps.map_flag.LOCKED, locked);
+        setFlag(SoulMaps.map_flag.LOCKED, locked);
     }
 
     // ----- Renderers
@@ -253,7 +253,7 @@ public abstract class VMapView extends org.bukkit.craftbukkit.map.CraftMapView {
 
     private void drawnChanged() {
         boolean drawn = !serverDrawn();
-        Ctx.check(SsMaps.set_plugin_drawn(Native.plugin, id, drawn ? 1 : 0), "MapView renderers");
+        Ctx.check(SoulMaps.set_plugin_drawn(Native.plugin, id, drawn ? 1 : 0), "MapView renderers");
         if (drawn) {
             DRAWN.add(this);
             startTicking();
@@ -278,7 +278,7 @@ public abstract class VMapView extends org.bukkit.craftbukkit.map.CraftMapView {
     }
 
     private void renderForHolders() {
-        List<UUID> holders = EntityApi.uuids(sink -> SsMaps.holders(Native.plugin, id, sink), new int[1]);
+        List<UUID> holders = EntityApi.uuids(sink -> SoulMaps.holders(Native.plugin, id, sink), new int[1]);
         sent.keySet().retainAll(holders);
         if (holders.isEmpty()) {
             return;
@@ -288,7 +288,7 @@ public abstract class VMapView extends org.bukkit.craftbukkit.map.CraftMapView {
         byte scale = 0;
         int[] info = info(id);
         if (info != null) {
-            locked = (info[0] & SsMaps.map_flag.LOCKED) != 0;
+            locked = (info[0] & SoulMaps.map_flag.LOCKED) != 0;
             scale = (byte) info[1];
         }
         for (UUID uuid : holders) {
@@ -311,7 +311,7 @@ public abstract class VMapView extends org.bukkit.craftbukkit.map.CraftMapView {
         byte scale = 0;
         int[] info = info(id);
         if (info != null) {
-            locked = (info[0] & SsMaps.map_flag.LOCKED) != 0;
+            locked = (info[0] & SoulMaps.map_flag.LOCKED) != 0;
             scale = (byte) info[1];
         }
         worldColors = null;
@@ -395,13 +395,13 @@ public abstract class VMapView extends org.bukkit.craftbukkit.map.CraftMapView {
     /** The server's colours of the map, read once per render pass. */
     byte[] worldColors() {
         if (worldColors == null) {
-            byte[] out = new byte[SsMaps.map_limits.COLORS];
+            byte[] out = new byte[SoulMaps.map_limits.COLORS];
             var s = Native.scratch();
             MemorySegment buf = s.alloc(out.length);
-            MemorySegment items = s.alloc(SsCore.Items.SIZE);
-            items.set(ADDRESS, SsCore.Items.ptr, buf);
-            items.set(JAVA_LONG, SsCore.Items.len, out.length);
-            if (SsMaps.colors(Native.plugin, id, items) == SsCore.status.OK) {
+            MemorySegment items = s.alloc(SoulCore.Items.SIZE);
+            items.set(ADDRESS, SoulCore.Items.ptr, buf);
+            items.set(JAVA_LONG, SoulCore.Items.len, out.length);
+            if (SoulMaps.colors(Native.plugin, id, items) == SoulCore.status.OK) {
                 MemorySegment.copy(buf, java.lang.foreign.ValueLayout.JAVA_BYTE, 0, out, 0, out.length);
             }
             worldColors = out;

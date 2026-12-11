@@ -9,8 +9,8 @@ import static java.lang.foreign.ValueLayout.*;
 
 /** Interface soulshale.slots 1.1: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
-public final class SsSlots {
-    private SsSlots() {}
+public final class SoulSlots {
+    private SoulSlots() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
@@ -58,13 +58,13 @@ public final class SsSlots {
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             JAVA_INT.withName("size"),
             MemoryLayout.paddingLayout(4),
-            SsCore.Str.LAYOUT.withName("dimension"),
+            SoulCore.Str.LAYOUT.withName("dimension"),
             JAVA_INT.withName("min_y"),
             JAVA_INT.withName("height"),
             JAVA_LONG.withName("seed"),
-            SsCore.Str.LAYOUT.withName("name"),
-            SsCore.Str.LAYOUT.withName("generator_id"),
-            SsCore.Items.LAYOUT.withName("biomes")).withName("GenWorld");
+            SoulCore.Str.LAYOUT.withName("name"),
+            SoulCore.Str.LAYOUT.withName("generator_id"),
+            SoulCore.Items.LAYOUT.withName("biomes")).withName("GenWorld");
     }
 
     /** Record GenStepMask: layout, size and field offsets. */
@@ -99,8 +99,8 @@ public final class SsSlots {
             JAVA_INT.withName("radius"),
             JAVA_INT.withName("min_y"),
             JAVA_INT.withName("height"),
-            SsCore.Items.LAYOUT.withName("blocks"),
-            SsCore.Items.LAYOUT.withName("biomes")).withName("GenChunk");
+            SoulCore.Items.LAYOUT.withName("blocks"),
+            SoulCore.Items.LAYOUT.withName("biomes")).withName("GenChunk");
     }
 
     /** Record GeneratorSpec: layout, size and field offsets. */
@@ -119,7 +119,7 @@ public final class SsSlots {
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             JAVA_INT.withName("size"),
             MemoryLayout.paddingLayout(4),
-            SsCore.Str.LAYOUT.withName("name"),
+            SoulCore.Str.LAYOUT.withName("name"),
             JAVA_INT.withName("flags"),
             MemoryLayout.paddingLayout(4),
             ADDRESS.withName("user"),
@@ -151,10 +151,10 @@ public final class SsSlots {
         public static final FunctionDescriptor GeneratorCreateFn = FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, ADDRESS);
         public static final FunctionDescriptor GeneratorDestroyFn = FunctionDescriptor.ofVoid(ADDRESS);
         public static final FunctionDescriptor GeneratorStepsFn = FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS);
-        public static final FunctionDescriptor GeneratorStepFn = FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_INT, SsCore.Items.LAYOUT);
-        public static final FunctionDescriptor GeneratorBiomesFn = FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Items.LAYOUT, SsCore.Items.LAYOUT);
-        public static final FunctionDescriptor PopulateFn = FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, SsCore.Items.LAYOUT);
-        public static final FunctionDescriptor PermissionFn = FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, SsCore.Str.LAYOUT, ADDRESS);
+        public static final FunctionDescriptor GeneratorStepFn = FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_INT, SoulCore.Items.LAYOUT);
+        public static final FunctionDescriptor GeneratorBiomesFn = FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Items.LAYOUT, SoulCore.Items.LAYOUT);
+        public static final FunctionDescriptor PopulateFn = FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, SoulCore.Items.LAYOUT);
+        public static final FunctionDescriptor PermissionFn = FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, SoulCore.Str.LAYOUT, ADDRESS);
     }
 
     /** The interface's name, major and minor version. */

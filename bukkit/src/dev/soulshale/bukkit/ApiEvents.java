@@ -2,7 +2,7 @@
 package dev.soulshale.bukkit;
 
 import com.destroystokyo.paper.event.entity.EntityRemoveFromWorldEvent;
-import dev.soulshale.jvm.abi.SsEvents;
+import dev.soulshale.jvm.abi.SoulEvents;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -110,7 +110,7 @@ final class ApiEvents {
 
     /** A plugin removes {@code entity}: Paper's removal events now, cause {@code PLUGIN}. */
     static void removed(Entity entity) {
-        VEntityBody.removed(entity, SsEvents.remove_cause.PLUGIN);
+        VEntityBody.removed(entity, SoulEvents.remove_cause.PLUGIN);
         synchronized (REMOVED_NOW) {
             REMOVED_NOW.add(entity.getUniqueId());
         }

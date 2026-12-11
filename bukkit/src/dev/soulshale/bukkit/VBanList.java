@@ -187,7 +187,7 @@ abstract class VBanList<T> implements BanList<T> {
     /** Banned players by profile ({@code banned-players.json}, keyed by UUID). */
     static final class Profiles extends VBanList<PlayerProfile> implements org.bukkit.ban.ProfileBanList {
         private Profiles() {
-            super(SsServer.access_list.BAN, "banned-players.json");
+            super(SoulServer.access_list.BAN, "banned-players.json");
         }
 
         @Override
@@ -201,7 +201,7 @@ abstract class VBanList<T> implements BanList<T> {
             }
             String name = text(o, "name");
             return uuid == null ? null
-                    : VBanEntry.listed(VProfile.create(uuid, name), SsServer.access_list.BAN, uuid, name == null ? "" : name, reason,
+                    : VBanEntry.listed(VProfile.create(uuid, name), SoulServer.access_list.BAN, uuid, name == null ? "" : name, reason,
                             source, created, expires);
         }
 
@@ -283,14 +283,14 @@ abstract class VBanList<T> implements BanList<T> {
     /** Banned addresses ({@code banned-ips.json}). */
     static final class Ips extends VBanList<InetAddress> implements org.bukkit.ban.IpBanList {
         private Ips() {
-            super(SsServer.access_list.IP_BAN, "banned-ips.json");
+            super(SoulServer.access_list.IP_BAN, "banned-ips.json");
         }
 
         @Override
         VBanEntry<InetAddress> entry(JsonObject o, String reason, String source, Date created, Date expires) {
             InetAddress address = parse(text(o, "ip"));
             return address == null ? null
-                    : VBanEntry.listed(address, SsServer.access_list.IP_BAN, new UUID(0, 0), address.getHostAddress(), reason, source,
+                    : VBanEntry.listed(address, SoulServer.access_list.IP_BAN, new UUID(0, 0), address.getHostAddress(), reason, source,
                             created, expires);
         }
 

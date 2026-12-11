@@ -97,7 +97,7 @@ final class BootstrapEvents {
         try {
             handler.accept(event);
         } catch (Throwable t) {
-            Native.log(SsCore.log_level.ERROR, "Lifecycle event " + type + " of " + plugin.getName() + " failed: "
+            Native.log(SoulCore.log_level.ERROR, "Lifecycle event " + type + " of " + plugin.getName() + " failed: "
                     + Native.trace(t));
         }
     }

@@ -175,24 +175,24 @@ public final class VEntityKinds {
         }
         var s = Native.scratch();
         String snbt = Snbt.write(values);
-        int status = SsEntities.merge_nbt(Ctx.current(), s.uuid(e.getUniqueId()), s.str(snbt));
-        if (status == SsCore.status.WRONG_OWNER && Ctx.current().address() != 0 && e instanceof VEntity v) {
+        int status = SoulEntities.merge_nbt(Ctx.current(), s.uuid(e.getUniqueId()), s.str(snbt));
+        if (status == SoulCore.status.WRONG_OWNER && Ctx.current().address() != 0 && e instanceof VEntity v) {
             // an event fired while its world ticks, which only reads it: in the world's next tick, as Paper allows it there
             UUID id = e.getUniqueId();
             Layer.server.scheduler.onWorld(v.worldId(), () -> {
                 var t = Native.scratch();
-                SsEntities.merge_nbt(Ctx.current(), t.uuid(id), t.str(snbt));
+                SoulEntities.merge_nbt(Ctx.current(), t.uuid(id), t.str(snbt));
             });
             return;
         }
-        if (status == SsCore.status.NOT_FOUND && e instanceof VEntity v && !(e instanceof org.bukkit.entity.Player)) {
+        if (status == SoulCore.status.NOT_FOUND && e instanceof VEntity v && !(e instanceof org.bukkit.entity.Player)) {
             // gone without this facade removing it (killed, despawned): Paper's detached entity keeps what is set on it
             v.detachData();
             VEntity.editRemoved(e, d -> mergeInto(d, Snbt.compound(snbt)));
             return;
         }
         // INVALID_ARGUMENT: a player, whose data commands cannot change (Paper sets the field; nothing here)
-        if (status != SsCore.status.NOT_FOUND && !(status == SsCore.status.INVALID_ARGUMENT && e instanceof org.bukkit.entity.Player)) {
+        if (status != SoulCore.status.NOT_FOUND && !(status == SoulCore.status.INVALID_ARGUMENT && e instanceof org.bukkit.entity.Player)) {
             Ctx.check(status, "Entity data");
         }
     }

@@ -2,9 +2,9 @@
 package dev.soulshale.bukkit;
 
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.SsAdvancements;
-import dev.soulshale.jvm.abi.SsCore;
-import dev.soulshale.jvm.abi.SsPlayers;
+import dev.soulshale.jvm.abi.SoulAdvancements;
+import dev.soulshale.jvm.abi.SoulCore;
+import dev.soulshale.jvm.abi.SoulPlayers;
 import java.lang.foreign.MemorySegment;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -40,16 +40,16 @@ final class VAdvancements {
     private VAdvancements() {}
 
     private static String str(MemorySegment rec, long offset) {
-        return Native.string(rec.asSlice(offset, SsCore.Str.SIZE));
+        return Native.string(rec.asSlice(offset, SoulCore.Str.SIZE));
     }
 
     private static List<String> strs(MemorySegment rec, long offset) {
         List<String> out = new ArrayList<>();
-        long n = rec.get(JAVA_LONG, offset + SsCore.Items.len);
+        long n = rec.get(JAVA_LONG, offset + SoulCore.Items.len);
         if (n > 0) {
-            MemorySegment data = rec.get(ADDRESS, offset + SsCore.Items.ptr).reinterpret(n * SsCore.Str.SIZE);
+            MemorySegment data = rec.get(ADDRESS, offset + SoulCore.Items.ptr).reinterpret(n * SoulCore.Str.SIZE);
             for (long i = 0; i < n; i++) {
-                out.add(Native.string(data.asSlice(i * SsCore.Str.SIZE, SsCore.Str.SIZE)));
+                out.add(Native.string(data.asSlice(i * SoulCore.Str.SIZE, SoulCore.Str.SIZE)));
             }
         }
         return out;
@@ -64,7 +64,7 @@ final class VAdvancements {
     }
 
     static boolean available() {
-        return SsAdvancements.available();
+        return SoulAdvancements.available();
     }
 
     /** The ids of all advancements. */
@@ -72,7 +72,7 @@ final class VAdvancements {
         if (!available()) {
             return List.of();
         }
-        List<String> out = Native.strings(sink -> SsAdvancements.list(Native.plugin, sink));
+        List<String> out = Native.strings(sink -> SoulAdvancements.list(Native.plugin, sink));
         return out == null ? List.of() : out;
     }
 
@@ -83,41 +83,41 @@ final class VAdvancements {
         }
         var s = Native.scratch();
         VAdvancement[] out = new VAdvancement[1];
-        int status = Native.forEach(sink -> SsAdvancements.info(Native.plugin, s.str(key.toString()), sink), rec -> {
+        int status = Native.forEach(sink -> SoulAdvancements.info(Native.plugin, s.str(key.toString()), sink), rec -> {
             VAdvancementDisplay display = null;
-            if (rec.get(JAVA_INT, SsAdvancements.AdvancementInfo.has_display) != 0) {
-                long d = SsAdvancements.AdvancementInfo.display;
-                long icon = rec.get(JAVA_LONG, d + SsAdvancements.AdvancementDisplay.icon);
+            if (rec.get(JAVA_INT, SoulAdvancements.AdvancementInfo.has_display) != 0) {
+                long d = SoulAdvancements.AdvancementInfo.display;
+                long icon = rec.get(JAVA_LONG, d + SoulAdvancements.AdvancementDisplay.icon);
                 String iconSnbt = Api.take(icon);
-                int frame = rec.get(JAVA_INT, d + SsAdvancements.AdvancementDisplay.frame);
-                display = new VAdvancementDisplay(text(str(rec, d + SsAdvancements.AdvancementDisplay.title)),
-                        text(str(rec, d + SsAdvancements.AdvancementDisplay.description)), iconSnbt,
-                        key(str(rec, d + SsAdvancements.AdvancementDisplay.background)),
-                        frame == SsAdvancements.advancement_frame.CHALLENGE ? AdvancementDisplayType.CHALLENGE
-                                : frame == SsAdvancements.advancement_frame.GOAL ? AdvancementDisplayType.GOAL : AdvancementDisplayType.TASK,
-                        rec.get(JAVA_INT, d + SsAdvancements.AdvancementDisplay.show_toast) != 0,
-                        rec.get(JAVA_INT, d + SsAdvancements.AdvancementDisplay.announce_to_chat) != 0,
-                        rec.get(JAVA_INT, d + SsAdvancements.AdvancementDisplay.hidden) != 0,
-                        rec.get(JAVA_FLOAT, d + SsAdvancements.AdvancementDisplay.x),
-                        rec.get(JAVA_FLOAT, d + SsAdvancements.AdvancementDisplay.y),
-                        text(str(rec, SsAdvancements.AdvancementInfo.name)));
+                int frame = rec.get(JAVA_INT, d + SoulAdvancements.AdvancementDisplay.frame);
+                display = new VAdvancementDisplay(text(str(rec, d + SoulAdvancements.AdvancementDisplay.title)),
+                        text(str(rec, d + SoulAdvancements.AdvancementDisplay.description)), iconSnbt,
+                        key(str(rec, d + SoulAdvancements.AdvancementDisplay.background)),
+                        frame == SoulAdvancements.advancement_frame.CHALLENGE ? AdvancementDisplayType.CHALLENGE
+                                : frame == SoulAdvancements.advancement_frame.GOAL ? AdvancementDisplayType.GOAL : AdvancementDisplayType.TASK,
+                        rec.get(JAVA_INT, d + SoulAdvancements.AdvancementDisplay.show_toast) != 0,
+                        rec.get(JAVA_INT, d + SoulAdvancements.AdvancementDisplay.announce_to_chat) != 0,
+                        rec.get(JAVA_INT, d + SoulAdvancements.AdvancementDisplay.hidden) != 0,
+                        rec.get(JAVA_FLOAT, d + SoulAdvancements.AdvancementDisplay.x),
+                        rec.get(JAVA_FLOAT, d + SoulAdvancements.AdvancementDisplay.y),
+                        text(str(rec, SoulAdvancements.AdvancementInfo.name)));
             }
             List<AdvancementRequirement> requirements = new ArrayList<>();
-            long r = SsAdvancements.AdvancementInfo.requirements;
-            long n = rec.get(JAVA_LONG, r + SsCore.Items.len);
+            long r = SoulAdvancements.AdvancementInfo.requirements;
+            long n = rec.get(JAVA_LONG, r + SoulCore.Items.len);
             if (n > 0) {
-                MemorySegment data = rec.get(ADDRESS, r + SsCore.Items.ptr).reinterpret(n * SsAdvancements.AdvancementRequirement.SIZE);
+                MemorySegment data = rec.get(ADDRESS, r + SoulCore.Items.ptr).reinterpret(n * SoulAdvancements.AdvancementRequirement.SIZE);
                 for (long i = 0; i < n; i++) {
                     requirements.add(new VRequirement(List.copyOf(strs(data,
-                            i * SsAdvancements.AdvancementRequirement.SIZE + SsAdvancements.AdvancementRequirement.criteria))));
+                            i * SoulAdvancements.AdvancementRequirement.SIZE + SoulAdvancements.AdvancementRequirement.criteria))));
                 }
             }
-            out[0] = new VAdvancement(key, key(str(rec, SsAdvancements.AdvancementInfo.parent)),
-                    key(str(rec, SsAdvancements.AdvancementInfo.root)), List.copyOf(strs(rec, SsAdvancements.AdvancementInfo.children)),
-                    List.copyOf(strs(rec, SsAdvancements.AdvancementInfo.criteria)), List.copyOf(requirements), display,
-                    text(str(rec, SsAdvancements.AdvancementInfo.name)));
+            out[0] = new VAdvancement(key, key(str(rec, SoulAdvancements.AdvancementInfo.parent)),
+                    key(str(rec, SoulAdvancements.AdvancementInfo.root)), List.copyOf(strs(rec, SoulAdvancements.AdvancementInfo.children)),
+                    List.copyOf(strs(rec, SoulAdvancements.AdvancementInfo.criteria)), List.copyOf(requirements), display,
+                    text(str(rec, SoulAdvancements.AdvancementInfo.name)));
         });
-        return status == SsCore.status.OK ? out[0] : null;
+        return status == SoulCore.status.OK ? out[0] : null;
     }
 
     /**
@@ -131,8 +131,8 @@ final class VAdvancements {
         }
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
-        int status = SsAdvancements.load(Native.plugin, s.str(key.toString()), s.str(json), out);
-        if (status == SsCore.status.INVALID_ARGUMENT) {
+        int status = SoulAdvancements.load(Native.plugin, s.str(key.toString()), s.str(json), out);
+        if (status == SoulCore.status.INVALID_ARGUMENT) {
             throw new IllegalArgumentException("The server rejects the advancement " + key + ": " + Native.lastError());
         }
         Ctx.check(status, "load advancement");
@@ -149,7 +149,7 @@ final class VAdvancements {
         }
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
-        return SsAdvancements.remove(Native.plugin, s.str(key.toString()), out) == SsCore.status.OK && out.get(JAVA_INT, 0) != 0;
+        return SoulAdvancements.remove(Native.plugin, s.str(key.toString()), out) == SoulCore.status.OK && out.get(JAVA_INT, 0) != 0;
     }
 
     /** All advancements, read one by one as the iterator goes. */
@@ -289,11 +289,11 @@ final class VAdvancements {
         private Map<String, Long> criteria() {
             Map<String, Long> out = new LinkedHashMap<>();
             var s = Native.scratch();
-            Ctx.check(Native.forEach(sink -> SsAdvancements.progress(Ctx.current(), s.uuid(player),
+            Ctx.check(Native.forEach(sink -> SoulAdvancements.progress(Ctx.current(), s.uuid(player),
                     s.str(getAdvancement.getKey().toString()), sink), rec -> out.put(
-                            str(rec, SsAdvancements.CriterionProgress.criterion),
-                            rec.get(JAVA_INT, SsAdvancements.CriterionProgress.done) != 0
-                                    ? rec.get(JAVA_LONG, SsAdvancements.CriterionProgress.obtained) : null)),
+                            str(rec, SoulAdvancements.CriterionProgress.criterion),
+                            rec.get(JAVA_INT, SoulAdvancements.CriterionProgress.done) != 0
+                                    ? rec.get(JAVA_LONG, SoulAdvancements.CriterionProgress.obtained) : null)),
                     "advancement progress");
             return out;
         }
@@ -320,7 +320,7 @@ final class VAdvancements {
                 return false;
             }
             var s = Native.scratch();
-            Ctx.check(SsPlayers.set_advancement(Ctx.current(), s.uuid(player), s.str(getAdvancement.getKey().toString()),
+            Ctx.check(SoulPlayers.set_advancement(Ctx.current(), s.uuid(player), s.str(getAdvancement.getKey().toString()),
                     s.str(criterion), granted ? 1 : 0), "advancement criterion");
             return true;
         }

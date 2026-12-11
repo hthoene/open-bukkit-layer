@@ -9,8 +9,8 @@ import static java.lang.foreign.ValueLayout.*;
 
 /** The plugin ABI: shared records, constants and callback descriptors. */
 @SuppressWarnings({"unused", "checkstyle:all"})
-public final class SsCore {
-    private SsCore() {}
+public final class SoulCore {
+    private SoulCore() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
@@ -290,8 +290,8 @@ public final class SsCore {
         public static final long min = 0;
         public static final long max = 12;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
-            SsCore.BlockPos.LAYOUT.withName("min"),
-            SsCore.BlockPos.LAYOUT.withName("max")).withName("BlockBox");
+            SoulCore.BlockPos.LAYOUT.withName("min"),
+            SoulCore.BlockPos.LAYOUT.withName("max")).withName("BlockBox");
     }
 
     /** Record Aabb: layout, size and field offsets. */
@@ -301,8 +301,8 @@ public final class SsCore {
         public static final long min = 0;
         public static final long max = 24;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
-            SsCore.Vec3.LAYOUT.withName("min"),
-            SsCore.Vec3.LAYOUT.withName("max")).withName("Aabb");
+            SoulCore.Vec3.LAYOUT.withName("min"),
+            SoulCore.Vec3.LAYOUT.withName("max")).withName("Aabb");
     }
 
     /** Record EventHeader: layout, size and field offsets. */
@@ -350,7 +350,7 @@ public final class SsCore {
         public static final long text = 0;
         public static final long format = 16;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
-            SsCore.Str.LAYOUT.withName("text"),
+            SoulCore.Str.LAYOUT.withName("text"),
             JAVA_INT.withName("format"),
             MemoryLayout.paddingLayout(4)).withName("Text");
     }
@@ -364,8 +364,8 @@ public final class SsCore {
         public static final long yaw = 32;
         public static final long pitch = 36;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
-            SsCore.WorldHandle.LAYOUT.withName("world"),
-            SsCore.Vec3.LAYOUT.withName("pos"),
+            SoulCore.WorldHandle.LAYOUT.withName("world"),
+            SoulCore.Vec3.LAYOUT.withName("pos"),
             JAVA_FLOAT.withName("yaw"),
             JAVA_FLOAT.withName("pitch")).withName("Location");
     }
@@ -386,11 +386,11 @@ public final class SsCore {
             MemoryLayout.paddingLayout(4),
             JAVA_LONG.withName("i"),
             JAVA_DOUBLE.withName("f"),
-            SsCore.Vec3.LAYOUT.withName("v"),
-            SsCore.Uuid.LAYOUT.withName("uuid"),
+            SoulCore.Vec3.LAYOUT.withName("v"),
+            SoulCore.Uuid.LAYOUT.withName("uuid"),
             JAVA_INT.withName("key"),
             MemoryLayout.paddingLayout(4),
-            SsCore.Str.LAYOUT.withName("text")).withName("Value");
+            SoulCore.Str.LAYOUT.withName("text")).withName("Value");
     }
 
     /** Record Owner: layout, size and field offsets. */
@@ -403,9 +403,9 @@ public final class SsCore {
         public static final long entity = 24;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             JAVA_INT.withName("kind"),
-            SsCore.WorldHandle.LAYOUT.withName("world"),
-            SsCore.BlockPos.LAYOUT.withName("pos"),
-            SsCore.Uuid.LAYOUT.withName("entity")).withName("Owner");
+            SoulCore.WorldHandle.LAYOUT.withName("world"),
+            SoulCore.BlockPos.LAYOUT.withName("pos"),
+            SoulCore.Uuid.LAYOUT.withName("entity")).withName("Owner");
     }
 
     /** Record DataValue: layout, size and field offsets. */
@@ -417,7 +417,7 @@ public final class SsCore {
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             JAVA_INT.withName("kind"),
             MemoryLayout.paddingLayout(4),
-            SsCore.Bytes.LAYOUT.withName("bytes")).withName("DataValue");
+            SoulCore.Bytes.LAYOUT.withName("bytes")).withName("DataValue");
     }
 
     /** Record TextOut: layout, size and field offsets. */
@@ -471,8 +471,8 @@ public final class SsCore {
             JAVA_SHORT.withName("abi_minor"),
             JAVA_INT.withName("panic_strategy"),
             JAVA_INT.withName("data_version"),
-            SsCore.Str.LAYOUT.withName("sdk_version"),
-            SsCore.Str.LAYOUT.withName("target"),
+            SoulCore.Str.LAYOUT.withName("sdk_version"),
+            SoulCore.Str.LAYOUT.withName("target"),
             JAVA_INT.withName("flags"),
             MemoryLayout.paddingLayout(4),
             ADDRESS.withName("load"),
@@ -504,15 +504,15 @@ public final class SsCore {
     /** Descriptors of the callback types (for upcall stubs). */
     public static final class Fn {
         private Fn() {}
-        public static final FunctionDescriptor ByteSinkFn = FunctionDescriptor.ofVoid(ADDRESS, SsCore.Bytes.LAYOUT);
+        public static final FunctionDescriptor ByteSinkFn = FunctionDescriptor.ofVoid(ADDRESS, SoulCore.Bytes.LAYOUT);
         public static final FunctionDescriptor EntryFn = FunctionDescriptor.of(ADDRESS);
         public static final FunctionDescriptor LoadFn = FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_INT);
         public static final FunctionDescriptor LifecycleFn = FunctionDescriptor.of(JAVA_INT, ADDRESS);
         public static final FunctionDescriptor SaveStateFn = FunctionDescriptor.of(JAVA_INT, ADDRESS);
-        public static final FunctionDescriptor RestoreStateFn = FunctionDescriptor.of(JAVA_INT, SsCore.Bytes.LAYOUT);
+        public static final FunctionDescriptor RestoreStateFn = FunctionDescriptor.of(JAVA_INT, SoulCore.Bytes.LAYOUT);
         public static final FunctionDescriptor DropFn = FunctionDescriptor.ofVoid(ADDRESS);
-        public static final FunctionDescriptor TextSetFn = FunctionDescriptor.ofVoid(ADDRESS, SsCore.Str.LAYOUT, JAVA_INT);
-        public static final FunctionDescriptor ItemsSetFn = FunctionDescriptor.ofVoid(ADDRESS, SsCore.Items.LAYOUT);
+        public static final FunctionDescriptor TextSetFn = FunctionDescriptor.ofVoid(ADDRESS, SoulCore.Str.LAYOUT, JAVA_INT);
+        public static final FunctionDescriptor ItemsSetFn = FunctionDescriptor.ofVoid(ADDRESS, SoulCore.Items.LAYOUT);
     }
 
 }

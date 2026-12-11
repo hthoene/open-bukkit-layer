@@ -42,7 +42,7 @@ final class VanillaDispatch {
     static boolean run(CommandSender sender, String line) {
         String command = line.startsWith("/") ? line.substring(1) : line;
         int world = 0;
-        int kind = SsCommands.sender.CONSOLE;
+        int kind = SoulCommands.sender.CONSOLE;
         if (sender instanceof Entity e && !(e.getWorld() instanceof VWorld)
                 || sender instanceof BlockCommandSender b && !(b.getBlock().getWorld() instanceof VWorld)) {
             return refuse(sender, command);
@@ -53,7 +53,7 @@ final class VanillaDispatch {
         double z = 0;
         if (sender instanceof Entity e && e.getWorld() instanceof VWorld w) {
             world = w.id;
-            kind = e instanceof Player ? SsCommands.sender.PLAYER : SsCommands.sender.ENTITY;
+            kind = e instanceof Player ? SoulCommands.sender.PLAYER : SoulCommands.sender.ENTITY;
             entity = e.getUniqueId();
             Location at = e.getLocation();
             x = at.getX();
@@ -62,7 +62,7 @@ final class VanillaDispatch {
         } else if (sender instanceof BlockCommandSender b && b.getBlock().getWorld() instanceof VWorld w) {
             Block block = b.getBlock();
             world = w.id;
-            kind = SsCommands.sender.COMMAND_BLOCK;
+            kind = SoulCommands.sender.COMMAND_BLOCK;
             x = block.getX() + 0.5;
             y = block.getY() + 0.5;
             z = block.getZ() + 0.5;
@@ -82,9 +82,9 @@ final class VanillaDispatch {
         if (ran != QUEUE) {
             return ran != 0;
         }
-        if (kind == SsCommands.sender.CONSOLE) {
+        if (kind == SoulCommands.sender.CONSOLE) {
             var s = Native.scratch();
-            return SsCommands.run_console(Native.plugin, s.str(command)) == SsCore.status.OK;
+            return SoulCommands.run_console(Native.plugin, s.str(command)) == SoulCore.status.OK;
         }
         if (Ctx.asyncTask()) {
             // It waited for the world's owner already: the sender is not in that world.
@@ -118,29 +118,30 @@ final class VanillaDispatch {
     private static int runHere(int world, int kind, UUID entity, double x, double y, double z, String line) {
         try (Arena arena = Arena.ofConfined()) {
             long handleBits = Api.handle(world);
-            MemorySegment handle = arena.allocate(SsCore.WorldHandle.SIZE, 8);
-            MemorySegment.copy(Native.scratch().world(handleBits), 0, handle, 0, SsCore.WorldHandle.SIZE);
-            MemorySegment sender = arena.allocate(SsCommands.Sender.SIZE, 8);
-            sender.set(JAVA_INT, SsCommands.Sender.kind, kind);
+            MemorySegment handle = arena.allocate(SoulCore.WorldHandle.SIZE, 8);
+            MemorySegment.copy(Native.scratch().world(handleBits), 0, handle, 0, SoulCore.WorldHandle.SIZE);
+            MemorySegment sender = arena.allocate(SoulCommands.Sender.SIZE, 8);
+            sender.set(JAVA_INT, SoulCommands.Sender.size, (int) SoulCommands.Sender.SIZE);
+            sender.set(JAVA_INT, SoulCommands.Sender.kind, kind);
             if (entity != null) {
-                sender.set(JAVA_LONG, SsCommands.Sender.entity + SsCore.Uuid.hi, entity.getMostSignificantBits());
-                sender.set(JAVA_LONG, SsCommands.Sender.entity + SsCore.Uuid.lo, entity.getLeastSignificantBits());
+                sender.set(JAVA_LONG, SoulCommands.Sender.entity + SoulCore.Uuid.hi, entity.getMostSignificantBits());
+                sender.set(JAVA_LONG, SoulCommands.Sender.entity + SoulCore.Uuid.lo, entity.getLeastSignificantBits());
             }
-            MemorySegment.copy(handle, 0, sender, SsCommands.Sender.world, SsCore.WorldHandle.SIZE);
-            sender.set(JAVA_DOUBLE, SsCommands.Sender.pos + SsCore.Vec3.x, x);
-            sender.set(JAVA_DOUBLE, SsCommands.Sender.pos + SsCore.Vec3.y, y);
-            sender.set(JAVA_DOUBLE, SsCommands.Sender.pos + SsCore.Vec3.z, z);
+            MemorySegment.copy(handle, 0, sender, SoulCommands.Sender.world, SoulCore.WorldHandle.SIZE);
+            sender.set(JAVA_DOUBLE, SoulCommands.Sender.pos + SoulCore.Vec3.x, x);
+            sender.set(JAVA_DOUBLE, SoulCommands.Sender.pos + SoulCore.Vec3.y, y);
+            sender.set(JAVA_DOUBLE, SoulCommands.Sender.pos + SoulCore.Vec3.z, z);
             byte[] bytes = line.getBytes(StandardCharsets.UTF_8);
             MemorySegment data = arena.allocate(Math.max(bytes.length, 1));
             MemorySegment.copy(bytes, 0, data, JAVA_BYTE, 0, bytes.length);
-            MemorySegment str = arena.allocate(SsCore.Str.SIZE, 8);
-            str.set(ADDRESS, SsCore.Str.ptr, data);
-            str.set(JAVA_LONG, SsCore.Str.len, bytes.length);
-            MemorySegment out = arena.allocate(SsCommands.CommandResult.SIZE, 8);
-            int status = SsCommands.run(Ctx.current(), handle, sender, str, out);
+            MemorySegment str = arena.allocate(SoulCore.Str.SIZE, 8);
+            str.set(ADDRESS, SoulCore.Str.ptr, data);
+            str.set(JAVA_LONG, SoulCore.Str.len, bytes.length);
+            MemorySegment out = arena.allocate(SoulCommands.CommandResult.SIZE, 8);
+            int status = SoulCommands.run(Ctx.current(), handle, sender, str, out);
             return switch (status) {
-                case SsCore.status.OK -> out.get(JAVA_INT, SsCommands.CommandResult.known) != 0 ? 1 : 0;
-                case SsCore.status.WRONG_OWNER, SsCore.status.NOT_FOUND, SsCore.status.WRONG_PHASE -> QUEUE;
+                case SoulCore.status.OK -> out.get(JAVA_INT, SoulCommands.CommandResult.known) != 0 ? 1 : 0;
+                case SoulCore.status.WRONG_OWNER, SoulCore.status.NOT_FOUND, SoulCore.status.WRONG_PHASE -> QUEUE;
                 default -> {
                     LOG.warning("Soulshale: the command /" + line + " did not run: " + Native.lastError());
                     yield 0;

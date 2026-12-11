@@ -2,7 +2,7 @@
 package dev.soulshale.bukkit;
 
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.SsCore;
+import dev.soulshale.jvm.abi.SoulCore;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -107,7 +107,7 @@ final class ClassCache {
                     }
                     if (!told) {
                         told = true;
-                        Native.log(SsCore.log_level.INFO, "The JVM class cache waits for memory: writing all "
+                        Native.log(SoulCore.log_level.INFO, "The JVM class cache waits for memory: writing all "
                                 + classes + " classes takes about " + needMib(classes) + " MiB, " + free
                                 + " MiB are free (" + (limited ? "memory limit" : "available memory") + "); in "
                                 + MEMORY_RETRY_MS / 60_000
@@ -377,7 +377,7 @@ final class ClassCache {
                     StandardCopyOption.REPLACE_EXISTING);
             Files.deleteIfExists(log);
             Files.deleteIfExists(archive.resolveSibling("jvm-classes.failed"));
-            Native.log(SsCore.log_level.INFO, "JVM class cache written (" + (Files.size(archive) >> 20) + " MiB in "
+            Native.log(SoulCore.log_level.INFO, "JVM class cache written (" + (Files.size(archive) >> 20) + " MiB in "
                     + (System.nanoTime() - start) / 1_000_000 + " ms"
                     + (limit < classes ? ", the first " + limit + " of " + classes + " classes: what the memory limit leaves room for" : "")
                     + "): the next starts load the Java classes faster");
@@ -468,7 +468,7 @@ final class ClassCache {
         } catch (Exception e) {
             // then the next start tries again
         }
-        Native.log(SsCore.log_level.WARN, "The JVM class cache was not written (" + why
+        Native.log(SoulCore.log_level.WARN, "The JVM class cache was not written (" + why
                 + "; tried again when the plugins, the layer or the JVM options change, or after 7 days");
     }
 }

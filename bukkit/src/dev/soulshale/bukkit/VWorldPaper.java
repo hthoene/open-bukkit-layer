@@ -2,8 +2,8 @@
 package dev.soulshale.bukkit;
 
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.SsCore;
-import dev.soulshale.jvm.abi.SsWorlds;
+import dev.soulshale.jvm.abi.SoulCore;
+import dev.soulshale.jvm.abi.SoulWorlds;
 import java.lang.foreign.MemorySegment;
 import java.util.ArrayList;
 import java.util.List;
@@ -37,33 +37,33 @@ interface VWorldPaper extends World {
 
     @Override
     default boolean isVoidDamageEnabled() {
-        return NativeProps.worldNumber(this, SsWorlds.world_prop.VOID_DAMAGE, "World.isVoidDamageEnabled") != 0;
+        return NativeProps.worldNumber(this, SoulWorlds.world_prop.VOID_DAMAGE, "World.isVoidDamageEnabled") != 0;
     }
 
     @Override
     default void setVoidDamageEnabled(boolean enabled) {
-        NativeProps.setWorld(this, SsWorlds.world_prop.VOID_DAMAGE, () -> NativeProps.flag(enabled), "World.setVoidDamageEnabled");
+        NativeProps.setWorld(this, SoulWorlds.world_prop.VOID_DAMAGE, () -> NativeProps.flag(enabled), "World.setVoidDamageEnabled");
     }
 
     @Override
     default float getVoidDamageAmount() {
-        return (float) NativeProps.worldNumber(this, SsWorlds.world_prop.VOID_DAMAGE_AMOUNT, "World.getVoidDamageAmount");
+        return (float) NativeProps.worldNumber(this, SoulWorlds.world_prop.VOID_DAMAGE_AMOUNT, "World.getVoidDamageAmount");
     }
 
     @Override
     default void setVoidDamageAmount(float amount) {
-        NativeProps.setWorld(this, SsWorlds.world_prop.VOID_DAMAGE_AMOUNT, () -> Api.floatValue(amount),
+        NativeProps.setWorld(this, SoulWorlds.world_prop.VOID_DAMAGE_AMOUNT, () -> Api.floatValue(amount),
                 "World.setVoidDamageAmount");
     }
 
     @Override
     default double getVoidDamageMinBuildHeightOffset() {
-        return NativeProps.worldNumber(this, SsWorlds.world_prop.VOID_DAMAGE_OFFSET, "World.getVoidDamageMinBuildHeightOffset");
+        return NativeProps.worldNumber(this, SoulWorlds.world_prop.VOID_DAMAGE_OFFSET, "World.getVoidDamageMinBuildHeightOffset");
     }
 
     @Override
     default void setVoidDamageMinBuildHeightOffset(double offset) {
-        NativeProps.setWorld(this, SsWorlds.world_prop.VOID_DAMAGE_OFFSET, () -> Api.floatValue(offset),
+        NativeProps.setWorld(this, SoulWorlds.world_prop.VOID_DAMAGE_OFFSET, () -> Api.floatValue(offset),
                 "World.setVoidDamageMinBuildHeightOffset");
     }
 
@@ -71,12 +71,12 @@ interface VWorldPaper extends World {
 
     @Override
     default int getTileEntityCount() {
-        return (int) NativeProps.worldNumber(this, SsWorlds.world_prop.BLOCK_ENTITIES, "World.getTileEntityCount");
+        return (int) NativeProps.worldNumber(this, SoulWorlds.world_prop.BLOCK_ENTITIES, "World.getTileEntityCount");
     }
 
     @Override
     default int getTickableTileEntityCount() {
-        return (int) NativeProps.worldNumber(this, SsWorlds.world_prop.TICKING_BLOCK_ENTITIES, "World.getTickableTileEntityCount");
+        return (int) NativeProps.worldNumber(this, SoulWorlds.world_prop.TICKING_BLOCK_ENTITIES, "World.getTickableTileEntityCount");
     }
 
     // ----- Lightning
@@ -89,14 +89,14 @@ interface VWorldPaper extends World {
             return Layer.server.scheduler.onWorldAndWait(self().id, () -> lightning(at, rodOnly, what));
         }
         var s = Native.scratch();
-        MemorySegment out = s.alloc(SsCore.Value.SIZE);
-        Ctx.check(SsWorlds.lightning_target(Ctx.current(), s.world(Api.handle(self().id)),
+        MemorySegment out = s.alloc(SoulCore.Value.SIZE);
+        Ctx.check(SoulWorlds.lightning_target(Ctx.current(), s.world(Api.handle(self().id)),
                 s.pos(at.getBlockX(), at.getBlockY(), at.getBlockZ()), rodOnly ? 1 : 0, out), what);
-        if (out.get(JAVA_INT, SsCore.Value.tag) != SsCore.value_tag.VEC3) {
+        if (out.get(JAVA_INT, SoulCore.Value.tag) != SoulCore.value_tag.VEC3) {
             return null;
         }
-        return new Location(this, out.get(JAVA_DOUBLE, SsCore.Value.v + SsCore.Vec3.x),
-                out.get(JAVA_DOUBLE, SsCore.Value.v + SsCore.Vec3.y), out.get(JAVA_DOUBLE, SsCore.Value.v + SsCore.Vec3.z));
+        return new Location(this, out.get(JAVA_DOUBLE, SoulCore.Value.v + SoulCore.Vec3.x),
+                out.get(JAVA_DOUBLE, SoulCore.Value.v + SoulCore.Vec3.y), out.get(JAVA_DOUBLE, SoulCore.Value.v + SoulCore.Vec3.z));
     }
 
     @Override
@@ -269,7 +269,7 @@ interface VWorldPaper extends World {
                 List<Biome> out = new ArrayList<>();
                 MemorySegment registry = Native.scratch().str("minecraft:worldgen/biome");
                 MemorySegment name = Native.scratchKept().str("minecraft:" + tag);
-                List<String> keys = Native.strings(sink -> dev.soulshale.jvm.abi.SsData.tag_entries(Native.plugin, registry, name,
+                List<String> keys = Native.strings(sink -> dev.soulshale.jvm.abi.SoulData.tag_entries(Native.plugin, registry, name,
                         sink));
                 if (keys != null) {
                     for (String k : keys) {

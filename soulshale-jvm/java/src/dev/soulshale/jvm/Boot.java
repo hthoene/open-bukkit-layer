@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.soulshale.jvm;
 
-import dev.soulshale.jvm.abi.SsCore;
+import dev.soulshale.jvm.abi.SoulCore;
 import java.io.File;
 import java.lang.foreign.MemorySegment;
 import java.lang.invoke.MethodHandles;
@@ -36,7 +36,7 @@ public final class Boot {
      * @param id the plugin id
      * @param calls the native call table: enable and disable (written here), then two
      *     functions for measurements
-     * @return a status of {@link SsCore.status}
+     * @return a status of {@link SoulCore.status}
      */
     public static int load(long host, int id, long calls) {
         try {
@@ -50,8 +50,8 @@ public final class Boot {
                 MemorySegment table = MemorySegment.ofAddress(calls).reinterpret(CALLS * ADDRESS.byteSize());
                 var lookup = MethodHandles.lookup();
                 var type = MethodType.methodType(int.class, MemorySegment.class);
-                table.setAtIndex(ADDRESS, CALL_ENABLE, Native.upcall(lookup.findStatic(Boot.class, "enable", type), SsCore.Fn.LifecycleFn));
-                table.setAtIndex(ADDRESS, CALL_DISABLE, Native.upcall(lookup.findStatic(Boot.class, "disable", type), SsCore.Fn.LifecycleFn));
+                table.setAtIndex(ADDRESS, CALL_ENABLE, Native.upcall(lookup.findStatic(Boot.class, "enable", type), SoulCore.Fn.LifecycleFn));
+                table.setAtIndex(ADDRESS, CALL_DISABLE, Native.upcall(lookup.findStatic(Boot.class, "disable", type), SoulCore.Fn.LifecycleFn));
                 Native.noop = table.getAtIndex(ADDRESS, CALL_NOOP).address();
                 Native.upcallLoop = table.getAtIndex(ADDRESS, CALL_UPCALL_LOOP).address();
                 linked = true;
@@ -68,10 +68,10 @@ public final class Boot {
             JvmPlugin created = (JvmPlugin) Class.forName(main, true, loader).getConstructor().newInstance();
             plugin = created;
             created.load();
-            return SsCore.status.OK;
+            return SoulCore.status.OK;
         } catch (Throwable t) {
-            Native.log(SsCore.log_level.ERROR, "soulshale-jvm: the Java plugin failed to load: " + Native.trace(t));
-            return SsCore.status.ERROR;
+            Native.log(SoulCore.log_level.ERROR, "soulshale-jvm: the Java plugin failed to load: " + Native.trace(t));
+            return SoulCore.status.ERROR;
         }
     }
 
@@ -82,7 +82,7 @@ public final class Boot {
         try {
             old.unload();
         } catch (Throwable t) {
-            Native.log(SsCore.log_level.WARN, "soulshale-jvm: unloading the Java plugin failed: " + Native.trace(t));
+            Native.log(SoulCore.log_level.WARN, "soulshale-jvm: unloading the Java plugin failed: " + Native.trace(t));
         }
         Native.releaseUpcalls();
         Leftovers.clear(main, Boot.class.getClassLoader());
@@ -97,26 +97,26 @@ public final class Boot {
     private static int enable(MemorySegment ctx) {
         JvmPlugin plugin = Boot.plugin;
         if (plugin == null) {
-            return SsCore.status.ERROR;
+            return SoulCore.status.ERROR;
         }
         try {
             return plugin.enable(ctx);
         } catch (Throwable t) {
-            Native.log(SsCore.log_level.ERROR, "enable failed: " + Native.trace(t));
-            return SsCore.status.ERROR;
+            Native.log(SoulCore.log_level.ERROR, "enable failed: " + Native.trace(t));
+            return SoulCore.status.ERROR;
         }
     }
 
     private static int disable(MemorySegment ctx) {
         JvmPlugin plugin = Boot.plugin;
         if (plugin == null) {
-            return SsCore.status.OK;
+            return SoulCore.status.OK;
         }
         try {
             return plugin.disable(ctx);
         } catch (Throwable t) {
-            Native.log(SsCore.log_level.ERROR, "disable failed: " + Native.trace(t));
-            return SsCore.status.ERROR;
+            Native.log(SoulCore.log_level.ERROR, "disable failed: " + Native.trace(t));
+            return SoulCore.status.ERROR;
         }
     }
 }

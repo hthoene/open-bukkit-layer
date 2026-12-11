@@ -9,8 +9,8 @@ import static java.lang.foreign.ValueLayout.*;
 
 /** Interface soulshale.bedrock 1.0: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
-public final class SsBedrock {
-    private SsBedrock() {}
+public final class SoulBedrock {
+    private SoulBedrock() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
@@ -39,12 +39,12 @@ public final class SsBedrock {
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             JAVA_INT.withName("size"),
             MemoryLayout.paddingLayout(4),
-            SsCore.Str.LAYOUT.withName("xuid"),
-            SsCore.Str.LAYOUT.withName("username"),
-            SsCore.Str.LAYOUT.withName("java_name"),
-            SsCore.Str.LAYOUT.withName("version"),
-            SsCore.Str.LAYOUT.withName("language"),
-            SsCore.Str.LAYOUT.withName("device_model"),
+            SoulCore.Str.LAYOUT.withName("xuid"),
+            SoulCore.Str.LAYOUT.withName("username"),
+            SoulCore.Str.LAYOUT.withName("java_name"),
+            SoulCore.Str.LAYOUT.withName("version"),
+            SoulCore.Str.LAYOUT.withName("language"),
+            SoulCore.Str.LAYOUT.withName("device_model"),
             JAVA_INT.withName("device_os"),
             JAVA_INT.withName("ui_profile"),
             JAVA_INT.withName("input_mode"),
@@ -72,7 +72,7 @@ public final class SsBedrock {
     }
 
     private static final class H_player {
-        static final MethodHandle H = Native.link(T.TABLE, 8, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.Uuid.LAYOUT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, 8, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, ADDRESS), false);
     }
     /** bedrock.player [global] -> Each<BedrockPlayer> (normal). */
     public static int player(int plugin, MemorySegment player, MemorySegment out) {
@@ -87,7 +87,7 @@ public final class SsBedrock {
     }
 
     private static final class H_send_form {
-        static final MethodHandle H = Native.link(T.TABLE, 16, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.Uuid.LAYOUT, SsCore.Str.LAYOUT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, 16, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, SoulCore.Str.LAYOUT, ADDRESS), false);
     }
     /** bedrock.send_form [global] -> u32 (normal). */
     public static int send_form(int plugin, MemorySegment player, MemorySegment json, MemorySegment out) {

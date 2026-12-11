@@ -33,7 +33,7 @@ final class VanillaJar {
         Map<String, byte[]> out = new HashMap<>();
         var s = Native.scratch();
         MemorySegment buf = s.strBuf(4096);
-        if (SsHosting.vanilla_server_jar(Native.plugin, buf) != SsCore.status.OK) {
+        if (SoulHosting.vanilla_server_jar(Native.plugin, buf) != SoulCore.status.OK) {
             return out;
         }
         try (ZipFile jar = new ZipFile(Native.string(buf, true))) {
@@ -58,7 +58,7 @@ final class VanillaJar {
                 }
             }
         } catch (IOException e) {
-            Native.log(SsCore.log_level.WARN, "Could not read the Minecraft server jar: " + e);
+            Native.log(SoulCore.log_level.WARN, "Could not read the Minecraft server jar: " + e);
         }
         return out;
     }

@@ -2,7 +2,7 @@
 package dev.soulshale.bukkit;
 
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.SsEntities;
+import dev.soulshale.jvm.abi.SoulEntities;
 import java.lang.foreign.MemorySegment;
 import java.util.UUID;
 import java.util.function.Supplier;
@@ -109,7 +109,7 @@ final class VEntityMobState {
 
     /** Whether the server has entities 1.12 (asked once). */
     private static final class On {
-        static final boolean ON = !Native.table(SsEntities.NAME, SsEntities.MAJOR, 12).equals(MemorySegment.NULL);
+        static final boolean ON = !Native.table(SoulEntities.NAME, SoulEntities.MAJOR, 12).equals(MemorySegment.NULL);
     }
 
     static void need(String what) {

@@ -68,7 +68,7 @@ public abstract class VPlayerInventory extends VInventory implements PlayerInven
             return false;
         }
         int status = EntityApi.slot(player.getUniqueId(), SLOTS[0], new String[1]);
-        return status == SsCore.status.UNSUPPORTED || status == SsCore.status.WRONG_OWNER || status == SsCore.status.NOT_FOUND;
+        return status == SoulCore.status.UNSUPPORTED || status == SoulCore.status.WRONG_OWNER || status == SoulCore.status.NOT_FOUND;
     }
 
     /** Runs a change after the running event when the inventory is lent out to it. */
@@ -114,9 +114,9 @@ public abstract class VPlayerInventory extends VInventory implements PlayerInven
             snbt[0] = written;
         } else {
             int status = EntityApi.slot(player.getUniqueId(), slot, snbt);
-            if (status == SsCore.status.OK) {
+            if (status == SoulCore.status.OK) {
                 lastRead.put(slot, snbt[0]);
-            } else if ((status == SsCore.status.WRONG_PHASE || status == SsCore.status.WRONG_OWNER) && lastRead.containsKey(slot)) {
+            } else if ((status == SoulCore.status.WRONG_PHASE || status == SoulCore.status.WRONG_OWNER) && lastRead.containsKey(slot)) {
                 // A packet listener on a network thread (InteractiveChat showing the item in a
                 // chat line): the server cannot read now, Paper would answer; the last read stands in.
                 snbt[0] = lastRead.get(slot);
@@ -132,14 +132,14 @@ public abstract class VPlayerInventory extends VInventory implements PlayerInven
         int w = player.worldId();
         String snbt = stack == null ? "{}" : stack.toSnbt();
         int status = EntityApi.setSlot(player.getUniqueId(), slot, snbt);
-        if (status != SsCore.status.OK && Events.depth > 0 && (status == SsCore.status.UNSUPPORTED
-                || status == SsCore.status.WRONG_OWNER || status == SsCore.status.NOT_FOUND)) {
+        if (status != SoulCore.status.OK && Events.depth > 0 && (status == SoulCore.status.UNSUPPORTED
+                || status == SoulCore.status.WRONG_OWNER || status == SoulCore.status.NOT_FOUND)) {
             pending.put(slot, snbt);
             Layer.server.scheduler.onWorld(w, () -> {
                 pending.remove(slot, snbt);
                 int later = EntityApi.setSlot(player.getUniqueId(), slot, snbt);
                 // A player that left (a quit event's change) has no inventory to change any more.
-                if (later != SsCore.status.WRONG_OWNER && later != SsCore.status.NOT_FOUND) {
+                if (later != SoulCore.status.WRONG_OWNER && later != SoulCore.status.NOT_FOUND) {
                     Ctx.check(later, "PlayerInventory.setItem");
                 }
             });
@@ -468,7 +468,7 @@ public abstract class VPlayerInventory extends VInventory implements PlayerInven
 
     @Override
     public int getHeldItemSlot() {
-        return (int) player.get(SsEntities.prop.PLAYER_SELECTED_SLOT);
+        return (int) player.get(SoulEntities.prop.PLAYER_SELECTED_SLOT);
     }
 
     @Override
@@ -476,6 +476,6 @@ public abstract class VPlayerInventory extends VInventory implements PlayerInven
         if (slot < 0 || slot > 8) {
             throw new IllegalArgumentException("Slot is not between 0 and 8 inclusive");
         }
-        player.set(SsEntities.prop.PLAYER_SELECTED_SLOT, slot);
+        player.set(SoulEntities.prop.PLAYER_SELECTED_SLOT, slot);
     }
 }

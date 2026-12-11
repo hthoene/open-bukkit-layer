@@ -86,55 +86,55 @@ final class ServerPackets {
     /** Installs the packet listeners for the event classes the plugin jars refer to. */
     static void install(Set<String> referred) {
         if (referred.contains("org/bukkit/event/player/PlayerCommandSendEvent") || referred.contains(SEND_COMMANDS)) {
-            listen(SsNetwork.packet_state.PLAY, SsNetwork.packet_direction.CLIENTBOUND, "minecraft:commands", ServerPackets::commands);
+            listen(SoulNetwork.packet_state.PLAY, SoulNetwork.packet_direction.CLIENTBOUND, "minecraft:commands", ServerPackets::commands);
         }
         boolean track = referred.contains("io/papermc/paper/event/player/PlayerTrackEntityEvent");
         recordTracked = referred.contains(UNTRACK);
         if (track || recordTracked) {
-            listen(SsNetwork.packet_state.PLAY, SsNetwork.packet_direction.CLIENTBOUND, "minecraft:add_entity", ServerPackets::track);
+            listen(SoulNetwork.packet_state.PLAY, SoulNetwork.packet_direction.CLIENTBOUND, "minecraft:add_entity", ServerPackets::track);
         }
         if (recordTracked) {
-            listen(SsNetwork.packet_state.PLAY, SsNetwork.packet_direction.CLIENTBOUND, "minecraft:remove_entities", ServerPackets::untrack);
+            listen(SoulNetwork.packet_state.PLAY, SoulNetwork.packet_direction.CLIENTBOUND, "minecraft:remove_entities", ServerPackets::untrack);
         }
         if (referred.contains(CONDUCT)) {
-            listen(SsNetwork.packet_state.CONFIGURATION, SsNetwork.packet_direction.CLIENTBOUND, "minecraft:code_of_conduct",
+            listen(SoulNetwork.packet_state.CONFIGURATION, SoulNetwork.packet_direction.CLIENTBOUND, "minecraft:code_of_conduct",
                     ServerPackets::conduct);
         }
         if (referred.contains(RECONFIGURE)) {
-            listen(SsNetwork.packet_state.PLAY, SsNetwork.packet_direction.SERVERBOUND, "minecraft:configuration_acknowledged",
+            listen(SoulNetwork.packet_state.PLAY, SoulNetwork.packet_direction.SERVERBOUND, "minecraft:configuration_acknowledged",
                     ServerPackets::reconfigured);
             reconfigureListened = true;
         }
         if (referred.contains("org/bukkit/event/server/ServerListPingEvent")
                 || referred.contains("com/destroystokyo/paper/event/server/PaperServerListPingEvent")) {
-            listen(SsNetwork.packet_state.HANDSHAKE, SsNetwork.packet_direction.SERVERBOUND, "minecraft:intention", ServerPackets::hello);
-            listen(SsNetwork.packet_state.STATUS, SsNetwork.packet_direction.CLIENTBOUND, "minecraft:status_response", ServerPackets::status);
+            listen(SoulNetwork.packet_state.HANDSHAKE, SoulNetwork.packet_direction.SERVERBOUND, "minecraft:intention", ServerPackets::hello);
+            listen(SoulNetwork.packet_state.STATUS, SoulNetwork.packet_direction.CLIENTBOUND, "minecraft:status_response", ServerPackets::status);
         }
     }
 
     static void listen(int state, int direction, String name, Handler handler) {
         var s = Native.scratch();
         MemorySegment idOut = s.alloc(4);
-        if (SsNetwork.packet_id(Native.plugin, state, direction, s.str(name), idOut) != SsCore.status.OK) {
-            Native.log(SsCore.log_level.WARN, "The server has no packet " + name + "; its Bukkit event is not delivered");
+        if (SoulNetwork.packet_id(Native.plugin, state, direction, s.str(name), idOut) != SoulCore.status.OK) {
+            Native.log(SoulCore.log_level.WARN, "The server has no packet " + name + "; its Bukkit event is not delivered");
             return;
         }
         int id = idOut.get(JAVA_INT, 0);
         HANDLERS.add(handler);
-        MemorySegment spec = s.alloc(SsNetwork.PacketSpec.SIZE);
+        MemorySegment spec = s.alloc(SoulNetwork.PacketSpec.SIZE);
         spec.fill((byte) 0);
-        spec.set(JAVA_INT, SsNetwork.PacketSpec.size, (int) SsNetwork.PacketSpec.SIZE);
-        spec.set(JAVA_INT, SsNetwork.PacketSpec.direction, direction);
-        spec.set(JAVA_INT, SsNetwork.PacketSpec.state, state);
-        spec.set(JAVA_INT, SsNetwork.PacketSpec.id, id);
-        spec.set(JAVA_INT, SsNetwork.PacketSpec.priority, SsCore.priority.NORMAL);
-        spec.set(JAVA_INT, SsNetwork.PacketSpec.flags, 0);
-        spec.set(ADDRESS, SsNetwork.PacketSpec.run, Native.upcall(ServerPackets.class, "run", SsNetwork.Fn.PacketFn));
-        spec.set(ADDRESS, SsNetwork.PacketSpec.drop, MemorySegment.NULL);
-        spec.set(ADDRESS, SsNetwork.PacketSpec.user, MemorySegment.ofAddress(HANDLERS.size()));
-        int status = SsNetwork.subscribe(Native.plugin, spec, s.alloc(8));
-        if (status != SsCore.status.OK) {
-            Native.log(SsCore.log_level.ERROR, "Could not listen to " + name + " (status " + status + ")");
+        spec.set(JAVA_INT, SoulNetwork.PacketSpec.size, (int) SoulNetwork.PacketSpec.SIZE);
+        spec.set(JAVA_INT, SoulNetwork.PacketSpec.direction, direction);
+        spec.set(JAVA_INT, SoulNetwork.PacketSpec.state, state);
+        spec.set(JAVA_INT, SoulNetwork.PacketSpec.id, id);
+        spec.set(JAVA_INT, SoulNetwork.PacketSpec.priority, SoulCore.priority.NORMAL);
+        spec.set(JAVA_INT, SoulNetwork.PacketSpec.flags, 0);
+        spec.set(ADDRESS, SoulNetwork.PacketSpec.run, Native.upcall(ServerPackets.class, "run", SoulNetwork.Fn.PacketFn));
+        spec.set(ADDRESS, SoulNetwork.PacketSpec.drop, MemorySegment.NULL);
+        spec.set(ADDRESS, SoulNetwork.PacketSpec.user, MemorySegment.ofAddress(HANDLERS.size()));
+        int status = SoulNetwork.subscribe(Native.plugin, spec, s.alloc(8));
+        if (status != SoulCore.status.OK) {
+            Native.log(SoulCore.log_level.ERROR, "Could not listen to " + name + " (status " + status + ")");
         }
     }
 
@@ -146,50 +146,50 @@ final class ServerPackets {
         try {
             int index = (int) user.address() - 1;
             if (index < 0 || index >= HANDLERS.size()) {
-                return SsCore.status.OK;
+                return SoulCore.status.OK;
             }
-            MemorySegment ev = event.reinterpret(SsNetwork.PacketEvent.SIZE);
-            if (ev.get(JAVA_INT, SsNetwork.PacketEvent.cancelled) != 0) {
-                return SsCore.status.OK;
+            MemorySegment ev = event.reinterpret(SoulNetwork.PacketEvent.SIZE);
+            if (ev.get(JAVA_INT, SoulNetwork.PacketEvent.cancelled) != 0) {
+                return SoulCore.status.OK;
             }
-            long len = ev.get(JAVA_LONG, SsNetwork.PacketEvent.body + SsCore.Bytes.len);
-            byte[] body = ev.get(ADDRESS, SsNetwork.PacketEvent.body + SsCore.Bytes.ptr).reinterpret(len).toArray(JAVA_BYTE);
-            UUID player = Native.uuid(ev.asSlice(SsNetwork.PacketEvent.player, SsCore.Uuid.SIZE));
-            long connection = ev.get(JAVA_LONG, SsNetwork.PacketEvent.connection);
-            String address = Native.string(ev.asSlice(SsNetwork.PacketEvent.address, SsCore.Str.SIZE));
+            long len = ev.get(JAVA_LONG, SoulNetwork.PacketEvent.body + SoulCore.Bytes.len);
+            byte[] body = ev.get(ADDRESS, SoulNetwork.PacketEvent.body + SoulCore.Bytes.ptr).reinterpret(len).toArray(JAVA_BYTE);
+            UUID player = Native.uuid(ev.asSlice(SoulNetwork.PacketEvent.player, SoulCore.Uuid.SIZE));
+            long connection = ev.get(JAVA_LONG, SoulNetwork.PacketEvent.connection);
+            String address = Native.string(ev.asSlice(SoulNetwork.PacketEvent.address, SoulCore.Str.SIZE));
             byte[] out = HANDLERS.get(index).handle(connection, player, address, body);
             if (out == CANCEL) {
-                ev.set(JAVA_INT, SsNetwork.PacketEvent.cancelled, 1);
+                ev.set(JAVA_INT, SoulNetwork.PacketEvent.cancelled, 1);
             } else if (out != null) {
                 replace(ev, out);
             }
         } catch (Throwable t) {
-            RepeatedErrors.log(SsCore.log_level.ERROR, "A Bukkit network event failed", t);
+            RepeatedErrors.log(SoulCore.log_level.ERROR, "A Bukkit network event failed", t);
         } finally {
             Ctx.set(previous);
             Native.epoch++;
         }
-        return SsCore.status.OK;
+        return SoulCore.status.OK;
     }
 
     static void replace(MemorySegment ev, byte[] body) throws Throwable {
-        MemorySegment out = ev.get(ADDRESS, SsNetwork.PacketEvent.out).reinterpret(SsNetwork.PacketOut.SIZE);
-        long fn = out.get(ADDRESS, SsNetwork.PacketOut.set).address();
+        MemorySegment out = ev.get(ADDRESS, SoulNetwork.PacketEvent.out).reinterpret(SoulNetwork.PacketOut.SIZE);
+        long fn = out.get(ADDRESS, SoulNetwork.PacketOut.set).address();
         SetBody cached = setBody;
         if (cached == null || cached.address != fn) {
-            cached = new SetBody(fn, Native.LINKER.downcallHandle(MemorySegment.ofAddress(fn), SsNetwork.Fn.PacketSetFn));
+            cached = new SetBody(fn, Native.LINKER.downcallHandle(MemorySegment.ofAddress(fn), SoulNetwork.Fn.PacketSetFn));
             setBody = cached;
         }
         MethodHandle set = cached.handle;
         var s = Native.scratch();
         MemorySegment data = s.alloc(Math.max(body.length, 1));
         MemorySegment.copy(body, 0, data, JAVA_BYTE, 0, body.length);
-        MemorySegment bytes = s.alloc(SsCore.Bytes.SIZE);
-        bytes.set(ADDRESS, SsCore.Bytes.ptr, data);
-        bytes.set(JAVA_LONG, SsCore.Bytes.len, body.length);
-        int status = (int) set.invokeExact(out.get(ADDRESS, SsNetwork.PacketOut.state), bytes);
-        if (status != SsCore.status.OK) {
-            Native.log(SsCore.log_level.WARN, "The server refused a changed packet (status " + status + ")");
+        MemorySegment bytes = s.alloc(SoulCore.Bytes.SIZE);
+        bytes.set(ADDRESS, SoulCore.Bytes.ptr, data);
+        bytes.set(JAVA_LONG, SoulCore.Bytes.len, body.length);
+        int status = (int) set.invokeExact(out.get(ADDRESS, SoulNetwork.PacketOut.state), bytes);
+        if (status != SoulCore.status.OK) {
+            Native.log(SoulCore.log_level.WARN, "The server refused a changed packet (status " + status + ")");
         }
     }
 
@@ -200,25 +200,25 @@ final class ServerPackets {
      * false where the server cannot (not a clientbound play packet).
      */
     static boolean insert(MemorySegment ev, boolean after, byte[] body) {
-        MemorySegment out = ev.get(ADDRESS, SsNetwork.PacketEvent.out).reinterpret(SsNetwork.PacketOut.SIZE);
-        long fn = out.get(ADDRESS, SsNetwork.PacketOut.insert).address();
+        MemorySegment out = ev.get(ADDRESS, SoulNetwork.PacketEvent.out).reinterpret(SoulNetwork.PacketOut.SIZE);
+        long fn = out.get(ADDRESS, SoulNetwork.PacketOut.insert).address();
         if (fn == 0) {
             return false;
         }
         SetBody cached = insertBody;
         if (cached == null || cached.address != fn) {
-            cached = new SetBody(fn, Native.LINKER.downcallHandle(MemorySegment.ofAddress(fn), SsNetwork.Fn.PacketInsertFn));
+            cached = new SetBody(fn, Native.LINKER.downcallHandle(MemorySegment.ofAddress(fn), SoulNetwork.Fn.PacketInsertFn));
             insertBody = cached;
         }
         var s = Native.scratch();
         MemorySegment data = s.alloc(Math.max(body.length, 1));
         MemorySegment.copy(body, 0, data, JAVA_BYTE, 0, body.length);
-        MemorySegment bytes = s.alloc(SsCore.Bytes.SIZE);
-        bytes.set(ADDRESS, SsCore.Bytes.ptr, data);
-        bytes.set(JAVA_LONG, SsCore.Bytes.len, body.length);
+        MemorySegment bytes = s.alloc(SoulCore.Bytes.SIZE);
+        bytes.set(ADDRESS, SoulCore.Bytes.ptr, data);
+        bytes.set(JAVA_LONG, SoulCore.Bytes.len, body.length);
         try {
-            return (int) cached.handle.invokeExact(out.get(ADDRESS, SsNetwork.PacketOut.state),
-                    after ? SsNetwork.packet_place.AFTER : SsNetwork.packet_place.BEFORE, bytes) == SsCore.status.OK;
+            return (int) cached.handle.invokeExact(out.get(ADDRESS, SoulNetwork.PacketOut.state),
+                    after ? SoulNetwork.packet_place.AFTER : SoulNetwork.packet_place.BEFORE, bytes) == SoulCore.status.OK;
         } catch (Throwable t) {
             return false;
         }
@@ -361,9 +361,9 @@ final class ServerPackets {
 
     /** Releases the layer's hold on a connection sent back to configuration: the client joins again. */
     static void releaseReconfiguration(long connection) {
-        if (!Native.table(SsNetwork.NAME, SsNetwork.MAJOR, 1).equals(MemorySegment.NULL)) {
+        if (!Native.table(SoulNetwork.NAME, SoulNetwork.MAJOR, 1).equals(MemorySegment.NULL)) {
             // NOT_FOUND: the client left meanwhile; a second release changes nothing.
-            SsNetwork.release_configuration(Native.plugin, connection);
+            SoulNetwork.release_configuration(Native.plugin, connection);
         }
     }
 

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.soulshale.jvm;
 
-import dev.soulshale.jvm.abi.SsCore;
+import dev.soulshale.jvm.abi.SoulCore;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
@@ -101,10 +101,10 @@ final class Leftovers {
             left.add(t.getName());
         }
         if (locals > 0) {
-            Native.log(SsCore.log_level.INFO, "soulshale-jvm: dropped " + locals + " thread-local value(s) of the old plugins");
+            Native.log(SoulCore.log_level.INFO, "soulshale-jvm: dropped " + locals + " thread-local value(s) of the old plugins");
         }
         if (stopped > 0) {
-            Native.log(SsCore.log_level.INFO, "soulshale-jvm: stopped " + stopped + " thread(s) the old plugins left running: "
+            Native.log(SoulCore.log_level.INFO, "soulshale-jvm: stopped " + stopped + " thread(s) the old plugins left running: "
                     + String.join(", ", left));
         }
     }

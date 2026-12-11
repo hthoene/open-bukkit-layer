@@ -2,14 +2,14 @@
 package dev.soulshale.bukkit;
 
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.SsBlocks;
-import dev.soulshale.jvm.abi.SsCore;
-import dev.soulshale.jvm.abi.SsEntities;
-import dev.soulshale.jvm.abi.SsEvents;
-import dev.soulshale.jvm.abi.SsPlayers;
-import dev.soulshale.jvm.abi.SsRecipes;
-import dev.soulshale.jvm.abi.SsServer;
-import dev.soulshale.jvm.abi.SsWorlds;
+import dev.soulshale.jvm.abi.SoulBlocks;
+import dev.soulshale.jvm.abi.SoulCore;
+import dev.soulshale.jvm.abi.SoulEntities;
+import dev.soulshale.jvm.abi.SoulEvents;
+import dev.soulshale.jvm.abi.SoulPlayers;
+import dev.soulshale.jvm.abi.SoulRecipes;
+import dev.soulshale.jvm.abi.SoulServer;
+import dev.soulshale.jvm.abi.SoulWorlds;
 import java.lang.foreign.MemorySegment;
 import java.util.UUID;
 import java.util.function.Supplier;
@@ -30,24 +30,24 @@ final class NativeProps {
 
     /** Which of the interface versions the server has (asked once). */
     private static final class Has {
-        static final boolean ENTITIES = on(SsEntities.NAME, SsEntities.MAJOR, 11);
-        static final boolean BLOCKS = on(SsBlocks.NAME, SsBlocks.MAJOR, 6);
-        static final boolean BLOCKS_8 = on(SsBlocks.NAME, SsBlocks.MAJOR, 8);
-        static final boolean WORLDS = on(SsWorlds.NAME, SsWorlds.MAJOR, 8);
-        static final boolean PLAYERS = on(SsPlayers.NAME, SsPlayers.MAJOR, 8);
-        static final boolean SERVER = on(SsServer.NAME, SsServer.MAJOR, 4);
-        static final boolean RECIPES = on(SsRecipes.NAME, SsRecipes.MAJOR, 2);
-        static final boolean DIFFICULTY = on(SsWorlds.NAME, SsWorlds.MAJOR, 11);
-        static final boolean WEATHER_FLAGS = on(SsWorlds.NAME, SsWorlds.MAJOR, 12);
-        static final boolean TNT_LIMIT = on(SsWorlds.NAME, SsWorlds.MAJOR, 13);
-        static final boolean EVENT_CAUSES = on(SsEvents.NAME, SsEvents.MAJOR, 17);
-        static final boolean EVENTS_18 = on(SsEvents.NAME, SsEvents.MAJOR, 18);
-        static final boolean EVENTS_19 = on(SsEvents.NAME, SsEvents.MAJOR, 19);
-        static final boolean EVENTS_20 = on(SsEvents.NAME, SsEvents.MAJOR, 20);
-        static final boolean EVENTS_21 = on(SsEvents.NAME, SsEvents.MAJOR, 21);
-        static final boolean EVENTS_22 = on(SsEvents.NAME, SsEvents.MAJOR, 22);
-        static final boolean EVENTS_23 = on(SsEvents.NAME, SsEvents.MAJOR, 23);
-        static final boolean EVENTS_24 = on(SsEvents.NAME, SsEvents.MAJOR, 24);
+        static final boolean ENTITIES = on(SoulEntities.NAME, SoulEntities.MAJOR, 11);
+        static final boolean BLOCKS = on(SoulBlocks.NAME, SoulBlocks.MAJOR, 6);
+        static final boolean BLOCKS_8 = on(SoulBlocks.NAME, SoulBlocks.MAJOR, 8);
+        static final boolean WORLDS = on(SoulWorlds.NAME, SoulWorlds.MAJOR, 8);
+        static final boolean PLAYERS = on(SoulPlayers.NAME, SoulPlayers.MAJOR, 8);
+        static final boolean SERVER = on(SoulServer.NAME, SoulServer.MAJOR, 4);
+        static final boolean RECIPES = on(SoulRecipes.NAME, SoulRecipes.MAJOR, 2);
+        static final boolean DIFFICULTY = on(SoulWorlds.NAME, SoulWorlds.MAJOR, 11);
+        static final boolean WEATHER_FLAGS = on(SoulWorlds.NAME, SoulWorlds.MAJOR, 12);
+        static final boolean TNT_LIMIT = on(SoulWorlds.NAME, SoulWorlds.MAJOR, 13);
+        static final boolean EVENT_CAUSES = on(SoulEvents.NAME, SoulEvents.MAJOR, 17);
+        static final boolean EVENTS_18 = on(SoulEvents.NAME, SoulEvents.MAJOR, 18);
+        static final boolean EVENTS_19 = on(SoulEvents.NAME, SoulEvents.MAJOR, 19);
+        static final boolean EVENTS_20 = on(SoulEvents.NAME, SoulEvents.MAJOR, 20);
+        static final boolean EVENTS_21 = on(SoulEvents.NAME, SoulEvents.MAJOR, 21);
+        static final boolean EVENTS_22 = on(SoulEvents.NAME, SoulEvents.MAJOR, 22);
+        static final boolean EVENTS_23 = on(SoulEvents.NAME, SoulEvents.MAJOR, 23);
+        static final boolean EVENTS_24 = on(SoulEvents.NAME, SoulEvents.MAJOR, 24);
 
         private static boolean on(String name, int major, int minor) {
             return !Native.table(name, major, minor).equals(MemorySegment.NULL);
@@ -73,7 +73,7 @@ final class NativeProps {
      * {@code Block.setType} (blocks 1.8); 0 on older servers, which drop as Vanilla.
      */
     static int skipBlockEntityDrops() {
-        return Has.BLOCKS_8 ? SsBlocks.set_mode.SKIP_BLOCK_ENTITY_DROPS : 0;
+        return Has.BLOCKS_8 ? SoulBlocks.set_mode.SKIP_BLOCK_ENTITY_DROPS : 0;
     }
 
     static boolean hasBlocks() {
@@ -161,43 +161,43 @@ final class NativeProps {
     // ----- Values
 
     static MemorySegment flag(boolean v) {
-        MemorySegment rec = Native.scratchKept().alloc(SsCore.Value.SIZE);
+        MemorySegment rec = Native.scratchKept().alloc(SoulCore.Value.SIZE);
         rec.fill((byte) 0);
-        rec.set(JAVA_INT, SsCore.Value.tag, SsCore.value_tag.BOOL);
-        rec.set(JAVA_LONG, SsCore.Value.i, v ? 1 : 0);
+        rec.set(JAVA_INT, SoulCore.Value.tag, SoulCore.value_tag.BOOL);
+        rec.set(JAVA_LONG, SoulCore.Value.i, v ? 1 : 0);
         return rec;
     }
 
     static MemorySegment integer(long v) {
-        MemorySegment rec = Native.scratchKept().alloc(SsCore.Value.SIZE);
+        MemorySegment rec = Native.scratchKept().alloc(SoulCore.Value.SIZE);
         rec.fill((byte) 0);
-        rec.set(JAVA_INT, SsCore.Value.tag, SsCore.value_tag.INT);
-        rec.set(JAVA_LONG, SsCore.Value.i, v);
-        rec.set(JAVA_DOUBLE, SsCore.Value.f, v);
+        rec.set(JAVA_INT, SoulCore.Value.tag, SoulCore.value_tag.INT);
+        rec.set(JAVA_LONG, SoulCore.Value.i, v);
+        rec.set(JAVA_DOUBLE, SoulCore.Value.f, v);
         return rec;
     }
 
     static MemorySegment real(double v) {
-        MemorySegment rec = Native.scratchKept().alloc(SsCore.Value.SIZE);
+        MemorySegment rec = Native.scratchKept().alloc(SoulCore.Value.SIZE);
         rec.fill((byte) 0);
-        rec.set(JAVA_INT, SsCore.Value.tag, SsCore.value_tag.FLOAT);
-        rec.set(JAVA_DOUBLE, SsCore.Value.f, v);
+        rec.set(JAVA_INT, SoulCore.Value.tag, SoulCore.value_tag.FLOAT);
+        rec.set(JAVA_DOUBLE, SoulCore.Value.f, v);
         return rec;
     }
 
     static MemorySegment uuid(UUID id) {
-        MemorySegment rec = Native.scratchKept().alloc(SsCore.Value.SIZE);
+        MemorySegment rec = Native.scratchKept().alloc(SoulCore.Value.SIZE);
         rec.fill((byte) 0);
-        rec.set(JAVA_INT, SsCore.Value.tag, SsCore.value_tag.UUID);
+        rec.set(JAVA_INT, SoulCore.Value.tag, SoulCore.value_tag.UUID);
         if (id != null) {
-            MemorySegment.copy(Native.scratchKept().uuid(id), 0, rec, SsCore.Value.uuid, SsCore.Uuid.SIZE);
+            MemorySegment.copy(Native.scratchKept().uuid(id), 0, rec, SoulCore.Value.uuid, SoulCore.Uuid.SIZE);
         }
         return rec;
     }
 
     /** The UUID of a {@code Value}; null for the nil UUID. */
     static UUID uuidOf(MemorySegment v) {
-        UUID id = Native.uuid(v.asSlice(SsCore.Value.uuid, SsCore.Uuid.SIZE));
+        UUID id = Native.uuid(v.asSlice(SoulCore.Value.uuid, SoulCore.Uuid.SIZE));
         return id.getMostSignificantBits() == 0 && id.getLeastSignificantBits() == 0 ? null : id;
     }
 
@@ -205,16 +205,16 @@ final class NativeProps {
 
     /** An action record with the action's text ({@code ActionSpec.data}). */
     private static MemorySegment spec(Native.Scratch s, int action, long arg, UUID target, String data) {
-        MemorySegment spec = s.alloc(SsEntities.ActionSpec.SIZE);
+        MemorySegment spec = s.alloc(SoulEntities.ActionSpec.SIZE);
         spec.fill((byte) 0);
-        spec.set(JAVA_INT, SsEntities.ActionSpec.size, (int) SsEntities.ActionSpec.SIZE);
-        spec.set(JAVA_INT, SsEntities.ActionSpec.action, action);
-        spec.set(JAVA_LONG, SsEntities.ActionSpec.arg, arg);
+        spec.set(JAVA_INT, SoulEntities.ActionSpec.size, (int) SoulEntities.ActionSpec.SIZE);
+        spec.set(JAVA_INT, SoulEntities.ActionSpec.action, action);
+        spec.set(JAVA_LONG, SoulEntities.ActionSpec.arg, arg);
         if (target != null) {
-            MemorySegment.copy(s.uuid(target), 0, spec, SsEntities.ActionSpec.target, SsCore.Uuid.SIZE);
+            MemorySegment.copy(s.uuid(target), 0, spec, SoulEntities.ActionSpec.target, SoulCore.Uuid.SIZE);
         }
         if (data != null) {
-            MemorySegment.copy(s.str(data), 0, spec, SsEntities.ActionSpec.data, SsCore.Str.SIZE);
+            MemorySegment.copy(s.str(data), 0, spec, SoulEntities.ActionSpec.data, SoulCore.Str.SIZE);
         }
         return spec;
     }
@@ -224,9 +224,9 @@ final class NativeProps {
         entities(what);
         var s = Native.scratch();
         MemorySegment spec = spec(s, action, arg, target, data);
-        MemorySegment out = s.alloc(SsCore.Value.SIZE);
-        int status = SsEntities.act(Ctx.current(), s.uuid(e.getUniqueId()), spec, out);
-        if (status == SsCore.status.INVALID_ARGUMENT) {
+        MemorySegment out = s.alloc(SoulCore.Value.SIZE);
+        int status = SoulEntities.act(Ctx.current(), s.uuid(e.getUniqueId()), spec, out);
+        if (status == SoulCore.status.INVALID_ARGUMENT) {
             throw new IllegalArgumentException(what + ": not possible for this entity or argument");
         }
         Ctx.check(status, what);
@@ -234,7 +234,7 @@ final class NativeProps {
     }
 
     static long actInt(Entity e, int action, long arg, String what) {
-        return act(e, action, arg, null, null, what).get(JAVA_LONG, SsCore.Value.i);
+        return act(e, action, arg, null, null, what).get(JAVA_LONG, SoulCore.Value.i);
     }
 
     /** Runs a text action of entities 1.11 ({@code act_text}). */
@@ -249,7 +249,7 @@ final class NativeProps {
         MemorySegment spec = spec(s, action, arg, null, null);
         MemorySegment id = s.uuid(e.getUniqueId());
         int[] status = {0};
-        String text = Native.readString(buf -> status[0] = SsEntities.act_text(Ctx.current(), id, spec, buf));
+        String text = Native.readString(buf -> status[0] = SoulEntities.act_text(Ctx.current(), id, spec, buf));
         if (text == null) {
             Ctx.check(status[0], what);
         }
@@ -271,9 +271,9 @@ final class NativeProps {
     /** A block property ({@code blocks.prop}) as a {@code Value}; null where the block has none. */
     private static MemorySegment blockValue(World world, int x, int y, int z, int prop, String what) {
         var s = Native.scratch();
-        MemorySegment out = s.alloc(SsCore.Value.SIZE);
-        int status = SsBlocks.prop(Ctx.current(), s.world(Api.handle(((VWorld) world).id)), s.pos(x, y, z), prop, out);
-        if (status == SsCore.status.NOT_FOUND || status == SsCore.status.INVALID_ARGUMENT) {
+        MemorySegment out = s.alloc(SoulCore.Value.SIZE);
+        int status = SoulBlocks.prop(Ctx.current(), s.world(Api.handle(((VWorld) world).id)), s.pos(x, y, z), prop, out);
+        if (status == SoulCore.status.NOT_FOUND || status == SoulCore.status.INVALID_ARGUMENT) {
             return null;
         }
         Ctx.check(status, what);
@@ -305,11 +305,11 @@ final class NativeProps {
     static boolean setBlock(World world, int x, int y, int z, int prop, Supplier<MemorySegment> value, String what) {
         blocks(what);
         int status = setBlockNow(world, x, y, z, prop, value);
-        if (status == SsCore.status.WRONG_OWNER && Ctx.asyncTask()) {
+        if (status == SoulCore.status.WRONG_OWNER && Ctx.asyncTask()) {
             return Layer.server.scheduler.onWorldAndWait(((VWorld) world).id,
                     () -> setBlock(world, x, y, z, prop, value, what));
         }
-        if (status == SsCore.status.NOT_FOUND || status == SsCore.status.INVALID_ARGUMENT) {
+        if (status == SoulCore.status.NOT_FOUND || status == SoulCore.status.INVALID_ARGUMENT) {
             return false;
         }
         if (NativeAccess.defer(world, status, () -> setBlockNow(world, x, y, z, prop, value))) {
@@ -323,7 +323,7 @@ final class NativeProps {
         var s = Native.scratch();
         MemorySegment handle = s.world(Api.handle(((VWorld) world).id));
         MemorySegment pos = s.pos(x, y, z);
-        return SsBlocks.set_prop(Ctx.current(), handle, pos, prop, value.get());
+        return SoulBlocks.set_prop(Ctx.current(), handle, pos, prop, value.get());
     }
 
     // ----- Worlds
@@ -334,15 +334,15 @@ final class NativeProps {
             return Layer.server.scheduler.onWorldAndWait(((VWorld) world).id, () -> worldNumber(world, prop, what));
         }
         var s = Native.scratch();
-        MemorySegment out = s.alloc(SsCore.Value.SIZE);
-        Ctx.check(SsWorlds.prop(Ctx.current(), s.world(Api.handle(((VWorld) world).id)), prop, out), what);
+        MemorySegment out = s.alloc(SoulCore.Value.SIZE);
+        Ctx.check(SoulWorlds.prop(Ctx.current(), s.world(Api.handle(((VWorld) world).id)), prop, out), what);
         return Api.number(out);
     }
 
     static void setWorld(World world, int prop, Supplier<MemorySegment> value, String what) {
         worlds(what);
         int status = setWorldNow(world, prop, value);
-        if (status == SsCore.status.WRONG_OWNER && Ctx.asyncTask()) {
+        if (status == SoulCore.status.WRONG_OWNER && Ctx.asyncTask()) {
             Layer.server.scheduler.onWorldAndWait(((VWorld) world).id, () -> {
                 setWorld(world, prop, value, what);
                 return null;
@@ -357,6 +357,6 @@ final class NativeProps {
     private static int setWorldNow(World world, int prop, Supplier<MemorySegment> value) {
         var s = Native.scratch();
         MemorySegment handle = s.world(Api.handle(((VWorld) world).id));
-        return SsWorlds.set_prop(Ctx.current(), handle, prop, value.get());
+        return SoulWorlds.set_prop(Ctx.current(), handle, prop, value.get());
     }
 }

@@ -70,7 +70,7 @@ public final class Bootstrap implements JvmPlugin {
         }
         Thread.currentThread().setContextClassLoader(loader);
         layer = (JvmPlugin) Class.forName("dev.soulshale.bukkit.Layer", true, loader).getConstructor().newInstance();
-        Native.log(SsCore.log_level.INFO, "Bukkit layer classes ready in " + (System.nanoTime() - start) / 1_000_000 + " ms");
+        Native.log(SoulCore.log_level.INFO, "Bukkit layer classes ready in " + (System.nanoTime() - start) / 1_000_000 + " ms");
         layer.load();
     }
 
@@ -152,7 +152,7 @@ public final class Bootstrap implements JvmPlugin {
             }
             if (response.statusCode() == 200 && sha256(tmp).equals(parts[1])) {
                 Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING);
-                Native.log(SsCore.log_level.INFO, "Downloaded " + parts[0] + " from " + repo);
+                Native.log(SoulCore.log_level.INFO, "Downloaded " + parts[0] + " from " + repo);
                 return file;
             }
             Files.deleteIfExists(tmp);

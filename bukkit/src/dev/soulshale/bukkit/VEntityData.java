@@ -53,64 +53,64 @@ public abstract class VEntityData extends org.bukkit.craftbukkit.persistence.Cra
         byte[] bytes;
         switch (p) {
             case Byte b -> {
-                kind = SsCore.data_type.BYTE;
+                kind = SoulCore.data_type.BYTE;
                 bytes = new byte[] {b};
             }
             case Short v -> {
-                kind = SsCore.data_type.SHORT;
+                kind = SoulCore.data_type.SHORT;
                 bytes = le(2).putShort(v).array();
             }
             case Integer v -> {
-                kind = SsCore.data_type.INT;
+                kind = SoulCore.data_type.INT;
                 bytes = le(4).putInt(v).array();
             }
             case Long v -> {
-                kind = SsCore.data_type.LONG;
+                kind = SoulCore.data_type.LONG;
                 bytes = le(8).putLong(v).array();
             }
             case Float v -> {
-                kind = SsCore.data_type.FLOAT;
+                kind = SoulCore.data_type.FLOAT;
                 bytes = le(4).putFloat(v).array();
             }
             case Double v -> {
-                kind = SsCore.data_type.DOUBLE;
+                kind = SoulCore.data_type.DOUBLE;
                 bytes = le(8).putDouble(v).array();
             }
             case byte[] v -> {
-                kind = SsCore.data_type.BYTE_ARRAY;
+                kind = SoulCore.data_type.BYTE_ARRAY;
                 bytes = v.clone();
             }
             case String v -> {
-                kind = SsCore.data_type.STRING;
+                kind = SoulCore.data_type.STRING;
                 bytes = v.getBytes(StandardCharsets.UTF_8);
             }
             case int[] v -> {
-                kind = SsCore.data_type.INT_ARRAY;
+                kind = SoulCore.data_type.INT_ARRAY;
                 ByteBuffer b = le(v.length * 4);
                 b.asIntBuffer().put(v);
                 bytes = b.array();
             }
             case long[] v -> {
-                kind = SsCore.data_type.LONG_ARRAY;
+                kind = SoulCore.data_type.LONG_ARRAY;
                 ByteBuffer b = le(v.length * 8);
                 b.asLongBuffer().put(v);
                 bytes = b.array();
             }
             default -> {
                 Object nbt = nested(key, type, value);
-                kind = nbt instanceof java.util.Map<?, ?> ? SsCore.data_type.COMPOUND : SsCore.data_type.LIST;
+                kind = nbt instanceof java.util.Map<?, ?> ? SoulCore.data_type.COMPOUND : SoulCore.data_type.LIST;
                 bytes = Snbt.write(nbt).getBytes(StandardCharsets.UTF_8);
             }
         }
         var s = Native.scratch();
         MemorySegment data = s.alloc(Math.max(bytes.length, 1));
         MemorySegment.copy(bytes, 0, data, JAVA_BYTE, 0, bytes.length);
-        MemorySegment rec = s.alloc(SsCore.DataValue.SIZE);
+        MemorySegment rec = s.alloc(SoulCore.DataValue.SIZE);
         rec.fill((byte) 0);
-        rec.set(JAVA_INT, SsCore.DataValue.kind, kind);
-        rec.set(ADDRESS, SsCore.DataValue.bytes + SsCore.Bytes.ptr, data);
-        rec.set(JAVA_LONG, SsCore.DataValue.bytes + SsCore.Bytes.len, bytes.length);
-        int status = SsEntities.set_data(Ctx.current(), s.uuid(entity.getUniqueId()), s.str(key.toString()), rec);
+        rec.set(JAVA_INT, SoulCore.DataValue.kind, kind);
+        rec.set(ADDRESS, SoulCore.DataValue.bytes + SoulCore.Bytes.ptr, data);
+        rec.set(JAVA_LONG, SoulCore.DataValue.bytes + SoulCore.Bytes.len, bytes.length);
+        int status = SoulEntities.set_data(Ctx.current(), s.uuid(entity.getUniqueId()), s.str(key.toString()), rec);
         if (!deferred(status, () -> set(key, type, value))) {
             Ctx.check(status, "PersistentDataContainer.set");
         }
@@ -121,7 +121,7 @@ public abstract class VEntityData extends org.bukkit.craftbukkit.persistence.Cra
      * world read-only): Paper allows it, so it is made on the world's owner right after.
      */
     private boolean deferred(int status, Runnable write) {
-        if (status != SsCore.status.WRONG_OWNER || Ctx.current().address() == 0) {
+        if (status != SoulCore.status.WRONG_OWNER || Ctx.current().address() == 0) {
             return false;
         }
         Layer.server.scheduler.onWorld(entity.worldId(), write);
@@ -160,38 +160,38 @@ public abstract class VEntityData extends org.bukkit.craftbukkit.persistence.Cra
         var s = Native.scratch();
         int[] kind = new int[1];
         byte[][] value = new byte[1][];
-        int status = Native.forEach(sink -> SsEntities.data(Ctx.current(), s.uuid(entity.getUniqueId()), s.str(key.toString()), sink),
+        int status = Native.forEach(sink -> SoulEntities.data(Ctx.current(), s.uuid(entity.getUniqueId()), s.str(key.toString()), sink),
                 item -> {
-                    kind[0] = item.get(JAVA_INT, SsCore.DataValue.kind);
-                    long len = item.get(JAVA_LONG, SsCore.DataValue.bytes + SsCore.Bytes.len);
+                    kind[0] = item.get(JAVA_INT, SoulCore.DataValue.kind);
+                    long len = item.get(JAVA_LONG, SoulCore.DataValue.bytes + SoulCore.Bytes.len);
                     value[0] = len == 0 ? new byte[0]
-                            : item.get(ADDRESS, SsCore.DataValue.bytes + SsCore.Bytes.ptr).reinterpret(len).toArray(JAVA_BYTE);
+                            : item.get(ADDRESS, SoulCore.DataValue.bytes + SoulCore.Bytes.ptr).reinterpret(len).toArray(JAVA_BYTE);
                 });
-        if (status == SsCore.status.NOT_FOUND || value[0] == null) {
+        if (status == SoulCore.status.NOT_FOUND || value[0] == null) {
             return null;
         }
         Ctx.check(status, "PersistentDataContainer.get");
         ByteBuffer b = ByteBuffer.wrap(value[0]).order(ByteOrder.LITTLE_ENDIAN);
         return switch (kind[0]) {
-            case SsCore.data_type.BYTE -> b.get();
-            case SsCore.data_type.SHORT -> b.getShort();
-            case SsCore.data_type.INT -> b.getInt();
-            case SsCore.data_type.LONG -> b.getLong();
-            case SsCore.data_type.FLOAT -> b.getFloat();
-            case SsCore.data_type.DOUBLE -> b.getDouble();
-            case SsCore.data_type.BYTE_ARRAY -> b.array();
-            case SsCore.data_type.STRING -> new String(b.array(), StandardCharsets.UTF_8);
-            case SsCore.data_type.INT_ARRAY -> {
+            case SoulCore.data_type.BYTE -> b.get();
+            case SoulCore.data_type.SHORT -> b.getShort();
+            case SoulCore.data_type.INT -> b.getInt();
+            case SoulCore.data_type.LONG -> b.getLong();
+            case SoulCore.data_type.FLOAT -> b.getFloat();
+            case SoulCore.data_type.DOUBLE -> b.getDouble();
+            case SoulCore.data_type.BYTE_ARRAY -> b.array();
+            case SoulCore.data_type.STRING -> new String(b.array(), StandardCharsets.UTF_8);
+            case SoulCore.data_type.INT_ARRAY -> {
                 int[] a = new int[b.remaining() / 4];
                 b.asIntBuffer().get(a);
                 yield a;
             }
-            case SsCore.data_type.LONG_ARRAY -> {
+            case SoulCore.data_type.LONG_ARRAY -> {
                 long[] a = new long[b.remaining() / 8];
                 b.asLongBuffer().get(a);
                 yield a;
             }
-            case SsCore.data_type.COMPOUND, SsCore.data_type.LIST -> new Nested(Snbt.parse(new String(b.array(), StandardCharsets.UTF_8)));
+            case SoulCore.data_type.COMPOUND, SoulCore.data_type.LIST -> new Nested(Snbt.parse(new String(b.array(), StandardCharsets.UTF_8)));
             default -> null;
         };
     }
@@ -242,7 +242,7 @@ public abstract class VEntityData extends org.bukkit.craftbukkit.persistence.Cra
             return;
         }
         var s = Native.scratch();
-        int status = SsEntities.remove_data(Ctx.current(), s.uuid(entity.getUniqueId()), s.str(key.toString()));
+        int status = SoulEntities.remove_data(Ctx.current(), s.uuid(entity.getUniqueId()), s.str(key.toString()));
         if (!deferred(status, () -> remove(key))) {
             Ctx.check(status, "PersistentDataContainer.remove");
         }
@@ -255,7 +255,7 @@ public abstract class VEntityData extends org.bukkit.craftbukkit.persistence.Cra
         }
         var s = Native.scratch();
         java.util.List<String> names = new java.util.ArrayList<>();
-        Ctx.check(Native.forEach(sink -> SsEntities.data_keys(Ctx.current(), s.uuid(entity.getUniqueId()), sink),
+        Ctx.check(Native.forEach(sink -> SoulEntities.data_keys(Ctx.current(), s.uuid(entity.getUniqueId()), sink),
                 item -> names.add(Native.string(item))), "PersistentDataContainer.getKeys");
         Set<NamespacedKey> keys = new LinkedHashSet<>();
         for (String line : names) {

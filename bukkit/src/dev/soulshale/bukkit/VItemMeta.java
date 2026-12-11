@@ -1357,7 +1357,7 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
         long stack = Api.stack("{id:" + Snbt.quote(item.toString()) + ",count:1}");
         String component;
         try {
-            component = dev.soulshale.jvm.Native.readString(buf -> dev.soulshale.jvm.abi.SsItems.component(
+            component = dev.soulshale.jvm.Native.readString(buf -> dev.soulshale.jvm.abi.SoulItems.component(
                     dev.soulshale.jvm.Native.plugin, stack, dev.soulshale.jvm.Native.scratchKept().str(MODIFIERS), buf));
         } finally {
             Api.release(stack);

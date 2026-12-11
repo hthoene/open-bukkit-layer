@@ -2,7 +2,7 @@
 package dev.soulshale.bukkit;
 
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.SsInventories;
+import dev.soulshale.jvm.abi.SoulInventories;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -64,7 +64,7 @@ final class VMerchant implements Merchant {
         if (p == null || !(p.openView != null && p.openView.top instanceof VMenuInventory m && m.merchant == this)) {
             return;
         }
-        String text = Native.readString(buf -> SsInventories.menu_offers(Ctx.current(), Native.scratch().uuid(p.getUniqueId()), buf));
+        String text = Native.readString(buf -> SoulInventories.menu_offers(Ctx.current(), Native.scratch().uuid(p.getUniqueId()), buf));
         if (text == null || text.isEmpty()) {
             return;
         }

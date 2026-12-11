@@ -2,8 +2,8 @@
 package dev.soulshale.bukkit;
 
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.SsCore;
-import dev.soulshale.jvm.abi.SsWorlds;
+import dev.soulshale.jvm.abi.SoulCore;
+import dev.soulshale.jvm.abi.SoulWorlds;
 import io.papermc.paper.entity.poi.PoiSearchResult;
 import io.papermc.paper.entity.poi.PoiType;
 import io.papermc.paper.world.WorldClock;
@@ -32,7 +32,7 @@ interface VWorldRound3 extends World {
     final class On {
         private On() {}
 
-        static final boolean ON = !Native.table(SsWorlds.NAME, SsWorlds.MAJOR, 10).equals(MemorySegment.NULL);
+        static final boolean ON = !Native.table(SoulWorlds.NAME, SoulWorlds.MAJOR, 10).equals(MemorySegment.NULL);
     }
 
     private static void need(String what) {
@@ -65,32 +65,32 @@ interface VWorldRound3 extends World {
         VEntityKinds.notNull(clock, "Clock");
         return onWorld(() -> {
             var s = Native.scratch();
-            MemorySegment out = s.alloc(SsWorlds.ClockInfo.SIZE);
+            MemorySegment out = s.alloc(SoulWorlds.ClockInfo.SIZE);
             out.fill((byte) 0);
-            out.set(JAVA_INT, SsWorlds.ClockInfo.size, (int) SsWorlds.ClockInfo.SIZE);
+            out.set(JAVA_INT, SoulWorlds.ClockInfo.size, (int) SoulWorlds.ClockInfo.SIZE);
             int key = Api.key(clock.getKey().toString());
-            int status = key == 0 ? SsCore.status.NOT_FOUND
-                    : SsWorlds.clock(Ctx.current(), s.world(Api.handle(worldId())), key, out);
-            if (status == SsCore.status.NOT_FOUND) {
+            int status = key == 0 ? SoulCore.status.NOT_FOUND
+                    : SoulWorlds.clock(Ctx.current(), s.world(Api.handle(worldId())), key, out);
+            if (status == SoulCore.status.NOT_FOUND) {
                 throw new IllegalArgumentException("This world has no clock " + clock.getKey());
             }
             Ctx.check(status, what);
-            return new Object[] {out.get(JAVA_LONG, SsWorlds.ClockInfo.total_ticks),
-                out.get(JAVA_FLOAT, SsWorlds.ClockInfo.rate), out.get(JAVA_INT, SsWorlds.ClockInfo.paused) != 0};
+            return new Object[] {out.get(JAVA_LONG, SoulWorlds.ClockInfo.total_ticks),
+                out.get(JAVA_FLOAT, SoulWorlds.ClockInfo.rate), out.get(JAVA_INT, SoulWorlds.ClockInfo.paused) != 0};
         });
     }
 
     private void setClock(WorldClock clock, long ticks, float rate, boolean paused, String what) {
         onWorld(() -> {
             var s = Native.scratch();
-            MemorySegment info = s.alloc(SsWorlds.ClockInfo.SIZE);
+            MemorySegment info = s.alloc(SoulWorlds.ClockInfo.SIZE);
             info.fill((byte) 0);
-            info.set(JAVA_INT, SsWorlds.ClockInfo.size, (int) SsWorlds.ClockInfo.SIZE);
-            info.set(JAVA_LONG, SsWorlds.ClockInfo.total_ticks, ticks);
-            info.set(JAVA_FLOAT, SsWorlds.ClockInfo.rate, rate);
-            info.set(JAVA_INT, SsWorlds.ClockInfo.paused, paused ? 1 : 0);
+            info.set(JAVA_INT, SoulWorlds.ClockInfo.size, (int) SoulWorlds.ClockInfo.SIZE);
+            info.set(JAVA_LONG, SoulWorlds.ClockInfo.total_ticks, ticks);
+            info.set(JAVA_FLOAT, SoulWorlds.ClockInfo.rate, rate);
+            info.set(JAVA_INT, SoulWorlds.ClockInfo.paused, paused ? 1 : 0);
             int key = Api.key(clock.getKey().toString());
-            Ctx.check(SsWorlds.set_clock(Ctx.current(), s.world(Api.handle(worldId())), key, info), what);
+            Ctx.check(SoulWorlds.set_clock(Ctx.current(), s.world(Api.handle(worldId())), key, info), what);
             return null;
         });
     }
@@ -150,9 +150,9 @@ interface VWorldRound3 extends World {
         return onWorld(() -> {
             var s = Native.scratch();
             MemorySegment out = s.alloc(4);
-            int status = SsWorlds.structure_at(Ctx.current(), s.world(Api.handle(worldId())),
+            int status = SoulWorlds.structure_at(Ctx.current(), s.world(Api.handle(worldId())),
                     s.pos(position.blockX(), position.blockY(), position.blockZ()), s.str(structure.getKey().toString()), out);
-            if (status == SsCore.status.NOT_FOUND) {
+            if (status == SoulCore.status.NOT_FOUND) {
                 return false;
             }
             Ctx.check(status, "World.hasStructureAt");
@@ -183,17 +183,17 @@ interface VWorldRound3 extends World {
         return onWorld(() -> {
             var s = Native.scratch();
             List<PoiSearchResult> out = new ArrayList<>();
-            int status = Native.forEach(sink -> SsWorlds.poi(Ctx.current(), s.world(Api.handle(worldId())), pos(s, origin),
+            int status = Native.forEach(sink -> SoulWorlds.poi(Ctx.current(), s.world(Api.handle(worldId())), pos(s, origin),
                     radius, occ, sink), item -> {
-                        String key = Api.keyName(item.get(JAVA_INT, SsWorlds.PoiHit.kind));
+                        String key = Api.keyName(item.get(JAVA_INT, SoulWorlds.PoiHit.kind));
                         NamespacedKey k = key == null ? null : NamespacedKey.fromString(key);
                         PoiType type = k == null ? null : io.papermc.paper.registry.RegistryAccess.registryAccess()
                                 .getRegistry(io.papermc.paper.registry.RegistryKey.POINT_OF_INTEREST_TYPE).get(k);
                         if (type != null) {
                             out.add(new PoiResult(type, new Location(this,
-                                    item.get(JAVA_INT, SsWorlds.PoiHit.pos + SsCore.BlockPos.x),
-                                    item.get(JAVA_INT, SsWorlds.PoiHit.pos + SsCore.BlockPos.y),
-                                    item.get(JAVA_INT, SsWorlds.PoiHit.pos + SsCore.BlockPos.z))));
+                                    item.get(JAVA_INT, SoulWorlds.PoiHit.pos + SoulCore.BlockPos.x),
+                                    item.get(JAVA_INT, SoulWorlds.PoiHit.pos + SoulCore.BlockPos.y),
+                                    item.get(JAVA_INT, SoulWorlds.PoiHit.pos + SoulCore.BlockPos.z))));
                         }
                     });
             Ctx.check(status, what);

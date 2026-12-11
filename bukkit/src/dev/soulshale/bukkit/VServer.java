@@ -81,10 +81,10 @@ public abstract class VServer extends VServerAccess {
                 org.bukkit.plugin.Plugin plugin, String channel, org.bukkit.plugin.messaging.PluginMessageListener listener) {
             var registration = super.registerIncomingPluginChannel(plugin, channel, listener);
             String id = validateAndCorrectChannel(channel);
-            int status = dev.soulshale.jvm.abi.SsNetwork.register_channel(dev.soulshale.jvm.Native.plugin,
+            int status = dev.soulshale.jvm.abi.SoulNetwork.register_channel(dev.soulshale.jvm.Native.plugin,
                     dev.soulshale.jvm.Native.scratch().str(id));
-            if (status != dev.soulshale.jvm.abi.SsCore.status.OK) {
-                dev.soulshale.jvm.Native.log(dev.soulshale.jvm.abi.SsCore.log_level.WARN, "Plugin messages on " + id + " of "
+            if (status != dev.soulshale.jvm.abi.SoulCore.status.OK) {
+                dev.soulshale.jvm.Native.log(dev.soulshale.jvm.abi.SoulCore.log_level.WARN, "Plugin messages on " + id + " of "
                         + plugin.getName() + " will not arrive: the server did not accept the channel (status " + status + ")");
             }
             return registration;
@@ -136,13 +136,13 @@ public abstract class VServer extends VServerAccess {
         worlds.clear();
         Api.refreshWorlds();
         List<Long> handles = new ArrayList<>();
-        Native.forEach(sink -> SsWorlds.list(Native.plugin, sink), item -> handles.add(Native.handle(item, 0)));
+        Native.forEach(sink -> SoulWorlds.list(Native.plugin, sink), item -> handles.add(Native.handle(item, 0)));
         for (long handle : handles) {
             var s = Native.scratch();
             String[] name = {null};
-            Native.forEach(sink -> SsWorlds.info(Native.plugin, s.world(handle), sink), info -> {
-                if ((info.get(JAVA_INT, SsWorlds.WorldInfo.flags) & SsWorlds.world_flag.LOADED) != 0) {
-                    name[0] = Native.string(info.asSlice(SsWorlds.WorldInfo.dimension, SsCore.Str.SIZE));
+            Native.forEach(sink -> SoulWorlds.info(Native.plugin, s.world(handle), sink), info -> {
+                if ((info.get(JAVA_INT, SoulWorlds.WorldInfo.flags) & SoulWorlds.world_flag.LOADED) != 0) {
+                    name[0] = Native.string(info.asSlice(SoulWorlds.WorldInfo.dimension, SoulCore.Str.SIZE));
                 }
             });
             int id = Native.index(handle);
@@ -471,7 +471,7 @@ public abstract class VServer extends VServerAccess {
     @Override
     public int getSpawnRadius() {
         MemorySegment out = Native.scratch().alloc(4);
-        if (SsServer.spawn_protection(Native.plugin, out) == SsCore.status.OK) {
+        if (SoulServer.spawn_protection(Native.plugin, out) == SoulCore.status.OK) {
             return out.get(java.lang.foreign.ValueLayout.JAVA_INT, 0);
         }
         try {
@@ -524,11 +524,11 @@ public abstract class VServer extends VServerAccess {
     @Override
     public int getMaxPlayers() {
         var s = Native.scratch();
-        MemorySegment out = s.alloc(SsServer.ServerStats.SIZE);
-        out.set(JAVA_INT, SsServer.ServerStats.size, (int) SsServer.ServerStats.SIZE);
-        if (SsServer.stats(Native.plugin, out) == SsCore.status.OK) {
+        MemorySegment out = s.alloc(SoulServer.ServerStats.SIZE);
+        out.set(JAVA_INT, SoulServer.ServerStats.size, (int) SoulServer.ServerStats.SIZE);
+        if (SoulServer.stats(Native.plugin, out) == SoulCore.status.OK) {
             // The server's limit, which `setMaxPlayers` changes.
-            return out.get(JAVA_INT, SsServer.ServerStats.max_players);
+            return out.get(JAVA_INT, SoulServer.ServerStats.max_players);
         }
         try {
             return Integer.parseInt(property("max-players", "20"));
@@ -681,7 +681,7 @@ public abstract class VServer extends VServerAccess {
     public void motd(Component motd) {
         Component m = motd == null ? Component.empty() : motd;
         var s = Native.scratch();
-        Ctx.check(SsServer.set_motd(Native.plugin, s.text(Texts.json(m), SsCore.text_format.JSON)), "Server.motd");
+        Ctx.check(SoulServer.set_motd(Native.plugin, s.text(Texts.json(m), SoulCore.text_format.JSON)), "Server.motd");
         this.motd = m;
     }
 
@@ -733,14 +733,14 @@ public abstract class VServer extends VServerAccess {
     @Override
     public void setWhitelist(boolean on) {
         Native.scratch();
-        Ctx.check(Api.accessSet(SsServer.access_list.WHITELIST_ON, new UUID(0, 0), "", on, ""), "Server.setWhitelist");
+        Ctx.check(Api.accessSet(SoulServer.access_list.WHITELIST_ON, new UUID(0, 0), "", on, ""), "Server.setWhitelist");
         whitelist = on;
     }
 
     @Override
     public boolean isWhitelistEnforced() {
         MemorySegment out = Native.scratch().alloc(4);
-        if (SsServer.whitelist_enforced(Native.plugin, out) == SsCore.status.OK) {
+        if (SoulServer.whitelist_enforced(Native.plugin, out) == SoulCore.status.OK) {
             return out.get(java.lang.foreign.ValueLayout.JAVA_INT, 0) != 0;
         }
         return Boolean.parseBoolean(property("enforce-whitelist", "false"));
@@ -790,12 +790,12 @@ public abstract class VServer extends VServerAccess {
     @Override
     public int getCurrentTick() {
         var s = Native.scratch();
-        MemorySegment out = s.alloc(SsServer.ServerStats.SIZE);
-        out.set(JAVA_INT, SsServer.ServerStats.size, (int) SsServer.ServerStats.SIZE);
-        if (SsServer.stats(Native.plugin, out) != SsCore.status.OK) {
+        MemorySegment out = s.alloc(SoulServer.ServerStats.SIZE);
+        out.set(JAVA_INT, SoulServer.ServerStats.size, (int) SoulServer.ServerStats.SIZE);
+        if (SoulServer.stats(Native.plugin, out) != SoulCore.status.OK) {
             return 0;
         }
-        return (int) out.get(JAVA_LONG, SsServer.ServerStats.tick);
+        return (int) out.get(JAVA_LONG, SoulServer.ServerStats.tick);
     }
 
     @Override
@@ -806,7 +806,7 @@ public abstract class VServer extends VServerAccess {
     @Override
     public void shutdown() {
         var s = Native.scratch();
-        SsCommands.run_console(Native.plugin, s.str("stop"));
+        SoulCommands.run_console(Native.plugin, s.str("stop"));
     }
 
     // ----- Players
@@ -1044,9 +1044,9 @@ public abstract class VServer extends VServerAccess {
             };
         }
         int environment = switch (creator.environment()) {
-            case NETHER -> SsWorlds.environment.NETHER;
-            case THE_END -> SsWorlds.environment.THE_END;
-            default -> SsWorlds.environment.NORMAL;
+            case NETHER -> SoulWorlds.environment.NETHER;
+            case THE_END -> SoulWorlds.environment.THE_END;
+            default -> SoulWorlds.environment.NORMAL;
         };
         // before the record: asking the plugin may use this thread's scratch
         String dimensionType = WorldStems.dimensionType(creator.name(), chunkGenerator);
@@ -1057,39 +1057,39 @@ public abstract class VServer extends VServerAccess {
         // Its own memory, not the thread's scratch: the WorldInitEvent of a plugin-generated
         // world runs plugins while the server creates it (initCreated).
         try (java.lang.foreign.Arena arena = java.lang.foreign.Arena.ofConfined()) {
-            MemorySegment spec = arena.allocate(SsWorlds.WorldCreate.SIZE, 8);
-            spec.set(java.lang.foreign.ValueLayout.JAVA_INT, SsWorlds.WorldCreate.size, (int) SsWorlds.WorldCreate.SIZE);
-            str(arena, spec, SsWorlds.WorldCreate.name, keyed ? key : creator.name());
-            spec.set(java.lang.foreign.ValueLayout.JAVA_INT, SsWorlds.WorldCreate.environment, environment);
-            str(arena, spec, SsWorlds.WorldCreate.generator, generator);
-            spec.set(java.lang.foreign.ValueLayout.JAVA_LONG, SsWorlds.WorldCreate.seed, creator.seed());
+            MemorySegment spec = arena.allocate(SoulWorlds.WorldCreate.SIZE, 8);
+            spec.set(java.lang.foreign.ValueLayout.JAVA_INT, SoulWorlds.WorldCreate.size, (int) SoulWorlds.WorldCreate.SIZE);
+            str(arena, spec, SoulWorlds.WorldCreate.name, keyed ? key : creator.name());
+            spec.set(java.lang.foreign.ValueLayout.JAVA_INT, SoulWorlds.WorldCreate.environment, environment);
+            str(arena, spec, SoulWorlds.WorldCreate.generator, generator);
+            spec.set(java.lang.foreign.ValueLayout.JAVA_LONG, SoulWorlds.WorldCreate.seed, creator.seed());
             // As Paper: a plugin generator's Vanilla parts are those of the creator's world type
             int base = chunkGenerator == null ? 0 : switch (creator.type()) {
-                case FLAT -> SsWorlds.world_create_flag.FLAT_BASE;
-                case AMPLIFIED -> SsWorlds.world_create_flag.AMPLIFIED_BASE;
-                case LARGE_BIOMES -> SsWorlds.world_create_flag.LARGE_BIOMES_BASE;
+                case FLAT -> SoulWorlds.world_create_flag.FLAT_BASE;
+                case AMPLIFIED -> SoulWorlds.world_create_flag.AMPLIFIED_BASE;
+                case LARGE_BIOMES -> SoulWorlds.world_create_flag.LARGE_BIOMES_BASE;
                 default -> 0;
             };
-            spec.set(java.lang.foreign.ValueLayout.JAVA_INT, SsWorlds.WorldCreate.flags,
-                    SsWorlds.world_create_flag.SEED | base
-                            | (creator.generateStructures() ? 0 : SsWorlds.world_create_flag.NO_STRUCTURES));
+            spec.set(java.lang.foreign.ValueLayout.JAVA_INT, SoulWorlds.WorldCreate.flags,
+                    SoulWorlds.world_create_flag.SEED | base
+                            | (creator.generateStructures() ? 0 : SoulWorlds.world_create_flag.NO_STRUCTURES));
             if (dimensionType != null) {
-                str(arena, spec, SsWorlds.WorldCreate.dimension_type, dimensionType);
+                str(arena, spec, SoulWorlds.WorldCreate.dimension_type, dimensionType);
             }
             // As Paper: a new world takes the generator's fixed spawn instead of searching one
             // (which generates chunks while the server waits)
             double[] spawn = chunkGenerator == null ? null
                     : Generators.fixedSpawn(chunkGenerator, creator.name(), creator.environment(), creator.seed());
             if (spawn != null) {
-                spec.set(java.lang.foreign.ValueLayout.JAVA_DOUBLE, SsWorlds.WorldCreate.spawn + SsCore.Vec3.x, spawn[0]);
-                spec.set(java.lang.foreign.ValueLayout.JAVA_DOUBLE, SsWorlds.WorldCreate.spawn + SsCore.Vec3.y, spawn[1]);
-                spec.set(java.lang.foreign.ValueLayout.JAVA_DOUBLE, SsWorlds.WorldCreate.spawn + SsCore.Vec3.z, spawn[2]);
-                spec.set(java.lang.foreign.ValueLayout.JAVA_FLOAT, SsWorlds.WorldCreate.spawn_yaw, (float) spawn[3]);
-                spec.set(java.lang.foreign.ValueLayout.JAVA_INT, SsWorlds.WorldCreate.flags,
-                        spec.get(java.lang.foreign.ValueLayout.JAVA_INT, SsWorlds.WorldCreate.flags)
-                                | SsWorlds.world_create_flag.SPAWN);
+                spec.set(java.lang.foreign.ValueLayout.JAVA_DOUBLE, SoulWorlds.WorldCreate.spawn + SoulCore.Vec3.x, spawn[0]);
+                spec.set(java.lang.foreign.ValueLayout.JAVA_DOUBLE, SoulWorlds.WorldCreate.spawn + SoulCore.Vec3.y, spawn[1]);
+                spec.set(java.lang.foreign.ValueLayout.JAVA_DOUBLE, SoulWorlds.WorldCreate.spawn + SoulCore.Vec3.z, spawn[2]);
+                spec.set(java.lang.foreign.ValueLayout.JAVA_FLOAT, SoulWorlds.WorldCreate.spawn_yaw, (float) spawn[3]);
+                spec.set(java.lang.foreign.ValueLayout.JAVA_INT, SoulWorlds.WorldCreate.flags,
+                        spec.get(java.lang.foreign.ValueLayout.JAVA_INT, SoulWorlds.WorldCreate.flags)
+                                | SoulWorlds.world_create_flag.SPAWN);
             }
-            MemorySegment out = arena.allocate(SsCore.WorldHandle.SIZE, 8);
+            MemorySegment out = arena.allocate(SoulCore.WorldHandle.SIZE, 8);
             CREATING.set(new Creating(creator, key, dimensionType));
             try {
                 Ctx.check(openWorld(spec, out), "Server.createWorld");
@@ -1163,10 +1163,10 @@ public abstract class VServer extends VServerAccess {
         CREATING.remove();
         int id;
         try (java.lang.foreign.Arena arena = java.lang.foreign.Arena.ofConfined()) {
-            MemorySegment name = arena.allocate(SsCore.Str.SIZE, 8);
+            MemorySegment name = arena.allocate(SoulCore.Str.SIZE, 8);
             str(arena, name, 0, dimension);
-            MemorySegment out = arena.allocate(SsCore.WorldHandle.SIZE, 8);
-            if (SsWorlds.find(Native.plugin, name, out) != SsCore.status.OK) {
+            MemorySegment out = arena.allocate(SoulCore.WorldHandle.SIZE, 8);
+            if (SoulWorlds.find(Native.plugin, name, out) != SoulCore.status.OK) {
                 return;
             }
             id = Native.index(Native.handle(out, 0));
@@ -1186,8 +1186,8 @@ public abstract class VServer extends VServerAccess {
         byte[] bytes = value.getBytes(java.nio.charset.StandardCharsets.UTF_8);
         MemorySegment data = arena.allocate(Math.max(1, bytes.length));
         MemorySegment.copy(bytes, 0, data, java.lang.foreign.ValueLayout.JAVA_BYTE, 0, bytes.length);
-        record.set(java.lang.foreign.ValueLayout.ADDRESS, offset + SsCore.Str.ptr, data);
-        record.set(java.lang.foreign.ValueLayout.JAVA_LONG, offset + SsCore.Str.len, bytes.length);
+        record.set(java.lang.foreign.ValueLayout.ADDRESS, offset + SoulCore.Str.ptr, data);
+        record.set(java.lang.foreign.ValueLayout.JAVA_LONG, offset + SoulCore.Str.len, bytes.length);
     }
 
     /** Makes a world {@link #createWorld} created known to the plugins. */
@@ -1216,9 +1216,9 @@ public abstract class VServer extends VServerAccess {
      */
     private static int openWorld(MemorySegment spec, MemorySegment out) {
         if (!Ctx.current().equals(MemorySegment.NULL)) {
-            return SsWorlds.open(Ctx.current(), spec, out);
+            return SoulWorlds.open(Ctx.current(), spec, out);
         }
-        return SsWorlds.create(Native.plugin, spec, out);
+        return SoulWorlds.create(Native.plugin, spec, out);
     }
 
     @Override
@@ -1232,7 +1232,7 @@ public abstract class VServer extends VServerAccess {
             return false;
         }
         Native.scratch();
-        if (SsWorlds.unload(Native.plugin, Api.world(w.id), save ? 1 : 0) != SsCore.status.OK) {
+        if (SoulWorlds.unload(Native.plugin, Api.world(w.id), save ? 1 : 0) != SoulCore.status.OK) {
             return false;
         }
         worlds.set(w.id, null);
@@ -1319,7 +1319,7 @@ public abstract class VServer extends VServerAccess {
             }
         }
         var s = Native.scratch();
-        SsServer.broadcast(Native.plugin, s.text(Texts.json(message), SsCore.text_format.JSON));
+        SoulServer.broadcast(Native.plugin, s.text(Texts.json(message), SoulCore.text_format.JSON));
         // Paper counts every recipient: the players and the console.
         return players.size() + 1;
     }
@@ -1377,7 +1377,7 @@ public abstract class VServer extends VServerAccess {
     @Override
     public void reloadData() {
         var s = Native.scratch();
-        SsCommands.run_console(Native.plugin, s.str("reload"));
+        SoulCommands.run_console(Native.plugin, s.str("reload"));
         PaperCommands.reload();
     }
 
@@ -1399,7 +1399,7 @@ public abstract class VServer extends VServerAccess {
                       - version $1-
                     """);
         } catch (java.io.IOException e) {
-            Native.log(SsCore.log_level.WARN, "Could not write commands.yml: " + e);
+            Native.log(SoulCore.log_level.WARN, "Could not write commands.yml: " + e);
         }
     }
 
@@ -1452,7 +1452,7 @@ public abstract class VServer extends VServerAccess {
                     aliases: now-in-commands.yml
                     """);
         } catch (java.io.IOException e) {
-            Native.log(SsCore.log_level.WARN, "Could not write bukkit.yml: " + e);
+            Native.log(SoulCore.log_level.WARN, "Could not write bukkit.yml: " + e);
         }
     }
 

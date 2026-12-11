@@ -116,7 +116,7 @@ public final class Layer implements JvmPlugin {
     private static String setting(String key) {
         var s = Native.scratch();
         java.lang.foreign.MemorySegment buf = s.strBuf(256);
-        if (dev.soulshale.jvm.abi.SsData.config_string(Native.plugin, s.str(key), buf) != SsCore.status.OK) {
+        if (dev.soulshale.jvm.abi.SoulData.config_string(Native.plugin, s.str(key), buf) != SoulCore.status.OK) {
             return null;
         }
         return Native.string(buf, true);
@@ -126,7 +126,7 @@ public final class Layer implements JvmPlugin {
     private static long settingInt(String key, long fallback) {
         var s = Native.scratch();
         java.lang.foreign.MemorySegment out = s.alloc(8);
-        if (dev.soulshale.jvm.abi.SsData.config_int(Native.plugin, s.str(key), out) != SsCore.status.OK) {
+        if (dev.soulshale.jvm.abi.SoulData.config_int(Native.plugin, s.str(key), out) != SoulCore.status.OK) {
             return fallback;
         }
         return out.get(java.lang.foreign.ValueLayout.JAVA_LONG, 0);
@@ -164,11 +164,11 @@ public final class Layer implements JvmPlugin {
                 }
                 Candidate other = found.putIfAbsent(c.description.getName(), c);
                 if (other != null) {
-                    Native.log(SsCore.log_level.ERROR, "Ambiguous plugin name " + c.description.getName() + ": "
+                    Native.log(SoulCore.log_level.ERROR, "Ambiguous plugin name " + c.description.getName() + ": "
                             + other.file.getName() + " and " + jar.getFileName() + "; the second is skipped");
                 }
             } catch (Throwable t) {
-                Native.log(SsCore.log_level.ERROR, "Could not read " + jar.getFileName() + ": " + Native.trace(t));
+                Native.log(SoulCore.log_level.ERROR, "Could not read " + jar.getFileName() + ": " + Native.trace(t));
             }
         }
         bundled(found);
@@ -176,7 +176,7 @@ public final class Layer implements JvmPlugin {
             Candidate c = found.remove(name);
             if (c != null) {
                 parked.put(name, c);
-                Native.log(SsCore.log_level.INFO, "Not loading " + name + ": disabled with /soulshale plugins disable");
+                Native.log(SoulCore.log_level.INFO, "Not loading " + name + ": disabled with /soulshale plugins disable");
             }
         }
         Map<File, List<String>> scanned = new LinkedHashMap<>();
@@ -199,7 +199,7 @@ public final class Layer implements JvmPlugin {
         try {
             java.util.Objects.requireNonNull(org.bukkit.GameRule.ANNOUNCE_ADVANCEMENTS);
         } catch (Throwable t) {
-            Native.log(SsCore.log_level.WARN, "Game rule constants: " + Native.trace(t));
+            Native.log(SoulCore.log_level.WARN, "Game rule constants: " + Native.trace(t));
         }
         for (Candidate c : parked.values()) {
             server.pluginManager.parked.put(c.description.getName(), c);
@@ -213,9 +213,9 @@ public final class Layer implements JvmPlugin {
             try {
                 created.add(create(c));
             } catch (UnsupportedClassVersionError e) {
-                Native.log(SsCore.log_level.ERROR, "Could not load " + c.file.getName() + ": " + newerJava(e));
+                Native.log(SoulCore.log_level.ERROR, "Could not load " + c.file.getName() + ": " + newerJava(e));
             } catch (Throwable t) {
-                Native.log(SsCore.log_level.ERROR, "Could not load " + c.file.getName() + ": " + Native.trace(t));
+                Native.log(SoulCore.log_level.ERROR, "Could not load " + c.file.getName() + ": " + Native.trace(t));
             }
         }
         // Names (and provided names) of plugins that load again later: a plugin that needs one
@@ -228,7 +228,7 @@ public final class Layer implements JvmPlugin {
                         .filter(later::contains).findFirst().orElse(null);
                 int before = loadAgain.size();
                 if (needed != null) {
-                    Native.log(SsCore.log_level.INFO, d.getName() + " needs " + needed + "; it loads again after it");
+                    Native.log(SoulCore.log_level.INFO, d.getName() + " needs " + needed + "; it loads again after it");
                     loadAgain.add(new Deferred(p.candidate, forget(p.plugin, p.loader)));
                 } else {
                     onLoad(p);
@@ -238,7 +238,7 @@ public final class Layer implements JvmPlugin {
                     later.addAll(d.getProvides());
                 }
             } catch (Throwable t) {
-                Native.log(SsCore.log_level.ERROR, "Could not load " + p.candidate.file.getName() + ": " + Native.trace(t));
+                Native.log(SoulCore.log_level.ERROR, "Could not load " + p.candidate.file.getName() + ": " + Native.trace(t));
             }
         }
         PluginPacks.finish();
@@ -249,7 +249,7 @@ public final class Layer implements JvmPlugin {
             // The channels clients listen on (Player.getListeningPluginChannels).
             optional("plugin channels", () -> {
                 for (String c : List.of("minecraft:register", "minecraft:unregister")) {
-                    dev.soulshale.jvm.abi.SsNetwork.register_channel(Native.plugin, Native.scratch().str(c));
+                    dev.soulshale.jvm.abi.SoulNetwork.register_channel(Native.plugin, Native.scratch().str(c));
                 }
             });
             optional("permission providers", Commands::providePermissions);
@@ -271,7 +271,7 @@ public final class Layer implements JvmPlugin {
         if (!plugins.isEmpty()) {
             Translations.load();
         }
-        Native.log(SsCore.log_level.INFO, "Loaded " + plugins.size() + " Bukkit plugin(s) in "
+        Native.log(SoulCore.log_level.INFO, "Loaded " + plugins.size() + " Bukkit plugin(s) in "
                 + (System.nanoTime() - start) / 1_000_000 + " ms; native events " + kinds);
     }
 
@@ -284,7 +284,7 @@ public final class Layer implements JvmPlugin {
         try {
             step.run();
         } catch (UnsupportedOperationException e) {
-            Native.log(SsCore.log_level.WARN, "The server does not offer " + what + " to plugins (" + e.getMessage()
+            Native.log(SoulCore.log_level.WARN, "The server does not offer " + what + " to plugins (" + e.getMessage()
                     + "): Bukkit plugins that use them get UnsupportedOperationException");
         }
     }
@@ -295,17 +295,17 @@ public final class Layer implements JvmPlugin {
      * (#708); the rest only with plugins.
      */
     static Set<Integer> baseKinds(boolean bare) {
-        Set<Integer> out = new TreeSet<>(List.of(SsEvents.event.PLAYER_JOIN, SsEvents.event.PLAYER_LEAVE));
+        Set<Integer> out = new TreeSet<>(List.of(SoulEvents.event.PLAYER_JOIN, SoulEvents.event.PLAYER_LEAVE));
         if (!bare) {
-            out.add(SsEvents.event.PLAYER_LOGIN);
-            out.add(SsEvents.event.PLAYER_COMMAND);
-            out.add(SsEvents.event.PLAYER_PLUGIN_MESSAGE);
+            out.add(SoulEvents.event.PLAYER_LOGIN);
+            out.add(SoulEvents.event.PLAYER_COMMAND);
+            out.add(SoulEvents.event.PLAYER_PLUGIN_MESSAGE);
             // Dialog callbacks (DialogAction.customClick) need the clicks without a listener.
-            out.add(SsEvents.event.PLAYER_CUSTOM_CLICK);
+            out.add(SoulEvents.event.PLAYER_CUSTOM_CLICK);
             // The players' client options (Player.getLocale, getClientOption).
-            out.add(SsEvents.event.PLAYER_CLIENT_OPTIONS);
+            out.add(SoulEvents.event.PLAYER_CLIENT_OPTIONS);
             // The status of the players' resource packs (Player.getResourcePackStatus).
-            out.add(SsEvents.event.PLAYER_RESOURCE_PACK);
+            out.add(SoulEvents.event.PLAYER_RESOURCE_PACK);
         }
         return out;
     }
@@ -322,7 +322,7 @@ public final class Layer implements JvmPlugin {
                 java.util.ServiceLoader.load(java.sql.Driver.class, loader).stream()
                         .forEach(java.util.ServiceLoader.Provider::get);
             } catch (Throwable t) {
-                Native.log(SsCore.log_level.WARN, "JDBC drivers: " + t);
+                Native.log(SoulCore.log_level.WARN, "JDBC drivers: " + t);
             }
         }, r -> {
             Thread t = new Thread(r, "Bukkit layer JDBC drivers");
@@ -349,7 +349,7 @@ public final class Layer implements JvmPlugin {
     private static void bedrock(Map<String, Candidate> found) {
         Candidate geyser = found.get("Geyser-Spigot");
         if (geyser != null && ownBedrock()) {
-            Native.log(SsCore.log_level.WARN, geyser.file.getName() + ": Geyser accepts Bedrock players as a plugin,"
+            Native.log(SoulCore.log_level.WARN, geyser.file.getName() + ": Geyser accepts Bedrock players as a plugin,"
                     + " and so does Soulshale's own Bedrock frontend ([bedrock] enabled in soulshale.toml). Use one of"
                     + " them: on the same port (Geyser's bedrock.port, Soulshale's [bedrock] port) the second cannot start");
         }
@@ -387,7 +387,7 @@ public final class Layer implements JvmPlugin {
         }
         Candidate installed = found.get(name);
         if (installed != null && runsItself(installed)) {
-            Native.log(SsCore.log_level.INFO, installed.file.getName() + ": " + name + " "
+            Native.log(SoulCore.log_level.INFO, installed.file.getName() + ": " + name + " "
                     + installed.description.getVersion() + " is built for Minecraft "
                     + installed.description.getAPIVersion() + " and runs itself in NMS mode, as on Paper");
             return;
@@ -401,11 +401,11 @@ public final class Layer implements JvmPlugin {
             Candidate own = describe(jar.toFile());
             Candidate real = found.put(name, own);
             if (real != null) {
-                Native.log(SsCore.log_level.INFO, real.file.getName() + " is replaced by Soulshale's " + name + " "
+                Native.log(SoulCore.log_level.INFO, real.file.getName() + " is replaced by Soulshale's " + name + " "
                         + own.description.getVersion() + " (" + what + ")");
             }
         } catch (Throwable t) {
-            Native.log(SsCore.log_level.ERROR, "Could not read " + jar + ": " + Native.trace(t));
+            Native.log(SoulCore.log_level.ERROR, "Could not read " + jar + ": " + Native.trace(t));
         }
     }
 
@@ -438,7 +438,7 @@ public final class Layer implements JvmPlugin {
             }
             JarEntry yml = jar.getJarEntry("plugin.yml");
             if (yml == null) {
-                Native.log(SsCore.log_level.WARN, file.getName() + ": no plugin.yml or paper-plugin.yml; skipped");
+                Native.log(SoulCore.log_level.WARN, file.getName() + ": no plugin.yml or paper-plugin.yml; skipped");
                 return null;
             }
             try (InputStream in = jar.getInputStream(yml)) {
@@ -509,7 +509,7 @@ public final class Layer implements JvmPlugin {
             for (String d : c.description.getDepend()) {
                 String real = provided.get(d);
                 if (real == null) {
-                    Native.log(SsCore.log_level.ERROR, "Could not load " + c.file.getName() + ": it needs the plugin " + d);
+                    Native.log(SoulCore.log_level.ERROR, "Could not load " + c.file.getName() + ": it needs the plugin " + d);
                     skip.add(name);
                 } else {
                     deps.add(real);
@@ -535,7 +535,7 @@ public final class Layer implements JvmPlugin {
                 if (!skip.contains(e.getKey()) && found.get(e.getKey()) != null
                         && found.get(e.getKey()).description.getDepend().stream()
                                 .map(provided::get).anyMatch(skip::contains)) {
-                    Native.log(SsCore.log_level.ERROR, "Could not load " + e.getKey() + ": a plugin it needs is not loaded");
+                    Native.log(SoulCore.log_level.ERROR, "Could not load " + e.getKey() + ": a plugin it needs is not loaded");
                     skip.add(e.getKey());
                     changed = true;
                 }
@@ -558,7 +558,7 @@ public final class Layer implements JvmPlugin {
             }
             if (next == null) {
                 next = rest.getFirst();
-                Native.log(SsCore.log_level.WARN, "Circular dependency involving " + next.description.getName()
+                Native.log(SoulCore.log_level.WARN, "Circular dependency involving " + next.description.getName()
                         + "; loading it first");
             }
             rest.remove(next);
@@ -597,7 +597,7 @@ public final class Layer implements JvmPlugin {
         try (java.util.jar.JarFile jar = new java.util.jar.JarFile(c.file)) {
             java.util.jar.Manifest manifest = jar.getManifest();
             if (manifest != null && manifest.getMainAttributes().getValue("Premain-Class") != null) {
-                Native.log(SsCore.log_level.WARN, c.description.getFullName() + " is a Java agent that rewrites Paper's "
+                Native.log(SoulCore.log_level.WARN, c.description.getFullName() + " is a Java agent that rewrites Paper's "
                         + "server code: Soulshale's game does not run in that code, so the plugin cannot work on Soulshale "
                         + "(also not with -javaagent)");
             }
@@ -662,7 +662,7 @@ public final class Layer implements JvmPlugin {
                 try {
                     server.pluginManager.addPermission(p, false);
                 } catch (IllegalArgumentException e) {
-                    Native.log(SsCore.log_level.WARN, "Plugin " + description.getFullName() + " tried to register permission "
+                    Native.log(SoulCore.log_level.WARN, "Plugin " + description.getFullName() + " tried to register permission "
                             + p.getName() + " but it is already registered");
                 }
             }
@@ -682,7 +682,7 @@ public final class Layer implements JvmPlugin {
         ClassLoader previous = thread.getContextClassLoader();
         thread.setContextClassLoader(loader);
         try {
-            Native.log(SsCore.log_level.INFO, "Loading " + description.getFullName());
+            Native.log(SoulCore.log_level.INFO, "Loading " + description.getFullName());
             try {
                 plugin.onLoad();
             } catch (Throwable t) {
@@ -692,7 +692,7 @@ public final class Layer implements JvmPlugin {
                 // Paper has Mojang's registries before plugins load; here they come with the
                 // worlds: the plugin is dropped and loads again from scratch (new class loader,
                 // fresh static state) once NMS mode runs, before any plugin enables.
-                Native.log(SsCore.log_level.INFO, description.getName() + " uses Minecraft's internals while it loads; "
+                Native.log(SoulCore.log_level.INFO, description.getName() + " uses Minecraft's internals while it loads; "
                         + "it loads again when they are up");
                 loadAgain.add(new Deferred(c, forget(plugin, loader)));
             }
@@ -745,7 +745,7 @@ public final class Layer implements JvmPlugin {
                 loader.addLibrary(authlib);
             }
         }
-        Native.log(SsCore.log_level.INFO, "Loaded Soulshale compatibility adapter for " + plugin
+        Native.log(SoulCore.log_level.INFO, "Loaded Soulshale compatibility adapter for " + plugin
                 + " (unofficial: made by Soulshale, not by the plugin's authors, who do not support it)");
     }
 
@@ -795,7 +795,7 @@ public final class Layer implements JvmPlugin {
         List<Command> out = new ArrayList<>();
         for (var entry : description.getCommands().entrySet()) {
             if (entry.getKey().contains(":")) {
-                Native.log(SsCore.log_level.WARN, "Could not load command " + entry.getKey() + " for plugin "
+                Native.log(SoulCore.log_level.WARN, "Could not load command " + entry.getKey() + " for plugin "
                         + description.getName() + ": illegal characters");
                 continue;
             }
@@ -909,7 +909,7 @@ public final class Layer implements JvmPlugin {
                         plugins.add(Math.min(d.index, plugins.size() - 1), plugins.removeLast());
                     }
                 } catch (Throwable t) {
-                    Native.log(SsCore.log_level.ERROR, "Could not load " + d.candidate.file.getName() + ": " + Native.trace(t));
+                    Native.log(SoulCore.log_level.ERROR, "Could not load " + d.candidate.file.getName() + ": " + Native.trace(t));
                 }
             }
             loadAgain.clear();
@@ -945,7 +945,7 @@ public final class Layer implements JvmPlugin {
                 try {
                     VEntity.prepareCraftClasses();
                 } catch (RuntimeException e) {
-                    Native.log(SsCore.log_level.WARN, "NMS mode: CraftBukkit entity classes: " + Native.trace(e));
+                    Native.log(SoulCore.log_level.WARN, "NMS mode: CraftBukkit entity classes: " + Native.trace(e));
                 }
             }
             for (JavaPlugin p : postWorld) {
@@ -975,7 +975,7 @@ public final class Layer implements JvmPlugin {
             NmsMode.collectBootstrapGarbage();
             IdleGc.schedule(server);
             ClassCache.schedule(server);
-            return SsCore.status.OK;
+            return SoulCore.status.OK;
         } finally {
             Ctx.set(previous);
             Native.epoch++;
@@ -986,18 +986,18 @@ public final class Layer implements JvmPlugin {
     private void enableTimed(JavaPlugin p) {
         long start = System.nanoTime();
         server.pluginManager.enablePlugin(p);
-        Native.log(SsCore.log_level.DEBUG, "Enabled " + p.getName() + " in " + (System.nanoTime() - start) / 1_000_000 + " ms");
+        Native.log(SoulCore.log_level.DEBUG, "Enabled " + p.getName() + " in " + (System.nanoTime() - start) / 1_000_000 + " ms");
     }
 
     /** The players online when the layer loads anew: they join it without a join event. */
     private static void adoptOnlinePlayers() {
-        List<java.util.UUID> online = Native.uuids(out -> SsPlayers.online(Native.plugin, out));
+        List<java.util.UUID> online = Native.uuids(out -> SoulPlayers.online(Native.plugin, out));
         if (online == null) {
             return;
         }
         for (java.util.UUID id : online) {
             MemorySegment uuid = Native.scratch().uuid(id);
-            String name = Native.readString(buf -> SsPlayers.name(Native.plugin, uuid, buf));
+            String name = Native.readString(buf -> SoulPlayers.name(Native.plugin, uuid, buf));
             if (name != null) {
                 server.joined(id, name, null).registerChannels();
             }
@@ -1042,7 +1042,7 @@ public final class Layer implements JvmPlugin {
             server.stopping = true;
             server.pluginManager.disablePlugins();
             server.scheduler.cancelTasks(null);
-            return SsCore.status.OK;
+            return SoulCore.status.OK;
         } finally {
             Ctx.set(previous);
             Native.epoch++;

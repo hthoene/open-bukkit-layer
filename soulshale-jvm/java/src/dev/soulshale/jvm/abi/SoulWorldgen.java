@@ -9,8 +9,8 @@ import static java.lang.foreign.ValueLayout.*;
 
 /** Interface soulshale.worldgen 1.0: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
-public final class SsWorldgen {
-    private SsWorldgen() {}
+public final class SoulWorldgen {
+    private SoulWorldgen() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
@@ -37,8 +37,8 @@ public final class SsWorldgen {
     /** Descriptors of the callback types (for upcall stubs). */
     public static final class Fn {
         private Fn() {}
-        public static final FunctionDescriptor TransformBlockFn = FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.BlockPos.LAYOUT, JAVA_INT, JAVA_INT, ADDRESS);
-        public static final FunctionDescriptor TransformEntityFn = FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Str.LAYOUT, ADDRESS, ADDRESS);
+        public static final FunctionDescriptor TransformBlockFn = FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.BlockPos.LAYOUT, JAVA_INT, JAVA_INT, ADDRESS);
+        public static final FunctionDescriptor TransformEntityFn = FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Str.LAYOUT, ADDRESS, ADDRESS);
     }
 
     /** The interface's name, major and minor version. */

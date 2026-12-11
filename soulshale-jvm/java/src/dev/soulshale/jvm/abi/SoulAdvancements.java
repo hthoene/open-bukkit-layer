@@ -9,8 +9,8 @@ import static java.lang.foreign.ValueLayout.*;
 
 /** Interface soulshale.advancements 1.1: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
-public final class SsAdvancements {
-    private SsAdvancements() {}
+public final class SoulAdvancements {
+    private SoulAdvancements() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
@@ -39,10 +39,10 @@ public final class SsAdvancements {
         public static final long x = 72;
         public static final long y = 76;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
-            SsCore.Str.LAYOUT.withName("title"),
-            SsCore.Str.LAYOUT.withName("description"),
+            SoulCore.Str.LAYOUT.withName("title"),
+            SoulCore.Str.LAYOUT.withName("description"),
             JAVA_LONG.withName("icon"),
-            SsCore.Str.LAYOUT.withName("background"),
+            SoulCore.Str.LAYOUT.withName("background"),
             JAVA_INT.withName("frame"),
             JAVA_INT.withName("show_toast"),
             JAVA_INT.withName("announce_to_chat"),
@@ -57,7 +57,7 @@ public final class SsAdvancements {
         public static final long SIZE = 16;
         public static final long criteria = 0;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
-            SsCore.Items.LAYOUT.withName("criteria")).withName("AdvancementRequirement");
+            SoulCore.Items.LAYOUT.withName("criteria")).withName("AdvancementRequirement");
     }
 
     /** Record AdvancementInfo: layout, size and field offsets. */
@@ -78,16 +78,16 @@ public final class SsAdvancements {
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             JAVA_INT.withName("size"),
             MemoryLayout.paddingLayout(4),
-            SsCore.Str.LAYOUT.withName("key"),
-            SsCore.Str.LAYOUT.withName("parent"),
-            SsCore.Str.LAYOUT.withName("root"),
-            SsCore.Items.LAYOUT.withName("children"),
-            SsCore.Items.LAYOUT.withName("criteria"),
-            SsCore.Items.LAYOUT.withName("requirements"),
-            SsCore.Str.LAYOUT.withName("name"),
+            SoulCore.Str.LAYOUT.withName("key"),
+            SoulCore.Str.LAYOUT.withName("parent"),
+            SoulCore.Str.LAYOUT.withName("root"),
+            SoulCore.Items.LAYOUT.withName("children"),
+            SoulCore.Items.LAYOUT.withName("criteria"),
+            SoulCore.Items.LAYOUT.withName("requirements"),
+            SoulCore.Str.LAYOUT.withName("name"),
             JAVA_INT.withName("has_display"),
             MemoryLayout.paddingLayout(4),
-            SsAdvancements.AdvancementDisplay.LAYOUT.withName("display"),
+            SoulAdvancements.AdvancementDisplay.LAYOUT.withName("display"),
             JAVA_INT.withName("reward_experience"),
             MemoryLayout.paddingLayout(4)).withName("AdvancementInfo");
     }
@@ -100,7 +100,7 @@ public final class SsAdvancements {
         public static final long done = 16;
         public static final long obtained = 24;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
-            SsCore.Str.LAYOUT.withName("criterion"),
+            SoulCore.Str.LAYOUT.withName("criterion"),
             JAVA_INT.withName("done"),
             MemoryLayout.paddingLayout(4),
             JAVA_LONG.withName("obtained")).withName("CriterionProgress");
@@ -142,7 +142,7 @@ public final class SsAdvancements {
     }
 
     private static final class H_info {
-        static final MethodHandle H = Native.link(T.TABLE, 16, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.Str.LAYOUT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, 16, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Str.LAYOUT, ADDRESS), false);
     }
     /** advancements.info [global] -> Each<AdvancementInfo> (normal). */
     public static int info(int plugin, MemorySegment key, MemorySegment out) {
@@ -157,7 +157,7 @@ public final class SsAdvancements {
     }
 
     private static final class H_progress {
-        static final MethodHandle H = Native.link(T.TABLE, 24, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, SsCore.Str.LAYOUT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, 24, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, SoulCore.Str.LAYOUT, ADDRESS), false);
     }
     /** advancements.progress [read(player)] -> Each<CriterionProgress> (normal). */
     public static int progress(MemorySegment ctx, MemorySegment player, MemorySegment key, MemorySegment out) {
@@ -172,7 +172,7 @@ public final class SsAdvancements {
     }
 
     private static final class H_load {
-        static final MethodHandle H = Native.link(T.TABLE, 32, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.Str.LAYOUT, SsCore.Str.LAYOUT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, 32, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Str.LAYOUT, SoulCore.Str.LAYOUT, ADDRESS), false);
     }
     /** advancements.load [global] -> Bool (normal). */
     public static int load(int plugin, MemorySegment key, MemorySegment json, MemorySegment out) {
@@ -187,7 +187,7 @@ public final class SsAdvancements {
     }
 
     private static final class H_remove {
-        static final MethodHandle H = Native.link(T.TABLE, 40, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.Str.LAYOUT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, 40, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Str.LAYOUT, ADDRESS), false);
     }
     /** advancements.remove [global] -> Bool (normal). */
     public static int remove(int plugin, MemorySegment key, MemorySegment out) {

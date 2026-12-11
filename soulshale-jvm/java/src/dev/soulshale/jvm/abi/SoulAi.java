@@ -9,8 +9,8 @@ import static java.lang.foreign.ValueLayout.*;
 
 /** Interface soulshale.ai 1.1: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
-public final class SsAi {
-    private SsAi() {}
+public final class SoulAi {
+    private SoulAi() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
@@ -83,17 +83,17 @@ public final class SsAi {
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             JAVA_INT.withName("size"),
             MemoryLayout.paddingLayout(4),
-            SsCore.Uuid.LAYOUT.withName("mob"),
-            SsCore.WorldHandle.LAYOUT.withName("world"),
-            SsCore.Vec3.LAYOUT.withName("pos"),
+            SoulCore.Uuid.LAYOUT.withName("mob"),
+            SoulCore.WorldHandle.LAYOUT.withName("world"),
+            SoulCore.Vec3.LAYOUT.withName("pos"),
             JAVA_FLOAT.withName("yaw"),
             JAVA_FLOAT.withName("pitch"),
             JAVA_FLOAT.withName("health"),
             JAVA_INT.withName("on_ground"),
             JAVA_INT.withName("navigating"),
             MemoryLayout.paddingLayout(4),
-            SsCore.Uuid.LAYOUT.withName("target"),
-            SsCore.Vec3.LAYOUT.withName("target_pos"),
+            SoulCore.Uuid.LAYOUT.withName("target"),
+            SoulCore.Vec3.LAYOUT.withName("target_pos"),
             JAVA_LONG.withName("game_time")).withName("GoalMob");
     }
 
@@ -110,10 +110,10 @@ public final class SsAi {
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             JAVA_INT.withName("size"),
             JAVA_INT.withName("actions"),
-            SsCore.Vec3.LAYOUT.withName("move_to"),
+            SoulCore.Vec3.LAYOUT.withName("move_to"),
             JAVA_DOUBLE.withName("speed"),
-            SsCore.Vec3.LAYOUT.withName("look_at"),
-            SsCore.Uuid.LAYOUT.withName("target")).withName("GoalAction");
+            SoulCore.Vec3.LAYOUT.withName("look_at"),
+            SoulCore.Uuid.LAYOUT.withName("target")).withName("GoalAction");
     }
 
     /** Record GoalSpec: layout, size and field offsets. */
@@ -161,12 +161,12 @@ public final class SsAi {
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             JAVA_INT.withName("size"),
             JAVA_INT.withName("kind"),
-            SsCore.Vec3.LAYOUT.withName("pos"),
+            SoulCore.Vec3.LAYOUT.withName("pos"),
             JAVA_FLOAT.withName("yaw"),
             JAVA_FLOAT.withName("pitch"),
-            SsCore.Uuid.LAYOUT.withName("uuid"),
-            SsCore.Str.LAYOUT.withName("name"),
-            SsCore.Str.LAYOUT.withName("properties"),
+            SoulCore.Uuid.LAYOUT.withName("uuid"),
+            SoulCore.Str.LAYOUT.withName("name"),
+            SoulCore.Str.LAYOUT.withName("properties"),
             JAVA_INT.withName("flags"),
             MemoryLayout.paddingLayout(4)).withName("NpcSpec");
     }
@@ -234,7 +234,7 @@ public final class SsAi {
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             JAVA_INT.withName("size"),
             JAVA_INT.withName("flags"),
-            SsCore.BlockPos.LAYOUT.withName("pos")).withName("PathPoint");
+            SoulCore.BlockPos.LAYOUT.withName("pos")).withName("PathPoint");
     }
 
     /** Descriptors of the callback types (for upcall stubs). */
@@ -269,7 +269,7 @@ public final class SsAi {
     }
 
     private static final class H_target {
-        static final MethodHandle H = Native.link(T.TABLE, 8, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, 8, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, ADDRESS), false);
     }
     /** ai.target [read(mob)] -> Uuid (normal). */
     public static int target(MemorySegment ctx, MemorySegment mob, MemorySegment out) {
@@ -284,7 +284,7 @@ public final class SsAi {
     }
 
     private static final class H_set_target {
-        static final MethodHandle H = Native.link(T.TABLE, 16, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, SsCore.Uuid.LAYOUT), false);
+        static final MethodHandle H = Native.link(T.TABLE, 16, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, SoulCore.Uuid.LAYOUT), false);
     }
     /** ai.set_target [write(mob)] (normal). */
     public static int set_target(MemorySegment ctx, MemorySegment mob, MemorySegment target) {
@@ -299,7 +299,7 @@ public final class SsAi {
     }
 
     private static final class H_navigate {
-        static final MethodHandle H = Native.link(T.TABLE, 24, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, SsCore.Vec3.LAYOUT, JAVA_DOUBLE), false);
+        static final MethodHandle H = Native.link(T.TABLE, 24, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, SoulCore.Vec3.LAYOUT, JAVA_DOUBLE), false);
     }
     /** ai.navigate [write(mob)] (normal). */
     public static int navigate(MemorySegment ctx, MemorySegment mob, MemorySegment to, double speed) {
@@ -314,7 +314,7 @@ public final class SsAi {
     }
 
     private static final class H_move_to {
-        static final MethodHandle H = Native.link(T.TABLE, 32, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, SsCore.Vec3.LAYOUT, JAVA_DOUBLE), false);
+        static final MethodHandle H = Native.link(T.TABLE, 32, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, SoulCore.Vec3.LAYOUT, JAVA_DOUBLE), false);
     }
     /** ai.move_to [write(mob)] (normal). */
     public static int move_to(MemorySegment ctx, MemorySegment mob, MemorySegment to, double speed) {
@@ -329,7 +329,7 @@ public final class SsAi {
     }
 
     private static final class H_attack {
-        static final MethodHandle H = Native.link(T.TABLE, 40, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, SsCore.Uuid.LAYOUT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, 40, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, SoulCore.Uuid.LAYOUT, ADDRESS), false);
     }
     /** ai.attack [write(mob)] -> Bool (normal). */
     public static int attack(MemorySegment ctx, MemorySegment mob, MemorySegment target, MemorySegment out) {
@@ -344,7 +344,7 @@ public final class SsAi {
     }
 
     private static final class H_add_goal {
-        static final MethodHandle H = Native.link(T.TABLE, 48, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, ADDRESS, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, 48, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, ADDRESS, ADDRESS), false);
     }
     /** ai.add_goal [write(mob)] -> u64 (normal). */
     public static int add_goal(MemorySegment ctx, MemorySegment mob, MemorySegment goal, MemorySegment out) {
@@ -359,7 +359,7 @@ public final class SsAi {
     }
 
     private static final class H_remove_goal {
-        static final MethodHandle H = Native.link(T.TABLE, 56, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, JAVA_LONG), false);
+        static final MethodHandle H = Native.link(T.TABLE, 56, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, JAVA_LONG), false);
     }
     /** ai.remove_goal [write(mob)] (normal). */
     public static int remove_goal(MemorySegment ctx, MemorySegment mob, long goal) {
@@ -374,7 +374,7 @@ public final class SsAi {
     }
 
     private static final class H_clear_goals {
-        static final MethodHandle H = Native.link(T.TABLE, 64, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, JAVA_INT), false);
+        static final MethodHandle H = Native.link(T.TABLE, 64, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, JAVA_INT), false);
     }
     /** ai.clear_goals [write(mob)] (normal). */
     public static int clear_goals(MemorySegment ctx, MemorySegment mob, int which) {
@@ -389,7 +389,7 @@ public final class SsAi {
     }
 
     private static final class H_spawn_npc {
-        static final MethodHandle H = Native.link(T.TABLE, 72, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.WorldHandle.LAYOUT, ADDRESS, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, 72, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.WorldHandle.LAYOUT, ADDRESS, ADDRESS), false);
     }
     /** ai.spawn_npc [write(world)] -> Uuid (normal). */
     public static int spawn_npc(MemorySegment ctx, MemorySegment world, MemorySegment spec, MemorySegment out) {
@@ -404,7 +404,7 @@ public final class SsAi {
     }
 
     private static final class H_set_npc_profile {
-        static final MethodHandle H = Native.link(T.TABLE, 80, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, SsCore.Str.LAYOUT, SsCore.Str.LAYOUT), false);
+        static final MethodHandle H = Native.link(T.TABLE, 80, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, SoulCore.Str.LAYOUT, SoulCore.Str.LAYOUT), false);
     }
     /** ai.set_npc_profile [write(npc)] (normal). */
     public static int set_npc_profile(MemorySegment ctx, MemorySegment npc, MemorySegment name, MemorySegment properties) {
@@ -419,7 +419,7 @@ public final class SsAi {
     }
 
     private static final class H_add_context_goal {
-        static final MethodHandle H = Native.link(T.TABLE, 88, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, ADDRESS, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, 88, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, ADDRESS, ADDRESS), false);
     }
     /** ai.add_context_goal [write(mob)] -> u64 (normal). */
     public static int add_context_goal(MemorySegment ctx, MemorySegment mob, MemorySegment goal, MemorySegment out) {
@@ -434,7 +434,7 @@ public final class SsAi {
     }
 
     private static final class H_goals {
-        static final MethodHandle H = Native.link(T.TABLE, 96, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, 96, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, ADDRESS), false);
     }
     /** ai.goals [read(mob)] -> Each<GoalInfo> (normal). */
     public static int goals(MemorySegment ctx, MemorySegment mob, MemorySegment out) {
@@ -449,7 +449,7 @@ public final class SsAi {
     }
 
     private static final class H_remove_vanilla_goals {
-        static final MethodHandle H = Native.link(T.TABLE, 104, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, JAVA_INT), false);
+        static final MethodHandle H = Native.link(T.TABLE, 104, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, JAVA_INT), false);
     }
     /** ai.remove_vanilla_goals [write(mob)] (normal). */
     public static int remove_vanilla_goals(MemorySegment ctx, MemorySegment mob, int key) {
@@ -464,7 +464,7 @@ public final class SsAi {
     }
 
     private static final class H_find_path {
-        static final MethodHandle H = Native.link(T.TABLE, 112, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, SsCore.Vec3.LAYOUT, JAVA_INT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, 112, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, SoulCore.Vec3.LAYOUT, JAVA_INT, ADDRESS), false);
     }
     /** ai.find_path [write(mob)] -> Each<PathPoint> (normal). */
     public static int find_path(MemorySegment ctx, MemorySegment mob, MemorySegment to, int reach, MemorySegment out) {
@@ -479,7 +479,7 @@ public final class SsAi {
     }
 
     private static final class H_path {
-        static final MethodHandle H = Native.link(T.TABLE, 120, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, 120, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, ADDRESS), false);
     }
     /** ai.path [read(mob)] -> Each<PathPoint> (normal). */
     public static int path(MemorySegment ctx, MemorySegment mob, MemorySegment out) {
@@ -494,7 +494,7 @@ public final class SsAi {
     }
 
     private static final class H_nav_flags {
-        static final MethodHandle H = Native.link(T.TABLE, 128, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, 128, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, ADDRESS), false);
     }
     /** ai.nav_flags [read(mob)] -> u32 (normal). */
     public static int nav_flags(MemorySegment ctx, MemorySegment mob, MemorySegment out) {
@@ -509,7 +509,7 @@ public final class SsAi {
     }
 
     private static final class H_set_nav_flags {
-        static final MethodHandle H = Native.link(T.TABLE, 136, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, JAVA_INT), false);
+        static final MethodHandle H = Native.link(T.TABLE, 136, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, JAVA_INT), false);
     }
     /** ai.set_nav_flags [write(mob)] (normal). */
     public static int set_nav_flags(MemorySegment ctx, MemorySegment mob, int flags) {
@@ -524,7 +524,7 @@ public final class SsAi {
     }
 
     private static final class H_look_at {
-        static final MethodHandle H = Native.link(T.TABLE, 144, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, SsCore.Vec3.LAYOUT, JAVA_FLOAT, JAVA_FLOAT), false);
+        static final MethodHandle H = Native.link(T.TABLE, 144, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, SoulCore.Vec3.LAYOUT, JAVA_FLOAT, JAVA_FLOAT), false);
     }
     /** ai.look_at [write(mob)] (normal). */
     public static int look_at(MemorySegment ctx, MemorySegment mob, MemorySegment at, float yaw_speed, float pitch_max) {

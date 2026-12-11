@@ -55,7 +55,7 @@ public abstract class VServerAccess extends VServerSystems {
 
     private static void console(String line, String what) {
         var s = Native.scratch();
-        Ctx.check(SsCommands.run_console(Native.plugin, s.str(line)), what);
+        Ctx.check(SoulCommands.run_console(Native.plugin, s.str(line)), what);
     }
 
     // ----- Maps
@@ -87,11 +87,11 @@ public abstract class VServerAccess extends VServerSystems {
         return (B) (type == io.papermc.paper.ban.BanListType.IP ? VBanList.IPS : VBanList.PROFILES);
     }
 
-    /** The players on an access list ({@link SsServer.access_list}). */
+    /** The players on an access list ({@link SoulServer.access_list}). */
     private Set<OfflinePlayer> onList(int list, String what) {
         Set<UUID> ids = new LinkedHashSet<>();
         Native.scratch();
-        Ctx.check(Native.forEach(sink -> SsServer.access_list(Native.plugin, list, sink), item -> ids.add(Native.uuid(item))), what);
+        Ctx.check(Native.forEach(sink -> SoulServer.access_list(Native.plugin, list, sink), item -> ids.add(Native.uuid(item))), what);
         Set<OfflinePlayer> out = new LinkedHashSet<>();
         for (UUID id : ids) {
             out.add(getOfflinePlayer(id));
@@ -101,12 +101,12 @@ public abstract class VServerAccess extends VServerSystems {
 
     @Override
     public Set<OfflinePlayer> getBannedPlayers() {
-        return onList(SsServer.access_list.BAN, "Server.getBannedPlayers");
+        return onList(SoulServer.access_list.BAN, "Server.getBannedPlayers");
     }
 
     @Override
     public Set<OfflinePlayer> getWhitelistedPlayers() {
-        return onList(SsServer.access_list.WHITELIST, "Server.getWhitelistedPlayers");
+        return onList(SoulServer.access_list.WHITELIST, "Server.getWhitelistedPlayers");
     }
 
     @Override
@@ -226,7 +226,7 @@ public abstract class VServerAccess extends VServerSystems {
     public int getMaxChainedNeighborUpdates() {
         var s = Native.scratch();
         var rule = s.str("performance.simulation.max-chained-neighbor-updates");
-        String own = Native.readString(buf -> SsData.server_rule(Native.plugin, rule, buf));
+        String own = Native.readString(buf -> SoulData.server_rule(Native.plugin, rule, buf));
         if (own != null) {
             try {
                 return Integer.parseInt(own.strip());

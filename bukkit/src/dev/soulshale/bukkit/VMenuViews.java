@@ -2,9 +2,9 @@
 package dev.soulshale.bukkit;
 
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.SsData;
-import dev.soulshale.jvm.abi.SsEvents;
-import dev.soulshale.jvm.abi.SsInventories;
+import dev.soulshale.jvm.abi.SoulData;
+import dev.soulshale.jvm.abi.SoulEvents;
+import dev.soulshale.jvm.abi.SoulInventories;
 import java.lang.foreign.MemorySegment;
 import java.util.List;
 import java.util.Map;
@@ -84,7 +84,7 @@ final class VMenuViews {
     static int data(VPlayer p, int index) {
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
-        Ctx.check(SsInventories.menu_data(Ctx.current(), s.uuid(p.getUniqueId()), index, out), "InventoryView data");
+        Ctx.check(SoulInventories.menu_data(Ctx.current(), s.uuid(p.getUniqueId()), index, out), "InventoryView data");
         return out.get(JAVA_INT, 0);
     }
 
@@ -92,7 +92,7 @@ final class VMenuViews {
     static void setData(VPlayer p, int index, int value) {
         Runnable send = () -> {
             var s = Native.scratch();
-            Ctx.check(SsInventories.set_menu_data(Ctx.current(), s.uuid(p.getUniqueId()), index, value), "InventoryView data");
+            Ctx.check(SoulInventories.set_menu_data(Ctx.current(), s.uuid(p.getUniqueId()), index, value), "InventoryView data");
         };
         if (Events.inMenuEvent) {
             Layer.server.scheduler.onWorld(p.worldId(), send);
@@ -107,7 +107,7 @@ final class VMenuViews {
     static List<String> registryIds(String registry) {
         return REGISTRY_IDS.computeIfAbsent(registry, r -> {
             var s = Native.scratch();
-            List<String> l = Native.strings(sink -> SsData.registry_entries(Native.plugin, s.str(r), sink));
+            List<String> l = Native.strings(sink -> SoulData.registry_entries(Native.plugin, s.str(r), sink));
             return l == null ? List.of() : List.copyOf(l);
         });
     }
@@ -175,25 +175,25 @@ final class VMenuViews {
         @Override
         public String getRenameText() {
             if (event != null) {
-                String name = Events.str(event, SsEvents.AnvilPrepareEvent.name);
+                String name = Events.str(event, SoulEvents.AnvilPrepareEvent.name);
                 return name.isEmpty() ? null : name;
             }
             var s = Native.scratch();
             int[] status = new int[1];
-            String text = Native.readString(buf -> status[0] = SsInventories.anvil_text(Ctx.current(), s.uuid(player.getUniqueId()), buf));
+            String text = Native.readString(buf -> status[0] = SoulInventories.anvil_text(Ctx.current(), s.uuid(player.getUniqueId()), buf));
             Ctx.check(status[0], "AnvilView.getRenameText");
             return text == null || text.isEmpty() ? null : text;
         }
 
         @Override
         public int getRepairCost() {
-            return event != null ? event.get(JAVA_INT, SsEvents.AnvilPrepareEvent.cost) : data(0);
+            return event != null ? event.get(JAVA_INT, SoulEvents.AnvilPrepareEvent.cost) : data(0);
         }
 
         @Override
         public void setRepairCost(int cost) {
             if (event != null) {
-                event.set(JAVA_INT, SsEvents.AnvilPrepareEvent.cost, cost);
+                event.set(JAVA_INT, SoulEvents.AnvilPrepareEvent.cost, cost);
             } else {
                 setData(0, cost);
             }
@@ -205,11 +205,11 @@ final class VMenuViews {
                 return;
             }
             var s = Native.scratch();
-            MemorySegment out = s.alloc(SsInventories.AnvilState.SIZE);
-            Ctx.check(SsInventories.anvil(Ctx.current(), s.uuid(player.getUniqueId()), out), "AnvilView");
-            itemCountCost = out.get(JAVA_INT, SsInventories.AnvilState.repair_item_count_cost);
-            maximumCost = out.get(JAVA_INT, SsInventories.AnvilState.maximum_repair_cost);
-            bypass = out.get(JAVA_INT, SsInventories.AnvilState.bypass_enchantment_level_restriction) != 0;
+            MemorySegment out = s.alloc(SoulInventories.AnvilState.SIZE);
+            Ctx.check(SoulInventories.anvil(Ctx.current(), s.uuid(player.getUniqueId()), out), "AnvilView");
+            itemCountCost = out.get(JAVA_INT, SoulInventories.AnvilState.repair_item_count_cost);
+            maximumCost = out.get(JAVA_INT, SoulInventories.AnvilState.maximum_repair_cost);
+            bypass = out.get(JAVA_INT, SoulInventories.AnvilState.bypass_enchantment_level_restriction) != 0;
         }
 
         private void write() {
@@ -218,12 +218,12 @@ final class VMenuViews {
             boolean b = bypass;
             Runnable send = () -> {
                 var s = Native.scratch();
-                MemorySegment rec = s.alloc(SsInventories.AnvilState.SIZE);
-                rec.set(JAVA_INT, SsInventories.AnvilState.size, (int) SsInventories.AnvilState.SIZE);
-                rec.set(JAVA_INT, SsInventories.AnvilState.repair_item_count_cost, count);
-                rec.set(JAVA_INT, SsInventories.AnvilState.maximum_repair_cost, max);
-                rec.set(JAVA_INT, SsInventories.AnvilState.bypass_enchantment_level_restriction, b ? 1 : 0);
-                Ctx.check(SsInventories.set_anvil(Ctx.current(), s.uuid(player.getUniqueId()), rec), "AnvilView");
+                MemorySegment rec = s.alloc(SoulInventories.AnvilState.SIZE);
+                rec.set(JAVA_INT, SoulInventories.AnvilState.size, (int) SoulInventories.AnvilState.SIZE);
+                rec.set(JAVA_INT, SoulInventories.AnvilState.repair_item_count_cost, count);
+                rec.set(JAVA_INT, SoulInventories.AnvilState.maximum_repair_cost, max);
+                rec.set(JAVA_INT, SoulInventories.AnvilState.bypass_enchantment_level_restriction, b ? 1 : 0);
+                Ctx.check(SoulInventories.set_anvil(Ctx.current(), s.uuid(player.getUniqueId()), rec), "AnvilView");
             };
             if (event != null || Events.inMenuEvent) {
                 Layer.server.scheduler.onWorld(player.worldId(), send);

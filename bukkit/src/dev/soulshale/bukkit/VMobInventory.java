@@ -2,7 +2,7 @@
 package dev.soulshale.bukkit;
 
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.SsCore;
+import dev.soulshale.jvm.abi.SoulCore;
 import java.lang.invoke.MethodHandle;
 import java.util.List;
 import org.bukkit.entity.Entity;
@@ -36,7 +36,7 @@ public abstract class VMobInventory extends VInventory {
     @Override
     VItemStack slot(int index) {
         String[] snbt = new String[1];
-        if (EntityApi.slot(mob.getUniqueId(), "mob.inventory." + index, snbt) != SsCore.status.OK) {
+        if (EntityApi.slot(mob.getUniqueId(), "mob.inventory." + index, snbt) != SoulCore.status.OK) {
             return null;
         }
         VItemStack v = VItemStack.fromSnbt(snbt[0]);

@@ -6,9 +6,9 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.SsCore;
-import dev.soulshale.jvm.abi.SsData;
-import dev.soulshale.jvm.abi.SsItems;
+import dev.soulshale.jvm.abi.SoulCore;
+import dev.soulshale.jvm.abi.SoulData;
+import dev.soulshale.jvm.abi.SoulItems;
 import io.papermc.paper.datacomponent.DataComponentType;
 import java.lang.foreign.MemorySegment;
 import java.util.Collections;
@@ -40,11 +40,11 @@ public final class ItemDefaults {
     static String component(NamespacedKey item, String id) {
         Native.scratch();
         long stack = Api.stack("{id:" + Snbt.quote(item.toString()) + ",count:1}");
-        if (stack == SsCore.item_stack.EMPTY) {
+        if (stack == SoulCore.item_stack.EMPTY) {
             return null;
         }
         try {
-            return Native.readString(buf -> SsItems.component(Native.plugin, stack, Native.scratchKept().str(id), buf));
+            return Native.readString(buf -> SoulItems.component(Native.plugin, stack, Native.scratchKept().str(id), buf));
         } finally {
             Api.release(stack);
         }
@@ -77,12 +77,12 @@ public final class ItemDefaults {
     /** The furnace burn time of the item in ticks ({@code minecraft:cooking_fuel}), 0 for no fuel. */
     public static int fuelTicks(NamespacedKey item) {
         long stack = Api.stack("{id:" + Snbt.quote(item.toString()) + ",count:1}");
-        if (stack == SsCore.item_stack.EMPTY) {
+        if (stack == SoulCore.item_stack.EMPTY) {
             return 0;
         }
         try {
             MemorySegment out = Native.scratch().alloc(4);
-            Ctx.check(SsItems.fuel_ticks(Native.plugin, stack, out), "ItemType.isFuel");
+            Ctx.check(SoulItems.fuel_ticks(Native.plugin, stack, out), "ItemType.isFuel");
             return out.get(JAVA_INT, 0);
         } finally {
             Api.release(stack);
@@ -114,8 +114,8 @@ public final class ItemDefaults {
     private static float providerChance(String id) {
         JsonElement json = null;
         var s = Native.scratch();
-        if (SsData.registry_entry(Native.plugin, s.str("minecraft:context_int_provider"), s.str(id), Native.sink(s))
-                == SsCore.status.OK) {
+        if (SoulData.registry_entry(Native.plugin, s.str("minecraft:context_int_provider"), s.str(id), Native.sink(s))
+                == SoulCore.status.OK) {
             json = JsonParser.parseString(Native.sunk());
         } else {
             int colon = id.indexOf(':');

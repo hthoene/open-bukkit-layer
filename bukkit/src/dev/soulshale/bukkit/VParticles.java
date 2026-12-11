@@ -2,8 +2,8 @@
 package dev.soulshale.bukkit;
 
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.SsCore;
-import dev.soulshale.jvm.abi.SsPlayers;
+import dev.soulshale.jvm.abi.SoulCore;
+import dev.soulshale.jvm.abi.SoulPlayers;
 import java.lang.foreign.MemorySegment;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -113,19 +113,19 @@ final class VParticles {
     static void send(UUID player, String particle, double x, double y, double z, int count, double dx, double dy, double dz,
             double speed, boolean force) {
         var s = Native.scratch();
-        MemorySegment spec = s.alloc(SsPlayers.ParticleSpec.SIZE);
-        spec.set(JAVA_INT, SsPlayers.ParticleSpec.size, (int) SsPlayers.ParticleSpec.SIZE);
-        spec.asSlice(SsPlayers.ParticleSpec.particle, SsCore.Str.SIZE).copyFrom(s.str(particle));
-        spec.set(JAVA_DOUBLE, SsPlayers.ParticleSpec.pos + SsCore.Vec3.x, x);
-        spec.set(JAVA_DOUBLE, SsPlayers.ParticleSpec.pos + SsCore.Vec3.y, y);
-        spec.set(JAVA_DOUBLE, SsPlayers.ParticleSpec.pos + SsCore.Vec3.z, z);
-        spec.set(JAVA_DOUBLE, SsPlayers.ParticleSpec.delta + SsCore.Vec3.x, dx);
-        spec.set(JAVA_DOUBLE, SsPlayers.ParticleSpec.delta + SsCore.Vec3.y, dy);
-        spec.set(JAVA_DOUBLE, SsPlayers.ParticleSpec.delta + SsCore.Vec3.z, dz);
-        spec.set(JAVA_FLOAT, SsPlayers.ParticleSpec.speed, (float) speed);
-        spec.set(JAVA_INT, SsPlayers.ParticleSpec.count, count);
-        spec.set(JAVA_INT, SsPlayers.ParticleSpec.force, force ? 1 : 0);
-        SsPlayers.spawn_particle(Native.plugin, s.uuid(player), spec);
+        MemorySegment spec = s.alloc(SoulPlayers.ParticleSpec.SIZE);
+        spec.set(JAVA_INT, SoulPlayers.ParticleSpec.size, (int) SoulPlayers.ParticleSpec.SIZE);
+        spec.asSlice(SoulPlayers.ParticleSpec.particle, SoulCore.Str.SIZE).copyFrom(s.str(particle));
+        spec.set(JAVA_DOUBLE, SoulPlayers.ParticleSpec.pos + SoulCore.Vec3.x, x);
+        spec.set(JAVA_DOUBLE, SoulPlayers.ParticleSpec.pos + SoulCore.Vec3.y, y);
+        spec.set(JAVA_DOUBLE, SoulPlayers.ParticleSpec.pos + SoulCore.Vec3.z, z);
+        spec.set(JAVA_DOUBLE, SoulPlayers.ParticleSpec.delta + SoulCore.Vec3.x, dx);
+        spec.set(JAVA_DOUBLE, SoulPlayers.ParticleSpec.delta + SoulCore.Vec3.y, dy);
+        spec.set(JAVA_DOUBLE, SoulPlayers.ParticleSpec.delta + SoulCore.Vec3.z, dz);
+        spec.set(JAVA_FLOAT, SoulPlayers.ParticleSpec.speed, (float) speed);
+        spec.set(JAVA_INT, SoulPlayers.ParticleSpec.count, count);
+        spec.set(JAVA_INT, SoulPlayers.ParticleSpec.force, force ? 1 : 0);
+        SoulPlayers.spawn_particle(Native.plugin, s.uuid(player), spec);
     }
 
     /** Bukkit's particle call: only the default spread can be sent (Vanilla's particle packet has no other). */

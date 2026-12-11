@@ -40,7 +40,7 @@ final class VDatapacks implements DatapackManager {
 
     /** The world's {@code datapacks} folder: the server's, else the main world's by {@code level-name}. */
     static Path folder() {
-        String dir = Native.readString(buf -> dev.soulshale.jvm.abi.SsData.data_pack_dir(Native.plugin, buf));
+        String dir = Native.readString(buf -> dev.soulshale.jvm.abi.SoulData.data_pack_dir(Native.plugin, buf));
         if (dir != null && !dir.isEmpty()) {
             return Path.of(dir);
         }
@@ -49,7 +49,7 @@ final class VDatapacks implements DatapackManager {
 
     /** The selected packs in load order. */
     static List<String> selected() {
-        List<String> ids = Native.strings(sink -> dev.soulshale.jvm.abi.SsData.data_packs(Native.plugin, sink));
+        List<String> ids = Native.strings(sink -> dev.soulshale.jvm.abi.SoulData.data_packs(Native.plugin, sink));
         return ids == null ? List.of() : ids;
     }
 
@@ -275,7 +275,7 @@ final class VDatapacks implements DatapackManager {
                 return;
             }
             var s = Native.scratch();
-            dev.soulshale.jvm.abi.SsCommands.run_console(Native.plugin, s.str("datapack " + (enabled ? "enable " : "disable ")
+            dev.soulshale.jvm.abi.SoulCommands.run_console(Native.plugin, s.str("datapack " + (enabled ? "enable " : "disable ")
                     + com.mojang.brigadier.arguments.StringArgumentType.escapeIfRequired(name)));
         }
 

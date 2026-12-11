@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.commands 1.2: its constants, records and functions. */
+/** Interface soulshale.commands 1.3: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
-public final class SsCommands {
-    private SsCommands() {}
+public final class SoulCommands {
+    private SoulCommands() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 2;
+    public static final int VERSION_MINOR = 3;
 
     /** Constants node. */
     public static final class node {
@@ -102,7 +102,7 @@ public final class SsCommands {
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             JAVA_INT.withName("parent"),
             JAVA_INT.withName("kind"),
-            SsCore.Str.LAYOUT.withName("name"),
+            SoulCore.Str.LAYOUT.withName("name"),
             JAVA_INT.withName("arg_type"),
             JAVA_INT.withName("has_min"),
             JAVA_DOUBLE.withName("min"),
@@ -111,7 +111,7 @@ public final class SsCommands {
             JAVA_DOUBLE.withName("max"),
             JAVA_INT.withName("level"),
             MemoryLayout.paddingLayout(4),
-            SsCore.Str.LAYOUT.withName("permission"),
+            SoulCore.Str.LAYOUT.withName("permission"),
             JAVA_INT.withName("executes"),
             JAVA_INT.withName("suggests")).withName("CommandNode");
     }
@@ -128,7 +128,7 @@ public final class SsCommands {
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             JAVA_INT.withName("size"),
             MemoryLayout.paddingLayout(4),
-            SsCore.Items.LAYOUT.withName("nodes"),
+            SoulCore.Items.LAYOUT.withName("nodes"),
             ADDRESS.withName("execute"),
             ADDRESS.withName("suggest"),
             ADDRESS.withName("user")).withName("CommandSpec");
@@ -138,58 +138,62 @@ public final class SsCommands {
     public static final class Sender {
         private Sender() {}
         public static final long SIZE = 56;
-        public static final long kind = 0;
+        public static final long size = 0;
+        public static final long kind = 4;
         public static final long entity = 8;
         public static final long world = 24;
         public static final long pos = 32;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            JAVA_INT.withName("size"),
             JAVA_INT.withName("kind"),
-            MemoryLayout.paddingLayout(4),
-            SsCore.Uuid.LAYOUT.withName("entity"),
-            SsCore.WorldHandle.LAYOUT.withName("world"),
-            SsCore.Vec3.LAYOUT.withName("pos")).withName("Sender");
+            SoulCore.Uuid.LAYOUT.withName("entity"),
+            SoulCore.WorldHandle.LAYOUT.withName("world"),
+            SoulCore.Vec3.LAYOUT.withName("pos")).withName("Sender");
     }
 
     /** Record CommandArg: layout, size and field offsets. */
     public static final class CommandArg {
         private CommandArg() {}
-        public static final long SIZE = 112;
-        public static final long name = 0;
-        public static final long kind = 16;
-        public static final long integer = 24;
-        public static final long number = 32;
-        public static final long text = 40;
-        public static final long pos = 56;
-        public static final long vec = 72;
-        public static final long entities = 96;
+        public static final long SIZE = 120;
+        public static final long size = 0;
+        public static final long name = 8;
+        public static final long kind = 24;
+        public static final long integer = 32;
+        public static final long number = 40;
+        public static final long text = 48;
+        public static final long pos = 64;
+        public static final long vec = 80;
+        public static final long entities = 104;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
-            SsCore.Str.LAYOUT.withName("name"),
+            JAVA_INT.withName("size"),
+            MemoryLayout.paddingLayout(4),
+            SoulCore.Str.LAYOUT.withName("name"),
             JAVA_INT.withName("kind"),
             MemoryLayout.paddingLayout(4),
             JAVA_LONG.withName("integer"),
             JAVA_DOUBLE.withName("number"),
-            SsCore.Str.LAYOUT.withName("text"),
-            SsCore.BlockPos.LAYOUT.withName("pos"),
+            SoulCore.Str.LAYOUT.withName("text"),
+            SoulCore.BlockPos.LAYOUT.withName("pos"),
             MemoryLayout.paddingLayout(4),
-            SsCore.Vec3.LAYOUT.withName("vec"),
-            SsCore.Items.LAYOUT.withName("entities")).withName("CommandArg");
+            SoulCore.Vec3.LAYOUT.withName("vec"),
+            SoulCore.Items.LAYOUT.withName("entities")).withName("CommandArg");
     }
 
     /** Record CommandInvocation: layout, size and field offsets. */
     public static final class CommandInvocation {
         private CommandInvocation() {}
-        public static final long SIZE = 96;
+        public static final long SIZE = 48;
         public static final long size = 0;
         public static final long command = 4;
         public static final long sender = 8;
-        public static final long line = 64;
-        public static final long args = 80;
+        public static final long line = 16;
+        public static final long args = 32;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             JAVA_INT.withName("size"),
             JAVA_INT.withName("command"),
-            SsCommands.Sender.LAYOUT.withName("sender"),
-            SsCore.Str.LAYOUT.withName("line"),
-            SsCore.Items.LAYOUT.withName("args")).withName("CommandInvocation");
+            ADDRESS.withName("sender"),
+            SoulCore.Str.LAYOUT.withName("line"),
+            SoulCore.Items.LAYOUT.withName("args")).withName("CommandInvocation");
     }
 
     /** Record CommandResult: layout, size and field offsets. */
@@ -219,8 +223,8 @@ public final class SsCommands {
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             JAVA_INT.withName("size"),
             MemoryLayout.paddingLayout(4),
-            SsCore.Str.LAYOUT.withName("name"),
-            SsCore.Str.LAYOUT.withName("permission"),
+            SoulCore.Str.LAYOUT.withName("name"),
+            SoulCore.Str.LAYOUT.withName("permission"),
             JAVA_INT.withName("level"),
             JAVA_INT.withName("alias")).withName("ServerCommand");
     }
@@ -228,18 +232,18 @@ public final class SsCommands {
     /** Record SuggestRequest: layout, size and field offsets. */
     public static final class SuggestRequest {
         private SuggestRequest() {}
-        public static final long SIZE = 96;
+        public static final long SIZE = 48;
         public static final long size = 0;
         public static final long provider = 4;
         public static final long sender = 8;
-        public static final long remaining = 64;
-        public static final long args = 80;
+        public static final long remaining = 16;
+        public static final long args = 32;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             JAVA_INT.withName("size"),
             JAVA_INT.withName("provider"),
-            SsCommands.Sender.LAYOUT.withName("sender"),
-            SsCore.Str.LAYOUT.withName("remaining"),
-            SsCore.Items.LAYOUT.withName("args")).withName("SuggestRequest");
+            ADDRESS.withName("sender"),
+            SoulCore.Str.LAYOUT.withName("remaining"),
+            SoulCore.Items.LAYOUT.withName("args")).withName("SuggestRequest");
     }
 
     /** Descriptors of the callback types (for upcall stubs). */
@@ -252,7 +256,7 @@ public final class SsCommands {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.commands";
     public static final int MAJOR = 1;
-    public static final int MINOR = 2;
+    public static final int MINOR = 3;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);
@@ -285,7 +289,7 @@ public final class SsCommands {
     }
 
     private static final class H_run_console {
-        static final MethodHandle H = Native.link(T.TABLE, 16, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.Str.LAYOUT), false);
+        static final MethodHandle H = Native.link(T.TABLE, 16, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Str.LAYOUT), false);
     }
     /** commands.run_console [global] (normal). */
     public static int run_console(int plugin, MemorySegment line) {
@@ -300,7 +304,7 @@ public final class SsCommands {
     }
 
     private static final class H_update {
-        static final MethodHandle H = Native.link(T.TABLE, 24, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.Uuid.LAYOUT), false);
+        static final MethodHandle H = Native.link(T.TABLE, 24, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT), false);
     }
     /** commands.update [global] (normal). */
     public static int update(int plugin, MemorySegment player) {
@@ -315,7 +319,7 @@ public final class SsCommands {
     }
 
     private static final class H_register_permission {
-        static final MethodHandle H = Native.link(T.TABLE, 32, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.Str.LAYOUT, JAVA_INT), false);
+        static final MethodHandle H = Native.link(T.TABLE, 32, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Str.LAYOUT, JAVA_INT), false);
     }
     /** commands.register_permission [host] (normal). */
     public static int register_permission(int plugin, MemorySegment node, int fallback) {
@@ -330,7 +334,7 @@ public final class SsCommands {
     }
 
     private static final class H_has_permission {
-        static final MethodHandle H = Native.link(T.TABLE, 40, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.Uuid.LAYOUT, SsCore.Str.LAYOUT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, 40, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, SoulCore.Str.LAYOUT, ADDRESS), false);
     }
     /** commands.has_permission [host] -> Bool (normal). */
     public static int has_permission(int plugin, MemorySegment player, MemorySegment node, MemorySegment out) {
@@ -345,7 +349,7 @@ public final class SsCommands {
     }
 
     private static final class H_run {
-        static final MethodHandle H = Native.link(T.TABLE, 48, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.WorldHandle.LAYOUT, ADDRESS, SsCore.Str.LAYOUT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, 48, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.WorldHandle.LAYOUT, ADDRESS, SoulCore.Str.LAYOUT, ADDRESS), false);
     }
     /** commands.run [write(world)] -> CommandResult (normal). */
     public static int run(MemorySegment ctx, MemorySegment world, MemorySegment sender, MemorySegment line, MemorySegment out) {

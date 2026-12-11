@@ -65,8 +65,8 @@ final class VPathfinder implements Pathfinder {
 
     /** A write on the mob's owner: now when this callback owns it, else in its next tick. */
     private int write(java.util.function.IntSupplier call) {
-        int status = Ctx.current().address() == 0 ? SsCore.status.WRONG_OWNER : call.getAsInt();
-        if (status == SsCore.status.WRONG_OWNER && worldId() >= 0) {
+        int status = Ctx.current().address() == 0 ? SoulCore.status.WRONG_OWNER : call.getAsInt();
+        if (status == SoulCore.status.WRONG_OWNER && worldId() >= 0) {
             Layer.server.scheduler.onWorld(worldId(), call::getAsInt);
         }
         return status;
@@ -79,18 +79,18 @@ final class VPathfinder implements Pathfinder {
         int[] next = {-1};
         boolean[] reaches = {false};
         int status = Native.forEach(call, item -> {
-            int flags = item.get(JAVA_INT, SsAi.PathPoint.flags);
-            long pos = SsAi.PathPoint.pos;
-            if ((flags & SsAi.path_point.NEXT) != 0) {
+            int flags = item.get(JAVA_INT, SoulAi.PathPoint.flags);
+            long pos = SoulAi.PathPoint.pos;
+            if ((flags & SoulAi.path_point.NEXT) != 0) {
                 next[0] = points.size();
             }
-            reaches[0] = (flags & SsAi.path_point.REACHES) != 0;
+            reaches[0] = (flags & SoulAi.path_point.REACHES) != 0;
             points.add(new Location(world,
-                    item.get(JAVA_INT, pos + SsCore.BlockPos.x),
-                    item.get(JAVA_INT, pos + SsCore.BlockPos.y),
-                    item.get(JAVA_INT, pos + SsCore.BlockPos.z)));
+                    item.get(JAVA_INT, pos + SoulCore.BlockPos.x),
+                    item.get(JAVA_INT, pos + SoulCore.BlockPos.y),
+                    item.get(JAVA_INT, pos + SoulCore.BlockPos.z)));
         });
-        if (status != SsCore.status.OK) {
+        if (status != SoulCore.status.OK) {
             return null;
         }
         return new Result(List.copyOf(points), next[0] < 0 ? points.size() : next[0], reaches[0], target);
@@ -106,7 +106,7 @@ final class VPathfinder implements Pathfinder {
         UUID id = uuid();
         write(() -> {
             var s = Native.scratch();
-            return SsAi.navigate(Ctx.current(), s.uuid(id), s.vec3(0, 0, 0), 0);
+            return SoulAi.navigate(Ctx.current(), s.uuid(id), s.vec3(0, 0, 0), 0);
         });
     }
 
@@ -119,7 +119,7 @@ final class VPathfinder implements Pathfinder {
     @Override
     public PathResult getCurrentPath() {
         var s = Native.scratch();
-        return points(sink -> SsAi.path(Ctx.current(), s.uuid(uuid()), sink), null);
+        return points(sink -> SoulAi.path(Ctx.current(), s.uuid(uuid()), sink), null);
     }
 
     @Override
@@ -128,7 +128,7 @@ final class VPathfinder implements Pathfinder {
             return null;
         }
         var s = Native.scratch();
-        return points(sink -> SsAi.find_path(Ctx.current(), s.uuid(uuid()), s.vec3(loc.getX(), loc.getY(), loc.getZ()),
+        return points(sink -> SoulAi.find_path(Ctx.current(), s.uuid(uuid()), s.vec3(loc.getX(), loc.getY(), loc.getZ()),
                 Math.max(0, Math.min(256, radius)), sink), loc.clone());
     }
 
@@ -153,52 +153,52 @@ final class VPathfinder implements Pathfinder {
         double z = to.getZ();
         int status = write(() -> {
             var s = Native.scratch();
-            return SsAi.navigate(Ctx.current(), s.uuid(id), s.vec3(x, y, z), speed);
+            return SoulAi.navigate(Ctx.current(), s.uuid(id), s.vec3(x, y, z), speed);
         });
-        return status == SsCore.status.OK || status == SsCore.status.WRONG_OWNER;
+        return status == SoulCore.status.OK || status == SoulCore.status.WRONG_OWNER;
     }
 
     private int navFlags() {
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
-        return SsAi.nav_flags(Ctx.current(), s.uuid(uuid()), out) == SsCore.status.OK ? out.get(JAVA_INT, 0) : SsAi.nav_flag.PASS_DOORS;
+        return SoulAi.nav_flags(Ctx.current(), s.uuid(uuid()), out) == SoulCore.status.OK ? out.get(JAVA_INT, 0) : SoulAi.nav_flag.PASS_DOORS;
     }
 
     private void setNavFlag(int flag, boolean on) {
         int flags = navFlags();
         int next = on ? flags | flag : flags & ~flag;
         UUID id = uuid();
-        write(() -> SsAi.set_nav_flags(Ctx.current(), Native.scratch().uuid(id), next));
+        write(() -> SoulAi.set_nav_flags(Ctx.current(), Native.scratch().uuid(id), next));
     }
 
     @Override
     public boolean canOpenDoors() {
-        return (navFlags() & SsAi.nav_flag.OPEN_DOORS) != 0;
+        return (navFlags() & SoulAi.nav_flag.OPEN_DOORS) != 0;
     }
 
     @Override
     public void setCanOpenDoors(boolean on) {
-        setNavFlag(SsAi.nav_flag.OPEN_DOORS, on);
+        setNavFlag(SoulAi.nav_flag.OPEN_DOORS, on);
     }
 
     @Override
     public boolean canPassDoors() {
-        return (navFlags() & SsAi.nav_flag.PASS_DOORS) != 0;
+        return (navFlags() & SoulAi.nav_flag.PASS_DOORS) != 0;
     }
 
     @Override
     public void setCanPassDoors(boolean on) {
-        setNavFlag(SsAi.nav_flag.PASS_DOORS, on);
+        setNavFlag(SoulAi.nav_flag.PASS_DOORS, on);
     }
 
     @Override
     public boolean canFloat() {
-        return (navFlags() & SsAi.nav_flag.FLOAT) != 0;
+        return (navFlags() & SoulAi.nav_flag.FLOAT) != 0;
     }
 
     @Override
     public void setCanFloat(boolean on) {
-        setNavFlag(SsAi.nav_flag.FLOAT, on);
+        setNavFlag(SoulAi.nav_flag.FLOAT, on);
     }
 
     /** {@code Mob.lookAt}: the mob's look control turns its head; negative values take the mob's own speed and pitch. */
@@ -206,7 +206,7 @@ final class VPathfinder implements Pathfinder {
         UUID id = mob.getUniqueId();
         new VPathfinder(mob).write(() -> {
             var s = Native.scratch();
-            return SsAi.look_at(Ctx.current(), s.uuid(id), s.vec3(x, y, z), yawSpeed, pitchMax);
+            return SoulAi.look_at(Ctx.current(), s.uuid(id), s.vec3(x, y, z), yawSpeed, pitchMax);
         });
     }
 }

@@ -24,7 +24,7 @@ final class EntityApi {
 
     /** The world index of the world handle at {@code offset} of a record. */
     static int worldIndex(MemorySegment rec, long offset) {
-        return rec.get(JAVA_INT, offset + SsCore.WorldHandle.index);
+        return rec.get(JAVA_INT, offset + SoulCore.WorldHandle.index);
     }
 
     /**
@@ -35,12 +35,12 @@ final class EntityApi {
         List<UUID> out = new ArrayList<>();
         int st = Native.forEach(call, item -> out.add(Native.uuid(item)));
         status[0] = st;
-        return st == SsCore.status.OK ? out : List.of();
+        return st == SoulCore.status.OK ? out : List.of();
     }
 
     /** A {@code Text} record of JSON text. */
     static MemorySegment json(Native.Scratch s, String json) {
-        return s.text(json, SsCore.text_format.JSON);
+        return s.text(json, SoulCore.text_format.JSON);
     }
 
     /**
@@ -50,8 +50,8 @@ final class EntityApi {
     static int slot(UUID holder, String slot, String[] snbt) {
         var s = Native.scratch();
         MemorySegment out = s.alloc(8);
-        int status = SsInventories.slot(Ctx.current(), s.uuid(holder), s.str(slot), out);
-        if (status == SsCore.status.OK) {
+        int status = SoulInventories.slot(Ctx.current(), s.uuid(holder), s.str(slot), out);
+        if (status == SoulCore.status.OK) {
             String text = Api.take(out.get(JAVA_LONG, 0));
             snbt[0] = text.isEmpty() ? "{}" : text;
         }
@@ -60,10 +60,10 @@ final class EntityApi {
 
     /** Puts a stack (SNBT; empty or {@code {}} for none) into a slot of an entity; the call's status. */
     static int setSlot(UUID holder, String slot, String snbt) {
-        long stack = snbt == null || snbt.isEmpty() || snbt.equals("{}") ? SsCore.item_stack.EMPTY : Api.stack(snbt);
+        long stack = snbt == null || snbt.isEmpty() || snbt.equals("{}") ? SoulCore.item_stack.EMPTY : Api.stack(snbt);
         try {
             var s = Native.scratch();
-            return SsInventories.set_slot(Ctx.current(), s.uuid(holder), s.str(slot), stack);
+            return SoulInventories.set_slot(Ctx.current(), s.uuid(holder), s.str(slot), stack);
         } finally {
             Api.release(stack);
         }

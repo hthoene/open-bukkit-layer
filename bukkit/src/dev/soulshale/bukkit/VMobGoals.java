@@ -53,12 +53,12 @@ public final class VMobGoals implements MobGoals {
         if (drop != null) {
             return;
         }
-        canUse = Native.upcall(VMobGoals.class, "canUse", SsAi.Fn.ContextGoalCheckFn);
-        canContinue = Native.upcall(VMobGoals.class, "canContinue", SsAi.Fn.ContextGoalCheckFn);
-        start = Native.upcall(VMobGoals.class, "start", SsAi.Fn.ContextGoalFn);
-        stop = Native.upcall(VMobGoals.class, "stop", SsAi.Fn.ContextGoalFn);
-        tick = Native.upcall(VMobGoals.class, "tick", SsAi.Fn.ContextGoalTickFn);
-        drop = Native.upcall(VMobGoals.class, "drop", SsCore.Fn.DropFn);
+        canUse = Native.upcall(VMobGoals.class, "canUse", SoulAi.Fn.ContextGoalCheckFn);
+        canContinue = Native.upcall(VMobGoals.class, "canContinue", SoulAi.Fn.ContextGoalCheckFn);
+        start = Native.upcall(VMobGoals.class, "start", SoulAi.Fn.ContextGoalFn);
+        stop = Native.upcall(VMobGoals.class, "stop", SoulAi.Fn.ContextGoalFn);
+        tick = Native.upcall(VMobGoals.class, "tick", SoulAi.Fn.ContextGoalTickFn);
+        drop = Native.upcall(VMobGoals.class, "drop", SoulCore.Fn.DropFn);
     }
 
     // ----- Calls from the host (the mob's owner, during its AI tick)
@@ -78,7 +78,7 @@ public final class VMobGoals implements MobGoals {
         try {
             return body.run(added.goal) ? 1 : 0;
         } catch (Throwable t) {
-            Native.log(SsCore.log_level.WARN, "Goal " + added.goal.getKey() + " threw: " + Native.trace(t));
+            Native.log(SoulCore.log_level.WARN, "Goal " + added.goal.getKey() + " threw: " + Native.trace(t));
             return 0;
         } finally {
             Ctx.set(previous);
@@ -126,10 +126,10 @@ public final class VMobGoals implements MobGoals {
         int flags = 0;
         for (GoalType t : types) {
             flags |= switch (t) {
-                case MOVE -> SsAi.goal_flag.MOVE;
-                case LOOK -> SsAi.goal_flag.LOOK;
-                case JUMP -> SsAi.goal_flag.JUMP;
-                case TARGET -> SsAi.goal_flag.TARGET;
+                case MOVE -> SoulAi.goal_flag.MOVE;
+                case LOOK -> SoulAi.goal_flag.LOOK;
+                case JUMP -> SoulAi.goal_flag.JUMP;
+                case TARGET -> SoulAi.goal_flag.TARGET;
                 default -> 0;
             };
         }
@@ -138,16 +138,16 @@ public final class VMobGoals implements MobGoals {
 
     private static EnumSet<GoalType> types(int flags) {
         EnumSet<GoalType> out = EnumSet.noneOf(GoalType.class);
-        if ((flags & SsAi.goal_flag.MOVE) != 0) {
+        if ((flags & SoulAi.goal_flag.MOVE) != 0) {
             out.add(GoalType.MOVE);
         }
-        if ((flags & SsAi.goal_flag.LOOK) != 0) {
+        if ((flags & SoulAi.goal_flag.LOOK) != 0) {
             out.add(GoalType.LOOK);
         }
-        if ((flags & SsAi.goal_flag.JUMP) != 0) {
+        if ((flags & SoulAi.goal_flag.JUMP) != 0) {
             out.add(GoalType.JUMP);
         }
-        if ((flags & SsAi.goal_flag.TARGET) != 0) {
+        if ((flags & SoulAi.goal_flag.TARGET) != 0) {
             out.add(GoalType.TARGET);
         }
         if (out.isEmpty()) {
@@ -164,15 +164,15 @@ public final class VMobGoals implements MobGoals {
 
     /** Runs a write on the mob's owner: now when this callback owns it, else in its next tick. */
     private static void write(Mob mob, java.util.function.IntSupplier call, String what) {
-        int status = Ctx.current().address() == 0 ? SsCore.status.WRONG_OWNER : call.getAsInt();
-        if (status == SsCore.status.WRONG_OWNER) {
+        int status = Ctx.current().address() == 0 ? SoulCore.status.WRONG_OWNER : call.getAsInt();
+        if (status == SoulCore.status.WRONG_OWNER) {
             int world = worldOf(mob);
             if (world >= 0) {
                 Layer.server.scheduler.onWorld(world, call::getAsInt);
             }
             return;
         }
-        if (status != SsCore.status.NOT_FOUND && status != SsCore.status.UNSUPPORTED) {
+        if (status != SoulCore.status.NOT_FOUND && status != SoulCore.status.UNSUPPORTED) {
             Ctx.check(status, what);
         }
     }
@@ -191,24 +191,24 @@ public final class VMobGoals implements MobGoals {
         int key = Api.key(goal.getKey().getNamespacedKey().toString());
         write(mob, () -> {
             var s = Native.scratch();
-            MemorySegment spec = s.alloc(SsAi.ContextGoalSpec.SIZE);
-            spec.set(JAVA_INT, SsAi.ContextGoalSpec.size, (int) SsAi.ContextGoalSpec.SIZE);
-            spec.set(JAVA_INT, SsAi.ContextGoalSpec.priority, priority);
-            spec.set(JAVA_INT, SsAi.ContextGoalSpec.flags, flags);
-            spec.set(JAVA_INT, SsAi.ContextGoalSpec.target, target ? 1 : 0);
-            spec.set(JAVA_INT, SsAi.ContextGoalSpec.key, key);
-            spec.set(ADDRESS, SsAi.ContextGoalSpec.can_use, canUse);
-            spec.set(ADDRESS, SsAi.ContextGoalSpec.can_continue, canContinue);
-            spec.set(ADDRESS, SsAi.ContextGoalSpec.start, start);
-            spec.set(ADDRESS, SsAi.ContextGoalSpec.stop, stop);
-            spec.set(ADDRESS, SsAi.ContextGoalSpec.tick, tick);
-            spec.set(ADDRESS, SsAi.ContextGoalSpec.drop, drop);
-            spec.set(ADDRESS, SsAi.ContextGoalSpec.user, MemorySegment.ofAddress(user));
+            MemorySegment spec = s.alloc(SoulAi.ContextGoalSpec.SIZE);
+            spec.set(JAVA_INT, SoulAi.ContextGoalSpec.size, (int) SoulAi.ContextGoalSpec.SIZE);
+            spec.set(JAVA_INT, SoulAi.ContextGoalSpec.priority, priority);
+            spec.set(JAVA_INT, SoulAi.ContextGoalSpec.flags, flags);
+            spec.set(JAVA_INT, SoulAi.ContextGoalSpec.target, target ? 1 : 0);
+            spec.set(JAVA_INT, SoulAi.ContextGoalSpec.key, key);
+            spec.set(ADDRESS, SoulAi.ContextGoalSpec.can_use, canUse);
+            spec.set(ADDRESS, SoulAi.ContextGoalSpec.can_continue, canContinue);
+            spec.set(ADDRESS, SoulAi.ContextGoalSpec.start, start);
+            spec.set(ADDRESS, SoulAi.ContextGoalSpec.stop, stop);
+            spec.set(ADDRESS, SoulAi.ContextGoalSpec.tick, tick);
+            spec.set(ADDRESS, SoulAi.ContextGoalSpec.drop, drop);
+            spec.set(ADDRESS, SoulAi.ContextGoalSpec.user, MemorySegment.ofAddress(user));
             MemorySegment out = s.alloc(8);
-            int status = SsAi.add_context_goal(Ctx.current(), s.uuid(uuid), spec, out);
-            if (status == SsCore.status.OK) {
+            int status = SoulAi.add_context_goal(Ctx.current(), s.uuid(uuid), spec, out);
+            if (status == SoulCore.status.OK) {
                 id[0] = out.get(JAVA_LONG, 0);
-            } else if (status != SsCore.status.WRONG_OWNER) {
+            } else if (status != SoulCore.status.WRONG_OWNER) {
                 // Refused (the spec's drop ran) or no goal selector: the goal is not kept.
                 GOALS.remove(user);
             }
@@ -231,7 +231,7 @@ public final class VMobGoals implements MobGoals {
         for (var e : added(mob, which)) {
             long id = e.getValue().id[0];
             if (id != 0) {
-                write(mob, () -> SsAi.remove_goal(Ctx.current(), Native.scratch().uuid(uuid), id), "MobGoals.removeGoal");
+                write(mob, () -> SoulAi.remove_goal(Ctx.current(), Native.scratch().uuid(uuid), id), "MobGoals.removeGoal");
             }
         }
     }
@@ -249,8 +249,8 @@ public final class VMobGoals implements MobGoals {
     public <T extends Mob> void removeAllGoals(T mob) {
         removeAdded(mob, g -> true);
         UUID uuid = mob.getUniqueId();
-        write(mob, () -> SsAi.clear_goals(Ctx.current(), Native.scratch().uuid(uuid),
-                SsAi.goal_clear.GOALS | SsAi.goal_clear.TARGETS), "MobGoals.removeAllGoals");
+        write(mob, () -> SoulAi.clear_goals(Ctx.current(), Native.scratch().uuid(uuid),
+                SoulAi.goal_clear.GOALS | SoulAi.goal_clear.TARGETS), "MobGoals.removeAllGoals");
     }
 
     @Override
@@ -270,7 +270,7 @@ public final class VMobGoals implements MobGoals {
         UUID uuid = mob.getUniqueId();
         int k = Api.key(name);
         if (k != 0) {
-            write(mob, () -> SsAi.remove_vanilla_goals(Ctx.current(), Native.scratch().uuid(uuid), k), "MobGoals.removeGoal");
+            write(mob, () -> SoulAi.remove_vanilla_goals(Ctx.current(), Native.scratch().uuid(uuid), k), "MobGoals.removeGoal");
         }
     }
 
@@ -333,14 +333,14 @@ public final class VMobGoals implements MobGoals {
     private static <T extends Mob> Collection<Goal<T>> list(T mob, Filter filter) {
         List<Info> infos = new ArrayList<>();
         var s = Native.scratch();
-        int status = Native.forEach(sink -> SsAi.goals(Ctx.current(), s.uuid(mob.getUniqueId()), sink), item -> infos.add(new Info(
-                item.get(JAVA_INT, SsAi.GoalInfo.key),
-                item.get(JAVA_LONG, SsAi.GoalInfo.id),
-                item.get(JAVA_INT, SsAi.GoalInfo.priority),
-                item.get(JAVA_INT, SsAi.GoalInfo.flags),
-                item.get(JAVA_INT, SsAi.GoalInfo.running) != 0)));
+        int status = Native.forEach(sink -> SoulAi.goals(Ctx.current(), s.uuid(mob.getUniqueId()), sink), item -> infos.add(new Info(
+                item.get(JAVA_INT, SoulAi.GoalInfo.key),
+                item.get(JAVA_LONG, SoulAi.GoalInfo.id),
+                item.get(JAVA_INT, SoulAi.GoalInfo.priority),
+                item.get(JAVA_INT, SoulAi.GoalInfo.flags),
+                item.get(JAVA_INT, SoulAi.GoalInfo.running) != 0)));
         List<Goal<T>> out = new ArrayList<>();
-        if (status != SsCore.status.OK) {
+        if (status != SoulCore.status.OK) {
             return out;
         }
         for (Info info : infos) {

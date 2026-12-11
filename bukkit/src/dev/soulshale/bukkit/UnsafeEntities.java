@@ -164,7 +164,7 @@ final class UnsafeEntities {
             Files.createDirectories(file.getParent());
             Files.writeString(file, json, StandardCharsets.UTF_8);
         } catch (IOException e) {
-            dev.soulshale.jvm.Native.log(dev.soulshale.jvm.abi.SsCore.log_level.WARN,
+            dev.soulshale.jvm.Native.log(dev.soulshale.jvm.abi.SoulCore.log_level.WARN,
                     "Could not save advancement " + key.asString() + ": " + e.getMessage());
         }
     }

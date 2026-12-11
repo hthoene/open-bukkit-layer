@@ -2,8 +2,8 @@
 package dev.soulshale.bukkit;
 
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.SsCommands;
-import dev.soulshale.jvm.abi.SsCore;
+import dev.soulshale.jvm.abi.SoulCommands;
+import dev.soulshale.jvm.abi.SoulCore;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.bukkit.permissions.Permission;
@@ -27,16 +27,16 @@ final class VanillaPermissions {
     static void register() {
         Map<String, PermissionDefault> commands = new LinkedHashMap<>();
         try {
-            Native.forEach(sink -> SsCommands.server_commands(Native.plugin, sink), rec -> {
-                String node = Native.string(rec.asSlice(SsCommands.ServerCommand.permission, SsCore.Str.SIZE));
+            Native.forEach(sink -> SoulCommands.server_commands(Native.plugin, sink), rec -> {
+                String node = Native.string(rec.asSlice(SoulCommands.ServerCommand.permission, SoulCore.Str.SIZE));
                 if (node.startsWith(PREFIX)) {
-                    boolean everyone = rec.get(JAVA_INT, SsCommands.ServerCommand.level) == 0 && !PAPER_OP.contains(node);
+                    boolean everyone = rec.get(JAVA_INT, SoulCommands.ServerCommand.level) == 0 && !PAPER_OP.contains(node);
                     commands.merge(node, everyone ? PermissionDefault.TRUE : PermissionDefault.OP,
                             (a, b) -> a == PermissionDefault.TRUE ? a : b);
                 }
             });
         } catch (UnsupportedOperationException e) {
-            Native.log(SsCore.log_level.DEBUG, "The server lists no commands: no minecraft.command.<name> permissions");
+            Native.log(SoulCore.log_level.DEBUG, "The server lists no commands: no minecraft.command.<name> permissions");
         }
         Permission root = DefaultPermissions.registerPermission("minecraft",
                 "Gives the user all of Minecraft's commands and utilities", PermissionDefault.OP);

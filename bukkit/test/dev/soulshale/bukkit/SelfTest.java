@@ -289,15 +289,15 @@ public final class SelfTest {
                 && VCustomInventory.menuType("DROPPER", 9).equals("minecraft:generic_3x3")
                 && VCustomInventory.menuType("SHULKER_BOX", 27).equals("minecraft:shulker_box"),
                 "window type of plugin inventories");
-        check(WorldEvents.clickType(dev.soulshale.jvm.abi.SsEvents.click.PICKUP, 0, 3) == org.bukkit.event.inventory.ClickType.LEFT
-                && WorldEvents.clickType(dev.soulshale.jvm.abi.SsEvents.click.PICKUP, 1, 3) == org.bukkit.event.inventory.ClickType.RIGHT
-                && WorldEvents.clickType(dev.soulshale.jvm.abi.SsEvents.click.PICKUP, 0, -999) == org.bukkit.event.inventory.ClickType.WINDOW_BORDER_LEFT
-                && WorldEvents.clickType(dev.soulshale.jvm.abi.SsEvents.click.QUICK_MOVE, 0, 3) == org.bukkit.event.inventory.ClickType.SHIFT_LEFT
-                && WorldEvents.clickType(dev.soulshale.jvm.abi.SsEvents.click.SWAP, 4, 3) == org.bukkit.event.inventory.ClickType.NUMBER_KEY
-                && WorldEvents.clickType(dev.soulshale.jvm.abi.SsEvents.click.SWAP, 40, 3) == org.bukkit.event.inventory.ClickType.SWAP_OFFHAND
-                && WorldEvents.clickType(dev.soulshale.jvm.abi.SsEvents.click.THROW, 1, 3) == org.bukkit.event.inventory.ClickType.CONTROL_DROP
-                && WorldEvents.clickType(dev.soulshale.jvm.abi.SsEvents.click.PICKUP_ALL, 0, 3) == org.bukkit.event.inventory.ClickType.DOUBLE_CLICK
-                && WorldEvents.clickType(dev.soulshale.jvm.abi.SsEvents.click.CLONE, 2, 3) == org.bukkit.event.inventory.ClickType.MIDDLE,
+        check(WorldEvents.clickType(dev.soulshale.jvm.abi.SoulEvents.click.PICKUP, 0, 3) == org.bukkit.event.inventory.ClickType.LEFT
+                && WorldEvents.clickType(dev.soulshale.jvm.abi.SoulEvents.click.PICKUP, 1, 3) == org.bukkit.event.inventory.ClickType.RIGHT
+                && WorldEvents.clickType(dev.soulshale.jvm.abi.SoulEvents.click.PICKUP, 0, -999) == org.bukkit.event.inventory.ClickType.WINDOW_BORDER_LEFT
+                && WorldEvents.clickType(dev.soulshale.jvm.abi.SoulEvents.click.QUICK_MOVE, 0, 3) == org.bukkit.event.inventory.ClickType.SHIFT_LEFT
+                && WorldEvents.clickType(dev.soulshale.jvm.abi.SoulEvents.click.SWAP, 4, 3) == org.bukkit.event.inventory.ClickType.NUMBER_KEY
+                && WorldEvents.clickType(dev.soulshale.jvm.abi.SoulEvents.click.SWAP, 40, 3) == org.bukkit.event.inventory.ClickType.SWAP_OFFHAND
+                && WorldEvents.clickType(dev.soulshale.jvm.abi.SoulEvents.click.THROW, 1, 3) == org.bukkit.event.inventory.ClickType.CONTROL_DROP
+                && WorldEvents.clickType(dev.soulshale.jvm.abi.SoulEvents.click.PICKUP_ALL, 0, 3) == org.bukkit.event.inventory.ClickType.DOUBLE_CLICK
+                && WorldEvents.clickType(dev.soulshale.jvm.abi.SoulEvents.click.CLONE, 2, 3) == org.bukkit.event.inventory.ClickType.MIDDLE,
                 "click types of menu clicks");
         check(WorldEvents.action(org.bukkit.event.inventory.ClickType.LEFT, null, null, 3) == org.bukkit.event.inventory.InventoryAction.NOTHING
                 && WorldEvents.action(org.bukkit.event.inventory.ClickType.NUMBER_KEY, null, null, 3) == org.bukkit.event.inventory.InventoryAction.HOTBAR_SWAP
@@ -360,7 +360,7 @@ public final class SelfTest {
         }
         check(VMenuViews.viewClass("minecraft:generic_9x3") == null, "chests have the plain view");
         check(org.bukkit.inventory.AnvilInventory.class.isAssignableFrom(VMenuViews.AnvilSlots.class), "anvil slots are an AnvilInventory");
-        check(Integer.valueOf(dev.soulshale.jvm.abi.SsEvents.event.ANVIL_PREPARE).equals(Events.KINDS.get("org/bukkit/event/inventory/PrepareAnvilEvent")),
+        check(Integer.valueOf(dev.soulshale.jvm.abi.SoulEvents.event.ANVIL_PREPARE).equals(Events.KINDS.get("org/bukkit/event/inventory/PrepareAnvilEvent")),
                 "PrepareAnvilEvent comes from the anvil");
     }
 
@@ -672,7 +672,7 @@ public final class SelfTest {
      * their own native kind where the server has it, and a refusal there ends the login.
      */
     private static void protectionEvents() {
-        int action = dev.soulshale.jvm.abi.SsEvents.event.GAMEPLAY_ACTION;
+        int action = dev.soulshale.jvm.abi.SoulEvents.event.GAMEPLAY_ACTION;
         java.util.Map<Class<?>, Integer> expected = java.util.Map.ofEntries(
                 java.util.Map.entry(org.bukkit.event.hanging.HangingPlaceEvent.class, action),
                 java.util.Map.entry(org.bukkit.event.hanging.HangingBreakEvent.class, action),
@@ -682,7 +682,7 @@ public final class SelfTest {
                 java.util.Map.entry(org.bukkit.event.player.PlayerBucketEntityEvent.class, action),
                 java.util.Map.entry(io.papermc.paper.event.player.PlayerOpenSignEvent.class, action),
                 java.util.Map.entry(org.bukkit.event.entity.LingeringPotionSplashEvent.class, action),
-                java.util.Map.entry(org.bukkit.event.player.PlayerDropItemEvent.class, dev.soulshale.jvm.abi.SsEvents.event.PLAYER_DROP_ITEM),
+                java.util.Map.entry(org.bukkit.event.player.PlayerDropItemEvent.class, dev.soulshale.jvm.abi.SoulEvents.event.PLAYER_DROP_ITEM),
                 java.util.Map.entry(org.bukkit.event.player.AsyncPlayerPreLoginEvent.class, PreLogin.KIND),
                 java.util.Map.entry(org.bukkit.event.player.PlayerPreLoginEvent.class, PreLogin.KIND));
         boolean all = true;
@@ -717,51 +717,51 @@ public final class SelfTest {
      */
     private static void menuEventKinds() {
         java.util.Map<Class<?>, Integer> expected = java.util.Map.ofEntries(
-                java.util.Map.entry(org.bukkit.event.vehicle.VehicleMoveEvent.class, dev.soulshale.jvm.abi.SsEvents.event.VEHICLE_MOVE),
+                java.util.Map.entry(org.bukkit.event.vehicle.VehicleMoveEvent.class, dev.soulshale.jvm.abi.SoulEvents.event.VEHICLE_MOVE),
                 java.util.Map.entry(org.bukkit.event.vehicle.VehicleCollisionEvent.class,
-                        dev.soulshale.jvm.abi.SsEvents.event.VEHICLE_ENTITY_COLLISION),
+                        dev.soulshale.jvm.abi.SoulEvents.event.VEHICLE_ENTITY_COLLISION),
                 java.util.Map.entry(org.bukkit.event.inventory.PrepareInventoryResultEvent.class,
-                        dev.soulshale.jvm.abi.SsEvents.event.PREPARE_RESULT),
-                java.util.Map.entry(org.bukkit.event.inventory.PrepareAnvilEvent.class, dev.soulshale.jvm.abi.SsEvents.event.ANVIL_PREPARE),
+                        dev.soulshale.jvm.abi.SoulEvents.event.PREPARE_RESULT),
+                java.util.Map.entry(org.bukkit.event.inventory.PrepareAnvilEvent.class, dev.soulshale.jvm.abi.SoulEvents.event.ANVIL_PREPARE),
                 java.util.Map.entry(org.bukkit.event.enchantment.PrepareItemEnchantEvent.class,
-                        dev.soulshale.jvm.abi.SsEvents.event.ENCHANT_PREPARE),
-                java.util.Map.entry(org.bukkit.event.inventory.SmithItemEvent.class, dev.soulshale.jvm.abi.SsEvents.event.INVENTORY_CLICK),
-                java.util.Map.entry(org.bukkit.event.block.BlockCookEvent.class, dev.soulshale.jvm.abi.SsEvents.event.CAMPFIRE_COOK),
-                java.util.Map.entry(io.papermc.paper.event.player.PlayerPurchaseEvent.class, dev.soulshale.jvm.abi.SsEvents.event.PLAYER_TRADE),
-                java.util.Map.entry(io.papermc.paper.event.inventory.ItemCraftedEvent.class, dev.soulshale.jvm.abi.SsEvents.event.CRAFT_ITEM),
+                        dev.soulshale.jvm.abi.SoulEvents.event.ENCHANT_PREPARE),
+                java.util.Map.entry(org.bukkit.event.inventory.SmithItemEvent.class, dev.soulshale.jvm.abi.SoulEvents.event.INVENTORY_CLICK),
+                java.util.Map.entry(org.bukkit.event.block.BlockCookEvent.class, dev.soulshale.jvm.abi.SoulEvents.event.CAMPFIRE_COOK),
+                java.util.Map.entry(io.papermc.paper.event.player.PlayerPurchaseEvent.class, dev.soulshale.jvm.abi.SoulEvents.event.PLAYER_TRADE),
+                java.util.Map.entry(io.papermc.paper.event.inventory.ItemCraftedEvent.class, dev.soulshale.jvm.abi.SoulEvents.event.CRAFT_ITEM),
                 java.util.Map.entry(com.destroystokyo.paper.event.player.PlayerRecipeBookClickEvent.class,
-                        dev.soulshale.jvm.abi.SsEvents.event.PLAYER_RECIPE_BOOK_CLICK),
+                        dev.soulshale.jvm.abi.SoulEvents.event.PLAYER_RECIPE_BOOK_CLICK),
                 java.util.Map.entry(io.papermc.paper.event.player.PlayerLecternPageChangeEvent.class,
-                        dev.soulshale.jvm.abi.SsEvents.event.LECTERN_PAGE));
+                        dev.soulshale.jvm.abi.SoulEvents.event.LECTERN_PAGE));
         boolean all = true;
         for (var e : expected.entrySet()) {
             all &= e.getValue().equals(Events.KINDS.get(e.getKey().getName().replace('.', '/')));
         }
         check(all, "vehicle, menu and container event classes map to their native events");
-        java.util.Set<Integer> kinds = new java.util.HashSet<>(java.util.Set.of(dev.soulshale.jvm.abi.SsEvents.event.PREPARE_RESULT,
-                dev.soulshale.jvm.abi.SsEvents.event.CAMPFIRE_COOK, dev.soulshale.jvm.abi.SsEvents.event.BREWING_START));
+        java.util.Set<Integer> kinds = new java.util.HashSet<>(java.util.Set.of(dev.soulshale.jvm.abi.SoulEvents.event.PREPARE_RESULT,
+                dev.soulshale.jvm.abi.SoulEvents.event.CAMPFIRE_COOK, dev.soulshale.jvm.abi.SoulEvents.event.BREWING_START));
         WorldEvents.implied(kinds);
-        check(kinds.contains(dev.soulshale.jvm.abi.SsEvents.event.ANVIL_PREPARE)
-                && kinds.contains(dev.soulshale.jvm.abi.SsEvents.event.FURNACE_SMELT)
-                && kinds.contains(dev.soulshale.jvm.abi.SsEvents.event.FURNACE_START_SMELT)
-                && kinds.contains(dev.soulshale.jvm.abi.SsEvents.event.INVENTORY_OPEN)
-                && kinds.contains(dev.soulshale.jvm.abi.SsEvents.event.CRAFT_ITEM)
-                && !kinds.contains(dev.soulshale.jvm.abi.SsEvents.event.VEHICLE_MOVE), "shared handler lists imply their kinds");
+        check(kinds.contains(dev.soulshale.jvm.abi.SoulEvents.event.ANVIL_PREPARE)
+                && kinds.contains(dev.soulshale.jvm.abi.SoulEvents.event.FURNACE_SMELT)
+                && kinds.contains(dev.soulshale.jvm.abi.SoulEvents.event.FURNACE_START_SMELT)
+                && kinds.contains(dev.soulshale.jvm.abi.SoulEvents.event.INVENTORY_OPEN)
+                && kinds.contains(dev.soulshale.jvm.abi.SoulEvents.event.CRAFT_ITEM)
+                && !kinds.contains(dev.soulshale.jvm.abi.SoulEvents.event.VEHICLE_MOVE), "shared handler lists imply their kinds");
     }
 
     /** The native events the layer delivers as Bukkit events (#529): each class maps to its kind. */
     private static void eventKinds() {
         java.util.Map<Class<?>, Integer> expected = java.util.Map.of(
-                org.bukkit.event.player.PlayerToggleSneakEvent.class, dev.soulshale.jvm.abi.SsEvents.event.PLAYER_TOGGLE_SNEAK,
-                org.bukkit.event.player.PlayerBedEnterEvent.class, dev.soulshale.jvm.abi.SsEvents.event.PLAYER_BED_ENTER,
-                org.bukkit.event.entity.ProjectileHitEvent.class, dev.soulshale.jvm.abi.SsEvents.event.PROJECTILE_HIT,
-                org.bukkit.event.vehicle.VehicleEnterEvent.class, dev.soulshale.jvm.abi.SsEvents.event.VEHICLE_ENTER,
-                org.bukkit.event.block.BlockGrowEvent.class, dev.soulshale.jvm.abi.SsEvents.event.BLOCK_GROW,
-                org.bukkit.event.world.ChunkLoadEvent.class, dev.soulshale.jvm.abi.SsEvents.event.CHUNK_LOAD,
-                org.bukkit.event.weather.ThunderChangeEvent.class, dev.soulshale.jvm.abi.SsEvents.event.WEATHER_CHANGE,
-                org.bukkit.event.inventory.FurnaceSmeltEvent.class, dev.soulshale.jvm.abi.SsEvents.event.FURNACE_SMELT,
-                org.bukkit.event.inventory.CraftItemEvent.class, dev.soulshale.jvm.abi.SsEvents.event.CRAFT_ITEM,
-                org.bukkit.event.block.BlockPlaceEvent.class, dev.soulshale.jvm.abi.SsEvents.event.BLOCK_PLACE);
+                org.bukkit.event.player.PlayerToggleSneakEvent.class, dev.soulshale.jvm.abi.SoulEvents.event.PLAYER_TOGGLE_SNEAK,
+                org.bukkit.event.player.PlayerBedEnterEvent.class, dev.soulshale.jvm.abi.SoulEvents.event.PLAYER_BED_ENTER,
+                org.bukkit.event.entity.ProjectileHitEvent.class, dev.soulshale.jvm.abi.SoulEvents.event.PROJECTILE_HIT,
+                org.bukkit.event.vehicle.VehicleEnterEvent.class, dev.soulshale.jvm.abi.SoulEvents.event.VEHICLE_ENTER,
+                org.bukkit.event.block.BlockGrowEvent.class, dev.soulshale.jvm.abi.SoulEvents.event.BLOCK_GROW,
+                org.bukkit.event.world.ChunkLoadEvent.class, dev.soulshale.jvm.abi.SoulEvents.event.CHUNK_LOAD,
+                org.bukkit.event.weather.ThunderChangeEvent.class, dev.soulshale.jvm.abi.SoulEvents.event.WEATHER_CHANGE,
+                org.bukkit.event.inventory.FurnaceSmeltEvent.class, dev.soulshale.jvm.abi.SoulEvents.event.FURNACE_SMELT,
+                org.bukkit.event.inventory.CraftItemEvent.class, dev.soulshale.jvm.abi.SoulEvents.event.CRAFT_ITEM,
+                org.bukkit.event.block.BlockPlaceEvent.class, dev.soulshale.jvm.abi.SoulEvents.event.BLOCK_PLACE);
         boolean all = true;
         for (var e : expected.entrySet()) {
             all &= e.getValue().equals(Events.KINDS.get(e.getKey().getName().replace('.', '/')));
@@ -788,7 +788,7 @@ public final class SelfTest {
      */
     private static void abi2Areas() {
         var s = dev.soulshale.jvm.Native.scratch();
-        var at = s.alloc(dev.soulshale.jvm.abi.SsRecipes.RecipeIngredient.SIZE);
+        var at = s.alloc(dev.soulshale.jvm.abi.SoulRecipes.RecipeIngredient.SIZE);
         VRecipes.ingredient(s, at, org.bukkit.inventory.RecipeChoice.empty());
         check(VRecipes.choice(at) == org.bukkit.inventory.RecipeChoice.empty(), "empty recipe ingredient as a record");
         var styled = io.papermc.paper.scoreboard.numbers.NumberFormat.styled(net.kyori.adventure.text.format.Style.style(
@@ -1104,11 +1104,11 @@ public final class SelfTest {
     private static void entityMore(VWorld world) {
         VPlayer distant = VPlayer.create(world, UUID.randomUUID(), "Distant");
         int view = VEntityTraits.PLAYER_VIEW_DISTANCE;
-        check(VEntityTraits.distance(distant, view, dev.soulshale.jvm.abi.SsCore.status.WRONG_PHASE, 0) == null
-                && VEntityTraits.distance(distant, view, dev.soulshale.jvm.abi.SsCore.status.OK, 12) == 12
-                && VEntityTraits.distance(distant, view, dev.soulshale.jvm.abi.SsCore.status.WRONG_PHASE, 0) == 12
-                && VEntityTraits.distance(distant, VEntityTraits.PLAYER_SIMULATION_DISTANCE, dev.soulshale.jvm.abi.SsCore.status.WRONG_PHASE, 0) == null
-                && VEntityTraits.distance(distant, view, dev.soulshale.jvm.abi.SsCore.status.NOT_FOUND, 0) == null,
+        check(VEntityTraits.distance(distant, view, dev.soulshale.jvm.abi.SoulCore.status.WRONG_PHASE, 0) == null
+                && VEntityTraits.distance(distant, view, dev.soulshale.jvm.abi.SoulCore.status.OK, 12) == 12
+                && VEntityTraits.distance(distant, view, dev.soulshale.jvm.abi.SoulCore.status.WRONG_PHASE, 0) == 12
+                && VEntityTraits.distance(distant, VEntityTraits.PLAYER_SIMULATION_DISTANCE, dev.soulshale.jvm.abi.SoulCore.status.WRONG_PHASE, 0) == null
+                && VEntityTraits.distance(distant, view, dev.soulshale.jvm.abi.SoulCore.status.NOT_FOUND, 0) == null,
                 "a player's view distance read on a network thread is the last read (BetterView)");
         // #588: an entity created outside the world keeps its data in the layer until it is added.
         var created = world.createEntity(new org.bukkit.Location(world, 1, 2, 3), org.bukkit.entity.Zombie.class);
@@ -1145,7 +1145,7 @@ public final class SelfTest {
         check(pathfinder.getEntity() == zombie && pathfinder.findPath(new org.bukkit.Location(world, 0, 64, 0)) == null
                 && Layer.server.getMobGoals() == VMobGoals.INSTANCE,
                 "mob pathfinder and mob goals (off a callback: no path)");
-        var input = new VPlayerMore.Input(dev.soulshale.jvm.abi.SsPlayers.input_key.FORWARD | dev.soulshale.jvm.abi.SsPlayers.input_key.SHIFT);
+        var input = new VPlayerMore.Input(dev.soulshale.jvm.abi.SoulPlayers.input_key.FORWARD | dev.soulshale.jvm.abi.SoulPlayers.input_key.SHIFT);
         check(input.isForward() && input.isSneak() && !input.isJump() && !input.isBackward(), "player input keys");
     }
 
@@ -1403,21 +1403,21 @@ public final class SelfTest {
                 .build();
         var nodes = CommandTrees.of("give2", root, "p");
         check(nodes != null && nodes.size() == 9, "Brigadier tree has 9 native nodes: " + nodes);
-        check(nodes.get(0).kind() == dev.soulshale.jvm.abi.SsCommands.node.LITERAL && !nodes.get(0).executes()
+        check(nodes.get(0).kind() == dev.soulshale.jvm.abi.SoulCommands.node.LITERAL && !nodes.get(0).executes()
                 && nodes.get(0).permission().equals("p"), "root literal with the command's permission");
-        check(nodes.get(1).argType() == dev.soulshale.jvm.abi.SsCommands.arg.PLAYER && nodes.get(1).suggests() == 0
+        check(nodes.get(1).argType() == dev.soulshale.jvm.abi.SoulCommands.arg.PLAYER && nodes.get(1).suggests() == 0
                 && nodes.get(1).parent() == 0, "player argument is native, client suggests");
-        check(nodes.get(2).argType() == dev.soulshale.jvm.abi.SsCommands.arg.INTEGER && nodes.get(2).min() == 1
+        check(nodes.get(2).argType() == dev.soulshale.jvm.abi.SoulCommands.arg.INTEGER && nodes.get(2).min() == 1
                 && nodes.get(2).max() == 64 && nodes.get(2).executes() && nodes.get(2).parent() == 1, "integer bounds, runs");
-        check(nodes.get(3).argType() == dev.soulshale.jvm.abi.SsCommands.arg.GREEDY_STRING && nodes.get(3).executes()
+        check(nodes.get(3).argType() == dev.soulshale.jvm.abi.SoulCommands.arg.GREEDY_STRING && nodes.get(3).executes()
                 && nodes.get(3).suggests() > Commands.PROVIDERS, "column position falls back to a greedy rest");
         check(nodes.get(4).name().equals("admin") && nodes.get(4).permission().startsWith(CommandTrees.REQUIREMENT)
                 && nodes.get(1).permission().isEmpty(), "requirement as a permission node");
-        check(nodes.get(5).argType() == dev.soulshale.jvm.abi.SsCommands.arg.IDENTIFIER && nodes.get(5).suggests() > 0,
+        check(nodes.get(5).argType() == dev.soulshale.jvm.abi.SoulCommands.arg.IDENTIFIER && nodes.get(5).suggests() > 0,
                 "registry key: identifier with server suggestions");
-        check(nodes.get(7).parent() == 6 && nodes.get(7).argType() == dev.soulshale.jvm.abi.SsCommands.arg.GREEDY_STRING,
+        check(nodes.get(7).parent() == 6 && nodes.get(7).argType() == dev.soulshale.jvm.abi.SoulCommands.arg.GREEDY_STRING,
                 "redirect: greedy rest");
-        check(nodes.get(8).argType() == dev.soulshale.jvm.abi.SsCommands.arg.INTEGER && nodes.get(8).suggests() > 0
+        check(nodes.get(8).argType() == dev.soulshale.jvm.abi.SoulCommands.arg.INTEGER && nodes.get(8).suggests() > 0
                 && !nodes.get(8).executes(), "custom argument: its native type, server suggestions");
         var message = io.papermc.paper.command.brigadier.argument.ArgumentTypes.signedMessage()
                 .parse(new com.mojang.brigadier.StringReader("hello there"));
@@ -1512,12 +1512,12 @@ public final class SelfTest {
     /** #708: a layer without plugins still knows who is online, so the plugin manager answers players. */
     private static void bareLayer() {
         var bare = Layer.baseKinds(true);
-        check(bare.contains(dev.soulshale.jvm.abi.SsEvents.event.PLAYER_JOIN)
-                && bare.contains(dev.soulshale.jvm.abi.SsEvents.event.PLAYER_LEAVE)
-                && !bare.contains(dev.soulshale.jvm.abi.SsEvents.event.PLAYER_COMMAND),
+        check(bare.contains(dev.soulshale.jvm.abi.SoulEvents.event.PLAYER_JOIN)
+                && bare.contains(dev.soulshale.jvm.abi.SoulEvents.event.PLAYER_LEAVE)
+                && !bare.contains(dev.soulshale.jvm.abi.SoulEvents.event.PLAYER_COMMAND),
                 "a layer without plugins tracks joins and quits only");
         check(Layer.baseKinds(false).containsAll(bare)
-                && Layer.baseKinds(false).contains(dev.soulshale.jvm.abi.SsEvents.event.PLAYER_COMMAND),
+                && Layer.baseKinds(false).contains(dev.soulshale.jvm.abi.SoulEvents.event.PLAYER_COMMAND),
                 "a layer with plugins gets every player event");
     }
 
@@ -1526,7 +1526,7 @@ public final class SelfTest {
      * LAYOUT, the layout the host's records are checked against (#809).
      */
     private static void abiLayouts() throws Exception {
-        java.nio.file.Path where = java.nio.file.Path.of(dev.soulshale.jvm.abi.SsCore.class.getProtectionDomain()
+        java.nio.file.Path where = java.nio.file.Path.of(dev.soulshale.jvm.abi.SoulCore.class.getProtectionDomain()
                 .getCodeSource().getLocation().toURI());
         java.nio.file.FileSystem jar = java.nio.file.Files.isDirectory(where) ? null : java.nio.file.FileSystems.newFileSystem(where);
         java.nio.file.Path dir = (jar == null ? where : jar.getPath("/")).resolve("dev/soulshale/jvm/abi");
@@ -2239,7 +2239,7 @@ public final class SelfTest {
         check(VBanList.IPS.parse("example.invalid") == null && VBanList.IPS.parse("10.1.2.3") != null
                 && VBanList.IPS.parse("::1") != null, "IP ban list takes address literals only (no name lookup)");
         java.util.Date expires = new java.util.Date(4_000_000_000_000L);
-        var listed = VBanEntry.listed(VBanList.IPS.parse("10.1.2.3"), dev.soulshale.jvm.abi.SsServer.access_list.IP_BAN,
+        var listed = VBanEntry.listed(VBanList.IPS.parse("10.1.2.3"), dev.soulshale.jvm.abi.SoulServer.access_list.IP_BAN,
                 new UUID(0, 0), "10.1.2.3", "spam", "Console", null, expires);
         check(expires.equals(listed.getExpiration()) && listed.getTarget().equals("10.1.2.3") && "spam".equals(listed.getReason()),
                 "listed ban entry keeps the list file's expiry, target and reason");

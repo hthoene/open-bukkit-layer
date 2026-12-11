@@ -7,8 +7,8 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.SsCore;
-import dev.soulshale.jvm.abi.SsLoot;
+import dev.soulshale.jvm.abi.SoulCore;
+import dev.soulshale.jvm.abi.SoulLoot;
 import java.lang.foreign.MemorySegment;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -40,17 +40,17 @@ public final class VLootTable implements LootTable {
      * origin before it rolls), else from Vanilla's tables for the minecraft namespace.
      */
     static boolean exists(NamespacedKey key) {
-        if (SsLoot.available() && Ctx.current().address() != 0
+        if (SoulLoot.available() && Ctx.current().address() != 0
                 && org.bukkit.Bukkit.getWorlds().stream().findFirst().orElse(null) instanceof VWorld world) {
             var s = Native.scratch();
-            MemorySegment params = s.alloc(SsLoot.LootParams.SIZE);
+            MemorySegment params = s.alloc(SoulLoot.LootParams.SIZE);
             params.fill((byte) 0);
-            params.set(JAVA_INT, SsLoot.LootParams.size, (int) SsLoot.LootParams.SIZE);
-            params.set(JAVA_DOUBLE, SsLoot.LootParams.origin + SsCore.Vec3.x, Double.NaN);
-            int status = Native.forEach(sink -> SsLoot.roll(Ctx.current(), Api.world(world.id()), Api.key(key.toString()),
+            params.set(JAVA_INT, SoulLoot.LootParams.size, (int) SoulLoot.LootParams.SIZE);
+            params.set(JAVA_DOUBLE, SoulLoot.LootParams.origin + SoulCore.Vec3.x, Double.NaN);
+            int status = Native.forEach(sink -> SoulLoot.roll(Ctx.current(), Api.world(world.id()), Api.key(key.toString()),
                     params, sink), item -> Api.take(item.get(JAVA_LONG, 0)));
-            if (status == SsCore.status.NOT_FOUND || status == SsCore.status.INVALID_ARGUMENT) {
-                return status == SsCore.status.INVALID_ARGUMENT;
+            if (status == SoulCore.status.NOT_FOUND || status == SoulCore.status.INVALID_ARGUMENT) {
+                return status == SoulCore.status.INVALID_ARGUMENT;
             }
         }
         if (!NamespacedKey.MINECRAFT.equals(key.getNamespace())) {
@@ -74,36 +74,36 @@ public final class VLootTable implements LootTable {
         if (context == null || context.getLocation() == null || !(context.getLocation().getWorld() instanceof VWorld world)) {
             throw new IllegalArgumentException("LootContext needs a location in a loaded world");
         }
-        if (!SsLoot.available()) {
+        if (!SoulLoot.available()) {
             throw new UnsupportedOperationException("the server does not offer loot tables (soulshale.loot)");
         }
         Location at = context.getLocation();
         var s = Native.scratch();
-        MemorySegment params = s.alloc(SsLoot.LootParams.SIZE);
+        MemorySegment params = s.alloc(SoulLoot.LootParams.SIZE);
         params.fill((byte) 0);
-        params.set(JAVA_INT, SsLoot.LootParams.size, (int) SsLoot.LootParams.SIZE);
+        params.set(JAVA_INT, SoulLoot.LootParams.size, (int) SoulLoot.LootParams.SIZE);
         int flags = 0;
-        params.set(JAVA_DOUBLE, SsLoot.LootParams.origin + SsCore.Vec3.x, at.getX());
-        params.set(JAVA_DOUBLE, SsLoot.LootParams.origin + SsCore.Vec3.y, at.getY());
-        params.set(JAVA_DOUBLE, SsLoot.LootParams.origin + SsCore.Vec3.z, at.getZ());
+        params.set(JAVA_DOUBLE, SoulLoot.LootParams.origin + SoulCore.Vec3.x, at.getX());
+        params.set(JAVA_DOUBLE, SoulLoot.LootParams.origin + SoulCore.Vec3.y, at.getY());
+        params.set(JAVA_DOUBLE, SoulLoot.LootParams.origin + SoulCore.Vec3.z, at.getZ());
         if (context.getLootedEntity() != null) {
-            flags |= SsLoot.loot_flag.ENTITY;
-            MemorySegment.copy(s.uuid(context.getLootedEntity().getUniqueId()), 0, params, SsLoot.LootParams.entity,
-                    SsCore.Uuid.SIZE);
+            flags |= SoulLoot.loot_flag.ENTITY;
+            MemorySegment.copy(s.uuid(context.getLootedEntity().getUniqueId()), 0, params, SoulLoot.LootParams.entity,
+                    SoulCore.Uuid.SIZE);
         }
         if (context.getKiller() != null) {
-            flags |= SsLoot.loot_flag.KILLER;
-            MemorySegment.copy(s.uuid(context.getKiller().getUniqueId()), 0, params, SsLoot.LootParams.killer,
-                    SsCore.Uuid.SIZE);
+            flags |= SoulLoot.loot_flag.KILLER;
+            MemorySegment.copy(s.uuid(context.getKiller().getUniqueId()), 0, params, SoulLoot.LootParams.killer,
+                    SoulCore.Uuid.SIZE);
         }
         if (random != null) {
-            flags |= SsLoot.loot_flag.SEED;
-            params.set(JAVA_LONG, SsLoot.LootParams.seed, random.nextLong());
+            flags |= SoulLoot.loot_flag.SEED;
+            params.set(JAVA_LONG, SoulLoot.LootParams.seed, random.nextLong());
         }
-        params.set(JAVA_INT, SsLoot.LootParams.flags, flags);
-        params.set(JAVA_FLOAT, SsLoot.LootParams.luck, context.getLuck());
+        params.set(JAVA_INT, SoulLoot.LootParams.flags, flags);
+        params.set(JAVA_FLOAT, SoulLoot.LootParams.luck, context.getLuck());
         List<Long> handles = new ArrayList<>();
-        int status = Native.forEach(sink -> SsLoot.roll(Ctx.current(), Api.world(world.id()), Api.key(key.toString()),
+        int status = Native.forEach(sink -> SoulLoot.roll(Ctx.current(), Api.world(world.id()), Api.key(key.toString()),
                 params, sink), item -> handles.add(item.get(JAVA_LONG, 0)));
         List<ItemStack> out = new ArrayList<>(handles.size());
         for (long handle : handles) {
@@ -112,7 +112,7 @@ public final class VLootTable implements LootTable {
                 out.add(VItemStack.fromSnbt(snbt));
             }
         }
-        if (status != SsCore.status.OK && status != SsCore.status.NOT_FOUND) {
+        if (status != SoulCore.status.OK && status != SoulCore.status.NOT_FOUND) {
             Ctx.check(status, "LootTable.populateLoot");
         }
         return out;

@@ -9,8 +9,8 @@ import static java.lang.foreign.ValueLayout.*;
 
 /** Interface soulshale.scheduler 1.0: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
-public final class SsScheduler {
-    private SsScheduler() {}
+public final class SoulScheduler {
+    private SoulScheduler() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
@@ -31,7 +31,7 @@ public final class SsScheduler {
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             JAVA_INT.withName("size"),
             MemoryLayout.paddingLayout(4),
-            SsCore.Owner.LAYOUT.withName("owner"),
+            SoulCore.Owner.LAYOUT.withName("owner"),
             JAVA_LONG.withName("delay_ticks"),
             JAVA_LONG.withName("period_ticks"),
             ADDRESS.withName("run"),
@@ -112,7 +112,7 @@ public final class SsScheduler {
     }
 
     private static final class H_of_entity {
-        static final MethodHandle H = Native.link(T.TABLE, 32, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.Uuid.LAYOUT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, 32, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, ADDRESS), false);
     }
     /** scheduler.of_entity [global] -> Owner (normal). */
     public static int of_entity(int plugin, MemorySegment entity, MemorySegment out) {

@@ -25,8 +25,8 @@ final class InventorySlots {
             return null;
         }
         java.lang.foreign.MemorySegment out = dev.soulshale.jvm.Native.scratch().alloc(4);
-        int status = dev.soulshale.jvm.abi.SsInventories.menu_recipe(Ctx.current(), dev.soulshale.jvm.Native.scratch().uuid(m.player.getUniqueId()), out);
-        if (status != dev.soulshale.jvm.abi.SsCore.status.OK) {
+        int status = dev.soulshale.jvm.abi.SoulInventories.menu_recipe(Ctx.current(), dev.soulshale.jvm.Native.scratch().uuid(m.player.getUniqueId()), out);
+        if (status != dev.soulshale.jvm.abi.SoulCore.status.OK) {
             return null;
         }
         String key = Api.keyName(out.get(java.lang.foreign.ValueLayout.JAVA_INT, 0));
@@ -80,7 +80,7 @@ final class InventorySlots {
             long stack = Api.stack(VItemStack.snbt(item));
             try {
                 java.lang.foreign.MemorySegment out = dev.soulshale.jvm.Native.scratch().alloc(4);
-                Ctx.check(dev.soulshale.jvm.abi.SsItems.fuel_ticks(dev.soulshale.jvm.Native.plugin, stack, out), "FurnaceInventory.isFuel");
+                Ctx.check(dev.soulshale.jvm.abi.SoulItems.fuel_ticks(dev.soulshale.jvm.Native.plugin, stack, out), "FurnaceInventory.isFuel");
                 return out.get(java.lang.foreign.ValueLayout.JAVA_INT, 0) > 0;
             } finally {
                 Api.release(stack);
@@ -113,11 +113,11 @@ final class InventorySlots {
         private java.lang.foreign.MemorySegment info() {
             VPlayer p = ((VMenuInventory) this).player;
             var s = dev.soulshale.jvm.Native.scratch();
-            java.lang.foreign.MemorySegment out = s.alloc(dev.soulshale.jvm.abi.SsInventories.MerchantMenuInfo.SIZE);
-            out.set(java.lang.foreign.ValueLayout.JAVA_INT, dev.soulshale.jvm.abi.SsInventories.MerchantMenuInfo.size,
-                    (int) dev.soulshale.jvm.abi.SsInventories.MerchantMenuInfo.SIZE);
-            int status = dev.soulshale.jvm.abi.SsInventories.merchant(Ctx.current(), s.uuid(p.getUniqueId()), out);
-            if (status == dev.soulshale.jvm.abi.SsCore.status.NOT_FOUND) {
+            java.lang.foreign.MemorySegment out = s.alloc(dev.soulshale.jvm.abi.SoulInventories.MerchantMenuInfo.SIZE);
+            out.set(java.lang.foreign.ValueLayout.JAVA_INT, dev.soulshale.jvm.abi.SoulInventories.MerchantMenuInfo.size,
+                    (int) dev.soulshale.jvm.abi.SoulInventories.MerchantMenuInfo.SIZE);
+            int status = dev.soulshale.jvm.abi.SoulInventories.merchant(Ctx.current(), s.uuid(p.getUniqueId()), out);
+            if (status == dev.soulshale.jvm.abi.SoulCore.status.NOT_FOUND) {
                 return null;
             }
             Ctx.check(status, "MerchantInventory");
@@ -137,15 +137,15 @@ final class InventorySlots {
             if (info == null) {
                 return null;
             }
-            java.util.UUID id = dev.soulshale.jvm.Native.uuid(info.asSlice(dev.soulshale.jvm.abi.SsInventories.MerchantMenuInfo.entity,
-                    dev.soulshale.jvm.abi.SsCore.Uuid.SIZE));
+            java.util.UUID id = dev.soulshale.jvm.Native.uuid(info.asSlice(dev.soulshale.jvm.abi.SoulInventories.MerchantMenuInfo.entity,
+                    dev.soulshale.jvm.abi.SoulCore.Uuid.SIZE));
             return VEntityKinds.entity(id) instanceof org.bukkit.inventory.Merchant m ? m : null;
         }
 
         @Override
         default int getSelectedRecipeIndex() {
             java.lang.foreign.MemorySegment info = info();
-            return info == null ? -1 : info.get(java.lang.foreign.ValueLayout.JAVA_INT, dev.soulshale.jvm.abi.SsInventories.MerchantMenuInfo.selected);
+            return info == null ? -1 : info.get(java.lang.foreign.ValueLayout.JAVA_INT, dev.soulshale.jvm.abi.SoulInventories.MerchantMenuInfo.selected);
         }
 
         @Override

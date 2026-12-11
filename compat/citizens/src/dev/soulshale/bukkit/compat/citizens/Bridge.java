@@ -186,7 +186,7 @@ public final class Bridge {
                 boolean ai = npc.useMinecraftAI();
                 if (ai != mob.ai) {
                     mob.ai = ai;
-                    Npcs.set(mob, SsEntities.prop.NPC_AI, ai ? 1 : 0);
+                    Npcs.set(mob, SoulEntities.prop.NPC_AI, ai ? 1 : 0);
                 }
                 npc.update();
             } catch (RuntimeException | LinkageError e) {
@@ -273,7 +273,7 @@ public final class Bridge {
     public static void pose(Entity entity, String name) {
         int id = POSES.indexOf(name);
         if (id >= 0) {
-            Npcs.set(entity, SsEntities.prop.POSE, id);
+            Npcs.set(entity, SoulEntities.prop.POSE, id);
         }
     }
 

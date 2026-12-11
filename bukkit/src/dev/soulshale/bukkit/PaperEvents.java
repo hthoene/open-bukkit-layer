@@ -3,7 +3,7 @@ package dev.soulshale.bukkit;
 
 import com.destroystokyo.paper.event.player.PlayerAttackEntityCooldownResetEvent;
 import com.destroystokyo.paper.event.player.PlayerLaunchProjectileEvent;
-import dev.soulshale.jvm.abi.SsEvents;
+import dev.soulshale.jvm.abi.SoulEvents;
 import io.papermc.paper.event.entity.EntityLandEvent;
 import java.lang.foreign.MemorySegment;
 import java.lang.reflect.Proxy;
@@ -53,10 +53,10 @@ final class PaperEvents {
     static void kinds(Map<Class<? extends Event>, Integer> m) {
         for (Class<? extends Event> c : List.<Class<? extends Event>>of(PlayerAttackEntityCooldownResetEvent.class,
                 EntityLandEvent.class, EntityPoseChangeEvent.class)) {
-            m.put(c, SsEvents.event.GAMEPLAY_ACTION);
+            m.put(c, SoulEvents.event.GAMEPLAY_ACTION);
         }
-        m.put(PlayerLaunchProjectileEvent.class, SsEvents.event.PROJECTILE_LAUNCH);
-        m.put(BlockDropItemEvent.class, SsEvents.event.BLOCK_DROP);
+        m.put(PlayerLaunchProjectileEvent.class, SoulEvents.event.PROJECTILE_LAUNCH);
+        m.put(BlockDropItemEvent.class, SoulEvents.event.BLOCK_DROP);
     }
 
     /**
@@ -65,26 +65,26 @@ final class PaperEvents {
      * remove; what is left drops.
      */
     static Events.State blockDrop(MemorySegment e) {
-        VWorld w = Events.world(e, SsEvents.BlockDropEvent.world);
-        Player player = Layer.server.players.get(Events.uuid(e, SsEvents.BlockDropEvent.player));
-        int[] p = WorldEvents.pos(e, SsEvents.BlockDropEvent.pos);
+        VWorld w = Events.world(e, SoulEvents.BlockDropEvent.world);
+        Player player = Layer.server.players.get(Events.uuid(e, SoulEvents.BlockDropEvent.player));
+        int[] p = WorldEvents.pos(e, SoulEvents.BlockDropEvent.pos);
         if (w != null && !BREAK_EXPERIENCE.isEmpty()) {
             Integer xp = BREAK_EXPERIENCE.remove(w.getBlockAt(p[0], p[1], p[2]));
             if (xp != null) {
-                e.set(JAVA_INT, SsEvents.BlockDropEvent.experience, Math.max(0, xp));
+                e.set(JAVA_INT, SoulEvents.BlockDropEvent.experience, Math.max(0, xp));
             }
         }
         if (w != null && !NO_DROPS.isEmpty() && NO_DROPS.remove(w.getBlockAt(p[0], p[1], p[2]))) {
-            WorldEvents.setStacks(e.get(ADDRESS, SsEvents.BlockDropEvent.drops_out), List.of());
+            WorldEvents.setStacks(e.get(ADDRESS, SoulEvents.BlockDropEvent.drops_out), List.of());
             return null;
         }
         if (w == null || player == null || !Events.listens(BlockDropItemEvent.class)) {
             return null;
         }
         Block block = WorldEvents.block(w, p);
-        BlockState state = VBlockState.create(w, p[0], p[1], p[2], e.get(JAVA_INT, SsEvents.BlockDropEvent.state));
+        BlockState state = VBlockState.create(w, p[0], p[1], p[2], e.get(JAVA_INT, SoulEvents.BlockDropEvent.state));
         Location at = new Location(w, p[0] + 0.5, p[1] + 0.5, p[2] + 0.5);
-        List<ItemStack> stacks = WorldEvents.stacks(e, SsEvents.BlockDropEvent.drops);
+        List<ItemStack> stacks = WorldEvents.stacks(e, SoulEvents.BlockDropEvent.drops);
         List<Item> items = new ArrayList<>();
         for (ItemStack s : stacks) {
             items.add(droppedItem(w, at, s));
@@ -97,7 +97,7 @@ final class PaperEvents {
                 now.add(i.getItemStack());
             }
             if (!event.getItems().equals(before) || !now.equals(stacks)) {
-                WorldEvents.setStacks(e.get(ADDRESS, SsEvents.BlockDropEvent.drops_out), now);
+                WorldEvents.setStacks(e.get(ADDRESS, SoulEvents.BlockDropEvent.drops_out), now);
             }
         });
     }

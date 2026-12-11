@@ -4,8 +4,8 @@ package dev.soulshale.bukkit;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.SsCore;
-import dev.soulshale.jvm.abi.SsInventories;
+import dev.soulshale.jvm.abi.SoulCore;
+import dev.soulshale.jvm.abi.SoulInventories;
 import java.lang.foreign.MemorySegment;
 import java.util.ArrayList;
 import java.util.List;
@@ -82,7 +82,7 @@ public abstract class VCustomInventory extends VInventory {
         }
         var s = Native.scratch();
         MemorySegment out = s.alloc(8);
-        if (SsInventories.create_container(Native.plugin, items.length, out) != SsCore.status.OK) {
+        if (SoulInventories.create_container(Native.plugin, items.length, out) != SoulCore.status.OK) {
             return 0;
         }
         container = out.get(JAVA_LONG, 0);
@@ -100,14 +100,14 @@ public abstract class VCustomInventory extends VInventory {
         viewers.remove(viewer);
         if (viewers.isEmpty() && container != 0) {
             refresh();
-            SsInventories.release_container(Native.plugin, container);
+            SoulInventories.release_container(Native.plugin, container);
             container = 0;
         }
     }
 
     private long version() {
         MemorySegment out = Native.scratch().alloc(8);
-        return SsInventories.container_version(Native.plugin, container, out) == SsCore.status.OK
+        return SoulInventories.container_version(Native.plugin, container, out) == SoulCore.status.OK
                 ? out.get(JAVA_LONG, 0) : seen;
     }
 
@@ -119,7 +119,7 @@ public abstract class VCustomInventory extends VInventory {
         }
         for (int i = 0; i < items.length; i++) {
             MemorySegment out = Native.scratch().alloc(8);
-            if (SsInventories.container_slot(Native.plugin, container, i, out) == SsCore.status.OK) {
+            if (SoulInventories.container_slot(Native.plugin, container, i, out) == SoulCore.status.OK) {
                 String snbt = Api.take(out.get(JAVA_LONG, 0));
                 items[i] = snbt.isEmpty() ? null : VItemStack.fromSnbt(snbt);
             }
@@ -131,7 +131,7 @@ public abstract class VCustomInventory extends VInventory {
         String snbt = stack == null || stack.isEmpty() ? "" : stack.toSnbt();
         long handle = Api.stack(snbt);
         try {
-            SsInventories.set_container_slot(Native.plugin, container, index, handle);
+            SoulInventories.set_container_slot(Native.plugin, container, index, handle);
         } finally {
             Api.release(handle);
         }

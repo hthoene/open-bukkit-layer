@@ -5,8 +5,8 @@ import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.SsCore;
-import dev.soulshale.jvm.abi.SsEntities;
+import dev.soulshale.jvm.abi.SoulCore;
+import dev.soulshale.jvm.abi.SoulEntities;
 import java.lang.foreign.MemorySegment;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
@@ -57,7 +57,7 @@ final class VEntityProps {
         int[] status = new int[1];
         double value = Api.prop(e.getUniqueId(), prop, status);
         Double own = e instanceof VEntity v ? v.keptValue(prop) : null;
-        return own != null ? own : status[0] == SsCore.status.OK ? value : fallback;
+        return own != null ? own : status[0] == SoulCore.status.OK ? value : fallback;
     }
 
     static boolean flag(Entity e, int prop) {
@@ -69,19 +69,19 @@ final class VEntityProps {
         UUID uuid = e.getUniqueId();
         Native.scratch();
         int status = Api.setProp(uuid, prop, value);
-        if (status == SsCore.status.WRONG_OWNER || Ctx.current().address() == 0) {
+        if (status == SoulCore.status.WRONG_OWNER || Ctx.current().address() == 0) {
             Layer.server.scheduler.onWorld(((VWorld) e.getWorld()).id(), () -> {
                 Native.scratch();
                 Api.setProp(uuid, prop, value);
             });
             return;
         }
-        if (status == SsCore.status.INVALID_ARGUMENT && e instanceof VPlayer p) {
+        if (status == SoulCore.status.INVALID_ARGUMENT && e instanceof VPlayer p) {
             // Paper's players have every LivingEntity field (jumping, no-action ticks); the server keeps them for mobs
             p.keep(prop, value);
             return;
         }
-        if (status == SsCore.status.INVALID_ARGUMENT) {
+        if (status == SoulCore.status.INVALID_ARGUMENT) {
             throw new IllegalArgumentException(what + ": not possible for this entity or value");
         }
         Ctx.check(status, what);
@@ -92,7 +92,7 @@ final class VEntityProps {
 
     /** The ticks left of a neutral mob's anger ({@code getRemainingPersistentAngerTime}). */
     static int anger(Entity e) {
-        double end = get(e, SsEntities.prop.ANGER_END, -1);
+        double end = get(e, SoulEntities.prop.ANGER_END, -1);
         if (end < 0) {
             return 0;
         }
@@ -103,7 +103,7 @@ final class VEntityProps {
     /** {@code setRemainingPersistentAngerTime}: angry for {@code ticks} from now, not angry for 0 or less. */
     static void setAnger(Entity e, int ticks, String what) {
         double end = ticks > 0 ? (double) (e.getWorld().getGameTime() + ticks) : -1;
-        set(e, SsEntities.prop.ANGER_END, end, what);
+        set(e, SoulEntities.prop.ANGER_END, end, what);
     }
 
     /**
@@ -139,15 +139,15 @@ final class VEntityProps {
         // an armor stand a hit breaks at once keeps its data, as Paper's detached entity its fields
         Object[] before = target instanceof org.bukkit.entity.ArmorStand && target instanceof VEntity v ? v.dataNow() : null;
         int status = hurt(uuid, (float) amount, type, cause, hit, at);
-        if (before != null && status == SsCore.status.OK) {
+        if (before != null && status == SoulCore.status.OK) {
             ((VEntity) target).keepIfGone(before);
         }
-        if (status == SsCore.status.WRONG_OWNER || Ctx.current().address() == 0) {
+        if (status == SoulCore.status.WRONG_OWNER || Ctx.current().address() == 0) {
             Layer.server.scheduler.onWorld(((VWorld) target.getWorld()).id(),
                     () -> hurt(uuid, (float) amount, type, cause, hit, at));
             return;
         }
-        if (status == SsCore.status.INVALID_ARGUMENT) {
+        if (status == SoulCore.status.INVALID_ARGUMENT) {
             throw new IllegalArgumentException("Damageable.damage: the amount or the location is not finite");
         }
         Ctx.check(status, "Damageable.damage");
@@ -156,43 +156,43 @@ final class VEntityProps {
     private static int hurt(UUID entity, float amount, String type, UUID causing, UUID direct, double[] pos) {
         int key = Api.key(type);
         var s = Native.scratch();
-        MemorySegment spec = s.alloc(SsEntities.DamageSpec.SIZE);
+        MemorySegment spec = s.alloc(SoulEntities.DamageSpec.SIZE);
         spec.fill((byte) 0);
-        spec.set(JAVA_INT, SsEntities.DamageSpec.size, (int) SsEntities.DamageSpec.SIZE);
-        spec.set(JAVA_INT, SsEntities.DamageSpec.kind, key);
+        spec.set(JAVA_INT, SoulEntities.DamageSpec.size, (int) SoulEntities.DamageSpec.SIZE);
+        spec.set(JAVA_INT, SoulEntities.DamageSpec.kind, key);
         if (causing != null) {
-            MemorySegment.copy(s.uuid(causing), 0, spec, SsEntities.DamageSpec.causing, SsCore.Uuid.SIZE);
+            MemorySegment.copy(s.uuid(causing), 0, spec, SoulEntities.DamageSpec.causing, SoulCore.Uuid.SIZE);
         }
         if (direct != null) {
-            MemorySegment.copy(s.uuid(direct), 0, spec, SsEntities.DamageSpec.direct, SsCore.Uuid.SIZE);
+            MemorySegment.copy(s.uuid(direct), 0, spec, SoulEntities.DamageSpec.direct, SoulCore.Uuid.SIZE);
         }
         if (pos != null) {
-            spec.set(JAVA_INT, SsEntities.DamageSpec.has_pos, 1);
-            spec.set(JAVA_DOUBLE, SsEntities.DamageSpec.pos + SsCore.Vec3.x, pos[0]);
-            spec.set(JAVA_DOUBLE, SsEntities.DamageSpec.pos + SsCore.Vec3.y, pos[1]);
-            spec.set(JAVA_DOUBLE, SsEntities.DamageSpec.pos + SsCore.Vec3.z, pos[2]);
+            spec.set(JAVA_INT, SoulEntities.DamageSpec.has_pos, 1);
+            spec.set(JAVA_DOUBLE, SoulEntities.DamageSpec.pos + SoulCore.Vec3.x, pos[0]);
+            spec.set(JAVA_DOUBLE, SoulEntities.DamageSpec.pos + SoulCore.Vec3.y, pos[1]);
+            spec.set(JAVA_DOUBLE, SoulEntities.DamageSpec.pos + SoulCore.Vec3.z, pos[2]);
         }
         MemorySegment out = s.alloc(8);
-        return SsEntities.damage(Ctx.current(), s.uuid(entity), amount, spec, out);
+        return SoulEntities.damage(Ctx.current(), s.uuid(entity), amount, spec, out);
     }
 
     public interface KTamed extends Tameable {
         /** Tame or wild: a wild animal loses its owner, a wolf gets its tame or wild health. */
         @Override
         default void setTamed(boolean tame) {
-            set(this, SsEntities.prop.TAMED, tame ? 1 : 0, "Tameable.setTamed");
+            set(this, SoulEntities.prop.TAMED, tame ? 1 : 0, "Tameable.setTamed");
         }
     }
 
     public interface KPlayingDead extends Axolotl {
         @Override
         default boolean isPlayingDead() {
-            return flag(this, SsEntities.prop.PLAYING_DEAD);
+            return flag(this, SoulEntities.prop.PLAYING_DEAD);
         }
 
         @Override
         default void setPlayingDead(boolean dead) {
-            set(this, SsEntities.prop.PLAYING_DEAD, dead ? 1 : 0, "Axolotl.setPlayingDead");
+            set(this, SoulEntities.prop.PLAYING_DEAD, dead ? 1 : 0, "Axolotl.setPlayingDead");
         }
     }
 
@@ -201,49 +201,49 @@ final class VEntityProps {
         @Override
         default Spellcaster.Spell getSpell() {
             Spellcaster.Spell[] spells = Spellcaster.Spell.values();
-            int id = (int) VEntityProps.get(this, SsEntities.prop.SPELL, 0);
+            int id = (int) VEntityProps.get(this, SoulEntities.prop.SPELL, 0);
             return id >= 0 && id < spells.length ? spells[id] : Spellcaster.Spell.NONE;
         }
 
         @Override
         default void setSpell(Spellcaster.Spell spell) {
-            set(this, SsEntities.prop.SPELL, VEntityKinds.notNull(spell, "Spell").ordinal(), "Spellcaster.setSpell");
+            set(this, SoulEntities.prop.SPELL, VEntityKinds.notNull(spell, "Spell").ordinal(), "Spellcaster.setSpell");
         }
     }
 
     public interface KShivering extends Strider {
         @Override
         default boolean isShivering() {
-            return flag(this, SsEntities.prop.SHIVERING);
+            return flag(this, SoulEntities.prop.SHIVERING);
         }
 
         @Override
         default void setShivering(boolean shivering) {
-            set(this, SsEntities.prop.SHIVERING, shivering ? 1 : 0, "Strider.setShivering");
+            set(this, SoulEntities.prop.SHIVERING, shivering ? 1 : 0, "Strider.setShivering");
         }
     }
 
     public interface KVexCharging extends Vex {
         @Override
         default boolean isCharging() {
-            return flag(this, SsEntities.prop.CHARGING);
+            return flag(this, SoulEntities.prop.CHARGING);
         }
 
         @Override
         default void setCharging(boolean charging) {
-            set(this, SsEntities.prop.CHARGING, charging ? 1 : 0, "Vex.setCharging");
+            set(this, SoulEntities.prop.CHARGING, charging ? 1 : 0, "Vex.setCharging");
         }
     }
 
     public interface KGhastCharging extends Ghast {
         @Override
         default boolean isCharging() {
-            return flag(this, SsEntities.prop.CHARGING);
+            return flag(this, SoulEntities.prop.CHARGING);
         }
 
         @Override
         default void setCharging(boolean charging) {
-            set(this, SsEntities.prop.CHARGING, charging ? 1 : 0, "Ghast.setCharging");
+            set(this, SoulEntities.prop.CHARGING, charging ? 1 : 0, "Ghast.setCharging");
         }
     }
 

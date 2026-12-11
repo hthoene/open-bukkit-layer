@@ -55,7 +55,7 @@ public abstract class VMountInventory extends VInventory implements AbstractHors
     public int getSize() {
         int chest = 0;
         String[] snbt = new String[1];
-        while (chest < MAX_CHEST && EntityApi.slot(mount.getUniqueId(), name(chest + 2), snbt) == dev.soulshale.jvm.abi.SsCore.status.OK) {
+        while (chest < MAX_CHEST && EntityApi.slot(mount.getUniqueId(), name(chest + 2), snbt) == dev.soulshale.jvm.abi.SoulCore.status.OK) {
             chest++;
         }
         return 2 + chest;

@@ -5,8 +5,8 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.SsCore;
-import dev.soulshale.jvm.abi.SsPlayers;
+import dev.soulshale.jvm.abi.SoulCore;
+import dev.soulshale.jvm.abi.SoulPlayers;
 import io.papermc.paper.datacomponent.DataComponentTypes;
 import io.papermc.paper.datacomponent.item.UseCooldown;
 import java.lang.foreign.MemorySegment;
@@ -45,17 +45,17 @@ public interface VPlayerFakes extends Player {
         MemorySegment player = s.uuid(getUniqueId());
         for (int from = 0; from < changes.size(); from += 4096) {
             int n = Math.min(4096, changes.size() - from);
-            MemorySegment data = s.alloc(SsPlayers.BlockChange.SIZE * n);
+            MemorySegment data = s.alloc(SoulPlayers.BlockChange.SIZE * n);
             for (int i = 0; i < n; i++) {
                 int[] c = changes.get(from + i);
-                long at = i * SsPlayers.BlockChange.SIZE;
-                long pos = at + SsPlayers.BlockChange.pos;
-                data.set(JAVA_INT, pos + SsCore.BlockPos.x, c[0]);
-                data.set(JAVA_INT, pos + SsCore.BlockPos.y, c[1]);
-                data.set(JAVA_INT, pos + SsCore.BlockPos.z, c[2]);
-                data.set(JAVA_INT, at + SsPlayers.BlockChange.state, c[3]);
+                long at = i * SoulPlayers.BlockChange.SIZE;
+                long pos = at + SoulPlayers.BlockChange.pos;
+                data.set(JAVA_INT, pos + SoulCore.BlockPos.x, c[0]);
+                data.set(JAVA_INT, pos + SoulCore.BlockPos.y, c[1]);
+                data.set(JAVA_INT, pos + SoulCore.BlockPos.z, c[2]);
+                data.set(JAVA_INT, at + SoulPlayers.BlockChange.state, c[3]);
             }
-            SsPlayers.send_block_changes(Native.plugin, player, s.items(data, n));
+            SoulPlayers.send_block_changes(Native.plugin, player, s.items(data, n));
         }
     }
 
@@ -101,17 +101,17 @@ public interface VPlayerFakes extends Player {
             throw new IllegalArgumentException("Must have at least 4 lines");
         }
         var s = Native.scratch();
-        MemorySegment lines = s.alloc(SsCore.Text.SIZE * 4);
+        MemorySegment lines = s.alloc(SoulCore.Text.SIZE * 4);
         for (int i = 0; i < 4; i++) {
-            MemorySegment.copy(EntityApi.json(s, json.get(i)), 0, lines, i * SsCore.Text.SIZE, SsCore.Text.SIZE);
+            MemorySegment.copy(EntityApi.json(s, json.get(i)), 0, lines, i * SoulCore.Text.SIZE, SoulCore.Text.SIZE);
         }
-        MemorySegment spec = s.alloc(SsPlayers.SignSpec.SIZE);
-        spec.set(JAVA_INT, SsPlayers.SignSpec.size, (int) SsPlayers.SignSpec.SIZE);
-        MemorySegment.copy(s.items(lines, 4), 0, spec, SsPlayers.SignSpec.front, SsCore.Items.SIZE);
-        MemorySegment.copy(s.items(lines, 0), 0, spec, SsPlayers.SignSpec.back, SsCore.Items.SIZE);
-        MemorySegment.copy(s.str(color.name().toLowerCase(Locale.ROOT)), 0, spec, SsPlayers.SignSpec.color, SsCore.Str.SIZE);
-        spec.set(JAVA_INT, SsPlayers.SignSpec.flags, glowing ? SsPlayers.sign_flag.GLOWING : 0);
-        SsPlayers.send_sign(Native.plugin, s.uuid(getUniqueId()), s.pos(loc.getBlockX(), loc.getBlockY(), loc.getBlockZ()), spec);
+        MemorySegment spec = s.alloc(SoulPlayers.SignSpec.SIZE);
+        spec.set(JAVA_INT, SoulPlayers.SignSpec.size, (int) SoulPlayers.SignSpec.SIZE);
+        MemorySegment.copy(s.items(lines, 4), 0, spec, SoulPlayers.SignSpec.front, SoulCore.Items.SIZE);
+        MemorySegment.copy(s.items(lines, 0), 0, spec, SoulPlayers.SignSpec.back, SoulCore.Items.SIZE);
+        MemorySegment.copy(s.str(color.name().toLowerCase(Locale.ROOT)), 0, spec, SoulPlayers.SignSpec.color, SoulCore.Str.SIZE);
+        spec.set(JAVA_INT, SoulPlayers.SignSpec.flags, glowing ? SoulPlayers.sign_flag.GLOWING : 0);
+        SoulPlayers.send_sign(Native.plugin, s.uuid(getUniqueId()), s.pos(loc.getBlockX(), loc.getBlockY(), loc.getBlockZ()), spec);
     }
 
     @Override
@@ -137,20 +137,20 @@ public interface VPlayerFakes extends Player {
 
     private static int slot(EquipmentSlot slot) {
         return switch (Objects.requireNonNull(slot, "slot")) {
-            case HAND -> SsPlayers.equipment_slot.MAINHAND;
-            case OFF_HAND -> SsPlayers.equipment_slot.OFFHAND;
-            case FEET -> SsPlayers.equipment_slot.FEET;
-            case LEGS -> SsPlayers.equipment_slot.LEGS;
-            case CHEST -> SsPlayers.equipment_slot.CHEST;
-            case HEAD -> SsPlayers.equipment_slot.HEAD;
-            case BODY -> SsPlayers.equipment_slot.BODY;
-            case SADDLE -> SsPlayers.equipment_slot.SADDLE;
+            case HAND -> SoulPlayers.equipment_slot.MAINHAND;
+            case OFF_HAND -> SoulPlayers.equipment_slot.OFFHAND;
+            case FEET -> SoulPlayers.equipment_slot.FEET;
+            case LEGS -> SoulPlayers.equipment_slot.LEGS;
+            case CHEST -> SoulPlayers.equipment_slot.CHEST;
+            case HEAD -> SoulPlayers.equipment_slot.HEAD;
+            case BODY -> SoulPlayers.equipment_slot.BODY;
+            case SADDLE -> SoulPlayers.equipment_slot.SADDLE;
         };
     }
 
     /** A new stack handle of a Bukkit stack (the empty stack for null or air). */
     private static long handle(ItemStack item) {
-        return item == null || item.isEmpty() ? SsCore.item_stack.EMPTY : Api.stack(VItemStack.snbt(item));
+        return item == null || item.isEmpty() ? SoulCore.item_stack.EMPTY : Api.stack(VItemStack.snbt(item));
     }
 
     @Override
@@ -167,18 +167,18 @@ public interface VPlayerFakes extends Player {
         }
         int id = entity.getEntityId();
         var s = Native.scratch();
-        MemorySegment data = s.alloc(SsPlayers.EquipmentItem.SIZE * items.size());
+        MemorySegment data = s.alloc(SoulPlayers.EquipmentItem.SIZE * items.size());
         long[] handles = new long[items.size()];
         int i = 0;
         try {
             for (Map.Entry<EquipmentSlot, ItemStack> e : items.entrySet()) {
-                long at = i * SsPlayers.EquipmentItem.SIZE;
+                long at = i * SoulPlayers.EquipmentItem.SIZE;
                 handles[i] = handle(e.getValue());
-                data.set(JAVA_INT, at + SsPlayers.EquipmentItem.slot, slot(e.getKey()));
-                data.set(JAVA_LONG, at + SsPlayers.EquipmentItem.stack, handles[i]);
+                data.set(JAVA_INT, at + SoulPlayers.EquipmentItem.slot, slot(e.getKey()));
+                data.set(JAVA_LONG, at + SoulPlayers.EquipmentItem.stack, handles[i]);
                 i++;
             }
-            SsPlayers.send_equipment(Native.plugin, s.uuid(getUniqueId()), id, s.items(data, i));
+            SoulPlayers.send_equipment(Native.plugin, s.uuid(getUniqueId()), id, s.items(data, i));
         } finally {
             for (long h : handles) {
                 Api.release(h);
@@ -207,7 +207,7 @@ public interface VPlayerFakes extends Player {
             return;
         }
         UUID uuid = getUniqueId();
-        onWorld(() -> SsPlayers.load_data(Ctx.current(), Native.scratch().uuid(uuid)), "Player.loadData");
+        onWorld(() -> SoulPlayers.load_data(Ctx.current(), Native.scratch().uuid(uuid)), "Player.loadData");
     }
 
     // ----- Calls on the player's world
@@ -218,7 +218,7 @@ public interface VPlayerFakes extends Player {
      */
     private void onWorld(IntSupplier call, String what) {
         int status = call.getAsInt();
-        if (status == SsCore.status.WRONG_OWNER || Ctx.current().address() == 0) {
+        if (status == SoulCore.status.WRONG_OWNER || Ctx.current().address() == 0) {
             Layer.server.scheduler.onWorld(((VPlayer) this).worldId(), () -> {
                 if (isOnline()) {
                     Ctx.check(call.getAsInt(), what);
@@ -242,7 +242,7 @@ public interface VPlayerFakes extends Player {
     private int cooldown(String group) {
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
-        Ctx.check(SsPlayers.cooldown(Ctx.current(), s.uuid(getUniqueId()), s.str(group), out), "Player.getCooldown");
+        Ctx.check(SoulPlayers.cooldown(Ctx.current(), s.uuid(getUniqueId()), s.str(group), out), "Player.getCooldown");
         return out.get(JAVA_INT, 0);
     }
 
@@ -257,7 +257,7 @@ public interface VPlayerFakes extends Player {
         UUID uuid = getUniqueId();
         onWorld(() -> {
             var s = Native.scratch();
-            return SsPlayers.set_cooldown(Ctx.current(), s.uuid(uuid), s.str(group), set);
+            return SoulPlayers.set_cooldown(Ctx.current(), s.uuid(uuid), s.str(group), set);
         }, "Player.setCooldown");
     }
 
@@ -322,7 +322,7 @@ public interface VPlayerFakes extends Player {
         onWorld(() -> {
             long stack = Api.stack(snbt);
             try {
-                return SsPlayers.open_book(Ctx.current(), Native.scratchKept().uuid(uuid), stack);
+                return SoulPlayers.open_book(Ctx.current(), Native.scratchKept().uuid(uuid), stack);
             } finally {
                 Api.release(stack);
             }
@@ -334,7 +334,7 @@ public interface VPlayerFakes extends Player {
         boolean front = Objects.requireNonNull(side, "side") == Side.FRONT;
         onWorld(() -> {
             var s = Native.scratch();
-            return SsPlayers.open_sign(Ctx.current(), s.uuid(uuid), s.pos(x, y, z), front ? 1 : 0);
+            return SoulPlayers.open_sign(Ctx.current(), s.uuid(uuid), s.pos(x, y, z), front ? 1 : 0);
         }, "Player.openSign");
     }
 

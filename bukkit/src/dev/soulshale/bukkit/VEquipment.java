@@ -56,7 +56,7 @@ public abstract class VEquipment implements EntityEquipment, VItemStack.Slots {
     /** The slot's stack ({@link VItemStack.Slots#raw}), null when it cannot be read (the entity is gone). */
     private String raw(String name) {
         String[] snbt = new String[1];
-        return EntityApi.slot(entity.getUniqueId(), name, snbt) == SsCore.status.OK
+        return EntityApi.slot(entity.getUniqueId(), name, snbt) == SoulCore.status.OK
                 ? VItemStack.Slots.raw(VItemStack.fromSnbt(snbt[0])) : null;
     }
 
@@ -65,7 +65,7 @@ public abstract class VEquipment implements EntityEquipment, VItemStack.Slots {
         String name = names(EquipmentSlot.values()[slot])[0];
         String now = raw(name);
         if (now == null || !now.equals(before)
-                || EntityApi.setSlot(entity.getUniqueId(), name, VItemStack.snbt(stack)) != SsCore.status.OK) {
+                || EntityApi.setSlot(entity.getUniqueId(), name, VItemStack.snbt(stack)) != SoulCore.status.OK) {
             return null;
         }
         return raw(name);
@@ -216,7 +216,7 @@ public abstract class VEquipment implements EntityEquipment, VItemStack.Slots {
     @Override
     public void setDropChance(EquipmentSlot slot, float chance) {
         var s = Native.scratch();
-        Ctx.check(SsEntities.merge_nbt(Ctx.current(), s.uuid(entity.getUniqueId()),
+        Ctx.check(SoulEntities.merge_nbt(Ctx.current(), s.uuid(entity.getUniqueId()),
                 s.str("{drop_chances:{" + names(slot)[1] + ":" + chance + "f}}")), "EntityEquipment.setDropChance");
     }
 

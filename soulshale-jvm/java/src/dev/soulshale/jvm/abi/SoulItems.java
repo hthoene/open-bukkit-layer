@@ -9,8 +9,8 @@ import static java.lang.foreign.ValueLayout.*;
 
 /** Interface soulshale.items 1.1: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
-public final class SsItems {
-    private SsItems() {}
+public final class SoulItems {
+    private SoulItems() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
@@ -52,7 +52,7 @@ public final class SsItems {
     }
 
     private static final class H_from_snbt {
-        static final MethodHandle H = Native.link(T.TABLE, 16, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.Str.LAYOUT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, 16, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Str.LAYOUT, ADDRESS), false);
     }
     /** items.from_snbt [global] -> ItemStack (normal). */
     public static int from_snbt(int plugin, MemorySegment snbt, MemorySegment out) {
@@ -82,7 +82,7 @@ public final class SsItems {
     }
 
     private static final class H_from_nbt {
-        static final MethodHandle H = Native.link(T.TABLE, 32, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.Bytes.LAYOUT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, 32, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Bytes.LAYOUT, ADDRESS), false);
     }
     /** items.from_nbt [global] -> ItemStack (normal). */
     public static int from_nbt(int plugin, MemorySegment nbt, MemorySegment out) {
@@ -202,7 +202,7 @@ public final class SsItems {
     }
 
     private static final class H_component {
-        static final MethodHandle H = Native.link(T.TABLE, 96, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_LONG, SsCore.Str.LAYOUT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, 96, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_LONG, SoulCore.Str.LAYOUT, ADDRESS), false);
     }
     /** items.component [global] -> Str (normal). */
     public static int component(int plugin, long stack, MemorySegment name, MemorySegment out) {
@@ -217,7 +217,7 @@ public final class SsItems {
     }
 
     private static final class H_set_component {
-        static final MethodHandle H = Native.link(T.TABLE, 104, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_LONG, SsCore.Str.LAYOUT, SsCore.Str.LAYOUT), false);
+        static final MethodHandle H = Native.link(T.TABLE, 104, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_LONG, SoulCore.Str.LAYOUT, SoulCore.Str.LAYOUT), false);
     }
     /** items.set_component [global] (normal). */
     public static int set_component(int plugin, long stack, MemorySegment name, MemorySegment snbt) {
@@ -232,7 +232,7 @@ public final class SsItems {
     }
 
     private static final class H_data {
-        static final MethodHandle H = Native.link(T.TABLE, 112, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_LONG, SsCore.Str.LAYOUT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, 112, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_LONG, SoulCore.Str.LAYOUT, ADDRESS), false);
     }
     /** items.data [global] -> Each<DataValue> (normal). */
     public static int data(int plugin, long stack, MemorySegment key, MemorySegment out) {
@@ -247,7 +247,7 @@ public final class SsItems {
     }
 
     private static final class H_set_data {
-        static final MethodHandle H = Native.link(T.TABLE, 120, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_LONG, SsCore.Str.LAYOUT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, 120, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_LONG, SoulCore.Str.LAYOUT, ADDRESS), false);
     }
     /** items.set_data [global] (normal). */
     public static int set_data(int plugin, long stack, MemorySegment key, MemorySegment value) {
@@ -262,7 +262,7 @@ public final class SsItems {
     }
 
     private static final class H_remove_data {
-        static final MethodHandle H = Native.link(T.TABLE, 128, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_LONG, SsCore.Str.LAYOUT), false);
+        static final MethodHandle H = Native.link(T.TABLE, 128, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_LONG, SoulCore.Str.LAYOUT), false);
     }
     /** items.remove_data [global] (normal). */
     public static int remove_data(int plugin, long stack, MemorySegment key) {

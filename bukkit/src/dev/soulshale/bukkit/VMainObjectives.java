@@ -2,8 +2,8 @@
 package dev.soulshale.bukkit;
 
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.SsCore;
-import dev.soulshale.jvm.abi.SsScoreboard;
+import dev.soulshale.jvm.abi.SoulCore;
+import dev.soulshale.jvm.abi.SoulScoreboard;
 import io.papermc.paper.scoreboard.numbers.FixedFormat;
 import io.papermc.paper.scoreboard.numbers.NumberFormat;
 import io.papermc.paper.scoreboard.numbers.StyledFormat;
@@ -46,11 +46,11 @@ final class VMainObjectives {
     record ScoreInfo(String holder, int value, boolean locked, Component display, NumberFormat format) {}
 
     static boolean available() {
-        return SsScoreboard.hostMinor() >= 1;
+        return SoulScoreboard.hostMinor() >= 1;
     }
 
     private static String str(MemorySegment rec, long offset) {
-        return Native.string(rec.asSlice(offset, SsCore.Str.SIZE));
+        return Native.string(rec.asSlice(offset, SoulCore.Str.SIZE));
     }
 
     private static Component text(String json) {
@@ -65,21 +65,21 @@ final class VMainObjectives {
     static NumberFormat format(int kind, String value) {
         Component c = text(value);
         return switch (kind) {
-            case SsScoreboard.number_format.BLANK -> NumberFormat.blank();
-            case SsScoreboard.number_format.STYLED -> NumberFormat.styled(c == null ? net.kyori.adventure.text.format.Style.empty() : c.style());
-            case SsScoreboard.number_format.FIXED -> NumberFormat.fixed(c == null ? Component.empty() : c);
+            case SoulScoreboard.number_format.BLANK -> NumberFormat.blank();
+            case SoulScoreboard.number_format.STYLED -> NumberFormat.styled(c == null ? net.kyori.adventure.text.format.Style.empty() : c.style());
+            case SoulScoreboard.number_format.FIXED -> NumberFormat.fixed(c == null ? Component.empty() : c);
             default -> null;
         };
     }
 
     static int formatKind(NumberFormat f) {
         if (f == null) {
-            return SsScoreboard.number_format.NONE;
+            return SoulScoreboard.number_format.NONE;
         }
         if (f instanceof StyledFormat) {
-            return SsScoreboard.number_format.STYLED;
+            return SoulScoreboard.number_format.STYLED;
         }
-        return f instanceof FixedFormat ? SsScoreboard.number_format.FIXED : SsScoreboard.number_format.BLANK;
+        return f instanceof FixedFormat ? SoulScoreboard.number_format.FIXED : SoulScoreboard.number_format.BLANK;
     }
 
     static Component formatValue(NumberFormat f) {
@@ -92,19 +92,19 @@ final class VMainObjectives {
     /** Every objective of the main scoreboard. */
     static List<Info> objectives() {
         List<Info> out = new ArrayList<>();
-        Native.forEach(sink -> SsScoreboard.objectives(Native.plugin, sink), rec -> {
+        Native.forEach(sink -> SoulScoreboard.objectives(Native.plugin, sink), rec -> {
             List<Integer> slots = new ArrayList<>();
-            MemorySegment items = rec.asSlice(SsScoreboard.ObjectiveInfo.slots, SsCore.Items.SIZE);
-            long n = items.get(JAVA_LONG, SsCore.Items.len);
+            MemorySegment items = rec.asSlice(SoulScoreboard.ObjectiveInfo.slots, SoulCore.Items.SIZE);
+            long n = items.get(JAVA_LONG, SoulCore.Items.len);
             if (n > 0) {
-                MemorySegment data = items.get(ADDRESS, SsCore.Items.ptr).reinterpret(n * JAVA_INT.byteSize());
+                MemorySegment data = items.get(ADDRESS, SoulCore.Items.ptr).reinterpret(n * JAVA_INT.byteSize());
                 for (long i = 0; i < n; i++) {
                     slots.add(data.getAtIndex(JAVA_INT, i));
                 }
             }
-            out.add(new Info(str(rec, SsScoreboard.ObjectiveInfo.name), str(rec, SsScoreboard.ObjectiveInfo.criterion),
-                    text(str(rec, SsScoreboard.ObjectiveInfo.display)), rec.get(JAVA_INT, SsScoreboard.ObjectiveInfo.render_type),
-                    format(rec.get(JAVA_INT, SsScoreboard.ObjectiveInfo.number_format), str(rec, SsScoreboard.ObjectiveInfo.format_value)),
+            out.add(new Info(str(rec, SoulScoreboard.ObjectiveInfo.name), str(rec, SoulScoreboard.ObjectiveInfo.criterion),
+                    text(str(rec, SoulScoreboard.ObjectiveInfo.display)), rec.get(JAVA_INT, SoulScoreboard.ObjectiveInfo.render_type),
+                    format(rec.get(JAVA_INT, SoulScoreboard.ObjectiveInfo.number_format), str(rec, SoulScoreboard.ObjectiveInfo.format_value)),
                     slots));
         });
         return out;
@@ -124,16 +124,16 @@ final class VMainObjectives {
     static List<ScoreInfo> scores(String objective) {
         List<ScoreInfo> out = new ArrayList<>();
         var s = Native.scratch();
-        Native.forEach(sink -> SsScoreboard.scores(Native.plugin, s.str(objective), sink), rec -> out.add(new ScoreInfo(
-                str(rec, SsScoreboard.ScoreInfo.holder), rec.get(JAVA_INT, SsScoreboard.ScoreInfo.value),
-                rec.get(JAVA_INT, SsScoreboard.ScoreInfo.locked) != 0, text(str(rec, SsScoreboard.ScoreInfo.display)),
-                format(rec.get(JAVA_INT, SsScoreboard.ScoreInfo.number_format), str(rec, SsScoreboard.ScoreInfo.format_value)))));
+        Native.forEach(sink -> SoulScoreboard.scores(Native.plugin, s.str(objective), sink), rec -> out.add(new ScoreInfo(
+                str(rec, SoulScoreboard.ScoreInfo.holder), rec.get(JAVA_INT, SoulScoreboard.ScoreInfo.value),
+                rec.get(JAVA_INT, SoulScoreboard.ScoreInfo.locked) != 0, text(str(rec, SoulScoreboard.ScoreInfo.display)),
+                format(rec.get(JAVA_INT, SoulScoreboard.ScoreInfo.number_format), str(rec, SoulScoreboard.ScoreInfo.format_value)))));
         return out;
     }
 
     /** Every holder with a score. */
     static List<String> holders() {
-        List<String> out = Native.strings(sink -> SsScoreboard.holders(Native.plugin, sink));
+        List<String> out = Native.strings(sink -> SoulScoreboard.holders(Native.plugin, sink));
         return out == null ? List.of() : out;
     }
 
@@ -148,10 +148,10 @@ final class VMainObjectives {
     }
 
     static void check(int status, String what) {
-        if (status == SsCore.status.NOT_FOUND) {
+        if (status == SoulCore.status.NOT_FOUND) {
             throw new IllegalStateException("Unregistered scoreboard component");
         }
-        if (status != SsCore.status.OK) {
+        if (status != SoulCore.status.OK) {
             throw new IllegalArgumentException(what + " failed with status " + status);
         }
     }
@@ -166,7 +166,7 @@ final class VMainObjectives {
             throw new IllegalArgumentException("An objective of name '" + name + "' already exists");
         }
         var s = Native.scratch();
-        check(SsScoreboard.objective_add(Native.plugin, s.str(name), s.str(criteria.getName()),
+        check(SoulScoreboard.objective_add(Native.plugin, s.str(name), s.str(criteria.getName()),
                 json(display == null ? Component.text(name) : display)), "Objective " + name);
         VObjective o = VObjective.create(name);
         if (render != null && render != criteria.getDefaultRenderType()) {
@@ -202,8 +202,8 @@ final class VMainObjectives {
 
         private void set(Component display, RenderType render) {
             var s = Native.scratch();
-            check(SsScoreboard.objective_set(Native.plugin, s.str(name), json(display),
-                    render == RenderType.HEARTS ? SsScoreboard.render_type.HEARTS : SsScoreboard.render_type.INTEGER), "Objective " + name);
+            check(SoulScoreboard.objective_set(Native.plugin, s.str(name), json(display),
+                    render == RenderType.HEARTS ? SoulScoreboard.render_type.HEARTS : SoulScoreboard.render_type.INTEGER), "Objective " + name);
         }
 
         @Override
@@ -257,7 +257,7 @@ final class VMainObjectives {
         @Override
         public void unregister() {
             var s = Native.scratch();
-            check(SsScoreboard.objective_remove(Native.plugin, s.str(name)), "Objective " + name);
+            check(SoulScoreboard.objective_remove(Native.plugin, s.str(name)), "Objective " + name);
         }
 
         @Override
@@ -265,12 +265,12 @@ final class VMainObjectives {
             var s = Native.scratch();
             if (slot == null) {
                 for (int id : info().slots()) {
-                    check(SsScoreboard.objective_display(Native.plugin, id, s.str("")), "Display slot");
+                    check(SoulScoreboard.objective_display(Native.plugin, id, s.str("")), "Display slot");
                 }
                 return;
             }
             info();
-            check(SsScoreboard.objective_display(Native.plugin, VPluginScoreboard.slotId(slot), s.str(name)), "Display slot");
+            check(SoulScoreboard.objective_display(Native.plugin, VPluginScoreboard.slotId(slot), s.str(name)), "Display slot");
         }
 
         @Override
@@ -287,7 +287,7 @@ final class VMainObjectives {
 
         @Override
         public RenderType getRenderType() {
-            return info().render() == SsScoreboard.render_type.HEARTS ? RenderType.HEARTS : RenderType.INTEGER;
+            return info().render() == SoulScoreboard.render_type.HEARTS ? RenderType.HEARTS : RenderType.INTEGER;
         }
 
         @Override
@@ -332,7 +332,7 @@ final class VMainObjectives {
         @Override
         public void numberFormat(NumberFormat f) {
             var s = Native.scratch();
-            check(SsScoreboard.objective_set_format(Native.plugin, s.str(name), formatKind(f), json(formatValue(f))), "Objective " + name);
+            check(SoulScoreboard.objective_set_format(Native.plugin, s.str(name), formatKind(f), json(formatValue(f))), "Objective " + name);
         }
 
         @Override
@@ -390,21 +390,21 @@ final class VMainObjectives {
             objective.info();
             var s = Native.scratch();
             MemorySegment out = s.alloc(4);
-            return SsScoreboard.score(Native.plugin, s.str(objective.name), s.str(entry), out) == SsCore.status.OK
+            return SoulScoreboard.score(Native.plugin, s.str(objective.name), s.str(entry), out) == SoulCore.status.OK
                     ? out.get(JAVA_INT, 0) : 0;
         }
 
         @Override
         public void setScore(int score) {
             var s = Native.scratch();
-            check(SsScoreboard.score_set(Native.plugin, s.str(objective.name), s.str(entry), score), "Score");
+            check(SoulScoreboard.score_set(Native.plugin, s.str(objective.name), s.str(entry), score), "Score");
         }
 
         @Override
         public boolean isScoreSet() {
             objective.info();
             var s = Native.scratch();
-            return SsScoreboard.score(Native.plugin, s.str(objective.name), s.str(entry), s.alloc(4)) == SsCore.status.OK;
+            return SoulScoreboard.score(Native.plugin, s.str(objective.name), s.str(entry), s.alloc(4)) == SoulCore.status.OK;
         }
 
         @Override
@@ -415,7 +415,7 @@ final class VMainObjectives {
         @Override
         public void resetScore() {
             var s = Native.scratch();
-            check(SsScoreboard.score_reset(Native.plugin, s.str(objective.name), s.str(entry)), "Score");
+            check(SoulScoreboard.score_reset(Native.plugin, s.str(objective.name), s.str(entry)), "Score");
         }
 
         @Override
@@ -433,7 +433,7 @@ final class VMainObjectives {
                 throw new IllegalStateException("The objective's criteria is not trigger");
             }
             var s = Native.scratch();
-            check(SsScoreboard.score_set_locked(Native.plugin, s.str(objective.name), s.str(entry), triggerable ? 0 : 1), "Score");
+            check(SoulScoreboard.score_set_locked(Native.plugin, s.str(objective.name), s.str(entry), triggerable ? 0 : 1), "Score");
         }
 
         @Override
@@ -445,7 +445,7 @@ final class VMainObjectives {
         @Override
         public void customName(Component name) {
             var s = Native.scratch();
-            check(SsScoreboard.score_set_display(Native.plugin, s.str(objective.name), s.str(entry), json(name)), "Score");
+            check(SoulScoreboard.score_set_display(Native.plugin, s.str(objective.name), s.str(entry), json(name)), "Score");
         }
 
         @Override
@@ -457,7 +457,7 @@ final class VMainObjectives {
         @Override
         public void numberFormat(NumberFormat f) {
             var s = Native.scratch();
-            check(SsScoreboard.score_set_format(Native.plugin, s.str(objective.name), s.str(entry), formatKind(f),
+            check(SoulScoreboard.score_set_format(Native.plugin, s.str(objective.name), s.str(entry), formatKind(f),
                     json(formatValue(f))), "Score");
         }
 

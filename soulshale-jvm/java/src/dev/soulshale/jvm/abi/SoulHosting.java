@@ -9,8 +9,8 @@ import static java.lang.foreign.ValueLayout.*;
 
 /** Interface soulshale.hosting 1.1: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
-public final class SsHosting {
-    private SsHosting() {}
+public final class SoulHosting {
+    private SoulHosting() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
@@ -45,12 +45,12 @@ public final class SsHosting {
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             JAVA_INT.withName("size"),
             JAVA_INT.withName("enabled"),
-            SsCore.Str.LAYOUT.withName("group"),
-            SsCore.Str.LAYOUT.withName("name"),
-            SsCore.Str.LAYOUT.withName("version"),
-            SsCore.Str.LAYOUT.withName("description"),
-            SsCore.Str.LAYOUT.withName("authors"),
-            SsCore.Str.LAYOUT.withName("website")).withName("HostedPlugin");
+            SoulCore.Str.LAYOUT.withName("group"),
+            SoulCore.Str.LAYOUT.withName("name"),
+            SoulCore.Str.LAYOUT.withName("version"),
+            SoulCore.Str.LAYOUT.withName("description"),
+            SoulCore.Str.LAYOUT.withName("authors"),
+            SoulCore.Str.LAYOUT.withName("website")).withName("HostedPlugin");
     }
 
     /** Record ChildPlugin: layout, size and field offsets. */
@@ -70,16 +70,16 @@ public final class SsHosting {
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             JAVA_INT.withName("size"),
             MemoryLayout.paddingLayout(4),
-            SsCore.Str.LAYOUT.withName("id"),
-            SsCore.Str.LAYOUT.withName("name"),
-            SsCore.Str.LAYOUT.withName("version"),
-            SsCore.Str.LAYOUT.withName("description"),
-            SsCore.Str.LAYOUT.withName("authors"),
-            SsCore.Str.LAYOUT.withName("website"),
-            SsCore.Str.LAYOUT.withName("group"),
+            SoulCore.Str.LAYOUT.withName("id"),
+            SoulCore.Str.LAYOUT.withName("name"),
+            SoulCore.Str.LAYOUT.withName("version"),
+            SoulCore.Str.LAYOUT.withName("description"),
+            SoulCore.Str.LAYOUT.withName("authors"),
+            SoulCore.Str.LAYOUT.withName("website"),
+            SoulCore.Str.LAYOUT.withName("group"),
             JAVA_INT.withName("flags"),
             MemoryLayout.paddingLayout(4),
-            SsCore.Str.LAYOUT.withName("sha256")).withName("ChildPlugin");
+            SoulCore.Str.LAYOUT.withName("sha256")).withName("ChildPlugin");
     }
 
     /** The interface's name, major and minor version. */
@@ -103,7 +103,7 @@ public final class SsHosting {
     }
 
     private static final class H_set_hosted {
-        static final MethodHandle H = Native.link(T.TABLE, 8, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.Items.LAYOUT), false);
+        static final MethodHandle H = Native.link(T.TABLE, 8, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Items.LAYOUT), false);
     }
     /** hosting.set_hosted [host] (normal). */
     public static int set_hosted(int plugin, MemorySegment plugins) {

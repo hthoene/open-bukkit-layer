@@ -66,7 +66,7 @@ final class KeyedClasses {
         java.lang.foreign.MemorySegment r = s.str(registry);
         java.lang.foreign.MemorySegment entry = s.str(key.toString());
         try {
-            String json = Native.readString(buf -> dev.soulshale.jvm.abi.SsData.registry_entry(Native.plugin, r, entry, buf));
+            String json = Native.readString(buf -> dev.soulshale.jvm.abi.SoulData.registry_entry(Native.plugin, r, entry, buf));
             if (json != null && com.google.gson.JsonParser.parseString(json) instanceof com.google.gson.JsonObject o) {
                 return o;
             }
@@ -78,7 +78,7 @@ final class KeyedClasses {
 
     /** Whether the server gives the facts of built-in registry entries (data 1.5, asked once). */
     private static final class Builtin {
-        static final boolean ON = !Native.table(dev.soulshale.jvm.abi.SsData.NAME, dev.soulshale.jvm.abi.SsData.MAJOR, 5)
+        static final boolean ON = !Native.table(dev.soulshale.jvm.abi.SoulData.NAME, dev.soulshale.jvm.abi.SoulData.MAJOR, 5)
                 .equals(java.lang.foreign.MemorySegment.NULL);
     }
 
@@ -172,7 +172,7 @@ final class KeyedClasses {
                 java.lang.foreign.MemorySegment registry = s.str("minecraft:enchantment");
                 java.lang.foreign.MemorySegment entry = s.str(key.toString());
                 try {
-                    String json = Native.readString(buf -> dev.soulshale.jvm.abi.SsData.registry_entry(Native.plugin, registry, entry, buf));
+                    String json = Native.readString(buf -> dev.soulshale.jvm.abi.SoulData.registry_entry(Native.plugin, registry, entry, buf));
                     if (json != null && com.google.gson.JsonParser.parseString(json) instanceof com.google.gson.JsonObject o) {
                         d = o;
                     }

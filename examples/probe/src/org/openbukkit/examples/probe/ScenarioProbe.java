@@ -110,6 +110,7 @@ final class ScenarioProbe implements CommandExecutor {
                 Player p = Bukkit.getPlayerExact(a[0]);
                 yield p == null ? null : skin(p);
             }
+            case "floodgate" -> floodgate(a[0]);
             case "loaddata" -> {
                 Player p = Bukkit.getPlayerExact(a[0]);
                 if (p != null) {
@@ -227,6 +228,32 @@ final class ScenarioProbe implements CommandExecutor {
             }
         }
         return null;
+    }
+
+    /** What Floodgate's API answers: its prefix, whether the player is a Bedrock player, how many are online. */
+    private static Object floodgate(String name) throws ReflectiveOperationException {
+        var plugin = Bukkit.getPluginManager().getPlugin("floodgate");
+        if (plugin == null || !plugin.isEnabled()) {
+            return "floodgate is not enabled";
+        }
+        Class<?> api = Class.forName(
+                "org.geysermc.floodgate.api.FloodgateApi",
+                true,
+                plugin.getClass().getClassLoader());
+        Object instance = api.getMethod("getInstance").invoke(null);
+        Player p = Bukkit.getPlayerExact(name);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("prefix", api.getMethod("getPlayerPrefix").invoke(instance));
+        out.put(
+                "bedrock",
+                p == null
+                        ? null
+                        : api.getMethod("isFloodgatePlayer", java.util.UUID.class)
+                                .invoke(instance, p.getUniqueId()));
+        out.put(
+                "bedrock_players",
+                ((java.util.Collection<?>) api.getMethod("getPlayers").invoke(instance)).size());
+        return out;
     }
 
     private static Map<String, String> items(Inventory inv) {

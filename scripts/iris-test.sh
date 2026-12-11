@@ -2,7 +2,8 @@
 # Iris check: creates an Iris world with the previous layer release, reopens it with this build,
 # generates chunks (with pyramids and ocean monuments), lets a bot walk and reload chunks, and
 # fails on any ERROR or exception of Iris or the layer that Paper does not show for the same steps
-# (scripts/iris_test.py). Report in build/iris-test/report.md, logs next to it.
+# (scripts/iris_test.py), and when a server does not start, the bot does not join or Iris does not
+# report its pack or world. Report in build/iris-test/report.md, logs next to it.
 # Needs a Soulshale server binary and its load bot (tools/loadbot in the Soulshale repository), the
 # Iris plugin jar, and SOULSHALE_EULA=true (you agree to the Minecraft EULA for the test servers):
 #   SOULSHALE_EULA=true SOULSHALE_BIN=<soulshale> LOADBOT_BIN=<loadbot> IRIS_JAR=<Iris jar> scripts/iris-test.sh [options]

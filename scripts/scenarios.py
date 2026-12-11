@@ -5,6 +5,11 @@ are in creative mode on a smooth stone platform at y 199 from (-4, -4) to (8, 4)
 (0.5, 200, 0.5), b at (3.5, 200, 0.5). Plugin names as on Hangar or Modrinth (catalogue titles).
 "mask": regular expressions replaced by "#" in recorded texts (random or timing values).
 "drop": regular expressions of chat and console lines left out (lines only timing produces).
+"reference_gap": why a plugin of the scenario cannot run on the Paper reference (the plugin's own
+incompatibility with that Minecraft version). Only while Paper really leaves a plugin disabled or
+unloaded: then the Soulshale side runs alone (it must start, its bots join, every plugin enables,
+no probe answers an error, no errors only it logs), status no-reference. Otherwise the scenario
+compares as usual.
 """
 
 NUMBERS = [r"\d+(\.\d+)?"]
@@ -169,7 +174,9 @@ SCENARIOS = [
         "a /trust pt00001", "wait 1", "b !dig 23 199 3", "wait 1",
         "probe trusted blocks world 23 199 3 23 199 3", "a /claimslist", "chat trusted",
     ]},
-    {"name": "DecentHolograms", "plugins": ["DecentHolograms"], "steps": [
+    {"name": "DecentHolograms", "plugins": ["DecentHolograms"],
+     "reference_gap": "DecentHolograms 2.10.2 disables itself on Paper 26.4 (unsupported server version)",
+     "steps": [
         "a /dh create scenholo &aHello World", "wait 1", "a /dh line add scenholo 1 Second line", "wait 1",
         "run list dh list", "chat out",
     ]},
@@ -303,7 +310,9 @@ SCENARIOS = [
         "a /plsend", "wait 2", "chat title",
         "run version protocol version",
     ], "mask": [r"(?<=ProtocolLib )\d\S*"]},
-    {"name": "Citizens", "plugins": ["Citizens"], "steps": [
+    {"name": "Citizens", "plugins": ["Citizens"],
+     "reference_gap": "Citizens 2.0.44 b4278 disables itself on Minecraft 26.4 (not compatible)",
+     "steps": [
         "wait 3", "a /npc create ScenBob", "wait 3", "probe created entities world 0.5 200 0.5 4", "chat create",
         "a /npc type zombie", "wait 3", "probe zombie entities world 0.5 200 0.5 4", "chat type",
         "con tp pt00000 4.5 200 2.5", "wait 1", "a /npc tphere", "wait 2", "probe moved entities world 4.5 200 2.5 2",
@@ -312,11 +321,15 @@ SCENARIOS = [
     ]},
     # Floodgate injects into the server's connections (Bedrock logins); Java players still join
     # through it, and its API answers.
-    {"name": "floodgate", "plugins": ["floodgate"], "steps": [
+    {"name": "floodgate", "plugins": ["floodgate"],
+     "reference_gap": "floodgate 2.2.5 calls the login's startClientVerification, which Paper 26.4 removed",
+     "steps": [
         "wait 2", "probe api floodgate pt00000", "probe api_b floodgate pt00001",
         "b hello from java", "wait 1", "chat chat",
     ]},
-    {"name": "CoreProtect", "plugins": ["CoreProtect"], "mask": NUMBERS, "steps": [
+    {"name": "CoreProtect", "plugins": ["CoreProtect"], "mask": NUMBERS,
+     "reference_gap": "CoreProtect 25.0 disables itself on Minecraft 26.4 (not supported)",
+     "steps": [
         "wait 5", "con setblock 2 200 2 stone", "con setblock 3 200 2 oak_planks", "wait 1",
         "b !dig 2 200 2", "wait 1", "b !dig 3 200 2", "wait 8",
         "probe dug blocks world 2 200 2 3 200 2",

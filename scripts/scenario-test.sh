@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Scenario test: the core features of the most used plugins, the same scripted steps on Paper 26.3
-# and on a host with this layer, and what players and admins see compared (scripts/scenarios.py,
-# scripts/scenario_test.py). Report in build/scenario-test/report.md and report.json.
+# Scenario test: the core features of the most used plugins, the same scripted steps on Paper (the
+# build of nms/paper.txt: the Minecraft version the load bot speaks) and on a host with this layer,
+# and what players and admins see compared (scripts/scenarios.py, scripts/scenario_test.py).
+# Report in build/scenario-test/report.md and report.json.
 # Needs the host (SERVER_CMD, see host_server in env.sh; docs/hosting.md says what it must do), the
 # load bot (tools/loadbot in the Soulshale repository, with --log-chat) and EULA=true (you agree to
 # the Minecraft EULA for the test servers):
@@ -10,14 +11,15 @@
 # Options: --only <scenario,...>, --ready <regex> (the host's log line once it runs), --jobs <n> (scenarios at the same time, two servers each,
 # default 3), --port <first port> (default 30900; uses up to 2 + 2 * jobs ports), --no-build,
 # --suite (the fixed set of scripts/scenarios.py SUITE with the jars pinned in
-# scripts/plugins.lock.json only, checksums verified; exits 1 unless every scenario passes),
+# scripts/plugins.lock.json only, checksums verified; exits 1 unless every scenario passes or,
+# where its scenario names a reference_gap, passes on Soulshale alone),
 # --pin (renews scripts/plugins.lock.json, see scripts/plugin_lock.py).
+# Exits 1 when a server of either side does not start or its bots do not join (status broken).
 # Paper and the plugin jars are downloaded at test time into the cache, never into the repository.
 # SPDX-License-Identifier: Apache-2.0
 source "$(dirname "$0")/env.sh"
 host_server
 : "${LOADBOT_BIN:?set LOADBOT_BIN to the loadbot binary of the Soulshale repository}"
-PAPER_VERSION="${PAPER_VERSION:-26.3}"
 ARGS=()
 BUILD_LAYER=1
 for a in "$@"; do
@@ -38,18 +40,9 @@ mkdir -p "$BUILD/local-plugins"
 compile_java "$BUILD/classes/packets" "$CLASSPATH_LIBS:$BUILD/classes/compat/protocollib" examples/packets/src
 cp -r examples/packets/resources/. "$BUILD/classes/packets/"
 "$JAR" --create --file "$BUILD/local-plugins/packets.jar" -C "$BUILD/classes/packets" .
-# The newest stable Paper build of the version, checked by its SHA-256.
-read -r PAPER_URL PAPER_SHA < <(curl -fsSL "https://fill.papermc.io/v3/projects/paper/versions/$PAPER_VERSION/builds/latest" \
-    | python3 -c 'import json,sys; d=json.load(sys.stdin)["downloads"]["server:default"]; print(d["url"], d["checksums"]["sha256"])')
-PAPER_JAR="$CACHE/paper/paper-$PAPER_SHA.jar"
-if [[ ! -f "$PAPER_JAR" ]]; then
-    mkdir -p "$CACHE/paper"
-    curl -fsSL -o "$PAPER_JAR.part" "$PAPER_URL"
-    [[ "$(sha256sum "$PAPER_JAR.part" | cut -d' ' -f1)" == "$PAPER_SHA" ]] || { rm -f "$PAPER_JAR.part"; echo "Paper download broken" >&2; exit 1; }
-    mv "$PAPER_JAR.part" "$PAPER_JAR"
-fi
+fetch_paper_jar
 CATALOGUE="$BUILD/plugin-test/catalogue.json"
 exec python3 "$ROOT/scripts/scenario_test.py" --server "$SERVER" \
     --loadbot "$(realpath "$LOADBOT_BIN")" --layer "$BUILD/dist/plugins/openbukkit" --probe "$BUILD/OpenBukkitProbe.jar" --local "$BUILD/local-plugins" \
-    --paper "$PAPER_JAR" --java-home "$JAVA_HOME" --catalogue "$CATALOGUE" \
+    --paper "$PAPER_JAR" --paper-version "$PAPER_VERSION" --java-home "$JAVA_HOME" --catalogue "$CATALOGUE" \
     --out "$BUILD/scenario-test" --cache "$CACHE" "${ARGS[@]}"

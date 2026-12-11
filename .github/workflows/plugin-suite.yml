@@ -2,12 +2,13 @@
 # Multiverse-Core, LuckPerms, EssentialsX with Vault, SkinsRestorer, ProtocolLib, Citizens,
 # CoreProtect, WorldGuard, DecentHolograms, CommandPanels, PlaceholderAPI, floodgate and
 # Player.loadData):
-# each scenario's commands run on Paper 26.3 and on Soulshale's dev branch with this layer, and
+# each scenario's commands run on Paper (nms/paper.txt) and on Soulshale's dev branch with this layer, and
 # what players and admins see is compared, together with the errors only Soulshale logs
 # (scripts/scenario-test.sh --suite). The plugin jars are pinned with their SHA-256 in
 # scripts/plugins.lock.json and cached. A Soulshale build plus 17 scenarios on two servers each
 # take far longer than a check run of the branches, so it runs nightly and by hand; the report
-# is the run's summary and an artifact, and the run fails when a scenario does not pass. Then
+# is the run's summary and an artifact, and the run fails when a scenario does not pass (or
+# pass alone where Paper cannot run its plugins: reference_gap in scripts/scenarios.py). Then
 # the startup time of a part of that set, first and second start (scripts/startup-bench.sh).
 name: plugin-suite
 

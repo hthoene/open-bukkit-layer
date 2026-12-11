@@ -111,6 +111,16 @@ final class ScenarioProbe implements CommandExecutor {
                 yield p == null ? null : skin(p);
             }
             case "floodgate" -> floodgate(a[0]);
+            case "plugins" -> {
+                List<Object> enabled = new ArrayList<>();
+                List<Object> disabled = new ArrayList<>();
+                for (var p : Bukkit.getPluginManager().getPlugins()) {
+                    (p.isEnabled() ? enabled : disabled).add(p.getName());
+                }
+                enabled.sort(null);
+                disabled.sort(null);
+                yield Map.of("enabled", enabled, "disabled", disabled);
+            }
             case "loaddata" -> {
                 Player p = Bukkit.getPlayerExact(a[0]);
                 if (p != null) {

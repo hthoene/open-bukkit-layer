@@ -46,7 +46,7 @@ final class VMainObjectives {
     record ScoreInfo(String holder, int value, boolean locked, Component display, NumberFormat format) {}
 
     static boolean available() {
-        return SsScoreboard.available() && SsScoreboard.MINOR >= 1;
+        return SsScoreboard.hostMinor() >= 1;
     }
 
     private static String str(MemorySegment rec, long offset) {

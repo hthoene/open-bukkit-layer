@@ -67,6 +67,11 @@ public final class Ctx {
             case SsCore.status.WRONG_OWNER -> new IllegalStateException(
                     what + ": not allowed from this thread or task (the world is owned by another task)");
             case SsCore.status.NOT_FOUND -> new IllegalStateException(what + ": not loaded or not found");
+            case SsCore.status.UNSUPPORTED -> {
+                String message = Native.lastError();
+                yield new UnsupportedOperationException(what + " is not supported by this server"
+                        + (message == null || message.isEmpty() ? "" : ": " + message));
+            }
             default -> {
                 String message = Native.lastError();
                 yield new IllegalStateException(what + " failed with status " + status

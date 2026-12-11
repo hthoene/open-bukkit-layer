@@ -75,6 +75,14 @@ public abstract class VProfile implements PlayerProfile {
         properties.add(property);
     }
 
+    /** Paper's: each property replaces the one of its name; the others stay. */
+    @Override
+    public void setProperties(java.util.Collection<ProfileProperty> properties) {
+        for (ProfileProperty p : java.util.List.copyOf(properties)) {
+            setProperty(p);
+        }
+    }
+
     @Override
     public boolean removeProperty(String property) {
         return properties.removeIf(p -> p.getName().equals(property));

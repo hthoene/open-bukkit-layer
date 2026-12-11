@@ -38,6 +38,14 @@ public abstract class CraftPlayer extends CraftPlayerHandle {
         }
     }
 
+    /**
+     * Paper's: the player's own client sees the player anew (a respawn at the same place, then
+     * its state); skin plugins look for this method to know they can change profiles at run time.
+     */
+    public void refreshPlayer() {
+        ((dev.soulshale.bukkit.VPlayer) this).refresh(true);
+    }
+
     /** The opposite of {@link #addChannel}; fires {@code PlayerUnregisterChannelEvent} when the channel was known. */
     public void removeChannel(String channel) {
         String c = org.bukkit.plugin.messaging.StandardMessenger.validateAndCorrectChannel(channel);

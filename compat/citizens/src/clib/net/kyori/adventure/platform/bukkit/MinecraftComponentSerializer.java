@@ -15,9 +15,12 @@ public final class MinecraftComponentSerializer {
 
     private MinecraftComponentSerializer() {}
 
-    /** False: Adventure's Bukkit platform does not start its NMS facets; the bridge sets Citizens' audiences. */
+    /**
+     * True, as on Paper: Citizens then takes its audiences from {@link BukkitAudiences#create},
+     * Soulshale's stand-in, which starts none of Adventure's NMS facets.
+     */
     public static boolean isSupported() {
-        return false;
+        return true;
     }
 
     public static MinecraftComponentSerializer get() {

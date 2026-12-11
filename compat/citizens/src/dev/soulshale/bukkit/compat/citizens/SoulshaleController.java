@@ -2,6 +2,13 @@
 package dev.soulshale.bukkit.compat.citizens;
 
 import dev.soulshale.bukkit.Npcs;
+import java.lang.classfile.ClassFile;
+import java.lang.constant.ClassDesc;
+import java.lang.constant.ConstantDescs;
+import java.lang.constant.MethodTypeDesc;
+import java.lang.invoke.MethodHandles;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import net.citizensnpcs.api.npc.NPC;
 import net.citizensnpcs.api.trait.trait.MobType;
 import net.citizensnpcs.npc.AbstractEntityController;
@@ -13,12 +20,40 @@ import org.bukkit.entity.EntityType;
 /**
  * The entity controller of every NPC type: the entity is a Soulshale NPC ({@link NpcMob},
  * {@link NpcHuman} for players), spawned when Citizens adds it to the world
- * ({@code NMSBridge.addEntityToWorld}).
+ * ({@code NMSBridge.addEntityToWorld}). Citizens makes a controller of a type from the class it
+ * registered for the type, without the type ({@code EntityControllers.createForType}, as for
+ * {@code /npc type}): every type gets its own subclass ({@link #forType}).
  */
-public final class SoulshaleController extends AbstractEntityController {
+public class SoulshaleController extends AbstractEntityController {
+    private static final Map<Class<?>, EntityType> TYPES = new ConcurrentHashMap<>();
+    private static final Map<EntityType, Class<? extends SoulshaleController>> CLASSES = new ConcurrentHashMap<>();
+
+    /** The controller class of NPCs of {@code type}: a subclass defined at run time, once. */
+    static Class<? extends SoulshaleController> forType(EntityType type) {
+        return CLASSES.computeIfAbsent(type, SoulshaleController::define);
+    }
+
+    private static Class<? extends SoulshaleController> define(EntityType type) {
+        ClassDesc self = ClassDesc.of(SoulshaleController.class.getName());
+        byte[] bytes = ClassFile.of().build(ClassDesc.of(SoulshaleController.class.getName() + "$" + type.name()), c -> c
+                .withFlags(ClassFile.ACC_PUBLIC | ClassFile.ACC_FINAL | ClassFile.ACC_SUPER)
+                .withSuperclass(self)
+                .withMethodBody("<init>", MethodTypeDesc.of(ConstantDescs.CD_void), ClassFile.ACC_PUBLIC, code -> code
+                        .aload(0)
+                        .invokespecial(self, "<init>", MethodTypeDesc.of(ConstantDescs.CD_void))
+                        .return_()));
+        try {
+            Class<? extends SoulshaleController> made = MethodHandles.lookup().defineClass(bytes).asSubclass(SoulshaleController.class);
+            TYPES.put(made, type);
+            return made;
+        } catch (IllegalAccessException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     @Override
     protected Entity createEntity(Location at, NPC npc) {
-        EntityType type = npc.getOrAddTrait(MobType.class).getType();
+        EntityType type = TYPES.getOrDefault(getClass(), npc.getOrAddTrait(MobType.class).getType());
         NpcMob entity;
         if (type == EntityType.PLAYER) {
             NpcHuman human = Npcs.create(NpcHuman.class, at.getWorld(), npc.getMinecraftUniqueId(),

@@ -342,7 +342,8 @@ final class ClientEvents {
     private static Events.State serverCommand(MemorySegment e) {
         boolean remote = e.get(JAVA_INT, SsEvents.ServerCommandEvent.sender) == SsEvents.command_sender.RCON;
         String command = str(e, SsEvents.ServerCommandEvent.command);
-        if (!Events.listens(remote ? RemoteServerCommandEvent.class : ServerCommandEvent.class)) {
+        boolean listened = Events.listens(remote ? RemoteServerCommandEvent.class : ServerCommandEvent.class);
+        if (!listened && bukkitCommand(command) == null) {
             // Paper's AsyncChatCommandDecorateEvent of the console's chat commands (say, me, msg, ...)
             String decorated = remote ? null : Events.decorateCommand(null, command);
             if (decorated != null) {
@@ -351,17 +352,75 @@ final class ClientEvents {
             return null;
         }
         CommandSender sender = remote ? VRemoteConsole.of(rconAddress(e)) : Layer.server.getConsoleSender();
-        ServerCommandEvent event = remote ? new RemoteServerCommandEvent(sender, command) : new ServerCommandEvent(sender, command);
-        return EventStates.Fire.of(e, event, () -> {
-            if (!event.getCommand().equals(command)) {
-                setText(e.get(ADDRESS, SsEvents.ServerCommandEvent.command_out), event.getCommand(), SsCore.text_format.PLAIN);
+        ServerCommandEvent event = !listened ? null
+                : remote ? new RemoteServerCommandEvent(sender, command) : new ServerCommandEvent(sender, command);
+        return new ConsoleCommand(e, remote, sender, event, command);
+    }
+
+    /**
+     * The Bukkit command a console line runs on Paper, where a plugin's command takes precedence
+     * over a Vanilla one with the same label (Essentials' {@code tp}, {@code give}); null for a
+     * line the server runs itself.
+     */
+    private static org.bukkit.command.Command bukkitCommand(String line) {
+        String label = (line.startsWith("/") ? line.substring(1) : line).split(" ", 2)[0].toLowerCase(java.util.Locale.ROOT);
+        return label.isEmpty() ? null : Layer.server.commandMap.getCommand(label);
+    }
+
+    /**
+     * A command line of the console or RCON: its {@code ServerCommandEvent}, then, as on Paper,
+     * a line whose label the command map has runs as that Bukkit command (on the main thread,
+     * as {@link Commands} runs them) instead of the server's command of the same name.
+     */
+    private static final class ConsoleCommand extends Events.State {
+        private final boolean remote;
+        private final CommandSender sender;
+        private final ServerCommandEvent event;
+        private String line;
+
+        ConsoleCommand(MemorySegment e, boolean remote, CommandSender sender, ServerCommandEvent event, String line) {
+            super(e);
+            this.remote = remote;
+            this.sender = sender;
+            this.event = event;
+            this.line = line;
+            if (event != null) {
+                event.setCancelled(cancelled());
             }
-        }).then(() -> {
-            String decorated = remote || event.isCancelled() ? null : Events.decorateCommand(null, event.getCommand());
+        }
+
+        @Override
+        void stage(EventPriority p) {
+            if (event != null) {
+                Layer.server.pluginManager.call(event, p);
+            }
+            if (p == EventPriority.MONITOR) {
+                return;
+            }
+            if (event != null) {
+                cancel(event.isCancelled());
+                if (event.isCancelled()) {
+                    return;
+                }
+                if (!event.getCommand().equals(line)) {
+                    line = event.getCommand();
+                    setText(header.get(ADDRESS, SsEvents.ServerCommandEvent.command_out), line, SsCore.text_format.PLAIN);
+                }
+            }
+            if (p != EventPriority.HIGHEST) {
+                return;
+            }
+            if (bukkitCommand(line) != null) {
+                cancel(true);
+                String run = line.startsWith("/") ? line.substring(1) : line;
+                Layer.server.scheduler.onMain(() -> Commands.dispatch(sender, run));
+                return;
+            }
+            String decorated = remote ? null : Events.decorateCommand(null, line);
             if (decorated != null) {
-                setText(e.get(ADDRESS, SsEvents.ServerCommandEvent.command_out), decorated, SsCore.text_format.PLAIN);
+                setText(header.get(ADDRESS, SsEvents.ServerCommandEvent.command_out), decorated, SsCore.text_format.PLAIN);
             }
-        });
+        }
     }
 
     /** The RCON client's address ({@code ip:port}); null from a server that does not send it (events before 1.15). */

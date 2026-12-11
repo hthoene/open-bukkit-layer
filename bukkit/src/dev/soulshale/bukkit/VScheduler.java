@@ -126,7 +126,7 @@ public abstract class VScheduler implements BukkitScheduler {
         private String longestTask = "";
 
         static void note(Task task, long took) {
-            String plugin = task.plugin == null ? "the layer" : task.plugin.getName();
+            String plugin = task.plugin.getName();
             synchronized (SEEN) {
                 if (!SEEN.isEmpty()) {
                     report(false);
@@ -190,8 +190,11 @@ public abstract class VScheduler implements BukkitScheduler {
             RepeatedErrors.log(SsCore.log_level.WARN, "Task #" + task.id + " of " + (task.plugin == null ? "the layer" : task.plugin.getName()) + " threw", t);
         } finally {
             long took = (System.nanoTime() - start) / 1_000_000;
-            // The server names only the layer: which plugin's task it was.
-            SlowTasks.note(task, took);
+            // The server names only the layer: which plugin's task it was. The layer's own tasks
+            // (commands, conversations, chunk callbacks) run what Paper runs inline, unannounced.
+            if (task.plugin != null) {
+                SlowTasks.note(task, took);
+            }
             Ctx.set(previous);
             Native.epoch++;
             if (!task.repeating) {

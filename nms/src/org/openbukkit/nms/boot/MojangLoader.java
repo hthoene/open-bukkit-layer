@@ -609,11 +609,11 @@ public final class MojangLoader extends URLClassLoader {
      * both overloads; it calls the new {@link #blockEntitySaved}).
      */
     private static Member blockEntitySavedTag() {
-        ClassDesc registries = ClassDesc.of("net.minecraft.core.HolderLookup$Provider");
+        ClassDesc registries = ClassDesc.of("net.minecraft.core.HolderGetter$Provider");
         ClassDesc tag = ClassDesc.of("net.minecraft.nbt.CompoundTag");
         return new Member(
                 "saveWithoutMetadata",
-                "(Lnet/minecraft/core/HolderLookup$Provider;)Lnet/minecraft/nbt/CompoundTag;",
+                "(Lnet/minecraft/core/HolderGetter$Provider;)Lnet/minecraft/nbt/CompoundTag;",
                 ClassFile.ACC_PUBLIC | ClassFile.ACC_FINAL,
                 code -> code.aload(0)
                         .aload(1)
@@ -713,10 +713,10 @@ public final class MojangLoader extends URLClassLoader {
                         .areturn());
     }
 
-    /** Paper's {@code ChunkAccess.setNoiseBiome(quartX, quartY, quartZ, biome)}: {@code PaperBridge.setNoiseBiome}. */
-    private static Member setNoiseBiome() {
+    /** Paper's {@code ChunkAccess.setBiome(x, y, z, biome)}: {@code PaperBridge.setBiome}. */
+    private static Member setBiome() {
         return new Member(
-                "setNoiseBiome",
+                "setBiome",
                 "(IIILnet/minecraft/core/Holder;)V",
                 ClassFile.ACC_PUBLIC,
                 code -> code.aload(0)
@@ -726,7 +726,7 @@ public final class MojangLoader extends URLClassLoader {
                         .aload(4)
                         .invokestatic(
                                 ClassDesc.ofInternalName(BRIDGE),
-                                "setNoiseBiome",
+                                "setBiome",
                                 MethodTypeDesc.of(
                                         ConstantDescs.CD_void,
                                         OBJECT,
@@ -987,7 +987,7 @@ public final class MojangLoader extends URLClassLoader {
                             call("starlight$getSkyNibbles", "()" + NIBBLES, "skyNibbles"),
                             setNibbles("starlight$setBlockNibbles", "starlight$blockNibbles"),
                             setNibbles("starlight$setSkyNibbles", "starlight$skyNibbles"),
-                            setNoiseBiome()),
+                            setBiome()),
                     List.of(
                             new Field(
                                     "persistentDataContainer",

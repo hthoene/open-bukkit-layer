@@ -521,8 +521,6 @@ public final class PaperMembers {
             net.minecraft.world.level.levelgen.WorldGenSettings settings,
             ResourceKey<Level> dimension,
             net.minecraft.world.level.dimension.LevelStem stem,
-            boolean debug,
-            long biomeZoomSeed,
             List<?> spawners,
             boolean tickTime,
             ResourceKey<net.minecraft.world.level.dimension.LevelStem> stemKey,
@@ -623,7 +621,7 @@ public final class PaperMembers {
             com.mojang.serialization.DataResult<T> readExistingSavedData(
                     net.minecraft.world.level.storage.LevelStorageSource.LevelStorageAccess storage,
                     ResourceKey<Level> dimension,
-                    net.minecraft.core.HolderLookup.Provider registries,
+                    net.minecraft.core.HolderGetter.Provider registries,
                     net.minecraft.world.level.saveddata.SavedDataType<T> type) {
         if (storage == null) {
             return com.mojang.serialization.DataResult.error(() -> "no world storage");

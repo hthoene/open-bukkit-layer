@@ -215,12 +215,12 @@ final class PaperMemberTable {
     /** Paper's {@code TagValueOutput.createWrappingWithContext(reporter, registries, tag)}: an output that writes into {@code tag}. */
     private static Member wrappingOutput() {
         ClassDesc self = ClassDesc.ofInternalName(TAG_OUTPUT);
-        ClassDesc provider = ClassDesc.of("net.minecraft.core.HolderLookup$Provider");
+        ClassDesc provider = ClassDesc.of("net.minecraft.core.HolderGetter$Provider");
         ClassDesc ops = ClassDesc.of("com.mojang.serialization.DynamicOps");
         ClassDesc nbtOps = ClassDesc.of("net.minecraft.nbt.NbtOps");
         return new Member(
                 "createWrappingWithContext",
-                "(Lnet/minecraft/util/ProblemReporter;Lnet/minecraft/core/HolderLookup$Provider;"
+                "(Lnet/minecraft/util/ProblemReporter;Lnet/minecraft/core/HolderGetter$Provider;"
                         + "Lnet/minecraft/nbt/CompoundTag;)L" + TAG_OUTPUT + ";",
                 ClassFile.ACC_PUBLIC | ClassFile.ACC_STATIC,
                 code -> code.new_(self)
@@ -263,13 +263,13 @@ final class PaperMemberTable {
 
     private static final String PAPER_LEVEL =
             "(Lnet/minecraft/world/level/storage/WritableLevelData;Lnet/minecraft/resources/ResourceKey;"
-                + "Lnet/minecraft/core/RegistryAccess;Lnet/minecraft/core/Holder;ZZJILjava/lang/String;Lorg/bukkit/generator/ChunkGenerator;"
-                + "Lorg/bukkit/generator/BiomeProvider;Lorg/bukkit/World$Environment;Ljava/util/function/Function;"
+                + "Lnet/minecraft/core/RegistryAccess;Lnet/minecraft/core/Holder;ZILjava/lang/String;Lorg/bukkit/generator/ChunkGenerator;"
+                + "Lorg/bukkit/generator/BiomeProvider;Lorg/bukkit/World$Environment;Ljava/util/function/Supplier;"
                 + "Ljava/util/concurrent/Executor;)V";
     private static final String PAPER_SERVER_LEVEL =
             "(Lnet/minecraft/server/MinecraftServer;Ljava/util/concurrent/Executor;"
                 + "Lnet/minecraft/world/level/storage/LevelStorageSource$LevelStorageAccess;Lnet/minecraft/world/level/levelgen/WorldGenSettings;"
-                + "Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/world/level/dimension/LevelStem;ZJLjava/util/List;Z"
+                + "Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/world/level/dimension/LevelStem;Ljava/util/List;Z"
                 + "Lnet/minecraft/resources/ResourceKey;Lorg/bukkit/World$Environment;Lorg/bukkit/generator/ChunkGenerator;"
                 + "Lorg/bukkit/generator/BiomeProvider;Lnet/minecraft/world/level/storage/SavedDataStorage;"
                     + L_LOADED_WORLD + ")V";
@@ -760,7 +760,7 @@ final class PaperMemberTable {
                                 "net/minecraft/world/level/storage/LevelStorageSource",
                                 "readExistingSavedData",
                                 "(Lnet/minecraft/world/level/storage/LevelStorageSource$LevelStorageAccess;"
-                                    + "Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/core/HolderLookup$Provider;"
+                                    + "Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/core/HolderGetter$Provider;"
                                     + "Lnet/minecraft/world/level/saveddata/SavedDataType;)Lcom/mojang/serialization/DataResult;",
                                 "readExistingSavedData",
                                 true)),

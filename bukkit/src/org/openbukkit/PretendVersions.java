@@ -26,12 +26,16 @@ final class PretendVersions {
     private static final List<Known> KNOWN = List.of(
             // Refuses anything newer than 26.2 (VersionCheckService), uses the Bukkit API only.
             new Known("CoreProtect", "24.", "26.2"),
+            // Refuses anything newer than 26.3, uses the Bukkit API only.
+            new Known("CoreProtect", "25.", "26.3"),
             // Picks its internals adapter by version and has none newer than 26.1.2.
             new Known("BetterHud", "2.0.", "26.1.2"),
             // FancySitula knows 26.2 by the name of its last pre-release only.
             new Known("FancyHolograms", "2.10.", "26.2 Pre-Release 4"),
             // Logs "unsupported server version" for anything newer than 26.1.2 (VersionUtil).
-            new Known("Essentials", "2.22.", "26.1.2"));
+            new Known("Essentials", "2.22.", "26.1.2"),
+            // Loads its internals bridge by version; the layer's Citizens adapter is the 26.3 one.
+            new Known("Citizens", "2.0.", "26.3"));
 
     /** {@code bukkit.pretend-versions}: plugin name to version, or "off". */
     private static volatile Map<String, String> configured = Map.of();

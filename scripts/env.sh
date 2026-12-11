@@ -125,12 +125,11 @@ fetch_minecraft() {
 # nothing runs) and sets PAPER_SERVER_JAR to the result: scripts/PaperAdditions.java compares its
 # classes with Mojang's. Never part of the repository or the build output.
 fetch_paper() {
-    local version build url sha api mc mcsha dir file
+    local version build url sha mc mcsha dir file
     read -r version build url sha < <(grep -v '^#' nms/paper.txt)
     read -r mc _ mcsha < <(grep -v '^#' nms/minecraft.txt)
-    api="$(grep -oP '^io\.papermc\.paper:paper-api:\K\S+' bukkit/resources/libraries.txt)"
-    if [[ "$api" != "$version.build.$build-"* || "$version" != "$mc" ]]; then
-        echo "nms/paper.txt (Paper $version build $build) is not the Paper of the API ($api) and Minecraft $mc" >&2
+    if [[ "$version" != "$mc" ]]; then
+        echo "nms/paper.txt (Paper $version build $build) is not the Paper of Minecraft $mc" >&2
         exit 1
     fi
     file="$CACHE/paper/paper-$sha.jar"

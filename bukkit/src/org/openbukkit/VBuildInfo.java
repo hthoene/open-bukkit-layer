@@ -51,12 +51,12 @@ public final class VBuildInfo implements ServerBuildInfo {
 
     @Override
     public String minecraftVersionId() {
-        return "26.3";
+        return ServerGame.get().minecraft();
     }
 
     @Override
     public String minecraftVersionName() {
-        return "26.3";
+        return ServerGame.get().minecraft();
     }
 
     @Override
@@ -82,7 +82,8 @@ public final class VBuildInfo implements ServerBuildInfo {
     @Override
     public String asString(StringRepresentation representation) {
         return representation == StringRepresentation.VERSION_SIMPLE
-                ? "26.3"
-                : ServerGame.get().brand() + " 26.3 (Open Bukkit Layer " + LAYER_VERSION + ")";
+                ? ServerGame.get().minecraft()
+                : ServerGame.get().brand() + " " + ServerGame.get().minecraft() + " (Open Bukkit Layer " + LAYER_VERSION
+                        + ")";
     }
 }

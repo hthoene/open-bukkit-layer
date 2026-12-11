@@ -186,6 +186,30 @@ public interface VPlayerFakes extends Player {
         }
     }
 
+    // ----- Saved data
+
+    /**
+     * Paper's {@code loadData}: the player's data file read again over the online player
+     * ({@code players.load_data}: its items, health, food, experience, effects, position and
+     * the rest of what the file holds of the entity); nothing for a player without one. From
+     * an async task it waits for the player's world.
+     */
+    @Override
+    default void loadData() {
+        if (!isOnline()) {
+            return;
+        }
+        if (Ctx.asyncTask()) {
+            Layer.server.scheduler.onWorldAndWait(((VPlayer) this).worldId(), () -> {
+                loadData();
+                return null;
+            });
+            return;
+        }
+        UUID uuid = getUniqueId();
+        onWorld(() -> SsPlayers.load_data(Ctx.current(), Native.scratch().uuid(uuid)), "Player.loadData");
+    }
+
     // ----- Calls on the player's world
 
     /**

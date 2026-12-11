@@ -1,0 +1,97 @@
+{
+  "Citizens": {
+    "source": "url",
+    "version": "2.0.44-b4278",
+    "url": "https://ci.citizensnpcs.co/job/Citizens2/4278/artifact/dist/target/Citizens-2.0.44-b4278.jar",
+    "sha256": "158af2ce8b8a41c2a5d46a6703762e33a3190ea663c6139ef73e0997446c8715"
+  },
+  "CommandPanels": {
+    "source": "hangar:CommandPanels",
+    "url": "https://hangarcdn.papermc.io/plugins/RockyHawk/CommandPanels/versions/4.2.5/PAPER/CommandPanels-4.2.5.jar",
+    "version": "4.2.5",
+    "sha256": "2308d96d258844aecea5a1da81143793e55dfca34435a0cd7def9dd60c224b9e"
+  },
+  "CoreProtect": {
+    "source": "modrinth:coreprotect",
+    "url": "https://cdn.modrinth.com/data/Lu3KuzdV/versions/PTDli43x/CoreProtect-CE-25.0.jar",
+    "sha256": "830ae2ed497dd9859444bc7ac675b1c23f064bfdb5edeae19a5d319279c06fed",
+    "version": "25.0"
+  },
+  "DecentHolograms": {
+    "source": "modrinth:w02MKsTg",
+    "url": "https://cdn.modrinth.com/data/w02MKsTg/versions/fbE7wARc/DecentHolograms-2.10.2.jar",
+    "version": "2.10.2",
+    "sha256": "99bc2b7b0af7846cc45d5800ea0acfae6846d479e048b8e5995c5afa53df27be"
+  },
+  "EssentialsX": {
+    "source": "modrinth:essentialsx",
+    "names": [
+      "Essentials"
+    ],
+    "url": "https://cdn.modrinth.com/data/hXiIvTyT/versions/nY6VN1XH/EssentialsX-2.22.0.jar",
+    "sha256": "bda4685105977fca2e209820a9f0ad24275bd103390a03236f38e59bfdac58e6",
+    "version": "2.22.0"
+  },
+  "EssentialsX Chat": {
+    "source": "modrinth:2qgyQbO1",
+    "url": "https://cdn.modrinth.com/data/2qgyQbO1/versions/2k7YvKOk/EssentialsXChat-2.22.0.jar",
+    "version": "2.22.0",
+    "sha256": "e5b0211f98af1eaba712d9294997639a39209db1fc842394a0923820073ec65a"
+  },
+  "LuckPerms": {
+    "source": "modrinth:Vebnzrzj",
+    "url": "https://cdn.modrinth.com/data/Vebnzrzj/versions/kDV5uNjT/LuckPerms-Bukkit-5.5.95.jar",
+    "version": "v5.5.95-bukkit",
+    "sha256": "f559bad1effa0eaa00f44191d13512dcce962f271186043ed7ee1c10f39f36cf"
+  },
+  "Multiverse-Core": {
+    "source": "hangar:Multiverse-Core",
+    "url": "https://hangarcdn.papermc.io/plugins/Multiverse/Multiverse-Core/versions/5.8.2/PAPER/multiverse-core-5.8.2.jar",
+    "version": "5.8.2",
+    "sha256": "792252b6bbcf17c94ab8385e595281c830d7a40c946aea1832d8a010702bb630"
+  },
+  "PlaceholderAPI": {
+    "source": "hangar:PlaceholderAPI",
+    "url": "https://hangarcdn.papermc.io/plugins/HelpChat/PlaceholderAPI/versions/2.12.3/PAPER/PlaceholderAPI-2.12.3.jar",
+    "version": "2.12.3",
+    "sha256": "fde03259f5af6938f3c33eeb4d814000a1adabf1d2304ce14970be81f609a437"
+  },
+  "PlotSquared": {
+    "source": "build",
+    "version": "7.6.1",
+    "url": "https://codeload.github.com/IntellectualSites/PlotSquared/tar.gz/refs/tags/7.6.1",
+    "sha256": "557e8d48cde68b3bacf16c35e67a530d4cebe3bd6c1d0484bf9eedb06832657d",
+    "command": "./gradlew --no-daemon -q -Porg.gradle.java.installations.fromEnv=JAVA_HOME_21_X64 :plotsquared-bukkit:shadowJar",
+    "artifact": "Bukkit/build/libs/plotsquared-bukkit-*.jar"
+  },
+  "ProtocolLib": {
+    "source": "url",
+    "version": "5.5.0-SNAPSHOT-b777",
+    "url": "https://ci.dmulloy2.net/job/ProtocolLib/777/artifact/build/libs/ProtocolLib.jar",
+    "sha256": "4074a3864697e531e5b7296d5a7a084db7fa17077aed512dfebab32dfad93bd1"
+  },
+  "SkinsRestorer": {
+    "source": "hangar:SkinsRestorer",
+    "url": "https://hangarcdn.papermc.io/plugins/SRTeam/SkinsRestorer/versions/15.12.7/PAPER/SkinsRestorer.jar",
+    "version": "15.12.7",
+    "sha256": "5f28100e4b684434f90790211487868ca715ec80df2702d33a3d11829becac28"
+  },
+  "Vault": {
+    "source": "url",
+    "version": "1.7.3",
+    "url": "https://github.com/MilkBowl/Vault/releases/download/1.7.3/Vault.jar",
+    "sha256": "a6b5ed97f43a5cf5bbaf00a7c8cd23c5afc9bd003f849875af8b36e6cf77d01d"
+  },
+  "WorldEdit": {
+    "source": "hangar:WorldEdit",
+    "url": "https://hangarcdn.papermc.io/plugins/EngineHub/WorldEdit/versions/7.4.6/PAPER/worldedit-bukkit-7.4.6.jar",
+    "version": "7.4.6",
+    "sha256": "e0ce67d870ad1fef8a40dd9d7926360caf3bb44722438545d6b20b55f82a0c91"
+  },
+  "WorldGuard": {
+    "source": "modrinth:DKY9btbd",
+    "url": "https://cdn.modrinth.com/data/DKY9btbd/versions/fiHLM6oY/worldguard-bukkit-7.0.21.jar",
+    "version": "7.0.21",
+    "sha256": "070223c535629f3f5d15f002388c1e3ae615a5f4ba051e7ccfb5d716540547a9"
+  }
+}

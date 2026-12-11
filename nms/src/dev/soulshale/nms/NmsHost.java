@@ -359,6 +359,20 @@ public interface NmsHost {
     /** Moves a player (a plugin teleported its mirror); the server tells the client. */
     default void teleport(UUID player, String dimension, double x, double y, double z, float yaw, float pitch) {}
 
+    /**
+     * Paper's {@code internalTeleport}: the server moves the player without a teleport event
+     * (skin plugins after their own respawn packet); a profile a plugin set on the mirror first.
+     */
+    default void internalTeleport(UUID player, String dimension, double x, double y, double z, float yaw, float pitch) {}
+
+    /** {@code resetSentInfo}: the player's client gets its state from the server again ({@code players.refresh}). */
+    default void resendState(UUID player) {}
+
+    /** The properties of an online player's profile as a JSON array of {@code {name, value, signature}}; null when unknown. */
+    default String profileProperties(UUID player) {
+        return null;
+    }
+
     /** The main world's folder ({@code MinecraftServer.storageSource}); null when unknown. */
     default java.nio.file.Path levelDirectory() {
         return null;

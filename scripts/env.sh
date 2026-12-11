@@ -117,6 +117,40 @@ fetch_minecraft() {
         touch "$dir/.complete"
     fi
     CLASSPATH_MC="$(find "$dir/META-INF/versions" "$dir/META-INF/libraries" -name '*.jar' | sort | paste -sd:)"
+    MC_SERVER_JAR="$(find "$dir/META-INF/versions" -name '*.jar' | head -n 1)"
+}
+
+# Downloads Paper's server of nms/paper.txt into the cache (checked by SHA-256; after
+# fetch_minecraft), patches Mojang's server jar into Paper's once (paperclip's patch-only mode,
+# nothing runs) and sets PAPER_SERVER_JAR to the result: scripts/PaperAdditions.java compares its
+# classes with Mojang's. Never part of the repository or the build output.
+fetch_paper() {
+    local version build url sha api mc mcsha dir file
+    read -r version build url sha < <(grep -v '^#' nms/paper.txt)
+    read -r mc _ mcsha < <(grep -v '^#' nms/minecraft.txt)
+    api="$(grep -oP '^io\.papermc\.paper:paper-api:\K\S+' bukkit/resources/libraries.txt)"
+    if [[ "$api" != "$version.build.$build-"* || "$version" != "$mc" ]]; then
+        echo "nms/paper.txt (Paper $version build $build) is not the Paper of the API ($api) and Minecraft $mc" >&2
+        exit 1
+    fi
+    file="$CACHE/paper/paper-$sha.jar"
+    if [[ ! -f "$file" ]] || [[ "$(sha256sum "$file" | cut -d' ' -f1)" != "$sha" ]]; then
+        mkdir -p "$CACHE/paper"
+        curl -fsSL -o "$file.part" "$url" && [[ "$(sha256sum "$file.part" | cut -d' ' -f1)" == "$sha" ]] \
+            || { rm -f "$file.part"; echo "cannot download $url" >&2; exit 1; }
+        mv "$file.part" "$file"
+    fi
+    dir="$CACHE/paper/patched-$sha"
+    if [[ ! -f "$dir/.complete" ]]; then
+        rm -rf "$dir"
+        mkdir -p "$dir/cache"
+        cp "$CACHE/minecraft/$mcsha/server.jar" "$dir/cache/mojang_$version.jar"
+        (cd "$dir" && "$JAVA" -Dpaperclip.patchonly=true -jar "$file" >/dev/null) \
+            || { echo "cannot patch Paper's server jar" >&2; exit 1; }
+        rm -rf "$dir/cache" "$dir/libraries"
+        touch "$dir/.complete"
+    fi
+    PAPER_SERVER_JAR="$dir/versions/$version/paper-$version.jar"
 }
 
 # Compiles Java sources: compile_java <out dir> <class path> <source dir>...

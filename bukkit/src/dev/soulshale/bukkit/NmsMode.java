@@ -521,6 +521,9 @@ public final class NmsMode {
                 return;
             }
             running = true;
+            // Paper's MinecraftServer.currentTick (a static field plugins read): set at each tick start.
+            Layer.server.scheduler.sync(null, () -> dev.soulshale.nms.PaperMembers.serverTick(Layer.server.getCurrentTick()),
+                    0, 1, VScheduler.GLOBAL);
             Native.log(SsCore.log_level.INFO, "NMS mode: shadow server ready in " + (System.nanoTime() - start) / 1_000_000
                     + " ms (waited " + (booted - start) / 1_000_000 + " ms for the bootstrap)");
         } catch (Throwable t) {
@@ -701,6 +704,11 @@ public final class NmsMode {
     /** The server's copy of a Bukkit item stack ({@code CraftItemStack.asCraftCopy}). */
     public static org.bukkit.inventory.ItemStack copy(org.bukkit.inventory.ItemStack stack) {
         return stack == null ? VItemStack.empty() : VItemStack.of(stack);
+    }
+
+    /** Gives the server the profile a plugin set on the player's mirror, when it changed. */
+    static void syncProfile(VPlayer player) {
+        NmsBridge.syncProfile(player);
     }
 
     /** The Bukkit view of the menu a plugin runs that a player sees ({@code getOpenInventory()}); null for none. */

@@ -1,0 +1,82 @@
+# The fixed set of popular plugins (scripts/scenarios.py SUITE: WorldEdit, PlotSquared,
+# Multiverse-Core, LuckPerms, EssentialsX with Vault, SkinsRestorer, ProtocolLib, Citizens,
+# CoreProtect, WorldGuard, DecentHolograms, CommandPanels, PlaceholderAPI and Player.loadData):
+# each scenario's commands run on Paper 26.3 and on Soulshale's dev branch with this layer, and
+# what players and admins see is compared, together with the errors only Soulshale logs
+# (scripts/scenario-test.sh --suite). The plugin jars are pinned with their SHA-256 in
+# scripts/plugins.lock.json and cached. A Soulshale build plus 16 scenarios on two servers each
+# take far longer than a check run of the branches, so it runs nightly and by hand; the report
+# is the run's summary and an artifact, and the run fails when a scenario does not pass.
+name: plugin-suite
+
+on:
+  schedule:
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  suite:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          repository: hthoene/soulshale
+          ref: dev
+          path: soulshale
+      # The JDK pinned by version and SHA-256 (Eclipse Temurin), as in release.yml. PlotSquared's
+      # build from source uses the runner's JDK 21 (JAVA_HOME_21_X64) as its toolchain.
+      - name: Pinned JDK
+        env:
+          JDK_URL: https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5.1%2B2/OpenJDK25U-jdk_x64_linux_hotspot_25.0.5.1_2.tar.gz
+          JDK_SHA256: 760f91b22c3efc9bd1b64ff950598231be82928cc807e30691a0e7a2995a62c0
+        run: |
+          curl -fsSL --retry 5 -o "$RUNNER_TEMP/jdk.tar.gz" "$JDK_URL"
+          echo "$JDK_SHA256  $RUNNER_TEMP/jdk.tar.gz" | sha256sum -c -
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        with:
+          distribution: jdkfile
+          jdkFile: ${{ runner.temp }}/jdk.tar.gz
+          java-version: "25.0.5"
+          architecture: x64
+      # The pinned toolchains (rust-toolchain.toml of both repositories).
+      - run: |
+          rustup toolchain install --profile minimal
+          (cd soulshale && rustup toolchain install --profile minimal)
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: |
+            . -> target
+            soulshale -> target
+      # Pinned plugin jars (by their hash), Paper, Minecraft and the layer's libraries.
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.cache/soulshale-bukkit
+          key: plugin-suite-${{ hashFiles('scripts/plugins.lock.json', 'bukkit/resources/libraries.txt', 'compat/*/libraries.txt') }}
+          restore-keys: plugin-suite-
+      - name: Build Soulshale and its load bot
+        working-directory: soulshale
+        run: cargo build --locked --profile release-fast -p soulshale -p loadbot
+      - name: Fixed plugin set
+        env:
+          SOULSHALE_EULA: "true"
+          SOULSHALE_BIN: soulshale/target/release-fast/soulshale
+          LOADBOT_BIN: soulshale/target/release-fast/loadbot
+        run: scripts/scenario-test.sh --suite --jobs 2
+      - name: Report
+        if: always()
+        run: cat build/scenario-test/report.md >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: plugin-suite-report
+          path: |
+            build/scenario-test/report.md
+            build/scenario-test/report.json
+            build/scenario-test/run/*/*/server.log
+            build/scenario-test/run/*/*/logs/latest.log
+          if-no-files-found: warn

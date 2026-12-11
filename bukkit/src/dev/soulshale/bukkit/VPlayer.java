@@ -115,10 +115,19 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
 
     /**
      * Paper's: the player's name and properties (its skin in {@code textures}) change for this
-     * session; everyone gets its tab list entry again and sees it anew. The UUID stays.
+     * session; everyone gets its tab list entry again and sees it anew, the player itself too
+     * ({@link #refresh}). The UUID stays.
      */
     @Override
     public void setPlayerProfile(com.destroystokyo.paper.profile.PlayerProfile profile) {
+        applyProfile(profile, true);
+    }
+
+    /**
+     * {@link #setPlayerProfile}; with {@code refresh} the player's own client also sees it anew
+     * (without: a plugin that changed the profile of the player's mirror respawns it itself).
+     */
+    public void applyProfile(com.destroystokyo.paper.profile.PlayerProfile profile, boolean refresh) {
         VEntityKinds.notNull(profile, "Profile");
         com.google.gson.JsonArray properties = new com.google.gson.JsonArray();
         for (com.destroystokyo.paper.profile.ProfileProperty p : profile.getProperties()) {
@@ -135,6 +144,42 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer 
         Ctx.check(SsPlayers.set_profile(Ctx.current(), s.uuid(uuid), s.str(newName), s.str(properties.toString())), "Player.setPlayerProfile");
         this.name = newName;
         this.profile = profile.clone();
+        if (refresh) {
+            refresh(true);
+        }
+    }
+
+    /**
+     * Paper's {@code CraftPlayer.refreshPlayer}: the player's own client sees the player anew,
+     * with {@code respawn} as a new client player at the same place (which shows a new skin),
+     * then its abilities, health, experience, inventory, effects and operator level again;
+     * without, only the latter (after a plugin sent its own respawn packet).
+     */
+    public void refresh(boolean respawn) {
+        int status = SsPlayers.refresh(Ctx.current(), Native.scratch().uuid(uuid), respawn ? 1 : 0);
+        if (status == SsCore.status.WRONG_OWNER || Ctx.current().address() == 0) {
+            Layer.server.scheduler.onWorld(worldId(), () -> {
+                if (isOnline()) {
+                    Ctx.check(SsPlayers.refresh(Ctx.current(), Native.scratch().uuid(uuid), respawn ? 1 : 0),
+                            "Player.refreshPlayer");
+                }
+            });
+        } else if (status != SsCore.status.NOT_FOUND) {
+            Ctx.check(status, "Player.refreshPlayer");
+        }
+    }
+
+    /**
+     * Paper's {@code internalTeleport}: the server moves the player (it gets its position with
+     * the server's teleport id) without a {@code PlayerTeleportEvent}.
+     */
+    public boolean teleportSilently(Location to) {
+        teleportsFired.incrementAndGet();
+        if (!teleport(to, PlayerTeleportEvent.TeleportCause.PLUGIN, false)) {
+            teleportsFired.updateAndGet(n -> Math.max(0, n - 1));
+            return false;
+        }
+        return true;
     }
 
     @Override

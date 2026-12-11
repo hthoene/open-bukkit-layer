@@ -112,12 +112,18 @@ public final class SsAdvancements {
     public static final int MINOR = 1;
 
     private static final class T {
-        static final MemorySegment TABLE = Native.table(NAME, MAJOR, MINOR);
+        static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);
+        static final int HOST_MINOR = Native.minor(NAME, MAJOR);
     }
 
-    /** Whether the server has this interface (at least this minor version). */
+    /** Whether the server has this interface (any minor version: a function the server's table lacks throws when it is called). */
     public static boolean available() {
         return !T.TABLE.equals(MemorySegment.NULL);
+    }
+
+    /** The server's minor version of this interface, -1 without it. */
+    public static int hostMinor() {
+        return T.HOST_MINOR;
     }
 
     private static final class H_list {

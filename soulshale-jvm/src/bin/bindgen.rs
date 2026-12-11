@@ -318,7 +318,7 @@ impl Gen {
     fn functions(&self, out: &mut String, area: &str, i: &layout::InterfaceLayout) {
         let _ = writeln!(
             out,
-            "    /** The interface's name, major and minor version. */\n    public static final String NAME = \"{}\";\n    public static final int MAJOR = {};\n    public static final int MINOR = {};\n\n    private static final class T {{\n        static final MemorySegment TABLE = Native.table(NAME, MAJOR, MINOR);\n    }}\n\n    /** Whether the server has this interface (at least this minor version). */\n    public static boolean available() {{\n        return !T.TABLE.equals(MemorySegment.NULL);\n    }}\n",
+            "    /** The interface's name, major and minor version. */\n    public static final String NAME = \"{}\";\n    public static final int MAJOR = {};\n    public static final int MINOR = {};\n\n    private static final class T {{\n        static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);\n        static final int HOST_MINOR = Native.minor(NAME, MAJOR);\n    }}\n\n    /** Whether the server has this interface (any minor version: a function the server's table lacks throws when it is called). */\n    public static boolean available() {{\n        return !T.TABLE.equals(MemorySegment.NULL);\n    }}\n\n    /** The server's minor version of this interface, -1 without it. */\n    public static int hostMinor() {{\n        return T.HOST_MINOR;\n    }}\n",
             i.name, i.major, i.minor
         );
         for f in i.functions {

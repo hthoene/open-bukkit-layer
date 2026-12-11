@@ -37,6 +37,30 @@ final class ShadowPlayerList extends DedicatedPlayerList {
         return advancements;
     }
 
+    /**
+     * A player's world (border, time, weather) after a plugin's own respawn packet (skin plugins):
+     * Soulshale resends it with the rest of the player's state ({@link NmsHost#resendState}, once
+     * a tick); the mirror's server has no clocks or weather of its own.
+     */
+    @Override
+    public void sendLevelInfo(ServerPlayer player, net.minecraft.server.level.ServerLevel level) {
+        if (Mirrors.byUuid(player.getUUID()) == player) {
+            Nms.host().resendState(player.getUUID());
+        } else {
+            super.sendLevelInfo(player, level);
+        }
+    }
+
+    /** The player's inventory, selected slot and health from Soulshale (the mirror's may lag behind), as {@link #sendLevelInfo}. */
+    @Override
+    public void sendAllPlayerInfo(ServerPlayer player) {
+        if (Mirrors.byUuid(player.getUUID()) == player) {
+            Nms.host().resendState(player.getUUID());
+        } else {
+            super.sendAllPlayerInfo(player);
+        }
+    }
+
     @Override
     public boolean isOp(net.minecraft.server.players.NameAndId nameAndId) {
         return Nms.host().opLevel(nameAndId.id()) > 0;

@@ -52,6 +52,11 @@ final class ShadowLevel extends ServerLevel {
         } catch (IllegalArgumentException e) {
             // no Bukkit world yet: getWorld() finds it later
         }
+        // Paper's capture map and world UUID (NMS mode adds the fields; the constructor that sets them does not run here).
+        Fields.set(level, Level.class, "capturedBlockStates", new java.util.LinkedHashMap<>());
+        if (Fields.get(level, Level.class, "world") instanceof org.bukkit.World world) {
+            Fields.set(level, ServerLevel.class, "uuid", world.getUID());
+        }
         Object spigotConfig = Nms.host().spigotConfig(dimension);
         if (spigotConfig != null) {
             Fields.set(level, Level.class, "spigotConfig", spigotConfig);

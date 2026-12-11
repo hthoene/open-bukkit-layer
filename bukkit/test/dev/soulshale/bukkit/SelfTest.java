@@ -1615,13 +1615,11 @@ public final class SelfTest {
         player.setSaturatedRegenRate(player.getSaturatedRegenRate());
         check(player.getSaturatedRegenRate() == 10 && player.getUnsaturatedRegenRate() == 80 && player.getStarvationRate() == 80,
                 "Vanilla food regeneration rates");
-        try {
-            player.loadData();
-            check(false, "unimplemented method throws");
-        } catch (UnsupportedOperationException e) {
-            check(e.getMessage().contains("loadData") && e.getMessage().contains("not implemented"),
-                    "unimplemented method throws: " + e.getMessage());
-        }
+        // Paper's loadData reads the data file over the online player (the scenario test's
+        // "Player.loadData" compares it with Paper); a player object that is not online has no
+        // live state to load into and stays as it is.
+        player.loadData();
+        check(!player.isOnline() && player.getName().equals("Alex"), "loadData of a player that is not online changes nothing");
         // Item stacks without Mojang's classes (#383): linking the item classes (verifying their code, as
         // new ItemStack(type) does through VItemType) and loading CraftItemStack by name resolve no
         // Mojang type. Making a stack needs the server's registries, which this test has not.

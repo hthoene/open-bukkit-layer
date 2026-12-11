@@ -73,6 +73,10 @@ public interface VPlayerViews extends Player {
                 unlisted.remove(entity.getUniqueId());
             }
             boolean hidden = !canSee(entity);
+            if (!hidden && entity instanceof VPlayer shown && NmsMode.running()) {
+                // Skin plugins change the profile of the player's mirror, then hide and show it.
+                NmsMode.syncProfile(shown);
+            }
             setHidden(entity.getUniqueId(), hidden);
             ClientEvents.visibility((Player) this, entity, hidden);
         }

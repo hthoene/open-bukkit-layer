@@ -7,7 +7,6 @@ class net/minecraft/network/Connection$PacketSendAction
 class net/minecraft/network/Connection$WrappedConsumer
 class net/minecraft/network/PacketEncoder$PacketTooLargeException
 class net/minecraft/network/chat/ComponentSerialization$2
-class net/minecraft/network/chat/PlayerChatMessage$AdventureView
 class net/minecraft/network/chat/contents/TranslatableContents$TranslatableContentConsumer
 class net/minecraft/network/codec/ByteBufCodecs$39
 class net/minecraft/network/codec/ByteBufCodecs$40
@@ -114,7 +113,6 @@ field net/minecraft/server/MinecraftServer tickTimes1m:Lca/spottedleaf/common/ti
 field net/minecraft/server/MinecraftServer tickTimes1s:Lca/spottedleaf/common/time/TickData;
 field net/minecraft/server/MinecraftServer tickTimes5m:Lca/spottedleaf/common/time/TickData;
 field net/minecraft/server/MinecraftServer tickTimes5s:Lca/spottedleaf/common/time/TickData;
-field net/minecraft/server/MinecraftServer worldLoaderContext:Lnet/minecraft/server/WorldLoader$DataLoadContext;
 field net/minecraft/server/dedicated/DedicatedServerProperties debug:Z
 field net/minecraft/server/dedicated/DedicatedServerProperties rconIp:Ljava/lang/String;
 field net/minecraft/server/level/ChunkMap callbackExecutor:Lnet/minecraft/server/level/ChunkMap$CallbackExecutor;
@@ -128,7 +126,6 @@ field net/minecraft/server/level/ServerLevel hasPhysicsEvent:Z
 field net/minecraft/server/level/ServerLevel levelLoadListener:Lnet/minecraft/server/level/progress/LevelLoadListener;
 field net/minecraft/server/level/ServerLevel persistentDataContainer:Lorg/bukkit/craftbukkit/persistence/CraftPersistentDataContainer;
 field net/minecraft/server/level/ServerLevel scheduledEvents:Lnet/minecraft/world/level/timers/TimerQueue;
-field net/minecraft/server/level/ServerLevel worldGenSettings:Lnet/minecraft/world/level/levelgen/WorldGenSettings;
 field net/minecraft/server/level/ServerPlayer MOBCATEGORY_TOTAL_ENUMS:I
 field net/minecraft/server/level/ServerPlayer adventure$displayName:Lnet/kyori/adventure/text/Component;
 field net/minecraft/server/level/ServerPlayer adventure$locale:Ljava/util/Locale;
@@ -504,7 +501,6 @@ method net/minecraft/network/chat/MessageSignature adventure()Lnet/kyori/adventu
 method net/minecraft/network/chat/OutgoingChatMessage sendToPlayer(Lnet/minecraft/server/level/ServerPlayer;ZLnet/minecraft/network/chat/ChatType$Bound;Lnet/minecraft/network/chat/Component;)V
 method net/minecraft/network/chat/OutgoingChatMessage$Disguised sendToPlayer(Lnet/minecraft/server/level/ServerPlayer;ZLnet/minecraft/network/chat/ChatType$Bound;Lnet/minecraft/network/chat/Component;)V
 method net/minecraft/network/chat/OutgoingChatMessage$Player sendToPlayer(Lnet/minecraft/server/level/ServerPlayer;ZLnet/minecraft/network/chat/ChatType$Bound;Lnet/minecraft/network/chat/Component;)V
-method net/minecraft/network/chat/PlayerChatMessage adventureView()Lnet/minecraft/network/chat/PlayerChatMessage$AdventureView;
 method net/minecraft/network/chat/SignedMessageChain$DecodeException <init>(Lnet/minecraft/network/chat/Component;Lorg/bukkit/event/player/PlayerKickEvent$Cause;)V
 method net/minecraft/network/codec/ByteBufCodecs increaseDepth(Lnet/minecraft/network/codec/StreamCodec;)Lnet/minecraft/network/codec/StreamCodec;
 method net/minecraft/network/codec/ByteBufCodecs trackDepth(Lnet/minecraft/network/codec/StreamCodec;)Lnet/minecraft/network/codec/StreamCodec;
@@ -634,7 +630,6 @@ method net/minecraft/resources/RegistryOps$RegistryInfoLookup lookupForValueCopy
 method net/minecraft/resources/ResourceManagerRegistryLoadTask <init>(Lnet/minecraft/resources/RegistryDataLoader$RegistryData;Lcom/mojang/serialization/Lifecycle;Ljava/util/Map;Lnet/minecraft/server/packs/resources/ResourceManager;Lio/papermc/paper/plugin/lifecycle/event/registrar/ReloadableRegistrarEvent$Cause;)V
 method net/minecraft/server/Main main(Ljoptsimple/OptionSet;)V
 method net/minecraft/server/MinecraftServer <init>(Ljoptsimple/OptionSet;Lnet/minecraft/server/WorldLoader$DataLoadContext;Ljava/lang/Thread;Lnet/minecraft/world/level/storage/LevelStorageSource$LevelStorageAccess;Lnet/minecraft/server/packs/repository/PackRepository;Lnet/minecraft/server/WorldStem;Ljava/util/Optional;Ljava/net/Proxy;Lcom/mojang/datafixers/DataFixer;Lnet/minecraft/server/Services;Lnet/minecraft/server/level/progress/LevelLoadListener;ZLnet/minecraft/server/notifications/NotificationManager;)V
-method net/minecraft/server/MinecraftServer addLevel(Lnet/minecraft/server/level/ServerLevel;)V
 method net/minecraft/server/MinecraftServer addPluginAllowingSleep(Ljava/lang/String;Z)V
 method net/minecraft/server/MinecraftServer computeTPS()[D
 method net/minecraft/server/MinecraftServer createLevel(Lnet/minecraft/world/level/dimension/LevelStem;Lio/papermc/paper/world/PaperWorldLoader$WorldLoadingInfoAndData;Lnet/minecraft/world/level/storage/LevelDataAndDimensions$WorldDataAndGenSettings;)V
@@ -642,7 +637,6 @@ method net/minecraft/server/MinecraftServer getMSPTData5s()Lca/spottedleaf/commo
 method net/minecraft/server/MinecraftServer getTPS()[D
 method net/minecraft/server/MinecraftServer halt(ZZ)V
 method net/minecraft/server/MinecraftServer initPostWorld()V
-method net/minecraft/server/MinecraftServer initWorld(Lnet/minecraft/server/level/ServerLevel;Lorg/bukkit/WorldCreator;)V
 method net/minecraft/server/MinecraftServer isDebugging()Z
 method net/minecraft/server/MinecraftServer isSameThread()Z
 method net/minecraft/server/MinecraftServer isTickPaused()Z
@@ -653,9 +647,7 @@ method net/minecraft/server/MinecraftServer moonrise$setChunkSystemCrash(Ljava/l
 method net/minecraft/server/MinecraftServer motd()Lnet/kyori/adventure/text/Component;
 method net/minecraft/server/MinecraftServer motd(Lnet/kyori/adventure/text/Component;)V
 method net/minecraft/server/MinecraftServer onGameRuleChanged(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/level/gamerules/GameRule;Ljava/lang/Object;)V
-method net/minecraft/server/MinecraftServer prepareLevel(Lnet/minecraft/server/level/ServerLevel;)V
 method net/minecraft/server/MinecraftServer reloadResources(Ljava/util/Collection;Lio/papermc/paper/event/server/ServerResourcesReloadedEvent$Cause;)Ljava/util/concurrent/CompletableFuture;
-method net/minecraft/server/MinecraftServer removeLevel(Lnet/minecraft/server/level/ServerLevel;)V
 method net/minecraft/server/MinecraftServer saveAllChunks(ZZZZ)Z
 method net/minecraft/server/MinecraftServer saveGlobalData(Z)V
 method net/minecraft/server/MinecraftServer setDifficulty(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/Difficulty;Lnet/minecraft/commands/CommandSourceStack;Z)V
@@ -720,18 +712,15 @@ method net/minecraft/server/level/DistanceManager moonrise$hasAnyNearbyNarrow(II
 method net/minecraft/server/level/DistanceManager moonrise$removePlayer(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/core/SectionPos;)V
 method net/minecraft/server/level/DistanceManager moonrise$updatePlayer(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/core/SectionPos;Lnet/minecraft/core/SectionPos;ZZ)V
 method net/minecraft/server/level/ServerChunkCache <init>(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/level/storage/LevelStorageSource$LevelStorageAccess;Lcom/mojang/datafixers/DataFixer;Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplateManager;Ljava/util/concurrent/Executor;Lnet/minecraft/world/level/chunk/ChunkGenerator;IIZLnet/minecraft/world/level/entity/ChunkStatusUpdateListener;Lnet/minecraft/world/level/storage/SavedDataStorage;)V
-method net/minecraft/server/level/ServerChunkCache addTicketAtLevel(Lnet/minecraft/server/level/TicketType;Lnet/minecraft/world/level/ChunkPos;I)V
 method net/minecraft/server/level/ServerChunkCache getChunkAtImmediately(II)Lnet/minecraft/world/level/chunk/ChunkAccess;
 method net/minecraft/server/level/ServerChunkCache getFullChunksCount()I
 method net/minecraft/server/level/ServerChunkCache moonrise$chunkHolderUnload(Lca/spottedleaf/moonrise/patches/chunk_system/scheduling/NewChunkHolder;)V
 method net/minecraft/server/level/ServerChunkCache moonrise$getFullChunkIfLoaded(II)Lnet/minecraft/world/level/chunk/LevelChunk;
 method net/minecraft/server/level/ServerChunkCache moonrise$setFullChunk(IILnet/minecraft/world/level/chunk/LevelChunk;)V
 method net/minecraft/server/level/ServerChunkCache purgeUnload()V
-method net/minecraft/server/level/ServerChunkCache removeTicketAtLevel(Lnet/minecraft/server/level/TicketType;Lnet/minecraft/world/level/ChunkPos;I)V
 method net/minecraft/server/level/ServerChunkCache setSendViewDistance(I)V
 method net/minecraft/server/level/ServerChunkCache setSpawnSettings(ZZ)V
 method net/minecraft/server/level/ServerEntity onPlayerAdd()V
-method net/minecraft/server/level/ServerLevel <init>(Lnet/minecraft/server/MinecraftServer;Ljava/util/concurrent/Executor;Lnet/minecraft/world/level/storage/LevelStorageSource$LevelStorageAccess;Lnet/minecraft/world/level/levelgen/WorldGenSettings;Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/world/level/dimension/LevelStem;ZJLjava/util/List;ZLnet/minecraft/resources/ResourceKey;Lorg/bukkit/World$Environment;Lorg/bukkit/generator/ChunkGenerator;Lorg/bukkit/generator/BiomeProvider;Lnet/minecraft/world/level/storage/SavedDataStorage;Lio/papermc/paper/world/PaperWorldLoader$LoadedWorldData;)V
 method net/minecraft/server/level/ServerLevel addDuringTeleport(Lnet/minecraft/world/entity/Entity;Lorg/bukkit/event/entity/CreatureSpawnEvent$SpawnReason;)V
 method net/minecraft/server/level/ServerLevel addLegacyChunkEntities(Ljava/util/stream/Stream;Lnet/minecraft/world/level/ChunkPos;)V
 method net/minecraft/server/level/ServerLevel addWithUUID(Lnet/minecraft/world/entity/Entity;Lorg/bukkit/event/entity/CreatureSpawnEvent$SpawnReason;)Z
@@ -1440,7 +1429,6 @@ method net/minecraft/world/level/EntityGetter getGlobalPlayerByUUID(Ljava/util/U
 method net/minecraft/world/level/EntityGetter getNearestPlayerThatAffectsSpawning(DDDDZ)Lnet/minecraft/world/entity/player/Player;
 method net/minecraft/world/level/EntityGetter hasNearbyAlivePlayerThatAffectsSpawning(DDDD)Z
 method net/minecraft/world/level/EntityGetter moonrise$getHardCollidingEntities(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/AABB;Ljava/util/function/Predicate;)Ljava/util/List;
-method net/minecraft/world/level/Level <init>(Lnet/minecraft/world/level/storage/WritableLevelData;Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/core/RegistryAccess;Lnet/minecraft/core/Holder;ZZJILjava/lang/String;Lorg/bukkit/generator/ChunkGenerator;Lorg/bukkit/generator/BiomeProvider;Lorg/bukkit/World$Environment;Ljava/util/function/Function;Ljava/util/concurrent/Executor;)V
 method net/minecraft/world/level/Level checkEntityCollision(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/shapes/CollisionContext;Lnet/minecraft/core/BlockPos;Z)Z
 method net/minecraft/world/level/Level clip(Lnet/minecraft/world/level/ClipContext;)Lnet/minecraft/world/phys/BlockHitResult;
 method net/minecraft/world/level/Level clipDirect(Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/shapes/CollisionContext;)Lnet/minecraft/world/phys/HitResult$Type;
@@ -1486,8 +1474,6 @@ method net/minecraft/world/level/Level moonrise$releaseChunkData(J)Lca/spottedle
 method net/minecraft/world/level/Level moonrise$requestChunkData(J)Lca/spottedleaf/moonrise/patches/chunk_system/level/chunk/ChunkData;
 method net/minecraft/world/level/Level moonrise$setEntityLookup(Lca/spottedleaf/moonrise/patches/chunk_system/level/entity/EntityLookup;)V
 method net/minecraft/world/level/Level noCollision(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/AABB;)Z
-method net/minecraft/world/level/Level notifyAndUpdatePhysics(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/chunk/LevelChunk;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/state/BlockState;II)V
-method net/minecraft/world/level/Level paperConfig()Lio/papermc/paper/configuration/WorldConfiguration;
 method net/minecraft/world/level/LevelReader getChunkIfLoadedImmediately(II)Lnet/minecraft/world/level/chunk/ChunkAccess;
 method net/minecraft/world/level/LevelReader getChunkIfLoadedImmediately(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/chunk/ChunkAccess;
 method net/minecraft/world/level/LevelReader moonrise$syncLoadNonFull(IILnet/minecraft/world/level/chunk/status/ChunkStatus;)Lnet/minecraft/world/level/chunk/ChunkAccess;
@@ -1783,7 +1769,6 @@ method net/minecraft/world/level/saveddata/maps/MapItemSavedData setColorsDirty(
 method net/minecraft/world/level/storage/LevelData$RespawnData positionEquals(Ljava/lang/Object;)Z
 method net/minecraft/world/level/storage/LevelStorageSource getLevelDataAndDimensions(Lnet/minecraft/world/level/storage/LevelStorageSource$LevelStorageAccess;Lcom/mojang/serialization/Dynamic;Lnet/minecraft/world/level/WorldDataConfiguration;Lnet/minecraft/core/Registry;Lnet/minecraft/core/HolderLookup$Provider;Lnet/minecraft/resources/ResourceKey;)Lnet/minecraft/world/level/storage/LevelDataAndDimensions;
 method net/minecraft/world/level/storage/LevelStorageSource getLevelDataAndDimensions(Lnet/minecraft/world/level/storage/LevelStorageSource$LevelStorageAccess;Lcom/mojang/serialization/Dynamic;Lnet/minecraft/world/level/WorldDataConfiguration;Lnet/minecraft/core/Registry;Lnet/minecraft/core/HolderLookup$Provider;Lnet/minecraft/resources/ResourceKey;Ljava/util/function/Supplier;)Lnet/minecraft/world/level/storage/LevelDataAndDimensions;
-method net/minecraft/world/level/storage/LevelStorageSource readExistingSavedData(Lnet/minecraft/world/level/storage/LevelStorageSource$LevelStorageAccess;Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/core/HolderLookup$Provider;Lnet/minecraft/world/level/saveddata/SavedDataType;)Lcom/mojang/serialization/DataResult;
 method net/minecraft/world/level/storage/TagValueInput createGlobal(Lnet/minecraft/util/ProblemReporter;Lnet/minecraft/nbt/CompoundTag;)Lnet/minecraft/world/level/storage/ValueInput;
 method net/minecraft/world/level/storage/TagValueOutput createWrappingGlobal(Lnet/minecraft/util/ProblemReporter;Lnet/minecraft/nbt/CompoundTag;)Lnet/minecraft/world/level/storage/TagValueOutput;
 method net/minecraft/world/level/storage/loot/LootContext$Builder createWithoutLevel()Lnet/minecraft/world/level/storage/loot/LootContext;

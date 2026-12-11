@@ -373,6 +373,18 @@ public interface NmsHost {
         return null;
     }
 
+    /**
+     * Creates a world for Paper's {@code ServerLevel} constructor, as Bukkit's {@code createWorld}
+     * with a creator of {@code key}: its environment, seed, structures, {@code WorldType} name and
+     * the plugin's generator (null: the server's); {@code worldData} is Paper's
+     * {@code LoadedWorldData} (its hardcore flag). The new world's dimension; fails for a key
+     * whose world is loaded.
+     */
+    default String createWorld(String key, org.bukkit.World.Environment environment, long seed, boolean structures, String type,
+            org.bukkit.generator.ChunkGenerator generator, org.bukkit.generator.BiomeProvider biomeProvider, Object worldData) {
+        throw new UnsupportedOperationException("Soulshale: this server creates no worlds for plugins");
+    }
+
     /** The main world's folder ({@code MinecraftServer.storageSource}); null when unknown. */
     default java.nio.file.Path levelDirectory() {
         return null;

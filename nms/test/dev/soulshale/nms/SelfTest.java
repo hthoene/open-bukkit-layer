@@ -176,6 +176,7 @@ public final class SelfTest {
         var attributes = (java.util.Map<?, ?>) Fields.get(player.getAttributes(),
                 net.minecraft.world.entity.ai.attributes.AttributeMap.class, "attributes");
         check(attributes.getClass().getSimpleName().equals("WatchedAttributes"), "attribute map of a mirror is watched (MythicMobs)");
+        worldMembers(level);
         paperChunks(level);
         lateTap(uuid, player);
         channelListeners();
@@ -185,6 +186,66 @@ public final class SelfTest {
                 ManagementFactory.getClassLoadingMXBean().getLoadedClassCount());
         Nms.quit(uuid);
         System.exit(0);
+    }
+
+    /**
+     * Paper's members of worlds plugins create (Worlds; FAWE's regeneration) and of chat
+     * messages (BlockReports): the offline host creates no worlds, so Paper's level constructor
+     * reaches it and fails there.
+     */
+    private static void worldMembers(ServerLevel level) throws Throwable {
+        var server = Nms.server();
+        check(net.minecraft.server.MinecraftServer.class.getField("worldLoaderContext").get(server)
+                instanceof net.minecraft.server.WorldLoader.DataLoadContext context
+                && context.datapackDimensions().lookup(net.minecraft.core.registries.Registries.LEVEL_STEM).isPresent()
+                && context.datapackWorldRegistries().lookup(net.minecraft.core.registries.Registries.WORLD_PRESET).isPresent()
+                && server.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.LEVEL_STEM)
+                        .containsKey(net.minecraft.world.level.dimension.LevelStem.OVERWORLD),
+                "Paper's MinecraftServer.worldLoaderContext and the server's level stems (Worlds)");
+        check(ServerLevel.class.getField("worldGenSettings").get(level) instanceof net.minecraft.world.level.levelgen.WorldGenSettings settings
+                && settings.options().seed() == level.getSeed(), "Paper's ServerLevel.worldGenSettings (FAWE)");
+        check(net.minecraft.world.level.Level.class.getMethod("paperConfig").invoke(level)
+                instanceof io.papermc.paper.configuration.WorldConfiguration config && !config.misc.disableEndCredits,
+                "Paper's Level.paperConfig() (Worlds)");
+        Object read = net.minecraft.world.level.storage.LevelStorageSource.class.getMethod("readExistingSavedData",
+                net.minecraft.world.level.storage.LevelStorageSource.LevelStorageAccess.class, net.minecraft.resources.ResourceKey.class,
+                net.minecraft.core.HolderLookup.Provider.class, net.minecraft.world.level.saveddata.SavedDataType.class).invoke(null,
+                Fields.get(server, net.minecraft.server.MinecraftServer.class, "storageSource"),
+                net.minecraft.world.level.Level.OVERWORLD, Nms.registries(), net.minecraft.world.level.levelgen.WorldGenSettings.TYPE);
+        check(read instanceof com.mojang.serialization.DataResult<?> result && result.error().isPresent(),
+                "Paper's LevelStorageSource.readExistingSavedData of a dimension that saved none");
+        Object view = net.minecraft.network.chat.PlayerChatMessage.class.getMethod("adventureView")
+                .invoke(net.minecraft.network.chat.PlayerChatMessage.system("hello"));
+        check(view instanceof net.kyori.adventure.chat.SignedMessage message && message.message().equals("hello")
+                && message.identity().uuid().equals(net.kyori.adventure.identity.Identity.nil().uuid()),
+                "Paper's PlayerChatMessage.adventureView() (BlockReports)");
+        check(ca.spottedleaf.moonrise.patches.chunk_system.ticket.ChunkSystemTicketType.create("selftest",
+                java.util.Comparator.<Long>naturalOrder()).doesLoad(), "Paper's ChunkSystemTicketType.create(name, comparator) (FAWE)");
+        Class<?> loaded;
+        try {
+            loaded = Class.forName("io.papermc.paper.world.PaperWorldLoader$LoadedWorldData", false, SelfTest.class.getClassLoader());
+        } catch (ClassNotFoundException e) {
+            System.out.println("skipped: Paper's ServerLevel constructor (the layer's classes are not on the class path)");
+            return;
+        }
+        Class<?>[] types = {net.minecraft.server.MinecraftServer.class, java.util.concurrent.Executor.class,
+            net.minecraft.world.level.storage.LevelStorageSource.LevelStorageAccess.class,
+            net.minecraft.world.level.levelgen.WorldGenSettings.class, net.minecraft.resources.ResourceKey.class,
+            net.minecraft.world.level.dimension.LevelStem.class, boolean.class, long.class, List.class, boolean.class,
+            net.minecraft.resources.ResourceKey.class, org.bukkit.World.Environment.class, org.bukkit.generator.ChunkGenerator.class,
+            org.bukkit.generator.BiomeProvider.class, net.minecraft.world.level.storage.SavedDataStorage.class,
+            loaded};
+        Throwable failure = null;
+        try {
+            ServerLevel.class.getConstructor(types).newInstance(server, null, null,
+                    ServerLevel.class.getField("worldGenSettings").get(level),
+                    net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.DIMENSION,
+                            net.minecraft.resources.Identifier.parse("selftest:new")),
+                    null, false, 0L, List.of(), false, null, org.bukkit.World.Environment.NORMAL, null, null, null, null);
+        } catch (java.lang.reflect.InvocationTargetException e) {
+            failure = e.getCause();
+        }
+        check(failure instanceof UnsupportedOperationException, "Paper's ServerLevel constructor asks the host for the world: " + failure);
     }
 
     /**

@@ -62,7 +62,7 @@ final class PaperMemberTable {
     private static ClassDesc javaType(ClassDesc type) {
         String d = type.descriptorString();
         return d.startsWith("Lorg/bukkit/craftbukkit/") || d.equals("Lnet/minecraft/server/level/ChunkMap$TrackedEntity;")
-                ? MojangLoader.OBJECT : type;
+                || d.equals(L_LOADED_WORLD) ? MojangLoader.OBJECT : type;
     }
 
     private static void load(CodeBuilder code, MethodTypeDesc type, int count, int slot) {
@@ -222,8 +222,114 @@ final class PaperMemberTable {
                 .areturn());
     }
 
+    /** Paper's data of a world a plugin creates (a CraftBukkit-side record: Object to {@code PaperMembers}). */
+    private static final String L_LOADED_WORLD = "Lio/papermc/paper/world/PaperWorldLoader$LoadedWorldData;";
+    private static final String PAPER_LEVEL = "(Lnet/minecraft/world/level/storage/WritableLevelData;Lnet/minecraft/resources/ResourceKey;"
+            + "Lnet/minecraft/core/RegistryAccess;Lnet/minecraft/core/Holder;ZZJILjava/lang/String;Lorg/bukkit/generator/ChunkGenerator;"
+            + "Lorg/bukkit/generator/BiomeProvider;Lorg/bukkit/World$Environment;Ljava/util/function/Function;"
+            + "Ljava/util/concurrent/Executor;)V";
+    private static final String PAPER_SERVER_LEVEL = "(Lnet/minecraft/server/MinecraftServer;Ljava/util/concurrent/Executor;"
+            + "Lnet/minecraft/world/level/storage/LevelStorageSource$LevelStorageAccess;Lnet/minecraft/world/level/levelgen/WorldGenSettings;"
+            + "Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/world/level/dimension/LevelStem;ZJLjava/util/List;Z"
+            + "Lnet/minecraft/resources/ResourceKey;Lorg/bukkit/World$Environment;Lorg/bukkit/generator/ChunkGenerator;"
+            + "Lorg/bukkit/generator/BiomeProvider;Lnet/minecraft/world/level/storage/SavedDataStorage;" + L_LOADED_WORLD + ")V";
+
+    /**
+     * Paper's {@code Level} constructor with the Bukkit world's generator, environment and
+     * settings. Only Paper's {@code ServerLevel} constructor calls it here ({@link #serverLevelInit}),
+     * which fills the level's fields from the world's shadow level.
+     */
+    private static Member levelInit() {
+        return new Member(ConstantDescs.INIT_NAME, PAPER_LEVEL, ClassFile.ACC_PROTECTED, code -> code
+                .aload(0).invokespecial(MojangLoader.OBJECT, ConstantDescs.INIT_NAME, ConstantDescs.MTD_void)
+                .return_());
+    }
+
+    /**
+     * Paper's {@code ServerLevel} constructor of a world a plugin creates (Worlds): Paper's
+     * {@code Level} constructor ({@link #levelInit}), then {@code PaperMembers.newLevel(this, args...)},
+     * which has Soulshale create the world.
+     */
+    private static Member serverLevelInit() {
+        MethodTypeDesc type = MethodTypeDesc.ofDescriptor(PAPER_SERVER_LEVEL);
+        MethodTypeDesc level = MethodTypeDesc.ofDescriptor(PAPER_LEVEL);
+        List<ClassDesc> params = new ArrayList<>();
+        params.add(ClassDesc.ofInternalName(SERVER_LEVEL));
+        type.parameterList().forEach(p -> params.add(javaType(p)));
+        return new Member(ConstantDescs.INIT_NAME, PAPER_SERVER_LEVEL, ClassFile.ACC_PUBLIC, code -> {
+            code.aload(0);
+            for (ClassDesc p : level.parameterList()) {
+                switch (TypeKind.from(p)) {
+                    case REFERENCE -> code.aconst_null();
+                    case LONG -> code.lconst_0();
+                    default -> code.iconst_0();
+                }
+            }
+            code.invokespecial(ClassDesc.ofInternalName(LEVEL), ConstantDescs.INIT_NAME, level);
+            code.aload(0);
+            load(code, type, type.parameterCount(), 1);
+            code.invokestatic(ClassDesc.ofInternalName(MEMBERS), "newLevel", MethodTypeDesc.of(ConstantDescs.CD_void, params));
+            code.return_();
+        });
+    }
+
+    private static final String CHAT = "net/minecraft/network/chat/PlayerChatMessage";
+    /** Paper's {@code PlayerChatMessage.AdventureView}: a chat message as Adventure's {@code SignedMessage}. */
+    static final String ADVENTURE_VIEW = CHAT + "$AdventureView";
+
+    /** Paper's {@code PlayerChatMessage.adventureView()}: the message's {@link #ADVENTURE_VIEW}. */
+    private static Member adventureView() {
+        ClassDesc view = ClassDesc.ofInternalName(ADVENTURE_VIEW);
+        return new Member("adventureView", "()L" + ADVENTURE_VIEW + ";", ClassFile.ACC_PUBLIC, code -> code
+                .new_(view).dup().aload(0)
+                .invokespecial(view, ConstantDescs.INIT_NAME, MethodTypeDesc.of(ConstantDescs.CD_void, ClassDesc.ofInternalName(CHAT)))
+                .areturn());
+    }
+
+    /**
+     * The class file of {@link #ADVENTURE_VIEW}: it keeps the message and answers each of
+     * {@code SignedMessage}'s methods through {@code PaperMembers.chat<Method>(message)}.
+     */
+    private static byte[] adventureViewClass() {
+        ClassDesc self = ClassDesc.ofInternalName(ADVENTURE_VIEW);
+        ClassDesc message = ClassDesc.ofInternalName(CHAT);
+        ClassDesc members = ClassDesc.ofInternalName(MEMBERS);
+        String[][] methods = {
+            {"timestamp", "Ljava/time/Instant;", "chatTimestamp"},
+            {"salt", "J", "chatSalt"},
+            {"signature", "Lnet/kyori/adventure/chat/SignedMessage$Signature;", "chatSignature"},
+            {"unsignedContent", "Lnet/kyori/adventure/text/Component;", "chatUnsignedContent"},
+            {"message", "Ljava/lang/String;", "chatMessage"},
+            {"identity", "Lnet/kyori/adventure/identity/Identity;", "chatIdentity"},
+        };
+        return ClassFile.of().build(self, cb -> {
+            cb.withFlags(ClassFile.ACC_PUBLIC | ClassFile.ACC_FINAL | ClassFile.ACC_SUPER);
+            cb.withInterfaceSymbols(ClassDesc.of("net.kyori.adventure.chat.SignedMessage"));
+            cb.withField("message", message, ClassFile.ACC_PRIVATE | ClassFile.ACC_FINAL);
+            cb.withMethodBody(ConstantDescs.INIT_NAME, MethodTypeDesc.of(ConstantDescs.CD_void, message), 0, code -> code
+                    .aload(0).invokespecial(MojangLoader.OBJECT, ConstantDescs.INIT_NAME, ConstantDescs.MTD_void)
+                    .aload(0).aload(1).putfield(self, "message", message)
+                    .return_());
+            for (String[] m : methods) {
+                ClassDesc ret = ClassDesc.ofDescriptor(m[1]);
+                cb.withMethodBody(m[0], MethodTypeDesc.of(ret), ClassFile.ACC_PUBLIC, code -> code
+                        .aload(0).getfield(self, "message", message)
+                        .invokestatic(members, m[2], MethodTypeDesc.of(ret, message))
+                        .return_(TypeKind.from(ret)));
+            }
+            cb.withMethodBody("playerChatMessage", MethodTypeDesc.of(message), ClassFile.ACC_PUBLIC, code -> code
+                    .aload(0).getfield(self, "message", message).areturn());
+        });
+    }
+
+    /** Classes Paper adds to Mojang's packages, built whole: name and class file. */
+    static Map<String, java.util.function.Supplier<byte[]>> classes() {
+        return Map.of(ADVENTURE_VIEW, PaperMemberTable::adventureViewClass);
+    }
+
     private static final String KNOCKBACK = "(DDDLnet/minecraft/world/damagesource/DamageSource;FZ";
     private static final String GET_IF_LOADED = "(" + L_POS + ")";
+    private static final String TICKET = "Lnet/minecraft/server/level/TicketType;Lnet/minecraft/world/level/ChunkPos;I";
 
     static List<Map.Entry<String, Addition>> entries() {
         return List.of(
@@ -247,14 +353,23 @@ final class PaperMemberTable {
                 add(SERVER_LEVEL, List.of(
                         forward(SERVER_LEVEL, "addFreshEntity", "(" + L_ENTITY + SPAWN_REASON + ")Z", "(" + L_ENTITY + ")Z"),
                         java(SERVER_LEVEL, "getTypeKey", "()Lnet/minecraft/resources/ResourceKey;", "typeKey"),
-                        java(SERVER_LEVEL, "getChunkIfLoaded", "(II)" + L_CHUNK, "chunkNow")),
-                        // uuid: the Bukkit world's UID (set on the shadow level)
-                        List.of(new Field("uuid", "Ljava/util/UUID;")), List.of()),
+                        java(SERVER_LEVEL, "getChunkIfLoaded", "(II)" + L_CHUNK, "chunkNow"),
+                        serverLevelInit()),
+                        // uuid: the Bukkit world's UID; worldGenSettings: the world's seed and dimensions (set on the shadow level)
+                        List.of(new Field("uuid", "Ljava/util/UUID;"),
+                                new Field("worldGenSettings", "Lnet/minecraft/world/level/levelgen/WorldGenSettings;")), List.of()),
                 add("net/minecraft/server/MinecraftServer", List.of(
                         java("net/minecraft/server/MinecraftServer", "setWeatherParameters", "(" + L_SERVER_LEVEL + "IIZZ)V",
-                                "setWeather")),
-                        // currentTick: the server's tick, set each tick while NMS mode runs (PaperMembers.serverTick)
-                        List.of(new Field("currentTick", "I", ClassFile.ACC_STATIC | ClassFile.ACC_VOLATILE)), List.of()),
+                                "setWeather"),
+                        java("net/minecraft/server/MinecraftServer", "addLevel", "(" + L_SERVER_LEVEL + ")V", "addLevel"),
+                        java("net/minecraft/server/MinecraftServer", "initWorld", "(" + L_SERVER_LEVEL + "Lorg/bukkit/WorldCreator;)V",
+                                "initWorld"),
+                        java("net/minecraft/server/MinecraftServer", "prepareLevel", "(" + L_SERVER_LEVEL + ")V", "prepareLevel"),
+                        java("net/minecraft/server/MinecraftServer", "removeLevel", "(" + L_SERVER_LEVEL + ")V", "removeLevel")),
+                        // currentTick: the server's tick, set each tick while NMS mode runs (PaperMembers.serverTick);
+                        // worldLoaderContext: the data packs' registries (set on the shadow server)
+                        List.of(new Field("currentTick", "I", ClassFile.ACC_STATIC | ClassFile.ACC_VOLATILE),
+                                new Field("worldLoaderContext", "Lnet/minecraft/server/WorldLoader$DataLoadContext;")), List.of()),
                 add(ENTITY, List.of(
                         java(ENTITY, "canCollideWithBukkit", "(" + L_ENTITY + ")Z", "canCollideWithBukkit"),
                         java(ENTITY, "isCollidable", "(Z)Z", "isCollidable"),
@@ -309,7 +424,11 @@ final class PaperMemberTable {
                                 "chunkIfLoadedImmediately"),
                         java(LEVEL, "getChunkEntities", "(II)[Lorg/bukkit/entity/Entity;", "chunkEntities"),
                         java(LEVEL, "moonrise$getEntityLookup", "()Lca/spottedleaf/moonrise/patches/chunk_system/level/entity/EntityLookup;",
-                                "entityLookup")),
+                                "entityLookup"),
+                        java(LEVEL, "paperConfig", "()Lio/papermc/paper/configuration/WorldConfiguration;", "paperConfig"),
+                        java(LEVEL, "notifyAndUpdatePhysics", "(" + L_POS + L_CHUNK + L_STATE + L_STATE + L_STATE + "II)V",
+                                "notifyAndUpdatePhysics"),
+                        levelInit()),
                         List.of(new Field("captureBlockStates", "Z"), new Field("captureTreeGeneration", "Z"),
                                 new Field("captureDrops", "Ljava/util/List;"), new Field("capturedBlockStates", "Ljava/util/Map;")),
                         List.of(init("capturedBlockStates", "Ljava/util/Map;", c -> c.new_(ClassDesc.of("java.util.LinkedHashMap")).dup()
@@ -334,7 +453,15 @@ final class PaperMemberTable {
                 add(CHUNK_CACHE,
                         forward(CHUNK_CACHE, "close", "(Z)V", "()V"),
                         forward(CHUNK_CACHE, false, false, "getChunkAtIfCachedImmediately", "(II)" + L_CHUNK, "getChunkNow", "(II)" + L_CHUNK),
-                        forward(CHUNK_CACHE, false, false, "getChunkAtIfLoadedImmediately", "(II)" + L_CHUNK, "getChunkNow", "(II)" + L_CHUNK)),
+                        forward(CHUNK_CACHE, false, false, "getChunkAtIfLoadedImmediately", "(II)" + L_CHUNK, "getChunkNow", "(II)" + L_CHUNK),
+                        java(CHUNK_CACHE, "addTicketAtLevel", "(" + TICKET + ")V", "addTicketAtLevel"),
+                        java(CHUNK_CACHE, "removeTicketAtLevel", "(" + TICKET + ")V", "removeTicketAtLevel")),
+                add("net/minecraft/world/level/storage/LevelStorageSource", java("net/minecraft/world/level/storage/LevelStorageSource",
+                        "readExistingSavedData", "(Lnet/minecraft/world/level/storage/LevelStorageSource$LevelStorageAccess;"
+                                + "Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/core/HolderLookup$Provider;"
+                                + "Lnet/minecraft/world/level/saveddata/SavedDataType;)Lcom/mojang/serialization/DataResult;",
+                        "readExistingSavedData", true)),
+                add(CHAT, adventureView()),
                 add("net/minecraft/world/level/block/Block", java("net/minecraft/world/level/block/Block", "getExpDrop",
                         "(" + L_STATE + L_SERVER_LEVEL + L_POS + L_ITEM_STACK + "Z)I", "expDrop")),
                 add(STATE_BASE, forward(STATE_BASE, false, false, "is", "(Lnet/minecraft/world/level/block/Block;)Z", "is",

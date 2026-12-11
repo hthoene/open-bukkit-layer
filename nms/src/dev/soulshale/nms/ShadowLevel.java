@@ -85,6 +85,12 @@ final class ShadowLevel extends ServerLevel {
         Fields.set(level, ServerLevel.class, "waypointManager", new net.minecraft.server.waypoints.ServerWaypointManager());
         // Mojang's custom spawners (phantoms, patrols, cats); Soulshale spawns those itself, plugins may set them (Iris)
         Fields.set(level, ServerLevel.class, "customSpawners", new java.util.ArrayList<>());
+        // Paper's worldGenSettings (NMS mode adds the field): the world's seed with the default
+        // world preset's dimensions, as the shadow server's getWorldGenSettings()
+        Fields.set(level, ServerLevel.class, "worldGenSettings", new net.minecraft.world.level.levelgen.WorldGenSettings(
+                new net.minecraft.world.level.levelgen.WorldOptions(Nms.host().seed(dimension), true, false),
+                registries.lookupOrThrow(Registries.WORLD_PRESET)
+                        .getOrThrow(net.minecraft.world.level.levelgen.presets.WorldPresets.NORMAL).value().createWorldDimensions()));
         ShadowTracking.install(level);
         ShadowGeneration.install(level, type);
         ShadowEntities.install(level);

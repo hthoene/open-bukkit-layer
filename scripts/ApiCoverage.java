@@ -132,14 +132,6 @@ public class ApiCoverage {
             families.put(kv[0].replace('.', '/'), kv[1].replace('.', '/'));
         }
 
-        Map<String, Set<String>> subinterfaces = new HashMap<>();
-        for (Type t : types.values()) {
-            if (t.api && t.isInterface()) {
-                for (String s : t.interfaces) {
-                    subinterfaces.computeIfAbsent(s, k -> new HashSet<>()).add(t.name);
-                }
-            }
-        }
         // Interfaces with a concrete implementation inside the API itself (MemorySection, JavaPlugin...).
         Set<String> apiImplemented = new HashSet<>();
         for (Type t : types.values()) {
@@ -148,24 +140,7 @@ public class ApiCoverage {
             }
         }
 
-        // Server-provided interfaces: reachable through return/field types, closed under subinterfaces.
-        Deque<String> work = new ArrayDeque<>();
-        work.add("org/bukkit/Server");
-        for (Type t : types.values()) {
-            if (t.api && !t.isInterface() && t.isPublic()) {
-                work.addAll(t.referenced);
-            }
-        }
-        Set<String> reached = new LinkedHashSet<>();
-        while (!work.isEmpty()) {
-            String n = work.pop();
-            Type t = types.get(n);
-            if (t == null || !t.api || !t.isInterface() || !t.isPublic() || !reached.add(n)) {
-                continue;
-            }
-            work.addAll(t.referenced);
-            work.addAll(subinterfaces.getOrDefault(n, Set.of()));
-        }
+        Set<String> reached = reachedInterfaces(types);
 
         // Layer types serving each interface (also the layer's interfaces whose default methods the
         // generated classes take, e.g. an inventory kind's named slots).
@@ -239,24 +214,7 @@ public class ApiCoverage {
         Path out = Path.of(args[2]);
         Files.createDirectories(out);
         Files.writeString(out.resolve("coverage.md"), md.toString());
-        StringBuilder tsv = new StringBuilder("package\ttype\tmethod\tstatus\tkind\tvia\n");
-        rows.stream()
-                .sorted(java.util.Comparator.comparing(Row::pkg)
-                        .thenComparing(Row::type)
-                        .thenComparing(Row::method))
-                .forEach(r -> tsv.append(r.pkg)
-                        .append('\t')
-                        .append(r.type)
-                        .append('\t')
-                        .append(r.method)
-                        .append('\t')
-                        .append(r.status)
-                        .append('\t')
-                        .append(r.kind)
-                        .append('\t')
-                        .append(r.via)
-                        .append('\n'));
-        Files.writeString(out.resolve("methods.tsv"), tsv.toString());
+        writeTsv(rows, out);
         if (!check) {
             System.out.print(md);
         }
@@ -275,6 +233,58 @@ public class ApiCoverage {
         if (check && !mismatches.isEmpty()) {
             System.exit(1);
         }
+    }
+
+    /** Server-provided interfaces: reachable through return/field types, closed under subinterfaces. */
+    static Set<String> reachedInterfaces(Map<String, Type> types) {
+        Map<String, Set<String>> subinterfaces = new HashMap<>();
+        for (Type t : types.values()) {
+            if (t.api && t.isInterface()) {
+                for (String s : t.interfaces) {
+                    subinterfaces.computeIfAbsent(s, k -> new HashSet<>()).add(t.name);
+                }
+            }
+        }
+        Deque<String> work = new ArrayDeque<>();
+        work.add("org/bukkit/Server");
+        for (Type t : types.values()) {
+            if (t.api && !t.isInterface() && t.isPublic()) {
+                work.addAll(t.referenced);
+            }
+        }
+        Set<String> reached = new LinkedHashSet<>();
+        while (!work.isEmpty()) {
+            String n = work.pop();
+            Type t = types.get(n);
+            if (t == null || !t.api || !t.isInterface() || !t.isPublic() || !reached.add(n)) {
+                continue;
+            }
+            work.addAll(t.referenced);
+            work.addAll(subinterfaces.getOrDefault(n, Set.of()));
+        }
+        return reached;
+    }
+
+    /** Writes every row to {@code methods.tsv} in {@code out}, sorted by package, type and method. */
+    static void writeTsv(List<Row> rows, Path out) throws IOException {
+        StringBuilder tsv = new StringBuilder("package\ttype\tmethod\tstatus\tkind\tvia\n");
+        rows.stream()
+                .sorted(java.util.Comparator.comparing(Row::pkg)
+                        .thenComparing(Row::type)
+                        .thenComparing(Row::method))
+                .forEach(r -> tsv.append(r.pkg)
+                        .append('\t')
+                        .append(r.type)
+                        .append('\t')
+                        .append(r.method)
+                        .append('\t')
+                        .append(r.status)
+                        .append('\t')
+                        .append(r.kind)
+                        .append('\t')
+                        .append(r.via)
+                        .append('\n'));
+        Files.writeString(out.resolve("methods.tsv"), tsv.toString());
     }
 
     record Row(String kind, String pkg, String type, String method, String status, String via) {}

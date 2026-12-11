@@ -285,27 +285,7 @@ abstract class VanillaArguments implements VanillaArgumentProvider {
             throws CommandSyntaxException {
         int start = r.getCursor();
         if (!r.canRead() || r.peek() != '@') {
-            String text = word(r);
-            if (text.isEmpty() || text.length() > 36) {
-                r.setCursor(start);
-                throw INVALID_NAME.createWithContext(r);
-            }
-            UUID uuid = null;
-            if (text.length() == 36 && text.chars().filter(c -> c == '-').count() == 4) {
-                try {
-                    uuid = UUID.fromString(text);
-                } catch (IllegalArgumentException e) {
-                    uuid = null;
-                }
-            }
-            if (uuid != null && players) {
-                Entity e = Bukkit.getEntity(uuid);
-                if (e != null && !(e instanceof Player)) {
-                    r.setCursor(start);
-                    throw ONLY_PLAYERS.createWithContext(r);
-                }
-            }
-            return new Selector(uuid == null ? text : null, uuid, ' ', List.of(), null, null, null, 1, null, players);
+            return readName(r, start, players);
         }
         r.skip();
         if (!r.canRead()) {
@@ -432,6 +412,31 @@ abstract class VanillaArguments implements VanillaArgumentProvider {
                 ? null
                 : new Location(null, origin[0], origin[1], origin[2]);
         return new Selector(null, null, kind, filters, originLocation, box, distance, limit, sort, selectsPlayers);
+    }
+
+    /** A selector that names a player or an entity by its UUID (no {@code @}). */
+    private static Selector readName(StringReader r, int start, boolean players) throws CommandSyntaxException {
+        String text = word(r);
+        if (text.isEmpty() || text.length() > 36) {
+            r.setCursor(start);
+            throw INVALID_NAME.createWithContext(r);
+        }
+        UUID uuid = null;
+        if (text.length() == 36 && text.chars().filter(c -> c == '-').count() == 4) {
+            try {
+                uuid = UUID.fromString(text);
+            } catch (IllegalArgumentException e) {
+                uuid = null;
+            }
+        }
+        if (uuid != null && players) {
+            Entity e = Bukkit.getEntity(uuid);
+            if (e != null && !(e instanceof Player)) {
+                r.setCursor(start);
+                throw ONLY_PLAYERS.createWithContext(r);
+            }
+        }
+        return new Selector(uuid == null ? text : null, uuid, ' ', List.of(), null, null, null, 1, null, players);
     }
 
     private static String readId(StringReader r) {

@@ -477,54 +477,64 @@ final class Fuzz {
             return pool(w.getUpperBounds()[0]);
         }
         if (t instanceof ParameterizedType pt) {
-            Class<?> raw = (Class<?>) pt.getRawType();
-            if (raw == Class.class) {
-                Type bound = pt.getActualTypeArguments()[0];
-                Class<?> b = bound instanceof WildcardType w && w.getUpperBounds()[0] instanceof Class<?> c
-                        ? c
-                        : bound instanceof Class<?> c ? c : Object.class;
-                List<Supplier<Object>> out = new ArrayList<>();
-                for (Class<?> c : List.of(
-                        Pig.class,
-                        Zombie.class,
-                        ArmorStand.class,
-                        Snowball.class,
-                        Arrow.class,
-                        Item.class,
-                        Minecart.class,
-                        Player.class,
-                        Entity.class)) {
-                    if (b.isAssignableFrom(c)) {
-                        out.add(() -> c);
-                    }
-                }
-                if (!out.isEmpty()) {
-                    out.add(() -> null);
-                }
-                return out;
-            }
-            if (Collection.class.isAssignableFrom(raw) && pt.getActualTypeArguments().length == 1) {
-                List<Supplier<Object>> inner = pool(pt.getActualTypeArguments()[0]);
-                if (inner.isEmpty()) {
-                    return List.of();
-                }
-                boolean set = Set.class.isAssignableFrom(raw);
-                return of(
-                        () -> set ? new java.util.HashSet<>() : new ArrayList<>(),
-                        () -> {
-                            Object v = inner.get(0).get();
-                            return set ? new java.util.HashSet<>(Arrays.asList(v)) : new ArrayList<>(Arrays.asList(v));
-                        },
-                        () -> null);
-            }
-            if (Map.class.isAssignableFrom(raw)) {
-                return of(HashMap::new, () -> null);
-            }
-            return pool(raw);
+            return parameterizedPool(pt);
         }
         if (!(t instanceof Class<?> c)) {
             return List.of();
         }
+        return classPool(c);
+    }
+
+    /** Values of a parameterized type: classes, collections and maps. */
+    private List<Supplier<Object>> parameterizedPool(ParameterizedType pt) {
+        Class<?> raw = (Class<?>) pt.getRawType();
+        if (raw == Class.class) {
+            Type bound = pt.getActualTypeArguments()[0];
+            Class<?> b = bound instanceof WildcardType w && w.getUpperBounds()[0] instanceof Class<?> c
+                    ? c
+                    : bound instanceof Class<?> c ? c : Object.class;
+            List<Supplier<Object>> out = new ArrayList<>();
+            for (Class<?> c : List.of(
+                    Pig.class,
+                    Zombie.class,
+                    ArmorStand.class,
+                    Snowball.class,
+                    Arrow.class,
+                    Item.class,
+                    Minecart.class,
+                    Player.class,
+                    Entity.class)) {
+                if (b.isAssignableFrom(c)) {
+                    out.add(() -> c);
+                }
+            }
+            if (!out.isEmpty()) {
+                out.add(() -> null);
+            }
+            return out;
+        }
+        if (Collection.class.isAssignableFrom(raw) && pt.getActualTypeArguments().length == 1) {
+            List<Supplier<Object>> inner = pool(pt.getActualTypeArguments()[0]);
+            if (inner.isEmpty()) {
+                return List.of();
+            }
+            boolean set = Set.class.isAssignableFrom(raw);
+            return of(
+                    () -> set ? new java.util.HashSet<>() : new ArrayList<>(),
+                    () -> {
+                        Object v = inner.get(0).get();
+                        return set ? new java.util.HashSet<>(Arrays.asList(v)) : new ArrayList<>(Arrays.asList(v));
+                    },
+                    () -> null);
+        }
+        if (Map.class.isAssignableFrom(raw)) {
+            return of(HashMap::new, () -> null);
+        }
+        return pool(raw);
+    }
+
+    /** Values of a class: boxed and plain values, text, places, items, then {@link #apiPool}. */
+    private List<Supplier<Object>> classPool(Class<?> c) {
         if (c == boolean.class || c == Boolean.class) {
             return values(true, false);
         }
@@ -646,6 +656,11 @@ final class Fuzz {
         if (c == World.class) {
             return of(fx::world, () -> null, fx::nether);
         }
+        return apiPool(c);
+    }
+
+    /** Values of item metas, enums, arrays, constants and API interfaces. */
+    private List<Supplier<Object>> apiPool(Class<?> c) {
         if (c == ItemMeta.class) {
             return of(() -> namedSword().getItemMeta(), () -> null);
         }

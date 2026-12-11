@@ -398,6 +398,19 @@ final class PaperMemberTable {
     private static final String TICKET = "Lnet/minecraft/server/level/TicketType;Lnet/minecraft/world/level/ChunkPos;I";
 
     static List<Map.Entry<String, Addition>> entries() {
+        List<Map.Entry<String, Addition>> all = new java.util.ArrayList<>(entries1());
+        all.addAll(entries2());
+        all.addAll(entries3());
+        all.addAll(entries4());
+        all.addAll(entries5());
+        all.addAll(entries6());
+        all.addAll(entries7());
+        all.addAll(entries8());
+        return List.copyOf(all);
+    }
+
+    /** Part 1 of {@link #entries}, in order. */
+    private static List<Map.Entry<String, Addition>> entries1() {
         return List.of(
                 add(
                         "net/minecraft/server/players/UserNameToIdResolver",
@@ -498,7 +511,12 @@ final class PaperMemberTable {
                         List.of(
                                 new Field("currentTick", "I", ClassFile.ACC_STATIC | ClassFile.ACC_VOLATILE),
                                 new Field("worldLoaderContext", "Lnet/minecraft/server/WorldLoader$DataLoadContext;")),
-                        List.of()),
+                        List.of()));
+    }
+
+    /** Part 2 of {@link #entries}, in order. */
+    private static List<Map.Entry<String, Addition>> entries2() {
+        return List.of(
                 add(
                         ENTITY,
                         List.of(
@@ -555,7 +573,12 @@ final class PaperMemberTable {
                         List.of(new Field("collides", "Z"), new Field("invulnerableDuration", "I")),
                         List.of(
                                 init("collides", "Z", CodeBuilder::iconst_1),
-                                init("invulnerableDuration", "I", c -> c.bipush(20)))),
+                                init("invulnerableDuration", "I", c -> c.bipush(20)))));
+    }
+
+    /** Part 3 of {@link #entries}, in order. */
+    private static List<Map.Entry<String, Addition>> entries3() {
+        return List.of(
                 add(
                         "net/minecraft/world/entity/Mob",
                         List.of(),
@@ -646,7 +669,12 @@ final class PaperMemberTable {
                                         .invokespecial(
                                                 ClassDesc.of("java.util.LinkedHashMap"),
                                                 ConstantDescs.INIT_NAME,
-                                                ConstantDescs.MTD_void)))),
+                                                ConstantDescs.MTD_void)))));
+    }
+
+    /** Part 4 of {@link #entries}, in order. */
+    private static List<Map.Entry<String, Addition>> entries4() {
+        return List.of(
                 add(
                         BLOCK_GETTER,
                         java(BLOCK_GETTER, "getBlockStateIfLoaded", GET_IF_LOADED + L_STATE, "blockStateIfLoaded"),
@@ -720,7 +748,12 @@ final class PaperMemberTable {
                                 "getChunkNow",
                                 "(II)" + L_CHUNK),
                         java(CHUNK_CACHE, "addTicketAtLevel", "(" + TICKET + ")V", "addTicketAtLevel"),
-                        java(CHUNK_CACHE, "removeTicketAtLevel", "(" + TICKET + ")V", "removeTicketAtLevel")),
+                        java(CHUNK_CACHE, "removeTicketAtLevel", "(" + TICKET + ")V", "removeTicketAtLevel")));
+    }
+
+    /** Part 5 of {@link #entries}, in order. */
+    private static List<Map.Entry<String, Addition>> entries5() {
+        return List.of(
                 add(
                         "net/minecraft/world/level/storage/LevelStorageSource",
                         java(
@@ -784,7 +817,12 @@ final class PaperMemberTable {
                                 "updateListed",
                                 "(Ljava/util/UUID;Z)Lnet/minecraft/network/protocol/game/ClientboundPlayerInfoUpdatePacket;",
                                 "updateListed",
-                                true)),
+                                true)));
+    }
+
+    /** Part 6 of {@link #entries}, in order. */
+    private static List<Map.Entry<String, Addition>> entries6() {
+        return List.of(
                 add(
                         "net/minecraft/network/syncher/SynchedEntityData",
                         java(
@@ -860,7 +898,12 @@ final class PaperMemberTable {
                                 "location")),
                 add(
                         "net/minecraft/world/inventory/ContainerSynchronizer",
-                        MojangLoader.nothing("sendOffHandSlotChange", "()V")),
+                        MojangLoader.nothing("sendOffHandSlotChange", "()V")));
+    }
+
+    /** Part 7 of {@link #entries}, in order. */
+    private static List<Map.Entry<String, Addition>> entries7() {
+        return List.of(
                 add(
                         "net/minecraft/world/item/BoneMealItem",
                         java(
@@ -922,7 +965,12 @@ final class PaperMemberTable {
                                 "net/minecraft/world/item/crafting/RecipeMap",
                                 "removeRecipe",
                                 "(Lnet/minecraft/resources/ResourceKey;)Z",
-                                "removeRecipe")),
+                                "removeRecipe")));
+    }
+
+    /** Part 8 of {@link #entries}, in order. */
+    private static List<Map.Entry<String, Addition>> entries8() {
+        return List.of(
                 add(
                         "net/minecraft/world/level/block/ChestBlock",
                         forward(

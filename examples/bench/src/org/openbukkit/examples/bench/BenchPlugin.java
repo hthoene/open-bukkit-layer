@@ -63,7 +63,7 @@ public final class BenchPlugin extends JavaPlugin implements Listener {
         double[] r = new double[5];
         for (int i = 0; i < 8; i++) {
             long start = System.nanoTime();
-            round.applyAsLong(n);
+            var _ = round.applyAsLong(n);
             long ns = System.nanoTime() - start;
             if (i >= 3) {
                 r[i - 3] = (double) ns / n;

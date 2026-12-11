@@ -113,6 +113,56 @@ public final class SelfTest {
         check(sent.size() == 5, "5 packets on the player's connection, got " + ids);
         check(ids.get(0).equals(ids.get(3)), "bundle delimiters " + ids);
 
+        valuesAndPaperMembers();
+        // Method handles: reflection would resolve every method's types, also getBukkitEntity()'s CraftBukkit ones.
+        var lookup = java.lang.invoke.MethodHandles.publicLookup();
+        var type = java.lang.invoke.MethodType.methodType(
+                void.class, net.minecraft.world.InteractionHand.class, boolean.class);
+        lookup.findVirtual(net.minecraft.world.entity.LivingEntity.class, "startUsingItem", type)
+                .invoke(stand, net.minecraft.world.InteractionHand.MAIN_HAND, true);
+        check(true, "Paper's LivingEntity.startUsingItem(hand, force)");
+        var wolf = new net.minecraft.world.entity.animal.wolf.Wolf(EntityTypes.WOLF, level);
+        lookup.findVirtual(
+                        net.minecraft.world.entity.TamableAnimal.class,
+                        "setInSittingPose",
+                        java.lang.invoke.MethodType.methodType(void.class, boolean.class, boolean.class))
+                .invoke(wolf, true, false);
+        check(wolf.isInSittingPose(), "Paper's TamableAnimal.setInSittingPose(sitting, event)");
+        Object tracker = net.minecraft.server.level.ServerEntity.class
+                .getConstructor(
+                        ServerLevel.class,
+                        net.minecraft.world.entity.Entity.class,
+                        net.minecraft.world.entity.UpdateInterval.class,
+                        boolean.class,
+                        net.minecraft.server.level.ServerEntity.Synchronizer.class,
+                        java.util.Set.class)
+                .newInstance(
+                        level, text, net.minecraft.world.entity.UpdateInterval.NEVER, false, null, java.util.Set.of());
+        check(tracker != null, "Paper's ServerEntity(..., Set)");
+        npc.getClass().getField("listName").set(npc, Component.literal("npc"));
+        check(true, "Paper's ServerPlayer.listName");
+        ArmorStand seat = new ArmorStand(EntityTypes.ARMOR_STAND, level);
+        check(
+                player.startRiding(seat, true, true) && player.getVehicle() == seat,
+                "player mounts a packet-only seat (sit plugins)");
+        player.stopRiding();
+        levelMembers(level, player);
+        worldMembers(level);
+        paperChunks(level);
+        lateTap(uuid, player);
+        channelListeners();
+        objectHandlers();
+        System.gc();
+        System.out.printf(
+                "NMS self test passed; heap now +%d MiB, classes %d%n",
+                (used() - heap0) >> 20,
+                ManagementFactory.getClassLoadingMXBean().getLoadedClassCount());
+        Nms.quit(uuid);
+        System.exit(0);
+    }
+
+    /** Items and texts from their SNBT and JSON forms, and Paper's members of Mojang's classes. */
+    private static void valuesAndPaperMembers() throws Throwable {
         ItemStack sword = Values.item(
                 "{id:\"minecraft:diamond_sword\",count:1,components:{\"minecraft:enchantments\":{\"minecraft:sharpness\":5}}}");
         check(sword.getCount() == 1 && sword.isEnchanted(), "item from SNBT");
@@ -166,38 +216,10 @@ public final class SelfTest {
                                 .size()
                         == 2,
                 "Paper's ClientboundSetPlayerTeamPacket.createMultiplePlayerPacket");
-        // Method handles: reflection would resolve every method's types, also getBukkitEntity()'s CraftBukkit ones.
-        var lookup = java.lang.invoke.MethodHandles.publicLookup();
-        var type = java.lang.invoke.MethodType.methodType(
-                void.class, net.minecraft.world.InteractionHand.class, boolean.class);
-        lookup.findVirtual(net.minecraft.world.entity.LivingEntity.class, "startUsingItem", type)
-                .invoke(stand, net.minecraft.world.InteractionHand.MAIN_HAND, true);
-        check(true, "Paper's LivingEntity.startUsingItem(hand, force)");
-        var wolf = new net.minecraft.world.entity.animal.wolf.Wolf(EntityTypes.WOLF, level);
-        lookup.findVirtual(
-                        net.minecraft.world.entity.TamableAnimal.class,
-                        "setInSittingPose",
-                        java.lang.invoke.MethodType.methodType(void.class, boolean.class, boolean.class))
-                .invoke(wolf, true, false);
-        check(wolf.isInSittingPose(), "Paper's TamableAnimal.setInSittingPose(sitting, event)");
-        Object tracker = net.minecraft.server.level.ServerEntity.class
-                .getConstructor(
-                        ServerLevel.class,
-                        net.minecraft.world.entity.Entity.class,
-                        net.minecraft.world.entity.UpdateInterval.class,
-                        boolean.class,
-                        net.minecraft.server.level.ServerEntity.Synchronizer.class,
-                        java.util.Set.class)
-                .newInstance(
-                        level, text, net.minecraft.world.entity.UpdateInterval.NEVER, false, null, java.util.Set.of());
-        check(tracker != null, "Paper's ServerEntity(..., Set)");
-        npc.getClass().getField("listName").set(npc, Component.literal("npc"));
-        check(true, "Paper's ServerPlayer.listName");
-        ArmorStand seat = new ArmorStand(EntityTypes.ARMOR_STAND, level);
-        check(
-                player.startRiding(seat, true, true) && player.getVehicle() == seat,
-                "player mounts a packet-only seat (sit plugins)");
-        player.stopRiding();
+    }
+
+    /** What plugins read of the shadow level and the server around it. */
+    private static void levelMembers(ServerLevel level, ServerPlayer player) throws Throwable {
         check(
                 !level.noCollision(new net.minecraft.world.phys.AABB(0.2, 64.2, 0.2, 0.8, 64.8, 0.8)),
                 "collision checks read the server's blocks (sit plugins)");
@@ -266,18 +288,6 @@ public final class SelfTest {
         check(
                 attributes.getClass().getSimpleName().equals("WatchedAttributes"),
                 "attribute map of a mirror is watched (MythicMobs)");
-        worldMembers(level);
-        paperChunks(level);
-        lateTap(uuid, player);
-        channelListeners();
-        objectHandlers();
-        System.gc();
-        System.out.printf(
-                "NMS self test passed; heap now +%d MiB, classes %d%n",
-                (used() - heap0) >> 20,
-                ManagementFactory.getClassLoadingMXBean().getLoadedClassCount());
-        Nms.quit(uuid);
-        System.exit(0);
     }
 
     /**
@@ -814,6 +824,12 @@ public final class SelfTest {
                                 Nms.encode(new net.minecraft.network.protocol.game.ServerboundChatCommandPacket(
                                         "swapped"))),
                 "a serverbound packet object replaced");
+        objectHandlersInPlay(seen, keep, handshake);
+        io.papermc.paper.network.ChannelInitializeListenerHolder.removeListener(key);
+    }
+
+    /** The clientbound half of {@link #objectHandlers}: players in play, and the encoder after configuration. */
+    private static void objectHandlersInPlay(List<String> seen, byte[] keep, byte[] handshake) {
         // A player in play: what plugins write while a packet passes goes around it.
         UUID tester = UUID.randomUUID();
         Taps.packet(Taps.SERVERBOUND, Taps.PLAY, 20, tester, null, keep, null);
@@ -875,7 +891,6 @@ public final class SelfTest {
                                 instanceof net.minecraft.network.PacketEncoder<?>
                         && Taps.channel(other).pipeline().get("unbundler") != null,
                 "the encoder and bundle unpacker are back after finish_configuration");
-        io.papermc.paper.network.ChannelInitializeListenerHolder.removeListener(key);
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})

@@ -272,58 +272,8 @@ public final class Impl {
     }
 
     private static Class<?> generate(Class<?> base, java.util.List<Class<?>> extra, ClassDesc open) {
-        Set<String> concrete = new HashSet<>();
-        Map<String, Method> missing = new LinkedHashMap<>();
-        Deque<Class<?>> interfaces = new ArrayDeque<>();
-        for (Class<?> c = base; c != null; c = c.getSuperclass()) {
-            if (facade(c)) {
-                concrete.addAll(concreteFromClassFile(c));
-            } else {
-                for (Method m : c.getDeclaredMethods()) {
-                    if (!Modifier.isAbstract(m.getModifiers())) {
-                        concrete.add(key(m));
-                    }
-                }
-            }
-            interfaces.addAll(java.util.List.of(c.getInterfaces()));
-        }
-        interfaces.addAll(extra);
         Set<Class<?>> seen = new HashSet<>();
-        java.util.List<Method> abstracts = new java.util.ArrayList<>();
-        for (Class<?> c = base; c != null; c = c.getSuperclass()) {
-            if (facade(c)) {
-                continue;
-            }
-            for (Method m : c.getDeclaredMethods()) {
-                int mod = m.getModifiers();
-                if (Modifier.isAbstract(mod) && (Modifier.isPublic(mod) || Modifier.isProtected(mod))) {
-                    abstracts.add(m);
-                }
-            }
-        }
-        while (!interfaces.isEmpty()) {
-            Class<?> i = interfaces.pop();
-            if (!seen.add(i)) {
-                continue;
-            }
-            interfaces.addAll(java.util.List.of(i.getInterfaces()));
-            for (Method m : i.getDeclaredMethods()) {
-                if (Modifier.isStatic(m.getModifiers()) || m.isSynthetic()) {
-                    continue;
-                }
-                if (Modifier.isAbstract(m.getModifiers())) {
-                    abstracts.add(m);
-                } else {
-                    concrete.add(key(m));
-                }
-            }
-        }
-        for (Method m : abstracts) {
-            String k = key(m);
-            if (!concrete.contains(k)) {
-                missing.putIfAbsent(k, m);
-            }
-        }
+        Map<String, Method> missing = missingMethods(base, extra, seen);
         String craft = craftEntityName(base, extra);
         StringBuilder name = new StringBuilder(
                 base == CraftServerBase.class || base == CraftServerPlain.class
@@ -387,49 +337,7 @@ public final class Impl {
                     }
                 }
             }
-            for (Class<?> c = base; c != null; c = c.getSuperclass()) {
-                if (facade(c)) {
-                    // Read from the class file: the signatures name Mojang's types (CraftServer.getServer()),
-                    // so only with NMS mode, where reflection over them can load those types.
-                    ClassDesc owner = ClassDesc.of(c.getName());
-                    for (var m : NmsMode.attached()
-                            ? mirroredFromClassFile(c)
-                            : java.util.List.<java.lang.classfile.MethodModel>of()) {
-                        MethodTypeDesc type = m.methodTypeSymbol();
-                        cb.withMethodBody(m.methodName().stringValue(), type, ClassFile.ACC_PUBLIC, code -> {
-                            code.aload(0);
-                            int slot = 1;
-                            for (ClassDesc p : type.parameterList()) {
-                                var kind = java.lang.classfile.TypeKind.from(p);
-                                code.loadLocal(kind, slot);
-                                slot += kind.slotSize();
-                            }
-                            code.invokespecial(owner, m.methodName().stringValue(), type);
-                            code.return_(java.lang.classfile.TypeKind.from(type.returnType()));
-                        });
-                    }
-                    continue;
-                }
-                for (Method m : c.getDeclaredMethods()) {
-                    if (m.isAnnotationPresent(Mirrored.class) && !Modifier.isAbstract(m.getModifiers())) {
-                        MethodTypeDesc type = MethodType.methodType(m.getReturnType(), m.getParameterTypes())
-                                .describeConstable()
-                                .orElseThrow();
-                        ClassDesc owner = ClassDesc.of(c.getName());
-                        cb.withMethodBody(m.getName(), type, ClassFile.ACC_PUBLIC, code -> {
-                            code.aload(0);
-                            int slot = 1;
-                            for (Class<?> p : m.getParameterTypes()) {
-                                var kind = java.lang.classfile.TypeKind.from(p);
-                                code.loadLocal(kind, slot);
-                                slot += kind.slotSize();
-                            }
-                            code.invokespecial(owner, m.getName(), type);
-                            code.return_(java.lang.classfile.TypeKind.from(m.getReturnType()));
-                        });
-                    }
-                }
-            }
+            mirrorMethods(cb, base);
             if (open != null) {
                 ClassDesc server = ClassDesc.of(SERVER);
                 cb.withField("server", server, ClassFile.ACC_PROTECTED);
@@ -499,47 +407,7 @@ public final class Impl {
                                 .checkcast(h)
                                 .areturn());
             }
-            for (Method m : missing.values()) {
-                MethodTypeDesc type = MethodType.methodType(m.getReturnType(), m.getParameterTypes())
-                        .describeConstable()
-                        .orElseThrow();
-                Method copy = m.getName().equals("clone") && m.getParameterCount() == 0 ? concreteClone(base) : null;
-                if (copy != null) {
-                    // An interface's covariant clone() (EnchantmentStorageMeta clone()): the base's
-                    // clone, whose object is of this class and so implements the interface.
-                    ClassDesc ret = ClassDesc.of(m.getReturnType().getName());
-                    MethodTypeDesc baseType =
-                            MethodTypeDesc.of(ClassDesc.of(copy.getReturnType().getName()));
-                    cb.withMethodBody(
-                            "clone",
-                            type,
-                            ClassFile.ACC_PUBLIC,
-                            code -> code.aload(0)
-                                    .invokevirtual(
-                                            ClassDesc.of(
-                                                    copy.getDeclaringClass().getName()),
-                                            "clone",
-                                            baseType)
-                                    .checkcast(ret)
-                                    .areturn());
-                    continue;
-                }
-                String message = "Open Bukkit Layer: " + m.getDeclaringClass().getSimpleName() + "." + m.getName()
-                        + " is not implemented yet (" + api + ")";
-                int flags = Modifier.isProtected(m.getModifiers()) ? ClassFile.ACC_PROTECTED : ClassFile.ACC_PUBLIC;
-                cb.withMethodBody(
-                        m.getName(),
-                        type,
-                        flags,
-                        code -> code.new_(UOE)
-                                .dup()
-                                .ldc(message)
-                                .invokespecial(
-                                        UOE,
-                                        ConstantDescs.INIT_NAME,
-                                        MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_String))
-                                .athrow());
-            }
+            stubMissing(cb, base, missing, api);
             if (open == null && entity(base)) {
                 goneGuards(cb, base, extra, seen, missing.keySet(), parent);
             }
@@ -549,6 +417,156 @@ public final class Impl {
             return MethodHandles.privateLookupIn(host, MethodHandles.lookup()).defineClass(bytes);
         } catch (IllegalAccessException e) {
             throw new IllegalStateException(e);
+        }
+    }
+
+    /**
+     * The abstract methods of {@code base}, its superclasses and interfaces (and {@code extra}) that no class or
+     * default method implements, by key; {@code seen} gets every interface visited.
+     */
+    private static Map<String, Method> missingMethods(
+            Class<?> base, java.util.List<Class<?>> extra, Set<Class<?>> seen) {
+        Set<String> concrete = new HashSet<>();
+        Map<String, Method> missing = new LinkedHashMap<>();
+        Deque<Class<?>> interfaces = new ArrayDeque<>();
+        for (Class<?> c = base; c != null; c = c.getSuperclass()) {
+            if (facade(c)) {
+                concrete.addAll(concreteFromClassFile(c));
+            } else {
+                for (Method m : c.getDeclaredMethods()) {
+                    if (!Modifier.isAbstract(m.getModifiers())) {
+                        concrete.add(key(m));
+                    }
+                }
+            }
+            interfaces.addAll(java.util.List.of(c.getInterfaces()));
+        }
+        interfaces.addAll(extra);
+        java.util.List<Method> abstracts = new java.util.ArrayList<>();
+        for (Class<?> c = base; c != null; c = c.getSuperclass()) {
+            if (facade(c)) {
+                continue;
+            }
+            for (Method m : c.getDeclaredMethods()) {
+                int mod = m.getModifiers();
+                if (Modifier.isAbstract(mod) && (Modifier.isPublic(mod) || Modifier.isProtected(mod))) {
+                    abstracts.add(m);
+                }
+            }
+        }
+        while (!interfaces.isEmpty()) {
+            Class<?> i = interfaces.pop();
+            if (!seen.add(i)) {
+                continue;
+            }
+            interfaces.addAll(java.util.List.of(i.getInterfaces()));
+            for (Method m : i.getDeclaredMethods()) {
+                if (Modifier.isStatic(m.getModifiers()) || m.isSynthetic()) {
+                    continue;
+                }
+                if (Modifier.isAbstract(m.getModifiers())) {
+                    abstracts.add(m);
+                } else {
+                    concrete.add(key(m));
+                }
+            }
+        }
+        for (Method m : abstracts) {
+            String k = key(m);
+            if (!concrete.contains(k)) {
+                missing.putIfAbsent(k, m);
+            }
+        }
+        return missing;
+    }
+
+    /** Methods that call the inherited {@link Mirrored} one, declared on the generated class itself. */
+    private static void mirrorMethods(java.lang.classfile.ClassBuilder cb, Class<?> base) {
+        for (Class<?> c = base; c != null; c = c.getSuperclass()) {
+            if (facade(c)) {
+                // Read from the class file: the signatures name Mojang's types (CraftServer.getServer()),
+                // so only with NMS mode, where reflection over them can load those types.
+                ClassDesc owner = ClassDesc.of(c.getName());
+                for (var m : NmsMode.attached()
+                        ? mirroredFromClassFile(c)
+                        : java.util.List.<java.lang.classfile.MethodModel>of()) {
+                    MethodTypeDesc type = m.methodTypeSymbol();
+                    cb.withMethodBody(m.methodName().stringValue(), type, ClassFile.ACC_PUBLIC, code -> {
+                        code.aload(0);
+                        int slot = 1;
+                        for (ClassDesc p : type.parameterList()) {
+                            var kind = java.lang.classfile.TypeKind.from(p);
+                            code.loadLocal(kind, slot);
+                            slot += kind.slotSize();
+                        }
+                        code.invokespecial(owner, m.methodName().stringValue(), type);
+                        code.return_(java.lang.classfile.TypeKind.from(type.returnType()));
+                    });
+                }
+                continue;
+            }
+            for (Method m : c.getDeclaredMethods()) {
+                if (m.isAnnotationPresent(Mirrored.class) && !Modifier.isAbstract(m.getModifiers())) {
+                    MethodTypeDesc type = MethodType.methodType(m.getReturnType(), m.getParameterTypes())
+                            .describeConstable()
+                            .orElseThrow();
+                    ClassDesc owner = ClassDesc.of(c.getName());
+                    cb.withMethodBody(m.getName(), type, ClassFile.ACC_PUBLIC, code -> {
+                        code.aload(0);
+                        int slot = 1;
+                        for (Class<?> p : m.getParameterTypes()) {
+                            var kind = java.lang.classfile.TypeKind.from(p);
+                            code.loadLocal(kind, slot);
+                            slot += kind.slotSize();
+                        }
+                        code.invokespecial(owner, m.getName(), type);
+                        code.return_(java.lang.classfile.TypeKind.from(m.getReturnType()));
+                    });
+                }
+            }
+        }
+    }
+
+    /** The still-abstract methods: a covariant clone() calls the base's, every other one throws. */
+    private static void stubMissing(
+            java.lang.classfile.ClassBuilder cb, Class<?> base, Map<String, Method> missing, String api) {
+        for (Method m : missing.values()) {
+            MethodTypeDesc type = MethodType.methodType(m.getReturnType(), m.getParameterTypes())
+                    .describeConstable()
+                    .orElseThrow();
+            Method copy = m.getName().equals("clone") && m.getParameterCount() == 0 ? concreteClone(base) : null;
+            if (copy != null) {
+                // An interface's covariant clone() (EnchantmentStorageMeta clone()): the base's
+                // clone, whose object is of this class and so implements the interface.
+                ClassDesc ret = ClassDesc.of(m.getReturnType().getName());
+                MethodTypeDesc baseType =
+                        MethodTypeDesc.of(ClassDesc.of(copy.getReturnType().getName()));
+                cb.withMethodBody(
+                        "clone",
+                        type,
+                        ClassFile.ACC_PUBLIC,
+                        code -> code.aload(0)
+                                .invokevirtual(
+                                        ClassDesc.of(copy.getDeclaringClass().getName()), "clone", baseType)
+                                .checkcast(ret)
+                                .areturn());
+                continue;
+            }
+            String message = "Open Bukkit Layer: " + m.getDeclaringClass().getSimpleName() + "." + m.getName()
+                    + " is not implemented yet (" + api + ")";
+            int flags = Modifier.isProtected(m.getModifiers()) ? ClassFile.ACC_PROTECTED : ClassFile.ACC_PUBLIC;
+            cb.withMethodBody(
+                    m.getName(),
+                    type,
+                    flags,
+                    code -> code.new_(UOE)
+                            .dup()
+                            .ldc(message)
+                            .invokespecial(
+                                    UOE,
+                                    ConstantDescs.INIT_NAME,
+                                    MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_String))
+                            .athrow());
         }
     }
 

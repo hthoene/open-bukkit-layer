@@ -6,7 +6,6 @@ import io.netty.buffer.Unpooled;
 import io.netty.channel.AbstractChannel;
 import io.netty.channel.AbstractServerChannel;
 import io.netty.channel.ChannelConfig;
-import io.netty.channel.ChannelDuplexHandler;
 import io.netty.channel.ChannelHandler;
 import io.netty.channel.ChannelInboundHandler;
 import io.netty.channel.ChannelHandlerContext;
@@ -33,6 +32,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.network.Connection;
 import net.minecraft.network.DisconnectionDetails;
 import net.minecraft.network.PacketBundleUnpacker;
+import net.minecraft.network.PacketDecoder;
+import net.minecraft.network.PacketListener;
 import net.minecraft.network.PacketEncoder;
 import net.minecraft.network.ProtocolInfo;
 import net.minecraft.network.codec.StreamCodec;
@@ -166,11 +167,20 @@ final class TapChannel extends AbstractChannel {
                 return null;
             });
         }
-        if (state == Taps.CONFIGURATION || state == Taps.PLAY) {
-            loop.call(() -> {
+        loop.call(() -> {
+            decoder();
+            if (state == Taps.CONFIGURATION || state == Taps.PLAY) {
                 encoder();
-                return null;
-            });
+            }
+            return null;
+        });
+    }
+
+    /** The collector at {@code decoder} as Mojang's decoder of the connection's new state. */
+    private void decoder() {
+        ProtocolInfo<?> info = protocol(true);
+        if (info != null && pipeline().get(DECODER) instanceof Inbound) {
+            pipeline().replace(DECODER, DECODER, new Inbound(info));
         }
     }
 
@@ -260,7 +270,7 @@ final class TapChannel extends AbstractChannel {
         Connection.configureSerialization(pipeline, PacketFlow.SERVERBOUND, false, null);
         // Soulshale feeds whole frames: no read demand to wait for.
         pipeline.remove(FlowControlHandler.class);
-        pipeline.replace(DECODER, DECODER, new Inbound());
+        pipeline.replace(DECODER, DECODER, new Inbound(protocol(true)));
         pipeline.addAfter("prepender", COLLECTOR, new Outbound());
         // Until the protocol is set the encoder is Mojang's outbound_config, replaced in place later.
         pipeline.addAfter(pipeline.get("encoder") != null ? "encoder" : "outbound_config", ENCODING, new Encoding());
@@ -522,12 +532,72 @@ final class TapChannel extends AbstractChannel {
         return true;
     }
 
-    /** Where serverbound packets end: Soulshale decodes and handles them. */
-    private final class Inbound extends ChannelDuplexHandler {
+    /**
+     * Where serverbound packets end: Soulshale decodes and handles them. It is Mojang's decoder
+     * of the connection's state as far as plugins look ({@link #decoder}): ProtocolLib finds the
+     * inbound protocol in the {@code PacketDecoder} of the pipeline and passes the packets of a
+     * protocol it does not know to the server unseen, so its listeners could not cancel them.
+     */
+    private final class Inbound extends PacketDecoder<PacketListener> implements ChannelOutboundHandler {
+        @SuppressWarnings("unchecked")
+        Inbound(ProtocolInfo<?> info) {
+            super((ProtocolInfo<PacketListener>) info);
+        }
+
+        @Override
+        protected void decode(ChannelHandlerContext ctx, ByteBuf in, java.util.List<Object> out) {
+            // Never called: channelRead takes every message.
+        }
+
+        @Override
+        public void channelReadComplete(ChannelHandlerContext ctx) {
+            ctx.fireChannelReadComplete();
+        }
+
+        @Override
+        public void channelInactive(ChannelHandlerContext ctx) {
+            ctx.fireChannelInactive();
+        }
+
+        @Override
+        public void bind(ChannelHandlerContext ctx, SocketAddress address, ChannelPromise promise) {
+            ctx.bind(address, promise);
+        }
+
+        @Override
+        public void connect(ChannelHandlerContext ctx, SocketAddress remote, SocketAddress local, ChannelPromise promise) {
+            ctx.connect(remote, local, promise);
+        }
+
+        @Override
+        public void disconnect(ChannelHandlerContext ctx, ChannelPromise promise) {
+            ctx.disconnect(promise);
+        }
+
+        @Override
+        public void close(ChannelHandlerContext ctx, ChannelPromise promise) {
+            ctx.close(promise);
+        }
+
+        @Override
+        public void deregister(ChannelHandlerContext ctx, ChannelPromise promise) {
+            ctx.deregister(promise);
+        }
+
+        @Override
+        public void read(ChannelHandlerContext ctx) {
+            ctx.read();
+        }
+
+        @Override
+        public void flush(ChannelHandlerContext ctx) {
+            ctx.flush();
+        }
+
         @Override
         public void channelRead(ChannelHandlerContext ctx, Object msg) {
             if (capture(msg, true)) {
-                Packet<?> packet = objects ? decode(true, captured) : null;
+                Packet<?> packet = objects ? TapChannel.this.decode(true, captured) : null;
                 if (packet != null) {
                     // The handlers above work on packet objects: what reaches packet_handler counts.
                     captured = null;
@@ -542,7 +612,7 @@ final class TapChannel extends AbstractChannel {
                     if (buf.isReadable()) {
                         byte[] body = new byte[buf.readableBytes()];
                         buf.getBytes(buf.readerIndex(), body);
-                        Packet<?> packet = objectHandlers(true) ? decode(true, body) : null;
+                        Packet<?> packet = objectHandlers(true) ? TapChannel.this.decode(true, body) : null;
                         if (packet != null) {
                             // Up through the handlers that work on packet objects first.
                             ctx.fireChannelRead(packet);

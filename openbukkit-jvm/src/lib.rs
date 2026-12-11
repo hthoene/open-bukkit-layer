@@ -36,6 +36,10 @@ const MIN_ABI_MINOR: u16 = 0;
 const TARGET: &str = env!("OPENBUKKIT_TARGET");
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the ABI structs are a few hundred bytes; `try_from` is not const"
+)]
 static INFO: Info = Info(abi::PluginInfo {
     size: size_of::<abi::PluginInfo>() as u32,
     abi_major: abi::ABI_MAJOR,
@@ -63,7 +67,7 @@ static INFO: Info = Info(abi::PluginInfo {
 /// The plugin's entry point.
 #[unsafe(no_mangle)]
 pub extern "C" fn soulshale_plugin_abi() -> *const abi::PluginInfo {
-    &INFO.0
+    &raw const INFO.0
 }
 
 /// Calls shared with Java: `enable` and `disable` of the Java side (upcall stubs Java writes
@@ -88,7 +92,7 @@ extern "C" fn upcall_loop(f: extern "C" fn(i32) -> i32, n: u64) -> u64 {
         x = f(x);
     }
     std::hint::black_box(x);
-    start.elapsed().as_nanos() as u64
+    u64::try_from(start.elapsed().as_nanos()).unwrap_or(u64::MAX)
 }
 
 /// Defaults of `plugins/<id>/config.toml`.
@@ -206,7 +210,7 @@ fn log_last(message: &str) {
     std::thread::sleep(std::time::Duration::from_millis(300));
 }
 
-/// HotSpot's `abort` hook: the JVM crashed (its report is written) and ends the process.
+/// `HotSpot`'s `abort` hook: the JVM crashed (its report is written) and ends the process.
 extern "C" fn jvm_abort() {
     log_last(&format!(
         "The JVM of the Open Bukkit Layer crashed and ends the server; its crash report is {} \
@@ -240,7 +244,7 @@ fn read_string(call: impl Fn(*mut abi::StrBuf) -> Status) -> Option<String> {
             cap: buf.len(),
             len: 0,
         };
-        if call(&mut out) != status::OK {
+        if call(&raw mut out) != status::OK {
             return None;
         }
         if out.len <= buf.len() {
@@ -378,7 +382,7 @@ unsafe fn table<T>(
 ) -> Result<&'static T, String> {
     let mut found = 0u16;
     // SAFETY: a valid string and out pointer for the call; tables are static in the host.
-    let table = unsafe { (root.interface)(plugin, str(name), major, minor, &mut found) };
+    let table = unsafe { (root.interface)(plugin, str(name), major, minor, &raw mut found) };
     // SAFETY: the host hands out a table of this interface or null.
     unsafe { table.cast::<T>().as_ref() }
         .ok_or_else(|| format!("the server has no plugin interface {name} {major}.{minor}"))
@@ -422,13 +426,14 @@ fn start(host: *const abi::HostRoot, plugin: abi::PluginId) -> Result<(), String
     }
     // A key missing from an existing config.toml takes its default.
     let config = |key: &str| {
+        // SAFETY: a valid string and out pointer for the call.
         read_string(|out| unsafe { (api.config_string)(plugin, str(key), out) })
             .unwrap_or_else(|| default_config(key).to_owned())
     };
     let config_int = |key: &str| {
         let mut value = 0i64;
         // SAFETY: a valid string and out pointer for the call.
-        match unsafe { (api.config_int)(plugin, str(key), &mut value) } {
+        match unsafe { (api.config_int)(plugin, str(key), &raw mut value) } {
             status::OK => value,
             _ => default_config(key).parse().unwrap_or(0),
         }
@@ -436,12 +441,13 @@ fn start(host: *const abi::HostRoot, plugin: abi::PluginId) -> Result<(), String
     let config_bool = |key: &str| {
         let mut value = 0u32;
         // SAFETY: a valid string and out pointer for the call.
-        match unsafe { (api.config_bool)(plugin, str(key), &mut value) } {
+        match unsafe { (api.config_bool)(plugin, str(key), &raw mut value) } {
             status::OK => value != 0,
             _ => default_config(key) == "true",
         }
     };
     let dir = PathBuf::from(
+        // SAFETY: a valid out pointer for the call.
         read_string(|out| unsafe { (life.data_dir)(plugin, out) }).ok_or("no data directory")?,
     );
     let java = java_release();
@@ -458,14 +464,13 @@ fn start(host: *const abi::HostRoot, plugin: abi::PluginId) -> Result<(), String
         ));
     }
     let libjvm = libjvm(&home);
-    let lib = match LIBJVM.get() {
-        Some(_) => return Err("a JVM was already started in this process".to_owned()),
-        None => {
-            // SAFETY: libjvm's initialisers are safe to run.
-            let lib = unsafe { open_libjvm(&libjvm) }
-                .map_err(|e| format!("cannot load {}: {e}", libjvm.display()))?;
-            LIBJVM.get_or_init(|| lib)
-        }
+    let lib = if LIBJVM.get().is_some() {
+        return Err("a JVM was already started in this process".to_owned());
+    } else {
+        // SAFETY: libjvm's initialisers are safe to run.
+        let lib = unsafe { open_libjvm(&libjvm) }
+            .map_err(|e| format!("cannot load {}: {e}", libjvm.display()))?;
+        LIBJVM.get_or_init(|| lib)
     };
     // SAFETY: the symbol has the JNI invocation signature.
     let create: libloading::Symbol<CreateJavaVm> = unsafe { lib.get(b"JNI_CreateJavaVM\0") }
@@ -615,7 +620,7 @@ fn start(host: *const abi::HostRoot, plugin: abi::PluginId) -> Result<(), String
     });
     let mut args = JavaVMInitArgs {
         version: 0x0015_0000, // JNI_VERSION_21
-        nOptions: raw.len() as jint,
+        nOptions: jint::try_from(raw.len()).map_err(|_| "too many JVM options")?,
         options: raw.as_mut_ptr(),
         ignoreUnrecognized: false,
     };
@@ -625,7 +630,7 @@ fn start(host: *const abi::HostRoot, plugin: abi::PluginId) -> Result<(), String
     #[cfg(unix)]
     let saved = signals::before_jvm();
     // SAFETY: valid arguments for the call.
-    let rc = unsafe { create(&mut vm, &mut env, (&raw mut args).cast()) };
+    let rc = unsafe { create(&raw mut vm, &raw mut env, (&raw mut args).cast()) };
     #[cfg(unix)]
     signals::after_jvm(&saved);
     if rc != JNI_OK {
@@ -676,17 +681,16 @@ unsafe fn load_again(
     // SAFETY: `vm` is the running JVM; its invocation table is filled by it.
     let invoke = unsafe { &**vm };
     // SAFETY: as above, with a valid out pointer.
-    let attached = match unsafe { (invoke.v1_2.GetEnv)(vm, &mut env, 0x0015_0000) } {
-        JNI_OK => false,
-        _ => {
-            // SAFETY: as above.
-            let rc =
-                unsafe { (invoke.v1_1.AttachCurrentThread)(vm, &mut env, std::ptr::null_mut()) };
-            if rc != JNI_OK {
-                return Err(format!("cannot attach the thread to the JVM ({rc})"));
-            }
-            true
+    let attached = if unsafe { (invoke.v1_2.GetEnv)(vm, &raw mut env, 0x0015_0000) } == JNI_OK {
+        false
+    } else {
+        // SAFETY: as above.
+        let rc =
+            unsafe { (invoke.v1_1.AttachCurrentThread)(vm, &raw mut env, std::ptr::null_mut()) };
+        if rc != JNI_OK {
+            return Err(format!("cannot attach the thread to the JVM ({rc})"));
         }
+        true
     };
     // SAFETY: a valid environment of the current thread.
     let result = unsafe { call_boot(env.cast::<JNIEnv>(), host, plugin) };
@@ -758,7 +762,7 @@ fn max_players(srv: Option<&server::Server>, plugin: abi::PluginId) -> u32 {
         return 0;
     };
     let mut stats = server::ServerStats {
-        size: size_of::<server::ServerStats>() as u32,
+        size: u32::try_from(size_of::<server::ServerStats>()).unwrap_or(u32::MAX),
         tick: 0,
         mspt: 0.0,
         tps: 0.0,
@@ -767,7 +771,7 @@ fn max_players(srv: Option<&server::Server>, plugin: abi::PluginId) -> u32 {
         max_players: 0,
     };
     // SAFETY: a valid out pointer for the call.
-    match unsafe { (srv.stats)(plugin, &mut stats) } {
+    match unsafe { (srv.stats)(plugin, &raw mut stats) } {
         status::OK => stats.max_players,
         _ => 0,
     }
@@ -782,8 +786,8 @@ fn heap_option(admin: &str) -> Option<&str> {
 }
 
 /// Whether `plugins` holds a plugin that keeps a large, busy heap: one that taps the network
-/// (PacketEvents, ProtocolLib, GrimAC with its own PacketEvents inside; an anti cheat, as a rule,
-/// fills the heap with per-player copies of the world) or a world generator (Iris, Terra, TerraformGenerator: gigabytes of live
+/// (`PacketEvents`, `ProtocolLib`, `GrimAC` with its own `PacketEvents` inside; an anti cheat, as a rule,
+/// fills the heap with per-player copies of the world) or a world generator (Iris, Terra, `TerraformGenerator`: gigabytes of live
 /// generation data on many threads, where each serial collection stops them all, #700).
 fn heap_heavy_installed(plugins: &Path) -> bool {
     std::fs::read_dir(plugins).is_ok_and(|entries| {
@@ -903,8 +907,8 @@ fn vector_api(setting: &str, user: &str, installed: impl FnOnce() -> bool) -> bo
 }
 
 /// Whether the CPU has SIMD registers of at least 256 bits (x86-64 AVX2, ARM SVE of 256 bits or
-/// more), the width HotSpot then gives the Vector API's preferred species. With 128-bit vectors
-/// (SSE, NEON) Iris' kernels convert doubles to ints in 64-bit vectors, which HotSpot does not
+/// more), the width `HotSpot` then gives the Vector API's preferred species. With 128-bit vectors
+/// (SSE, NEON) Iris' kernels convert doubles to ints in 64-bit vectors, which `HotSpot` does not
 /// compile to vector code: measured 17 times slower than its scalar kernels (#763).
 fn wide_simd() -> bool {
     #[cfg(target_arch = "x86_64")]
@@ -1122,7 +1126,9 @@ unsafe fn call_boot(
         }
         let args = [
             jvalue { j: host as i64 },
-            jvalue { i: plugin as i32 },
+            jvalue {
+                i: plugin.cast_signed(),
+            },
             jvalue {
                 j: CALLS.as_ptr() as i64,
             },
@@ -1233,7 +1239,7 @@ mod tests {
             ]
         );
         assert_eq!(dropped, ["-cp a.jar"]);
-        assert!(split_java_options("  ").0.is_empty());
+        assert_eq!(split_java_options("  ").0, [] as [std::string::String; 0]);
     }
 
     #[test]

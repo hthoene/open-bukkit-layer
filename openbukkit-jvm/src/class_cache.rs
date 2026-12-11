@@ -7,7 +7,7 @@
 //! options (`openbukkit.jvm.class-cache.args`, never read back from a file). Once nobody is
 //! online the Java side writes the archive in a separate `java -Xshare:dump` process with these
 //! options, and then turns the pending key into
-//! the archive's key. The running JVM never dumps itself: after `VM.cds dynamic_dump` HotSpot
+//! the archive's key. The running JVM never dumps itself: after `VM.cds dynamic_dump` `HotSpot`
 //! (25) keeps a lambda proxy table pointing into the freed dump buffer and crashes at the next
 //! lambda it links (#603). A start whose key equals the archive's maps it. The key holds
 //! everything the archive depends on: the JVM, its options and every jar of the layer and the
@@ -92,7 +92,8 @@ fn has_base_archive(libjvm: &Path) -> bool {
         .is_some_and(|entries| {
             entries.flatten().any(|e| {
                 let name = e.file_name().to_string_lossy().into_owned();
-                name.starts_with("classes") && name.ends_with(".jsa")
+                name.starts_with("classes")
+                    && Path::new(&name).extension().is_some_and(|ext| ext == "jsa")
             })
         })
 }

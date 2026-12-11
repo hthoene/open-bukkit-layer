@@ -33,7 +33,7 @@ final class SelfTest748 {
             return true;
         } catch (UnsupportedOperationException e) {
             String m = String.valueOf(e.getMessage());
-            if (m.contains("too old") || m.contains("needs a newer server")) {
+            if (m.contains("does not support") || m.contains("needs a newer server")) {
                 return false;
             }
             throw e;

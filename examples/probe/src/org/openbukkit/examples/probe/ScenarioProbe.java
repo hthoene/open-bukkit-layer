@@ -244,9 +244,15 @@ final class ScenarioProbe implements CommandExecutor {
         Player p = Bukkit.getPlayerExact(name);
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("prefix", api.getMethod("getPlayerPrefix").invoke(instance));
-        out.put("bedrock", p == null ? null : api.getMethod("isFloodgatePlayer", java.util.UUID.class)
-                .invoke(instance, p.getUniqueId()));
-        out.put("bedrock_players", ((java.util.Collection<?>) api.getMethod("getPlayers").invoke(instance)).size());
+        out.put(
+                "bedrock",
+                p == null
+                        ? null
+                        : api.getMethod("isFloodgatePlayer", java.util.UUID.class)
+                                .invoke(instance, p.getUniqueId()));
+        out.put(
+                "bedrock_players",
+                ((java.util.Collection<?>) api.getMethod("getPlayers").invoke(instance)).size());
         return out;
     }
 

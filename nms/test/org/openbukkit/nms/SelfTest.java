@@ -222,7 +222,9 @@ public final class SelfTest {
         net.minecraft.server.network.ServerLoginPacketListenerImpl.class
                 .getMethod("startClientVerification", com.mojang.authlib.GameProfile.class)
                 .invoke(login, profile);
-        check(TapChannel.givenProfile(login) == profile, "Paper's ServerLoginPacketListenerImpl.startClientVerification");
+        check(
+                TapChannel.givenProfile(login) == profile,
+                "Paper's ServerLoginPacketListenerImpl.startClientVerification");
     }
 
     /** What plugins read of the shadow level and the server around it. */
@@ -334,7 +336,7 @@ public final class SelfTest {
                         "readExistingSavedData",
                         net.minecraft.world.level.storage.LevelStorageSource.LevelStorageAccess.class,
                         net.minecraft.resources.ResourceKey.class,
-                        net.minecraft.core.HolderLookup.Provider.class,
+                        net.minecraft.core.HolderGetter.Provider.class,
                         net.minecraft.world.level.saveddata.SavedDataType.class)
                 .invoke(
                         null,
@@ -378,8 +380,6 @@ public final class SelfTest {
             net.minecraft.world.level.levelgen.WorldGenSettings.class,
             net.minecraft.resources.ResourceKey.class,
             net.minecraft.world.level.dimension.LevelStem.class,
-            boolean.class,
-            long.class,
             List.class,
             boolean.class,
             net.minecraft.resources.ResourceKey.class,
@@ -402,8 +402,6 @@ public final class SelfTest {
                                     net.minecraft.core.registries.Registries.DIMENSION,
                                     net.minecraft.resources.Identifier.parse("selftest:new")),
                             null,
-                            false,
-                            0L,
                             List.of(),
                             false,
                             null,
@@ -514,7 +512,7 @@ public final class SelfTest {
                         && !light[1].isInitialisedVisible(),
                 "Paper's ChunkAccess.locX/locZ and starlight$getBlockNibbles of a chunk without light");
         net.minecraft.nbt.CompoundTag tag = new net.minecraft.nbt.CompoundTag();
-        tag.putString("Status", "minecraft:full");
+        tag.putString("status", "minecraft:full");
         tag.putInt("xPos", 5);
         tag.putInt("zPos", 6);
         tag.putBoolean("isLightOn", true);

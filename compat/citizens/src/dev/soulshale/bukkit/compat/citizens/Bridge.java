@@ -43,7 +43,7 @@ public final class Bridge {
     public static void registerControllers() {
         for (EntityType type : EntityType.values()) {
             if (type == EntityType.PLAYER || type.isAlive() && type.isSpawnable() && type != EntityType.ARMOR_STAND) {
-                EntityControllers.setEntityControllerForType(type, SoulshaleController.class);
+                EntityControllers.setEntityControllerForType(type, SoulshaleController.forType(type));
             }
         }
     }
@@ -51,7 +51,8 @@ public final class Bridge {
     /**
      * Citizens sends chat to players through Adventure's Bukkit platform, whose audiences need
      * Minecraft's internals (NMS mode). Its audiences here are the Bukkit senders themselves: a
-     * message is Adventure's JSON, read by the server's own Adventure ({@link #toNative}).
+     * message is Adventure's JSON, read by the server's own Adventure ({@link #toNative}). They
+     * come from the stand-in {@code BukkitAudiences.create}; this sets them when Citizens has none.
      */
     public static void adventureMessages() {
         try {
@@ -61,10 +62,22 @@ public final class Bridge {
             if (audiences.get(null) != null) {
                 return;
             }
-            ClassLoader loader = messaging.getClassLoader();
+            audiences.set(null, audiences(messaging.getClassLoader()));
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            org.bukkit.Bukkit.getLogger().warning("Citizens' chat messages to players stay plain: " + e);
+        }
+    }
+
+    /**
+     * Citizens' {@code BukkitAudiences} (its relocated type, loaded by {@code loader}): every
+     * audience it hands out is the Bukkit sender it was asked for.
+     */
+    @SuppressWarnings("unchecked")
+    public static <T> T audiences(ClassLoader loader) {
+        try {
             Class<?> platform = Class.forName("clib.net.kyori.adventure.platform.bukkit.BukkitAudiences", true, loader);
             Class<?> audience = Class.forName("clib.net.kyori.adventure.audience.Audience", true, loader);
-            Object proxy = java.lang.reflect.Proxy.newProxyInstance(loader, new Class<?>[] {platform}, (p, m, args) -> {
+            return (T) java.lang.reflect.Proxy.newProxyInstance(loader, new Class<?>[] {platform}, (p, m, args) -> {
                 if (m.getReturnType() == audience) {
                     java.util.List<Object> to = new java.util.ArrayList<>();
                     if (args != null && args.length > 0 && args[0] instanceof org.bukkit.command.CommandSender cs) {
@@ -74,9 +87,8 @@ public final class Bridge {
                 }
                 return defaultValue(m.getReturnType());
             });
-            audiences.set(null, proxy);
-        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
-            org.bukkit.Bukkit.getLogger().warning("Citizens' chat messages to players stay plain: " + e);
+        } catch (ClassNotFoundException e) {
+            throw new IllegalStateException("Citizens' Adventure is not loaded", e);
         }
     }
 

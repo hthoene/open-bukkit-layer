@@ -2,7 +2,7 @@
 package dev.soulshale.bukkit;
 
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.SsCore;
+import dev.soulshale.jvm.abi.SoulCore;
 import org.bukkit.generator.ChunkGenerator;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -40,7 +40,7 @@ final class WorldStems {
         } catch (ClassNotFoundException | IllegalArgumentException e) {
             return null;
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
-            Native.log(SsCore.log_level.WARN, "World " + world + ": the dimension type its plugin staged could not be read ("
+            Native.log(SoulCore.log_level.WARN, "World " + world + ": the dimension type its plugin staged could not be read ("
                     + e + "); the environment's is used");
             return null;
         }

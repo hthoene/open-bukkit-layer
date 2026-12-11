@@ -49,7 +49,7 @@ public final class Materials {
 
     private static synchronized Material slow(int state) {
         Native.scratch();
-        String name = Native.readString(buf -> SsBlocks.state_text(Native.plugin, state, buf));
+        String name = Native.readString(buf -> SoulBlocks.state_text(Native.plugin, state, buf));
         if (name == null) {
             return Material.AIR;
         }
@@ -76,7 +76,7 @@ public final class Materials {
         Material block = m.isLegacy() ? LegacyMaterials.modern(m, 0, false) : m;
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
-        Ctx.check(SsBlocks.parse_state(Native.plugin, s.str(block.getKey().toString()), out), "block state of " + m);
+        Ctx.check(SoulBlocks.parse_state(Native.plugin, s.str(block.getKey().toString()), out), "block state of " + m);
         id = out.get(JAVA_INT, 0);
         STATE[m.ordinal()] = id;
         return id;

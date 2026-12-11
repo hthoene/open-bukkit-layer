@@ -9,8 +9,8 @@ import static java.lang.foreign.ValueLayout.*;
 
 /** Interface soulshale.inventories 1.5: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
-public final class SsInventories {
-    private SsInventories() {}
+public final class SoulInventories {
+    private SoulInventories() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
@@ -43,13 +43,13 @@ public final class SsInventories {
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             JAVA_INT.withName("size"),
             MemoryLayout.paddingLayout(4),
-            SsCore.Str.LAYOUT.withName("menu_type"),
-            SsCore.Text.LAYOUT.withName("title"),
-            SsCore.Items.LAYOUT.withName("items"),
+            SoulCore.Str.LAYOUT.withName("menu_type"),
+            SoulCore.Text.LAYOUT.withName("title"),
+            SoulCore.Items.LAYOUT.withName("items"),
             JAVA_LONG.withName("container"),
             JAVA_INT.withName("bound"),
-            SsCore.BlockPos.LAYOUT.withName("block"),
-            SsCore.Str.LAYOUT.withName("offers")).withName("MenuSpec");
+            SoulCore.BlockPos.LAYOUT.withName("block"),
+            SoulCore.Str.LAYOUT.withName("offers")).withName("MenuSpec");
     }
 
     /** Record MerchantMenuInfo: layout, size and field offsets. */
@@ -62,7 +62,7 @@ public final class SsInventories {
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             JAVA_INT.withName("size"),
             MemoryLayout.paddingLayout(4),
-            SsCore.Uuid.LAYOUT.withName("entity"),
+            SoulCore.Uuid.LAYOUT.withName("entity"),
             JAVA_INT.withName("selected"),
             MemoryLayout.paddingLayout(4)).withName("MerchantMenuInfo");
     }
@@ -103,7 +103,7 @@ public final class SsInventories {
     }
 
     private static final class H_slot {
-        static final MethodHandle H = Native.link(T.TABLE, 8, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, SsCore.Str.LAYOUT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, 8, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, SoulCore.Str.LAYOUT, ADDRESS), false);
     }
     /** inventories.slot [read(holder)] -> ItemStack (normal). */
     public static int slot(MemorySegment ctx, MemorySegment holder, MemorySegment slot, MemorySegment out) {
@@ -118,7 +118,7 @@ public final class SsInventories {
     }
 
     private static final class H_set_slot {
-        static final MethodHandle H = Native.link(T.TABLE, 16, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, SsCore.Str.LAYOUT, JAVA_LONG), false);
+        static final MethodHandle H = Native.link(T.TABLE, 16, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, SoulCore.Str.LAYOUT, JAVA_LONG), false);
     }
     /** inventories.set_slot [write(holder)] (normal). */
     public static int set_slot(MemorySegment ctx, MemorySegment holder, MemorySegment slot, long stack) {
@@ -133,7 +133,7 @@ public final class SsInventories {
     }
 
     private static final class H_give {
-        static final MethodHandle H = Native.link(T.TABLE, 24, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, JAVA_LONG), false);
+        static final MethodHandle H = Native.link(T.TABLE, 24, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, JAVA_LONG), false);
     }
     /** inventories.give [write(player)] (normal). */
     public static int give(MemorySegment ctx, MemorySegment player, long stack) {
@@ -148,7 +148,7 @@ public final class SsInventories {
     }
 
     private static final class H_open_menu {
-        static final MethodHandle H = Native.link(T.TABLE, 32, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, ADDRESS, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, 32, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, ADDRESS, ADDRESS), false);
     }
     /** inventories.open_menu [write(player)] -> u32 (normal). */
     public static int open_menu(MemorySegment ctx, MemorySegment player, MemorySegment spec, MemorySegment out) {
@@ -163,7 +163,7 @@ public final class SsInventories {
     }
 
     private static final class H_menu_slot {
-        static final MethodHandle H = Native.link(T.TABLE, 40, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, JAVA_INT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, 40, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, JAVA_INT, ADDRESS), false);
     }
     /** inventories.menu_slot [read(player)] -> ItemStack (normal). */
     public static int menu_slot(MemorySegment ctx, MemorySegment player, int slot, MemorySegment out) {
@@ -178,7 +178,7 @@ public final class SsInventories {
     }
 
     private static final class H_set_menu_slot {
-        static final MethodHandle H = Native.link(T.TABLE, 48, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, JAVA_INT, JAVA_LONG), false);
+        static final MethodHandle H = Native.link(T.TABLE, 48, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, JAVA_INT, JAVA_LONG), false);
     }
     /** inventories.set_menu_slot [write(player)] (normal). */
     public static int set_menu_slot(MemorySegment ctx, MemorySegment player, int slot, long stack) {
@@ -193,7 +193,7 @@ public final class SsInventories {
     }
 
     private static final class H_close_menu {
-        static final MethodHandle H = Native.link(T.TABLE, 56, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT), false);
+        static final MethodHandle H = Native.link(T.TABLE, 56, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT), false);
     }
     /** inventories.close_menu [write(player)] (normal). */
     public static int close_menu(MemorySegment ctx, MemorySegment player) {
@@ -283,7 +283,7 @@ public final class SsInventories {
     }
 
     private static final class H_set_menu_title {
-        static final MethodHandle H = Native.link(T.TABLE, 104, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, SsCore.Text.LAYOUT), false);
+        static final MethodHandle H = Native.link(T.TABLE, 104, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, SoulCore.Text.LAYOUT), false);
     }
     /** inventories.set_menu_title [write(player)] (normal). */
     public static int set_menu_title(MemorySegment ctx, MemorySegment player, MemorySegment title) {
@@ -298,7 +298,7 @@ public final class SsInventories {
     }
 
     private static final class H_menu_cursor {
-        static final MethodHandle H = Native.link(T.TABLE, 112, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, 112, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, ADDRESS), false);
     }
     /** inventories.menu_cursor [read(player)] -> ItemStack (normal). */
     public static int menu_cursor(MemorySegment ctx, MemorySegment player, MemorySegment out) {
@@ -313,7 +313,7 @@ public final class SsInventories {
     }
 
     private static final class H_set_menu_cursor {
-        static final MethodHandle H = Native.link(T.TABLE, 120, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, JAVA_LONG), false);
+        static final MethodHandle H = Native.link(T.TABLE, 120, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, JAVA_LONG), false);
     }
     /** inventories.set_menu_cursor [write(player)] (normal). */
     public static int set_menu_cursor(MemorySegment ctx, MemorySegment player, long stack) {
@@ -328,7 +328,7 @@ public final class SsInventories {
     }
 
     private static final class H_menu_data {
-        static final MethodHandle H = Native.link(T.TABLE, 128, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, JAVA_INT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, 128, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, JAVA_INT, ADDRESS), false);
     }
     /** inventories.menu_data [read(player)] -> i32 (normal). */
     public static int menu_data(MemorySegment ctx, MemorySegment player, int index, MemorySegment out) {
@@ -343,7 +343,7 @@ public final class SsInventories {
     }
 
     private static final class H_set_menu_data {
-        static final MethodHandle H = Native.link(T.TABLE, 136, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, JAVA_INT, JAVA_INT), false);
+        static final MethodHandle H = Native.link(T.TABLE, 136, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, JAVA_INT, JAVA_INT), false);
     }
     /** inventories.set_menu_data [write(player)] (normal). */
     public static int set_menu_data(MemorySegment ctx, MemorySegment player, int index, int value) {
@@ -358,7 +358,7 @@ public final class SsInventories {
     }
 
     private static final class H_anvil_text {
-        static final MethodHandle H = Native.link(T.TABLE, 144, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, 144, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, ADDRESS), false);
     }
     /** inventories.anvil_text [read(player)] -> Str (normal). */
     public static int anvil_text(MemorySegment ctx, MemorySegment player, MemorySegment out) {
@@ -373,7 +373,7 @@ public final class SsInventories {
     }
 
     private static final class H_anvil {
-        static final MethodHandle H = Native.link(T.TABLE, 152, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, 152, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, ADDRESS), false);
     }
     /** inventories.anvil [read(player)] -> AnvilState (normal). */
     public static int anvil(MemorySegment ctx, MemorySegment player, MemorySegment out) {
@@ -388,7 +388,7 @@ public final class SsInventories {
     }
 
     private static final class H_set_anvil {
-        static final MethodHandle H = Native.link(T.TABLE, 160, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, 160, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, ADDRESS), false);
     }
     /** inventories.set_anvil [write(player)] (normal). */
     public static int set_anvil(MemorySegment ctx, MemorySegment player, MemorySegment state) {
@@ -403,7 +403,7 @@ public final class SsInventories {
     }
 
     private static final class H_menu_recipe {
-        static final MethodHandle H = Native.link(T.TABLE, 168, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, 168, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, ADDRESS), false);
     }
     /** inventories.menu_recipe [read(player)] -> Key (normal). */
     public static int menu_recipe(MemorySegment ctx, MemorySegment player, MemorySegment out) {
@@ -418,7 +418,7 @@ public final class SsInventories {
     }
 
     private static final class H_merchant {
-        static final MethodHandle H = Native.link(T.TABLE, 176, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, 176, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, ADDRESS), false);
     }
     /** inventories.merchant [read(player)] -> MerchantMenuInfo (normal). */
     public static int merchant(MemorySegment ctx, MemorySegment player, MemorySegment out) {
@@ -433,7 +433,7 @@ public final class SsInventories {
     }
 
     private static final class H_menu_offers {
-        static final MethodHandle H = Native.link(T.TABLE, 184, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, 184, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, ADDRESS), false);
     }
     /** inventories.menu_offers [read(player)] -> Str (normal). */
     public static int menu_offers(MemorySegment ctx, MemorySegment player, MemorySegment out) {
@@ -448,7 +448,7 @@ public final class SsInventories {
     }
 
     private static final class H_broadcast_changes {
-        static final MethodHandle H = Native.link(T.TABLE, 192, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT), false);
+        static final MethodHandle H = Native.link(T.TABLE, 192, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT), false);
     }
     /** inventories.broadcast_changes [write(player)] (normal). */
     public static int broadcast_changes(MemorySegment ctx, MemorySegment player) {
@@ -463,7 +463,7 @@ public final class SsInventories {
     }
 
     private static final class H_move_slot {
-        static final MethodHandle H = Native.link(T.TABLE, 200, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, SsCore.Str.LAYOUT, SsCore.Str.LAYOUT, JAVA_INT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, 200, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, SoulCore.Str.LAYOUT, SoulCore.Str.LAYOUT, JAVA_INT, ADDRESS), false);
     }
     /** inventories.move_slot [write(holder)] -> u32 (normal). */
     public static int move_slot(MemorySegment ctx, MemorySegment holder, MemorySegment from, MemorySegment to, int count, MemorySegment out) {
@@ -478,7 +478,7 @@ public final class SsInventories {
     }
 
     private static final class H_swap_slots {
-        static final MethodHandle H = Native.link(T.TABLE, 208, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, SsCore.Str.LAYOUT, SsCore.Str.LAYOUT), false);
+        static final MethodHandle H = Native.link(T.TABLE, 208, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, SoulCore.Str.LAYOUT, SoulCore.Str.LAYOUT), false);
     }
     /** inventories.swap_slots [write(holder)] (normal). */
     public static int swap_slots(MemorySegment ctx, MemorySegment holder, MemorySegment a, MemorySegment b) {
@@ -493,7 +493,7 @@ public final class SsInventories {
     }
 
     private static final class H_take_into {
-        static final MethodHandle H = Native.link(T.TABLE, 216, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, SsCore.Str.LAYOUT, JAVA_LONG, JAVA_INT, JAVA_INT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, 216, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, SoulCore.Str.LAYOUT, JAVA_LONG, JAVA_INT, JAVA_INT, ADDRESS), false);
     }
     /** inventories.take_into [write(holder)] -> u32 (normal). */
     public static int take_into(MemorySegment ctx, MemorySegment holder, MemorySegment slot, long container, int container_slot, int count, MemorySegment out) {

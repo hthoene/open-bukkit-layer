@@ -5,8 +5,8 @@ import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.SsCore;
-import dev.soulshale.jvm.abi.SsData;
+import dev.soulshale.jvm.abi.SoulCore;
+import dev.soulshale.jvm.abi.SoulData;
 import java.lang.foreign.MemorySegment;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -46,13 +46,13 @@ final class VEntityCore {
             NamespacedKey key = t.getKey();
             int kind = key == null ? 0 : Api.key(key.toString());
             var s = Native.scratch();
-            MemorySegment info = s.alloc(SsData.EntityTypeInfo.SIZE);
-            info.set(JAVA_INT, SsData.EntityTypeInfo.size, (int) SsData.EntityTypeInfo.SIZE);
-            if (kind == 0 || SsData.entity_type(Native.plugin, kind, info) != SsCore.status.OK) {
+            MemorySegment info = s.alloc(SoulData.EntityTypeInfo.SIZE);
+            info.set(JAVA_INT, SoulData.EntityTypeInfo.size, (int) SoulData.EntityTypeInfo.SIZE);
+            if (kind == 0 || SoulData.entity_type(Native.plugin, kind, info) != SoulCore.status.OK) {
                 return NO_DIMENSIONS;
             }
-            return new float[] {info.get(java.lang.foreign.ValueLayout.JAVA_FLOAT, SsData.EntityTypeInfo.height),
-                    info.get(java.lang.foreign.ValueLayout.JAVA_FLOAT, SsData.EntityTypeInfo.eye_height)};
+            return new float[] {info.get(java.lang.foreign.ValueLayout.JAVA_FLOAT, SoulData.EntityTypeInfo.height),
+                    info.get(java.lang.foreign.ValueLayout.JAVA_FLOAT, SoulData.EntityTypeInfo.eye_height)};
         });
         return dims.length == 0 ? null : dims;
     }
@@ -66,19 +66,19 @@ final class VEntityCore {
                 return SpawnCategory.MISC;
             }
             var s = Native.scratch();
-            MemorySegment info = s.alloc(SsData.EntityTypeInfo.SIZE);
-            info.set(JAVA_INT, SsData.EntityTypeInfo.size, (int) SsData.EntityTypeInfo.SIZE);
-            if (SsData.entity_type(Native.plugin, kind, info) != SsCore.status.OK) {
+            MemorySegment info = s.alloc(SoulData.EntityTypeInfo.SIZE);
+            info.set(JAVA_INT, SoulData.EntityTypeInfo.size, (int) SoulData.EntityTypeInfo.SIZE);
+            if (SoulData.entity_type(Native.plugin, kind, info) != SoulCore.status.OK) {
                 return SpawnCategory.MISC;
             }
-            return switch (info.get(JAVA_INT, SsData.EntityTypeInfo.category)) {
-                case SsData.mob_category.MONSTER -> SpawnCategory.MONSTER;
-                case SsData.mob_category.CREATURE -> SpawnCategory.ANIMAL;
-                case SsData.mob_category.AMBIENT -> SpawnCategory.AMBIENT;
-                case SsData.mob_category.AXOLOTLS -> SpawnCategory.AXOLOTL;
-                case SsData.mob_category.UNDERGROUND_WATER_CREATURE -> SpawnCategory.WATER_UNDERGROUND_CREATURE;
-                case SsData.mob_category.WATER_CREATURE -> SpawnCategory.WATER_ANIMAL;
-                case SsData.mob_category.WATER_AMBIENT -> SpawnCategory.WATER_AMBIENT;
+            return switch (info.get(JAVA_INT, SoulData.EntityTypeInfo.category)) {
+                case SoulData.mob_category.MONSTER -> SpawnCategory.MONSTER;
+                case SoulData.mob_category.CREATURE -> SpawnCategory.ANIMAL;
+                case SoulData.mob_category.AMBIENT -> SpawnCategory.AMBIENT;
+                case SoulData.mob_category.AXOLOTLS -> SpawnCategory.AXOLOTL;
+                case SoulData.mob_category.UNDERGROUND_WATER_CREATURE -> SpawnCategory.WATER_UNDERGROUND_CREATURE;
+                case SoulData.mob_category.WATER_CREATURE -> SpawnCategory.WATER_ANIMAL;
+                case SoulData.mob_category.WATER_AMBIENT -> SpawnCategory.WATER_AMBIENT;
                 default -> SpawnCategory.MISC;
             };
         });
@@ -93,11 +93,11 @@ final class VEntityCore {
         }
         int key = Api.key(name);
         var s = Native.scratch();
-        MemorySegment info = s.alloc(SsData.AttributeInfo.SIZE);
-        info.set(JAVA_INT, SsData.AttributeInfo.size, (int) SsData.AttributeInfo.SIZE);
-        Ctx.check(key == 0 ? SsCore.status.NOT_FOUND : SsData.attribute(Native.plugin, key, info),
+        MemorySegment info = s.alloc(SoulData.AttributeInfo.SIZE);
+        info.set(JAVA_INT, SoulData.AttributeInfo.size, (int) SoulData.AttributeInfo.SIZE);
+        Ctx.check(key == 0 ? SoulCore.status.NOT_FOUND : SoulData.attribute(Native.plugin, key, info),
                 "Attribute " + name);
-        double value = info.get(JAVA_DOUBLE, SsData.AttributeInfo.default_value);
+        double value = info.get(JAVA_DOUBLE, SoulData.AttributeInfo.default_value);
         ATTRIBUTE_DEFAULTS.put(name, value);
         return value;
     }

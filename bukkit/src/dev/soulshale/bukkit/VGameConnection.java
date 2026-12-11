@@ -104,7 +104,7 @@ public abstract class VGameConnection implements PlayerGameConnection {
     /** Sends the player back into the configuration phase (Vanilla's {@code start_configuration}). */
     @Override
     public void reenterConfiguration() {
-        if (dev.soulshale.jvm.Native.table(dev.soulshale.jvm.abi.SsNetwork.NAME, dev.soulshale.jvm.abi.SsNetwork.MAJOR, 2)
+        if (dev.soulshale.jvm.Native.table(dev.soulshale.jvm.abi.SoulNetwork.NAME, dev.soulshale.jvm.abi.SoulNetwork.MAJOR, 2)
                 .equals(java.lang.foreign.MemorySegment.NULL)) {
             throw new UnsupportedOperationException("Soulshale: reenterConfiguration needs a newer server (network 1.2)");
         }
@@ -115,7 +115,7 @@ public abstract class VGameConnection implements PlayerGameConnection {
         boolean added = ServerPackets.reconfiguring(player.getUniqueId(), player.getName());
         var s = dev.soulshale.jvm.Native.scratch();
         try {
-            Ctx.check(dev.soulshale.jvm.abi.SsNetwork.reconfigure(dev.soulshale.jvm.Native.plugin, s.uuid(player.getUniqueId())),
+            Ctx.check(dev.soulshale.jvm.abi.SoulNetwork.reconfigure(dev.soulshale.jvm.Native.plugin, s.uuid(player.getUniqueId())),
                     "PlayerGameConnection.reenterConfiguration");
         } catch (RuntimeException e) {
             if (added) {

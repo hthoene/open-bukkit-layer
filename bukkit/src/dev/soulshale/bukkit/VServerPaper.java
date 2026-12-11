@@ -2,9 +2,9 @@
 package dev.soulshale.bukkit;
 
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.SsCore;
-import dev.soulshale.jvm.abi.SsRecipes;
-import dev.soulshale.jvm.abi.SsServer;
+import dev.soulshale.jvm.abi.SoulCore;
+import dev.soulshale.jvm.abi.SoulRecipes;
+import dev.soulshale.jvm.abi.SoulServer;
 import java.lang.foreign.MemorySegment;
 import java.util.ArrayList;
 import java.util.List;
@@ -34,7 +34,7 @@ interface VServerPaper extends Server {
     @Override
     default void restart() {
         var s = Native.scratch();
-        Ctx.check(SsServer.schedule_restart(Native.plugin, 0, s.str("")), "Server.restart");
+        Ctx.check(SoulServer.schedule_restart(Native.plugin, 0, s.str("")), "Server.restart");
     }
 
     /**
@@ -68,13 +68,13 @@ interface VServerPaper extends Server {
             throw new IllegalArgumentException("Max players must not be negative");
         }
         NativeProps.server("Server.setMaxPlayers");
-        Ctx.check(SsServer.set_max_players(Native.plugin, maxPlayers), "Server.setMaxPlayers");
+        Ctx.check(SoulServer.set_max_players(Native.plugin, maxPlayers), "Server.setMaxPlayers");
     }
 
     @Override
     default void setPauseWhenEmptyTime(int seconds) {
         NativeProps.server("Server.setPauseWhenEmptyTime");
-        Ctx.check(SsServer.set_pause_when_empty(Native.plugin, seconds), "Server.setPauseWhenEmptyTime");
+        Ctx.check(SoulServer.set_pause_when_empty(Native.plugin, seconds), "Server.setPauseWhenEmptyTime");
         PAUSE_WHEN_EMPTY.set(seconds);
     }
 
@@ -84,14 +84,14 @@ interface VServerPaper extends Server {
         VEntityKinds.notNull(world, "world");
         NativeProps.server("Server.setRespawnWorld");
         var s = Native.scratch();
-        Ctx.check(SsServer.set_respawn_world(Native.plugin, s.world(Api.handle(((VWorld) world).id))), "Server.setRespawnWorld");
+        Ctx.check(SoulServer.set_respawn_world(Native.plugin, s.world(Api.handle(((VWorld) world).id))), "Server.setRespawnWorld");
     }
 
     /** {@code reloadResources} with the selected data packs: recipes, advancements, tags and loot again. */
     @Override
     default void updateResources() {
         NativeProps.server("Server.updateResources");
-        Ctx.check(SsServer.update_resources(Native.plugin), "Server.updateResources");
+        Ctx.check(SoulServer.update_resources(Native.plugin), "Server.updateResources");
     }
 
     /** Whether the worlds are ticking: plugin code runs in an event a world's tick fired. */
@@ -107,7 +107,7 @@ interface VServerPaper extends Server {
         long[] out = new long[matrix.length];
         for (int i = 0; i < matrix.length; i++) {
             ItemStack item = matrix[i];
-            out[i] = item == null || item.isEmpty() ? SsCore.item_stack.EMPTY : Api.stack(VItemStack.snbt(item));
+            out[i] = item == null || item.isEmpty() ? SoulCore.item_stack.EMPTY : Api.stack(VItemStack.snbt(item));
         }
         return out;
     }
@@ -138,7 +138,7 @@ interface VServerPaper extends Server {
             var s = Native.scratch();
             MemorySegment items = items(s, grid);
             MemorySegment handle = s.world(Api.handle(((VWorld) world).id));
-            Ctx.check(Native.forEach(sink -> SsRecipes.craft(Ctx.current(), handle, items, sink),
+            Ctx.check(Native.forEach(sink -> SoulRecipes.craft(Ctx.current(), handle, items, sink),
                     item -> out.add(item.reinterpret(8).get(JAVA_LONG, 0))), "Server.craftItemResult");
         } finally {
             for (long h : grid) {
@@ -150,7 +150,7 @@ interface VServerPaper extends Server {
         }
         ItemStack result = VItemStack.fromSnbt(Api.take(out.getFirst()));
         for (int i = 0; i < matrix.length; i++) {
-            long h = i + 1 < out.size() ? out.get(i + 1) : SsCore.item_stack.EMPTY;
+            long h = i + 1 < out.size() ? out.get(i + 1) : SoulCore.item_stack.EMPTY;
             String snbt = Api.take(h);
             matrix[i] = snbt.isEmpty() ? ItemStack.empty() : VItemStack.fromSnbt(snbt);
         }
@@ -196,7 +196,7 @@ interface VServerPaper extends Server {
             MemorySegment items = items(s, grid);
             MemorySegment handle = s.world(Api.handle(((VWorld) world).id));
             int[] status = {0};
-            id = Native.readString(buf -> status[0] = SsRecipes.craft_recipe(Ctx.current(), handle, items, buf));
+            id = Native.readString(buf -> status[0] = SoulRecipes.craft_recipe(Ctx.current(), handle, items, buf));
             if (id == null) {
                 Ctx.check(status[0], "Server.getCraftingRecipe");
             }

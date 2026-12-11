@@ -9,8 +9,8 @@ import static java.lang.foreign.ValueLayout.*;
 
 /** Interface soulshale.loot 1.0: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
-public final class SsLoot {
-    private SsLoot() {}
+public final class SoulLoot {
+    private SoulLoot() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
@@ -38,9 +38,9 @@ public final class SsLoot {
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             JAVA_INT.withName("size"),
             JAVA_INT.withName("flags"),
-            SsCore.Vec3.LAYOUT.withName("origin"),
-            SsCore.Uuid.LAYOUT.withName("entity"),
-            SsCore.Uuid.LAYOUT.withName("killer"),
+            SoulCore.Vec3.LAYOUT.withName("origin"),
+            SoulCore.Uuid.LAYOUT.withName("entity"),
+            SoulCore.Uuid.LAYOUT.withName("killer"),
             JAVA_FLOAT.withName("luck"),
             MemoryLayout.paddingLayout(4),
             JAVA_LONG.withName("seed")).withName("LootParams");
@@ -67,7 +67,7 @@ public final class SsLoot {
     }
 
     private static final class H_roll {
-        static final MethodHandle H = Native.link(T.TABLE, 8, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.WorldHandle.LAYOUT, JAVA_INT, ADDRESS, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, 8, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.WorldHandle.LAYOUT, JAVA_INT, ADDRESS, ADDRESS), false);
     }
     /** loot.roll [read(world)] -> Each<ItemStack> (normal). */
     public static int roll(MemorySegment ctx, MemorySegment world, int table, MemorySegment params, MemorySegment out) {

@@ -2,8 +2,8 @@
 package dev.soulshale.bukkit;
 
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.SsCore;
-import dev.soulshale.jvm.abi.SsEntities;
+import dev.soulshale.jvm.abi.SoulCore;
+import dev.soulshale.jvm.abi.SoulEntities;
 import java.lang.foreign.MemorySegment;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -102,7 +102,7 @@ final class VEntityRound3 {
 
     /** Whether the server has entities 1.13 (asked once). */
     private static final class On {
-        static final boolean ON = !Native.table(SsEntities.NAME, SsEntities.MAJOR, 13).equals(MemorySegment.NULL);
+        static final boolean ON = !Native.table(SoulEntities.NAME, SoulEntities.MAJOR, 13).equals(MemorySegment.NULL);
     }
 
     static void need(String what) {
@@ -173,7 +173,7 @@ final class VEntityRound3 {
     }
 
     static boolean actFlag(Entity e, int action, long arg, UUID target, String data, String what) {
-        return act(e, action, arg, target, data, what).get(JAVA_LONG, SsCore.Value.i) != 0;
+        return act(e, action, arg, target, data, what).get(JAVA_LONG, SoulCore.Value.i) != 0;
     }
 
     static String actText(Entity e, int action, long arg, String what) {
@@ -183,11 +183,11 @@ final class VEntityRound3 {
 
     /** A block position the action wrote as a location in the entity's world, null for none. */
     static Location position(Entity e, MemorySegment v) {
-        if (v.get(JAVA_INT, SsCore.Value.tag) != SsCore.value_tag.VEC3) {
+        if (v.get(JAVA_INT, SoulCore.Value.tag) != SoulCore.value_tag.VEC3) {
             return null;
         }
-        return new Location(e.getWorld(), v.get(JAVA_DOUBLE, SsCore.Value.v + SsCore.Vec3.x),
-                v.get(JAVA_DOUBLE, SsCore.Value.v + SsCore.Vec3.y), v.get(JAVA_DOUBLE, SsCore.Value.v + SsCore.Vec3.z));
+        return new Location(e.getWorld(), v.get(JAVA_DOUBLE, SoulCore.Value.v + SoulCore.Vec3.x),
+                v.get(JAVA_DOUBLE, SoulCore.Value.v + SoulCore.Vec3.y), v.get(JAVA_DOUBLE, SoulCore.Value.v + SoulCore.Vec3.z));
     }
 
     private static String itemSnbt(ItemStack item) {
@@ -245,7 +245,7 @@ final class VEntityRound3 {
             };
             try {
                 return (int) act(this, HOOK_RETRIEVE, hand, null, null, "FishHook.retrieve")
-                        .get(JAVA_LONG, SsCore.Value.i);
+                        .get(JAVA_LONG, SoulCore.Value.i);
             } catch (IllegalArgumentException e) {
                 throw new IllegalStateException("The hook has no player owner holding a fishing rod in " + slot);
             }
@@ -400,15 +400,15 @@ final class VEntityRound3 {
             need(what);
             onWorld(this, () -> {
                 var s = Native.scratch();
-                MemorySegment spec = s.alloc(SsEntities.ActionSpec.SIZE);
+                MemorySegment spec = s.alloc(SoulEntities.ActionSpec.SIZE);
                 spec.fill((byte) 0);
-                spec.set(JAVA_INT, SsEntities.ActionSpec.size, (int) SsEntities.ActionSpec.SIZE);
-                spec.set(JAVA_INT, SsEntities.ActionSpec.action, SNIFFER_EXPLORE);
-                spec.set(JAVA_LONG, SsEntities.ActionSpec.arg, add ? 1 : 0);
+                spec.set(JAVA_INT, SoulEntities.ActionSpec.size, (int) SoulEntities.ActionSpec.SIZE);
+                spec.set(JAVA_INT, SoulEntities.ActionSpec.action, SNIFFER_EXPLORE);
+                spec.set(JAVA_LONG, SoulEntities.ActionSpec.arg, add ? 1 : 0);
                 MemorySegment.copy(s.pos(location.getBlockX(), location.getBlockY(), location.getBlockZ()), 0, spec,
-                        SsEntities.ActionSpec.pos, SsCore.BlockPos.SIZE);
-                MemorySegment out = s.alloc(SsCore.Value.SIZE);
-                Ctx.check(SsEntities.act(Ctx.current(), s.uuid(getUniqueId()), spec, out), what);
+                        SoulEntities.ActionSpec.pos, SoulCore.BlockPos.SIZE);
+                MemorySegment out = s.alloc(SoulCore.Value.SIZE);
+                Ctx.check(SoulEntities.act(Ctx.current(), s.uuid(getUniqueId()), spec, out), what);
                 return null;
             });
         }

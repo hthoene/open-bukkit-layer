@@ -148,11 +148,11 @@ public abstract class NpcHuman extends NpcMob implements SkinnableEntity {
 
     @Override
     public boolean isSneaking() {
-        return Npcs.get(this, SsEntities.prop.POSE, 0) == 5;
+        return Npcs.get(this, SoulEntities.prop.POSE, 0) == 5;
     }
 
     public void setSneaking(boolean sneak) {
-        Npcs.set(this, SsEntities.prop.POSE, sneak ? 5 : 0);
+        Npcs.set(this, SoulEntities.prop.POSE, sneak ? 5 : 0);
     }
 
     public boolean isSprinting() {
@@ -174,7 +174,7 @@ public abstract class NpcHuman extends NpcMob implements SkinnableEntity {
     public void setAllowFlight(boolean flight) {}
 
     public boolean isSleeping() {
-        return Npcs.get(this, SsEntities.prop.POSE, 0) == 2;
+        return Npcs.get(this, SoulEntities.prop.POSE, 0) == 2;
     }
 
     public boolean isBlocking() {

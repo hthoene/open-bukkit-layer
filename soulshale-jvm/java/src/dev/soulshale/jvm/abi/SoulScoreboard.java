@@ -9,8 +9,8 @@ import static java.lang.foreign.ValueLayout.*;
 
 /** Interface soulshale.scoreboard 1.1: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
-public final class SsScoreboard {
-    private SsScoreboard() {}
+public final class SoulScoreboard {
+    private SoulScoreboard() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
@@ -74,17 +74,17 @@ public final class SsScoreboard {
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             JAVA_INT.withName("size"),
             MemoryLayout.paddingLayout(4),
-            SsCore.Str.LAYOUT.withName("name"),
-            SsCore.Str.LAYOUT.withName("display_name"),
-            SsCore.Str.LAYOUT.withName("prefix"),
-            SsCore.Str.LAYOUT.withName("suffix"),
-            SsCore.Str.LAYOUT.withName("color"),
+            SoulCore.Str.LAYOUT.withName("name"),
+            SoulCore.Str.LAYOUT.withName("display_name"),
+            SoulCore.Str.LAYOUT.withName("prefix"),
+            SoulCore.Str.LAYOUT.withName("suffix"),
+            SoulCore.Str.LAYOUT.withName("color"),
             JAVA_INT.withName("friendly_fire"),
             JAVA_INT.withName("see_friendly_invisibles"),
-            SsCore.Str.LAYOUT.withName("nametag_visibility"),
-            SsCore.Str.LAYOUT.withName("death_message_visibility"),
-            SsCore.Str.LAYOUT.withName("collision_rule"),
-            SsCore.Items.LAYOUT.withName("members")).withName("TeamInfo");
+            SoulCore.Str.LAYOUT.withName("nametag_visibility"),
+            SoulCore.Str.LAYOUT.withName("death_message_visibility"),
+            SoulCore.Str.LAYOUT.withName("collision_rule"),
+            SoulCore.Items.LAYOUT.withName("members")).withName("TeamInfo");
     }
 
     /** Record ObjectiveInfo: layout, size and field offsets. */
@@ -102,13 +102,13 @@ public final class SsScoreboard {
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             JAVA_INT.withName("size"),
             MemoryLayout.paddingLayout(4),
-            SsCore.Str.LAYOUT.withName("name"),
-            SsCore.Str.LAYOUT.withName("criterion"),
-            SsCore.Str.LAYOUT.withName("display"),
+            SoulCore.Str.LAYOUT.withName("name"),
+            SoulCore.Str.LAYOUT.withName("criterion"),
+            SoulCore.Str.LAYOUT.withName("display"),
             JAVA_INT.withName("render_type"),
             JAVA_INT.withName("number_format"),
-            SsCore.Str.LAYOUT.withName("format_value"),
-            SsCore.Items.LAYOUT.withName("slots")).withName("ObjectiveInfo");
+            SoulCore.Str.LAYOUT.withName("format_value"),
+            SoulCore.Items.LAYOUT.withName("slots")).withName("ObjectiveInfo");
     }
 
     /** Record ScoreInfo: layout, size and field offsets. */
@@ -125,13 +125,13 @@ public final class SsScoreboard {
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             JAVA_INT.withName("size"),
             MemoryLayout.paddingLayout(4),
-            SsCore.Str.LAYOUT.withName("holder"),
+            SoulCore.Str.LAYOUT.withName("holder"),
             JAVA_INT.withName("value"),
             JAVA_INT.withName("locked"),
-            SsCore.Str.LAYOUT.withName("display"),
+            SoulCore.Str.LAYOUT.withName("display"),
             JAVA_INT.withName("number_format"),
             MemoryLayout.paddingLayout(4),
-            SsCore.Str.LAYOUT.withName("format_value")).withName("ScoreInfo");
+            SoulCore.Str.LAYOUT.withName("format_value")).withName("ScoreInfo");
     }
 
     /** The interface's name, major and minor version. */
@@ -155,7 +155,7 @@ public final class SsScoreboard {
     }
 
     private static final class H_objective_add {
-        static final MethodHandle H = Native.link(T.TABLE, 8, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.Str.LAYOUT, SsCore.Str.LAYOUT, SsCore.Text.LAYOUT), false);
+        static final MethodHandle H = Native.link(T.TABLE, 8, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Str.LAYOUT, SoulCore.Str.LAYOUT, SoulCore.Text.LAYOUT), false);
     }
     /** scoreboard.objective_add [global] (normal). */
     public static int objective_add(int plugin, MemorySegment name, MemorySegment criterion, MemorySegment display) {
@@ -170,7 +170,7 @@ public final class SsScoreboard {
     }
 
     private static final class H_objective_remove {
-        static final MethodHandle H = Native.link(T.TABLE, 16, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.Str.LAYOUT), false);
+        static final MethodHandle H = Native.link(T.TABLE, 16, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Str.LAYOUT), false);
     }
     /** scoreboard.objective_remove [global] (normal). */
     public static int objective_remove(int plugin, MemorySegment name) {
@@ -185,7 +185,7 @@ public final class SsScoreboard {
     }
 
     private static final class H_objective_display {
-        static final MethodHandle H = Native.link(T.TABLE, 24, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_INT, SsCore.Str.LAYOUT), false);
+        static final MethodHandle H = Native.link(T.TABLE, 24, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_INT, SoulCore.Str.LAYOUT), false);
     }
     /** scoreboard.objective_display [global] (normal). */
     public static int objective_display(int plugin, int slot, MemorySegment name) {
@@ -200,7 +200,7 @@ public final class SsScoreboard {
     }
 
     private static final class H_score {
-        static final MethodHandle H = Native.link(T.TABLE, 32, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.Str.LAYOUT, SsCore.Str.LAYOUT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, 32, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Str.LAYOUT, SoulCore.Str.LAYOUT, ADDRESS), false);
     }
     /** scoreboard.score [global] -> i32 (normal). */
     public static int score(int plugin, MemorySegment objective, MemorySegment holder, MemorySegment out) {
@@ -215,7 +215,7 @@ public final class SsScoreboard {
     }
 
     private static final class H_score_set {
-        static final MethodHandle H = Native.link(T.TABLE, 40, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.Str.LAYOUT, SsCore.Str.LAYOUT, JAVA_INT), false);
+        static final MethodHandle H = Native.link(T.TABLE, 40, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Str.LAYOUT, SoulCore.Str.LAYOUT, JAVA_INT), false);
     }
     /** scoreboard.score_set [global] (normal). */
     public static int score_set(int plugin, MemorySegment objective, MemorySegment holder, int value) {
@@ -230,7 +230,7 @@ public final class SsScoreboard {
     }
 
     private static final class H_score_reset {
-        static final MethodHandle H = Native.link(T.TABLE, 48, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.Str.LAYOUT, SsCore.Str.LAYOUT), false);
+        static final MethodHandle H = Native.link(T.TABLE, 48, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Str.LAYOUT, SoulCore.Str.LAYOUT), false);
     }
     /** scoreboard.score_reset [global] (normal). */
     public static int score_reset(int plugin, MemorySegment objective, MemorySegment holder) {
@@ -245,7 +245,7 @@ public final class SsScoreboard {
     }
 
     private static final class H_team_add {
-        static final MethodHandle H = Native.link(T.TABLE, 56, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.Str.LAYOUT), false);
+        static final MethodHandle H = Native.link(T.TABLE, 56, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Str.LAYOUT), false);
     }
     /** scoreboard.team_add [global] (normal). */
     public static int team_add(int plugin, MemorySegment name) {
@@ -260,7 +260,7 @@ public final class SsScoreboard {
     }
 
     private static final class H_team_remove {
-        static final MethodHandle H = Native.link(T.TABLE, 64, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.Str.LAYOUT), false);
+        static final MethodHandle H = Native.link(T.TABLE, 64, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Str.LAYOUT), false);
     }
     /** scoreboard.team_remove [global] (normal). */
     public static int team_remove(int plugin, MemorySegment name) {
@@ -275,7 +275,7 @@ public final class SsScoreboard {
     }
 
     private static final class H_team_join {
-        static final MethodHandle H = Native.link(T.TABLE, 72, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.Str.LAYOUT, SsCore.Str.LAYOUT), false);
+        static final MethodHandle H = Native.link(T.TABLE, 72, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Str.LAYOUT, SoulCore.Str.LAYOUT), false);
     }
     /** scoreboard.team_join [global] (normal). */
     public static int team_join(int plugin, MemorySegment team, MemorySegment holder) {
@@ -290,7 +290,7 @@ public final class SsScoreboard {
     }
 
     private static final class H_team_leave {
-        static final MethodHandle H = Native.link(T.TABLE, 80, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.Str.LAYOUT), false);
+        static final MethodHandle H = Native.link(T.TABLE, 80, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Str.LAYOUT), false);
     }
     /** scoreboard.team_leave [global] (normal). */
     public static int team_leave(int plugin, MemorySegment holder) {
@@ -305,7 +305,7 @@ public final class SsScoreboard {
     }
 
     private static final class H_team_set {
-        static final MethodHandle H = Native.link(T.TABLE, 88, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.Str.LAYOUT, JAVA_INT, SsCore.Str.LAYOUT), false);
+        static final MethodHandle H = Native.link(T.TABLE, 88, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Str.LAYOUT, JAVA_INT, SoulCore.Str.LAYOUT), false);
     }
     /** scoreboard.team_set [global] (normal). */
     public static int team_set(int plugin, MemorySegment team, int option, MemorySegment value) {
@@ -320,7 +320,7 @@ public final class SsScoreboard {
     }
 
     private static final class H_team_of {
-        static final MethodHandle H = Native.link(T.TABLE, 96, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.Str.LAYOUT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, 96, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Str.LAYOUT, ADDRESS), false);
     }
     /** scoreboard.team_of [global] -> Str (normal). */
     public static int team_of(int plugin, MemorySegment holder, MemorySegment out) {
@@ -350,7 +350,7 @@ public final class SsScoreboard {
     }
 
     private static final class H_team {
-        static final MethodHandle H = Native.link(T.TABLE, 112, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.Str.LAYOUT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, 112, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Str.LAYOUT, ADDRESS), false);
     }
     /** scoreboard.team [global] -> Each<TeamInfo> (normal). */
     public static int team(int plugin, MemorySegment name, MemorySegment out) {
@@ -380,7 +380,7 @@ public final class SsScoreboard {
     }
 
     private static final class H_objective_set {
-        static final MethodHandle H = Native.link(T.TABLE, 128, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.Str.LAYOUT, SsCore.Text.LAYOUT, JAVA_INT), false);
+        static final MethodHandle H = Native.link(T.TABLE, 128, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Str.LAYOUT, SoulCore.Text.LAYOUT, JAVA_INT), false);
     }
     /** scoreboard.objective_set [global] (normal). */
     public static int objective_set(int plugin, MemorySegment name, MemorySegment display, int render_type) {
@@ -395,7 +395,7 @@ public final class SsScoreboard {
     }
 
     private static final class H_objective_set_format {
-        static final MethodHandle H = Native.link(T.TABLE, 136, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.Str.LAYOUT, JAVA_INT, SsCore.Text.LAYOUT), false);
+        static final MethodHandle H = Native.link(T.TABLE, 136, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Str.LAYOUT, JAVA_INT, SoulCore.Text.LAYOUT), false);
     }
     /** scoreboard.objective_set_format [global] (normal). */
     public static int objective_set_format(int plugin, MemorySegment name, int format, MemorySegment value) {
@@ -410,7 +410,7 @@ public final class SsScoreboard {
     }
 
     private static final class H_scores {
-        static final MethodHandle H = Native.link(T.TABLE, 144, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.Str.LAYOUT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, 144, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Str.LAYOUT, ADDRESS), false);
     }
     /** scoreboard.scores [global] -> Each<ScoreInfo> (normal). */
     public static int scores(int plugin, MemorySegment objective, MemorySegment out) {
@@ -440,7 +440,7 @@ public final class SsScoreboard {
     }
 
     private static final class H_score_set_locked {
-        static final MethodHandle H = Native.link(T.TABLE, 160, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.Str.LAYOUT, SsCore.Str.LAYOUT, JAVA_INT), false);
+        static final MethodHandle H = Native.link(T.TABLE, 160, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Str.LAYOUT, SoulCore.Str.LAYOUT, JAVA_INT), false);
     }
     /** scoreboard.score_set_locked [global] (normal). */
     public static int score_set_locked(int plugin, MemorySegment objective, MemorySegment holder, int locked) {
@@ -455,7 +455,7 @@ public final class SsScoreboard {
     }
 
     private static final class H_score_set_display {
-        static final MethodHandle H = Native.link(T.TABLE, 168, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.Str.LAYOUT, SsCore.Str.LAYOUT, SsCore.Text.LAYOUT), false);
+        static final MethodHandle H = Native.link(T.TABLE, 168, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Str.LAYOUT, SoulCore.Str.LAYOUT, SoulCore.Text.LAYOUT), false);
     }
     /** scoreboard.score_set_display [global] (normal). */
     public static int score_set_display(int plugin, MemorySegment objective, MemorySegment holder, MemorySegment display) {
@@ -470,7 +470,7 @@ public final class SsScoreboard {
     }
 
     private static final class H_score_set_format {
-        static final MethodHandle H = Native.link(T.TABLE, 176, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.Str.LAYOUT, SsCore.Str.LAYOUT, JAVA_INT, SsCore.Text.LAYOUT), false);
+        static final MethodHandle H = Native.link(T.TABLE, 176, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Str.LAYOUT, SoulCore.Str.LAYOUT, JAVA_INT, SoulCore.Text.LAYOUT), false);
     }
     /** scoreboard.score_set_format [global] (normal). */
     public static int score_set_format(int plugin, MemorySegment objective, MemorySegment holder, int format, MemorySegment value) {

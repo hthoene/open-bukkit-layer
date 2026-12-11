@@ -9,8 +9,8 @@ import static java.lang.foreign.ValueLayout.*;
 
 /** Interface soulshale.bossbars 1.1: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
-public final class SsBossBars {
-    private SsBossBars() {}
+public final class SoulBossBars {
+    private SoulBossBars() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
@@ -77,10 +77,10 @@ public final class SsBossBars {
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             JAVA_INT.withName("size"),
             MemoryLayout.paddingLayout(4),
-            SsCore.Str.LAYOUT.withName("key"),
-            SsCore.Str.LAYOUT.withName("name"),
-            SsBossBars.BossBarState.LAYOUT.withName("state"),
-            SsCore.Items.LAYOUT.withName("players")).withName("BossBarInfo");
+            SoulCore.Str.LAYOUT.withName("key"),
+            SoulCore.Str.LAYOUT.withName("name"),
+            SoulBossBars.BossBarState.LAYOUT.withName("state"),
+            SoulCore.Items.LAYOUT.withName("players")).withName("BossBarInfo");
     }
 
     /** Record EntityBarState: layout, size and field offsets. */
@@ -113,9 +113,9 @@ public final class SsBossBars {
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             JAVA_INT.withName("size"),
             MemoryLayout.paddingLayout(4),
-            SsCore.Str.LAYOUT.withName("name"),
-            SsBossBars.EntityBarState.LAYOUT.withName("state"),
-            SsCore.Items.LAYOUT.withName("players")).withName("EntityBarInfo");
+            SoulCore.Str.LAYOUT.withName("name"),
+            SoulBossBars.EntityBarState.LAYOUT.withName("state"),
+            SoulCore.Items.LAYOUT.withName("players")).withName("EntityBarInfo");
     }
 
     /** The interface's name, major and minor version. */
@@ -139,7 +139,7 @@ public final class SsBossBars {
     }
 
     private static final class H_create {
-        static final MethodHandle H = Native.link(T.TABLE, 8, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.Str.LAYOUT, SsCore.Text.LAYOUT), false);
+        static final MethodHandle H = Native.link(T.TABLE, 8, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Str.LAYOUT, SoulCore.Text.LAYOUT), false);
     }
     /** bossbars.create [global] (normal). */
     public static int create(int plugin, MemorySegment key, MemorySegment name) {
@@ -154,7 +154,7 @@ public final class SsBossBars {
     }
 
     private static final class H_remove {
-        static final MethodHandle H = Native.link(T.TABLE, 16, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.Str.LAYOUT), false);
+        static final MethodHandle H = Native.link(T.TABLE, 16, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Str.LAYOUT), false);
     }
     /** bossbars.remove [global] (normal). */
     public static int remove(int plugin, MemorySegment key) {
@@ -169,7 +169,7 @@ public final class SsBossBars {
     }
 
     private static final class H_get {
-        static final MethodHandle H = Native.link(T.TABLE, 24, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.Str.LAYOUT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, 24, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Str.LAYOUT, ADDRESS), false);
     }
     /** bossbars.get [global] -> BossBarState (normal). */
     public static int get(int plugin, MemorySegment key, MemorySegment out) {
@@ -184,7 +184,7 @@ public final class SsBossBars {
     }
 
     private static final class H_set {
-        static final MethodHandle H = Native.link(T.TABLE, 32, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.Str.LAYOUT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, 32, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Str.LAYOUT, ADDRESS), false);
     }
     /** bossbars.set [global] (normal). */
     public static int set(int plugin, MemorySegment key, MemorySegment state) {
@@ -199,7 +199,7 @@ public final class SsBossBars {
     }
 
     private static final class H_set_name {
-        static final MethodHandle H = Native.link(T.TABLE, 40, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.Str.LAYOUT, SsCore.Text.LAYOUT), false);
+        static final MethodHandle H = Native.link(T.TABLE, 40, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Str.LAYOUT, SoulCore.Text.LAYOUT), false);
     }
     /** bossbars.set_name [global] (normal). */
     public static int set_name(int plugin, MemorySegment key, MemorySegment name) {
@@ -214,7 +214,7 @@ public final class SsBossBars {
     }
 
     private static final class H_show {
-        static final MethodHandle H = Native.link(T.TABLE, 48, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.Str.LAYOUT, SsCore.Uuid.LAYOUT, JAVA_INT), false);
+        static final MethodHandle H = Native.link(T.TABLE, 48, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Str.LAYOUT, SoulCore.Uuid.LAYOUT, JAVA_INT), false);
     }
     /** bossbars.show [global] (normal). */
     public static int show(int plugin, MemorySegment key, MemorySegment player, int shown) {
@@ -244,7 +244,7 @@ public final class SsBossBars {
     }
 
     private static final class H_info {
-        static final MethodHandle H = Native.link(T.TABLE, 64, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.Str.LAYOUT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, 64, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Str.LAYOUT, ADDRESS), false);
     }
     /** bossbars.info [global] -> Each<BossBarInfo> (normal). */
     public static int info(int plugin, MemorySegment key, MemorySegment out) {
@@ -259,7 +259,7 @@ public final class SsBossBars {
     }
 
     private static final class H_entity_bar {
-        static final MethodHandle H = Native.link(T.TABLE, 72, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, 72, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, ADDRESS), false);
     }
     /** bossbars.entity_bar [read(entity)] -> Each<EntityBarInfo> (normal). */
     public static int entity_bar(MemorySegment ctx, MemorySegment entity, MemorySegment out) {
@@ -274,7 +274,7 @@ public final class SsBossBars {
     }
 
     private static final class H_set_entity_bar {
-        static final MethodHandle H = Native.link(T.TABLE, 80, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, 80, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, ADDRESS), false);
     }
     /** bossbars.set_entity_bar [write(entity)] (normal). */
     public static int set_entity_bar(MemorySegment ctx, MemorySegment entity, MemorySegment state) {
@@ -289,7 +289,7 @@ public final class SsBossBars {
     }
 
     private static final class H_set_entity_bar_name {
-        static final MethodHandle H = Native.link(T.TABLE, 88, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, SsCore.Text.LAYOUT), false);
+        static final MethodHandle H = Native.link(T.TABLE, 88, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, SoulCore.Text.LAYOUT), false);
     }
     /** bossbars.set_entity_bar_name [write(entity)] (normal). */
     public static int set_entity_bar_name(MemorySegment ctx, MemorySegment entity, MemorySegment name) {
@@ -304,7 +304,7 @@ public final class SsBossBars {
     }
 
     private static final class H_show_entity_bar {
-        static final MethodHandle H = Native.link(T.TABLE, 96, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.Uuid.LAYOUT, SsCore.Uuid.LAYOUT, JAVA_INT), false);
+        static final MethodHandle H = Native.link(T.TABLE, 96, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, SoulCore.Uuid.LAYOUT, JAVA_INT), false);
     }
     /** bossbars.show_entity_bar [write(entity)] (normal). */
     public static int show_entity_bar(MemorySegment ctx, MemorySegment entity, MemorySegment player, int shown) {

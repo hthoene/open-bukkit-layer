@@ -43,14 +43,14 @@ public final class Packets {
     public static int idOf(PacketType.Protocol protocol, PacketType.Sender sender, String vanilla) {
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
-        int status = SsNetwork.packet_id(Native.plugin, protocol.state(), sender.direction(), s.str(vanilla), out);
-        return status == SsCore.status.OK ? out.get(JAVA_INT, 0) : -1;
+        int status = SoulNetwork.packet_id(Native.plugin, protocol.state(), sender.direction(), s.str(vanilla), out);
+        return status == SoulCore.status.OK ? out.get(JAVA_INT, 0) : -1;
     }
 
     public static String nameOf(PacketType.Protocol protocol, PacketType.Sender sender, int id) {
         var s = Native.scratch();
         MemorySegment buf = s.strBuf(128);
-        if (SsNetwork.packet_name(Native.plugin, protocol.state(), sender.direction(), id, buf) != SsCore.status.OK) {
+        if (SoulNetwork.packet_name(Native.plugin, protocol.state(), sender.direction(), id, buf) != SoulCore.status.OK) {
             return null;
         }
         String name = Native.string(buf, true);
@@ -140,7 +140,7 @@ public final class Packets {
 
     private static void subscribe(Subscription sub) {
         if (run == null) {
-            run = Native.upcall(Packets.class, "run", SsNetwork.Fn.PacketFn);
+            run = Native.upcall(Packets.class, "run", SoulNetwork.Fn.PacketFn);
         }
         int index = BY_INDEX.indexOf(sub);
         if (index < 0) {
@@ -148,21 +148,21 @@ public final class Packets {
             index = BY_INDEX.size() - 1;
         }
         var s = Native.scratch();
-        MemorySegment spec = s.alloc(SsNetwork.PacketSpec.SIZE);
+        MemorySegment spec = s.alloc(SoulNetwork.PacketSpec.SIZE);
         spec.fill((byte) 0);
-        spec.set(JAVA_INT, SsNetwork.PacketSpec.size, (int) SsNetwork.PacketSpec.SIZE);
-        spec.set(JAVA_INT, SsNetwork.PacketSpec.direction, sub.type.getSender().direction());
-        spec.set(JAVA_INT, SsNetwork.PacketSpec.state, sub.type.getProtocol().state());
-        spec.set(JAVA_INT, SsNetwork.PacketSpec.id, sub.type.getCurrentId());
-        spec.set(JAVA_INT, SsNetwork.PacketSpec.priority, SsCore.priority.NORMAL);
-        spec.set(JAVA_INT, SsNetwork.PacketSpec.flags, 0);
-        spec.set(ADDRESS, SsNetwork.PacketSpec.run, run);
-        spec.set(ADDRESS, SsNetwork.PacketSpec.drop, MemorySegment.NULL);
-        spec.set(ADDRESS, SsNetwork.PacketSpec.user, MemorySegment.ofAddress(index + 1L));
+        spec.set(JAVA_INT, SoulNetwork.PacketSpec.size, (int) SoulNetwork.PacketSpec.SIZE);
+        spec.set(JAVA_INT, SoulNetwork.PacketSpec.direction, sub.type.getSender().direction());
+        spec.set(JAVA_INT, SoulNetwork.PacketSpec.state, sub.type.getProtocol().state());
+        spec.set(JAVA_INT, SoulNetwork.PacketSpec.id, sub.type.getCurrentId());
+        spec.set(JAVA_INT, SoulNetwork.PacketSpec.priority, SoulCore.priority.NORMAL);
+        spec.set(JAVA_INT, SoulNetwork.PacketSpec.flags, 0);
+        spec.set(ADDRESS, SoulNetwork.PacketSpec.run, run);
+        spec.set(ADDRESS, SoulNetwork.PacketSpec.drop, MemorySegment.NULL);
+        spec.set(ADDRESS, SoulNetwork.PacketSpec.user, MemorySegment.ofAddress(index + 1L));
         MemorySegment out = s.alloc(8);
-        int status = SsNetwork.subscribe(Native.plugin, spec, out);
-        if (status != SsCore.status.OK) {
-            Native.log(SsCore.log_level.ERROR, "[ProtocolLib] Could not listen to " + sub.type + " (status " + status + ")");
+        int status = SoulNetwork.subscribe(Native.plugin, spec, out);
+        if (status != SoulCore.status.OK) {
+            Native.log(SoulCore.log_level.ERROR, "[ProtocolLib] Could not listen to " + sub.type + " (status " + status + ")");
             return;
         }
         sub.handle = out.get(JAVA_LONG, 0);
@@ -175,7 +175,7 @@ public final class Packets {
         for (Subscription sub : SUBSCRIPTIONS.values()) {
             sub.listeners.removeIf(e -> e.listener() == listener);
             if (sub.listeners.isEmpty() && sub.handle != 0) {
-                SsNetwork.unsubscribe(Native.plugin, sub.handle);
+                SoulNetwork.unsubscribe(Native.plugin, sub.handle);
                 sub.handle = 0;
             }
         }
@@ -203,7 +203,7 @@ public final class Packets {
         String text = "[ProtocolLib] " + (listener.getPlugin() == null ? "A plugin" : listener.getPlugin().getName()) + " "
                 + what;
         if (WARNED.add(text)) {
-            Native.log(SsCore.log_level.WARN, text);
+            Native.log(SoulCore.log_level.WARN, text);
         }
     }
 
@@ -217,12 +217,12 @@ public final class Packets {
             int index = (int) user.address() - 1;
             Subscription sub = index >= 0 && index < BY_INDEX.size() ? BY_INDEX.get(index) : null;
             if (sub == null || sub.listeners.isEmpty()) {
-                return SsCore.status.OK;
+                return SoulCore.status.OK;
             }
-            MemorySegment ev = event.reinterpret(SsNetwork.PacketEvent.SIZE);
-            long len = ev.get(JAVA_LONG, SsNetwork.PacketEvent.body + SsCore.Bytes.len);
-            byte[] body = ev.get(ADDRESS, SsNetwork.PacketEvent.body + SsCore.Bytes.ptr).reinterpret(len).toArray(JAVA_BYTE);
-            UUID uuid = Native.uuid(ev.asSlice(SsNetwork.PacketEvent.player, SsCore.Uuid.SIZE));
+            MemorySegment ev = event.reinterpret(SoulNetwork.PacketEvent.SIZE);
+            long len = ev.get(JAVA_LONG, SoulNetwork.PacketEvent.body + SoulCore.Bytes.len);
+            byte[] body = ev.get(ADDRESS, SoulNetwork.PacketEvent.body + SoulCore.Bytes.ptr).reinterpret(len).toArray(JAVA_BYTE);
+            UUID uuid = Native.uuid(ev.asSlice(SoulNetwork.PacketEvent.player, SoulCore.Uuid.SIZE));
             // A player who is still logging in (its login and first position packets) is no online
             // player yet; ProtocolLib's events name it all the same.
             Player player = uuid.getMostSignificantBits() == 0 && uuid.getLeastSignificantBits() == 0 ? null
@@ -230,7 +230,7 @@ public final class Packets {
             boolean sending = sub.type.isServer();
             PacketContainer packet = PacketContainer.fromBody(sub.type, body);
             PacketEvent pe = sending ? PacketEvent.fromServer(sub, packet, player) : PacketEvent.fromClient(sub, packet, player);
-            pe.initCancelled(ev.get(JAVA_INT, SsNetwork.PacketEvent.cancelled) != 0);
+            pe.initCancelled(ev.get(JAVA_INT, SoulNetwork.PacketEvent.cancelled) != 0);
             for (Entry e : sub.listeners) {
                 boolean monitor = e.priority() == ListenerPriority.MONITOR;
                 pe.setReadOnly(monitor);
@@ -242,42 +242,42 @@ public final class Packets {
                     }
                 } catch (Throwable t) {
                     String name = e.listener().getPlugin() == null ? "?" : e.listener().getPlugin().getName();
-                    Native.log(SsCore.log_level.ERROR, "[ProtocolLib] " + name + " failed on " + sub.type.name() + ": "
+                    Native.log(SoulCore.log_level.ERROR, "[ProtocolLib] " + name + " failed on " + sub.type.name() + ": "
                             + Native.trace(t));
                 }
             }
-            ev.set(JAVA_INT, SsNetwork.PacketEvent.cancelled, pe.isCancelled() ? 1 : 0);
+            ev.set(JAVA_INT, SoulNetwork.PacketEvent.cancelled, pe.isCancelled() ? 1 : 0);
             PacketContainer result = pe.getPacket();
             if (!pe.isCancelled() && (pe.isReplaced() || result.isChanged())) {
                 replace(ev, result.encode());
             }
         } catch (Throwable t) {
-            Native.log(SsCore.log_level.ERROR, "[ProtocolLib] Packet listener failed: " + Native.trace(t));
+            Native.log(SoulCore.log_level.ERROR, "[ProtocolLib] Packet listener failed: " + Native.trace(t));
         } finally {
             Ctx.set(previous);
             Native.epoch++;
         }
-        return SsCore.status.OK;
+        return SoulCore.status.OK;
     }
 
     private static void replace(MemorySegment ev, byte[] body) throws Throwable {
-        MemorySegment out = ev.get(ADDRESS, SsNetwork.PacketEvent.out).reinterpret(SsNetwork.PacketOut.SIZE);
-        long fn = out.get(ADDRESS, SsNetwork.PacketOut.set).address();
+        MemorySegment out = ev.get(ADDRESS, SoulNetwork.PacketEvent.out).reinterpret(SoulNetwork.PacketOut.SIZE);
+        long fn = out.get(ADDRESS, SoulNetwork.PacketOut.set).address();
         MethodHandle set = setBody;
         if (set == null || setBodyAddress != fn) {
-            set = Native.LINKER.downcallHandle(MemorySegment.ofAddress(fn), SsNetwork.Fn.PacketSetFn);
+            set = Native.LINKER.downcallHandle(MemorySegment.ofAddress(fn), SoulNetwork.Fn.PacketSetFn);
             setBody = set;
             setBodyAddress = fn;
         }
         var s = Native.scratch();
         MemorySegment data = s.alloc(Math.max(body.length, 1));
         MemorySegment.copy(body, 0, data, JAVA_BYTE, 0, body.length);
-        MemorySegment bytes = s.alloc(SsCore.Bytes.SIZE);
-        bytes.set(ADDRESS, SsCore.Bytes.ptr, data);
-        bytes.set(JAVA_LONG, SsCore.Bytes.len, body.length);
-        int status = (int) set.invokeExact(out.get(ADDRESS, SsNetwork.PacketOut.state), bytes);
-        if (status != SsCore.status.OK) {
-            Native.log(SsCore.log_level.WARN, "[ProtocolLib] The server refused a changed packet (status " + status + ")");
+        MemorySegment bytes = s.alloc(SoulCore.Bytes.SIZE);
+        bytes.set(ADDRESS, SoulCore.Bytes.ptr, data);
+        bytes.set(JAVA_LONG, SoulCore.Bytes.len, body.length);
+        int status = (int) set.invokeExact(out.get(ADDRESS, SoulNetwork.PacketOut.state), bytes);
+        if (status != SoulCore.status.OK) {
+            Native.log(SoulCore.log_level.WARN, "[ProtocolLib] The server refused a changed packet (status " + status + ")");
         }
     }
 
@@ -309,16 +309,16 @@ public final class Packets {
         MemorySegment uuid = s.uuid(player.getUniqueId());
         MemorySegment data = s.alloc(Math.max(body.length, 1));
         MemorySegment.copy(body, 0, data, JAVA_BYTE, 0, body.length);
-        MemorySegment bytes = s.alloc(SsCore.Bytes.SIZE);
-        bytes.set(ADDRESS, SsCore.Bytes.ptr, data);
-        bytes.set(JAVA_LONG, SsCore.Bytes.len, body.length);
-        int flags = filters ? 0 : SsNetwork.packet_send.SKIP_LISTENERS;
-        int status = send ? SsNetwork.send(Native.plugin, uuid, bytes, flags)
-                : SsNetwork.receive(Native.plugin, uuid, bytes, flags);
-        if (status == SsCore.status.NOT_FOUND) {
+        MemorySegment bytes = s.alloc(SoulCore.Bytes.SIZE);
+        bytes.set(ADDRESS, SoulCore.Bytes.ptr, data);
+        bytes.set(JAVA_LONG, SoulCore.Bytes.len, body.length);
+        int flags = filters ? 0 : SoulNetwork.packet_send.SKIP_LISTENERS;
+        int status = send ? SoulNetwork.send(Native.plugin, uuid, bytes, flags)
+                : SoulNetwork.receive(Native.plugin, uuid, bytes, flags);
+        if (status == SoulCore.status.NOT_FOUND) {
             return;
         }
-        if (status != SsCore.status.OK) {
+        if (status != SoulCore.status.OK) {
             throw new IllegalStateException("Soulshale: the server refused the packet (status " + status + ")");
         }
     }
@@ -327,6 +327,6 @@ public final class Packets {
     public static int protocolVersion() {
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
-        return SsNetwork.protocol_version(Native.plugin, out) == SsCore.status.OK ? out.get(JAVA_INT, 0) : -1;
+        return SoulNetwork.protocol_version(Native.plugin, out) == SoulCore.status.OK ? out.get(JAVA_INT, 0) : -1;
     }
 }

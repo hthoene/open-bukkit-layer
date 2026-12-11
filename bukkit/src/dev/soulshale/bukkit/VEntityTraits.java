@@ -5,8 +5,8 @@ import static dev.soulshale.bukkit.VEntityKinds.merge;
 import static dev.soulshale.bukkit.VEntityKinds.nbt;
 
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.SsCore;
-import dev.soulshale.jvm.abi.SsEntities;
+import dev.soulshale.jvm.abi.SoulCore;
+import dev.soulshale.jvm.abi.SoulEntities;
 import java.lang.foreign.MemorySegment;
 import java.util.UUID;
 import org.bukkit.Location;
@@ -109,7 +109,7 @@ final class VEntityTraits {
 
     /** Whether the server has entities 1.8 (asked once). */
     private static final class On {
-        static final boolean ON = !Native.table(SsEntities.NAME, SsEntities.MAJOR, 8).equals(MemorySegment.NULL);
+        static final boolean ON = !Native.table(SoulEntities.NAME, SoulEntities.MAJOR, 8).equals(MemorySegment.NULL);
     }
 
     static boolean on() {
@@ -164,14 +164,14 @@ final class VEntityTraits {
             return Api.number(VEntityGameActs.value(e, prop, what));
         }
         var s = Native.scratch();
-        MemorySegment out = s.alloc(SsCore.Value.SIZE);
-        int status = SsEntities.get(Ctx.current(), s.uuid(e.getUniqueId()), prop, out);
-        if (status == SsCore.status.INVALID_ARGUMENT) {
+        MemorySegment out = s.alloc(SoulCore.Value.SIZE);
+        int status = SoulEntities.get(Ctx.current(), s.uuid(e.getUniqueId()), prop, out);
+        if (status == SoulCore.status.INVALID_ARGUMENT) {
             // none on this kind of entity (a player's jumping flag): what a plugin set, as on Paper
             return v.kept(prop, 0);
         }
         if (v instanceof VPlayer p && (prop == PLAYER_VIEW_DISTANCE || prop == PLAYER_SIMULATION_DISTANCE)) {
-            Integer last = distance(p, prop, status, status == SsCore.status.OK ? Api.number(out) : 0);
+            Integer last = distance(p, prop, status, status == SoulCore.status.OK ? Api.number(out) : 0);
             if (last != null) {
                 return last;
             }
@@ -187,11 +187,11 @@ final class VEntityTraits {
      */
     static Integer distance(VPlayer p, int prop, int status, double read) {
         int i = prop == PLAYER_VIEW_DISTANCE ? 0 : 1;
-        if (status == SsCore.status.OK) {
+        if (status == SoulCore.status.OK) {
             p.lastDistances[i] = (int) read;
             return (int) read;
         }
-        boolean notNow = status == SsCore.status.WRONG_PHASE || status == SsCore.status.WRONG_OWNER;
+        boolean notNow = status == SoulCore.status.WRONG_PHASE || status == SoulCore.status.WRONG_OWNER;
         return notNow && p.lastDistances[i] != Integer.MIN_VALUE ? p.lastDistances[i] : null;
     }
 
@@ -215,10 +215,10 @@ final class VEntityTraits {
             return Layer.server.scheduler.onWorldAndWait(ve.worldId(), () -> uuid(e, prop, what));
         }
         MemorySegment v = VEntityGameActs.value(e, prop, what);
-        if (v.get(JAVA_INT, SsCore.Value.tag) != SsCore.value_tag.UUID) {
+        if (v.get(JAVA_INT, SoulCore.Value.tag) != SoulCore.value_tag.UUID) {
             return null;
         }
-        UUID id = Native.uuid(v.asSlice(SsCore.Value.uuid, SsCore.Uuid.SIZE));
+        UUID id = Native.uuid(v.asSlice(SoulCore.Value.uuid, SoulCore.Uuid.SIZE));
         return id.getMostSignificantBits() == 0 && id.getLeastSignificantBits() == 0 ? null : id;
     }
 
@@ -226,13 +226,13 @@ final class VEntityTraits {
     static Location location(Entity e, int prop, String what) {
         need(what);
         MemorySegment v = VEntityGameActs.value(e, prop, what);
-        return v.get(JAVA_INT, SsCore.Value.tag) == SsCore.value_tag.VEC3 ? VEntityGameActs.location(e.getWorld(), v) : null;
+        return v.get(JAVA_INT, SoulCore.Value.tag) == SoulCore.value_tag.VEC3 ? VEntityGameActs.location(e.getWorld(), v) : null;
     }
 
     /** Sets a vector property, or none for null. */
     static void setLocation(Entity e, int prop, Location at, String what) {
         need(what);
-        MemorySegment rec = at == null ? VEntityGameActs.record(SsCore.value_tag.NONE) : VEntityGameActs.vec(at);
+        MemorySegment rec = at == null ? VEntityGameActs.record(SoulCore.value_tag.NONE) : VEntityGameActs.vec(at);
         VEntityGameActs.set(e, prop, rec, what);
     }
 
@@ -246,7 +246,7 @@ final class VEntityTraits {
         if (e instanceof VEntity v && Ctx.asyncTask()) {
             return Layer.server.scheduler.onWorldAndWait(v.worldId(), () -> actFlag(e, action, arg, target, pos, what));
         }
-        return act(e, action, arg, target, pos, what).get(JAVA_LONG, SsCore.Value.i) != 0;
+        return act(e, action, arg, target, pos, what).get(JAVA_LONG, SoulCore.Value.i) != 0;
     }
 
     /** The UUID an action wrote, null for none. */
@@ -255,10 +255,10 @@ final class VEntityTraits {
             return Layer.server.scheduler.onWorldAndWait(v.worldId(), () -> actUuid(e, action, arg, target, pos, what));
         }
         MemorySegment v = act(e, action, arg, target, pos, what);
-        if (v.get(JAVA_INT, SsCore.Value.tag) != SsCore.value_tag.UUID) {
+        if (v.get(JAVA_INT, SoulCore.Value.tag) != SoulCore.value_tag.UUID) {
             return null;
         }
-        UUID id = Native.uuid(v.asSlice(SsCore.Value.uuid, SsCore.Uuid.SIZE));
+        UUID id = Native.uuid(v.asSlice(SoulCore.Value.uuid, SoulCore.Uuid.SIZE));
         return id.getMostSignificantBits() == 0 && id.getLeastSignificantBits() == 0 ? null : id;
     }
 

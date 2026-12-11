@@ -356,8 +356,8 @@ final class VEntityMobsMore {
         default void resetOffers() {
             merge(this, "Offers", Map.of("Recipes", List.of()));
             // A wandering trader has no levels: the server refuses the call, its offers stay empty.
-            VEntityActions.act(this, dev.soulshale.jvm.abi.SsEntities.entity_action.VILLAGER_ADD_TRADES, 1, null, null,
-                    dev.soulshale.jvm.Native.scratch().alloc(dev.soulshale.jvm.abi.SsCore.Value.SIZE));
+            VEntityActions.act(this, dev.soulshale.jvm.abi.SoulEntities.entity_action.VILLAGER_ADD_TRADES, 1, null, null,
+                    dev.soulshale.jvm.Native.scratch().alloc(dev.soulshale.jvm.abi.SoulCore.Value.SIZE));
         }
 
         @Override

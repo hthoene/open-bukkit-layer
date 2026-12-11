@@ -52,7 +52,7 @@ public abstract class VBossBar implements KeyedBossBar {
     /** The boss bars of the server ({@code Server.getBossBars}). */
     static Iterator<KeyedBossBar> all() {
         Native.scratch();
-        List<String> keys = Native.strings(sink -> SsBossBars.list(Native.plugin, sink));
+        List<String> keys = Native.strings(sink -> SoulBossBars.list(Native.plugin, sink));
         List<KeyedBossBar> bars = new ArrayList<>();
         for (String name : keys == null ? List.<String>of() : keys) {
             NamespacedKey k = NamespacedKey.fromString(name);
@@ -71,9 +71,9 @@ public abstract class VBossBar implements KeyedBossBar {
     /** Creates a boss bar ({@code Server.createBossBar}). */
     static KeyedBossBar create(NamespacedKey key, String title, BarColor color, BarStyle style, BarFlag... flags) {
         var s = Native.scratch();
-        int st = SsBossBars.create(Native.plugin, s.str(key.toString()),
-                s.text(Texts.legacyJson(title == null ? "" : title), SsCore.text_format.JSON));
-        if (st != SsCore.status.OK) {
+        int st = SoulBossBars.create(Native.plugin, s.str(key.toString()),
+                s.text(Texts.legacyJson(title == null ? "" : title), SoulCore.text_format.JSON));
+        if (st != SoulCore.status.OK) {
             throw new IllegalArgumentException("Boss bar " + key + " already exists");
         }
         Set<BarFlag> set = java.util.Collections.synchronizedSet(EnumSet.noneOf(BarFlag.class));
@@ -89,7 +89,7 @@ public abstract class VBossBar implements KeyedBossBar {
     static boolean remove(NamespacedKey key) {
         FLAGS.remove(key);
         var s = Native.scratch();
-        return SsBossBars.remove(Native.plugin, s.str(key.toString())) == SsCore.status.OK;
+        return SoulBossBars.remove(Native.plugin, s.str(key.toString())) == SoulCore.status.OK;
     }
 
     /** A boss bar's name (JSON text), state and players, as the server reports them. */
@@ -98,23 +98,23 @@ public abstract class VBossBar implements KeyedBossBar {
     private static Info info(NamespacedKey key) {
         var s = Native.scratch();
         Info[] out = new Info[1];
-        int status = Native.forEach(sink -> SsBossBars.info(Native.plugin, s.str(key.toString()), sink), rec -> {
-            long state = SsBossBars.BossBarInfo.state;
-            MemorySegment items = rec.asSlice(SsBossBars.BossBarInfo.players, SsCore.Items.SIZE);
-            long n = items.get(JAVA_LONG, SsCore.Items.len);
-            MemorySegment data = n == 0 ? MemorySegment.NULL : items.get(ADDRESS, SsCore.Items.ptr).reinterpret(n * SsCore.Uuid.SIZE);
+        int status = Native.forEach(sink -> SoulBossBars.info(Native.plugin, s.str(key.toString()), sink), rec -> {
+            long state = SoulBossBars.BossBarInfo.state;
+            MemorySegment items = rec.asSlice(SoulBossBars.BossBarInfo.players, SoulCore.Items.SIZE);
+            long n = items.get(JAVA_LONG, SoulCore.Items.len);
+            MemorySegment data = n == 0 ? MemorySegment.NULL : items.get(ADDRESS, SoulCore.Items.ptr).reinterpret(n * SoulCore.Uuid.SIZE);
             List<UUID> players = new ArrayList<>((int) n);
             for (long i = 0; i < n; i++) {
-                players.add(Native.uuid(data.asSlice(i * SsCore.Uuid.SIZE, SsCore.Uuid.SIZE)));
+                players.add(Native.uuid(data.asSlice(i * SoulCore.Uuid.SIZE, SoulCore.Uuid.SIZE)));
             }
-            out[0] = new Info(Native.string(rec.asSlice(SsBossBars.BossBarInfo.name, SsCore.Str.SIZE)),
-                    rec.get(JAVA_INT, state + SsBossBars.BossBarState.value),
-                    rec.get(JAVA_INT, state + SsBossBars.BossBarState.max),
-                    rec.get(JAVA_INT, state + SsBossBars.BossBarState.color),
-                    rec.get(JAVA_INT, state + SsBossBars.BossBarState.style),
-                    rec.get(JAVA_INT, state + SsBossBars.BossBarState.visible) != 0, players);
+            out[0] = new Info(Native.string(rec.asSlice(SoulBossBars.BossBarInfo.name, SoulCore.Str.SIZE)),
+                    rec.get(JAVA_INT, state + SoulBossBars.BossBarState.value),
+                    rec.get(JAVA_INT, state + SoulBossBars.BossBarState.max),
+                    rec.get(JAVA_INT, state + SoulBossBars.BossBarState.color),
+                    rec.get(JAVA_INT, state + SoulBossBars.BossBarState.style),
+                    rec.get(JAVA_INT, state + SoulBossBars.BossBarState.visible) != 0, players);
         });
-        return status == SsCore.status.OK ? out[0] : null;
+        return status == SoulCore.status.OK ? out[0] : null;
     }
 
     private Info info() {
@@ -128,18 +128,18 @@ public abstract class VBossBar implements KeyedBossBar {
     /** Changes the state: {@code change} gets the current {@code BossBarState} record to edit. */
     private void set(java.util.function.Consumer<MemorySegment> change) {
         var s = Native.scratch();
-        MemorySegment state = s.alloc(SsBossBars.BossBarState.SIZE);
-        state.set(JAVA_INT, SsBossBars.BossBarState.size, (int) SsBossBars.BossBarState.SIZE);
-        if (SsBossBars.get(Native.plugin, s.str(key.toString()), state) != SsCore.status.OK) {
+        MemorySegment state = s.alloc(SoulBossBars.BossBarState.SIZE);
+        state.set(JAVA_INT, SoulBossBars.BossBarState.size, (int) SoulBossBars.BossBarState.SIZE);
+        if (SoulBossBars.get(Native.plugin, s.str(key.toString()), state) != SoulCore.status.OK) {
             throw new IllegalStateException("Boss bar " + key + " was removed");
         }
         change.accept(state);
-        SsBossBars.set(Native.plugin, s.str(key.toString()), state);
+        SoulBossBars.set(Native.plugin, s.str(key.toString()), state);
     }
 
     private void player(UUID player, boolean show) {
         var s = Native.scratch();
-        SsBossBars.show(Native.plugin, s.str(key.toString()), s.uuid(player), show ? 1 : 0);
+        SoulBossBars.show(Native.plugin, s.str(key.toString()), s.uuid(player), show ? 1 : 0);
     }
 
     @Override
@@ -155,8 +155,8 @@ public abstract class VBossBar implements KeyedBossBar {
     @Override
     public void setTitle(String title) {
         var s = Native.scratch();
-        SsBossBars.set_name(Native.plugin, s.str(key.toString()),
-                s.text(Texts.legacyJson(title == null ? "" : title), SsCore.text_format.JSON));
+        SoulBossBars.set_name(Native.plugin, s.str(key.toString()),
+                s.text(Texts.legacyJson(title == null ? "" : title), SoulCore.text_format.JSON));
     }
 
     @Override
@@ -166,7 +166,7 @@ public abstract class VBossBar implements KeyedBossBar {
 
     @Override
     public void setColor(BarColor color) {
-        set(state -> state.set(JAVA_INT, SsBossBars.BossBarState.color, color.ordinal()));
+        set(state -> state.set(JAVA_INT, SoulBossBars.BossBarState.color, color.ordinal()));
     }
 
     @Override
@@ -176,7 +176,7 @@ public abstract class VBossBar implements KeyedBossBar {
 
     @Override
     public void setStyle(BarStyle style) {
-        set(state -> state.set(JAVA_INT, SsBossBars.BossBarState.style, style.ordinal()));
+        set(state -> state.set(JAVA_INT, SoulBossBars.BossBarState.style, style.ordinal()));
     }
 
     private Set<BarFlag> flags() {
@@ -209,8 +209,8 @@ public abstract class VBossBar implements KeyedBossBar {
         if (progress < 0.0 || progress > 1.0) {
             throw new IllegalArgumentException("Progress must be between 0.0 and 1.0 (" + progress + ")");
         }
-        set(state -> state.set(JAVA_INT, SsBossBars.BossBarState.value,
-                (int) Math.round(progress * Math.max(1, state.get(JAVA_INT, SsBossBars.BossBarState.max)))));
+        set(state -> state.set(JAVA_INT, SoulBossBars.BossBarState.value,
+                (int) Math.round(progress * Math.max(1, state.get(JAVA_INT, SoulBossBars.BossBarState.max)))));
     }
 
     @Override
@@ -253,7 +253,7 @@ public abstract class VBossBar implements KeyedBossBar {
 
     @Override
     public void setVisible(boolean visible) {
-        set(state -> state.set(JAVA_INT, SsBossBars.BossBarState.visible, visible ? 1 : 0));
+        set(state -> state.set(JAVA_INT, SoulBossBars.BossBarState.visible, visible ? 1 : 0));
     }
 
     @Override

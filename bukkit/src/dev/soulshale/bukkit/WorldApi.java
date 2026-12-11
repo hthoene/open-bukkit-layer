@@ -14,7 +14,7 @@ import static java.lang.foreign.ValueLayout.JAVA_LONG;
 final class WorldApi {
     private WorldApi() {}
 
-    /** What the server tells about a world ({@code SsWorlds.WorldInfo}). */
+    /** What the server tells about a world ({@code SoulWorlds.WorldInfo}). */
     record Info(int environment, int flags, long seed, String dimension, String folder, int minY, int height,
             String dimensionType) {}
 
@@ -22,54 +22,54 @@ final class WorldApi {
     static Info info(int world) {
         Native.scratch();
         Info[] found = {null};
-        int status = Native.forEach(sink -> SsWorlds.info(Native.plugin, Api.world(world), sink), item -> found[0] = new Info(
-                item.get(JAVA_INT, SsWorlds.WorldInfo.environment),
-                item.get(JAVA_INT, SsWorlds.WorldInfo.flags),
-                item.get(JAVA_LONG, SsWorlds.WorldInfo.seed),
-                Native.string(item.asSlice(SsWorlds.WorldInfo.dimension, SsCore.Str.SIZE)),
-                Native.string(item.asSlice(SsWorlds.WorldInfo.folder, SsCore.Str.SIZE)),
-                item.get(JAVA_INT, SsWorlds.WorldInfo.min_y),
-                item.get(JAVA_INT, SsWorlds.WorldInfo.height),
+        int status = Native.forEach(sink -> SoulWorlds.info(Native.plugin, Api.world(world), sink), item -> found[0] = new Info(
+                item.get(JAVA_INT, SoulWorlds.WorldInfo.environment),
+                item.get(JAVA_INT, SoulWorlds.WorldInfo.flags),
+                item.get(JAVA_LONG, SoulWorlds.WorldInfo.seed),
+                Native.string(item.asSlice(SoulWorlds.WorldInfo.dimension, SoulCore.Str.SIZE)),
+                Native.string(item.asSlice(SoulWorlds.WorldInfo.folder, SoulCore.Str.SIZE)),
+                item.get(JAVA_INT, SoulWorlds.WorldInfo.min_y),
+                item.get(JAVA_INT, SoulWorlds.WorldInfo.height),
                 dimensionType(item)));
-        return status == SsCore.status.OK ? found[0] : null;
+        return status == SoulCore.status.OK ? found[0] : null;
     }
 
     /** The dimension type of a {@code WorldInfo} (since worlds 1.7); its environment's from older servers. */
     private static String dimensionType(MemorySegment item) {
-        if (item.get(JAVA_INT, SsWorlds.WorldInfo.size) >= SsWorlds.WorldInfo.dimension_type + SsCore.Str.SIZE) {
-            String type = Native.string(item.asSlice(SsWorlds.WorldInfo.dimension_type, SsCore.Str.SIZE));
+        if (item.get(JAVA_INT, SoulWorlds.WorldInfo.size) >= SoulWorlds.WorldInfo.dimension_type + SoulCore.Str.SIZE) {
+            String type = Native.string(item.asSlice(SoulWorlds.WorldInfo.dimension_type, SoulCore.Str.SIZE));
             if (type != null && !type.isEmpty()) {
                 return type;
             }
         }
-        return switch (item.get(JAVA_INT, SsWorlds.WorldInfo.environment)) {
-            case SsWorlds.environment.NETHER -> "minecraft:the_nether";
-            case SsWorlds.environment.THE_END -> "minecraft:the_end";
+        return switch (item.get(JAVA_INT, SoulWorlds.WorldInfo.environment)) {
+            case SoulWorlds.environment.NETHER -> "minecraft:the_nether";
+            case SoulWorlds.environment.THE_END -> "minecraft:the_end";
             default -> "minecraft:overworld";
         };
     }
 
     /** An {@code Aabb} record in the thread's scratch. */
     static MemorySegment aabb(double x0, double y0, double z0, double x1, double y1, double z1) {
-        MemorySegment rec = Native.scratchKept().alloc(SsCore.Aabb.SIZE);
-        rec.set(JAVA_DOUBLE, SsCore.Aabb.min + SsCore.Vec3.x, x0);
-        rec.set(JAVA_DOUBLE, SsCore.Aabb.min + SsCore.Vec3.y, y0);
-        rec.set(JAVA_DOUBLE, SsCore.Aabb.min + SsCore.Vec3.z, z0);
-        rec.set(JAVA_DOUBLE, SsCore.Aabb.max + SsCore.Vec3.x, x1);
-        rec.set(JAVA_DOUBLE, SsCore.Aabb.max + SsCore.Vec3.y, y1);
-        rec.set(JAVA_DOUBLE, SsCore.Aabb.max + SsCore.Vec3.z, z1);
+        MemorySegment rec = Native.scratchKept().alloc(SoulCore.Aabb.SIZE);
+        rec.set(JAVA_DOUBLE, SoulCore.Aabb.min + SoulCore.Vec3.x, x0);
+        rec.set(JAVA_DOUBLE, SoulCore.Aabb.min + SoulCore.Vec3.y, y0);
+        rec.set(JAVA_DOUBLE, SoulCore.Aabb.min + SoulCore.Vec3.z, z0);
+        rec.set(JAVA_DOUBLE, SoulCore.Aabb.max + SoulCore.Vec3.x, x1);
+        rec.set(JAVA_DOUBLE, SoulCore.Aabb.max + SoulCore.Vec3.y, y1);
+        rec.set(JAVA_DOUBLE, SoulCore.Aabb.max + SoulCore.Vec3.z, z1);
         return rec;
     }
 
     /** A {@code BlockBox} record (both corners inclusive) in the thread's scratch. */
     static MemorySegment box(int x0, int y0, int z0, int x1, int y1, int z1) {
-        MemorySegment rec = Native.scratchKept().alloc(SsCore.BlockBox.SIZE);
-        rec.set(JAVA_INT, SsCore.BlockBox.min + SsCore.BlockPos.x, x0);
-        rec.set(JAVA_INT, SsCore.BlockBox.min + SsCore.BlockPos.y, y0);
-        rec.set(JAVA_INT, SsCore.BlockBox.min + SsCore.BlockPos.z, z0);
-        rec.set(JAVA_INT, SsCore.BlockBox.max + SsCore.BlockPos.x, x1);
-        rec.set(JAVA_INT, SsCore.BlockBox.max + SsCore.BlockPos.y, y1);
-        rec.set(JAVA_INT, SsCore.BlockBox.max + SsCore.BlockPos.z, z1);
+        MemorySegment rec = Native.scratchKept().alloc(SoulCore.BlockBox.SIZE);
+        rec.set(JAVA_INT, SoulCore.BlockBox.min + SoulCore.BlockPos.x, x0);
+        rec.set(JAVA_INT, SoulCore.BlockBox.min + SoulCore.BlockPos.y, y0);
+        rec.set(JAVA_INT, SoulCore.BlockBox.min + SoulCore.BlockPos.z, z0);
+        rec.set(JAVA_INT, SoulCore.BlockBox.max + SoulCore.BlockPos.x, x1);
+        rec.set(JAVA_INT, SoulCore.BlockBox.max + SoulCore.BlockPos.y, y1);
+        rec.set(JAVA_INT, SoulCore.BlockBox.max + SoulCore.BlockPos.z, z1);
         return rec;
     }
 
@@ -83,8 +83,8 @@ final class WorldApi {
     /** Sets an {@code Items} field: {@code len} elements at {@code data}; empty for a null segment. */
     static void items(MemorySegment rec, long offset, MemorySegment data, long len) {
         boolean none = data == null || data.equals(MemorySegment.NULL);
-        rec.set(ADDRESS, offset + SsCore.Items.ptr, none ? MemorySegment.NULL : data);
-        rec.set(JAVA_LONG, offset + SsCore.Items.len, none ? 0 : len);
+        rec.set(ADDRESS, offset + SoulCore.Items.ptr, none ? MemorySegment.NULL : data);
+        rec.set(JAVA_LONG, offset + SoulCore.Items.len, none ? 0 : len);
     }
 
     /**
@@ -92,21 +92,21 @@ final class WorldApi {
      * 64 biomes; a null segment leaves that part out.
      */
     static void section(MemorySegment sec, int y, MemorySegment palette, MemorySegment indices, MemorySegment biomes) {
-        sec.set(JAVA_INT, SsChunks.ChunkSection.size, (int) SsChunks.ChunkSection.SIZE);
-        sec.set(JAVA_INT, SsChunks.ChunkSection.y, y);
-        items(sec, SsChunks.ChunkSection.palette, palette, 4096);
-        sec.set(JAVA_INT, SsChunks.ChunkSection.palette_len, 0);
-        items(sec, SsChunks.ChunkSection.indices, indices, 4096);
-        items(sec, SsChunks.ChunkSection.biomes, biomes, 64);
+        sec.set(JAVA_INT, SoulChunks.ChunkSection.size, (int) SoulChunks.ChunkSection.SIZE);
+        sec.set(JAVA_INT, SoulChunks.ChunkSection.y, y);
+        items(sec, SoulChunks.ChunkSection.palette, palette, 4096);
+        sec.set(JAVA_INT, SoulChunks.ChunkSection.palette_len, 0);
+        items(sec, SoulChunks.ChunkSection.indices, indices, 4096);
+        items(sec, SoulChunks.ChunkSection.biomes, biomes, 64);
     }
 
     /** Fills a {@code ChunkData} record for a chunk, without sections and block entities. */
     static void chunkData(MemorySegment req, int x, int z, int flags) {
         req.fill((byte) 0);
-        req.set(JAVA_INT, SsChunks.ChunkData.size, (int) SsChunks.ChunkData.SIZE);
-        req.set(JAVA_INT, SsChunks.ChunkData.x, x);
-        req.set(JAVA_INT, SsChunks.ChunkData.z, z);
-        req.set(JAVA_INT, SsChunks.ChunkData.flags, flags);
+        req.set(JAVA_INT, SoulChunks.ChunkData.size, (int) SoulChunks.ChunkData.SIZE);
+        req.set(JAVA_INT, SoulChunks.ChunkData.x, x);
+        req.set(JAVA_INT, SoulChunks.ChunkData.z, z);
+        req.set(JAVA_INT, SoulChunks.ChunkData.flags, flags);
     }
 
     /**
@@ -117,8 +117,8 @@ final class WorldApi {
         MemorySegment ctx = Ctx.current();
         MemorySegment handle = Api.world(world);
         return ctx.equals(MemorySegment.NULL)
-                ? SsChunks.read_queued(Native.plugin, handle, data)
-                : SsChunks.read(ctx, handle, data);
+                ? SoulChunks.read_queued(Native.plugin, handle, data)
+                : SoulChunks.read(ctx, handle, data);
     }
 
     /** Writes sections of a chunk, from the same threads as {@link #read}. */
@@ -126,7 +126,7 @@ final class WorldApi {
         MemorySegment ctx = Ctx.current();
         MemorySegment handle = Api.world(world);
         return ctx.equals(MemorySegment.NULL)
-                ? SsChunks.write_queued(Native.plugin, handle, data)
-                : SsChunks.write(ctx, handle, data);
+                ? SoulChunks.write_queued(Native.plugin, handle, data)
+                : SoulChunks.write(ctx, handle, data);
     }
 }

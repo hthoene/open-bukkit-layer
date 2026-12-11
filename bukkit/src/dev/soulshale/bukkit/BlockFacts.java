@@ -2,8 +2,8 @@
 package dev.soulshale.bukkit;
 
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.SsCore;
-import dev.soulshale.jvm.abi.SsData;
+import dev.soulshale.jvm.abi.SoulCore;
+import dev.soulshale.jvm.abi.SoulData;
 import io.papermc.paper.datacomponent.DataComponentTypes;
 import io.papermc.paper.datacomponent.item.Tool;
 import io.papermc.paper.registry.RegistryKey;
@@ -43,7 +43,7 @@ final class BlockFacts {
     }
 
     private static final Map<Integer, Facts> FACTS = new ConcurrentHashMap<>();
-    private static final Facts NONE = new Facts(0, 0, 0, SsData.push_reaction.NORMAL, 0, null);
+    private static final Facts NONE = new Facts(0, 0, 0, SoulData.push_reaction.NORMAL, 0, null);
 
     /** The facts of a state id; empty facts for an unknown state. */
     static Facts of(int state) {
@@ -52,30 +52,30 @@ final class BlockFacts {
 
     private static Facts read(int state) {
         var s = Native.scratch();
-        MemorySegment out = s.alloc(SsData.BlockStateInfo.SIZE);
-        out.set(JAVA_INT, SsData.BlockStateInfo.size, (int) SsData.BlockStateInfo.SIZE);
-        if (SsData.block_state_info(Native.plugin, state, out) != SsCore.status.OK) {
+        MemorySegment out = s.alloc(SoulData.BlockStateInfo.SIZE);
+        out.set(JAVA_INT, SoulData.BlockStateInfo.size, (int) SoulData.BlockStateInfo.SIZE);
+        if (SoulData.block_state_info(Native.plugin, state, out) != SoulCore.status.OK) {
             return NONE;
         }
         int[] keys = {
-            out.get(JAVA_INT, SsData.BlockStateInfo.break_sound), out.get(JAVA_INT, SsData.BlockStateInfo.step_sound),
-            out.get(JAVA_INT, SsData.BlockStateInfo.place_sound), out.get(JAVA_INT, SsData.BlockStateInfo.hit_sound),
-            out.get(JAVA_INT, SsData.BlockStateInfo.fall_sound),
+            out.get(JAVA_INT, SoulData.BlockStateInfo.break_sound), out.get(JAVA_INT, SoulData.BlockStateInfo.step_sound),
+            out.get(JAVA_INT, SoulData.BlockStateInfo.place_sound), out.get(JAVA_INT, SoulData.BlockStateInfo.hit_sound),
+            out.get(JAVA_INT, SoulData.BlockStateInfo.fall_sound),
         };
-        float volume = out.get(JAVA_FLOAT, SsData.BlockStateInfo.sound_volume);
-        float pitch = out.get(JAVA_FLOAT, SsData.BlockStateInfo.sound_pitch);
-        int flags = out.get(JAVA_INT, SsData.BlockStateInfo.flags);
-        int light = out.get(JAVA_INT, SsData.BlockStateInfo.light_emission);
-        int mapColor = out.get(JAVA_INT, SsData.BlockStateInfo.map_color);
-        int push = out.get(JAVA_INT, SsData.BlockStateInfo.push_reaction);
-        float destroySpeed = out.get(JAVA_FLOAT, SsData.BlockStateInfo.destroy_speed);
+        float volume = out.get(JAVA_FLOAT, SoulData.BlockStateInfo.sound_volume);
+        float pitch = out.get(JAVA_FLOAT, SoulData.BlockStateInfo.sound_pitch);
+        int flags = out.get(JAVA_INT, SoulData.BlockStateInfo.flags);
+        int light = out.get(JAVA_INT, SoulData.BlockStateInfo.light_emission);
+        int mapColor = out.get(JAVA_INT, SoulData.BlockStateInfo.map_color);
+        int push = out.get(JAVA_INT, SoulData.BlockStateInfo.push_reaction);
+        float destroySpeed = out.get(JAVA_FLOAT, SoulData.BlockStateInfo.destroy_speed);
         // The key names are further host calls on the scratch buffer: read the record first.
         Sounds sound = new Sounds(volume, pitch, sound(keys[0]), sound(keys[1]), sound(keys[2]), sound(keys[3]), sound(keys[4]));
         return new Facts(flags, light, mapColor, push, destroySpeed, sound);
     }
 
     private static Sound sound(int key) {
-        return key == SsCore.key.NONE ? null : VEntityKinds.registry(RegistryKey.SOUND_EVENT, Api.keyName(key));
+        return key == SoulCore.key.NONE ? null : VEntityKinds.registry(RegistryKey.SOUND_EVENT, Api.keyName(key));
     }
 
     /** A block sound type ({@code SoundType}) as Bukkit's and Paper's sound groups. */
@@ -151,9 +151,9 @@ final class BlockFacts {
     /** Bukkit's piston reaction of a state's {@code PushReaction}. */
     static PistonMoveReaction pistonReaction(int state) {
         return switch (of(state).pushReaction) {
-            case SsData.push_reaction.DESTROY -> PistonMoveReaction.BREAK;
-            case SsData.push_reaction.BLOCK -> PistonMoveReaction.BLOCK;
-            case SsData.push_reaction.PUSH_ONLY -> PistonMoveReaction.PUSH_ONLY;
+            case SoulData.push_reaction.DESTROY -> PistonMoveReaction.BREAK;
+            case SoulData.push_reaction.BLOCK -> PistonMoveReaction.BLOCK;
+            case SoulData.push_reaction.PUSH_ONLY -> PistonMoveReaction.PUSH_ONLY;
             default -> PistonMoveReaction.MOVE;
         };
     }
@@ -222,7 +222,7 @@ final class BlockFacts {
     /** What an enchantment at {@code level} adds to {@code mining_efficiency} (its {@code attributes} effects). */
     private static double miningEfficiency(String enchantment, int level) {
         var s = Native.scratch();
-        String json = Native.readString(buf -> SsData.registry_entry(Native.plugin, s.str("minecraft:enchantment"), s.str(enchantment), buf));
+        String json = Native.readString(buf -> SoulData.registry_entry(Native.plugin, s.str("minecraft:enchantment"), s.str(enchantment), buf));
         if (json == null
                 || !(com.google.gson.JsonParser.parseString(json) instanceof com.google.gson.JsonObject def)
                 || !(def.get("effects") instanceof com.google.gson.JsonObject effects)
@@ -281,18 +281,18 @@ final class BlockFacts {
 
     /** Bukkit's {@code isPreferredTool}: the state drops without a correct tool or {@code tool} is one. */
     static boolean preferredTool(ItemStack tool, int state) {
-        return !of(state).has(SsData.block_state_flag.REQUIRES_TOOL) || correctTool(tool, state);
+        return !of(state).has(SoulData.block_state_flag.REQUIRES_TOOL) || correctTool(tool, state);
     }
 
     /** The ABI face of a block face; -1 for other faces ({@code SELF}, diagonals). */
     static int face(BlockFace face) {
         return switch (face) {
-            case DOWN -> SsCore.face.DOWN;
-            case UP -> SsCore.face.UP;
-            case NORTH -> SsCore.face.NORTH;
-            case SOUTH -> SsCore.face.SOUTH;
-            case WEST -> SsCore.face.WEST;
-            case EAST -> SsCore.face.EAST;
+            case DOWN -> SoulCore.face.DOWN;
+            case UP -> SoulCore.face.UP;
+            case NORTH -> SoulCore.face.NORTH;
+            case SOUTH -> SoulCore.face.SOUTH;
+            case WEST -> SoulCore.face.WEST;
+            case EAST -> SoulCore.face.EAST;
             default -> -1;
         };
     }

@@ -413,7 +413,7 @@ public final class NmsMode {
         }
         if (!(NmsMode.class.getClassLoader() instanceof LayerLoader loader)) {
             off = "the layer runs from the JVM's class path (jvm.class-path); NMS mode needs the default";
-            Native.log(SsCore.log_level.WARN, "NMS mode is off: " + off);
+            Native.log(SoulCore.log_level.WARN, "NMS mode is off: " + off);
             return;
         }
         long start = System.nanoTime();
@@ -438,10 +438,10 @@ public final class NmsMode {
             attached = true;
         } catch (Throwable t) {
             off = "Mojang's classes could not be loaded: " + t;
-            Native.log(SsCore.log_level.ERROR, "NMS mode is off: " + Native.trace(t));
+            Native.log(SoulCore.log_level.ERROR, "NMS mode is off: " + Native.trace(t));
             return;
         }
-        Native.log(SsCore.log_level.INFO, "NMS mode for " + String.join(", ", reasons) + ": Mojang's classes attached in "
+        Native.log(SoulCore.log_level.INFO, "NMS mode for " + String.join(", ", reasons) + ": Mojang's classes attached in "
                 + (System.nanoTime() - start) / 1_000_000 + " ms; bootstrapping in the background");
         bootstrap = CompletableFuture.runAsync(NmsBridge::bootstrap, r -> {
             Thread t = new Thread(r, "Soulshale NMS bootstrap");
@@ -474,7 +474,7 @@ public final class NmsMode {
             // enable() reports it
             return;
         }
-        Native.log(SsCore.log_level.INFO, "NMS mode: " + jar.getName() + " waited " + (System.nanoTime() - start) / 1_000_000
+        Native.log(SoulCore.log_level.INFO, "NMS mode: " + jar.getName() + " waited " + (System.nanoTime() - start) / 1_000_000
                 + " ms for Mojang's bootstrap (PacketEvents reads the server while it loads)");
     }
 
@@ -496,7 +496,7 @@ public final class NmsMode {
             try {
                 dev.soulshale.nms.Nms.shutdown();
             } catch (Throwable t) {
-                Native.log(SsCore.log_level.WARN, "NMS mode did not stop cleanly: " + t);
+                Native.log(SoulCore.log_level.WARN, "NMS mode did not stop cleanly: " + t);
             }
         }
     }
@@ -517,18 +517,18 @@ public final class NmsMode {
             List<String> differences = NmsBridge.start();
             if (!differences.isEmpty()) {
                 off = "Mojang's registries differ from Soulshale's: " + String.join("; ", differences);
-                Native.log(SsCore.log_level.ERROR, "NMS mode is off: " + off);
+                Native.log(SoulCore.log_level.ERROR, "NMS mode is off: " + off);
                 return;
             }
             running = true;
             // Paper's MinecraftServer.currentTick (a static field plugins read): set at each tick start.
             Layer.server.scheduler.sync(null, () -> dev.soulshale.nms.PaperMembers.serverTick(Layer.server.getCurrentTick()),
                     0, 1, VScheduler.GLOBAL);
-            Native.log(SsCore.log_level.INFO, "NMS mode: shadow server ready in " + (System.nanoTime() - start) / 1_000_000
+            Native.log(SoulCore.log_level.INFO, "NMS mode: shadow server ready in " + (System.nanoTime() - start) / 1_000_000
                     + " ms (waited " + (booted - start) / 1_000_000 + " ms for the bootstrap)");
         } catch (Throwable t) {
             off = "the shadow server failed to start: " + t;
-            Native.log(SsCore.log_level.ERROR, "NMS mode is off: " + Native.trace(t));
+            Native.log(SoulCore.log_level.ERROR, "NMS mode is off: " + Native.trace(t));
         }
     }
 
@@ -737,7 +737,7 @@ public final class NmsMode {
             try {
                 NmsBridge.afterJoin(player);
             } catch (Throwable t) {
-                Native.log(SsCore.log_level.ERROR, "NMS mode: after the join of " + player + ": " + Native.trace(t));
+                Native.log(SoulCore.log_level.ERROR, "NMS mode: after the join of " + player + ": " + Native.trace(t));
             }
         }
     }
@@ -748,7 +748,7 @@ public final class NmsMode {
             try {
                 NmsBridge.joined(player);
             } catch (Throwable t) {
-                Native.log(SsCore.log_level.ERROR, "NMS mode: no mirror for player " + player + ": " + Native.trace(t));
+                Native.log(SoulCore.log_level.ERROR, "NMS mode: no mirror for player " + player + ": " + Native.trace(t));
             }
         }
     }
@@ -781,7 +781,7 @@ public final class NmsMode {
                         }).orElse(null);
             }
         } catch (Exception e) {
-            Native.log(SsCore.log_level.WARN, "No " + path + " from Minecraft's server jar: " + e);
+            Native.log(SoulCore.log_level.WARN, "No " + path + " from Minecraft's server jar: " + e);
             return null;
         }
     }
@@ -791,8 +791,8 @@ public final class NmsMode {
         Path dir = Path.of(System.getProperty("soulshale.jvm.dir")).toAbsolutePath().normalize();
         var s = Native.scratch();
         MemorySegment buf = s.strBuf(4096);
-        int status = SsHosting.vanilla_server_jar(Native.plugin, buf);
-        if (status != SsCore.status.OK) {
+        int status = SoulHosting.vanilla_server_jar(Native.plugin, buf);
+        if (status != SoulCore.status.OK) {
             throw new IOException("the server has no Minecraft server jar (status " + status + ")");
         }
         Path jar = Path.of(Native.string(buf, true));

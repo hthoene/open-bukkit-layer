@@ -380,7 +380,7 @@ final class LegacyApi {
             out = classFile.transformClass(model, transform);
         } catch (RuntimeException e) {
             if (warned.putIfAbsent(name, true) == null) {
-                Native.log(SsCore.log_level.WARN, plugin + ": class " + name + " could not be adapted to the current API ("
+                Native.log(SoulCore.log_level.WARN, plugin + ": class " + name + " could not be adapted to the current API ("
                         + e + "); it is loaded as it is");
             }
             return bytes;

@@ -6,8 +6,8 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.SsCore;
-import dev.soulshale.jvm.abi.SsRaids;
+import dev.soulshale.jvm.abi.SoulCore;
+import dev.soulshale.jvm.abi.SoulRaids;
 import java.lang.foreign.MemorySegment;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -44,11 +44,11 @@ public final class VRaid implements Raid {
     /** The raids of a world ({@code World.getRaids}). */
     static List<Raid> list(VWorld world) {
         List<Raid> out = new ArrayList<>();
-        if (!SsRaids.available()) {
+        if (!SoulRaids.available()) {
             return out;
         }
-        int status = Native.forEach(sink -> SsRaids.list(Ctx.current(), Api.world(world.id()), sink),
-                rec -> out.add(new VRaid(world, rec.get(JAVA_INT, SsRaids.RaidInfo.id), info(rec))));
+        int status = Native.forEach(sink -> SoulRaids.list(Ctx.current(), Api.world(world.id()), sink),
+                rec -> out.add(new VRaid(world, rec.get(JAVA_INT, SoulRaids.RaidInfo.id), info(rec))));
         Ctx.check(status, "World.getRaids");
         return out;
     }
@@ -82,7 +82,7 @@ public final class VRaid implements Raid {
             double dy = r.info.y - at.getBlockY();
             double dz = r.info.z - at.getBlockZ();
             double d = dx * dx + dy * dy + dz * dz;
-            if (r.info.status != SsRaids.raid_status.STOPPED && d < best) {
+            if (r.info.status != SoulRaids.raid_status.STOPPED && d < best) {
                 best = d;
                 found = raid;
             }
@@ -91,23 +91,23 @@ public final class VRaid implements Raid {
     }
 
     private static Info info(MemorySegment rec) {
-        long c = SsRaids.RaidInfo.center;
-        return new Info(rec.get(JAVA_INT, c + SsCore.BlockPos.x), rec.get(JAVA_INT, c + SsCore.BlockPos.y),
-                rec.get(JAVA_INT, c + SsCore.BlockPos.z), rec.get(JAVA_INT, SsRaids.RaidInfo.status),
-                rec.get(JAVA_INT, SsRaids.RaidInfo.bad_omen_level), rec.get(JAVA_INT, SsRaids.RaidInfo.groups_spawned),
-                rec.get(JAVA_INT, SsRaids.RaidInfo.total_groups), rec.get(JAVA_INT, SsRaids.RaidInfo.started) != 0,
-                rec.get(JAVA_LONG, SsRaids.RaidInfo.active_ticks), rec.get(JAVA_FLOAT, SsRaids.RaidInfo.total_health));
+        long c = SoulRaids.RaidInfo.center;
+        return new Info(rec.get(JAVA_INT, c + SoulCore.BlockPos.x), rec.get(JAVA_INT, c + SoulCore.BlockPos.y),
+                rec.get(JAVA_INT, c + SoulCore.BlockPos.z), rec.get(JAVA_INT, SoulRaids.RaidInfo.status),
+                rec.get(JAVA_INT, SoulRaids.RaidInfo.bad_omen_level), rec.get(JAVA_INT, SoulRaids.RaidInfo.groups_spawned),
+                rec.get(JAVA_INT, SoulRaids.RaidInfo.total_groups), rec.get(JAVA_INT, SoulRaids.RaidInfo.started) != 0,
+                rec.get(JAVA_LONG, SoulRaids.RaidInfo.active_ticks), rec.get(JAVA_FLOAT, SoulRaids.RaidInfo.total_health));
     }
 
     /** The raid's state as it is now. */
     private Info now() {
         Info[] found = new Info[1];
-        int status = Native.forEach(sink -> SsRaids.list(Ctx.current(), Api.world(world.id()), sink), rec -> {
-            if (rec.get(JAVA_INT, SsRaids.RaidInfo.id) == id) {
+        int status = Native.forEach(sink -> SoulRaids.list(Ctx.current(), Api.world(world.id()), sink), rec -> {
+            if (rec.get(JAVA_INT, SoulRaids.RaidInfo.id) == id) {
                 found[0] = info(rec);
             }
         });
-        if (status == SsCore.status.OK && found[0] != null) {
+        if (status == SoulCore.status.OK && found[0] != null) {
             info = found[0];
         }
         return info;
@@ -134,7 +134,7 @@ public final class VRaid implements Raid {
             throw new IllegalArgumentException("Bad Omen level must be between 0 and " + MAX_BAD_OMEN);
         }
         MemorySegment out = Native.scratch().alloc(4);
-        Ctx.check(SsRaids.set_bad_omen(Ctx.current(), Api.world(world.id()), id, level, out), "Raid.setBadOmenLevel");
+        Ctx.check(SoulRaids.set_bad_omen(Ctx.current(), Api.world(world.id()), id, level, out), "Raid.setBadOmenLevel");
     }
 
     @Override
@@ -146,9 +146,9 @@ public final class VRaid implements Raid {
     @Override
     public RaidStatus getStatus() {
         return switch (now().status) {
-            case SsRaids.raid_status.VICTORY -> RaidStatus.VICTORY;
-            case SsRaids.raid_status.LOSS -> RaidStatus.LOSS;
-            case SsRaids.raid_status.STOPPED -> RaidStatus.STOPPED;
+            case SoulRaids.raid_status.VICTORY -> RaidStatus.VICTORY;
+            case SoulRaids.raid_status.LOSS -> RaidStatus.LOSS;
+            case SoulRaids.raid_status.STOPPED -> RaidStatus.STOPPED;
             default -> RaidStatus.ONGOING;
         };
     }
@@ -182,13 +182,13 @@ public final class VRaid implements Raid {
 
     @Override
     public Set<UUID> getHeroes() {
-        List<UUID> heroes = Native.uuids(sink -> SsRaids.heroes(Ctx.current(), Api.world(world.id()), id, sink));
+        List<UUID> heroes = Native.uuids(sink -> SoulRaids.heroes(Ctx.current(), Api.world(world.id()), id, sink));
         return heroes == null ? Set.of() : java.util.Collections.unmodifiableSet(new LinkedHashSet<>(heroes));
     }
 
     @Override
     public List<Raider> getRaiders() {
-        List<UUID> ids = Native.uuids(sink -> SsRaids.raiders(Ctx.current(), Api.world(world.id()), id, sink));
+        List<UUID> ids = Native.uuids(sink -> SoulRaids.raiders(Ctx.current(), Api.world(world.id()), id, sink));
         List<Raider> out = new ArrayList<>();
         if (ids != null) {
             for (UUID raider : ids) {

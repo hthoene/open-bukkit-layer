@@ -33,7 +33,7 @@ public abstract class VChunk extends org.bukkit.craftbukkit.CraftChunk {
         }
     }
 
-    /** The load state ({@code SsChunks.chunk_state}) of a chunk of a world. */
+    /** The load state ({@code SoulChunks.chunk_state}) of a chunk of a world. */
     static int state(VWorld world, int x, int z) {
         if (Ctx.asyncTask()) {
             // An async task (Homestead's border particles): Paper answers there; the world does.
@@ -41,11 +41,11 @@ public abstract class VChunk extends org.bukkit.craftbukkit.CraftChunk {
         }
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
-        Ctx.check(SsChunks.state(Ctx.current(), Api.world(world.id), x, z, out), "Chunk state");
+        Ctx.check(SoulChunks.state(Ctx.current(), Api.world(world.id), x, z, out), "Chunk state");
         int state = out.get(JAVA_INT, 0);
         // In its load event the chunk is in memory and readable even if no ticket holds it any more.
-        return state == SsChunks.chunk_state.UNLOADED && world.loadEventChunk == VWorld.packChunk(x, z)
-                ? SsChunks.chunk_state.FULL : state;
+        return state == SoulChunks.chunk_state.UNLOADED && world.loadEventChunk == VWorld.packChunk(x, z)
+                ? SoulChunks.chunk_state.FULL : state;
     }
 
     @Override
@@ -73,7 +73,7 @@ public abstract class VChunk extends org.bukkit.craftbukkit.CraftChunk {
 
     @Override
     public boolean isLoaded() {
-        return state(world, x, z) != SsChunks.chunk_state.UNLOADED;
+        return state(world, x, z) != SoulChunks.chunk_state.UNLOADED;
     }
 
     /** A plugin ticket keeps the chunk loaded and ticking; false when the plugin holds one already or the server refuses it. */
@@ -100,7 +100,7 @@ public abstract class VChunk extends org.bukkit.craftbukkit.CraftChunk {
 
     @Override
     public boolean isEntitiesLoaded() {
-        return state(world, x, z) == SsChunks.chunk_state.ENTITY_TICKING;
+        return state(world, x, z) == SoulChunks.chunk_state.ENTITY_TICKING;
     }
 
     @Override
@@ -123,7 +123,7 @@ public abstract class VChunk extends org.bukkit.craftbukkit.CraftChunk {
     @Override
     public boolean load() {
         Native.scratch();
-        return SsChunks.load(Ctx.current(), Api.world(world.id), x, z) == SsCore.status.OK;
+        return SoulChunks.load(Ctx.current(), Api.world(world.id), x, z) == SoulCore.status.OK;
     }
 
     /** Loads the chunk now; without {@code generate} only a chunk that was generated in full. */
@@ -147,7 +147,7 @@ public abstract class VChunk extends org.bukkit.craftbukkit.CraftChunk {
         if (ticks < 0) {
             throw new IllegalArgumentException("ticks cannot be negative");
         }
-        Ctx.check(dev.soulshale.jvm.abi.SsChunks.set_inhabited_time(Ctx.current(), Api.world(world.id), x, z, ticks),
+        Ctx.check(dev.soulshale.jvm.abi.SoulChunks.set_inhabited_time(Ctx.current(), Api.world(world.id), x, z, ticks),
                 "Chunk.setInhabitedTime");
     }
 
@@ -177,8 +177,8 @@ public abstract class VChunk extends org.bukkit.craftbukkit.CraftChunk {
     @Override
     public void setForceLoaded(boolean forced) {
         Native.scratch();
-        int status = SsChunks.set_force_loaded(Ctx.current(), Api.world(world.id), x, z, forced ? 1 : 0);
-        if (status == SsCore.status.INVALID_ARGUMENT && !forced) {
+        int status = SoulChunks.set_force_loaded(Ctx.current(), Api.world(world.id), x, z, forced ? 1 : 0);
+        if (status == SoulCore.status.INVALID_ARGUMENT && !forced) {
             // a chunk outside the world is not force-loaded: nothing to end, as on Paper
             return;
         }
@@ -205,9 +205,9 @@ public abstract class VChunk extends org.bukkit.craftbukkit.CraftChunk {
     @Override
     public LoadLevel getLoadLevel() {
         return switch (state(world, x, z)) {
-            case SsChunks.chunk_state.FULL -> LoadLevel.BORDER;
-            case SsChunks.chunk_state.BLOCK_TICKING -> LoadLevel.TICKING;
-            case SsChunks.chunk_state.ENTITY_TICKING -> LoadLevel.ENTITY_TICKING;
+            case SoulChunks.chunk_state.FULL -> LoadLevel.BORDER;
+            case SoulChunks.chunk_state.BLOCK_TICKING -> LoadLevel.TICKING;
+            case SoulChunks.chunk_state.ENTITY_TICKING -> LoadLevel.ENTITY_TICKING;
             default -> LoadLevel.UNLOADED;
         };
     }
@@ -232,7 +232,7 @@ public abstract class VChunk extends org.bukkit.craftbukkit.CraftChunk {
         return getTileEntities(b -> true, useSnapshot).toArray(org.bukkit.block.BlockState[]::new);
     }
 
-    /** The block entities of the chunk (read with its blocks, as {@code SsChunks.read} lists them). */
+    /** The block entities of the chunk (read with its blocks, as {@code SoulChunks.read} lists them). */
     @Override
     public java.util.Collection<org.bukkit.block.BlockState> getTileEntities(java.util.function.Predicate<? super Block> filter,
             boolean useSnapshot) {
@@ -241,9 +241,9 @@ public abstract class VChunk extends org.bukkit.craftbukkit.CraftChunk {
             throw new IllegalStateException("Asynchronous Chunk.getTileEntities!");
         }
         var s = Native.scratch();
-        MemorySegment req = s.alloc(SsChunks.ChunkData.SIZE);
-        WorldApi.chunkData(req, x, z, SsChunks.batch_flag.LOAD);
-        req.set(java.lang.foreign.ValueLayout.ADDRESS, SsChunks.ChunkData.block_entities_out, Native.sink(s));
+        MemorySegment req = s.alloc(SoulChunks.ChunkData.SIZE);
+        WorldApi.chunkData(req, x, z, SoulChunks.batch_flag.LOAD);
+        req.set(java.lang.foreign.ValueLayout.ADDRESS, SoulChunks.ChunkData.block_entities_out, Native.sink(s));
         Ctx.check(WorldApi.read(world.id, req), "Chunk.getTileEntities");
         java.util.List<org.bukkit.block.BlockState> out = new java.util.ArrayList<>();
         if (BinaryNbt.read(Native.sunkBytes()).get("block_entities") instanceof java.util.List<?> list) {

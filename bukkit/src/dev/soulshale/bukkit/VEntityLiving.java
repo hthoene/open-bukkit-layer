@@ -2,8 +2,8 @@
 package dev.soulshale.bukkit;
 
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.SsCore;
-import dev.soulshale.jvm.abi.SsEntities;
+import dev.soulshale.jvm.abi.SoulCore;
+import dev.soulshale.jvm.abi.SoulEntities;
 import java.lang.foreign.MemorySegment;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -213,7 +213,7 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
         }
         int key = Api.key(attribute.getKey().toString());
         var s = Native.scratch();
-        Ctx.check(SsEntities.register_attribute(Ctx.current(), s.uuid(getUniqueId()), key, s.alloc(4)),
+        Ctx.check(SoulEntities.register_attribute(Ctx.current(), s.uuid(getUniqueId()), key, s.alloc(4)),
                 "Attributable.registerAttribute");
     }
 
@@ -223,13 +223,13 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
     @Override
     default int getNoDamageTicks() {
         return this instanceof VEntity v && !VEntityKinds.DETACHED.containsKey(getUniqueId())
-                ? (int) v.prop(SsEntities.prop.NO_DAMAGE_TICKS, 0) : VEntityKinds.integer(this, "invulnerable_time", 0);
+                ? (int) v.prop(SoulEntities.prop.NO_DAMAGE_TICKS, 0) : VEntityKinds.integer(this, "invulnerable_time", 0);
     }
 
     @Override
     default void setNoDamageTicks(int ticks) {
         if (this instanceof VEntity v && !VEntityKinds.DETACHED.containsKey(getUniqueId())) {
-            v.setProp(SsEntities.prop.NO_DAMAGE_TICKS, ticks, "LivingEntity.setNoDamageTicks");
+            v.setProp(SoulEntities.prop.NO_DAMAGE_TICKS, ticks, "LivingEntity.setNoDamageTicks");
         } else {
             VEntityKinds.merge(this, "invulnerable_time", ticks);
         }
@@ -237,19 +237,19 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
 
     @Override
     default boolean isGliding() {
-        double gliding = VEntityProps.get(this, SsEntities.prop.GLIDING, -1);
+        double gliding = VEntityProps.get(this, SoulEntities.prop.GLIDING, -1);
         return gliding < 0 ? VEntityKinds.bool(this, "FallFlying") : gliding != 0;
     }
 
     /** Gliding until the next tick ends it, unless the entity can glide (an elytra), as in Vanilla. */
     @Override
     default void setGliding(boolean gliding) {
-        VEntityProps.set(this, SsEntities.prop.GLIDING, gliding ? 1 : 0, "LivingEntity.setGliding");
+        VEntityProps.set(this, SoulEntities.prop.GLIDING, gliding ? 1 : 0, "LivingEntity.setGliding");
     }
 
     @Override
     default boolean isSwimming() {
-        double swimming = VEntityProps.get(this, SsEntities.prop.SWIMMING, -1);
+        double swimming = VEntityProps.get(this, SoulEntities.prop.SWIMMING, -1);
         return swimming < 0 ? getPose() == org.bukkit.entity.Pose.SWIMMING : swimming != 0;
     }
 
@@ -259,7 +259,7 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
         if (!ApiEvents.swim(this, isSwimming(), swimming)) {
             return;
         }
-        VEntityProps.set(this, SsEntities.prop.SWIMMING, swimming ? 1 : 0, "LivingEntity.setSwimming");
+        VEntityProps.set(this, SoulEntities.prop.SWIMMING, swimming ? 1 : 0, "LivingEntity.setSwimming");
     }
 
     @Override
@@ -430,9 +430,9 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
     @Override
     default void setKiller(Player killer) {
         VEntityTraits.need("LivingEntity.setKiller");
-        MemorySegment rec = VEntityGameActs.record(SsCore.value_tag.UUID);
+        MemorySegment rec = VEntityGameActs.record(SoulCore.value_tag.UUID);
         if (killer != null) {
-            MemorySegment.copy(Native.scratchKept().uuid(killer.getUniqueId()), 0, rec, SsCore.Value.uuid, SsCore.Uuid.SIZE);
+            MemorySegment.copy(Native.scratchKept().uuid(killer.getUniqueId()), 0, rec, SoulCore.Value.uuid, SoulCore.Uuid.SIZE);
         }
         VEntityGameActs.set(this, VEntityTraits.KILLER, rec, "LivingEntity.setKiller");
     }
@@ -471,7 +471,7 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
         try {
             var s = Native.scratch();
             MemorySegment out = s.alloc(8);
-            Ctx.check(dev.soulshale.jvm.abi.SsItems.damage_item(Native.plugin, handle, amount, infinite ? 1 : 0, out),
+            Ctx.check(dev.soulshale.jvm.abi.SoulItems.damage_item(Native.plugin, handle, amount, infinite ? 1 : 0, out),
                     "LivingEntity.damageItemStack");
             return VItemStack.fromSnbt(Api.take(out.get(java.lang.foreign.ValueLayout.JAVA_LONG, 0)));
         } finally {
@@ -621,18 +621,18 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
     default double getLastDamage() {
         Native.scratch();
         int[] status = new int[1];
-        double value = Api.prop(getUniqueId(), SsEntities.prop.LAST_DAMAGE, status);
-        return status[0] == SsCore.status.OK ? value : 0;
+        double value = Api.prop(getUniqueId(), SoulEntities.prop.LAST_DAMAGE, status);
+        return status[0] == SoulCore.status.OK ? value : 0;
     }
 
     @Override
     default void setLastDamage(double damage) {
         if (this instanceof VPlayer p) {
-            p.set(SsEntities.prop.LAST_DAMAGE, damage);
+            p.set(SoulEntities.prop.LAST_DAMAGE, damage);
             return;
         }
         Native.scratch();
-        Ctx.check(Api.setProp(getUniqueId(), SsEntities.prop.LAST_DAMAGE, damage), "LivingEntity.setLastDamage");
+        Ctx.check(Api.setProp(getUniqueId(), SoulEntities.prop.LAST_DAMAGE, damage), "LivingEntity.setLastDamage");
     }
 
     /** Vanilla's {@code yBodyRot}; a player's client turns its own body. */
@@ -642,33 +642,33 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
             // Vanilla's armor stand turns its body with its yaw every tick
             return getLocation().getYaw();
         }
-        Double own = this instanceof VEntity v ? v.keptValue(SsEntities.prop.BODY_YAW) : null;
+        Double own = this instanceof VEntity v ? v.keptValue(SoulEntities.prop.BODY_YAW) : null;
         if (own != null) {
             return own.floatValue();
         }
         Native.scratch();
         int[] status = new int[1];
-        double value = Api.prop(getUniqueId(), SsEntities.prop.BODY_YAW, status);
-        if (status[0] == SsCore.status.OK) {
+        double value = Api.prop(getUniqueId(), SoulEntities.prop.BODY_YAW, status);
+        if (status[0] == SoulCore.status.OK) {
             return (float) value;
         }
         float yaw = getLocation().getYaw();
-        return this instanceof VEntity v ? (float) v.kept(SsEntities.prop.BODY_YAW, yaw) : yaw;
+        return this instanceof VEntity v ? (float) v.kept(SoulEntities.prop.BODY_YAW, yaw) : yaw;
     }
 
     @Override
     default void setBodyYaw(float yaw) {
         if (this instanceof org.bukkit.entity.ArmorStand && this instanceof VEntity v) {
             // Vanilla's armor stand turns its head instead: its body follows its yaw
-            v.setProp(SsEntities.prop.HEAD_YAW, yaw, "LivingEntity.setBodyYaw");
+            v.setProp(SoulEntities.prop.HEAD_YAW, yaw, "LivingEntity.setBodyYaw");
             return;
         }
         Native.scratch();
-        int status = Api.setProp(getUniqueId(), SsEntities.prop.BODY_YAW, yaw);
-        if (status == SsCore.status.INVALID_ARGUMENT && this instanceof VEntity v) {
+        int status = Api.setProp(getUniqueId(), SoulEntities.prop.BODY_YAW, yaw);
+        if (status == SoulCore.status.INVALID_ARGUMENT && this instanceof VEntity v) {
             // a player, whose client turns its body: kept for the getter, as Paper's field
-            v.keep(SsEntities.prop.BODY_YAW, yaw);
-        } else if (status != SsCore.status.UNSUPPORTED) {
+            v.keep(SoulEntities.prop.BODY_YAW, yaw);
+        } else if (status != SoulCore.status.UNSUPPORTED) {
             Ctx.check(status, "LivingEntity.setBodyYaw");
         }
     }
@@ -707,7 +707,7 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
                     && !ApiEvents.call(new io.papermc.paper.event.player.PrePlayerAttackEntityEvent(player, target, true))) {
                 return;
             }
-            NativeProps.act(this, dev.soulshale.jvm.abi.SsEntities.entity_action.PLAYER_ATTACK, 0, target.getUniqueId(), null,
+            NativeProps.act(this, dev.soulshale.jvm.abi.SoulEntities.entity_action.PLAYER_ATTACK, 0, target.getUniqueId(), null,
                     "LivingEntity.attack");
             return;
         }

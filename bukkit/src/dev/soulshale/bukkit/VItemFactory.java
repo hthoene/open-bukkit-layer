@@ -188,7 +188,7 @@ public abstract class VItemFactory implements ItemFactory {
         try {
             var s = dev.soulshale.jvm.Native.scratch();
             java.lang.foreign.MemorySegment out = s.alloc(8);
-            Ctx.check(dev.soulshale.jvm.abi.SsItems.enchant_with_levels(dev.soulshale.jvm.Native.plugin, stack, levels,
+            Ctx.check(dev.soulshale.jvm.abi.SoulItems.enchant_with_levels(dev.soulshale.jvm.Native.plugin, stack, levels,
                     allowTreasure ? 1 : 0, seed, out), what);
             return VItemStack.fromSnbt(Api.take(out.get(java.lang.foreign.ValueLayout.JAVA_LONG, 0)));
         } finally {

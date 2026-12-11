@@ -53,10 +53,10 @@ public abstract class VBlock implements Block {
     }
 
     private MemorySegment pos(Native.Scratch s) {
-        MemorySegment pos = s.alloc(SsCore.BlockPos.SIZE);
-        pos.set(JAVA_INT, SsCore.BlockPos.x, x);
-        pos.set(JAVA_INT, SsCore.BlockPos.y, y);
-        pos.set(JAVA_INT, SsCore.BlockPos.z, z);
+        MemorySegment pos = s.alloc(SoulCore.BlockPos.SIZE);
+        pos.set(JAVA_INT, SoulCore.BlockPos.x, x);
+        pos.set(JAVA_INT, SoulCore.BlockPos.y, y);
+        pos.set(JAVA_INT, SoulCore.BlockPos.z, z);
         return pos;
     }
 
@@ -81,13 +81,13 @@ public abstract class VBlock implements Block {
         }
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
-        int status = SsBlocks.get(Ctx.current(), Api.world(world.id), pos(s), out);
-        if (status == SsCore.status.NOT_LOADED && NativeAccess.loadChunk(world.id, x >> 4, z >> 4)) {
+        int status = SoulBlocks.get(Ctx.current(), Api.world(world.id), pos(s), out);
+        if (status == SoulCore.status.NOT_LOADED && NativeAccess.loadChunk(world.id, x >> 4, z >> 4)) {
             s = Native.scratch();
             out = s.alloc(4);
-            status = SsBlocks.get(Ctx.current(), Api.world(world.id), pos(s), out);
+            status = SoulBlocks.get(Ctx.current(), Api.world(world.id), pos(s), out);
         }
-        if (status == SsCore.status.NOT_LOADED || status == SsCore.status.NOT_FOUND) {
+        if (status == SoulCore.status.NOT_LOADED || status == SoulCore.status.NOT_FOUND) {
             return y < world.getMinHeight() || y >= world.getMaxHeight() ? Materials.state(Material.VOID_AIR) : 0;
         }
         Ctx.check(status, "Block.getType");
@@ -130,18 +130,18 @@ public abstract class VBlock implements Block {
      */
     private void set(int state, boolean applyPhysics, String what) {
         // CraftBukkit removes the old block entity first: no contents, experience, record or book drop.
-        int mode = (applyPhysics ? SsBlocks.set_mode.UPDATE : SsBlocks.set_mode.NO_PHYSICS)
+        int mode = (applyPhysics ? SoulBlocks.set_mode.UPDATE : SoulBlocks.set_mode.NO_PHYSICS)
                 | NativeProps.skipBlockEntityDrops();
         java.util.function.IntSupplier call = () -> {
             var s = Native.scratch();
-            return SsBlocks.set(Ctx.current(), Api.world(world.id), pos(s), state, mode, s.alloc(4));
+            return SoulBlocks.set(Ctx.current(), Api.world(world.id), pos(s), state, mode, s.alloc(4));
         };
         int status = call.getAsInt();
         // Paper loads the chunk of a block a plugin sets (VoxelBench's chunk ticking test).
-        if (status == SsCore.status.NOT_LOADED && NativeAccess.loadChunk(world.id, x >> 4, z >> 4)) {
+        if (status == SoulCore.status.NOT_LOADED && NativeAccess.loadChunk(world.id, x >> 4, z >> 4)) {
             status = call.getAsInt();
         }
-        if (status == SsCore.status.WRONG_OWNER && Ctx.current().address() != 0) {
+        if (status == SoulCore.status.WRONG_OWNER && Ctx.current().address() != 0) {
             Layer.server.scheduler.onWorld(world.id, call::getAsInt);
             return;
         }
@@ -174,19 +174,19 @@ public abstract class VBlock implements Block {
     public float getBreakSpeed(org.bukkit.entity.Player player) {
         VEntityKinds.notNull(player, "Player");
         var s = Native.scratch();
-        MemorySegment pos = s.alloc(SsCore.BlockPos.SIZE);
-        pos.set(JAVA_INT, SsCore.BlockPos.x, x);
-        pos.set(JAVA_INT, SsCore.BlockPos.y, y);
-        pos.set(JAVA_INT, SsCore.BlockPos.z, z);
+        MemorySegment pos = s.alloc(SoulCore.BlockPos.SIZE);
+        pos.set(JAVA_INT, SoulCore.BlockPos.x, x);
+        pos.set(JAVA_INT, SoulCore.BlockPos.y, y);
+        pos.set(JAVA_INT, SoulCore.BlockPos.z, z);
         MemorySegment out = s.alloc(4);
-        Ctx.check(SsBlocks.destroy_progress(Ctx.current(), Api.world(world.id), pos, s.uuid(player.getUniqueId()), out),
+        Ctx.check(SoulBlocks.destroy_progress(Ctx.current(), Api.world(world.id), pos, s.uuid(player.getUniqueId()), out),
                 "Block.getBreakSpeed");
         return out.get(JAVA_FLOAT, 0);
     }
 
     @Override
     public boolean isSuffocating() {
-        return VBlockSources.blockCall(world, x, y, z, SsBlocks::is_suffocating, "Block.isSuffocating");
+        return VBlockSources.blockCall(world, x, y, z, SoulBlocks::is_suffocating, "Block.isSuffocating");
     }
 
     /**
@@ -358,13 +358,13 @@ public abstract class VBlock implements Block {
             return Layer.server.scheduler.onWorldAndWait(world.id, this::light);
         }
         var s = Native.scratch();
-        MemorySegment out = s.alloc(SsBlocks.Light.SIZE);
-        int status = SsBlocks.light(Ctx.current(), Api.world(world.id), pos(s), out);
-        if (status == SsCore.status.NOT_LOADED || status == SsCore.status.NOT_FOUND) {
+        MemorySegment out = s.alloc(SoulBlocks.Light.SIZE);
+        int status = SoulBlocks.light(Ctx.current(), Api.world(world.id), pos(s), out);
+        if (status == SoulCore.status.NOT_LOADED || status == SoulCore.status.NOT_FOUND) {
             return new int[] {0, 0};
         }
         Ctx.check(status, "Block light");
-        return new int[] {out.get(JAVA_INT, SsBlocks.Light.sky), out.get(JAVA_INT, SsBlocks.Light.block)};
+        return new int[] {out.get(JAVA_INT, SoulBlocks.Light.sky), out.get(JAVA_INT, SoulBlocks.Light.block)};
     }
 
     /** Vanilla's {@code getMaxLocalRawBrightness}: block light or sky light less the sky's darkness. */
@@ -390,7 +390,7 @@ public abstract class VBlock implements Block {
         if (!NativeProps.hasBlocks()) {
             return world.getTemperature(x, y, z);
         }
-        return NativeProps.blockNumber(world, x, y, z, dev.soulshale.jvm.abi.SsBlocks.block_prop.TEMPERATURE,
+        return NativeProps.blockNumber(world, x, y, z, dev.soulshale.jvm.abi.SoulBlocks.block_prop.TEMPERATURE,
                 world.getTemperature(x, y, z), "Block.getTemperature");
     }
 
@@ -418,7 +418,7 @@ public abstract class VBlock implements Block {
     @Override
     public boolean isReplaceable() {
         int[] info = NativeAccess.blockType(getType().getKey().toString());
-        return info != null && (info[3] & SsData.block_type_flag.REPLACEABLE) != 0;
+        return info != null && (info[3] & SoulData.block_type_flag.REPLACEABLE) != 0;
     }
 
     @Override
@@ -493,13 +493,13 @@ public abstract class VBlock implements Block {
 
     // ----- Breaking, drops, redstone, bone meal and ticks (blocks 1.1)
 
-    /** Destroys the block as Vanilla does (flags from {@code SsBlocks.destroy_flag}); whether it changed. */
+    /** Destroys the block as Vanilla does (flags from {@code SoulBlocks.destroy_flag}); whether it changed. */
     private boolean destroy(ItemStack tool, int flags) {
-        long handle = tool == null || tool.isEmpty() ? SsCore.item_stack.EMPTY : Api.stack(VItemStack.snbt(tool));
+        long handle = tool == null || tool.isEmpty() ? SoulCore.item_stack.EMPTY : Api.stack(VItemStack.snbt(tool));
         try {
             var s = Native.scratch();
             MemorySegment out = s.alloc(4);
-            Ctx.check(SsBlocks.destroy(Ctx.current(), Api.world(world.id), pos(s), handle, s.uuid(NIL), flags, out),
+            Ctx.check(SoulBlocks.destroy(Ctx.current(), Api.world(world.id), pos(s), handle, s.uuid(NIL), flags, out),
                     "Block.breakNaturally");
             return out.get(JAVA_INT, 0) != 0;
         } finally {
@@ -536,8 +536,8 @@ public abstract class VBlock implements Block {
     @Override
     public boolean breakNaturally(ItemStack tool, boolean triggerEffect, boolean dropExperience, boolean forceEffect) {
         boolean drops = tool == null || BlockFacts.preferredTool(tool, stateId());
-        int flags = (drops ? SsBlocks.destroy_flag.DROP_ITEMS : 0) | (dropExperience ? SsBlocks.destroy_flag.DROP_XP : 0)
-                | (triggerEffect && (drops || forceEffect) ? SsBlocks.destroy_flag.EFFECTS : 0);
+        int flags = (drops ? SoulBlocks.destroy_flag.DROP_ITEMS : 0) | (dropExperience ? SoulBlocks.destroy_flag.DROP_XP : 0)
+                | (triggerEffect && (drops || forceEffect) ? SoulBlocks.destroy_flag.EFFECTS : 0);
         return destroy(tool, flags) && drops;
     }
 
@@ -561,16 +561,16 @@ public abstract class VBlock implements Block {
     }
 
     private java.util.List<ItemStack> drops(ItemStack tool, org.bukkit.entity.Entity entity) {
-        long handle = tool == null || tool.isEmpty() ? SsCore.item_stack.EMPTY : Api.stack(VItemStack.snbt(tool));
+        long handle = tool == null || tool.isEmpty() ? SoulCore.item_stack.EMPTY : Api.stack(VItemStack.snbt(tool));
         java.util.List<Long> stacks = new java.util.ArrayList<>();
         try {
             var s = Native.scratch();
             MemorySegment pos = pos(s);
             MemorySegment breaker = s.uuid(entity == null ? NIL : entity.getUniqueId());
             MemorySegment handleWorld = Api.world(world.id);
-            int status = Native.forEach(sink -> SsBlocks.drops(Ctx.current(), handleWorld, pos, handle, breaker, sink),
+            int status = Native.forEach(sink -> SoulBlocks.drops(Ctx.current(), handleWorld, pos, handle, breaker, sink),
                     item -> stacks.add(item.get(JAVA_LONG, 0)));
-            if (status == SsCore.status.NOT_LOADED || status == SsCore.status.NOT_FOUND) {
+            if (status == SoulCore.status.NOT_LOADED || status == SoulCore.status.NOT_FOUND) {
                 stacks.forEach(Api::release);
                 return java.util.List.of();
             }
@@ -602,8 +602,8 @@ public abstract class VBlock implements Block {
         }
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
-        int status = SsBlocks.signal(Ctx.current(), Api.world(world.id), pos(s), face, kind, out);
-        if (status == SsCore.status.NOT_LOADED) {
+        int status = SoulBlocks.signal(Ctx.current(), Api.world(world.id), pos(s), face, kind, out);
+        if (status == SoulCore.status.NOT_LOADED) {
             return 0;
         }
         Ctx.check(status, "Block redstone signal");
@@ -621,8 +621,8 @@ public abstract class VBlock implements Block {
         }
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
-        int status = SsBlocks.can_survive(Ctx.current(), Api.world(world.id), pos(s), ((VBlockData) data).stateId(), out);
-        if (status == SsCore.status.NOT_LOADED) {
+        int status = SoulBlocks.can_survive(Ctx.current(), Api.world(world.id), pos(s), ((VBlockData) data).stateId(), out);
+        if (status == SoulCore.status.NOT_LOADED) {
             return false;
         }
         Ctx.check(status, "Block.canPlace");
@@ -639,12 +639,12 @@ public abstract class VBlock implements Block {
 
     @Override
     public boolean isBlockPowered() {
-        return signal(0, SsBlocks.signal_kind.DIRECT_TO) > 0;
+        return signal(0, SoulBlocks.signal_kind.DIRECT_TO) > 0;
     }
 
     @Override
     public boolean isBlockIndirectlyPowered() {
-        return signal(0, SsBlocks.signal_kind.NEIGHBOR) > 0;
+        return signal(0, SoulBlocks.signal_kind.NEIGHBOR) > 0;
     }
 
     /** As Paper: the signal this block gives towards {@code face} ({@code hasSignal(pos, face)}). */
@@ -653,13 +653,13 @@ public abstract class VBlock implements Block {
         if (face == null) {
             throw new IllegalArgumentException("face cannot be null");
         }
-        return signal(face(face), SsBlocks.signal_kind.SIGNAL) > 0;
+        return signal(face(face), SoulBlocks.signal_kind.SIGNAL) > 0;
     }
 
     /** As Paper: that signal, or the power of a redstone wire on that side. */
     @Override
     public boolean isBlockFaceIndirectlyPowered(BlockFace face) {
-        return Math.max(signal(face(face), SsBlocks.signal_kind.SIGNAL), wirePower(getRelative(face))) > 0;
+        return Math.max(signal(face(face), SoulBlocks.signal_kind.SIGNAL), wirePower(getRelative(face))) > 0;
     }
 
     private static int wirePower(Block block) {
@@ -681,7 +681,7 @@ public abstract class VBlock implements Block {
                 continue;
             }
             VBlock next = (VBlock) getRelative(side);
-            int signal = next.signal(face(side), SsBlocks.signal_kind.SIGNAL);
+            int signal = next.signal(face(side), SoulBlocks.signal_kind.SIGNAL);
             if (signal > 0) {
                 power = Math.max(power, Math.max(signal, wirePower(next)));
             }
@@ -706,28 +706,28 @@ public abstract class VBlock implements Block {
     public boolean applyBoneMeal(BlockFace face) {
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
-        Ctx.check(SsBlocks.bone_meal(Ctx.current(), Api.world(world.id), pos(s), face(face), out), "Block.applyBoneMeal");
+        Ctx.check(SoulBlocks.bone_meal(Ctx.current(), Api.world(world.id), pos(s), face(face), out), "Block.applyBoneMeal");
         return out.get(JAVA_INT, 0) != 0;
     }
 
     private void tick(int kind, String what) {
         var s = Native.scratch();
-        Ctx.check(SsBlocks.tick_block(Ctx.current(), Api.world(world.id), pos(s), kind), what);
+        Ctx.check(SoulBlocks.tick_block(Ctx.current(), Api.world(world.id), pos(s), kind), what);
     }
 
     @Override
     public void tick() {
-        tick(SsBlocks.tick_kind.SCHEDULED, "Block.tick");
+        tick(SoulBlocks.tick_kind.SCHEDULED, "Block.tick");
     }
 
     @Override
     public void randomTick() {
-        tick(SsBlocks.tick_kind.RANDOM, "Block.randomTick");
+        tick(SoulBlocks.tick_kind.RANDOM, "Block.randomTick");
     }
 
     @Override
     public void fluidTick() {
-        tick(SsBlocks.tick_kind.FLUID, "Block.fluidTick");
+        tick(SoulBlocks.tick_kind.FLUID, "Block.fluidTick");
     }
 
     @Override
@@ -793,25 +793,25 @@ public abstract class VBlock implements Block {
     }
 
     /** The offsets of {@code Vec3.x}, {@code y} and {@code z}. */
-    private static final long[] AXES = {SsCore.Vec3.x, SsCore.Vec3.y, SsCore.Vec3.z};
+    private static final long[] AXES = {SoulCore.Vec3.x, SoulCore.Vec3.y, SoulCore.Vec3.z};
 
     /** The block's collision boxes in world coordinates ({@code min} then {@code max}). */
     private java.util.List<double[]> ownBoxes() {
         var s = Native.scratch();
-        MemorySegment area = s.alloc(SsCore.Aabb.SIZE);
-        setVec(area, SsCore.Aabb.min, x + 1e-7, y + 1e-7, z + 1e-7);
-        setVec(area, SsCore.Aabb.max, x + 1 - 1e-7, y + 1 - 1e-7, z + 1 - 1e-7);
+        MemorySegment area = s.alloc(SoulCore.Aabb.SIZE);
+        setVec(area, SoulCore.Aabb.min, x + 1e-7, y + 1e-7, z + 1e-7);
+        setVec(area, SoulCore.Aabb.max, x + 1 - 1e-7, y + 1 - 1e-7, z + 1 - 1e-7);
         MemorySegment handle = Api.world(world.id);
         java.util.List<double[]> found = new java.util.ArrayList<>();
-        int status = Native.forEach(sink -> SsWorlds.collision_boxes(Ctx.current(), handle, area, 0, sink), item -> {
+        int status = Native.forEach(sink -> SoulWorlds.collision_boxes(Ctx.current(), handle, area, 0, sink), item -> {
             double[] box = new double[6];
             for (int a = 0; a < 3; a++) {
-                box[a] = item.get(JAVA_DOUBLE, SsCore.Aabb.min + AXES[a]);
-                box[3 + a] = item.get(JAVA_DOUBLE, SsCore.Aabb.max + AXES[a]);
+                box[a] = item.get(JAVA_DOUBLE, SoulCore.Aabb.min + AXES[a]);
+                box[3 + a] = item.get(JAVA_DOUBLE, SoulCore.Aabb.max + AXES[a]);
             }
             found.add(box);
         });
-        if (status != SsCore.status.OK) {
+        if (status != SoulCore.status.OK) {
             return java.util.List.of();
         }
         double[] cell = {x, y, z};
@@ -828,9 +828,9 @@ public abstract class VBlock implements Block {
     }
 
     private static void setVec(MemorySegment seg, long offset, double vx, double vy, double vz) {
-        seg.set(JAVA_DOUBLE, offset + SsCore.Vec3.x, vx);
-        seg.set(JAVA_DOUBLE, offset + SsCore.Vec3.y, vy);
-        seg.set(JAVA_DOUBLE, offset + SsCore.Vec3.z, vz);
+        seg.set(JAVA_DOUBLE, offset + SoulCore.Vec3.x, vx);
+        seg.set(JAVA_DOUBLE, offset + SoulCore.Vec3.y, vy);
+        seg.set(JAVA_DOUBLE, offset + SoulCore.Vec3.z, vz);
     }
 
     @Override

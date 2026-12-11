@@ -94,9 +94,9 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
     public Location getSpawnLocation() {
         if (!Ctx.current().equals(MemorySegment.NULL)) {
             var s = Native.scratch();
-            MemorySegment out = s.alloc(SsCore.Location.SIZE);
+            MemorySegment out = s.alloc(SoulCore.Location.SIZE);
             try {
-                if (SsWorlds.spawn(Ctx.current(), Api.world(id), out) == SsCore.status.OK) {
+                if (SoulWorlds.spawn(Ctx.current(), Api.world(id), out) == SoulCore.status.OK) {
                     Location at = Events.location(out, 0);
                     at.setWorld(this);
                     return at;
@@ -116,7 +116,7 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
         Native.scratch();
         MemorySegment at = WorldApi.location(id, location);
         try {
-            if (SsWorlds.set_spawn(Ctx.current(), Api.world(id), at) != SsCore.status.OK) {
+            if (SoulWorlds.set_spawn(Ctx.current(), Api.world(id), at) != SoulCore.status.OK) {
                 return false;
             }
         } catch (UnsupportedOperationException e) {
@@ -212,9 +212,9 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
             return Environment.NORMAL;
         }
         return switch (info.environment()) {
-            case SsWorlds.environment.NETHER -> Environment.NETHER;
-            case SsWorlds.environment.THE_END -> Environment.THE_END;
-            case SsWorlds.environment.CUSTOM -> Environment.CUSTOM;
+            case SoulWorlds.environment.NETHER -> Environment.NETHER;
+            case SoulWorlds.environment.THE_END -> Environment.THE_END;
+            case SoulWorlds.environment.CUSTOM -> Environment.CUSTOM;
             default -> Environment.NORMAL;
         };
     }
@@ -248,7 +248,7 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
 
     @Override
     public boolean isChunkLoaded(int x, int z) {
-        return VChunk.state(this, x, z) != SsChunks.chunk_state.UNLOADED;
+        return VChunk.state(this, x, z) != SoulChunks.chunk_state.UNLOADED;
     }
 
     @Override
@@ -270,7 +270,7 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
         }
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
-        Ctx.check(SsChunks.is_force_loaded(Ctx.current(), Api.world(id), x, z, out), "World.isChunkForceLoaded");
+        Ctx.check(SoulChunks.is_force_loaded(Ctx.current(), Api.world(id), x, z, out), "World.isChunkForceLoaded");
         return out.get(JAVA_INT, 0) != 0;
     }
 
@@ -280,7 +280,7 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
         Native.scratch();
         List<org.bukkit.Chunk> out = new ArrayList<>();
         List<Long> packed = new ArrayList<>();
-        Ctx.check(Native.forEach(sink -> SsChunks.force_loaded(Ctx.current(), Api.world(id), sink),
+        Ctx.check(Native.forEach(sink -> SoulChunks.force_loaded(Ctx.current(), Api.world(id), sink),
                 item -> packed.add(item.get(JAVA_LONG, 0))), "World.getForceLoadedChunks");
         for (long p : packed) {
             out.add(getChunkAt((int) p, (int) (p >> 32)));
@@ -297,7 +297,7 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
     public boolean unloadChunk(int x, int z, boolean save) {
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
-        Ctx.check(SsChunks.unload(Ctx.current(), Api.world(id), x, z, save ? 1 : 0, out), "World.unloadChunk");
+        Ctx.check(SoulChunks.unload(Ctx.current(), Api.world(id), x, z, save ? 1 : 0, out), "World.unloadChunk");
         return out.get(JAVA_INT, 0) != 0;
     }
 
@@ -314,7 +314,7 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
     public boolean refreshChunk(int x, int z) {
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
-        Ctx.check(SsChunks.refresh(Ctx.current(), Api.world(id), x, z, out), "World.refreshChunk");
+        Ctx.check(SoulChunks.refresh(Ctx.current(), Api.world(id), x, z, out), "World.refreshChunk");
         return out.get(JAVA_INT, 0) != 0;
     }
 
@@ -476,7 +476,7 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
     public long getFullTime() {
         var s = Native.scratch();
         MemorySegment out = s.alloc(8);
-        Ctx.check(SsWorlds.time(Native.plugin, Api.world(id), out), "World.getFullTime");
+        Ctx.check(SoulWorlds.time(Native.plugin, Api.world(id), out), "World.getFullTime");
         return out.get(JAVA_LONG, 0);
     }
 
@@ -490,7 +490,7 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
     public long getGameTime() {
         var s = Native.scratch();
         MemorySegment out = s.alloc(8);
-        Ctx.check(SsWorlds.game_time(Ctx.current(), Api.world(id), out), "World.getGameTime");
+        Ctx.check(SoulWorlds.game_time(Ctx.current(), Api.world(id), out), "World.getGameTime");
         return out.get(JAVA_LONG, 0);
     }
 
@@ -501,7 +501,7 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
         }
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
-        Ctx.check(SsWorlds.sky_darken(Ctx.current(), Api.world(id), out), "World sky darkness");
+        Ctx.check(SoulWorlds.sky_darken(Ctx.current(), Api.world(id), out), "World sky darkness");
         return out.get(JAVA_INT, 0);
     }
 
@@ -530,9 +530,9 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
             time = now + skip.getSkipAmount();
         }
         Native.scratch();
-        int status = SsWorlds.set_time(Native.plugin, Api.world(id), time);
+        int status = SoulWorlds.set_time(Native.plugin, Api.world(id), time);
         // A dimension without a clock (the Nether, the End) has no time to set: Paper ignores it.
-        if (status != SsCore.status.NOT_FOUND) {
+        if (status != SoulCore.status.NOT_FOUND) {
             Ctx.check(status, "World.setFullTime");
         }
     }
@@ -626,7 +626,7 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
         if (!(x0 <= x1 && y0 <= y1 && z0 <= z1)) {
             return;
         }
-        double side = SsEntities.entity_limits.MAX_BOX_SIDE;
+        double side = SoulEntities.entity_limits.MAX_BOX_SIDE;
         if (x1 - x0 > side || y1 - y0 > side || z1 - z0 > side) {
             // larger than the server answers for at once: every entity of the world whose position is in it
             for (Entity e : getEntities()) {
@@ -642,10 +642,10 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
         MemorySegment world = Api.world(id);
         List<UUID> found = new ArrayList<>();
         List<Integer> kinds = new ArrayList<>();
-        Ctx.check(Native.forEach(each -> SsEntities.in_box(Ctx.current(), world, area, SsCore.key.NONE, each),
+        Ctx.check(Native.forEach(each -> SoulEntities.in_box(Ctx.current(), world, area, SoulCore.key.NONE, each),
                 item -> {
-                    found.add(Native.uuid(item.asSlice(SsEntities.EntityInfo.uuid, SsCore.Uuid.SIZE)));
-                    kinds.add(item.get(JAVA_INT, SsEntities.EntityInfo.kind));
+                    found.add(Native.uuid(item.asSlice(SoulEntities.EntityInfo.uuid, SoulCore.Uuid.SIZE)));
+                    kinds.add(item.get(JAVA_INT, SoulEntities.EntityInfo.kind));
                 }),
                 "getNearbyEntities");
         for (int i = 0; i < found.size(); i++) {
@@ -725,7 +725,7 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
             return;
         }
         var s = Native.scratch();
-        Ctx.check(SsCommands.run_console(Native.plugin, s.str("difficulty " + value.name().toLowerCase(java.util.Locale.ROOT))),
+        Ctx.check(SoulCommands.run_console(Native.plugin, s.str("difficulty " + value.name().toLowerCase(java.util.Locale.ROOT))),
                 "World.setDifficulty");
         difficulty = value;
     }
@@ -782,7 +782,7 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
             value = event.getValue();
         }
         var s = Native.scratch();
-        Ctx.check(SsWorlds.set_game_rule(Native.plugin, Api.world(id), s.str("pvp"), s.str(value)),
+        Ctx.check(SoulWorlds.set_game_rule(Native.plugin, Api.world(id), s.str("pvp"), s.str(value)),
                 "World.setPVP");
     }
 
@@ -812,11 +812,11 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
         }
         var s = Native.scratch();
         MemorySegment entity = s.uuid(uuid);
-        MemorySegment at = s.alloc(SsCore.Location.SIZE);
+        MemorySegment at = s.alloc(SoulCore.Location.SIZE);
         MemorySegment kind = s.alloc(4);
-        if (SsEntities.location(Ctx.current(), entity, at) != SsCore.status.OK
-                || at.get(JAVA_INT, SsCore.Location.world + SsCore.WorldHandle.index) != id
-                || SsEntities.kind(Ctx.current(), entity, kind) != SsCore.status.OK) {
+        if (SoulEntities.location(Ctx.current(), entity, at) != SoulCore.status.OK
+                || at.get(JAVA_INT, SoulCore.Location.world + SoulCore.WorldHandle.index) != id
+                || SoulEntities.kind(Ctx.current(), entity, kind) != SoulCore.status.OK) {
             return null;
         }
         return VEntity.create(this, uuid, VEntity.typeOf(Api.keyName(kind.get(JAVA_INT, 0))));
@@ -831,13 +831,13 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
     @Override
     public void save() {
         var s = Native.scratch();
-        SsCommands.run_console(Native.plugin, s.str("save-all"));
+        SoulCommands.run_console(Native.plugin, s.str("save-all"));
     }
 
     @Override
     public void save(boolean flush) {
         var s = Native.scratch();
-        SsCommands.run_console(Native.plugin, s.str(flush ? "save-all flush" : "save-all"));
+        SoulCommands.run_console(Native.plugin, s.str(flush ? "save-all flush" : "save-all"));
     }
 
     @Override
@@ -847,13 +847,13 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
 
     @Override
     public boolean getAllowAnimals() {
-        return (spawnFlags() & SsWorlds.spawn_flag.ANIMALS) != 0;
+        return (spawnFlags() & SoulWorlds.spawn_flag.ANIMALS) != 0;
     }
 
     @Override
     public boolean getAllowMonsters() {
         // the spawn_monsters game rule (server.properties' spawn-monsters before) turns them off too
-        return (spawnFlags() & SsWorlds.spawn_flag.MONSTERS) != 0 && !"false".equals(ruleText("spawn_monsters"));
+        return (spawnFlags() & SoulWorlds.spawn_flag.MONSTERS) != 0 && !"false".equals(ruleText("spawn_monsters"));
     }
 
     @Override
@@ -875,7 +875,7 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
         try {
-            if (SsWorlds.view_distance(Native.plugin, Api.world(id), out) == SsCore.status.OK) {
+            if (SoulWorlds.view_distance(Native.plugin, Api.world(id), out) == SoulCore.status.OK) {
                 return out.get(JAVA_INT, 0);
             }
         } catch (UnsupportedOperationException e) {
@@ -887,7 +887,7 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
     @Override
     public void setViewDistance(int viewDistance) {
         checkDistance(viewDistance, "View");
-        Ctx.check(SsWorlds.set_view_distance(Native.plugin, Api.world(id), viewDistance), "World.setViewDistance");
+        Ctx.check(SoulWorlds.set_view_distance(Native.plugin, Api.world(id), viewDistance), "World.setViewDistance");
     }
 
     /**
@@ -916,7 +916,7 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
         try {
-            if (SsWorlds.simulation_distance(Native.plugin, Api.world(id), out) == SsCore.status.OK) {
+            if (SoulWorlds.simulation_distance(Native.plugin, Api.world(id), out) == SoulCore.status.OK) {
                 return out.get(JAVA_INT, 0);
             }
         } catch (UnsupportedOperationException e) {
@@ -928,15 +928,15 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
     @Override
     public void setSimulationDistance(int simulationDistance) {
         checkDistance(simulationDistance, "Simulation");
-        Ctx.check(SsWorlds.set_simulation_distance(Native.plugin, Api.world(id), simulationDistance),
+        Ctx.check(SoulWorlds.set_simulation_distance(Native.plugin, Api.world(id), simulationDistance),
                 "World.setSimulationDistance");
     }
 
     /** Paper's range of the distances. */
     private static void checkDistance(int distance, String what) {
-        if (distance < SsWorlds.distance_limits.MIN || distance > SsWorlds.distance_limits.MAX) {
+        if (distance < SoulWorlds.distance_limits.MIN || distance > SoulWorlds.distance_limits.MAX) {
             throw new IllegalArgumentException(what + " distance " + distance + " is out of range of "
-                    + SsWorlds.distance_limits.MIN + " to " + SsWorlds.distance_limits.MAX);
+                    + SoulWorlds.distance_limits.MIN + " to " + SoulWorlds.distance_limits.MAX);
         }
     }
 
@@ -991,28 +991,28 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
     /** The server's weather record (the same for every world, as in Vanilla). */
     private MemorySegment weather() {
         var s = Native.scratch();
-        long size = NativeProps.hasWeatherFlags() ? SsWorlds.WeatherInfo.SIZE : SsWorlds.WeatherInfo.raining;
+        long size = NativeProps.hasWeatherFlags() ? SoulWorlds.WeatherInfo.SIZE : SoulWorlds.WeatherInfo.raining;
         MemorySegment out = s.alloc(size);
-        out.set(JAVA_INT, SsWorlds.WeatherInfo.size, (int) size);
-        Ctx.check(SsWorlds.weather(Native.plugin, Api.world(id), out), "World weather");
+        out.set(JAVA_INT, SoulWorlds.WeatherInfo.size, (int) size);
+        Ctx.check(SoulWorlds.weather(Native.plugin, Api.world(id), out), "World weather");
         return out;
     }
 
     @Override
     public boolean hasStorm() {
         if (NativeProps.hasWeatherFlags()) {
-            return weather().get(JAVA_INT, SsWorlds.WeatherInfo.raining) != 0;
+            return weather().get(JAVA_INT, SoulWorlds.WeatherInfo.raining) != 0;
         }
-        return weather().get(JAVA_INT, SsWorlds.WeatherInfo.weather) != SsWorlds.weather.CLEAR;
+        return weather().get(JAVA_INT, SoulWorlds.WeatherInfo.weather) != SoulWorlds.weather.CLEAR;
     }
 
     /** The thunder flag, as on Paper also while it does not rain (worlds 1.12). */
     @Override
     public boolean isThundering() {
         if (NativeProps.hasWeatherFlags()) {
-            return weather().get(JAVA_INT, SsWorlds.WeatherInfo.thundering) != 0;
+            return weather().get(JAVA_INT, SoulWorlds.WeatherInfo.thundering) != 0;
         }
-        return weather().get(JAVA_INT, SsWorlds.WeatherInfo.weather) == SsWorlds.weather.THUNDER;
+        return weather().get(JAVA_INT, SoulWorlds.WeatherInfo.weather) == SoulWorlds.weather.THUNDER;
     }
 
     /** {@code world_prop.RAINING} and {@code THUNDERING} of worlds 1.12. */
@@ -1026,22 +1026,22 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
 
     @Override
     public int getWeatherDuration() {
-        return weather().get(JAVA_INT, SsWorlds.WeatherInfo.rain_time);
+        return weather().get(JAVA_INT, SoulWorlds.WeatherInfo.rain_time);
     }
 
     @Override
     public int getThunderDuration() {
-        return weather().get(JAVA_INT, SsWorlds.WeatherInfo.thunder_time);
+        return weather().get(JAVA_INT, SoulWorlds.WeatherInfo.thunder_time);
     }
 
     @Override
     public int getClearWeatherDuration() {
-        return weather().get(JAVA_INT, SsWorlds.WeatherInfo.clear_time);
+        return weather().get(JAVA_INT, SoulWorlds.WeatherInfo.clear_time);
     }
 
     @Override
     public void setClearWeatherDuration(int duration) {
-        Ctx.check(setWeather(SsWorlds.weather.CLEAR, Math.max(duration, 0)),
+        Ctx.check(setWeather(SoulWorlds.weather.CLEAR, Math.max(duration, 0)),
                 "World.setClearWeatherDuration");
     }
 
@@ -1060,7 +1060,7 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
         }
         // The host knows clear, rain and thunder (thunder rains): rain keeps a thunderstorm. As
         // Paper, the durations start at 0 (Vanilla's weather cycle picks new ones).
-        Ctx.check(setWeather(!storm ? SsWorlds.weather.CLEAR : thunder ? SsWorlds.weather.THUNDER : SsWorlds.weather.RAIN, 0),
+        Ctx.check(setWeather(!storm ? SoulWorlds.weather.CLEAR : thunder ? SoulWorlds.weather.THUNDER : SoulWorlds.weather.RAIN, 0),
                 "World.setStorm");
     }
 
@@ -1077,13 +1077,13 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
             NativeProps.setWorld(this, THUNDERING, () -> NativeProps.flag(thundering), "World.setThundering");
             return;
         }
-        Ctx.check(setWeather(thundering ? SsWorlds.weather.THUNDER : hasStorm() ? SsWorlds.weather.RAIN
-                : SsWorlds.weather.CLEAR, 0), "World.setThundering");
+        Ctx.check(setWeather(thundering ? SoulWorlds.weather.THUNDER : hasStorm() ? SoulWorlds.weather.RAIN
+                : SoulWorlds.weather.CLEAR, 0), "World.setThundering");
     }
 
     private int setWeather(int weather, int duration) {
         Native.scratch();
-        return SsWorlds.set_weather(Native.plugin, Api.world(id), weather, duration);
+        return SoulWorlds.set_weather(Native.plugin, Api.world(id), weather, duration);
     }
 
     private static String ruleName(org.bukkit.GameRule<?> rule) {
@@ -1095,7 +1095,7 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
         var s = Native.scratch();
         MemorySegment world = Api.world(id);
         MemorySegment rule = s.str(name);
-        return Native.readString(buf -> SsWorlds.game_rule(Native.plugin, world, rule, buf));
+        return Native.readString(buf -> SoulWorlds.game_rule(Native.plugin, world, rule, buf));
     }
 
     @Override
@@ -1141,7 +1141,7 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
             return false;
         }
         var s = Native.scratch();
-        return SsWorlds.set_game_rule(Native.plugin, Api.world(id), s.str(name), s.str(text)) == SsCore.status.OK;
+        return SoulWorlds.set_game_rule(Native.plugin, Api.world(id), s.str(name), s.str(text)) == SoulCore.status.OK;
     }
 
     @Override
@@ -1170,14 +1170,14 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
     /** A bolt that only flashes and sounds: no fire, no damage ({@code LightningBolt.setVisualOnly}). */
     @Override
     public org.bukkit.entity.LightningStrike strikeLightningEffect(Location loc) {
-        return strike(loc, SsWorlds.lightning_flag.VISUAL_ONLY, "World.strikeLightningEffect");
+        return strike(loc, SoulWorlds.lightning_flag.VISUAL_ONLY, "World.strikeLightningEffect");
     }
 
     /** A bolt a plugin strikes (the strike event's cause is {@code CUSTOM}, as in Paper). */
     private org.bukkit.entity.LightningStrike strike(Location loc, int flags, String what) {
         var s = Native.scratch();
-        MemorySegment out = s.alloc(SsCore.Uuid.SIZE);
-        Ctx.check(SsWorlds.strike_lightning(Ctx.current(), Api.world(id), s.vec3(loc.getX(), loc.getY(), loc.getZ()),
+        MemorySegment out = s.alloc(SoulCore.Uuid.SIZE);
+        Ctx.check(SoulWorlds.strike_lightning(Ctx.current(), Api.world(id), s.vec3(loc.getX(), loc.getY(), loc.getZ()),
                 flags, out), what);
         return (org.bukkit.entity.LightningStrike) VEntity.create(this, Native.uuid(out),
                 org.bukkit.entity.EntityType.LIGHTNING_BOLT);
@@ -1218,11 +1218,11 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
                 WorldEvents.PLUGIN_SPAWN.set(outer);
             }
         }
-        if (spawned.status != SsCore.status.OK && WorldEvents.spawnCancelled()) {
+        if (spawned.status != SoulCore.status.OK && WorldEvents.spawnCancelled()) {
             // Paper: a spawn a listener cancelled still returns the entity, never added (isValid false).
             return VWorldGaps.Unspawned.create(this, type, loc, nbt.isEmpty() ? java.util.Map.of() : Snbt.compound(nbt));
         }
-        if (spawned.status == SsCore.status.WRONG_OWNER && Ctx.current().address() != 0) {
+        if (spawned.status == SoulCore.status.WRONG_OWNER && Ctx.current().address() != 0) {
             // An event fired while the world ticks, which only reads it: the entity comes in the
             // world's next tick, with its UUID chosen now so that the plugin gets it at once.
             UUID uuid = UUID.randomUUID();
@@ -1240,18 +1240,18 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
     /** Spawns an entity of a kind with its data as SNBT. */
     private Spawned spawnNative(Location loc, int kind, String nbt) {
         var s = Native.scratch();
-        MemorySegment spec = s.alloc(SsEntities.SpawnSpec.SIZE);
-        spec.set(JAVA_INT, SsEntities.SpawnSpec.size, (int) SsEntities.SpawnSpec.SIZE);
-        spec.set(JAVA_INT, SsEntities.SpawnSpec.kind, kind);
-        spec.set(JAVA_DOUBLE, SsEntities.SpawnSpec.pos + SsCore.Vec3.x, loc.getX());
-        spec.set(JAVA_DOUBLE, SsEntities.SpawnSpec.pos + SsCore.Vec3.y, loc.getY());
-        spec.set(JAVA_DOUBLE, SsEntities.SpawnSpec.pos + SsCore.Vec3.z, loc.getZ());
-        spec.set(JAVA_FLOAT, SsEntities.SpawnSpec.yaw, loc.getYaw());
-        spec.set(JAVA_FLOAT, SsEntities.SpawnSpec.pitch, loc.getPitch());
-        MemorySegment.copy(s.str(nbt), 0, spec, SsEntities.SpawnSpec.nbt, SsCore.Str.SIZE);
-        MemorySegment out = s.alloc(SsCore.Uuid.SIZE);
-        int status = SsEntities.spawn(Ctx.current(), Api.world(id), spec, out);
-        return new Spawned(status, status == SsCore.status.OK ? Native.uuid(out) : null);
+        MemorySegment spec = s.alloc(SoulEntities.SpawnSpec.SIZE);
+        spec.set(JAVA_INT, SoulEntities.SpawnSpec.size, (int) SoulEntities.SpawnSpec.SIZE);
+        spec.set(JAVA_INT, SoulEntities.SpawnSpec.kind, kind);
+        spec.set(JAVA_DOUBLE, SoulEntities.SpawnSpec.pos + SoulCore.Vec3.x, loc.getX());
+        spec.set(JAVA_DOUBLE, SoulEntities.SpawnSpec.pos + SoulCore.Vec3.y, loc.getY());
+        spec.set(JAVA_DOUBLE, SoulEntities.SpawnSpec.pos + SoulCore.Vec3.z, loc.getZ());
+        spec.set(JAVA_FLOAT, SoulEntities.SpawnSpec.yaw, loc.getYaw());
+        spec.set(JAVA_FLOAT, SoulEntities.SpawnSpec.pitch, loc.getPitch());
+        MemorySegment.copy(s.str(nbt), 0, spec, SoulEntities.SpawnSpec.nbt, SoulCore.Str.SIZE);
+        MemorySegment out = s.alloc(SoulCore.Uuid.SIZE);
+        int status = SoulEntities.spawn(Ctx.current(), Api.world(id), spec, out);
+        return new Spawned(status, status == SoulCore.status.OK ? Native.uuid(out) : null);
     }
 
     /** Entity data as SNBT with its {@code UUID} set (as {@code /summon} takes it). */
@@ -1322,17 +1322,17 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
 
     private boolean explode(double x, double y, double z, float power, boolean fire, boolean breakBlocks, Entity source) {
         var s = Native.scratch();
-        MemorySegment spec = s.alloc(SsWorlds.ExplosionSpec.SIZE);
-        spec.set(JAVA_INT, SsWorlds.ExplosionSpec.size, (int) SsWorlds.ExplosionSpec.SIZE);
-        spec.set(JAVA_DOUBLE, SsWorlds.ExplosionSpec.center + SsCore.Vec3.x, x);
-        spec.set(JAVA_DOUBLE, SsWorlds.ExplosionSpec.center + SsCore.Vec3.y, y);
-        spec.set(JAVA_DOUBLE, SsWorlds.ExplosionSpec.center + SsCore.Vec3.z, z);
-        spec.set(JAVA_FLOAT, SsWorlds.ExplosionSpec.radius, power);
-        spec.set(JAVA_INT, SsWorlds.ExplosionSpec.flags,
-                (breakBlocks ? SsWorlds.explode_flag.BREAK_BLOCKS : 0) | (fire ? SsWorlds.explode_flag.FIRE : 0));
+        MemorySegment spec = s.alloc(SoulWorlds.ExplosionSpec.SIZE);
+        spec.set(JAVA_INT, SoulWorlds.ExplosionSpec.size, (int) SoulWorlds.ExplosionSpec.SIZE);
+        spec.set(JAVA_DOUBLE, SoulWorlds.ExplosionSpec.center + SoulCore.Vec3.x, x);
+        spec.set(JAVA_DOUBLE, SoulWorlds.ExplosionSpec.center + SoulCore.Vec3.y, y);
+        spec.set(JAVA_DOUBLE, SoulWorlds.ExplosionSpec.center + SoulCore.Vec3.z, z);
+        spec.set(JAVA_FLOAT, SoulWorlds.ExplosionSpec.radius, power);
+        spec.set(JAVA_INT, SoulWorlds.ExplosionSpec.flags,
+                (breakBlocks ? SoulWorlds.explode_flag.BREAK_BLOCKS : 0) | (fire ? SoulWorlds.explode_flag.FIRE : 0));
         MemorySegment.copy(s.uuid(source == null ? new UUID(0, 0) : source.getUniqueId()), 0, spec,
-                SsWorlds.ExplosionSpec.source, SsCore.Uuid.SIZE);
-        return SsWorlds.explode(Ctx.current(), Api.world(id), spec) == SsCore.status.OK;
+                SoulWorlds.ExplosionSpec.source, SoulCore.Uuid.SIZE);
+        return SoulWorlds.explode(Ctx.current(), Api.world(id), spec) == SoulCore.status.OK;
     }
 
     @Override
@@ -1369,11 +1369,11 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
             return null;
         }
         org.bukkit.util.Vector dir = direction.clone().normalize();
-        int flags = SsWorlds.raytrace_flag.BLOCKS | (ignorePassableBlocks ? 0 : SsWorlds.raytrace_flag.OUTLINE);
+        int flags = SoulWorlds.raytrace_flag.BLOCKS | (ignorePassableBlocks ? 0 : SoulWorlds.raytrace_flag.OUTLINE);
         if (fluidCollisionMode == org.bukkit.FluidCollisionMode.ALWAYS) {
-            flags |= SsWorlds.raytrace_flag.FLUIDS;
+            flags |= SoulWorlds.raytrace_flag.FLUIDS;
         } else if (fluidCollisionMode == org.bukkit.FluidCollisionMode.SOURCE_ONLY) {
-            flags |= SsWorlds.raytrace_flag.FLUIDS | SsWorlds.raytrace_flag.SOURCE_FLUIDS;
+            flags |= SoulWorlds.raytrace_flag.FLUIDS | SoulWorlds.raytrace_flag.SOURCE_FLUIDS;
         }
         double x = start.x();
         double y = start.y();
@@ -1434,27 +1434,27 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
             return Layer.server.scheduler.onWorldAndWait(id, () -> rayTraceOnce(x, y, z, dir, length, flags));
         }
         var s = Native.scratch();
-        MemorySegment ray = s.alloc(SsWorlds.RaySpec.SIZE);
+        MemorySegment ray = s.alloc(SoulWorlds.RaySpec.SIZE);
         ray.fill((byte) 0);
-        ray.set(JAVA_INT, SsWorlds.RaySpec.size, (int) SsWorlds.RaySpec.SIZE);
-        ray.set(JAVA_DOUBLE, SsWorlds.RaySpec.from + SsCore.Vec3.x, x);
-        ray.set(JAVA_DOUBLE, SsWorlds.RaySpec.from + SsCore.Vec3.y, y);
-        ray.set(JAVA_DOUBLE, SsWorlds.RaySpec.from + SsCore.Vec3.z, z);
-        ray.set(JAVA_DOUBLE, SsWorlds.RaySpec.to + SsCore.Vec3.x, x + dir.getX() * length);
-        ray.set(JAVA_DOUBLE, SsWorlds.RaySpec.to + SsCore.Vec3.y, y + dir.getY() * length);
-        ray.set(JAVA_DOUBLE, SsWorlds.RaySpec.to + SsCore.Vec3.z, z + dir.getZ() * length);
-        ray.set(JAVA_INT, SsWorlds.RaySpec.flags, flags);
-        MemorySegment hit = s.alloc(SsWorlds.RayHit.SIZE);
-        hit.set(JAVA_INT, SsWorlds.RayHit.size, (int) SsWorlds.RayHit.SIZE);
-        Ctx.check(SsWorlds.raytrace(Ctx.current(), Api.world(id), ray, hit), "World.rayTraceBlocks");
-        if (hit.get(JAVA_INT, SsWorlds.RayHit.kind) != SsWorlds.ray_hit.BLOCK) {
+        ray.set(JAVA_INT, SoulWorlds.RaySpec.size, (int) SoulWorlds.RaySpec.SIZE);
+        ray.set(JAVA_DOUBLE, SoulWorlds.RaySpec.from + SoulCore.Vec3.x, x);
+        ray.set(JAVA_DOUBLE, SoulWorlds.RaySpec.from + SoulCore.Vec3.y, y);
+        ray.set(JAVA_DOUBLE, SoulWorlds.RaySpec.from + SoulCore.Vec3.z, z);
+        ray.set(JAVA_DOUBLE, SoulWorlds.RaySpec.to + SoulCore.Vec3.x, x + dir.getX() * length);
+        ray.set(JAVA_DOUBLE, SoulWorlds.RaySpec.to + SoulCore.Vec3.y, y + dir.getY() * length);
+        ray.set(JAVA_DOUBLE, SoulWorlds.RaySpec.to + SoulCore.Vec3.z, z + dir.getZ() * length);
+        ray.set(JAVA_INT, SoulWorlds.RaySpec.flags, flags);
+        MemorySegment hit = s.alloc(SoulWorlds.RayHit.SIZE);
+        hit.set(JAVA_INT, SoulWorlds.RayHit.size, (int) SoulWorlds.RayHit.SIZE);
+        Ctx.check(SoulWorlds.raytrace(Ctx.current(), Api.world(id), ray, hit), "World.rayTraceBlocks");
+        if (hit.get(JAVA_INT, SoulWorlds.RayHit.kind) != SoulWorlds.ray_hit.BLOCK) {
             return null;
         }
-        org.bukkit.util.Vector point = new org.bukkit.util.Vector(hit.get(JAVA_DOUBLE, SsWorlds.RayHit.pos + SsCore.Vec3.x),
-                hit.get(JAVA_DOUBLE, SsWorlds.RayHit.pos + SsCore.Vec3.y), hit.get(JAVA_DOUBLE, SsWorlds.RayHit.pos + SsCore.Vec3.z));
-        Block block = getBlockAt(hit.get(JAVA_INT, SsWorlds.RayHit.block + SsCore.BlockPos.x),
-                hit.get(JAVA_INT, SsWorlds.RayHit.block + SsCore.BlockPos.y), hit.get(JAVA_INT, SsWorlds.RayHit.block + SsCore.BlockPos.z));
-        org.bukkit.block.BlockFace face = switch (hit.get(JAVA_INT, SsWorlds.RayHit.face)) {
+        org.bukkit.util.Vector point = new org.bukkit.util.Vector(hit.get(JAVA_DOUBLE, SoulWorlds.RayHit.pos + SoulCore.Vec3.x),
+                hit.get(JAVA_DOUBLE, SoulWorlds.RayHit.pos + SoulCore.Vec3.y), hit.get(JAVA_DOUBLE, SoulWorlds.RayHit.pos + SoulCore.Vec3.z));
+        Block block = getBlockAt(hit.get(JAVA_INT, SoulWorlds.RayHit.block + SoulCore.BlockPos.x),
+                hit.get(JAVA_INT, SoulWorlds.RayHit.block + SoulCore.BlockPos.y), hit.get(JAVA_INT, SoulWorlds.RayHit.block + SoulCore.BlockPos.z));
+        org.bukkit.block.BlockFace face = switch (hit.get(JAVA_INT, SoulWorlds.RayHit.face)) {
             case 0 -> org.bukkit.block.BlockFace.DOWN;
             case 1 -> org.bukkit.block.BlockFace.UP;
             case 2 -> org.bukkit.block.BlockFace.NORTH;
@@ -1865,7 +1865,7 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
     /** An entry of a data-driven registry as its JSON; empty when the server does not have it. */
     static com.google.gson.JsonObject registryEntry(String registry, String key) {
         var s = Native.scratch();
-        String json = Native.readString(buf -> SsData.registry_entry(Native.plugin, s.str(registry), s.str(key), buf));
+        String json = Native.readString(buf -> SoulData.registry_entry(Native.plugin, s.str(registry), s.str(key), buf));
         if (json != null && com.google.gson.JsonParser.parseString(json) instanceof com.google.gson.JsonObject o) {
             return o;
         }

@@ -2,7 +2,7 @@
 package dev.soulshale.bukkit;
 
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.SsCore;
+import dev.soulshale.jvm.abi.SoulCore;
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.IOException;
@@ -56,7 +56,7 @@ public final class ConfigFiles {
             String path = file.getPath();
             Long modified = file.lastModified();
             if (!modified.equals(REPORTED.put(path, modified))) {
-                Native.log(SsCore.log_level.ERROR, message(path, e));
+                Native.log(SoulCore.log_level.ERROR, message(path, e));
             }
             return new YamlConfiguration();
         }

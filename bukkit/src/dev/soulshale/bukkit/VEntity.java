@@ -216,7 +216,7 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
     public int getEntityId() {
         if (networkId == 0) {
             // The id stays the entity's for its life.
-            double id = prop(SsEntities.prop.NETWORK_ID, 0);
+            double id = prop(SoulEntities.prop.NETWORK_ID, 0);
             if (id > 0) {
                 networkId = (int) id;
             } else {
@@ -329,9 +329,9 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
             return into;
         }
         var s = Native.scratch();
-        MemorySegment out = s.alloc(SsCore.Location.SIZE);
-        int status = SsEntities.location(Ctx.current(), s.uuid(uuid), out);
-        if (status != SsCore.status.OK) {
+        MemorySegment out = s.alloc(SoulCore.Location.SIZE);
+        int status = SoulEntities.location(Ctx.current(), s.uuid(uuid), out);
+        if (status != SoulCore.status.OK) {
             // Outside its world's tick (e.g. PlayerQuitEvent, which the server fires after the
             // player left its world): the last position read.
             if (lastWorld == null && Ctx.asyncTask()) {
@@ -347,12 +347,12 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
             into.setPitch(lastPitch);
             return into;
         }
-        VWorld w = Layer.server.world(EntityApi.worldIndex(out, SsCore.Location.world));
+        VWorld w = Layer.server.world(EntityApi.worldIndex(out, SoulCore.Location.world));
         into.setWorld(w != null ? w : world);
-        into.set(out.get(JAVA_DOUBLE, SsCore.Location.pos + SsCore.Vec3.x), out.get(JAVA_DOUBLE, SsCore.Location.pos + SsCore.Vec3.y),
-                out.get(JAVA_DOUBLE, SsCore.Location.pos + SsCore.Vec3.z));
-        into.setYaw(out.get(JAVA_FLOAT, SsCore.Location.yaw));
-        into.setPitch(out.get(JAVA_FLOAT, SsCore.Location.pitch));
+        into.set(out.get(JAVA_DOUBLE, SoulCore.Location.pos + SoulCore.Vec3.x), out.get(JAVA_DOUBLE, SoulCore.Location.pos + SoulCore.Vec3.y),
+                out.get(JAVA_DOUBLE, SoulCore.Location.pos + SoulCore.Vec3.z));
+        into.setYaw(out.get(JAVA_FLOAT, SoulCore.Location.yaw));
+        into.setPitch(out.get(JAVA_FLOAT, SoulCore.Location.pitch));
         if (mine) {
             // Only the thread of the layer's callback keeps the read (threads outside its lock
             // must not write the cache it relies on).
@@ -380,7 +380,7 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         }
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
-        Ctx.check(SsEntities.kind(Ctx.current(), s.uuid(uuid), out), "Entity.getType");
+        Ctx.check(SoulEntities.kind(Ctx.current(), s.uuid(uuid), out), "Entity.getType");
         String name = Api.keyName(out.get(JAVA_INT, 0));
         NamespacedKey key = name == null ? null : NamespacedKey.fromString(name);
         for (EntityType t : EntityType.values()) {
@@ -406,8 +406,8 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         }
         var s = Native.scratch();
         int[] status = new int[1];
-        List<UUID> ids = EntityApi.uuids(sink -> SsEntities.passengers(Ctx.current(), s.uuid(uuid), sink), status);
-        if (status[0] == SsCore.status.WRONG_OWNER) {
+        List<UUID> ids = EntityApi.uuids(sink -> SoulEntities.passengers(Ctx.current(), s.uuid(uuid), sink), status);
+        if (status[0] == SoulCore.status.WRONG_OWNER) {
             ids = lastPassengers;
         } else {
             Ctx.check(status[0], "Entity.getPassengers");
@@ -426,7 +426,7 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
     public java.util.Set<org.bukkit.entity.Player> getTrackedBy() {
         var s = Native.scratch();
         int[] status = new int[1];
-        List<UUID> ids = EntityApi.uuids(sink -> SsEntities.viewers(Ctx.current(), s.uuid(uuid), sink), status);
+        List<UUID> ids = EntityApi.uuids(sink -> SoulEntities.viewers(Ctx.current(), s.uuid(uuid), sink), status);
         java.util.Set<org.bukkit.entity.Player> result = new java.util.HashSet<>();
         for (UUID id : ids) {
             VPlayer player = Layer.server.players.get(id);
@@ -452,7 +452,7 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         }
         // Paper: false once the entity left its world (removed, died, exploded, unloaded).
         var s = Native.scratch();
-        if (SsEntities.location(Ctx.current(), s.uuid(uuid), s.alloc(SsCore.Location.SIZE)) != SsCore.status.NOT_FOUND) {
+        if (SoulEntities.location(Ctx.current(), s.uuid(uuid), s.alloc(SoulCore.Location.SIZE)) != SoulCore.status.NOT_FOUND) {
             return true;
         }
         // A spawn waiting for its world's next tick is valid already, as in Paper.
@@ -490,11 +490,11 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         if (own != null) {
             return own;
         }
-        if (status[0] != SsCore.status.OK && Ctx.asyncTask()) {
+        if (status[0] != SoulCore.status.OK && Ctx.asyncTask()) {
             // an async task of a plugin: Paper answers there, the server on the entity's world
             return onOwner(() -> prop(prop, fallback), fallback);
         }
-        return status[0] == SsCore.status.OK ? value : fallback;
+        return status[0] == SoulCore.status.OK ? value : fallback;
     }
 
     /** The kept value of a property ({@link #keep}), null when none. */
@@ -563,40 +563,40 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
 
     @Override
     public float getFallDistance() {
-        return (float) prop(SsEntities.prop.FALL_DISTANCE, 0);
+        return (float) prop(SoulEntities.prop.FALL_DISTANCE, 0);
     }
 
     @Override
     public void setFallDistance(float distance) {
         Native.scratch();
-        int status = Api.setProp(uuid, SsEntities.prop.FALL_DISTANCE, Math.max(0, distance));
+        int status = Api.setProp(uuid, SoulEntities.prop.FALL_DISTANCE, Math.max(0, distance));
         // A player answers INVALID_ARGUMENT only while the world has lent it out (the events of
         // its own packets, NoCheatPlus' teleport handler): its world takes the value, nothing is
         // kept that would hide the server's fall distance from then on.
-        if (status == SsCore.status.WRONG_OWNER || Ctx.current().address() == 0
-                || status == SsCore.status.INVALID_ARGUMENT && this instanceof VPlayer) {
+        if (status == SoulCore.status.WRONG_OWNER || Ctx.current().address() == 0
+                || status == SoulCore.status.INVALID_ARGUMENT && this instanceof VPlayer) {
             // Not on the entity's world (a plugin command, an async task, Essentials' /fly): the world takes it.
             int world = worldId();
             Layer.server.scheduler.onWorld(world, () -> {
                 Native.scratch();
-                Api.setProp(uuid, SsEntities.prop.FALL_DISTANCE, Math.max(0, distance));
+                Api.setProp(uuid, SoulEntities.prop.FALL_DISTANCE, Math.max(0, distance));
             });
             return;
         }
-        if (status == SsCore.status.INVALID_ARGUMENT) {
-            keep(SsEntities.prop.FALL_DISTANCE, Math.max(0, distance));
+        if (status == SoulCore.status.INVALID_ARGUMENT) {
+            keep(SoulEntities.prop.FALL_DISTANCE, Math.max(0, distance));
             return;
         }
         Ctx.check(status, "Entity.setFallDistance");
-        unkeep(SsEntities.prop.FALL_DISTANCE);
+        unkeep(SoulEntities.prop.FALL_DISTANCE);
     }
 
     /** The server's tame flag; an owner where the server keeps none (layer-only entities). */
     public boolean isTamed() {
         int[] status = new int[1];
         Native.scratch();
-        double tame = Api.prop(uuid, SsEntities.prop.TAMED, status);
-        return status[0] == SsCore.status.OK ? tame != 0 : getOwnerUniqueId() != null;
+        double tame = Api.prop(uuid, SoulEntities.prop.TAMED, status);
+        return status[0] == SoulCore.status.OK ? tame != 0 : getOwnerUniqueId() != null;
     }
 
     public UUID getOwnerUniqueId() {
@@ -622,15 +622,15 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
     }
 
     public double getHealth() {
-        return prop(SsEntities.prop.HEALTH, 0);
+        return prop(SoulEntities.prop.HEALTH, 0);
     }
 
     public double getWidth() {
-        return prop(SsEntities.prop.WIDTH, 0);
+        return prop(SoulEntities.prop.WIDTH, 0);
     }
 
     public double getHeight() {
-        return prop(SsEntities.prop.HEIGHT, 0);
+        return prop(SoulEntities.prop.HEIGHT, 0);
     }
 
     public org.bukkit.util.BoundingBox getBoundingBox() {
@@ -671,7 +671,7 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
     }
 
     public int getAge() {
-        return (int) prop(SsEntities.prop.AGE, 0);
+        return (int) prop(SoulEntities.prop.AGE, 0);
     }
 
     public boolean isAdult() {
@@ -704,7 +704,7 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
     }
 
     public void setAge(int age) {
-        setProp(SsEntities.prop.AGE, age, "Ageable.setAge");
+        setProp(SoulEntities.prop.AGE, age, "Ageable.setAge");
     }
 
     public boolean isDead() {
@@ -797,7 +797,7 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
             return true;
         }
         var s = Native.scratch();
-        return SsEntities.location(Ctx.current(), s.uuid(uuid), s.alloc(SsCore.Location.SIZE)) == SsCore.status.NOT_FOUND;
+        return SoulEntities.location(Ctx.current(), s.uuid(uuid), s.alloc(SoulCore.Location.SIZE)) == SoulCore.status.NOT_FOUND;
     }
 
     /** What a gone entity answers for a reference type: an empty collection, array or optional, else null. */
@@ -823,7 +823,7 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         return null;
     }
 
-    // ----- Properties the server reports per entity (SsEntities.prop)
+    // ----- Properties the server reports per entity (SoulEntities.prop)
 
     /**
      * Runs an owner-bound call of a layer async task on the entity's world, waiting for it:
@@ -847,7 +847,7 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
     /** Whether the entity is in its world; on the world's owner. */
     private boolean inWorld() {
         var s = Native.scratch();
-        return SsEntities.location(Ctx.current(), s.uuid(uuid), s.alloc(SsCore.Location.SIZE)) == SsCore.status.OK;
+        return SoulEntities.location(Ctx.current(), s.uuid(uuid), s.alloc(SoulCore.Location.SIZE)) == SoulCore.status.OK;
     }
 
     /**
@@ -865,11 +865,11 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
             return;
         }
         int status = call.getAsInt();
-        if (status == SsCore.status.WRONG_OWNER && Ctx.current().address() != 0) {
+        if (status == SoulCore.status.WRONG_OWNER && Ctx.current().address() != 0) {
             Layer.server.scheduler.onWorld(worldId(), call::getAsInt);
             return;
         }
-        if (status != SsCore.status.UNSUPPORTED) {
+        if (status != SoulCore.status.UNSUPPORTED) {
             Ctx.check(status, what);
         }
     }
@@ -890,14 +890,14 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         }
         Native.scratch();
         int status = Api.setProp(uuid, prop, value);
-        if (status == SsCore.status.WRONG_OWNER && Ctx.current().address() != 0) {
+        if (status == SoulCore.status.WRONG_OWNER && Ctx.current().address() != 0) {
             Layer.server.scheduler.onWorld(worldId(), () -> {
                 Native.scratch();
                 Api.setProp(uuid, prop, value);
             });
             return;
         }
-        if (status == SsCore.status.INVALID_ARGUMENT || status == SsCore.status.UNSUPPORTED) {
+        if (status == SoulCore.status.INVALID_ARGUMENT || status == SoulCore.status.UNSUPPORTED) {
             keep(prop, value);
         } else {
             Ctx.check(status, what);
@@ -944,7 +944,7 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
 
     @Override
     public org.bukkit.entity.Pose getPose() {
-        int pose = (int) prop(SsEntities.prop.POSE, -1);
+        int pose = (int) prop(SoulEntities.prop.POSE, -1);
         org.bukkit.entity.Pose[] poses = org.bukkit.entity.Pose.values();
         if (pose >= 0 && pose < poses.length) {
             return poses[pose];
@@ -962,35 +962,35 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         if (this instanceof VPlayer player && player.movedFrom != null && Ctx.mine()) {
             return player.movedOnGround;
         }
-        return prop(SsEntities.prop.ON_GROUND, 0) != 0;
+        return prop(SoulEntities.prop.ON_GROUND, 0) != 0;
     }
 
     @Override
     public boolean isSneaking() {
-        return prop(SsEntities.prop.SNEAKING, 0) != 0;
+        return prop(SoulEntities.prop.SNEAKING, 0) != 0;
     }
 
     public boolean isSprinting() {
-        return prop(SsEntities.prop.SPRINTING, 0) != 0;
+        return prop(SoulEntities.prop.SPRINTING, 0) != 0;
     }
 
     @Override
     public void setSneaking(boolean sneak) {
-        setProp(SsEntities.prop.SNEAKING, sneak ? 1 : 0, "Entity.setSneaking");
+        setProp(SoulEntities.prop.SNEAKING, sneak ? 1 : 0, "Entity.setSneaking");
     }
 
     public void setSprinting(boolean sprinting) {
-        setProp(SsEntities.prop.SPRINTING, sprinting ? 1 : 0, "LivingEntity.setSprinting");
+        setProp(SoulEntities.prop.SPRINTING, sprinting ? 1 : 0, "LivingEntity.setSprinting");
     }
 
     @Override
     public int getFireTicks() {
-        return (int) prop(SsEntities.prop.FIRE_TICKS, 0);
+        return (int) prop(SoulEntities.prop.FIRE_TICKS, 0);
     }
 
     @Override
     public void setFireTicks(int ticks) {
-        setProp(SsEntities.prop.FIRE_TICKS, ticks, "Entity.setFireTicks");
+        setProp(SoulEntities.prop.FIRE_TICKS, ticks, "Entity.setFireTicks");
     }
 
     @Override
@@ -1001,7 +1001,7 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
 
     @Override
     public int getFreezeTicks() {
-        return (int) prop(SsEntities.prop.FREEZE_TICKS, 0);
+        return (int) prop(SoulEntities.prop.FREEZE_TICKS, 0);
     }
 
     @Override
@@ -1009,7 +1009,7 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         if (ticks < 0) {
             throw new IllegalArgumentException("Freeze ticks cannot be less than 0");
         }
-        setProp(SsEntities.prop.FREEZE_TICKS, ticks, "Entity.setFreezeTicks");
+        setProp(SoulEntities.prop.FREEZE_TICKS, ticks, "Entity.setFreezeTicks");
     }
 
     @Override
@@ -1024,42 +1024,42 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
 
     @Override
     public boolean hasGravity() {
-        return prop(SsEntities.prop.NO_GRAVITY, 0) == 0;
+        return prop(SoulEntities.prop.NO_GRAVITY, 0) == 0;
     }
 
     @Override
     public void setGravity(boolean gravity) {
-        setProp(SsEntities.prop.NO_GRAVITY, gravity ? 0 : 1, "Entity.setGravity");
+        setProp(SoulEntities.prop.NO_GRAVITY, gravity ? 0 : 1, "Entity.setGravity");
     }
 
     @Override
     public boolean isSilent() {
-        return prop(SsEntities.prop.SILENT, 0) != 0;
+        return prop(SoulEntities.prop.SILENT, 0) != 0;
     }
 
     @Override
     public void setSilent(boolean silent) {
-        setProp(SsEntities.prop.SILENT, silent ? 1 : 0, "Entity.setSilent");
+        setProp(SoulEntities.prop.SILENT, silent ? 1 : 0, "Entity.setSilent");
     }
 
     @Override
     public boolean isGlowing() {
-        return prop(SsEntities.prop.GLOWING, 0) != 0;
+        return prop(SoulEntities.prop.GLOWING, 0) != 0;
     }
 
     @Override
     public void setGlowing(boolean glowing) {
-        setProp(SsEntities.prop.GLOWING, glowing ? 1 : 0, "Entity.setGlowing");
+        setProp(SoulEntities.prop.GLOWING, glowing ? 1 : 0, "Entity.setGlowing");
     }
 
     @Override
     public void setInvulnerable(boolean invulnerable) {
-        setProp(SsEntities.prop.INVULNERABLE, invulnerable ? 1 : 0, "Entity.setInvulnerable");
+        setProp(SoulEntities.prop.INVULNERABLE, invulnerable ? 1 : 0, "Entity.setInvulnerable");
     }
 
     @Override
     public boolean isInvulnerable() {
-        return prop(SsEntities.prop.INVULNERABLE, 0) != 0;
+        return prop(SoulEntities.prop.INVULNERABLE, 0) != 0;
     }
 
     /**
@@ -1085,40 +1085,40 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
 
     @Override
     public boolean isPersistent() {
-        return prop(SsEntities.prop.SAVED, 1) != 0;
+        return prop(SoulEntities.prop.SAVED, 1) != 0;
     }
 
     /** Whether the entity is saved with its chunk (a mob's despawning is {@code setPersistenceRequired}). */
     @Override
     public void setPersistent(boolean persistent) {
-        setProp(SsEntities.prop.SAVED, persistent ? 1 : 0, "Entity.setPersistent");
+        setProp(SoulEntities.prop.SAVED, persistent ? 1 : 0, "Entity.setPersistent");
     }
 
     @Override
     public boolean isCustomNameVisible() {
-        return prop(SsEntities.prop.CUSTOM_NAME_VISIBLE, 0) != 0;
+        return prop(SoulEntities.prop.CUSTOM_NAME_VISIBLE, 0) != 0;
     }
 
     @Override
     public void setCustomNameVisible(boolean flag) {
-        setProp(SsEntities.prop.CUSTOM_NAME_VISIBLE, flag ? 1 : 0, "Entity.setCustomNameVisible");
+        setProp(SoulEntities.prop.CUSTOM_NAME_VISIBLE, flag ? 1 : 0, "Entity.setCustomNameVisible");
     }
 
     @Override
     public boolean isInvisible() {
-        return prop(SsEntities.prop.INVISIBLE, 0) != 0;
+        return prop(SoulEntities.prop.INVISIBLE, 0) != 0;
     }
 
     @Override
     public void setInvisible(boolean invisible) {
         // first: the setter of a removed entity fails, Paper's detached one keeps the flag
         keep(KEPT_PERSISTENT_INVISIBLE, invisible ? 1 : 0);
-        setProp(SsEntities.prop.INVISIBLE, invisible ? 1 : 0, "Entity.setInvisible");
+        setProp(SoulEntities.prop.INVISIBLE, invisible ? 1 : 0, "Entity.setInvisible");
     }
 
     @Override
     public int getTicksLived() {
-        return (int) prop(SsEntities.prop.TICKS_LIVED, 0);
+        return (int) prop(SoulEntities.prop.TICKS_LIVED, 0);
     }
 
     @Override
@@ -1126,18 +1126,18 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         if (value <= 0) {
             throw new IllegalArgumentException("Age value (" + value + ") must be positive");
         }
-        setProp(SsEntities.prop.TICKS_LIVED, value, "Entity.setTicksLived");
+        setProp(SoulEntities.prop.TICKS_LIVED, value, "Entity.setTicksLived");
     }
 
     @Override
     public int getPortalCooldown() {
-        return (int) prop(SsEntities.prop.PORTAL_COOLDOWN, 0);
+        return (int) prop(SoulEntities.prop.PORTAL_COOLDOWN, 0);
     }
 
     @Override
     public void setPortalCooldown(int cooldown) {
         // as Paper: any int (a negative cooldown counts as none)
-        setProp(SsEntities.prop.PORTAL_COOLDOWN, cooldown, "Entity.setPortalCooldown");
+        setProp(SoulEntities.prop.PORTAL_COOLDOWN, cooldown, "Entity.setPortalCooldown");
     }
 
     @Override
@@ -1193,10 +1193,10 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         ApiEvents.pose(this, getPose(), pose);
         if (removedData != null) {
             // as Paper's removed entity: the pose reads back what was set
-            keep(SsEntities.prop.POSE, pose.ordinal());
+            keep(SoulEntities.prop.POSE, pose.ordinal());
         }
         VEntityTraits.set(this, VEntityTraits.POSE_FIXED, true, "Entity.setPose");
-        setProp(SsEntities.prop.POSE, pose.ordinal(), "Entity.setPose");
+        setProp(SoulEntities.prop.POSE, pose.ordinal(), "Entity.setPose");
         if (!fixed) {
             VEntityTraits.set(this, VEntityTraits.POSE_FIXED, false, "Entity.setPose");
         }
@@ -1245,7 +1245,7 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         double z = velocity.getZ();
         write(() -> {
             var s = Native.scratch();
-            return SsEntities.set_velocity(Ctx.current(), s.uuid(uuid), s.vec3(x, y, z));
+            return SoulEntities.set_velocity(Ctx.current(), s.uuid(uuid), s.vec3(x, y, z));
         }, "Entity.setVelocity");
     }
 
@@ -1277,7 +1277,7 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         }
         var s = Native.scratch();
         MemorySegment loc = EntityApi.location(s, to, worldId());
-        return SsEntities.teleport(Ctx.current(), s.uuid(uuid), loc) == SsCore.status.OK;
+        return SoulEntities.teleport(Ctx.current(), s.uuid(uuid), loc) == SoulCore.status.OK;
     }
 
     @Override
@@ -1339,13 +1339,13 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
             lastPitch = Location.normalizePitch(pitch);
             return;
         }
-        setProp(SsEntities.prop.YAW, y, "Entity.setRotation");
-        setProp(SsEntities.prop.PITCH, Location.normalizePitch(pitch), "Entity.setRotation");
+        setProp(SoulEntities.prop.YAW, y, "Entity.setRotation");
+        setProp(SoulEntities.prop.PITCH, Location.normalizePitch(pitch), "Entity.setRotation");
         if (this instanceof org.bukkit.entity.LivingEntity) {
-            setProp(SsEntities.prop.HEAD_YAW, y, "Entity.setRotation");
+            setProp(SoulEntities.prop.HEAD_YAW, y, "Entity.setRotation");
         }
         if (this instanceof org.bukkit.entity.ArmorStand) {
-            setProp(SsEntities.prop.BODY_YAW, y, "Entity.setRotation");
+            setProp(SoulEntities.prop.BODY_YAW, y, "Entity.setRotation");
         }
     }
 
@@ -1370,8 +1370,8 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
             ApiEvents.call(new org.bukkit.event.entity.EntityRemoveEvent(this, org.bukkit.event.entity.EntityRemoveEvent.Cause.PLUGIN));
         }
         write(() -> {
-            int status = SsEntities.remove(Ctx.current(), Native.scratch().uuid(uuid));
-            return status == SsCore.status.NOT_FOUND || status == SsCore.status.NOT_LOADED ? SsCore.status.OK : status;
+            int status = SoulEntities.remove(Ctx.current(), Native.scratch().uuid(uuid));
+            return status == SoulCore.status.NOT_FOUND || status == SoulCore.status.NOT_LOADED ? SoulCore.status.OK : status;
         }, "Entity.remove");
         NmsMode.removed(uuid);
         if (before != null) {
@@ -1391,8 +1391,8 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         if (before == null) {
             return null;
         }
-        return new Object[] {before, gravity, prop(SsEntities.prop.NO_DAMAGE_TICKS, 0), prop(SsEntities.prop.WIDTH, 0),
-            prop(SsEntities.prop.HEIGHT, 0), prop(SsEntities.prop.POSE, -1)};
+        return new Object[] {before, gravity, prop(SoulEntities.prop.NO_DAMAGE_TICKS, 0), prop(SoulEntities.prop.WIDTH, 0),
+            prop(SoulEntities.prop.HEIGHT, 0), prop(SoulEntities.prop.POSE, -1)};
     }
 
     /** Keeps the data read before a call ({@link #dataNow}) when the entity is gone after it (an armor stand's kill), as Paper's detached entity keeps its fields. */
@@ -1414,14 +1414,14 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         keep(KEPT_DEFAULT_GRAVITY, (Double) data[1]);
         if (this instanceof org.bukkit.entity.LivingEntity) {
             // Paper's removed entity keeps its no-damage ticks
-            keep(SsEntities.prop.NO_DAMAGE_TICKS, (Double) data[2]);
+            keep(SoulEntities.prop.NO_DAMAGE_TICKS, (Double) data[2]);
         }
         // and its size (its eyes, its box)
-        keep(SsEntities.prop.WIDTH, (Double) data[3]);
-        keep(SsEntities.prop.HEIGHT, (Double) data[4]);
+        keep(SoulEntities.prop.WIDTH, (Double) data[3]);
+        keep(SoulEntities.prop.HEIGHT, (Double) data[4]);
         if ((Double) data[5] >= 0) {
             // and its pose (a dead one's DYING)
-            keep(SsEntities.prop.POSE, (Double) data[5]);
+            keep(SoulEntities.prop.POSE, (Double) data[5]);
         }
         removedRiders = new java.util.concurrent.CopyOnWriteArrayList<>();
         removedData = java.util.Collections.synchronizedMap(new java.util.LinkedHashMap<>(Snbt.compound(before)));
@@ -1486,19 +1486,19 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
     @Override
     public Entity getVehicle() {
         var s = Native.scratch();
-        MemorySegment out = s.alloc(SsCore.Uuid.SIZE);
-        int status = SsEntities.vehicle(Ctx.current(), s.uuid(uuid), out);
+        MemorySegment out = s.alloc(SoulCore.Uuid.SIZE);
+        int status = SoulEntities.vehicle(Ctx.current(), s.uuid(uuid), out);
         UUID vehicle;
-        if (status == SsCore.status.NOT_FOUND) {
+        if (status == SoulCore.status.NOT_FOUND) {
             vehicle = null;
-        } else if (status == SsCore.status.WRONG_OWNER || status == SsCore.status.WRONG_PHASE) {
+        } else if (status == SoulCore.status.WRONG_OWNER || status == SoulCore.status.WRONG_PHASE) {
             // From another thread (as getPassengers): the vehicle last read on the world's thread.
             vehicle = lastVehicle;
         } else {
             Ctx.check(status, "Entity.getVehicle");
             vehicle = Native.uuid(out);
         }
-        if (status != SsCore.status.WRONG_OWNER && status != SsCore.status.WRONG_PHASE) {
+        if (status != SoulCore.status.WRONG_OWNER && status != SoulCore.status.WRONG_PHASE) {
             lastVehicle = vehicle;
         }
         return vehicle == null ? null : WorldEvents.entity(world, vehicle, null);
@@ -1518,7 +1518,7 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
             return false;
         }
         var s = Native.scratch();
-        return SsEntities.dismount(Ctx.current(), s.uuid(uuid)) == SsCore.status.OK;
+        return SoulEntities.dismount(Ctx.current(), s.uuid(uuid)) == SoulCore.status.OK;
     }
 
     @Override
@@ -1545,13 +1545,13 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         }
         var s = Native.scratch();
         MemorySegment rider = s.uuid(passenger.getUniqueId());
-        int status = SsEntities.mount(Ctx.current(), rider, s.uuid(uuid));
-        if (status == SsCore.status.NOT_FOUND && !(this instanceof org.bukkit.entity.Player) && goneNow()) {
+        int status = SoulEntities.mount(Ctx.current(), rider, s.uuid(uuid));
+        if (status == SoulCore.status.NOT_FOUND && !(this instanceof org.bukkit.entity.Player) && goneNow()) {
             // a vehicle that went (killed, despawned) takes passengers as Paper's detached one does
             detachData();
             return ApiEvents.mount(passenger, this) && removedRiders.add(passenger);
         }
-        return status == SsCore.status.OK;
+        return status == SoulCore.status.OK;
     }
 
     /** As Paper: the passenger stops riding whatever it rides, and the answer is true. */
@@ -1646,13 +1646,13 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         }
         var s = Native.scratch();
         int[] status = new int[1];
-        String json = Native.readString(buf -> status[0] = SsEntities.name(Ctx.current(), s.uuid(uuid), buf));
-        if (status[0] != SsCore.status.OK && removedData == null && awaitsSpawn()) {
+        String json = Native.readString(buf -> status[0] = SoulEntities.name(Ctx.current(), s.uuid(uuid), buf));
+        if (status[0] != SoulCore.status.OK && removedData == null && awaitsSpawn()) {
             // an entity of an event before it enters its world (a lightning strike, its world busy
             // with the strike): no name yet
             return null;
         }
-        if (status[0] == SsCore.status.NOT_FOUND) {
+        if (status[0] == SoulCore.status.NOT_FOUND) {
             if (removedData == null && awaitsSpawn()) {
                 // an entity of an event before it enters its world (a lightning strike): no name yet
                 return null;
@@ -1669,7 +1669,7 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         String json = name == null ? "" : Texts.json(name);
         write(() -> {
             var s = Native.scratch();
-            return SsEntities.set_name(Ctx.current(), s.uuid(uuid), EntityApi.json(s, json));
+            return SoulEntities.set_name(Ctx.current(), s.uuid(uuid), EntityApi.json(s, json));
         }, "Entity.customName");
     }
 
@@ -1736,7 +1736,7 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         }
         var s = Native.scratch();
         String snbt = "{Tags:" + Snbt.write(new ArrayList<>(tags)) + "}";
-        return SsEntities.merge_nbt(Ctx.current(), s.uuid(uuid), s.str(snbt)) == SsCore.status.OK;
+        return SoulEntities.merge_nbt(Ctx.current(), s.uuid(uuid), s.str(snbt)) == SoulCore.status.OK;
     }
 
     // ----- Permissions: entities that are not players share the defaults, as on Paper.
@@ -1814,7 +1814,7 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
     // ----- What LivingEntity asks often (plain public methods, see above)
 
     public double getMaxHealth() {
-        return prop(SsEntities.prop.MAX_HEALTH, 20);
+        return prop(SoulEntities.prop.MAX_HEALTH, 20);
     }
 
     /** As Paper: between 0 and the maximum health. */
@@ -1822,7 +1822,7 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         if (health < 0 || health > getMaxHealth() || Double.isNaN(health)) {
             throw new IllegalArgumentException("Health value (" + health + ") must be between 0 and " + getMaxHealth());
         }
-        setProp(SsEntities.prop.HEALTH, health, "Damageable.setHealth");
+        setProp(SoulEntities.prop.HEALTH, health, "Damageable.setHealth");
     }
 
     /** The base of the {@code max_health} attribute; the health is capped to it. */
@@ -1833,7 +1833,7 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         }
         setAttributeBase(org.bukkit.attribute.Attribute.MAX_HEALTH, health);
         if (getHealth() > health) {
-            setProp(SsEntities.prop.HEALTH, health, "Damageable.setMaxHealth");
+            setProp(SoulEntities.prop.HEALTH, health, "Damageable.setMaxHealth");
         }
     }
 
@@ -1843,34 +1843,34 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
     }
 
     public double getAbsorptionAmount() {
-        return prop(SsEntities.prop.ABSORPTION, 0);
+        return prop(SoulEntities.prop.ABSORPTION, 0);
     }
 
     public void setAbsorptionAmount(double amount) {
         if (amount < 0 || !Double.isFinite(amount)) {
             throw new IllegalArgumentException("amount < 0 or non-finite");
         }
-        setProp(SsEntities.prop.ABSORPTION, amount, "LivingEntity.setAbsorptionAmount");
+        setProp(SoulEntities.prop.ABSORPTION, amount, "LivingEntity.setAbsorptionAmount");
     }
 
     public int getRemainingAir() {
-        return (int) prop(SsEntities.prop.AIR, 300);
+        return (int) prop(SoulEntities.prop.AIR, 300);
     }
 
     public void setRemainingAir(int ticks) {
-        setProp(SsEntities.prop.AIR, ticks, "LivingEntity.setRemainingAir");
+        setProp(SoulEntities.prop.AIR, ticks, "LivingEntity.setRemainingAir");
     }
 
     /** Only mobs have an AI (not players or armor stands), as on Paper. */
     public boolean hasAI() {
-        return this instanceof org.bukkit.entity.Mob && prop(SsEntities.prop.NO_AI, 0) == 0;
+        return this instanceof org.bukkit.entity.Mob && prop(SoulEntities.prop.NO_AI, 0) == 0;
     }
 
     public void setAI(boolean ai) {
         if (!(this instanceof org.bukkit.entity.Mob)) {
             return;
         }
-        setProp(SsEntities.prop.NO_AI, ai ? 0 : 1, "LivingEntity.setAI");
+        setProp(SoulEntities.prop.NO_AI, ai ? 0 : 1, "LivingEntity.setAI");
     }
 
     /** Leashed: Vanilla saves the holder ({@code leash}: an UUID or a knot's position). */
@@ -1901,14 +1901,14 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         if (holder != null && (holder.isDead() || !holder.getWorld().equals(e.getWorld()))) {
             return false;
         }
-        MemorySegment out = dev.soulshale.jvm.Native.scratch().alloc(SsCore.Value.SIZE);
-        int status = VEntityActions.act(e, SsEntities.entity_action.LEASH, 0, holder == null ? null : holder.getUniqueId(),
+        MemorySegment out = dev.soulshale.jvm.Native.scratch().alloc(SoulCore.Value.SIZE);
+        int status = VEntityActions.act(e, SoulEntities.entity_action.LEASH, 0, holder == null ? null : holder.getUniqueId(),
                 null, out);
-        if (status == SsCore.status.INVALID_ARGUMENT) {
+        if (status == SoulCore.status.INVALID_ARGUMENT) {
             return false;
         }
         Ctx.check(status, "setLeashHolder");
-        return out.get(java.lang.foreign.ValueLayout.JAVA_LONG, SsCore.Value.i) != 0;
+        return out.get(java.lang.foreign.ValueLayout.JAVA_LONG, SoulCore.Value.i) != 0;
     }
 
     /** The holder of the leash: the entity of the saved UUID or the knot at the saved position (null until it is loaded). */
@@ -1944,17 +1944,17 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
             return false;
         }
         var s = Native.scratch();
-        int flags = (effect.isAmbient() ? SsEntities.effect_flag.AMBIENT : 0)
-                | (effect.hasParticles() ? 0 : SsEntities.effect_flag.HIDE_PARTICLES)
-                | (effect.hasIcon() ? 0 : SsEntities.effect_flag.HIDE_ICON);
-        MemorySegment spec = s.alloc(SsEntities.EffectSpec.SIZE);
+        int flags = (effect.isAmbient() ? SoulEntities.effect_flag.AMBIENT : 0)
+                | (effect.hasParticles() ? 0 : SoulEntities.effect_flag.HIDE_PARTICLES)
+                | (effect.hasIcon() ? 0 : SoulEntities.effect_flag.HIDE_ICON);
+        MemorySegment spec = s.alloc(SoulEntities.EffectSpec.SIZE);
         spec.fill((byte) 0);
-        spec.set(JAVA_INT, SsEntities.EffectSpec.size, (int) SsEntities.EffectSpec.SIZE);
-        spec.set(JAVA_INT, SsEntities.EffectSpec.effect, key);
-        spec.set(JAVA_INT, SsEntities.EffectSpec.duration_ticks, effect.isInfinite() ? -1 : effect.getDuration());
-        spec.set(JAVA_INT, SsEntities.EffectSpec.amplifier, effect.getAmplifier());
-        spec.set(JAVA_INT, SsEntities.EffectSpec.flags, flags);
-        if (SsEntities.add_effect(Ctx.current(), s.uuid(uuid), spec) != SsCore.status.OK) {
+        spec.set(JAVA_INT, SoulEntities.EffectSpec.size, (int) SoulEntities.EffectSpec.SIZE);
+        spec.set(JAVA_INT, SoulEntities.EffectSpec.effect, key);
+        spec.set(JAVA_INT, SoulEntities.EffectSpec.duration_ticks, effect.isInfinite() ? -1 : effect.getDuration());
+        spec.set(JAVA_INT, SoulEntities.EffectSpec.amplifier, effect.getAmplifier());
+        spec.set(JAVA_INT, SoulEntities.EffectSpec.flags, flags);
+        if (SoulEntities.add_effect(Ctx.current(), s.uuid(uuid), spec) != SoulCore.status.OK) {
             return false;
         }
         // Vanilla's addEffect: false when the effect it had stays as it was (a weaker or equal one, a
@@ -1977,7 +1977,7 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
             return;
         }
         var s = Native.scratch();
-        SsEntities.remove_effect(Ctx.current(), s.uuid(uuid), key);
+        SoulEntities.remove_effect(Ctx.current(), s.uuid(uuid), key);
     }
 
     public boolean clearActivePotionEffects() {
@@ -1988,12 +1988,12 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         List<org.bukkit.potion.PotionEffect> cleared = ApiEvents.potionsCleared(this, active);
         var s = Native.scratch();
         if (cleared.size() == active.size()) {
-            return SsEntities.remove_effect(Ctx.current(), s.uuid(uuid), SsCore.key.NONE) == SsCore.status.OK;
+            return SoulEntities.remove_effect(Ctx.current(), s.uuid(uuid), SoulCore.key.NONE) == SoulCore.status.OK;
         }
         boolean any = false;
         for (org.bukkit.potion.PotionEffect e : cleared) {
             int key = Api.key(e.getType().getKey().toString());
-            any |= key != 0 && SsEntities.remove_effect(Ctx.current(), Native.scratch().uuid(uuid), key) == SsCore.status.OK;
+            any |= key != 0 && SoulEntities.remove_effect(Ctx.current(), Native.scratch().uuid(uuid), key) == SoulCore.status.OK;
         }
         return any;
     }
@@ -2130,8 +2130,8 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         }
         int key = Api.key(attribute.getKey().toString());
         var s = Native.scratch();
-        MemorySegment out = s.alloc(SsEntities.AttributeValue.SIZE);
-        if (key == 0 || SsEntities.attribute(Ctx.current(), s.uuid(uuid), key, out) != SsCore.status.OK) {
+        MemorySegment out = s.alloc(SoulEntities.AttributeValue.SIZE);
+        if (key == 0 || SoulEntities.attribute(Ctx.current(), s.uuid(uuid), key, out) != SoulCore.status.OK) {
             return null;
         }
         if (touch) {
@@ -2154,11 +2154,11 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         }
         int status;
         try {
-            status = SsEntities.touch_attribute(Ctx.current(), Native.scratch().uuid(uuid), key);
+            status = SoulEntities.touch_attribute(Ctx.current(), Native.scratch().uuid(uuid), key);
         } catch (UnsupportedOperationException e) {
-            status = SsCore.status.OK; // an older server keeps no instances: nothing to make
+            status = SoulCore.status.OK; // an older server keeps no instances: nothing to make
         }
-        if (status == SsCore.status.WRONG_OWNER) {
+        if (status == SoulCore.status.WRONG_OWNER) {
             return;
         }
         if (touched == null) {
@@ -2175,14 +2175,14 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         }
         int key = EntityApi.key(attribute.getKey().toString(), "AttributeInstance.getValue");
         var s = Native.scratch();
-        MemorySegment out = s.alloc(SsEntities.AttributeValue.SIZE);
-        Ctx.check(SsEntities.attribute(Ctx.current(), s.uuid(uuid), key, out), "AttributeInstance.getValue");
-        return new double[] {out.get(JAVA_DOUBLE, SsEntities.AttributeValue.base), out.get(JAVA_DOUBLE, SsEntities.AttributeValue.value)};
+        MemorySegment out = s.alloc(SoulEntities.AttributeValue.SIZE);
+        Ctx.check(SoulEntities.attribute(Ctx.current(), s.uuid(uuid), key, out), "AttributeInstance.getValue");
+        return new double[] {out.get(JAVA_DOUBLE, SoulEntities.AttributeValue.base), out.get(JAVA_DOUBLE, SoulEntities.AttributeValue.value)};
     }
 
     void setAttributeBase(org.bukkit.attribute.Attribute attribute, double value) {
         int key = EntityApi.key(attribute.getKey().toString(), "AttributeInstance.setBaseValue");
-        write(() -> SsEntities.set_attribute_base(Ctx.current(), Native.scratch().uuid(uuid), key, value),
+        write(() -> SoulEntities.set_attribute_base(Ctx.current(), Native.scratch().uuid(uuid), key, value),
                 "AttributeInstance.setBaseValue");
     }
 
@@ -2197,10 +2197,10 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         int key = EntityApi.key(attribute.getKey().toString(), "AttributeInstance.getModifiers");
         var s = Native.scratch();
         List<Modifier> out = new ArrayList<>();
-        Ctx.check(Native.forEach(sink -> SsEntities.modifiers(Ctx.current(), s.uuid(uuid), key, sink), m -> out.add(new Modifier(
-                Native.string(m.asSlice(SsEntities.AttributeModifier.id, SsCore.Str.SIZE)),
-                m.get(JAVA_DOUBLE, SsEntities.AttributeModifier.amount),
-                m.get(JAVA_INT, SsEntities.AttributeModifier.operation)))), "AttributeInstance.getModifiers");
+        Ctx.check(Native.forEach(sink -> SoulEntities.modifiers(Ctx.current(), s.uuid(uuid), key, sink), m -> out.add(new Modifier(
+                Native.string(m.asSlice(SoulEntities.AttributeModifier.id, SoulCore.Str.SIZE)),
+                m.get(JAVA_DOUBLE, SoulEntities.AttributeModifier.amount),
+                m.get(JAVA_INT, SoulEntities.AttributeModifier.operation)))), "AttributeInstance.getModifiers");
         return out;
     }
 
@@ -2216,16 +2216,16 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         var s = Native.scratch();
         int status;
         if (add) {
-            MemorySegment modifier = s.alloc(SsEntities.AttributeModifier.SIZE);
+            MemorySegment modifier = s.alloc(SoulEntities.AttributeModifier.SIZE);
             modifier.fill((byte) 0);
-            modifier.asSlice(SsEntities.AttributeModifier.id, SsCore.Str.SIZE).copyFrom(s.str(id.toString()));
-            modifier.set(JAVA_DOUBLE, SsEntities.AttributeModifier.amount, amount);
-            modifier.set(JAVA_INT, SsEntities.AttributeModifier.operation, operation);
-            status = SsEntities.add_modifier(Ctx.current(), s.uuid(uuid), key, modifier);
+            modifier.asSlice(SoulEntities.AttributeModifier.id, SoulCore.Str.SIZE).copyFrom(s.str(id.toString()));
+            modifier.set(JAVA_DOUBLE, SoulEntities.AttributeModifier.amount, amount);
+            modifier.set(JAVA_INT, SoulEntities.AttributeModifier.operation, operation);
+            status = SoulEntities.add_modifier(Ctx.current(), s.uuid(uuid), key, modifier);
         } else {
-            status = SsEntities.remove_modifier(Ctx.current(), s.uuid(uuid), key, s.str(id.toString()));
+            status = SoulEntities.remove_modifier(Ctx.current(), s.uuid(uuid), key, s.str(id.toString()));
         }
-        if (add || status != SsCore.status.NOT_FOUND) {
+        if (add || status != SoulCore.status.NOT_FOUND) {
             Ctx.check(status, add ? "AttributeInstance.addModifier" : "AttributeInstance.removeModifier");
         }
     }
@@ -2234,12 +2234,12 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
 
     public org.bukkit.entity.LivingEntity getTarget() {
         var s = Native.scratch();
-        MemorySegment out = s.alloc(SsCore.Uuid.SIZE);
-        int status = SsAi.target(Ctx.current(), s.uuid(uuid), out);
-        if (status != SsCore.status.OK) {
+        MemorySegment out = s.alloc(SoulCore.Uuid.SIZE);
+        int status = SoulAi.target(Ctx.current(), s.uuid(uuid), out);
+        if (status != SoulCore.status.OK) {
             // None, not a mob, or read off the mob's world (an async task): no target.
-            if (status != SsCore.status.NOT_FOUND && status != SsCore.status.INVALID_ARGUMENT
-                    && status != SsCore.status.WRONG_OWNER && Ctx.current().address() != 0) {
+            if (status != SoulCore.status.NOT_FOUND && status != SoulCore.status.INVALID_ARGUMENT
+                    && status != SoulCore.status.WRONG_OWNER && Ctx.current().address() != 0) {
                 Ctx.check(status, "Mob.getTarget");
             }
             return null;
@@ -2250,18 +2250,18 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
     public void setTarget(org.bukkit.entity.LivingEntity target) {
         UUID to = target == null ? new UUID(0, 0) : target.getUniqueId();
         var s = Native.scratch();
-        int status = SsAi.set_target(Ctx.current(), s.uuid(uuid), s.uuid(to));
-        if (status == SsCore.status.WRONG_OWNER || Ctx.current().address() == 0) {
+        int status = SoulAi.set_target(Ctx.current(), s.uuid(uuid), s.uuid(to));
+        if (status == SoulCore.status.WRONG_OWNER || Ctx.current().address() == 0) {
             // Not on the mob's world (an async task, an event handler): the world takes it.
             int world = worldId();
             Layer.server.scheduler.onWorld(world, () -> {
                 var t = Native.scratch();
-                SsAi.set_target(Ctx.current(), t.uuid(uuid), t.uuid(to));
+                SoulAi.set_target(Ctx.current(), t.uuid(uuid), t.uuid(to));
             });
             return;
         }
         // ERROR: a plugin cancelled the target event; INVALID_ARGUMENT: a target it cannot attack.
-        if (status != SsCore.status.ERROR && status != SsCore.status.INVALID_ARGUMENT && status != SsCore.status.NOT_FOUND) {
+        if (status != SoulCore.status.ERROR && status != SoulCore.status.INVALID_ARGUMENT && status != SoulCore.status.NOT_FOUND) {
             Ctx.check(status, "Mob.setTarget");
         }
     }
@@ -2281,7 +2281,7 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         var s = Native.scratch();
         String snbt = nbt().containsKey("size") ? "{size:" + Math.max(0, Math.min(64, size)) + "}"
                 : "{Size:" + Math.max(0, Math.min(126, size - 1)) + "}";
-        SsEntities.merge_nbt(Ctx.current(), s.uuid(uuid), s.str(snbt));
+        SoulEntities.merge_nbt(Ctx.current(), s.uuid(uuid), s.str(snbt));
     }
 
     // ----- Options of living entities
@@ -2293,9 +2293,9 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
 
     // ----- The item use of living entities (startUsingItem, stopUsingItem, completeUsingItem)
 
-    /** The hand ({@code SsCore.hand}) whose item this entity uses, -1 while it uses none. */
+    /** The hand ({@code SoulCore.hand}) whose item this entity uses, -1 while it uses none. */
     private int itemUseHand() {
-        return (int) prop(SsEntities.prop.ITEM_USE_HAND, -1);
+        return (int) prop(SoulEntities.prop.ITEM_USE_HAND, -1);
     }
 
     /**
@@ -2305,7 +2305,7 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
     private void setPropOnWorld(int prop, double value, String what) {
         Native.scratch();
         int status = Api.setProp(uuid, prop, value);
-        if (status == SsCore.status.WRONG_OWNER || Ctx.current().address() == 0) {
+        if (status == SoulCore.status.WRONG_OWNER || Ctx.current().address() == 0) {
             int world = worldId();
             Layer.server.scheduler.onWorld(world, () -> {
                 Native.scratch();
@@ -2313,7 +2313,7 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
             });
             return;
         }
-        if (status != SsCore.status.UNSUPPORTED) {
+        if (status != SoulCore.status.UNSUPPORTED) {
             Ctx.check(status, what);
         }
     }
@@ -2328,7 +2328,7 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
 
     public org.bukkit.inventory.EquipmentSlot getActiveItemHand() {
         // Vanilla's getUsedItemHand: the main hand unless the off hand is in use.
-        return itemUseHand() == SsCore.hand.OFF ? org.bukkit.inventory.EquipmentSlot.OFF_HAND
+        return itemUseHand() == SoulCore.hand.OFF ? org.bukkit.inventory.EquipmentSlot.OFF_HAND
                 : org.bukkit.inventory.EquipmentSlot.HAND;
     }
 
@@ -2342,7 +2342,7 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
             return org.bukkit.inventory.ItemStack.empty();
         }
         var equipment = getEquipment();
-        return hand == SsCore.hand.OFF ? equipment.getItemInOffHand() : equipment.getItemInMainHand();
+        return hand == SoulCore.hand.OFF ? equipment.getItemInOffHand() : equipment.getItemInMainHand();
     }
 
     public org.bukkit.inventory.ItemStack getItemInUse() {
@@ -2355,7 +2355,7 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
             // Paper's field keeps what a plugin set while nothing is in use
             return (int) kept(KEPT_ITEM_USE_TICKS, 0);
         }
-        return (int) prop(SsEntities.prop.ITEM_USE_REMAINING, 0);
+        return (int) prop(SoulEntities.prop.ITEM_USE_REMAINING, 0);
     }
 
     /** A kept value that is no server property: the item use ticks a plugin set while nothing was in use. */
@@ -2381,39 +2381,39 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
             keep(KEPT_ITEM_USE_TICKS, ticks);
             return;
         }
-        setPropOnWorld(SsEntities.prop.ITEM_USE_REMAINING, ticks, "LivingEntity.setActiveItemRemainingTime");
+        setPropOnWorld(SoulEntities.prop.ITEM_USE_REMAINING, ticks, "LivingEntity.setActiveItemRemainingTime");
     }
 
     public void startUsingItem(org.bukkit.inventory.EquipmentSlot hand) {
         int code = switch (hand) {
-            case HAND -> SsCore.hand.MAIN;
-            case OFF_HAND -> SsCore.hand.OFF;
+            case HAND -> SoulCore.hand.MAIN;
+            case OFF_HAND -> SoulCore.hand.OFF;
             default -> throw new IllegalArgumentException(hand + " is not a hand");
         };
         // Vanilla sets the remaining ticks anew (and stopUsingItem to 0): a kept value is gone
         keep(KEPT_ITEM_USE_TICKS, 0);
-        setPropOnWorld(SsEntities.prop.ITEM_USE_START, code, "LivingEntity.startUsingItem");
+        setPropOnWorld(SoulEntities.prop.ITEM_USE_START, code, "LivingEntity.startUsingItem");
     }
 
     /** Vanilla's {@code stopUsingItem}: the use stops without the item's effect. */
     public void clearActiveItem() {
         keep(KEPT_ITEM_USE_TICKS, 0);
-        setPropOnWorld(SsEntities.prop.ITEM_USE_END, SsEntities.item_use_end.STOP, "LivingEntity.clearActiveItem");
+        setPropOnWorld(SoulEntities.prop.ITEM_USE_END, SoulEntities.item_use_end.STOP, "LivingEntity.clearActiveItem");
     }
 
     /** Vanilla's {@code completeUsingItem}: the use finishes now (food is eaten). */
     public void completeUsingActiveItem() {
-        setPropOnWorld(SsEntities.prop.ITEM_USE_END, SsEntities.item_use_end.COMPLETE,
+        setPropOnWorld(SoulEntities.prop.ITEM_USE_END, SoulEntities.item_use_end.COMPLETE,
                 "LivingEntity.completeUsingActiveItem");
     }
 
     /** Vanilla's {@code persistenceRequired}: the mob never despawns. */
     public boolean isPersistenceRequired() {
-        return prop(SsEntities.prop.PERSISTENT, 0) != 0;
+        return prop(SoulEntities.prop.PERSISTENT, 0) != 0;
     }
 
     public void setPersistenceRequired(boolean required) {
-        setProp(SsEntities.prop.PERSISTENT, required ? 1 : 0, "Mob.setPersistenceRequired");
+        setProp(SoulEntities.prop.PERSISTENT, required ? 1 : 0, "Mob.setPersistenceRequired");
     }
 
     /** A mob picks up items (NBT CanPickUpLoot). */
@@ -2435,17 +2435,17 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
 
     /** The ticks of invulnerability a full hit gives (Vanilla's 20, ABI 1.1). */
     public int getMaximumNoDamageTicks() {
-        return (int) prop(SsEntities.prop.MAX_NO_DAMAGE_TICKS, 20);
+        return (int) prop(SoulEntities.prop.MAX_NO_DAMAGE_TICKS, 20);
     }
 
     public void setMaximumNoDamageTicks(int ticks) {
-        setProp(SsEntities.prop.MAX_NO_DAMAGE_TICKS, ticks, "LivingEntity.setMaximumNoDamageTicks");
+        setProp(SoulEntities.prop.MAX_NO_DAMAGE_TICKS, ticks, "LivingEntity.setMaximumNoDamageTicks");
     }
 
     /** Whether players see the entity unless a plugin shows or hides it for one (ABI 1.1). */
     @Override
     public boolean isVisibleByDefault() {
-        return prop(SsEntities.prop.VISIBLE_BY_DEFAULT, 1) != 0;
+        return prop(SoulEntities.prop.VISIBLE_BY_DEFAULT, 1) != 0;
     }
 
     @Override
@@ -2453,7 +2453,7 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
         if (!visible && isVisibleByDefault()) {
             ApiEvents.hiddenByDefault(this);
         }
-        setProp(SsEntities.prop.VISIBLE_BY_DEFAULT, visible ? 1 : 0, "Entity.setVisibleByDefault");
+        setProp(SoulEntities.prop.VISIBLE_BY_DEFAULT, visible ? 1 : 0, "Entity.setVisibleByDefault");
     }
 
     // ----- Creepers (NBT powered, Fuse, ExplosionRadius, ignited)
@@ -2517,8 +2517,8 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
             return;
         }
         var s = Native.scratch();
-        int status = SsEntities.merge_nbt(Ctx.current(), s.uuid(uuid), s.str(snbt));
-        if (status == SsCore.status.NOT_FOUND && !(this instanceof org.bukkit.entity.Player) && goneNow()) {
+        int status = SoulEntities.merge_nbt(Ctx.current(), s.uuid(uuid), s.str(snbt));
+        if (status == SoulCore.status.NOT_FOUND && !(this instanceof org.bukkit.entity.Player) && goneNow()) {
             detachData();
             editRemoved(this, d -> VEntityKinds.mergeInto(d, Snbt.compound(snbt)));
         }

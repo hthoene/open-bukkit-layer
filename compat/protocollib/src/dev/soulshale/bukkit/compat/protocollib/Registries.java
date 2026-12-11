@@ -22,7 +22,7 @@ final class Registries {
     record Table(List<String> names, Map<String, Integer> ids) {
         static Table load(String registry) {
             var s = Native.scratch();
-            List<String> names = Native.strings(sink -> SsData.registry_entries(Native.plugin, s.str(registry), sink));
+            List<String> names = Native.strings(sink -> SoulData.registry_entries(Native.plugin, s.str(registry), sink));
             if (names == null) {
                 names = List.of();
             }

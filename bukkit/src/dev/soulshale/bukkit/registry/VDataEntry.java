@@ -6,7 +6,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import dev.soulshale.bukkit.LegacyEnums;
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.SsData;
+import dev.soulshale.jvm.abi.SoulData;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -94,7 +94,7 @@ public abstract class VDataEntry {
     final int id() {
         List<String> ids = IDS.computeIfAbsent(registry, r -> {
             var s = Native.scratch();
-            List<String> l = Native.strings(sink -> SsData.registry_entries(Native.plugin, s.str(r), sink));
+            List<String> l = Native.strings(sink -> SoulData.registry_entries(Native.plugin, s.str(r), sink));
             return l == null ? List.of() : List.copyOf(l);
         });
         return ids.indexOf(key.toString());
@@ -106,7 +106,7 @@ public abstract class VDataEntry {
         if (d == null) {
             d = new JsonObject();
             var s = Native.scratch();
-            String json = Native.readString(buf -> SsData.registry_entry(Native.plugin, s.str(registry), s.str(key.toString()), buf));
+            String json = Native.readString(buf -> SoulData.registry_entry(Native.plugin, s.str(registry), s.str(key.toString()), buf));
             if (json != null && JsonParser.parseString(json) instanceof JsonObject o) {
                 d = o;
             }
@@ -415,7 +415,7 @@ public abstract class VDataEntry {
     }
     /** Facts of a built-in registry entry (data 1.6), asked of the server; the API says what {@code what} needs. */
     final JsonObject builtinFacts(String what) {
-        if (Native.table(SsData.NAME, SsData.MAJOR, 6).equals(java.lang.foreign.MemorySegment.NULL)) {
+        if (Native.table(SoulData.NAME, SoulData.MAJOR, 6).equals(java.lang.foreign.MemorySegment.NULL)) {
             throw new UnsupportedOperationException("Soulshale: " + what + " needs a newer server (data 1.6)");
         }
         return definition();

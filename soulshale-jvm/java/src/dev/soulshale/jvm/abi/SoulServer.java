@@ -9,8 +9,8 @@ import static java.lang.foreign.ValueLayout.*;
 
 /** Interface soulshale.server 1.6: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
-public final class SsServer {
-    private SsServer() {}
+public final class SoulServer {
+    private SoulServer() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
@@ -68,9 +68,9 @@ public final class SsServer {
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             JAVA_INT.withName("size"),
             JAVA_INT.withName("list"),
-            SsCore.Uuid.LAYOUT.withName("player"),
-            SsCore.Str.LAYOUT.withName("name"),
-            SsCore.Str.LAYOUT.withName("reason")).withName("AccessEntry");
+            SoulCore.Uuid.LAYOUT.withName("player"),
+            SoulCore.Str.LAYOUT.withName("name"),
+            SoulCore.Str.LAYOUT.withName("reason")).withName("AccessEntry");
     }
 
     /** The interface's name, major and minor version. */
@@ -109,7 +109,7 @@ public final class SsServer {
     }
 
     private static final class H_set_motd {
-        static final MethodHandle H = Native.link(T.TABLE, 16, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.Text.LAYOUT), false);
+        static final MethodHandle H = Native.link(T.TABLE, 16, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Text.LAYOUT), false);
     }
     /** server.set_motd [global] (normal). */
     public static int set_motd(int plugin, MemorySegment motd) {
@@ -124,7 +124,7 @@ public final class SsServer {
     }
 
     private static final class H_broadcast {
-        static final MethodHandle H = Native.link(T.TABLE, 24, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.Text.LAYOUT), false);
+        static final MethodHandle H = Native.link(T.TABLE, 24, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Text.LAYOUT), false);
     }
     /** server.broadcast [global] (normal). */
     public static int broadcast(int plugin, MemorySegment message) {
@@ -154,7 +154,7 @@ public final class SsServer {
     }
 
     private static final class H_access_get {
-        static final MethodHandle H = Native.link(T.TABLE, 40, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_INT, SsCore.Uuid.LAYOUT, SsCore.Str.LAYOUT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, 40, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, SoulCore.Str.LAYOUT, ADDRESS), false);
     }
     /** server.access_get [global] -> Bool (normal). */
     public static int access_get(int plugin, int list, MemorySegment player, MemorySegment name, MemorySegment out) {
@@ -319,7 +319,7 @@ public final class SsServer {
     }
 
     private static final class H_set_maintenance {
-        static final MethodHandle H = Native.link(T.TABLE, 128, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_INT, SsCore.Str.LAYOUT), false);
+        static final MethodHandle H = Native.link(T.TABLE, 128, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_INT, SoulCore.Str.LAYOUT), false);
     }
     /** server.set_maintenance [global] (normal). */
     public static int set_maintenance(int plugin, int on, MemorySegment reason) {
@@ -334,7 +334,7 @@ public final class SsServer {
     }
 
     private static final class H_schedule_restart {
-        static final MethodHandle H = Native.link(T.TABLE, 136, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_INT, SsCore.Str.LAYOUT), false);
+        static final MethodHandle H = Native.link(T.TABLE, 136, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_INT, SoulCore.Str.LAYOUT), false);
     }
     /** server.schedule_restart [global] (normal). */
     public static int schedule_restart(int plugin, int seconds, MemorySegment reason) {
@@ -379,7 +379,7 @@ public final class SsServer {
     }
 
     private static final class H_start_pregen {
-        static final MethodHandle H = Native.link(T.TABLE, 160, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.WorldHandle.LAYOUT, JAVA_INT, JAVA_INT, JAVA_INT), false);
+        static final MethodHandle H = Native.link(T.TABLE, 160, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.WorldHandle.LAYOUT, JAVA_INT, JAVA_INT, JAVA_INT), false);
     }
     /** server.start_pregen [global] (normal). */
     public static int start_pregen(int plugin, MemorySegment world, int center_x, int center_z, int radius) {
@@ -394,7 +394,7 @@ public final class SsServer {
     }
 
     private static final class H_cancel_pregen {
-        static final MethodHandle H = Native.link(T.TABLE, 168, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.WorldHandle.LAYOUT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, 168, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.WorldHandle.LAYOUT, ADDRESS), false);
     }
     /** server.cancel_pregen [global] -> Bool (normal). */
     public static int cancel_pregen(int plugin, MemorySegment world, MemorySegment out) {
@@ -454,7 +454,7 @@ public final class SsServer {
     }
 
     private static final class H_set_respawn_world {
-        static final MethodHandle H = Native.link(T.TABLE, 200, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.WorldHandle.LAYOUT), false);
+        static final MethodHandle H = Native.link(T.TABLE, 200, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.WorldHandle.LAYOUT), false);
     }
     /** server.set_respawn_world [global] (normal). */
     public static int set_respawn_world(int plugin, MemorySegment world) {

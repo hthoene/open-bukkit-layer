@@ -6,8 +6,8 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.SsCore;
-import dev.soulshale.jvm.abi.SsNetwork;
+import dev.soulshale.jvm.abi.SoulCore;
+import dev.soulshale.jvm.abi.SoulNetwork;
 import java.lang.foreign.MemorySegment;
 import java.util.Map;
 import java.util.Set;
@@ -41,7 +41,7 @@ public interface VPlayerBorders extends Player {
             if (old != null) {
                 old.viewers.remove(id);
                 ClientPackets.send(id, ((VWorldBorder) getWorld().getWorldBorder()).initializePacket(),
-                        SsNetwork.packet_send.SKIP_LISTENERS);
+                        SoulNetwork.packet_send.SKIP_LISTENERS);
             }
             return;
         }
@@ -83,40 +83,40 @@ public interface VPlayerBorders extends Player {
                 return;
             }
             started = true;
-            MemorySegment run = Native.upcall(Listener.class, "packet", SsNetwork.Fn.PacketFn);
+            MemorySegment run = Native.upcall(Listener.class, "packet", SoulNetwork.Fn.PacketFn);
             var s = Native.scratch();
-            MemorySegment spec = s.alloc(SsNetwork.PacketSpec.SIZE);
+            MemorySegment spec = s.alloc(SoulNetwork.PacketSpec.SIZE);
             MemorySegment handle = s.alloc(8);
             MemorySegment id = s.alloc(4);
             for (String name : PACKETS) {
-                if (SsNetwork.packet_id(Native.plugin, SsNetwork.packet_state.PLAY, SsNetwork.packet_direction.CLIENTBOUND,
-                        s.str(name), id) != SsCore.status.OK) {
+                if (SoulNetwork.packet_id(Native.plugin, SoulNetwork.packet_state.PLAY, SoulNetwork.packet_direction.CLIENTBOUND,
+                        s.str(name), id) != SoulCore.status.OK) {
                     continue;
                 }
                 spec.fill((byte) 0);
-                spec.set(JAVA_INT, SsNetwork.PacketSpec.size, (int) SsNetwork.PacketSpec.SIZE);
-                spec.set(JAVA_INT, SsNetwork.PacketSpec.state, SsNetwork.packet_state.PLAY);
-                spec.set(JAVA_INT, SsNetwork.PacketSpec.direction, SsNetwork.packet_direction.CLIENTBOUND);
-                spec.set(JAVA_INT, SsNetwork.PacketSpec.id, id.get(JAVA_INT, 0));
-                spec.set(JAVA_INT, SsNetwork.PacketSpec.priority, SsCore.priority.NORMAL);
+                spec.set(JAVA_INT, SoulNetwork.PacketSpec.size, (int) SoulNetwork.PacketSpec.SIZE);
+                spec.set(JAVA_INT, SoulNetwork.PacketSpec.state, SoulNetwork.packet_state.PLAY);
+                spec.set(JAVA_INT, SoulNetwork.PacketSpec.direction, SoulNetwork.packet_direction.CLIENTBOUND);
+                spec.set(JAVA_INT, SoulNetwork.PacketSpec.id, id.get(JAVA_INT, 0));
+                spec.set(JAVA_INT, SoulNetwork.PacketSpec.priority, SoulCore.priority.NORMAL);
                 // Runs on the network threads; it only reads a concurrent map.
-                spec.set(JAVA_INT, SsNetwork.PacketSpec.flags,
-                        SsNetwork.packet_listen.IGNORE_CANCELLED | SsNetwork.packet_listen.CONCURRENT);
-                spec.set(ADDRESS, SsNetwork.PacketSpec.run, run);
-                SsNetwork.subscribe(Native.plugin, spec, handle);
+                spec.set(JAVA_INT, SoulNetwork.PacketSpec.flags,
+                        SoulNetwork.packet_listen.IGNORE_CANCELLED | SoulNetwork.packet_listen.CONCURRENT);
+                spec.set(ADDRESS, SoulNetwork.PacketSpec.run, run);
+                SoulNetwork.subscribe(Native.plugin, spec, handle);
             }
         }
 
         @SuppressWarnings("unused")
         private static int packet(MemorySegment user, MemorySegment ctx, MemorySegment event) {
-            MemorySegment ev = event.reinterpret(SsNetwork.PacketEvent.SIZE);
-            if (ev.get(JAVA_INT, SsNetwork.PacketEvent.size) >= SsNetwork.PacketEvent.SIZE && !BORDERS.isEmpty()) {
-                UUID player = Native.uuid(ev.asSlice(SsNetwork.PacketEvent.player, SsCore.Uuid.SIZE));
+            MemorySegment ev = event.reinterpret(SoulNetwork.PacketEvent.SIZE);
+            if (ev.get(JAVA_INT, SoulNetwork.PacketEvent.size) >= SoulNetwork.PacketEvent.SIZE && !BORDERS.isEmpty()) {
+                UUID player = Native.uuid(ev.asSlice(SoulNetwork.PacketEvent.player, SoulCore.Uuid.SIZE));
                 if (BORDERS.containsKey(player)) {
-                    ev.set(JAVA_INT, SsNetwork.PacketEvent.cancelled, 1);
+                    ev.set(JAVA_INT, SoulNetwork.PacketEvent.cancelled, 1);
                 }
             }
-            return SsCore.status.OK;
+            return SoulCore.status.OK;
         }
     }
 
@@ -154,7 +154,7 @@ public interface VPlayerBorders extends Player {
             ClientPackets.send(player, ClientPackets.of("minecraft:initialize_border", new ClientPackets.Buf()
                     .f64(centerX).f64(centerZ).f64(getSize()).f64(to).varLong(left)
                     .varInt(Layer.server.getMaxWorldSize()).varInt(warningBlocks).varInt(warningTicks)),
-                    SsNetwork.packet_send.SKIP_LISTENERS);
+                    SoulNetwork.packet_send.SKIP_LISTENERS);
         }
 
         private void changed() {

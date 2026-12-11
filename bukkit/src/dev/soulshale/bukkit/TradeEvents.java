@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package dev.soulshale.bukkit;
 
-import dev.soulshale.jvm.abi.SsCore;
-import dev.soulshale.jvm.abi.SsEvents;
+import dev.soulshale.jvm.abi.SoulCore;
+import dev.soulshale.jvm.abi.SoulEvents;
 import io.papermc.paper.event.player.PlayerPurchaseEvent;
 import io.papermc.paper.event.player.PlayerTradeEvent;
 import java.lang.foreign.MemorySegment;
@@ -29,19 +29,19 @@ final class TradeEvents {
     private TradeEvents() {}
 
     static void kinds(Map<Class<? extends Event>, Integer> m) {
-        m.put(TradeSelectEvent.class, SsEvents.event.TRADE_SELECT);
-        m.put(PlayerTradeEvent.class, SsEvents.event.PLAYER_TRADE);
-        m.put(PlayerPurchaseEvent.class, SsEvents.event.PLAYER_TRADE);
-        m.put(VillagerAcquireTradeEvent.class, SsEvents.event.VILLAGER_ACQUIRE_TRADE);
-        m.put(VillagerReplenishTradeEvent.class, SsEvents.event.VILLAGER_REPLENISH_TRADE);
+        m.put(TradeSelectEvent.class, SoulEvents.event.TRADE_SELECT);
+        m.put(PlayerTradeEvent.class, SoulEvents.event.PLAYER_TRADE);
+        m.put(PlayerPurchaseEvent.class, SoulEvents.event.PLAYER_TRADE);
+        m.put(VillagerAcquireTradeEvent.class, SoulEvents.event.VILLAGER_ACQUIRE_TRADE);
+        m.put(VillagerReplenishTradeEvent.class, SoulEvents.event.VILLAGER_REPLENISH_TRADE);
     }
 
     static Events.State create(int kind, MemorySegment h) {
         return switch (kind) {
-            case SsEvents.event.TRADE_SELECT -> select(h.reinterpret(SsEvents.TradeSelectEvent.SIZE));
-            case SsEvents.event.PLAYER_TRADE -> trade(h.reinterpret(SsEvents.PlayerTradeEvent.SIZE));
-            case SsEvents.event.VILLAGER_ACQUIRE_TRADE, SsEvents.event.VILLAGER_REPLENISH_TRADE ->
-                    merchant(kind, h.reinterpret(SsEvents.TradeEvent.SIZE));
+            case SoulEvents.event.TRADE_SELECT -> select(h.reinterpret(SoulEvents.TradeSelectEvent.SIZE));
+            case SoulEvents.event.PLAYER_TRADE -> trade(h.reinterpret(SoulEvents.PlayerTradeEvent.SIZE));
+            case SoulEvents.event.VILLAGER_ACQUIRE_TRADE, SoulEvents.event.VILLAGER_REPLENISH_TRADE ->
+                    merchant(kind, h.reinterpret(SoulEvents.TradeEvent.SIZE));
             default -> null;
         };
     }
@@ -76,12 +76,12 @@ final class TradeEvents {
     }
 
     private static Events.State select(MemorySegment e) {
-        VPlayer p = Layer.server.players.get(uuid(e, SsEvents.TradeSelectEvent.player));
+        VPlayer p = Layer.server.players.get(uuid(e, SoulEvents.TradeSelectEvent.player));
         if (p == null || !Events.listens(TradeSelectEvent.class)) {
             return null;
         }
-        VMenuViews.Merchants view = view(p, entity(p, e, SsEvents.TradeSelectEvent.merchant));
-        return view == null ? null : EventStates.Fire.of(e, new TradeSelectEvent(view, e.get(JAVA_INT, SsEvents.TradeSelectEvent.index)));
+        VMenuViews.Merchants view = view(p, entity(p, e, SoulEvents.TradeSelectEvent.merchant));
+        return view == null ? null : EventStates.Fire.of(e, new TradeSelectEvent(view, e.get(JAVA_INT, SoulEvents.TradeSelectEvent.index)));
     }
 
     /**
@@ -90,41 +90,41 @@ final class TradeEvents {
      * use can be changed; another trade cannot be put in its place.
      */
     private static Events.State trade(MemorySegment e) {
-        VPlayer p = Layer.server.players.get(uuid(e, SsEvents.PlayerTradeEvent.player));
+        VPlayer p = Layer.server.players.get(uuid(e, SoulEvents.PlayerTradeEvent.player));
         if (p == null || !Events.listens(PlayerPurchaseEvent.class)) {
             return null;
         }
-        Entity who = entity(p, e, SsEvents.PlayerTradeEvent.merchant);
+        Entity who = entity(p, e, SoulEvents.PlayerTradeEvent.merchant);
         Merchant merchant = who instanceof Merchant m ? m : view(p, null) instanceof VMenuViews.Merchants v ? v.merchant : null;
         if (merchant == null) {
             return null;
         }
-        MerchantRecipe recipe = recipe(str(e, SsEvents.PlayerTradeEvent.trade));
-        boolean exp = e.get(JAVA_INT, SsEvents.PlayerTradeEvent.reward_exp) != 0;
-        boolean uses = e.get(JAVA_INT, SsEvents.PlayerTradeEvent.increase_uses) != 0;
+        MerchantRecipe recipe = recipe(str(e, SoulEvents.PlayerTradeEvent.trade));
+        boolean exp = e.get(JAVA_INT, SoulEvents.PlayerTradeEvent.reward_exp) != 0;
+        boolean uses = e.get(JAVA_INT, SoulEvents.PlayerTradeEvent.increase_uses) != 0;
         PlayerPurchaseEvent event = merchant instanceof AbstractVillager villager
                 ? new PlayerTradeEvent(p, villager, recipe, exp, uses) : new PlayerPurchaseEvent(p, merchant, recipe, exp, uses);
         return EventStates.Fire.of(e, event, () -> {
-            e.set(JAVA_INT, SsEvents.PlayerTradeEvent.reward_exp, event.isRewardingExp() ? 1 : 0);
-            e.set(JAVA_INT, SsEvents.PlayerTradeEvent.increase_uses, event.willIncreaseTradeUses() ? 1 : 0);
+            e.set(JAVA_INT, SoulEvents.PlayerTradeEvent.reward_exp, event.isRewardingExp() ? 1 : 0);
+            e.set(JAVA_INT, SoulEvents.PlayerTradeEvent.increase_uses, event.willIncreaseTradeUses() ? 1 : 0);
         });
     }
 
     /** A new or restocked trade; a trade set in its place (or changed) goes back as offer SNBT. */
     private static Events.State merchant(int kind, MemorySegment e) {
-        boolean acquire = kind == SsEvents.event.VILLAGER_ACQUIRE_TRADE;
+        boolean acquire = kind == SoulEvents.event.VILLAGER_ACQUIRE_TRADE;
         if (!Events.listens(acquire ? VillagerAcquireTradeEvent.class : VillagerReplenishTradeEvent.class)) {
             return null;
         }
         VWorld w = WorldEvents.contextWorld();
-        if (!(WorldEvents.entity(w, uuid(e, SsEvents.TradeEvent.merchant), WorldEvents.key(e, SsEvents.TradeEvent.kind))
+        if (!(WorldEvents.entity(w, uuid(e, SoulEvents.TradeEvent.merchant), WorldEvents.key(e, SoulEvents.TradeEvent.kind))
                 instanceof AbstractVillager villager)) {
             return null;
         }
-        String original = str(e, SsEvents.TradeEvent.trade);
+        String original = str(e, SoulEvents.TradeEvent.trade);
         MerchantRecipe recipe = recipe(original);
         String[] written = {snbt(recipe)};
-        MemorySegment out = e.get(ADDRESS, SsEvents.TradeEvent.trade_out);
+        MemorySegment out = e.get(ADDRESS, SoulEvents.TradeEvent.trade_out);
         if (acquire) {
             VillagerAcquireTradeEvent event = new VillagerAcquireTradeEvent(villager, recipe);
             return EventStates.Fire.of(e, event, () -> writeBack(event.getRecipe(), written, out));
@@ -140,7 +140,7 @@ final class TradeEvents {
         String snbt = snbt(now);
         if (!snbt.isEmpty() && !snbt.equals(written[0])) {
             written[0] = snbt;
-            Events.setText(out, snbt, SsCore.text_format.PLAIN);
+            Events.setText(out, snbt, SoulCore.text_format.PLAIN);
         }
     }
 }

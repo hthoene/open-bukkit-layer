@@ -2,9 +2,9 @@
 package dev.soulshale.bukkit;
 
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.SsCore;
-import dev.soulshale.jvm.abi.SsEntities;
-import dev.soulshale.jvm.abi.SsPlayers;
+import dev.soulshale.jvm.abi.SoulCore;
+import dev.soulshale.jvm.abi.SoulEntities;
+import dev.soulshale.jvm.abi.SoulPlayers;
 import io.papermc.paper.connection.PlayerGameConnection;
 import io.papermc.paper.entity.PlayerPostEffects;
 import java.lang.foreign.MemorySegment;
@@ -39,33 +39,33 @@ public interface VPlayerPaper extends Player, VEntityCombat.KCombat, VEntityComb
 
     @Override
     default void setWardenWarningLevel(int warningLevel) {
-        NativeProps.setProp(this, SsEntities.prop.PLAYER_WARDEN_LEVEL, warningLevel, "Player.setWardenWarningLevel");
+        NativeProps.setProp(this, SoulEntities.prop.PLAYER_WARDEN_LEVEL, warningLevel, "Player.setWardenWarningLevel");
     }
 
     @Override
     default void setWardenWarningCooldown(int cooldown) {
-        NativeProps.setProp(this, SsEntities.prop.PLAYER_WARDEN_COOLDOWN, cooldown, "Player.setWardenWarningCooldown");
+        NativeProps.setProp(this, SoulEntities.prop.PLAYER_WARDEN_COOLDOWN, cooldown, "Player.setWardenWarningCooldown");
     }
 
     @Override
     default void setWardenTimeSinceLastWarning(int time) {
-        NativeProps.setProp(this, SsEntities.prop.PLAYER_WARDEN_SINCE_WARNING, time, "Player.setWardenTimeSinceLastWarning");
+        NativeProps.setProp(this, SoulEntities.prop.PLAYER_WARDEN_SINCE_WARNING, time, "Player.setWardenTimeSinceLastWarning");
     }
 
     /** Vanilla's {@code WardenSpawnTracker.increaseWarningLevel}: at most level 4, with the cooldown. */
     @Override
     default void increaseWardenWarningLevel() {
-        NativeProps.act(this, SsEntities.entity_action.WARDEN_WARN, 0, null, null, "Player.increaseWardenWarningLevel");
+        NativeProps.act(this, SoulEntities.entity_action.WARDEN_WARN, 0, null, null, "Player.increaseWardenWarningLevel");
     }
 
     @Override
     default void setEnchantmentSeed(int seed) {
-        NativeProps.setProp(this, SsEntities.prop.PLAYER_ENCHANTMENT_SEED, seed, "Player.setEnchantmentSeed");
+        NativeProps.setProp(this, SoulEntities.prop.PLAYER_ENCHANTMENT_SEED, seed, "Player.setEnchantmentSeed");
     }
 
     @Override
     default void setHasSeenWinScreen(boolean hasSeenWinScreen) {
-        NativeProps.setProp(this, SsEntities.prop.PLAYER_SEEN_CREDITS, hasSeenWinScreen ? 1 : 0, "Player.setHasSeenWinScreen");
+        NativeProps.setProp(this, SoulEntities.prop.PLAYER_SEEN_CREDITS, hasSeenWinScreen ? 1 : 0, "Player.setHasSeenWinScreen");
     }
 
     // ----- Combat and movement
@@ -73,13 +73,13 @@ public interface VPlayerPaper extends Player, VEntityCombat.KCombat, VEntityComb
     /** {@code resetAttackStrengthTicker}: the next attack charges from zero. */
     @Override
     default void resetCooldown() {
-        NativeProps.act(this, SsEntities.entity_action.RESET_ATTACK_STRENGTH, 0, null, null, "Player.resetCooldown");
+        NativeProps.act(this, SoulEntities.entity_action.RESET_ATTACK_STRENGTH, 0, null, null, "Player.resetCooldown");
     }
 
     /** The ticks the server counts the player floating in the air (its flight kick) start again. */
     @Override
     default void resetFlyingTicks() {
-        NativeProps.act(this, SsEntities.entity_action.RESET_FLYING_TICKS, 0, null, null, "Player.resetFlyingTicks");
+        NativeProps.act(this, SoulEntities.entity_action.RESET_FLYING_TICKS, 0, null, null, "Player.resetFlyingTicks");
     }
 
     /** {@code startAutoSpinAttack(duration, damage, item)}: a riptide spin as with the trident. */
@@ -96,7 +96,7 @@ public interface VPlayerPaper extends Player, VEntityCombat.KCombat, VEntityComb
         if (attackItem != null && !attackItem.isEmpty()) {
             data.put("item", VEntityKinds.itemNbt(attackItem));
         }
-        NativeProps.act(this, SsEntities.entity_action.RIPTIDE, duration, null, Snbt.write(data), "HumanEntity.startRiptideAttack");
+        NativeProps.act(this, SoulEntities.entity_action.RIPTIDE, duration, null, Snbt.write(data), "HumanEntity.startRiptideAttack");
     }
 
     /**
@@ -237,7 +237,7 @@ public interface VPlayerPaper extends Player, VEntityCombat.KCombat, VEntityComb
         Player self = this;
         return new PlayerPostEffects() {
             private List<Key> current() {
-                String text = NativeProps.actText(self, SsEntities.entity_action.POST_EFFECTS, "PlayerPostEffects.values");
+                String text = NativeProps.actText(self, SoulEntities.entity_action.POST_EFFECTS, "PlayerPostEffects.values");
                 List<Key> out = new ArrayList<>();
                 for (String k : text.split(",")) {
                     if (!k.isEmpty()) {
@@ -252,8 +252,8 @@ public interface VPlayerPaper extends Player, VEntityCombat.KCombat, VEntityComb
                 for (Key k : keys) {
                     b.append(b.isEmpty() ? "" : ",").append(k.asString());
                 }
-                return NativeProps.act(self, SsEntities.entity_action.SET_POST_EFFECTS, 0, null, b.toString(),
-                        "PlayerPostEffects.set").get(JAVA_LONG, SsCore.Value.i) != 0;
+                return NativeProps.act(self, SoulEntities.entity_action.SET_POST_EFFECTS, 0, null, b.toString(),
+                        "PlayerPostEffects.set").get(JAVA_LONG, SoulCore.Value.i) != 0;
             }
 
             @Override
@@ -309,7 +309,7 @@ public interface VPlayerPaper extends Player, VEntityCombat.KCombat, VEntityComb
         Set<Long> keys = new HashSet<>();
         var s = Native.scratch();
         MemorySegment id = s.uuid(getUniqueId());
-        Ctx.check(Native.forEach(sink -> SsPlayers.sent_chunks(Ctx.current(), id, sink),
+        Ctx.check(Native.forEach(sink -> SoulPlayers.sent_chunks(Ctx.current(), id, sink),
                 item -> keys.add(item.reinterpret(8).get(JAVA_LONG, 0))), "Player.getSentChunkKeys");
         return keys;
     }
@@ -338,14 +338,14 @@ public interface VPlayerPaper extends Player, VEntityCombat.KCombat, VEntityComb
         }
         var s = Native.scratch();
         String[] host = new String[1];
-        long end = SsPlayers.ClientInfo.virtual_host + SsCore.Str.SIZE;
-        int status = Native.forEach(sink -> SsPlayers.client(Native.plugin, s.uuid(getUniqueId()), sink), info -> {
-            if (info.get(JAVA_INT, SsPlayers.ClientInfo.size) >= end) {
-                host[0] = Native.string(info.asSlice(SsPlayers.ClientInfo.virtual_host, SsCore.Str.SIZE));
+        long end = SoulPlayers.ClientInfo.virtual_host + SoulCore.Str.SIZE;
+        int status = Native.forEach(sink -> SoulPlayers.client(Native.plugin, s.uuid(getUniqueId()), sink), info -> {
+            if (info.get(JAVA_INT, SoulPlayers.ClientInfo.size) >= end) {
+                host[0] = Native.string(info.asSlice(SoulPlayers.ClientInfo.virtual_host, SoulCore.Str.SIZE));
             }
         });
         String h = host[0];
-        if (status != SsCore.status.OK || h == null || h.isEmpty()) {
+        if (status != SoulCore.status.OK || h == null || h.isEmpty()) {
             return null;
         }
         int colon = h.lastIndexOf(':');

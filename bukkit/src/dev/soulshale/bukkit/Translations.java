@@ -5,8 +5,8 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.SsCore;
-import dev.soulshale.jvm.abi.SsHosting;
+import dev.soulshale.jvm.abi.SoulCore;
+import dev.soulshale.jvm.abi.SoulHosting;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.lang.foreign.MemorySegment;
@@ -50,12 +50,12 @@ final class Translations {
         try {
             var s = Native.scratch();
             MemorySegment buf = s.strBuf(4096);
-            if (SsHosting.vanilla_server_jar(Native.plugin, buf) != SsCore.status.OK) {
+            if (SoulHosting.vanilla_server_jar(Native.plugin, buf) != SoulCore.status.OK) {
                 return Map.of();
             }
             return read(Path.of(Native.string(buf, true)));
         } catch (RuntimeException | LinkageError e) {
-            Native.log(SsCore.log_level.DEBUG, "No English texts: " + e);
+            Native.log(SoulCore.log_level.DEBUG, "No English texts: " + e);
             return Map.of();
         }
     }
@@ -75,7 +75,7 @@ final class Translations {
                 }
             }
         } catch (Exception e) {
-            Native.log(SsCore.log_level.DEBUG, "No English texts from Minecraft's server jar: " + e);
+            Native.log(SoulCore.log_level.DEBUG, "No English texts from Minecraft's server jar: " + e);
         }
         return Map.of();
     }

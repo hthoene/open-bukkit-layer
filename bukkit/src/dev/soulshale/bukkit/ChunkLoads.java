@@ -93,7 +93,7 @@ final class ChunkLoads {
             if (holders != null) {
                 return holders.add(plugin);
             }
-            if (!loads.waiting.containsKey(key) && ticket(world.id, x, z, true) != SsCore.status.OK) {
+            if (!loads.waiting.containsKey(key) && ticket(world.id, x, z, true) != SoulCore.status.OK) {
                 return false;
             }
             holders = new HashSet<>(2);
@@ -152,7 +152,7 @@ final class ChunkLoads {
 
     private static int ticket(int world, int x, int z, boolean add) {
         dev.soulshale.jvm.Native.scratch();
-        return SsChunks.set_ticket(Ctx.current(), Api.world(world), x, z, add ? 1 : 0);
+        return SoulChunks.set_ticket(Ctx.current(), Api.world(world), x, z, add ? 1 : 0);
     }
 
     private void schedule() {
@@ -197,7 +197,7 @@ final class ChunkLoads {
         }
         boolean ticketed;
         try {
-            ticketed = pluginTickets.containsKey(key) || ticket(world, r.x, r.z, true) == SsCore.status.OK;
+            ticketed = pluginTickets.containsKey(key) || ticket(world, r.x, r.z, true) == SoulCore.status.OK;
         } catch (UnsupportedOperationException e) {
             ticketed = false;
         }
@@ -240,8 +240,8 @@ final class ChunkLoads {
     private static boolean loaded(int world, int x, int z) {
         var s = dev.soulshale.jvm.Native.scratch();
         MemorySegment out = s.alloc(4);
-        return SsChunks.state(Ctx.current(), Api.world(world), x, z, out) == SsCore.status.OK
-                && out.get(java.lang.foreign.ValueLayout.JAVA_INT, 0) != SsChunks.chunk_state.UNLOADED;
+        return SoulChunks.state(Ctx.current(), Api.world(world), x, z, out) == SoulCore.status.OK
+                && out.get(java.lang.foreign.ValueLayout.JAVA_INT, 0) != SoulChunks.chunk_state.UNLOADED;
     }
 
     /**
@@ -273,7 +273,7 @@ final class ChunkLoads {
     private static long capture(int world, int x, int z) {
         var s = dev.soulshale.jvm.Native.scratch();
         MemorySegment out = s.alloc(8);
-        if (SsChunks.capture(Ctx.current(), Api.world(world), x, z, out) != SsCore.status.OK) {
+        if (SoulChunks.capture(Ctx.current(), Api.world(world), x, z, out) != SoulCore.status.OK) {
             return 0;
         }
         return out.get(java.lang.foreign.ValueLayout.JAVA_LONG, 0);
@@ -395,7 +395,7 @@ final class ChunkLoads {
         try {
             done.run();
         } catch (Throwable t) {
-            RepeatedErrors.log(SsCore.log_level.WARN, "A chunk load callback threw", t);
+            RepeatedErrors.log(SoulCore.log_level.WARN, "A chunk load callback threw", t);
         }
     }
 }

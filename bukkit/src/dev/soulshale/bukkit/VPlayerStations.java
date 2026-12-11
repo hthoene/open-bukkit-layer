@@ -119,12 +119,12 @@ public interface VPlayerStations extends Player {
         int status;
         self.openingMenu = !own;
         try {
-            status = dev.soulshale.jvm.abi.SsPlayers.open_merchant(Ctx.current(), s.uuid(getUniqueId()),
+            status = dev.soulshale.jvm.abi.SoulPlayers.open_merchant(Ctx.current(), s.uuid(getUniqueId()),
                     s.uuid(villager.getUniqueId()), force ? 1 : 0);
         } finally {
             self.openingMenu = false;
         }
-        if (status == dev.soulshale.jvm.abi.SsCore.status.DENIED) {
+        if (status == dev.soulshale.jvm.abi.SoulCore.status.DENIED) {
             return null;
         }
         Ctx.check(status, "HumanEntity.openMerchant");

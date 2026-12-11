@@ -147,7 +147,7 @@ public abstract class VBlockData extends BlockProperties implements BlockData {
     /** The state can occlude ({@code canOcclude}), unlike the block type's, which is whether it conducts redstone. */
     @Override
     public boolean isOccluding() {
-        return BlockFacts.of(state).has(dev.soulshale.jvm.abi.SsData.block_state_flag.OCCLUDING);
+        return BlockFacts.of(state).has(dev.soulshale.jvm.abi.SoulData.block_state_flag.OCCLUDING);
     }
 
     @Override
@@ -172,12 +172,12 @@ public abstract class VBlockData extends BlockProperties implements BlockData {
 
     @Override
     public boolean isRandomlyTicked() {
-        return BlockFacts.of(state).has(dev.soulshale.jvm.abi.SsData.block_state_flag.RANDOM_TICKS);
+        return BlockFacts.of(state).has(dev.soulshale.jvm.abi.SoulData.block_state_flag.RANDOM_TICKS);
     }
 
     @Override
     public boolean requiresCorrectToolForDrops() {
-        return BlockFacts.of(state).has(dev.soulshale.jvm.abi.SsData.block_state_flag.REQUIRES_TOOL);
+        return BlockFacts.of(state).has(dev.soulshale.jvm.abi.SoulData.block_state_flag.REQUIRES_TOOL);
     }
 
     @Override
@@ -199,13 +199,13 @@ public abstract class VBlockData extends BlockProperties implements BlockData {
             throw new IllegalArgumentException("The face must be one of the six sides of a block (" + face + ")");
         }
         int kind = switch (support) {
-            case FULL -> dev.soulshale.jvm.abi.SsBlocks.support_type.FULL;
-            case CENTER -> dev.soulshale.jvm.abi.SsBlocks.support_type.CENTER;
-            case RIGID -> dev.soulshale.jvm.abi.SsBlocks.support_type.RIGID;
+            case FULL -> dev.soulshale.jvm.abi.SoulBlocks.support_type.FULL;
+            case CENTER -> dev.soulshale.jvm.abi.SoulBlocks.support_type.CENTER;
+            case RIGID -> dev.soulshale.jvm.abi.SoulBlocks.support_type.RIGID;
         };
         var s = dev.soulshale.jvm.Native.scratch();
         java.lang.foreign.MemorySegment out = s.alloc(4);
-        Ctx.check(dev.soulshale.jvm.abi.SsBlocks.face_sturdy(dev.soulshale.jvm.Native.plugin, state, f, kind, out),
+        Ctx.check(dev.soulshale.jvm.abi.SoulBlocks.face_sturdy(dev.soulshale.jvm.Native.plugin, state, f, kind, out),
                 "BlockData.isFaceSturdy");
         return out.get(java.lang.foreign.ValueLayout.JAVA_INT, 0) != 0;
     }
@@ -218,12 +218,12 @@ public abstract class VBlockData extends BlockProperties implements BlockData {
         }
         VWorld world = (VWorld) block.getWorld();
         var s = dev.soulshale.jvm.Native.scratch();
-        java.lang.foreign.MemorySegment pos = s.alloc(dev.soulshale.jvm.abi.SsCore.BlockPos.SIZE);
-        pos.set(java.lang.foreign.ValueLayout.JAVA_INT, dev.soulshale.jvm.abi.SsCore.BlockPos.x, block.getX());
-        pos.set(java.lang.foreign.ValueLayout.JAVA_INT, dev.soulshale.jvm.abi.SsCore.BlockPos.y, block.getY());
-        pos.set(java.lang.foreign.ValueLayout.JAVA_INT, dev.soulshale.jvm.abi.SsCore.BlockPos.z, block.getZ());
+        java.lang.foreign.MemorySegment pos = s.alloc(dev.soulshale.jvm.abi.SoulCore.BlockPos.SIZE);
+        pos.set(java.lang.foreign.ValueLayout.JAVA_INT, dev.soulshale.jvm.abi.SoulCore.BlockPos.x, block.getX());
+        pos.set(java.lang.foreign.ValueLayout.JAVA_INT, dev.soulshale.jvm.abi.SoulCore.BlockPos.y, block.getY());
+        pos.set(java.lang.foreign.ValueLayout.JAVA_INT, dev.soulshale.jvm.abi.SoulCore.BlockPos.z, block.getZ());
         java.lang.foreign.MemorySegment out = s.alloc(4);
-        Ctx.check(dev.soulshale.jvm.abi.SsBlocks.can_survive(Ctx.current(), Api.world(world.id), pos, state, out),
+        Ctx.check(dev.soulshale.jvm.abi.SoulBlocks.can_survive(Ctx.current(), Api.world(world.id), pos, state, out),
                 "BlockData.isSupported");
         return out.get(java.lang.foreign.ValueLayout.JAVA_INT, 0) != 0;
     }
@@ -240,17 +240,17 @@ public abstract class VBlockData extends BlockProperties implements BlockData {
             throw new IllegalArgumentException("location must have a world");
         }
         var s = dev.soulshale.jvm.Native.scratch();
-        java.lang.foreign.MemorySegment pos = s.alloc(dev.soulshale.jvm.abi.SsCore.BlockPos.SIZE);
-        pos.set(java.lang.foreign.ValueLayout.JAVA_INT, dev.soulshale.jvm.abi.SsCore.BlockPos.x, location.getBlockX());
-        pos.set(java.lang.foreign.ValueLayout.JAVA_INT, dev.soulshale.jvm.abi.SsCore.BlockPos.y, location.getBlockY());
-        pos.set(java.lang.foreign.ValueLayout.JAVA_INT, dev.soulshale.jvm.abi.SsCore.BlockPos.z, location.getBlockZ());
+        java.lang.foreign.MemorySegment pos = s.alloc(dev.soulshale.jvm.abi.SoulCore.BlockPos.SIZE);
+        pos.set(java.lang.foreign.ValueLayout.JAVA_INT, dev.soulshale.jvm.abi.SoulCore.BlockPos.x, location.getBlockX());
+        pos.set(java.lang.foreign.ValueLayout.JAVA_INT, dev.soulshale.jvm.abi.SoulCore.BlockPos.y, location.getBlockY());
+        pos.set(java.lang.foreign.ValueLayout.JAVA_INT, dev.soulshale.jvm.abi.SoulCore.BlockPos.z, location.getBlockZ());
         java.util.List<org.bukkit.util.BoundingBox> boxes = new java.util.ArrayList<>();
         int status = dev.soulshale.jvm.Native.forEach(
-                sink -> dev.soulshale.jvm.abi.SsBlocks.state_shape(dev.soulshale.jvm.Native.plugin, state, pos, sink), b -> {
+                sink -> dev.soulshale.jvm.abi.SoulBlocks.state_shape(dev.soulshale.jvm.Native.plugin, state, pos, sink), b -> {
                     double[] v = new double[6];
                     for (int i = 0; i < 3; i++) {
-                        v[i] = b.get(java.lang.foreign.ValueLayout.JAVA_DOUBLE, dev.soulshale.jvm.abi.SsCore.Aabb.min + i * 8L);
-                        v[3 + i] = b.get(java.lang.foreign.ValueLayout.JAVA_DOUBLE, dev.soulshale.jvm.abi.SsCore.Aabb.max + i * 8L);
+                        v[i] = b.get(java.lang.foreign.ValueLayout.JAVA_DOUBLE, dev.soulshale.jvm.abi.SoulCore.Aabb.min + i * 8L);
+                        v[3 + i] = b.get(java.lang.foreign.ValueLayout.JAVA_DOUBLE, dev.soulshale.jvm.abi.SoulCore.Aabb.max + i * 8L);
                     }
                     boxes.add(new org.bukkit.util.BoundingBox(v[0], v[1], v[2], v[3], v[4], v[5]));
                 });
@@ -262,7 +262,7 @@ public abstract class VBlockData extends BlockProperties implements BlockData {
     @Override
     public boolean isReplaceable() {
         int[] info = NativeAccess.blockType(getMaterial().getKey().toString());
-        return info != null && (info[3] & dev.soulshale.jvm.abi.SsData.block_type_flag.REPLACEABLE) != 0;
+        return info != null && (info[3] & dev.soulshale.jvm.abi.SoulData.block_type_flag.REPLACEABLE) != 0;
     }
 
     @Override

@@ -445,7 +445,7 @@ abstract class VanillaArguments implements VanillaArgumentProvider {
 
     @Override
     public ArgumentType<EntitySelectorArgumentResolver> entity() {
-        return sent(SsCommands.arg.ENTITY, false, type(r -> {
+        return sent(SoulCommands.arg.ENTITY, false, type(r -> {
             Selector s = readSelector(r, true, false);
             return source -> {
                 List<Entity> found = s.find(source);
@@ -459,7 +459,7 @@ abstract class VanillaArguments implements VanillaArgumentProvider {
 
     @Override
     public ArgumentType<EntitySelectorArgumentResolver> entities() {
-        return sent(SsCommands.arg.ENTITIES, false, type(r -> {
+        return sent(SoulCommands.arg.ENTITIES, false, type(r -> {
             Selector s = readSelector(r, false, false);
             return s::find;
         }, VanillaArguments::playerNames, "Player", "0123", "@e", "@e[type=foo]", "dd12be42-52a9-4a91-a8a1-11c01849e498"));
@@ -467,7 +467,7 @@ abstract class VanillaArguments implements VanillaArgumentProvider {
 
     @Override
     public ArgumentType<PlayerSelectorArgumentResolver> player() {
-        return sent(SsCommands.arg.PLAYER, false, type(r -> {
+        return sent(SoulCommands.arg.PLAYER, false, type(r -> {
             Selector s = readSelector(r, true, true);
             return source -> {
                 List<Player> found = asPlayers(s.find(source));
@@ -481,7 +481,7 @@ abstract class VanillaArguments implements VanillaArgumentProvider {
 
     @Override
     public ArgumentType<PlayerSelectorArgumentResolver> players() {
-        return sent(SsCommands.arg.PLAYERS, false, type(r -> {
+        return sent(SoulCommands.arg.PLAYERS, false, type(r -> {
             Selector s = readSelector(r, false, true);
             return source -> asPlayers(s.find(source));
         }, VanillaArguments::playerNames, "Player", "0123", "@e", "@e[type=foo]", "dd12be42-52a9-4a91-a8a1-11c01849e498"));
@@ -595,7 +595,7 @@ abstract class VanillaArguments implements VanillaArgumentProvider {
 
     @Override
     public ArgumentType<BlockPositionResolver> blockPosition() {
-        return sent(SsCommands.arg.BLOCK_POS, false, type(r -> {
+        return sent(SoulCommands.arg.BLOCK_POS, false, type(r -> {
             Coord[] c = readCoords(r, 3, true);
             return source -> {
                 double[] p = resolve(c, source, false);
@@ -606,7 +606,7 @@ abstract class VanillaArguments implements VanillaArgumentProvider {
 
     @Override
     public ArgumentType<FinePositionResolver> finePosition(boolean centerIntegers) {
-        return sent(SsCommands.arg.VEC3, false, type(r -> {
+        return sent(SoulCommands.arg.VEC3, false, type(r -> {
             Coord[] c = readCoords(r, 3, false);
             return source -> {
                 double[] p = resolve(c, source, centerIntegers);
@@ -663,7 +663,7 @@ abstract class VanillaArguments implements VanillaArgumentProvider {
 
     @Override
     public ArgumentType<RotationResolver> rotation() {
-        return sent(SsCommands.arg.ROTATION, false, type(r -> {
+        return sent(SoulCommands.arg.ROTATION, false, type(r -> {
             Coord[] c = readCoords(r, 2, false);
             return source -> {
                 Location l = source.getLocation();
@@ -694,7 +694,7 @@ abstract class VanillaArguments implements VanillaArgumentProvider {
 
     @Override
     public ArgumentType<AxisSet> axes() {
-        return sent(SsCommands.arg.WORD, false, type(r -> {
+        return sent(SoulCommands.arg.WORD, false, type(r -> {
             int start = r.getCursor();
             String text = word(r);
             EnumSet<Axis> axes = EnumSet.noneOf(Axis.class);
@@ -761,7 +761,7 @@ abstract class VanillaArguments implements VanillaArgumentProvider {
 
     @Override
     public ArgumentType<NamedTextColor> namedColor() {
-        return sent(SsCommands.arg.WORD, true, type(r -> {
+        return sent(SoulCommands.arg.WORD, true, type(r -> {
             int start = r.getCursor();
             String text = r.readUnquotedString();
             NamedTextColor c = NamedTextColor.NAMES.value(text);
@@ -775,7 +775,7 @@ abstract class VanillaArguments implements VanillaArgumentProvider {
 
     @Override
     public ArgumentType<TextColor> hexColor() {
-        return sent(SsCommands.arg.WORD, false, type(r -> {
+        return sent(SoulCommands.arg.WORD, false, type(r -> {
             int start = r.getCursor();
             String text = r.readUnquotedString();
             TextColor c = text.length() == 6 ? TextColor.fromHexString("#" + text) : null;
@@ -789,7 +789,7 @@ abstract class VanillaArguments implements VanillaArgumentProvider {
 
     @Override
     public ArgumentType<Component> component() {
-        return sent(SsCommands.arg.COMPONENT, false, type(r -> {
+        return sent(SoulCommands.arg.COMPONENT, false, type(r -> {
             int start = r.getCursor();
             String rest = r.getRemaining();
             try {
@@ -832,7 +832,7 @@ abstract class VanillaArguments implements VanillaArgumentProvider {
 
     @Override
     public ArgumentType<DisplaySlot> scoreboardDisplaySlot() {
-        return sent(SsCommands.arg.WORD, true, type(r -> {
+        return sent(SoulCommands.arg.WORD, true, type(r -> {
             int start = r.getCursor();
             String text = readId(r);
             for (DisplaySlot s : DisplaySlot.values()) {
@@ -847,7 +847,7 @@ abstract class VanillaArguments implements VanillaArgumentProvider {
 
     @Override
     public ArgumentType<NamespacedKey> namespacedKey() {
-        return sent(SsCommands.arg.IDENTIFIER, false, type(r -> {
+        return sent(SoulCommands.arg.IDENTIFIER, false, type(r -> {
             int start = r.getCursor();
             String text = readId(r);
             NamespacedKey key = NamespacedKey.fromString(text);
@@ -862,7 +862,7 @@ abstract class VanillaArguments implements VanillaArgumentProvider {
     @Override
     public ArgumentType<Key> key() {
         ArgumentType<NamespacedKey> keys = namespacedKey();
-        return sent(SsCommands.arg.IDENTIFIER, false, type(keys::parse, null, "foo", "foo:bar", "012"));
+        return sent(SoulCommands.arg.IDENTIFIER, false, type(keys::parse, null, "foo", "foo:bar", "012"));
     }
 
     private static Range<Double> readDoubleRange(StringReader r) throws CommandSyntaxException {
@@ -902,7 +902,7 @@ abstract class VanillaArguments implements VanillaArgumentProvider {
 
     @Override
     public ArgumentType<IntegerRangeProvider> integerRange() {
-        return sent(SsCommands.arg.WORD, false, type(r -> {
+        return sent(SoulCommands.arg.WORD, false, type(r -> {
             int start = r.getCursor();
             String text = word(r);
             try {
@@ -917,7 +917,7 @@ abstract class VanillaArguments implements VanillaArgumentProvider {
 
     @Override
     public ArgumentType<DoubleRangeProvider> doubleRange() {
-        return sent(SsCommands.arg.WORD, false, type(r -> {
+        return sent(SoulCommands.arg.WORD, false, type(r -> {
             Range<Double> range = readDoubleRange(r);
             return () -> range;
         }, null, "0..5.2", "0", "-5.4", "-100.76..", "..100"));
@@ -925,7 +925,7 @@ abstract class VanillaArguments implements VanillaArgumentProvider {
 
     @Override
     public ArgumentType<World> world() {
-        return sent(SsCommands.arg.IDENTIFIER, true, type(r -> {
+        return sent(SoulCommands.arg.IDENTIFIER, true, type(r -> {
             int start = r.getCursor();
             String text = readId(r);
             NamespacedKey key = NamespacedKey.fromString(text);
@@ -943,17 +943,17 @@ abstract class VanillaArguments implements VanillaArgumentProvider {
 
     @Override
     public ArgumentType<GameMode> gameMode() {
-        return sent(SsCommands.arg.GAME_MODE, false, enumType(GameMode.class, lowerNames(GameMode.values())));
+        return sent(SoulCommands.arg.GAME_MODE, false, enumType(GameMode.class, lowerNames(GameMode.values())));
     }
 
     @Override
     public ArgumentType<HeightMap> heightMap() {
-        return sent(SsCommands.arg.WORD, true, enumType(HeightMap.class, lowerNames(HeightMap.values())));
+        return sent(SoulCommands.arg.WORD, true, enumType(HeightMap.class, lowerNames(HeightMap.values())));
     }
 
     @Override
     public ArgumentType<UUID> uuid() {
-        return sent(SsCommands.arg.UUID, false, type(r -> {
+        return sent(SoulCommands.arg.UUID, false, type(r -> {
             int start = r.getCursor();
             String text = word(r);
             try {
@@ -967,12 +967,12 @@ abstract class VanillaArguments implements VanillaArgumentProvider {
 
     @Override
     public ArgumentType<LookAnchor> entityAnchor() {
-        return sent(SsCommands.arg.WORD, true, enumType(LookAnchor.class, lowerNames(LookAnchor.values())));
+        return sent(SoulCommands.arg.WORD, true, enumType(LookAnchor.class, lowerNames(LookAnchor.values())));
     }
 
     @Override
     public ArgumentType<Integer> time(int minTime) {
-        return sent(SsCommands.arg.TIME, false, type(r -> {
+        return sent(SoulCommands.arg.TIME, false, type(r -> {
             int start = r.getCursor();
             float value = r.readFloat();
             int factor = 1;
@@ -998,17 +998,17 @@ abstract class VanillaArguments implements VanillaArgumentProvider {
 
     @Override
     public ArgumentType<Mirror> templateMirror() {
-        return sent(SsCommands.arg.WORD, true, enumType(Mirror.class, lowerNames(Mirror.values())));
+        return sent(SoulCommands.arg.WORD, true, enumType(Mirror.class, lowerNames(Mirror.values())));
     }
 
     @Override
     public ArgumentType<StructureRotation> templateRotation() {
-        return sent(SsCommands.arg.WORD, true, enumType(StructureRotation.class, lowerNames(StructureRotation.values())));
+        return sent(SoulCommands.arg.WORD, true, enumType(StructureRotation.class, lowerNames(StructureRotation.values())));
     }
 
     @Override
     public <T> ArgumentType<TypedKey<T>> resourceKey(RegistryKey<T> registryKey) {
-        return sent(SsCommands.arg.IDENTIFIER, true, type(r -> {
+        return sent(SoulCommands.arg.IDENTIFIER, true, type(r -> {
             int start = r.getCursor();
             NamespacedKey key = NamespacedKey.fromString(readId(r));
             if (key == null) {
@@ -1021,7 +1021,7 @@ abstract class VanillaArguments implements VanillaArgumentProvider {
 
     @Override
     public <T> ArgumentType<T> resource(RegistryKey<T> registryKey) {
-        return sent(SsCommands.arg.IDENTIFIER, true, type(r -> {
+        return sent(SoulCommands.arg.IDENTIFIER, true, type(r -> {
             int start = r.getCursor();
             String id = readId(r);
             NamespacedKey key = NamespacedKey.fromString(id);

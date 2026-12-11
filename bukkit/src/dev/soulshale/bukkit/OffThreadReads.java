@@ -2,8 +2,8 @@
 package dev.soulshale.bukkit;
 
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.SsCore;
-import dev.soulshale.jvm.abi.SsPlayers;
+import dev.soulshale.jvm.abi.SoulCore;
+import dev.soulshale.jvm.abi.SoulPlayers;
 import java.lang.foreign.MemorySegment;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
@@ -78,26 +78,26 @@ final class OffThreadReads {
      * publishes per tick, on any thread: then no world runs a refresh task for the reads.
      */
     private static final boolean PUBLISHED =
-            !Native.table(SsPlayers.NAME, SsPlayers.MAJOR, 9).equals(MemorySegment.NULL);
+            !Native.table(SoulPlayers.NAME, SoulPlayers.MAJOR, 9).equals(MemorySegment.NULL);
 
     /** The player's position its world published in its last tick; false while it is in no world. */
     private static boolean published(VPlayer player, Location into) {
         var s = Native.scratch();
-        MemorySegment out = s.alloc(SsPlayers.PlayerPosition.SIZE);
-        out.set(JAVA_INT, SsPlayers.PlayerPosition.size, (int) SsPlayers.PlayerPosition.SIZE);
-        if (SsPlayers.position(Native.plugin, s.uuid(player.getUniqueId()), out) != SsCore.status.OK) {
+        MemorySegment out = s.alloc(SoulPlayers.PlayerPosition.SIZE);
+        out.set(JAVA_INT, SoulPlayers.PlayerPosition.size, (int) SoulPlayers.PlayerPosition.SIZE);
+        if (SoulPlayers.position(Native.plugin, s.uuid(player.getUniqueId()), out) != SoulCore.status.OK) {
             return false;
         }
-        VWorld world = Layer.server.world(EntityApi.worldIndex(out, SsPlayers.PlayerPosition.world));
+        VWorld world = Layer.server.world(EntityApi.worldIndex(out, SoulPlayers.PlayerPosition.world));
         if (world == null) {
             return false;
         }
         into.setWorld(world);
-        into.set(out.get(JAVA_DOUBLE, SsPlayers.PlayerPosition.pos + SsCore.Vec3.x),
-                out.get(JAVA_DOUBLE, SsPlayers.PlayerPosition.pos + SsCore.Vec3.y),
-                out.get(JAVA_DOUBLE, SsPlayers.PlayerPosition.pos + SsCore.Vec3.z));
-        into.setYaw(out.get(JAVA_FLOAT, SsPlayers.PlayerPosition.yaw));
-        into.setPitch(out.get(JAVA_FLOAT, SsPlayers.PlayerPosition.pitch));
+        into.set(out.get(JAVA_DOUBLE, SoulPlayers.PlayerPosition.pos + SoulCore.Vec3.x),
+                out.get(JAVA_DOUBLE, SoulPlayers.PlayerPosition.pos + SoulCore.Vec3.y),
+                out.get(JAVA_DOUBLE, SoulPlayers.PlayerPosition.pos + SoulCore.Vec3.z));
+        into.setYaw(out.get(JAVA_FLOAT, SoulPlayers.PlayerPosition.yaw));
+        into.setPitch(out.get(JAVA_FLOAT, SoulPlayers.PlayerPosition.pitch));
         return true;
     }
 

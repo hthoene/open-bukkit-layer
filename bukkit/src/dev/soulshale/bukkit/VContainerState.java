@@ -259,7 +259,7 @@ public abstract class VContainerState extends VTileState implements Container {
         @Override
         public boolean isBlocked() {
             return isPlaced() && NativeProps.blockNumber(getWorld(), getX(), getY(), getZ(),
-                    dev.soulshale.jvm.abi.SsBlocks.block_prop.CHEST_BLOCKED, 0, "Chest.isBlocked") != 0;
+                    dev.soulshale.jvm.abi.SoulBlocks.block_prop.CHEST_BLOCKED, 0, "Chest.isBlocked") != 0;
         }
 
         @Override

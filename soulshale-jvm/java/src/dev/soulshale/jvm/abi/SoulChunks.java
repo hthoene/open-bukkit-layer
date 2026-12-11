@@ -9,8 +9,8 @@ import static java.lang.foreign.ValueLayout.*;
 
 /** Interface soulshale.chunks 1.4: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
-public final class SsChunks {
-    private SsChunks() {}
+public final class SoulChunks {
+    private SoulChunks() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
@@ -57,11 +57,11 @@ public final class SsChunks {
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             JAVA_INT.withName("size"),
             JAVA_INT.withName("y"),
-            SsCore.Items.LAYOUT.withName("palette"),
+            SoulCore.Items.LAYOUT.withName("palette"),
             JAVA_INT.withName("palette_len"),
             MemoryLayout.paddingLayout(4),
-            SsCore.Items.LAYOUT.withName("indices"),
-            SsCore.Items.LAYOUT.withName("biomes")).withName("ChunkSection");
+            SoulCore.Items.LAYOUT.withName("indices"),
+            SoulCore.Items.LAYOUT.withName("biomes")).withName("ChunkSection");
     }
 
     /** Record ChunkData: layout, size and field offsets. */
@@ -81,9 +81,9 @@ public final class SsChunks {
             JAVA_INT.withName("x"),
             JAVA_INT.withName("z"),
             JAVA_INT.withName("flags"),
-            SsCore.Items.LAYOUT.withName("sections"),
+            SoulCore.Items.LAYOUT.withName("sections"),
             ADDRESS.withName("block_entities_out"),
-            SsCore.Bytes.LAYOUT.withName("block_entities_in"),
+            SoulCore.Bytes.LAYOUT.withName("block_entities_in"),
             JAVA_INT.withName("changed"),
             MemoryLayout.paddingLayout(4)).withName("ChunkData");
     }
@@ -115,8 +115,8 @@ public final class SsChunks {
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             JAVA_INT.withName("size"),
             JAVA_INT.withName("structure"),
-            SsCore.BlockPos.LAYOUT.withName("min"),
-            SsCore.BlockPos.LAYOUT.withName("max")).withName("StructureRef");
+            SoulCore.BlockPos.LAYOUT.withName("min"),
+            SoulCore.BlockPos.LAYOUT.withName("max")).withName("StructureRef");
     }
 
     /** The interface's name, major and minor version. */
@@ -140,7 +140,7 @@ public final class SsChunks {
     }
 
     private static final class H_state {
-        static final MethodHandle H = Native.link(T.TABLE, 8, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.WorldHandle.LAYOUT, JAVA_INT, JAVA_INT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, 8, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.WorldHandle.LAYOUT, JAVA_INT, JAVA_INT, ADDRESS), false);
     }
     /** chunks.state [read(world)] -> u32 (normal). */
     public static int state(MemorySegment ctx, MemorySegment world, int x, int z, MemorySegment out) {
@@ -155,7 +155,7 @@ public final class SsChunks {
     }
 
     private static final class H_load {
-        static final MethodHandle H = Native.link(T.TABLE, 16, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.WorldHandle.LAYOUT, JAVA_INT, JAVA_INT), false);
+        static final MethodHandle H = Native.link(T.TABLE, 16, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.WorldHandle.LAYOUT, JAVA_INT, JAVA_INT), false);
     }
     /** chunks.load [write(world)] (normal). */
     public static int load(MemorySegment ctx, MemorySegment world, int x, int z) {
@@ -170,7 +170,7 @@ public final class SsChunks {
     }
 
     private static final class H_set_force_loaded {
-        static final MethodHandle H = Native.link(T.TABLE, 24, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.WorldHandle.LAYOUT, JAVA_INT, JAVA_INT, JAVA_INT), false);
+        static final MethodHandle H = Native.link(T.TABLE, 24, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.WorldHandle.LAYOUT, JAVA_INT, JAVA_INT, JAVA_INT), false);
     }
     /** chunks.set_force_loaded [write(world)] (normal). */
     public static int set_force_loaded(MemorySegment ctx, MemorySegment world, int x, int z, int loaded) {
@@ -185,7 +185,7 @@ public final class SsChunks {
     }
 
     private static final class H_set_ticket {
-        static final MethodHandle H = Native.link(T.TABLE, 32, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.WorldHandle.LAYOUT, JAVA_INT, JAVA_INT, JAVA_INT), false);
+        static final MethodHandle H = Native.link(T.TABLE, 32, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.WorldHandle.LAYOUT, JAVA_INT, JAVA_INT, JAVA_INT), false);
     }
     /** chunks.set_ticket [write(world)] (normal). */
     public static int set_ticket(MemorySegment ctx, MemorySegment world, int x, int z, int held) {
@@ -200,7 +200,7 @@ public final class SsChunks {
     }
 
     private static final class H_capture {
-        static final MethodHandle H = Native.link(T.TABLE, 40, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.WorldHandle.LAYOUT, JAVA_INT, JAVA_INT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, 40, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.WorldHandle.LAYOUT, JAVA_INT, JAVA_INT, ADDRESS), false);
     }
     /** chunks.capture [read(world)] -> u64 (normal). */
     public static int capture(MemorySegment ctx, MemorySegment world, int x, int z, MemorySegment out) {
@@ -230,7 +230,7 @@ public final class SsChunks {
     }
 
     private static final class H_read {
-        static final MethodHandle H = Native.link(T.TABLE, 56, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.WorldHandle.LAYOUT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, 56, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.WorldHandle.LAYOUT, ADDRESS), false);
     }
     /** chunks.read [write(world)] (normal). */
     public static int read(MemorySegment ctx, MemorySegment world, MemorySegment data) {
@@ -245,7 +245,7 @@ public final class SsChunks {
     }
 
     private static final class H_write {
-        static final MethodHandle H = Native.link(T.TABLE, 64, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.WorldHandle.LAYOUT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, 64, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.WorldHandle.LAYOUT, ADDRESS), false);
     }
     /** chunks.write [write(world)] (normal). */
     public static int write(MemorySegment ctx, MemorySegment world, MemorySegment data) {
@@ -260,7 +260,7 @@ public final class SsChunks {
     }
 
     private static final class H_read_queued {
-        static final MethodHandle H = Native.link(T.TABLE, 72, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.WorldHandle.LAYOUT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, 72, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.WorldHandle.LAYOUT, ADDRESS), false);
     }
     /** chunks.read_queued [host] (normal). */
     public static int read_queued(int plugin, MemorySegment world, MemorySegment data) {
@@ -275,7 +275,7 @@ public final class SsChunks {
     }
 
     private static final class H_write_queued {
-        static final MethodHandle H = Native.link(T.TABLE, 80, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.WorldHandle.LAYOUT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, 80, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.WorldHandle.LAYOUT, ADDRESS), false);
     }
     /** chunks.write_queued [host] (normal). */
     public static int write_queued(int plugin, MemorySegment world, MemorySegment data) {
@@ -290,7 +290,7 @@ public final class SsChunks {
     }
 
     private static final class H_request {
-        static final MethodHandle H = Native.link(T.TABLE, 88, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.WorldHandle.LAYOUT, JAVA_INT, JAVA_INT, JAVA_INT, ADDRESS, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, 88, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.WorldHandle.LAYOUT, JAVA_INT, JAVA_INT, JAVA_INT, ADDRESS, ADDRESS), false);
     }
     /** chunks.request [host] -> u64 (normal). */
     public static int request(int plugin, MemorySegment world, int x, int z, int flags, MemorySegment spec, MemorySegment out) {
@@ -305,7 +305,7 @@ public final class SsChunks {
     }
 
     private static final class H_unload {
-        static final MethodHandle H = Native.link(T.TABLE, 96, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.WorldHandle.LAYOUT, JAVA_INT, JAVA_INT, JAVA_INT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, 96, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.WorldHandle.LAYOUT, JAVA_INT, JAVA_INT, JAVA_INT, ADDRESS), false);
     }
     /** chunks.unload [write(world)] -> Bool (normal). */
     public static int unload(MemorySegment ctx, MemorySegment world, int x, int z, int save, MemorySegment out) {
@@ -320,7 +320,7 @@ public final class SsChunks {
     }
 
     private static final class H_is_force_loaded {
-        static final MethodHandle H = Native.link(T.TABLE, 104, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.WorldHandle.LAYOUT, JAVA_INT, JAVA_INT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, 104, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.WorldHandle.LAYOUT, JAVA_INT, JAVA_INT, ADDRESS), false);
     }
     /** chunks.is_force_loaded [read(world)] -> Bool (normal). */
     public static int is_force_loaded(MemorySegment ctx, MemorySegment world, int x, int z, MemorySegment out) {
@@ -335,7 +335,7 @@ public final class SsChunks {
     }
 
     private static final class H_force_loaded {
-        static final MethodHandle H = Native.link(T.TABLE, 112, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.WorldHandle.LAYOUT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, 112, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.WorldHandle.LAYOUT, ADDRESS), false);
     }
     /** chunks.force_loaded [read(world)] -> Each<i64> (normal). */
     public static int force_loaded(MemorySegment ctx, MemorySegment world, MemorySegment out) {
@@ -350,7 +350,7 @@ public final class SsChunks {
     }
 
     private static final class H_refresh {
-        static final MethodHandle H = Native.link(T.TABLE, 120, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.WorldHandle.LAYOUT, JAVA_INT, JAVA_INT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, 120, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.WorldHandle.LAYOUT, JAVA_INT, JAVA_INT, ADDRESS), false);
     }
     /** chunks.refresh [write(world)] -> Bool (normal). */
     public static int refresh(MemorySegment ctx, MemorySegment world, int x, int z, MemorySegment out) {
@@ -365,7 +365,7 @@ public final class SsChunks {
     }
 
     private static final class H_structures {
-        static final MethodHandle H = Native.link(T.TABLE, 128, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.WorldHandle.LAYOUT, JAVA_INT, JAVA_INT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, 128, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.WorldHandle.LAYOUT, JAVA_INT, JAVA_INT, ADDRESS), false);
     }
     /** chunks.structures [read(world)] -> Each<StructureRef> (normal). */
     public static int structures(MemorySegment ctx, MemorySegment world, int x, int z, MemorySegment out) {
@@ -380,7 +380,7 @@ public final class SsChunks {
     }
 
     private static final class H_set_inhabited_time {
-        static final MethodHandle H = Native.link(T.TABLE, 136, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.WorldHandle.LAYOUT, JAVA_INT, JAVA_INT, JAVA_LONG), false);
+        static final MethodHandle H = Native.link(T.TABLE, 136, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.WorldHandle.LAYOUT, JAVA_INT, JAVA_INT, JAVA_LONG), false);
     }
     /** chunks.set_inhabited_time [write(world)] (normal). */
     public static int set_inhabited_time(MemorySegment ctx, MemorySegment world, int x, int z, long ticks) {
@@ -395,7 +395,7 @@ public final class SsChunks {
     }
 
     private static final class H_light {
-        static final MethodHandle H = Native.link(T.TABLE, 144, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.WorldHandle.LAYOUT, JAVA_INT, JAVA_INT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, 144, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.WorldHandle.LAYOUT, JAVA_INT, JAVA_INT, ADDRESS), false);
     }
     /** chunks.light [read(world)] -> Bytes (normal). */
     public static int light(MemorySegment ctx, MemorySegment world, int x, int z, MemorySegment out) {
@@ -410,7 +410,7 @@ public final class SsChunks {
     }
 
     private static final class H_loaded {
-        static final MethodHandle H = Native.link(T.TABLE, 152, FunctionDescriptor.of(JAVA_INT, ADDRESS, SsCore.WorldHandle.LAYOUT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, 152, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.WorldHandle.LAYOUT, ADDRESS), false);
     }
     /** chunks.loaded [read(world)] -> Each<i64> (normal). */
     public static int loaded(MemorySegment ctx, MemorySegment world, MemorySegment out) {
@@ -425,7 +425,7 @@ public final class SsChunks {
     }
 
     private static final class H_capture_queued {
-        static final MethodHandle H = Native.link(T.TABLE, 160, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SsCore.WorldHandle.LAYOUT, SsCore.Items.LAYOUT, SsCore.Items.LAYOUT), false);
+        static final MethodHandle H = Native.link(T.TABLE, 160, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.WorldHandle.LAYOUT, SoulCore.Items.LAYOUT, SoulCore.Items.LAYOUT), false);
     }
     /** chunks.capture_queued [host] (normal). */
     public static int capture_queued(int plugin, MemorySegment world, MemorySegment chunks, MemorySegment out) {

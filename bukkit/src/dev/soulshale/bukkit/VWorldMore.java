@@ -121,10 +121,10 @@ interface VWorldMore extends VWorldGaps, VWorldPaper, VWorldRound3 {
     }
 
     private void currentWeatherFor(int duration, String what) {
-        int weather = isThundering() ? SsWorlds.weather.THUNDER
-                : hasStorm() ? SsWorlds.weather.RAIN : SsWorlds.weather.CLEAR;
+        int weather = isThundering() ? SoulWorlds.weather.THUNDER
+                : hasStorm() ? SoulWorlds.weather.RAIN : SoulWorlds.weather.CLEAR;
         Native.scratch();
-        Ctx.check(SsWorlds.set_weather(Native.plugin, Api.world(self().id), weather, Math.max(duration, 0)), what);
+        Ctx.check(SoulWorlds.set_weather(Native.plugin, Api.world(self().id), weather, Math.max(duration, 0)), what);
     }
 
     /** {@code hardcore} of server.properties: every world of the server is hardcore or none. */
@@ -145,15 +145,15 @@ interface VWorldMore extends VWorldGaps, VWorldPaper, VWorldRound3 {
     @Override
     default boolean hasCollisionsIn(BoundingBox box) {
         var s = Native.scratch();
-        var area = s.alloc(SsCore.Aabb.SIZE);
+        var area = s.alloc(SoulCore.Aabb.SIZE);
         double[] v = {box.getMinX(), box.getMinY(), box.getMinZ(), box.getMaxX(), box.getMaxY(), box.getMaxZ()};
         for (int i = 0; i < 3; i++) {
-            area.set(java.lang.foreign.ValueLayout.JAVA_DOUBLE, SsCore.Aabb.min + 8L * i, v[i]);
-            area.set(java.lang.foreign.ValueLayout.JAVA_DOUBLE, SsCore.Aabb.max + 8L * i, v[i + 3]);
+            area.set(java.lang.foreign.ValueLayout.JAVA_DOUBLE, SoulCore.Aabb.min + 8L * i, v[i]);
+            area.set(java.lang.foreign.ValueLayout.JAVA_DOUBLE, SoulCore.Aabb.max + 8L * i, v[i + 3]);
         }
         var out = s.alloc(4);
-        Ctx.check(SsWorlds.box_check(Ctx.current(), Api.world(self().id), area, 0, out), "RegionAccessor.hasCollisionsIn");
-        if ((out.get(java.lang.foreign.ValueLayout.JAVA_INT, 0) & SsWorlds.box_hit.COLLISION) != 0) {
+        Ctx.check(SoulWorlds.box_check(Ctx.current(), Api.world(self().id), area, 0, out), "RegionAccessor.hasCollisionsIn");
+        if ((out.get(java.lang.foreign.ValueLayout.JAVA_INT, 0) & SoulWorlds.box_hit.COLLISION) != 0) {
             return true;
         }
         for (Entity e : getNearbyEntities(box)) {

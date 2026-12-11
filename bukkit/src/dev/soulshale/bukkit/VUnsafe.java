@@ -34,7 +34,7 @@ public abstract class VUnsafe implements UnsafeValues {
         try {
             return VAdvancements.load(key, advancement);
         } catch (IllegalArgumentException e) {
-            dev.soulshale.jvm.Native.log(SsCore.log_level.WARN, "Could not load advancement " + key + ": " + e.getMessage());
+            dev.soulshale.jvm.Native.log(SoulCore.log_level.WARN, "Could not load advancement " + key + ": " + e.getMessage());
             return null;
         }
     }
@@ -85,11 +85,11 @@ public abstract class VUnsafe implements UnsafeValues {
     /** A new id from the server's entity id counter, so custom packets never collide with an entity's. */
     @Override
     public int nextEntityId(org.bukkit.World world) {
-        if (Native.table(SsServer.NAME, SsServer.MAJOR, 5).equals(MemorySegment.NULL)) {
+        if (Native.table(SoulServer.NAME, SoulServer.MAJOR, 5).equals(MemorySegment.NULL)) {
             throw new UnsupportedOperationException("Soulshale: nextEntityId needs a newer server (server 1.5)");
         }
         MemorySegment out = Native.scratch().alloc(4);
-        Ctx.check(SsServer.next_entity_id(Native.plugin, out), "nextEntityId");
+        Ctx.check(SoulServer.next_entity_id(Native.plugin, out), "nextEntityId");
         return out.get(JAVA_INT, 0);
     }
 
@@ -163,7 +163,7 @@ public abstract class VUnsafe implements UnsafeValues {
     public int getProtocolVersion() {
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
-        return SsNetwork.protocol_version(Native.plugin, out) == SsCore.status.OK ? out.get(JAVA_INT, 0)
+        return SoulNetwork.protocol_version(Native.plugin, out) == SoulCore.status.OK ? out.get(JAVA_INT, 0)
                 : ServerGame.get().protocol();
     }
 

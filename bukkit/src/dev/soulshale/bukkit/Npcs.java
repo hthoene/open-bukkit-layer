@@ -79,27 +79,27 @@ public final class Npcs {
             boolean ai) {
         int kind = Api.key(type);
         if (kind == 0) {
-            Native.log(SsCore.log_level.WARN, "NPC " + type + " " + id + " not spawned (unknown type)");
+            Native.log(SoulCore.log_level.WARN, "NPC " + type + " " + id + " not spawned (unknown type)");
             return false;
         }
         var s = Native.scratch();
-        MemorySegment spec = s.alloc(SsAi.NpcSpec.SIZE);
+        MemorySegment spec = s.alloc(SoulAi.NpcSpec.SIZE);
         spec.fill((byte) 0);
-        spec.set(JAVA_INT, SsAi.NpcSpec.size, (int) SsAi.NpcSpec.SIZE);
-        spec.set(JAVA_INT, SsAi.NpcSpec.kind, kind);
-        spec.set(JAVA_DOUBLE, SsAi.NpcSpec.pos + SsCore.Vec3.x, at.getX());
-        spec.set(JAVA_DOUBLE, SsAi.NpcSpec.pos + SsCore.Vec3.y, at.getY());
-        spec.set(JAVA_DOUBLE, SsAi.NpcSpec.pos + SsCore.Vec3.z, at.getZ());
-        spec.set(JAVA_FLOAT, SsAi.NpcSpec.yaw, at.getYaw());
-        spec.set(JAVA_FLOAT, SsAi.NpcSpec.pitch, at.getPitch());
-        MemorySegment.copy(s.uuid(id), 0, spec, SsAi.NpcSpec.uuid, SsCore.Uuid.SIZE);
-        MemorySegment.copy(s.str(name == null ? "" : name), 0, spec, SsAi.NpcSpec.name, SsCore.Str.SIZE);
-        MemorySegment.copy(s.str(properties == null ? "" : properties), 0, spec, SsAi.NpcSpec.properties, SsCore.Str.SIZE);
-        spec.set(JAVA_INT, SsAi.NpcSpec.flags, (listed ? SsAi.npc_flag.LISTED : 0) | (ai ? SsAi.npc_flag.AI : 0));
-        MemorySegment out = s.alloc(SsCore.Uuid.SIZE);
-        int status = SsAi.spawn_npc(Ctx.current(), world(s, at.getWorld()), spec, out);
-        if (status != SsCore.status.OK) {
-            Native.log(SsCore.log_level.WARN, "NPC " + type + " " + id + " not spawned (status " + status + ")");
+        spec.set(JAVA_INT, SoulAi.NpcSpec.size, (int) SoulAi.NpcSpec.SIZE);
+        spec.set(JAVA_INT, SoulAi.NpcSpec.kind, kind);
+        spec.set(JAVA_DOUBLE, SoulAi.NpcSpec.pos + SoulCore.Vec3.x, at.getX());
+        spec.set(JAVA_DOUBLE, SoulAi.NpcSpec.pos + SoulCore.Vec3.y, at.getY());
+        spec.set(JAVA_DOUBLE, SoulAi.NpcSpec.pos + SoulCore.Vec3.z, at.getZ());
+        spec.set(JAVA_FLOAT, SoulAi.NpcSpec.yaw, at.getYaw());
+        spec.set(JAVA_FLOAT, SoulAi.NpcSpec.pitch, at.getPitch());
+        MemorySegment.copy(s.uuid(id), 0, spec, SoulAi.NpcSpec.uuid, SoulCore.Uuid.SIZE);
+        MemorySegment.copy(s.str(name == null ? "" : name), 0, spec, SoulAi.NpcSpec.name, SoulCore.Str.SIZE);
+        MemorySegment.copy(s.str(properties == null ? "" : properties), 0, spec, SoulAi.NpcSpec.properties, SoulCore.Str.SIZE);
+        spec.set(JAVA_INT, SoulAi.NpcSpec.flags, (listed ? SoulAi.npc_flag.LISTED : 0) | (ai ? SoulAi.npc_flag.AI : 0));
+        MemorySegment out = s.alloc(SoulCore.Uuid.SIZE);
+        int status = SoulAi.spawn_npc(Ctx.current(), world(s, at.getWorld()), spec, out);
+        if (status != SoulCore.status.OK) {
+            Native.log(SoulCore.log_level.WARN, "NPC " + type + " " + id + " not spawned (status " + status + ")");
             return false;
         }
         return true;
@@ -108,63 +108,63 @@ public final class Npcs {
     /** Changes a player NPC's profile; its viewers see it again. */
     public static boolean setProfile(Entity npc, String name, String properties) {
         var s = Native.scratch();
-        return SsAi.set_npc_profile(Ctx.current(), s.uuid(npc.getUniqueId()), s.str(name),
-                s.str(properties == null ? "" : properties)) == SsCore.status.OK;
+        return SoulAi.set_npc_profile(Ctx.current(), s.uuid(npc.getUniqueId()), s.str(name),
+                s.str(properties == null ? "" : properties)) == SoulCore.status.OK;
     }
 
-    /** A property ({@code SsEntities.prop}) of an entity; {@code fallback} when it has none. */
+    /** A property ({@code SoulEntities.prop}) of an entity; {@code fallback} when it has none. */
     public static double get(Entity e, int prop, double fallback) {
         Native.scratch();
         int[] status = new int[1];
         double value = Api.prop(e.getUniqueId(), prop, status);
-        return status[0] == SsCore.status.OK ? value : fallback;
+        return status[0] == SoulCore.status.OK ? value : fallback;
     }
 
-    /** Sets a property ({@code SsEntities.prop}) of an entity; false when the server refuses. */
+    /** Sets a property ({@code SoulEntities.prop}) of an entity; false when the server refuses. */
     public static boolean set(Entity e, int prop, double value) {
         Native.scratch();
-        return Api.setProp(e.getUniqueId(), prop, value) == SsCore.status.OK;
+        return Api.setProp(e.getUniqueId(), prop, value) == SoulCore.status.OK;
     }
 
     /** Lets a mob walk to a point with Soulshale's pathfinding (speed 0 stops it); false without a path. */
     public static boolean navigate(Entity mob, double x, double y, double z, double speed) {
         var s = Native.scratch();
-        return SsAi.navigate(Ctx.current(), s.uuid(mob.getUniqueId()), s.vec3(x, y, z), speed)
-                == SsCore.status.OK;
+        return SoulAi.navigate(Ctx.current(), s.uuid(mob.getUniqueId()), s.vec3(x, y, z), speed)
+                == SoulCore.status.OK;
     }
 
     /** Lets a mob walk straight towards a point for its next AI tick. */
     public static boolean moveTo(Entity mob, double x, double y, double z, double speed) {
         var s = Native.scratch();
-        return SsAi.move_to(Ctx.current(), s.uuid(mob.getUniqueId()), s.vec3(x, y, z), speed)
-                == SsCore.status.OK;
+        return SoulAi.move_to(Ctx.current(), s.uuid(mob.getUniqueId()), s.vec3(x, y, z), speed)
+                == SoulCore.status.OK;
     }
 
     /** Sets (null: forgets) a mob's target. */
     public static boolean target(Entity mob, Entity target) {
         var s = Native.scratch();
-        return SsAi.set_target(Ctx.current(), s.uuid(mob.getUniqueId()),
-                s.uuid(target == null ? new UUID(0, 0) : target.getUniqueId())) == SsCore.status.OK;
+        return SoulAi.set_target(Ctx.current(), s.uuid(mob.getUniqueId()),
+                s.uuid(target == null ? new UUID(0, 0) : target.getUniqueId())) == SoulCore.status.OK;
     }
 
     /** A mob's melee attack on an entity, with the swing of its arm; whether it hit. */
     public static boolean attack(Entity mob, Entity target) {
         var s = Native.scratch();
         MemorySegment hit = s.alloc(4);
-        return SsAi.attack(Ctx.current(), s.uuid(mob.getUniqueId()),
-                s.uuid(target.getUniqueId()), hit) == SsCore.status.OK && hit.get(JAVA_INT, 0) != 0;
+        return SoulAi.attack(Ctx.current(), s.uuid(mob.getUniqueId()),
+                s.uuid(target.getUniqueId()), hit) == SoulCore.status.OK && hit.get(JAVA_INT, 0) != 0;
     }
 
     /** Removes an NPC from its world. */
     public static void remove(Entity npc) {
         var s = Native.scratch();
-        SsEntities.remove(Ctx.current(), s.uuid(npc.getUniqueId()));
+        SoulEntities.remove(Ctx.current(), s.uuid(npc.getUniqueId()));
     }
 
     /** The UUIDs of the players that see an entity. */
     public static java.util.List<UUID> viewers(Entity e) {
         var s = Native.scratch();
-        return EntityApi.uuids(sink -> SsEntities.viewers(Ctx.current(), s.uuid(e.getUniqueId()), sink), new int[1]);
+        return EntityApi.uuids(sink -> SoulEntities.viewers(Ctx.current(), s.uuid(e.getUniqueId()), sink), new int[1]);
     }
 
     /**
@@ -174,8 +174,8 @@ public final class Npcs {
     public static boolean send(UUID player, String packet, byte[] fields) {
         var s = Native.scratch();
         MemorySegment idOut = s.alloc(4);
-        if (SsNetwork.packet_id(Native.plugin, SsNetwork.packet_state.PLAY, SsNetwork.packet_direction.CLIENTBOUND, s.str(packet), idOut)
-                != SsCore.status.OK) {
+        if (SoulNetwork.packet_id(Native.plugin, SoulNetwork.packet_state.PLAY, SoulNetwork.packet_direction.CLIENTBOUND, s.str(packet), idOut)
+                != SoulCore.status.OK) {
             return false;
         }
         java.io.ByteArrayOutputStream body = new java.io.ByteArrayOutputStream(fields.length + 5);
@@ -184,10 +184,10 @@ public final class Npcs {
         byte[] b = body.toByteArray();
         MemorySegment data = s.alloc(b.length);
         MemorySegment.copy(b, 0, data, java.lang.foreign.ValueLayout.JAVA_BYTE, 0, b.length);
-        MemorySegment bytes = s.alloc(SsCore.Bytes.SIZE);
-        bytes.set(java.lang.foreign.ValueLayout.ADDRESS, SsCore.Bytes.ptr, data);
-        bytes.set(java.lang.foreign.ValueLayout.JAVA_LONG, SsCore.Bytes.len, b.length);
-        return SsNetwork.send(Native.plugin, s.uuid(player), bytes, 0) == SsCore.status.OK;
+        MemorySegment bytes = s.alloc(SoulCore.Bytes.SIZE);
+        bytes.set(java.lang.foreign.ValueLayout.ADDRESS, SoulCore.Bytes.ptr, data);
+        bytes.set(java.lang.foreign.ValueLayout.JAVA_LONG, SoulCore.Bytes.len, b.length);
+        return SoulNetwork.send(Native.plugin, s.uuid(player), bytes, 0) == SoulCore.status.OK;
     }
 
     /** Appends a protocol VarInt. */

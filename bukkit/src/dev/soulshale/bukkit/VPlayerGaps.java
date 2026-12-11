@@ -133,7 +133,7 @@ public interface VPlayerGaps extends Player {
                 return;
             }
             listening = true;
-            ServerPackets.listen(dev.soulshale.jvm.abi.SsNetwork.packet_state.PLAY, dev.soulshale.jvm.abi.SsNetwork.packet_direction.SERVERBOUND,
+            ServerPackets.listen(dev.soulshale.jvm.abi.SoulNetwork.packet_state.PLAY, dev.soulshale.jvm.abi.SoulNetwork.packet_direction.SERVERBOUND,
                     "minecraft:cookie_response", Cookies::answer);
         }
 

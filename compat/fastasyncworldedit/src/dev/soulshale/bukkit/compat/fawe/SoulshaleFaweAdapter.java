@@ -338,7 +338,7 @@ public final class SoulshaleFaweAdapter extends CachedBukkitAdapter implements B
         BiomeType[] table = biomes;
         if (table == null) {
             java.lang.foreign.MemorySegment registry = Native.scratch().str("minecraft:worldgen/biome");
-            List<String> entries = Native.strings(sink -> SsData.registry_entries(Native.plugin, registry, sink));
+            List<String> entries = Native.strings(sink -> SoulData.registry_entries(Native.plugin, registry, sink));
             List<String> keys = entries == null ? List.of() : entries.stream().filter(l -> !l.isEmpty()).toList();
             Map<String, Integer> ids = new HashMap<>();
             table = new BiomeType[keys.size()];

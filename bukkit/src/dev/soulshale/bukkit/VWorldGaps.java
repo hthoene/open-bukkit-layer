@@ -2,9 +2,9 @@
 package dev.soulshale.bukkit;
 
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.SsChunks;
-import dev.soulshale.jvm.abi.SsCore;
-import dev.soulshale.jvm.abi.SsWorlds;
+import dev.soulshale.jvm.abi.SoulChunks;
+import dev.soulshale.jvm.abi.SoulCore;
+import dev.soulshale.jvm.abi.SoulWorlds;
 import java.lang.foreign.MemorySegment;
 import java.lang.ref.Cleaner;
 import java.util.ArrayList;
@@ -424,13 +424,13 @@ interface VWorldGaps extends World {
     private static int category(org.bukkit.entity.SpawnCategory c) {
         VEntityKinds.notNull(c, "SpawnCategory");
         return switch (c) {
-            case MONSTER -> SsWorlds.spawn_category.MONSTER;
-            case ANIMAL -> SsWorlds.spawn_category.CREATURE;
-            case AMBIENT -> SsWorlds.spawn_category.AMBIENT;
-            case AXOLOTL -> SsWorlds.spawn_category.AXOLOTLS;
-            case WATER_UNDERGROUND_CREATURE -> SsWorlds.spawn_category.UNDERGROUND_WATER_CREATURE;
-            case WATER_ANIMAL -> SsWorlds.spawn_category.WATER_CREATURE;
-            case WATER_AMBIENT -> SsWorlds.spawn_category.WATER_AMBIENT;
+            case MONSTER -> SoulWorlds.spawn_category.MONSTER;
+            case ANIMAL -> SoulWorlds.spawn_category.CREATURE;
+            case AMBIENT -> SoulWorlds.spawn_category.AMBIENT;
+            case AXOLOTL -> SoulWorlds.spawn_category.AXOLOTLS;
+            case WATER_UNDERGROUND_CREATURE -> SoulWorlds.spawn_category.UNDERGROUND_WATER_CREATURE;
+            case WATER_ANIMAL -> SoulWorlds.spawn_category.WATER_CREATURE;
+            case WATER_AMBIENT -> SoulWorlds.spawn_category.WATER_AMBIENT;
             case MISC -> throw new IllegalArgumentException("SpawnCategory." + c + " are not supported");
         };
     }
@@ -447,41 +447,41 @@ interface VWorldGaps extends World {
     @Override
     default int getSpawnLimit(org.bukkit.entity.SpawnCategory category) {
         int c = category(category);
-        return worldInt(out -> SsWorlds.spawn_limit(Ctx.current(), Api.world(self().id), c, out), "World.getSpawnLimit");
+        return worldInt(out -> SoulWorlds.spawn_limit(Ctx.current(), Api.world(self().id), c, out), "World.getSpawnLimit");
     }
 
     @Override
     default void setSpawnLimit(org.bukkit.entity.SpawnCategory category, int limit) {
         int c = category(category);
-        Ctx.check(SsWorlds.set_spawn_limit(Ctx.current(), Api.world(self().id), c, limit), "World.setSpawnLimit");
+        Ctx.check(SoulWorlds.set_spawn_limit(Ctx.current(), Api.world(self().id), c, limit), "World.setSpawnLimit");
     }
 
     @Override
     default long getTicksPerSpawns(org.bukkit.entity.SpawnCategory category) {
         int c = category(category);
-        return worldInt(out -> SsWorlds.ticks_per_spawn(Ctx.current(), Api.world(self().id), c, out), "World.getTicksPerSpawns");
+        return worldInt(out -> SoulWorlds.ticks_per_spawn(Ctx.current(), Api.world(self().id), c, out), "World.getTicksPerSpawns");
     }
 
     @Override
     default void setTicksPerSpawns(org.bukkit.entity.SpawnCategory category, int ticks) {
         int c = category(category);
-        Ctx.check(SsWorlds.set_ticks_per_spawn(Ctx.current(), Api.world(self().id), c, ticks), "World.setTicksPerSpawns");
+        Ctx.check(SoulWorlds.set_ticks_per_spawn(Ctx.current(), Api.world(self().id), c, ticks), "World.setTicksPerSpawns");
     }
 
     /** The {@code spawn_flag} bits of what natural spawning spawns here. */
     default int spawnFlags() {
-        return worldInt(out -> SsWorlds.spawn_flags(Ctx.current(), Api.world(self().id), out), "World spawn flags");
+        return worldInt(out -> SoulWorlds.spawn_flags(Ctx.current(), Api.world(self().id), out), "World spawn flags");
     }
 
     @Override
     default void setSpawnFlags(boolean allowMonsters, boolean allowAnimals) {
-        int flags = (allowMonsters ? SsWorlds.spawn_flag.MONSTERS : 0) | (allowAnimals ? SsWorlds.spawn_flag.ANIMALS : 0);
-        Ctx.check(SsWorlds.set_spawn_flags(Ctx.current(), Api.world(self().id), flags), "World.setSpawnFlags");
+        int flags = (allowMonsters ? SoulWorlds.spawn_flag.MONSTERS : 0) | (allowAnimals ? SoulWorlds.spawn_flag.ANIMALS : 0);
+        Ctx.check(SoulWorlds.set_spawn_flags(Ctx.current(), Api.world(self().id), flags), "World.setSpawnFlags");
     }
 
     @Override
     default boolean hasBonusChest() {
-        return worldInt(out -> SsWorlds.bonus_chest(Ctx.current(), Api.world(self().id), out), "World.hasBonusChest") != 0;
+        return worldInt(out -> SoulWorlds.bonus_chest(Ctx.current(), Api.world(self().id), out), "World.hasBonusChest") != 0;
     }
 
     /** {@code Level.gameEvent}: vibrations, sculk sensors and wardens react to it. */
@@ -490,12 +490,12 @@ interface VWorldGaps extends World {
         VEntityKinds.notNull(gameEvent, "GameEvent");
         VEntityKinds.notNull(position, "Position");
         var s = Native.scratch();
-        MemorySegment pos = s.alloc(SsCore.Vec3.SIZE);
-        pos.set(JAVA_DOUBLE, SsCore.Vec3.x, position.getX());
-        pos.set(JAVA_DOUBLE, SsCore.Vec3.y, position.getY());
-        pos.set(JAVA_DOUBLE, SsCore.Vec3.z, position.getZ());
+        MemorySegment pos = s.alloc(SoulCore.Vec3.SIZE);
+        pos.set(JAVA_DOUBLE, SoulCore.Vec3.x, position.getX());
+        pos.set(JAVA_DOUBLE, SoulCore.Vec3.y, position.getY());
+        pos.set(JAVA_DOUBLE, SoulCore.Vec3.z, position.getZ());
         MemorySegment source = s.uuid(sourceEntity == null ? new UUID(0, 0) : sourceEntity.getUniqueId());
-        Ctx.check(SsWorlds.game_event(Ctx.current(), Api.world(self().id), Api.key(gameEvent.getKey().toString()), pos, source),
+        Ctx.check(SoulWorlds.game_event(Ctx.current(), Api.world(self().id), Api.key(gameEvent.getKey().toString()), pos, source),
                 "World.sendGameEvent");
     }
 
@@ -504,22 +504,22 @@ interface VWorldGaps extends World {
     /** {@code /locate structure} of an id or {@code #tag}; null when there is none in reach. */
     private StructureResult locate(Location origin, String structure, int radius, boolean findUnexplored) {
         var s = Native.scratch();
-        MemorySegment from = s.alloc(SsCore.BlockPos.SIZE);
-        from.set(JAVA_INT, SsCore.BlockPos.x, origin.getBlockX());
-        from.set(JAVA_INT, SsCore.BlockPos.y, origin.getBlockY());
-        from.set(JAVA_INT, SsCore.BlockPos.z, origin.getBlockZ());
-        MemorySegment out = s.alloc(SsWorlds.StructureHit.SIZE);
-        out.set(JAVA_INT, SsWorlds.StructureHit.size, (int) SsWorlds.StructureHit.SIZE);
-        int status = SsWorlds.locate_structure(Ctx.current(), Api.world(self().id), from, s.str(structure), radius,
+        MemorySegment from = s.alloc(SoulCore.BlockPos.SIZE);
+        from.set(JAVA_INT, SoulCore.BlockPos.x, origin.getBlockX());
+        from.set(JAVA_INT, SoulCore.BlockPos.y, origin.getBlockY());
+        from.set(JAVA_INT, SoulCore.BlockPos.z, origin.getBlockZ());
+        MemorySegment out = s.alloc(SoulWorlds.StructureHit.SIZE);
+        out.set(JAVA_INT, SoulWorlds.StructureHit.size, (int) SoulWorlds.StructureHit.SIZE);
+        int status = SoulWorlds.locate_structure(Ctx.current(), Api.world(self().id), from, s.str(structure), radius,
                 findUnexplored ? 1 : 0, out);
-        if (status == SsCore.status.NOT_FOUND) {
+        if (status == SoulCore.status.NOT_FOUND) {
             return null;
         }
         Ctx.check(status, "World.locateNearestStructure");
-        long p = SsWorlds.StructureHit.pos;
-        Location at = new Location(this, out.get(JAVA_INT, p + SsCore.BlockPos.x), out.get(JAVA_INT, p + SsCore.BlockPos.y),
-                out.get(JAVA_INT, p + SsCore.BlockPos.z));
-        String key = Api.keyName(out.get(JAVA_INT, SsWorlds.StructureHit.structure));
+        long p = SoulWorlds.StructureHit.pos;
+        Location at = new Location(this, out.get(JAVA_INT, p + SoulCore.BlockPos.x), out.get(JAVA_INT, p + SoulCore.BlockPos.y),
+                out.get(JAVA_INT, p + SoulCore.BlockPos.z));
+        String key = Api.keyName(out.get(JAVA_INT, SoulWorlds.StructureHit.structure));
         org.bukkit.generator.structure.Structure found = key == null ? null
                 : org.bukkit.Registry.STRUCTURE.get(org.bukkit.NamespacedKey.fromString(key));
         return new StructureResult(found, at);
@@ -547,27 +547,27 @@ interface VWorldGaps extends World {
             return null;
         }
         var s = Native.scratch();
-        MemorySegment search = s.alloc(SsWorlds.BiomeSearch.SIZE);
+        MemorySegment search = s.alloc(SoulWorlds.BiomeSearch.SIZE);
         search.fill((byte) 0);
-        search.set(JAVA_INT, SsWorlds.BiomeSearch.size, (int) SsWorlds.BiomeSearch.SIZE);
-        search.set(JAVA_INT, SsWorlds.BiomeSearch.from + SsCore.BlockPos.x, origin.getBlockX());
-        search.set(JAVA_INT, SsWorlds.BiomeSearch.from + SsCore.BlockPos.y, origin.getBlockY());
-        search.set(JAVA_INT, SsWorlds.BiomeSearch.from + SsCore.BlockPos.z, origin.getBlockZ());
-        MemorySegment.copy(s.str(ids.toString()), 0, search, SsWorlds.BiomeSearch.biomes, SsCore.Str.SIZE);
-        search.set(JAVA_INT, SsWorlds.BiomeSearch.radius, radius);
-        search.set(JAVA_INT, SsWorlds.BiomeSearch.horizontal_step, horizontalInterval);
-        search.set(JAVA_INT, SsWorlds.BiomeSearch.vertical_step, verticalInterval);
-        MemorySegment out = s.alloc(SsWorlds.BiomeHit.SIZE);
-        out.set(JAVA_INT, SsWorlds.BiomeHit.size, (int) SsWorlds.BiomeHit.SIZE);
-        int status = SsWorlds.locate_biome(Ctx.current(), Api.world(self().id), search, out);
-        if (status == SsCore.status.NOT_FOUND) {
+        search.set(JAVA_INT, SoulWorlds.BiomeSearch.size, (int) SoulWorlds.BiomeSearch.SIZE);
+        search.set(JAVA_INT, SoulWorlds.BiomeSearch.from + SoulCore.BlockPos.x, origin.getBlockX());
+        search.set(JAVA_INT, SoulWorlds.BiomeSearch.from + SoulCore.BlockPos.y, origin.getBlockY());
+        search.set(JAVA_INT, SoulWorlds.BiomeSearch.from + SoulCore.BlockPos.z, origin.getBlockZ());
+        MemorySegment.copy(s.str(ids.toString()), 0, search, SoulWorlds.BiomeSearch.biomes, SoulCore.Str.SIZE);
+        search.set(JAVA_INT, SoulWorlds.BiomeSearch.radius, radius);
+        search.set(JAVA_INT, SoulWorlds.BiomeSearch.horizontal_step, horizontalInterval);
+        search.set(JAVA_INT, SoulWorlds.BiomeSearch.vertical_step, verticalInterval);
+        MemorySegment out = s.alloc(SoulWorlds.BiomeHit.SIZE);
+        out.set(JAVA_INT, SoulWorlds.BiomeHit.size, (int) SoulWorlds.BiomeHit.SIZE);
+        int status = SoulWorlds.locate_biome(Ctx.current(), Api.world(self().id), search, out);
+        if (status == SoulCore.status.NOT_FOUND) {
             return null;
         }
         Ctx.check(status, "World.locateNearestBiome");
-        long p = SsWorlds.BiomeHit.pos;
-        Location at = new Location(this, out.get(JAVA_INT, p + SsCore.BlockPos.x), out.get(JAVA_INT, p + SsCore.BlockPos.y),
-                out.get(JAVA_INT, p + SsCore.BlockPos.z));
-        String key = Api.keyName(out.get(JAVA_INT, SsWorlds.BiomeHit.biome));
+        long p = SoulWorlds.BiomeHit.pos;
+        Location at = new Location(this, out.get(JAVA_INT, p + SoulCore.BlockPos.x), out.get(JAVA_INT, p + SoulCore.BlockPos.y),
+                out.get(JAVA_INT, p + SoulCore.BlockPos.z));
+        String key = Api.keyName(out.get(JAVA_INT, SoulWorlds.BiomeHit.biome));
         org.bukkit.block.Biome found = key == null ? null : org.bukkit.Registry.BIOME.get(org.bukkit.NamespacedKey.fromString(key));
         return found == null ? null : new BiomeHit(found, at);
     }
@@ -644,21 +644,21 @@ interface VWorldGaps extends World {
             return Layer.server.scheduler.onWorldAndWait(self().id, () -> getStructures(x, z));
         }
         List<org.bukkit.generator.structure.GeneratedStructure> out = new ArrayList<>();
-        int status = Native.forEach(sink -> SsChunks.structures(Ctx.current(), Api.world(self().id), x, z, sink), item -> {
-            MemorySegment r = item.reinterpret(SsChunks.StructureRef.SIZE);
-            String key = Api.keyName(r.get(JAVA_INT, SsChunks.StructureRef.structure));
+        int status = Native.forEach(sink -> SoulChunks.structures(Ctx.current(), Api.world(self().id), x, z, sink), item -> {
+            MemorySegment r = item.reinterpret(SoulChunks.StructureRef.SIZE);
+            String key = Api.keyName(r.get(JAVA_INT, SoulChunks.StructureRef.structure));
             org.bukkit.generator.structure.Structure st = key == null ? null
                     : org.bukkit.Registry.STRUCTURE.get(org.bukkit.NamespacedKey.fromString(key));
             if (st != null) {
-                long min = SsChunks.StructureRef.min;
-                long max = SsChunks.StructureRef.max;
-                out.add(new Generated(st, new org.bukkit.util.BoundingBox(r.get(JAVA_INT, min + SsCore.BlockPos.x),
-                        r.get(JAVA_INT, min + SsCore.BlockPos.y), r.get(JAVA_INT, min + SsCore.BlockPos.z),
-                        r.get(JAVA_INT, max + SsCore.BlockPos.x) + 1, r.get(JAVA_INT, max + SsCore.BlockPos.y) + 1,
-                        r.get(JAVA_INT, max + SsCore.BlockPos.z) + 1)));
+                long min = SoulChunks.StructureRef.min;
+                long max = SoulChunks.StructureRef.max;
+                out.add(new Generated(st, new org.bukkit.util.BoundingBox(r.get(JAVA_INT, min + SoulCore.BlockPos.x),
+                        r.get(JAVA_INT, min + SoulCore.BlockPos.y), r.get(JAVA_INT, min + SoulCore.BlockPos.z),
+                        r.get(JAVA_INT, max + SoulCore.BlockPos.x) + 1, r.get(JAVA_INT, max + SoulCore.BlockPos.y) + 1,
+                        r.get(JAVA_INT, max + SoulCore.BlockPos.z) + 1)));
             }
         });
-        if (status != SsCore.status.OK && status != SsCore.status.NOT_LOADED) {
+        if (status != SoulCore.status.OK && status != SoulCore.status.NOT_LOADED) {
             Ctx.check(status, "World.getStructures");
         }
         return out;
@@ -704,7 +704,7 @@ interface VWorldGaps extends World {
     /** The loaded (full) chunks, as {@code chunks.loaded} packs them. */
     default long[] loadedChunkKeys() {
         List<Long> keys = new ArrayList<>();
-        Ctx.check(Native.forEach(sink -> SsChunks.loaded(Ctx.current(), Api.world(self().id), sink),
+        Ctx.check(Native.forEach(sink -> SoulChunks.loaded(Ctx.current(), Api.world(self().id), sink),
                 item -> keys.add(item.reinterpret(8).get(JAVA_LONG, 0))), "World.getLoadedChunks");
         long[] out = new long[keys.size()];
         for (int i = 0; i < out.length; i++) {

@@ -9,8 +9,8 @@ import static java.lang.foreign.ValueLayout.*;
 
 /** Interface soulshale.maps 1.0: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
-public final class SsMaps {
-    private SsMaps() {}
+public final class SoulMaps {
+    private SoulMaps() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
@@ -116,7 +116,7 @@ public final class SsMaps {
     }
 
     private static final class H_colors {
-        static final MethodHandle H = Native.link(T.TABLE, 32, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_INT, SsCore.Items.LAYOUT), false);
+        static final MethodHandle H = Native.link(T.TABLE, 32, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_INT, SoulCore.Items.LAYOUT), false);
     }
     /** maps.colors [global] (normal). */
     public static int colors(int plugin, int id, MemorySegment out) {

@@ -30,7 +30,7 @@ public abstract class VEnderChest extends VInventory {
     @Override
     VItemStack slot(int index) {
         String[] snbt = new String[1];
-        if (EntityApi.slot(player.getUniqueId(), "enderchest." + index, snbt) != SsCore.status.OK) {
+        if (EntityApi.slot(player.getUniqueId(), "enderchest." + index, snbt) != SoulCore.status.OK) {
             return null;
         }
         VItemStack v = VItemStack.fromSnbt(snbt[0]);

@@ -85,18 +85,18 @@ public interface VEntityMore extends Entity, VEntityBody.KEntity {
 
     // ----- Collisions with the world
 
-    /** What a box overlaps in the entity's world ({@link SsWorlds.box_hit} bits), the world border included. */
+    /** What a box overlaps in the entity's world ({@link SoulWorlds.box_hit} bits), the world border included. */
     private int boxCheck(double minX, double minY, double minZ, double maxX, double maxY, double maxZ) {
         var s = Native.scratch();
-        MemorySegment area = s.alloc(SsCore.Aabb.SIZE);
-        area.set(JAVA_DOUBLE, SsCore.Aabb.min + SsCore.Vec3.x, minX);
-        area.set(JAVA_DOUBLE, SsCore.Aabb.min + SsCore.Vec3.y, minY);
-        area.set(JAVA_DOUBLE, SsCore.Aabb.min + SsCore.Vec3.z, minZ);
-        area.set(JAVA_DOUBLE, SsCore.Aabb.max + SsCore.Vec3.x, maxX);
-        area.set(JAVA_DOUBLE, SsCore.Aabb.max + SsCore.Vec3.y, maxY);
-        area.set(JAVA_DOUBLE, SsCore.Aabb.max + SsCore.Vec3.z, maxZ);
+        MemorySegment area = s.alloc(SoulCore.Aabb.SIZE);
+        area.set(JAVA_DOUBLE, SoulCore.Aabb.min + SoulCore.Vec3.x, minX);
+        area.set(JAVA_DOUBLE, SoulCore.Aabb.min + SoulCore.Vec3.y, minY);
+        area.set(JAVA_DOUBLE, SoulCore.Aabb.min + SoulCore.Vec3.z, minZ);
+        area.set(JAVA_DOUBLE, SoulCore.Aabb.max + SoulCore.Vec3.x, maxX);
+        area.set(JAVA_DOUBLE, SoulCore.Aabb.max + SoulCore.Vec3.y, maxY);
+        area.set(JAVA_DOUBLE, SoulCore.Aabb.max + SoulCore.Vec3.z, maxZ);
         MemorySegment out = s.alloc(4);
-        Ctx.check(SsWorlds.box_check(Ctx.current(), Api.world(((VEntity) this).worldId()), area, SsWorlds.collide_flag.BORDER, out),
+        Ctx.check(SoulWorlds.box_check(Ctx.current(), Api.world(((VEntity) this).worldId()), area, SoulWorlds.collide_flag.BORDER, out),
                 "Entity collision check");
         return out.get(JAVA_INT, 0);
     }
@@ -108,13 +108,13 @@ public interface VEntityMore extends Entity, VEntityBody.KEntity {
         // Vanilla's noCollision of the moved box, shrunk by 1e-7 as it does.
         return (boxCheck(location.getX() - half + 1e-7, location.getY() + 1e-7, location.getZ() - half + 1e-7,
                 location.getX() + half - 1e-7, location.getY() + getHeight() - 1e-7, location.getZ() + half - 1e-7)
-                & SsWorlds.box_hit.COLLISION) != 0;
+                & SoulWorlds.box_hit.COLLISION) != 0;
     }
 
     @Override
     default boolean wouldCollideUsing(BoundingBox box) {
         return (boxCheck(box.getMinX() + 1e-7, box.getMinY() + 1e-7, box.getMinZ() + 1e-7, box.getMaxX() - 1e-7,
-                box.getMaxY() - 1e-7, box.getMaxZ() - 1e-7) & SsWorlds.box_hit.COLLISION) != 0;
+                box.getMaxY() - 1e-7, box.getMaxZ() - 1e-7) & SoulWorlds.box_hit.COLLISION) != 0;
     }
 
     // ----- Its data: snapshots and copies
@@ -424,8 +424,8 @@ public interface VEntityMore extends Entity, VEntityBody.KEntity {
     /** A player's {@code lookAt}: Vanilla turns the server's player at once too; the client answers with the same rotation. */
     static void turn(VPlayer p, double x, double y, double z, io.papermc.paper.entity.LookAnchor anchor) {
         float[] r = rotationTo(p, x, y, z, anchor);
-        p.setProp(SsEntities.prop.YAW, Location.normalizeYaw(r[0]), "Player.lookAt");
-        p.setProp(SsEntities.prop.PITCH, Location.normalizePitch(r[1]), "Player.lookAt");
+        p.setProp(SoulEntities.prop.YAW, Location.normalizeYaw(r[0]), "Player.lookAt");
+        p.setProp(SoulEntities.prop.PITCH, Location.normalizePitch(r[1]), "Player.lookAt");
     }
 
     /**

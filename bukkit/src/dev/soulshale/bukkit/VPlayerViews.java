@@ -2,8 +2,8 @@
 package dev.soulshale.bukkit;
 
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.SsCore;
-import dev.soulshale.jvm.abi.SsPlayers;
+import dev.soulshale.jvm.abi.SoulCore;
+import dev.soulshale.jvm.abi.SoulPlayers;
 import io.papermc.paper.datacomponent.DataComponentTypes;
 import io.papermc.paper.datacomponent.item.BlocksAttacks;
 import java.util.Map;
@@ -86,7 +86,7 @@ public interface VPlayerViews extends Player {
     private void setHidden(UUID entity, boolean hidden) {
         UUID viewer = getUniqueId();
         Native.scratch();
-        if (send(viewer, entity, hidden) == SsCore.status.WRONG_OWNER || Ctx.current().address() == 0) {
+        if (send(viewer, entity, hidden) == SoulCore.status.WRONG_OWNER || Ctx.current().address() == 0) {
             Layer.server.scheduler.onWorld(((VPlayer) this).worldId(), () -> {
                 if (isOnline()) {
                     Native.scratch();
@@ -98,7 +98,7 @@ public interface VPlayerViews extends Player {
 
     private static int send(UUID viewer, UUID entity, boolean hidden) {
         var s = Native.scratch();
-        return SsPlayers.set_entity_hidden(Ctx.current(), s.uuid(viewer), s.uuid(entity), hidden ? 1 : 0);
+        return SoulPlayers.set_entity_hidden(Ctx.current(), s.uuid(viewer), s.uuid(entity), hidden ? 1 : 0);
     }
 
     @Override

@@ -144,16 +144,16 @@ public abstract class VPluginManager implements org.bukkit.plugin.PluginManager 
             return;
         }
         try {
-            Native.log(SsCore.log_level.INFO, "Enabling " + plugin.getPluginMeta().getDisplayName());
+            Native.log(SoulCore.log_level.INFO, "Enabling " + plugin.getPluginMeta().getDisplayName());
             SET_ENABLED.invoke(java, true);
             if (plugin.isEnabled()) {
                 callEvent(new org.bukkit.event.server.PluginEnableEvent(plugin));
             }
         } catch (java.lang.reflect.InvocationTargetException e) {
-            Native.log(SsCore.log_level.ERROR, "Error enabling " + plugin.getName() + ": " + Native.trace(e.getCause()));
+            Native.log(SoulCore.log_level.ERROR, "Error enabling " + plugin.getName() + ": " + Native.trace(e.getCause()));
             failedEnable(plugin);
         } catch (Throwable t) {
-            Native.log(SsCore.log_level.ERROR, "Error enabling " + plugin.getName() + ": " + Native.trace(t));
+            Native.log(SoulCore.log_level.ERROR, "Error enabling " + plugin.getName() + ": " + Native.trace(t));
             failedEnable(plugin);
         }
         reportHosted();
@@ -180,14 +180,14 @@ public abstract class VPluginManager implements org.bukkit.plugin.PluginManager 
         try {
             SET_ENABLED.invoke(java, false);
         } catch (java.lang.reflect.InvocationTargetException e) {
-            Native.log(SsCore.log_level.ERROR, "Error disabling " + plugin.getName() + ": " + Native.trace(e.getCause()));
+            Native.log(SoulCore.log_level.ERROR, "Error disabling " + plugin.getName() + ": " + Native.trace(e.getCause()));
         } catch (Throwable t) {
-            Native.log(SsCore.log_level.ERROR, "Error disabling " + plugin.getName() + ": " + Native.trace(t));
+            Native.log(SoulCore.log_level.ERROR, "Error disabling " + plugin.getName() + ": " + Native.trace(t));
         }
         try {
             callEvent(new org.bukkit.event.server.PluginDisableEvent(plugin));
         } catch (Throwable t) {
-            Native.log(SsCore.log_level.ERROR, "Error passing PluginDisableEvent of " + plugin.getName() + ": " + Native.trace(t));
+            Native.log(SoulCore.log_level.ERROR, "Error passing PluginDisableEvent of " + plugin.getName() + ": " + Native.trace(t));
         }
         Layer.server.scheduler.cancelTasks(plugin);
         ChunkLoads.dropPlugin(null, plugin);
@@ -220,26 +220,26 @@ public abstract class VPluginManager implements org.bukkit.plugin.PluginManager 
                 }
             }
         }
-        int count = Math.min(list.size(), SsHosting.hosting_limits.MAX_HOSTED_PLUGINS);
+        int count = Math.min(list.size(), SoulHosting.hosting_limits.MAX_HOSTED_PLUGINS);
         Native.Scratch s = Native.scratch();
-        MemorySegment records = s.alloc(Math.max(1, count) * SsHosting.HostedPlugin.SIZE);
+        MemorySegment records = s.alloc(Math.max(1, count) * SoulHosting.HostedPlugin.SIZE);
         for (int i = 0; i < count; i++) {
             PluginMeta meta = list.get(i);
             Plugin p = plugins.get(meta.getName());
-            MemorySegment r = records.asSlice(i * SsHosting.HostedPlugin.SIZE, SsHosting.HostedPlugin.SIZE);
-            r.set(JAVA_INT, SsHosting.HostedPlugin.size, (int) SsHosting.HostedPlugin.SIZE);
-            r.set(JAVA_INT, SsHosting.HostedPlugin.enabled, p != null && p.isEnabled() ? 1 : 0);
+            MemorySegment r = records.asSlice(i * SoulHosting.HostedPlugin.SIZE, SoulHosting.HostedPlugin.SIZE);
+            r.set(JAVA_INT, SoulHosting.HostedPlugin.size, (int) SoulHosting.HostedPlugin.SIZE);
+            r.set(JAVA_INT, SoulHosting.HostedPlugin.enabled, p != null && p.isEnabled() ? 1 : 0);
             String group = paper.contains(meta.getName()) ? "Paper" : "Bukkit";
-            hostedStr(s, r, SsHosting.HostedPlugin.group, group, 256);
-            hostedStr(s, r, SsHosting.HostedPlugin.name, meta.getName(), 256);
-            hostedStr(s, r, SsHosting.HostedPlugin.version, meta.getVersion(), 256);
-            hostedStr(s, r, SsHosting.HostedPlugin.description, meta.getDescription(), 4096);
-            hostedStr(s, r, SsHosting.HostedPlugin.authors, String.join(", ", meta.getAuthors()), 4096);
-            hostedStr(s, r, SsHosting.HostedPlugin.website, meta.getWebsite(), 256);
+            hostedStr(s, r, SoulHosting.HostedPlugin.group, group, 256);
+            hostedStr(s, r, SoulHosting.HostedPlugin.name, meta.getName(), 256);
+            hostedStr(s, r, SoulHosting.HostedPlugin.version, meta.getVersion(), 256);
+            hostedStr(s, r, SoulHosting.HostedPlugin.description, meta.getDescription(), 4096);
+            hostedStr(s, r, SoulHosting.HostedPlugin.authors, String.join(", ", meta.getAuthors()), 4096);
+            hostedStr(s, r, SoulHosting.HostedPlugin.website, meta.getWebsite(), 256);
         }
-        int status = SsHosting.set_hosted(Native.plugin, s.items(records, count));
-        if (status != SsCore.status.OK) {
-            Native.log(SsCore.log_level.WARN, "The server refused the plugin list (status " + status + ")");
+        int status = SoulHosting.set_hosted(Native.plugin, s.items(records, count));
+        if (status != SoulCore.status.OK) {
+            Native.log(SoulCore.log_level.WARN, "The server refused the plugin list (status " + status + ")");
         }
     }
 
@@ -254,7 +254,7 @@ public abstract class VPluginManager implements org.bukkit.plugin.PluginManager 
             }
             t = new String(bytes, 0, end, java.nio.charset.StandardCharsets.UTF_8);
         }
-        record.asSlice(offset, SsCore.Str.SIZE).copyFrom(s.str(t));
+        record.asSlice(offset, SoulCore.Str.SIZE).copyFrom(s.str(t));
     }
 
     @Override
@@ -386,7 +386,7 @@ public abstract class VPluginManager implements org.bukkit.plugin.PluginManager 
             try {
                 listener.callEvent(event);
             } catch (Throwable t) {
-                RepeatedErrors.log(SsCore.log_level.ERROR, "Could not pass event " + event.getEventName() + " to "
+                RepeatedErrors.log(SoulCore.log_level.ERROR, "Could not pass event " + event.getEventName() + " to "
                         + listener.getPlugin().getPluginMeta().getDisplayName(), t);
             }
         }

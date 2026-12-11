@@ -5,8 +5,8 @@ import static dev.soulshale.bukkit.VEntityKinds.merge;
 import static dev.soulshale.bukkit.VEntityKinds.nbt;
 
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.SsEntities;
-import dev.soulshale.jvm.abi.SsEvents;
+import dev.soulshale.jvm.abi.SoulEntities;
+import dev.soulshale.jvm.abi.SoulEvents;
 import io.papermc.paper.entity.RemovalReason;
 import java.lang.foreign.MemorySegment;
 import java.util.LinkedHashMap;
@@ -73,7 +73,7 @@ final class VEntityBody {
 
     /** Whether the server has entities 1.10 (asked once). */
     private static final class On {
-        static final boolean ON = !Native.table(SsEntities.NAME, SsEntities.MAJOR, 10).equals(MemorySegment.NULL);
+        static final boolean ON = !Native.table(SoulEntities.NAME, SoulEntities.MAJOR, 10).equals(MemorySegment.NULL);
     }
 
     static void need(String what) {
@@ -129,7 +129,7 @@ final class VEntityBody {
         }
     };
 
-    /** Remembers the cause ({@code SsEvents.remove_cause}) of an entity's removal. */
+    /** Remembers the cause ({@code SoulEvents.remove_cause}) of an entity's removal. */
     static void removed(Entity e, int cause) {
         synchronized (REMOVED) {
             REMOVED.put(e.getUniqueId(), cause);
@@ -311,7 +311,7 @@ final class VEntityBody {
                 Native.scratch();
                 int[] status = new int[1];
                 double value = Api.prop(getUniqueId(), HURT_DIRECTION, status);
-                if (status[0] == dev.soulshale.jvm.abi.SsCore.status.OK) {
+                if (status[0] == dev.soulshale.jvm.abi.SoulCore.status.OK) {
                     return (float) value;
                 }
                 synchronized (HURT_DIRECTIONS) {
@@ -424,7 +424,7 @@ final class VEntityBody {
         @Override
         default void setHurtDirection(float hurtDirection) {
             Native.scratch();
-            if (Api.setProp(getUniqueId(), HURT_DIRECTION, hurtDirection) == dev.soulshale.jvm.abi.SsCore.status.OK) {
+            if (Api.setProp(getUniqueId(), HURT_DIRECTION, hurtDirection) == dev.soulshale.jvm.abi.SoulCore.status.OK) {
                 return;
             }
             synchronized (HURT_DIRECTIONS) {
@@ -681,8 +681,8 @@ final class VEntityBody {
         }
     }
 
-    /** {@code SsEvents.remove_cause} is the order of {@link #CAUSES}. */
+    /** {@code SoulEvents.remove_cause} is the order of {@link #CAUSES}. */
     static {
-        assert SsEvents.remove_cause.UNLOAD == CAUSES.length - 1;
+        assert SoulEvents.remove_cause.UNLOAD == CAUSES.length - 1;
     }
 }

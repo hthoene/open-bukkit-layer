@@ -2,8 +2,8 @@
 package dev.soulshale.bukkit;
 
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.SsCore;
-import dev.soulshale.jvm.abi.SsEntities;
+import dev.soulshale.jvm.abi.SoulCore;
+import dev.soulshale.jvm.abi.SoulEntities;
 import java.lang.foreign.MemorySegment;
 import java.lang.invoke.MethodHandle;
 import java.util.LinkedHashSet;
@@ -43,13 +43,13 @@ final class VEntityGameActs {
     /** A property as the {@code Value} record the server wrote. Throws when the call fails. */
     static MemorySegment value(Entity e, int prop, String what) {
         var s = Native.scratch();
-        MemorySegment out = s.alloc(SsCore.Value.SIZE);
-        Ctx.check(SsEntities.get(Ctx.current(), s.uuid(e.getUniqueId()), prop, out), what);
+        MemorySegment out = s.alloc(SoulCore.Value.SIZE);
+        Ctx.check(SoulEntities.get(Ctx.current(), s.uuid(e.getUniqueId()), prop, out), what);
         return out;
     }
 
     static int integer(Entity e, int prop, String what) {
-        return (int) value(e, prop, what).get(JAVA_LONG, SsCore.Value.i);
+        return (int) value(e, prop, what).get(JAVA_LONG, SoulCore.Value.i);
     }
 
     static void setNumber(Entity e, int prop, double v, String what) {
@@ -59,28 +59,28 @@ final class VEntityGameActs {
     /** Sets a property to a record built in the scratch memory just before. */
     static void set(Entity e, int prop, MemorySegment value, String what) {
         var s = Native.scratchKept();
-        Ctx.check(SsEntities.set(Ctx.current(), s.uuid(e.getUniqueId()), prop, value), what);
+        Ctx.check(SoulEntities.set(Ctx.current(), s.uuid(e.getUniqueId()), prop, value), what);
     }
 
     /** A blank {@code Value} record with a tag, first in the reset scratch memory. */
     static MemorySegment record(int tag) {
-        MemorySegment rec = Native.scratch().alloc(SsCore.Value.SIZE);
+        MemorySegment rec = Native.scratch().alloc(SoulCore.Value.SIZE);
         rec.fill((byte) 0);
-        rec.set(JAVA_INT, SsCore.Value.tag, tag);
+        rec.set(JAVA_INT, SoulCore.Value.tag, tag);
         return rec;
     }
 
     static MemorySegment vec(Location l) {
-        MemorySegment rec = record(SsCore.value_tag.VEC3);
-        rec.set(JAVA_DOUBLE, SsCore.Value.v + SsCore.Vec3.x, l.getX());
-        rec.set(JAVA_DOUBLE, SsCore.Value.v + SsCore.Vec3.y, l.getY());
-        rec.set(JAVA_DOUBLE, SsCore.Value.v + SsCore.Vec3.z, l.getZ());
+        MemorySegment rec = record(SoulCore.value_tag.VEC3);
+        rec.set(JAVA_DOUBLE, SoulCore.Value.v + SoulCore.Vec3.x, l.getX());
+        rec.set(JAVA_DOUBLE, SoulCore.Value.v + SoulCore.Vec3.y, l.getY());
+        rec.set(JAVA_DOUBLE, SoulCore.Value.v + SoulCore.Vec3.z, l.getZ());
         return rec;
     }
 
     static Location location(World world, MemorySegment v) {
-        return new Location(world, v.get(JAVA_DOUBLE, SsCore.Value.v + SsCore.Vec3.x),
-                v.get(JAVA_DOUBLE, SsCore.Value.v + SsCore.Vec3.y), v.get(JAVA_DOUBLE, SsCore.Value.v + SsCore.Vec3.z));
+        return new Location(world, v.get(JAVA_DOUBLE, SoulCore.Value.v + SoulCore.Vec3.x),
+                v.get(JAVA_DOUBLE, SoulCore.Value.v + SoulCore.Vec3.y), v.get(JAVA_DOUBLE, SoulCore.Value.v + SoulCore.Vec3.z));
     }
 
     static void sameWorld(Entity e, Location l, String message) {
@@ -94,18 +94,18 @@ final class VEntityGameActs {
     public interface KFishHook extends FishHook {
         @Override
         default FishHook.HookState getState() {
-            return FishHook.HookState.values()[integer(this, SsEntities.prop.HOOK_STATE, "FishHook.getState")];
+            return FishHook.HookState.values()[integer(this, SoulEntities.prop.HOOK_STATE, "FishHook.getState")];
         }
 
         @Override
         default boolean isInOpenWater() {
-            return integer(this, SsEntities.prop.HOOK_OPEN_WATER, "FishHook.isInOpenWater") != 0;
+            return integer(this, SoulEntities.prop.HOOK_OPEN_WATER, "FishHook.isInOpenWater") != 0;
         }
 
         @Override
         default Entity getHookedEntity() {
-            MemorySegment v = value(this, SsEntities.prop.HOOK_HOOKED, "FishHook.getHookedEntity");
-            UUID id = Native.uuid(v.asSlice(SsCore.Value.uuid, SsCore.Uuid.SIZE));
+            MemorySegment v = value(this, SoulEntities.prop.HOOK_HOOKED, "FishHook.getHookedEntity");
+            UUID id = Native.uuid(v.asSlice(SoulCore.Value.uuid, SoulCore.Uuid.SIZE));
             return id.getMostSignificantBits() == 0 && id.getLeastSignificantBits() == 0 ? null : VEntityKinds.entity(id);
         }
 
@@ -114,21 +114,21 @@ final class VEntityGameActs {
             if (entity != null && !entity.getWorld().equals(getWorld())) {
                 throw new IllegalArgumentException("Cannot hook an entity in another world");
             }
-            MemorySegment rec = record(SsCore.value_tag.UUID);
+            MemorySegment rec = record(SoulCore.value_tag.UUID);
             if (entity != null) {
-                MemorySegment.copy(Native.scratchKept().uuid(entity.getUniqueId()), 0, rec, SsCore.Value.uuid, SsCore.Uuid.SIZE);
+                MemorySegment.copy(Native.scratchKept().uuid(entity.getUniqueId()), 0, rec, SoulCore.Value.uuid, SoulCore.Uuid.SIZE);
             }
-            set(this, SsEntities.prop.HOOK_HOOKED, rec, "FishHook.setHookedEntity");
+            set(this, SoulEntities.prop.HOOK_HOOKED, rec, "FishHook.setHookedEntity");
         }
 
         @Override
         default boolean pullHookedEntity() {
-            return VEntityActions.flag(this, SsEntities.entity_action.HOOK_PULL, 0, null, "FishHook.pullHookedEntity");
+            return VEntityActions.flag(this, SoulEntities.entity_action.HOOK_PULL, 0, null, "FishHook.pullHookedEntity");
         }
 
         @Override
         default int getWaitTime() {
-            return integer(this, SsEntities.prop.HOOK_LURE_TIME, "FishHook.getWaitTime");
+            return integer(this, SoulEntities.prop.HOOK_LURE_TIME, "FishHook.getWaitTime");
         }
 
         @Override
@@ -136,12 +136,12 @@ final class VEntityGameActs {
             if (ticks < 0) {
                 throw new IllegalArgumentException("Wait time must be positive");
             }
-            setNumber(this, SsEntities.prop.HOOK_LURE_TIME, ticks, "FishHook.setWaitTime");
+            setNumber(this, SoulEntities.prop.HOOK_LURE_TIME, ticks, "FishHook.setWaitTime");
         }
 
         @Override
         default int getTimeUntilBite() {
-            return integer(this, SsEntities.prop.HOOK_BITE_TIME, "FishHook.getTimeUntilBite");
+            return integer(this, SoulEntities.prop.HOOK_BITE_TIME, "FishHook.getTimeUntilBite");
         }
 
         @Override
@@ -149,7 +149,7 @@ final class VEntityGameActs {
             if (ticks <= 0) {
                 throw new IllegalArgumentException("ticks must be positive");
             }
-            setNumber(this, SsEntities.prop.HOOK_BITE_TIME, ticks, "FishHook.setTimeUntilBite");
+            setNumber(this, SoulEntities.prop.HOOK_BITE_TIME, ticks, "FishHook.setTimeUntilBite");
         }
     }
 
@@ -157,8 +157,8 @@ final class VEntityGameActs {
     public interface KEnderSignalActs extends EnderSignal {
         @Override
         default Location getTargetLocation() {
-            MemorySegment v = value(this, SsEntities.prop.EYE_TARGET, "EnderSignal.getTargetLocation");
-            return v.get(JAVA_INT, SsCore.Value.tag) == SsCore.value_tag.VEC3 ? location(getWorld(), v) : null;
+            MemorySegment v = value(this, SoulEntities.prop.EYE_TARGET, "EnderSignal.getTargetLocation");
+            return v.get(JAVA_INT, SoulCore.Value.tag) == SoulCore.value_tag.VEC3 ? location(getWorld(), v) : null;
         }
 
         @Override
@@ -170,28 +170,28 @@ final class VEntityGameActs {
         @Override
         default void setTargetLocation(Location location, boolean update) {
             sameWorld(this, location, "Cannot target EnderSignal across worlds");
-            int prop = update ? SsEntities.prop.EYE_SIGNAL_TO : SsEntities.prop.EYE_TARGET;
+            int prop = update ? SoulEntities.prop.EYE_SIGNAL_TO : SoulEntities.prop.EYE_TARGET;
             set(this, prop, vec(location), "EnderSignal.setTargetLocation");
         }
 
         @Override
         default boolean getDropItem() {
-            return integer(this, SsEntities.prop.EYE_DROP, "EnderSignal.getDropItem") != 0;
+            return integer(this, SoulEntities.prop.EYE_DROP, "EnderSignal.getDropItem") != 0;
         }
 
         @Override
         default void setDropItem(boolean drop) {
-            setNumber(this, SsEntities.prop.EYE_DROP, drop ? 1 : 0, "EnderSignal.setDropItem");
+            setNumber(this, SoulEntities.prop.EYE_DROP, drop ? 1 : 0, "EnderSignal.setDropItem");
         }
 
         @Override
         default int getDespawnTimer() {
-            return integer(this, SsEntities.prop.EYE_LIFE, "EnderSignal.getDespawnTimer");
+            return integer(this, SoulEntities.prop.EYE_LIFE, "EnderSignal.getDespawnTimer");
         }
 
         @Override
         default void setDespawnTimer(int timer) {
-            setNumber(this, SsEntities.prop.EYE_LIFE, timer, "EnderSignal.setDespawnTimer");
+            setNumber(this, SoulEntities.prop.EYE_LIFE, timer, "EnderSignal.setDespawnTimer");
         }
     }
 
@@ -199,7 +199,7 @@ final class VEntityGameActs {
     public interface KBoatStatus extends org.bukkit.entity.Boat {
         @Override
         default org.bukkit.entity.Boat.Status getStatus() {
-            int status = integer(this, SsEntities.prop.BOAT_STATUS, "Boat.getStatus");
+            int status = integer(this, SoulEntities.prop.BOAT_STATUS, "Boat.getStatus");
             org.bukkit.entity.Boat.Status[] all = org.bukkit.entity.Boat.Status.values();
             return status >= 0 && status + 1 < all.length ? all[status + 1] : org.bukkit.entity.Boat.Status.NOT_IN_WORLD;
         }
@@ -244,7 +244,7 @@ final class VEntityGameActs {
 
         @Override
         public Location getLocation() {
-            MemorySegment v = VEntityActions.act(parent, SsEntities.entity_action.DRAGON_PART, index, null, null,
+            MemorySegment v = VEntityActions.act(parent, SoulEntities.entity_action.DRAGON_PART, index, null, null,
                     "EnderDragonPart.getLocation");
             return location(parent.getWorld(), v);
         }

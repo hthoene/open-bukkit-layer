@@ -2,8 +2,8 @@
 package dev.soulshale.bukkit;
 
 import dev.soulshale.jvm.Native;
-import dev.soulshale.jvm.abi.SsCore;
-import dev.soulshale.jvm.abi.SsWorlds;
+import dev.soulshale.jvm.abi.SoulCore;
+import dev.soulshale.jvm.abi.SoulWorlds;
 import java.io.IOException;
 import java.lang.foreign.MemorySegment;
 import java.util.Set;
@@ -39,16 +39,16 @@ public final class VStoredData extends org.bukkit.craftbukkit.persistence.DirtyC
 
     static VStoredData world(World world) {
         NativeProps.worlds("World.getPersistentDataContainer");
-        return new VStoredData(world, SsWorlds.data_scope.WORLD, 0, 0);
+        return new VStoredData(world, SoulWorlds.data_scope.WORLD, 0, 0);
     }
 
     static VStoredData chunk(World world, int x, int z) {
         NativeProps.worlds("Chunk.getPersistentDataContainer");
-        return new VStoredData(world, SsWorlds.data_scope.CHUNK, x, z);
+        return new VStoredData(world, SoulWorlds.data_scope.CHUNK, x, z);
     }
 
     private String what() {
-        return scope == SsWorlds.data_scope.WORLD ? "World.getPersistentDataContainer" : "Chunk.getPersistentDataContainer";
+        return scope == SoulWorlds.data_scope.WORLD ? "World.getPersistentDataContainer" : "Chunk.getPersistentDataContainer";
     }
 
     /** The stored values. */
@@ -58,7 +58,7 @@ public final class VStoredData extends org.bukkit.craftbukkit.persistence.DirtyC
         }
         var s = Native.scratch();
         MemorySegment sink = Native.sink(s);
-        Ctx.check(SsWorlds.plugin_data(Ctx.current(), s.world(Api.handle(((VWorld) world).id)), scope, x, z, sink), what());
+        Ctx.check(SoulWorlds.plugin_data(Ctx.current(), s.world(Api.handle(((VWorld) world).id)), scope, x, z, sink), what());
         return VPersistentData.fromNbt(BinaryNbt.read(Native.sunkBytes()));
     }
 
@@ -75,10 +75,10 @@ public final class VStoredData extends org.bukkit.craftbukkit.persistence.DirtyC
         var s = Native.scratch();
         MemorySegment raw = s.alloc(Math.max(1, bytes.length));
         MemorySegment.copy(bytes, 0, raw, java.lang.foreign.ValueLayout.JAVA_BYTE, 0, bytes.length);
-        MemorySegment rec = s.alloc(SsCore.Bytes.SIZE);
-        rec.set(ADDRESS, SsCore.Bytes.ptr, raw);
-        rec.set(JAVA_LONG, SsCore.Bytes.len, bytes.length);
-        Ctx.check(SsWorlds.set_plugin_data(Ctx.current(), s.world(Api.handle(((VWorld) world).id)), scope, x, z, rec), what());
+        MemorySegment rec = s.alloc(SoulCore.Bytes.SIZE);
+        rec.set(ADDRESS, SoulCore.Bytes.ptr, raw);
+        rec.set(JAVA_LONG, SoulCore.Bytes.len, bytes.length);
+        Ctx.check(SoulWorlds.set_plugin_data(Ctx.current(), s.world(Api.handle(((VWorld) world).id)), scope, x, z, rec), what());
         dirty(true);
     }
 

@@ -1,10 +1,11 @@
 # The fixed set of popular plugins (scripts/scenarios.py SUITE: WorldEdit, PlotSquared,
 # Multiverse-Core, LuckPerms, EssentialsX with Vault, SkinsRestorer, ProtocolLib, Citizens,
-# CoreProtect, WorldGuard, DecentHolograms, CommandPanels, PlaceholderAPI and Player.loadData):
+# CoreProtect, WorldGuard, DecentHolograms, CommandPanels, PlaceholderAPI, floodgate and
+# Player.loadData):
 # each scenario's commands run on Paper 26.3 and on Soulshale's dev branch with this layer, and
 # what players and admins see is compared, together with the errors only Soulshale logs
 # (scripts/scenario-test.sh --suite). The plugin jars are pinned with their SHA-256 in
-# scripts/plugins.lock.json and cached. A Soulshale build plus 16 scenarios on two servers each
+# scripts/plugins.lock.json and cached. A Soulshale build plus 17 scenarios on two servers each
 # take far longer than a check run of the branches, so it runs nightly and by hand; the report
 # is the run's summary and an artifact, and the run fails when a scenario does not pass.
 name: plugin-suite

@@ -209,8 +209,7 @@ final class TapChannel extends AbstractChannel {
         if (state != Taps.LOGIN || login == null || loginGiven || Taps.packetId(body) != 0) {
             return false;
         }
-        if (!(Fields.get(login, ServerLoginPacketListenerImpl.class, "authenticatedProfile")
-                instanceof com.mojang.authlib.GameProfile p)) {
+        if (!(givenProfile(login) instanceof com.mojang.authlib.GameProfile p)) {
             return false;
         }
         com.google.gson.JsonArray properties = new com.google.gson.JsonArray();
@@ -233,6 +232,11 @@ final class TapChannel extends AbstractChannel {
                                     + " too old)");
         }
         return loginGiven;
+    }
+
+    /** The profile a plugin gave the login ({@code startClientVerification}), or null. */
+    static Object givenProfile(ServerLoginPacketListenerImpl login) {
+        return Fields.get(login, ServerLoginPacketListenerImpl.class, "resolvedUserProfile");
     }
 
     /** Ends a login a plugin disconnected (Floodgate's kick) with Mojang's login disconnect. */

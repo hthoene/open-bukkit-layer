@@ -38,6 +38,12 @@
     "version": "2.22.0",
     "sha256": "e5b0211f98af1eaba712d9294997639a39209db1fc842394a0923820073ec65a"
   },
+  "floodgate": {
+    "source": "url",
+    "url": "https://download.geysermc.org/v2/projects/floodgate/versions/2.2.5/builds/141/downloads/spigot",
+    "version": "2.2.5-b141",
+    "sha256": "21570aff9ce17d6983928e8552777760e1ede5050026b04c686b0ae112e6fd7e"
+  },
   "LuckPerms": {
     "source": "modrinth:Vebnzrzj",
     "url": "https://cdn.modrinth.com/data/Vebnzrzj/versions/kDV5uNjT/LuckPerms-Bukkit-5.5.95.jar",

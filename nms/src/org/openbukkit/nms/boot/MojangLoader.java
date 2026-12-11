@@ -405,6 +405,23 @@ public final class MojangLoader extends URLClassLoader {
                         .return_());
     }
 
+    /**
+     * Paper's {@code startClientVerification(GameProfile)} of a login before Minecraft 26.4
+     * (Floodgate gives a Bedrock player's login its profile with it): Mojang's
+     * {@code startOfflineClientVerification}, which took its place.
+     */
+    private static Member startClientVerification() {
+        MethodTypeDesc type = MethodTypeDesc.ofDescriptor("(Lcom/mojang/authlib/GameProfile;)V");
+        return new Member(
+                "startClientVerification",
+                type.descriptorString(),
+                ClassFile.ACC_PUBLIC,
+                code -> code.aload(0)
+                        .aload(1)
+                        .invokespecial(ClassDesc.ofInternalName(LOGIN_LISTENER), "startOfflineClientVerification", type)
+                        .return_());
+    }
+
     /** A method {@code name descriptor} that does nothing and returns null (Paper's defaults of {@code Container}). */
     static Member nothing(String name, String descriptor) {
         MethodTypeDesc type = MethodTypeDesc.ofDescriptor(descriptor);
@@ -1060,6 +1077,7 @@ public final class MojangLoader extends URLClassLoader {
                     LOGIN_LISTENER,
                     List.of(
                             loginDisconnect(),
+                            startClientVerification(),
                             nothing("callPlayerPreLoginEvents", "(Lcom/mojang/authlib/GameProfile;)V")),
                     List.of()),
             add("net/minecraft/server/players/PlayerList", List.of(), List.of(open("playerIo"))),

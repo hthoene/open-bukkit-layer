@@ -216,6 +216,13 @@ public final class SelfTest {
                                 .size()
                         == 2,
                 "Paper's ClientboundSetPlayerTeamPacket.createMultiplePlayerPacket");
+        // Floodgate gives a Bedrock player's login its profile; the tap channel takes it from there.
+        var login = Fields.allocate(net.minecraft.server.network.ServerLoginPacketListenerImpl.class);
+        var profile = new com.mojang.authlib.GameProfile(UUID.randomUUID(), "bedrock");
+        net.minecraft.server.network.ServerLoginPacketListenerImpl.class
+                .getMethod("startClientVerification", com.mojang.authlib.GameProfile.class)
+                .invoke(login, profile);
+        check(TapChannel.givenProfile(login) == profile, "Paper's ServerLoginPacketListenerImpl.startClientVerification");
     }
 
     /** What plugins read of the shadow level and the server around it. */

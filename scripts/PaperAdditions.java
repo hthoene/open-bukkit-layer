@@ -58,8 +58,8 @@ public class PaperAdditions {
 
     /**
      * Members the layer adds that Paper does not have, on purpose: older Paper members that
-     * plugins still use (TabTPS reads tickTimes*, Floodgate calls callPlayerPreLoginEvents,
-     * VoxelBench raises spigotConfig.maxTntTicksPerTick) and the fields behind Paper's Starlight
+     * plugins still use (TabTPS reads tickTimes*, Floodgate calls callPlayerPreLoginEvents and
+     * startClientVerification, VoxelBench raises spigotConfig.maxTntTicksPerTick) and the fields behind Paper's Starlight
      * getters.
      */
     static final Set<String> KEPT = Set.of(
@@ -75,6 +75,8 @@ public class PaperAdditions {
                     + "[Lca/spottedleaf/moonrise/patches/starlight/light/SWMRNibbleArray;",
             "method net/minecraft/server/network/ServerLoginPacketListenerImpl"
                     + " callPlayerPreLoginEvents(Lcom/mojang/authlib/GameProfile;)V",
+            "method net/minecraft/server/network/ServerLoginPacketListenerImpl"
+                    + " startClientVerification(Lcom/mojang/authlib/GameProfile;)V",
             "method net/minecraft/world/entity/LivingEntity"
                     + " getBukkitLivingEntity()Lorg/bukkit/craftbukkit/entity/CraftLivingEntity;");
 

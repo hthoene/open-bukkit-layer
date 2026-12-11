@@ -310,6 +310,12 @@ SCENARIOS = [
         "a /npc list", "wait 1", "chat list",
         "a /npc remove", "wait 2", "probe removed entities world 4.5 200 2.5 4", "chat remove",
     ]},
+    # Floodgate injects into the server's connections (Bedrock logins); Java players still join
+    # through it, and its API answers.
+    {"name": "floodgate", "plugins": ["floodgate"], "steps": [
+        "wait 2", "probe api floodgate pt00000", "probe api_b floodgate pt00001",
+        "b hello from java", "wait 1", "chat chat",
+    ]},
     {"name": "CoreProtect", "plugins": ["CoreProtect"], "mask": NUMBERS, "steps": [
         "wait 5", "con setblock 2 200 2 stone", "con setblock 3 200 2 oak_planks", "wait 1",
         "b !dig 2 200 2", "wait 1", "b !dig 3 200 2", "wait 8",
@@ -325,5 +331,5 @@ SCENARIOS = [
 SUITE = [
     "Baseline (no plugins)", "Player.loadData", "WorldEdit", "PlotSquared", "Multiverse-Core", "LuckPerms",
     "EssentialsX", "EssentialsX Chat", "SkinsRestorer", "ProtocolLib", "Citizens", "CoreProtect", "WorldGuard",
-    "DecentHolograms", "CommandPanels", "PlaceholderAPI",
+    "DecentHolograms", "CommandPanels", "PlaceholderAPI", "floodgate",
 ]

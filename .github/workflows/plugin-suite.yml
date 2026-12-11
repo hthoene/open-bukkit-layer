@@ -55,7 +55,7 @@ jobs:
       # Pinned plugin jars (by their hash), Paper, Minecraft and the layer's libraries.
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
-          path: ~/.cache/soulshale-bukkit
+          path: ~/.cache/openbukkit
           key: plugin-suite-${{ hashFiles('scripts/plugins.lock.json', 'bukkit/resources/libraries.txt', 'compat/*/libraries.txt') }}
           restore-keys: plugin-suite-
       - name: Build Soulshale and its load bot

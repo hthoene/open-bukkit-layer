@@ -1,7 +1,7 @@
 # Release of the layer: a tag v<version> (the version of package/plugin.toml and Cargo.toml)
-# builds the archive soulshale-bukkit-<version>-<target>.tar.gz for each target Soulshale ships
+# builds the archive openbukkit-<version>-<target>.tar.gz for each target Soulshale ships
 # (Linux, Windows, macOS) and publishes them with SHA256SUMS as a GitHub release. Soulshale pins a
-# release with these hashes (crates/soulshale-server/bukkit-layer.txt) and downloads it when
+# release with these hashes (crates/soulshale-server/openbukkit.txt) and downloads it when
 # plugins/ holds Paper or Spigot plugins. A manual run is a dry run: the archives become workflow
 # artifacts. A tag also gets build provenance attestations of the archives and a keyless
 # Sigstore signature of SHA256SUMS (SHA256SUMS.sigstore.json). Only a pushed tag publishes (a
@@ -30,12 +30,12 @@ jobs:
         include:
           # Ubuntu 22.04 (glibc 2.35): the library must load next to Soulshale's glibc build
           # (soulshale-gnu, glibc 2.28) on Debian bookworm (2.36) in the Docker image.
-          - { runner: ubuntu-22.04, target: x86_64-unknown-linux-gnu, library: libsoulshale_jvm.so }
-          - { runner: ubuntu-22.04-arm, target: aarch64-unknown-linux-gnu, library: libsoulshale_jvm.so }
+          - { runner: ubuntu-22.04, target: x86_64-unknown-linux-gnu, library: libopenbukkit_jvm.so }
+          - { runner: ubuntu-22.04-arm, target: aarch64-unknown-linux-gnu, library: libopenbukkit_jvm.so }
           # The C runtime linked in, like soulshale.exe: no Visual C++ redistributable needed.
-          - { runner: windows-latest, target: x86_64-pc-windows-msvc, library: soulshale_jvm.dll, rustflags: "-C target-feature=+crt-static" }
-          - { runner: macos-latest, target: aarch64-apple-darwin, library: libsoulshale_jvm.dylib }
-          - { runner: macos-15-intel, target: x86_64-apple-darwin, library: libsoulshale_jvm.dylib }
+          - { runner: windows-latest, target: x86_64-pc-windows-msvc, library: openbukkit_jvm.dll, rustflags: "-C target-feature=+crt-static" }
+          - { runner: macos-latest, target: aarch64-apple-darwin, library: libopenbukkit_jvm.dylib }
+          - { runner: macos-15-intel, target: x86_64-apple-darwin, library: libopenbukkit_jvm.dylib }
     runs-on: ${{ matrix.runner }}
     env:
       RUSTFLAGS: ${{ matrix.rustflags }}
@@ -46,7 +46,7 @@ jobs:
       # Dry runs only: restored build output would go into the published archives unchecked.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         if: ${{ !startsWith(github.ref, 'refs/tags/') }}
-      - run: cargo build --release --locked -p soulshale-jvm --lib
+      - run: cargo build --release --locked -p openbukkit-jvm --lib
       # The build records its target; the host refuses a library of another target.
       - shell: bash
         run: |
@@ -84,7 +84,7 @@ jobs:
         if: ${{ !startsWith(github.ref, 'refs/tags/') }}
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
-          path: ~/.cache/soulshale-bukkit
+          path: ~/.cache/openbukkit
           key: libraries-${{ hashFiles('bukkit/resources/libraries.txt', 'compat/*/libraries.txt') }}
       - name: Version matches the tag
         if: startsWith(github.ref, 'refs/tags/')
@@ -145,4 +145,4 @@ jobs:
         run: |
           cd dist
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --generate-notes \
-            --title "soulshale-bukkit ${GITHUB_REF_NAME#v}" *.tar.gz SHA256SUMS SHA256SUMS.sigstore.json
+            --title "Open Bukkit Layer ${GITHUB_REF_NAME#v}" *.tar.gz SHA256SUMS SHA256SUMS.sigstore.json

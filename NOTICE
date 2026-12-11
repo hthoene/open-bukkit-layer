@@ -1,12 +1,12 @@
-soulshale-bukkit
-Copyright 2026 Hannes Thöne and the Soulshale contributors
+Open Bukkit Layer
+Copyright 2026 Hannes Thöne and the Open Bukkit Layer contributors
 
 This repository contains two parts under different licences:
 
-- soulshale-jvm/ (the native JVM host plugin, the Java bindings of Soulshale's plugin ABI and
-  their generator, and scripts/): Apache License 2.0, see soulshale-jvm/LICENSE.
+- openbukkit-jvm/ (the native JVM host plugin, the Java bindings of Soulshale's plugin ABI and
+  their generator, and scripts/): Apache License 2.0, see openbukkit-jvm/LICENSE.
 - Everything else, in particular bukkit/ (the implementation of the Bukkit/Paper API on
-  Soulshale) and examples/: GNU General Public License version 3, see LICENSE.
+  Soulshale's plugin ABI) and examples/: GNU General Public License version 3, see LICENSE.
 
 The implementation is written from the public API (signatures and documentation) and from
 Vanilla's observable behaviour. It contains no code of CraftBukkit, Spigot, Paper or Folia.
@@ -26,7 +26,7 @@ Uses at build or run time: soulshale-abi (Apache-2.0), libloading (ISC), jni-sys
 Apache-2.0).
 
 Distributed with the layer: GeyserMC's Cumulus 1.1.2 (org.geysermc.cumulus:cumulus, MIT,
-Copyright (c) 2020-2023 GeyserMC), unmodified, inside compat/soulshale-compat-floodgate.jar with its licence in
+Copyright (c) 2020-2023 GeyserMC), unmodified, inside compat/openbukkit-compat-floodgate.jar with its licence in
 META-INF/LICENSE-cumulus.txt. The Floodgate API classes of compat/floodgate
-(org.geysermc.floodgate.*) are Soulshale's own implementation, written from Floodgate's public
+(org.geysermc.floodgate.*) are the Open Bukkit Layer's own implementation, written from Floodgate's public
 API (MIT); they contain no Floodgate code.

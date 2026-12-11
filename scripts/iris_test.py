@@ -26,7 +26,7 @@ import threading
 import time
 import urllib.request
 
-UA = "soulshale-bukkit-iris-test"
+UA = "openbukkit-iris-test"
 WORLD = "it763"
 PROPERTIES = """server-port={port}
 online-mode=false
@@ -67,15 +67,15 @@ def download(url, path):
 
 
 def previous_layer(version, cache):
-    """The bukkit/ folder of a layer release (downloaded once into the cache)."""
+    """The openbukkit/ folder of a layer release (downloaded once into the cache)."""
     root = os.path.join(cache, "iris-test", f"layer-{version}")
-    if not os.path.isdir(os.path.join(root, "bukkit")):
+    if not os.path.isdir(os.path.join(root, "openbukkit")):
         os.makedirs(root, exist_ok=True)
-        tgz = download(f"https://github.com/hthoene/soulshale-bukkit/releases/download/v{version}/"
-                       f"soulshale-bukkit-{version}-x86_64-unknown-linux-gnu.tar.gz", os.path.join(root, "layer.tgz"))
+        tgz = download(f"https://github.com/hthoene/open-bukkit-layer/releases/download/v{version}/"
+                       f"openbukkit-{version}-x86_64-unknown-linux-gnu.tar.gz", os.path.join(root, "layer.tgz"))
         with tarfile.open(tgz) as t:
             t.extractall(root, filter="data")
-    return os.path.join(root, "bukkit")
+    return os.path.join(root, "openbukkit")
 
 
 def paper_jar(cache, version):
@@ -168,7 +168,7 @@ def walk(args, server, port, work, phase):
 
 def run_phase(args, target, work, phase, port, layer):
     if layer is not None:
-        dst = os.path.join(work, "plugins", "bukkit")
+        dst = os.path.join(work, "plugins", "openbukkit")
         for f in os.listdir(layer):
             src = os.path.join(layer, f)
             if os.path.isdir(src):
@@ -179,9 +179,9 @@ def run_phase(args, target, work, phase, port, layer):
                 shutil.copy2(src, dst)
     env = dict(os.environ)
     if target == "soulshale":
-        env["SOULSHALE_PLUGINS__BUKKIT__AUTO_SETUP"] = "false"
+        env["SOULSHALE_PLUGINS__OPENBUKKIT__AUTO_SETUP"] = "false"
         # The same Java heap as Paper's, so both pregenerate under the same memory pressure.
-        env["SOULSHALE_JVM_OPTIONS"] = f"-Xmx{args.heap}M"
+        env["OPENBUKKIT_JVM_OPTIONS"] = f"-Xmx{args.heap}M"
         cmd = [args.server]
     else:
         cmd = [args.java, f"-Xmx{args.heap}M", "-jar", args.paper_jar, "--nogui"]
@@ -240,7 +240,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--server", required=True, help="soulshale binary")
     ap.add_argument("--loadbot", required=True)
-    ap.add_argument("--layer", required=True, help="bukkit/ folder of this build")
+    ap.add_argument("--layer", required=True, help="openbukkit/ folder of this build")
     ap.add_argument("--iris", required=True, help="the Iris plugin jar")
     ap.add_argument("--java", required=True)
     ap.add_argument("--out", required=True)

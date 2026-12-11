@@ -2,7 +2,7 @@
 package com.meteordevelopments.duels.util.compat;
 
 import com.meteordevelopments.duels.util.StringUtil;
-import dev.soulshale.bukkit.VCustomInventory;
+import org.openbukkit.VCustomInventory;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.inventory.Inventory;
 

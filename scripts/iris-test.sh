@@ -21,9 +21,9 @@ BUILD_LAYER=1
 for a in "$@"; do
     if [[ "$a" == --no-build ]]; then BUILD_LAYER=""; else ARGS+=("$a"); fi
 done
-if [[ -n "$BUILD_LAYER" || ! -d "$BUILD/dist/plugins/bukkit" ]]; then
+if [[ -n "$BUILD_LAYER" || ! -d "$BUILD/dist/plugins/openbukkit" ]]; then
     "$ROOT/scripts/build.sh" >/dev/null
 fi
 exec python3 "$ROOT/scripts/iris_test.py" --server "$(realpath "$SOULSHALE_BIN")" \
-    --loadbot "$(realpath "$LOADBOT_BIN")" --layer "$BUILD/dist/plugins/bukkit" --iris "$(realpath "$IRIS_JAR")" \
+    --loadbot "$(realpath "$LOADBOT_BIN")" --layer "$BUILD/dist/plugins/openbukkit" --iris "$(realpath "$IRIS_JAR")" \
     --java "$JAVA" --out "$BUILD/iris-test" --cache "$CACHE" "${ARGS[@]}"

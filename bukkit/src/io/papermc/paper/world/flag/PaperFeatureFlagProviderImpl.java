@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package io.papermc.paper.world.flag;
 
-import dev.soulshale.bukkit.NmsMode;
+import org.openbukkit.NmsMode;
 import java.util.LinkedHashSet;
 import java.util.Set;
 import net.kyori.adventure.key.Key;
@@ -20,7 +20,7 @@ public final class PaperFeatureFlagProviderImpl implements FeatureFlagProvider {
     @Override
     public Set<FeatureFlag> requiredFeatures(FeatureDependant dependant) {
         if (!NmsMode.running()) {
-            throw new UnsupportedOperationException("Soulshale: FeatureDependant.requiredFeatures needs Minecraft's "
+            throw new UnsupportedOperationException("Open Bukkit Layer: FeatureDependant.requiredFeatures needs Minecraft's "
                     + "registries (NMS mode), which this server has not started");
         }
         return Mojang.requiredFeatures(dependant);
@@ -40,7 +40,7 @@ public final class PaperFeatureFlagProviderImpl implements FeatureFlagProvider {
                 default -> null;
             };
             if (registry == null || !(dependant instanceof Keyed keyed)) {
-                throw new UnsupportedOperationException("Soulshale: required features of " + dependant + " are not known");
+                throw new UnsupportedOperationException("Open Bukkit Layer: required features of " + dependant + " are not known");
             }
             org.bukkit.NamespacedKey key = keyed.getKey();
             Object value = registry.getValue(net.minecraft.resources.Identifier.fromNamespaceAndPath(key.getNamespace(), key.getKey()));

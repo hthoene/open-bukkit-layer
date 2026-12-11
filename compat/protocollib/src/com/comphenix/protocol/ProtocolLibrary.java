@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.comphenix.protocol;
 
-import dev.soulshale.bukkit.compat.protocollib.SoulshaleProtocolManager;
+import org.openbukkit.compat.protocollib.OpenBukkitProtocolManager;
 import org.bukkit.plugin.Plugin;
 
 /** The entry point of ProtocolLib's API. */
@@ -24,7 +24,7 @@ public class ProtocolLibrary {
     }
 
     public static ProtocolManager getProtocolManager() {
-        return SoulshaleProtocolManager.INSTANCE;
+        return OpenBukkitProtocolManager.INSTANCE;
     }
 
     public static void disableUpdates() {

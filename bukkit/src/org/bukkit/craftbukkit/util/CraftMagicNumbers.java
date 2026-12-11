@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.bukkit.craftbukkit.util;
 
-import dev.soulshale.bukkit.NmsMode;
+import org.openbukkit.NmsMode;
 import net.minecraft.core.registries.BuiltInRegistries;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;

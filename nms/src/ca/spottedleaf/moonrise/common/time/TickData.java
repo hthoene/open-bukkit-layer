@@ -20,14 +20,14 @@ public final class TickData {
     /** The interval's report; null when the server has not measured a tick yet. */
     public TickReportData generateTickReport(TickTime inProgress, long now, long nanosecondsPerTick) {
         int ticks = (int) Math.clamp(intervalNanos / Math.max(nanosecondsPerTick, 1), 1, MAX_TICKS);
-        long[] measured = dev.soulshale.nms.Nms.tickTimes();
+        long[] measured = org.openbukkit.nms.Nms.tickTimes();
         if (measured != null) {
             long[] times = java.util.Arrays.stream(measured).limit(ticks).filter(t -> t > 0).toArray();
             if (times.length > 0) {
                 return new TickReportData(new SegmentedAverage(times));
             }
         }
-        long average = Math.round(dev.soulshale.nms.Nms.averageTickMillis() * 1_000_000);
+        long average = Math.round(org.openbukkit.nms.Nms.averageTickMillis() * 1_000_000);
         if (average <= 0) {
             return null;
         }

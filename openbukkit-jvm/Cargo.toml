@@ -1,0 +1,33 @@
+[package]
+name = "openbukkit-jvm"
+description = "The JVM host of the Open Bukkit Layer: a native plugin of the Soulshale plugin ABI that hosts a Java virtual machine, with generated Java bindings for the ABI."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+license = "Apache-2.0"
+publish = false
+default-run = "openbukkit-jvm-bindgen"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "openbukkit-jvm-bindgen"
+path = "src/bin/bindgen.rs"
+
+[dependencies]
+# Pinned by commit; a newer ABI: set rev to that commit of dev.
+soulshale-abi = { git = "https://github.com/hthoene/soulshale", rev = "c710e7e9495fcd624bd3e4c0e5110bcb7772b9be" }
+libloading = "0.8"
+jni-sys = "0.4"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = [
+    "Win32_System_JobObjects",
+    "Win32_System_SystemInformation",
+    "Win32_System_Threading",
+] }

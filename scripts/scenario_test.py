@@ -218,7 +218,7 @@ class Side:
             elif entry in ("libraries", "versions", "cache", "paper.jar"):
                 os.symlink(os.path.abspath(src), os.path.join(self.work, entry))
         if self.kind == "soulshale":
-            layer = os.path.join(plugins, "bukkit")
+            layer = os.path.join(plugins, "openbukkit")
             os.makedirs(layer)
             libraries = os.path.join(layer, "libraries")
             os.makedirs(libraries)
@@ -235,7 +235,7 @@ class Side:
                     shutil.copy2(src, layer)
             with open(os.path.join(self.work, "soulshale.toml"), "w") as fh:
                 # Paper's rules (the default of new servers), the local layer as it is.
-                fh.write('profile = "paper"\n\n[plugins.bukkit]\nauto-update = false\n')
+                fh.write('profile = "paper"\n\n[plugins.openbukkit]\nauto-update = false\n')
         shutil.copy2(self.args.probe, plugins)
         for j in jars:
             shutil.copy2(j, plugins)
@@ -278,7 +278,7 @@ class Side:
     def probe(self, query, timeout=20):
         self.seq += 1
         qid = f"q{self.seq}"
-        out = os.path.join(self.work, "plugins", "SoulshaleProbe", "out.jsonl")
+        out = os.path.join(self.work, "plugins", "OpenBukkitProbe", "out.jsonl")
         self.server.send(f"ssprobe {qid} {query}")
         end = time.time() + timeout
         while time.time() < end:

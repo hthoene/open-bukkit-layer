@@ -2,7 +2,7 @@
 // Paper's additions to Mojang's classes: NMS mode loads Mojang's own server classes, so every
 // class, method and field Paper's server adds to net.minecraft (getBukkitEntity(),
 // ServerGamePacketListenerImpl.internalTeleport(Location), ...) is missing there unless the layer
-// adds it (dev.soulshale.nms.boot.MojangLoader, ADDITIONS); a plugin that calls one gets
+// adds it (org.openbukkit.nms.boot.MojangLoader, ADDITIONS); a plugin that calls one gets
 // NoSuchMethodError. From the class files alone (signatures only, nothing is loaded from either
 // server), it compares Paper's server jar with Mojang's of the same version and checks that
 //   1. every addition a plugin can link to (not private, not synthetic) is either built by the
@@ -122,7 +122,7 @@ public class PaperAdditions {
                 }
                 continue;
             }
-            if (!additions.contains(b) && !mojangHas(mojang, b) && !parts[2].startsWith("soulshale") && !KEPT.contains(b)
+            if (!additions.contains(b) && !mojangHas(mojang, b) && !parts[2].startsWith("openbukkit") && !KEPT.contains(b)
                     && declaring(paper, parts[1], parts[2], parts[0].equals("field")) == null) {
                 errors.add("the layer adds a member Paper does not have (changed signature?): " + b);
             }
@@ -146,7 +146,7 @@ public class PaperAdditions {
         try (URLClassLoader loader = new URLClassLoader(new URL[] {nmsClasses.toUri().toURL()},
                 ClassLoader.getPlatformClassLoader())) {
             @SuppressWarnings("unchecked")
-            Set<String> added = (Set<String>) loader.loadClass("dev.soulshale.nms.boot.MojangLoader").getMethod("added")
+            Set<String> added = (Set<String>) loader.loadClass("org.openbukkit.nms.boot.MojangLoader").getMethod("added")
                     .invoke(null);
             return added;
         }
@@ -157,7 +157,7 @@ public class PaperAdditions {
         try (URLClassLoader loader = new URLClassLoader(new URL[] {nmsClasses.toUri().toURL()},
                 ClassLoader.getPlatformClassLoader())) {
             @SuppressWarnings("unchecked")
-            Set<String> refs = (Set<String>) loader.loadClass("dev.soulshale.nms.boot.MojangLoader").getMethod("references")
+            Set<String> refs = (Set<String>) loader.loadClass("org.openbukkit.nms.boot.MojangLoader").getMethod("references")
                     .invoke(null);
             return refs;
         }
@@ -171,9 +171,9 @@ public class PaperAdditions {
     static String missing(String ref, Set<String> built, Map<String, Type> mojang, Path nmsClasses) throws IOException {
         String[] p = ref.split(" ", 3);
         boolean field = p[0].equals("field");
-        if (p[2].startsWith("soulshale$")) {
+        if (p[2].startsWith("openbukkit$")) {
             // a Mojang method the layer renamed to wrap it
-            p[2] = p[2].substring("soulshale$".length());
+            p[2] = p[2].substring("openbukkit$".length());
             ref = p[0] + " " + p[1] + " " + p[2];
         }
         if (mojang.containsKey(p[1])) {
@@ -185,7 +185,7 @@ public class PaperAdditions {
         }
         Path file = nmsClasses.resolve(p[1] + ".class");
         if (!Files.exists(file)) {
-            return p[1].startsWith(MC) || p[1].startsWith("dev/soulshale/") ? "a missing class" : null;
+            return p[1].startsWith(MC) || p[1].startsWith("org/openbukkit/") ? "a missing class" : null;
         }
         ClassModel m = ClassFile.of().parse(Files.readAllBytes(file));
         boolean found = field

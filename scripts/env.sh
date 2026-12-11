@@ -29,7 +29,7 @@ export JAVA_HOME
 JAVAC="$JAVA_HOME/bin/javac"
 JAR="$JAVA_HOME/bin/jar"
 JAVA="$JAVA_HOME/bin/java"
-CACHE="${SOULSHALE_BUKKIT_CACHE:-$HOME/.cache/soulshale-bukkit}"
+CACHE="${OPENBUKKIT_CACHE:-$HOME/.cache/openbukkit}"
 BUILD="$ROOT/build"
 
 # Downloads the jars of a list (<group:artifact:version> <sha256> [<file version>], the file

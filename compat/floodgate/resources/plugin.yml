@@ -1,8 +1,8 @@
 name: floodgate
 version: 2.2.5
-description: Floodgate's API for the Bedrock players of Soulshale's own Bedrock frontend (Soulshale's own implementation; forms by GeyserMC's Cumulus, MIT).
+description: Floodgate's API for the Bedrock players of Soulshale's own Bedrock frontend (the Open Bukkit Layer's own implementation; forms by GeyserMC's Cumulus, MIT).
 authors: [Soulshale]
-main: dev.soulshale.bukkit.compat.floodgate.FloodgatePlugin
+main: org.openbukkit.compat.floodgate.FloodgatePlugin
 load: STARTUP
 api-version: "1.13"
 folia-supported: true

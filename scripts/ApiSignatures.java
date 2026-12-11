@@ -41,8 +41,8 @@ public class ApiSignatures {
 
     record Type(String name, int flags, String superName, List<String> interfaces, List<Member> methods, List<Member> fields) {}
 
-    static final String ADAPTERS = "dev/soulshale/bukkit/LegacyAdapters";
-    static final String REPLACES = "Ldev/soulshale/bukkit/LegacyAdapters$Replaces;";
+    static final String ADAPTERS = "org/openbukkit/LegacyAdapters";
+    static final String REPLACES = "Lorg/openbukkit/LegacyAdapters$Replaces;";
 
     public static void main(String[] args) throws IOException {
         Map<String, Type> older = new HashMap<>();

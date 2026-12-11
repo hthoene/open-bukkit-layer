@@ -8,11 +8,11 @@ python3 scripts/provenance.py headers
 bash scripts/names.sh
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
-cargo run -q -p soulshale-jvm --bin soulshale-jvm-bindgen -- --check soulshale-jvm/java/src
+cargo run -q -p openbukkit-jvm --bin openbukkit-jvm-bindgen -- --check openbukkit-jvm/java/src
 python3 scripts/abi_offsets.py
 fetch_libraries
 fetch_minecraft
-compile_java "$BUILD/check/jvm" "" soulshale-jvm/java/src
+compile_java "$BUILD/check/jvm" "" openbukkit-jvm/java/src
 compile_java "$BUILD/check/nms" "$CLASSPATH_LIBS:$CLASSPATH_MC" nms/src nms/test
 # Paper's additions to Mojang's classes: NMS mode builds each one or lists it as open, and every
 # member it adds resolves (Paper's signature, existing targets).

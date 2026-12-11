@@ -26,7 +26,7 @@ public class StructureModifier<T> {
         Object target();
 
         /** The kind of a slot. */
-        dev.soulshale.bukkit.compat.protocollib.Kind kind(int slot);
+        org.openbukkit.compat.protocollib.Kind kind(int slot);
     }
 
     private final Fields fields;
@@ -54,7 +54,7 @@ public class StructureModifier<T> {
         if (index < 0 || index >= slots.length) {
             throw new FieldAccessException("No field with type " + (type == null ? "Object" : type.getName())
                     + " exists at index " + index + " of " + (fields == null ? "this structure" : fields.describe())
-                    + (slots.length == 0 && fields != null ? " (Soulshale maps no such field of this packet)" : ""));
+                    + (slots.length == 0 && fields != null ? " (the Open Bukkit Layer maps no such field of this packet)" : ""));
         }
         return slots[index];
     }
@@ -74,7 +74,7 @@ public class StructureModifier<T> {
 
     /** A Java field with the type of the field at {@code index} (Soulshale's packets have none of their own). */
     public java.lang.reflect.Field getField(int index) {
-        return dev.soulshale.bukkit.compat.protocollib.FieldTypes.of(fields.kind(slot(index)));
+        return org.openbukkit.compat.protocollib.FieldTypes.of(fields.kind(slot(index)));
     }
 
     public T readSafely(int index) throws FieldAccessException {
@@ -155,7 +155,7 @@ public class StructureModifier<T> {
         if (target instanceof com.comphenix.protocol.events.PacketContainer p) {
             return p.getModifier().withType(type, converter);
         }
-        throw new FieldAccessException("Soulshale: only packets can be targets");
+        throw new FieldAccessException("Open Bukkit Layer: only packets can be targets");
     }
 
     @Override

@@ -1,12 +1,12 @@
-name: SoulshaleBehave
+name: OpenBukkitBehave
 version: 1.0.0
-main: dev.soulshale.examples.behave.BehavePlugin
+main: org.openbukkit.examples.behave.BehavePlugin
 api-version: '26.3'
 load: STARTUP
-description: Measurement plugin of scripts/behave-test.sh (the behaviour comparison with Paper). Records every event, calls the API and reports the state of a test area; answers the console command ssbehave in plugins/SoulshaleBehave/out.jsonl.
+description: Measurement plugin of scripts/behave-test.sh (the behaviour comparison with Paper). Records every event, calls the API and reports the state of a test area; answers the console command ssbehave in plugins/OpenBukkitBehave/out.jsonl.
 commands:
   ssbehave:
-    description: Behaviour comparison command (console only), answered in plugins/SoulshaleBehave/out.jsonl.
+    description: Behaviour comparison command (console only), answered in plugins/OpenBukkitBehave/out.jsonl.
   bcmd:
     description: A plugin command for the comparison's command scenarios.
     usage: /bcmd [words]

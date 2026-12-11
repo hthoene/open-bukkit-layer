@@ -1,0 +1,368 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package org.openbukkit;
+
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Queue;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import org.bukkit.Location;
+import org.bukkit.NamespacedKey;
+import org.bukkit.block.TileState;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.InventoryView;
+import org.bukkit.map.MapView;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectType;
+
+/**
+ * Player methods of #588 that only talk to the player's client: fake effect and block entity
+ * updates, a map sent at once, cookies asked from the client, and a data slot of the open
+ * menu ({@code setWindowProperty}).
+ */
+public interface VPlayerGaps extends Player {
+    /**
+     * Bukkit's {@code saveData}: writes the player's data file. The server writes every online
+     * player's at once ({@code savePlayers}), this one's included.
+     */
+    @Override
+    default void saveData() {
+        org.bukkit.Bukkit.getServer().savePlayers();
+    }
+
+    // ----- Packets to this client only
+
+    /** {@code update_mob_effect} of an entity, seen only by this player (Vanilla's flags: ambient, particles, icon). */
+    @Override
+    default void sendPotionEffectChange(LivingEntity entity, PotionEffect effect) {
+        Objects.requireNonNull(entity, "Entity cannot be null");
+        Objects.requireNonNull(effect, "Effect cannot be null");
+        int id = VMenuViews.registryId("minecraft:mob_effect", effect.getType().getKey());
+        if (id < 0) {
+            throw new IllegalArgumentException("Unknown effect " + effect.getType().getKey());
+        }
+        int flags = (effect.isAmbient() ? 1 : 0) | (effect.hasParticles() ? 2 : 0) | (effect.hasIcon() ? 4 : 0);
+        ClientPackets.send(getUniqueId(), ClientPackets.of("minecraft:update_mob_effect", new ClientPackets.Buf()
+                .varInt(entity.getEntityId()).varInt(id).varInt(effect.getAmplifier()).varInt(effect.getDuration()).u8(flags)));
+    }
+
+    @Override
+    default void sendPotionEffectChangeRemove(LivingEntity entity, PotionEffectType type) {
+        Objects.requireNonNull(entity, "Entity cannot be null");
+        Objects.requireNonNull(type, "Type cannot be null");
+        int id = VMenuViews.registryId("minecraft:mob_effect", type.getKey());
+        if (id < 0) {
+            throw new IllegalArgumentException("Unknown effect " + type.getKey());
+        }
+        ClientPackets.send(getUniqueId(), ClientPackets.of("minecraft:remove_mob_effect",
+                new ClientPackets.Buf().varInt(entity.getEntityId()).varInt(id)));
+    }
+
+    /** {@code block_entity_data} with the tile state's data at the location, seen only by this player. */
+    @Override
+    default void sendBlockUpdate(Location location, TileState tileState) {
+        Objects.requireNonNull(location, "Location cannot be null");
+        Objects.requireNonNull(tileState, "TileState cannot be null");
+        if (!(tileState instanceof VTileState t)) {
+            throw new IllegalArgumentException("Not a tile state of the Open Bukkit Layer: " + tileState);
+        }
+        Map<String, Object> data = new java.util.LinkedHashMap<>(t.nbt());
+        Object type = data.remove("id");
+        int typeId = type instanceof String s ? VMenuViews.registryId("minecraft:block_entity_type", NamespacedKey.fromString(s)) : -1;
+        if (typeId < 0) {
+            throw new IllegalArgumentException("A tile state without a block entity type: " + tileState);
+        }
+        data.remove("x");
+        data.remove("y");
+        data.remove("z");
+        byte[] named = BinaryNbt.write(data);
+        ClientPackets.Buf b = new ClientPackets.Buf().i64(blockPos(location)).varInt(typeId);
+        // Network NBT: the root's type byte without its name.
+        b.u8(named[0]);
+        b.out.write(named, 3, named.length - 3);
+        ClientPackets.send(getUniqueId(), ClientPackets.of("minecraft:block_entity_data", b));
+    }
+
+    private static long blockPos(Location l) {
+        return ((long) (l.getBlockX() & 0x3FFFFFF) << 38) | ((long) (l.getBlockZ() & 0x3FFFFFF) << 12) | (l.getBlockY() & 0xFFF);
+    }
+
+    @Override
+    default void sendMap(MapView map) {
+        Objects.requireNonNull(map, "Map cannot be null");
+        if (!(map instanceof VMapView v)) {
+            throw new IllegalArgumentException("Not a map of the Open Bukkit Layer: " + map);
+        }
+        v.sendTo(this);
+    }
+
+    // ----- Cookies
+
+    /**
+     * Asks the client for its cookie under {@code key}; completes with its bytes, or null when it
+     * has none (as Paper's). The answer is taken from the server's packets, never handled there.
+     */
+    @Override
+    default CompletableFuture<byte[]> retrieveCookie(NamespacedKey key) {
+        Objects.requireNonNull(key, "Cookie key cannot be null");
+        CompletableFuture<byte[]> future = new CompletableFuture<>();
+        Cookies.listen();
+        Cookies.PENDING.computeIfAbsent(getUniqueId(), k -> new ConcurrentHashMap<>())
+                .computeIfAbsent(key.toString(), k -> new ConcurrentLinkedQueue<>()).add(future);
+        if (!ClientPackets.send(getUniqueId(), ClientPackets.of("minecraft:cookie_request", new ClientPackets.Buf().string(key.toString())))) {
+            Cookies.PENDING.getOrDefault(getUniqueId(), Map.of()).getOrDefault(key.toString(), new ConcurrentLinkedQueue<>()).remove(future);
+            future.completeExceptionally(new IllegalStateException("Player is not online"));
+        }
+        return future;
+    }
+
+    /** The cookie requests waiting for their answer, by player and key. */
+    final class Cookies {
+        private Cookies() {}
+
+        static final Map<UUID, Map<String, Queue<CompletableFuture<byte[]>>>> PENDING = new ConcurrentHashMap<>();
+        private static volatile boolean listening;
+        /** Vanilla's longest cookie payload. */
+        private static final int MAX_PAYLOAD = 5120;
+
+        static synchronized void listen() {
+            if (listening) {
+                return;
+            }
+            listening = true;
+            ServerPackets.listen(org.openbukkit.abi.SoulNetwork.packet_state.PLAY, org.openbukkit.abi.SoulNetwork.packet_direction.SERVERBOUND,
+                    "minecraft:cookie_response", Cookies::answer);
+        }
+
+        /** {@code cookie_response}: the key, then the payload when the client has one. */
+        private static byte[] answer(long connection, UUID player, String address, byte[] body) {
+            ServerPackets.Reader r = new ServerPackets.Reader(body);
+            r.varInt();
+            String key = r.string(32767);
+            byte[] payload = null;
+            if (r.u8() != 0) {
+                int len = r.varInt();
+                if (len < 0 || len > MAX_PAYLOAD || r.at + len > body.length) {
+                    return null;
+                }
+                payload = java.util.Arrays.copyOfRange(body, r.at, r.at + len);
+            }
+            Map<String, Queue<CompletableFuture<byte[]>>> byKey = PENDING.get(player);
+            Queue<CompletableFuture<byte[]>> waiting = byKey == null ? null : byKey.get(key);
+            CompletableFuture<byte[]> f = waiting == null ? null : waiting.poll();
+            if (f == null) {
+                // Not asked by a plugin: the server's own handling (it never asks).
+                return null;
+            }
+            f.complete(payload);
+            return ServerPackets.CANCEL;
+        }
+    }
+
+    // ----- The open menu
+
+    /** A data slot of the open menu (furnace progress, enchantment costs, ...) when the menu is of the property's type. */
+    @Override
+    default boolean setWindowProperty(InventoryView.Property prop, int value) {
+        Objects.requireNonNull(prop, "Property cannot be null");
+        InventoryView view = getOpenInventory();
+        if (view.getType() != prop.getType()) {
+            return false;
+        }
+        VMenuViews.setData((VPlayer) this, prop.getId(), value);
+        return true;
+    }
+
+    // ----- Player state of entities 1.8
+
+    @Override
+    default int getExpCooldown() {
+        return (int) VEntityTraits.number(this, VEntityTraits.PLAYER_EXP_COOLDOWN, "Player.getExpCooldown");
+    }
+
+    @Override
+    default void setExpCooldown(int ticks) {
+        ticks = ApiEvents.expCooldown(this, ticks);
+        VEntityTraits.set(this, VEntityTraits.PLAYER_EXP_COOLDOWN, ticks, "Player.setExpCooldown");
+    }
+
+    /** Since the player's last action (moving, clicking, chatting), as the idle timeout counts. */
+    @Override
+    default java.time.Duration getIdleDuration() {
+        return java.time.Duration.ofMillis((long) VEntityTraits.number(this, VEntityTraits.PLAYER_IDLE_MILLIS, "Player.getIdleDuration"));
+    }
+
+    @Override
+    default void resetIdleDuration() {
+        VEntityTraits.set(this, VEntityTraits.PLAYER_IDLE_MILLIS, 0, "Player.resetIdleDuration");
+    }
+
+    @Override
+    default boolean isTransferred() {
+        return VEntityTraits.flag(this, VEntityTraits.PLAYER_TRANSFERRED, "Player.isTransferred");
+    }
+
+    @Override
+    default void setDeathScreenScore(int score) {
+        VEntityTraits.set(this, VEntityTraits.PLAYER_DEATH_SCORE, score, "Player.setDeathScreenScore");
+    }
+
+    /** {@code TRUE}: fall damage also while flying; {@code FALSE} and {@code NOT_SET}: Vanilla's (none). */
+    @Override
+    default void setFlyingFallDamage(net.kyori.adventure.util.TriState flyingFallDamage) {
+        Objects.requireNonNull(flyingFallDamage, "flyingFallDamage cannot be null");
+        int v = switch (flyingFallDamage) {
+            case TRUE -> 1;
+            case FALSE -> 0;
+            case NOT_SET -> -1;
+        };
+        VEntityTraits.set(this, VEntityTraits.PLAYER_FLYING_FALL_DAMAGE, v, "Player.setFlyingFallDamage");
+    }
+
+    @Override
+    default net.kyori.adventure.util.TriState hasFlyingFallDamage() {
+        int v = (int) VEntityTraits.number(this, VEntityTraits.PLAYER_FLYING_FALL_DAMAGE, "Player.hasFlyingFallDamage");
+        return v < 0 ? net.kyori.adventure.util.TriState.NOT_SET : net.kyori.adventure.util.TriState.byBoolean(v != 0);
+    }
+
+    @Override
+    default void setViewDistance(int viewDistance) {
+        if (viewDistance < 2 || viewDistance > 32) {
+            throw new IllegalArgumentException("View distance " + viewDistance + " is out of range of [2, 32]");
+        }
+        VEntityTraits.set(this, VEntityTraits.PLAYER_VIEW_DISTANCE, viewDistance, "Player.setViewDistance");
+    }
+
+    /**
+     * Paper's send view distance: the chunks the client gets. Soulshale sends a player the chunks
+     * of its own view distance, so this sets that ({@link #setViewDistance}).
+     */
+    @Override
+    default void setSendViewDistance(int viewDistance) {
+        if (viewDistance < 2 || viewDistance > 32) {
+            throw new IllegalArgumentException("Send view distance " + viewDistance + " is out of range of [2, 32]");
+        }
+        VEntityTraits.set(this, VEntityTraits.PLAYER_VIEW_DISTANCE, viewDistance, "Player.setSendViewDistance");
+    }
+
+    @Override
+    default void setSimulationDistance(int simulationDistance) {
+        if (simulationDistance < 2 || simulationDistance > 32) {
+            throw new IllegalArgumentException("Simulation distance " + simulationDistance + " is out of range of [2, 32]");
+        }
+        VEntityTraits.set(this, VEntityTraits.PLAYER_SIMULATION_DISTANCE, simulationDistance, "Player.setSimulationDistance");
+    }
+
+    @Override
+    default org.bukkit.entity.FishHook getFishHook() {
+        UUID id = VEntityTraits.uuid(this, VEntityTraits.PLAYER_FISHING, "HumanEntity.getFishHook");
+        return id != null && VEntityKinds.entity(id) instanceof org.bukkit.entity.FishHook h ? h : null;
+    }
+
+    /** Paper's {@code gameMode.destroyBlock}: breaks the block as this player would (tool, drops, events). */
+    @Override
+    default boolean breakBlock(org.bukkit.block.Block block) {
+        Objects.requireNonNull(block, "Block cannot be null");
+        if (!block.getWorld().equals(getWorld())) {
+            throw new IllegalArgumentException("Cannot break blocks across worlds");
+        }
+        // Paper's BlockBreakEvent, fired here (also for air, which then stays): the server's
+        // would re-enter this call.
+        if (Events.listens(org.bukkit.event.block.BlockBreakEvent.class)
+                && !ApiEvents.call(new org.bukkit.event.block.BlockBreakEvent(block, this))) {
+            return false;
+        }
+        if (block.getType().isAir()) {
+            return false;
+        }
+        return VEntityTraits.actFlag(this, VEntityTraits.BREAK_BLOCK, 0, null, block.getLocation(), "Player.breakBlock");
+    }
+
+    @Override
+    default void setLastDeathLocation(Location location) {
+        if (location != null && location.getWorld() == null) {
+            throw new IllegalArgumentException("Location has no world");
+        }
+        VEntityTraits.act(this, VEntityTraits.SET_LAST_DEATH, 0, location == null ? null : location.getWorld().getUID(), location,
+                "HumanEntity.setLastDeathLocation");
+    }
+
+    /** Paper's: a rocket of the item (an empty one: a plain rocket) boosts the player as when it is used while gliding. */
+    @Override
+    default org.bukkit.entity.Firework fireworkBoost(org.bukkit.inventory.ItemStack fireworkItemStack) {
+        Objects.requireNonNull(fireworkItemStack, "fireworkItemStack must not be null");
+        VEntityTraits.need("HumanEntity.fireworkBoost");
+        Map<String, Object> nbt = new java.util.LinkedHashMap<>();
+        if (!fireworkItemStack.isEmpty()) {
+            nbt.put("FireworksItem", VEntityKinds.itemNbt(fireworkItemStack));
+        }
+        nbt.put("Owner", VEntityKinds.uuidNbt(getUniqueId()));
+        org.bukkit.entity.Firework rocket = (org.bukkit.entity.Firework) ((VWorld) getWorld()).spawnType(getLocation(),
+                org.bukkit.entity.EntityType.FIREWORK_ROCKET, Snbt.write(nbt));
+        VEntityTraits.act(rocket, VEntityTraits.FIREWORK_ATTACH, 0, getUniqueId(), null, "HumanEntity.fireworkBoost");
+        return rocket;
+    }
+
+    // ----- Shoulder entities (parrots): their saved data on the player
+
+    /** The parrot on a shoulder as the player's data keeps it ({@code ShoulderEntityLeft/Right}), as an entity outside the world. */
+    private org.bukkit.entity.Entity shoulder(int side, String what) {
+        VEntityTraits.need(what);
+        Object raw = VEntityKinds.nbt(this).get(side == 0 ? "ShoulderEntityLeft" : "ShoulderEntityRight");
+        if (!(raw instanceof Map<?, ?> m) || m.isEmpty()) {
+            return null;
+        }
+        Map<String, Object> nbt = new java.util.LinkedHashMap<>();
+        m.forEach((k, v) -> nbt.put(String.valueOf(k), v));
+        org.bukkit.NamespacedKey key = nbt.remove("id") instanceof String id ? org.bukkit.NamespacedKey.fromString(id) : null;
+        org.bukkit.entity.EntityType type = key == null ? null : org.bukkit.Registry.ENTITY_TYPE.get(key);
+        if (type == null) {
+            return null;
+        }
+        nbt.remove("Pos");
+        nbt.remove("UUID");
+        return VWorldGaps.Unspawned.create((VWorld) getWorld(), type, getLocation(), nbt);
+    }
+
+    private void setShoulder(int side, org.bukkit.entity.Entity entity, String what) {
+        VEntityTraits.act(this, VEntityTraits.SET_SHOULDER, side, entity == null ? null : entity.getUniqueId(), null, what);
+    }
+
+    private org.bukkit.entity.Entity release(int side, String what) {
+        UUID id = VEntityTraits.actUuid(this, VEntityTraits.RELEASE_SHOULDER, side, null, null, what);
+        return id == null ? null : VEntityKinds.entity(id);
+    }
+
+    @Override
+    default org.bukkit.entity.Entity getShoulderEntityLeft() {
+        return shoulder(0, "HumanEntity.getShoulderEntityLeft");
+    }
+
+    @Override
+    default void setShoulderEntityLeft(org.bukkit.entity.Entity entity) {
+        setShoulder(0, entity, "HumanEntity.setShoulderEntityLeft");
+    }
+
+    @Override
+    default org.bukkit.entity.Entity releaseLeftShoulderEntity() {
+        return release(0, "HumanEntity.releaseLeftShoulderEntity");
+    }
+
+    @Override
+    default org.bukkit.entity.Entity getShoulderEntityRight() {
+        return shoulder(1, "HumanEntity.getShoulderEntityRight");
+    }
+
+    @Override
+    default void setShoulderEntityRight(org.bukkit.entity.Entity entity) {
+        setShoulder(1, entity, "HumanEntity.setShoulderEntityRight");
+    }
+
+    @Override
+    default org.bukkit.entity.Entity releaseRightShoulderEntity() {
+        return release(1, "HumanEntity.releaseRightShoulderEntity");
+    }
+}

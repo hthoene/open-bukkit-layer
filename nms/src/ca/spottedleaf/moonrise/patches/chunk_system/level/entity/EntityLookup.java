@@ -35,7 +35,7 @@ public final class EntityLookup implements LevelEntityGetter<Entity> {
 
     @Override
     public Iterable<Entity> getAll() {
-        return dev.soulshale.nms.PaperMembers.entities(level);
+        return org.openbukkit.nms.PaperMembers.entities(level);
     }
 
     @Override
@@ -69,7 +69,7 @@ public final class EntityLookup implements LevelEntityGetter<Entity> {
 
     /** The entities of a loaded chunk; null when the chunk is not loaded. */
     public ChunkEntitySlices getChunk(int chunkX, int chunkZ) {
-        return dev.soulshale.nms.PaperMembers.chunkNow(level, chunkX, chunkZ) == null ? null
+        return org.openbukkit.nms.PaperMembers.chunkNow(level, chunkX, chunkZ) == null ? null
                 : new ChunkEntitySlices(level, chunkX, chunkZ);
     }
 }

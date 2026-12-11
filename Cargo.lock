@@ -44,6 +44,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "openbukkit-jvm"
+version = "0.1.30"
+dependencies = [
+ "jni-sys",
+ "libc",
+ "libloading",
+ "soulshale-abi",
+ "windows-sys",
+]
+
+[[package]]
 name = "proc-macro2"
 version = "1.0.107"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -65,17 +76,6 @@ dependencies = [
 name = "soulshale-abi"
 version = "0.1.0-beta.25"
 source = "git+https://github.com/hthoene/soulshale?rev=c710e7e9495fcd624bd3e4c0e5110bcb7772b9be#c710e7e9495fcd624bd3e4c0e5110bcb7772b9be"
-
-[[package]]
-name = "soulshale-jvm"
-version = "0.1.30"
-dependencies = [
- "jni-sys",
- "libc",
- "libloading",
- "soulshale-abi",
- "windows-sys",
-]
 
 [[package]]
 name = "syn"

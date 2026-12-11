@@ -9,7 +9,7 @@ import net.kyori.adventure.key.Key;
 
 /**
  * Paper's registry of {@link ChannelInitializeListener}s by key. Soulshale calls them for the
- * channel of every connection while the network is tapped ({@code dev.soulshale.nms.Taps}); a
+ * channel of every connection while the network is tapped ({@code org.openbukkit.nms.Taps}); a
  * registered listener starts the tap. Listeners run in the order they were added.
  */
 public final class ChannelInitializeListenerHolder {
@@ -34,7 +34,7 @@ public final class ChannelInitializeListenerHolder {
         if (first) {
             // The tap starts now, not with its next check: a player joining right after the
             // plugin enabled has its connection tapped from the start, as on Paper.
-            dev.soulshale.nms.Taps.wake();
+            org.openbukkit.nms.Taps.wake();
         }
     }
 

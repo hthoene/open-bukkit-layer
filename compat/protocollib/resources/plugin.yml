@@ -1,6 +1,6 @@
 name: ProtocolLib
 version: 5.4.0
-description: ProtocolLib's API on Soulshale's packet interface (Soulshale's own implementation).
+description: ProtocolLib's API on the server's packet interface (the Open Bukkit Layer's own implementation).
 authors: [Soulshale]
 main: com.comphenix.protocol.ProtocolLib
 load: STARTUP

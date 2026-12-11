@@ -1,16 +1,21 @@
-# soulshale-bukkit
+# Open Bukkit Layer
 
-Run **Paper and Spigot plugins** on [Soulshale](https://github.com/hthoene/soulshale).
+**Paper and Spigot plugins for any server.** The Open Bukkit Layer implements the Bukkit, Spigot
+and Paper API on top of a server's plugin interface. It runs today on
+[Soulshale](https://github.com/hthoene/soulshale).
+
+Not affiliated with Mojang, Microsoft or the Bukkit project. "Bukkit" only describes the plugin
+API the layer is compatible with.
 
 > **Beta.** Not every plugin runs yet. Back up your server and report problems in the
-> [issues](https://github.com/hthoene/soulshale/issues).
+> [issues](https://github.com/hthoene/open-bukkit-layer/issues).
 
 ## Use it
 
 1. Put your Paper or Spigot plugin jars into the server's `plugins/` folder.
 2. Start Soulshale.
 
-That's all. Soulshale downloads this layer and, if needed, a Java runtime by itself.
+That's all. Soulshale downloads the Open Bukkit Layer and, if needed, a Java runtime by itself.
 Without plugin jars there is no Java and no extra cost.
 
 More: [Spigot and Paper plugins](https://docs.soulshale.org/guides/spigot-paper-plugins) in the
@@ -28,14 +33,14 @@ Soulshale documentation.
   publish it as UDP (`-p 24454:24454/udp`).
 
 Some plugins reach into a server's internals. For those the layer ships its own compatibility
-adapters (`plugins/bukkit/compat/soulshale-compat-<plugin>.jar`). They are made by Soulshale,
-not by the plugins' authors: please report problems with them to Soulshale, not to the plugin.
+adapters (`plugins/openbukkit/compat/openbukkit-compat-<plugin>.jar`). They are made by the Open
+Bukkit Layer, not by the plugins' authors: please report problems with them here, not to the plugin.
 
 ## Use it in another server
 
-The layer is not tied to Soulshale. It talks to the server only through Soulshale's plugin
-interface, a plain C interface, so other server projects can host it as well and run Paper and
-Spigot plugins with it.
+The Open Bukkit Layer is not tied to Soulshale. It talks to the server only through Soulshale's
+plugin interface, a plain C interface, so other server projects can host it as well and run Paper
+and Spigot plugins with it.
 
 > **Heads-up:** the interface is still being reworked to make this easier for other servers.
 > Expect breaking changes until that is done.
@@ -55,6 +60,6 @@ python3 scripts/provenance.py clones    # clone detection against related projec
 
 ## License
 
-The JVM host (`soulshale-jvm/`) and `scripts/` are Apache-2.0; everything else, including the
+The JVM host (`openbukkit-jvm/`) and `scripts/` are Apache-2.0; everything else, including the
 Bukkit/Paper API implementation, is GPL-3.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE). No code is copied from CraftBukkit,
 Spigot, Paper or Folia.

@@ -6,10 +6,10 @@ package org.bukkit.craftbukkit.inventory;
  * {@code VSkullMetaHandle}): plugins look Paper's {@code profile} field up on this class by name
  * (InteractiveChat) or on the meta's own class, which declares it again.
  */
-public abstract class CraftMetaSkull extends dev.soulshale.bukkit.VSkullMeta {
+public abstract class CraftMetaSkull extends org.openbukkit.VSkullMeta {
     protected CraftMetaSkull() {}
 
     /** Paper's field of the owner as Mojang's resolvable profile, null without an owner. */
-    @dev.soulshale.bukkit.Impl.Mirrored
+    @org.openbukkit.Impl.Mirrored
     public net.minecraft.world.item.component.ResolvableProfile profile;
 }

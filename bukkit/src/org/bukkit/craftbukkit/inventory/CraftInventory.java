@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.bukkit.craftbukkit.inventory;
 
-import dev.soulshale.bukkit.VMojangInventory;
+import org.openbukkit.VMojangInventory;
 
 /**
  * Compatibility name of an inventory over one of Mojang's containers (NMS mode): plugins wrap

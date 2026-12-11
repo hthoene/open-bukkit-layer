@@ -1,12 +1,12 @@
 [workspace]
 resolver = "3"
-members = ["soulshale-jvm"]
+members = ["openbukkit-jvm"]
 
 [workspace.package]
 version = "0.1.30"
 edition = "2024"
 rust-version = "1.88"
-repository = "https://github.com/hthoene/soulshale-bukkit"
+repository = "https://github.com/hthoene/open-bukkit-layer"
 
 [profile.release]
 panic = "unwind"

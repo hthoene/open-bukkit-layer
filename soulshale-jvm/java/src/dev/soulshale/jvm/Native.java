@@ -89,6 +89,10 @@ public final class Native {
      * field; {@link MemorySegment#NULL} when the server has none (or there is no host).
      */
     public static MemorySegment table(String name, int major, int minor) {
+        return lookup(name, major, minor, null);
+    }
+
+    private static MemorySegment lookup(String name, int major, int minor, int[] minorOut) {
         if (host.byteSize() == 0) {
             return MemorySegment.NULL;
         }
@@ -99,17 +103,27 @@ public final class Native {
             MemorySegment str = arena.allocate(SsCore.Str.LAYOUT);
             str.set(ADDRESS, SsCore.Str.ptr, data);
             str.set(JAVA_LONG, SsCore.Str.len, bytes.length);
-            MemorySegment found = arena.allocate(2);
+            MemorySegment found = arena.allocate(JAVA_SHORT);
             MemorySegment table = (MemorySegment) Root.INTERFACE.invokeExact(
                     plugin, str, (short) major, (short) minor, found);
             if (table.equals(MemorySegment.NULL)) {
                 return MemorySegment.NULL;
+            }
+            if (minorOut != null) {
+                minorOut[0] = Short.toUnsignedInt(found.get(JAVA_SHORT, 0));
             }
             long size = Integer.toUnsignedLong(table.reinterpret(4).get(JAVA_INT, 0));
             return table.reinterpret(size);
         } catch (Throwable t) {
             throw rethrow(t);
         }
+    }
+
+    /** The server's minor version of interface {@code name}; -1 when it has none. */
+    public static int minor(String name, int major) {
+        int[] minor = {-1};
+        lookup(name, major, 0, minor);
+        return minor[0];
     }
 
     /**
@@ -121,7 +135,7 @@ public final class Native {
             MethodHandle fail = MethodHandles.throwException(
                     descriptor.toMethodType().returnType(), UnsupportedOperationException.class);
             fail = MethodHandles.foldArguments(fail, MethodHandles.constant(UnsupportedOperationException.class,
-                    new UnsupportedOperationException("the server's plugin API is too old for this call")));
+                    new UnsupportedOperationException("this server does not support this call (its plugin API lacks it)")));
             return MethodHandles.dropArguments(fail, 0, descriptor.toMethodType().parameterList());
         }
         MemorySegment fn = table.get(ADDRESS, offset);

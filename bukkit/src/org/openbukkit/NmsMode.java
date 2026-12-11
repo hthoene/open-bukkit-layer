@@ -709,37 +709,37 @@ public final class NmsMode {
 
     /** A value of one of Mojang's registries ({@code registry} without namespace: {@code entity_type}); null when unknown. */
     public static Object registryValue(String registry, org.bukkit.NamespacedKey key) {
-        return NmsBridge.registryValue(registry, key);
+        return NmsRegistries.registryValue(registry, key);
     }
 
     /** The holder of a value of one of Mojang's registries; null when unknown. */
     public static Object registryHolder(String registry, org.bukkit.NamespacedKey key) {
-        return NmsBridge.registryHolder(registry, key);
+        return NmsRegistries.registryHolder(registry, key);
     }
 
     /** The key of a value of one of Mojang's registries; null when it is not registered. */
     public static org.bukkit.NamespacedKey registryKey(String registry, Object value) {
-        return NmsBridge.registryKey(registry, value);
+        return NmsRegistries.registryKey(registry, value);
     }
 
     /** The shadow server's registries ({@code RegistryAccess}). */
     public static Object registries() {
-        return NmsBridge.registries();
+        return NmsRegistries.registries();
     }
 
     /** The class of Mojang's entities of a Bukkit entity interface (their mirrors); null when unknown. */
     static Class<?> entityClass(Class<?> bukkit) {
-        return NmsBridge.entityClass(bukkit);
+        return NmsRegistries.entityClass(bukkit);
     }
 
     /** A potion's effects from Mojang's {@code potion} registry. */
     static org.bukkit.potion.PotionType.InternalPotionData potionData(org.bukkit.NamespacedKey key) {
-        return NmsBridge.potionData(key);
+        return NmsRegistries.potionData(key);
     }
 
     /** Mojang's compound tag of an SNBT compound ({@code CraftPersistentDataContainer.toTagCompound}). */
     public static Object tag(String snbt) {
-        return NmsBridge.tag(snbt);
+        return NmsRegistries.tag(snbt);
     }
 
     /** The SNBT of one of Mojang's tags. */

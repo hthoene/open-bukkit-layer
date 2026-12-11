@@ -223,109 +223,6 @@ final class NmsBridge implements NmsHost {
         return org.openbukkit.nms.Values.item(v.rawSnbt());
     }
 
-    @SuppressWarnings("unchecked")
-    private static net.minecraft.core.Registry<Object> registry(String registry) {
-        return (net.minecraft.core.Registry<Object>) (Object) Nms.registries()
-                .lookupOrThrow(net.minecraft.resources.ResourceKey.createRegistryKey(Nms.id("minecraft", registry)));
-    }
-
-    static Object registryValue(String registry, org.bukkit.NamespacedKey key) {
-        return registry(registry).getValue(Nms.id(key.getNamespace(), key.getKey()));
-    }
-
-    static Object registryHolder(String registry, org.bukkit.NamespacedKey key) {
-        var r = registry(registry);
-        return r.get(net.minecraft.resources.ResourceKey.create(r.key(), Nms.id(key.getNamespace(), key.getKey())))
-                .orElse(null);
-    }
-
-    static org.bukkit.NamespacedKey registryKey(String registry, Object value) {
-        net.minecraft.resources.Identifier id = registry(registry).getKey(value);
-        return id == null ? null : new org.bukkit.NamespacedKey(id.getNamespace(), id.getPath());
-    }
-
-    static Object registries() {
-        return Nms.registries();
-    }
-
-    static Class<?> entityClass(Class<?> bukkit) {
-        for (org.bukkit.entity.EntityType t : org.bukkit.entity.EntityType.values()) {
-            if (t.getEntityClass() == bukkit && t != org.bukkit.entity.EntityType.UNKNOWN) {
-                Class<?> c = Nms.entityClass(t.getKey().toString());
-                if (c != null) {
-                    return c;
-                }
-            }
-        }
-        return null;
-    }
-
-    static org.bukkit.potion.PotionType.InternalPotionData potionData(org.bukkit.NamespacedKey key) {
-        var potion = (net.minecraft.world.item.alchemy.Potion) registryValue("potion", key);
-        if (potion == null) {
-            throw new IllegalArgumentException("unknown potion " + key);
-        }
-        List<org.bukkit.potion.PotionEffect> effects = new ArrayList<>();
-        boolean instant = !potion.getEffects().isEmpty();
-        for (var e : potion.getEffects()) {
-            org.bukkit.NamespacedKey type =
-                    registryKey("mob_effect", e.getEffect().value());
-            effects.add(new org.bukkit.potion.PotionEffect(
-                    org.bukkit.Registry.EFFECT.get(type),
-                    e.getDuration(),
-                    e.getAmplifier(),
-                    e.isAmbient(),
-                    e.isVisible(),
-                    e.showIcon()));
-            instant &= e.getEffect().value().isInstantaneous();
-        }
-        boolean upgradeable = !key.getKey().startsWith("strong_")
-                && !key.getKey().startsWith("long_")
-                && registryValue("potion", new org.bukkit.NamespacedKey(key.getNamespace(), "strong_" + key.getKey()))
-                        != null;
-        boolean extendable = !key.getKey().startsWith("strong_")
-                && !key.getKey().startsWith("long_")
-                && registryValue("potion", new org.bukkit.NamespacedKey(key.getNamespace(), "long_" + key.getKey()))
-                        != null;
-        boolean isInstant = instant;
-        List<org.bukkit.potion.PotionEffect> list = List.copyOf(effects);
-        return new org.bukkit.potion.PotionType.InternalPotionData() {
-            @Override
-            public org.bukkit.potion.PotionEffectType getEffectType() {
-                return list.isEmpty() ? null : list.getFirst().getType();
-            }
-
-            @Override
-            public List<org.bukkit.potion.PotionEffect> getPotionEffects() {
-                return list;
-            }
-
-            @Override
-            public boolean isInstant() {
-                return isInstant;
-            }
-
-            @Override
-            public boolean isUpgradeable() {
-                return upgradeable;
-            }
-
-            @Override
-            public boolean isExtendable() {
-                return extendable;
-            }
-
-            @Override
-            public int getMaxLevel() {
-                return upgradeable ? 2 : 1;
-            }
-        };
-    }
-
-    static Object tag(String snbt) {
-        return org.openbukkit.nms.Values.tag(snbt);
-    }
-
     static void joined(UUID player) {
         Nms.joined(player);
     }
@@ -1396,8 +1293,9 @@ final class NmsBridge implements NmsHost {
     @Override
     public Object bukkitView(Object menu) {
         if (menu instanceof net.minecraft.world.inventory.InventoryMenu inventory) {
-            VPlayer owner = Layer.server.players.get(
-                    ((net.minecraft.world.entity.player.Player) Paper.get(Paper.MENU_OWNER, inventory)).getUUID());
+            VPlayer owner = Layer.server.players.get(((net.minecraft.world.entity.player.Player)
+                            NmsPaperMembers.get(NmsPaperMembers.MENU_OWNER, inventory))
+                    .getUUID());
             return owner == null ? null : owner.ownView();
         }
         org.bukkit.inventory.InventoryView known = VIEWS.get(menu);
@@ -1432,7 +1330,7 @@ final class NmsBridge implements NmsHost {
 
     /** A menu's Bukkit view: its own ({@code getBukkitView()}, which a plugin's menu may override). */
     private static org.bukkit.inventory.InventoryView view(Object menu) {
-        return (org.bukkit.inventory.InventoryView) Paper.call(Paper.BUKKIT_VIEW, menu);
+        return (org.bukkit.inventory.InventoryView) NmsPaperMembers.call(NmsPaperMembers.BUKKIT_VIEW, menu);
     }
 
     @Override
@@ -1442,14 +1340,14 @@ final class NmsBridge implements NmsHost {
         if (source != null) {
             for (org.bukkit.inventory.Inventory inv : List.of(source.getTopInventory(), source.getBottomInventory())) {
                 if (inv instanceof org.bukkit.craftbukkit.inventory.CraftInventory c) {
-                    Paper.call(Paper.ON_CLOSE, c.getInventory(), player);
+                    NmsPaperMembers.call(NmsPaperMembers.ON_CLOSE, c.getInventory(), player);
                 }
             }
         }
         if (target != null) {
             for (org.bukkit.inventory.Inventory inv : List.of(target.getTopInventory(), target.getBottomInventory())) {
                 if (inv instanceof org.bukkit.craftbukkit.inventory.CraftInventory c) {
-                    Paper.call(Paper.ON_OPEN, c.getInventory(), player);
+                    NmsPaperMembers.call(NmsPaperMembers.ON_OPEN, c.getInventory(), player);
                 }
             }
         }
@@ -1500,81 +1398,19 @@ final class NmsBridge implements NmsHost {
     }
 
     static void containerSetMaxStack(Object container, int size) {
-        Paper.call(Paper.SET_MAX_STACK, container, size);
+        NmsPaperMembers.call(NmsPaperMembers.SET_MAX_STACK, container, size);
     }
 
     @SuppressWarnings("unchecked")
     static List<org.bukkit.entity.HumanEntity> containerViewers(Object container) {
-        return (List<org.bukkit.entity.HumanEntity>) Paper.call(Paper.VIEWERS, container);
+        return (List<org.bukkit.entity.HumanEntity>) NmsPaperMembers.call(NmsPaperMembers.VIEWERS, container);
     }
 
     static org.bukkit.inventory.InventoryHolder containerOwner(Object container) {
-        return (org.bukkit.inventory.InventoryHolder) Paper.call(Paper.OWNER, container);
+        return (org.bukkit.inventory.InventoryHolder) NmsPaperMembers.call(NmsPaperMembers.OWNER, container);
     }
 
     static Location containerLocation(Object container) {
-        return (Location) Paper.call(Paper.LOCATION, container);
-    }
-
-    /**
-     * Members Paper adds to Mojang's classes ({@code org.openbukkit.nms.boot.MojangLoader} adds
-     * them at load time, so this code, compiled against Mojang's own classes, reaches them by
-     * handle); a plugin's container or menu may override them.
-     */
-    private static final class Paper {
-        static final java.lang.invoke.MethodHandle BUKKIT_VIEW,
-                VIEWERS,
-                OWNER,
-                LOCATION,
-                SET_MAX_STACK,
-                ON_OPEN,
-                ON_CLOSE;
-        static final java.lang.reflect.Field MENU_OWNER;
-
-        static {
-            var lookup = java.lang.invoke.MethodHandles.publicLookup();
-            Class<?> container = net.minecraft.world.Container.class;
-            Class<?> human = org.bukkit.craftbukkit.entity.CraftHumanEntity.class;
-            try {
-                BUKKIT_VIEW = lookup.findVirtual(
-                        net.minecraft.world.inventory.AbstractContainerMenu.class,
-                        "getBukkitView",
-                        java.lang.invoke.MethodType.methodType(org.bukkit.inventory.InventoryView.class));
-                VIEWERS =
-                        lookup.findVirtual(container, "getViewers", java.lang.invoke.MethodType.methodType(List.class));
-                OWNER = lookup.findVirtual(
-                        container,
-                        "getOwner",
-                        java.lang.invoke.MethodType.methodType(org.bukkit.inventory.InventoryHolder.class));
-                LOCATION = lookup.findVirtual(
-                        container, "getLocation", java.lang.invoke.MethodType.methodType(Location.class));
-                SET_MAX_STACK = lookup.findVirtual(
-                        container, "setMaxStackSize", java.lang.invoke.MethodType.methodType(void.class, int.class));
-                ON_OPEN = lookup.findVirtual(
-                        container, "onOpen", java.lang.invoke.MethodType.methodType(void.class, human));
-                ON_CLOSE = lookup.findVirtual(
-                        container, "onClose", java.lang.invoke.MethodType.methodType(void.class, human));
-                MENU_OWNER = net.minecraft.world.inventory.InventoryMenu.class.getDeclaredField("owner");
-                MENU_OWNER.setAccessible(true);
-            } catch (ReflectiveOperationException e) {
-                throw new ExceptionInInitializerError(e);
-            }
-        }
-
-        static Object call(java.lang.invoke.MethodHandle handle, Object... args) {
-            try {
-                return handle.invokeWithArguments(args);
-            } catch (Throwable t) {
-                throw Native.rethrow(t);
-            }
-        }
-
-        static Object get(java.lang.reflect.Field field, Object owner) {
-            try {
-                return field.get(owner);
-            } catch (IllegalAccessException e) {
-                throw new IllegalStateException(e);
-            }
-        }
+        return (Location) NmsPaperMembers.call(NmsPaperMembers.LOCATION, container);
     }
 }

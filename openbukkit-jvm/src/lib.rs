@@ -11,6 +11,7 @@
 //! Without this plugin installed no Java code, no JVM and no Java library is part of the
 //! server process.
 
+mod attach;
 mod class_cache;
 mod hardware;
 #[cfg(unix)]
@@ -20,7 +21,7 @@ use std::ffi::{CString, c_void};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicPtr, AtomicU32, AtomicUsize, Ordering};
 
-use jni_sys::{JNI_OK, JNIEnv, JavaVM, JavaVMInitArgs, JavaVMOption, jint, jvalue};
+use jni_sys::{JNI_OK, JavaVM, JavaVMInitArgs, JavaVMOption, jint, jvalue};
 use soulshale_abi::{self as abi, Status, data, lifecycle, server, status};
 
 /// The ABI version and target this library was built for.
@@ -517,6 +518,12 @@ fn start(host: *const abi::HostRoot, plugin: abi::PluginId) -> Result<(), String
         "{user} {}",
         std::env::var("OPENBUKKIT_JVM_OPTIONS").unwrap_or_default()
     );
+    // Java threads get one fixed stack on every system (without it Windows gives them the
+    // default of the server's executable): plugin code and the server code it calls run on
+    // them. Only touched pages take memory.
+    if !admin.contains("-Xss") && !admin.contains("ThreadStackSize") {
+        options.push(JAVA_THREAD_STACK.to_owned());
+    }
     let hw = hardware::Hardware::detect();
     let (gc, why) = match gc_option(&admin) {
         Some(gc) => (gc, "chosen in jvm.options".to_owned()),
@@ -619,7 +626,7 @@ fn start(host: *const abi::HostRoot, plugin: abi::PluginId) -> Result<(), String
         extraInfo: jvm_exit as extern "C" fn(jint) as *mut c_void,
     });
     let mut args = JavaVMInitArgs {
-        version: 0x0015_0000, // JNI_VERSION_21
+        version: attach::VERSION,
         nOptions: jint::try_from(raw.len()).map_err(|_| "too many JVM options")?,
         options: raw.as_mut_ptr(),
         ignoreUnrecognized: false,
@@ -641,11 +648,10 @@ fn start(host: *const abi::HostRoot, plugin: abi::PluginId) -> Result<(), String
         ));
     }
     VM.store(vm, Ordering::Release);
-    let env = env.cast::<JNIEnv>();
+    let attached = attach::Attached::created(vm, env);
     CALLS[2].store(noop as *const () as usize, Ordering::Relaxed);
     CALLS[3].store(upcall_loop as *const () as usize, Ordering::Release);
-    // SAFETY: a valid environment of the current thread.
-    let result = unsafe { call_boot(env, host, plugin) };
+    let result = call_boot(&attached, host, plugin);
     log(
         plugin,
         abi::log_level::INFO,
@@ -677,27 +683,10 @@ unsafe fn load_again(
     plugin: abi::PluginId,
 ) -> Result<(), String> {
     let started = std::time::Instant::now();
-    let mut env: *mut c_void = std::ptr::null_mut();
-    // SAFETY: `vm` is the running JVM; its invocation table is filled by it.
-    let invoke = unsafe { &**vm };
-    // SAFETY: as above, with a valid out pointer.
-    let attached = if unsafe { (invoke.v1_2.GetEnv)(vm, &raw mut env, 0x0015_0000) } == JNI_OK {
-        false
-    } else {
-        // SAFETY: as above.
-        let rc =
-            unsafe { (invoke.v1_1.AttachCurrentThread)(vm, &raw mut env, std::ptr::null_mut()) };
-        if rc != JNI_OK {
-            return Err(format!("cannot attach the thread to the JVM ({rc})"));
-        }
-        true
-    };
-    // SAFETY: a valid environment of the current thread.
-    let result = unsafe { call_boot(env.cast::<JNIEnv>(), host, plugin) };
-    if attached {
-        // SAFETY: this thread was attached above and runs no Java code now.
-        unsafe { (invoke.v1_1.DetachCurrentThread)(vm) };
-    }
+    // SAFETY: `vm` is the running JVM (caller).
+    let attached = unsafe { attach::Attached::current(vm) }?;
+    let result = call_boot(&attached, host, plugin);
+    drop(attached);
     log(
         plugin,
         abi::log_level::INFO,
@@ -708,6 +697,9 @@ unsafe fn load_again(
     );
     result
 }
+
+/// The stack of the Java threads unless `jvm.options` sets one.
+const JAVA_THREAD_STACK: &str = "-Xss4m";
 
 /// More players than this make `jvm.gc = "auto"` choose G1.
 const BUSY_PLAYERS: u32 = 50;
@@ -1106,41 +1098,25 @@ fn jars(dir: &Path, out: &mut Vec<PathBuf>) {
 }
 
 /// Calls `org.openbukkit.jvm.Boot.load(host, plugin, calls)`.
-unsafe fn call_boot(
-    env: *mut JNIEnv,
+fn call_boot(
+    attached: &attach::Attached,
     host: *const abi::HostRoot,
     plugin: abi::PluginId,
 ) -> Result<(), String> {
-    // SAFETY: `env` is valid; the JNI table is filled by the JVM.
-    unsafe {
-        let f = &**env;
-        let class = (f.v1_1.FindClass)(env, c"org/openbukkit/jvm/Boot".as_ptr());
-        if class.is_null() {
-            (f.v1_1.ExceptionDescribe)(env);
-            return Err("class org.openbukkit.jvm.Boot not found on jvm.class-path".to_owned());
-        }
-        let method = (f.v1_1.GetStaticMethodID)(env, class, c"load".as_ptr(), c"(JIJ)I".as_ptr());
-        if method.is_null() {
-            (f.v1_1.ExceptionDescribe)(env);
-            return Err("org.openbukkit.jvm.Boot.load(long, int, long) not found".to_owned());
-        }
-        let args = [
-            jvalue { j: host as i64 },
-            jvalue {
-                i: plugin.cast_signed(),
-            },
-            jvalue {
-                j: CALLS.as_ptr() as i64,
-            },
-        ];
-        let rc = (f.v1_1.CallStaticIntMethodA)(env, class, method, args.as_ptr());
-        if (f.v1_2.ExceptionCheck)(env) {
-            (f.v1_1.ExceptionDescribe)(env);
-            return Err("org.openbukkit.jvm.Boot.load threw".to_owned());
-        }
-        if rc != status::OK {
-            return Err(format!("org.openbukkit.jvm.Boot.load returned {rc}"));
-        }
+    let args = [
+        jvalue { j: host as i64 },
+        jvalue {
+            i: plugin.cast_signed(),
+        },
+        jvalue {
+            j: CALLS.as_ptr() as i64,
+        },
+    ];
+    let rc = attached
+        .call_static_int(c"org/openbukkit/jvm/Boot", c"load", c"(JIJ)I", &args)
+        .map_err(|e| format!("{e} (org.openbukkit.jvm.Boot on jvm.class-path)"))?;
+    if rc != status::OK {
+        return Err(format!("org.openbukkit.jvm.Boot.load returned {rc}"));
     }
     Ok(())
 }

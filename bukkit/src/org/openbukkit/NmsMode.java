@@ -43,6 +43,8 @@ public final class NmsMode {
 
     private static volatile String off = "no installed plugin uses Minecraft's internals";
     private static CompletableFuture<Void> bootstrap;
+    /** {@code MojangLoader.definedClassFile} of the attached loader; null before. */
+    private static volatile java.lang.invoke.MethodHandle definedClassFile;
     /** {@code bukkit.data-fixer-keep}: seconds Mojang's data fixer stays after its last use. */
     static volatile long dataFixerKeep = 60;
 
@@ -464,6 +466,12 @@ public final class NmsMode {
                 }
             };
             loader.attach(mojang, owned);
+            definedClassFile = java.lang.invoke.MethodHandles.publicLookup()
+                    .findVirtual(
+                            type,
+                            "definedClassFile",
+                            java.lang.invoke.MethodType.methodType(byte[].class, String.class))
+                    .bindTo(mojang);
             // The version first, in the loading thread: plugins read it in static initialisers
             // while they load (ScreamingBedWars), before the background bootstrap ends.
             Class.forName("net.minecraft.SharedConstants", true, mojang)
@@ -514,6 +522,23 @@ public final class NmsMode {
                 SoulCore.log_level.INFO,
                 "NMS mode: " + jar.getName() + " waited " + (System.nanoTime() - start) / 1_000_000
                         + " ms for Mojang's bootstrap (PacketEvents reads the server while it loads)");
+    }
+
+    /**
+     * The class file of a Mojang class (internal name) as NMS mode defined it, for the class
+     * cache ({@link ClassCache}): null without NMS mode, for a class it did not define or one it
+     * defined as Mojang's jar holds it.
+     */
+    static byte[] definedClassFile(String path) {
+        java.lang.invoke.MethodHandle handle = definedClassFile;
+        if (handle == null) {
+            return null;
+        }
+        try {
+            return (byte[]) handle.invokeExact(path);
+        } catch (Throwable t) {
+            return null;
+        }
     }
 
     /** Waits for Mojang's bootstrap: when the layer loads anew, off the server thread before enable. */

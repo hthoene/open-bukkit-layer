@@ -654,7 +654,7 @@ fn start(host: *const abi::HostRoot, plugin: abi::PluginId) -> Result<(), String
             home.display(),
             started.elapsed().as_millis(),
             match class_cache {
-                Some(class_cache::Use::Map(_)) => " (class cache in use)",
+                Some(class_cache::Use::Map(..)) => " (class cache in use)",
                 Some(class_cache::Use::Record(..)) => {
                     " (class cache: written after this start while nobody is online)"
                 }

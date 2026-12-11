@@ -19,8 +19,8 @@ use std::time::{Duration, UNIX_EPOCH};
 
 /// What the class cache adds to the JVM's options.
 pub(crate) enum Use {
-    /// Maps the archive.
-    Map(PathBuf),
+    /// Maps the archive (`.0`); `.1`: Mojang's classes as NMS mode defines them, written with it.
+    Map(PathBuf, Option<PathBuf>),
     /// Records this start's classes (`.0`: the archive, `.1`: the class list, `.2`: the JVM
     /// options the dump process runs with); the Java side writes the archive.
     Record(PathBuf, PathBuf, Vec<String>),
@@ -38,10 +38,16 @@ impl Use {
         // the layer's own line.
         let quiet = "-Xlog:cds=off".to_owned();
         match self {
-            Use::Map(archive) => vec![
-                format!("-XX:SharedArchiveFile={}", archive.display()),
-                quiet,
-            ],
+            Use::Map(archive, mojang) => {
+                let mut options = vec![
+                    format!("-XX:SharedArchiveFile={}", archive.display()),
+                    quiet,
+                ];
+                if let Some(mojang) = mojang {
+                    options.push(format!("-D{MOJANG_PROPERTY}={}", mojang.display()));
+                }
+                options
+            }
             Use::Record(archive, list, args) => vec![
                 format!("-XX:DumpLoadedClassList={}", list.display()),
                 format!("-Dopenbukkit.jvm.class-cache={}", archive.display()),
@@ -55,6 +61,12 @@ impl Use {
 
 /// The property that hands the dump process's JVM options to the Java side.
 const ARGS_PROPERTY: &str = "openbukkit.jvm.class-cache.args";
+/// The property that names the archive's copy of Mojang's classes as NMS mode defines them
+/// (`MojangLoader` reads them from there instead of changing them again).
+const MOJANG_PROPERTY: &str = "openbukkit.jvm.class-cache.mojang";
+/// That copy in the cache folder: written with the archive and valid with it, so not part of
+/// the key.
+const MOJANG_JAR: &str = "jvm-classes-mojang.jar";
 /// Between two options in [`ARGS_PROPERTY`] (the unit separator; no option contains it).
 const ARGS_SEPARATOR: &str = "\u{1f}";
 
@@ -114,7 +126,9 @@ fn stamp(path: &Path, jars_only: bool, out: &mut String) {
         }
         return;
     }
-    if jars_only && path.extension().is_none_or(|e| e != "jar") {
+    if (jars_only && path.extension().is_none_or(|e| e != "jar"))
+        || path.file_name().is_some_and(|n| n == MOJANG_JAR)
+    {
         return;
     }
     let mtime = meta
@@ -193,11 +207,13 @@ pub(crate) fn decide(enabled: bool, libjvm: &Path, options: &[String], dir: &Pat
     let archive = cache.join("jvm-classes.jsa");
     let key_file = cache.join("jvm-classes.key");
     let key = key(libjvm, options, dir);
+    let mojang = cache.join(MOJANG_JAR);
     if archive.is_file() && std::fs::read_to_string(&key_file).is_ok_and(|k| k == key) {
-        return Some(Use::Map(archive));
+        return Some(Use::Map(archive, mojang.is_file().then_some(mojang)));
     }
     let _ = std::fs::remove_file(&key_file);
     let _ = std::fs::remove_file(&archive);
+    let _ = std::fs::remove_file(&mojang);
     if failed_recently(&cache.join("jvm-classes.failed"), &key) {
         return Some(Use::Failed);
     }

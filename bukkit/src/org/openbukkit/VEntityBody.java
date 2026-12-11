@@ -4,9 +4,6 @@ package org.openbukkit;
 import static org.openbukkit.VEntityKinds.merge;
 import static org.openbukkit.VEntityKinds.nbt;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.SoulEntities;
-import org.openbukkit.abi.SoulEvents;
 import io.papermc.paper.entity.RemovalReason;
 import java.lang.foreign.MemorySegment;
 import java.util.LinkedHashMap;
@@ -42,6 +39,9 @@ import org.bukkit.inventory.EntityEquipment;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.loot.LootTable;
+import org.openbukkit.abi.SoulEntities;
+import org.openbukkit.abi.SoulEvents;
+import org.openbukkit.jvm.Native;
 
 /**
  * Entity state of {@code soulshale.entities} 1.10 (#683) and what follows from what the layer
@@ -73,12 +73,14 @@ final class VEntityBody {
 
     /** Whether the server has entities 1.10 (asked once). */
     private static final class On {
-        static final boolean ON = !Native.table(SoulEntities.NAME, SoulEntities.MAJOR, 10).equals(MemorySegment.NULL);
+        static final boolean ON =
+                !Native.table(SoulEntities.NAME, SoulEntities.MAJOR, 10).equals(MemorySegment.NULL);
     }
 
     static void need(String what) {
         if (!On.ON) {
-            throw new UnsupportedOperationException("Open Bukkit Layer: " + what + " needs a newer server (entities 1.10)");
+            throw new UnsupportedOperationException(
+                    "Open Bukkit Layer: " + what + " needs a newer server (entities 1.10)");
         }
     }
 
@@ -109,8 +111,14 @@ final class VEntityBody {
         VEntityKinds.register(AbstractSkeleton.class, KSkeletonBurn.class);
         VEntityKinds.register(Phantom.class, KPhantomBurn.class);
         // Frogs, happy ghasts, nautiluses and parrots check more than an item tag.
-        VEntityKinds.register(org.bukkit.entity.Animals.class, KBreedFood.class, EntityType.FROG, EntityType.HAPPY_GHAST,
-                EntityType.NAUTILUS, EntityType.ZOMBIE_NAUTILUS, EntityType.PARROT);
+        VEntityKinds.register(
+                org.bukkit.entity.Animals.class,
+                KBreedFood.class,
+                EntityType.FROG,
+                EntityType.HAPPY_GHAST,
+                EntityType.NAUTILUS,
+                EntityType.ZOMBIE_NAUTILUS,
+                EntityType.PARROT);
     }
 
     /** The hurt direction plugins gave players on a server without {@link #HURT_DIRECTION}. */
@@ -143,8 +151,21 @@ final class VEntityBody {
         }
     }
 
-    private static final String[] CAUSES = {"DEATH", "DESPAWN", "DROP", "ENTER_BLOCK", "EXPLODE", "HIT", "MERGE",
-            "OUT_OF_WORLD", "PICKUP", "PLAYER_QUIT", "PLUGIN", "TRANSFORMATION", "UNLOAD"};
+    private static final String[] CAUSES = {
+        "DEATH",
+        "DESPAWN",
+        "DROP",
+        "ENTER_BLOCK",
+        "EXPLODE",
+        "HIT",
+        "MERGE",
+        "OUT_OF_WORLD",
+        "PICKUP",
+        "PLAYER_QUIT",
+        "PLUGIN",
+        "TRANSFORMATION",
+        "UNLOAD"
+    };
 
     // ----- Every entity
 
@@ -410,12 +431,17 @@ final class VEntityBody {
         @Override
         default void unsetFixedPose() {
             VEntityTraits.set(this, VEntityTraits.POSE_FIXED, false, "Player.unsetFixedPose");
-            org.bukkit.entity.Pose want = isSleeping() ? org.bukkit.entity.Pose.SLEEPING
-                    : isSwimming() ? org.bukkit.entity.Pose.SWIMMING
-                    : isGliding() ? org.bukkit.entity.Pose.FALL_FLYING
-                    : isRiptiding() ? org.bukkit.entity.Pose.SPIN_ATTACK
-                    : isSneaking() && !isFlying() ? org.bukkit.entity.Pose.SNEAKING
-                    : org.bukkit.entity.Pose.STANDING;
+            org.bukkit.entity.Pose want = isSleeping()
+                    ? org.bukkit.entity.Pose.SLEEPING
+                    : isSwimming()
+                            ? org.bukkit.entity.Pose.SWIMMING
+                            : isGliding()
+                                    ? org.bukkit.entity.Pose.FALL_FLYING
+                                    : isRiptiding()
+                                            ? org.bukkit.entity.Pose.SPIN_ATTACK
+                                            : isSneaking() && !isFlying()
+                                                    ? org.bukkit.entity.Pose.SNEAKING
+                                                    : org.bukkit.entity.Pose.STANDING;
             if (getPose() != want) {
                 setPose(want, false);
             }
@@ -471,7 +497,8 @@ final class VEntityBody {
             java.util.List<org.bukkit.entity.EnderPearl> out = new java.util.ArrayList<>();
             for (org.bukkit.World w : Bukkit.getWorlds()) {
                 for (org.bukkit.entity.EnderPearl pearl : w.getEntitiesByClass(org.bukkit.entity.EnderPearl.class)) {
-                    if (pearl.getShooter() instanceof Player p && p.getUniqueId().equals(getUniqueId())) {
+                    if (pearl.getShooter() instanceof Player p
+                            && p.getUniqueId().equals(getUniqueId())) {
                         out.add(pearl);
                     }
                 }
@@ -511,7 +538,8 @@ final class VEntityBody {
         /** The death loot table: a plugin's or data's ({@code DeathLootTable}), else the type's. */
         @Override
         default LootTable getLootTable() {
-            NamespacedKey key = nbt(this).get("DeathLootTable") instanceof String s ? NamespacedKey.fromString(s) : null;
+            NamespacedKey key =
+                    nbt(this).get("DeathLootTable") instanceof String s ? NamespacedKey.fromString(s) : null;
             if (key == null) {
                 NamespacedKey type = getType().getKey();
                 key = new NamespacedKey(type.getNamespace(), "entities/" + type.getKey());
@@ -569,8 +597,8 @@ final class VEntityBody {
                 case TRADER_LLAMA -> "llama";
                 default -> getType().getKey().getKey();
             };
-            org.bukkit.Tag<org.bukkit.Material> food = Bukkit.getTag(org.bukkit.Tag.REGISTRY_ITEMS,
-                    NamespacedKey.minecraft(type + "_food"), org.bukkit.Material.class);
+            org.bukkit.Tag<org.bukkit.Material> food = Bukkit.getTag(
+                    org.bukkit.Tag.REGISTRY_ITEMS, NamespacedKey.minecraft(type + "_food"), org.bukkit.Material.class);
             return food != null && food.isTagged(material);
         }
     }
@@ -613,8 +641,7 @@ final class VEntityBody {
         }
 
         @Override
-        default void setBreed(boolean breed) {
-        }
+        default void setBreed(boolean breed) {}
 
         @Override
         default boolean getAgeLock() {
@@ -622,8 +649,7 @@ final class VEntityBody {
         }
 
         @Override
-        default void setAgeLock(boolean lock) {
-        }
+        default void setAgeLock(boolean lock) {}
 
         @Override
         @SuppressWarnings("deprecation")

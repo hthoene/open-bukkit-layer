@@ -3,9 +3,6 @@ package org.openbukkit;
 
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.SoulCore;
-import org.openbukkit.abi.SoulWorlds;
 import java.lang.foreign.MemorySegment;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -16,6 +13,9 @@ import org.bukkit.boss.BossBar;
 import org.bukkit.boss.DragonBattle;
 import org.bukkit.entity.EnderCrystal;
 import org.bukkit.entity.EnderDragon;
+import org.openbukkit.abi.SoulCore;
+import org.openbukkit.abi.SoulWorlds;
+import org.openbukkit.jvm.Native;
 
 /**
  * A world's dragon fight ({@code World.getEnderDragonBattle}) over the server's
@@ -64,7 +64,8 @@ final class VDragonBattle implements DragonBattle {
     @Override
     public EnderDragon getEnderDragon() {
         UUID id = Native.uuid(info().asSlice(SoulWorlds.DragonFightInfo.dragon, SoulCore.Uuid.SIZE));
-        return id.getMostSignificantBits() == 0 && id.getLeastSignificantBits() == 0 ? null
+        return id.getMostSignificantBits() == 0 && id.getLeastSignificantBits() == 0
+                ? null
                 : VEntityKinds.entity(id) instanceof EnderDragon d ? d : null;
     }
 
@@ -82,13 +83,17 @@ final class VDragonBattle implements DragonBattle {
             return null;
         }
         long p = SoulWorlds.DragonFightInfo.portal;
-        return new Location(world, i.get(JAVA_INT, p + SoulCore.BlockPos.x), i.get(JAVA_INT, p + SoulCore.BlockPos.y),
+        return new Location(
+                world,
+                i.get(JAVA_INT, p + SoulCore.BlockPos.x),
+                i.get(JAVA_INT, p + SoulCore.BlockPos.y),
                 i.get(JAVA_INT, p + SoulCore.BlockPos.z));
     }
 
     @Override
     public boolean generateEndPortal(boolean withPortals) {
-        return act(SoulWorlds.dragon_fight_action.GENERATE_PORTAL, withPortals ? 1 : 0, "DragonBattle.generateEndPortal");
+        return act(
+                SoulWorlds.dragon_fight_action.GENERATE_PORTAL, withPortals ? 1 : 0, "DragonBattle.generateEndPortal");
     }
 
     @Override
@@ -98,7 +103,10 @@ final class VDragonBattle implements DragonBattle {
 
     @Override
     public void setPreviouslyKilled(boolean previouslyKilled) {
-        act(SoulWorlds.dragon_fight_action.SET_PREVIOUSLY_KILLED, previouslyKilled ? 1 : 0, "DragonBattle.setPreviouslyKilled");
+        act(
+                SoulWorlds.dragon_fight_action.SET_PREVIOUSLY_KILLED,
+                previouslyKilled ? 1 : 0,
+                "DragonBattle.setPreviouslyKilled");
     }
 
     @Override
@@ -145,7 +153,8 @@ final class VDragonBattle implements DragonBattle {
 
     @Override
     public void spawnNewGateway(io.papermc.paper.math.Position position) {
-        throw new UnsupportedOperationException("Open Bukkit Layer: a gateway at a chosen position (DragonBattle.spawnNewGateway(Position))");
+        throw new UnsupportedOperationException(
+                "Open Bukkit Layer: a gateway at a chosen position (DragonBattle.spawnNewGateway(Position))");
     }
 
     /** The crystals on the exit portal's edges (within 4 blocks of its centre, above it). */
@@ -156,7 +165,8 @@ final class VDragonBattle implements DragonBattle {
         if (portal != null) {
             for (EnderCrystal c : world.getEntitiesByClass(EnderCrystal.class)) {
                 Location l = c.getLocation();
-                if (Math.abs(l.getX() - portal.getX() - 0.5) <= 4 && Math.abs(l.getZ() - portal.getZ() - 0.5) <= 4
+                if (Math.abs(l.getX() - portal.getX() - 0.5) <= 4
+                        && Math.abs(l.getZ() - portal.getZ() - 0.5) <= 4
                         && l.getY() >= portal.getY()) {
                     out.add(c);
                 }

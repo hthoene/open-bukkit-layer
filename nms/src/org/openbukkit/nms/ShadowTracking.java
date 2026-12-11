@@ -30,14 +30,15 @@ final class ShadowTracking {
 
     /** The view distance the shadow trackers assume: Soulshale has already chosen the viewers. */
     private static final int VIEW_DISTANCE = 32;
+
     private static final Class<?> TRACKED;
     private static final Constructor<?> NEW_TRACKED;
 
     static {
         try {
             TRACKED = Class.forName("net.minecraft.server.level.ChunkMap$TrackedEntity");
-            NEW_TRACKED = TRACKED.getDeclaredConstructor(ChunkMap.class, Entity.class, int.class, UpdateInterval.class,
-                    boolean.class);
+            NEW_TRACKED = TRACKED.getDeclaredConstructor(
+                    ChunkMap.class, Entity.class, int.class, UpdateInterval.class, boolean.class);
             NEW_TRACKED.setAccessible(true);
         } catch (ReflectiveOperationException e) {
             throw new ExceptionInInitializerError(e);
@@ -55,7 +56,10 @@ final class ShadowTracking {
         Fields.set(cache, ServerChunkCache.class, "level", level);
         // Soulshale lights its own chunks: the light engine is a shell for Paper's relight call
         // (starlight$serverRelightChunks, Axiom after an edit), which does nothing here.
-        Fields.set(cache, ServerChunkCache.class, "lightEngine",
+        Fields.set(
+                cache,
+                ServerChunkCache.class,
+                "lightEngine",
                 Fields.allocate(net.minecraft.server.level.ThreadedLevelLightEngine.class));
         Fields.set(level, ServerLevel.class, "chunkSource", cache);
         LevelDebugSynchronizers debug = Fields.allocate(LevelDebugSynchronizers.class);
@@ -81,11 +85,12 @@ final class ShadowTracking {
                 return null;
             }
             EntityType<?> type = entity.getType();
-            UpdateInterval interval = type.hasUpdateInterval() ? UpdateInterval.periodic(type.updateInterval())
-                    : UpdateInterval.NEVER;
+            UpdateInterval interval =
+                    type.hasUpdateInterval() ? UpdateInterval.periodic(type.updateInterval()) : UpdateInterval.NEVER;
             Object tracked;
             try {
-                tracked = NEW_TRACKED.newInstance(map, entity, type.clientTrackingRange() * 16, interval, type.trackDeltas());
+                tracked = NEW_TRACKED.newInstance(
+                        map, entity, type.clientTrackingRange() * 16, interval, type.trackDeltas());
             } catch (ReflectiveOperationException e) {
                 throw new IllegalStateException("cannot track " + type, e);
             }

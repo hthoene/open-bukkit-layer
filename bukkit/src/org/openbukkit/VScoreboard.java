@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
+import static java.lang.foreign.ValueLayout.ADDRESS;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static java.lang.foreign.ValueLayout.JAVA_LONG;
+
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.*;
 import java.lang.foreign.MemorySegment;
 import java.lang.invoke.MethodHandle;
 import java.util.ArrayList;
@@ -29,10 +31,8 @@ import org.bukkit.scoreboard.NameTagVisibility;
 import org.bukkit.scoreboard.Scoreboard;
 import org.bukkit.scoreboard.ScoreboardManager;
 import org.bukkit.scoreboard.Team;
-
-import static java.lang.foreign.ValueLayout.ADDRESS;
-import static java.lang.foreign.ValueLayout.JAVA_INT;
-import static java.lang.foreign.ValueLayout.JAVA_LONG;
+import org.openbukkit.abi.*;
+import org.openbukkit.jvm.Native;
 
 /**
  * The server's main scoreboard: its teams (all of their options and entries) and its objectives
@@ -165,22 +165,25 @@ public abstract class VScoreboard extends org.bukkit.craftbukkit.scoreboard.Craf
     // ----- Objectives and scores (VMainObjectives)
 
     @Override
-    public org.bukkit.scoreboard.Objective registerNewObjective(String name, org.bukkit.scoreboard.Criteria criteria,
-            Component displayName, org.bukkit.scoreboard.RenderType renderType) {
+    public org.bukkit.scoreboard.Objective registerNewObjective(
+            String name,
+            org.bukkit.scoreboard.Criteria criteria,
+            Component displayName,
+            org.bukkit.scoreboard.RenderType renderType) {
         return VMainObjectives.register(name, criteria, displayName, renderType);
     }
 
     @Override
-    public org.bukkit.scoreboard.Objective registerNewObjective(String name, String criteria, Component displayName,
-            org.bukkit.scoreboard.RenderType renderType) {
+    public org.bukkit.scoreboard.Objective registerNewObjective(
+            String name, String criteria, Component displayName, org.bukkit.scoreboard.RenderType renderType) {
         return VMainObjectives.register(name, VCriteria.of(criteria), displayName, renderType);
     }
 
     @Override
-    public org.bukkit.scoreboard.Objective registerNewObjective(String name, String criteria, String displayName,
-            org.bukkit.scoreboard.RenderType renderType) {
-        return VMainObjectives.register(name, VCriteria.of(criteria), displayName == null ? null : Texts.legacy(displayName),
-                renderType);
+    public org.bukkit.scoreboard.Objective registerNewObjective(
+            String name, String criteria, String displayName, org.bukkit.scoreboard.RenderType renderType) {
+        return VMainObjectives.register(
+                name, VCriteria.of(criteria), displayName == null ? null : Texts.legacy(displayName), renderType);
     }
 
     @Override
@@ -236,7 +239,9 @@ public abstract class VScoreboard extends org.bukkit.craftbukkit.scoreboard.Craf
             throw new IllegalArgumentException("Slot cannot be null");
         }
         var s = Native.scratch();
-        VMainObjectives.check(SoulScoreboard.objective_display(Native.plugin, VPluginScoreboard.slotId(slot), s.str("")), "Display slot");
+        VMainObjectives.check(
+                SoulScoreboard.objective_display(Native.plugin, VPluginScoreboard.slotId(slot), s.str("")),
+                "Display slot");
     }
 
     @Override
@@ -282,9 +287,11 @@ public abstract class VScoreboard extends org.bukkit.craftbukkit.scoreboard.Craf
     public abstract static class VTeam implements Team {
         private static final MethodHandle NEW = Impl.constructor(VTeam.class, String.class);
         /** Vanilla's visibility values in id order (also {@link NameTagVisibility}'s order). */
-        private static final List<String> VISIBILITY = List.of("always", "never", "hideForOtherTeams", "hideForOwnTeam");
+        private static final List<String> VISIBILITY =
+                List.of("always", "never", "hideForOtherTeams", "hideForOwnTeam");
         /** Vanilla's collision values in the order of {@link Team.OptionStatus}. */
         private static final List<String> COLLISION = List.of("always", "never", "pushOtherTeams", "pushOwnTeam");
+
         private static final LegacyComponentSerializer LEGACY = LegacyComponentSerializer.legacySection();
         private final String name;
 
@@ -315,7 +322,9 @@ public abstract class VScoreboard extends org.bukkit.craftbukkit.scoreboard.Craf
                 o.add("suffix", jsonText(str(rec, SoulScoreboard.TeamInfo.suffix)));
                 o.addProperty("color", str(rec, SoulScoreboard.TeamInfo.color));
                 o.addProperty("friendlyFire", rec.get(JAVA_INT, SoulScoreboard.TeamInfo.friendly_fire) != 0);
-                o.addProperty("seeFriendlyInvisibles", rec.get(JAVA_INT, SoulScoreboard.TeamInfo.see_friendly_invisibles) != 0);
+                o.addProperty(
+                        "seeFriendlyInvisibles",
+                        rec.get(JAVA_INT, SoulScoreboard.TeamInfo.see_friendly_invisibles) != 0);
                 o.addProperty("nametagVisibility", str(rec, SoulScoreboard.TeamInfo.nametag_visibility));
                 o.addProperty("deathMessageVisibility", str(rec, SoulScoreboard.TeamInfo.death_message_visibility));
                 o.addProperty("collisionRule", str(rec, SoulScoreboard.TeamInfo.collision_rule));
@@ -323,7 +332,8 @@ public abstract class VScoreboard extends org.bukkit.craftbukkit.scoreboard.Craf
                 MemorySegment members = rec.asSlice(SoulScoreboard.TeamInfo.members, SoulCore.Items.SIZE);
                 long n = members.get(JAVA_LONG, SoulCore.Items.len);
                 if (n > 0) {
-                    MemorySegment data = members.get(ADDRESS, SoulCore.Items.ptr).reinterpret(n * SoulCore.Str.SIZE);
+                    MemorySegment data =
+                            members.get(ADDRESS, SoulCore.Items.ptr).reinterpret(n * SoulCore.Str.SIZE);
                     for (long i = 0; i < n; i++) {
                         players.add(Native.string(data.asSlice(i * SoulCore.Str.SIZE, SoulCore.Str.SIZE)));
                     }
@@ -372,7 +382,9 @@ public abstract class VScoreboard extends org.bukkit.craftbukkit.scoreboard.Craf
 
         private void modify(String option, String value) {
             var s = Native.scratch();
-            check(SoulScoreboard.team_set(Native.plugin, s.str(name), option(option), s.str(value)), "Team option " + option);
+            check(
+                    SoulScoreboard.team_set(Native.plugin, s.str(name), option(option), s.str(value)),
+                    "Team option " + option);
         }
 
         private Component orEmpty(Component c) {
@@ -523,8 +535,10 @@ public abstract class VScoreboard extends org.bukkit.craftbukkit.scoreboard.Craf
         public OptionStatus getOption(Option option) {
             JsonObject o = info();
             int i = switch (option) {
-                case NAME_TAG_VISIBILITY -> status(VISIBILITY.indexOf(o.get("nametagVisibility").getAsString()));
-                case DEATH_MESSAGE_VISIBILITY -> status(VISIBILITY.indexOf(o.get("deathMessageVisibility").getAsString()));
+                case NAME_TAG_VISIBILITY ->
+                    status(VISIBILITY.indexOf(o.get("nametagVisibility").getAsString()));
+                case DEATH_MESSAGE_VISIBILITY ->
+                    status(VISIBILITY.indexOf(o.get("deathMessageVisibility").getAsString()));
                 case COLLISION_RULE -> COLLISION.indexOf(o.get("collisionRule").getAsString());
             };
             return OptionStatus.values()[Math.max(i, 0)];
@@ -538,8 +552,10 @@ public abstract class VScoreboard extends org.bukkit.craftbukkit.scoreboard.Craf
         @Override
         public void setOption(Option option, OptionStatus status) {
             switch (option) {
-                case NAME_TAG_VISIBILITY -> modify("nametagVisibility", VISIBILITY.get(VPluginScoreboard.VISIBILITY_ID[status.ordinal()]));
-                case DEATH_MESSAGE_VISIBILITY -> modify("deathMessageVisibility", VISIBILITY.get(VPluginScoreboard.VISIBILITY_ID[status.ordinal()]));
+                case NAME_TAG_VISIBILITY ->
+                    modify("nametagVisibility", VISIBILITY.get(VPluginScoreboard.VISIBILITY_ID[status.ordinal()]));
+                case DEATH_MESSAGE_VISIBILITY ->
+                    modify("deathMessageVisibility", VISIBILITY.get(VPluginScoreboard.VISIBILITY_ID[status.ordinal()]));
                 case COLLISION_RULE -> modify("collisionRule", COLLISION.get(status.ordinal()));
             }
         }

@@ -22,7 +22,8 @@ public abstract class VFireworkMeta extends VItemMeta implements FireworkMeta {
         if (effects.isEmpty() && power == 0) {
             unhandledTags.remove(FIREWORKS);
         } else {
-            unhandledTags.put(FIREWORKS, VComponents.write(FIREWORKS, new VComponents.Rocket(List.copyOf(effects), power)));
+            unhandledTags.put(
+                    FIREWORKS, VComponents.write(FIREWORKS, new VComponents.Rocket(List.copyOf(effects), power)));
         }
     }
 

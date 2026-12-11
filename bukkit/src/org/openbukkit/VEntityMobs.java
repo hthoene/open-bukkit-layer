@@ -9,7 +9,6 @@ import static org.openbukkit.VEntityKinds.nbt;
 
 import com.destroystokyo.paper.entity.villager.Reputation;
 import com.destroystokyo.paper.entity.villager.ReputationType;
-import io.papermc.paper.potion.SuspiciousEffectEntry;
 import io.papermc.paper.registry.RegistryKey;
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -28,13 +27,8 @@ import org.bukkit.OfflinePlayer;
 import org.bukkit.Sound;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
-import org.bukkit.block.Block;
-import org.bukkit.block.BlockFace;
-import org.bukkit.block.data.BlockData;
 import org.bukkit.entity.*;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.potion.PotionEffect;
-import org.bukkit.potion.PotionEffectType;
 
 /**
  * The entity kinds of mobs: breeding, taming, sitting, collars, leashes and buckets, then each
@@ -48,7 +42,8 @@ final class VEntityMobs {
         VEntityKinds.register(Breedable.class, KBreedable.class);
         VEntityKinds.register(Animals.class, KAnimals.class);
         VEntityKinds.register(Tameable.class, KTameable.class);
-        VEntityKinds.register(Sittable.class, KSittable.class, EntityType.PANDA, EntityType.CAMEL, EntityType.CAMEL_HUSK);
+        VEntityKinds.register(
+                Sittable.class, KSittable.class, EntityType.PANDA, EntityType.CAMEL, EntityType.CAMEL_HUSK);
         VEntityKinds.register(io.papermc.paper.entity.CollarColorable.class, KCollarColorable.class);
         VEntityKinds.register(io.papermc.paper.entity.Leashable.class, KLeashable.class);
         VEntityKinds.register(io.papermc.paper.entity.Bucketable.class, KBucketable.class);
@@ -75,39 +70,39 @@ final class VEntityMobs {
         VEntityKinds.register(Skeleton.class, KSkeleton.class);
         VEntityKinds.register(Sheep.class, KSheep.class);
         VEntityKinds.register(Bogged.class, KBogged.class);
-        VEntityKinds.register(Fox.class, KFox.class);
-        VEntityKinds.register(Bee.class, KBee.class);
-        VEntityKinds.register(Panda.class, KPanda.class);
-        VEntityKinds.register(Rabbit.class, KRabbit.class);
-        VEntityKinds.register(Parrot.class, KParrot.class);
-        VEntityKinds.register(Axolotl.class, KAxolotl.class);
-        VEntityKinds.register(Goat.class, KGoat.class);
-        VEntityKinds.register(Turtle.class, KTurtle.class);
-        VEntityKinds.register(Dolphin.class, KDolphin.class);
-        VEntityKinds.register(PufferFish.class, KPufferFish.class);
-        VEntityKinds.register(TropicalFish.class, KTropicalFish.class);
-        VEntityKinds.register(MushroomCow.class, KMushroomCow.class);
-        VEntityKinds.register(IronGolem.class, KIronGolem.class);
-        VEntityKinds.register(Snowman.class, KSnowman.class);
-        VEntityKinds.register(Enderman.class, KEnderman.class);
-        VEntityKinds.register(Endermite.class, KEndermite.class);
-        VEntityKinds.register(Phantom.class, KPhantom.class);
-        VEntityKinds.register(PiglinAbstract.class, KPiglinAbstract.class);
-        VEntityKinds.register(Piglin.class, KPiglin.class);
-        VEntityKinds.register(Hoglin.class, KHoglin.class);
-        VEntityKinds.register(Raider.class, KRaider.class);
-        VEntityKinds.register(Vindicator.class, KVindicator.class);
-        VEntityKinds.register(Ravager.class, KRavager.class);
-        VEntityKinds.register(Shulker.class, KShulker.class);
-        VEntityKinds.register(Vex.class, KVex.class);
-        VEntityKinds.register(GlowSquid.class, KGlowSquid.class);
-        VEntityKinds.register(Bat.class, KBat.class);
-        VEntityKinds.register(Wither.class, KWither.class);
-        VEntityKinds.register(Ghast.class, KGhast.class);
-        VEntityKinds.register(Allay.class, KAllay.class);
-        VEntityKinds.register(Armadillo.class, KArmadillo.class);
-        VEntityKinds.register(Creaking.class, KCreaking.class);
-        VEntityKinds.register(Ocelot.class, KOcelot.class);
+        VEntityKinds.register(Fox.class, VEntityAnimals.KFox.class);
+        VEntityKinds.register(Bee.class, VEntityAnimals.KBee.class);
+        VEntityKinds.register(Panda.class, VEntityAnimals.KPanda.class);
+        VEntityKinds.register(Rabbit.class, VEntityAnimals.KRabbit.class);
+        VEntityKinds.register(Parrot.class, VEntityAnimals.KParrot.class);
+        VEntityKinds.register(Axolotl.class, VEntityAnimals.KAxolotl.class);
+        VEntityKinds.register(Goat.class, VEntityAnimals.KGoat.class);
+        VEntityKinds.register(Turtle.class, VEntityAnimals.KTurtle.class);
+        VEntityKinds.register(Dolphin.class, VEntityAnimals.KDolphin.class);
+        VEntityKinds.register(PufferFish.class, VEntityAnimals.KPufferFish.class);
+        VEntityKinds.register(TropicalFish.class, VEntityAnimals.KTropicalFish.class);
+        VEntityKinds.register(MushroomCow.class, VEntityAnimals.KMushroomCow.class);
+        VEntityKinds.register(IronGolem.class, VEntityMonsters.KIronGolem.class);
+        VEntityKinds.register(Snowman.class, VEntityMonsters.KSnowman.class);
+        VEntityKinds.register(Enderman.class, VEntityMonsters.KEnderman.class);
+        VEntityKinds.register(Endermite.class, VEntityMonsters.KEndermite.class);
+        VEntityKinds.register(Phantom.class, VEntityMonsters.KPhantom.class);
+        VEntityKinds.register(PiglinAbstract.class, VEntityMonsters.KPiglinAbstract.class);
+        VEntityKinds.register(Piglin.class, VEntityMonsters.KPiglin.class);
+        VEntityKinds.register(Hoglin.class, VEntityMonsters.KHoglin.class);
+        VEntityKinds.register(Raider.class, VEntityMonsters.KRaider.class);
+        VEntityKinds.register(Vindicator.class, VEntityMonsters.KVindicator.class);
+        VEntityKinds.register(Ravager.class, VEntityMonsters.KRavager.class);
+        VEntityKinds.register(Shulker.class, VEntityMonsters.KShulker.class);
+        VEntityKinds.register(Vex.class, VEntityMonsters.KVex.class);
+        VEntityKinds.register(GlowSquid.class, VEntityMonsters.KGlowSquid.class);
+        VEntityKinds.register(Bat.class, VEntityMonsters.KBat.class);
+        VEntityKinds.register(Wither.class, VEntityMonsters.KWither.class);
+        VEntityKinds.register(Ghast.class, VEntityMonsters.KGhast.class);
+        VEntityKinds.register(Allay.class, VEntityMonsters.KAllay.class);
+        VEntityKinds.register(Armadillo.class, VEntityMonsters.KArmadillo.class);
+        VEntityKinds.register(Creaking.class, VEntityMonsters.KCreaking.class);
+        VEntityKinds.register(Ocelot.class, VEntityMonsters.KOcelot.class);
     }
 
     // ----- Shared helpers
@@ -129,7 +124,8 @@ final class VEntityMobs {
     }
 
     /** The sound variants' entries as the server loaded them, by registry and entry. */
-    private static final Map<String, com.google.gson.JsonObject> SOUND_SETS = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final Map<String, com.google.gson.JsonObject> SOUND_SETS =
+            new java.util.concurrent.ConcurrentHashMap<>();
 
     /**
      * A sound of the sound variant of a pig, cow, chicken, cat or wolf ({@code field}, e.g.
@@ -149,16 +145,20 @@ final class VEntityMobs {
             return null;
         }
         String name = registry.key().asString();
-        com.google.gson.JsonObject set = SOUND_SETS.computeIfAbsent(name + " " + entry, k -> VWorld.registryEntry(name, entry));
+        com.google.gson.JsonObject set =
+                SOUND_SETS.computeIfAbsent(name + " " + entry, k -> VWorld.registryEntry(name, entry));
         boolean baby = e instanceof Ageable a && !a.isAdult();
-        com.google.gson.JsonObject sounds = set.get(baby ? "baby_sounds" : "adult_sounds") instanceof com.google.gson.JsonObject o
-                ? o : set;
+        com.google.gson.JsonObject sounds =
+                set.get(baby ? "baby_sounds" : "adult_sounds") instanceof com.google.gson.JsonObject o ? o : set;
         if (!(sounds.get(field) instanceof com.google.gson.JsonPrimitive p)) {
             return null;
         }
         NamespacedKey key = NamespacedKey.fromString(p.getAsString());
-        return key == null ? null : io.papermc.paper.registry.RegistryAccess.registryAccess()
-                .getRegistry(RegistryKey.SOUND_EVENT).get(key);
+        return key == null
+                ? null
+                : io.papermc.paper.registry.RegistryAccess.registryAccess()
+                        .getRegistry(RegistryKey.SOUND_EVENT)
+                        .get(key);
     }
 
     static void putVariant(Entity e, String key, Keyed value) {
@@ -185,12 +185,14 @@ final class VEntityMobs {
     }
 
     static Villager.Profession profession(Entity e) {
-        Villager.Profession p = VEntityKinds.registry(RegistryKey.VILLAGER_PROFESSION, villagerData(e).get("profession"));
+        Villager.Profession p = VEntityKinds.registry(
+                RegistryKey.VILLAGER_PROFESSION, villagerData(e).get("profession"));
         return p == null ? VEntityKinds.registry(RegistryKey.VILLAGER_PROFESSION, "minecraft:none") : p;
     }
 
     static Villager.Type villagerType(Entity e) {
-        Villager.Type t = VEntityKinds.registry(RegistryKey.VILLAGER_TYPE, villagerData(e).get("type"));
+        Villager.Type t =
+                VEntityKinds.registry(RegistryKey.VILLAGER_TYPE, villagerData(e).get("type"));
         return t == null ? VEntityKinds.registry(RegistryKey.VILLAGER_TYPE, "minecraft:plains") : t;
     }
 
@@ -295,7 +297,8 @@ final class VEntityMobs {
 
         @Override
         default void setCollarColor(DyeColor color) {
-            merge(this, "CollarColor", (byte) VEntityKinds.notNull(color, "Color").ordinal());
+            merge(this, "CollarColor", (byte)
+                    VEntityKinds.notNull(color, "Color").ordinal());
         }
     }
 
@@ -382,7 +385,8 @@ final class VEntityMobs {
 
         @Override
         default void lookAt(org.bukkit.entity.Entity at, float yawSpeed, float pitchMax) {
-            org.bukkit.Location l = at instanceof org.bukkit.entity.LivingEntity e ? e.getEyeLocation() : at.getLocation();
+            org.bukkit.Location l =
+                    at instanceof org.bukkit.entity.LivingEntity e ? e.getEyeLocation() : at.getLocation();
             lookAt(l.getX(), l.getY(), l.getZ(), yawSpeed, pitchMax);
         }
 
@@ -556,7 +560,8 @@ final class VEntityMobs {
     public interface KSalmon extends Salmon {
         @Override
         default Salmon.Variant getVariant() {
-            Salmon.Variant v = VEntityKinds.named(Salmon.Variant.class, nbt(this).get("type"));
+            Salmon.Variant v =
+                    VEntityKinds.named(Salmon.Variant.class, nbt(this).get("type"));
             return v == null ? Salmon.Variant.MEDIUM : v;
         }
 
@@ -628,7 +633,10 @@ final class VEntityMobs {
         @Override
         default void setColor(Horse.Color color) {
             int v = integer(this, "Variant", 0);
-            merge(this, "Variant", v & ~0xff | VEntityKinds.notNull(color, "Color").ordinal());
+            merge(
+                    this,
+                    "Variant",
+                    v & ~0xff | VEntityKinds.notNull(color, "Color").ordinal());
         }
 
         @Override
@@ -639,7 +647,10 @@ final class VEntityMobs {
         @Override
         default void setStyle(Horse.Style style) {
             int v = integer(this, "Variant", 0);
-            merge(this, "Variant", v & 0xff | VEntityKinds.notNull(style, "Style").ordinal() << 8);
+            merge(
+                    this,
+                    "Variant",
+                    v & 0xff | VEntityKinds.notNull(style, "Style").ordinal() << 8);
         }
 
         /** A horse never carries a chest (Paper: false). */
@@ -725,7 +736,9 @@ final class VEntityMobs {
         Map<UUID, Map<ReputationType, Integer>> by = new LinkedHashMap<>();
         if (nbt(e).get("Gossips") instanceof List<?> l) {
             for (Object o : l) {
-                if (o instanceof Map<?, ?> g && VEntityKinds.uuid(g.get("Target")) != null && g.get("Value") instanceof Number v) {
+                if (o instanceof Map<?, ?> g
+                        && VEntityKinds.uuid(g.get("Target")) != null
+                        && g.get("Value") instanceof Number v) {
                     ReputationType t = VEntityKinds.named(ReputationType.class, g.get("Type"));
                     if (t != null) {
                         by.computeIfAbsent(VEntityKinds.uuid(g.get("Target")), k -> new EnumMap<>(ReputationType.class))
@@ -1050,903 +1063,6 @@ final class VEntityMobs {
         @Override
         default void setSheared(boolean sheared) {
             merge(this, "sheared", b(sheared));
-        }
-    }
-
-    // ----- Foxes, bees, pandas and other animals
-
-    static List<UUID> trusted(Entity e) {
-        List<UUID> out = new ArrayList<>();
-        if (nbt(e).get("Trusted") instanceof List<?> l) {
-            for (Object o : l) {
-                UUID id = VEntityKinds.uuid(o);
-                if (id != null) {
-                    out.add(id);
-                }
-            }
-        }
-        return out;
-    }
-
-    static void setTrusted(Entity e, List<UUID> ids) {
-        List<Object> l = new ArrayList<>();
-        for (UUID id : ids) {
-            l.add(VEntityKinds.uuidNbt(id));
-        }
-        merge(e, "Trusted", l);
-    }
-
-    public interface KFox extends Fox {
-        @Override
-        default Fox.Type getFoxType() {
-            Fox.Type t = VEntityKinds.named(Fox.Type.class, nbt(this).get("Type"));
-            return t == null ? Fox.Type.RED : t;
-        }
-
-        @Override
-        default void setFoxType(Fox.Type type) {
-            merge(this, "Type", VEntityKinds.name(VEntityKinds.notNull(type, "Type")));
-        }
-
-        @Override
-        default boolean isCrouching() {
-            return bool(this, "Crouching");
-        }
-
-        @Override
-        default void setCrouching(boolean crouching) {
-            merge(this, "Crouching", b(crouching));
-        }
-
-        @Override
-        default void setSleeping(boolean sleeping) {
-            merge(this, "Sleeping", b(sleeping));
-        }
-
-        @Override
-        default AnimalTamer getFirstTrustedPlayer() {
-            List<UUID> t = trusted(this);
-            return t.isEmpty() ? null : Bukkit.getOfflinePlayer(t.get(0));
-        }
-
-        @Override
-        default void setFirstTrustedPlayer(AnimalTamer player) {
-            List<UUID> t = trusted(this);
-            if (player == null) {
-                if (t.size() > 1) {
-                    throw new IllegalStateException("Must remove the second trusted player first");
-                }
-                t.clear();
-            } else if (t.isEmpty()) {
-                t.add(player.getUniqueId());
-            } else {
-                t.set(0, player.getUniqueId());
-            }
-            setTrusted(this, t);
-        }
-
-        @Override
-        default AnimalTamer getSecondTrustedPlayer() {
-            List<UUID> t = trusted(this);
-            return t.size() < 2 ? null : Bukkit.getOfflinePlayer(t.get(1));
-        }
-
-        @Override
-        default void setSecondTrustedPlayer(AnimalTamer player) {
-            List<UUID> t = trusted(this);
-            if (player != null && t.isEmpty()) {
-                throw new IllegalStateException("Must set the first trusted player first");
-            }
-            List<UUID> out = new ArrayList<>(t.subList(0, Math.min(1, t.size())));
-            if (player != null) {
-                out.add(player.getUniqueId());
-            }
-            setTrusted(this, out);
-        }
-    }
-
-    public interface KBee extends Bee {
-        @Override
-        default Location getHive() {
-            return VEntityKinds.pos(this, nbt(this).get("hive_pos"));
-        }
-
-        @Override
-        default void setHive(Location at) {
-            setPos(this, "hive_pos", at, "a bee's hive");
-        }
-
-        @Override
-        default Location getFlower() {
-            return VEntityKinds.pos(this, nbt(this).get("flower_pos"));
-        }
-
-        @Override
-        default void setFlower(Location at) {
-            setPos(this, "flower_pos", at, "a bee's flower");
-        }
-
-        @Override
-        default boolean hasNectar() {
-            return bool(this, "HasNectar");
-        }
-
-        @Override
-        default void setHasNectar(boolean nectar) {
-            merge(this, "HasNectar", b(nectar));
-        }
-
-        @Override
-        default boolean hasStung() {
-            return bool(this, "HasStung");
-        }
-
-        @Override
-        default void setHasStung(boolean stung) {
-            merge(this, "HasStung", b(stung));
-        }
-
-        @Override
-        default int getCannotEnterHiveTicks() {
-            return integer(this, "CannotEnterHiveTicks", 0);
-        }
-
-        @Override
-        default void setCannotEnterHiveTicks(int ticks) {
-            merge(this, "CannotEnterHiveTicks", ticks);
-        }
-
-        @Override
-        default int getCropsGrownSincePollination() {
-            return integer(this, "CropsGrownSincePollination", 0);
-        }
-
-        @Override
-        default void setCropsGrownSincePollination(int crops) {
-            merge(this, "CropsGrownSincePollination", crops);
-        }
-
-        @Override
-        default int getTicksSincePollination() {
-            return integer(this, "TicksSincePollination", 0);
-        }
-
-        @Override
-        default void setTicksSincePollination(int ticks) {
-            merge(this, "TicksSincePollination", ticks);
-        }
-    }
-
-    public interface KPanda extends Panda {
-        @Override
-        default Panda.Gene getMainGene() {
-            Panda.Gene g = VEntityKinds.named(Panda.Gene.class, nbt(this).get("MainGene"));
-            return g == null ? Panda.Gene.NORMAL : g;
-        }
-
-        @Override
-        default void setMainGene(Panda.Gene gene) {
-            merge(this, "MainGene", VEntityKinds.name(VEntityKinds.notNull(gene, "Gene")));
-        }
-
-        @Override
-        default Panda.Gene getHiddenGene() {
-            Panda.Gene g = VEntityKinds.named(Panda.Gene.class, nbt(this).get("HiddenGene"));
-            return g == null ? Panda.Gene.NORMAL : g;
-        }
-
-        @Override
-        default void setHiddenGene(Panda.Gene gene) {
-            merge(this, "HiddenGene", VEntityKinds.name(VEntityKinds.notNull(gene, "Gene")));
-        }
-
-        /** The gene that shows: a recessive main gene only when both genes are it. */
-        @Override
-        default Panda.Gene getCombinedGene() {
-            Panda.Gene main = getMainGene();
-            return main.isRecessive() && main != getHiddenGene() ? Panda.Gene.NORMAL : main;
-        }
-    }
-
-    public interface KRabbit extends Rabbit {
-        @Override
-        default Rabbit.Type getRabbitType() {
-            int id = integer(this, "RabbitType", 0);
-            return id == 99 ? Rabbit.Type.THE_KILLER_BUNNY : byId(Rabbit.Type.values(), id, Rabbit.Type.BROWN);
-        }
-
-        @Override
-        default void setRabbitType(Rabbit.Type type) {
-            VEntityKinds.notNull(type, "Type");
-            merge(this, "RabbitType", type == Rabbit.Type.THE_KILLER_BUNNY ? 99 : type.ordinal());
-        }
-
-        @Override
-        default int getMoreCarrotTicks() {
-            return integer(this, "MoreCarrotTicks", 0);
-        }
-
-        @Override
-        default void setMoreCarrotTicks(int ticks) {
-            merge(this, "MoreCarrotTicks", ticks);
-        }
-    }
-
-    public interface KParrot extends Parrot {
-        @Override
-        default Parrot.Variant getVariant() {
-            return byId(Parrot.Variant.values(), nbt(this).get("Variant"), Parrot.Variant.RED);
-        }
-
-        @Override
-        default void setVariant(Parrot.Variant v) {
-            merge(this, "Variant", VEntityKinds.notNull(v, "Variant").ordinal());
-        }
-    }
-
-    public interface KAxolotl extends Axolotl {
-        @Override
-        default Axolotl.Variant getVariant() {
-            return byId(Axolotl.Variant.values(), nbt(this).get("Variant"), Axolotl.Variant.LUCY);
-        }
-
-        @Override
-        default void setVariant(Axolotl.Variant v) {
-            merge(this, "Variant", VEntityKinds.notNull(v, "Variant").ordinal());
-        }
-    }
-
-    public interface KGoat extends Goat {
-        @Override
-        default boolean hasLeftHorn() {
-            return VEntityKinds.bool(this, "HasLeftHorn", true);
-        }
-
-        @Override
-        default void setLeftHorn(boolean horn) {
-            merge(this, "HasLeftHorn", b(horn));
-        }
-
-        @Override
-        default boolean hasRightHorn() {
-            return VEntityKinds.bool(this, "HasRightHorn", true);
-        }
-
-        @Override
-        default void setRightHorn(boolean horn) {
-            merge(this, "HasRightHorn", b(horn));
-        }
-
-        @Override
-        default boolean isScreaming() {
-            return bool(this, "IsScreamingGoat");
-        }
-
-        @Override
-        default void setScreaming(boolean screaming) {
-            merge(this, "IsScreamingGoat", b(screaming));
-        }
-    }
-
-    public interface KTurtle extends Turtle {
-        @Override
-        default Location getHome() {
-            return VEntityKinds.pos(this, nbt(this).get("home_pos"));
-        }
-
-        @Override
-        default void setHome(Location at) {
-            setPos(this, "home_pos", VEntityKinds.notNull(at, "Home"), "a turtle's home");
-        }
-
-        @Override
-        default boolean hasEgg() {
-            return bool(this, "has_egg");
-        }
-
-        @Override
-        default void setHasEgg(boolean egg) {
-            merge(this, "has_egg", b(egg));
-        }
-    }
-
-    public interface KDolphin extends Dolphin {
-        @Override
-        default int getMoistness() {
-            return integer(this, "Moistness", 2400);
-        }
-
-        @Override
-        default void setMoistness(int moistness) {
-            merge(this, "Moistness", moistness);
-        }
-
-        @Override
-        default boolean hasFish() {
-            return bool(this, "GotFish");
-        }
-
-        @Override
-        default void setHasFish(boolean fish) {
-            merge(this, "GotFish", b(fish));
-        }
-    }
-
-    public interface KPufferFish extends PufferFish {
-        @Override
-        default int getPuffState() {
-            return integer(this, "PuffState", 0);
-        }
-
-        @Override
-        default void setPuffState(int state) {
-            if (state < 0 || state > 2) {
-                throw new IllegalArgumentException("Puff state must be between 0 and 2");
-            }
-            merge(this, "PuffState", state);
-        }
-    }
-
-    /** A tropical fish's packed variant: size, pattern, body color, pattern color (a byte each). */
-    static int fishVariant(Entity e) {
-        return integer(e, "Variant", 0);
-    }
-
-    public interface KTropicalFish extends TropicalFish {
-        @Override
-        default DyeColor getPatternColor() {
-            return dye(fishVariant(this) >>> 24 & 0xff, DyeColor.WHITE);
-        }
-
-        @Override
-        default void setPatternColor(DyeColor color) {
-            merge(this, "Variant", fishVariant(this) & 0x00ffffff | VEntityKinds.notNull(color, "Color").ordinal() << 24);
-        }
-
-        @Override
-        default DyeColor getBodyColor() {
-            return dye(fishVariant(this) >> 16 & 0xff, DyeColor.WHITE);
-        }
-
-        @Override
-        default void setBodyColor(DyeColor color) {
-            merge(this, "Variant", fishVariant(this) & 0xff00ffff | VEntityKinds.notNull(color, "Color").ordinal() << 16);
-        }
-
-        @Override
-        default TropicalFish.Pattern getPattern() {
-            int v = fishVariant(this);
-            return byId(TropicalFish.Pattern.values(), (v & 0xff) * 6 + (v >> 8 & 0xff), TropicalFish.Pattern.KOB);
-        }
-
-        @Override
-        default void setPattern(TropicalFish.Pattern pattern) {
-            int p = VEntityKinds.notNull(pattern, "Pattern").ordinal();
-            merge(this, "Variant", fishVariant(this) & 0xffff0000 | (p % 6) << 8 | p / 6);
-        }
-    }
-
-    // ----- Mooshrooms
-
-    static List<SuspiciousEffectEntry> stew(Entity e) {
-        List<SuspiciousEffectEntry> out = new ArrayList<>();
-        if (nbt(e).get("stew_effects") instanceof List<?> l) {
-            for (Object o : l) {
-                if (o instanceof Map<?, ?> m) {
-                    PotionEffectType t = VEntityKinds.registry(RegistryKey.MOB_EFFECT, m.get("id"));
-                    if (t != null) {
-                        out.add(SuspiciousEffectEntry.create(t, m.get("duration") instanceof Number d ? d.intValue() : 160));
-                    }
-                }
-            }
-        }
-        return out;
-    }
-
-    static void setStew(Entity e, List<SuspiciousEffectEntry> entries) {
-        List<Object> l = new ArrayList<>();
-        for (SuspiciousEffectEntry s : entries) {
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("id", VEntityKinds.key(s.effect()));
-            m.put("duration", s.duration());
-            l.add(m);
-        }
-        merge(e, "stew_effects", l);
-    }
-
-    public interface KMushroomCow extends MushroomCow {
-        @Override
-        default MushroomCow.Variant getVariant() {
-            MushroomCow.Variant v = VEntityKinds.named(MushroomCow.Variant.class, nbt(this).get("Type"));
-            return v == null ? MushroomCow.Variant.RED : v;
-        }
-
-        @Override
-        default void setVariant(MushroomCow.Variant v) {
-            merge(this, "Type", VEntityKinds.name(VEntityKinds.notNull(v, "Variant")));
-        }
-
-        @Override
-        default List<SuspiciousEffectEntry> getStewEffects() {
-            return stew(this);
-        }
-
-        @Override
-        default void setStewEffects(List<SuspiciousEffectEntry> effects) {
-            setStew(this, effects == null ? List.of() : effects);
-        }
-
-        @Override
-        default boolean hasEffectsForNextStew() {
-            return !stew(this).isEmpty();
-        }
-
-        @Override
-        default List<PotionEffect> getEffectsForNextStew() {
-            List<PotionEffect> out = new ArrayList<>();
-            for (SuspiciousEffectEntry s : stew(this)) {
-                out.add(new PotionEffect(s.effect(), s.duration(), 0));
-            }
-            return out;
-        }
-
-        @Override
-        default boolean addEffectToNextStew(PotionEffect effect, boolean overwrite) {
-            VEntityKinds.notNull(effect, "Effect");
-            return addEffectToNextStew(SuspiciousEffectEntry.create(effect.getType(), effect.getDuration()), overwrite);
-        }
-
-        @Override
-        default boolean addEffectToNextStew(SuspiciousEffectEntry entry, boolean overwrite) {
-            VEntityKinds.notNull(entry, "Effect");
-            List<SuspiciousEffectEntry> all = stew(this);
-            for (int i = 0; i < all.size(); i++) {
-                if (all.get(i).effect().equals(entry.effect())) {
-                    if (!overwrite) {
-                        return false;
-                    }
-                    all.set(i, entry);
-                    setStew(this, all);
-                    return true;
-                }
-            }
-            all.add(entry);
-            setStew(this, all);
-            return true;
-        }
-
-        @Override
-        default boolean removeEffectFromNextStew(PotionEffectType type) {
-            List<SuspiciousEffectEntry> all = stew(this);
-            if (!all.removeIf(s -> s.effect().equals(type))) {
-                return false;
-            }
-            setStew(this, all);
-            return true;
-        }
-
-        @Override
-        default boolean hasEffectForNextStew(PotionEffectType type) {
-            return stew(this).stream().anyMatch(s -> s.effect().equals(type));
-        }
-
-        @Override
-        default void clearEffectsForNextStew() {
-            setStew(this, List.of());
-        }
-    }
-
-    // ----- Golems, endermen, phantoms
-
-    public interface KIronGolem extends IronGolem {
-        @Override
-        default boolean isPlayerCreated() {
-            return bool(this, "PlayerCreated");
-        }
-
-        @Override
-        default void setPlayerCreated(boolean created) {
-            merge(this, "PlayerCreated", b(created));
-        }
-    }
-
-    public interface KSnowman extends Snowman {
-        @Override
-        default boolean isDerp() {
-            return !VEntityKinds.bool(this, "Pumpkin", true);
-        }
-
-        @Override
-        default void setDerp(boolean derp) {
-            merge(this, "Pumpkin", b(!derp));
-        }
-    }
-
-    public interface KEnderman extends Enderman {
-        @Override
-        default BlockData getCarriedBlock() {
-            return VEntityKinds.blockData(nbt(this).get("carriedBlockState"));
-        }
-
-        @Override
-        default void setCarriedBlock(BlockData block) {
-            if (block == null || block.getMaterial().isAir()) {
-                VEntityKinds.noRemove(this, "carriedBlockState", "an enderman's carried block");
-                return;
-            }
-            merge(this, "carriedBlockState", VEntityKinds.blockDataNbt(block));
-        }
-    }
-
-    public interface KEndermite extends Endermite {
-        @Override
-        default int getLifetimeTicks() {
-            return integer(this, "Lifetime", 0);
-        }
-
-        @Override
-        default void setLifetimeTicks(int ticks) {
-            merge(this, "Lifetime", ticks);
-        }
-    }
-
-    public interface KPhantom extends Phantom {
-        @Override
-        default Location getAnchorLocation() {
-            return VEntityKinds.pos(this, nbt(this).get("anchor_pos"));
-        }
-
-        @Override
-        default void setAnchorLocation(Location at) {
-            setPos(this, "anchor_pos", VEntityKinds.notNull(at, "Anchor"), "a phantom's anchor");
-        }
-    }
-
-    // ----- Piglins and hoglins
-
-    public interface KPiglinAbstract extends PiglinAbstract {
-        @Override
-        default boolean isImmuneToZombification() {
-            return bool(this, "IsImmuneToZombification");
-        }
-
-        @Override
-        default void setImmuneToZombification(boolean immune) {
-            merge(this, "IsImmuneToZombification", b(immune));
-        }
-    }
-
-    public interface KPiglin extends Piglin {
-        @Override
-        default boolean isAbleToHunt() {
-            return !bool(this, "CannotHunt");
-        }
-
-        @Override
-        default void setIsAbleToHunt(boolean flag) {
-            merge(this, "CannotHunt", b(!flag));
-        }
-    }
-
-    public interface KHoglin extends Hoglin {
-        @Override
-        default boolean isImmuneToZombification() {
-            return bool(this, "IsImmuneToZombification");
-        }
-
-        @Override
-        default void setImmuneToZombification(boolean immune) {
-            merge(this, "IsImmuneToZombification", b(immune));
-        }
-
-        @Override
-        default boolean isAbleToBeHunted() {
-            return !bool(this, "CannotBeHunted");
-        }
-
-        @Override
-        default void setIsAbleToBeHunted(boolean flag) {
-            merge(this, "CannotBeHunted", b(!flag));
-        }
-    }
-
-    // ----- Raiders and other monsters
-
-    public interface KRaider extends Raider {
-        /** The raid of the raider's {@code RaidId}, null without one. */
-        @Override
-        default org.bukkit.Raid getRaid() {
-            int id = integer(this, "RaidId", -1);
-            return id < 0 || !(getWorld() instanceof VWorld world) ? null : VRaid.byId(world, id);
-        }
-
-        @Override
-        default void setRaid(org.bukkit.Raid raid) {
-            throw new UnsupportedOperationException("Raider.setRaid is not supported by this server");
-        }
-
-        @Override
-        default boolean isPatrolLeader() {
-            return bool(this, "PatrolLeader");
-        }
-
-        @Override
-        default void setPatrolLeader(boolean leader) {
-            merge(this, "PatrolLeader", b(leader));
-        }
-
-        @Override
-        default boolean isCanJoinRaid() {
-            return bool(this, "CanJoinRaid");
-        }
-
-        @Override
-        default void setCanJoinRaid(boolean join) {
-            merge(this, "CanJoinRaid", b(join));
-        }
-
-        @Override
-        default int getWave() {
-            return integer(this, "Wave", 0);
-        }
-
-        @Override
-        default void setWave(int wave) {
-            if (wave < 0) {
-                throw new IllegalArgumentException("Wave must not be negative");
-            }
-            merge(this, "Wave", wave);
-        }
-
-        @Override
-        default Block getPatrolTarget() {
-            Location at = VEntityKinds.pos(this, nbt(this).get("patrol_target"));
-            return at == null ? null : at.getBlock();
-        }
-
-        @Override
-        default void setPatrolTarget(Block block) {
-            setPos(this, "patrol_target", block == null ? null : block.getLocation(), "a raider's patrol target");
-        }
-    }
-
-    public interface KVindicator extends Vindicator {
-        @Override
-        default boolean isJohnny() {
-            return bool(this, "Johnny");
-        }
-
-        @Override
-        default void setJohnny(boolean johnny) {
-            merge(this, "Johnny", b(johnny));
-        }
-    }
-
-    public interface KRavager extends Ravager {
-        @Override
-        default int getAttackTicks() {
-            return integer(this, "AttackTick", 0);
-        }
-
-        @Override
-        default void setAttackTicks(int ticks) {
-            merge(this, "AttackTick", ticks);
-        }
-
-        @Override
-        default int getStunnedTicks() {
-            return integer(this, "StunTick", 0);
-        }
-
-        @Override
-        default void setStunnedTicks(int ticks) {
-            merge(this, "StunTick", ticks);
-        }
-
-        @Override
-        default int getRoarTicks() {
-            return integer(this, "RoarTick", 0);
-        }
-
-        @Override
-        default void setRoarTicks(int ticks) {
-            merge(this, "RoarTick", ticks);
-        }
-    }
-
-    public interface KShulker extends Shulker {
-        @Override
-        default float getPeek() {
-            return integer(this, "Peek", 0) / 100f;
-        }
-
-        @Override
-        default void setPeek(float peek) {
-            if (peek < 0 || peek > 1) {
-                throw new IllegalArgumentException("Peek must be between 0 and 1");
-            }
-            merge(this, "Peek", (byte) (peek * 100));
-        }
-
-        @Override
-        default BlockFace getAttachedFace() {
-            return byIdFace(integer(this, "AttachFace", 0));
-        }
-
-        @Override
-        default void setAttachedFace(BlockFace face) {
-            merge(this, "AttachFace", (byte) VEntityProjectiles.directionId(VEntityKinds.notNull(face, "Face")));
-        }
-    }
-
-    static BlockFace byIdFace(int id) {
-        return id >= 0 && id < 6 ? VEntityProjectiles.DIRECTIONS[id] : BlockFace.DOWN;
-    }
-
-    public interface KVex extends Vex {
-        @Override
-        default Location getBound() {
-            return VEntityKinds.pos(this, nbt(this).get("bound_pos"));
-        }
-
-        @Override
-        default void setBound(Location at) {
-            setPos(this, "bound_pos", at, "a vex's bound");
-        }
-
-        @Override
-        default boolean hasLimitedLifetime() {
-            return nbt(this).containsKey("life_ticks");
-        }
-
-        @Override
-        default int getLimitedLifetimeTicks() {
-            return integer(this, "life_ticks", 0);
-        }
-
-        @Override
-        default void setLimitedLifetimeTicks(int ticks) {
-            merge(this, "life_ticks", ticks);
-        }
-
-        @Override
-        default void setLifeTicks(int ticks) {
-            merge(this, "life_ticks", ticks);
-        }
-
-        @Override
-        default void setLimitedLifetime(boolean limited) {
-            if (limited) {
-                if (!hasLimitedLifetime()) {
-                    merge(this, "life_ticks", 0);
-                }
-            } else {
-                VEntityKinds.noRemove(this, "life_ticks", "a vex's limited lifetime");
-            }
-        }
-    }
-
-    public interface KGlowSquid extends GlowSquid {
-        @Override
-        default int getDarkTicksRemaining() {
-            return integer(this, "DarkTicksRemaining", 0);
-        }
-
-        @Override
-        default void setDarkTicksRemaining(int ticks) {
-            if (ticks < 0) {
-                throw new IllegalArgumentException("Dark ticks must not be negative");
-            }
-            merge(this, "DarkTicksRemaining", ticks);
-        }
-    }
-
-    public interface KBat extends Bat {
-        @Override
-        default boolean isAwake() {
-            return (integer(this, "BatFlags", 0) & 1) == 0;
-        }
-
-        @Override
-        default void setAwake(boolean awake) {
-            int flags = integer(this, "BatFlags", 0);
-            merge(this, "BatFlags", (byte) (awake ? flags & ~1 : flags | 1));
-        }
-    }
-
-    public interface KWither extends Wither {
-        /** The wither's boss bar on the server ({@code soulshale.bossbars} 1.1). */
-        @Override
-        default org.bukkit.boss.BossBar getBossBar() {
-            return VEntityBossBar.of(getUniqueId());
-        }
-
-        @Override
-        default int getInvulnerabilityTicks() {
-            return integer(this, "Invul", 0);
-        }
-
-        @Override
-        default void setInvulnerabilityTicks(int ticks) {
-            if (ticks < 0) {
-                throw new IllegalArgumentException("Ticks must not be negative");
-            }
-            merge(this, "Invul", ticks);
-        }
-
-        @Override
-        default int getInvulnerableTicks() {
-            return getInvulnerabilityTicks();
-        }
-
-        @Override
-        default void setInvulnerableTicks(int ticks) {
-            setInvulnerabilityTicks(ticks);
-        }
-
-        /** Charged (armored): at half health or below. */
-        @Override
-        default boolean isCharged() {
-            return getHealth() <= getMaxHealth() / 2;
-        }
-    }
-
-    public interface KGhast extends Ghast {
-        @Override
-        default int getExplosionPower() {
-            return integer(this, "ExplosionPower", 1);
-        }
-
-        @Override
-        default void setExplosionPower(int power) {
-            if (power < 0 || power > 127) {
-                throw new IllegalArgumentException("Explosion power must be between 0 and 127");
-            }
-            merge(this, "ExplosionPower", (byte) power);
-        }
-    }
-
-    public interface KAllay extends Allay {
-        @Override
-        default long getDuplicationCooldown() {
-            return VEntityKinds.longOf(this, "DuplicationCooldown", 0);
-        }
-
-        @Override
-        default void setDuplicationCooldown(long ticks) {
-            merge(this, "DuplicationCooldown", ticks);
-        }
-
-        @Override
-        default void resetDuplicationCooldown() {
-            merge(this, "DuplicationCooldown", 6000L);
-        }
-    }
-
-    public interface KArmadillo extends Armadillo {
-        @Override
-        default Armadillo.State getState() {
-            Armadillo.State s = VEntityKinds.named(Armadillo.State.class, nbt(this).get("state"));
-            return s == null ? Armadillo.State.IDLE : s;
-        }
-    }
-
-    public interface KCreaking extends Creaking {
-        @Override
-        default Location getHome() {
-            return VEntityKinds.pos(this, nbt(this).get("home_pos"));
-        }
-    }
-
-    public interface KOcelot extends Ocelot {
-        @Override
-        default boolean isTrusting() {
-            return bool(this, "Trusting");
-        }
-
-        @Override
-        default void setTrusting(boolean trusting) {
-            merge(this, "Trusting", b(trusting));
         }
     }
 }

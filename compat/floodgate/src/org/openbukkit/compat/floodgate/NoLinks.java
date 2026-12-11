@@ -28,7 +28,8 @@ final class NoLinks implements PlayerLink {
 
     @Override
     public CompletableFuture<Void> linkPlayer(UUID bedrockId, UUID javaId, String username) {
-        return CompletableFuture.failedFuture(new UnsupportedOperationException("Open Bukkit Layer: account linking is off"));
+        return CompletableFuture.failedFuture(
+                new UnsupportedOperationException("Open Bukkit Layer: account linking is off"));
     }
 
     @Override
@@ -38,12 +39,13 @@ final class NoLinks implements PlayerLink {
 
     @Override
     public CompletableFuture<?> createLinkRequest(UUID javaId, String javaUsername, String bedrockUsername) {
-        return CompletableFuture.failedFuture(new UnsupportedOperationException("Open Bukkit Layer: account linking is off"));
+        return CompletableFuture.failedFuture(
+                new UnsupportedOperationException("Open Bukkit Layer: account linking is off"));
     }
 
     @Override
-    public CompletableFuture<LinkRequestResult> verifyLinkRequest(UUID bedrockId, String javaUsername,
-            String bedrockUsername, String code) {
+    public CompletableFuture<LinkRequestResult> verifyLinkRequest(
+            UUID bedrockId, String javaUsername, String bedrockUsername, String code) {
         return CompletableFuture.completedFuture(LinkRequestResult.NO_LINK_REQUESTED);
     }
 

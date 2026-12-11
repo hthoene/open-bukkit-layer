@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.SoulCore;
-import org.openbukkit.abi.SoulRecipes;
-import org.openbukkit.abi.SoulServer;
+import static java.lang.foreign.ValueLayout.JAVA_LONG;
+
 import java.lang.foreign.MemorySegment;
 import java.util.ArrayList;
 import java.util.List;
@@ -15,8 +13,10 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemCraftResult;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.Recipe;
-
-import static java.lang.foreign.ValueLayout.JAVA_LONG;
+import org.openbukkit.abi.SoulCore;
+import org.openbukkit.abi.SoulRecipes;
+import org.openbukkit.abi.SoulServer;
+import org.openbukkit.jvm.Native;
 
 /**
  * Server methods of #692 (server 1.4, recipes 1.2): the player limit, pause when empty and the
@@ -50,8 +50,10 @@ interface VServerPaper extends Server {
                 try {
                     pm.addPermission(perm);
                 } catch (IllegalArgumentException e) {
-                    getLogger().warning("Plugin " + plugin.getPluginMeta().getDisplayName() + " tried to register permission '"
-                            + perm.getName() + "' but it's already registered");
+                    getLogger()
+                            .warning("Plugin " + plugin.getPluginMeta().getDisplayName()
+                                    + " tried to register permission '" + perm.getName()
+                                    + "' but it's already registered");
                 }
             }
         }
@@ -84,7 +86,9 @@ interface VServerPaper extends Server {
         VEntityKinds.notNull(world, "world");
         NativeProps.server("Server.setRespawnWorld");
         var s = Native.scratch();
-        Ctx.check(SoulServer.set_respawn_world(Native.plugin, s.world(Api.handle(((VWorld) world).id))), "Server.setRespawnWorld");
+        Ctx.check(
+                SoulServer.set_respawn_world(Native.plugin, s.world(Api.handle(((VWorld) world).id))),
+                "Server.setRespawnWorld");
     }
 
     /** {@code reloadResources} with the selected data packs: recipes, advancements, tags and loot again. */
@@ -138,8 +142,11 @@ interface VServerPaper extends Server {
             var s = Native.scratch();
             MemorySegment items = items(s, grid);
             MemorySegment handle = s.world(Api.handle(((VWorld) world).id));
-            Ctx.check(Native.forEach(sink -> SoulRecipes.craft(Ctx.current(), handle, items, sink),
-                    item -> out.add(item.reinterpret(8).get(JAVA_LONG, 0))), "Server.craftItemResult");
+            Ctx.check(
+                    Native.forEach(
+                            sink -> SoulRecipes.craft(Ctx.current(), handle, items, sink),
+                            item -> out.add(item.reinterpret(8).get(JAVA_LONG, 0))),
+                    "Server.craftItemResult");
         } finally {
             for (long h : grid) {
                 Api.release(h);

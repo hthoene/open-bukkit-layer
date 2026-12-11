@@ -64,13 +64,16 @@ final class SelfTest790 {
             return current.getType() == Material.STONE ? dirtAt(x, y, z, dirt) : current;
         };
         BlockTransformer second = (region, x, y, z, current, state) -> {
-            seen.add("second " + current.getType() + " " + state.getOriginal().getType() + " " + state.getWorld().getType());
+            seen.add("second " + current.getType() + " " + state.getOriginal().getType() + " "
+                    + state.getWorld().getType());
             return current;
         };
         var t = new StructureEvents.Transformers(world, 3, -2, List.of(first, second), List.of());
         BlockState placed = t.chain(48, 64, -32, block(48, 64, -32, stone), block(48, 64, -32, water));
         check(((VBlockState) placed).stateId() == dirt, "the first transformer's block is placed");
-        check(seen.equals(List.of("first 48 64 -32 STONE", "second DIRT STONE WATER")), "transformers in turn: " + seen);
+        check(
+                seen.equals(List.of("first 48 64 -32 STONE", "second DIRT STONE WATER")),
+                "transformers in turn: " + seen);
         check(t.region.getCenterChunkX() == 3 && t.region.getCenterChunkZ() == -2, "the region's centre");
         try {
             t.region.getType(48, 64, -32);
@@ -97,7 +100,9 @@ final class SelfTest790 {
         };
         var keep = new StructureEvents.Transformers(world, 0, -1, List.of(), List.of(look));
         check(witch.equals(keep.entity(witch)), "an entity no transformer changed keeps its data");
-        check(seen.equals(List.of(EntityType.WITCH + " 1 64 -3 true")), "the entity as the transformer sees it: " + seen);
+        check(
+                seen.equals(List.of(EntityType.WITCH + " 1 64 -3 true")),
+                "the entity as the transformer sees it: " + seen);
         EntityTransformer refuse = (region, x, y, z, entity, allowed) -> false;
         var drop = new StructureEvents.Transformers(world, 0, -1, List.of(), List.of(refuse, look));
         check(drop.entity(witch) == null, "a refused entity is not added");

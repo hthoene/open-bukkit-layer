@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.bukkit.craftbukkit.inventory;
 
-import org.openbukkit.NmsMode;
-import org.openbukkit.VItemStack;
 import org.bukkit.Material;
 import org.bukkit.inventory.ItemStack;
+import org.openbukkit.NmsMode;
+import org.openbukkit.VItemStack;
 
 /**
  * Compatibility name of the server's item stacks in NMS mode (every stack the layer creates then
@@ -86,7 +86,8 @@ public final class CraftItemStack extends VItemStack {
     }
 
     /** CraftBukkit's {@code setItemMeta} of a Mojang stack: written into that stack (a mirror shares it). */
-    public static boolean setItemMeta(net.minecraft.world.item.ItemStack stack, org.bukkit.inventory.meta.ItemMeta meta) {
+    public static boolean setItemMeta(
+            net.minecraft.world.item.ItemStack stack, org.bukkit.inventory.meta.ItemMeta meta) {
         return asCraftMirror(stack).setItemMeta(meta);
     }
 }

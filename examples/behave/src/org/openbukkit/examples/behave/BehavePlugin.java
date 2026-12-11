@@ -118,7 +118,8 @@ public final class BehavePlugin extends JavaPlugin {
                 yield out;
             }
             case "api" -> fuzz.battery(a.length > 0 ? a[0] : "");
-            case "fuzz" -> fuzz.random(Long.parseLong(a[0]), Integer.parseInt(a[1]), a.length > 2 ? Integer.parseInt(a[2]) : 25);
+            case "fuzz" ->
+                fuzz.random(Long.parseLong(a[0]), Integer.parseInt(a[1]), a.length > 2 ? Integer.parseInt(a[2]) : 25);
             case "coverage" -> coverage();
             case "genworld" -> GenWorlds.run(a);
             default -> Map.of("error", "unknown command " + cmd);
@@ -189,8 +190,11 @@ public final class BehavePlugin extends JavaPlugin {
                 return m == null ? NO : new ItemStack(m, p.length > 1 ? Integer.parseInt(p[1]) : 1);
             } else if (c == Location.class) {
                 String[] p = w.split(",");
-                return new Location(p.length > 3 ? Bukkit.getWorld(p[3]) : fixture.world(), Double.parseDouble(p[0]),
-                        Double.parseDouble(p[1]), Double.parseDouble(p[2]));
+                return new Location(
+                        p.length > 3 ? Bukkit.getWorld(p[3]) : fixture.world(),
+                        Double.parseDouble(p[0]),
+                        Double.parseDouble(p[1]),
+                        Double.parseDouble(p[2]));
             } else if (c == NamespacedKey.class) {
                 NamespacedKey k = NamespacedKey.fromString(w);
                 return k == null ? NO : k;
@@ -239,8 +243,12 @@ public final class BehavePlugin extends JavaPlugin {
         try {
             Path dir = getDataFolder().toPath();
             Files.createDirectories(dir);
-            Files.writeString(dir.resolve("out.jsonl"), json(line) + "\n", StandardCharsets.UTF_8,
-                    StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+            Files.writeString(
+                    dir.resolve("out.jsonl"),
+                    json(line) + "\n",
+                    StandardCharsets.UTF_8,
+                    StandardOpenOption.CREATE,
+                    StandardOpenOption.APPEND);
         } catch (IOException e) {
             getLogger().severe("cannot write out.jsonl: " + e);
         }
@@ -255,7 +263,10 @@ public final class BehavePlugin extends JavaPlugin {
     private static void json(Object v, StringBuilder s) {
         if (v == null) {
             s.append("null");
-        } else if (v instanceof Boolean || v instanceof Integer || v instanceof Long || v instanceof Short
+        } else if (v instanceof Boolean
+                || v instanceof Integer
+                || v instanceof Long
+                || v instanceof Short
                 || v instanceof Byte) {
             s.append(v);
         } else if (v instanceof Number n) {

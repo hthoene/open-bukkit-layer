@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.jvm.Native;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+
 import java.lang.foreign.MemorySegment;
 import java.lang.invoke.MethodHandle;
 import org.bukkit.HeightMap;
@@ -9,8 +10,7 @@ import org.bukkit.Material;
 import org.bukkit.block.Biome;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.generator.ChunkGenerator;
-
-import static java.lang.foreign.ValueLayout.JAVA_INT;
+import org.openbukkit.jvm.Native;
 
 /**
  * The blocks of a chunk a Bukkit generator fills: the server's dense array of block state ids
@@ -20,8 +20,15 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
  * Vanilla's biomes, which {@code BiomeGrid.setBiome} changes.
  */
 public abstract class VChunkData implements ChunkGenerator.ChunkData, ChunkGenerator.BiomeGrid {
-    private static final MethodHandle NEW = Impl.constructor(VChunkData.class, MemorySegment.class, int.class,
-            int.class, int.class, int.class, MemorySegment.class, GenBiomes.class);
+    private static final MethodHandle NEW = Impl.constructor(
+            VChunkData.class,
+            MemorySegment.class,
+            int.class,
+            int.class,
+            int.class,
+            int.class,
+            MemorySegment.class,
+            GenBiomes.class);
     /** The chunk data the calling thread generates ({@code Server.createChunkData}). */
     static final ThreadLocal<VChunkData> CURRENT = new ThreadLocal<>();
 
@@ -33,8 +40,8 @@ public abstract class VChunkData implements ChunkGenerator.ChunkData, ChunkGener
     private final MemorySegment biomes;
     private final GenBiomes ids;
 
-    protected VChunkData(MemorySegment blocks, int minY, int height, int chunkX, int chunkZ, MemorySegment biomes,
-            GenBiomes ids) {
+    protected VChunkData(
+            MemorySegment blocks, int minY, int height, int chunkX, int chunkZ, MemorySegment biomes, GenBiomes ids) {
         this.blocks = blocks;
         this.minY = minY;
         this.height = height;
@@ -44,8 +51,8 @@ public abstract class VChunkData implements ChunkGenerator.ChunkData, ChunkGener
         this.ids = ids;
     }
 
-    static VChunkData of(MemorySegment blocks, int minY, int height, int chunkX, int chunkZ, MemorySegment biomes,
-            GenBiomes ids) {
+    static VChunkData of(
+            MemorySegment blocks, int minY, int height, int chunkX, int chunkZ, MemorySegment biomes, GenBiomes ids) {
         try {
             return (VChunkData) NEW.invokeExact(blocks, minY, height, chunkX, chunkZ, biomes, ids);
         } catch (Throwable t) {
@@ -80,7 +87,9 @@ public abstract class VChunkData implements ChunkGenerator.ChunkData, ChunkGener
     }
 
     private static int state(BlockData data) {
-        return data instanceof VBlockData v ? v.stateId() : ((VBlockData) VBlockData.parse(data.getAsString())).stateId();
+        return data instanceof VBlockData v
+                ? v.stateId()
+                : ((VBlockData) VBlockData.parse(data.getAsString())).stateId();
     }
 
     private void set(int x, int y, int z, int state) {
@@ -225,7 +234,8 @@ public abstract class VChunkData implements ChunkGenerator.ChunkData, ChunkGener
 
     @Override
     @SuppressWarnings("deprecation")
-    public void setRegion(int xMin, int yMin, int zMin, int xMax, int yMax, int zMax, org.bukkit.material.MaterialData data) {
+    public void setRegion(
+            int xMin, int yMin, int zMin, int xMax, int yMax, int zMax, org.bukkit.material.MaterialData data) {
         setRegion(xMin, yMin, zMin, xMax, yMax, zMax, legacy(data));
     }
 
@@ -245,7 +255,8 @@ public abstract class VChunkData implements ChunkGenerator.ChunkData, ChunkGener
             return minY - 1;
         }
         for (int y = minY + height - 1; y >= minY; y--) {
-            if (!Materials.of(blocks.getAtIndex(JAVA_INT, ((y - minY) * 16 + z) * 16 + x)).isAir()) {
+            if (!Materials.of(blocks.getAtIndex(JAVA_INT, ((y - minY) * 16 + z) * 16 + x))
+                    .isAir()) {
                 return y;
             }
         }

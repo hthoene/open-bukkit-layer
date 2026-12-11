@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit.registry;
 
-import org.openbukkit.Impl;
-import org.openbukkit.jvm.Native;
 import java.lang.invoke.MethodHandle;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -14,6 +12,8 @@ import org.bukkit.enchantments.Enchantment;
 import org.bukkit.generator.structure.Structure;
 import org.bukkit.generator.structure.StructureType;
 import org.bukkit.potion.PotionEffectType;
+import org.openbukkit.Impl;
+import org.openbukkit.jvm.Native;
 
 /**
  * Registry entries of the abstract-class types (enchantments, effects, game rules, ...): a key and
@@ -47,18 +47,37 @@ final class KeyedClasses {
 
     /** Vanilla keys whose old Bukkit constant name is not the key's path (Enchantment, PotionEffectType fields before 1.20.5). */
     private static final Map<String, String> ENCHANTMENT_NAMES = Map.ofEntries(
-            Map.entry("protection", "PROTECTION_ENVIRONMENTAL"), Map.entry("fire_protection", "PROTECTION_FIRE"),
-            Map.entry("feather_falling", "PROTECTION_FALL"), Map.entry("blast_protection", "PROTECTION_EXPLOSIONS"),
-            Map.entry("projectile_protection", "PROTECTION_PROJECTILE"), Map.entry("respiration", "OXYGEN"),
-            Map.entry("aqua_affinity", "WATER_WORKER"), Map.entry("sharpness", "DAMAGE_ALL"), Map.entry("smite", "DAMAGE_UNDEAD"),
-            Map.entry("bane_of_arthropods", "DAMAGE_ARTHROPODS"), Map.entry("looting", "LOOT_BONUS_MOBS"),
-            Map.entry("efficiency", "DIG_SPEED"), Map.entry("unbreaking", "DURABILITY"), Map.entry("fortune", "LOOT_BONUS_BLOCKS"),
-            Map.entry("power", "ARROW_DAMAGE"), Map.entry("punch", "ARROW_KNOCKBACK"), Map.entry("flame", "ARROW_FIRE"),
-            Map.entry("infinity", "ARROW_INFINITE"), Map.entry("luck_of_the_sea", "LUCK"), Map.entry("sweeping_edge", "SWEEPING_EDGE"));
+            Map.entry("protection", "PROTECTION_ENVIRONMENTAL"),
+            Map.entry("fire_protection", "PROTECTION_FIRE"),
+            Map.entry("feather_falling", "PROTECTION_FALL"),
+            Map.entry("blast_protection", "PROTECTION_EXPLOSIONS"),
+            Map.entry("projectile_protection", "PROTECTION_PROJECTILE"),
+            Map.entry("respiration", "OXYGEN"),
+            Map.entry("aqua_affinity", "WATER_WORKER"),
+            Map.entry("sharpness", "DAMAGE_ALL"),
+            Map.entry("smite", "DAMAGE_UNDEAD"),
+            Map.entry("bane_of_arthropods", "DAMAGE_ARTHROPODS"),
+            Map.entry("looting", "LOOT_BONUS_MOBS"),
+            Map.entry("efficiency", "DIG_SPEED"),
+            Map.entry("unbreaking", "DURABILITY"),
+            Map.entry("fortune", "LOOT_BONUS_BLOCKS"),
+            Map.entry("power", "ARROW_DAMAGE"),
+            Map.entry("punch", "ARROW_KNOCKBACK"),
+            Map.entry("flame", "ARROW_FIRE"),
+            Map.entry("infinity", "ARROW_INFINITE"),
+            Map.entry("luck_of_the_sea", "LUCK"),
+            Map.entry("sweeping_edge", "SWEEPING_EDGE"));
+
     private static final Map<String, String> EFFECT_NAMES = Map.ofEntries(
-            Map.entry("slowness", "SLOW"), Map.entry("haste", "FAST_DIGGING"), Map.entry("mining_fatigue", "SLOW_DIGGING"),
-            Map.entry("strength", "INCREASE_DAMAGE"), Map.entry("instant_health", "HEAL"), Map.entry("instant_damage", "HARM"),
-            Map.entry("jump_boost", "JUMP"), Map.entry("nausea", "CONFUSION"), Map.entry("resistance", "DAMAGE_RESISTANCE"));
+            Map.entry("slowness", "SLOW"),
+            Map.entry("haste", "FAST_DIGGING"),
+            Map.entry("mining_fatigue", "SLOW_DIGGING"),
+            Map.entry("strength", "INCREASE_DAMAGE"),
+            Map.entry("instant_health", "HEAL"),
+            Map.entry("instant_damage", "HARM"),
+            Map.entry("jump_boost", "JUMP"),
+            Map.entry("nausea", "CONFUSION"),
+            Map.entry("resistance", "DAMAGE_RESISTANCE"));
 
     /** The definition of a data-driven registry entry from the data packs; empty when the server has none. */
     static com.google.gson.JsonObject definition(String registry, NamespacedKey key) {
@@ -66,7 +85,8 @@ final class KeyedClasses {
         java.lang.foreign.MemorySegment r = s.str(registry);
         java.lang.foreign.MemorySegment entry = s.str(key.toString());
         try {
-            String json = Native.readString(buf -> org.openbukkit.abi.SoulData.registry_entry(Native.plugin, r, entry, buf));
+            String json =
+                    Native.readString(buf -> org.openbukkit.abi.SoulData.registry_entry(Native.plugin, r, entry, buf));
             if (json != null && com.google.gson.JsonParser.parseString(json) instanceof com.google.gson.JsonObject o) {
                 return o;
             }
@@ -95,7 +115,12 @@ final class KeyedClasses {
 
     static String legacyName(NamespacedKey key, Map<String, String> names) {
         String name = key.getNamespace().equals(NamespacedKey.MINECRAFT) ? names.get(key.getKey()) : null;
-        return name != null ? name : key.getKey().toUpperCase(java.util.Locale.ROOT).replace('/', '_').replace('.', '_');
+        return name != null
+                ? name
+                : key.getKey()
+                        .toUpperCase(java.util.Locale.ROOT)
+                        .replace('/', '_')
+                        .replace('.', '_');
     }
 
     public abstract static class Ench extends Enchantment {
@@ -172,8 +197,10 @@ final class KeyedClasses {
                 java.lang.foreign.MemorySegment registry = s.str("minecraft:enchantment");
                 java.lang.foreign.MemorySegment entry = s.str(key.toString());
                 try {
-                    String json = Native.readString(buf -> org.openbukkit.abi.SoulData.registry_entry(Native.plugin, registry, entry, buf));
-                    if (json != null && com.google.gson.JsonParser.parseString(json) instanceof com.google.gson.JsonObject o) {
+                    String json = Native.readString(
+                            buf -> org.openbukkit.abi.SoulData.registry_entry(Native.plugin, registry, entry, buf));
+                    if (json != null
+                            && com.google.gson.JsonParser.parseString(json) instanceof com.google.gson.JsonObject o) {
                         d = o;
                     }
                 } catch (RuntimeException e) {
@@ -197,7 +224,9 @@ final class KeyedClasses {
             }
             com.google.gson.JsonObject o = e.getAsJsonObject();
             int base = o.has("base") ? o.get("base").getAsInt() : 0;
-            int per = o.has("per_level_above_first") ? o.get("per_level_above_first").getAsInt() : 0;
+            int per = o.has("per_level_above_first")
+                    ? o.get("per_level_above_first").getAsInt()
+                    : 0;
             return base + per * (level - 1);
         }
 
@@ -216,7 +245,8 @@ final class KeyedClasses {
                 return false;
             }
             String v = e.getAsString();
-            return v.startsWith("#") ? VTag.has(registry, v.substring(1), entry)
+            return v.startsWith("#")
+                    ? VTag.has(registry, v.substring(1), entry)
                     : entry.toString().equals(NamespacedKey.fromString(v) + "");
         }
 
@@ -260,7 +290,8 @@ final class KeyedClasses {
 
         @Override
         public boolean canEnchantItem(org.bukkit.inventory.ItemStack item) {
-            return item != null && holds("supported_items", "minecraft:item", item.getType().getKey());
+            return item != null
+                    && holds("supported_items", "minecraft:item", item.getType().getKey());
         }
 
         @Override
@@ -269,7 +300,8 @@ final class KeyedClasses {
             com.google.gson.JsonElement e = definition().get("slots");
             if (e != null && e.isJsonArray()) {
                 for (com.google.gson.JsonElement x : e.getAsJsonArray()) {
-                    org.bukkit.inventory.EquipmentSlotGroup g = org.bukkit.inventory.EquipmentSlotGroup.getByName(x.getAsString());
+                    org.bukkit.inventory.EquipmentSlotGroup g =
+                            org.bukkit.inventory.EquipmentSlotGroup.getByName(x.getAsString());
                     if (g != null) {
                         out.add(g);
                     }
@@ -282,8 +314,10 @@ final class KeyedClasses {
         @Override
         public net.kyori.adventure.text.Component description() {
             com.google.gson.JsonElement e = definition().get("description");
-            return e == null || e.isJsonNull() ? net.kyori.adventure.text.Component.translatable(tk)
-                    : net.kyori.adventure.text.serializer.gson.GsonComponentSerializer.gson().deserializeFromTree(e);
+            return e == null || e.isJsonNull()
+                    ? net.kyori.adventure.text.Component.translatable(tk)
+                    : net.kyori.adventure.text.serializer.gson.GsonComponentSerializer.gson()
+                            .deserializeFromTree(e);
         }
 
         /**
@@ -292,8 +326,11 @@ final class KeyedClasses {
          */
         @Override
         public net.kyori.adventure.text.Component displayName(int level) {
-            net.kyori.adventure.text.Component name = description().colorIfAbsent(isCursed()
-                    ? net.kyori.adventure.text.format.NamedTextColor.RED : net.kyori.adventure.text.format.NamedTextColor.GRAY);
+            net.kyori.adventure.text.Component name = description()
+                    .colorIfAbsent(
+                            isCursed()
+                                    ? net.kyori.adventure.text.format.NamedTextColor.RED
+                                    : net.kyori.adventure.text.format.NamedTextColor.GRAY);
             if (level != 1 || getMaxLevel() != 1) {
                 name = name.append(net.kyori.adventure.text.Component.space())
                         .append(net.kyori.adventure.text.Component.translatable("enchantment.level." + level));
@@ -303,7 +340,8 @@ final class KeyedClasses {
 
         @Override
         public io.papermc.paper.registry.set.RegistryKeySet<org.bukkit.inventory.ItemType> getSupportedItems() {
-            return VRegistry.holderSet(io.papermc.paper.registry.RegistryKey.ITEM, definition().get("supported_items"));
+            return VRegistry.holderSet(
+                    io.papermc.paper.registry.RegistryKey.ITEM, definition().get("supported_items"));
         }
 
         /** The items it is primary for; null when the definition names none (then the supported items are). */
@@ -315,7 +353,9 @@ final class KeyedClasses {
 
         @Override
         public io.papermc.paper.registry.set.RegistryKeySet<Enchantment> getExclusiveWith() {
-            return VRegistry.holderSet(io.papermc.paper.registry.RegistryKey.ENCHANTMENT, definition().get("exclusive_set"));
+            return VRegistry.holderSet(
+                    io.papermc.paper.registry.RegistryKey.ENCHANTMENT,
+                    definition().get("exclusive_set"));
         }
 
         /** Enchantments name the items they apply to by tags now ({@link #getSupportedItems}); as on Paper. */
@@ -397,17 +437,35 @@ final class KeyedClasses {
         }
 
         /** Vanilla's harmful and neutral effects (MobEffectCategory, defined in Mojang's code); the others are beneficial. */
-        private static final java.util.Set<String> HARMFUL = java.util.Set.of("slowness", "mining_fatigue", "instant_damage",
-                "nausea", "blindness", "hunger", "weakness", "poison", "wither", "levitation", "unluck", "darkness",
-                "wind_charged", "weaving", "oozing", "infested");
-        private static final java.util.Set<String> NEUTRAL = java.util.Set.of("glowing", "bad_omen", "trial_omen", "raid_omen");
+        private static final java.util.Set<String> HARMFUL = java.util.Set.of(
+                "slowness",
+                "mining_fatigue",
+                "instant_damage",
+                "nausea",
+                "blindness",
+                "hunger",
+                "weakness",
+                "poison",
+                "wither",
+                "levitation",
+                "unluck",
+                "darkness",
+                "wind_charged",
+                "weaving",
+                "oozing",
+                "infested");
+
+        private static final java.util.Set<String> NEUTRAL =
+                java.util.Set.of("glowing", "bad_omen", "trial_omen", "raid_omen");
 
         @Override
         public org.bukkit.potion.PotionEffectTypeCategory getCategory() {
             String path = key.getNamespace().equals(NamespacedKey.MINECRAFT) ? key.getKey() : "";
-            return HARMFUL.contains(path) ? org.bukkit.potion.PotionEffectTypeCategory.HARMFUL
-                    : NEUTRAL.contains(path) ? org.bukkit.potion.PotionEffectTypeCategory.NEUTRAL
-                    : org.bukkit.potion.PotionEffectTypeCategory.BENEFICIAL;
+            return HARMFUL.contains(path)
+                    ? org.bukkit.potion.PotionEffectTypeCategory.HARMFUL
+                    : NEUTRAL.contains(path)
+                            ? org.bukkit.potion.PotionEffectTypeCategory.NEUTRAL
+                            : org.bukkit.potion.PotionEffectTypeCategory.BENEFICIAL;
         }
 
         @Override
@@ -418,7 +476,9 @@ final class KeyedClasses {
         @Override
         public boolean isInstant() {
             return key.getNamespace().equals(NamespacedKey.MINECRAFT)
-                    && (key.getKey().equals("instant_health") || key.getKey().equals("instant_damage") || key.getKey().equals("saturation"));
+                    && (key.getKey().equals("instant_health")
+                            || key.getKey().equals("instant_damage")
+                            || key.getKey().equals("saturation"));
         }
 
         /** A new effect of this type; instant effects last one tick. */
@@ -440,27 +500,34 @@ final class KeyedClasses {
 
         /** The attribute modifiers the effect adds at amplifier 0 (Vanilla multiplies them by amplifier + 1). */
         @Override
-        public java.util.Map<org.bukkit.attribute.Attribute, org.bukkit.attribute.AttributeModifier> getEffectAttributes() {
-            java.util.Map<org.bukkit.attribute.Attribute, org.bukkit.attribute.AttributeModifier> out = new java.util.LinkedHashMap<>();
-            com.google.gson.JsonElement list = facts("PotionEffectType.getEffectAttributes").get("attribute_modifiers");
+        public java.util.Map<org.bukkit.attribute.Attribute, org.bukkit.attribute.AttributeModifier>
+                getEffectAttributes() {
+            java.util.Map<org.bukkit.attribute.Attribute, org.bukkit.attribute.AttributeModifier> out =
+                    new java.util.LinkedHashMap<>();
+            com.google.gson.JsonElement list =
+                    facts("PotionEffectType.getEffectAttributes").get("attribute_modifiers");
             if (list == null || !list.isJsonArray()) {
                 return java.util.Map.of();
             }
             for (com.google.gson.JsonElement e : list.getAsJsonArray()) {
                 com.google.gson.JsonObject m = e.getAsJsonObject();
-                org.bukkit.attribute.Attribute attribute = org.bukkit.Registry.ATTRIBUTE.get(
-                        java.util.Objects.requireNonNull(NamespacedKey.fromString(m.get("attribute").getAsString())));
+                org.bukkit.attribute.Attribute attribute =
+                        org.bukkit.Registry.ATTRIBUTE.get(java.util.Objects.requireNonNull(
+                                NamespacedKey.fromString(m.get("attribute").getAsString())));
                 NamespacedKey id = NamespacedKey.fromString(m.get("id").getAsString());
                 if (attribute == null || id == null) {
                     continue;
                 }
-                org.bukkit.attribute.AttributeModifier.Operation op = switch (m.get("operation").getAsString()) {
+                org.bukkit.attribute.AttributeModifier.Operation op = switch (m.get("operation")
+                        .getAsString()) {
                     case "add_multiplied_base" -> org.bukkit.attribute.AttributeModifier.Operation.ADD_SCALAR;
                     case "add_multiplied_total" -> org.bukkit.attribute.AttributeModifier.Operation.MULTIPLY_SCALAR_1;
                     default -> org.bukkit.attribute.AttributeModifier.Operation.ADD_NUMBER;
                 };
-                out.put(attribute, new org.bukkit.attribute.AttributeModifier(id, m.get("amount").getAsDouble(), op,
-                        org.bukkit.inventory.EquipmentSlotGroup.ANY));
+                out.put(
+                        attribute,
+                        new org.bukkit.attribute.AttributeModifier(
+                                id, m.get("amount").getAsDouble(), op, org.bukkit.inventory.EquipmentSlotGroup.ANY));
             }
             return java.util.Collections.unmodifiableMap(out);
         }
@@ -512,7 +579,8 @@ final class KeyedClasses {
             if (d == null) {
                 throw new IllegalStateException("No default known for the game rule " + key);
             }
-            Object value = "bool".equals(facts.get("type").getAsString()) ? (Object) d.getAsBoolean() : (Object) d.getAsInt();
+            Object value =
+                    "bool".equals(facts.get("type").getAsString()) ? (Object) d.getAsBoolean() : (Object) d.getAsInt();
             return (T) value;
         }
 
@@ -552,14 +620,16 @@ final class KeyedClasses {
         /** How far the event reaches listeners such as sculk sensors ({@code notificationRadius}). */
         @Override
         public int getRange() {
-            com.google.gson.JsonElement r = builtin("minecraft:game_event", key, "GameEvent.getRange").get("notification_radius");
+            com.google.gson.JsonElement r =
+                    builtin("minecraft:game_event", key, "GameEvent.getRange").get("notification_radius");
             return r == null ? 16 : r.getAsInt();
         }
 
         /** The redstone level a sculk sensor gives for it ({@code VibrationSystem.getGameEventFrequency}), 0 for none. */
         @Override
         public int getVibrationLevel() {
-            com.google.gson.JsonElement f = builtin("minecraft:game_event", key, "GameEvent.getVibrationLevel").get("vibration_frequency");
+            com.google.gson.JsonElement f = builtin("minecraft:game_event", key, "GameEvent.getVibrationLevel")
+                    .get("vibration_frequency");
             return f == null ? 0 : f.getAsInt();
         }
     }
@@ -579,7 +649,8 @@ final class KeyedClasses {
         /** The structure's type from its definition ({@code worldgen/structure}: {@code "type"}). */
         @Override
         public StructureType getStructureType() {
-            com.google.gson.JsonElement t = definition("minecraft:worldgen/structure", key).get("type");
+            com.google.gson.JsonElement t =
+                    definition("minecraft:worldgen/structure", key).get("type");
             NamespacedKey type = t != null && t.isJsonPrimitive() ? NamespacedKey.fromString(t.getAsString()) : null;
             StructureType out = type == null ? null : org.bukkit.Registry.STRUCTURE_TYPE.get(type);
             if (out == null) {
@@ -642,8 +713,10 @@ final class KeyedClasses {
         @Override
         public net.kyori.adventure.text.Component description() {
             com.google.gson.JsonElement e = definition().get("description");
-            return e == null || e.isJsonNull() ? net.kyori.adventure.text.Component.translatable(tk)
-                    : net.kyori.adventure.text.serializer.gson.GsonComponentSerializer.gson().deserializeFromTree(e);
+            return e == null || e.isJsonNull()
+                    ? net.kyori.adventure.text.Component.translatable(tk)
+                    : net.kyori.adventure.text.serializer.gson.GsonComponentSerializer.gson()
+                            .deserializeFromTree(e);
         }
 
         /** The sound event: by id, or inline ({@code {"sound_id": ...}}). */

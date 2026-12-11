@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.*;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+
 import java.lang.foreign.MemorySegment;
 import java.util.Arrays;
 import java.util.Locale;
 import org.bukkit.Material;
-
-import static java.lang.foreign.ValueLayout.JAVA_INT;
+import org.openbukkit.abi.*;
+import org.openbukkit.jvm.Native;
 
 /** Block state ids ↔ {@link Material}, cached in arrays indexed by state id and by ordinal. */
 public final class Materials {

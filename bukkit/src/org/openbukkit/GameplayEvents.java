@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
+import static java.lang.foreign.ValueLayout.JAVA_FLOAT;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+
 import com.destroystokyo.paper.event.entity.ExperienceOrbMergeEvent;
 import com.destroystokyo.paper.event.entity.PreCreatureSpawnEvent;
 import com.destroystokyo.paper.event.entity.PreSpawnerSpawnEvent;
-import org.openbukkit.abi.SoulEvents;
 import io.papermc.paper.event.entity.EntityDamageItemEvent;
 import io.papermc.paper.event.entity.EntityEquipmentChangedEvent;
 import io.papermc.paper.event.entity.EntityToggleSitEvent;
@@ -33,9 +35,7 @@ import org.bukkit.event.player.PlayerItemMendEvent;
 import org.bukkit.event.player.PlayerLevelChangeEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
-
-import static java.lang.foreign.ValueLayout.JAVA_FLOAT;
-import static java.lang.foreign.ValueLayout.JAVA_INT;
+import org.openbukkit.abi.SoulEvents;
 
 /**
  * Native gameplay events (events 1.3) → Bukkit events: exhaustion, item durability, breaking
@@ -86,7 +86,8 @@ final class GameplayEvents {
     }
 
     /** One slot of an {@code EntityEquipmentChangedEvent}. */
-    private record Change(ItemStack oldItem, ItemStack newItem) implements EntityEquipmentChangedEvent.EquipmentChange {}
+    private record Change(ItemStack oldItem, ItemStack newItem)
+            implements EntityEquipmentChangedEvent.EquipmentChange {}
 
     /** The changed slots in {@code EquipmentSlot} order, the stacks as copies. */
     private static Events.State equipment(MemorySegment e) {
@@ -112,8 +113,11 @@ final class GameplayEvents {
                 default -> null;
             };
             if (slot != null) {
-                changes.put(slot, new Change(WorldEvents.stack(c, SoulEvents.EquipmentChange.old_item),
-                        WorldEvents.stack(c, SoulEvents.EquipmentChange.new_item)));
+                changes.put(
+                        slot,
+                        new Change(
+                                WorldEvents.stack(c, SoulEvents.EquipmentChange.old_item),
+                                WorldEvents.stack(c, SoulEvents.EquipmentChange.new_item)));
             }
         }
         return changes.isEmpty() ? null : EventStates.Fire.of(e, new EntityEquipmentChangedEvent(who, changes));
@@ -124,9 +128,12 @@ final class GameplayEvents {
                 || !(entity(e, SoulEvents.ExhaustionEvent.player) instanceof HumanEntity who)) {
             return null;
         }
-        EntityExhaustionEvent event = new EntityExhaustionEvent(who, exhaustionReason(e.get(JAVA_INT,
-                SoulEvents.ExhaustionEvent.reason)), e.get(JAVA_FLOAT, SoulEvents.ExhaustionEvent.amount));
-        return EventStates.Fire.of(e, event, () -> e.set(JAVA_FLOAT, SoulEvents.ExhaustionEvent.amount, event.getExhaustion()));
+        EntityExhaustionEvent event = new EntityExhaustionEvent(
+                who,
+                exhaustionReason(e.get(JAVA_INT, SoulEvents.ExhaustionEvent.reason)),
+                e.get(JAVA_FLOAT, SoulEvents.ExhaustionEvent.amount));
+        return EventStates.Fire.of(
+                e, event, () -> e.set(JAVA_FLOAT, SoulEvents.ExhaustionEvent.amount, event.getExhaustion()));
     }
 
     private static EntityExhaustionEvent.ExhaustionReason exhaustionReason(int r) {
@@ -156,15 +163,17 @@ final class GameplayEvents {
             if (!Events.listens(PlayerItemDamageEvent.class)) {
                 return null;
             }
-            PlayerItemDamageEvent event = new PlayerItemDamageEvent(p, item, damage,
-                    e.get(JAVA_INT, SoulEvents.ItemDamageEvent.original));
-            return EventStates.Fire.of(e, event, () -> e.set(JAVA_INT, SoulEvents.ItemDamageEvent.damage, event.getDamage()));
+            PlayerItemDamageEvent event =
+                    new PlayerItemDamageEvent(p, item, damage, e.get(JAVA_INT, SoulEvents.ItemDamageEvent.original));
+            return EventStates.Fire.of(
+                    e, event, () -> e.set(JAVA_INT, SoulEvents.ItemDamageEvent.damage, event.getDamage()));
         }
         if (who == null || !Events.listens(EntityDamageItemEvent.class)) {
             return null;
         }
         EntityDamageItemEvent event = new EntityDamageItemEvent(who, item, damage);
-        return EventStates.Fire.of(e, event, () -> e.set(JAVA_INT, SoulEvents.ItemDamageEvent.damage, event.getDamage()));
+        return EventStates.Fire.of(
+                e, event, () -> e.set(JAVA_INT, SoulEvents.ItemDamageEvent.damage, event.getDamage()));
     }
 
     private static Events.State itemBreak(MemorySegment e) {
@@ -172,7 +181,8 @@ final class GameplayEvents {
                 || !(entity(e, SoulEvents.EntityItemEvent.entity) instanceof Player p)) {
             return null;
         }
-        return EventStates.Fire.of(e, new PlayerItemBreakEvent(p, WorldEvents.stack(e, SoulEvents.EntityItemEvent.item)));
+        return EventStates.Fire.of(
+                e, new PlayerItemBreakEvent(p, WorldEvents.stack(e, SoulEvents.EntityItemEvent.item)));
     }
 
     private static EquipmentSlot slot(int s) {
@@ -194,10 +204,15 @@ final class GameplayEvents {
                 || !(entity(e, SoulEvents.ItemMendEvent.orb) instanceof ExperienceOrb orb)) {
             return null;
         }
-        PlayerItemMendEvent event = new PlayerItemMendEvent(p, WorldEvents.stack(e, SoulEvents.ItemMendEvent.item),
-                slot(e.get(JAVA_INT, SoulEvents.ItemMendEvent.slot)), orb, e.get(JAVA_INT, SoulEvents.ItemMendEvent.repair),
+        PlayerItemMendEvent event = new PlayerItemMendEvent(
+                p,
+                WorldEvents.stack(e, SoulEvents.ItemMendEvent.item),
+                slot(e.get(JAVA_INT, SoulEvents.ItemMendEvent.slot)),
+                orb,
+                e.get(JAVA_INT, SoulEvents.ItemMendEvent.repair),
                 e.get(JAVA_INT, SoulEvents.ItemMendEvent.experience));
-        return EventStates.Fire.of(e, event, () -> e.set(JAVA_INT, SoulEvents.ItemMendEvent.repair, event.getRepairAmount()));
+        return EventStates.Fire.of(
+                e, event, () -> e.set(JAVA_INT, SoulEvents.ItemMendEvent.repair, event.getRepairAmount()));
     }
 
     private static Events.State level(MemorySegment e) {
@@ -205,8 +220,12 @@ final class GameplayEvents {
                 || !(entity(e, SoulEvents.LevelChangeEvent.player) instanceof Player p)) {
             return null;
         }
-        return EventStates.Fire.of(e, new PlayerLevelChangeEvent(p, e.get(JAVA_INT, SoulEvents.LevelChangeEvent.old_level),
-                e.get(JAVA_INT, SoulEvents.LevelChangeEvent.new_level)));
+        return EventStates.Fire.of(
+                e,
+                new PlayerLevelChangeEvent(
+                        p,
+                        e.get(JAVA_INT, SoulEvents.LevelChangeEvent.old_level),
+                        e.get(JAVA_INT, SoulEvents.LevelChangeEvent.new_level)));
     }
 
     private static Events.State toggle(MemorySegment e) {
@@ -216,18 +235,24 @@ final class GameplayEvents {
             return null;
         }
         Event event = switch (e.get(JAVA_INT, SoulEvents.EntityToggleEvent.toggle)) {
-            case SoulEvents.toggle_kind.GLIDE -> Events.listens(EntityToggleGlideEvent.class) && who instanceof LivingEntity l
-                    ? new EntityToggleGlideEvent(l, on) : null;
-            case SoulEvents.toggle_kind.SWIM -> Events.listens(EntityToggleSwimEvent.class) && who instanceof LivingEntity l
-                    ? new EntityToggleSwimEvent(l, on) : null;
-            case SoulEvents.toggle_kind.SIT -> Events.listens(EntityToggleSitEvent.class) ? new EntityToggleSitEvent(who, on) : null;
+            case SoulEvents.toggle_kind.GLIDE ->
+                Events.listens(EntityToggleGlideEvent.class) && who instanceof LivingEntity l
+                        ? new EntityToggleGlideEvent(l, on)
+                        : null;
+            case SoulEvents.toggle_kind.SWIM ->
+                Events.listens(EntityToggleSwimEvent.class) && who instanceof LivingEntity l
+                        ? new EntityToggleSwimEvent(l, on)
+                        : null;
+            case SoulEvents.toggle_kind.SIT ->
+                Events.listens(EntityToggleSitEvent.class) ? new EntityToggleSitEvent(who, on) : null;
             default -> null;
         };
         return EventStates.Fire.of(e, event);
     }
 
     private static Events.State despawn(MemorySegment e) {
-        if (!Events.listens(ItemDespawnEvent.class) || !(entity(e, SoulEvents.EntityEvent.entity) instanceof Item item)) {
+        if (!Events.listens(ItemDespawnEvent.class)
+                || !(entity(e, SoulEvents.EntityEvent.entity) instanceof Item item)) {
             return null;
         }
         return EventStates.Fire.of(e, new ItemDespawnEvent(item, item.getLocation()));
@@ -239,7 +264,8 @@ final class GameplayEvents {
         if (source instanceof Item from && target instanceof Item to && Events.listens(ItemMergeEvent.class)) {
             return EventStates.Fire.of(e, new ItemMergeEvent(from, to));
         }
-        if (source instanceof ExperienceOrb from && target instanceof ExperienceOrb to
+        if (source instanceof ExperienceOrb from
+                && target instanceof ExperienceOrb to
                 && Events.listens(ExperienceOrbMergeEvent.class)) {
             return EventStates.Fire.of(e, new ExperienceOrbMergeEvent(to, from));
         }
@@ -266,7 +292,8 @@ final class GameplayEvents {
             event = new PreCreatureSpawnEvent(at, type, CreatureSpawnEvent.SpawnReason.NATURAL);
         }
         PreCreatureSpawnEvent ev = event;
-        return EventStates.Fire.of(e, ev, () -> e.set(JAVA_INT, SoulEvents.PreSpawnEvent.abort, ev.shouldAbortSpawn() ? 1 : 0));
+        return EventStates.Fire.of(
+                e, ev, () -> e.set(JAVA_INT, SoulEvents.PreSpawnEvent.abort, ev.shouldAbortSpawn() ? 1 : 0));
     }
 
     private static Events.State fish(MemorySegment e) {
@@ -284,16 +311,18 @@ final class GameplayEvents {
             default -> PlayerFishEvent.State.FISHING;
         };
         java.util.UUID caughtId = Events.uuid(e, SoulEvents.FishEvent.caught);
-        if (state == PlayerFishEvent.State.CAUGHT_FISH && caught == null && !caughtId.equals(WorldEvents.NIL)
+        if (state == PlayerFishEvent.State.CAUGHT_FISH
+                && caught == null
+                && !caughtId.equals(WorldEvents.NIL)
                 && p.getWorld() instanceof VWorld w) {
             // The catch is not in the world yet.
-            caught = VEntity.pending(w, caughtId, EntityType.ITEM,
-                    hook != null ? hook.getLocation() : p.getLocation());
+            caught = VEntity.pending(w, caughtId, EntityType.ITEM, hook != null ? hook.getLocation() : p.getLocation());
         }
-        EquipmentSlot hand = e.get(JAVA_INT, SoulEvents.FishEvent.hand) == 1
-                ? EquipmentSlot.OFF_HAND : EquipmentSlot.HAND;
+        EquipmentSlot hand =
+                e.get(JAVA_INT, SoulEvents.FishEvent.hand) == 1 ? EquipmentSlot.OFF_HAND : EquipmentSlot.HAND;
         PlayerFishEvent event = new PlayerFishEvent(p, caught, hook, hand, state);
         event.setExpToDrop(e.get(JAVA_INT, SoulEvents.FishEvent.experience));
-        return EventStates.Fire.of(e, event, () -> e.set(JAVA_INT, SoulEvents.FishEvent.experience, event.getExpToDrop()));
+        return EventStates.Fire.of(
+                e, event, () -> e.set(JAVA_INT, SoulEvents.FishEvent.experience, event.getExpToDrop()));
     }
 }

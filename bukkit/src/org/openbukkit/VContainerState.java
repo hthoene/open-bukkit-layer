@@ -82,13 +82,15 @@ public abstract class VContainerState extends VTileState implements Container {
 
     @SuppressWarnings("unchecked")
     private Map<String, Object> lootable() {
-        return get(LOOTABLE) instanceof Map<?, ?> m ? new java.util.LinkedHashMap<>((Map<String, Object>) m)
+        return get(LOOTABLE) instanceof Map<?, ?> m
+                ? new java.util.LinkedHashMap<>((Map<String, Object>) m)
                 : new java.util.LinkedHashMap<>();
     }
 
     @SuppressWarnings("unchecked")
     private Map<String, Object> looted() {
-        return lootable().get("looted") instanceof Map<?, ?> m ? new java.util.LinkedHashMap<>((Map<String, Object>) m)
+        return lootable().get("looted") instanceof Map<?, ?> m
+                ? new java.util.LinkedHashMap<>((Map<String, Object>) m)
                 : new java.util.LinkedHashMap<>();
     }
 
@@ -153,14 +155,20 @@ public abstract class VContainerState extends VTileState implements Container {
 
     /** The other half of a double chest, null for a single chest. */
     private VContainerState otherHalf() {
-        if (!isPlaced() || !(getBlockData() instanceof org.bukkit.block.data.type.Chest c)
+        if (!isPlaced()
+                || !(getBlockData() instanceof org.bukkit.block.data.type.Chest c)
                 || c.getType() == org.bukkit.block.data.type.Chest.Type.SINGLE) {
             return null;
         }
         BlockFace f = c.getFacing();
-        BlockFace side = c.getType() == org.bukkit.block.data.type.Chest.Type.LEFT ? clockwise(f) : clockwise(clockwise(clockwise(f)));
+        BlockFace side = c.getType() == org.bukkit.block.data.type.Chest.Type.LEFT
+                ? clockwise(f)
+                : clockwise(clockwise(clockwise(f)));
         return world.getBlockAt(x + side.getModX(), y, z + side.getModZ()).getState() instanceof VContainerState o
-                && o.getBlockData() instanceof org.bukkit.block.data.type.Chest oc && oc.getType() != c.getType() ? o : null;
+                        && o.getBlockData() instanceof org.bukkit.block.data.type.Chest oc
+                        && oc.getType() != c.getType()
+                ? o
+                : null;
     }
 
     private static BlockFace clockwise(BlockFace f) {
@@ -178,7 +186,8 @@ public abstract class VContainerState extends VTileState implements Container {
         if (other == null) {
             return getBlockInventory();
         }
-        boolean right = ((org.bukkit.block.data.type.Chest) getBlockData()).getType() == org.bukkit.block.data.type.Chest.Type.RIGHT;
+        boolean right = ((org.bukkit.block.data.type.Chest) getBlockData()).getType()
+                == org.bukkit.block.data.type.Chest.Type.RIGHT;
         VBlockInventory self = (VBlockInventory) getBlockInventory();
         VBlockInventory that = (VBlockInventory) other.getBlockInventory();
         return VDoubleChest.create(right ? self : that, right ? that : self);
@@ -230,7 +239,9 @@ public abstract class VContainerState extends VTileState implements Container {
         if (disabled) {
             slots.add(slot);
         }
-        put("disabled_slots", slots.stream().sorted().mapToInt(Integer::intValue).toArray());
+        put(
+                "disabled_slots",
+                slots.stream().sorted().mapToInt(Integer::intValue).toArray());
     }
 
     public boolean isTriggered() {
@@ -246,7 +257,9 @@ public abstract class VContainerState extends VTileState implements Container {
     /** The colour of the box's type, null for the undyed one. */
     public DyeColor getColor() {
         String name = getType().name();
-        return name.endsWith("_SHULKER_BOX") ? DyeColor.valueOf(name.substring(0, name.length() - "_SHULKER_BOX".length())) : null;
+        return name.endsWith("_SHULKER_BOX")
+                ? DyeColor.valueOf(name.substring(0, name.length() - "_SHULKER_BOX".length()))
+                : null;
     }
 
     /** A chest: its inventory is both halves of a double chest. */
@@ -258,8 +271,16 @@ public abstract class VContainerState extends VTileState implements Container {
         /** {@code ChestBlock.isChestBlockedAt}: a block or a sitting cat above the chest (or its other half). */
         @Override
         public boolean isBlocked() {
-            return isPlaced() && NativeProps.blockNumber(getWorld(), getX(), getY(), getZ(),
-                    org.openbukkit.abi.SoulBlocks.block_prop.CHEST_BLOCKED, 0, "Chest.isBlocked") != 0;
+            return isPlaced()
+                    && NativeProps.blockNumber(
+                                    getWorld(),
+                                    getX(),
+                                    getY(),
+                                    getZ(),
+                                    org.openbukkit.abi.SoulBlocks.block_prop.CHEST_BLOCKED,
+                                    0,
+                                    "Chest.isBlocked")
+                            != 0;
         }
 
         @Override
@@ -337,7 +358,8 @@ public abstract class VContainerState extends VTileState implements Container {
             Map<org.bukkit.inventory.CookingRecipe<?>, Integer> used = new java.util.LinkedHashMap<>();
             recipesUsed().forEach((k, v) -> {
                 NamespacedKey key = NamespacedKey.fromString(String.valueOf(k));
-                if (key != null && v instanceof Number n
+                if (key != null
+                        && v instanceof Number n
                         && org.bukkit.Bukkit.getRecipe(key) instanceof org.bukkit.inventory.CookingRecipe<?> r) {
                     used.put(r, n.intValue());
                 }
@@ -373,7 +395,8 @@ public abstract class VContainerState extends VTileState implements Container {
             Map<?, ?> stored = recipesUsed();
             for (Object k : stored.keySet()) {
                 if (!used.containsKey(String.valueOf(k)) && isPlaced()) {
-                    throw new UnsupportedOperationException("Open Bukkit Layer: removing a used recipe from a furnace is not implemented yet");
+                    throw new UnsupportedOperationException(
+                            "Open Bukkit Layer: removing a used recipe from a furnace is not implemented yet");
                 }
             }
             put("RecipesUsed", used);
@@ -429,7 +452,8 @@ public abstract class VContainerState extends VTileState implements Container {
 
         static VDoubleChest create(VBlockInventory left, VBlockInventory right) {
             try {
-                return Impl.of(VDoubleChest.class).getDeclaredConstructor(VBlockInventory.class, VBlockInventory.class)
+                return Impl.of(VDoubleChest.class)
+                        .getDeclaredConstructor(VBlockInventory.class, VBlockInventory.class)
                         .newInstance(left, right);
             } catch (ReflectiveOperationException e) {
                 throw new IllegalStateException(e);
@@ -491,7 +515,8 @@ public abstract class VContainerState extends VTileState implements Container {
 
         @Override
         public Location getLocation() {
-            return new Location(left.world, (left.x + right.x) / 2.0 + 0.5, left.y + 0.5, (left.z + right.z) / 2.0 + 0.5);
+            return new Location(
+                    left.world, (left.x + right.x) / 2.0 + 0.5, left.y + 0.5, (left.z + right.z) / 2.0 + 0.5);
         }
     }
 }

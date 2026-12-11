@@ -28,6 +28,7 @@ final class ShadowInventories {
 
     /** Slots of the inventory part: 0–40 as {@code Inventory}, the cursor, the crafting grid. */
     private static final int INVENTORY = 46;
+
     private static final int CURSOR = 41;
     private static final int CRAFT = 42;
     /** Soulshale's names ({@code /item}) of the synced slots: the inventory part, then the ender chest. */
@@ -63,6 +64,7 @@ final class ShadowInventories {
         final Object[] seen = new Object[SLOTS.length];
         /** Soulshale's SNBT; null before the slot was first read. */
         final String[] snbt = new String[SLOTS.length];
+
         boolean withEnder;
         int used;
         int synced = -1;
@@ -72,8 +74,8 @@ final class ShadowInventories {
             this.player = player;
             this.inventory = (Inventory) Fields.get(player, Player.class, "inventory");
             this.ender = (PlayerEnderChestContainer) Fields.get(player, Player.class, "enderChestInventory");
-            this.craft = (List<ItemStack>) Fields.get(player.inventoryMenu.getCraftSlots(),
-                    TransientCraftingContainer.class, "items");
+            this.craft = (List<ItemStack>)
+                    Fields.get(player.inventoryMenu.getCraftSlots(), TransientCraftingContainer.class, "items");
         }
 
         ItemStack get(int slot) {
@@ -171,8 +173,8 @@ final class ShadowInventories {
             // goes back into the inventory (once there is room).
             for (int slot = 41; slot <= 42; slot++) {
                 if (!s.inventory.getItem(slot).isEmpty() && s.inventory.getFreeSlot() != -1) {
-                    s.inventory.placeItemBackInInventory(s.inventory.removeItemNoUpdate(slot), false,
-                            net.minecraft.util.Prediction.SERVER_ONLY);
+                    s.inventory.placeItemBackInInventory(
+                            s.inventory.removeItemNoUpdate(slot), false, net.minecraft.util.Prediction.SERVER_ONLY);
                 }
             }
             for (int i = 0; i < n; i++) {

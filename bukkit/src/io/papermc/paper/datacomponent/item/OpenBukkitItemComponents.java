@@ -3,6 +3,30 @@ package io.papermc.paper.datacomponent.item;
 
 import com.destroystokyo.paper.profile.PlayerProfile;
 import com.destroystokyo.paper.profile.ProfileProperty;
+import io.papermc.paper.datacomponent.DataComponentType;
+import io.papermc.paper.text.Filtered;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import net.kyori.adventure.key.Key;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.ComponentLike;
+import org.bukkit.Color;
+import org.bukkit.FireworkEffect;
+import org.bukkit.Location;
+import org.bukkit.block.banner.Pattern;
+import org.bukkit.enchantments.Enchantment;
+import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.ItemType;
+import org.bukkit.inventory.meta.trim.ArmorTrim;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionType;
 import org.openbukkit.VComponents.Banner;
 import org.openbukkit.VComponents.Dyed;
 import org.openbukkit.VComponents.Enchants;
@@ -14,32 +38,8 @@ import org.openbukkit.VComponents.Rocket;
 import org.openbukkit.VComponents.Skin;
 import org.openbukkit.VComponents.Tooltip;
 import org.openbukkit.VComponents.Trim;
-import io.papermc.paper.datacomponent.DataComponentType;
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.ComponentLike;
-import org.bukkit.Color;
-import org.bukkit.FireworkEffect;
-import org.bukkit.block.banner.Pattern;
-import org.bukkit.enchantments.Enchantment;
-import org.bukkit.inventory.meta.trim.ArmorTrim;
-import org.bukkit.potion.PotionEffect;
-import org.bukkit.potion.PotionType;
 import org.openbukkit.VMoreComponents;
 import org.openbukkit.VUseComponents;
-import io.papermc.paper.text.Filtered;
-import net.kyori.adventure.key.Key;
-import org.bukkit.Location;
-import org.bukkit.inventory.EquipmentSlot;
-import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.ItemType;
 
 /**
  * The builders of Paper's data component values on Soulshale (found through {@link
@@ -48,7 +48,6 @@ import org.bukkit.inventory.ItemType;
  */
 public abstract class OpenBukkitItemComponents implements ItemComponentTypesBridge {
     protected OpenBukkitItemComponents() {}
-
 
     @Override
     public ItemLore.Builder lore() {
@@ -170,7 +169,8 @@ public abstract class OpenBukkitItemComponents implements ItemComponentTypesBrid
 
             @Override
             public CustomModelData build() {
-                return new ModelData(List.copyOf(floats), List.copyOf(flags), List.copyOf(strings), List.copyOf(colors));
+                return new ModelData(
+                        List.copyOf(floats), List.copyOf(flags), List.copyOf(strings), List.copyOf(colors));
             }
         };
     }
@@ -243,7 +243,8 @@ public abstract class OpenBukkitItemComponents implements ItemComponentTypesBrid
             }
 
             @Override
-            public ResolvableProfile.Builder skinPatch(java.util.function.Consumer<ResolvableProfile.SkinPatchBuilder> patch) {
+            public ResolvableProfile.Builder skinPatch(
+                    java.util.function.Consumer<ResolvableProfile.SkinPatchBuilder> patch) {
                 ResolvableProfile.SkinPatchBuilder b = new org.openbukkit.VComponents.SkinBuilder();
                 patch.accept(b);
                 skin = b.build();
@@ -641,7 +642,9 @@ public abstract class OpenBukkitItemComponents implements ItemComponentTypesBrid
 
             @Override
             public WrittenBookContent.Builder addFilteredPage(Filtered<? extends ComponentLike> p) {
-                pages.add(Filtered.of(p.raw().asComponent(), p.filtered() == null ? null : p.filtered().asComponent()));
+                pages.add(Filtered.of(
+                        p.raw().asComponent(),
+                        p.filtered() == null ? null : p.filtered().asComponent()));
                 return this;
             }
 
@@ -745,7 +748,8 @@ public abstract class OpenBukkitItemComponents implements ItemComponentTypesBrid
     }
 
     @Override
-    public MapDecorations.DecorationEntry mapDecorationEntry(org.bukkit.map.MapCursor.Type type, double x, double z, float rotation) {
+    public MapDecorations.DecorationEntry mapDecorationEntry(
+            org.bukkit.map.MapCursor.Type type, double x, double z, float rotation) {
         return new VUseComponents.Decoration(type, x, z, rotation);
     }
 
@@ -778,7 +782,9 @@ public abstract class OpenBukkitItemComponents implements ItemComponentTypesBrid
     }
 
     @Override
-    public Tool.Rule toolRule(io.papermc.paper.registry.set.RegistryKeySet<org.bukkit.block.BlockType> blocks, Float speed,
+    public Tool.Rule toolRule(
+            io.papermc.paper.registry.set.RegistryKeySet<org.bukkit.block.BlockType> blocks,
+            Float speed,
             net.kyori.adventure.util.TriState correctForDrops) {
         return new VUseComponents.Rule(blocks, speed, correctForDrops);
     }
@@ -804,7 +810,8 @@ public abstract class OpenBukkitItemComponents implements ItemComponentTypesBrid
     }
 
     @Override
-    public DamageResistant damageResistant(io.papermc.paper.registry.set.RegistryKeySet<org.bukkit.damage.DamageType> types) {
+    public DamageResistant damageResistant(
+            io.papermc.paper.registry.set.RegistryKeySet<org.bukkit.damage.DamageType> types) {
         if (!(types instanceof io.papermc.paper.registry.tag.Tag<?>)) {
             throw new IllegalArgumentException("DamageResistant types must be a tag");
         }
@@ -848,7 +855,8 @@ public abstract class OpenBukkitItemComponents implements ItemComponentTypesBrid
     }
 
     @Override
-    public KineticWeapon.Condition kineticWeaponCondition(int maxDurationTicks, float minSpeed, float minRelativeSpeed) {
+    public KineticWeapon.Condition kineticWeaponCondition(
+            int maxDurationTicks, float minSpeed, float minRelativeSpeed) {
         if (maxDurationTicks < 0) {
             throw new IllegalArgumentException("maxDurationTicks must be non-negative, was " + maxDurationTicks);
         }
@@ -881,7 +889,8 @@ public abstract class OpenBukkitItemComponents implements ItemComponentTypesBrid
     }
 
     @Override
-    public MobVisibility mobVisibility(io.papermc.paper.registry.set.RegistryKeySet<org.bukkit.entity.EntityType> types, float visibility) {
+    public MobVisibility mobVisibility(
+            io.papermc.paper.registry.set.RegistryKeySet<org.bukkit.entity.EntityType> types, float visibility) {
         return new VUseComponents.Visibility(types, visibility);
     }
 

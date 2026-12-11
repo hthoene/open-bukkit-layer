@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.*;
 import java.lang.invoke.MethodHandle;
 import java.util.List;
 import org.bukkit.entity.HumanEntity;
 import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.inventory.InventoryHolder;
+import org.openbukkit.abi.*;
+import org.openbukkit.jvm.Native;
 
 /** A player's ender chest: 27 slots read from and written to the server ({@code enderchest.<n>}). */
 public abstract class VEnderChest extends VInventory {
@@ -39,7 +39,8 @@ public abstract class VEnderChest extends VInventory {
 
     @Override
     void put(int index, VItemStack stack) {
-        Ctx.check(EntityApi.setSlot(player.getUniqueId(), "enderchest." + index, stack == null ? "{}" : stack.toSnbt()),
+        Ctx.check(
+                EntityApi.setSlot(player.getUniqueId(), "enderchest." + index, stack == null ? "{}" : stack.toSnbt()),
                 "Inventory.setItem");
     }
 

@@ -63,7 +63,8 @@ public final class Snbt {
     }
 
     private IllegalArgumentException error(String what) {
-        return new IllegalArgumentException("SNBT: " + what + " at " + i + " in " + (s.length() > 200 ? s.substring(0, 200) + "..." : s));
+        return new IllegalArgumentException(
+                "SNBT: " + what + " at " + i + " in " + (s.length() > 200 ? s.substring(0, 200) + "..." : s));
     }
 
     private void ws() {

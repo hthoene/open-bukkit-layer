@@ -9,13 +9,29 @@ public abstract class EnumWrappers {
     private EnumWrappers() {}
 
     public enum PlayerInfoAction {
-        ADD_PLAYER, INITIALIZE_CHAT, UPDATE_GAME_MODE, UPDATE_LISTED, UPDATE_LATENCY, UPDATE_DISPLAY_NAME,
-        UPDATE_LIST_ORDER, UPDATE_HAT, REMOVE_PLAYER
+        ADD_PLAYER,
+        INITIALIZE_CHAT,
+        UPDATE_GAME_MODE,
+        UPDATE_LISTED,
+        UPDATE_LATENCY,
+        UPDATE_DISPLAY_NAME,
+        UPDATE_LIST_ORDER,
+        UPDATE_HAT,
+        REMOVE_PLAYER
     }
 
     public enum SoundCategory {
-        MASTER("master"), MUSIC("music"), RECORDS("record"), WEATHER("weather"), BLOCKS("block"), HOSTILE("hostile"),
-        NEUTRAL("neutral"), PLAYERS("player"), AMBIENT("ambient"), VOICE("voice"), UI("ui");
+        MASTER("master"),
+        MUSIC("music"),
+        RECORDS("record"),
+        WEATHER("weather"),
+        BLOCKS("block"),
+        HOSTILE("hostile"),
+        NEUTRAL("neutral"),
+        PLAYERS("player"),
+        AMBIENT("ambient"),
+        VOICE("voice"),
+        UI("ui");
 
         private final String key;
 
@@ -38,7 +54,12 @@ public abstract class EnumWrappers {
     }
 
     public enum NativeGameMode {
-        NOT_SET, SURVIVAL, CREATIVE, ADVENTURE, SPECTATOR, NONE;
+        NOT_SET,
+        SURVIVAL,
+        CREATIVE,
+        ADVENTURE,
+        SPECTATOR,
+        NONE;
 
         public GameMode toBukkit() {
             return switch (this) {
@@ -78,20 +99,44 @@ public abstract class EnumWrappers {
     }
 
     public enum Hand {
-        MAIN_HAND, OFF_HAND
+        MAIN_HAND,
+        OFF_HAND
     }
 
     public enum EntityUseAction {
-        INTERACT, ATTACK, INTERACT_AT
+        INTERACT,
+        ATTACK,
+        INTERACT_AT
     }
 
     public enum Direction {
-        DOWN, UP, NORTH, SOUTH, WEST, EAST
+        DOWN,
+        UP,
+        NORTH,
+        SOUTH,
+        WEST,
+        EAST
     }
 
     public enum EntityPose {
-        STANDING, FALL_FLYING, SLEEPING, SWIMMING, SPIN_ATTACK, CROUCHING, LONG_JUMPING, DYING, CROAKING,
-        USING_TONGUE, SITTING, ROARING, SNIFFING, EMERGING, DIGGING, SLIDING, SHOOTING, INHALING;
+        STANDING,
+        FALL_FLYING,
+        SLEEPING,
+        SWIMMING,
+        SPIN_ATTACK,
+        CROUCHING,
+        LONG_JUMPING,
+        DYING,
+        CROAKING,
+        USING_TONGUE,
+        SITTING,
+        ROARING,
+        SNIFFING,
+        EMERGING,
+        DIGGING,
+        SLIDING,
+        SHOOTING,
+        INHALING;
 
         public static EntityPose fromNms(Object nms) {
             return valueOf(String.valueOf(nms).toUpperCase(Locale.ROOT));
@@ -103,7 +148,9 @@ public abstract class EnumWrappers {
     }
 
     public enum ChatType {
-        CHAT, SYSTEM, GAME_INFO;
+        CHAT,
+        SYSTEM,
+        GAME_INFO;
 
         public byte getId() {
             return (byte) ordinal();
@@ -111,6 +158,11 @@ public abstract class EnumWrappers {
     }
 
     public enum TitleAction {
-        TITLE, SUBTITLE, ACTIONBAR, TIMES, CLEAR, RESET
+        TITLE,
+        SUBTITLE,
+        ACTIONBAR,
+        TIMES,
+        CLEAR,
+        RESET
     }
 }

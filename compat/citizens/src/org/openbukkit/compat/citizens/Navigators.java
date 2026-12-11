@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit.compat.citizens;
 
-import org.openbukkit.Npcs;
-import org.openbukkit.abi.*;
 import java.util.ArrayList;
 import java.util.List;
 import net.citizensnpcs.api.ai.NavigatorParameters;
@@ -12,6 +10,8 @@ import net.citizensnpcs.npc.ai.MCTargetStrategy;
 import org.bukkit.Location;
 import org.bukkit.entity.Entity;
 import org.bukkit.util.Vector;
+import org.openbukkit.Npcs;
+import org.openbukkit.abi.*;
 
 /**
  * Citizens' "Minecraft" navigation on Soulshale's pathfinding ({@code mob_navigate}): the NPC

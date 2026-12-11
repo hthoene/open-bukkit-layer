@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.SoulEntities;
 import java.lang.foreign.MemorySegment;
 import java.util.UUID;
 import java.util.function.Supplier;
@@ -42,6 +40,8 @@ import org.bukkit.entity.Witch;
 import org.bukkit.entity.Wither;
 import org.bukkit.entity.Wolf;
 import org.bukkit.inventory.ItemStack;
+import org.openbukkit.abi.SoulEntities;
+import org.openbukkit.jvm.Native;
 
 /**
  * The states of single mob kinds of {@code soulshale.entities} 1.12 (#736): foxes, pandas, cats,
@@ -109,12 +109,14 @@ final class VEntityMobState {
 
     /** Whether the server has entities 1.12 (asked once). */
     private static final class On {
-        static final boolean ON = !Native.table(SoulEntities.NAME, SoulEntities.MAJOR, 12).equals(MemorySegment.NULL);
+        static final boolean ON =
+                !Native.table(SoulEntities.NAME, SoulEntities.MAJOR, 12).equals(MemorySegment.NULL);
     }
 
     static void need(String what) {
         if (!On.ON) {
-            throw new UnsupportedOperationException("Open Bukkit Layer: " + what + " needs a newer server (entities 1.12)");
+            throw new UnsupportedOperationException(
+                    "Open Bukkit Layer: " + what + " needs a newer server (entities 1.12)");
         }
     }
 
@@ -595,7 +597,8 @@ final class VEntityMobState {
         default void setFuseTicks(int ticks) {
             need("Creeper.setFuseTicks");
             if (ticks < 0 || ticks > getMaxFuseTicks()) {
-                throw new IllegalArgumentException("ticks must be between 0 and the max fuse ticks (" + getMaxFuseTicks() + ")");
+                throw new IllegalArgumentException(
+                        "ticks must be between 0 and the max fuse ticks (" + getMaxFuseTicks() + ")");
             }
             set(this, CREEPER_SWELL, ticks, "Creeper.setFuseTicks");
         }
@@ -756,7 +759,11 @@ final class VEntityMobState {
     public interface KSchoolableFish extends io.papermc.paper.entity.SchoolableFish {
         @Override
         default io.papermc.paper.entity.SchoolableFish getSchoolLeader() {
-            return entity(this, FISH_SCHOOL_LEADER, io.papermc.paper.entity.SchoolableFish.class, "SchoolableFish.getSchoolLeader");
+            return entity(
+                    this,
+                    FISH_SCHOOL_LEADER,
+                    io.papermc.paper.entity.SchoolableFish.class,
+                    "SchoolableFish.getSchoolLeader");
         }
 
         @Override
@@ -885,7 +892,8 @@ final class VEntityMobState {
         @Override
         default Location getPodium() {
             VEntityTraits.need("EnderDragon.getPodium");
-            return onWorld(this, () -> VEntityTraits.location(this, VEntityTraits.DRAGON_PODIUM, "EnderDragon.getPodium"));
+            return onWorld(
+                    this, () -> VEntityTraits.location(this, VEntityTraits.DRAGON_PODIUM, "EnderDragon.getPodium"));
         }
 
         @Override
@@ -896,7 +904,9 @@ final class VEntityMobState {
         /** The End's dragon fight; a dragon in another dimension has none. */
         @Override
         default org.bukkit.boss.DragonBattle getDragonBattle() {
-            return getWorld().getEnvironment() == org.bukkit.World.Environment.THE_END ? getWorld().getEnderDragonBattle() : null;
+            return getWorld().getEnvironment() == org.bukkit.World.Environment.THE_END
+                    ? getWorld().getEnderDragonBattle()
+                    : null;
         }
     }
 
@@ -932,7 +942,8 @@ final class VEntityMobState {
     public interface KBucketable extends io.papermc.paper.entity.Bucketable {
         @Override
         default Sound getPickupSound() {
-            Sound s = Registry.SOUNDS.get(NamespacedKey.minecraft("item.bucket.fill_" + getType().getKey().getKey()));
+            Sound s = Registry.SOUNDS.get(NamespacedKey.minecraft(
+                    "item.bucket.fill_" + getType().getKey().getKey()));
             return s != null ? s : Registry.SOUNDS.get(NamespacedKey.minecraft("item.bucket.fill_fish"));
         }
     }
@@ -958,7 +969,8 @@ final class VEntityMobState {
         @Override
         @SuppressWarnings("deprecation")
         default void setSkeletonType(org.bukkit.entity.Skeleton.SkeletonType type) {
-            throw new UnsupportedOperationException("Skeleton kinds are entity types now: spawn a " + type + " skeleton instead");
+            throw new UnsupportedOperationException(
+                    "Skeleton kinds are entity types now: spawn a " + type + " skeleton instead");
         }
     }
 
@@ -980,9 +992,11 @@ final class VEntityMobState {
         default void setShooter(org.bukkit.projectiles.ProjectileSource source, boolean resetPickupStatus) {
             org.bukkit.entity.AbstractArrow.PickupStatus before = getPickupStatus();
             setShooter(source);
-            org.bukkit.entity.AbstractArrow.PickupStatus after = resetPickupStatus && source instanceof Player
-                    && before == org.bukkit.entity.AbstractArrow.PickupStatus.DISALLOWED
-                    ? org.bukkit.entity.AbstractArrow.PickupStatus.ALLOWED : before;
+            org.bukkit.entity.AbstractArrow.PickupStatus after = resetPickupStatus
+                            && source instanceof Player
+                            && before == org.bukkit.entity.AbstractArrow.PickupStatus.DISALLOWED
+                    ? org.bukkit.entity.AbstractArrow.PickupStatus.ALLOWED
+                    : before;
             if (getPickupStatus() != after) {
                 setPickupStatus(after);
             }

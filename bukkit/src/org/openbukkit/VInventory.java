@@ -83,7 +83,8 @@ public abstract class VInventory implements Inventory, VItemStack.Slots {
     @Override
     public void setContents(ItemStack[] items) {
         if (items.length > getSize()) {
-            throw new IllegalArgumentException("Invalid inventory size (" + items.length + "); expected " + getSize() + " or less");
+            throw new IllegalArgumentException(
+                    "Invalid inventory size (" + items.length + "); expected " + getSize() + " or less");
         }
         for (int i = 0; i < getSize(); i++) {
             setItem(i, i < items.length ? items[i] : null);
@@ -98,7 +99,8 @@ public abstract class VInventory implements Inventory, VItemStack.Slots {
     @Override
     public void setStorageContents(ItemStack[] items) {
         if (items.length > storageSize()) {
-            throw new IllegalArgumentException("Invalid inventory size (" + items.length + "); expected " + storageSize() + " or less");
+            throw new IllegalArgumentException(
+                    "Invalid inventory size (" + items.length + "); expected " + storageSize() + " or less");
         }
         for (int i = 0; i < storageSize(); i++) {
             setItem(i, i < items.length ? items[i] : null);
@@ -429,7 +431,8 @@ public abstract class VInventory implements Inventory, VItemStack.Slots {
 
     @Override
     public Location getLocation() {
-        return getHolder() instanceof org.bukkit.block.BlockState b ? b.getLocation()
+        return getHolder() instanceof org.bukkit.block.BlockState b
+                ? b.getLocation()
                 : getHolder() instanceof org.bukkit.entity.Entity e ? e.getLocation() : null;
     }
 }

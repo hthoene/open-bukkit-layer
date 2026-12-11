@@ -97,8 +97,10 @@ public final class LayerLoader extends URLClassLoader {
      * instead of a {@link NoClassDefFoundError}.
      */
     private static final java.util.Set<String> MOJANG_MEMBERS = java.util.Set.of(
-            "org.bukkit.craftbukkit.entity.CraftEntityHandle", "org.bukkit.craftbukkit.entity.CraftLivingEntityHandle",
-            "org.bukkit.craftbukkit.entity.CraftHumanEntityHandle", "org.bukkit.craftbukkit.entity.CraftPlayerHandle",
+            "org.bukkit.craftbukkit.entity.CraftEntityHandle",
+            "org.bukkit.craftbukkit.entity.CraftLivingEntityHandle",
+            "org.bukkit.craftbukkit.entity.CraftHumanEntityHandle",
+            "org.bukkit.craftbukkit.entity.CraftPlayerHandle",
             "org.bukkit.craftbukkit.CraftWorld");
 
     /**
@@ -107,8 +109,8 @@ public final class LayerLoader extends URLClassLoader {
      * Paper's brigadier also has {@code CommandNode.removeCommand(String)} ({@link #withRemoveCommand}),
      * which plugins call to unregister their commands (Typewriter).
      */
-    private static final java.util.Map<String, java.util.Set<String>> OPENED = java.util.Map.of(
-            "com.mojang.brigadier.tree.CommandNode", java.util.Set.of("requirement"));
+    private static final java.util.Map<String, java.util.Set<String>> OPENED =
+            java.util.Map.of("com.mojang.brigadier.tree.CommandNode", java.util.Set.of("requirement"));
 
     @Override
     protected Class<?> findClass(String name) throws ClassNotFoundException {
@@ -141,8 +143,11 @@ public final class LayerLoader extends URLClassLoader {
             java.util.Set<String> fields = OPENED.get(name);
             java.lang.classfile.ClassFile cf = java.lang.classfile.ClassFile.of();
             byte[] bytes = cf.transformClass(cf.parse(in.readAllBytes()), (cb, e) -> {
-                if (e instanceof java.lang.classfile.FieldModel f && fields.contains(f.fieldName().stringValue())) {
-                    int flags = f.flags().flagsMask() & ~(java.lang.classfile.ClassFile.ACC_PRIVATE | java.lang.classfile.ClassFile.ACC_PROTECTED);
+                if (e instanceof java.lang.classfile.FieldModel f
+                        && fields.contains(f.fieldName().stringValue())) {
+                    int flags = f.flags().flagsMask()
+                            & ~(java.lang.classfile.ClassFile.ACC_PRIVATE
+                                    | java.lang.classfile.ClassFile.ACC_PROTECTED);
                     cb.withField(f.fieldName(), f.fieldType(), fb -> {
                         fb.withFlags(flags | java.lang.classfile.ClassFile.ACC_PUBLIC);
                         f.forEach(fe -> {
@@ -174,15 +179,23 @@ public final class LayerLoader extends URLClassLoader {
         java.lang.constant.ClassDesc map = java.lang.constant.ClassDesc.of("java.util.Map");
         java.lang.constant.MethodTypeDesc remove = java.lang.constant.MethodTypeDesc.of(
                 java.lang.constant.ConstantDescs.CD_Object, java.lang.constant.ConstantDescs.CD_Object);
-        return cf.transformClass(cf.parse(bytes), java.lang.classfile.ClassTransform.endHandler(cb -> cb.withMethodBody(
-                "removeCommand", java.lang.constant.MethodTypeDesc.of(java.lang.constant.ConstantDescs.CD_void,
-                        java.lang.constant.ConstantDescs.CD_String),
-                java.lang.classfile.ClassFile.ACC_PUBLIC, code -> {
-                    for (String field : new String[] {"children", "literals", "arguments"}) {
-                        code.aload(0).getfield(node, field, map).aload(1).invokeinterface(map, "remove", remove).pop();
-                    }
-                    code.return_();
-                })));
+        return cf.transformClass(
+                cf.parse(bytes),
+                java.lang.classfile.ClassTransform.endHandler(cb -> cb.withMethodBody(
+                        "removeCommand",
+                        java.lang.constant.MethodTypeDesc.of(
+                                java.lang.constant.ConstantDescs.CD_void, java.lang.constant.ConstantDescs.CD_String),
+                        java.lang.classfile.ClassFile.ACC_PUBLIC,
+                        code -> {
+                            for (String field : new String[] {"children", "literals", "arguments"}) {
+                                code.aload(0)
+                                        .getfield(node, field, map)
+                                        .aload(1)
+                                        .invokeinterface(map, "remove", remove)
+                                        .pop();
+                            }
+                            code.return_();
+                        })));
     }
 
     /** The class file of a class in {@link #MOJANG_MEMBERS} without the methods whose signature names Mojang's types ({@link #mojangTypes}). */
@@ -191,8 +204,10 @@ public final class LayerLoader extends URLClassLoader {
             return bytes;
         }
         java.lang.classfile.ClassFile cf = java.lang.classfile.ClassFile.of();
-        return cf.transformClass(cf.parse(bytes), java.lang.classfile.ClassTransform.dropping(e ->
-                e instanceof java.lang.classfile.MethodModel m && mojangTypes(m.methodType().stringValue())));
+        return cf.transformClass(
+                cf.parse(bytes),
+                java.lang.classfile.ClassTransform.dropping(e -> e instanceof java.lang.classfile.MethodModel m
+                        && mojangTypes(m.methodType().stringValue())));
     }
 
     /** Whether a signature names a type of Mojang's server jar or its libraries (authlib), absent without NMS mode. */
@@ -212,11 +227,17 @@ public final class LayerLoader extends URLClassLoader {
         java.lang.classfile.ClassFile cf = java.lang.classfile.ClassFile.of();
         java.lang.classfile.ClassModel model = cf.parse(bytes);
         java.lang.constant.ClassDesc owner = model.superclass().orElseThrow().asSymbol();
-        java.lang.constant.MethodTypeDesc type = java.lang.constant.MethodTypeDesc.of(
-                java.lang.constant.ClassDesc.ofInternalName(handle));
-        return cf.transformClass(model, java.lang.classfile.ClassTransform.endHandler(cb -> cb.withMethodBody(
-                "getHandle", type, java.lang.classfile.ClassFile.ACC_PUBLIC,
-                code -> code.aload(0).invokespecial(owner, "getHandle", type).areturn())));
+        java.lang.constant.MethodTypeDesc type =
+                java.lang.constant.MethodTypeDesc.of(java.lang.constant.ClassDesc.ofInternalName(handle));
+        return cf.transformClass(
+                model,
+                java.lang.classfile.ClassTransform.endHandler(cb -> cb.withMethodBody(
+                        "getHandle",
+                        type,
+                        java.lang.classfile.ClassFile.ACC_PUBLIC,
+                        code -> code.aload(0)
+                                .invokespecial(owner, "getHandle", type)
+                                .areturn())));
     }
 
     private URL findResourceOwn(String name) {

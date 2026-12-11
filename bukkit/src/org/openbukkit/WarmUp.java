@@ -44,8 +44,8 @@ final class WarmUp {
         }
         try {
             // The join message and kick texts: JSON both ways, legacy codes.
-            Component joined = Component.translatable("multiplayer.player.joined",
-                    Component.text("Steve")).color(NamedTextColor.YELLOW);
+            Component joined = Component.translatable("multiplayer.player.joined", Component.text("Steve"))
+                    .color(NamedTextColor.YELLOW);
             Component back = Events.fromJson(Texts.json(joined));
             Events.legacy(back);
             Texts.legacy("§ewarm");

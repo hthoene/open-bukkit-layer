@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.*;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -10,10 +8,11 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.bukkit.Chunk;
 import org.bukkit.Location;
-import org.bukkit.World;
 import org.bukkit.entity.Entity;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.util.BoundingBox;
+import org.openbukkit.abi.*;
+import org.openbukkit.jvm.Native;
 
 /**
  * World methods around chunk tickets, chunk loads, weather durations and collision queries, on
@@ -121,7 +120,8 @@ interface VWorldMore extends VWorldGaps, VWorldPaper, VWorldRound3 {
     }
 
     private void currentWeatherFor(int duration, String what) {
-        int weather = isThundering() ? SoulWorlds.weather.THUNDER
+        int weather = isThundering()
+                ? SoulWorlds.weather.THUNDER
                 : hasStorm() ? SoulWorlds.weather.RAIN : SoulWorlds.weather.CLEAR;
         Native.scratch();
         Ctx.check(SoulWorlds.set_weather(Native.plugin, Api.world(self().id), weather, Math.max(duration, 0)), what);
@@ -152,12 +152,15 @@ interface VWorldMore extends VWorldGaps, VWorldPaper, VWorldRound3 {
             area.set(java.lang.foreign.ValueLayout.JAVA_DOUBLE, SoulCore.Aabb.max + 8L * i, v[i + 3]);
         }
         var out = s.alloc(4);
-        Ctx.check(SoulWorlds.box_check(Ctx.current(), Api.world(self().id), area, 0, out), "RegionAccessor.hasCollisionsIn");
+        Ctx.check(
+                SoulWorlds.box_check(Ctx.current(), Api.world(self().id), area, 0, out),
+                "RegionAccessor.hasCollisionsIn");
         if ((out.get(java.lang.foreign.ValueLayout.JAVA_INT, 0) & SoulWorlds.box_hit.COLLISION) != 0) {
             return true;
         }
         for (Entity e : getNearbyEntities(box)) {
-            boolean solid = e instanceof org.bukkit.entity.Boat || e instanceof org.bukkit.entity.Shulker shulker && !shulker.isDead();
+            boolean solid = e instanceof org.bukkit.entity.Boat
+                    || e instanceof org.bukkit.entity.Shulker shulker && !shulker.isDead();
             if (solid && e.getBoundingBox().overlaps(box)) {
                 return true;
             }

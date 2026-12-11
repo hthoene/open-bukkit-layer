@@ -67,15 +67,59 @@ import org.bukkit.util.Vector;
  */
 final class Fuzz {
     /** Names never called: they end the run, disconnect the bots or touch files and other servers. */
-    private static final Set<String> DENY = Set.of("kick", "kickPlayer", "ban", "banPlayer", "banIp", "banPlayerFull",
-            "banPlayerIP", "shutdown", "restart", "reload", "reloadData", "reloadPermissions", "reloadCommandAliases",
-            "savePlayers", "unloadWorld", "createWorld", "setWhitelist", "setWhitelistEnforced", "setWhitelisted",
-            "setIdleTimeout", "clearRecipes", "resetRecipes", "removeRecipe", "disablePlugin", "disablePlugins",
-            "enablePlugin", "loadPlugin", "loadPlugins", "clearPlugins", "transfer", "setResourcePack",
-            "addResourcePack", "sendResourcePacks", "removeResourcePacks", "clearResourcePacks", "setTexturePack",
-            "createExplosion", "locateNearestStructure", "locateNearestBiome", "locateNearestRaid",
-            "createExplorerMap", "regenerateChunk", "save", "loadData", "saveData", "setPlayerProfile",
-            "setDefaultGameMode", "sleep", "setViewDistance", "setSendViewDistance", "setSimulationDistance", "setHardcore");
+    private static final Set<String> DENY = Set.of(
+            "kick",
+            "kickPlayer",
+            "ban",
+            "banPlayer",
+            "banIp",
+            "banPlayerFull",
+            "banPlayerIP",
+            "shutdown",
+            "restart",
+            "reload",
+            "reloadData",
+            "reloadPermissions",
+            "reloadCommandAliases",
+            "savePlayers",
+            "unloadWorld",
+            "createWorld",
+            "setWhitelist",
+            "setWhitelistEnforced",
+            "setWhitelisted",
+            "setIdleTimeout",
+            "clearRecipes",
+            "resetRecipes",
+            "removeRecipe",
+            "disablePlugin",
+            "disablePlugins",
+            "enablePlugin",
+            "loadPlugin",
+            "loadPlugins",
+            "clearPlugins",
+            "transfer",
+            "setResourcePack",
+            "addResourcePack",
+            "sendResourcePacks",
+            "removeResourcePacks",
+            "clearResourcePacks",
+            "setTexturePack",
+            "createExplosion",
+            "locateNearestStructure",
+            "locateNearestBiome",
+            "locateNearestRaid",
+            "createExplorerMap",
+            "regenerateChunk",
+            "save",
+            "loadData",
+            "saveData",
+            "setPlayerProfile",
+            "setDefaultGameMode",
+            "sleep",
+            "setViewDistance",
+            "setSendViewDistance",
+            "setSimulationDistance",
+            "setHardcore");
 
     private final BehavePlugin plugin;
     private final Fixture fx;
@@ -96,9 +140,13 @@ final class Fuzz {
             List<Method> out = new ArrayList<>();
             Set<String> sigs = new TreeSet<>();
             for (Method m : k.getMethods()) {
-                if (Modifier.isStatic(m.getModifiers()) || m.isBridge() || m.isSynthetic()
-                        || !Norm.isApi(m.getDeclaringClass()) || DENY.contains(m.getName())
-                        || m.getDeclaringClass() == Object.class || legacy(m)) {
+                if (Modifier.isStatic(m.getModifiers())
+                        || m.isBridge()
+                        || m.isSynthetic()
+                        || !Norm.isApi(m.getDeclaringClass())
+                        || DENY.contains(m.getName())
+                        || m.getDeclaringClass() == Object.class
+                        || legacy(m)) {
                     continue;
                 }
                 boolean ok = true;
@@ -118,7 +166,9 @@ final class Fuzz {
     static Set<String> allOf(Class<?> api) {
         Set<String> out = new TreeSet<>();
         for (Method m : api.getMethods()) {
-            if (!Modifier.isStatic(m.getModifiers()) && !m.isBridge() && !m.isSynthetic()
+            if (!Modifier.isStatic(m.getModifiers())
+                    && !m.isBridge()
+                    && !m.isSynthetic()
                     && Norm.isApi(m.getDeclaringClass())) {
                 out.add(m.getDeclaringClass().getSimpleName() + "." + sig(m));
             }
@@ -146,8 +196,12 @@ final class Fuzz {
     }
 
     static boolean isQuery(Method m) {
-        return m.getName().matches("(get|is|has|can|count|contains)[A-Z].*") || m.getParameterCount() == 0
-                && m.getReturnType() != void.class && !m.getName().matches("(set|add|remove|clear|reset|create|spawn|drop|launch|open|close|play|send|show|hide|eject|leave|update|give|swing|damage|heal|teleport|load|unload|strike|generate|refresh|apply|attack|break|fire|ignite|explode|stop|start|chat|perform|wake|sleep|enter|exit|toggle|lock|unlock|copy|clone).*");
+        return m.getName().matches("(get|is|has|can|count|contains)[A-Z].*")
+                || m.getParameterCount() == 0
+                        && m.getReturnType() != void.class
+                        && !m.getName()
+                                .matches(
+                                        "(set|add|remove|clear|reset|create|spawn|drop|launch|open|close|play|send|show|hide|eject|leave|update|give|swing|damage|heal|teleport|load|unload|strike|generate|refresh|apply|attack|break|fire|ignite|explode|stop|start|chat|perform|wake|sleep|enter|exit|toggle|lock|unlock|copy|clone).*");
     }
 
     // ------------------------------------------------------------------ calls
@@ -205,7 +259,9 @@ final class Fuzz {
             if (m.isVarArgs() && i == types.length - 1) {
                 out[i] = java.lang.reflect.Array.newInstance(m.getParameterTypes()[i].getComponentType(), 0);
             } else {
-                out[i] = r == null ? pool.get(0).get() : pool.get(r.nextInt(pool.size())).get();
+                out[i] = r == null
+                        ? pool.get(0).get()
+                        : pool.get(r.nextInt(pool.size())).get();
             }
         }
         return out;
@@ -242,7 +298,9 @@ final class Fuzz {
                 out.add(rec);
                 for (Method q : queries) {
                     String n = q.getName().replaceFirst("^(get|is|has)", "");
-                    if (q.getParameterCount() == 0 && !n.isEmpty() && m.getName().endsWith(n)) {
+                    if (q.getParameterCount() == 0
+                            && !n.isEmpty()
+                            && m.getName().endsWith(n)) {
                         Map<String, Object> after = call(name, fx.target(name), q, new Object[0]);
                         after.put("after", sig(m));
                         out.add(after);
@@ -304,24 +362,30 @@ final class Fuzz {
             }
             plan.add(new Object[] {name, fx.target(name), m, args(m, r)});
         }
-        Thread t = new Thread(() -> {
-            List<Object> out = new ArrayList<>();
-            for (Object[] p : plan) {
-                CompletableFuture<Map<String, Object>> f = CompletableFuture.supplyAsync(
-                        () -> call((String) p[0], p[1], (Method) p[2], (Object[]) p[3]));
-                try {
-                    out.add(f.get(3, TimeUnit.SECONDS));
-                } catch (TimeoutException e) {
-                    out.add(Map.of("call", p[0] + "." + sig((Method) p[2]), "r", "!timeout"));
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                    break;
-                } catch (java.util.concurrent.ExecutionException e) {
-                    out.add(Map.of("call", p[0] + "." + sig((Method) p[2]), "r", "!" + e.getCause().getClass().getSimpleName()));
-                }
-            }
-            done.accept(out);
-        }, "behave-async");
+        Thread t = new Thread(
+                () -> {
+                    List<Object> out = new ArrayList<>();
+                    for (Object[] p : plan) {
+                        CompletableFuture<Map<String, Object>> f = CompletableFuture.supplyAsync(
+                                () -> call((String) p[0], p[1], (Method) p[2], (Object[]) p[3]));
+                        try {
+                            out.add(f.get(3, TimeUnit.SECONDS));
+                        } catch (TimeoutException e) {
+                            out.add(Map.of("call", p[0] + "." + sig((Method) p[2]), "r", "!timeout"));
+                        } catch (InterruptedException e) {
+                            Thread.currentThread().interrupt();
+                            break;
+                        } catch (java.util.concurrent.ExecutionException e) {
+                            out.add(Map.of(
+                                    "call",
+                                    p[0] + "." + sig((Method) p[2]),
+                                    "r",
+                                    "!" + e.getCause().getClass().getSimpleName()));
+                        }
+                    }
+                    done.accept(out);
+                },
+                "behave-async");
         t.setDaemon(true);
         t.start();
     }
@@ -358,8 +422,13 @@ final class Fuzz {
         for (Method m : target.getClass().getMethods()) {
             if (m.getName().equals(name) && m.getParameterCount() == 1) {
                 try {
-                    m.invoke(target, BehavePlugin.INSTANCE.fuzz.pool(m.getGenericParameterTypes()[0])
-                            .get(key.isEmpty() ? 0 : Integer.parseInt(key)).get());
+                    m.invoke(
+                            target,
+                            BehavePlugin.INSTANCE
+                                    .fuzz
+                                    .pool(m.getGenericParameterTypes()[0])
+                                    .get(key.isEmpty() ? 0 : Integer.parseInt(key))
+                                    .get());
                 } catch (ReflectiveOperationException | RuntimeException e) {
                     BehavePlugin.INSTANCE.getLogger().fine("setter " + name + ": " + e);
                 }
@@ -377,8 +446,7 @@ final class Fuzz {
     }
 
     /** A pool entry (a non-generic type, so pools can be written as varargs). */
-    private interface S extends Supplier<Object> {
-    }
+    private interface S extends Supplier<Object> {}
 
     private static List<Supplier<Object>> of(S... s) {
         return new ArrayList<>(Arrays.asList(s));
@@ -409,42 +477,64 @@ final class Fuzz {
             return pool(w.getUpperBounds()[0]);
         }
         if (t instanceof ParameterizedType pt) {
-            Class<?> raw = (Class<?>) pt.getRawType();
-            if (raw == Class.class) {
-                Type bound = pt.getActualTypeArguments()[0];
-                Class<?> b = bound instanceof WildcardType w && w.getUpperBounds()[0] instanceof Class<?> c ? c
-                        : bound instanceof Class<?> c ? c : Object.class;
-                List<Supplier<Object>> out = new ArrayList<>();
-                for (Class<?> c : List.of(Pig.class, Zombie.class, ArmorStand.class, Snowball.class, Arrow.class,
-                        Item.class, Minecart.class, Player.class, Entity.class)) {
-                    if (b.isAssignableFrom(c)) {
-                        out.add(() -> c);
-                    }
-                }
-                if (!out.isEmpty()) {
-                    out.add(() -> null);
-                }
-                return out;
-            }
-            if (Collection.class.isAssignableFrom(raw) && pt.getActualTypeArguments().length == 1) {
-                List<Supplier<Object>> inner = pool(pt.getActualTypeArguments()[0]);
-                if (inner.isEmpty()) {
-                    return List.of();
-                }
-                boolean set = Set.class.isAssignableFrom(raw);
-                return of(() -> set ? new java.util.HashSet<>() : new ArrayList<>(), () -> {
-                    Object v = inner.get(0).get();
-                    return set ? new java.util.HashSet<>(Arrays.asList(v)) : new ArrayList<>(Arrays.asList(v));
-                }, () -> null);
-            }
-            if (Map.class.isAssignableFrom(raw)) {
-                return of(HashMap::new, () -> null);
-            }
-            return pool(raw);
+            return parameterizedPool(pt);
         }
         if (!(t instanceof Class<?> c)) {
             return List.of();
         }
+        return classPool(c);
+    }
+
+    /** Values of a parameterized type: classes, collections and maps. */
+    private List<Supplier<Object>> parameterizedPool(ParameterizedType pt) {
+        Class<?> raw = (Class<?>) pt.getRawType();
+        if (raw == Class.class) {
+            Type bound = pt.getActualTypeArguments()[0];
+            Class<?> b = bound instanceof WildcardType w && w.getUpperBounds()[0] instanceof Class<?> c
+                    ? c
+                    : bound instanceof Class<?> c ? c : Object.class;
+            List<Supplier<Object>> out = new ArrayList<>();
+            for (Class<?> c : List.of(
+                    Pig.class,
+                    Zombie.class,
+                    ArmorStand.class,
+                    Snowball.class,
+                    Arrow.class,
+                    Item.class,
+                    Minecart.class,
+                    Player.class,
+                    Entity.class)) {
+                if (b.isAssignableFrom(c)) {
+                    out.add(() -> c);
+                }
+            }
+            if (!out.isEmpty()) {
+                out.add(() -> null);
+            }
+            return out;
+        }
+        if (Collection.class.isAssignableFrom(raw) && pt.getActualTypeArguments().length == 1) {
+            List<Supplier<Object>> inner = pool(pt.getActualTypeArguments()[0]);
+            if (inner.isEmpty()) {
+                return List.of();
+            }
+            boolean set = Set.class.isAssignableFrom(raw);
+            return of(
+                    () -> set ? new java.util.HashSet<>() : new ArrayList<>(),
+                    () -> {
+                        Object v = inner.get(0).get();
+                        return set ? new java.util.HashSet<>(Arrays.asList(v)) : new ArrayList<>(Arrays.asList(v));
+                    },
+                    () -> null);
+        }
+        if (Map.class.isAssignableFrom(raw)) {
+            return of(HashMap::new, () -> null);
+        }
+        return pool(raw);
+    }
+
+    /** Values of a class: boxed and plain values, text, places, items, then {@link #apiPool}. */
+    private List<Supplier<Object>> classPool(Class<?> c) {
         if (c == boolean.class || c == Boolean.class) {
             return values(true, false);
         }
@@ -476,8 +566,10 @@ final class Fuzz {
             return values("behave", null, 1);
         }
         if (c == UUID.class) {
-            return of(() -> fx.a() == null ? null : fx.a().getUniqueId(),
-                    () -> new UUID(0x1234_5678_9abcL, 0xfedc_ba98_7654L), () -> null);
+            return of(
+                    () -> fx.a() == null ? null : fx.a().getUniqueId(),
+                    () -> new UUID(0x1234_5678_9abcL, 0xfedc_ba98_7654L),
+                    () -> null);
         }
         if (c == Duration.class) {
             return values(Duration.ofSeconds(1), Duration.ZERO, null);
@@ -489,36 +581,68 @@ final class Fuzz {
             return of(() -> new Date(1_700_000_000_000L), () -> null);
         }
         if (Component.class.isAssignableFrom(c)) {
-            return values(Component.text("behave"), Component.empty(), null,
-                    Component.text("red", NamedTextColor.RED), Component.translatable("block.minecraft.stone"));
+            return values(
+                    Component.text("behave"),
+                    Component.empty(),
+                    null,
+                    Component.text("red", NamedTextColor.RED),
+                    Component.translatable("block.minecraft.stone"));
         }
         if (c == Key.class || c == NamespacedKey.class) {
-            return values(NamespacedKey.minecraft("stone"), new NamespacedKey("behave", "key"), null,
+            return values(
+                    NamespacedKey.minecraft("stone"),
+                    new NamespacedKey("behave", "key"),
+                    null,
                     NamespacedKey.minecraft("nope"));
         }
         if (c == Location.class) {
-            return of(() -> fx.at(0.5, 1, 0.5), () -> null, () -> new Location(null, 0, 200, 0),
-                    () -> fx.at(10000, -130, 10000), () -> fx.at(0.5, -300, 0.5), () -> fx.at(3.5, 1, 3.5));
+            return of(
+                    () -> fx.at(0.5, 1, 0.5),
+                    () -> null,
+                    () -> new Location(null, 0, 200, 0),
+                    () -> fx.at(10000, -130, 10000),
+                    () -> fx.at(0.5, -300, 0.5),
+                    () -> fx.at(3.5, 1, 3.5));
         }
         if (c == Vector.class) {
-            return of(() -> new Vector(0, 1, 0), Vector::new, () -> new Vector(Double.NaN, 0, 0),
-                    () -> new Vector(100, 100, 100), () -> null);
+            return of(
+                    () -> new Vector(0, 1, 0),
+                    Vector::new,
+                    () -> new Vector(Double.NaN, 0, 0),
+                    () -> new Vector(100, 100, 100),
+                    () -> null);
         }
         if (c == Material.class) {
-            return values(Material.STONE, Material.AIR, Material.DIAMOND_SWORD, Material.OAK_LOG, Material.WATER,
-                    Material.BEDROCK, null, Material.CHEST, Material.TORCH, Material.OAK_STAIRS);
+            return values(
+                    Material.STONE,
+                    Material.AIR,
+                    Material.DIAMOND_SWORD,
+                    Material.OAK_LOG,
+                    Material.WATER,
+                    Material.BEDROCK,
+                    null,
+                    Material.CHEST,
+                    Material.TORCH,
+                    Material.OAK_STAIRS);
         }
         if (c == ItemStack.class) {
-            return of(() -> new ItemStack(Material.STONE), () -> new ItemStack(Material.AIR),
-                    Fuzz::namedSword, () -> null, () -> new ItemStack(Material.STONE, 64),
+            return of(
+                    () -> new ItemStack(Material.STONE),
+                    () -> new ItemStack(Material.AIR),
+                    Fuzz::namedSword,
+                    () -> null,
+                    () -> new ItemStack(Material.STONE, 64),
                     () -> new ItemStack(Material.BREAD, 3));
         }
         if (c == ItemStack[].class) {
             return of(() -> new ItemStack[] {new ItemStack(Material.STONE)}, () -> new ItemStack[0], () -> null);
         }
         if (c == BlockData.class) {
-            return of(Material.STONE::createBlockData, () -> Bukkit.createBlockData("minecraft:oak_stairs[facing=east]"),
-                    () -> null, Material.CHEST::createBlockData);
+            return of(
+                    Material.STONE::createBlockData,
+                    () -> Bukkit.createBlockData("minecraft:oak_stairs[facing=east]"),
+                    () -> null,
+                    Material.CHEST::createBlockData);
         }
         if (c == PotionEffect.class) {
             return of(() -> new PotionEffect(PotionEffectType.SPEED, 100, 1), () -> null);
@@ -532,6 +656,11 @@ final class Fuzz {
         if (c == World.class) {
             return of(fx::world, () -> null, fx::nether);
         }
+        return apiPool(c);
+    }
+
+    /** Values of item metas, enums, arrays, constants and API interfaces. */
+    private List<Supplier<Object>> apiPool(Class<?> c) {
         if (c == ItemMeta.class) {
             return of(() -> namedSword().getItemMeta(), () -> null);
         }
@@ -551,11 +680,14 @@ final class Fuzz {
             if (inner.isEmpty()) {
                 return List.of();
             }
-            return of(() -> java.lang.reflect.Array.newInstance(c.getComponentType(), 0), () -> {
-                Object a = java.lang.reflect.Array.newInstance(c.getComponentType(), 1);
-                java.lang.reflect.Array.set(a, 0, inner.get(0).get());
-                return a;
-            }, () -> null);
+            return of(
+                    () -> java.lang.reflect.Array.newInstance(c.getComponentType(), 0),
+                    () -> {
+                        Object a = java.lang.reflect.Array.newInstance(c.getComponentType(), 1);
+                        java.lang.reflect.Array.set(a, 0, inner.get(0).get());
+                        return a;
+                    },
+                    () -> null);
         }
         List<Supplier<Object>> constants = constants(c);
         if (!constants.isEmpty()) {

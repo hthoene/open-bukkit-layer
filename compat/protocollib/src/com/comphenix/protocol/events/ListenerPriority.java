@@ -3,7 +3,12 @@ package com.comphenix.protocol.events;
 
 /** The order of packet listeners: lowest first, monitors last. */
 public enum ListenerPriority {
-    LOWEST(0), LOW(1), NORMAL(2), HIGH(3), HIGHEST(4), MONITOR(5);
+    LOWEST(0),
+    LOW(1),
+    NORMAL(2),
+    HIGH(3),
+    HIGHEST(4),
+    MONITOR(5);
 
     private final int slot;
 

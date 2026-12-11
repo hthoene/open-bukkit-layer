@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.SoulCore;
-import org.openbukkit.abi.SoulData;
+import static java.lang.foreign.ValueLayout.JAVA_FLOAT;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+
 import io.papermc.paper.datacomponent.DataComponentTypes;
 import io.papermc.paper.datacomponent.item.Tool;
 import io.papermc.paper.registry.RegistryKey;
@@ -24,9 +24,9 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.map.MapPalette;
 import org.bukkit.util.BoundingBox;
 import org.bukkit.util.VoxelShape;
-
-import static java.lang.foreign.ValueLayout.JAVA_FLOAT;
-import static java.lang.foreign.ValueLayout.JAVA_INT;
+import org.openbukkit.abi.SoulCore;
+import org.openbukkit.abi.SoulData;
+import org.openbukkit.jvm.Native;
 
 /**
  * Static facts of block states as the server's block data has them ({@code data.block_state_info}):
@@ -58,8 +58,10 @@ final class BlockFacts {
             return NONE;
         }
         int[] keys = {
-            out.get(JAVA_INT, SoulData.BlockStateInfo.break_sound), out.get(JAVA_INT, SoulData.BlockStateInfo.step_sound),
-            out.get(JAVA_INT, SoulData.BlockStateInfo.place_sound), out.get(JAVA_INT, SoulData.BlockStateInfo.hit_sound),
+            out.get(JAVA_INT, SoulData.BlockStateInfo.break_sound),
+                    out.get(JAVA_INT, SoulData.BlockStateInfo.step_sound),
+            out.get(JAVA_INT, SoulData.BlockStateInfo.place_sound),
+                    out.get(JAVA_INT, SoulData.BlockStateInfo.hit_sound),
             out.get(JAVA_INT, SoulData.BlockStateInfo.fall_sound),
         };
         float volume = out.get(JAVA_FLOAT, SoulData.BlockStateInfo.sound_volume);
@@ -70,7 +72,8 @@ final class BlockFacts {
         int push = out.get(JAVA_INT, SoulData.BlockStateInfo.push_reaction);
         float destroySpeed = out.get(JAVA_FLOAT, SoulData.BlockStateInfo.destroy_speed);
         // The key names are further host calls on the scratch buffer: read the record first.
-        Sounds sound = new Sounds(volume, pitch, sound(keys[0]), sound(keys[1]), sound(keys[2]), sound(keys[3]), sound(keys[4]));
+        Sounds sound = new Sounds(
+                volume, pitch, sound(keys[0]), sound(keys[1]), sound(keys[2]), sound(keys[3]), sound(keys[4]));
         return new Facts(flags, light, mapColor, push, destroySpeed, sound);
     }
 
@@ -79,8 +82,15 @@ final class BlockFacts {
     }
 
     /** A block sound type ({@code SoundType}) as Bukkit's and Paper's sound groups. */
-    record Sounds(float volume, float pitch, Sound breakSound, Sound stepSound, Sound placeSound, Sound hitSound,
-            Sound fallSound) implements SoundGroup, com.destroystokyo.paper.block.BlockSoundGroup {
+    record Sounds(
+            float volume,
+            float pitch,
+            Sound breakSound,
+            Sound stepSound,
+            Sound placeSound,
+            Sound hitSound,
+            Sound fallSound)
+            implements SoundGroup, com.destroystokyo.paper.block.BlockSoundGroup {
         /** Paper's older form ({@code Block.getSoundGroup}): the sounds without volume and pitch. */
         com.destroystokyo.paper.block.BlockSoundGroup paper() {
             Sounds s = this;
@@ -178,8 +188,8 @@ final class BlockFacts {
         if (component == null) {
             return false;
         }
-        TypedKey<org.bukkit.block.BlockType> block = TypedKey.create(RegistryKey.BLOCK,
-                Materials.of(state).getKey());
+        TypedKey<org.bukkit.block.BlockType> block =
+                TypedKey.create(RegistryKey.BLOCK, Materials.of(state).getKey());
         for (Tool.Rule rule : component.rules()) {
             if (rule.correctForDrops() != TriState.NOT_SET && rule.blocks().contains(block)) {
                 return rule.correctForDrops() == TriState.TRUE;
@@ -202,8 +212,8 @@ final class BlockFacts {
         Tool component = tool.getData(DataComponentTypes.TOOL);
         if (component != null) {
             speed = component.defaultMiningSpeed();
-            TypedKey<org.bukkit.block.BlockType> block = TypedKey.create(RegistryKey.BLOCK,
-                    Materials.of(state).getKey());
+            TypedKey<org.bukkit.block.BlockType> block =
+                    TypedKey.create(RegistryKey.BLOCK, Materials.of(state).getKey());
             for (Tool.Rule rule : component.rules()) {
                 if (rule.speed() != null && rule.blocks().contains(block)) {
                     speed = rule.speed();
@@ -222,7 +232,8 @@ final class BlockFacts {
     /** What an enchantment at {@code level} adds to {@code mining_efficiency} (its {@code attributes} effects). */
     private static double miningEfficiency(String enchantment, int level) {
         var s = Native.scratch();
-        String json = Native.readString(buf -> SoulData.registry_entry(Native.plugin, s.str("minecraft:enchantment"), s.str(enchantment), buf));
+        String json = Native.readString(
+                buf -> SoulData.registry_entry(Native.plugin, s.str("minecraft:enchantment"), s.str(enchantment), buf));
         if (json == null
                 || !(com.google.gson.JsonParser.parseString(json) instanceof com.google.gson.JsonObject def)
                 || !(def.get("effects") instanceof com.google.gson.JsonObject effects)
@@ -233,7 +244,8 @@ final class BlockFacts {
         for (var element : list) {
             if (element instanceof com.google.gson.JsonObject a
                     && "minecraft:mining_efficiency".equals(namespaced(a.get("attribute")))
-                    && "add_value".equals(a.has("operation") ? a.get("operation").getAsString() : "")) {
+                    && "add_value"
+                            .equals(a.has("operation") ? a.get("operation").getAsString() : "")) {
                 sum += levelValue(a.get("amount"), level);
             }
         }
@@ -269,7 +281,9 @@ final class BlockFacts {
             case "minecraft:exponent" -> Math.pow(levelValue(o.get("base"), level), levelValue(o.get("power"), level));
             case "minecraft:lookup" -> {
                 var values = o.getAsJsonArray("values");
-                yield level <= values.size() ? values.get(level - 1).getAsDouble() : levelValue(o.get("fallback"), level);
+                yield level <= values.size()
+                        ? values.get(level - 1).getAsDouble()
+                        : levelValue(o.get("fallback"), level);
             }
             default -> 0;
         };

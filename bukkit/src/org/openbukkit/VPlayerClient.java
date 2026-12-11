@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.SoulPlayers;
 import java.util.Collection;
 import java.util.Map;
 import java.util.UUID;
@@ -14,6 +12,8 @@ import net.md_5.bungee.api.chat.BaseComponent;
 import org.bukkit.Location;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
+import org.openbukkit.abi.SoulPlayers;
+import org.openbukkit.jvm.Native;
 
 /**
  * What a player's client shows without the server's world changing: titles, the tab list's
@@ -54,7 +54,9 @@ public interface VPlayerClient extends Player, VPlayerProgress {
     default void showTitle(Title title) {
         Title.Times times = title.times();
         if (times != null) {
-            titleTimes((int) (times.fadeIn().toMillis() / 50), (int) (times.stay().toMillis() / 50), (int) (times.fadeOut().toMillis() / 50));
+            titleTimes(
+                    (int) (times.fadeIn().toMillis() / 50), (int) (times.stay().toMillis() / 50), (int)
+                            (times.fadeOut().toMillis() / 50));
         }
         subtitleText(title.subtitle());
         titleText(title.title());
@@ -68,7 +70,8 @@ public interface VPlayerClient extends Player, VPlayerProgress {
             subtitleText((Component) value);
         } else if (part == TitlePart.TIMES) {
             Title.Times t = (Title.Times) value;
-            titleTimes((int) (t.fadeIn().toMillis() / 50), (int) (t.stay().toMillis() / 50), (int) (t.fadeOut().toMillis() / 50));
+            titleTimes((int) (t.fadeIn().toMillis() / 50), (int) (t.stay().toMillis() / 50), (int)
+                    (t.fadeOut().toMillis() / 50));
         } else {
             throw new IllegalArgumentException("Unknown title part " + part);
         }
@@ -212,7 +215,11 @@ public interface VPlayerClient extends Player, VPlayerProgress {
             throw new IllegalArgumentException("progress must be between 0 and 1, was " + progress);
         }
         int stage = progress == 0 ? -1 : Math.min(9, (int) (progress * 9));
-        packet("minecraft:block_destruction", buf().varInt(sourceId).i64(position(at.getBlockX(), at.getBlockY(), at.getBlockZ())).u8(stage & 0xFF));
+        packet(
+                "minecraft:block_destruction",
+                buf().varInt(sourceId)
+                        .i64(position(at.getBlockX(), at.getBlockY(), at.getBlockZ()))
+                        .u8(stage & 0xFF));
     }
 
     @Override
@@ -287,11 +294,21 @@ public interface VPlayerClient extends Player, VPlayerProgress {
     }
 
     @Override
-    default void lookAt(Entity entity, io.papermc.paper.entity.LookAnchor anchor, io.papermc.paper.entity.LookAnchor entityAnchor) {
-        Location at = entityAnchor == io.papermc.paper.entity.LookAnchor.EYES && entity instanceof org.bukkit.entity.LivingEntity l
-                ? l.getEyeLocation() : entity.getLocation();
-        packet("minecraft:player_look_at", buf().varInt(anchor.ordinal()).f64(at.getX()).f64(at.getY()).f64(at.getZ()).bool(true)
-                .varInt(entity.getEntityId()).varInt(entityAnchor.ordinal()));
+    default void lookAt(
+            Entity entity, io.papermc.paper.entity.LookAnchor anchor, io.papermc.paper.entity.LookAnchor entityAnchor) {
+        Location at = entityAnchor == io.papermc.paper.entity.LookAnchor.EYES
+                        && entity instanceof org.bukkit.entity.LivingEntity l
+                ? l.getEyeLocation()
+                : entity.getLocation();
+        packet(
+                "minecraft:player_look_at",
+                buf().varInt(anchor.ordinal())
+                        .f64(at.getX())
+                        .f64(at.getY())
+                        .f64(at.getZ())
+                        .bool(true)
+                        .varInt(entity.getEntityId())
+                        .varInt(entityAnchor.ordinal()));
         if (this instanceof VPlayer p) {
             VEntityMore.turn(p, at.getX(), at.getY(), at.getZ(), anchor);
         }

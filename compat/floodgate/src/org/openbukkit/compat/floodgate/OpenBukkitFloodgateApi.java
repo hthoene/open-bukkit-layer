@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit.compat.floodgate;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.*;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -20,6 +18,8 @@ import org.geysermc.cumulus.form.util.FormBuilder;
 import org.geysermc.floodgate.api.FloodgateApi;
 import org.geysermc.floodgate.api.player.FloodgatePlayer;
 import org.geysermc.floodgate.api.unsafe.Unsafe;
+import org.openbukkit.abi.*;
+import org.openbukkit.jvm.Native;
 
 /** {@link FloodgateApi} on the server's Bedrock frontend. */
 final class OpenBukkitFloodgateApi implements FloodgateApi {
@@ -29,6 +29,7 @@ final class OpenBukkitFloodgateApi implements FloodgateApi {
 
     /** Online players looked up so far: the Bedrock player, or empty for a Java player. */
     private final Map<UUID, Optional<BedrockPlayer>> players = new ConcurrentHashMap<>();
+
     private volatile String prefix;
 
     private OpenBukkitFloodgateApi() {}
@@ -42,7 +43,8 @@ final class OpenBukkitFloodgateApi implements FloodgateApi {
         String p = prefix;
         if (p == null) {
             var s = Native.scratch();
-            String rule = Native.readString(buf -> SoulData.server_rule(Native.plugin, s.str("bedrock.name-prefix"), buf));
+            String rule =
+                    Native.readString(buf -> SoulData.server_rule(Native.plugin, s.str("bedrock.name-prefix"), buf));
             p = rule == null ? "." : rule.strip();
             if (p.length() >= 2 && p.startsWith("\"") && p.endsWith("\"")) {
                 p = p.substring(1, p.length() - 1);
@@ -178,8 +180,8 @@ final class OpenBukkitFloodgateApi implements FloodgateApi {
     @Override
     public Unsafe unsafe() {
         return (player, id, data) -> {
-            throw new UnsupportedOperationException(
-                    "Open Bukkit Layer: raw Bedrock packets are not offered (org.geysermc.floodgate.api.unsafe.Unsafe)");
+            throw new UnsupportedOperationException("Open Bukkit Layer: raw Bedrock packets are not offered"
+                    + " (org.geysermc.floodgate.api.unsafe.Unsafe)");
         };
     }
 }

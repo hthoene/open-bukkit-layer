@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.*;
 import java.lang.foreign.MemorySegment;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import org.openbukkit.abi.*;
+import org.openbukkit.jvm.Native;
 
 /**
  * Native events the layer's adapters ({@code compat/}) handle themselves, without a Bukkit

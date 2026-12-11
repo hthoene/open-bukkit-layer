@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.jvm.Native;
 import java.lang.invoke.MethodHandle;
 import org.bukkit.Material;
 import org.bukkit.block.data.BlockData;
+import org.openbukkit.jvm.Native;
 
 /**
  * A block state as Bukkit {@link BlockData}: its state id; text and type come from the server.
@@ -20,7 +20,8 @@ public abstract class VBlockData extends BlockProperties implements BlockData {
 
     public static BlockData of(int state) {
         try {
-            return (VBlockData) TYPED.computeIfAbsent(Materials.of(state), VBlockData::constructor).invokeExact(state);
+            return (VBlockData) TYPED.computeIfAbsent(Materials.of(state), VBlockData::constructor)
+                    .invokeExact(state);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         }
@@ -30,7 +31,8 @@ public abstract class VBlockData extends BlockProperties implements BlockData {
         Class<?> data = dataClass(material);
         Class<? extends VBlockData> base = BlockDataKinds.base(data);
         return data == BlockData.class
-                ? Impl.constructor(base, int.class).asType(java.lang.invoke.MethodType.methodType(VBlockData.class, int.class))
+                ? Impl.constructor(base, int.class)
+                        .asType(java.lang.invoke.MethodType.methodType(VBlockData.class, int.class))
                 : Impl.constructorWith(base, data, VBlockData.class, int.class);
     }
 
@@ -43,9 +45,11 @@ public abstract class VBlockData extends BlockProperties implements BlockData {
             return BlockData.class;
         }
         try {
-            java.lang.reflect.Type t = org.bukkit.block.BlockType.class.getField(material.getKey().getKey().toUpperCase(
-                    java.util.Locale.ROOT)).getGenericType();
-            if (t instanceof java.lang.reflect.ParameterizedType p && p.getActualTypeArguments()[0] instanceof Class<?> c
+            java.lang.reflect.Type t = org.bukkit.block.BlockType.class
+                    .getField(material.getKey().getKey().toUpperCase(java.util.Locale.ROOT))
+                    .getGenericType();
+            if (t instanceof java.lang.reflect.ParameterizedType p
+                    && p.getActualTypeArguments()[0] instanceof Class<?> c
                     && BlockData.class.isAssignableFrom(c)) {
                 return c.asSubclass(BlockData.class);
             }
@@ -71,7 +75,10 @@ public abstract class VBlockData extends BlockProperties implements BlockData {
                 java.util.Map<String, String> props = props(full);
                 props.putAll(props(t));
                 StringBuilder b = new StringBuilder(type).append('[');
-                props.forEach((k, v) -> b.append(b.charAt(b.length() - 1) == '[' ? "" : ",").append(k).append('=').append(v));
+                props.forEach((k, v) -> b.append(b.charAt(b.length() - 1) == '[' ? "" : ",")
+                        .append(k)
+                        .append('=')
+                        .append(v));
                 id = NativeAccess.stateId(b.append(']').toString());
             }
         }
@@ -205,7 +212,8 @@ public abstract class VBlockData extends BlockProperties implements BlockData {
         };
         var s = org.openbukkit.jvm.Native.scratch();
         java.lang.foreign.MemorySegment out = s.alloc(4);
-        Ctx.check(org.openbukkit.abi.SoulBlocks.face_sturdy(org.openbukkit.jvm.Native.plugin, state, f, kind, out),
+        Ctx.check(
+                org.openbukkit.abi.SoulBlocks.face_sturdy(org.openbukkit.jvm.Native.plugin, state, f, kind, out),
                 "BlockData.isFaceSturdy");
         return out.get(java.lang.foreign.ValueLayout.JAVA_INT, 0) != 0;
     }
@@ -223,7 +231,8 @@ public abstract class VBlockData extends BlockProperties implements BlockData {
         pos.set(java.lang.foreign.ValueLayout.JAVA_INT, org.openbukkit.abi.SoulCore.BlockPos.y, block.getY());
         pos.set(java.lang.foreign.ValueLayout.JAVA_INT, org.openbukkit.abi.SoulCore.BlockPos.z, block.getZ());
         java.lang.foreign.MemorySegment out = s.alloc(4);
-        Ctx.check(org.openbukkit.abi.SoulBlocks.can_survive(Ctx.current(), Api.world(world.id), pos, state, out),
+        Ctx.check(
+                org.openbukkit.abi.SoulBlocks.can_survive(Ctx.current(), Api.world(world.id), pos, state, out),
                 "BlockData.isSupported");
         return out.get(java.lang.foreign.ValueLayout.JAVA_INT, 0) != 0;
     }
@@ -246,11 +255,16 @@ public abstract class VBlockData extends BlockProperties implements BlockData {
         pos.set(java.lang.foreign.ValueLayout.JAVA_INT, org.openbukkit.abi.SoulCore.BlockPos.z, location.getBlockZ());
         java.util.List<org.bukkit.util.BoundingBox> boxes = new java.util.ArrayList<>();
         int status = org.openbukkit.jvm.Native.forEach(
-                sink -> org.openbukkit.abi.SoulBlocks.state_shape(org.openbukkit.jvm.Native.plugin, state, pos, sink), b -> {
+                sink -> org.openbukkit.abi.SoulBlocks.state_shape(org.openbukkit.jvm.Native.plugin, state, pos, sink),
+                b -> {
                     double[] v = new double[6];
                     for (int i = 0; i < 3; i++) {
-                        v[i] = b.get(java.lang.foreign.ValueLayout.JAVA_DOUBLE, org.openbukkit.abi.SoulCore.Aabb.min + i * 8L);
-                        v[3 + i] = b.get(java.lang.foreign.ValueLayout.JAVA_DOUBLE, org.openbukkit.abi.SoulCore.Aabb.max + i * 8L);
+                        v[i] = b.get(
+                                java.lang.foreign.ValueLayout.JAVA_DOUBLE,
+                                org.openbukkit.abi.SoulCore.Aabb.min + i * 8L);
+                        v[3 + i] = b.get(
+                                java.lang.foreign.ValueLayout.JAVA_DOUBLE,
+                                org.openbukkit.abi.SoulCore.Aabb.max + i * 8L);
                     }
                     boxes.add(new org.bukkit.util.BoundingBox(v[0], v[1], v[2], v[3], v[4], v[5]));
                 });

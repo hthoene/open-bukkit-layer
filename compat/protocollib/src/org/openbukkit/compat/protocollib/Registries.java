@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit.compat.protocollib;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.*;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -10,6 +8,8 @@ import org.bukkit.NamespacedKey;
 import org.bukkit.Registry;
 import org.bukkit.Sound;
 import org.bukkit.entity.EntityType;
+import org.openbukkit.abi.*;
+import org.openbukkit.jvm.Native;
 
 /** Protocol ids of registry entries (entity types, sound events), from the server. */
 final class Registries {
@@ -22,7 +22,8 @@ final class Registries {
     record Table(List<String> names, Map<String, Integer> ids) {
         static Table load(String registry) {
             var s = Native.scratch();
-            List<String> names = Native.strings(sink -> SoulData.registry_entries(Native.plugin, s.str(registry), sink));
+            List<String> names =
+                    Native.strings(sink -> SoulData.registry_entries(Native.plugin, s.str(registry), sink));
             if (names == null) {
                 names = List.of();
             }

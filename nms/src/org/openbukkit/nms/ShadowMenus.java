@@ -41,6 +41,7 @@ final class ShadowMenus {
     private static final Map<UUID, Integer> OPEN = new ConcurrentHashMap<>();
     /** Packets of plugin menus to run: the player and the packet. */
     private static final Queue<Object[]> PACKETS = new ConcurrentLinkedQueue<>();
+
     private static volatile boolean listening;
 
     static boolean any() {
@@ -56,7 +57,8 @@ final class ShadowMenus {
                     if (!listening) {
                         listening = Nms.host().listenMenus();
                         if (!listening) {
-                            Nms.host().log(NmsHost.WARN, "Plugin menus get no clicks: the server passes no menu packets");
+                            Nms.host()
+                                    .log(NmsHost.WARN, "Plugin menus get no clicks: the server passes no menu packets");
                         }
                     }
                 }
@@ -124,8 +126,14 @@ final class ShadowMenus {
                 menu.sendAllDataToRemote();
                 return;
             }
-            if (click.containerInput() != ContainerInput.QUICK_CRAFT && !Nms.host().menuClick(p, menu,
-                    click.slotNum(), click.buttonNum(), click.containerInput().ordinal())) {
+            if (click.containerInput() != ContainerInput.QUICK_CRAFT
+                    && !Nms.host()
+                            .menuClick(
+                                    p,
+                                    menu,
+                                    click.slotNum(),
+                                    click.buttonNum(),
+                                    click.containerInput().ordinal())) {
                 menu.sendAllDataToRemote();
                 return;
             }
@@ -164,7 +172,9 @@ final class ShadowMenus {
     static AbstractContainerMenu menu(UUID player) {
         Integer open = OPEN.get(player);
         ServerPlayer p = open == null ? null : Mirrors.byUuid(player) instanceof ServerPlayer sp ? sp : null;
-        return p != null && p.containerMenu != p.inventoryMenu && p.containerMenu.containerId == open ? p.containerMenu : null;
+        return p != null && p.containerMenu != p.inventoryMenu && p.containerMenu.containerId == open
+                ? p.containerMenu
+                : null;
     }
 
     /** Closes the plugin menu a player sees (Bukkit's {@code closeInventory}); false when none is open. */

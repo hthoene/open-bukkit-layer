@@ -46,6 +46,7 @@ final class VEntityGaps {
     public interface KWardenAnger extends Warden {
         /** {@code AngerLevel.AGITATED} and {@code AngerLevel.ANGRY}: their minimum anger. */
         int AGITATED = 40;
+
         int ANGRY = 80;
 
         /** The suspects with their anger, the angriest first; angry players before others as Vanilla sorts them. */
@@ -53,8 +54,10 @@ final class VEntityGaps {
             List<Map.Entry<UUID, Integer>> out = new ArrayList<>();
             if (nbt(this).get("anger") instanceof Map<?, ?> a && a.get("suspects") instanceof List<?> l) {
                 for (Object o : l) {
-                    if (o instanceof Map<?, ?> s && VEntityKinds.uuid(s.get("uuid")) instanceof UUID id
-                            && s.get("anger") instanceof Number n && n.intValue() >= 0) {
+                    if (o instanceof Map<?, ?> s
+                            && VEntityKinds.uuid(s.get("uuid")) instanceof UUID id
+                            && s.get("anger") instanceof Number n
+                            && n.intValue() >= 0) {
                         out.add(Map.entry(id, n.intValue()));
                     }
                 }
@@ -103,7 +106,11 @@ final class VEntityGaps {
         @Override
         default int getAnger(Entity entity) {
             UUID id = VEntityKinds.notNull(entity, "Entity").getUniqueId();
-            return suspects().stream().filter(s -> s.getKey().equals(id)).mapToInt(Map.Entry::getValue).findFirst().orElse(0);
+            return suspects().stream()
+                    .filter(s -> s.getKey().equals(id))
+                    .mapToInt(Map.Entry::getValue)
+                    .findFirst()
+                    .orElse(0);
         }
 
         @Override
@@ -207,7 +214,10 @@ final class VEntityGaps {
         default void setAcceleration(Vector acceleration) {
             VEntityKinds.notNull(acceleration, "Vector acceleration");
             double length = acceleration.length();
-            setVelocity(length == 0 ? new Vector() : acceleration.clone().normalize().multiply(length));
+            setVelocity(
+                    length == 0
+                            ? new Vector()
+                            : acceleration.clone().normalize().multiply(length));
         }
 
         @Override

@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static java.lang.foreign.ValueLayout.JAVA_LONG;
+import static org.openbukkit.Events.uuid;
+
 import com.destroystokyo.paper.event.player.PlayerAdvancementCriterionGrantEvent;
 import com.destroystokyo.paper.event.player.PlayerRecipeBookClickEvent;
-import org.openbukkit.abi.SoulCore;
-import org.openbukkit.abi.SoulEvents;
 import java.lang.foreign.MemorySegment;
 import java.util.Map;
 import java.util.UUID;
@@ -24,10 +26,8 @@ import org.bukkit.event.player.PlayerEggThrowEvent;
 import org.bukkit.event.player.PlayerLocaleChangeEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
-
-import static org.openbukkit.Events.uuid;
-import static java.lang.foreign.ValueLayout.JAVA_INT;
-import static java.lang.foreign.ValueLayout.JAVA_LONG;
+import org.openbukkit.abi.SoulCore;
+import org.openbukkit.abi.SoulEvents;
 
 /**
  * Native player actions and block reactions → Bukkit events: buckets, the client's language,
@@ -51,8 +51,10 @@ final class PlayerActionEvents {
             case SoulEvents.event.PLAYER_BUCKET -> bucket(h.reinterpret(SoulEvents.BucketEvent.SIZE));
             case SoulEvents.event.PLAYER_LOCALE_CHANGE -> locale(h.reinterpret(SoulEvents.LocaleChangeEvent.SIZE));
             case SoulEvents.event.PLAYER_EGG_THROW -> egg(h.reinterpret(SoulEvents.EggThrowEvent.SIZE));
-            case SoulEvents.event.PLAYER_RECIPE_BOOK_CLICK -> recipe(h.reinterpret(SoulEvents.RecipeBookClickEvent.SIZE));
-            case SoulEvents.event.PLAYER_ADVANCEMENT_CRITERION -> criterion(h.reinterpret(SoulEvents.AdvancementCriterionEvent.SIZE));
+            case SoulEvents.event.PLAYER_RECIPE_BOOK_CLICK ->
+                recipe(h.reinterpret(SoulEvents.RecipeBookClickEvent.SIZE));
+            case SoulEvents.event.PLAYER_ADVANCEMENT_CRITERION ->
+                criterion(h.reinterpret(SoulEvents.AdvancementCriterionEvent.SIZE));
             case SoulEvents.event.BLOCK_RECEIVE_GAME_EVENT -> gameEvent(h.reinterpret(SoulEvents.BlockGameEvent.SIZE));
             default -> null;
         };
@@ -66,14 +68,17 @@ final class PlayerActionEvents {
         boolean empty = e.get(JAVA_INT, SoulEvents.BucketEvent.action) == SoulEvents.bucket_action.EMPTY;
         VWorld w = Events.world(e, SoulEvents.BucketEvent.world);
         VPlayer p = player(e, SoulEvents.BucketEvent.player);
-        if (w == null || p == null || !Events.listens(empty ? PlayerBucketEmptyEvent.class : PlayerBucketFillEvent.class)) {
+        if (w == null
+                || p == null
+                || !Events.listens(empty ? PlayerBucketEmptyEvent.class : PlayerBucketFillEvent.class)) {
             return null;
         }
         Block block = WorldEvents.block(w, WorldEvents.pos(e, SoulEvents.BucketEvent.pos));
         Block clicked = WorldEvents.block(w, WorldEvents.pos(e, SoulEvents.BucketEvent.clicked));
         ItemStack bucket = WorldEvents.stack(e, SoulEvents.BucketEvent.bucket);
         ItemStack result = WorldEvents.stack(e, SoulEvents.BucketEvent.result);
-        EquipmentSlot hand = e.get(JAVA_INT, SoulEvents.BucketEvent.hand) == SoulCore.hand.OFF ? EquipmentSlot.OFF_HAND
+        EquipmentSlot hand = e.get(JAVA_INT, SoulEvents.BucketEvent.hand) == SoulCore.hand.OFF
+                ? EquipmentSlot.OFF_HAND
                 : EquipmentSlot.HAND;
         var face = WorldEvents.face(e.get(JAVA_INT, SoulEvents.BucketEvent.face));
         PlayerBucketEvent event = empty
@@ -84,7 +89,10 @@ final class PlayerActionEvents {
             ItemStack now = event.getItemStack();
             if (now != null && !now.equals(written[0])) {
                 written[0] = now.clone();
-                e.set(JAVA_LONG, SoulEvents.BucketEvent.result, now.isEmpty() ? SoulCore.item_stack.EMPTY : Api.stack(VItemStack.snbt(now)));
+                e.set(
+                        JAVA_LONG,
+                        SoulEvents.BucketEvent.result,
+                        now.isEmpty() ? SoulCore.item_stack.EMPTY : Api.stack(VItemStack.snbt(now)));
             }
         });
     }
@@ -94,24 +102,35 @@ final class PlayerActionEvents {
         if (p == null || !Events.listens(PlayerLocaleChangeEvent.class)) {
             return null;
         }
-        return EventStates.Fire.of(e, new PlayerLocaleChangeEvent(p, Events.str(e, SoulEvents.LocaleChangeEvent.locale)));
+        return EventStates.Fire.of(
+                e, new PlayerLocaleChangeEvent(p, Events.str(e, SoulEvents.LocaleChangeEvent.locale)));
     }
 
     private static Events.State egg(MemorySegment e) {
         VWorld w = Events.world(e, SoulEvents.EggThrowEvent.world);
         VPlayer p = player(e, SoulEvents.EggThrowEvent.player);
-        if (w == null || p == null || !Events.listens(PlayerEggThrowEvent.class)
-                || !(WorldEvents.entity(w, uuid(e, SoulEvents.EggThrowEvent.egg), "minecraft:egg") instanceof Egg egg)) {
+        if (w == null
+                || p == null
+                || !Events.listens(PlayerEggThrowEvent.class)
+                || !(WorldEvents.entity(w, uuid(e, SoulEvents.EggThrowEvent.egg), "minecraft:egg")
+                        instanceof Egg egg)) {
             return null;
         }
         EntityType type = VEntity.typeOf(WorldEvents.key(e, SoulEvents.EggThrowEvent.hatch_type));
         int hatches = e.get(JAVA_INT, SoulEvents.EggThrowEvent.hatches);
-        var event = new PlayerEggThrowEvent(p, egg, e.get(JAVA_INT, SoulEvents.EggThrowEvent.hatching) != 0,
-                (byte) Math.min(hatches, Byte.MAX_VALUE), type == null ? EntityType.CHICKEN : type);
+        var event = new PlayerEggThrowEvent(
+                p,
+                egg,
+                e.get(JAVA_INT, SoulEvents.EggThrowEvent.hatching) != 0,
+                (byte) Math.min(hatches, Byte.MAX_VALUE),
+                type == null ? EntityType.CHICKEN : type);
         return EventStates.Fire.of(e, event, () -> {
             e.set(JAVA_INT, SoulEvents.EggThrowEvent.hatching, event.isHatching() ? 1 : 0);
             e.set(JAVA_INT, SoulEvents.EggThrowEvent.hatches, Math.max(0, event.getNumHatches()));
-            e.set(JAVA_INT, SoulEvents.EggThrowEvent.hatch_type, Api.key(event.getHatchingType().getKey().toString()));
+            e.set(
+                    JAVA_INT,
+                    SoulEvents.EggThrowEvent.hatch_type,
+                    Api.key(event.getHatchingType().getKey().toString()));
         });
     }
 
@@ -121,10 +140,11 @@ final class PlayerActionEvents {
         if (p == null || key == null || !Events.listens(PlayerRecipeBookClickEvent.class)) {
             return null;
         }
-        var event = new PlayerRecipeBookClickEvent(p, key, e.get(JAVA_INT, SoulEvents.RecipeBookClickEvent.make_all) != 0);
+        var event =
+                new PlayerRecipeBookClickEvent(p, key, e.get(JAVA_INT, SoulEvents.RecipeBookClickEvent.make_all) != 0);
         // the recipe a plugin sets instead is not taken (the record has no room for it)
-        return EventStates.Fire.of(e, event,
-                () -> e.set(JAVA_INT, SoulEvents.RecipeBookClickEvent.make_all, event.isMakeAll() ? 1 : 0));
+        return EventStates.Fire.of(
+                e, event, () -> e.set(JAVA_INT, SoulEvents.RecipeBookClickEvent.make_all, event.isMakeAll() ? 1 : 0));
     }
 
     private static Events.State criterion(MemorySegment e) {
@@ -137,8 +157,10 @@ final class PlayerActionEvents {
         if (advancement == null) {
             return null;
         }
-        return EventStates.Fire.of(e, new PlayerAdvancementCriterionGrantEvent(p, advancement,
-                Events.str(e, SoulEvents.AdvancementCriterionEvent.criterion)));
+        return EventStates.Fire.of(
+                e,
+                new PlayerAdvancementCriterionGrantEvent(
+                        p, advancement, Events.str(e, SoulEvents.AdvancementCriterionEvent.criterion)));
     }
 
     private static Events.State gameEvent(MemorySegment e) {
@@ -154,7 +176,9 @@ final class PlayerActionEvents {
         UUID id = uuid(e, SoulEvents.BlockGameEvent.source);
         VPlayer p = Layer.server.players.get(id);
         Entity source = p != null ? p : id.equals(WorldEvents.NIL) ? null : WorldEvents.entity(w, id, null);
-        return EventStates.Fire.of(e,
-                new BlockReceiveGameEvent(event, WorldEvents.block(w, WorldEvents.pos(e, SoulEvents.BlockGameEvent.pos)), source));
+        return EventStates.Fire.of(
+                e,
+                new BlockReceiveGameEvent(
+                        event, WorldEvents.block(w, WorldEvents.pos(e, SoulEvents.BlockGameEvent.pos)), source));
     }
 }

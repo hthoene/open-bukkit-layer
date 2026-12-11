@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.*;
+import static java.lang.foreign.ValueLayout.ADDRESS;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static java.lang.foreign.ValueLayout.JAVA_LONG;
+
 import java.lang.foreign.MemorySegment;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -12,10 +14,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.scheduler.BukkitScheduler;
 import org.bukkit.scheduler.BukkitTask;
-
-import static java.lang.foreign.ValueLayout.ADDRESS;
-import static java.lang.foreign.ValueLayout.JAVA_INT;
-import static java.lang.foreign.ValueLayout.JAVA_LONG;
+import org.openbukkit.abi.*;
+import org.openbukkit.jvm.Native;
 
 /**
  * Bukkit's scheduler on Soulshale's: synchronous tasks are host tasks of the exclusive owner (the
@@ -25,6 +25,7 @@ import static java.lang.foreign.ValueLayout.JAVA_LONG;
 public abstract class VScheduler implements BukkitScheduler {
     /** The world index that stands for the global owner in {@link #sync}. */
     static final int GLOBAL = -1;
+
     private static final MemorySegment RUN = Native.upcall(VScheduler.class, "run", SoulScheduler.Fn.TaskFn);
     private static final AtomicInteger IDS = new AtomicInteger();
     static final Map<Integer, Task> TASKS = new ConcurrentHashMap<>();
@@ -137,8 +138,11 @@ public abstract class VScheduler implements BukkitScheduler {
                 SlowTasks seen = SEEN.get(plugin);
                 if (seen == null) {
                     SEEN.put(plugin, new SlowTasks());
-                    Native.log(SoulCore.log_level.WARN, "Task of " + plugin + " (" + name(task) + ") ran " + took
-                            + " ms on the server thread; further slow ones within " + WINDOW_MS / 1000 + " s are counted");
+                    Native.log(
+                            SoulCore.log_level.WARN,
+                            "Task of " + plugin + " (" + name(task) + ") ran " + took
+                                    + " ms on the server thread; further slow ones within " + WINDOW_MS / 1000
+                                    + " s are counted");
                     return;
                 }
                 seen.count++;
@@ -158,9 +162,11 @@ public abstract class VScheduler implements BukkitScheduler {
                     SlowTasks seen = e.getValue();
                     boolean ended = all || now - seen.since >= WINDOW_MS;
                     if (ended && seen.count > 0) {
-                        Native.log(SoulCore.log_level.WARN, seen.count + " more slow tasks of " + e.getKey() + " in "
-                                + (now - seen.since) / 1000 + " s: " + seen.total + " ms in total, the longest "
-                                + seen.longest + " ms (" + seen.longestTask + ")");
+                        Native.log(
+                                SoulCore.log_level.WARN,
+                                seen.count + " more slow tasks of " + e.getKey() + " in "
+                                        + (now - seen.since) / 1000 + " s: " + seen.total + " ms in total, the longest "
+                                        + seen.longest + " ms (" + seen.longestTask + ")");
                     }
                     return ended;
                 });
@@ -187,7 +193,11 @@ public abstract class VScheduler implements BukkitScheduler {
         try {
             task.body.run();
         } catch (Throwable t) {
-            RepeatedErrors.log(SoulCore.log_level.WARN, "Task #" + task.id + " of " + (task.plugin == null ? "the layer" : task.plugin.getName()) + " threw", t);
+            RepeatedErrors.log(
+                    SoulCore.log_level.WARN,
+                    "Task #" + task.id + " of " + (task.plugin == null ? "the layer" : task.plugin.getName())
+                            + " threw",
+                    t);
         } finally {
             long took = (System.nanoTime() - start) / 1_000_000;
             // The server names only the layer: which plugin's task it was. The layer's own tasks
@@ -234,11 +244,18 @@ public abstract class VScheduler implements BukkitScheduler {
         MemorySegment spec = s.alloc(SoulScheduler.TaskSpec.SIZE);
         spec.fill((byte) 0);
         spec.set(JAVA_INT, SoulScheduler.TaskSpec.size, (int) SoulScheduler.TaskSpec.SIZE);
-        spec.set(JAVA_INT, SoulScheduler.TaskSpec.owner + SoulCore.Owner.kind, world == GLOBAL ? SoulCore.owner.EXCLUSIVE : SoulCore.owner.WORLD);
+        spec.set(
+                JAVA_INT,
+                SoulScheduler.TaskSpec.owner + SoulCore.Owner.kind,
+                world == GLOBAL ? SoulCore.owner.EXCLUSIVE : SoulCore.owner.WORLD);
         if (world != GLOBAL) {
             long handle = Api.handle(world);
-            spec.set(JAVA_INT, SoulScheduler.TaskSpec.owner + SoulCore.Owner.world + SoulCore.WorldHandle.index, (int) handle);
-            spec.set(JAVA_INT, SoulScheduler.TaskSpec.owner + SoulCore.Owner.world + SoulCore.WorldHandle.generation, (int) (handle >>> 32));
+            spec.set(JAVA_INT, SoulScheduler.TaskSpec.owner + SoulCore.Owner.world + SoulCore.WorldHandle.index, (int)
+                    handle);
+            spec.set(
+                    JAVA_INT,
+                    SoulScheduler.TaskSpec.owner + SoulCore.Owner.world + SoulCore.WorldHandle.generation,
+                    (int) (handle >>> 32));
         }
         spec.set(JAVA_LONG, SoulScheduler.TaskSpec.delay_ticks, Math.max(delay, 0));
         spec.set(JAVA_LONG, SoulScheduler.TaskSpec.period_ticks, Math.max(period, 0));
@@ -359,8 +376,8 @@ public abstract class VScheduler implements BukkitScheduler {
     }
 
     @Override
-    public BukkitTask runTaskTimerAsynchronously(Plugin plugin, org.bukkit.scheduler.BukkitRunnable task, long delay,
-            long period) {
+    public BukkitTask runTaskTimerAsynchronously(
+            Plugin plugin, org.bukkit.scheduler.BukkitRunnable task, long delay, long period) {
         throw useRunnable("runTaskTimerAsynchronously(Plugin, long, long)");
     }
 
@@ -375,7 +392,8 @@ public abstract class VScheduler implements BukkitScheduler {
     }
 
     @Override
-    public int scheduleSyncRepeatingTask(Plugin plugin, org.bukkit.scheduler.BukkitRunnable task, long delay, long period) {
+    public int scheduleSyncRepeatingTask(
+            Plugin plugin, org.bukkit.scheduler.BukkitRunnable task, long delay, long period) {
         throw useRunnable("runTaskTimer(Plugin, long, long)");
     }
 
@@ -425,7 +443,8 @@ public abstract class VScheduler implements BukkitScheduler {
     }
 
     @Override
-    public void runTaskTimer(Plugin plugin, java.util.function.Consumer<? super BukkitTask> task, long delay, long period) {
+    public void runTaskTimer(
+            Plugin plugin, java.util.function.Consumer<? super BukkitTask> task, long delay, long period) {
         Task[] self = new Task[1];
         self[0] = sync(plugin, consume(self, task), delay, period);
     }
@@ -437,29 +456,36 @@ public abstract class VScheduler implements BukkitScheduler {
     }
 
     @Override
-    public void runTaskLaterAsynchronously(Plugin plugin, java.util.function.Consumer<? super BukkitTask> task, long delay) {
+    public void runTaskLaterAsynchronously(
+            Plugin plugin, java.util.function.Consumer<? super BukkitTask> task, long delay) {
         Task[] self = new Task[1];
         self[0] = asyncHeld(plugin, self, task, delay, 0);
     }
 
     @Override
-    public void runTaskTimerAsynchronously(Plugin plugin, java.util.function.Consumer<? super BukkitTask> task, long delay, long period) {
+    public void runTaskTimerAsynchronously(
+            Plugin plugin, java.util.function.Consumer<? super BukkitTask> task, long delay, long period) {
         Task[] self = new Task[1];
         self[0] = asyncHeld(plugin, self, task, delay, period);
     }
 
     /** An asynchronous task whose body gets the task; the body waits until the task is known. */
-    private Task asyncHeld(Plugin plugin, Task[] self, java.util.function.Consumer<? super BukkitTask> body, long delay, long period) {
+    private Task asyncHeld(
+            Plugin plugin, Task[] self, java.util.function.Consumer<? super BukkitTask> body, long delay, long period) {
         java.util.concurrent.CountDownLatch known = new java.util.concurrent.CountDownLatch(1);
-        Task t = async(plugin, () -> {
-            try {
-                known.await();
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                return;
-            }
-            body.accept(self[0]);
-        }, delay, period);
+        Task t = async(
+                plugin,
+                () -> {
+                    try {
+                        known.await();
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                        return;
+                    }
+                    body.accept(self[0]);
+                },
+                delay,
+                period);
         self[0] = t;
         known.countDown();
         return t;
@@ -483,16 +509,20 @@ public abstract class VScheduler implements BukkitScheduler {
     @Override
     public <T> java.util.concurrent.Future<T> callSyncMethod(Plugin plugin, java.util.concurrent.Callable<T> task) {
         java.util.concurrent.CompletableFuture<T> future = new java.util.concurrent.CompletableFuture<>();
-        sync(plugin, () -> {
-            if (future.isCancelled()) {
-                return;
-            }
-            try {
-                future.complete(task.call());
-            } catch (Throwable t) {
-                future.completeExceptionally(t);
-            }
-        }, 0, 0);
+        sync(
+                plugin,
+                () -> {
+                    if (future.isCancelled()) {
+                        return;
+                    }
+                    try {
+                        future.complete(task.call());
+                    } catch (Throwable t) {
+                        future.completeExceptionally(t);
+                    }
+                },
+                0,
+                0);
         return future;
     }
 
@@ -515,5 +545,6 @@ public abstract class VScheduler implements BukkitScheduler {
     private static final java.util.Set<Worker> WORKERS = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     /** An asynchronous task while it runs. */
-    private record Worker(int getTaskId, Plugin getOwner, Thread getThread) implements org.bukkit.scheduler.BukkitWorker {}
+    private record Worker(int getTaskId, Plugin getOwner, Thread getThread)
+            implements org.bukkit.scheduler.BukkitWorker {}
 }

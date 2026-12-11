@@ -47,7 +47,11 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
 public class PaperAdditions {
-    record Type(String name, String superName, List<String> interfaces, Map<String, Integer> methods,
+    record Type(
+            String name,
+            String superName,
+            List<String> interfaces,
+            Map<String, Integer> methods,
             Map<String, Integer> fields) {}
 
     static final String MC = "net/minecraft/";
@@ -67,8 +71,10 @@ public class PaperAdditions {
                     + "[Lca/spottedleaf/moonrise/patches/starlight/light/SWMRNibbleArray;",
             "field net/minecraft/world/level/chunk/ChunkAccess starlight$skyNibbles:"
                     + "[Lca/spottedleaf/moonrise/patches/starlight/light/SWMRNibbleArray;",
-            "method net/minecraft/server/network/ServerLoginPacketListenerImpl callPlayerPreLoginEvents(Lcom/mojang/authlib/GameProfile;)V",
-            "method net/minecraft/world/entity/LivingEntity getBukkitLivingEntity()Lorg/bukkit/craftbukkit/entity/CraftLivingEntity;");
+            "method net/minecraft/server/network/ServerLoginPacketListenerImpl"
+                    + " callPlayerPreLoginEvents(Lcom/mojang/authlib/GameProfile;)V",
+            "method net/minecraft/world/entity/LivingEntity"
+                    + " getBukkitLivingEntity()Lorg/bukkit/craftbukkit/entity/CraftLivingEntity;");
 
     public static void main(String[] args) throws Exception {
         var paperJar = java.util.concurrent.CompletableFuture.supplyAsync(() -> readJarUnchecked(args[0]));
@@ -89,8 +95,10 @@ public class PaperAdditions {
         }
         if (args.length > 4 && args[4].equals("--write")) {
             List<String> lines = new ArrayList<>(List.of(
-                    "# Paper's additions to Mojang's classes that NMS mode does not build yet (scripts/PaperAdditions.java).",
-                    "# One per line: class <name> | method <owner> <name><descriptor> | field <owner> <name>:<descriptor>."));
+                    "# Paper's additions to Mojang's classes that NMS mode does not build yet"
+                            + " (scripts/PaperAdditions.java).",
+                    "# One per line: class <name> | method <owner> <name><descriptor> | field <owner>"
+                            + " <name>:<descriptor>."));
             lines.addAll(open);
             Files.write(list, lines);
             System.out.println("wrote " + list + ": " + open.size() + " open of " + additions.size() + " additions");
@@ -110,8 +118,10 @@ public class PaperAdditions {
         }
         for (String l : listed) {
             if (!open.contains(l)) {
-                errors.add((additions.contains(l) ? "built by the layer, still listed as open: "
-                        : "listed, but not a Paper addition (anymore): ") + l);
+                errors.add((additions.contains(l)
+                                ? "built by the layer, still listed as open: "
+                                : "listed, but not a Paper addition (anymore): ")
+                        + l);
             }
         }
         for (String b : built) {
@@ -122,7 +132,10 @@ public class PaperAdditions {
                 }
                 continue;
             }
-            if (!additions.contains(b) && !mojangHas(mojang, b) && !parts[2].startsWith("openbukkit") && !KEPT.contains(b)
+            if (!additions.contains(b)
+                    && !mojangHas(mojang, b)
+                    && !parts[2].startsWith("openbukkit")
+                    && !KEPT.contains(b)
                     && declaring(paper, parts[1], parts[2], parts[0].equals("field")) == null) {
                 errors.add("the layer adds a member Paper does not have (changed signature?): " + b);
             }
@@ -143,10 +156,11 @@ public class PaperAdditions {
 
     /** What the layer adds (MojangLoader.added()); members of an existing name that it wraps are no additions. */
     static Set<String> built(Path nmsClasses) throws Exception {
-        try (URLClassLoader loader = new URLClassLoader(new URL[] {nmsClasses.toUri().toURL()},
-                ClassLoader.getPlatformClassLoader())) {
+        try (URLClassLoader loader =
+                new URLClassLoader(new URL[] {nmsClasses.toUri().toURL()}, ClassLoader.getPlatformClassLoader())) {
             @SuppressWarnings("unchecked")
-            Set<String> added = (Set<String>) loader.loadClass("org.openbukkit.nms.boot.MojangLoader").getMethod("added")
+            Set<String> added = (Set<String>) loader.loadClass("org.openbukkit.nms.boot.MojangLoader")
+                    .getMethod("added")
                     .invoke(null);
             return added;
         }
@@ -154,10 +168,11 @@ public class PaperAdditions {
 
     /** The methods and fields the added members use (MojangLoader.references()). */
     static Set<String> references(Path nmsClasses) throws Exception {
-        try (URLClassLoader loader = new URLClassLoader(new URL[] {nmsClasses.toUri().toURL()},
-                ClassLoader.getPlatformClassLoader())) {
+        try (URLClassLoader loader =
+                new URLClassLoader(new URL[] {nmsClasses.toUri().toURL()}, ClassLoader.getPlatformClassLoader())) {
             @SuppressWarnings("unchecked")
-            Set<String> refs = (Set<String>) loader.loadClass("org.openbukkit.nms.boot.MojangLoader").getMethod("references")
+            Set<String> refs = (Set<String>) loader.loadClass("org.openbukkit.nms.boot.MojangLoader")
+                    .getMethod("references")
                     .invoke(null);
             return refs;
         }
@@ -177,7 +192,9 @@ public class PaperAdditions {
             ref = p[0] + " " + p[1] + " " + p[2];
         }
         if (mojang.containsKey(p[1])) {
-            return declaring(mojang, p[1], p[2], field) != null || isBuilt(ref, built, mojang) ? null : "a missing member";
+            return declaring(mojang, p[1], p[2], field) != null || isBuilt(ref, built, mojang)
+                    ? null
+                    : "a missing member";
         }
         if (built.contains("class " + p[1])) {
             // a class the layer builds whole: its members are its own
@@ -189,8 +206,13 @@ public class PaperAdditions {
         }
         ClassModel m = ClassFile.of().parse(Files.readAllBytes(file));
         boolean found = field
-                ? m.fields().stream().anyMatch(x -> (x.fieldName().stringValue() + ":" + x.fieldType().stringValue()).equals(p[2]))
-                : m.methods().stream().anyMatch(x -> (x.methodName().stringValue() + x.methodType().stringValue()).equals(p[2]));
+                ? m.fields().stream()
+                        .anyMatch(x -> (x.fieldName().stringValue() + ":"
+                                        + x.fieldType().stringValue())
+                                .equals(p[2]))
+                : m.methods().stream()
+                        .anyMatch(x ->
+                                (x.methodName().stringValue() + x.methodType().stringValue()).equals(p[2]));
         return found ? null : "a missing member";
     }
 
@@ -265,7 +287,8 @@ public class PaperAdditions {
     }
 
     /** The additions the plugins refer to (resolved through Paper's class hierarchy), with the plugins. */
-    static void scan(Map<String, Type> paper, Map<String, Type> mojang, Set<String> built, List<String> jars) throws IOException {
+    static void scan(Map<String, Type> paper, Map<String, Type> mojang, Set<String> built, List<String> jars)
+            throws IOException {
         Map<String, Set<String>> uses = new TreeMap<>();
         for (String jar : jars) {
             String plugin = Path.of(jar).getFileName().toString();
@@ -285,8 +308,14 @@ public class PaperAdditions {
         System.out.println(uses.size() + " additions referred to, " + open + " open");
     }
 
-    static void scanZip(InputStream in, String plugin, int depth, Map<String, Type> paper, Map<String, Type> mojang,
-            Map<String, Set<String>> uses) throws IOException {
+    static void scanZip(
+            InputStream in,
+            String plugin,
+            int depth,
+            Map<String, Type> paper,
+            Map<String, Type> mojang,
+            Map<String, Set<String>> uses)
+            throws IOException {
         ZipInputStream zip = new ZipInputStream(in);
         for (ZipEntry e; (e = zip.getNextEntry()) != null; ) {
             if (e.getName().endsWith(".class")) {
@@ -297,7 +326,11 @@ public class PaperAdditions {
         }
     }
 
-    static void scanClass(byte[] bytes, String plugin, Map<String, Type> paper, Map<String, Type> mojang,
+    static void scanClass(
+            byte[] bytes,
+            String plugin,
+            Map<String, Type> paper,
+            Map<String, Type> mojang,
             Map<String, Set<String>> uses) {
         ClassModel model;
         try {
@@ -306,17 +339,25 @@ public class PaperAdditions {
             return;
         }
         for (PoolEntry entry : model.constantPool()) {
-            if (entry instanceof MemberRefEntry ref && ref.owner().asInternalName().startsWith(MC)) {
+            if (entry instanceof MemberRefEntry ref
+                    && ref.owner().asInternalName().startsWith(MC)) {
                 boolean field = ref instanceof FieldRefEntry;
-                String key = ref.name().stringValue() + (field ? ":" : "") + ref.type().stringValue();
+                String key = ref.name().stringValue()
+                        + (field ? ":" : "")
+                        + ref.type().stringValue();
                 String owner = declaring(paper, ref.owner().asInternalName(), key, field);
-                if (owner != null && declaring(mojang, ref.owner().asInternalName(), key, field) == null
+                if (owner != null
+                        && declaring(mojang, ref.owner().asInternalName(), key, field) == null
                         && linkable((field ? paper.get(owner).fields : paper.get(owner).methods).get(key))) {
-                    uses.computeIfAbsent((field ? "field " : "method ") + owner + " " + key, k -> new TreeSet<>()).add(plugin);
+                    uses.computeIfAbsent((field ? "field " : "method ") + owner + " " + key, k -> new TreeSet<>())
+                            .add(plugin);
                 }
-            } else if (entry instanceof ClassEntry c && c.asInternalName().startsWith(MC)
-                    && paper.containsKey(c.asInternalName()) && !mojang.containsKey(c.asInternalName())) {
-                uses.computeIfAbsent("class " + c.asInternalName(), k -> new TreeSet<>()).add(plugin);
+            } else if (entry instanceof ClassEntry c
+                    && c.asInternalName().startsWith(MC)
+                    && paper.containsKey(c.asInternalName())
+                    && !mojang.containsKey(c.asInternalName())) {
+                uses.computeIfAbsent("class " + c.asInternalName(), k -> new TreeSet<>())
+                        .add(plugin);
             }
         }
     }
@@ -367,13 +408,24 @@ public class PaperAdditions {
             ClassModel m = ClassFile.of().parse(bytes);
             Map<String, Integer> methods = new HashMap<>();
             Map<String, Integer> fields = new HashMap<>();
-            m.methods().forEach(x -> methods.put(x.methodName().stringValue() + x.methodType().stringValue(),
-                    x.flags().flagsMask()));
-            m.fields().forEach(x -> fields.put(x.fieldName().stringValue() + ":" + x.fieldType().stringValue(),
-                    x.flags().flagsMask()));
-            out.put(m.thisClass().asInternalName(), new Type(m.thisClass().asInternalName(),
-                    m.superclass().map(ClassEntry::asInternalName).orElse(null),
-                    m.interfaces().stream().map(ClassEntry::asInternalName).toList(), methods, fields));
+            m.methods()
+                    .forEach(x -> methods.put(
+                            x.methodName().stringValue() + x.methodType().stringValue(),
+                            x.flags().flagsMask()));
+            m.fields()
+                    .forEach(x -> fields.put(
+                            x.fieldName().stringValue() + ":" + x.fieldType().stringValue(),
+                            x.flags().flagsMask()));
+            out.put(
+                    m.thisClass().asInternalName(),
+                    new Type(
+                            m.thisClass().asInternalName(),
+                            m.superclass().map(ClassEntry::asInternalName).orElse(null),
+                            m.interfaces().stream()
+                                    .map(ClassEntry::asInternalName)
+                                    .toList(),
+                            methods,
+                            fields));
         });
         return out;
     }

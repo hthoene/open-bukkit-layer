@@ -1,10 +1,17 @@
 #!/usr/bin/env bash
 # Quick check (format and lint): Rust format and clippy, generated bindings up to date, no
 # hand-written ABI record positions, no two-letter ABI name prefix, Java compiles without
-# warnings, API signatures match, Paper's additions to Mojang's classes are built or listed.
+# warnings and passes Error Prone's error checks, Java is formatted (scripts/format.sh) and keeps the
+# size limits (scripts/SizeCheck.java), API signatures match, Paper's additions to Mojang's
+# classes are built or listed.
 # SPDX-License-Identifier: Apache-2.0
 source "$(dirname "$0")/env.sh"
 python3 scripts/provenance.py headers
+bash scripts/format.sh --check
+# shellcheck disable=SC2046
+"$JAVA" -Xmx256m scripts/SizeCheck.java $(find bukkit nms openbukkit-jvm/java compat examples scripts -name '*.java')
+fetch_java_tools
+JAVA_ANALYSIS=1
 bash scripts/names.sh
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings

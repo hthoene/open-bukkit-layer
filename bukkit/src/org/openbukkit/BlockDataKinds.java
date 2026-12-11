@@ -99,7 +99,8 @@ final class BlockDataKinds {
 
         public void setShape(Rail.Shape shape) {
             if (!getShapes().contains(shape)) {
-                throw new IllegalArgumentException("Invalid shape, only " + getShapes() + " are allowed for this block");
+                throw new IllegalArgumentException(
+                        "Invalid shape, only " + getShapes() + " are allowed for this block");
             }
             enumValue("shape", shape);
         }

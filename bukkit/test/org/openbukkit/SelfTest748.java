@@ -53,20 +53,27 @@ final class SelfTest748 {
             check(!serverAnswers(() -> world.strikeLightning(at)), "lightning: a plugin's strike asks the server");
             return;
         }
-        var pending = (VEntity) VEntity.pending(world, UUID.randomUUID(), org.bukkit.entity.EntityType.LIGHTNING_BOLT, at);
+        var pending =
+                (VEntity) VEntity.pending(world, UUID.randomUUID(), org.bukkit.entity.EntityType.LIGHTNING_BOLT, at);
         check(pending.awaitsSpawn(), "lightning: an announced bolt awaits its spawn");
         check(pending.customName() == null, "lightning: an announced bolt has no name");
         var bolt = world.strikeLightning(at);
-        check(bolt != null && bolt.getType() == org.bukkit.entity.EntityType.LIGHTNING_BOLT, "lightning: a plugin's strike");
+        check(
+                bolt != null && bolt.getType() == org.bukkit.entity.EntityType.LIGHTNING_BOLT,
+                "lightning: a plugin's strike");
     }
 
     /** The yield of an explosion's drops follows the decay game rule of its kind (TNT's is off by default). */
     private static void explosionDecay(VWorld world) {
         if (!serverAnswers(() -> world.getGameRuleValue(org.bukkit.GameRules.BLOCK_EXPLOSION_DROP_DECAY))) {
-            check(!serverAnswers(() -> WorldEvents.Explode.decays(world, null)), "explosion decay: asks the server's game rule");
+            check(
+                    !serverAnswers(() -> WorldEvents.Explode.decays(world, null)),
+                    "explosion decay: asks the server's game rule");
             return;
         }
-        check(WorldEvents.Explode.decays(world, null) == world.getGameRuleValue(org.bukkit.GameRules.BLOCK_EXPLOSION_DROP_DECAY),
+        check(
+                WorldEvents.Explode.decays(world, null)
+                        == world.getGameRuleValue(org.bukkit.GameRules.BLOCK_EXPLOSION_DROP_DECAY),
                 "explosion decay: blocks follow their game rule");
         Boolean before = world.getGameRuleValue(org.bukkit.GameRules.BLOCK_EXPLOSION_DROP_DECAY);
         world.setGameRule(org.bukkit.GameRules.BLOCK_EXPLOSION_DROP_DECAY, !before);
@@ -80,14 +87,20 @@ final class SelfTest748 {
     private static Component preLoginOffThread(String host) throws InterruptedException {
         AtomicReference<Component> result = new AtomicReference<>();
         AtomicReference<RuntimeException> failure = new AtomicReference<>();
-        Thread t = new Thread(() -> {
-            try {
-                result.set(PreLogin.preLogin("Steve", InetAddress.getLoopbackAddress(), UUID.randomUUID(),
-                        VProfile.create(UUID.randomUUID(), "Steve"), host));
-            } catch (RuntimeException ex) {
-                failure.set(ex);
-            }
-        }, "pre login");
+        Thread t = new Thread(
+                () -> {
+                    try {
+                        result.set(PreLogin.preLogin(
+                                "Steve",
+                                InetAddress.getLoopbackAddress(),
+                                UUID.randomUUID(),
+                                VProfile.create(UUID.randomUUID(), "Steve"),
+                                host));
+                    } catch (RuntimeException ex) {
+                        failure.set(ex);
+                    }
+                },
+                "pre login");
         t.start();
         t.join();
         if (failure.get() != null) {
@@ -98,34 +111,49 @@ final class SelfTest748 {
 
     private static void preLogin() throws Exception {
         org.bukkit.plugin.Plugin plugin = (org.bukkit.plugin.Plugin) java.lang.reflect.Proxy.newProxyInstance(
-                SelfTest748.class.getClassLoader(), new Class<?>[] {org.bukkit.plugin.Plugin.class}, (proxy, method, a) ->
-                        switch (method.getName()) {
-                            case "isEnabled" -> true;
-                            case "getName" -> "SelfTest748";
-                            case "hashCode" -> System.identityHashCode(proxy);
-                            case "equals" -> proxy == a[0];
-                            default -> throw new UnsupportedOperationException(method.getName());
-                        });
+                SelfTest748.class.getClassLoader(),
+                new Class<?>[] {org.bukkit.plugin.Plugin.class},
+                (proxy, method, a) -> switch (method.getName()) {
+                    case "isEnabled" -> true;
+                    case "getName" -> "SelfTest748";
+                    case "hashCode" -> System.identityHashCode(proxy);
+                    case "equals" -> proxy == a[0];
+                    default -> throw new UnsupportedOperationException(method.getName());
+                });
         Listener listener = new Listener() {};
         AtomicReference<AsyncPlayerPreLoginEvent> seen = new AtomicReference<>();
-        Layer.server.pluginManager.registerEvent(AsyncPlayerPreLoginEvent.class, listener, EventPriority.NORMAL, (l, ev) -> {
-            AsyncPlayerPreLoginEvent pre = (AsyncPlayerPreLoginEvent) ev;
-            seen.set(pre);
-            if (pre.getHostname().startsWith("deny.")) {
-                pre.disallow(AsyncPlayerPreLoginEvent.Result.KICK_OTHER, Component.text("denied"));
-            } else if (pre.getHostname().startsWith("kick.")) {
-                pre.getConnection().disconnect(Component.text("kicked"));
-            }
-        }, plugin);
+        Layer.server.pluginManager.registerEvent(
+                AsyncPlayerPreLoginEvent.class,
+                listener,
+                EventPriority.NORMAL,
+                (l, ev) -> {
+                    AsyncPlayerPreLoginEvent pre = (AsyncPlayerPreLoginEvent) ev;
+                    seen.set(pre);
+                    if (pre.getHostname().startsWith("deny.")) {
+                        pre.disallow(AsyncPlayerPreLoginEvent.Result.KICK_OTHER, Component.text("denied"));
+                    } else if (pre.getHostname().startsWith("kick.")) {
+                        pre.getConnection().disconnect(Component.text("kicked"));
+                    }
+                },
+                plugin);
         try {
             check(preLoginOffThread("play.example:25565") == null, "pre login: allowed");
             AsyncPlayerPreLoginEvent pre = seen.get();
             check(pre != null && pre.getHostname().equals("play.example:25565"), "pre login: handshake host");
-            check(pre.getConnection() != null && pre.getConnection().getAuthenticatedProfile().getName().equals("Steve"),
+            check(
+                    pre.getConnection() != null
+                            && pre.getConnection()
+                                    .getAuthenticatedProfile()
+                                    .getName()
+                                    .equals("Steve"),
                     "pre login: the login's connection");
             check(pre.getRawAddress() != null && pre.getRawAddress().isLoopbackAddress(), "pre login: raw address");
-            check(Component.text("denied").equals(preLoginOffThread("deny.example:25565")), "pre login: disallow refuses");
-            check(Component.text("kicked").equals(preLoginOffThread("kick.example:25565")), "pre login: disconnect refuses");
+            check(
+                    Component.text("denied").equals(preLoginOffThread("deny.example:25565")),
+                    "pre login: disallow refuses");
+            check(
+                    Component.text("kicked").equals(preLoginOffThread("kick.example:25565")),
+                    "pre login: disconnect refuses");
         } finally {
             HandlerList.unregisterAll(listener);
         }

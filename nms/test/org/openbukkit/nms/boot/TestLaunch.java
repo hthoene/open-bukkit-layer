@@ -20,7 +20,8 @@ public final class TestLaunch {
         }
         MojangLoader loader = new MojangLoader(urls.toArray(URL[]::new), TestLaunch.class.getClassLoader());
         Thread.currentThread().setContextClassLoader(loader);
-        Class.forName("org.openbukkit.nms.SelfTest", true, loader).getMethod("main", String[].class)
+        Class.forName("org.openbukkit.nms.SelfTest", true, loader)
+                .getMethod("main", String[].class)
                 .invoke(null, (Object) java.util.Arrays.copyOfRange(args, 1, args.length));
     }
 }

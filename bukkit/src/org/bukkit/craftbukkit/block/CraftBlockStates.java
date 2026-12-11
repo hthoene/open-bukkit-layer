@@ -13,7 +13,9 @@ public final class CraftBlockStates {
      * block entity (Mojang's {@code EntityBlock}), else {@link CraftBlockState}.
      */
     public static Class<? extends CraftBlockState> getBlockStateType(Material material) {
-        return material.isBlock() && CraftMagicNumbers.getBlock(material) instanceof net.minecraft.world.level.block.EntityBlock
-                ? CraftBlockEntityState.class : CraftBlockState.class;
+        return material.isBlock()
+                        && CraftMagicNumbers.getBlock(material) instanceof net.minecraft.world.level.block.EntityBlock
+                ? CraftBlockEntityState.class
+                : CraftBlockState.class;
     }
 }

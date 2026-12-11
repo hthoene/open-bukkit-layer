@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.*;
 import net.kyori.adventure.text.Component;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.ConsoleCommandSender;
+import org.openbukkit.abi.*;
 
 /** The server console as a {@link ConsoleCommandSender}: messages go to the log. */
 public abstract class VConsole implements ConsoleCommandSender {
@@ -21,7 +20,8 @@ public abstract class VConsole implements ConsoleCommandSender {
         LOG.info(message);
     }
 
-    private static final org.apache.logging.log4j.Logger LOG = org.apache.logging.log4j.LogManager.getLogger("Minecraft");
+    private static final org.apache.logging.log4j.Logger LOG =
+            org.apache.logging.log4j.LogManager.getLogger("Minecraft");
 
     @Override
     public void sendMessage(String... messages) {
@@ -107,7 +107,8 @@ public abstract class VConsole implements ConsoleCommandSender {
     }
 
     @Override
-    public org.bukkit.permissions.PermissionAttachment addAttachment(org.bukkit.plugin.Plugin plugin, String name, boolean value) {
+    public org.bukkit.permissions.PermissionAttachment addAttachment(
+            org.bukkit.plugin.Plugin plugin, String name, boolean value) {
         return perm().addAttachment(plugin, name, value);
     }
 
@@ -117,8 +118,8 @@ public abstract class VConsole implements ConsoleCommandSender {
     }
 
     @Override
-    public org.bukkit.permissions.PermissionAttachment addAttachment(org.bukkit.plugin.Plugin plugin, String name, boolean value,
-            int ticks) {
+    public org.bukkit.permissions.PermissionAttachment addAttachment(
+            org.bukkit.plugin.Plugin plugin, String name, boolean value, int ticks) {
         return perm().addAttachment(plugin, name, value, ticks);
     }
 
@@ -168,6 +169,7 @@ public abstract class VConsole implements ConsoleCommandSender {
     public CommandSender.Spigot spigot() {
         return spigot;
     }
+
     final VConversations conversations = new VConversations();
 
     @Override
@@ -203,7 +205,8 @@ public abstract class VConsole implements ConsoleCommandSender {
     }
 
     @Override
-    public void abandonConversation(org.bukkit.conversations.Conversation conversation,
+    public void abandonConversation(
+            org.bukkit.conversations.Conversation conversation,
             org.bukkit.conversations.ConversationAbandonedEvent details) {
         conversations.abandon(conversation, details);
     }

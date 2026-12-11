@@ -23,7 +23,8 @@ final class VPotionBrewer implements org.bukkit.potion.PotionBrewer {
 
     @Override
     public void removePotionMix(org.bukkit.NamespacedKey key) {
-        throw new UnsupportedOperationException("Open Bukkit Layer: PotionBrewer.removePotionMix is not implemented yet");
+        throw new UnsupportedOperationException(
+                "Open Bukkit Layer: PotionBrewer.removePotionMix is not implemented yet");
     }
 
     /** No plugin mixes are ever added, so Vanilla's are all there is. */

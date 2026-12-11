@@ -24,17 +24,17 @@ import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
+import org.bukkit.event.Cancellable;
+import org.bukkit.event.Event;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.HandlerList;
+import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockEvent;
 import org.bukkit.event.entity.EntityEvent;
 import org.bukkit.event.hanging.HangingEvent;
 import org.bukkit.event.player.PlayerEvent;
 import org.bukkit.event.server.ServerCommandEvent;
 import org.bukkit.event.vehicle.VehicleEvent;
-import org.bukkit.event.Cancellable;
-import org.bukkit.event.Event;
-import org.bukkit.event.EventPriority;
-import org.bukkit.event.HandlerList;
-import org.bukkit.event.Listener;
 
 /**
  * Records every event of the Paper API: at start it finds all event classes of the API jar that
@@ -45,22 +45,64 @@ import org.bukkit.event.Listener;
  */
 final class Recorder implements Listener {
     /** Events that fire by timing, not by what a scenario does: only counted, never compared in order. */
-    static final Set<String> NOISE = Set.of("ServerTickStartEvent", "ServerTickEndEvent", "ChunkLoadEvent",
-            "ChunkUnloadEvent", "EntityCollideWithEntityEvent", "BlockBreakProgressUpdateEvent", "PlayerChunkLoadEvent", "PlayerChunkUnloadEvent", "EntitiesLoadEvent",
-            "EntitiesUnloadEvent", "EntityMoveEvent", "BlockPhysicsEvent", "GenericGameEvent", "BlockDestroyEvent",
-            "ServerResourcesReloadedEvent", "PlayerTrackEntityEvent", "PlayerUntrackEntityEvent", "EntityAddToWorldEvent",
-            "EntityRemoveFromWorldEvent", "ChunkPopulateEvent", "AsyncPlayerSendSuggestionsEvent",
-            "AsyncPlayerSendCommandsEvent", "ServerExceptionEvent", "PlayerNaturallySpawnCreaturesEvent",
-            "PreCreatureSpawnEvent", "LootGenerateEvent", "EntityAirChangeEvent", "SlimeSplitEvent",
-            "BlockFormEvent", "BlockFadeEvent", "BlockSpreadEvent", "LeavesDecayEvent", "BlockGrowEvent",
-            "ServerListPingEvent", "PaperServerListPingEvent", "WorldSaveEvent", "ClientTickEndEvent",
-            "VehicleUpdateEvent", "AsyncStructureGenerateEvent", "AsyncStructureSpawnEvent", "StructuresLocateEvent",
+    static final Set<String> NOISE = Set.of(
+            "ServerTickStartEvent",
+            "ServerTickEndEvent",
+            "ChunkLoadEvent",
+            "ChunkUnloadEvent",
+            "EntityCollideWithEntityEvent",
+            "BlockBreakProgressUpdateEvent",
+            "PlayerChunkLoadEvent",
+            "PlayerChunkUnloadEvent",
+            "EntitiesLoadEvent",
+            "EntitiesUnloadEvent",
+            "EntityMoveEvent",
+            "BlockPhysicsEvent",
+            "GenericGameEvent",
+            "BlockDestroyEvent",
+            "ServerResourcesReloadedEvent",
+            "PlayerTrackEntityEvent",
+            "PlayerUntrackEntityEvent",
+            "EntityAddToWorldEvent",
+            "EntityRemoveFromWorldEvent",
+            "ChunkPopulateEvent",
+            "AsyncPlayerSendSuggestionsEvent",
+            "AsyncPlayerSendCommandsEvent",
+            "ServerExceptionEvent",
+            "PlayerNaturallySpawnCreaturesEvent",
+            "PreCreatureSpawnEvent",
+            "LootGenerateEvent",
+            "EntityAirChangeEvent",
+            "SlimeSplitEvent",
+            "BlockFormEvent",
+            "BlockFadeEvent",
+            "BlockSpreadEvent",
+            "LeavesDecayEvent",
+            "BlockGrowEvent",
+            "ServerListPingEvent",
+            "PaperServerListPingEvent",
+            "WorldSaveEvent",
+            "ClientTickEndEvent",
+            "VehicleUpdateEvent",
+            "AsyncStructureGenerateEvent",
+            "AsyncStructureSpawnEvent",
+            "StructuresLocateEvent",
             "EntityInsideBlockEvent");
-    private static final Set<String> SKIP_GETTERS = Set.of("getHandlers", "getHandlerList", "getEventName",
-            "isAsynchronous", "isCancelled", "callEvent", "getClass", "hashCode", "toString");
+
+    private static final Set<String> SKIP_GETTERS = Set.of(
+            "getHandlers",
+            "getHandlerList",
+            "getEventName",
+            "isAsynchronous",
+            "isCancelled",
+            "callEvent",
+            "getClass",
+            "hashCode",
+            "toString");
 
     /** {@code -Dbehave.trace}: the stack traces of getters that throw go to the log. */
     private static final boolean TRACE = Boolean.getBoolean("behave.trace");
+
     private final BehavePlugin plugin;
     private final List<Map<String, Object>> events = Collections.synchronizedList(new ArrayList<>());
     private final Map<String, Integer> noise = new ConcurrentHashMap<>();
@@ -87,10 +129,10 @@ final class Recorder implements Listener {
                 continue;
             }
             try {
-                Bukkit.getPluginManager().registerEvent(c, this, EventPriority.LOWEST,
-                        (l, e) -> mutate(e), plugin, false);
-                Bukkit.getPluginManager().registerEvent(c, this, EventPriority.MONITOR,
-                        (l, e) -> record(e), plugin, false);
+                Bukkit.getPluginManager()
+                        .registerEvent(c, this, EventPriority.LOWEST, (l, e) -> mutate(e), plugin, false);
+                Bukkit.getPluginManager()
+                        .registerEvent(c, this, EventPriority.MONITOR, (l, e) -> record(e), plugin, false);
                 registered.add(c.getSimpleName());
             } catch (RuntimeException | LinkageError e) {
                 plugin.getLogger().fine("cannot listen to " + c.getName() + ": " + e);
@@ -102,7 +144,9 @@ final class Recorder implements Listener {
         List<Class<? extends Event>> out = new ArrayList<>();
         try {
             // Written by scripts/behave-test.sh: all event classes of the API as class literals.
-            Object all = Class.forName("org.openbukkit.examples.behave.AllEvents").getDeclaredField("ALL").get(null);
+            Object all = Class.forName("org.openbukkit.examples.behave.AllEvents")
+                    .getDeclaredField("ALL")
+                    .get(null);
             for (Class<?> c : (Class<?>[]) all) {
                 if (Event.class.isAssignableFrom(c) && !c.isInterface()) {
                     out.add(c.asSubclass(Event.class));
@@ -115,7 +159,11 @@ final class Recorder implements Listener {
         }
         Path jar;
         try {
-            jar = Path.of(Event.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+            jar = Path.of(Event.class
+                    .getProtectionDomain()
+                    .getCodeSource()
+                    .getLocation()
+                    .toURI());
         } catch (URISyntaxException | RuntimeException e) {
             plugin.getLogger().severe("cannot find the API jar: " + e);
             return out;
@@ -196,8 +244,10 @@ final class Recorder implements Listener {
             try {
                 Object raw = m.invoke(e);
                 // The command list whole (it is longer than lists are kept): every command counts.
-                v = e instanceof org.bukkit.event.player.PlayerCommandSendEvent && raw instanceof java.util.Collection<?> c
-                        ? c.stream().map(String::valueOf).sorted().toList() : Norm.of(raw, 1);
+                v = e instanceof org.bukkit.event.player.PlayerCommandSendEvent
+                                && raw instanceof java.util.Collection<?> c
+                        ? c.stream().map(String::valueOf).sorted().toList()
+                        : Norm.of(raw, 1);
             } catch (InvocationTargetException ex) {
                 v = "!" + ex.getCause().getClass().getSimpleName();
                 if (TRACE) {
@@ -248,9 +298,13 @@ final class Recorder implements Listener {
         Set<String> names = new TreeSet<>();
         for (Method m : c.getMethods()) {
             String n = m.getName();
-            if (m.getParameterCount() == 0 && !Modifier.isStatic(m.getModifiers()) && !SKIP_GETTERS.contains(n)
-                    && m.getReturnType() != void.class && Norm.isApi(m.getDeclaringClass())
-                    && isGetterName(n) && names.add(n)) {
+            if (m.getParameterCount() == 0
+                    && !Modifier.isStatic(m.getModifiers())
+                    && !SKIP_GETTERS.contains(n)
+                    && m.getReturnType() != void.class
+                    && Norm.isApi(m.getDeclaringClass())
+                    && isGetterName(n)
+                    && names.add(n)) {
                 m.setAccessible(true);
                 out.add(m);
             }
@@ -261,8 +315,14 @@ final class Recorder implements Listener {
 
     /** get/is/has... getters, and Paper's record style accessors of Adventure values (joinMessage()). */
     private static boolean isGetterName(String n) {
-        return n.matches("(get|is|has|can|should|will)[A-Z].*") || n.equals("message") || n.endsWith("Message")
-                || n.equals("viewers") || n.equals("motd") || n.equals("reason") || n.equals("title") || n.equals("lines");
+        return n.matches("(get|is|has|can|should|will)[A-Z].*")
+                || n.equals("message")
+                || n.endsWith("Message")
+                || n.equals("viewers")
+                || n.equals("motd")
+                || n.equals("reason")
+                || n.equals("title")
+                || n.equals("lines");
     }
 
     /** The events since the last call, and the counts of the timing events. */

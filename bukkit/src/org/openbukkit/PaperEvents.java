@@ -1,24 +1,26 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
+import static java.lang.foreign.ValueLayout.ADDRESS;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+
 import com.destroystokyo.paper.event.player.PlayerAttackEntityCooldownResetEvent;
 import com.destroystokyo.paper.event.player.PlayerLaunchProjectileEvent;
-import org.openbukkit.abi.SoulEvents;
 import io.papermc.paper.event.entity.EntityLandEvent;
 import java.lang.foreign.MemorySegment;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockState;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Item;
-import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Pose;
 import org.bukkit.entity.Projectile;
@@ -26,9 +28,7 @@ import org.bukkit.event.Event;
 import org.bukkit.event.block.BlockDropItemEvent;
 import org.bukkit.event.entity.EntityPoseChangeEvent;
 import org.bukkit.inventory.ItemStack;
-
-import static java.lang.foreign.ValueLayout.ADDRESS;
-import static java.lang.foreign.ValueLayout.JAVA_INT;
+import org.openbukkit.abi.SoulEvents;
 
 /**
  * Native events 1.11 → Paper events: attack cooldown resets, landings and pose changes (gameplay
@@ -39,6 +39,7 @@ final class PaperEvents {
 
     /** The gameplay actions of 2.11 (the bindings of an older server lack them). */
     static final int ATTACK_COOLDOWN_RESET = 36;
+
     static final int ENTITY_LAND = 37;
     static final int POSE_CHANGE = 38;
 
@@ -46,13 +47,22 @@ final class PaperEvents {
     static final int MENU_CLIENT = 2;
 
     /** The items whose use throws a projectile ({@code PLAYER_LAUNCH_PROJECTILE}). */
-    private static final Set<Material> THROWN = Set.of(Material.SNOWBALL, Material.EGG, Material.BLUE_EGG,
-            Material.BROWN_EGG, Material.EXPERIENCE_BOTTLE, Material.ENDER_PEARL, Material.WIND_CHARGE,
-            Material.ENDER_EYE, Material.SPLASH_POTION, Material.LINGERING_POTION, Material.TRIDENT);
+    private static final Set<Material> THROWN = Set.of(
+            Material.SNOWBALL,
+            Material.EGG,
+            Material.BLUE_EGG,
+            Material.BROWN_EGG,
+            Material.EXPERIENCE_BOTTLE,
+            Material.ENDER_PEARL,
+            Material.WIND_CHARGE,
+            Material.ENDER_EYE,
+            Material.SPLASH_POTION,
+            Material.LINGERING_POTION,
+            Material.TRIDENT);
 
     static void kinds(Map<Class<? extends Event>, Integer> m) {
-        for (Class<? extends Event> c : List.<Class<? extends Event>>of(PlayerAttackEntityCooldownResetEvent.class,
-                EntityLandEvent.class, EntityPoseChangeEvent.class)) {
+        for (Class<? extends Event> c : List.<Class<? extends Event>>of(
+                PlayerAttackEntityCooldownResetEvent.class, EntityLandEvent.class, EntityPoseChangeEvent.class)) {
             m.put(c, SoulEvents.event.GAMEPLAY_ACTION);
         }
         m.put(PlayerLaunchProjectileEvent.class, SoulEvents.event.PROJECTILE_LAUNCH);
@@ -106,7 +116,8 @@ final class PaperEvents {
      * The experience {@code BlockBreakEvent} listeners set (Paper's {@code setExpToDrop}), until
      * the block's {@code BLOCK_DROP} drops it in its place: per block, as one break follows the other.
      */
-    private static final java.util.Map<Block, Integer> BREAK_EXPERIENCE = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.util.Map<Block, Integer> BREAK_EXPERIENCE =
+            new java.util.concurrent.ConcurrentHashMap<>();
 
     static void breakExperience(Block block, int experience) {
         BREAK_EXPERIENCE.put(block, experience);
@@ -123,8 +134,8 @@ final class PaperEvents {
     private static Item droppedItem(VWorld w, Location at, ItemStack stack) {
         ItemStack[] held = {stack.clone()};
         UUID id = UUID.randomUUID();
-        return (Item) Proxy.newProxyInstance(Item.class.getClassLoader(), new Class<?>[] {Item.class}, (proxy, m, args) ->
-                switch (m.getName()) {
+        return (Item) Proxy.newProxyInstance(
+                Item.class.getClassLoader(), new Class<?>[] {Item.class}, (proxy, m, args) -> switch (m.getName()) {
                     case "getItemStack" -> held[0];
                     case "setItemStack" -> {
                         held[0] = args[0] == null ? ItemStack.empty() : ((ItemStack) args[0]).clone();
@@ -156,24 +167,28 @@ final class PaperEvents {
         if (type == boolean.class) {
             return false;
         }
-        return type == char.class ? (Object) (char) 0 : switch (type.getName()) {
-            case "byte" -> (byte) 0;
-            case "short" -> (short) 0;
-            case "int" -> 0;
-            case "long" -> 0L;
-            case "float" -> 0f;
-            default -> 0d;
-        };
+        return type == char.class
+                ? (Object) (char) 0
+                : switch (type.getName()) {
+                    case "byte" -> (byte) 0;
+                    case "short" -> (short) 0;
+                    case "int" -> 0;
+                    case "long" -> 0L;
+                    case "float" -> 0f;
+                    default -> 0d;
+                };
     }
 
     static Events.State action(int action, ActionEvents.A a) {
         return switch (action) {
             case ATTACK_COOLDOWN_RESET -> {
-                if (!Events.listens(PlayerAttackEntityCooldownResetEvent.class) || !(a.entity() instanceof Player p)
+                if (!Events.listens(PlayerAttackEntityCooldownResetEvent.class)
+                        || !(a.entity() instanceof Player p)
                         || a.other() == null) {
                     yield null;
                 }
-                yield EventStates.Fire.of(a.e(), new PlayerAttackEntityCooldownResetEvent(p, a.other(), (float) a.amount()));
+                yield EventStates.Fire.of(
+                        a.e(), new PlayerAttackEntityCooldownResetEvent(p, a.other(), (float) a.amount()));
             }
             case ENTITY_LAND -> {
                 if (!Events.listens(EntityLandEvent.class)) {
@@ -203,7 +218,8 @@ final class PaperEvents {
             return null;
         }
         ItemStack main = p.getInventory().getItemInMainHand();
-        ItemStack stack = THROWN.contains(main.getType()) ? main : p.getInventory().getItemInOffHand();
+        ItemStack stack =
+                THROWN.contains(main.getType()) ? main : p.getInventory().getItemInOffHand();
         p.launchStack = stack.clone();
         return null;
     }
@@ -215,6 +231,8 @@ final class PaperEvents {
         }
         ItemStack stack = p.launchStack;
         p.launchStack = null;
-        return Events.listens(PlayerLaunchProjectileEvent.class) ? new PlayerLaunchProjectileEvent(p, stack, thrown) : null;
+        return Events.listens(PlayerLaunchProjectileEvent.class)
+                ? new PlayerLaunchProjectileEvent(p, stack, thrown)
+                : null;
     }
 }

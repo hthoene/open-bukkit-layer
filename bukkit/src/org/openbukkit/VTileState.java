@@ -160,7 +160,8 @@ public abstract class VTileState extends VBlockState implements TileState {
         if (name == null) {
             if (get("CustomName") != null) {
                 // A merge into the block entity only adds and replaces keys.
-                throw new UnsupportedOperationException("Open Bukkit Layer: removing a block's custom name is not implemented yet");
+                throw new UnsupportedOperationException(
+                        "Open Bukkit Layer: removing a block's custom name is not implemented yet");
             }
             return;
         }
@@ -169,7 +170,10 @@ public abstract class VTileState extends VBlockState implements TileState {
 
     public String getCustomName() {
         Component c = customName();
-        return c == null ? null : net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.legacySection().serialize(c);
+        return c == null
+                ? null
+                : net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.legacySection()
+                        .serialize(c);
     }
 
     public void setCustomName(String name) {

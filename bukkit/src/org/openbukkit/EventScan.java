@@ -30,8 +30,11 @@ final class EventScan {
     }
 
     static EventScan read() {
-        Path dir = Path.of(System.getProperty("openbukkit.jvm.dir", ".")).toAbsolutePath().normalize();
-        EventScan cache = new EventScan(dir.resolve("cache").resolve("event-scan.txt"),
+        Path dir = Path.of(System.getProperty("openbukkit.jvm.dir", "."))
+                .toAbsolutePath()
+                .normalize();
+        EventScan cache = new EventScan(
+                dir.resolve("cache").resolve("event-scan.txt"),
                 stamp(new File(System.getProperty("openbukkit.jvm.main-jar", ""))));
         try {
             for (String line : Files.readAllLines(cache.file, StandardCharsets.UTF_8)) {

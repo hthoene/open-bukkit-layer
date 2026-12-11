@@ -2,9 +2,9 @@
 package com.meteordevelopments.duels.util.compat;
 
 import com.meteordevelopments.duels.util.StringUtil;
-import org.openbukkit.VCustomInventory;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.inventory.Inventory;
+import org.openbukkit.VCustomInventory;
 
 /**
  * Duels' page titles of its menus: the title of a plugin-made inventory, which Duels sets in
@@ -15,7 +15,8 @@ public final class Inventories {
 
     public static void setTitle(Inventory inventory, String title) {
         if (inventory instanceof VCustomInventory custom) {
-            custom.retitle(LegacyComponentSerializer.legacySection().deserialize(title == null ? "" : StringUtil.color(title)));
+            custom.retitle(LegacyComponentSerializer.legacySection()
+                    .deserialize(title == null ? "" : StringUtil.color(title)));
         }
     }
 }

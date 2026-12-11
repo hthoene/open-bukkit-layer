@@ -32,7 +32,10 @@ public abstract class PacketAdapter implements PacketListener {
         this(plugin, priority, types, new ListenerOptions[0]);
     }
 
-    public PacketAdapter(Plugin plugin, ListenerPriority priority, Iterable<? extends PacketType> types,
+    public PacketAdapter(
+            Plugin plugin,
+            ListenerPriority priority,
+            Iterable<? extends PacketType> types,
             ListenerOptions... options) {
         this(plugin, priority, set(types), GamePhase.PLAYING, null, EnumSet.noneOf(ListenerOptions.class));
         this.receivingWhitelist = merge(receivingWhitelist, options);
@@ -43,8 +46,13 @@ public abstract class PacketAdapter implements PacketListener {
         this(plugin, priority, Arrays.asList(types));
     }
 
-    private PacketAdapter(Plugin plugin, ListenerPriority priority, Set<PacketType> types, GamePhase phase,
-            ConnectionSide side, Set<ListenerOptions> options) {
+    private PacketAdapter(
+            Plugin plugin,
+            ListenerPriority priority,
+            Set<PacketType> types,
+            GamePhase phase,
+            ConnectionSide side,
+            Set<ListenerOptions> options) {
         if (plugin == null) {
             throw new IllegalArgumentException("plugin cannot be null");
         }
@@ -57,14 +65,23 @@ public abstract class PacketAdapter implements PacketListener {
         boolean wantServer = side == null ? !sending.isEmpty() : side.isForServer();
         boolean wantClient = side == null ? !receiving.isEmpty() : side.isForClient();
         if (wantServer) {
-            sendingWhitelist = ListeningWhitelist.newBuilder().priority(priority).types(sending).gamePhase(phase)
-                    .options(options).build();
+            sendingWhitelist = ListeningWhitelist.newBuilder()
+                    .priority(priority)
+                    .types(sending)
+                    .gamePhase(phase)
+                    .options(options)
+                    .build();
         }
         if (wantClient) {
-            receivingWhitelist = ListeningWhitelist.newBuilder().priority(priority).types(receiving).gamePhase(phase)
-                    .options(options).build();
+            receivingWhitelist = ListeningWhitelist.newBuilder()
+                    .priority(priority)
+                    .types(receiving)
+                    .gamePhase(phase)
+                    .options(options)
+                    .build();
         }
-        this.connectionSide = wantServer && wantClient ? ConnectionSide.BOTH
+        this.connectionSide = wantServer && wantClient
+                ? ConnectionSide.BOTH
                 : wantClient ? ConnectionSide.CLIENT_SIDE : ConnectionSide.SERVER_SIDE;
     }
 
@@ -77,7 +94,8 @@ public abstract class PacketAdapter implements PacketListener {
     }
 
     private static ListeningWhitelist merge(ListeningWhitelist w, ListenerOptions[] options) {
-        return w == ListeningWhitelist.EMPTY_WHITELIST || options.length == 0 ? w
+        return w == ListeningWhitelist.EMPTY_WHITELIST || options.length == 0
+                ? w
                 : ListeningWhitelist.newBuilder(w).mergeOptions(options).build();
     }
 

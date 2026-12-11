@@ -390,11 +390,13 @@ final class VMetaComponents {
 
         @Override
         public void setSlot(EquipmentSlot slot) {
-            data.put("slot", switch (slot) {
-                case HAND -> "mainhand";
-                case OFF_HAND -> "offhand";
-                default -> slot.name().toLowerCase(Locale.ROOT);
-            });
+            data.put(
+                    "slot",
+                    switch (slot) {
+                        case HAND -> "mainhand";
+                        case OFF_HAND -> "offhand";
+                        default -> slot.name().toLowerCase(Locale.ROOT);
+                    });
         }
 
         @Override
@@ -434,7 +436,11 @@ final class VMetaComponents {
         @Override
         public Collection<EntityType> getAllowedEntities() {
             return data.containsKey("allowed_entities")
-                    ? holders(data.get("allowed_entities"), Registry.ENTITY_TYPE, EntityType.class, Tag.REGISTRY_ENTITY_TYPES)
+                    ? holders(
+                            data.get("allowed_entities"),
+                            Registry.ENTITY_TYPE,
+                            EntityType.class,
+                            Tag.REGISTRY_ENTITY_TYPES)
                     : null;
         }
 

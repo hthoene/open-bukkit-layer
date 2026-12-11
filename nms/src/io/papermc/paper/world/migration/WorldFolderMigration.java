@@ -19,13 +19,23 @@ public final class WorldFolderMigration {
     /** Whether the worlds of the start are loaded: Soulshale loads them before plugins enable. */
     public static boolean didInitialLoad = true;
 
-    public static void migrateStartupWorld(LevelStorageSource.LevelStorageAccess access, HolderLookup.Provider registries,
-            String name, ResourceKey<LevelStem> stem, ResourceKey<Level> dimension) throws IOException {
+    public static void migrateStartupWorld(
+            LevelStorageSource.LevelStorageAccess access,
+            HolderLookup.Provider registries,
+            String name,
+            ResourceKey<LevelStem> stem,
+            ResourceKey<Level> dimension)
+            throws IOException {
         throw unsupported(name);
     }
 
-    public static void migrateApiWorld(LevelStorageSource.LevelStorageAccess access, HolderLookup.Provider registries,
-            String name, ResourceKey<LevelStem> stem, ResourceKey<Level> dimension) throws IOException {
+    public static void migrateApiWorld(
+            LevelStorageSource.LevelStorageAccess access,
+            HolderLookup.Provider registries,
+            String name,
+            ResourceKey<LevelStem> stem,
+            ResourceKey<Level> dimension)
+            throws IOException {
         throw unsupported(name);
     }
 

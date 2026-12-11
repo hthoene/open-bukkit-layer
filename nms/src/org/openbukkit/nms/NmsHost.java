@@ -130,8 +130,21 @@ public interface NmsHost {
     List<World> worlds();
 
     /** What a player mirror shows of a player; {@code viewDistance}: the view distance its client asks for. */
-    record Player(UUID uuid, String name, int entityId, String dimension, double x, double y, double z, float yaw,
-            float pitch, int gameMode, int ping, String skinValue, String skinSignature, int viewDistance) {}
+    record Player(
+            UUID uuid,
+            String name,
+            int entityId,
+            String dimension,
+            double x,
+            double y,
+            double z,
+            float yaw,
+            float pitch,
+            int gameMode,
+            int ping,
+            String skinValue,
+            String skinSignature,
+            int viewDistance) {}
 
     /** An online player; null when offline. */
     Player player(UUID uuid);
@@ -175,7 +188,15 @@ public interface NmsHost {
     int seaLevel(String dimension);
 
     /** What an entity mirror shows of a (non-player) entity. */
-    record Entity(UUID uuid, String type, int entityId, String dimension, double x, double y, double z, float yaw,
+    record Entity(
+            UUID uuid,
+            String type,
+            int entityId,
+            String dimension,
+            double x,
+            double y,
+            double z,
+            float yaw,
             float pitch) {}
 
     /** The Bukkit object for a mirror ({@code CraftEntity}), null for an entity Soulshale does not have. */
@@ -330,8 +351,10 @@ public interface NmsHost {
      * The chunk generator of a world's shadow level, given its dimension's Vanilla generator:
      * that one, or a wrapper when a plugin generates the world (CraftBukkit's).
      */
-    default net.minecraft.world.level.chunk.ChunkGenerator chunkGenerator(String dimension,
-            net.minecraft.server.level.ServerLevel level, net.minecraft.world.level.chunk.ChunkGenerator vanilla) {
+    default net.minecraft.world.level.chunk.ChunkGenerator chunkGenerator(
+            String dimension,
+            net.minecraft.server.level.ServerLevel level,
+            net.minecraft.world.level.chunk.ChunkGenerator vanilla) {
         return vanilla;
     }
 
@@ -363,7 +386,8 @@ public interface NmsHost {
      * Paper's {@code internalTeleport}: the server moves the player without a teleport event
      * (skin plugins after their own respawn packet); a profile a plugin set on the mirror first.
      */
-    default void internalTeleport(UUID player, String dimension, double x, double y, double z, float yaw, float pitch) {}
+    default void internalTeleport(
+            UUID player, String dimension, double x, double y, double z, float yaw, float pitch) {}
 
     /** {@code resetSentInfo}: the player's client gets its state from the server again ({@code players.refresh}). */
     default void resendState(UUID player) {}
@@ -380,8 +404,15 @@ public interface NmsHost {
      * {@code LoadedWorldData} (its hardcore flag). The new world's dimension; fails for a key
      * whose world is loaded.
      */
-    default String createWorld(String key, org.bukkit.World.Environment environment, long seed, boolean structures, String type,
-            org.bukkit.generator.ChunkGenerator generator, org.bukkit.generator.BiomeProvider biomeProvider, Object worldData) {
+    default String createWorld(
+            String key,
+            org.bukkit.World.Environment environment,
+            long seed,
+            boolean structures,
+            String type,
+            org.bukkit.generator.ChunkGenerator generator,
+            org.bukkit.generator.BiomeProvider biomeProvider,
+            Object worldData) {
         throw new UnsupportedOperationException("Open Bukkit Layer: this server creates no worlds for plugins");
     }
 

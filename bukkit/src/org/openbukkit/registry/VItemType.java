@@ -1,11 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit.registry;
 
-import org.openbukkit.Impl;
-import org.openbukkit.ItemDefaults;
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.*;
-import org.bukkit.inventory.ItemRarity;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+
 import java.lang.foreign.MemorySegment;
 import java.lang.invoke.MethodHandle;
 import java.util.Locale;
@@ -14,10 +11,13 @@ import org.bukkit.NamespacedKey;
 import org.bukkit.Registry;
 import org.bukkit.World;
 import org.bukkit.block.BlockType;
+import org.bukkit.inventory.ItemRarity;
 import org.bukkit.inventory.ItemType;
 import org.bukkit.inventory.meta.ItemMeta;
-
-import static java.lang.foreign.ValueLayout.JAVA_INT;
+import org.openbukkit.Impl;
+import org.openbukkit.ItemDefaults;
+import org.openbukkit.abi.*;
+import org.openbukkit.jvm.Native;
 
 /** An item type with its Vanilla facts, read once from the server ({@code data.item_type}). */
 public abstract class VItemType implements ItemType.Typed<ItemMeta> {
@@ -70,7 +70,8 @@ public abstract class VItemType implements ItemType.Typed<ItemMeta> {
         if (status != SoulCore.status.OK) {
             return null;
         }
-        return new Info(info.get(JAVA_INT, SoulData.ItemTypeInfo.max_stack_size),
+        return new Info(
+                info.get(JAVA_INT, SoulData.ItemTypeInfo.max_stack_size),
                 info.get(JAVA_INT, SoulData.ItemTypeInfo.max_damage),
                 info.get(JAVA_INT, SoulData.ItemTypeInfo.block_state),
                 info.get(JAVA_INT, SoulData.ItemTypeInfo.flags),
@@ -82,7 +83,8 @@ public abstract class VItemType implements ItemType.Typed<ItemMeta> {
         if (i == LATER) {
             i = read(key);
             if (i == null || i == LATER) {
-                throw new IllegalStateException("Open Bukkit Layer: the facts of item " + key + " are not available yet");
+                throw new IllegalStateException(
+                        "Open Bukkit Layer: the facts of item " + key + " are not available yet");
             }
             info = i;
         }
@@ -112,13 +114,14 @@ public abstract class VItemType implements ItemType.Typed<ItemMeta> {
     }
 
     @Override
-    public org.bukkit.inventory.ItemStack createItemStack(java.util.function.Consumer<? super ItemMeta> metaConfigurator) {
+    public org.bukkit.inventory.ItemStack createItemStack(
+            java.util.function.Consumer<? super ItemMeta> metaConfigurator) {
         return createItemStack(1, metaConfigurator);
     }
 
     @Override
-    public org.bukkit.inventory.ItemStack createItemStack(int amount,
-            java.util.function.Consumer<? super ItemMeta> metaConfigurator) {
+    public org.bukkit.inventory.ItemStack createItemStack(
+            int amount, java.util.function.Consumer<? super ItemMeta> metaConfigurator) {
         org.bukkit.inventory.ItemStack stack = createItemStack(amount);
         ItemMeta meta = stack.getItemMeta();
         if (meta != null) {
@@ -251,10 +254,12 @@ public abstract class VItemType implements ItemType.Typed<ItemMeta> {
     @Override
     public ItemType getCraftingRemainingItem() {
         if (Native.table(SoulData.NAME, SoulData.MAJOR, 6).equals(MemorySegment.NULL)) {
-            throw new UnsupportedOperationException("Open Bukkit Layer: ItemType.getCraftingRemainingItem needs a newer server (data 1.6)");
+            throw new UnsupportedOperationException(
+                    "Open Bukkit Layer: ItemType.getCraftingRemainingItem needs a newer server (data 1.6)");
         }
         var s = Native.scratch();
-        if (SoulData.registry_entry(Native.plugin, s.str("minecraft:item"), s.str(key.toString()), Native.sink(s)) != SoulCore.status.OK
+        if (SoulData.registry_entry(Native.plugin, s.str("minecraft:item"), s.str(key.toString()), Native.sink(s))
+                        != SoulCore.status.OK
                 || !(com.google.gson.JsonParser.parseString(Native.sunk()) instanceof com.google.gson.JsonObject o)
                 || !(o.get("crafting_remainder") instanceof com.google.gson.JsonPrimitive p)) {
             return null;

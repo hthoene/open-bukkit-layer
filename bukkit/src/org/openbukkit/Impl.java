@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.bukkit.craftbukkit.CraftServerBase;
-import org.bukkit.craftbukkit.CraftServerPlain;
-
 import java.lang.classfile.ClassFile;
 import java.lang.constant.ClassDesc;
 import java.lang.constant.ConstantDescs;
@@ -21,6 +18,8 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import org.bukkit.craftbukkit.CraftServerBase;
+import org.bukkit.craftbukkit.CraftServerPlain;
 
 /**
  * Makes the layer's partial API implementations instantiable: for an abstract class that
@@ -95,8 +94,8 @@ public final class Impl {
         java.util.List<Class<?>> key = new java.util.ArrayList<>();
         key.add(base);
         key.addAll(java.util.List.of(extra));
-        return (Class<? extends T>) GENERATED_WITH.computeIfAbsent(java.util.List.copyOf(key),
-                k -> generate(base, k.subList(1, k.size()), null));
+        return (Class<? extends T>) GENERATED_WITH.computeIfAbsent(
+                java.util.List.copyOf(key), k -> generate(base, k.subList(1, k.size()), null));
     }
 
     /** A constructor of the generated subclass of {@code base} with the given parameter types. */
@@ -141,7 +140,9 @@ public final class Impl {
      */
     private static String craftEntityName(Class<?> base, java.util.List<Class<?>> extra) {
         Class<?> api = entityApi(extra);
-        if (!NmsMode.running() || !entity(base) || api == null
+        if (!NmsMode.running()
+                || !entity(base)
+                || api == null
                 || base.getClassLoader() != Impl.class.getClassLoader()) {
             return null;
         }
@@ -159,12 +160,16 @@ public final class Impl {
 
     /** The one entity API interface among the extra interfaces (the others are the layer's mixins), else null. */
     private static Class<?> entityApi(java.util.List<Class<?>> extra) {
-        java.util.List<Class<?>> api = extra.stream().filter(i -> !i.getName().startsWith("org.openbukkit.")).toList();
+        java.util.List<Class<?>> api = extra.stream()
+                .filter(i -> !i.getName().startsWith("org.openbukkit."))
+                .toList();
         return api.size() == 1 && api.get(0).getName().startsWith("org.bukkit.entity.") ? api.get(0) : null;
     }
 
     private static String key(Method m) {
-        return m.getName() + MethodType.methodType(m.getReturnType(), m.getParameterTypes()).toMethodDescriptorString();
+        return m.getName()
+                + MethodType.methodType(m.getReturnType(), m.getParameterTypes())
+                        .toMethodDescriptorString();
     }
 
     /**
@@ -216,9 +221,12 @@ public final class Impl {
         try (java.io.InputStream in = c.getResourceAsStream(resource)) {
             java.util.List<java.lang.classfile.MethodModel> out = new java.util.ArrayList<>();
             for (var m : ClassFile.of().parse(in.readAllBytes()).methods()) {
-                if ((m.flags().flagsMask() & ClassFile.ACC_ABSTRACT) == 0 && m.findAttribute(
-                        java.lang.classfile.Attributes.runtimeVisibleAnnotations()).map(a -> a.annotations().stream()
-                        .anyMatch(x -> x.className().stringValue().equals(mirrored))).orElse(false)) {
+                if ((m.flags().flagsMask() & ClassFile.ACC_ABSTRACT) == 0
+                        && m.findAttribute(java.lang.classfile.Attributes.runtimeVisibleAnnotations())
+                                .map(a -> a.annotations().stream()
+                                        .anyMatch(
+                                                x -> x.className().stringValue().equals(mirrored)))
+                                .orElse(false)) {
                     out.add(m);
                 }
             }
@@ -235,8 +243,10 @@ public final class Impl {
         try (java.io.InputStream in = c.getResourceAsStream(resource)) {
             java.util.List<java.lang.classfile.FieldModel> out = new java.util.ArrayList<>();
             for (var f : ClassFile.of().parse(in.readAllBytes()).fields()) {
-                if (f.findAttribute(java.lang.classfile.Attributes.runtimeVisibleAnnotations()).map(a -> a.annotations().stream()
-                        .anyMatch(x -> x.className().stringValue().equals(mirrored))).orElse(false)) {
+                if (f.findAttribute(java.lang.classfile.Attributes.runtimeVisibleAnnotations())
+                        .map(a -> a.annotations().stream()
+                                .anyMatch(x -> x.className().stringValue().equals(mirrored)))
+                        .orElse(false)) {
                     out.add(f);
                 }
             }
@@ -262,6 +272,160 @@ public final class Impl {
     }
 
     private static Class<?> generate(Class<?> base, java.util.List<Class<?>> extra, ClassDesc open) {
+        Set<Class<?>> seen = new HashSet<>();
+        Map<String, Method> missing = missingMethods(base, extra, seen);
+        String craft = craftEntityName(base, extra);
+        StringBuilder name = new StringBuilder(
+                base == CraftServerBase.class || base == CraftServerPlain.class
+                        ? SERVER
+                        : base.getName() + (open != null ? "$Open" : "$Impl"));
+        for (Class<?> i : extra) {
+            name.append('$').append(i.getSimpleName());
+        }
+        ClassDesc self = ClassDesc.of(craft != null ? craft : name.toString());
+        // NMS mode: the entity's getHandle() with the type of its mirror (CraftItem.getHandle() is an ItemEntity).
+        Class<?> handle = craft != null ? NmsMode.entityClass(entityApi(extra)) : null;
+        ClassDesc parent = ClassDesc.of(base.getName());
+        String api = apiName(base);
+        byte[] bytes = ClassFile.of().build(self, cb -> {
+            cb.withFlags(ClassFile.ACC_PUBLIC
+                    | (open != null ? 0 : ClassFile.ACC_FINAL)
+                    | ClassFile.ACC_SUPER
+                    | ClassFile.ACC_SYNTHETIC);
+            cb.withSuperclass(parent);
+            // The base's API interfaces declared again, as CraftBukkit's classes declare them
+            // (CraftPlayer implements Player): AxAPI files a placeholder value under the direct
+            // interfaces of its class (AxPlayerWarps).
+            Set<Class<?>> declared = new java.util.LinkedHashSet<>();
+            for (Class<?> i : base.getInterfaces()) {
+                if (Modifier.isPublic(i.getModifiers()) && !i.getName().startsWith("org.openbukkit.")) {
+                    declared.add(i);
+                }
+            }
+            declared.addAll(extra);
+            if (!declared.isEmpty()) {
+                cb.withInterfaceSymbols(
+                        declared.stream().map(i -> ClassDesc.of(i.getName())).toList());
+            }
+            Class<?> serialAs = serialDelegate(base);
+            if (serialAs != null) {
+                // Configuration serialization names an object by its class's own annotations
+                // (they are not inherited): the generated class names the alias as its base does.
+                cb.with(java.lang.classfile.attribute.RuntimeVisibleAnnotationsAttribute.of(
+                        java.lang.classfile.Annotation.of(
+                                ClassDesc.of(
+                                        org.bukkit.configuration.serialization.DelegateDeserialization.class.getName()),
+                                java.lang.classfile.AnnotationElement.ofClass(
+                                        "value", ClassDesc.of(serialAs.getName())))));
+            }
+            for (Class<?> c = base; c != null; c = c.getSuperclass()) {
+                if (facade(c)) {
+                    // Paper's fields on CraftBukkit's classes (CraftMetaSkull.profile): Mojang's types, NMS mode only
+                    for (var f : NmsMode.attached()
+                            ? mirroredFieldsFromClassFile(c)
+                            : java.util.List.<java.lang.classfile.FieldModel>of()) {
+                        cb.withField(f.fieldName().stringValue(), f.fieldTypeSymbol(), ClassFile.ACC_PUBLIC);
+                    }
+                    continue;
+                }
+                for (java.lang.reflect.Field f : c.getDeclaredFields()) {
+                    if (f.isAnnotationPresent(Mirrored.class)) {
+                        cb.withField(
+                                f.getName(),
+                                ClassDesc.ofDescriptor(f.getType().descriptorString()),
+                                ClassFile.ACC_PUBLIC);
+                    }
+                }
+            }
+            mirrorMethods(cb, base);
+            if (open != null) {
+                ClassDesc server = ClassDesc.of(SERVER);
+                cb.withField("server", server, ClassFile.ACC_PROTECTED);
+                cb.withMethodBody(
+                        ConstantDescs.INIT_NAME,
+                        MethodTypeDesc.of(ConstantDescs.CD_void, server, open),
+                        ClassFile.ACC_PUBLIC,
+                        code -> code.aload(0)
+                                .aload(1)
+                                .aload(2)
+                                .invokespecial(
+                                        parent,
+                                        ConstantDescs.INIT_NAME,
+                                        MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_Object, open))
+                                .aload(0)
+                                .aload(1)
+                                .putfield(self, "server", server)
+                                .return_());
+            }
+            for (Constructor<?> c : base.getDeclaredConstructors()) {
+                if (open != null || Modifier.isPrivate(c.getModifiers())) {
+                    continue;
+                }
+                MethodTypeDesc type = MethodType.methodType(void.class, c.getParameterTypes())
+                        .describeConstable()
+                        .orElseThrow();
+                cb.withMethodBody(ConstantDescs.INIT_NAME, type, ClassFile.ACC_PUBLIC, code -> {
+                    code.aload(0);
+                    int slot = 1;
+                    for (Class<?> p : c.getParameterTypes()) {
+                        var kind = java.lang.classfile.TypeKind.from(p);
+                        code.loadLocal(kind, slot);
+                        slot += kind.slotSize();
+                    }
+                    code.invokespecial(parent, ConstantDescs.INIT_NAME, type);
+                    code.return_();
+                });
+            }
+            if (handle == null
+                    && craft == null
+                    && open == null
+                    && NmsMode.running()
+                    && base.getName().equals("org.openbukkit.VPlayer")) {
+                // Players keep the layer's name; their class declares Paper's getHandle() too (Orebfuscator
+                // looks it up among the declared methods of the player's class).
+                ClassDesc h = ClassDesc.of("net.minecraft.server.level.ServerPlayer");
+                cb.withMethodBody(
+                        "getHandle",
+                        MethodTypeDesc.of(h),
+                        ClassFile.ACC_PUBLIC,
+                        code -> code.aload(0)
+                                .invokespecial(parent, "getHandle", MethodTypeDesc.of(h))
+                                .areturn());
+            }
+            if (handle != null) {
+                ClassDesc h = ClassDesc.of(handle.getName());
+                ClassDesc entity = ClassDesc.of("net.minecraft.world.entity.Entity");
+                cb.withMethodBody(
+                        "getHandle",
+                        MethodTypeDesc.of(h),
+                        ClassFile.ACC_PUBLIC,
+                        code -> code.aload(0)
+                                .invokespecial(
+                                        ClassDesc.of("org.bukkit.craftbukkit.entity.CraftEntity"),
+                                        "getHandle",
+                                        MethodTypeDesc.of(entity))
+                                .checkcast(h)
+                                .areturn());
+            }
+            stubMissing(cb, base, missing, api);
+            if (open == null && entity(base)) {
+                goneGuards(cb, base, extra, seen, missing.keySet(), parent);
+            }
+        });
+        try {
+            Class<?> host = craft != null ? org.bukkit.craftbukkit.entity.CraftEntity.class : base;
+            return MethodHandles.privateLookupIn(host, MethodHandles.lookup()).defineClass(bytes);
+        } catch (IllegalAccessException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /**
+     * The abstract methods of {@code base}, its superclasses and interfaces (and {@code extra}) that no class or
+     * default method implements, by key; {@code seen} gets every interface visited.
+     */
+    private static Map<String, Method> missingMethods(
+            Class<?> base, java.util.List<Class<?>> extra, Set<Class<?>> seen) {
         Set<String> concrete = new HashSet<>();
         Map<String, Method> missing = new LinkedHashMap<>();
         Deque<Class<?>> interfaces = new ArrayDeque<>();
@@ -278,7 +442,6 @@ public final class Impl {
             interfaces.addAll(java.util.List.of(c.getInterfaces()));
         }
         interfaces.addAll(extra);
-        Set<Class<?>> seen = new HashSet<>();
         java.util.List<Method> abstracts = new java.util.ArrayList<>();
         for (Class<?> c = base; c != null; c = c.getSuperclass()) {
             if (facade(c)) {
@@ -314,178 +477,96 @@ public final class Impl {
                 missing.putIfAbsent(k, m);
             }
         }
-        String craft = craftEntityName(base, extra);
-        StringBuilder name = new StringBuilder(base == CraftServerBase.class || base == CraftServerPlain.class ? SERVER
-                : base.getName() + (open != null ? "$Open" : "$Impl"));
-        for (Class<?> i : extra) {
-            name.append('$').append(i.getSimpleName());
-        }
-        ClassDesc self = ClassDesc.of(craft != null ? craft : name.toString());
-        // NMS mode: the entity's getHandle() with the type of its mirror (CraftItem.getHandle() is an ItemEntity).
-        Class<?> handle = craft != null ? NmsMode.entityClass(entityApi(extra)) : null;
-        ClassDesc parent = ClassDesc.of(base.getName());
-        String api = apiName(base);
-        byte[] bytes = ClassFile.of().build(self, cb -> {
-            cb.withFlags(ClassFile.ACC_PUBLIC | (open != null ? 0 : ClassFile.ACC_FINAL) | ClassFile.ACC_SUPER | ClassFile.ACC_SYNTHETIC);
-            cb.withSuperclass(parent);
-            // The base's API interfaces declared again, as CraftBukkit's classes declare them
-            // (CraftPlayer implements Player): AxAPI files a placeholder value under the direct
-            // interfaces of its class (AxPlayerWarps).
-            Set<Class<?>> declared = new java.util.LinkedHashSet<>();
-            for (Class<?> i : base.getInterfaces()) {
-                if (Modifier.isPublic(i.getModifiers()) && !i.getName().startsWith("org.openbukkit.")) {
-                    declared.add(i);
+        return missing;
+    }
+
+    /** Methods that call the inherited {@link Mirrored} one, declared on the generated class itself. */
+    private static void mirrorMethods(java.lang.classfile.ClassBuilder cb, Class<?> base) {
+        for (Class<?> c = base; c != null; c = c.getSuperclass()) {
+            if (facade(c)) {
+                // Read from the class file: the signatures name Mojang's types (CraftServer.getServer()),
+                // so only with NMS mode, where reflection over them can load those types.
+                ClassDesc owner = ClassDesc.of(c.getName());
+                for (var m : NmsMode.attached()
+                        ? mirroredFromClassFile(c)
+                        : java.util.List.<java.lang.classfile.MethodModel>of()) {
+                    MethodTypeDesc type = m.methodTypeSymbol();
+                    cb.withMethodBody(m.methodName().stringValue(), type, ClassFile.ACC_PUBLIC, code -> {
+                        code.aload(0);
+                        int slot = 1;
+                        for (ClassDesc p : type.parameterList()) {
+                            var kind = java.lang.classfile.TypeKind.from(p);
+                            code.loadLocal(kind, slot);
+                            slot += kind.slotSize();
+                        }
+                        code.invokespecial(owner, m.methodName().stringValue(), type);
+                        code.return_(java.lang.classfile.TypeKind.from(type.returnType()));
+                    });
                 }
+                continue;
             }
-            declared.addAll(extra);
-            if (!declared.isEmpty()) {
-                cb.withInterfaceSymbols(declared.stream().map(i -> ClassDesc.of(i.getName())).toList());
-            }
-            Class<?> serialAs = serialDelegate(base);
-            if (serialAs != null) {
-                // Configuration serialization names an object by its class's own annotations
-                // (they are not inherited): the generated class names the alias as its base does.
-                cb.with(java.lang.classfile.attribute.RuntimeVisibleAnnotationsAttribute.of(java.lang.classfile.Annotation.of(
-                        ClassDesc.of(org.bukkit.configuration.serialization.DelegateDeserialization.class.getName()),
-                        java.lang.classfile.AnnotationElement.ofClass("value", ClassDesc.of(serialAs.getName())))));
-            }
-            for (Class<?> c = base; c != null; c = c.getSuperclass()) {
-                if (facade(c)) {
-                    // Paper's fields on CraftBukkit's classes (CraftMetaSkull.profile): Mojang's types, NMS mode only
-                    for (var f : NmsMode.attached() ? mirroredFieldsFromClassFile(c) : java.util.List.<java.lang.classfile.FieldModel>of()) {
-                        cb.withField(f.fieldName().stringValue(), f.fieldTypeSymbol(), ClassFile.ACC_PUBLIC);
-                    }
-                    continue;
-                }
-                for (java.lang.reflect.Field f : c.getDeclaredFields()) {
-                    if (f.isAnnotationPresent(Mirrored.class)) {
-                        cb.withField(f.getName(), ClassDesc.ofDescriptor(f.getType().descriptorString()), ClassFile.ACC_PUBLIC);
-                    }
-                }
-            }
-            for (Class<?> c = base; c != null; c = c.getSuperclass()) {
-                if (facade(c)) {
-                    // Read from the class file: the signatures name Mojang's types (CraftServer.getServer()),
-                    // so only with NMS mode, where reflection over them can load those types.
+            for (Method m : c.getDeclaredMethods()) {
+                if (m.isAnnotationPresent(Mirrored.class) && !Modifier.isAbstract(m.getModifiers())) {
+                    MethodTypeDesc type = MethodType.methodType(m.getReturnType(), m.getParameterTypes())
+                            .describeConstable()
+                            .orElseThrow();
                     ClassDesc owner = ClassDesc.of(c.getName());
-                    for (var m : NmsMode.attached() ? mirroredFromClassFile(c) : java.util.List.<java.lang.classfile.MethodModel>of()) {
-                        MethodTypeDesc type = m.methodTypeSymbol();
-                        cb.withMethodBody(m.methodName().stringValue(), type, ClassFile.ACC_PUBLIC, code -> {
-                            code.aload(0);
-                            int slot = 1;
-                            for (ClassDesc p : type.parameterList()) {
-                                var kind = java.lang.classfile.TypeKind.from(p);
-                                code.loadLocal(kind, slot);
-                                slot += kind.slotSize();
-                            }
-                            code.invokespecial(owner, m.methodName().stringValue(), type);
-                            code.return_(java.lang.classfile.TypeKind.from(type.returnType()));
-                        });
-                    }
-                    continue;
-                }
-                for (Method m : c.getDeclaredMethods()) {
-                    if (m.isAnnotationPresent(Mirrored.class) && !Modifier.isAbstract(m.getModifiers())) {
-                        MethodTypeDesc type = MethodType.methodType(m.getReturnType(), m.getParameterTypes()).describeConstable().orElseThrow();
-                        ClassDesc owner = ClassDesc.of(c.getName());
-                        cb.withMethodBody(m.getName(), type, ClassFile.ACC_PUBLIC, code -> {
-                            code.aload(0);
-                            int slot = 1;
-                            for (Class<?> p : m.getParameterTypes()) {
-                                var kind = java.lang.classfile.TypeKind.from(p);
-                                code.loadLocal(kind, slot);
-                                slot += kind.slotSize();
-                            }
-                            code.invokespecial(owner, m.getName(), type);
-                            code.return_(java.lang.classfile.TypeKind.from(m.getReturnType()));
-                        });
-                    }
+                    cb.withMethodBody(m.getName(), type, ClassFile.ACC_PUBLIC, code -> {
+                        code.aload(0);
+                        int slot = 1;
+                        for (Class<?> p : m.getParameterTypes()) {
+                            var kind = java.lang.classfile.TypeKind.from(p);
+                            code.loadLocal(kind, slot);
+                            slot += kind.slotSize();
+                        }
+                        code.invokespecial(owner, m.getName(), type);
+                        code.return_(java.lang.classfile.TypeKind.from(m.getReturnType()));
+                    });
                 }
             }
-            if (open != null) {
-                ClassDesc server = ClassDesc.of(SERVER);
-                cb.withField("server", server, ClassFile.ACC_PROTECTED);
-                cb.withMethodBody(ConstantDescs.INIT_NAME, MethodTypeDesc.of(ConstantDescs.CD_void, server, open), ClassFile.ACC_PUBLIC,
-                        code -> code
-                                .aload(0)
-                                .aload(1)
-                                .aload(2)
-                                .invokespecial(parent, ConstantDescs.INIT_NAME,
-                                        MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_Object, open))
-                                .aload(0)
-                                .aload(1)
-                                .putfield(self, "server", server)
-                                .return_());
+        }
+    }
+
+    /** The still-abstract methods: a covariant clone() calls the base's, every other one throws. */
+    private static void stubMissing(
+            java.lang.classfile.ClassBuilder cb, Class<?> base, Map<String, Method> missing, String api) {
+        for (Method m : missing.values()) {
+            MethodTypeDesc type = MethodType.methodType(m.getReturnType(), m.getParameterTypes())
+                    .describeConstable()
+                    .orElseThrow();
+            Method copy = m.getName().equals("clone") && m.getParameterCount() == 0 ? concreteClone(base) : null;
+            if (copy != null) {
+                // An interface's covariant clone() (EnchantmentStorageMeta clone()): the base's
+                // clone, whose object is of this class and so implements the interface.
+                ClassDesc ret = ClassDesc.of(m.getReturnType().getName());
+                MethodTypeDesc baseType =
+                        MethodTypeDesc.of(ClassDesc.of(copy.getReturnType().getName()));
+                cb.withMethodBody(
+                        "clone",
+                        type,
+                        ClassFile.ACC_PUBLIC,
+                        code -> code.aload(0)
+                                .invokevirtual(
+                                        ClassDesc.of(copy.getDeclaringClass().getName()), "clone", baseType)
+                                .checkcast(ret)
+                                .areturn());
+                continue;
             }
-            for (Constructor<?> c : base.getDeclaredConstructors()) {
-                if (open != null || Modifier.isPrivate(c.getModifiers())) {
-                    continue;
-                }
-                MethodTypeDesc type = MethodType.methodType(void.class, c.getParameterTypes()).describeConstable().orElseThrow();
-                cb.withMethodBody(ConstantDescs.INIT_NAME, type, ClassFile.ACC_PUBLIC, code -> {
-                    code.aload(0);
-                    int slot = 1;
-                    for (Class<?> p : c.getParameterTypes()) {
-                        var kind = java.lang.classfile.TypeKind.from(p);
-                        code.loadLocal(kind, slot);
-                        slot += kind.slotSize();
-                    }
-                    code.invokespecial(parent, ConstantDescs.INIT_NAME, type);
-                    code.return_();
-                });
-            }
-            if (handle == null && craft == null && open == null && NmsMode.running() && base.getName().equals("org.openbukkit.VPlayer")) {
-                // Players keep the layer's name; their class declares Paper's getHandle() too (Orebfuscator
-                // looks it up among the declared methods of the player's class).
-                ClassDesc h = ClassDesc.of("net.minecraft.server.level.ServerPlayer");
-                cb.withMethodBody("getHandle", MethodTypeDesc.of(h), ClassFile.ACC_PUBLIC, code -> code
-                        .aload(0)
-                        .invokespecial(parent, "getHandle", MethodTypeDesc.of(h))
-                        .areturn());
-            }
-            if (handle != null) {
-                ClassDesc h = ClassDesc.of(handle.getName());
-                ClassDesc entity = ClassDesc.of("net.minecraft.world.entity.Entity");
-                cb.withMethodBody("getHandle", MethodTypeDesc.of(h), ClassFile.ACC_PUBLIC, code -> code
-                        .aload(0)
-                        .invokespecial(ClassDesc.of("org.bukkit.craftbukkit.entity.CraftEntity"), "getHandle", MethodTypeDesc.of(entity))
-                        .checkcast(h)
-                        .areturn());
-            }
-            for (Method m : missing.values()) {
-                MethodTypeDesc type = MethodType.methodType(m.getReturnType(), m.getParameterTypes()).describeConstable().orElseThrow();
-                Method copy = m.getName().equals("clone") && m.getParameterCount() == 0 ? concreteClone(base) : null;
-                if (copy != null) {
-                    // An interface's covariant clone() (EnchantmentStorageMeta clone()): the base's
-                    // clone, whose object is of this class and so implements the interface.
-                    ClassDesc ret = ClassDesc.of(m.getReturnType().getName());
-                    MethodTypeDesc baseType = MethodTypeDesc.of(ClassDesc.of(copy.getReturnType().getName()));
-                    cb.withMethodBody("clone", type, ClassFile.ACC_PUBLIC, code -> code
-                            .aload(0)
-                            .invokevirtual(ClassDesc.of(copy.getDeclaringClass().getName()), "clone", baseType)
-                            .checkcast(ret)
-                            .areturn());
-                    continue;
-                }
-                String message = "Open Bukkit Layer: " + m.getDeclaringClass().getSimpleName() + "." + m.getName()
-                        + " is not implemented yet (" + api + ")";
-                int flags = Modifier.isProtected(m.getModifiers()) ? ClassFile.ACC_PROTECTED : ClassFile.ACC_PUBLIC;
-                cb.withMethodBody(m.getName(), type, flags, code -> code
-                        .new_(UOE)
-                        .dup()
-                        .ldc(message)
-                        .invokespecial(UOE, ConstantDescs.INIT_NAME, MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_String))
-                        .athrow());
-            }
-            if (open == null && entity(base)) {
-                goneGuards(cb, base, extra, seen, missing.keySet(), parent);
-            }
-        });
-        try {
-            Class<?> host = craft != null ? org.bukkit.craftbukkit.entity.CraftEntity.class : base;
-            return MethodHandles.privateLookupIn(host, MethodHandles.lookup()).defineClass(bytes);
-        } catch (IllegalAccessException e) {
-            throw new IllegalStateException(e);
+            String message = "Open Bukkit Layer: " + m.getDeclaringClass().getSimpleName() + "." + m.getName()
+                    + " is not implemented yet (" + api + ")";
+            int flags = Modifier.isProtected(m.getModifiers()) ? ClassFile.ACC_PROTECTED : ClassFile.ACC_PUBLIC;
+            cb.withMethodBody(
+                    m.getName(),
+                    type,
+                    flags,
+                    code -> code.new_(UOE)
+                            .dup()
+                            .ldc(message)
+                            .invokespecial(
+                                    UOE,
+                                    ConstantDescs.INIT_NAME,
+                                    MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_String))
+                            .athrow());
         }
     }
 
@@ -503,8 +584,13 @@ public final class Impl {
      * nothing, reads answer an empty value ({@link VEntity#gone}). Nothing changes while the
      * entity exists; the exception's other causes are thrown on.
      */
-    private static void goneGuards(java.lang.classfile.ClassBuilder cb, Class<?> base, java.util.List<Class<?>> extra,
-            Set<Class<?>> seen, Set<String> skip, ClassDesc parent) {
+    private static void goneGuards(
+            java.lang.classfile.ClassBuilder cb,
+            Class<?> base,
+            java.util.List<Class<?>> extra,
+            Set<Class<?>> seen,
+            Set<String> skip,
+            ClassDesc parent) {
         Set<String> inClass = new HashSet<>();
         Set<String> finals = new HashSet<>();
         Set<String> inBaseMixins = new HashSet<>();
@@ -512,7 +598,9 @@ public final class Impl {
         for (Class<?> c = base; c != null; c = c.getSuperclass()) {
             if (facade(c)) {
                 // their mirrored methods are declared already; their other methods are no API
-                for (var m : NmsMode.attached() ? mirroredFromClassFile(c) : java.util.List.<java.lang.classfile.MethodModel>of()) {
+                for (var m : NmsMode.attached()
+                        ? mirroredFromClassFile(c)
+                        : java.util.List.<java.lang.classfile.MethodModel>of()) {
                     finals.add(m.methodName().stringValue() + m.methodType().stringValue());
                 }
                 continue;
@@ -520,7 +608,8 @@ public final class Impl {
             for (Method m : c.getDeclaredMethods()) {
                 int mod = m.getModifiers();
                 if (!Modifier.isAbstract(mod) && !Modifier.isStatic(mod)) {
-                    boolean own = Modifier.isFinal(mod) || !Modifier.isPublic(mod) || m.isAnnotationPresent(Mirrored.class);
+                    boolean own =
+                            Modifier.isFinal(mod) || !Modifier.isPublic(mod) || m.isAnnotationPresent(Mirrored.class);
                     (own ? finals : inClass).add(key(m));
                 }
             }
@@ -568,7 +657,9 @@ public final class Impl {
     }
 
     private static void guard(java.lang.classfile.ClassBuilder cb, Method m, ClassDesc owner, boolean iface) {
-        MethodTypeDesc type = MethodType.methodType(m.getReturnType(), m.getParameterTypes()).describeConstable().orElseThrow();
+        MethodTypeDesc type = MethodType.methodType(m.getReturnType(), m.getParameterTypes())
+                .describeConstable()
+                .orElseThrow();
         var ret = java.lang.classfile.TypeKind.from(m.getReturnType());
         String getKey = detachedGetter(m);
         String setKey = detachedSetter(m);
@@ -577,16 +668,32 @@ public final class Impl {
                 // a value a plugin set while the entity was gone answers as on Paper's detached entity
                 var live = code.newLabel();
                 Class<?> r = m.getReturnType();
-                code.aload(0).ldc(getKey).ldc(ClassDesc.ofDescriptor(boxed(r).descriptorString()))
+                code.aload(0)
+                        .ldc(getKey)
+                        .ldc(ClassDesc.ofDescriptor(boxed(r).descriptorString()))
                         .loadConstant(r.isPrimitive() ? 1 : 0)
-                        .invokestatic(ENTITY, "detachedHas", MethodTypeDesc.of(ConstantDescs.CD_boolean,
-                                ConstantDescs.CD_Object, ConstantDescs.CD_String, ConstantDescs.CD_Class, ConstantDescs.CD_boolean))
+                        .invokestatic(
+                                ENTITY,
+                                "detachedHas",
+                                MethodTypeDesc.of(
+                                        ConstantDescs.CD_boolean,
+                                        ConstantDescs.CD_Object,
+                                        ConstantDescs.CD_String,
+                                        ConstantDescs.CD_Class,
+                                        ConstantDescs.CD_boolean))
                         .ifeq(live)
-                        .aload(0).ldc(getKey)
-                        .invokestatic(ENTITY, "detached", MethodTypeDesc.of(ConstantDescs.CD_Object, ConstantDescs.CD_Object, ConstantDescs.CD_String))
+                        .aload(0)
+                        .ldc(getKey)
+                        .invokestatic(
+                                ENTITY,
+                                "detached",
+                                MethodTypeDesc.of(
+                                        ConstantDescs.CD_Object, ConstantDescs.CD_Object, ConstantDescs.CD_String))
                         .checkcast(ClassDesc.ofDescriptor(boxed(r).descriptorString()));
                 if (r.isPrimitive()) {
-                    code.invokevirtual(ClassDesc.ofDescriptor(boxed(r).descriptorString()), r.getName() + "Value",
+                    code.invokevirtual(
+                            ClassDesc.ofDescriptor(boxed(r).descriptorString()),
+                            r.getName() + "Value",
                             MethodTypeDesc.of(ClassDesc.ofDescriptor(r.descriptorString())));
                 }
                 code.return_(ret).labelBinding(live);
@@ -613,21 +720,34 @@ public final class Impl {
                 Class<?> p = m.getParameterTypes()[0];
                 code.aload(0).ldc(setKey).loadLocal(java.lang.classfile.TypeKind.from(p), 1);
                 if (p.isPrimitive()) {
-                    code.invokestatic(ClassDesc.ofDescriptor(boxed(p).descriptorString()), "valueOf",
-                            MethodTypeDesc.of(ClassDesc.ofDescriptor(boxed(p).descriptorString()), ClassDesc.ofDescriptor(p.descriptorString())));
+                    code.invokestatic(
+                            ClassDesc.ofDescriptor(boxed(p).descriptorString()),
+                            "valueOf",
+                            MethodTypeDesc.of(
+                                    ClassDesc.ofDescriptor(boxed(p).descriptorString()),
+                                    ClassDesc.ofDescriptor(p.descriptorString())));
                 }
-                code.invokestatic(ENTITY, "detach", MethodTypeDesc.of(ConstantDescs.CD_void,
-                        ConstantDescs.CD_Object, ConstantDescs.CD_String, ConstantDescs.CD_Object));
+                code.invokestatic(
+                        ENTITY,
+                        "detach",
+                        MethodTypeDesc.of(
+                                ConstantDescs.CD_void,
+                                ConstantDescs.CD_Object,
+                                ConstantDescs.CD_String,
+                                ConstantDescs.CD_Object));
             }
             switch (ret) {
-                case VOID -> { }
+                case VOID -> {}
                 case LONG -> code.lconst_0();
                 case FLOAT -> code.fconst_0();
                 case DOUBLE -> code.dconst_0();
-                case REFERENCE -> code
-                        .ldc(ClassDesc.ofDescriptor(m.getReturnType().descriptorString()))
-                        .invokestatic(ENTITY, "goneValue", MethodTypeDesc.of(ConstantDescs.CD_Object, ConstantDescs.CD_Class))
-                        .checkcast(ClassDesc.ofDescriptor(m.getReturnType().descriptorString()));
+                case REFERENCE ->
+                    code.ldc(ClassDesc.ofDescriptor(m.getReturnType().descriptorString()))
+                            .invokestatic(
+                                    ENTITY,
+                                    "goneValue",
+                                    MethodTypeDesc.of(ConstantDescs.CD_Object, ConstantDescs.CD_Class))
+                            .checkcast(ClassDesc.ofDescriptor(m.getReturnType().descriptorString()));
                 default -> code.iconst_0();
             }
             code.return_(ret);
@@ -642,7 +762,9 @@ public final class Impl {
         }
         String n = m.getName();
         for (String prefix : new String[] {"get", "is", "has"}) {
-            if (n.length() > prefix.length() && n.startsWith(prefix) && Character.isUpperCase(n.charAt(prefix.length()))) {
+            if (n.length() > prefix.length()
+                    && n.startsWith(prefix)
+                    && Character.isUpperCase(n.charAt(prefix.length()))) {
                 return n.substring(prefix.length());
             }
         }
@@ -657,10 +779,15 @@ public final class Impl {
         if (m.getParameterCount() == 2 && m.getParameterTypes()[1] == boolean.class) {
             // setX(value, fireEvent): Paper's detached entity keeps the value as setX(value) does
             String n = m.getName();
-            String key = n.length() > 3 && n.startsWith("set") && Character.isUpperCase(n.charAt(3)) ? n.substring(3) : null;
+            String key =
+                    n.length() > 3 && n.startsWith("set") && Character.isUpperCase(n.charAt(3)) ? n.substring(3) : null;
             try {
-                return key != null && m.getReturnType() == void.class
-                        && m.getDeclaringClass().getMethod("get" + key).getReturnType() == m.getParameterTypes()[0] ? key : null;
+                return key != null
+                                && m.getReturnType() == void.class
+                                && m.getDeclaringClass().getMethod("get" + key).getReturnType()
+                                        == m.getParameterTypes()[0]
+                        ? key
+                        : null;
             } catch (NoSuchMethodException e) {
                 return null;
             }
@@ -687,8 +814,12 @@ public final class Impl {
     private static Method concreteClone(Class<?> base) {
         for (Class<?> c = base; c != null && c != Object.class; c = c.getSuperclass()) {
             for (Method m : c.getDeclaredMethods()) {
-                if (m.getName().equals("clone") && m.getParameterCount() == 0 && !m.isBridge() && !m.isSynthetic()
-                        && Modifier.isPublic(m.getModifiers()) && !Modifier.isAbstract(m.getModifiers())
+                if (m.getName().equals("clone")
+                        && m.getParameterCount() == 0
+                        && !m.isBridge()
+                        && !m.isSynthetic()
+                        && Modifier.isPublic(m.getModifiers())
+                        && !Modifier.isAbstract(m.getModifiers())
                         && !m.getReturnType().isPrimitive()) {
                     return m;
                 }

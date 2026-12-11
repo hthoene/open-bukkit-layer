@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.*;
 import io.papermc.paper.registry.RegistryAccess;
 import io.papermc.paper.registry.RegistryKey;
 import java.lang.reflect.Method;
@@ -25,6 +23,8 @@ import org.bukkit.block.data.BlockData;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
 import org.bukkit.inventory.ItemStack;
+import org.openbukkit.abi.*;
+import org.openbukkit.jvm.Native;
 
 /**
  * The entity kinds: what the API interfaces of entity types ({@code ArmorStand}, {@code
@@ -103,9 +103,13 @@ public final class VEntityKinds {
                         if (!m.isDefault() || Modifier.isStatic(m.getModifiers())) {
                             continue;
                         }
-                        String k = m.getName() + java.lang.invoke.MethodType.methodType(m.getReturnType(), m.getParameterTypes());
+                        String k = m.getName()
+                                + java.lang.invoke.MethodType.methodType(m.getReturnType(), m.getParameterTypes());
                         Class<?> other = by.putIfAbsent(k, i);
-                        if (other != null && other != i && !other.isAssignableFrom(i) && !i.isAssignableFrom(other)
+                        if (other != null
+                                && other != i
+                                && !other.isAssignableFrom(i)
+                                && !i.isAssignableFrom(other)
                                 && !mostSpecificOverrides(type, k, other, i)) {
                             out.add(type + ": " + k + " in " + other.getSimpleName() + " and " + i.getSimpleName());
                         }
@@ -122,8 +126,10 @@ public final class VEntityKinds {
             for (Class<?> i : withSupers(c)) {
                 if (i != a && i != b && a.isAssignableFrom(i) && b.isAssignableFrom(i)) {
                     for (Method m : i.getDeclaredMethods()) {
-                        if (m.isDefault() && k.equals(m.getName()
-                                + java.lang.invoke.MethodType.methodType(m.getReturnType(), m.getParameterTypes()))) {
+                        if (m.isDefault()
+                                && k.equals(m.getName()
+                                        + java.lang.invoke.MethodType.methodType(
+                                                m.getReturnType(), m.getParameterTypes()))) {
                             return true;
                         }
                     }
@@ -177,7 +183,8 @@ public final class VEntityKinds {
         String snbt = Snbt.write(values);
         int status = SoulEntities.merge_nbt(Ctx.current(), s.uuid(e.getUniqueId()), s.str(snbt));
         if (status == SoulCore.status.WRONG_OWNER && Ctx.current().address() != 0 && e instanceof VEntity v) {
-            // an event fired while its world ticks, which only reads it: in the world's next tick, as Paper allows it there
+            // an event fired while its world ticks, which only reads it: in the world's next tick, as Paper allows it
+            // there
             UUID id = e.getUniqueId();
             Layer.server.scheduler.onWorld(v.worldId(), () -> {
                 var t = Native.scratch();
@@ -192,7 +199,8 @@ public final class VEntityKinds {
             return;
         }
         // INVALID_ARGUMENT: a player, whose data commands cannot change (Paper sets the field; nothing here)
-        if (status != SoulCore.status.NOT_FOUND && !(status == SoulCore.status.INVALID_ARGUMENT && e instanceof org.bukkit.entity.Player)) {
+        if (status != SoulCore.status.NOT_FOUND
+                && !(status == SoulCore.status.INVALID_ARGUMENT && e instanceof org.bukkit.entity.Player)) {
             Ctx.check(status, "Entity data");
         }
     }

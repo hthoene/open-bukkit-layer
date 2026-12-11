@@ -31,14 +31,15 @@ final class SelfTest750 {
 
     private static org.bukkit.plugin.Plugin plugin() {
         return (org.bukkit.plugin.Plugin) java.lang.reflect.Proxy.newProxyInstance(
-                SelfTest750.class.getClassLoader(), new Class<?>[] {org.bukkit.plugin.Plugin.class}, (proxy, method, a) ->
-                        switch (method.getName()) {
-                            case "isEnabled" -> true;
-                            case "getName" -> "SelfTest750";
-                            case "hashCode" -> System.identityHashCode(proxy);
-                            case "equals" -> proxy == a[0];
-                            default -> throw new UnsupportedOperationException(method.getName());
-                        });
+                SelfTest750.class.getClassLoader(),
+                new Class<?>[] {org.bukkit.plugin.Plugin.class},
+                (proxy, method, a) -> switch (method.getName()) {
+                    case "isEnabled" -> true;
+                    case "getName" -> "SelfTest750";
+                    case "hashCode" -> System.identityHashCode(proxy);
+                    case "equals" -> proxy == a[0];
+                    default -> throw new UnsupportedOperationException(method.getName());
+                });
     }
 
     private static Listener listen(Class<? extends Event> type, EventExecutor executor) {
@@ -65,7 +66,8 @@ final class SelfTest750 {
             check(hs != null && hs.getOriginalHandshake().equals("play.example"), "handshake: host without port");
             check("127.0.0.1".equals(hs.getOriginalSocketAddressHostname()), "handshake: the socket's address");
             check(hs.isCancelled(), "handshake: cancelled by default (the server's own handshake)");
-            check(Component.text("no").equals(PreLogin.handshake("127.0.0.1", "fail.example:25565")),
+            check(
+                    Component.text("no").equals(PreLogin.handshake("127.0.0.1", "fail.example:25565")),
                     "handshake: a failed one refuses with its message");
         } finally {
             HandlerList.unregisterAll(listener);
@@ -85,10 +87,14 @@ final class SelfTest750 {
         try {
             check("say hello".equals(Events.decorateCommand(null, "say hi")), "decorate: console say");
             check(seen.get() != null && seen.get().player() == null, "decorate: the console has no player");
-            check("msg Steve hello".equals(Events.decorateCommand(null, "msg Steve hi")), "decorate: msg keeps its target");
+            check(
+                    "msg Steve hello".equals(Events.decorateCommand(null, "msg Steve hi")),
+                    "decorate: msg keeps its target");
             check(Events.decorateCommand(null, "say other") == null, "decorate: an unchanged message stays");
             seen.set(null);
-            check(Events.decorateCommand(null, "time set day") == null && seen.get() == null, "decorate: only chat commands");
+            check(
+                    Events.decorateCommand(null, "time set day") == null && seen.get() == null,
+                    "decorate: only chat commands");
         } finally {
             HandlerList.unregisterAll(listener);
         }

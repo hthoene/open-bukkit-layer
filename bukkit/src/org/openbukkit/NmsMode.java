@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.boot.LayerLoader;
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.*;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
@@ -23,6 +20,9 @@ import java.util.function.Predicate;
 import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
 import java.util.zip.ZipInputStream;
+import org.openbukkit.abi.*;
+import org.openbukkit.boot.LayerLoader;
+import org.openbukkit.jvm.Native;
 
 /**
  * NMS mode: plugins that use Minecraft's internals ({@code net.minecraft.*}, CraftBukkit) get
@@ -40,6 +40,7 @@ public final class NmsMode {
     private static volatile boolean running;
     /** Whether {@link #enable} has run (the shadow server started or failed). */
     private static volatile boolean started;
+
     private static volatile String off = "no installed plugin uses Minecraft's internals";
     private static CompletableFuture<Void> bootstrap;
     /** {@code bukkit.data-fixer-keep}: seconds Mojang's data fixer stays after its last use. */
@@ -59,11 +60,11 @@ public final class NmsMode {
     public static void require(String what) {
         if (!running) {
             if (attached && !started) {
-                throw new NotYet("Open Bukkit Layer: " + what + " needs Minecraft's internals (NMS mode), which start with "
-                        + "the worlds");
+                throw new NotYet("Open Bukkit Layer: " + what
+                        + " needs Minecraft's internals (NMS mode), which start with " + "the worlds");
             }
-            throw new UnsupportedOperationException("Open Bukkit Layer: " + what + " needs Minecraft's internals (NMS mode), "
-                    + "which are off: " + off);
+            throw new UnsupportedOperationException("Open Bukkit Layer: " + what
+                    + " needs Minecraft's internals (NMS mode), " + "which are off: " + off);
         }
     }
 
@@ -114,7 +115,8 @@ public final class NmsMode {
     private static final String LIBBY = "/alessiodp/libby/";
 
     /** cloud's Paper and Bukkit modules as an artifact name next to their group (libby's form). */
-    private static final java.util.regex.Pattern CLOUD_ARTIFACT = java.util.regex.Pattern.compile("cloud-(?:paper|bukkit)(?![\\w-])");
+    private static final java.util.regex.Pattern CLOUD_ARTIFACT =
+            java.util.regex.Pattern.compile("cloud-(?:paper|bukkit)(?![\\w-])");
 
     /** Paper's plugin loader interface: a class naming it may add libraries by their coordinates. */
     private static final String PLUGIN_LOADER = "io/papermc/paper/plugin/loader/PluginLoader";
@@ -171,8 +173,10 @@ public final class NmsMode {
                     // plugin's adapter replaces: the layer brings its own
                     continue;
                 }
-                if (e.getName().endsWith(CLOUD_ARGUMENT_TYPES) || e.getName().endsWith(TAKENAKA_PLATFORMS)
-                        || e.getName().endsWith(LAMP_ARGUMENT_TYPES) || e.getName().endsWith(LOCALE_LIB)) {
+                if (e.getName().endsWith(CLOUD_ARGUMENT_TYPES)
+                        || e.getName().endsWith(TAKENAKA_PLATFORMS)
+                        || e.getName().endsWith(LAMP_ARGUMENT_TYPES)
+                        || e.getName().endsWith(LOCALE_LIB)) {
                     // cloud (shaded under any package) maps Brigadier's argument types through Minecraft's registry
                     return e.getName();
                 }
@@ -181,7 +185,8 @@ public final class NmsMode {
                 }
                 if (e.getName().equals("plugin.yml") || e.getName().equals("paper-plugin.yml")) {
                     try (InputStream in = file.getInputStream(e)) {
-                        var library = LIBRARIES_WITH_INTERNALS.matcher(new String(in.readAllBytes(), StandardCharsets.UTF_8));
+                        var library =
+                                LIBRARIES_WITH_INTERNALS.matcher(new String(in.readAllBytes(), StandardCharsets.UTF_8));
                         if (library.find()) {
                             return e.getName() + " -> library " + library.group();
                         }
@@ -227,15 +232,25 @@ public final class NmsMode {
         long packages = reflected.stream().filter(n -> n.startsWith(PACKAGE)).count();
         if (packages >= PACKAGES) {
             return packages + " Minecraft packages named for reflection, e.g. "
-                    + reflected.stream().filter(n -> n.startsWith(PACKAGE)).findFirst().orElseThrow().substring(PACKAGE.length());
+                    + reflected.stream()
+                            .filter(n -> n.startsWith(PACKAGE))
+                            .findFirst()
+                            .orElseThrow()
+                            .substring(PACKAGE.length());
         }
-        List<String> classes = reflected.stream().filter(n -> n.startsWith("net/minecraft/")).toList();
+        List<String> classes =
+                reflected.stream().filter(n -> n.startsWith("net/minecraft/")).toList();
         if (classes.size() >= MINECRAFT_CLASSES) {
             return classes.size() + " Minecraft classes named for reflection, e.g. " + classes.getFirst();
         }
         long names = reflected.size() - packages;
-        return names >= REFLECTED ? names + " reflective names, e.g. " + reflected.stream()
-                .filter(n -> !n.startsWith(PACKAGE)).findFirst().orElseThrow() : null;
+        return names >= REFLECTED
+                ? names + " reflective names, e.g. "
+                        + reflected.stream()
+                                .filter(n -> !n.startsWith(PACKAGE))
+                                .findFirst()
+                                .orElseThrow()
+                : null;
     }
 
     /**
@@ -256,8 +271,11 @@ public final class NmsMode {
         }
 
         static ScanCache read() {
-            Path dir = Path.of(System.getProperty("openbukkit.jvm.dir", ".")).toAbsolutePath().normalize();
-            ScanCache cache = new ScanCache(dir.resolve("cache").resolve("nms-scan.txt"),
+            Path dir = Path.of(System.getProperty("openbukkit.jvm.dir", "."))
+                    .toAbsolutePath()
+                    .normalize();
+            ScanCache cache = new ScanCache(
+                    dir.resolve("cache").resolve("nms-scan.txt"),
                     stamp(new File(System.getProperty("openbukkit.jvm.main-jar", ""))));
             try {
                 for (String line : Files.readAllLines(cache.file, StandardCharsets.UTF_8)) {
@@ -277,7 +295,9 @@ public final class NmsMode {
         }
 
         String usesInternals(File jar, List<String> replaced) {
-            String key = (stamp(jar) + " " + replaced + " " + layer).replace('\t', ' ').replace('\n', ' ');
+            String key = (stamp(jar) + " " + replaced + " " + layer)
+                    .replace('\t', ' ')
+                    .replace('\n', ' ');
             String hit = known.get(key);
             if (hit == null) {
                 String found = NmsMode.usesInternals(jar, replaced);
@@ -318,8 +338,14 @@ public final class NmsMode {
     /** Netty's executors and thread factories, which plugins take from the server as well (ajLeaderboards). */
     private static final String NETTY_CONCURRENT = "io/netty/util/concurrent/";
 
-    private static final String[] MARKERS = {"net/minecraft/", "org/bukkit/craftbukkit/", NETTY, NETTY_CONCURRENT,
-        "net.minecraft.", "org.bukkit.craftbukkit."};
+    private static final String[] MARKERS = {
+        "net/minecraft/",
+        "org/bukkit/craftbukkit/",
+        NETTY,
+        NETTY_CONCURRENT,
+        "net.minecraft.",
+        "org.bukkit.craftbukkit."
+    };
 
     /**
      * The first internal class a class file links to, null without one; reflective names go to
@@ -334,17 +360,22 @@ public final class NmsMode {
             boolean dotted = marker.indexOf('/') < 0;
             for (int at = text.indexOf(marker); at >= 0; at = text.indexOf(marker, at + 1)) {
                 int end = at + marker.length();
-                while (end < text.length() && (nameChar(text.charAt(end))
-                        || text.charAt(end) == (dotted ? '.' : '/'))) {
+                while (end < text.length()
+                        && (nameChar(text.charAt(end)) || text.charAt(end) == (dotted ? '.' : '/'))) {
                     end++;
                 }
                 String name = text.substring(at, end).replace('.', '/');
-                if (name.matches(".*/v1_\\d+_R\\d+(/.*)?") || name.endsWith("/") || name.lastIndexOf('/') < 0
+                if (name.matches(".*/v1_\\d+_R\\d+(/.*)?")
+                        || name.endsWith("/")
+                        || name.lastIndexOf('/') < 0
                         || !Character.isUpperCase(name.charAt(name.lastIndexOf('/') + 1))) {
                     // an old version's package or a package prefix; a whole package of Minecraft's
                     // (net.minecraft.world.item) is kept: libraries join it with a class name (nightcore)
-                    if (dotted && name.startsWith("net/minecraft/") && !name.endsWith("/")
-                            && !name.matches(".*/v1_\\d+_R\\d+(/.*)?") && name.chars().filter(c -> c == '/').count() >= 2) {
+                    if (dotted
+                            && name.startsWith("net/minecraft/")
+                            && !name.endsWith("/")
+                            && !name.matches(".*/v1_\\d+_R\\d+(/.*)?")
+                            && name.chars().filter(c -> c == '/').count() >= 2) {
                         reflected.add(PACKAGE + name);
                     }
                     continue;
@@ -421,9 +452,10 @@ public final class NmsMode {
             URL[] urls = classPath();
             URLClassLoader boot = new URLClassLoader("openbukkit-nms-boot", new URL[] {urls[0]}, loader.own());
             Class<?> type = boot.loadClass("org.openbukkit.nms.boot.MojangLoader");
-            ClassLoader mojang = (ClassLoader) type.getConstructor(URL[].class, ClassLoader.class).newInstance(urls, loader.own());
-            java.lang.invoke.MethodHandle owns = java.lang.invoke.MethodHandles.publicLookup().findStatic(type, "owns",
-                    java.lang.invoke.MethodType.methodType(boolean.class, String.class));
+            ClassLoader mojang = (ClassLoader)
+                    type.getConstructor(URL[].class, ClassLoader.class).newInstance(urls, loader.own());
+            java.lang.invoke.MethodHandle owns = java.lang.invoke.MethodHandles.publicLookup()
+                    .findStatic(type, "owns", java.lang.invoke.MethodType.methodType(boolean.class, String.class));
             Predicate<String> owned = name -> {
                 try {
                     return (boolean) owns.invokeExact(name);
@@ -434,15 +466,19 @@ public final class NmsMode {
             loader.attach(mojang, owned);
             // The version first, in the loading thread: plugins read it in static initialisers
             // while they load (ScreamingBedWars), before the background bootstrap ends.
-            Class.forName("net.minecraft.SharedConstants", true, mojang).getMethod("tryDetectVersion").invoke(null);
+            Class.forName("net.minecraft.SharedConstants", true, mojang)
+                    .getMethod("tryDetectVersion")
+                    .invoke(null);
             attached = true;
         } catch (Throwable t) {
             off = "Mojang's classes could not be loaded: " + t;
             Native.log(SoulCore.log_level.ERROR, "NMS mode is off: " + Native.trace(t));
             return;
         }
-        Native.log(SoulCore.log_level.INFO, "NMS mode for " + String.join(", ", reasons) + ": Mojang's classes attached in "
-                + (System.nanoTime() - start) / 1_000_000 + " ms; bootstrapping in the background");
+        Native.log(
+                SoulCore.log_level.INFO,
+                "NMS mode for " + String.join(", ", reasons) + ": Mojang's classes attached in "
+                        + (System.nanoTime() - start) / 1_000_000 + " ms; bootstrapping in the background");
         bootstrap = CompletableFuture.runAsync(NmsBridge::bootstrap, r -> {
             Thread t = new Thread(r, "Open Bukkit Layer NMS bootstrap");
             t.setDaemon(true);
@@ -474,8 +510,10 @@ public final class NmsMode {
             // enable() reports it
             return;
         }
-        Native.log(SoulCore.log_level.INFO, "NMS mode: " + jar.getName() + " waited " + (System.nanoTime() - start) / 1_000_000
-                + " ms for Mojang's bootstrap (PacketEvents reads the server while it loads)");
+        Native.log(
+                SoulCore.log_level.INFO,
+                "NMS mode: " + jar.getName() + " waited " + (System.nanoTime() - start) / 1_000_000
+                        + " ms for Mojang's bootstrap (PacketEvents reads the server while it loads)");
     }
 
     /** Waits for Mojang's bootstrap: when the layer loads anew, off the server thread before enable. */
@@ -522,10 +560,16 @@ public final class NmsMode {
             }
             running = true;
             // Paper's MinecraftServer.currentTick (a static field plugins read): set at each tick start.
-            Layer.server.scheduler.sync(null, () -> org.openbukkit.nms.PaperMembers.serverTick(Layer.server.getCurrentTick()),
-                    0, 1, VScheduler.GLOBAL);
-            Native.log(SoulCore.log_level.INFO, "NMS mode: shadow server ready in " + (System.nanoTime() - start) / 1_000_000
-                    + " ms (waited " + (booted - start) / 1_000_000 + " ms for the bootstrap)");
+            Layer.server.scheduler.sync(
+                    null,
+                    () -> org.openbukkit.nms.PaperMembers.serverTick(Layer.server.getCurrentTick()),
+                    0,
+                    1,
+                    VScheduler.GLOBAL);
+            Native.log(
+                    SoulCore.log_level.INFO,
+                    "NMS mode: shadow server ready in " + (System.nanoTime() - start) / 1_000_000 + " ms (waited "
+                            + (booted - start) / 1_000_000 + " ms for the bootstrap)");
         } catch (Throwable t) {
             off = "the shadow server failed to start: " + t;
             Native.log(SoulCore.log_level.ERROR, "NMS mode is off: " + Native.trace(t));
@@ -552,14 +596,16 @@ public final class NmsMode {
         if (!running) {
             return;
         }
-        Thread thread = new Thread(() -> {
-            try {
-                Thread.sleep(STARTUP_GC_DELAY_MS);
-            } catch (InterruptedException e) {
-                return;
-            }
-            System.gc();
-        }, "Open Bukkit Layer startup GC");
+        Thread thread = new Thread(
+                () -> {
+                    try {
+                        Thread.sleep(STARTUP_GC_DELAY_MS);
+                    } catch (InterruptedException e) {
+                        return;
+                    }
+                    System.gc();
+                },
+                "Open Bukkit Layer startup GC");
         thread.setDaemon(true);
         thread.start();
     }
@@ -601,8 +647,8 @@ public final class NmsMode {
     }
 
     /** A Paper command source that is Mojang's as well ({@code PaperCommands.Source.of} in NMS mode). */
-    public static io.papermc.paper.command.brigadier.CommandSourceStack paperSource(org.bukkit.command.CommandSender sender,
-            org.bukkit.Location at, org.bukkit.entity.Entity executor) {
+    public static io.papermc.paper.command.brigadier.CommandSourceStack paperSource(
+            org.bukkit.command.CommandSender sender, org.bukkit.Location at, org.bukkit.entity.Entity executor) {
         return NmsBridge.paperSource(sender, at, executor);
     }
 
@@ -663,37 +709,37 @@ public final class NmsMode {
 
     /** A value of one of Mojang's registries ({@code registry} without namespace: {@code entity_type}); null when unknown. */
     public static Object registryValue(String registry, org.bukkit.NamespacedKey key) {
-        return NmsBridge.registryValue(registry, key);
+        return NmsRegistries.registryValue(registry, key);
     }
 
     /** The holder of a value of one of Mojang's registries; null when unknown. */
     public static Object registryHolder(String registry, org.bukkit.NamespacedKey key) {
-        return NmsBridge.registryHolder(registry, key);
+        return NmsRegistries.registryHolder(registry, key);
     }
 
     /** The key of a value of one of Mojang's registries; null when it is not registered. */
     public static org.bukkit.NamespacedKey registryKey(String registry, Object value) {
-        return NmsBridge.registryKey(registry, value);
+        return NmsRegistries.registryKey(registry, value);
     }
 
     /** The shadow server's registries ({@code RegistryAccess}). */
     public static Object registries() {
-        return NmsBridge.registries();
+        return NmsRegistries.registries();
     }
 
     /** The class of Mojang's entities of a Bukkit entity interface (their mirrors); null when unknown. */
     static Class<?> entityClass(Class<?> bukkit) {
-        return NmsBridge.entityClass(bukkit);
+        return NmsRegistries.entityClass(bukkit);
     }
 
     /** A potion's effects from Mojang's {@code potion} registry. */
     static org.bukkit.potion.PotionType.InternalPotionData potionData(org.bukkit.NamespacedKey key) {
-        return NmsBridge.potionData(key);
+        return NmsRegistries.potionData(key);
     }
 
     /** Mojang's compound tag of an SNBT compound ({@code CraftPersistentDataContainer.toTagCompound}). */
     public static Object tag(String snbt) {
-        return NmsBridge.tag(snbt);
+        return NmsRegistries.tag(snbt);
     }
 
     /** The SNBT of one of Mojang's tags. */
@@ -748,7 +794,8 @@ public final class NmsMode {
             try {
                 NmsBridge.joined(player);
             } catch (Throwable t) {
-                Native.log(SoulCore.log_level.ERROR, "NMS mode: no mirror for player " + player + ": " + Native.trace(t));
+                Native.log(
+                        SoulCore.log_level.ERROR, "NMS mode: no mirror for player " + player + ": " + Native.trace(t));
             }
         }
     }
@@ -771,14 +818,17 @@ public final class NmsMode {
             try (var files = Files.walk(out.resolve("libraries"))) {
                 String sep = out.getFileSystem().getSeparator();
                 String want = path.replace("/", sep);
-                return files.filter(p -> p.toString().endsWith(".jar") && out.relativize(p).toString()
-                        .startsWith("libraries" + sep + want)).findFirst().map(p -> {
+                return files.filter(p -> p.toString().endsWith(".jar")
+                                && out.relativize(p).toString().startsWith("libraries" + sep + want))
+                        .findFirst()
+                        .map(p -> {
                             try {
                                 return p.toUri().toURL();
                             } catch (java.net.MalformedURLException e) {
                                 return null;
                             }
-                        }).orElse(null);
+                        })
+                        .orElse(null);
             }
         } catch (Exception e) {
             Native.log(SoulCore.log_level.WARN, "No " + path + " from Minecraft's server jar: " + e);
@@ -788,7 +838,9 @@ public final class NmsMode {
 
     /** Mojang's server jar unpacked into {@code libraries/minecraft/<sha1>/} (once). */
     static Path unpacked() throws Exception {
-        Path dir = Path.of(System.getProperty("openbukkit.jvm.dir")).toAbsolutePath().normalize();
+        Path dir = Path.of(System.getProperty("openbukkit.jvm.dir"))
+                .toAbsolutePath()
+                .normalize();
         var s = Native.scratch();
         MemorySegment buf = s.strBuf(4096);
         int status = SoulHosting.vanilla_server_jar(Native.plugin, buf);
@@ -818,8 +870,11 @@ public final class NmsMode {
     static URL[] jarsOf(Path unpacked) throws IOException {
         List<URL> urls = new ArrayList<>();
         try (var files = Files.walk(unpacked)) {
-            for (Path p : files.filter(p -> p.toString().endsWith(".jar")).sorted().toList()) {
-                urls.add(p.toString().contains("versions") ? 0 : urls.size(), p.toUri().toURL());
+            for (Path p :
+                    files.filter(p -> p.toString().endsWith(".jar")).sorted().toList()) {
+                urls.add(
+                        p.toString().contains("versions") ? 0 : urls.size(),
+                        p.toUri().toURL());
             }
         }
         return urls.toArray(URL[]::new);
@@ -831,7 +886,9 @@ public final class NmsMode {
      * {@code libraries/minecraft/<sha1>/}.
      */
     private static URL[] classPath() throws Exception {
-        Path dir = Path.of(System.getProperty("openbukkit.jvm.dir")).toAbsolutePath().normalize();
+        Path dir = Path.of(System.getProperty("openbukkit.jvm.dir"))
+                .toAbsolutePath()
+                .normalize();
         Path module = dir.resolve("nms.jar");
         if (!Files.isRegularFile(module)) {
             throw new IOException("missing " + module);
@@ -840,7 +897,8 @@ public final class NmsMode {
         List<URL> urls = new ArrayList<>();
         urls.add(module.toUri().toURL());
         try (var files = Files.walk(out)) {
-            List<Path> jars = files.filter(p -> p.toString().endsWith(".jar")).sorted().toList();
+            List<Path> jars =
+                    files.filter(p -> p.toString().endsWith(".jar")).sorted().toList();
             for (Path p : jars) {
                 if (p.toString().contains("versions")) {
                     urls.add(1, p.toUri().toURL());
@@ -864,8 +922,13 @@ public final class NmsMode {
             out.setLevel(java.util.zip.Deflater.BEST_SPEED);
             for (var e = zip.getNextEntry(); e != null; e = zip.getNextEntry()) {
                 String n = e.getName().toUpperCase(Locale.ROOT);
-                if (n.equals("META-INF/MANIFEST.MF") || (n.startsWith("META-INF/") && n.indexOf('/', 9) < 0
-                        && (n.endsWith(".SF") || n.endsWith(".RSA") || n.endsWith(".DSA") || n.endsWith(".EC")))) {
+                if (n.equals("META-INF/MANIFEST.MF")
+                        || (n.startsWith("META-INF/")
+                                && n.indexOf('/', 9) < 0
+                                && (n.endsWith(".SF")
+                                        || n.endsWith(".RSA")
+                                        || n.endsWith(".DSA")
+                                        || n.endsWith(".EC")))) {
                     continue;
                 }
                 out.putNextEntry(new java.util.zip.ZipEntry(e.getName()));
@@ -904,7 +967,8 @@ public final class NmsMode {
         try (JarFile file = new JarFile(jar.toFile())) {
             for (JarEntry e : java.util.Collections.list(file.entries())) {
                 String n = e.getName();
-                if (e.isDirectory() || !n.endsWith(".jar")
+                if (e.isDirectory()
+                        || !n.endsWith(".jar")
                         || !(n.startsWith("META-INF/versions/") || n.startsWith("META-INF/libraries/"))) {
                     continue;
                 }

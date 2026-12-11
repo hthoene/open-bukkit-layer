@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit.boot;
 
-import org.openbukkit.jvm.JvmPlugin;
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.*;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
@@ -22,6 +19,9 @@ import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
+import org.openbukkit.abi.*;
+import org.openbukkit.jvm.JvmPlugin;
+import org.openbukkit.jvm.Native;
 
 /**
  * Starts the layer: makes sure the Paper API and its libraries are present (downloaded from
@@ -53,24 +53,32 @@ public final class Bootstrap implements JvmPlugin {
         } else {
             Path dir = Path.of(System.getProperty("openbukkit.jvm.dir"), "libraries");
             List<URL> urls = new ArrayList<>();
-            urls.add(Path.of(System.getProperty("openbukkit.jvm.main-jar")).toUri().toURL());
+            urls.add(Path.of(System.getProperty("openbukkit.jvm.main-jar"))
+                    .toUri()
+                    .toURL());
             // Checked (SHA-256) or downloaded side by side: one after the other took a tenth of
             // a second of every start (#594). The order stays.
-            for (Path library : lines("/libraries.txt").parallelStream().map(line -> {
-                try {
-                    return library(dir, line);
-                } catch (Exception e) {
-                    throw new IllegalStateException(e);
-                }
-            }).toList()) {
+            for (Path library : lines("/libraries.txt").parallelStream()
+                    .map(line -> {
+                        try {
+                            return library(dir, line);
+                        } catch (Exception e) {
+                            throw new IllegalStateException(e);
+                        }
+                    })
+                    .toList()) {
                 urls.add(library.toUri().toURL());
             }
             loader = new LayerLoader(urls.toArray(URL[]::new), ClassLoader.getSystemClassLoader());
             this.loader = (LayerLoader) loader;
         }
         Thread.currentThread().setContextClassLoader(loader);
-        layer = (JvmPlugin) Class.forName("org.openbukkit.Layer", true, loader).getConstructor().newInstance();
-        Native.log(SoulCore.log_level.INFO, "Open Bukkit Layer classes ready in " + (System.nanoTime() - start) / 1_000_000 + " ms");
+        layer = (JvmPlugin) Class.forName("org.openbukkit.Layer", true, loader)
+                .getConstructor()
+                .newInstance();
+        Native.log(
+                SoulCore.log_level.INFO,
+                "Open Bukkit Layer classes ready in " + (System.nanoTime() - start) / 1_000_000 + " ms");
         layer.load();
     }
 
@@ -137,10 +145,14 @@ public final class Bootstrap implements JvmPlugin {
             return file;
         }
         Files.createDirectories(file.getParent());
-        HttpClient http = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL)
-                .connectTimeout(CONNECT_TIMEOUT).build();
+        HttpClient http = HttpClient.newBuilder()
+                .followRedirects(HttpClient.Redirect.NORMAL)
+                .connectTimeout(CONNECT_TIMEOUT)
+                .build();
         for (String repo : REPOSITORIES) {
-            HttpRequest request = HttpRequest.newBuilder(URI.create(repo + path)).timeout(DOWNLOAD_TIMEOUT).build();
+            HttpRequest request = HttpRequest.newBuilder(URI.create(repo + path))
+                    .timeout(DOWNLOAD_TIMEOUT)
+                    .build();
             Path tmp = file.resolveSibling(file.getFileName() + ".part");
             HttpResponse<Path> response;
             try {

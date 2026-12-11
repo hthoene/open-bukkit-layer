@@ -31,6 +31,7 @@ public final class OpenBukkitMessages implements MessageComponentSerializer {
     /** The component of a command error: its own when a plugin made it from one, else its text. */
     public static Component of(com.mojang.brigadier.exceptions.CommandSyntaxException e) {
         return e.getRawMessage() instanceof ComponentMessage m && e.getInput() == null
-                ? m.component() : Component.text(String.valueOf(e.getMessage()));
+                ? m.component()
+                : Component.text(String.valueOf(e.getMessage()));
     }
 }

@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package io.papermc.paper.datacomponent.item.consumable;
 
-import org.openbukkit.VUseComponents;
 import io.papermc.paper.registry.set.RegistryKeySet;
 import java.util.List;
 import net.kyori.adventure.key.Key;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
+import org.openbukkit.VUseComponents;
 
 /**
  * Paper's consume effects on Soulshale (found through {@link java.util.ServiceLoader}; in the

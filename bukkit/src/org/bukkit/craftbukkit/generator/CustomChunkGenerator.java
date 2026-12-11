@@ -33,7 +33,8 @@ public class CustomChunkGenerator extends ChunkGenerator {
     private final ChunkGenerator delegate;
     private final org.bukkit.generator.ChunkGenerator generator;
 
-    public CustomChunkGenerator(ServerLevel world, ChunkGenerator delegate, org.bukkit.generator.ChunkGenerator generator) {
+    public CustomChunkGenerator(
+            ServerLevel world, ChunkGenerator delegate, org.bukkit.generator.ChunkGenerator generator) {
         super(delegate.getBiomeSource(), delegate::getBiomeGenerationSettings);
         this.world = world;
         this.delegate = delegate;
@@ -71,8 +72,14 @@ public class CustomChunkGenerator extends ChunkGenerator {
     }
 
     @Override
-    public CompletableFuture<ChunkAccess> buildTerrain(ChunkAccess chunk, Blender blender, RandomState random,
-            StructureManager structures, BiomeManager biomes, WorldGenRegion region, Set<Holder<Biome>> used) {
+    public CompletableFuture<ChunkAccess> buildTerrain(
+            ChunkAccess chunk,
+            Blender blender,
+            RandomState random,
+            StructureManager structures,
+            BiomeManager biomes,
+            WorldGenRegion region,
+            Set<Holder<Biome>> used) {
         return delegate.buildTerrain(chunk, blender, random, structures, biomes, region, used);
     }
 

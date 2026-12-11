@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.*;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+
 import io.papermc.paper.plugin.configuration.PluginMeta;
 import java.io.File;
 import java.lang.foreign.MemorySegment;
@@ -31,8 +31,8 @@ import org.bukkit.plugin.PluginLoader;
 import org.bukkit.plugin.RegisteredListener;
 import org.bukkit.plugin.SimplePluginManager;
 import org.bukkit.plugin.java.JavaPlugin;
-
-import static java.lang.foreign.ValueLayout.JAVA_INT;
+import org.openbukkit.abi.*;
+import org.openbukkit.jvm.Native;
 
 /**
  * Plugins, event dispatch and Bukkit's permission registry, behind the server's
@@ -69,7 +69,8 @@ public abstract class VPluginManager implements org.bukkit.plugin.PluginManager 
     }
 
     private static UnsupportedOperationException unsupported(String what) {
-        return new UnsupportedOperationException("Open Bukkit Layer: PluginManager." + what + " is not implemented yet");
+        return new UnsupportedOperationException(
+                "Open Bukkit Layer: PluginManager." + what + " is not implemented yet");
     }
 
     // ----- Plugins
@@ -103,7 +104,8 @@ public abstract class VPluginManager implements org.bukkit.plugin.PluginManager 
         Plugin p = plugins.get(name);
         if (p == null) {
             for (Plugin q : plugins.values()) {
-                if (q.getName().equalsIgnoreCase(name) || q.getPluginMeta().getProvidedPlugins().contains(name)) {
+                if (q.getName().equalsIgnoreCase(name)
+                        || q.getPluginMeta().getProvidedPlugins().contains(name)) {
                     return q;
                 }
             }
@@ -144,13 +146,16 @@ public abstract class VPluginManager implements org.bukkit.plugin.PluginManager 
             return;
         }
         try {
-            Native.log(SoulCore.log_level.INFO, "Enabling " + plugin.getPluginMeta().getDisplayName());
+            Native.log(
+                    SoulCore.log_level.INFO,
+                    "Enabling " + plugin.getPluginMeta().getDisplayName());
             SET_ENABLED.invoke(java, true);
             if (plugin.isEnabled()) {
                 callEvent(new org.bukkit.event.server.PluginEnableEvent(plugin));
             }
         } catch (java.lang.reflect.InvocationTargetException e) {
-            Native.log(SoulCore.log_level.ERROR, "Error enabling " + plugin.getName() + ": " + Native.trace(e.getCause()));
+            Native.log(
+                    SoulCore.log_level.ERROR, "Error enabling " + plugin.getName() + ": " + Native.trace(e.getCause()));
             failedEnable(plugin);
         } catch (Throwable t) {
             Native.log(SoulCore.log_level.ERROR, "Error enabling " + plugin.getName() + ": " + Native.trace(t));
@@ -180,14 +185,18 @@ public abstract class VPluginManager implements org.bukkit.plugin.PluginManager 
         try {
             SET_ENABLED.invoke(java, false);
         } catch (java.lang.reflect.InvocationTargetException e) {
-            Native.log(SoulCore.log_level.ERROR, "Error disabling " + plugin.getName() + ": " + Native.trace(e.getCause()));
+            Native.log(
+                    SoulCore.log_level.ERROR,
+                    "Error disabling " + plugin.getName() + ": " + Native.trace(e.getCause()));
         } catch (Throwable t) {
             Native.log(SoulCore.log_level.ERROR, "Error disabling " + plugin.getName() + ": " + Native.trace(t));
         }
         try {
             callEvent(new org.bukkit.event.server.PluginDisableEvent(plugin));
         } catch (Throwable t) {
-            Native.log(SoulCore.log_level.ERROR, "Error passing PluginDisableEvent of " + plugin.getName() + ": " + Native.trace(t));
+            Native.log(
+                    SoulCore.log_level.ERROR,
+                    "Error passing PluginDisableEvent of " + plugin.getName() + ": " + Native.trace(t));
         }
         Layer.server.scheduler.cancelTasks(plugin);
         ChunkLoads.dropPlugin(null, plugin);
@@ -309,35 +318,51 @@ public abstract class VPluginManager implements org.bukkit.plugin.PluginManager 
     @Override
     public void registerEvents(Listener listener, Plugin plugin) {
         if (!plugin.isEnabled()) {
-            throw new org.bukkit.plugin.IllegalPluginAccessException("Plugin attempted to register " + listener + " while not enabled");
+            throw new org.bukkit.plugin.IllegalPluginAccessException(
+                    "Plugin attempted to register " + listener + " while not enabled");
         }
         Set<Method> methods = new HashSet<>(List.of(listener.getClass().getMethods()));
         methods.addAll(List.of(listener.getClass().getDeclaredMethods()));
         for (Method m : methods) {
             EventHandler handler = m.getAnnotation(EventHandler.class);
-            if (handler == null || m.isBridge() || m.isSynthetic() || m.getParameterCount() != 1
+            if (handler == null
+                    || m.isBridge()
+                    || m.isSynthetic()
+                    || m.getParameterCount() != 1
                     || !Event.class.isAssignableFrom(m.getParameterTypes()[0])) {
                 continue;
             }
             Class<? extends Event> type = m.getParameterTypes()[0].asSubclass(Event.class);
             m.setAccessible(true);
             EventExecutor executor = EventExecutor.create(m, type);
-            handlers(type).register(new RegisteredListener(listener, executor, handler.priority(), plugin, handler.ignoreCancelled()));
+            handlers(type)
+                    .register(new RegisteredListener(
+                            listener, executor, handler.priority(), plugin, handler.ignoreCancelled()));
             Events.listened(type);
         }
     }
 
     @Override
-    public void registerEvent(Class<? extends Event> event, Listener listener, EventPriority priority,
-            EventExecutor executor, Plugin plugin) {
+    public void registerEvent(
+            Class<? extends Event> event,
+            Listener listener,
+            EventPriority priority,
+            EventExecutor executor,
+            Plugin plugin) {
         registerEvent(event, listener, priority, executor, plugin, false);
     }
 
     @Override
-    public void registerEvent(Class<? extends Event> event, Listener listener, EventPriority priority,
-            EventExecutor executor, Plugin plugin, boolean ignoreCancelled) {
+    public void registerEvent(
+            Class<? extends Event> event,
+            Listener listener,
+            EventPriority priority,
+            EventExecutor executor,
+            Plugin plugin,
+            boolean ignoreCancelled) {
         if (!plugin.isEnabled()) {
-            throw new org.bukkit.plugin.IllegalPluginAccessException("Plugin attempted to register " + event + " while not enabled");
+            throw new org.bukkit.plugin.IllegalPluginAccessException(
+                    "Plugin attempted to register " + event + " while not enabled");
         }
         handlers(event).register(new RegisteredListener(listener, executor, priority, plugin, ignoreCancelled));
         Events.listened(event);
@@ -365,7 +390,8 @@ public abstract class VPluginManager implements org.bukkit.plugin.PluginManager 
                     throw new IllegalStateException(e);
                 }
             }
-            throw new org.bukkit.plugin.IllegalPluginAccessException(type.getName() + " has no static getHandlerList()");
+            throw new org.bukkit.plugin.IllegalPluginAccessException(
+                    type.getName() + " has no static getHandlerList()");
         }
     };
 
@@ -386,8 +412,11 @@ public abstract class VPluginManager implements org.bukkit.plugin.PluginManager 
             try {
                 listener.callEvent(event);
             } catch (Throwable t) {
-                RepeatedErrors.log(SoulCore.log_level.ERROR, "Could not pass event " + event.getEventName() + " to "
-                        + listener.getPlugin().getPluginMeta().getDisplayName(), t);
+                RepeatedErrors.log(
+                        SoulCore.log_level.ERROR,
+                        "Could not pass event " + event.getEventName() + " to "
+                                + listener.getPlugin().getPluginMeta().getDisplayName(),
+                        t);
             }
         }
     }
@@ -399,7 +428,8 @@ public abstract class VPluginManager implements org.bukkit.plugin.PluginManager 
 
     /** Paper's {@code overridePermissionManager}: the permission methods go to {@code manager}; null restores the server's. */
     @Override
-    public void overridePermissionManager(org.bukkit.plugin.Plugin plugin, io.papermc.paper.plugin.PermissionManager manager) {
+    public void overridePermissionManager(
+            org.bukkit.plugin.Plugin plugin, io.papermc.paper.plugin.PermissionManager manager) {
         // This manager (or Bukkit's view of it) as the override is the server's own.
         permissionOverride = manager == this || manager == spm ? null : manager;
     }
@@ -526,7 +556,9 @@ public abstract class VPluginManager implements org.bukkit.plugin.PluginManager 
             o.subscribeToPermission(permission, permissible);
             return;
         }
-        spm.permSubs.computeIfAbsent(permission.toLowerCase(Locale.ROOT), k -> new WeakHashMap<>()).put(permissible, true);
+        spm.permSubs
+                .computeIfAbsent(permission.toLowerCase(Locale.ROOT), k -> new WeakHashMap<>())
+                .put(permissible, true);
     }
 
     @Override

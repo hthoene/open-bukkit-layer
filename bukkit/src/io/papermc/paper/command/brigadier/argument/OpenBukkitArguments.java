@@ -4,14 +4,10 @@ package io.papermc.paper.command.brigadier.argument;
 import com.mojang.brigadier.LiteralMessage;
 import com.mojang.brigadier.StringReader;
 import com.mojang.brigadier.arguments.ArgumentType;
-import com.mojang.brigadier.exceptions.CommandSyntaxException;
-import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
 import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.exceptions.DynamicCommandExceptionType;
-import org.openbukkit.ArgumentValues;
-import org.openbukkit.Impl;
-import org.openbukkit.Snbt;
-import org.openbukkit.VItemStack;
+import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.argument.predicate.BlockInWorldPredicate;
 import io.papermc.paper.command.brigadier.argument.predicate.ItemStackPredicate;
@@ -26,6 +22,10 @@ import org.bukkit.Bukkit;
 import org.bukkit.block.BlockState;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.scoreboard.Criteria;
+import org.openbukkit.ArgumentValues;
+import org.openbukkit.Impl;
+import org.openbukkit.Snbt;
+import org.openbukkit.VItemStack;
 
 /**
  * Paper's Vanilla argument types ({@code ArgumentTypes}): item stacks, block states, block and
@@ -34,7 +34,8 @@ import org.bukkit.scoreboard.Criteria;
  * {@link VanillaArgumentProvider} (in its package: the interface is not public).
  */
 public abstract class OpenBukkitArguments extends VanillaArguments {
-    private static final SimpleCommandExceptionType BAD_ITEM = new SimpleCommandExceptionType(new LiteralMessage("Invalid item"));
+    private static final SimpleCommandExceptionType BAD_ITEM =
+            new SimpleCommandExceptionType(new LiteralMessage("Invalid item"));
 
     protected OpenBukkitArguments() {}
 
@@ -66,7 +67,8 @@ public abstract class OpenBukkitArguments extends VanillaArguments {
             new DynamicCommandExceptionType(v -> new LiteralMessage("Unknown criterion '" + v + "'"));
     private static final SimpleCommandExceptionType UNCLOSED_PROPERTIES =
             new SimpleCommandExceptionType(new LiteralMessage("Expected closing ] for block state properties"));
-    private static final SimpleCommandExceptionType BAD_NBT = new SimpleCommandExceptionType(new LiteralMessage("Invalid NBT"));
+    private static final SimpleCommandExceptionType BAD_NBT =
+            new SimpleCommandExceptionType(new LiteralMessage("Invalid NBT"));
     private static final SimpleCommandExceptionType SUB_PREDICATES =
             new SimpleCommandExceptionType(new LiteralMessage("Item sub-predicates (~) are not supported"));
 
@@ -76,7 +78,10 @@ public abstract class OpenBukkitArguments extends VanillaArguments {
             StringBuilder b = new StringBuilder(id);
             if (!properties.isEmpty()) {
                 b.append('[');
-                properties.forEach((k, v) -> b.append(b.charAt(b.length() - 1) == '[' ? "" : ",").append(k).append('=').append(v));
+                properties.forEach((k, v) -> b.append(b.charAt(b.length() - 1) == '[' ? "" : ",")
+                        .append(k)
+                        .append('=')
+                        .append(v));
                 b.append(']');
             }
             return b.toString();
@@ -230,7 +235,8 @@ public abstract class OpenBukkitArguments extends VanillaArguments {
                 }
                 List<List<ComponentTest>> all = readTests(reader);
                 String item = id;
-                return stack -> stack != null && (any || ArgumentValues.itemIs(stack, item, tag))
+                return stack -> stack != null
+                        && (any || ArgumentValues.itemIs(stack, item, tag))
                         && all.stream().allMatch(or -> or.stream().anyMatch(t -> t.test(stack)));
             }
 
@@ -329,8 +335,8 @@ public abstract class OpenBukkitArguments extends VanillaArguments {
                     }
 
                     @Override
-                    public CompletableFuture<SignedMessage> resolveSignedMessage(String argument,
-                            CommandContext<CommandSourceStack> context) {
+                    public CompletableFuture<SignedMessage> resolveSignedMessage(
+                            String argument, CommandContext<CommandSourceStack> context) {
                         return CompletableFuture.completedFuture(SignedMessage.system(text, Component.text(text)));
                     }
                 };

@@ -26,8 +26,16 @@ public class CraftWorldInfo implements WorldInfo {
     private final DimensionType type;
     private final UUID uid;
 
-    public CraftWorldInfo(String name, NamespacedKey key, long seed, FeatureFlagSet features, World.Environment environment,
-            DimensionType type, ChunkGenerator generator, RegistryAccess registries, UUID uid) {
+    public CraftWorldInfo(
+            String name,
+            NamespacedKey key,
+            long seed,
+            FeatureFlagSet features,
+            World.Environment environment,
+            DimensionType type,
+            ChunkGenerator generator,
+            RegistryAccess registries,
+            UUID uid) {
         this.name = name;
         this.key = key;
         this.seed = seed;
@@ -70,7 +78,8 @@ public class CraftWorldInfo implements WorldInfo {
     /** Vanilla's biome source of the world: it exists once the world does ({@code World.vanillaBiomeProvider()}). */
     @Override
     public BiomeProvider vanillaBiomeProvider() {
-        throw new UnsupportedOperationException("Open Bukkit Layer: the vanilla biome provider of " + name + " exists once the world does");
+        throw new UnsupportedOperationException(
+                "Open Bukkit Layer: the vanilla biome provider of " + name + " exists once the world does");
     }
 
     public Set<FeatureFlag> getFeatureFlags() {

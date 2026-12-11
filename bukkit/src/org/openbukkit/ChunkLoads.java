@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.abi.*;
 import io.papermc.paper.world.chunk.ChunkGenerationState;
 import java.io.ByteArrayInputStream;
 import java.io.DataInputStream;
@@ -18,6 +17,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicBoolean;
+import org.openbukkit.abi.*;
 
 /**
  * The chunk loads of {@code World.getChunkAtAsync} in one world, without blocking it: a chunk
@@ -137,7 +137,9 @@ final class ChunkLoads {
             if (world != null && loads.world != world.id) {
                 continue;
             }
-            for (Iterator<Map.Entry<Long, Set<org.bukkit.plugin.Plugin>>> it = loads.pluginTickets.entrySet().iterator(); it.hasNext(); ) {
+            for (Iterator<Map.Entry<Long, Set<org.bukkit.plugin.Plugin>>> it =
+                            loads.pluginTickets.entrySet().iterator();
+                    it.hasNext(); ) {
                 var e = it.next();
                 if (e.getValue().remove(plugin) && e.getValue().isEmpty()) {
                     it.remove();
@@ -291,7 +293,8 @@ final class ChunkLoads {
         if (handle == 0) {
             return ChunkGenerationState.NOT_GENERATED;
         }
-        return CompletableFuture.supplyAsync(() -> state(NativeAccess.chunkCaptureNbt(handle)), CHUNK_READS).join();
+        return CompletableFuture.supplyAsync(() -> state(NativeAccess.chunkCaptureNbt(handle)), CHUNK_READS)
+                .join();
     }
 
     /**
@@ -303,17 +306,21 @@ final class ChunkLoads {
         if (handle == 0) {
             return 0;
         }
-        return CompletableFuture.supplyAsync(() -> {
-            byte[] nbt = NativeAccess.chunkCaptureNbt(handle);
-            if (nbt == null) {
-                return 0L;
-            }
-            try {
-                return topLevelLong(new DataInputStream(new ByteArrayInputStream(nbt)), "InhabitedTime");
-            } catch (IOException e) {
-                return 0L;
-            }
-        }, CHUNK_READS).join();
+        return CompletableFuture.supplyAsync(
+                        () -> {
+                            byte[] nbt = NativeAccess.chunkCaptureNbt(handle);
+                            if (nbt == null) {
+                                return 0L;
+                            }
+                            try {
+                                return topLevelLong(
+                                        new DataInputStream(new ByteArrayInputStream(nbt)), "InhabitedTime");
+                            } catch (IOException e) {
+                                return 0L;
+                            }
+                        },
+                        CHUNK_READS)
+                .join();
     }
 
     /** A long entry of the root compound of binary NBT, 0 without one. */

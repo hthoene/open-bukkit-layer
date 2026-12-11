@@ -21,6 +21,7 @@ public final class SpigotWorldConfig {
     public int simulationDistance = 10;
     /** {@code entity-tracking-range} in blocks. */
     public int playerTrackingRange = 128;
+
     public int animalTrackingRange = 96;
     public int monsterTrackingRange = 96;
     public int miscTrackingRange = 96;
@@ -28,10 +29,12 @@ public final class SpigotWorldConfig {
     public int otherTrackingRange = 64;
     /** Despawn times in ticks. */
     public int itemDespawnRate = 6000;
+
     public int arrowDespawnRate = 1200;
     public int tridentDespawnRate = 1200;
     /** Hopper timing: ticks between transfers and checks, items per transfer. */
     public int hopperTransfer = 8;
+
     public int hopperCheck = 1;
     public int hopperAmount = 1;
     /** Entities an entity collides with per tick. */

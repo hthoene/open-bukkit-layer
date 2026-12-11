@@ -79,11 +79,11 @@ final class VEntityObjects {
         VEntityKinds.register(TNTPrimed.class, KTNTPrimed.class);
         VEntityKinds.register(ExperienceOrb.class, KExperienceOrb.class);
         VEntityKinds.register(EnderCrystal.class, KEnderCrystal.class);
-        VEntityKinds.register(Minecart.class, KMinecart.class);
-        VEntityKinds.register(CommandMinecart.class, KCommandMinecart.class);
-        VEntityKinds.register(PoweredMinecart.class, KPoweredMinecart.class);
-        VEntityKinds.register(HopperMinecart.class, KHopperMinecart.class);
-        VEntityKinds.register(ExplosiveMinecart.class, KExplosiveMinecart.class);
+        VEntityKinds.register(Minecart.class, VEntityMinecarts.KMinecart.class);
+        VEntityKinds.register(CommandMinecart.class, VEntityMinecarts.KCommandMinecart.class);
+        VEntityKinds.register(PoweredMinecart.class, VEntityMinecarts.KPoweredMinecart.class);
+        VEntityKinds.register(HopperMinecart.class, VEntityMinecarts.KHopperMinecart.class);
+        VEntityKinds.register(ExplosiveMinecart.class, VEntityMinecarts.KExplosiveMinecart.class);
         VEntityKinds.register(Painting.class, KPainting.class);
         VEntityKinds.register(EvokerFangs.class, KEvokerFangs.class);
         VEntityKinds.register(OminousItemSpawner.class, KOminousItemSpawner.class);
@@ -367,7 +367,8 @@ final class VEntityObjects {
         @Override
         default boolean isVisible() {
             // as Paper: the persistent invisibility of Entity.setInvisible counts too
-            return !bool(this, "Invisible") && !(this instanceof VEntity v && v.kept(VEntity.KEPT_PERSISTENT_INVISIBLE, 0) != 0);
+            return !bool(this, "Invisible")
+                    && !(this instanceof VEntity v && v.kept(VEntity.KEPT_PERSISTENT_INVISIBLE, 0) != 0);
         }
 
         @Override
@@ -477,7 +478,10 @@ final class VEntityObjects {
 
     static Transformation transformation(Object v) {
         if (v instanceof Map<?, ?> m) {
-            return new Transformation(vec(m.get("translation"), 0), quat(m.get("left_rotation")), vec(m.get("scale"), 1),
+            return new Transformation(
+                    vec(m.get("translation"), 0),
+                    quat(m.get("left_rotation")),
+                    vec(m.get("scale"), 1),
                     quat(m.get("right_rotation")));
         }
         if (v instanceof List<?> l && l.size() == 16) {
@@ -487,8 +491,11 @@ final class VEntityObjects {
                 a[i] = num(l.get(i));
             }
             Matrix4f m = new Matrix4f().set(a).transpose();
-            return new Transformation(m.getTranslation(new Vector3f()), m.getNormalizedRotation(new Quaternionf()),
-                    m.getScale(new Vector3f()), new Quaternionf());
+            return new Transformation(
+                    m.getTranslation(new Vector3f()),
+                    m.getNormalizedRotation(new Quaternionf()),
+                    m.getScale(new Vector3f()),
+                    new Quaternionf());
         }
         return new Transformation(new Vector3f(), new Quaternionf(), new Vector3f(1, 1, 1), new Quaternionf());
     }
@@ -533,7 +540,9 @@ final class VEntityObjects {
 
         @Override
         default void setTransformationMatrix(Matrix4f matrix) {
-            float[] rowMajor = new Matrix4f(VEntityKinds.notNull(matrix, "Matrix")).transpose().get(new float[16]);
+            float[] rowMajor = new Matrix4f(VEntityKinds.notNull(matrix, "Matrix"))
+                    .transpose()
+                    .get(new float[16]);
             List<Float> values = new ArrayList<>(16);
             for (float f : rowMajor) {
                 values.add(f);
@@ -626,7 +635,8 @@ final class VEntityObjects {
 
         @Override
         default Display.Billboard getBillboard() {
-            Display.Billboard b = VEntityKinds.named(Display.Billboard.class, nbt(this).get("billboard"));
+            Display.Billboard b =
+                    VEntityKinds.named(Display.Billboard.class, nbt(this).get("billboard"));
             return b == null ? Display.Billboard.FIXED : b;
         }
 
@@ -648,7 +658,8 @@ final class VEntityObjects {
 
         @Override
         default Display.Brightness getBrightness() {
-            if (nbt(this).get("brightness") instanceof Map<?, ?> m && m.get("block") instanceof Number block
+            if (nbt(this).get("brightness") instanceof Map<?, ?> m
+                    && m.get("block") instanceof Number block
                     && m.get("sky") instanceof Number sky) {
                 return new Display.Brightness(block.intValue(), sky.intValue());
             }
@@ -752,7 +763,8 @@ final class VEntityObjects {
 
         @Override
         default TextDisplay.TextAlignment getAlignment() {
-            TextDisplay.TextAlignment a = VEntityKinds.named(TextDisplay.TextAlignment.class, nbt(this).get("alignment"));
+            TextDisplay.TextAlignment a = VEntityKinds.named(
+                    TextDisplay.TextAlignment.class, nbt(this).get("alignment"));
             return a == null ? TextDisplay.TextAlignment.CENTER : a;
         }
 
@@ -775,8 +787,8 @@ final class VEntityObjects {
 
         @Override
         default ItemDisplay.ItemDisplayTransform getItemDisplayTransform() {
-            ItemDisplay.ItemDisplayTransform t = VEntityKinds.named(ItemDisplay.ItemDisplayTransform.class,
-                    nbt(this).get("item_display"));
+            ItemDisplay.ItemDisplayTransform t = VEntityKinds.named(
+                    ItemDisplay.ItemDisplayTransform.class, nbt(this).get("item_display"));
             return t == null ? ItemDisplay.ItemDisplayTransform.NONE : t;
         }
 
@@ -815,7 +827,9 @@ final class VEntityObjects {
     }
 
     static Interaction.PreviousInteraction previous(Object v) {
-        if (v instanceof Map<?, ?> m && VEntityKinds.uuid(m.get("player")) != null && m.get("timestamp") instanceof Number t) {
+        if (v instanceof Map<?, ?> m
+                && VEntityKinds.uuid(m.get("player")) != null
+                && m.get("timestamp") instanceof Number t) {
             return new PreviousInteraction(VEntityKinds.uuid(m.get("player")), t.longValue());
         }
         return null;
@@ -987,7 +1001,8 @@ final class VEntityObjects {
 
         @Override
         default void setRotation(Rotation rotation) {
-            merge(this, "ItemRotation", (byte) VEntityKinds.notNull(rotation, "Rotation").ordinal());
+            merge(this, "ItemRotation", (byte)
+                    VEntityKinds.notNull(rotation, "Rotation").ordinal());
         }
 
         @Override
@@ -1189,154 +1204,14 @@ final class VEntityObjects {
         }
     }
 
-    // ----- Minecarts
-
-    /** The block a minecart type shows without a display block of its own. */
-    static BlockData defaultDisplay(Entity e) {
-        String type = e.getType().getKey().getKey();
-        Material m = type.endsWith("_minecart") ? Material.matchMaterial(type.substring(0, type.length() - "_minecart".length())) : null;
-        return Bukkit.createBlockData(m != null && m.isBlock() ? m : Material.AIR);
-    }
-
-    public interface KMinecart extends Minecart {
-        @Override
-        default BlockData getDisplayBlockData() {
-            BlockData d = VEntityKinds.blockData(nbt(this).get("DisplayState"));
-            return d == null ? defaultDisplay(this) : d;
-        }
-
-        @Override
-        default void setDisplayBlockData(BlockData data) {
-            if (data == null) {
-                VEntityKinds.noRemove(this, "DisplayState", "a minecart's display block");
-                return;
-            }
-            merge(this, "DisplayState", VEntityKinds.blockDataNbt(data));
-        }
-
-        /** The display block as legacy {@code MaterialData}. */
-        @Override
-        @SuppressWarnings("deprecation")
-        default org.bukkit.material.MaterialData getDisplayBlock() {
-            return LegacyMaterials.data(getDisplayBlockData());
-        }
-
-        @Override
-        @SuppressWarnings("deprecation")
-        default void setDisplayBlock(org.bukkit.material.MaterialData material) {
-            setDisplayBlockData(material == null ? null : LegacyMaterials.blockData(material.getItemType(), material.getData()));
-        }
-
-        @Override
-        default int getDisplayBlockOffset() {
-            return integer(this, "DisplayOffset", this instanceof HopperMinecart ? 1 : 6);
-        }
-
-        @Override
-        default void setDisplayBlockOffset(int offset) {
-            merge(this, "DisplayOffset", offset);
-        }
-
-        @Override
-        default Material getMinecartMaterial() {
-            Material m = Material.matchMaterial(getType().getKey().getKey());
-            return m != null && m.isItem() ? m : Material.MINECART;
-        }
-    }
-
-    public interface KCommandMinecart extends CommandMinecart {
-        @Override
-        default String getCommand() {
-            String c = VEntityKinds.string(this, "Command");
-            return c == null ? "" : c;
-        }
-
-        @Override
-        default void setCommand(String command) {
-            merge(this, "Command", command == null ? "" : command);
-        }
-    }
-
-    public interface KPoweredMinecart extends PoweredMinecart {
-        @Override
-        default int getFuel() {
-            return integer(this, "Fuel", 0);
-        }
-
-        @Override
-        default void setFuel(int fuel) {
-            if (fuel < 0) {
-                throw new IllegalArgumentException("Fuel must not be negative");
-            }
-            merge(this, "Fuel", (short) Math.min(Short.MAX_VALUE, fuel));
-        }
-
-        @Override
-        default double getPushX() {
-            return VEntityKinds.doubleOf(this, "PushX", 0);
-        }
-
-        @Override
-        default double getPushZ() {
-            return VEntityKinds.doubleOf(this, "PushZ", 0);
-        }
-
-        @Override
-        default void setPushX(double x) {
-            merge(this, "PushX", x);
-        }
-
-        @Override
-        default void setPushZ(double z) {
-            merge(this, "PushZ", z);
-        }
-    }
-
-    public interface KHopperMinecart extends HopperMinecart {
-        @Override
-        default boolean isEnabled() {
-            return VEntityKinds.bool(this, "Enabled", true);
-        }
-
-        @Override
-        default void setEnabled(boolean enabled) {
-            merge(this, "Enabled", b(enabled));
-        }
-    }
-
-    public interface KExplosiveMinecart extends ExplosiveMinecart {
-        @Override
-        default int getFuseTicks() {
-            return integer(this, "fuse", -1);
-        }
-
-        @Override
-        default void setFuseTicks(int ticks) {
-            merge(this, "fuse", ticks);
-        }
-
-        @Override
-        default boolean isIgnited() {
-            return getFuseTicks() > -1;
-        }
-
-        @Override
-        default float getExplosionSpeedFactor() {
-            return floatOf(this, "explosion_speed_factor", 0.75f);
-        }
-
-        @Override
-        default void setExplosionSpeedFactor(float factor) {
-            merge(this, "explosion_speed_factor", factor);
-        }
-    }
-
     // ----- Paintings, evoker fangs, ominous item spawners, eyes of ender, mannequins, copper golems
 
     public interface KPainting extends Painting {
         @Override
         default org.bukkit.Art getArt() {
-            return VEntityKinds.registry(io.papermc.paper.registry.RegistryKey.PAINTING_VARIANT, nbt(this).get("variant"));
+            return VEntityKinds.registry(
+                    io.papermc.paper.registry.RegistryKey.PAINTING_VARIANT,
+                    nbt(this).get("variant"));
         }
     }
 
@@ -1397,7 +1272,10 @@ final class VEntityObjects {
 
         @Override
         default void setItem(ItemStack item) {
-            merge(this, "Item", VEntityKinds.itemNbt(item == null || item.isEmpty() ? ItemStack.of(Material.ENDER_EYE) : item));
+            merge(
+                    this,
+                    "Item",
+                    VEntityKinds.itemNbt(item == null || item.isEmpty() ? ItemStack.of(Material.ENDER_EYE) : item));
         }
     }
 
@@ -1434,12 +1312,16 @@ final class VEntityObjects {
 
         @Override
         default com.destroystokyo.paper.SkinParts.Mutable getSkinParts() {
-            return VSkinParts.mutable(VSkinParts.fromHidden(nbt(this).get("hidden_layers") instanceof List<?> l ? l : List.of()));
+            return VSkinParts.mutable(
+                    VSkinParts.fromHidden(nbt(this).get("hidden_layers") instanceof List<?> l ? l : List.of()));
         }
 
         @Override
         default void setSkinParts(com.destroystokyo.paper.SkinParts parts) {
-            merge(this, "hidden_layers", VSkinParts.hidden(VEntityKinds.notNull(parts, "Skin parts").getRaw()));
+            merge(
+                    this,
+                    "hidden_layers",
+                    VSkinParts.hidden(VEntityKinds.notNull(parts, "Skin parts").getRaw()));
         }
 
         @Override
@@ -1456,7 +1338,9 @@ final class VEntityObjects {
     public interface KCopperGolem extends org.bukkit.entity.CopperGolem {
         @Override
         default io.papermc.paper.world.WeatheringCopperState getWeatheringState() {
-            var s = VEntityKinds.named(io.papermc.paper.world.WeatheringCopperState.class, nbt(this).get("weather_state"));
+            var s = VEntityKinds.named(
+                    io.papermc.paper.world.WeatheringCopperState.class,
+                    nbt(this).get("weather_state"));
             return s == null ? io.papermc.paper.world.WeatheringCopperState.UNAFFECTED : s;
         }
 
@@ -1472,7 +1356,9 @@ final class VEntityObjects {
             if (next == -2) {
                 return org.bukkit.entity.CopperGolem.Oxidizing.waxed();
             }
-            return next == -1 ? org.bukkit.entity.CopperGolem.Oxidizing.unset() : org.bukkit.entity.CopperGolem.Oxidizing.atTime(next);
+            return next == -1
+                    ? org.bukkit.entity.CopperGolem.Oxidizing.unset()
+                    : org.bukkit.entity.CopperGolem.Oxidizing.atTime(next);
         }
 
         @Override

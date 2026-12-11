@@ -58,7 +58,8 @@ public final class EntityLookup implements LevelEntityGetter<Entity> {
     }
 
     @Override
-    public <U extends Entity> void get(EntityTypeTest<Entity, U> test, AABB box, AbortableIterationConsumer<U> consumer) {
+    public <U extends Entity> void get(
+            EntityTypeTest<Entity, U> test, AABB box, AbortableIterationConsumer<U> consumer) {
         for (Entity e : getAll()) {
             U cast = e.getBoundingBox().intersects(box) ? test.tryCast(e) : null;
             if (cast != null && consumer.accept(cast).shouldAbort()) {
@@ -69,7 +70,8 @@ public final class EntityLookup implements LevelEntityGetter<Entity> {
 
     /** The entities of a loaded chunk; null when the chunk is not loaded. */
     public ChunkEntitySlices getChunk(int chunkX, int chunkZ) {
-        return org.openbukkit.nms.PaperMembers.chunkNow(level, chunkX, chunkZ) == null ? null
+        return org.openbukkit.nms.PaperMembers.chunkNow(level, chunkX, chunkZ) == null
+                ? null
                 : new ChunkEntitySlices(level, chunkX, chunkZ);
     }
 }

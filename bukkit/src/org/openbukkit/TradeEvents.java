@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.abi.SoulCore;
-import org.openbukkit.abi.SoulEvents;
+import static java.lang.foreign.ValueLayout.ADDRESS;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static org.openbukkit.Events.str;
+import static org.openbukkit.Events.uuid;
+
 import io.papermc.paper.event.player.PlayerPurchaseEvent;
 import io.papermc.paper.event.player.PlayerTradeEvent;
 import java.lang.foreign.MemorySegment;
@@ -15,11 +18,8 @@ import org.bukkit.event.entity.VillagerReplenishTradeEvent;
 import org.bukkit.event.inventory.TradeSelectEvent;
 import org.bukkit.inventory.Merchant;
 import org.bukkit.inventory.MerchantRecipe;
-
-import static org.openbukkit.Events.str;
-import static org.openbukkit.Events.uuid;
-import static java.lang.foreign.ValueLayout.ADDRESS;
-import static java.lang.foreign.ValueLayout.JAVA_INT;
+import org.openbukkit.abi.SoulCore;
+import org.openbukkit.abi.SoulEvents;
 
 /**
  * Native trade events → Bukkit events: a player selecting and making trades, merchants getting
@@ -41,7 +41,7 @@ final class TradeEvents {
             case SoulEvents.event.TRADE_SELECT -> select(h.reinterpret(SoulEvents.TradeSelectEvent.SIZE));
             case SoulEvents.event.PLAYER_TRADE -> trade(h.reinterpret(SoulEvents.PlayerTradeEvent.SIZE));
             case SoulEvents.event.VILLAGER_ACQUIRE_TRADE, SoulEvents.event.VILLAGER_REPLENISH_TRADE ->
-                    merchant(kind, h.reinterpret(SoulEvents.TradeEvent.SIZE));
+                merchant(kind, h.reinterpret(SoulEvents.TradeEvent.SIZE));
             default -> null;
         };
     }
@@ -81,7 +81,10 @@ final class TradeEvents {
             return null;
         }
         VMenuViews.Merchants view = view(p, entity(p, e, SoulEvents.TradeSelectEvent.merchant));
-        return view == null ? null : EventStates.Fire.of(e, new TradeSelectEvent(view, e.get(JAVA_INT, SoulEvents.TradeSelectEvent.index)));
+        return view == null
+                ? null
+                : EventStates.Fire.of(
+                        e, new TradeSelectEvent(view, e.get(JAVA_INT, SoulEvents.TradeSelectEvent.index)));
     }
 
     /**
@@ -95,7 +98,8 @@ final class TradeEvents {
             return null;
         }
         Entity who = entity(p, e, SoulEvents.PlayerTradeEvent.merchant);
-        Merchant merchant = who instanceof Merchant m ? m : view(p, null) instanceof VMenuViews.Merchants v ? v.merchant : null;
+        Merchant merchant =
+                who instanceof Merchant m ? m : view(p, null) instanceof VMenuViews.Merchants v ? v.merchant : null;
         if (merchant == null) {
             return null;
         }
@@ -103,7 +107,8 @@ final class TradeEvents {
         boolean exp = e.get(JAVA_INT, SoulEvents.PlayerTradeEvent.reward_exp) != 0;
         boolean uses = e.get(JAVA_INT, SoulEvents.PlayerTradeEvent.increase_uses) != 0;
         PlayerPurchaseEvent event = merchant instanceof AbstractVillager villager
-                ? new PlayerTradeEvent(p, villager, recipe, exp, uses) : new PlayerPurchaseEvent(p, merchant, recipe, exp, uses);
+                ? new PlayerTradeEvent(p, villager, recipe, exp, uses)
+                : new PlayerPurchaseEvent(p, merchant, recipe, exp, uses);
         return EventStates.Fire.of(e, event, () -> {
             e.set(JAVA_INT, SoulEvents.PlayerTradeEvent.reward_exp, event.isRewardingExp() ? 1 : 0);
             e.set(JAVA_INT, SoulEvents.PlayerTradeEvent.increase_uses, event.willIncreaseTradeUses() ? 1 : 0);
@@ -117,7 +122,8 @@ final class TradeEvents {
             return null;
         }
         VWorld w = WorldEvents.contextWorld();
-        if (!(WorldEvents.entity(w, uuid(e, SoulEvents.TradeEvent.merchant), WorldEvents.key(e, SoulEvents.TradeEvent.kind))
+        if (!(WorldEvents.entity(
+                        w, uuid(e, SoulEvents.TradeEvent.merchant), WorldEvents.key(e, SoulEvents.TradeEvent.kind))
                 instanceof AbstractVillager villager)) {
             return null;
         }

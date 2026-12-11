@@ -28,7 +28,8 @@ import org.bukkit.persistence.PersistentDataContainer;
  * SNBT) so it survives a round trip. Kinds of meta for special items (skulls, potions, ...) are
  * generated subclasses that also implement their interface ({@link #create}).
  */
-public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMetaItem implements Damageable, Repairable, VItemMetaMore {
+public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMetaItem
+        implements Damageable, Repairable, VItemMetaMore {
     private static final String CUSTOM_NAME = "minecraft:custom_name";
     private static final String ITEM_NAME = "minecraft:item_name";
     private static final String LORE = "minecraft:lore";
@@ -69,79 +70,34 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
 
     /** An empty meta of the right kind for an item type. */
     public static VItemMeta create(Material type) {
-        Class<?>[] extra = kind(type);
+        Class<?>[] extra = VItemMetaReading.kind(type);
         try {
             VItemMeta m = type == Material.PLAYER_HEAD
-                    ? (NmsMode.attached() ? Impl.of(VSkullMetaHandle.class) : Impl.of(VSkullMeta.class)).getDeclaredConstructor().newInstance()
+                    ? (NmsMode.attached() ? Impl.of(VSkullMetaHandle.class) : Impl.of(VSkullMeta.class))
+                            .getDeclaredConstructor()
+                            .newInstance()
                     : extra.length == 1 && extra[0] == org.bukkit.inventory.meta.PotionMeta.class
-                    ? Impl.of(VPotionMeta.class).getDeclaredConstructor().newInstance()
-                    : extra.length == 1 && extra[0] == org.bukkit.inventory.meta.FireworkMeta.class
-                    ? Impl.of(VFireworkMeta.class).getDeclaredConstructor().newInstance()
-                    : extra.length > 0 && VMetaKinds.base(extra[0]) != null
-                    ? Impl.of(VMetaKinds.base(extra[0]), java.util.Arrays.copyOfRange(extra, 1, extra.length))
-                            .getDeclaredConstructor().newInstance()
-                    : Impl.of(VItemMeta.class, extra).getDeclaredConstructor().newInstance();
+                            ? Impl.of(VPotionMeta.class)
+                                    .getDeclaredConstructor()
+                                    .newInstance()
+                            : extra.length == 1 && extra[0] == org.bukkit.inventory.meta.FireworkMeta.class
+                                    ? Impl.of(VFireworkMeta.class)
+                                            .getDeclaredConstructor()
+                                            .newInstance()
+                                    : extra.length > 0 && VMetaKinds.base(extra[0]) != null
+                                            ? Impl.of(
+                                                            VMetaKinds.base(extra[0]),
+                                                            java.util.Arrays.copyOfRange(extra, 1, extra.length))
+                                                    .getDeclaredConstructor()
+                                                    .newInstance()
+                                            : Impl.of(VItemMeta.class, extra)
+                                                    .getDeclaredConstructor()
+                                                    .newInstance();
             m.type = type;
             return m;
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException(e);
         }
-    }
-
-    /** The meta interface of {@link #create}'s meta for {@code type}: the most specific of its kinds. */
-    @SuppressWarnings("unchecked")
-    static Class<? extends ItemMeta> metaInterface(Material type) {
-        Class<?>[] kinds = kind(type);
-        for (Class<?> k : kinds) {
-            if (java.util.Arrays.stream(kinds).allMatch(o -> o.isAssignableFrom(k))) {
-                return (Class<? extends ItemMeta>) k;
-            }
-        }
-        return kinds.length > 0 ? (Class<? extends ItemMeta>) kinds[0] : ItemMeta.class;
-    }
-
-    private static Class<?>[] kind(Material type) {
-        String n = type.name();
-        Class<?> k;
-        if (n.endsWith("_SPAWN_EGG")) {
-            k = org.bukkit.inventory.meta.SpawnEggMeta.class;
-        } else if (n.startsWith("LEATHER_") || n.equals("WOLF_ARMOR")) {
-            k = org.bukkit.inventory.meta.LeatherArmorMeta.class;
-        } else if (n.endsWith("_BANNER") && !n.contains("WALL")) {
-            k = org.bukkit.inventory.meta.BannerMeta.class;
-        } else if (n.equals("SHIELD")) {
-            // The base is the shield meta (a banner meta); the generated class adds the block state's.
-            return new Class<?>[] {org.bukkit.inventory.meta.ShieldMeta.class, org.bukkit.inventory.meta.BlockStateMeta.class};
-        } else if (n.endsWith("SHULKER_BOX")) {
-            k = org.bukkit.inventory.meta.BlockStateMeta.class;
-        } else {
-            k = switch (n) {
-                case "PLAYER_HEAD" -> org.bukkit.inventory.meta.SkullMeta.class;
-                case "POTION", "SPLASH_POTION", "LINGERING_POTION", "TIPPED_ARROW" -> org.bukkit.inventory.meta.PotionMeta.class;
-                case "ENCHANTED_BOOK" -> org.bukkit.inventory.meta.EnchantmentStorageMeta.class;
-                case "GOAT_HORN" -> org.bukkit.inventory.meta.MusicInstrumentMeta.class;
-                case "WRITTEN_BOOK", "WRITABLE_BOOK" -> org.bukkit.inventory.meta.BookMeta.class;
-                case "FIREWORK_ROCKET" -> org.bukkit.inventory.meta.FireworkMeta.class;
-                case "FIREWORK_STAR" -> org.bukkit.inventory.meta.FireworkEffectMeta.class;
-                case "FILLED_MAP" -> org.bukkit.inventory.meta.MapMeta.class;
-                case "COMPASS" -> org.bukkit.inventory.meta.CompassMeta.class;
-                case "CROSSBOW" -> org.bukkit.inventory.meta.CrossbowMeta.class;
-                case "BUNDLE" -> org.bukkit.inventory.meta.BundleMeta.class;
-                case "SUSPICIOUS_STEW" -> org.bukkit.inventory.meta.SuspiciousStewMeta.class;
-                case "ARMOR_STAND" -> com.destroystokyo.paper.inventory.meta.ArmorStandMeta.class;
-                case "KNOWLEDGE_BOOK" -> org.bukkit.inventory.meta.KnowledgeBookMeta.class;
-                case "OMINOUS_BOTTLE" -> org.bukkit.inventory.meta.OminousBottleMeta.class;
-                case "AXOLOTL_BUCKET" -> org.bukkit.inventory.meta.AxolotlBucketMeta.class;
-                case "TROPICAL_FISH_BUCKET" -> org.bukkit.inventory.meta.TropicalFishBucketMeta.class;
-                default -> null;
-            };
-        }
-        if ((k == null || k == org.bukkit.inventory.meta.LeatherArmorMeta.class) && VMetaKinds.VArmorMeta.trimmable(type)) {
-            // Armor that takes trims (the trimmable_armor item tag); dyeable armor is also colourable.
-            return k == null ? new Class<?>[] {org.bukkit.inventory.meta.ArmorMeta.class}
-                    : new Class<?>[] {org.bukkit.inventory.meta.ArmorMeta.class, k, org.bukkit.inventory.meta.ColorableArmorMeta.class};
-        }
-        return k == null || k == ItemMeta.class ? new Class<?>[0] : new Class<?>[] {k};
     }
 
     // ----- Components
@@ -151,7 +107,9 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
     static VItemMeta fromComponents(Material type, Map<String, Object> components) {
         VItemMeta m = create(type);
         for (var e : components.entrySet()) {
-            String k = e.getKey().startsWith("minecraft:") || e.getKey().startsWith("!") ? e.getKey() : "minecraft:" + e.getKey();
+            String k = e.getKey().startsWith("minecraft:") || e.getKey().startsWith("!")
+                    ? e.getKey()
+                    : "minecraft:" + e.getKey();
             Object v = e.getValue();
             switch (k) {
                 case CUSTOM_NAME -> m.displayName = text(v);
@@ -176,7 +134,9 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
                 }
                 case UNBREAKABLE -> m.unbreakable = true;
                 case MODEL_DATA -> {
-                    if (v instanceof Map<?, ?> map && map.get("floats") instanceof List<?> f && !f.isEmpty()
+                    if (v instanceof Map<?, ?> map
+                            && map.get("floats") instanceof List<?> f
+                            && !f.isEmpty()
                             && f.getFirst() instanceof Number n) {
                         m.modelData = n.intValue();
                     } else {
@@ -203,7 +163,7 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
                         m.hideTooltip = Boolean.TRUE.equals(hide) || (hide instanceof Number n && n.intValue() != 0);
                         if (map.get("hidden_components") instanceof List<?> hidden) {
                             for (Object h : hidden) {
-                                ItemFlag f = flagOf(h.toString());
+                                ItemFlag f = VItemMetaReading.flagOf(h.toString());
                                 if (f != null) {
                                     m.flags.add(f);
                                 }
@@ -215,36 +175,6 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
             }
         }
         return m;
-    }
-
-    private static ItemFlag flagOf(String component) {
-        return switch (component.replace("minecraft:", "")) {
-            case "enchantments" -> ItemFlag.HIDE_ENCHANTS;
-            case "attribute_modifiers" -> ItemFlag.HIDE_ATTRIBUTES;
-            case "unbreakable" -> ItemFlag.HIDE_UNBREAKABLE;
-            case "can_break" -> ItemFlag.HIDE_DESTROYS;
-            case "can_place_on" -> ItemFlag.HIDE_PLACED_ON;
-            case "dyed_color" -> ItemFlag.HIDE_DYE;
-            case "trim" -> ItemFlag.HIDE_ARMOR_TRIM;
-            case "stored_enchantments" -> ItemFlag.HIDE_STORED_ENCHANTS;
-            default -> null;
-        };
-    }
-
-    private static List<String> hiddenOf(ItemFlag f) {
-        return switch (f.name()) {
-            case "HIDE_ENCHANTS" -> List.of("minecraft:enchantments");
-            case "HIDE_ATTRIBUTES" -> List.of("minecraft:attribute_modifiers");
-            case "HIDE_UNBREAKABLE" -> List.of("minecraft:unbreakable");
-            case "HIDE_DESTROYS" -> List.of("minecraft:can_break");
-            case "HIDE_PLACED_ON" -> List.of("minecraft:can_place_on");
-            case "HIDE_DYE" -> List.of("minecraft:dyed_color");
-            case "HIDE_ARMOR_TRIM" -> List.of("minecraft:trim");
-            case "HIDE_STORED_ENCHANTS" -> List.of("minecraft:stored_enchantments");
-            case "HIDE_ADDITIONAL_TOOLTIP" -> List.of("minecraft:potion_contents", "minecraft:written_book_content",
-                    "minecraft:firework_explosion", "minecraft:fireworks", "minecraft:banner_patterns", "minecraft:jukebox_playable");
-            default -> List.of();
-        };
     }
 
     static Component text(Object snbt) {
@@ -315,54 +245,18 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
                 t.put("hide_tooltip", true);
             }
             List<Object> hidden = new ArrayList<>();
-            flags.forEach(f -> hidden.addAll(hiddenOf(f)));
+            flags.forEach(f -> hidden.addAll(VItemMetaReading.hiddenOf(f)));
             if (!hidden.isEmpty()) {
                 t.put("hidden_components", hidden);
             }
             out.put(TOOLTIP, t);
         }
-        return inRegistryOrder(out);
-    }
-
-    /** The positions of the data component types in their registry (Vanilla's order). */
-    private static volatile Map<String, Integer> componentOrder;
-
-    /**
-     * The components in the order of their types' registry, as the server writes a stack (a
-     * component a plugin set first does not come first): its NBT and hover text then match.
-     */
-    private static Map<String, Object> inRegistryOrder(Map<String, Object> components) {
-        if (components.size() < 2) {
-            return components;
-        }
-        Map<String, Integer> order = componentOrder;
-        if (order == null) {
-            try {
-                Map<String, Integer> o = new java.util.HashMap<>();
-                for (io.papermc.paper.datacomponent.DataComponentType type : org.bukkit.Registry.DATA_COMPONENT_TYPE) {
-                    o.put(type.getKey().toString(), o.size());
-                }
-                if (o.isEmpty()) {
-                    return components;
-                }
-                order = o;
-                componentOrder = o;
-            } catch (RuntimeException e) {
-                return components;
-            }
-        }
-        Map<String, Integer> positions = order;
-        List<Map.Entry<String, Object>> entries = new ArrayList<>(components.entrySet());
-        entries.sort(java.util.Comparator.comparingInt(e -> positions.getOrDefault(
-                e.getKey().startsWith("!") ? e.getKey().substring(1) : e.getKey(), Integer.MAX_VALUE)));
-        Map<String, Object> out = new LinkedHashMap<>();
-        entries.forEach(e -> out.put(e.getKey(), e.getValue()));
-        return out;
+        return VItemMetaReading.inRegistryOrder(out);
     }
 
     // ----- Names and lore
 
-    private static final LegacyComponentSerializer LEGACY = LegacyComponentSerializer.legacySection();
+    static final LegacyComponentSerializer LEGACY = LegacyComponentSerializer.legacySection();
 
     @Override
     public boolean hasDisplayName() {
@@ -619,8 +513,11 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
             return;
         }
         List<Float> floats = component.getFloats();
-        if (floats.size() == 1 && component.getFlags().isEmpty() && component.getStrings().isEmpty()
-                && component.getColors().isEmpty() && floats.getFirst() == (float) (int) (float) floats.getFirst()) {
+        if (floats.size() == 1
+                && component.getFlags().isEmpty()
+                && component.getStrings().isEmpty()
+                && component.getColors().isEmpty()
+                && floats.getFirst() == (float) (int) (float) floats.getFirst()) {
             modelData = (int) (float) floats.getFirst();
             return;
         }
@@ -724,7 +621,8 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
     /** Fire resistant: damage resistant to {@code #minecraft:is_fire}. */
     @Override
     public boolean isFireResistant() {
-        return unhandledTags.get(DAMAGE_RESISTANT) instanceof Map<?, ?> m && "#minecraft:is_fire".equals(m.get("types"));
+        return unhandledTags.get(DAMAGE_RESISTANT) instanceof Map<?, ?> m
+                && "#minecraft:is_fire".equals(m.get("types"));
     }
 
     @Override
@@ -743,10 +641,16 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
 
     @Override
     public org.bukkit.Tag<org.bukkit.damage.DamageType> getDamageResistant() {
-        if (unhandledTags.get(DAMAGE_RESISTANT) instanceof Map<?, ?> m && m.get("types") instanceof String t && t.startsWith("#")) {
+        if (unhandledTags.get(DAMAGE_RESISTANT) instanceof Map<?, ?> m
+                && m.get("types") instanceof String t
+                && t.startsWith("#")) {
             NamespacedKey key = NamespacedKey.fromString(t.substring(1));
-            return key == null ? null : org.bukkit.Bukkit.getTag(org.bukkit.tag.DamageTypeTags.REGISTRY_DAMAGE_TYPES, key,
-                    org.bukkit.damage.DamageType.class);
+            return key == null
+                    ? null
+                    : org.bukkit.Bukkit.getTag(
+                            org.bukkit.tag.DamageTypeTags.REGISTRY_DAMAGE_TYPES,
+                            key,
+                            org.bukkit.damage.DamageType.class);
         }
         return null;
     }
@@ -882,8 +786,8 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
             unhandledTags.remove(EQUIPPABLE);
             return;
         }
-        VMetaComponents.Equippable own = equippable instanceof VMetaComponents.Equippable e ? e
-                : new VMetaComponents.Equippable(null);
+        VMetaComponents.Equippable own =
+                equippable instanceof VMetaComponents.Equippable e ? e : new VMetaComponents.Equippable(null);
         if (own != equippable) {
             own.setSlot(equippable.getSlot());
             own.setEquipSound(equippable.getEquipSound());
@@ -1218,25 +1122,26 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
     public static ItemMeta deserialize(Map<String, Object> map) {
         Material type = map.get("item-type") instanceof String t ? Material.matchMaterial(t) : null;
         if (type == null || type.isAir()) {
-            type = metaTypeMaterial(String.valueOf(map.get("meta-type")));
+            type = VItemMetaReading.metaTypeMaterial(String.valueOf(map.get("meta-type")));
         }
-        VItemMeta m = map.get("components") instanceof String c && !c.isBlank()
-                && Snbt.parse(c) instanceof Map<?, ?> components
+        VItemMeta m = map.get("components") instanceof String c
+                        && !c.isBlank()
+                        && Snbt.parse(c) instanceof Map<?, ?> components
                 ? fromComponents(type, (Map<String, Object>) components)
                 : create(type);
         if (map.containsKey("display-name")) {
-            m.displayName = configText(map.get("display-name"));
+            m.displayName = VItemMetaReading.configText(map.get("display-name"));
         }
         if (map.containsKey("item-name")) {
-            m.itemName = configText(map.get("item-name"));
+            m.itemName = VItemMetaReading.configText(map.get("item-name"));
         }
         if (map.get("lore") instanceof List<?> l) {
             m.lore = new ArrayList<>();
-            l.forEach(x -> m.lore.add(configText(x)));
+            l.forEach(x -> m.lore.add(VItemMetaReading.configText(x)));
         }
         if (map.get("enchants") instanceof Map<?, ?> e) {
             e.forEach((k, v) -> {
-                Enchantment ench = enchantmentNamed(String.valueOf(k));
+                Enchantment ench = VItemMetaReading.enchantmentNamed(String.valueOf(k));
                 if (ench != null && v instanceof Number n) {
                     m.enchants.put(ench, n.intValue());
                 }
@@ -1269,135 +1174,44 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
         return m;
     }
 
-    /** A text of a configuration map: JSON as CraftBukkit writes it, else legacy text. */
-    private static Component configText(Object v) {
-        String s = String.valueOf(v);
-        String t = s.strip();
-        if (t.startsWith("{") || t.startsWith("[") || t.startsWith("\"")) {
-            try {
-                return GsonComponentSerializer.gson().deserialize(t);
-            } catch (RuntimeException e) {
-                // not JSON after all
-            }
-        }
-        return LEGACY.deserialize(s);
-    }
-
-    /** An enchantment by key or old Bukkit name ({@code DAMAGE_ALL}). */
-    @SuppressWarnings("deprecation")
-    private static Enchantment enchantmentNamed(String name) {
-        NamespacedKey key = NamespacedKey.fromString(name.toLowerCase(Locale.ROOT));
-        Enchantment e = key == null ? null : Registry.ENCHANTMENT.get(key);
-        if (e != null) {
-            return e;
-        }
-        for (Enchantment x : Registry.ENCHANTMENT) {
-            if (x.getName().equalsIgnoreCase(name)) {
-                return x;
-            }
-        }
-        return null;
-    }
-
-    /** An item of CraftBukkit's meta type names, for maps without an item type. */
-    private static Material metaTypeMaterial(String metaType) {
-        Material m = switch (metaType) {
-            case "SKULL" -> Material.PLAYER_HEAD;
-            case "LEATHER_ARMOR", "COLORABLE_ARMOR" -> Material.LEATHER_CHESTPLATE;
-            case "MAP" -> Material.FILLED_MAP;
-            case "POTION" -> Material.POTION;
-            case "ENCHANTED" -> Material.ENCHANTED_BOOK;
-            case "BOOK" -> Material.WRITABLE_BOOK;
-            case "BOOK_SIGNED" -> Material.WRITTEN_BOOK;
-            case "FIREWORK" -> Material.FIREWORK_ROCKET;
-            case "FIREWORK_EFFECT" -> Material.FIREWORK_STAR;
-            case "BANNER" -> Material.WHITE_BANNER;
-            case "SPAWN_EGG" -> Material.PIG_SPAWN_EGG;
-            case "CROSSBOW" -> Material.CROSSBOW;
-            case "SUSPICIOUS_STEW" -> Material.SUSPICIOUS_STEW;
-            case "COMPASS" -> Material.COMPASS;
-            case "BUNDLE" -> Material.BUNDLE;
-            default -> Material.STONE;
-        };
-        return m;
-    }
-
     // ----- Attribute modifiers (the minecraft:attribute_modifiers component)
 
     private static final String MODIFIERS = "minecraft:attribute_modifiers";
 
-    static String operation(org.bukkit.attribute.AttributeModifier.Operation op) {
-        return switch (op) {
-            case ADD_NUMBER -> "add_value";
-            case ADD_SCALAR -> "add_multiplied_base";
-            case MULTIPLY_SCALAR_1 -> "add_multiplied_total";
-        };
-    }
-
-    static org.bukkit.attribute.AttributeModifier.Operation operation(Object name) {
-        return switch (String.valueOf(name)) {
-            case "add_multiplied_base" -> org.bukkit.attribute.AttributeModifier.Operation.ADD_SCALAR;
-            case "add_multiplied_total" -> org.bukkit.attribute.AttributeModifier.Operation.MULTIPLY_SCALAR_1;
-            default -> org.bukkit.attribute.AttributeModifier.Operation.ADD_NUMBER;
-        };
-    }
-
     /** The modifiers of the component, in order (older form: {@code {modifiers:[...]}}). */
     private List<Map.Entry<org.bukkit.attribute.Attribute, org.bukkit.attribute.AttributeModifier>> modifiers() {
-        return modifiers(unhandledTags.get(MODIFIERS));
+        return VItemMetaReading.modifiers(unhandledTags.get(MODIFIERS));
     }
 
     /**
      * The default attribute modifiers of an item type (its {@code minecraft:attribute_modifiers}
      * component), for {@code ItemType.getDefaultAttributeModifiers}; slot null for all of them.
      */
-    public static com.google.common.collect.Multimap<org.bukkit.attribute.Attribute, org.bukkit.attribute.AttributeModifier>
+    public static com.google.common.collect.Multimap<
+                    org.bukkit.attribute.Attribute, org.bukkit.attribute.AttributeModifier>
             defaultModifiers(NamespacedKey item, org.bukkit.inventory.EquipmentSlot slot) {
         org.openbukkit.jvm.Native.scratch();
         long stack = Api.stack("{id:" + Snbt.quote(item.toString()) + ",count:1}");
         String component;
         try {
             component = org.openbukkit.jvm.Native.readString(buf -> org.openbukkit.abi.SoulItems.component(
-                    org.openbukkit.jvm.Native.plugin, stack, org.openbukkit.jvm.Native.scratchKept().str(MODIFIERS), buf));
+                    org.openbukkit.jvm.Native.plugin,
+                    stack,
+                    org.openbukkit.jvm.Native.scratchKept().str(MODIFIERS),
+                    buf));
         } finally {
             Api.release(stack);
         }
         List<Map.Entry<org.bukkit.attribute.Attribute, org.bukkit.attribute.AttributeModifier>> all =
-                component != null ? modifiers(Snbt.parse(component)) : new ArrayList<>();
+                component != null ? VItemMetaReading.modifiers(Snbt.parse(component)) : new ArrayList<>();
         if (slot != null) {
             all.removeIf(e -> !e.getValue().getSlotGroup().test(slot));
         }
-        return multimap(all);
+        return VItemMetaReading.multimap(all);
     }
 
-    private static List<Map.Entry<org.bukkit.attribute.Attribute, org.bukkit.attribute.AttributeModifier>> modifiers(Object v) {
-        if (v instanceof Map<?, ?> m) {
-            v = m.get("modifiers");
-        }
-        List<Map.Entry<org.bukkit.attribute.Attribute, org.bukkit.attribute.AttributeModifier>> out = new ArrayList<>();
-        if (!(v instanceof List<?> l)) {
-            return out;
-        }
-        for (Object o : l) {
-            if (!(o instanceof Map<?, ?> e)) {
-                continue;
-            }
-            NamespacedKey type = NamespacedKey.fromString(String.valueOf(e.get("type")));
-            NamespacedKey id = NamespacedKey.fromString(String.valueOf(e.get("id")));
-            org.bukkit.attribute.Attribute attribute = type == null ? null : Registry.ATTRIBUTE.get(type);
-            if (attribute == null || id == null) {
-                continue;
-            }
-            org.bukkit.inventory.EquipmentSlotGroup slot = e.get("slot") == null ? null
-                    : org.bukkit.inventory.EquipmentSlotGroup.getByName(String.valueOf(e.get("slot")));
-            out.add(Map.entry(attribute, new org.bukkit.attribute.AttributeModifier(id,
-                    e.get("amount") instanceof Number n ? n.doubleValue() : 0, operation(e.get("operation")),
-                    slot == null ? org.bukkit.inventory.EquipmentSlotGroup.ANY : slot)));
-        }
-        return out;
-    }
-
-    private void modifiers(List<Map.Entry<org.bukkit.attribute.Attribute, org.bukkit.attribute.AttributeModifier>> all) {
+    private void modifiers(
+            List<Map.Entry<org.bukkit.attribute.Attribute, org.bukkit.attribute.AttributeModifier>> all) {
         if (all.isEmpty()) {
             unhandledTags.remove(MODIFIERS);
             return;
@@ -1408,19 +1222,11 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
             m.put("type", e.getKey().getKey().toString());
             m.put("id", e.getValue().getKey().toString());
             m.put("amount", e.getValue().getAmount());
-            m.put("operation", operation(e.getValue().getOperation()));
+            m.put("operation", VItemMetaReading.operation(e.getValue().getOperation()));
             m.put("slot", e.getValue().getSlotGroup().toString());
             l.add(m);
         }
         unhandledTags.put(MODIFIERS, l);
-    }
-
-    private static com.google.common.collect.Multimap<org.bukkit.attribute.Attribute, org.bukkit.attribute.AttributeModifier> multimap(
-            List<Map.Entry<org.bukkit.attribute.Attribute, org.bukkit.attribute.AttributeModifier>> all) {
-        com.google.common.collect.Multimap<org.bukkit.attribute.Attribute, org.bukkit.attribute.AttributeModifier> out =
-                com.google.common.collect.LinkedHashMultimap.create();
-        all.forEach(e -> out.put(e.getKey(), e.getValue()));
-        return out;
     }
 
     @Override
@@ -1429,32 +1235,36 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
     }
 
     @Override
-    public com.google.common.collect.Multimap<org.bukkit.attribute.Attribute, org.bukkit.attribute.AttributeModifier> getAttributeModifiers() {
+    public com.google.common.collect.Multimap<org.bukkit.attribute.Attribute, org.bukkit.attribute.AttributeModifier>
+            getAttributeModifiers() {
         List<Map.Entry<org.bukkit.attribute.Attribute, org.bukkit.attribute.AttributeModifier>> all = modifiers();
-        return all.isEmpty() ? null : multimap(all);
+        return all.isEmpty() ? null : VItemMetaReading.multimap(all);
     }
 
     @Override
-    public com.google.common.collect.Multimap<org.bukkit.attribute.Attribute, org.bukkit.attribute.AttributeModifier> getAttributeModifiers(
-            org.bukkit.inventory.EquipmentSlot slot) {
+    public com.google.common.collect.Multimap<org.bukkit.attribute.Attribute, org.bukkit.attribute.AttributeModifier>
+            getAttributeModifiers(org.bukkit.inventory.EquipmentSlot slot) {
         List<Map.Entry<org.bukkit.attribute.Attribute, org.bukkit.attribute.AttributeModifier>> all = modifiers();
         all.removeIf(e -> !e.getValue().getSlotGroup().test(slot));
-        return multimap(all);
+        return VItemMetaReading.multimap(all);
     }
 
     @Override
-    public java.util.Collection<org.bukkit.attribute.AttributeModifier> getAttributeModifiers(org.bukkit.attribute.Attribute attribute) {
+    public java.util.Collection<org.bukkit.attribute.AttributeModifier> getAttributeModifiers(
+            org.bukkit.attribute.Attribute attribute) {
         List<org.bukkit.attribute.AttributeModifier> out = new ArrayList<>();
         modifiers().stream().filter(e -> e.getKey().equals(attribute)).forEach(e -> out.add(e.getValue()));
         return out.isEmpty() ? null : out;
     }
 
     @Override
-    public boolean addAttributeModifier(org.bukkit.attribute.Attribute attribute, org.bukkit.attribute.AttributeModifier modifier) {
+    public boolean addAttributeModifier(
+            org.bukkit.attribute.Attribute attribute, org.bukkit.attribute.AttributeModifier modifier) {
         List<Map.Entry<org.bukkit.attribute.Attribute, org.bukkit.attribute.AttributeModifier>> all = modifiers();
         for (var e : all) {
             if (e.getKey().equals(attribute) && e.getValue().getKey().equals(modifier.getKey())) {
-                throw new IllegalArgumentException("Cannot register AttributeModifier. Modifier is already applied! " + modifier);
+                throw new IllegalArgumentException(
+                        "Cannot register AttributeModifier. Modifier is already applied! " + modifier);
             }
         }
         all.add(Map.entry(attribute, modifier));
@@ -1464,7 +1274,8 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
 
     @Override
     public void setAttributeModifiers(
-            com.google.common.collect.Multimap<org.bukkit.attribute.Attribute, org.bukkit.attribute.AttributeModifier> modifiers) {
+            com.google.common.collect.Multimap<org.bukkit.attribute.Attribute, org.bukkit.attribute.AttributeModifier>
+                    modifiers) {
         List<Map.Entry<org.bukkit.attribute.Attribute, org.bukkit.attribute.AttributeModifier>> all = new ArrayList<>();
         if (modifiers != null) {
             modifiers.forEach((a, m) -> all.add(Map.entry(a, m)));
@@ -1489,9 +1300,11 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
     }
 
     @Override
-    public boolean removeAttributeModifier(org.bukkit.attribute.Attribute attribute, org.bukkit.attribute.AttributeModifier modifier) {
+    public boolean removeAttributeModifier(
+            org.bukkit.attribute.Attribute attribute, org.bukkit.attribute.AttributeModifier modifier) {
         List<Map.Entry<org.bukkit.attribute.Attribute, org.bukkit.attribute.AttributeModifier>> all = modifiers();
-        boolean removed = all.removeIf(e -> e.getKey().equals(attribute) && e.getValue().getKey().equals(modifier.getKey()));
+        boolean removed = all.removeIf(
+                e -> e.getKey().equals(attribute) && e.getValue().getKey().equals(modifier.getKey()));
         modifiers(all);
         return removed;
     }
@@ -1500,9 +1313,11 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
 
     public boolean hasBlockState() {
         if (type == Material.SHIELD) {
-            return unhandledTags.containsKey(VBannerState.BASE_COLOR) || unhandledTags.containsKey(VBannerState.PATTERNS);
+            return unhandledTags.containsKey(VBannerState.BASE_COLOR)
+                    || unhandledTags.containsKey(VBannerState.PATTERNS);
         }
-        return unhandledTags.containsKey(VTileKinds.BLOCK_ENTITY_DATA) || unhandledTags.containsKey(VTileKinds.CONTAINER);
+        return unhandledTags.containsKey(VTileKinds.BLOCK_ENTITY_DATA)
+                || unhandledTags.containsKey(VTileKinds.CONTAINER);
     }
 
     public org.bukkit.block.BlockState getBlockState() {
@@ -1592,21 +1407,16 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
         if (this instanceof org.bukkit.inventory.meta.MapMeta) {
             return "minecraft:map_color";
         }
-        throw new UnsupportedOperationException("Open Bukkit Layer: " + getClass().getInterfaces()[0].getSimpleName()
-                + ".getColor is not implemented yet");
-    }
-
-    private static Integer rgb(Object v) {
-        if (v instanceof Number n) {
-            return n.intValue();
-        }
-        return v instanceof Map<?, ?> m && m.get("rgb") instanceof Number n ? n.intValue() : null;
+        throw new UnsupportedOperationException("Open Bukkit Layer: "
+                + getClass().getInterfaces()[0].getSimpleName() + ".getColor is not implemented yet");
     }
 
     public org.bukkit.Color getColor() {
-        Integer rgb = rgb(unhandledTags.get(colorComponent()));
+        Integer rgb = VItemMetaReading.rgb(unhandledTags.get(colorComponent()));
         if (rgb == null) {
-            return this instanceof org.bukkit.inventory.meta.LeatherArmorMeta ? org.bukkit.Color.fromRGB(0xA06540) : null;
+            return this instanceof org.bukkit.inventory.meta.LeatherArmorMeta
+                    ? org.bukkit.Color.fromRGB(0xA06540)
+                    : null;
         }
         return org.bukkit.Color.fromRGB(rgb & 0xFFFFFF);
     }

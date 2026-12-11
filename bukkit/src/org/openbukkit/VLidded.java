@@ -13,7 +13,13 @@ public interface VLidded extends org.bukkit.block.Lidded, org.bukkit.block.Block
         if (!isPlaced()) {
             throw new IllegalStateException("The blockState must be placed to call this method");
         }
-        if (!NativeProps.setBlock(getWorld(), getX(), getY(), getZ(), SoulBlocks.block_prop.LID_OPEN, () -> NativeProps.flag(open),
+        if (!NativeProps.setBlock(
+                getWorld(),
+                getX(),
+                getY(),
+                getZ(),
+                SoulBlocks.block_prop.LID_OPEN,
+                () -> NativeProps.flag(open),
                 what)) {
             throw new IllegalStateException(what + ": the block has no lid here any more");
         }
@@ -31,7 +37,9 @@ public interface VLidded extends org.bukkit.block.Lidded, org.bukkit.block.Block
 
     @Override
     default boolean isOpen() {
-        return isPlaced() && NativeProps.blockNumber(getWorld(), getX(), getY(), getZ(), SoulBlocks.block_prop.LID_OPEN, 0,
-                "Lidded.isOpen") != 0;
+        return isPlaced()
+                && NativeProps.blockNumber(
+                                getWorld(), getX(), getY(), getZ(), SoulBlocks.block_prop.LID_OPEN, 0, "Lidded.isOpen")
+                        != 0;
     }
 }

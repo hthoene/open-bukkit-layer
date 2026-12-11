@@ -16,8 +16,8 @@ import org.bukkit.entity.Egg;
 import org.bukkit.entity.EnderPearl;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Fireball;
-import org.bukkit.entity.FishHook;
 import org.bukkit.entity.Firework;
+import org.bukkit.entity.FishHook;
 import org.bukkit.entity.LingeringPotion;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.LlamaSpit;
@@ -50,7 +50,8 @@ public interface VEntityLaunch extends LivingEntity {
 
     @Override
     @SuppressWarnings("unchecked")
-    default <T extends Projectile> T launchProjectile(Class<? extends T> projectile, Vector velocity, Consumer<? super T> function) {
+    default <T extends Projectile> T launchProjectile(
+            Class<? extends T> projectile, Vector velocity, Consumer<? super T> function) {
         VEntityKinds.notNull(projectile, "Projectile class");
         Location eye = getEyeLocation();
         float yaw = eye.getYaw();
@@ -72,25 +73,34 @@ public interface VEntityLaunch extends LivingEntity {
             motion = shootFromRotation(pitch, yaw, 0, 1.5f, 1);
         } else if (AbstractArrow.class.isAssignableFrom(projectile)) {
             boolean trident = Trident.class.isAssignableFrom(projectile);
-            type = trident ? EntityType.TRIDENT : SpectralArrow.class.isAssignableFrom(projectile) ? EntityType.SPECTRAL_ARROW : EntityType.ARROW;
+            type = trident
+                    ? EntityType.TRIDENT
+                    : SpectralArrow.class.isAssignableFrom(projectile) ? EntityType.SPECTRAL_ARROW : EntityType.ARROW;
             if (this instanceof Player) {
                 // AbstractArrow.setOwner: a player's arrow may be picked up.
                 nbt.put("pickup", (byte) 1);
             }
             motion = shootFromRotation(pitch, yaw, 0, trident ? 2.5f : 3.0f, 1);
         } else if (ThrownPotion.class.isAssignableFrom(projectile)) {
-            type = LingeringPotion.class.isAssignableFrom(projectile) ? EntityType.LINGERING_POTION : EntityType.SPLASH_POTION;
+            type = LingeringPotion.class.isAssignableFrom(projectile)
+                    ? EntityType.LINGERING_POTION
+                    : EntityType.SPLASH_POTION;
             motion = shootFromRotation(pitch, yaw, -20, 0.5f, 1);
         } else if (ThrownExpBottle.class.isAssignableFrom(projectile)) {
             type = EntityType.EXPERIENCE_BOTTLE;
             motion = shootFromRotation(pitch, yaw, -20, 0.7f, 1);
         } else if (Fireball.class.isAssignableFrom(projectile)) {
-            type = SmallFireball.class.isAssignableFrom(projectile) ? EntityType.SMALL_FIREBALL
-                    : WitherSkull.class.isAssignableFrom(projectile) ? EntityType.WITHER_SKULL
-                    : DragonFireball.class.isAssignableFrom(projectile) ? EntityType.DRAGON_FIREBALL
-                    : BreezeWindCharge.class.isAssignableFrom(projectile) ? EntityType.BREEZE_WIND_CHARGE
-                    : AbstractWindCharge.class.isAssignableFrom(projectile) ? EntityType.WIND_CHARGE
-                    : EntityType.FIREBALL;
+            type = SmallFireball.class.isAssignableFrom(projectile)
+                    ? EntityType.SMALL_FIREBALL
+                    : WitherSkull.class.isAssignableFrom(projectile)
+                            ? EntityType.WITHER_SKULL
+                            : DragonFireball.class.isAssignableFrom(projectile)
+                                    ? EntityType.DRAGON_FIREBALL
+                                    : BreezeWindCharge.class.isAssignableFrom(projectile)
+                                            ? EntityType.BREEZE_WIND_CHARGE
+                                            : AbstractWindCharge.class.isAssignableFrom(projectile)
+                                                    ? EntityType.WIND_CHARGE
+                                                    : EntityType.FIREBALL;
             at = eye;
             // assignDirectionalMovement along the look with the default acceleration power (0.1).
             motion = eye.getDirection().normalize().multiply(0.1);
@@ -157,11 +167,15 @@ public interface VEntityLaunch extends LivingEntity {
         Vector d = new Vector(-sin, Math.clamp(-(pitchSin / pitchCos), -5.0f, 5.0f), -cos);
         double len = d.length();
         Random r = ThreadLocalRandom.current();
-        return new Vector(d.getX() * (0.6 / len + triangle(r)), d.getY() * (0.6 / len + triangle(r)),
+        return new Vector(
+                d.getX() * (0.6 / len + triangle(r)),
+                d.getY() * (0.6 / len + triangle(r)),
                 d.getZ() * (0.6 / len + triangle(r)));
     }
 
     /** {@code RandomSource.triangle(0.5, 0.0103365)}. */
+    // IdentityBinaryExpression: two draws of the random source (Vanilla's triangular spread), not one value twice.
+    @SuppressWarnings("IdentityBinaryExpression")
     private static double triangle(Random r) {
         return 0.5 + 0.0103365 * (r.nextDouble() - r.nextDouble());
     }
@@ -180,11 +194,16 @@ public interface VEntityLaunch extends LivingEntity {
     }
 
     /** {@code Projectile.shoot}: the direction with a triangular spread of {@code inaccuracy}, times the power. */
+    // IdentityBinaryExpression: two draws of the random source (Vanilla's triangular spread), not one value twice.
+    @SuppressWarnings("IdentityBinaryExpression")
     private static Vector shoot(Vector direction, float power, float inaccuracy) {
         Random r = ThreadLocalRandom.current();
         double spread = 0.0172275 * inaccuracy;
         Vector d = direction.clone().normalize();
-        return d.add(new Vector(spread * (r.nextDouble() - r.nextDouble()), spread * (r.nextDouble() - r.nextDouble()),
-                spread * (r.nextDouble() - r.nextDouble()))).multiply(power);
+        return d.add(new Vector(
+                        spread * (r.nextDouble() - r.nextDouble()),
+                        spread * (r.nextDouble() - r.nextDouble()),
+                        spread * (r.nextDouble() - r.nextDouble())))
+                .multiply(power);
     }
 }

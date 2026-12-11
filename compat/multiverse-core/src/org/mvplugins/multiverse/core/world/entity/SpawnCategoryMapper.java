@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.mvplugins.multiverse.core.world.entity;
 
-import org.openbukkit.NativeAccess;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
@@ -10,6 +9,7 @@ import java.util.Map;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.SpawnCategory;
 import org.mvplugins.multiverse.external.vavr.control.Option;
+import org.openbukkit.NativeAccess;
 
 /**
  * Multiverse's map of entity types to spawn categories, from Soulshale's mob categories instead
@@ -29,7 +29,9 @@ public final class SpawnCategoryMapper {
             SpawnCategory category = NativeAccess.spawnCategory(type);
             if (category != null) {
                 entityTypeToSpawnCategoryMap.put(type, category);
-                spawnCategoryMap.computeIfAbsent(category, c -> new ArrayList<>()).add(type);
+                spawnCategoryMap
+                        .computeIfAbsent(category, c -> new ArrayList<>())
+                        .add(type);
             }
         }
     }

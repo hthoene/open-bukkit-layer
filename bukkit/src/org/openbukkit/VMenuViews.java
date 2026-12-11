@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.SoulData;
-import org.openbukkit.abi.SoulEvents;
-import org.openbukkit.abi.SoulInventories;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+
 import java.lang.foreign.MemorySegment;
 import java.util.List;
 import java.util.Map;
@@ -38,8 +36,10 @@ import org.bukkit.inventory.view.LoomView;
 import org.bukkit.inventory.view.MerchantView;
 import org.bukkit.inventory.view.StonecutterView;
 import org.bukkit.potion.PotionEffectType;
-
-import static java.lang.foreign.ValueLayout.JAVA_INT;
+import org.openbukkit.abi.SoulData;
+import org.openbukkit.abi.SoulEvents;
+import org.openbukkit.abi.SoulInventories;
+import org.openbukkit.jvm.Native;
 
 /**
  * The typed views of the server's menus ({@code AnvilView}, {@code FurnaceView}, ...): their
@@ -92,7 +92,9 @@ final class VMenuViews {
     static void setData(VPlayer p, int index, int value) {
         Runnable send = () -> {
             var s = Native.scratch();
-            Ctx.check(SoulInventories.set_menu_data(Ctx.current(), s.uuid(p.getUniqueId()), index, value), "InventoryView data");
+            Ctx.check(
+                    SoulInventories.set_menu_data(Ctx.current(), s.uuid(p.getUniqueId()), index, value),
+                    "InventoryView data");
         };
         if (Events.inMenuEvent) {
             Layer.server.scheduler.onWorld(p.worldId(), send);
@@ -160,6 +162,7 @@ final class VMenuViews {
         MemorySegment event;
         /** The fields as last read or set (the menu cannot be read inside the event). */
         private int itemCountCost;
+
         private int maximumCost = 40;
         private boolean bypass;
 
@@ -180,7 +183,8 @@ final class VMenuViews {
             }
             var s = Native.scratch();
             int[] status = new int[1];
-            String text = Native.readString(buf -> status[0] = SoulInventories.anvil_text(Ctx.current(), s.uuid(player.getUniqueId()), buf));
+            String text = Native.readString(
+                    buf -> status[0] = SoulInventories.anvil_text(Ctx.current(), s.uuid(player.getUniqueId()), buf));
             Ctx.check(status[0], "AnvilView.getRenameText");
             return text == null || text.isEmpty() ? null : text;
         }
@@ -563,7 +567,8 @@ final class VMenuViews {
                     .getRegistry(io.papermc.paper.registry.RegistryKey.BANNER_PATTERN);
             io.papermc.paper.registry.set.RegistryKeySet<org.bukkit.block.banner.PatternType> set;
             if (pattern == null || pattern.isEmpty()) {
-                var tag = io.papermc.paper.registry.tag.TagKey.create(io.papermc.paper.registry.RegistryKey.BANNER_PATTERN,
+                var tag = io.papermc.paper.registry.tag.TagKey.create(
+                        io.papermc.paper.registry.RegistryKey.BANNER_PATTERN,
                         net.kyori.adventure.key.Key.key("minecraft", "no_item_required"));
                 set = registry.hasTag(tag) ? registry.getTag(tag) : null;
             } else {
@@ -611,12 +616,15 @@ final class VMenuViews {
                 return java.util.List.of();
             }
             java.util.List<org.bukkit.inventory.StonecuttingRecipe> out = new java.util.ArrayList<>();
-            for (java.util.Iterator<org.bukkit.inventory.Recipe> it = org.bukkit.Bukkit.recipeIterator(); it.hasNext(); ) {
-                if (it.next() instanceof org.bukkit.inventory.StonecuttingRecipe r && r.getInputChoice().test(input)) {
+            for (java.util.Iterator<org.bukkit.inventory.Recipe> it = org.bukkit.Bukkit.recipeIterator();
+                    it.hasNext(); ) {
+                if (it.next() instanceof org.bukkit.inventory.StonecuttingRecipe r
+                        && r.getInputChoice().test(input)) {
                     out.add(r);
                 }
             }
-            out.sort(java.util.Comparator.comparing((org.bukkit.inventory.StonecuttingRecipe r) -> r.getKey().getKey())
+            out.sort(java.util.Comparator.comparing((org.bukkit.inventory.StonecuttingRecipe r) ->
+                            r.getKey().getKey())
                     .thenComparing(r -> r.getKey().getNamespace()));
             return java.util.Collections.unmodifiableList(out);
         }
@@ -689,7 +697,8 @@ final class VMenuViews {
         if (p.openView instanceof Anvil a) {
             return a;
         }
-        return (Anvil) VInventoryView.create(p, VMenuInventory.create(p, "minecraft:anvil"), Component.translatable("container.repair"));
+        return (Anvil) VInventoryView.create(
+                p, VMenuInventory.create(p, "minecraft:anvil"), Component.translatable("container.repair"));
     }
 
     /** Ties an anvil's slots to its view (which holds the running event). */

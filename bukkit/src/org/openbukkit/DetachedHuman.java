@@ -21,7 +21,9 @@ public abstract class DetachedHuman extends org.bukkit.craftbukkit.entity.CraftH
 
     @Override
     public String getName() {
-        return ((net.minecraft.world.entity.player.Player) entity).getGameProfile().name();
+        return ((net.minecraft.world.entity.player.Player) entity)
+                .getGameProfile()
+                .name();
     }
 
     @Override

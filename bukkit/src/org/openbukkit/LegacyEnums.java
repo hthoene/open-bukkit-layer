@@ -26,8 +26,8 @@ import org.bukkit.util.OldEnum;
 public final class LegacyEnums {
     private LegacyEnums() {}
 
-    private record Table(Class<?> type, Object[] values, IdentityHashMap<Object, Integer> ordinals,
-            Map<String, Object> byName) {}
+    private record Table(
+            Class<?> type, Object[] values, IdentityHashMap<Object, Integer> ordinals, Map<String, Object> byName) {}
 
     private static final ClassValue<Table> TABLES = new ClassValue<>() {
         @Override
@@ -113,7 +113,8 @@ public final class LegacyEnums {
             i = same != null ? t.ordinals.get(same) : null;
         }
         if (i == null) {
-            throw new IllegalArgumentException("Open Bukkit Layer: " + value + " is not a value of " + t.type.getName());
+            throw new IllegalArgumentException(
+                    "Open Bukkit Layer: " + value + " is not a value of " + t.type.getName());
         }
         return i;
     }

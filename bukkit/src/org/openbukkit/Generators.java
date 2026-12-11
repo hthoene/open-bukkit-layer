@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.*;
+import static java.lang.foreign.ValueLayout.ADDRESS;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static java.lang.foreign.ValueLayout.JAVA_LONG;
+
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.util.ArrayList;
@@ -19,11 +21,8 @@ import org.bukkit.generator.LimitedRegion;
 import org.bukkit.generator.WorldInfo;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.PluginLoadOrder;
-import org.bukkit.plugin.java.JavaPlugin;
-
-import static java.lang.foreign.ValueLayout.ADDRESS;
-import static java.lang.foreign.ValueLayout.JAVA_INT;
-import static java.lang.foreign.ValueLayout.JAVA_LONG;
+import org.openbukkit.abi.*;
+import org.openbukkit.jvm.Native;
 
 /**
  * Bukkit plugin world generators as the server's named generator {@code bukkit}: a world with
@@ -63,26 +62,40 @@ final class Generators {
     /** Registers the generator {@code bukkit} ({@code load} only). */
     static void register() {
         if (!SoulSlots.available()) {
-            Native.log(SoulCore.log_level.INFO, "The server has no named world generators: Bukkit plugin generators are not available");
+            Native.log(
+                    SoulCore.log_level.INFO,
+                    "The server has no named world generators: Bukkit plugin generators are not available");
             return;
         }
         MemorySegment spec = Arena.global().allocate(SoulSlots.GeneratorSpec.SIZE, 8);
         spec.set(JAVA_INT, SoulSlots.GeneratorSpec.size, (int) SoulSlots.GeneratorSpec.SIZE);
         byte[] name = NAME.getBytes(java.nio.charset.StandardCharsets.UTF_8);
-        spec.set(ADDRESS, SoulSlots.GeneratorSpec.name + SoulCore.Str.ptr,
+        spec.set(
+                ADDRESS,
+                SoulSlots.GeneratorSpec.name + SoulCore.Str.ptr,
                 Arena.global().allocateFrom(java.lang.foreign.ValueLayout.JAVA_BYTE, name));
         spec.set(JAVA_LONG, SoulSlots.GeneratorSpec.name + SoulCore.Str.len, name.length);
         spec.set(JAVA_INT, SoulSlots.GeneratorSpec.flags, 0);
         spec.set(ADDRESS, SoulSlots.GeneratorSpec.user, MemorySegment.NULL);
-        spec.set(ADDRESS, SoulSlots.GeneratorSpec.create,
+        spec.set(
+                ADDRESS,
+                SoulSlots.GeneratorSpec.create,
                 Native.upcall(Generators.class, "create", SoulSlots.Fn.GeneratorCreateFn));
-        spec.set(ADDRESS, SoulSlots.GeneratorSpec.destroy,
+        spec.set(
+                ADDRESS,
+                SoulSlots.GeneratorSpec.destroy,
                 Native.upcall(Generators.class, "destroy", SoulSlots.Fn.GeneratorDestroyFn));
-        spec.set(ADDRESS, SoulSlots.GeneratorSpec.steps,
+        spec.set(
+                ADDRESS,
+                SoulSlots.GeneratorSpec.steps,
                 Native.upcall(Generators.class, "steps", SoulSlots.Fn.GeneratorStepsFn));
-        spec.set(ADDRESS, SoulSlots.GeneratorSpec.run_step,
+        spec.set(
+                ADDRESS,
+                SoulSlots.GeneratorSpec.run_step,
                 Native.upcall(Generators.class, "runStep", SoulSlots.Fn.GeneratorStepFn));
-        spec.set(ADDRESS, SoulSlots.GeneratorSpec.biomes,
+        spec.set(
+                ADDRESS,
+                SoulSlots.GeneratorSpec.biomes,
                 Native.upcall(Generators.class, "biomesAt", SoulSlots.Fn.GeneratorBiomesFn));
         int status = SoulSlots.generator(Native.plugin, spec);
         if (status != SoulCore.status.OK) {
@@ -151,14 +164,19 @@ final class Generators {
      */
     static double[] fixedSpawn(ChunkGenerator generator, String name, World.Environment environment, long seed) {
         try {
-            if (generator.getClass().getMethod("getFixedSpawnLocation", World.class, Random.class)
-                    .getDeclaringClass() == ChunkGenerator.class) {
+            if (generator
+                            .getClass()
+                            .getMethod("getFixedSpawnLocation", World.class, Random.class)
+                            .getDeclaringClass()
+                    == ChunkGenerator.class) {
                 return null;
             }
             int minY = environment == World.Environment.NORMAL ? -64 : 0;
             int maxY = environment == World.Environment.NORMAL ? 320 : 256;
-            World world = (World) java.lang.reflect.Proxy.newProxyInstance(Generators.class.getClassLoader(),
-                    new Class<?>[] {World.class}, (proxy, method, args) -> switch (method.getName()) {
+            World world = (World) java.lang.reflect.Proxy.newProxyInstance(
+                    Generators.class.getClassLoader(),
+                    new Class<?>[] {World.class},
+                    (proxy, method, args) -> switch (method.getName()) {
                         case "getName" -> name;
                         case "getEnvironment" -> environment;
                         case "getSeed" -> seed;
@@ -167,8 +185,9 @@ final class Generators {
                         case "hashCode" -> System.identityHashCode(proxy);
                         case "equals" -> proxy == args[0];
                         case "toString" -> "World{name=" + name + "}";
-                        default -> throw new UnsupportedOperationException("World." + method.getName()
-                                + " while the world is being created");
+                        default ->
+                            throw new UnsupportedOperationException(
+                                    "World." + method.getName() + " while the world is being created");
                     });
             org.bukkit.Location spawn = generator.getFixedSpawnLocation(world, new Random(seed));
             if (spawn == null || !Double.isFinite(spawn.getX() + spawn.getY() + spawn.getZ())) {
@@ -208,11 +227,17 @@ final class Generators {
             String dimension = Native.string(w.asSlice(SoulSlots.GenWorld.dimension, SoulCore.Str.SIZE));
             String name = bukkitName(dimension, Native.string(w.asSlice(SoulSlots.GenWorld.name, SoulCore.Str.SIZE)));
             String chosen = Native.string(w.asSlice(SoulSlots.GenWorld.generator_id, SoulCore.Str.SIZE));
-            var info = VGenWorldInfo.create(name, dimension, w.get(JAVA_LONG, SoulSlots.GenWorld.seed),
-                    w.get(JAVA_INT, SoulSlots.GenWorld.min_y), w.get(JAVA_INT, SoulSlots.GenWorld.height));
+            var info = VGenWorldInfo.create(
+                    name,
+                    dimension,
+                    w.get(JAVA_LONG, SoulSlots.GenWorld.seed),
+                    w.get(JAVA_INT, SoulSlots.GenWorld.min_y),
+                    w.get(JAVA_INT, SoulSlots.GenWorld.height));
             int count = (int) w.get(JAVA_LONG, SoulSlots.GenWorld.biomes + SoulCore.Items.len);
-            MemorySegment keys = count == 0 ? MemorySegment.NULL
-                    : w.get(ADDRESS, SoulSlots.GenWorld.biomes + SoulCore.Items.ptr).reinterpret(count * SoulCore.Str.SIZE);
+            MemorySegment keys = count == 0
+                    ? MemorySegment.NULL
+                    : w.get(ADDRESS, SoulSlots.GenWorld.biomes + SoulCore.Items.ptr)
+                            .reinterpret(count * SoulCore.Str.SIZE);
             String[] biomeKeys = new String[count];
             for (int i = 0; i < count; i++) {
                 biomeKeys[i] = Native.string(keys.asSlice(i * SoulCore.Str.SIZE, SoulCore.Str.SIZE));
@@ -240,12 +265,15 @@ final class Generators {
             if (Layer.server != null) {
                 Layer.server.initCreated(dimension);
             }
-            Native.log(SoulCore.log_level.INFO, "World " + name + " is generated by " + generator.getClass().getName()
-                    + (created.parallel ? "" : " (one chunk at a time: not parallel capable)")
-                    + (created.builtIn == 0 ? "" : " with Vanilla steps " + created.describeSteps()));
+            Native.log(
+                    SoulCore.log_level.INFO,
+                    "World " + name + " is generated by " + generator.getClass().getName()
+                            + (created.parallel ? "" : " (one chunk at a time: not parallel capable)")
+                            + (created.builtIn == 0 ? "" : " with Vanilla steps " + created.describeSteps()));
             return SoulCore.status.OK;
         } catch (Throwable t) {
-            Native.log(SoulCore.log_level.ERROR, "Could not create the Bukkit generator of a world: " + Native.trace(t));
+            Native.log(
+                    SoulCore.log_level.ERROR, "Could not create the Bukkit generator of a world: " + Native.trace(t));
             return SoulCore.status.ERROR;
         }
     }
@@ -257,7 +285,9 @@ final class Generators {
         String id = colon < 0 ? null : chosen.substring(colon + 1);
         Plugin plugin = Layer.server.pluginManager.getPlugin(pluginName);
         if (plugin == null) {
-            Native.log(SoulCore.log_level.ERROR, "World " + world + ": the generator plugin " + pluginName + " is not installed");
+            Native.log(
+                    SoulCore.log_level.ERROR,
+                    "World " + world + ": the generator plugin " + pluginName + " is not installed");
             return null;
         }
         // As on Paper, STARTUP plugins are enabled before the worlds load; a generator plugin that
@@ -267,14 +297,18 @@ final class Generators {
             Layer.server.pluginManager.enablePlugin(plugin);
         }
         if (!plugin.isEnabled()) {
-            Native.log(SoulCore.log_level.ERROR, "World " + world + ": the generator plugin " + plugin.getName()
-                    + " is not enabled yet (is it load: STARTUP?)");
+            Native.log(
+                    SoulCore.log_level.ERROR,
+                    "World " + world + ": the generator plugin " + plugin.getName()
+                            + " is not enabled yet (is it load: STARTUP?)");
             return null;
         }
         ChunkGenerator generator = plugin.getDefaultWorldGenerator(world, id);
         if (generator == null) {
-            Native.log(SoulCore.log_level.ERROR, "World " + world + ": plugin " + plugin.getName() + " has no generator"
-                    + (id == null ? "" : " with the id " + id));
+            Native.log(
+                    SoulCore.log_level.ERROR,
+                    "World " + world + ": plugin " + plugin.getName() + " has no generator"
+                            + (id == null ? "" : " with the id " + id));
         }
         return generator;
     }
@@ -282,14 +316,16 @@ final class Generators {
     /** The {@code GenChunk} records of an {@code Items<GenChunk>}. */
     private static MemorySegment records(MemorySegment chunks) {
         long count = chunks.get(JAVA_LONG, SoulCore.Items.len);
-        return count == 0 ? MemorySegment.NULL
+        return count == 0
+                ? MemorySegment.NULL
                 : chunks.get(ADDRESS, SoulCore.Items.ptr).reinterpret(count * SoulSlots.GenChunk.SIZE);
     }
 
     /** The {@code u32} array of an {@code ItemsMut<u32>} field; {@code NULL} when it is empty. */
     private static MemorySegment ints(MemorySegment rec, long offset) {
         long len = rec.get(JAVA_LONG, offset + SoulCore.Items.len);
-        return len == 0 ? MemorySegment.NULL
+        return len == 0
+                ? MemorySegment.NULL
                 : rec.get(ADDRESS, offset + SoulCore.Items.ptr).reinterpret(len * JAVA_INT.byteSize());
     }
 
@@ -317,13 +353,16 @@ final class Generators {
         try {
             long n = Math.min(positions.get(JAVA_LONG, SoulCore.Items.len), out.get(JAVA_LONG, SoulCore.Items.len));
             if (n > 0) {
-                g.cellBiomes(positions.get(ADDRESS, SoulCore.Items.ptr).reinterpret(n * SoulCore.BlockPos.SIZE),
-                        out.get(ADDRESS, SoulCore.Items.ptr).reinterpret(n * JAVA_INT.byteSize()), n);
+                g.cellBiomes(
+                        positions.get(ADDRESS, SoulCore.Items.ptr).reinterpret(n * SoulCore.BlockPos.SIZE),
+                        out.get(ADDRESS, SoulCore.Items.ptr).reinterpret(n * JAVA_INT.byteSize()),
+                        n);
             }
             return SoulCore.status.OK;
         } catch (Throwable t) {
-            Native.log(SoulCore.log_level.ERROR, "The biome provider of world " + g.info.getName() + " failed: "
-                    + Native.trace(t));
+            Native.log(
+                    SoulCore.log_level.ERROR,
+                    "The biome provider of world " + g.info.getName() + " failed: " + Native.trace(t));
             return SoulCore.status.ERROR;
         }
     }
@@ -342,17 +381,23 @@ final class Generators {
             long count = all.byteSize() / SoulSlots.GenChunk.SIZE;
             for (long i = 0; i < count; i++) {
                 MemorySegment rec = all.asSlice(i * SoulSlots.GenChunk.SIZE, SoulSlots.GenChunk.SIZE);
-                g.run(step, rec.get(JAVA_INT, SoulSlots.GenChunk.x), rec.get(JAVA_INT, SoulSlots.GenChunk.z),
-                        ints(rec, SoulSlots.GenChunk.blocks), ints(rec, SoulSlots.GenChunk.biomes));
+                g.run(
+                        step,
+                        rec.get(JAVA_INT, SoulSlots.GenChunk.x),
+                        rec.get(JAVA_INT, SoulSlots.GenChunk.z),
+                        ints(rec, SoulSlots.GenChunk.blocks),
+                        ints(rec, SoulSlots.GenChunk.biomes));
             }
             return SoulCore.status.OK;
         } catch (Throwable t) {
             String what = switch (step) {
-                case SoulSlots.gen_step.BIOMES -> "The biome provider " + g.biomes.getClass().getName();
+                case SoulSlots.gen_step.BIOMES ->
+                    "The biome provider " + g.biomes.getClass().getName();
                 case SoulSlots.gen_step.POPULATE -> "A block populator";
                 default -> "The Bukkit generator " + g.generator.getClass().getName();
             };
-            Native.log(SoulCore.log_level.ERROR, what + " of world " + g.info.getName() + " failed: " + Native.trace(t));
+            Native.log(
+                    SoulCore.log_level.ERROR, what + " of world " + g.info.getName() + " failed: " + Native.trace(t));
             return SoulCore.status.ERROR;
         }
     }
@@ -396,14 +441,24 @@ final class Generators {
                 steps |= c.getMethod(step, args).getDeclaringClass() != ChunkGenerator.class;
             }
             // A generator with both keeps the old method for older servers only (it may throw).
-            this.legacy = !steps && c.getMethod("generateChunkData", World.class, Random.class,
-                    int.class, int.class, ChunkGenerator.BiomeGrid.class).getDeclaringClass() != ChunkGenerator.class;
+            this.legacy = !steps
+                    && c.getMethod(
+                                            "generateChunkData",
+                                            World.class,
+                                            Random.class,
+                                            int.class,
+                                            int.class,
+                                            ChunkGenerator.BiomeGrid.class)
+                                    .getDeclaringClass()
+                            != ChunkGenerator.class;
             List<BlockPopulator> defaults = null;
             try {
                 defaults = generator.getDefaultPopulators(world());
             } catch (RuntimeException e) {
-                Native.log(SoulCore.log_level.WARN, "World " + info.getName() + ": " + generator.getClass().getName()
-                        + ".getDefaultPopulators failed: " + Native.trace(e));
+                Native.log(
+                        SoulCore.log_level.WARN,
+                        "World " + info.getName() + ": " + generator.getClass().getName()
+                                + ".getDefaultPopulators failed: " + Native.trace(e));
             }
             this.populators = defaults == null ? new ArrayList<>() : new ArrayList<>(defaults);
             List<BlockPopulator> region = new ArrayList<>();
@@ -411,12 +466,23 @@ final class Generators {
                 if (p == null) {
                     continue;
                 }
-                if (p.getClass().getMethod("populate", WorldInfo.class, Random.class, int.class, int.class,
-                        LimitedRegion.class).getDeclaringClass() != BlockPopulator.class) {
+                if (p.getClass()
+                                .getMethod(
+                                        "populate",
+                                        WorldInfo.class,
+                                        Random.class,
+                                        int.class,
+                                        int.class,
+                                        LimitedRegion.class)
+                                .getDeclaringClass()
+                        != BlockPopulator.class) {
                     region.add(p);
                 } else {
-                    Native.log(SoulCore.log_level.WARN, "World " + info.getName() + ": the populator " + p.getClass().getName()
-                            + " only has the old populate(World, Random, Chunk), which the layer does not run");
+                    Native.log(
+                            SoulCore.log_level.WARN,
+                            "World " + info.getName() + ": the populator "
+                                    + p.getClass().getName()
+                                    + " only has the old populate(World, Random, Chunk), which the layer does not run");
                 }
             }
             this.regionPopulators = region.toArray(BlockPopulator[]::new);
@@ -519,7 +585,8 @@ final class Generators {
             }
             int minY = info.getMinHeight();
             long n = cells.byteSize() / 4;
-            NmsBiomes.Source nms = NmsMode.running() ? NmsBiomes.of(info.getKey().toString()) : null;
+            NmsBiomes.Source nms =
+                    NmsMode.running() ? NmsBiomes.of(info.getKey().toString()) : null;
             if (nms != null) {
                 if (nms.fill(chunkX, chunkZ, (i, key) -> {
                     int id = ids.id(key);
@@ -530,7 +597,9 @@ final class Generators {
                     return;
                 }
                 for (long i = 0; i < n; i++) {
-                    int id = ids.id(nms.biome(chunkX * 4 + (int) (i & 3), (minY >> 2) + (int) (i >> 4),
+                    int id = ids.id(nms.biome(
+                            chunkX * 4 + (int) (i & 3),
+                            (minY >> 2) + (int) (i >> 4),
                             chunkZ * 4 + (int) ((i >> 2) & 3)));
                     if (id >= 0) {
                         cells.setAtIndex(JAVA_INT, i, id);
@@ -554,13 +623,16 @@ final class Generators {
             if (biomes == null) {
                 return;
             }
-            NmsBiomes.Source nms = NmsMode.running() ? NmsBiomes.of(info.getKey().toString()) : null;
+            NmsBiomes.Source nms =
+                    NmsMode.running() ? NmsBiomes.of(info.getKey().toString()) : null;
             for (long i = 0; i < n; i++) {
                 long at = i * SoulCore.BlockPos.SIZE;
                 int x = positions.get(JAVA_INT, at + SoulCore.BlockPos.x);
                 int y = positions.get(JAVA_INT, at + SoulCore.BlockPos.y);
                 int z = positions.get(JAVA_INT, at + SoulCore.BlockPos.z);
-                int id = nms != null ? ids.id(nms.biome(x >> 2, y >> 2, z >> 2)) : ids.id(biomes.getBiome(info, x, y, z));
+                int id = nms != null
+                        ? ids.id(nms.biome(x >> 2, y >> 2, z >> 2))
+                        : ids.id(biomes.getBiome(info, x, y, z));
                 if (id >= 0) {
                     out.setAtIndex(JAVA_INT, i, id);
                 }
@@ -569,8 +641,15 @@ final class Generators {
 
         /** The populators on the 3×3 area around a chunk, with Bukkit's random of the chunk. */
         void populate(int chunkX, int chunkZ, MemorySegment blocks, MemorySegment biomeCells) {
-            VLimitedRegion region = VLimitedRegion.of(blocks, biomeCells, info.getMinHeight(),
-                    info.getMaxHeight() - info.getMinHeight(), chunkX, chunkZ, ids, world());
+            VLimitedRegion region = VLimitedRegion.of(
+                    blocks,
+                    biomeCells,
+                    info.getMinHeight(),
+                    info.getMaxHeight() - info.getMinHeight(),
+                    chunkX,
+                    chunkZ,
+                    ids,
+                    world());
             long seed = info.getSeed();
             Random random = new Random(seed);
             long a = random.nextLong() / 2L * 2L + 1L;
@@ -606,8 +685,10 @@ final class Generators {
                     method.invoke(world, (Object[]) call[1]);
                 } catch (ReflectiveOperationException | RuntimeException e) {
                     Throwable cause = e instanceof java.lang.reflect.InvocationTargetException t ? t.getCause() : e;
-                    Native.log(SoulCore.log_level.WARN, "World " + info.getName() + ": World." + method.getName()
-                            + " of the generator while the world was created failed: " + cause);
+                    Native.log(
+                            SoulCore.log_level.WARN,
+                            "World " + info.getName() + ": World." + method.getName()
+                                    + " of the generator while the world was created failed: " + cause);
                 }
             }
         }
@@ -620,8 +701,10 @@ final class Generators {
         private World standIn() {
             World w = standIn;
             if (w == null) {
-                w = (World) java.lang.reflect.Proxy.newProxyInstance(Generators.class.getClassLoader(),
-                        new Class<?>[] {World.class}, (proxy, method, args) -> switch (method.getName()) {
+                w = (World) java.lang.reflect.Proxy.newProxyInstance(
+                        Generators.class.getClassLoader(),
+                        new Class<?>[] {World.class},
+                        (proxy, method, args) -> switch (method.getName()) {
                             case "getName" -> info.getName();
                             case "getUID" -> info.getUID();
                             case "getEnvironment" -> info.getEnvironment();
@@ -636,13 +719,14 @@ final class Generators {
                             case "getPopulators" -> new ArrayList<BlockPopulator>();
                             case "toString" -> "World{name=" + info.getName() + "}";
                             default -> {
-                                // A setting (PlotSquared sets spawn flags and limits): the world gets it once it exists.
+                                // A setting (PlotSquared sets spawn flags and limits): the world gets it once it
+                                // exists.
                                 if (method.getName().startsWith("set") && method.getReturnType() == void.class) {
                                     settings.add(new Object[] {method, args});
                                     yield null;
                                 }
-                                throw new UnsupportedOperationException("World." + method.getName()
-                                        + " while the world is being created");
+                                throw new UnsupportedOperationException(
+                                        "World." + method.getName() + " while the world is being created");
                             }
                         });
                 standIn = w;
@@ -651,8 +735,8 @@ final class Generators {
         }
 
         private void fill(int step, int x, int z, MemorySegment blocks, MemorySegment biomeCells) {
-            VChunkData data = VChunkData.of(blocks, info.getMinHeight(), info.getMaxHeight() - info.getMinHeight(), x, z,
-                    biomeCells, ids);
+            VChunkData data = VChunkData.of(
+                    blocks, info.getMinHeight(), info.getMaxHeight() - info.getMinHeight(), x, z, biomeCells, ids);
             // A fixed random per chunk and world: generating a chunk again gives the same blocks.
             Random random = new Random(info.getSeed() ^ (x * 341873128712L + z * 132897987541L));
             if (legacy) {
@@ -673,7 +757,7 @@ final class Generators {
                 case SoulSlots.gen_step.SURFACE -> generator.generateSurface(info, random, x, z, data);
                 case SoulSlots.gen_step.BEDROCK -> generator.generateBedrock(info, random, x, z, data);
                 case SoulSlots.gen_step.CAVES -> generator.generateCaves(info, random, x, z, data);
-                default -> { }
+                default -> {}
             }
         }
     }

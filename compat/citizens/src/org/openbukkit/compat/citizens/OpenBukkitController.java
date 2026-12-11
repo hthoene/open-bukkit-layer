@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit.compat.citizens;
 
-import org.openbukkit.Npcs;
 import java.lang.classfile.ClassFile;
 import java.lang.constant.ClassDesc;
 import java.lang.constant.ConstantDescs;
@@ -16,6 +15,7 @@ import org.bukkit.ChatColor;
 import org.bukkit.Location;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
+import org.openbukkit.Npcs;
 
 /**
  * The entity controller of every NPC type: the entity is a Soulshale NPC ({@link NpcMob},
@@ -35,15 +35,21 @@ public class OpenBukkitController extends AbstractEntityController {
 
     private static Class<? extends OpenBukkitController> define(EntityType type) {
         ClassDesc self = ClassDesc.of(OpenBukkitController.class.getName());
-        byte[] bytes = ClassFile.of().build(ClassDesc.of(OpenBukkitController.class.getName() + "$" + type.name()), c -> c
-                .withFlags(ClassFile.ACC_PUBLIC | ClassFile.ACC_FINAL | ClassFile.ACC_SUPER)
-                .withSuperclass(self)
-                .withMethodBody("<init>", MethodTypeDesc.of(ConstantDescs.CD_void), ClassFile.ACC_PUBLIC, code -> code
-                        .aload(0)
-                        .invokespecial(self, "<init>", MethodTypeDesc.of(ConstantDescs.CD_void))
-                        .return_()));
+        byte[] bytes = ClassFile.of()
+                .build(
+                        ClassDesc.of(OpenBukkitController.class.getName() + "$" + type.name()),
+                        c -> c.withFlags(ClassFile.ACC_PUBLIC | ClassFile.ACC_FINAL | ClassFile.ACC_SUPER)
+                                .withSuperclass(self)
+                                .withMethodBody(
+                                        "<init>",
+                                        MethodTypeDesc.of(ConstantDescs.CD_void),
+                                        ClassFile.ACC_PUBLIC,
+                                        code -> code.aload(0)
+                                                .invokespecial(self, "<init>", MethodTypeDesc.of(ConstantDescs.CD_void))
+                                                .return_()));
         try {
-            Class<? extends OpenBukkitController> made = MethodHandles.lookup().defineClass(bytes).asSubclass(OpenBukkitController.class);
+            Class<? extends OpenBukkitController> made =
+                    MethodHandles.lookup().defineClass(bytes).asSubclass(OpenBukkitController.class);
             TYPES.put(made, type);
             return made;
         } catch (IllegalAccessException e) {
@@ -53,11 +59,12 @@ public class OpenBukkitController extends AbstractEntityController {
 
     @Override
     protected Entity createEntity(Location at, NPC npc) {
-        EntityType type = TYPES.getOrDefault(getClass(), npc.getOrAddTrait(MobType.class).getType());
+        EntityType type =
+                TYPES.getOrDefault(getClass(), npc.getOrAddTrait(MobType.class).getType());
         NpcMob entity;
         if (type == EntityType.PLAYER) {
-            NpcHuman human = Npcs.create(NpcHuman.class, at.getWorld(), npc.getMinecraftUniqueId(),
-                    org.bukkit.entity.Player.class);
+            NpcHuman human = Npcs.create(
+                    NpcHuman.class, at.getWorld(), npc.getMinecraftUniqueId(), org.bukkit.entity.Player.class);
             human.name = profileName(npc);
             entity = human;
         } else {

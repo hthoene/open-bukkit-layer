@@ -134,8 +134,11 @@ public final class Codecs {
     }
 
     private static Field component() {
-        return f(Kind.COMPONENT, (in, b) -> WrappedChatComponent.fromNbt(in.nbt()),
-                (out, v, a) -> out.raw(component(v).toNbt()), () -> WrappedChatComponent.fromText(""));
+        return f(
+                Kind.COMPONENT,
+                (in, b) -> WrappedChatComponent.fromNbt(in.nbt()),
+                (out, v, a) -> out.raw(component(v).toNbt()),
+                () -> WrappedChatComponent.fromText(""));
     }
 
     private static WrappedChatComponent component(Object v) {
@@ -143,24 +146,32 @@ public final class Codecs {
     }
 
     private static Field blockPos() {
-        return f(Kind.BLOCK_POS, (in, b) -> {
-            int[] p = in.blockPos();
-            return new BlockPosition(p[0], p[1], p[2]);
-        }, (out, v, a) -> {
-            BlockPosition p = (BlockPosition) v;
-            out.blockPos(p.getX(), p.getY(), p.getZ());
-        }, () -> BlockPosition.ORIGIN);
+        return f(
+                Kind.BLOCK_POS,
+                (in, b) -> {
+                    int[] p = in.blockPos();
+                    return new BlockPosition(p[0], p[1], p[2]);
+                },
+                (out, v, a) -> {
+                    BlockPosition p = (BlockPosition) v;
+                    out.blockPos(p.getX(), p.getY(), p.getZ());
+                },
+                () -> BlockPosition.ORIGIN);
     }
 
     /** A chunk position packed into a long ({@code ChunkPos.pack}: x low, z high). */
     private static Field chunkPos() {
-        return f(Kind.CHUNK_COORD, (in, b) -> {
-            long packed = in.i64();
-            return new ChunkCoordIntPair((int) packed, (int) (packed >> 32));
-        }, (out, v, a) -> {
-            ChunkCoordIntPair p = (ChunkCoordIntPair) v;
-            out.i64(p.getChunkX() & 0xFFFFFFFFL | (p.getChunkZ() & 0xFFFFFFFFL) << 32);
-        }, () -> new ChunkCoordIntPair(0, 0));
+        return f(
+                Kind.CHUNK_COORD,
+                (in, b) -> {
+                    long packed = in.i64();
+                    return new ChunkCoordIntPair((int) packed, (int) (packed >> 32));
+                },
+                (out, v, a) -> {
+                    ChunkCoordIntPair p = (ChunkCoordIntPair) v;
+                    out.i64(p.getChunkX() & 0xFFFFFFFFL | (p.getChunkZ() & 0xFFFFFFFFL) << 32);
+                },
+                () -> new ChunkCoordIntPair(0, 0));
     }
 
     /**
@@ -168,26 +179,39 @@ public final class Codecs {
      * its own (plugins read a chunk's coordinates through the integers on 26.x); read only.
      */
     private static Field chunkPart(boolean z) {
-        return f(Kind.INT, (in, b) -> {
-            ChunkCoordIntPair p = (ChunkCoordIntPair) b.getFirst();
-            return z ? p.getChunkZ() : p.getChunkX();
-        }, (out, v, a) -> {}, () -> 0);
+        return f(
+                Kind.INT,
+                (in, b) -> {
+                    ChunkCoordIntPair p = (ChunkCoordIntPair) b.getFirst();
+                    return z ? p.getChunkZ() : p.getChunkX();
+                },
+                (out, v, a) -> {},
+                () -> 0);
     }
 
     private static Field blockState() {
-        return f(Kind.BLOCK_DATA, (in, b) -> WrappedBlockData.fromStateId(in.varInt()),
-                (out, v, a) -> out.varInt(WrappedBlockData.createData(v).getStateId()), () -> WrappedBlockData.fromStateId(0));
+        return f(
+                Kind.BLOCK_DATA,
+                (in, b) -> WrappedBlockData.fromStateId(in.varInt()),
+                (out, v, a) -> out.varInt(WrappedBlockData.createData(v).getStateId()),
+                () -> WrappedBlockData.fromStateId(0));
     }
 
     /** A section position packed into a long ({@code SectionPos.asLong}: x, z, y). */
     private static Field sectionPos() {
-        return f(Kind.SECTION_POS, (in, b) -> {
-            long v = in.i64();
-            return new BlockPosition((int) (v >> 42), (int) (v << 44 >> 44), (int) (v << 22 >> 42));
-        }, (out, v, a) -> {
-            BlockPosition p = (BlockPosition) v;
-            out.i64(((long) (p.getX() & 0x3FFFFF) << 42) | ((long) (p.getZ() & 0x3FFFFF) << 20) | (p.getY() & 0xFFFFF));
-        }, () -> BlockPosition.ORIGIN);
+        return f(
+                Kind.SECTION_POS,
+                (in, b) -> {
+                    long v = in.i64();
+                    return new BlockPosition((int) (v >> 42), (int) (v << 44 >> 44), (int) (v << 22 >> 42));
+                },
+                (out, v, a) -> {
+                    BlockPosition p = (BlockPosition) v;
+                    out.i64(((long) (p.getX() & 0x3FFFFF) << 42)
+                            | ((long) (p.getZ() & 0x3FFFFF) << 20)
+                            | (p.getY() & 0xFFFFF));
+                },
+                () -> BlockPosition.ORIGIN);
     }
 
     /** The states {@link #sectionChanges} decoded with the positions, for the field after it. */
@@ -198,127 +222,159 @@ public final class Codecs {
      * wire, two fields for ProtocolLib (the positions, then the states).
      */
     private static List<Field> sectionChanges() {
-        Field positions = f(Kind.SHORT_ARRAY, (in, b) -> {
-            int n = in.varInt();
-            short[] pos = new short[n];
-            WrappedBlockData[] states = new WrappedBlockData[n];
-            for (int i = 0; i < n; i++) {
-                long e = in.varLong();
-                pos[i] = (short) (e & 0xFFF);
-                states[i] = WrappedBlockData.fromStateId((int) (e >>> 12));
-            }
-            SECTION_STATES.set(states);
-            return pos;
-        }, (out, v, a) -> {
-            short[] pos = (short[]) v;
-            WrappedBlockData[] states = (WrappedBlockData[]) a[2];
-            out.varInt(pos.length);
-            for (int i = 0; i < pos.length; i++) {
-                long state = i < states.length ? WrappedBlockData.createData(states[i]).getStateId() : 0;
-                out.varLong(state << 12 | (pos[i] & 0xFFF));
-            }
-        }, () -> new short[0]);
-        Field states = f(Kind.BLOCK_DATA_ARRAY, (in, b) -> {
-            WrappedBlockData[] decoded = SECTION_STATES.get();
-            SECTION_STATES.remove();
-            return decoded == null ? new WrappedBlockData[0] : decoded;
-        }, (out, v, a) -> {}, () -> new WrappedBlockData[0]);
+        Field positions = f(
+                Kind.SHORT_ARRAY,
+                (in, b) -> {
+                    int n = in.varInt();
+                    short[] pos = new short[n];
+                    WrappedBlockData[] states = new WrappedBlockData[n];
+                    for (int i = 0; i < n; i++) {
+                        long e = in.varLong();
+                        pos[i] = (short) (e & 0xFFF);
+                        states[i] = WrappedBlockData.fromStateId((int) (e >>> 12));
+                    }
+                    SECTION_STATES.set(states);
+                    return pos;
+                },
+                (out, v, a) -> {
+                    short[] pos = (short[]) v;
+                    WrappedBlockData[] states = (WrappedBlockData[]) a[2];
+                    out.varInt(pos.length);
+                    for (int i = 0; i < pos.length; i++) {
+                        long state = i < states.length
+                                ? WrappedBlockData.createData(states[i]).getStateId()
+                                : 0;
+                        out.varLong(state << 12 | (pos[i] & 0xFFF));
+                    }
+                },
+                () -> new short[0]);
+        Field states = f(
+                Kind.BLOCK_DATA_ARRAY,
+                (in, b) -> {
+                    WrappedBlockData[] decoded = SECTION_STATES.get();
+                    SECTION_STATES.remove();
+                    return decoded == null ? new WrappedBlockData[0] : decoded;
+                },
+                (out, v, a) -> {},
+                () -> new WrappedBlockData[0]);
         return List.of(positions, states);
     }
 
     private static Field soundCategory() {
-        return f(Kind.SOUND_CATEGORY, (in, b) -> EnumWrappers.SoundCategory.values()[in.varInt()],
-                (out, v, a) -> out.varInt(((EnumWrappers.SoundCategory) v).ordinal()), () -> EnumWrappers.SoundCategory.MASTER);
+        return f(
+                Kind.SOUND_CATEGORY,
+                (in, b) -> EnumWrappers.SoundCategory.values()[in.varInt()],
+                (out, v, a) -> out.varInt(((EnumWrappers.SoundCategory) v).ordinal()),
+                () -> EnumWrappers.SoundCategory.MASTER);
     }
 
     /** A sound holder: a registry id + 1, or 0 and an inline sound event. */
     private static Field sound() {
-        return f(Kind.SOUND, (in, b) -> {
-            int id = in.varInt();
-            if (id != 0) {
-                Sound s = Registries.sound(id - 1);
-                return s != null ? s : new RawSound(id, null);
-            }
-            Wire.Out raw = new Wire.Out();
-            String key = in.string();
-            raw.string(key);
-            boolean range = in.bool();
-            raw.bool(range);
-            if (range) {
-                raw.f32(in.f32());
-            }
-            Sound s = Registries.sound(key);
-            return s != null ? s : new RawSound(0, raw.bytes());
-        }, (out, v, a) -> {
-            if (v instanceof RawSound r) {
-                out.varInt(r.id());
-                if (r.inline() != null) {
-                    out.raw(r.inline());
-                }
-                return;
-            }
-            Sound s = (Sound) v;
-            int id = Registries.soundId(s);
-            if (id >= 0) {
-                out.varInt(id + 1);
-            } else {
-                out.varInt(0).string(s.getKey().toString()).bool(false);
-            }
-        }, () -> Sound.UI_BUTTON_CLICK);
+        return f(
+                Kind.SOUND,
+                (in, b) -> {
+                    int id = in.varInt();
+                    if (id != 0) {
+                        Sound s = Registries.sound(id - 1);
+                        return s != null ? s : new RawSound(id, null);
+                    }
+                    Wire.Out raw = new Wire.Out();
+                    String key = in.string();
+                    raw.string(key);
+                    boolean range = in.bool();
+                    raw.bool(range);
+                    if (range) {
+                        raw.f32(in.f32());
+                    }
+                    Sound s = Registries.sound(key);
+                    return s != null ? s : new RawSound(0, raw.bytes());
+                },
+                (out, v, a) -> {
+                    if (v instanceof RawSound r) {
+                        out.varInt(r.id());
+                        if (r.inline() != null) {
+                            out.raw(r.inline());
+                        }
+                        return;
+                    }
+                    Sound s = (Sound) v;
+                    int id = Registries.soundId(s);
+                    if (id >= 0) {
+                        out.varInt(id + 1);
+                    } else {
+                        out.varInt(0).string(s.getKey().toString()).bool(false);
+                    }
+                },
+                () -> Sound.UI_BUTTON_CLICK);
     }
 
     /** A sound Bukkit does not know, written back as it came. */
     record RawSound(int id, byte[] inline) {}
 
     private static Field entityType() {
-        return f(Kind.ENTITY_TYPE, (in, b) -> Registries.entityType(in.varInt()),
-                (out, v, a) -> out.varInt(Registries.entityTypeId((EntityType) v)), () -> EntityType.ARMOR_STAND);
+        return f(
+                Kind.ENTITY_TYPE,
+                (in, b) -> Registries.entityType(in.varInt()),
+                (out, v, a) -> out.varInt(Registries.entityTypeId((EntityType) v)),
+                () -> EntityType.ARMOR_STAND);
     }
 
     private static Field lpVec3() {
-        return f(Kind.VECTOR, (in, b) -> {
-            double[] v = Wire.lpVec3(in);
-            return new Vector(v[0], v[1], v[2]);
-        }, (out, v, a) -> {
-            Vector vec = (Vector) v;
-            Wire.lpVec3(out, vec.getX(), vec.getY(), vec.getZ());
-        }, Vector::new);
+        return f(
+                Kind.VECTOR,
+                (in, b) -> {
+                    double[] v = Wire.lpVec3(in);
+                    return new Vector(v[0], v[1], v[2]);
+                },
+                (out, v, a) -> {
+                    Vector vec = (Vector) v;
+                    Wire.lpVec3(out, vec.getX(), vec.getY(), vec.getZ());
+                },
+                Vector::new);
     }
 
     private static Field intList() {
-        return f(Kind.INT_LIST, (in, b) -> {
-            int n = in.varInt();
-            List<Integer> out = new ArrayList<>(Math.min(n, 1024));
-            for (int i = 0; i < n; i++) {
-                out.add(in.varInt());
-            }
-            return out;
-        }, (out, v, a) -> {
-            @SuppressWarnings("unchecked")
-            List<Integer> list = (List<Integer>) v;
-            out.varInt(list.size());
-            for (int x : list) {
-                out.varInt(x);
-            }
-        }, ArrayList::new);
+        return f(
+                Kind.INT_LIST,
+                (in, b) -> {
+                    int n = in.varInt();
+                    List<Integer> out = new ArrayList<>(Math.min(n, 1024));
+                    for (int i = 0; i < n; i++) {
+                        out.add(in.varInt());
+                    }
+                    return out;
+                },
+                (out, v, a) -> {
+                    @SuppressWarnings("unchecked")
+                    List<Integer> list = (List<Integer>) v;
+                    out.varInt(list.size());
+                    for (int x : list) {
+                        out.varInt(x);
+                    }
+                },
+                ArrayList::new);
     }
 
     private static Field uuidList() {
-        return f(Kind.UUID_LIST, (in, b) -> {
-            int n = in.varInt();
-            List<UUID> out = new ArrayList<>(Math.min(n, 1024));
-            for (int i = 0; i < n; i++) {
-                out.add(in.uuid());
-            }
-            return out;
-        }, (out, v, a) -> {
-            @SuppressWarnings("unchecked")
-            List<UUID> list = (List<UUID>) v;
-            out.varInt(list.size());
-            for (UUID x : list) {
-                out.uuid(x);
-            }
-        }, ArrayList::new);
+        return f(
+                Kind.UUID_LIST,
+                (in, b) -> {
+                    int n = in.varInt();
+                    List<UUID> out = new ArrayList<>(Math.min(n, 1024));
+                    for (int i = 0; i < n; i++) {
+                        out.add(in.uuid());
+                    }
+                    return out;
+                },
+                (out, v, a) -> {
+                    @SuppressWarnings("unchecked")
+                    List<UUID> list = (List<UUID>) v;
+                    out.varInt(list.size());
+                    for (UUID x : list) {
+                        out.uuid(x);
+                    }
+                },
+                ArrayList::new);
     }
 
     // ----- Entity metadata (SynchedEntityData.DataValue)
@@ -327,47 +383,52 @@ public final class Codecs {
     record RawValues(byte[] bytes) {}
 
     private static Field dataValues() {
-        return f(Kind.DATA_VALUES, (in, b) -> {
-            List<WrappedDataValue> out = new ArrayList<>();
-            while (true) {
-                int start = in.position();
-                int index = in.u8();
-                if (index == 0xff) {
-                    return out;
-                }
-                int type = in.varInt();
-                WrappedDataWatcher.Serializer s = WrappedDataWatcher.Registry.byId(type);
-                Object value = s == null ? null : readValue(in, type);
-                if (s == null || value == UNKNOWN) {
-                    // Values after one Soulshale cannot decode are kept as bytes.
-                    out.add(new WrappedDataValue(-1, null, new RawValues(in.restFrom(start))));
-                    return out;
-                }
-                out.add(new WrappedDataValue(index, s, value));
-            }
-        }, (out, v, a) -> {
-            @SuppressWarnings("unchecked")
-            List<WrappedDataValue> list = (List<WrappedDataValue>) v;
-            byte[] raw = null;
-            for (WrappedDataValue d : list) {
-                if (d.getValue() instanceof RawValues r) {
-                    raw = r.bytes();
-                    continue;
-                }
-                if (d.getSerializer() == null) {
-                    throw new IllegalArgumentException("Open Bukkit Layer: metadata value " + d.getIndex() + " has no serializer");
-                }
-                out.u8(d.getIndex());
-                int type = d.getSerializer().id();
-                out.varInt(type);
-                writeValue(out, type, d.getValue());
-            }
-            if (raw != null) {
-                out.raw(raw);
-            } else {
-                out.u8(0xff);
-            }
-        }, ArrayList::new);
+        return f(
+                Kind.DATA_VALUES,
+                (in, b) -> {
+                    List<WrappedDataValue> out = new ArrayList<>();
+                    while (true) {
+                        int start = in.position();
+                        int index = in.u8();
+                        if (index == 0xff) {
+                            return out;
+                        }
+                        int type = in.varInt();
+                        WrappedDataWatcher.Serializer s = WrappedDataWatcher.Registry.byId(type);
+                        Object value = s == null ? null : readValue(in, type);
+                        if (s == null || value == UNKNOWN) {
+                            // Values after one Soulshale cannot decode are kept as bytes.
+                            out.add(new WrappedDataValue(-1, null, new RawValues(in.restFrom(start))));
+                            return out;
+                        }
+                        out.add(new WrappedDataValue(index, s, value));
+                    }
+                },
+                (out, v, a) -> {
+                    @SuppressWarnings("unchecked")
+                    List<WrappedDataValue> list = (List<WrappedDataValue>) v;
+                    byte[] raw = null;
+                    for (WrappedDataValue d : list) {
+                        if (d.getValue() instanceof RawValues r) {
+                            raw = r.bytes();
+                            continue;
+                        }
+                        if (d.getSerializer() == null) {
+                            throw new IllegalArgumentException(
+                                    "Open Bukkit Layer: metadata value " + d.getIndex() + " has no serializer");
+                        }
+                        out.u8(d.getIndex());
+                        int type = d.getSerializer().id();
+                        out.varInt(type);
+                        writeValue(out, type, d.getValue());
+                    }
+                    if (raw != null) {
+                        out.raw(raw);
+                    } else {
+                        out.u8(0xff);
+                    }
+                },
+                ArrayList::new);
     }
 
     private static final Object UNKNOWN = new Object();
@@ -437,8 +498,8 @@ public final class Codecs {
             case 11 -> {
                 Optional<?> o = optional(v);
                 out.bool(o.isPresent());
-                o.ifPresent(p -> out.blockPos(((BlockPosition) p).getX(), ((BlockPosition) p).getY(),
-                        ((BlockPosition) p).getZ()));
+                o.ifPresent(p -> out.blockPos(
+                        ((BlockPosition) p).getX(), ((BlockPosition) p).getY(), ((BlockPosition) p).getZ()));
             }
             case 12 -> out.varInt(((Enum<?>) v).ordinal());
             case 13 -> {
@@ -468,7 +529,9 @@ public final class Codecs {
                 float[] q = Joml.floats(v, "x", "y", "z", "w");
                 out.f32(q[0]).f32(q[1]).f32(q[2]).f32(q[3]);
             }
-            default -> throw new IllegalArgumentException("The Open Bukkit Layer cannot write metadata values of serializer " + type);
+            default ->
+                throw new IllegalArgumentException(
+                        "The Open Bukkit Layer cannot write metadata values of serializer " + type);
         }
     }
 
@@ -486,16 +549,20 @@ public final class Codecs {
     };
 
     private static Field infoActions() {
-        return f(Kind.INFO_ACTIONS, (in, b) -> {
-            int bits = in.u8();
-            Set<EnumWrappers.PlayerInfoAction> out = EnumSet.noneOf(EnumWrappers.PlayerInfoAction.class);
-            for (int i = 0; i < ACTIONS.length; i++) {
-                if ((bits & (1 << i)) != 0) {
-                    out.add(ACTIONS[i]);
-                }
-            }
-            return out;
-        }, (out, v, a) -> out.u8(actionBits(v)), () -> EnumSet.noneOf(EnumWrappers.PlayerInfoAction.class));
+        return f(
+                Kind.INFO_ACTIONS,
+                (in, b) -> {
+                    int bits = in.u8();
+                    Set<EnumWrappers.PlayerInfoAction> out = EnumSet.noneOf(EnumWrappers.PlayerInfoAction.class);
+                    for (int i = 0; i < ACTIONS.length; i++) {
+                        if ((bits & (1 << i)) != 0) {
+                            out.add(ACTIONS[i]);
+                        }
+                    }
+                    return out;
+                },
+                (out, v, a) -> out.u8(actionBits(v)),
+                () -> EnumSet.noneOf(EnumWrappers.PlayerInfoAction.class));
     }
 
     private static int actionBits(Object v) {
@@ -511,23 +578,27 @@ public final class Codecs {
     }
 
     private static Field infoData() {
-        return f(Kind.INFO_DATA, (in, before) -> {
-            int bits = actionBits(before.get(0));
-            int n = in.varInt();
-            List<PlayerInfoData> out = new ArrayList<>(Math.min(n, 1024));
-            for (int i = 0; i < n; i++) {
-                out.add(readInfo(in, bits));
-            }
-            return out;
-        }, (out, v, all) -> {
-            int bits = actionBits(all[0]);
-            @SuppressWarnings("unchecked")
-            List<PlayerInfoData> list = (List<PlayerInfoData>) v;
-            out.varInt(list.size());
-            for (PlayerInfoData d : list) {
-                writeInfo(out, bits, d);
-            }
-        }, ArrayList::new);
+        return f(
+                Kind.INFO_DATA,
+                (in, before) -> {
+                    int bits = actionBits(before.get(0));
+                    int n = in.varInt();
+                    List<PlayerInfoData> out = new ArrayList<>(Math.min(n, 1024));
+                    for (int i = 0; i < n; i++) {
+                        out.add(readInfo(in, bits));
+                    }
+                    return out;
+                },
+                (out, v, all) -> {
+                    int bits = actionBits(all[0]);
+                    @SuppressWarnings("unchecked")
+                    List<PlayerInfoData> list = (List<PlayerInfoData>) v;
+                    out.varInt(list.size());
+                    for (PlayerInfoData d : list) {
+                        writeInfo(out, bits, d);
+                    }
+                },
+                ArrayList::new);
     }
 
     private static PlayerInfoData readInfo(Wire.In in, int bits) {
@@ -627,7 +698,10 @@ public final class Codecs {
     // ----- Serverbound
 
     private static Field instant() {
-        return f(Kind.INSTANT, (in, b) -> Instant.ofEpochMilli(in.i64()), (out, v, a) -> out.i64(((Instant) v).toEpochMilli()),
+        return f(
+                Kind.INSTANT,
+                (in, b) -> Instant.ofEpochMilli(in.i64()),
+                (out, v, a) -> out.i64(((Instant) v).toEpochMilli()),
                 Instant::now);
     }
 
@@ -648,15 +722,19 @@ public final class Codecs {
         for (int i = 0; i < masks.length; i++) {
             int mask = masks[i];
             if (i == 0) {
-                out.add(f(Kind.BOOLEAN, (in, b) -> (in.u8() & mask) != 0, (o, v, all) -> {
-                    int bits = 0;
-                    for (int j = 0; j < masks.length; j++) {
-                        if (Boolean.TRUE.equals(all[first + j])) {
-                            bits |= masks[j];
-                        }
-                    }
-                    o.u8(bits);
-                }, () -> false));
+                out.add(f(
+                        Kind.BOOLEAN,
+                        (in, b) -> (in.u8() & mask) != 0,
+                        (o, v, all) -> {
+                            int bits = 0;
+                            for (int j = 0; j < masks.length; j++) {
+                                if (Boolean.TRUE.equals(all[first + j])) {
+                                    bits |= masks[j];
+                                }
+                            }
+                            o.u8(bits);
+                        },
+                        () -> false));
             } else {
                 out.add(f(Kind.BOOLEAN, (in, b) -> (in.previousU8() & mask) != 0, (o, v, all) -> {}, () -> false));
             }
@@ -665,8 +743,11 @@ public final class Codecs {
     }
 
     private static Field playerCommand() {
-        return f(Kind.PLAYER_COMMAND, (in, b) -> PlayerCommand.values()[in.varInt()],
-                (out, v, a) -> out.varInt(((PlayerCommand) v).ordinal()), () -> PlayerCommand.START_SPRINTING);
+        return f(
+                Kind.PLAYER_COMMAND,
+                (in, b) -> PlayerCommand.values()[in.varInt()],
+                (out, v, a) -> out.varInt(((PlayerCommand) v).ordinal()),
+                () -> PlayerCommand.START_SPRINTING);
     }
 
     /**
@@ -695,32 +776,43 @@ public final class Codecs {
     }
 
     private static Field hand() {
-        return f(Kind.HAND, (in, b) -> EnumWrappers.Hand.values()[in.varInt()],
-                (out, v, a) -> out.varInt(((EnumWrappers.Hand) v).ordinal()), () -> EnumWrappers.Hand.MAIN_HAND);
+        return f(
+                Kind.HAND,
+                (in, b) -> EnumWrappers.Hand.values()[in.varInt()],
+                (out, v, a) -> out.varInt(((EnumWrappers.Hand) v).ordinal()),
+                () -> EnumWrappers.Hand.MAIN_HAND);
     }
 
     private static Field blockHit() {
-        return f(Kind.MOVING_BLOCK, (in, b) -> {
-            int[] p = in.blockPos();
-            EnumWrappers.Direction dir = EnumWrappers.Direction.values()[in.varInt()];
-            float x = in.f32();
-            float y = in.f32();
-            float z = in.f32();
-            boolean inside = in.bool();
-            boolean border = in.bool();
-            MovingObjectPositionBlock hit = new MovingObjectPositionBlock(new BlockPosition(p[0], p[1], p[2]),
-                    new Vector(p[0] + x, p[1] + y, p[2] + z), dir, inside);
-            hit.setWorldBorderHit(border);
-            return hit;
-        }, (out, v, a) -> {
-            MovingObjectPositionBlock hit = (MovingObjectPositionBlock) v;
-            BlockPosition p = hit.getBlockPosition();
-            out.blockPos(p.getX(), p.getY(), p.getZ());
-            out.varInt(hit.getDirection().ordinal());
-            Vector at = hit.getPosVector() == null ? new Vector(p.getX(), p.getY(), p.getZ()) : hit.getPosVector();
-            out.f32((float) (at.getX() - p.getX())).f32((float) (at.getY() - p.getY())).f32((float) (at.getZ() - p.getZ()));
-            out.bool(hit.isInsideBlock()).bool(hit.isWorldBorderHit());
-        }, () -> new MovingObjectPositionBlock(BlockPosition.ORIGIN, new Vector(), EnumWrappers.Direction.UP, false));
+        return f(
+                Kind.MOVING_BLOCK,
+                (in, b) -> {
+                    int[] p = in.blockPos();
+                    EnumWrappers.Direction dir = EnumWrappers.Direction.values()[in.varInt()];
+                    float x = in.f32();
+                    float y = in.f32();
+                    float z = in.f32();
+                    boolean inside = in.bool();
+                    boolean border = in.bool();
+                    MovingObjectPositionBlock hit = new MovingObjectPositionBlock(
+                            new BlockPosition(p[0], p[1], p[2]), new Vector(p[0] + x, p[1] + y, p[2] + z), dir, inside);
+                    hit.setWorldBorderHit(border);
+                    return hit;
+                },
+                (out, v, a) -> {
+                    MovingObjectPositionBlock hit = (MovingObjectPositionBlock) v;
+                    BlockPosition p = hit.getBlockPosition();
+                    out.blockPos(p.getX(), p.getY(), p.getZ());
+                    out.varInt(hit.getDirection().ordinal());
+                    Vector at =
+                            hit.getPosVector() == null ? new Vector(p.getX(), p.getY(), p.getZ()) : hit.getPosVector();
+                    out.f32((float) (at.getX() - p.getX()))
+                            .f32((float) (at.getY() - p.getY()))
+                            .f32((float) (at.getZ() - p.getZ()));
+                    out.bool(hit.isInsideBlock()).bool(hit.isWorldBorderHit());
+                },
+                () -> new MovingObjectPositionBlock(
+                        BlockPosition.ORIGIN, new Vector(), EnumWrappers.Direction.UP, false));
     }
 
     static {
@@ -730,16 +822,21 @@ public final class Codecs {
         CLIENTBOUND.put("set_action_bar_text", new Codec(List.of(component())));
         CLIENTBOUND.put("set_titles_animation", new Codec(List.of(int32(), int32(), int32())));
         CLIENTBOUND.put("block_update", new Codec(List.of(blockPos(), blockState())));
-        CLIENTBOUND.put("section_blocks_update", codec(List.of(sectionPos()), sectionChanges().toArray(Field[]::new)));
+        CLIENTBOUND.put(
+                "section_blocks_update",
+                codec(List.of(sectionPos()), sectionChanges().toArray(Field[]::new)));
         CLIENTBOUND.put("level_chunk_with_light", new Codec(List.of(int32(), int32())));
         CLIENTBOUND.put("forget_level_chunk", new Codec(List.of(chunkPos(), chunkPart(false), chunkPart(true))));
         CLIENTBOUND.put("remove_entities", new Codec(List.of(intList())));
         CLIENTBOUND.put("set_entity_data", new Codec(List.of(varInt(), dataValues())));
         // The slot and item pairs after the entity id stay as they are (kept bytes).
         CLIENTBOUND.put("set_equipment", new Codec(List.of(varInt())));
-        CLIENTBOUND.put("add_entity", new Codec(List.of(varInt(), uuid(), entityType(), f64(), f64(), f64(), lpVec3(), i8(),
-                i8(), i8(), varInt())));
-        CLIENTBOUND.put("sound", new Codec(List.of(sound(), soundCategory(), int32(), int32(), int32(), f32(), f32(), i64())));
+        CLIENTBOUND.put(
+                "add_entity",
+                new Codec(List.of(
+                        varInt(), uuid(), entityType(), f64(), f64(), f64(), lpVec3(), i8(), i8(), i8(), varInt())));
+        CLIENTBOUND.put(
+                "sound", new Codec(List.of(sound(), soundCategory(), int32(), int32(), int32(), f32(), f32(), i64())));
         CLIENTBOUND.put("sound_entity", new Codec(List.of(sound(), soundCategory(), varInt(), f32(), f32(), i64())));
         CLIENTBOUND.put("player_info_update", new Codec(List.of(infoActions(), infoData())));
         CLIENTBOUND.put("player_info_remove", new Codec(List.of(uuidList())));
@@ -755,8 +852,14 @@ public final class Codecs {
         SERVERBOUND.put("move_player_status_only", move(false, false));
         SERVERBOUND.put("player_command", new Codec(List.of(varInt(), playerCommand(), varInt())));
         // Attacks have their own packet: an interaction is always at a point of the entity.
-        SERVERBOUND.put("interact", new Codec(List.of(varInt(), hand(), lpVec3(), bool(),
-                absent(Kind.USE_ACTION, EnumWrappers.EntityUseAction.INTERACT_AT))));
+        SERVERBOUND.put(
+                "interact",
+                new Codec(List.of(
+                        varInt(),
+                        hand(),
+                        lpVec3(),
+                        bool(),
+                        absent(Kind.USE_ACTION, EnumWrappers.EntityUseAction.INTERACT_AT))));
         SERVERBOUND.put("player_abilities", new Codec(flagBits(0, 2)));
         SERVERBOUND.put("pong", new Codec(List.of(int32())));
         SERVERBOUND.put("use_item", new Codec(List.of(hand(), varInt(), f32(), f32())));

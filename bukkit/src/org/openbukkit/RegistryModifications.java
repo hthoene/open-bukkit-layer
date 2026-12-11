@@ -6,13 +6,11 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.*;
 import io.papermc.paper.registry.RegistryBuilder;
 import io.papermc.paper.registry.RegistryKey;
 import io.papermc.paper.registry.TypedKey;
-import io.papermc.paper.registry.event.RegistryEntryAddEvent;
 import io.papermc.paper.registry.event.OpenBukkitRegistryEventTypes.EntryAdd;
+import io.papermc.paper.registry.event.RegistryEntryAddEvent;
 import io.papermc.paper.registry.tag.Tag;
 import io.papermc.paper.registry.tag.TagKey;
 import java.lang.foreign.MemorySegment;
@@ -26,6 +24,8 @@ import java.util.Set;
 import net.kyori.adventure.key.Key;
 import org.bukkit.Keyed;
 import org.bukkit.plugin.Plugin;
+import org.openbukkit.abi.*;
+import org.openbukkit.jvm.Native;
 
 /**
  * Paper's {@code RegistryEntryAddEvent}: plugins change entries of the data-driven registries
@@ -43,6 +43,7 @@ final class RegistryModifications {
 
     /** Handlers by registry name ({@code minecraft:enchantment}). */
     private static final Map<String, List<Handler>> HANDLERS = new LinkedHashMap<>();
+
     private static long order;
     private static boolean installed;
 
@@ -50,13 +51,18 @@ final class RegistryModifications {
     static synchronized void add(Plugin plugin, EntryAdd<?> config) {
         String registry = config.registry().key().asString();
         if (installed) {
-            Native.log(SoulCore.log_level.WARN, plugin.getName() + " registered a handler of registry_entry_add:"
-                    + registry + " after the bootstrap: it never runs");
+            Native.log(
+                    SoulCore.log_level.WARN,
+                    plugin.getName() + " registered a handler of registry_entry_add:" + registry
+                            + " after the bootstrap: it never runs");
             return;
         }
         if (RegistryEntries.builder(config.registry()) == null) {
-            Native.log(SoulCore.log_level.WARN, "Open Bukkit Layer: plugins cannot change entries of " + registry
-                    + " (it is not loaded from data packs); the handler of " + plugin.getName() + " never runs");
+            Native.log(
+                    SoulCore.log_level.WARN,
+                    "Open Bukkit Layer: plugins cannot change entries of " + registry
+                            + " (it is not loaded from data packs); the handler of " + plugin.getName()
+                            + " never runs");
             return;
         }
         register(plugin, config);
@@ -81,14 +87,20 @@ final class RegistryModifications {
                 MemorySegment spec = s.alloc(SoulData.RegistryModifierSpec.SIZE);
                 spec.fill((byte) 0);
                 spec.set(JAVA_INT, SoulData.RegistryModifierSpec.size, (int) SoulData.RegistryModifierSpec.SIZE);
-                spec.asSlice(SoulData.RegistryModifierSpec.registry, SoulCore.Str.SIZE).copyFrom(s.str(e.getKey()));
-                spec.asSlice(SoulData.RegistryModifierSpec.entry, SoulCore.Str.SIZE).copyFrom(s.str(entry));
+                spec.asSlice(SoulData.RegistryModifierSpec.registry, SoulCore.Str.SIZE)
+                        .copyFrom(s.str(e.getKey()));
+                spec.asSlice(SoulData.RegistryModifierSpec.entry, SoulCore.Str.SIZE)
+                        .copyFrom(s.str(entry));
                 spec.set(ADDRESS, SoulData.RegistryModifierSpec.run, run);
                 int status = SoulData.modify_registry(Native.plugin, spec);
                 if (status != SoulCore.status.OK) {
-                    Native.log(SoulCore.log_level.WARN, "Open Bukkit Layer: the entries of " + e.getKey() + " cannot be changed ("
-                            + (status == SoulCore.status.UNSUPPORTED ? "the server is too old, it needs data 1.7"
-                                    : String.valueOf(Native.lastError())) + "); the plugins' changes are left out");
+                    Native.log(
+                            SoulCore.log_level.WARN,
+                            "Open Bukkit Layer: the entries of " + e.getKey() + " cannot be changed ("
+                                    + (status == SoulCore.status.UNSUPPORTED
+                                            ? "the server is too old, it needs data 1.7"
+                                            : String.valueOf(Native.lastError()))
+                                    + "); the plugins' changes are left out");
                 }
             }
         }
@@ -114,8 +126,8 @@ final class RegistryModifications {
     }
 
     @SuppressWarnings("unused")
-    private static int modify(MemorySegment user, MemorySegment registry, MemorySegment entry, MemorySegment json,
-            MemorySegment out) {
+    private static int modify(
+            MemorySegment user, MemorySegment registry, MemorySegment entry, MemorySegment json, MemorySegment out) {
         try {
             String name = Native.string(registry);
             String id = Native.string(entry);
@@ -149,8 +161,10 @@ final class RegistryModifications {
             try {
                 config.run(event);
             } catch (Throwable t) {
-                Native.log(SoulCore.log_level.ERROR, "registry_entry_add:" + registry + " of " + h.plugin.getName()
-                        + " failed for " + id + ": " + Native.trace(t));
+                Native.log(
+                        SoulCore.log_level.ERROR,
+                        "registry_entry_add:" + registry + " of " + h.plugin.getName() + " failed for " + id + ": "
+                                + Native.trace(t));
             }
         }
         JsonObject now = builder.json();

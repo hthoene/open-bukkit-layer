@@ -5,8 +5,6 @@ import com.destroystokyo.paper.profile.PlayerProfile;
 import com.google.common.collect.Range;
 import com.mojang.brigadier.LiteralMessage;
 import com.mojang.brigadier.StringReader;
-import org.openbukkit.CommandTrees;
-import org.openbukkit.abi.*;
 import com.mojang.brigadier.arguments.ArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -66,6 +64,8 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
 import org.bukkit.scoreboard.DisplaySlot;
+import org.openbukkit.CommandTrees;
+import org.openbukkit.abi.*;
 
 /**
  * Paper's Vanilla argument types that need no Mojang code: entity and player selectors
@@ -109,7 +109,8 @@ abstract class VanillaArguments implements VanillaArgumentProvider {
     }
 
     /** An argument type from a reader function, with optional suggestions and examples. */
-    private static <T> ArgumentType<T> type(Reader<T> reader, Function<String, List<String>> suggestions, String... examples) {
+    private static <T> ArgumentType<T> type(
+            Reader<T> reader, Function<String, List<String>> suggestions, String... examples) {
         return new ArgumentType<>() {
             @Override
             public T parse(StringReader r) throws CommandSyntaxException {
@@ -117,7 +118,8 @@ abstract class VanillaArguments implements VanillaArgumentProvider {
             }
 
             @Override
-            public <S> CompletableFuture<Suggestions> listSuggestions(CommandContext<S> context, SuggestionsBuilder builder) {
+            public <S> CompletableFuture<Suggestions> listSuggestions(
+                    CommandContext<S> context, SuggestionsBuilder builder) {
                 if (suggestions != null) {
                     String rest = builder.getRemainingLowerCase();
                     for (String s : suggestions.apply(rest)) {
@@ -154,7 +156,8 @@ abstract class VanillaArguments implements VanillaArgumentProvider {
         }
 
         @Override
-        public <S> CompletableFuture<Suggestions> listSuggestions(CommandContext<S> context, SuggestionsBuilder builder) {
+        public <S> CompletableFuture<Suggestions> listSuggestions(
+                CommandContext<S> context, SuggestionsBuilder builder) {
             return inner.listSuggestions(context, builder);
         }
 
@@ -180,8 +183,17 @@ abstract class VanillaArguments implements VanillaArgumentProvider {
     // ----- Selectors
 
     /** A parsed selector: a player name or UUID, or {@code @x[...]} with its filters. */
-    private record Selector(String name, UUID uuid, char kind, List<Predicate<Entity>> filters, Location origin,
-            double[] box, Range<Double> distance, int limit, String sort, boolean playersOnly) {
+    private record Selector(
+            String name,
+            UUID uuid,
+            char kind,
+            List<Predicate<Entity>> filters,
+            Location origin,
+            double[] box,
+            Range<Double> distance,
+            int limit,
+            String sort,
+            boolean playersOnly) {
         List<Entity> find(CommandSourceStack source) {
             if (name != null) {
                 Player p = Bukkit.getPlayerExact(name);
@@ -222,9 +234,11 @@ abstract class VanillaArguments implements VanillaArgumentProvider {
             String order = sort != null ? sort : kind == 'p' ? "nearest" : kind == 'r' ? "random" : "arbitrary";
             switch (order) {
                 case "nearest" -> found.sort(Comparator.comparingDouble(e -> distanceSquared(e, from)));
-                case "furthest" -> found.sort(Comparator.comparingDouble((Entity e) -> distanceSquared(e, from)).reversed());
+                case "furthest" ->
+                    found.sort(Comparator.comparingDouble((Entity e) -> distanceSquared(e, from))
+                            .reversed());
                 case "random" -> java.util.Collections.shuffle(found, ThreadLocalRandom.current());
-                default -> { }
+                default -> {}
             }
             return found.size() > limit ? new ArrayList<>(found.subList(0, limit)) : found;
         }
@@ -233,17 +247,21 @@ abstract class VanillaArguments implements VanillaArgumentProvider {
             if (playersOnly && !(e instanceof Player)) {
                 return false;
             }
-            if (distance != null && (!e.getWorld().equals(from.getWorld())
-                    || !distance.contains(Math.sqrt(distanceSquared(e, from))))) {
+            if (distance != null
+                    && (!e.getWorld().equals(from.getWorld())
+                            || !distance.contains(Math.sqrt(distanceSquared(e, from))))) {
                 return false;
             }
             if (box != null) {
                 Location l = e.getLocation();
                 double x0 = from.getX(), y0 = from.getY(), z0 = from.getZ();
                 double x1 = x0 + box[0], y1 = y0 + box[1], z1 = z0 + box[2];
-                if (l.getX() < Math.min(x0, x1) || l.getX() > Math.max(x0, x1) + 1
-                        || l.getY() < Math.min(y0, y1) || l.getY() > Math.max(y0, y1) + 1
-                        || l.getZ() < Math.min(z0, z1) || l.getZ() > Math.max(z0, z1) + 1) {
+                if (l.getX() < Math.min(x0, x1)
+                        || l.getX() > Math.max(x0, x1) + 1
+                        || l.getY() < Math.min(y0, y1)
+                        || l.getY() > Math.max(y0, y1) + 1
+                        || l.getZ() < Math.min(z0, z1)
+                        || l.getZ() > Math.max(z0, z1) + 1) {
                     return false;
                 }
             }
@@ -257,34 +275,17 @@ abstract class VanillaArguments implements VanillaArgumentProvider {
 
         private static double distanceSquared(Entity e, Location from) {
             Location l = e.getLocation();
-            return l.getWorld() != null && l.getWorld().equals(from.getWorld()) ? l.distanceSquared(from) : Double.MAX_VALUE;
+            return l.getWorld() != null && l.getWorld().equals(from.getWorld())
+                    ? l.distanceSquared(from)
+                    : Double.MAX_VALUE;
         }
     }
 
-    private static Selector readSelector(StringReader r, boolean single, boolean players) throws CommandSyntaxException {
+    private static Selector readSelector(StringReader r, boolean single, boolean players)
+            throws CommandSyntaxException {
         int start = r.getCursor();
         if (!r.canRead() || r.peek() != '@') {
-            String text = word(r);
-            if (text.isEmpty() || text.length() > 36) {
-                r.setCursor(start);
-                throw INVALID_NAME.createWithContext(r);
-            }
-            UUID uuid = null;
-            if (text.length() == 36 && text.chars().filter(c -> c == '-').count() == 4) {
-                try {
-                    uuid = UUID.fromString(text);
-                } catch (IllegalArgumentException e) {
-                    uuid = null;
-                }
-            }
-            if (uuid != null && players) {
-                Entity e = Bukkit.getEntity(uuid);
-                if (e != null && !(e instanceof Player)) {
-                    r.setCursor(start);
-                    throw ONLY_PLAYERS.createWithContext(r);
-                }
-            }
-            return new Selector(uuid == null ? text : null, uuid, ' ', List.of(), null, null, null, 1, null, players);
+            return readName(r, start, players);
         }
         r.skip();
         if (!r.canRead()) {
@@ -338,7 +339,10 @@ abstract class VanillaArguments implements VanillaArgumentProvider {
                     case "tag" -> {
                         String tag = r.readUnquotedString();
                         boolean neg = negated;
-                        filters.add(e -> (tag.isEmpty() ? e.getScoreboardTags().isEmpty() : e.getScoreboardTags().contains(tag)) != neg);
+                        filters.add(e -> (tag.isEmpty()
+                                        ? e.getScoreboardTags().isEmpty()
+                                        : e.getScoreboardTags().contains(tag))
+                                != neg);
                     }
                     case "type" -> {
                         int typeStart = r.getCursor();
@@ -368,8 +372,12 @@ abstract class VanillaArguments implements VanillaArgumentProvider {
                         String team = r.readUnquotedString();
                         boolean neg = negated;
                         filters.add(e -> {
-                            var t = Bukkit.getScoreboardManager().getMainScoreboard().getEntityTeam(e);
-                            boolean in = team.isEmpty() ? t != null : t != null && t.getName().equals(team);
+                            var t = Bukkit.getScoreboardManager()
+                                    .getMainScoreboard()
+                                    .getEntityTeam(e);
+                            boolean in = team.isEmpty()
+                                    ? t != null
+                                    : t != null && t.getName().equals(team);
                             return in != neg;
                         });
                     }
@@ -401,8 +409,34 @@ abstract class VanillaArguments implements VanillaArgumentProvider {
             filters.add(e -> e instanceof Player);
         }
         Location originLocation = Double.isNaN(origin[0]) && Double.isNaN(origin[1]) && Double.isNaN(origin[2])
-                ? null : new Location(null, origin[0], origin[1], origin[2]);
+                ? null
+                : new Location(null, origin[0], origin[1], origin[2]);
         return new Selector(null, null, kind, filters, originLocation, box, distance, limit, sort, selectsPlayers);
+    }
+
+    /** A selector that names a player or an entity by its UUID (no {@code @}). */
+    private static Selector readName(StringReader r, int start, boolean players) throws CommandSyntaxException {
+        String text = word(r);
+        if (text.isEmpty() || text.length() > 36) {
+            r.setCursor(start);
+            throw INVALID_NAME.createWithContext(r);
+        }
+        UUID uuid = null;
+        if (text.length() == 36 && text.chars().filter(c -> c == '-').count() == 4) {
+            try {
+                uuid = UUID.fromString(text);
+            } catch (IllegalArgumentException e) {
+                uuid = null;
+            }
+        }
+        if (uuid != null && players) {
+            Entity e = Bukkit.getEntity(uuid);
+            if (e != null && !(e instanceof Player)) {
+                r.setCursor(start);
+                throw ONLY_PLAYERS.createWithContext(r);
+            }
+        }
+        return new Selector(uuid == null ? text : null, uuid, ' ', List.of(), null, null, null, 1, null, players);
     }
 
     private static String readId(StringReader r) {
@@ -445,67 +479,113 @@ abstract class VanillaArguments implements VanillaArgumentProvider {
 
     @Override
     public ArgumentType<EntitySelectorArgumentResolver> entity() {
-        return sent(SoulCommands.arg.ENTITY, false, type(r -> {
-            Selector s = readSelector(r, true, false);
-            return source -> {
-                List<Entity> found = s.find(source);
-                if (found.isEmpty()) {
-                    throw NO_ENTITY.create();
-                }
-                return found;
-            };
-        }, VanillaArguments::playerNames, "Player", "0123", "@e", "@e[type=foo]", "dd12be42-52a9-4a91-a8a1-11c01849e498"));
+        return sent(
+                SoulCommands.arg.ENTITY,
+                false,
+                type(
+                        r -> {
+                            Selector s = readSelector(r, true, false);
+                            return source -> {
+                                List<Entity> found = s.find(source);
+                                if (found.isEmpty()) {
+                                    throw NO_ENTITY.create();
+                                }
+                                return found;
+                            };
+                        },
+                        VanillaArguments::playerNames,
+                        "Player",
+                        "0123",
+                        "@e",
+                        "@e[type=foo]",
+                        "dd12be42-52a9-4a91-a8a1-11c01849e498"));
     }
 
     @Override
     public ArgumentType<EntitySelectorArgumentResolver> entities() {
-        return sent(SoulCommands.arg.ENTITIES, false, type(r -> {
-            Selector s = readSelector(r, false, false);
-            return s::find;
-        }, VanillaArguments::playerNames, "Player", "0123", "@e", "@e[type=foo]", "dd12be42-52a9-4a91-a8a1-11c01849e498"));
+        return sent(
+                SoulCommands.arg.ENTITIES,
+                false,
+                type(
+                        r -> {
+                            Selector s = readSelector(r, false, false);
+                            return s::find;
+                        },
+                        VanillaArguments::playerNames,
+                        "Player",
+                        "0123",
+                        "@e",
+                        "@e[type=foo]",
+                        "dd12be42-52a9-4a91-a8a1-11c01849e498"));
     }
 
     @Override
     public ArgumentType<PlayerSelectorArgumentResolver> player() {
-        return sent(SoulCommands.arg.PLAYER, false, type(r -> {
-            Selector s = readSelector(r, true, true);
-            return source -> {
-                List<Player> found = asPlayers(s.find(source));
-                if (found.isEmpty()) {
-                    throw NO_PLAYER.create();
-                }
-                return found;
-            };
-        }, VanillaArguments::playerNames, "Player", "0123", "@e", "@e[type=foo]", "dd12be42-52a9-4a91-a8a1-11c01849e498"));
+        return sent(
+                SoulCommands.arg.PLAYER,
+                false,
+                type(
+                        r -> {
+                            Selector s = readSelector(r, true, true);
+                            return source -> {
+                                List<Player> found = asPlayers(s.find(source));
+                                if (found.isEmpty()) {
+                                    throw NO_PLAYER.create();
+                                }
+                                return found;
+                            };
+                        },
+                        VanillaArguments::playerNames,
+                        "Player",
+                        "0123",
+                        "@e",
+                        "@e[type=foo]",
+                        "dd12be42-52a9-4a91-a8a1-11c01849e498"));
     }
 
     @Override
     public ArgumentType<PlayerSelectorArgumentResolver> players() {
-        return sent(SoulCommands.arg.PLAYERS, false, type(r -> {
-            Selector s = readSelector(r, false, true);
-            return source -> asPlayers(s.find(source));
-        }, VanillaArguments::playerNames, "Player", "0123", "@e", "@e[type=foo]", "dd12be42-52a9-4a91-a8a1-11c01849e498"));
+        return sent(
+                SoulCommands.arg.PLAYERS,
+                false,
+                type(
+                        r -> {
+                            Selector s = readSelector(r, false, true);
+                            return source -> asPlayers(s.find(source));
+                        },
+                        VanillaArguments::playerNames,
+                        "Player",
+                        "0123",
+                        "@e",
+                        "@e[type=foo]",
+                        "dd12be42-52a9-4a91-a8a1-11c01849e498"));
     }
 
     @Override
     public ArgumentType<PlayerProfileListResolver> playerProfiles() {
-        return type(r -> {
-            Selector s = readSelector(r, false, true);
-            return source -> {
-                List<PlayerProfile> out = new ArrayList<>();
-                if (s.name() != null && Bukkit.getPlayerExact(s.name()) == null) {
-                    out.add(Bukkit.createProfile(s.name()));
-                    return out;
-                }
-                for (Player p : asPlayers(s.find(source))) {
-                    out.add(p.getPlayerProfile());
-                }
-                if (out.isEmpty()) {
-                    throw NO_PLAYER.create();
-                }
-                return out;
-            };
-        }, VanillaArguments::playerNames, "Player", "0123", "dd12be42-52a9-4a91-a8a1-11c01849e498", "@e");
+        return type(
+                r -> {
+                    Selector s = readSelector(r, false, true);
+                    return source -> {
+                        List<PlayerProfile> out = new ArrayList<>();
+                        if (s.name() != null && Bukkit.getPlayerExact(s.name()) == null) {
+                            out.add(Bukkit.createProfile(s.name()));
+                            return out;
+                        }
+                        for (Player p : asPlayers(s.find(source))) {
+                            out.add(p.getPlayerProfile());
+                        }
+                        if (out.isEmpty()) {
+                            throw NO_PLAYER.create();
+                        }
+                        return out;
+                    };
+                },
+                VanillaArguments::playerNames,
+                "Player",
+                "0123",
+                "dd12be42-52a9-4a91-a8a1-11c01849e498",
+                "@e");
     }
 
     // ----- Positions
@@ -567,7 +647,9 @@ abstract class VanillaArguments implements VanillaArgumentProvider {
             double pitchUp = Math.toRadians(-l.getPitch() + 90);
             double[] fwd = {Math.cos(yaw) * Math.cos(pitch), Math.sin(pitch), Math.sin(yaw) * Math.cos(pitch)};
             double[] up = {Math.cos(yaw) * Math.cos(pitchUp), Math.sin(pitchUp), Math.sin(yaw) * Math.cos(pitchUp)};
-            double[] left = {fwd[1] * up[2] - fwd[2] * up[1], fwd[2] * up[0] - fwd[0] * up[2], fwd[0] * up[1] - fwd[1] * up[0]};
+            double[] left = {
+                fwd[1] * up[2] - fwd[2] * up[1], fwd[2] * up[0] - fwd[0] * up[2], fwd[0] * up[1] - fwd[1] * up[0]
+            };
             for (int i = 0; i < 3; i++) {
                 left[i] = -left[i];
             }
@@ -595,81 +677,125 @@ abstract class VanillaArguments implements VanillaArgumentProvider {
 
     @Override
     public ArgumentType<BlockPositionResolver> blockPosition() {
-        return sent(SoulCommands.arg.BLOCK_POS, false, type(r -> {
-            Coord[] c = readCoords(r, 3, true);
-            return source -> {
-                double[] p = resolve(c, source, false);
-                return Position.block((int) Math.floor(p[0]), (int) Math.floor(p[1]), (int) Math.floor(p[2]));
-            };
-        }, VanillaArguments::coordSuggestions, "0 0 0", "~ ~ ~", "^ ^ ^", "^1 ^ ^-5", "~0.5 ~1 ~-5"));
+        return sent(
+                SoulCommands.arg.BLOCK_POS,
+                false,
+                type(
+                        r -> {
+                            Coord[] c = readCoords(r, 3, true);
+                            return source -> {
+                                double[] p = resolve(c, source, false);
+                                return Position.block(
+                                        (int) Math.floor(p[0]), (int) Math.floor(p[1]), (int) Math.floor(p[2]));
+                            };
+                        },
+                        VanillaArguments::coordSuggestions,
+                        "0 0 0",
+                        "~ ~ ~",
+                        "^ ^ ^",
+                        "^1 ^ ^-5",
+                        "~0.5 ~1 ~-5"));
     }
 
     @Override
     public ArgumentType<FinePositionResolver> finePosition(boolean centerIntegers) {
-        return sent(SoulCommands.arg.VEC3, false, type(r -> {
-            Coord[] c = readCoords(r, 3, false);
-            return source -> {
-                double[] p = resolve(c, source, centerIntegers);
-                return Position.fine(p[0], p[1], p[2]);
-            };
-        }, VanillaArguments::coordSuggestions, "0 0 0", "~ ~ ~", "^ ^ ^", "^1 ^ ^-5", "0.1 -0.5 .9", "~0.5 ~1 ~-5"));
+        return sent(
+                SoulCommands.arg.VEC3,
+                false,
+                type(
+                        r -> {
+                            Coord[] c = readCoords(r, 3, false);
+                            return source -> {
+                                double[] p = resolve(c, source, centerIntegers);
+                                return Position.fine(p[0], p[1], p[2]);
+                            };
+                        },
+                        VanillaArguments::coordSuggestions,
+                        "0 0 0",
+                        "~ ~ ~",
+                        "^ ^ ^",
+                        "^1 ^ ^-5",
+                        "0.1 -0.5 .9",
+                        "~0.5 ~1 ~-5"));
     }
 
     @Override
     public ArgumentType<ColumnBlockPositionResolver> columnBlockPosition() {
-        return type(r -> {
-            Coord[] c = readCoords(r, 2, true);
-            return source -> {
-                Location l = source.getLocation();
-                int x = (int) Math.floor(c[0].resolve(l.getX()));
-                int z = (int) Math.floor(c[1].resolve(l.getZ()));
-                return new ColumnBlockPosition() {
-                    @Override
-                    public int blockX() {
-                        return x;
-                    }
+        return type(
+                r -> {
+                    Coord[] c = readCoords(r, 2, true);
+                    return source -> {
+                        Location l = source.getLocation();
+                        int x = (int) Math.floor(c[0].resolve(l.getX()));
+                        int z = (int) Math.floor(c[1].resolve(l.getZ()));
+                        return new ColumnBlockPosition() {
+                            @Override
+                            public int blockX() {
+                                return x;
+                            }
 
-                    @Override
-                    public int blockZ() {
-                        return z;
-                    }
-                };
-            };
-        }, p -> List.of("~ ~"), "0 0", "~ ~", "~1 ~-2");
+                            @Override
+                            public int blockZ() {
+                                return z;
+                            }
+                        };
+                    };
+                },
+                p -> List.of("~ ~"),
+                "0 0",
+                "~ ~",
+                "~1 ~-2");
     }
 
     @Override
     public ArgumentType<ColumnFinePositionResolver> columnFinePosition(boolean centerIntegers) {
-        return type(r -> {
-            Coord[] c = readCoords(r, 2, false);
-            return source -> {
-                Location l = source.getLocation();
-                double x = c[0].resolve(l.getX()) + (centerIntegers && !c[0].relative() && !c[0].decimal() ? 0.5 : 0);
-                double z = c[1].resolve(l.getZ()) + (centerIntegers && !c[1].relative() && !c[1].decimal() ? 0.5 : 0);
-                return new ColumnFinePosition() {
-                    @Override
-                    public double x() {
-                        return x;
-                    }
+        return type(
+                r -> {
+                    Coord[] c = readCoords(r, 2, false);
+                    return source -> {
+                        Location l = source.getLocation();
+                        double x = c[0].resolve(l.getX())
+                                + (centerIntegers && !c[0].relative() && !c[0].decimal() ? 0.5 : 0);
+                        double z = c[1].resolve(l.getZ())
+                                + (centerIntegers && !c[1].relative() && !c[1].decimal() ? 0.5 : 0);
+                        return new ColumnFinePosition() {
+                            @Override
+                            public double x() {
+                                return x;
+                            }
 
-                    @Override
-                    public double z() {
-                        return z;
-                    }
-                };
-            };
-        }, p -> List.of("~ ~"), "0 0", "~ ~", "0.1 -0.5", "~1 ~-2");
+                            @Override
+                            public double z() {
+                                return z;
+                            }
+                        };
+                    };
+                },
+                p -> List.of("~ ~"),
+                "0 0",
+                "~ ~",
+                "0.1 -0.5",
+                "~1 ~-2");
     }
 
     @Override
     public ArgumentType<RotationResolver> rotation() {
-        return sent(SoulCommands.arg.ROTATION, false, type(r -> {
-            Coord[] c = readCoords(r, 2, false);
-            return source -> {
-                Location l = source.getLocation();
-                return Rotation.rotation((float) c[0].resolve(l.getYaw()), (float) c[1].resolve(l.getPitch()));
-            };
-        }, p -> List.of("~ ~"), "0 0", "~ ~", "~-5 ~5"));
+        return sent(
+                SoulCommands.arg.ROTATION,
+                false,
+                type(
+                        r -> {
+                            Coord[] c = readCoords(r, 2, false);
+                            return source -> {
+                                Location l = source.getLocation();
+                                return Rotation.rotation(
+                                        (float) c[0].resolve(l.getYaw()), (float) c[1].resolve(l.getPitch()));
+                            };
+                        },
+                        p -> List.of("~ ~"),
+                        "0 0",
+                        "~ ~",
+                        "~-5 ~5"));
     }
 
     @Override
@@ -694,27 +820,36 @@ abstract class VanillaArguments implements VanillaArgumentProvider {
 
     @Override
     public ArgumentType<AxisSet> axes() {
-        return sent(SoulCommands.arg.WORD, false, type(r -> {
-            int start = r.getCursor();
-            String text = word(r);
-            EnumSet<Axis> axes = EnumSet.noneOf(Axis.class);
-            for (char ch : text.toCharArray()) {
-                Axis a = switch (ch) {
-                    case 'x' -> Axis.X;
-                    case 'y' -> Axis.Y;
-                    case 'z' -> Axis.Z;
-                    default -> null;
-                };
-                if (a == null || !axes.add(a)) {
-                    r.setCursor(start);
-                    throw simple("Invalid swizzle, expected combination of 'x', 'y' and 'z'").createWithContext(r);
-                }
-            }
-            if (axes.isEmpty()) {
-                throw simple("Invalid swizzle, expected combination of 'x', 'y' and 'z'").createWithContext(r);
-            }
-            return new AxisSetImpl(axes);
-        }, null, "xyz", "x"));
+        return sent(
+                SoulCommands.arg.WORD,
+                false,
+                type(
+                        r -> {
+                            int start = r.getCursor();
+                            String text = word(r);
+                            EnumSet<Axis> axes = EnumSet.noneOf(Axis.class);
+                            for (char ch : text.toCharArray()) {
+                                Axis a = switch (ch) {
+                                    case 'x' -> Axis.X;
+                                    case 'y' -> Axis.Y;
+                                    case 'z' -> Axis.Z;
+                                    default -> null;
+                                };
+                                if (a == null || !axes.add(a)) {
+                                    r.setCursor(start);
+                                    throw simple("Invalid swizzle, expected combination of 'x', 'y' and 'z'")
+                                            .createWithContext(r);
+                                }
+                            }
+                            if (axes.isEmpty()) {
+                                throw simple("Invalid swizzle, expected combination of 'x', 'y' and 'z'")
+                                        .createWithContext(r);
+                            }
+                            return new AxisSetImpl(axes);
+                        },
+                        null,
+                        "xyz",
+                        "x"));
     }
 
     /** The axes of {@link #axes()}. */
@@ -739,16 +874,19 @@ abstract class VanillaArguments implements VanillaArgumentProvider {
     // ----- Text, keys and simple values
 
     private static <E extends Enum<E>> ArgumentType<E> enumType(Class<E> type, Map<String, E> names) {
-        return type(r -> {
-            int start = r.getCursor();
-            String text = r.readUnquotedString();
-            E value = names.get(text);
-            if (value == null) {
-                r.setCursor(start);
-                throw INVALID_VALUE.createWithContext(r, text);
-            }
-            return value;
-        }, p -> new ArrayList<>(names.keySet()), names.keySet().toArray(new String[0]));
+        return type(
+                r -> {
+                    int start = r.getCursor();
+                    String text = r.readUnquotedString();
+                    E value = names.get(text);
+                    if (value == null) {
+                        r.setCursor(start);
+                        throw INVALID_VALUE.createWithContext(r, text);
+                    }
+                    return value;
+                },
+                p -> new ArrayList<>(names.keySet()),
+                names.keySet().toArray(new String[0]));
     }
 
     private static <E extends Enum<E>> Map<String, E> lowerNames(E[] values) {
@@ -761,67 +899,97 @@ abstract class VanillaArguments implements VanillaArgumentProvider {
 
     @Override
     public ArgumentType<NamedTextColor> namedColor() {
-        return sent(SoulCommands.arg.WORD, true, type(r -> {
-            int start = r.getCursor();
-            String text = r.readUnquotedString();
-            NamedTextColor c = NamedTextColor.NAMES.value(text);
-            if (c == null) {
-                r.setCursor(start);
-                throw INVALID_VALUE.createWithContext(r, text);
-            }
-            return c;
-        }, p -> new ArrayList<>(NamedTextColor.NAMES.keys()), "red", "green"));
+        return sent(
+                SoulCommands.arg.WORD,
+                true,
+                type(
+                        r -> {
+                            int start = r.getCursor();
+                            String text = r.readUnquotedString();
+                            NamedTextColor c = NamedTextColor.NAMES.value(text);
+                            if (c == null) {
+                                r.setCursor(start);
+                                throw INVALID_VALUE.createWithContext(r, text);
+                            }
+                            return c;
+                        },
+                        p -> new ArrayList<>(NamedTextColor.NAMES.keys()),
+                        "red",
+                        "green"));
     }
 
     @Override
     public ArgumentType<TextColor> hexColor() {
-        return sent(SoulCommands.arg.WORD, false, type(r -> {
-            int start = r.getCursor();
-            String text = r.readUnquotedString();
-            TextColor c = text.length() == 6 ? TextColor.fromHexString("#" + text) : null;
-            if (c == null) {
-                r.setCursor(start);
-                throw simple("Invalid hex color").createWithContext(r);
-            }
-            return c;
-        }, null, "F00", "FF0000"));
+        return sent(
+                SoulCommands.arg.WORD,
+                false,
+                type(
+                        r -> {
+                            int start = r.getCursor();
+                            String text = r.readUnquotedString();
+                            TextColor c = text.length() == 6 ? TextColor.fromHexString("#" + text) : null;
+                            if (c == null) {
+                                r.setCursor(start);
+                                throw simple("Invalid hex color").createWithContext(r);
+                            }
+                            return c;
+                        },
+                        null,
+                        "F00",
+                        "FF0000"));
     }
 
     @Override
     public ArgumentType<Component> component() {
-        return sent(SoulCommands.arg.COMPONENT, false, type(r -> {
-            int start = r.getCursor();
-            String rest = r.getRemaining();
-            try {
-                com.google.gson.stream.JsonReader json = new com.google.gson.stream.JsonReader(new java.io.StringReader(rest));
-                json.setStrictness(com.google.gson.Strictness.LENIENT);
-                com.google.gson.JsonElement element = com.google.gson.JsonParser.parseReader(json);
-                int used = consumed(rest, element);
-                r.setCursor(start + used);
-                return GsonComponentSerializer.gson().deserializeFromTree(element);
-            } catch (RuntimeException e) {
-                r.setCursor(start);
-                throw simple("Invalid chat component: " + e.getMessage()).createWithContext(r);
-            }
-        }, null, "\"hello world\"", "\"\"", "{\"text\":\"hello world\"}", "[\"\"]"));
+        return sent(
+                SoulCommands.arg.COMPONENT,
+                false,
+                type(
+                        r -> {
+                            int start = r.getCursor();
+                            String rest = r.getRemaining();
+                            try {
+                                com.google.gson.stream.JsonReader json =
+                                        new com.google.gson.stream.JsonReader(new java.io.StringReader(rest));
+                                json.setStrictness(com.google.gson.Strictness.LENIENT);
+                                com.google.gson.JsonElement element = com.google.gson.JsonParser.parseReader(json);
+                                int used = consumed(rest, element);
+                                r.setCursor(start + used);
+                                return GsonComponentSerializer.gson().deserializeFromTree(element);
+                            } catch (RuntimeException e) {
+                                r.setCursor(start);
+                                throw simple("Invalid chat component: " + e.getMessage())
+                                        .createWithContext(r);
+                            }
+                        },
+                        null,
+                        "\"hello world\"",
+                        "\"\"",
+                        "{\"text\":\"hello world\"}",
+                        "[\"\"]"));
     }
 
     @Override
     public ArgumentType<Style> style() {
-        return type(r -> {
-            int start = r.getCursor();
-            String rest = r.getRemaining();
-            try {
-                com.google.gson.JsonElement element = com.google.gson.JsonParser.parseString(rest);
-                r.setCursor(start + consumed(rest, element));
-                com.google.gson.JsonObject o = element.getAsJsonObject().deepCopy();
-                o.addProperty("text", "");
-                return GsonComponentSerializer.gson().deserializeFromTree(o).style();
-            } catch (RuntimeException e) {
-                r.setCursor(start);
-                throw simple("Invalid style: " + e.getMessage()).createWithContext(r);
-            }
-        }, null, "{\"bold\": true}");
+        return type(
+                r -> {
+                    int start = r.getCursor();
+                    String rest = r.getRemaining();
+                    try {
+                        com.google.gson.JsonElement element = com.google.gson.JsonParser.parseString(rest);
+                        r.setCursor(start + consumed(rest, element));
+                        com.google.gson.JsonObject o = element.getAsJsonObject().deepCopy();
+                        o.addProperty("text", "");
+                        return GsonComponentSerializer.gson()
+                                .deserializeFromTree(o)
+                                .style();
+                    } catch (RuntimeException e) {
+                        r.setCursor(start);
+                        throw simple("Invalid style: " + e.getMessage()).createWithContext(r);
+                    }
+                },
+                null,
+                "{\"bold\": true}");
     }
 
     /** How many characters of {@code text} the JSON value takes (the whole rest when it parsed). */
@@ -832,31 +1000,48 @@ abstract class VanillaArguments implements VanillaArgumentProvider {
 
     @Override
     public ArgumentType<DisplaySlot> scoreboardDisplaySlot() {
-        return sent(SoulCommands.arg.WORD, true, type(r -> {
-            int start = r.getCursor();
-            String text = readId(r);
-            for (DisplaySlot s : DisplaySlot.values()) {
-                if (s.getId().equals(text)) {
-                    return s;
-                }
-            }
-            r.setCursor(start);
-            throw simple("Unknown display slot '" + text + "'").createWithContext(r);
-        }, p -> java.util.Arrays.stream(DisplaySlot.values()).map(DisplaySlot::getId).toList(), "sidebar", "foo.bar"));
+        return sent(
+                SoulCommands.arg.WORD,
+                true,
+                type(
+                        r -> {
+                            int start = r.getCursor();
+                            String text = readId(r);
+                            for (DisplaySlot s : DisplaySlot.values()) {
+                                if (s.getId().equals(text)) {
+                                    return s;
+                                }
+                            }
+                            r.setCursor(start);
+                            throw simple("Unknown display slot '" + text + "'").createWithContext(r);
+                        },
+                        p -> java.util.Arrays.stream(DisplaySlot.values())
+                                .map(DisplaySlot::getId)
+                                .toList(),
+                        "sidebar",
+                        "foo.bar"));
     }
 
     @Override
     public ArgumentType<NamespacedKey> namespacedKey() {
-        return sent(SoulCommands.arg.IDENTIFIER, false, type(r -> {
-            int start = r.getCursor();
-            String text = readId(r);
-            NamespacedKey key = NamespacedKey.fromString(text);
-            if (key == null) {
-                r.setCursor(start);
-                throw simple("Invalid ID").createWithContext(r);
-            }
-            return key;
-        }, null, "foo", "foo:bar", "012"));
+        return sent(
+                SoulCommands.arg.IDENTIFIER,
+                false,
+                type(
+                        r -> {
+                            int start = r.getCursor();
+                            String text = readId(r);
+                            NamespacedKey key = NamespacedKey.fromString(text);
+                            if (key == null) {
+                                r.setCursor(start);
+                                throw simple("Invalid ID").createWithContext(r);
+                            }
+                            return key;
+                        },
+                        null,
+                        "foo",
+                        "foo:bar",
+                        "012"));
     }
 
     @Override
@@ -902,43 +1087,73 @@ abstract class VanillaArguments implements VanillaArgumentProvider {
 
     @Override
     public ArgumentType<IntegerRangeProvider> integerRange() {
-        return sent(SoulCommands.arg.WORD, false, type(r -> {
-            int start = r.getCursor();
-            String text = word(r);
-            try {
-                Range<Integer> range = range(text, Integer::parseInt);
-                return () -> range;
-            } catch (IllegalArgumentException e) {
-                r.setCursor(start);
-                throw (text.isEmpty() || text.equals("..") ? RANGE_EMPTY : RANGE_SWAPPED).createWithContext(r);
-            }
-        }, null, "0..5", "0", "-5", "-100..", "..100"));
+        return sent(
+                SoulCommands.arg.WORD,
+                false,
+                type(
+                        r -> {
+                            int start = r.getCursor();
+                            String text = word(r);
+                            try {
+                                Range<Integer> range = range(text, Integer::parseInt);
+                                return () -> range;
+                            } catch (IllegalArgumentException e) {
+                                r.setCursor(start);
+                                throw (text.isEmpty() || text.equals("..") ? RANGE_EMPTY : RANGE_SWAPPED)
+                                        .createWithContext(r);
+                            }
+                        },
+                        null,
+                        "0..5",
+                        "0",
+                        "-5",
+                        "-100..",
+                        "..100"));
     }
 
     @Override
     public ArgumentType<DoubleRangeProvider> doubleRange() {
-        return sent(SoulCommands.arg.WORD, false, type(r -> {
-            Range<Double> range = readDoubleRange(r);
-            return () -> range;
-        }, null, "0..5.2", "0", "-5.4", "-100.76..", "..100"));
+        return sent(
+                SoulCommands.arg.WORD,
+                false,
+                type(
+                        r -> {
+                            Range<Double> range = readDoubleRange(r);
+                            return () -> range;
+                        },
+                        null,
+                        "0..5.2",
+                        "0",
+                        "-5.4",
+                        "-100.76..",
+                        "..100"));
     }
 
     @Override
     public ArgumentType<World> world() {
-        return sent(SoulCommands.arg.IDENTIFIER, true, type(r -> {
-            int start = r.getCursor();
-            String text = readId(r);
-            NamespacedKey key = NamespacedKey.fromString(text);
-            World w = key == null ? null : Bukkit.getWorld(key);
-            if (w == null) {
-                w = Bukkit.getWorld(text);
-            }
-            if (w == null) {
-                r.setCursor(start);
-                throw simple("Unknown dimension '" + text + "'").createWithContext(r);
-            }
-            return w;
-        }, p -> Bukkit.getWorlds().stream().map(w -> w.getKey().asString()).toList(), "world", "minecraft:overworld"));
+        return sent(
+                SoulCommands.arg.IDENTIFIER,
+                true,
+                type(
+                        r -> {
+                            int start = r.getCursor();
+                            String text = readId(r);
+                            NamespacedKey key = NamespacedKey.fromString(text);
+                            World w = key == null ? null : Bukkit.getWorld(key);
+                            if (w == null) {
+                                w = Bukkit.getWorld(text);
+                            }
+                            if (w == null) {
+                                r.setCursor(start);
+                                throw simple("Unknown dimension '" + text + "'").createWithContext(r);
+                            }
+                            return w;
+                        },
+                        p -> Bukkit.getWorlds().stream()
+                                .map(w -> w.getKey().asString())
+                                .toList(),
+                        "world",
+                        "minecraft:overworld"));
     }
 
     @Override
@@ -953,16 +1168,22 @@ abstract class VanillaArguments implements VanillaArgumentProvider {
 
     @Override
     public ArgumentType<UUID> uuid() {
-        return sent(SoulCommands.arg.UUID, false, type(r -> {
-            int start = r.getCursor();
-            String text = word(r);
-            try {
-                return UUID.fromString(text);
-            } catch (IllegalArgumentException e) {
-                r.setCursor(start);
-                throw INVALID_UUID.createWithContext(r);
-            }
-        }, null, "dd12be42-52a9-4a91-a8a1-11c01849e498"));
+        return sent(
+                SoulCommands.arg.UUID,
+                false,
+                type(
+                        r -> {
+                            int start = r.getCursor();
+                            String text = word(r);
+                            try {
+                                return UUID.fromString(text);
+                            } catch (IllegalArgumentException e) {
+                                r.setCursor(start);
+                                throw INVALID_UUID.createWithContext(r);
+                            }
+                        },
+                        null,
+                        "dd12be42-52a9-4a91-a8a1-11c01849e498"));
     }
 
     @Override
@@ -972,28 +1193,38 @@ abstract class VanillaArguments implements VanillaArgumentProvider {
 
     @Override
     public ArgumentType<Integer> time(int minTime) {
-        return sent(SoulCommands.arg.TIME, false, type(r -> {
-            int start = r.getCursor();
-            float value = r.readFloat();
-            int factor = 1;
-            if (r.canRead() && r.peek() != ' ') {
-                factor = switch (r.read()) {
-                    case 't' -> 1;
-                    case 's' -> 20;
-                    case 'd' -> 24000;
-                    default -> {
-                        r.setCursor(start);
-                        throw INVALID_TIME_UNIT.createWithContext(r);
-                    }
-                };
-            }
-            int ticks = Math.round(value * factor);
-            if (ticks < minTime) {
-                r.setCursor(start);
-                throw simple("Tick count must not be less than " + minTime + ", found " + ticks).createWithContext(r);
-            }
-            return ticks;
-        }, null, "0d", "0s", "0t", "0"));
+        return sent(
+                SoulCommands.arg.TIME,
+                false,
+                type(
+                        r -> {
+                            int start = r.getCursor();
+                            float value = r.readFloat();
+                            int factor = 1;
+                            if (r.canRead() && r.peek() != ' ') {
+                                factor = switch (r.read()) {
+                                    case 't' -> 1;
+                                    case 's' -> 20;
+                                    case 'd' -> 24000;
+                                    default -> {
+                                        r.setCursor(start);
+                                        throw INVALID_TIME_UNIT.createWithContext(r);
+                                    }
+                                };
+                            }
+                            int ticks = Math.round(value * factor);
+                            if (ticks < minTime) {
+                                r.setCursor(start);
+                                throw simple("Tick count must not be less than " + minTime + ", found " + ticks)
+                                        .createWithContext(r);
+                            }
+                            return ticks;
+                        },
+                        null,
+                        "0d",
+                        "0s",
+                        "0t",
+                        "0"));
     }
 
     @Override
@@ -1003,36 +1234,57 @@ abstract class VanillaArguments implements VanillaArgumentProvider {
 
     @Override
     public ArgumentType<StructureRotation> templateRotation() {
-        return sent(SoulCommands.arg.WORD, true, enumType(StructureRotation.class, lowerNames(StructureRotation.values())));
+        return sent(
+                SoulCommands.arg.WORD, true, enumType(StructureRotation.class, lowerNames(StructureRotation.values())));
     }
 
     @Override
     public <T> ArgumentType<TypedKey<T>> resourceKey(RegistryKey<T> registryKey) {
-        return sent(SoulCommands.arg.IDENTIFIER, true, type(r -> {
-            int start = r.getCursor();
-            NamespacedKey key = NamespacedKey.fromString(readId(r));
-            if (key == null) {
-                r.setCursor(start);
-                throw simple("Invalid ID").createWithContext(r);
-            }
-            return TypedKey.create(registryKey, key);
-        }, p -> registryKeys(registryKey), "foo", "foo:bar", "012"));
+        return sent(
+                SoulCommands.arg.IDENTIFIER,
+                true,
+                type(
+                        r -> {
+                            int start = r.getCursor();
+                            NamespacedKey key = NamespacedKey.fromString(readId(r));
+                            if (key == null) {
+                                r.setCursor(start);
+                                throw simple("Invalid ID").createWithContext(r);
+                            }
+                            return TypedKey.create(registryKey, key);
+                        },
+                        p -> registryKeys(registryKey),
+                        "foo",
+                        "foo:bar",
+                        "012"));
     }
 
     @Override
     public <T> ArgumentType<T> resource(RegistryKey<T> registryKey) {
-        return sent(SoulCommands.arg.IDENTIFIER, true, type(r -> {
-            int start = r.getCursor();
-            String id = readId(r);
-            NamespacedKey key = NamespacedKey.fromString(id);
-            @SuppressWarnings({"unchecked", "rawtypes"})
-            T value = key == null ? null : (T) RegistryAccess.registryAccess().getRegistry((RegistryKey) registryKey).get(key);
-            if (value == null) {
-                r.setCursor(start);
-                throw UNKNOWN_ENTRY.createWithContext(r, id);
-            }
-            return value;
-        }, p -> registryKeys(registryKey), "foo", "foo:bar", "012"));
+        return sent(
+                SoulCommands.arg.IDENTIFIER,
+                true,
+                type(
+                        r -> {
+                            int start = r.getCursor();
+                            String id = readId(r);
+                            NamespacedKey key = NamespacedKey.fromString(id);
+                            @SuppressWarnings({"unchecked", "rawtypes"})
+                            T value = key == null
+                                    ? null
+                                    : (T) RegistryAccess.registryAccess()
+                                            .getRegistry((RegistryKey) registryKey)
+                                            .get(key);
+                            if (value == null) {
+                                r.setCursor(start);
+                                throw UNKNOWN_ENTRY.createWithContext(r, id);
+                            }
+                            return value;
+                        },
+                        p -> registryKeys(registryKey),
+                        "foo",
+                        "foo:bar",
+                        "012"));
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})

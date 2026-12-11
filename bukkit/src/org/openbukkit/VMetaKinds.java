@@ -154,8 +154,11 @@ final class VMetaKinds {
             List<Object> out = new ArrayList<>();
             for (Component c : pages) {
                 Component page = c == null ? Component.empty() : c;
-                out.add(written() ? VItemMeta.snbtText(page)
-                        : net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(page));
+                out.add(
+                        written()
+                                ? VItemMeta.snbtText(page)
+                                : net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText()
+                                        .serialize(page));
             }
             Map<String, Object> c = content();
             if (out.isEmpty() && !written()) {
@@ -505,7 +508,10 @@ final class VMetaKinds {
         @Override
         public Location getLodestone() {
             Map<String, Object> t = tracker();
-            if (t == null || !(t.get("target") instanceof Map<?, ?> target) || !(target.get("pos") instanceof int[] p) || p.length != 3) {
+            if (t == null
+                    || !(t.get("target") instanceof Map<?, ?> target)
+                    || !(target.get("pos") instanceof int[] p)
+                    || p.length != 3) {
                 return null;
             }
             NamespacedKey dimension = key(target.get("dimension"));
@@ -542,7 +548,9 @@ final class VMetaKinds {
         @Override
         public boolean isLodestoneTracked() {
             Map<String, Object> t = tracker();
-            return t != null && !(t.get("tracked") instanceof Boolean b && !b) && !(t.get("tracked") instanceof Number n && n.intValue() == 0);
+            return t != null
+                    && !(t.get("tracked") instanceof Boolean b && !b)
+                    && !(t.get("tracked") instanceof Number n && n.intValue() == 0);
         }
 
         @Override
@@ -641,7 +649,8 @@ final class VMetaKinds {
             if (p == null || p.isEmpty()) {
                 throw new IllegalArgumentException("Projectile cannot be empty");
             }
-            if (!org.bukkit.Tag.ITEMS_ARROWS.isTagged(p.getType()) && p.getType() != org.bukkit.Material.FIREWORK_ROCKET) {
+            if (!org.bukkit.Tag.ITEMS_ARROWS.isTagged(p.getType())
+                    && p.getType() != org.bukkit.Material.FIREWORK_ROCKET) {
                 throw new IllegalArgumentException("Projectile must be an arrow or firework rocket");
             }
         }
@@ -702,7 +711,8 @@ final class VMetaKinds {
                 NamespacedKey k = key(e.get("id"));
                 PotionEffectType t = k == null ? null : Registry.EFFECT.get(k);
                 if (t != null) {
-                    out.add(new PotionEffect(t, e.get("duration") instanceof Number n ? n.intValue() : DEFAULT_DURATION, 0));
+                    out.add(new PotionEffect(
+                            t, e.get("duration") instanceof Number n ? n.intValue() : DEFAULT_DURATION, 0));
                 }
             }
             return out;
@@ -842,7 +852,8 @@ final class VMetaKinds {
         static boolean trimmable(org.bukkit.Material type) {
             java.util.Set<String> t = trimmable;
             if (t == null) {
-                t = java.util.Set.copyOf(org.openbukkit.registry.VTag.members("minecraft:item", "minecraft:trimmable_armor"));
+                t = java.util.Set.copyOf(
+                        org.openbukkit.registry.VTag.members("minecraft:item", "minecraft:trimmable_armor"));
                 trimmable = t;
             }
             return t.contains(type.getKey().toString());
@@ -887,7 +898,8 @@ final class VMetaKinds {
     // ----- Knowledge books and ominous bottles
 
     /** A knowledge book's recipes ({@code minecraft:recipes}). */
-    public abstract static class VKnowledgeBookMeta extends VItemMeta implements org.bukkit.inventory.meta.KnowledgeBookMeta {
+    public abstract static class VKnowledgeBookMeta extends VItemMeta
+            implements org.bukkit.inventory.meta.KnowledgeBookMeta {
         private static final String RECIPES = "minecraft:recipes";
 
         protected VKnowledgeBookMeta() {}
@@ -934,7 +946,8 @@ final class VMetaKinds {
     }
 
     /** An ominous bottle's amplifier ({@code minecraft:ominous_bottle_amplifier}, 0 to 4). */
-    public abstract static class VOminousBottleMeta extends VItemMeta implements org.bukkit.inventory.meta.OminousBottleMeta {
+    public abstract static class VOminousBottleMeta extends VItemMeta
+            implements org.bukkit.inventory.meta.OminousBottleMeta {
         private static final String AMPLIFIER = "minecraft:ominous_bottle_amplifier";
 
         protected VOminousBottleMeta() {}
@@ -978,7 +991,8 @@ final class VMetaKinds {
     }
 
     /** An armor stand item's entity data flags. */
-    public abstract static class VArmorStandMeta extends VEntityItemMeta implements com.destroystokyo.paper.inventory.meta.ArmorStandMeta {
+    public abstract static class VArmorStandMeta extends VEntityItemMeta
+            implements com.destroystokyo.paper.inventory.meta.ArmorStandMeta {
         protected VArmorStandMeta() {}
 
         private boolean flag(String key) {
@@ -1053,7 +1067,8 @@ final class VMetaKinds {
     }
 
     /** A spawn egg's entity type when its data names one ({@code minecraft:entity_data} {@code id}). */
-    public abstract static class VSpawnEggMeta extends VEntityItemMeta implements org.bukkit.inventory.meta.SpawnEggMeta {
+    public abstract static class VSpawnEggMeta extends VEntityItemMeta
+            implements org.bukkit.inventory.meta.SpawnEggMeta {
         protected VSpawnEggMeta() {}
 
         @Override
@@ -1116,7 +1131,8 @@ final class VMetaKinds {
     }
 
     /** A bucket of axolotl: its variant ({@code minecraft:axolotl/variant}). */
-    public abstract static class VAxolotlBucketMeta extends VItemMeta implements org.bukkit.inventory.meta.AxolotlBucketMeta {
+    public abstract static class VAxolotlBucketMeta extends VItemMeta
+            implements org.bukkit.inventory.meta.AxolotlBucketMeta {
         private static final String VARIANT = "minecraft:axolotl/variant";
 
         protected VAxolotlBucketMeta() {}
@@ -1147,7 +1163,8 @@ final class VMetaKinds {
     }
 
     /** A bucket of tropical fish: its pattern and colours ({@code minecraft:tropical_fish/...}). */
-    public abstract static class VFishBucketMeta extends VItemMeta implements org.bukkit.inventory.meta.TropicalFishBucketMeta {
+    public abstract static class VFishBucketMeta extends VItemMeta
+            implements org.bukkit.inventory.meta.TropicalFishBucketMeta {
         private static final String PATTERN = "minecraft:tropical_fish/pattern";
         private static final String BASE = "minecraft:tropical_fish/base_color";
         private static final String PATTERN_COLOR = "minecraft:tropical_fish/pattern_color";
@@ -1219,7 +1236,8 @@ final class VMetaKinds {
     // ----- Firework stars
 
     /** A firework star's explosion ({@code minecraft:firework_explosion}). */
-    public abstract static class VFireworkStarMeta extends VItemMeta implements org.bukkit.inventory.meta.FireworkEffectMeta {
+    public abstract static class VFireworkStarMeta extends VItemMeta
+            implements org.bukkit.inventory.meta.FireworkEffectMeta {
         private static final String EXPLOSION = "minecraft:firework_explosion";
 
         protected VFireworkStarMeta() {}

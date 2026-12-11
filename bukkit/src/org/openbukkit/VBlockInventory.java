@@ -29,7 +29,8 @@ public abstract class VBlockInventory extends VInventory {
     /** The block state whose snapshot holds the items; null for the live inventory. */
     private final VTileState snapshot;
 
-    protected VBlockInventory(VWorld world, int x, int y, int z, InventoryType type, int size, String single, VTileState snapshot) {
+    protected VBlockInventory(
+            VWorld world, int x, int y, int z, InventoryType type, int size, String single, VTileState snapshot) {
         this.world = world;
         this.x = x;
         this.y = y;
@@ -47,10 +48,18 @@ public abstract class VBlockInventory extends VInventory {
             return null;
         }
         try {
-            Class<? extends VBlockInventory> c = l.slots == null ? Impl.of(VBlockInventory.class) : Impl.of(VBlockInventory.class, l.slots);
-            return c.getDeclaredConstructor(VWorld.class, int.class, int.class, int.class, InventoryType.class, int.class,
-                    String.class, VTileState.class).newInstance(state.world, state.x, state.y, state.z, l.type, l.size,
-                    l.single, live ? null : state);
+            Class<? extends VBlockInventory> c =
+                    l.slots == null ? Impl.of(VBlockInventory.class) : Impl.of(VBlockInventory.class, l.slots);
+            return c.getDeclaredConstructor(
+                            VWorld.class,
+                            int.class,
+                            int.class,
+                            int.class,
+                            InventoryType.class,
+                            int.class,
+                            String.class,
+                            VTileState.class)
+                    .newInstance(state.world, state.x, state.y, state.z, l.type, l.size, l.single, live ? null : state);
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException(e);
         }
@@ -67,16 +76,21 @@ public abstract class VBlockInventory extends VInventory {
             case "minecraft:dispenser" -> new Layout(InventoryType.DISPENSER, 9, null, null);
             case "minecraft:dropper" -> new Layout(InventoryType.DROPPER, 9, null, null);
             case "minecraft:hopper" -> new Layout(InventoryType.HOPPER, 5, null, null);
-            case "minecraft:crafter" -> new Layout(InventoryType.CRAFTER, 9, null, org.bukkit.inventory.CrafterInventory.class);
+            case "minecraft:crafter" ->
+                new Layout(InventoryType.CRAFTER, 9, null, org.bukkit.inventory.CrafterInventory.class);
             case "minecraft:furnace" -> new Layout(InventoryType.FURNACE, 3, null, InventorySlots.Furnace.class);
-            case "minecraft:blast_furnace" -> new Layout(InventoryType.BLAST_FURNACE, 3, null, InventorySlots.Furnace.class);
+            case "minecraft:blast_furnace" ->
+                new Layout(InventoryType.BLAST_FURNACE, 3, null, InventorySlots.Furnace.class);
             case "minecraft:smoker" -> new Layout(InventoryType.SMOKER, 3, null, InventorySlots.Furnace.class);
             case "minecraft:brewing_stand" -> new Layout(InventoryType.BREWING, 5, null, InventorySlots.Brewer.class);
             case "minecraft:shelf" -> new Layout(InventoryType.SHELF, 3, null, InventorySlots.Shelf.class);
-            case "minecraft:chiseled_bookshelf" -> new Layout(InventoryType.CHISELED_BOOKSHELF, 6, null, InventorySlots.Bookshelf.class);
-            case "minecraft:jukebox" -> new Layout(InventoryType.JUKEBOX, 1, "RecordItem", InventorySlots.Jukebox.class);
+            case "minecraft:chiseled_bookshelf" ->
+                new Layout(InventoryType.CHISELED_BOOKSHELF, 6, null, InventorySlots.Bookshelf.class);
+            case "minecraft:jukebox" ->
+                new Layout(InventoryType.JUKEBOX, 1, "RecordItem", InventorySlots.Jukebox.class);
             case "minecraft:lectern" -> new Layout(InventoryType.LECTERN, 1, "Book", InventorySlots.Lectern.class);
-            case "minecraft:decorated_pot" -> new Layout(InventoryType.DECORATED_POT, 1, "item", InventorySlots.DecoratedPot.class);
+            case "minecraft:decorated_pot" ->
+                new Layout(InventoryType.DECORATED_POT, 1, "item", InventorySlots.DecoratedPot.class);
             default -> null;
         };
     }
@@ -109,7 +123,10 @@ public abstract class VBlockInventory extends VInventory {
             return out;
         }
         for (Object o : VTileState.list(d.get("Items"))) {
-            if (o instanceof Map<?, ?> m && m.get("Slot") instanceof Number n && n.intValue() >= 0 && n.intValue() < size) {
+            if (o instanceof Map<?, ?> m
+                    && m.get("Slot") instanceof Number n
+                    && n.intValue() >= 0
+                    && n.intValue() < size) {
                 Map<Object, Object> item = new LinkedHashMap<>(m);
                 item.remove("Slot");
                 out[n.intValue()] = VItemStack.fromSnbt(Snbt.write(item));
@@ -191,11 +208,14 @@ public abstract class VBlockInventory extends VInventory {
     @Override
     public void setContents(ItemStack[] items) {
         if (items.length > size) {
-            throw new IllegalArgumentException("Invalid inventory size (" + items.length + "); expected " + size + " or less");
+            throw new IllegalArgumentException(
+                    "Invalid inventory size (" + items.length + "); expected " + size + " or less");
         }
         VItemStack[] out = new VItemStack[size];
         for (int i = 0; i < items.length; i++) {
-            out[i] = items[i] == null || items[i].isEmpty() ? null : VItemStack.of(items[i]).clone();
+            out[i] = items[i] == null || items[i].isEmpty()
+                    ? null
+                    : VItemStack.of(items[i]).clone();
         }
         writeAll(out);
     }
@@ -215,7 +235,8 @@ public abstract class VBlockInventory extends VInventory {
         }
         List<HumanEntity> out = new java.util.ArrayList<>();
         for (VPlayer p : Layer.server.players.values()) {
-            if (p == OPENING.get() || p.openView != null && at(p.openView.getTopInventory().getLocation())) {
+            if (p == OPENING.get()
+                    || p.openView != null && at(p.openView.getTopInventory().getLocation())) {
                 out.add(p);
             }
         }

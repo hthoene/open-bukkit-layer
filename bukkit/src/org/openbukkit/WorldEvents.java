@@ -1,14 +1,22 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.*;
+import static java.lang.foreign.ValueLayout.ADDRESS;
+import static java.lang.foreign.ValueLayout.JAVA_BYTE;
+import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
+import static java.lang.foreign.ValueLayout.JAVA_FLOAT;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static java.lang.foreign.ValueLayout.JAVA_LONG;
+import static org.openbukkit.Events.location;
+import static org.openbukkit.Events.str;
+import static org.openbukkit.Events.uuid;
+import static org.openbukkit.Events.world;
+
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.lang.invoke.MethodHandle;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -49,26 +57,12 @@ import org.bukkit.event.entity.EntityTargetLivingEntityEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryAction;
-import org.bukkit.event.inventory.InventoryClickEvent;
-import org.bukkit.event.inventory.InventoryCloseEvent;
-import org.bukkit.event.inventory.InventoryDragEvent;
-import org.bukkit.event.inventory.InventoryOpenEvent;
-import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
-
-import static org.openbukkit.Events.location;
-import static org.openbukkit.Events.str;
-import static org.openbukkit.Events.uuid;
-import static org.openbukkit.Events.world;
-import static java.lang.foreign.ValueLayout.ADDRESS;
-import static java.lang.foreign.ValueLayout.JAVA_BYTE;
-import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
-import static java.lang.foreign.ValueLayout.JAVA_FLOAT;
-import static java.lang.foreign.ValueLayout.JAVA_INT;
-import static java.lang.foreign.ValueLayout.JAVA_LONG;
+import org.openbukkit.abi.*;
+import org.openbukkit.jvm.Native;
 
 /**
  * Native world, entity and menu events → Bukkit events: block place, interact, damage,
@@ -136,8 +130,10 @@ final class WorldEvents {
         if (kinds.contains(SoulEvents.event.PROJECTILE_LAUNCH)) {
             kinds.add(SoulEvents.event.PLAYER_LAUNCH_PROJECTILE);
         }
-        if (kinds.contains(SoulEvents.event.INVENTORY_CLICK) || kinds.contains(SoulEvents.event.INVENTORY_DRAG)
-                || kinds.contains(SoulEvents.event.INVENTORY_OPEN) || kinds.contains(SoulEvents.event.INVENTORY_CLOSE)) {
+        if (kinds.contains(SoulEvents.event.INVENTORY_CLICK)
+                || kinds.contains(SoulEvents.event.INVENTORY_DRAG)
+                || kinds.contains(SoulEvents.event.INVENTORY_OPEN)
+                || kinds.contains(SoulEvents.event.INVENTORY_CLOSE)) {
             kinds.add(SoulEvents.event.INVENTORY_OPEN);
             kinds.add(SoulEvents.event.INVENTORY_CLOSE);
             kinds.add(SoulEvents.event.INVENTORY_CLICK);
@@ -154,8 +150,11 @@ final class WorldEvents {
         return switch (kind) {
             case SoulEvents.event.BLOCK_PLACE -> Place.of(header.reinterpret(SoulEvents.PlayerBlockEvent.SIZE));
             case SoulEvents.event.PLAYER_INTERACT -> Interact.of(header.reinterpret(SoulEvents.InteractEvent.SIZE));
-            case SoulEvents.event.ENTITY_DAMAGE -> Damage.of(header.reinterpret(NativeProps.hasEvents21()
-                    ? SoulEvents.EntityDamageEvent.SIZE : SoulEvents.EntityDamageEvent.protection));
+            case SoulEvents.event.ENTITY_DAMAGE ->
+                Damage.of(header.reinterpret(
+                        NativeProps.hasEvents21()
+                                ? SoulEvents.EntityDamageEvent.SIZE
+                                : SoulEvents.EntityDamageEvent.protection));
             case SoulEvents.event.PLAYER_DEATH -> PlayerDeath.of(header.reinterpret(SoulEvents.PlayerDeathEvent.SIZE));
             case SoulEvents.event.ENTITY_DROPS -> Drops.of(header.reinterpret(SoulEvents.EntityDropsEvent.SIZE));
             case SoulEvents.event.ENTITY_EXPLODE -> Explode.of(header.reinterpret(SoulEvents.ExplodeEvent.SIZE));
@@ -163,14 +162,18 @@ final class WorldEvents {
             case SoulEvents.event.BLOCK_FLUID_FLOW -> Simple.flow(header.reinterpret(SoulEvents.FluidFlowEvent.SIZE));
             case SoulEvents.event.ENTITY_SPAWN -> Spawn.of(header.reinterpret(SoulEvents.EntitySpawnEvent.SIZE));
             case SoulEvents.event.ENTITY_TARGET -> Target.of(header.reinterpret(SoulEvents.EntityTargetEvent.SIZE));
-            case SoulEvents.event.PLAYER_INTERACT_ENTITY -> InteractEntity.of(header.reinterpret(SoulEvents.InteractEntityEvent.SIZE));
+            case SoulEvents.event.PLAYER_INTERACT_ENTITY ->
+                InteractEntity.of(header.reinterpret(SoulEvents.InteractEntityEvent.SIZE));
             case SoulEvents.event.PLAYER_MOVE -> Move.of(header.reinterpret(SoulEvents.PlayerMoveEvent.SIZE));
             case SoulEvents.event.BLOCK_IGNITE -> Simple.ignite(header.reinterpret(SoulEvents.IgniteEvent.SIZE));
             case SoulEvents.event.BLOCK_BURN -> Simple.burn(header.reinterpret(SoulEvents.BlockChangeEvent.SIZE));
-            case SoulEvents.event.INVENTORY_OPEN -> MenuOpen.of(header.reinterpret(SoulEvents.MenuEvent.SIZE));
-            case SoulEvents.event.INVENTORY_CLICK -> Click.of(header.reinterpret(SoulEvents.ClickEvent.SIZE));
-            case SoulEvents.event.INVENTORY_DRAG -> Drag.of(header.reinterpret(SoulEvents.DragEvent.SIZE));
-            case SoulEvents.event.INVENTORY_CLOSE -> MenuClose.of(header.reinterpret(SoulEvents.MenuEvent.SIZE));
+            case SoulEvents.event.INVENTORY_OPEN ->
+                MenuStates.MenuOpen.of(header.reinterpret(SoulEvents.MenuEvent.SIZE));
+            case SoulEvents.event.INVENTORY_CLICK ->
+                MenuStates.Click.of(header.reinterpret(SoulEvents.ClickEvent.SIZE));
+            case SoulEvents.event.INVENTORY_DRAG -> MenuStates.Drag.of(header.reinterpret(SoulEvents.DragEvent.SIZE));
+            case SoulEvents.event.INVENTORY_CLOSE ->
+                MenuStates.MenuClose.of(header.reinterpret(SoulEvents.MenuEvent.SIZE));
             default -> EventStates.create(kind, header);
         };
     }
@@ -204,7 +207,9 @@ final class WorldEvents {
     /** The entries of an {@code Items} field: its address, sized for {@code count} entries of {@code size} bytes. */
     static MemorySegment items(MemorySegment e, long offset, long size) {
         long len = e.get(JAVA_LONG, offset + SoulCore.Items.len);
-        return len == 0 ? MemorySegment.NULL : e.get(ADDRESS, offset + SoulCore.Items.ptr).reinterpret(len * size);
+        return len == 0
+                ? MemorySegment.NULL
+                : e.get(ADDRESS, offset + SoulCore.Items.ptr).reinterpret(len * size);
     }
 
     /** The number of entries of an {@code Items} field. */
@@ -213,8 +218,11 @@ final class WorldEvents {
     }
 
     static int[] pos(MemorySegment e, long offset) {
-        return new int[] {e.get(JAVA_INT, offset + SoulCore.BlockPos.x), e.get(JAVA_INT, offset + SoulCore.BlockPos.y),
-            e.get(JAVA_INT, offset + SoulCore.BlockPos.z)};
+        return new int[] {
+            e.get(JAVA_INT, offset + SoulCore.BlockPos.x),
+            e.get(JAVA_INT, offset + SoulCore.BlockPos.y),
+            e.get(JAVA_INT, offset + SoulCore.BlockPos.z)
+        };
     }
 
     static Block block(VWorld w, int[] p) {
@@ -271,7 +279,8 @@ final class WorldEvents {
     /** A stack of one item of a type key such as {@code minecraft:stone}; null for air or none. */
     private static ItemStack itemOf(String key) {
         NamespacedKey k = key == null || key.isEmpty() ? null : NamespacedKey.fromString(key);
-        org.bukkit.Material m = k == null ? null : org.bukkit.Material.getMaterial(k.getKey().toUpperCase(java.util.Locale.ROOT));
+        org.bukkit.Material m =
+                k == null ? null : org.bukkit.Material.getMaterial(k.getKey().toUpperCase(java.util.Locale.ROOT));
         return m == null || m.isAir() || !m.isItem() ? null : VItemStack.of(m, 1);
     }
 
@@ -324,7 +333,9 @@ final class WorldEvents {
                 hand = stack(e, SoulEvents.PlayerBlockEvent.item);
                 int[] a = pos(e, SoulEvents.PlayerBlockEvent.against);
                 against = block(w, a);
-                slot = e.get(JAVA_INT, SoulEvents.PlayerBlockEvent.hand) == 1 ? EquipmentSlot.OFF_HAND : EquipmentSlot.HAND;
+                slot = e.get(JAVA_INT, SoulEvents.PlayerBlockEvent.hand) == 1
+                        ? EquipmentSlot.OFF_HAND
+                        : EquipmentSlot.HAND;
             } else {
                 ItemStack item = itemOf(block.getType().getKey().toString());
                 hand = item == null ? VItemStack.empty() : item;
@@ -377,7 +388,9 @@ final class WorldEvents {
             return null;
         }
         long at = SoulEvents.InteractEvent.cursor;
-        return new org.bukkit.util.Vector(r.get(JAVA_DOUBLE, at + SoulCore.Vec3.x), r.get(JAVA_DOUBLE, at + SoulCore.Vec3.y),
+        return new org.bukkit.util.Vector(
+                r.get(JAVA_DOUBLE, at + SoulCore.Vec3.x),
+                r.get(JAVA_DOUBLE, at + SoulCore.Vec3.y),
                 r.get(JAVA_DOUBLE, at + SoulCore.Vec3.z));
     }
 
@@ -409,14 +422,17 @@ final class WorldEvents {
                 case SoulEvents.interact.LEFT_CLICK_AIR -> Action.LEFT_CLICK_AIR;
                 default -> Action.PHYSICAL;
             };
-            boolean onBlock = action == Action.RIGHT_CLICK_BLOCK || action == Action.LEFT_CLICK_BLOCK || action == Action.PHYSICAL;
+            boolean onBlock = action == Action.RIGHT_CLICK_BLOCK
+                    || action == Action.LEFT_CLICK_BLOCK
+                    || action == Action.PHYSICAL;
             Block block = onBlock ? block(w, pos(e, SoulEvents.InteractEvent.pos)) : null;
             ItemStack item = action == Action.PHYSICAL ? null : stack(e, SoulEvents.InteractEvent.item);
             if (item != null && item.isEmpty()) {
                 item = null;
             }
             // Paper names SOUTH for a click into the air.
-            BlockFace face = onBlock && action != Action.PHYSICAL ? face(e.get(JAVA_INT, SoulEvents.InteractEvent.face))
+            BlockFace face = onBlock && action != Action.PHYSICAL
+                    ? face(e.get(JAVA_INT, SoulEvents.InteractEvent.face))
                     : action == Action.PHYSICAL ? BlockFace.SELF : BlockFace.SOUTH;
             // A step on a pressure plate or farmland uses no hand (Paper: none).
             EquipmentSlot hand = action == Action.PHYSICAL ? null : off ? EquipmentSlot.OFF_HAND : EquipmentSlot.HAND;
@@ -459,10 +475,16 @@ final class WorldEvents {
             List<Block> moved = new java.util.ArrayList<>(blocks(w, e, SoulEvents.PistonEvent.moved));
             moved.addAll(blocks(w, e, SoulEvents.PistonEvent.broken));
             boolean extend = e.get(JAVA_INT, SoulEvents.PistonEvent.extending) != 0;
-            if (extend ? !Events.listens(BlockPistonExtendEvent.class) : !Events.listens(BlockPistonRetractEvent.class)) {
+            if (extend
+                    ? !Events.listens(BlockPistonExtendEvent.class)
+                    : !Events.listens(BlockPistonRetractEvent.class)) {
                 return null;
             }
-            return new Piston(e, extend ? new BlockPistonExtendEvent(piston, moved, dir) : new BlockPistonRetractEvent(piston, moved, dir));
+            return new Piston(
+                    e,
+                    extend
+                            ? new BlockPistonExtendEvent(piston, moved, dir)
+                            : new BlockPistonRetractEvent(piston, moved, dir));
         }
     }
 
@@ -480,8 +502,11 @@ final class WorldEvents {
             Block to = block(w, pos(e, SoulEvents.FluidFlowEvent.pos));
             // A flow to a neighbour names its face (Paper's events of fluids), else SELF with the target.
             org.bukkit.block.BlockFace face = source.getFace(to);
-            return new Simple(e, face != null && face != org.bukkit.block.BlockFace.SELF
-                    ? new BlockFromToEvent(source, face) : new BlockFromToEvent(source, to));
+            return new Simple(
+                    e,
+                    face != null && face != org.bukkit.block.BlockFace.SELF
+                            ? new BlockFromToEvent(source, face)
+                            : new BlockFromToEvent(source, to));
         }
 
         static Simple ignite(MemorySegment e) {
@@ -532,8 +557,10 @@ final class WorldEvents {
             }
             float radius = e.get(JAVA_FLOAT, SoulEvents.ExplodeEvent.radius);
             List<Block> list = blocks(w, e, SoulEvents.ExplodeEvent.blocks);
-            ExplosionResult result = (e.get(JAVA_INT, SoulEvents.ExplodeEvent.flags) & SoulWorlds.explode_flag.BREAK_BLOCKS) != 0
-                    ? ExplosionResult.DESTROY : ExplosionResult.KEEP;
+            ExplosionResult result =
+                    (e.get(JAVA_INT, SoulEvents.ExplodeEvent.flags) & SoulWorlds.explode_flag.BREAK_BLOCKS) != 0
+                            ? ExplosionResult.DESTROY
+                            : ExplosionResult.KEEP;
             Entity source = entity(w, uuid(e, SoulEvents.ExplodeEvent.source), null);
             float yield = result == ExplosionResult.DESTROY && radius > 0 && decays(w, source) ? 1.0f / radius : 1.0f;
             Event event;
@@ -542,7 +569,10 @@ final class WorldEvents {
                     return null;
                 }
                 long c = SoulEvents.ExplodeEvent.center;
-                Location center = new Location(w, e.get(JAVA_DOUBLE, c + SoulCore.Vec3.x), e.get(JAVA_DOUBLE, c + SoulCore.Vec3.y),
+                Location center = new Location(
+                        w,
+                        e.get(JAVA_DOUBLE, c + SoulCore.Vec3.x),
+                        e.get(JAVA_DOUBLE, c + SoulCore.Vec3.y),
                         e.get(JAVA_DOUBLE, c + SoulCore.Vec3.z));
                 if (source instanceof org.bukkit.entity.TNTPrimed) {
                     // primed TNT explodes a sixteenth of its height above its feet; the event has its location
@@ -559,8 +589,8 @@ final class WorldEvents {
                 }
                 int[] p = pos(e, SoulEvents.ExplodeEvent.source_pos);
                 int state = e.get(JAVA_INT, SoulEvents.ExplodeEvent.source_state);
-                event = new BlockExplodeEvent(block(w, p), VBlockState.create(w, p[0], p[1], p[2], Math.max(state, 0)), list,
-                        yield, result);
+                event = new BlockExplodeEvent(
+                        block(w, p), VBlockState.create(w, p[0], p[1], p[2], Math.max(state, 0)), list, yield, result);
             }
             return new Explode(e, event, list);
         }
@@ -571,9 +601,11 @@ final class WorldEvents {
          */
         static boolean decays(VWorld w, Entity source) {
             org.bukkit.GameRule<Boolean> rule = source instanceof org.bukkit.entity.TNTPrimed
-                    || source instanceof org.bukkit.entity.minecart.ExplosiveMinecart ? org.bukkit.GameRules.TNT_EXPLOSION_DROP_DECAY
-                    : source == null || source instanceof org.bukkit.entity.EnderCrystal ? org.bukkit.GameRules.BLOCK_EXPLOSION_DROP_DECAY
-                    : org.bukkit.GameRules.MOB_EXPLOSION_DROP_DECAY;
+                            || source instanceof org.bukkit.entity.minecart.ExplosiveMinecart
+                    ? org.bukkit.GameRules.TNT_EXPLOSION_DROP_DECAY
+                    : source == null || source instanceof org.bukkit.entity.EnderCrystal
+                            ? org.bukkit.GameRules.BLOCK_EXPLOSION_DROP_DECAY
+                            : org.bukkit.GameRules.MOB_EXPLOSION_DROP_DECAY;
             Boolean on = w.getGameRuleValue(rule);
             return on == null ? rule != org.bukkit.GameRules.TNT_EXPLOSION_DROP_DECAY : on;
         }
@@ -603,8 +635,16 @@ final class WorldEvents {
             case "player_attack", "mob_attack", "mob_attack_no_aggro", "sting", "spear" -> "ENTITY_ATTACK";
             case "player_explosion", "explosion" -> "ENTITY_EXPLOSION";
             case "bad_respawn_point" -> "BLOCK_EXPLOSION";
-            case "arrow", "trident", "mob_projectile", "spit", "thrown", "wind_charge", "fireball", "unattributed_fireball",
-                 "wither_skull", "fireworks" -> "PROJECTILE";
+            case "arrow",
+                    "trident",
+                    "mob_projectile",
+                    "spit",
+                    "thrown",
+                    "wind_charge",
+                    "fireball",
+                    "unattributed_fireball",
+                    "wither_skull",
+                    "fireworks" -> "PROJECTILE";
             case "fall", "ender_pearl" -> "FALL";
             case "in_fire" -> "FIRE";
             case "on_fire" -> "FIRE_TICK";
@@ -655,7 +695,8 @@ final class WorldEvents {
                 return null;
             }
             VWorld w = world(e, SoulEvents.EntityDamageEvent.world);
-            Entity victim = entity(w, uuid(e, SoulEvents.EntityDamageEvent.entity), key(e, SoulEvents.EntityDamageEvent.kind));
+            Entity victim =
+                    entity(w, uuid(e, SoulEvents.EntityDamageEvent.entity), key(e, SoulEvents.EntityDamageEvent.kind));
             if (victim == null || ApiEvents.killing(victim)) {
                 return null;
             }
@@ -679,11 +720,13 @@ final class WorldEvents {
             // look for players), else the entity that hit.
             Entity damager = attacker instanceof VPlayer ? attacker : direct != null ? direct : attacker;
             DamageSource built = source.build();
-            EntityDamageEvent byBlock = damager != null ? null : ProtectionEvents.byBlock(victim, typeKey, cause, built, amount);
+            EntityDamageEvent byBlock =
+                    damager != null ? null : ProtectionEvents.byBlock(victim, typeKey, cause, built, amount);
             EntityDamageEvent event;
             if (victim instanceof LivingEntity living && byBlock == null) {
                 // with the server's own reductions as modifiers: getFinalDamage is what it takes
-                float protection = NativeProps.hasEvents21() ? e.get(JAVA_FLOAT, SoulEvents.EntityDamageEvent.protection) : 0f;
+                float protection =
+                        NativeProps.hasEvents21() ? e.get(JAVA_FLOAT, SoulEvents.EntityDamageEvent.protection) : 0f;
                 DamageModifiers.Modifiers m = DamageModifiers.of(living, type, amount, protection);
                 event = damager != null
                         ? new EntityDamageByEntityEvent(damager, victim, cause, built, m.values(), m.functions(), false)
@@ -724,9 +767,11 @@ final class WorldEvents {
         }
         EntityDamageEvent.DamageCause cause = cause(typeKey);
         DamageSource source = source(typeKey, killer);
-        VEntity.rememberDamage(victim.getUniqueId(), killer != null
-                ? new EntityDamageByEntityEvent(killer, victim, cause, source, 0)
-                : new EntityDamageEvent(victim, cause, source, 0));
+        VEntity.rememberDamage(
+                victim.getUniqueId(),
+                killer != null
+                        ? new EntityDamageByEntityEvent(killer, victim, cause, source, 0)
+                        : new EntityDamageEvent(victim, cause, source, 0));
     }
 
     /** A damage source of a type key with the entity responsible (causing and direct). */
@@ -763,8 +808,8 @@ final class WorldEvents {
         }
         MemorySegment rec = out.reinterpret(SoulCore.ItemsOut.SIZE);
         long fn = rec.get(ADDRESS, SoulCore.ItemsOut.set).address();
-        MethodHandle set = ITEMS_SETTERS.computeIfAbsent(fn,
-                a -> Native.LINKER.downcallHandle(MemorySegment.ofAddress(a), SoulCore.Fn.ItemsSetFn));
+        MethodHandle set = ITEMS_SETTERS.computeIfAbsent(
+                fn, a -> Native.LINKER.downcallHandle(MemorySegment.ofAddress(a), SoulCore.Fn.ItemsSetFn));
         List<Long> handles = new ArrayList<>(stacks.size());
         try (Arena arena = Arena.ofConfined()) {
             for (ItemStack stack : stacks) {
@@ -807,8 +852,13 @@ final class WorldEvents {
         private final List<ItemStack> original;
         private final int exp;
 
-        private PlayerDeath(MemorySegment e, PlayerDeathEvent event, Component message, boolean keep,
-                List<ItemStack> original, int exp) {
+        private PlayerDeath(
+                MemorySegment e,
+                PlayerDeathEvent event,
+                Component message,
+                boolean keep,
+                List<ItemStack> original,
+                int exp) {
             super(e);
             this.event = event;
             this.message = message;
@@ -829,7 +879,8 @@ final class WorldEvents {
             VWorld w = world(e, SoulEvents.PlayerDeathEvent.world);
             Entity killer = entity(w, uuid(e, SoulEvents.PlayerDeathEvent.killer), null);
             String json = str(e, SoulEvents.PlayerDeathEvent.message);
-            Component message = json.isEmpty() ? null : GsonComponentSerializer.gson().deserialize(json);
+            Component message =
+                    json.isEmpty() ? null : GsonComponentSerializer.gson().deserialize(json);
             boolean keep = e.get(JAVA_INT, SoulEvents.PlayerDeathEvent.keep_inventory) != 0;
             // What `dropAllDeathLoot` drops: the inventory without Curse of Vanishing, and
             // `getBaseExperienceReward`.
@@ -845,8 +896,8 @@ final class WorldEvents {
             }
             String damageType = key(e, SoulEvents.PlayerDeathEvent.damage_type);
             lastDamage(player, damageType, killer);
-            var event = new PlayerDeathEvent(player, source(damageType, killer), drops, exp,
-                    0, 0, 0, message, message != null, keep);
+            var event = new PlayerDeathEvent(
+                    player, source(damageType, killer), drops, exp, 0, 0, 0, message, message != null, keep);
             event.setKeepInventory(keep);
             event.setKeepLevel(keep);
             deathDefaults(event, player);
@@ -861,7 +912,8 @@ final class WorldEvents {
             event.setDeathSoundPitch(1.0f);
             event.setShouldDropExperience(true);
             try {
-                event.setShouldPlayDeathSound(!player.isSilent() && !Boolean.TRUE.equals(VPlayer.SET_HEALTH_DEATH.get()));
+                event.setShouldPlayDeathSound(
+                        !player.isSilent() && !Boolean.TRUE.equals(VPlayer.SET_HEALTH_DEATH.get()));
                 var max = VEntity.attributeQuiet(player, org.bukkit.attribute.Attribute.MAX_HEALTH);
                 event.setReviveHealth(max == null ? 20.0 : max.getValue());
             } catch (RuntimeException ex) {
@@ -885,7 +937,9 @@ final class WorldEvents {
             }
             Component now = event.getShowDeathMessages() ? event.deathMessage() : null;
             if (!java.util.Objects.equals(now, message)) {
-                Events.setText(header.get(ADDRESS, SoulEvents.PlayerDeathEvent.message_out), now == null ? "" : Texts.json(now),
+                Events.setText(
+                        header.get(ADDRESS, SoulEvents.PlayerDeathEvent.message_out),
+                        now == null ? "" : Texts.json(now),
                         SoulCore.text_format.JSON);
             }
             // One native switch keeps inventory and level together.
@@ -896,7 +950,8 @@ final class WorldEvents {
         void done() {
             if (!event.getKeepInventory()) {
                 int dropped = event.shouldDropExperience() ? event.getDroppedExp() : 0;
-                PENDING_DROPS.put(event.getEntity().getUniqueId(),
+                PENDING_DROPS.put(
+                        event.getEntity().getUniqueId(),
                         new PendingDrops(event.getDrops(), keep ? List.of() : original, dropped, keep ? 0 : exp));
             } else if (!keep) {
                 // A listener kept the inventory: as on Paper its drops still drop (the server's drops
@@ -942,8 +997,8 @@ final class WorldEvents {
             int exp = Math.max(0, e.get(JAVA_INT, SoulEvents.EntityDropsEvent.experience));
             String damageType = key(e, SoulEvents.EntityDropsEvent.damage_type);
             lastDamage(victim, damageType, killer);
-            EntityDeathEvent event = new EntityDeathEvent(victim, source(damageType, killer),
-                    stacks(e, SoulEvents.EntityDropsEvent.drops), exp);
+            EntityDeathEvent event = new EntityDeathEvent(
+                    victim, source(damageType, killer), stacks(e, SoulEvents.EntityDropsEvent.drops), exp);
             mobDeathDefaults(event, victim);
             return new Drops(e, event);
         }
@@ -953,6 +1008,8 @@ final class WorldEvents {
          * source, volume 1 and the voice pitch, one random draw as {@code getVoicePitch}) and the revive health
          * (the maximum health).
          */
+        // IdentityBinaryExpression: two draws of the random source (Vanilla's triangular spread), not one value twice.
+        @SuppressWarnings("IdentityBinaryExpression")
         private static void mobDeathDefaults(EntityDeathEvent event, LivingEntity victim) {
             try {
                 event.setDeathSound(victim.getDeathSound());
@@ -968,7 +1025,8 @@ final class WorldEvents {
             }
         }
 
-        private static void write(MemorySegment e, List<ItemStack> drops, List<ItemStack> original, int exp, int originalExp) {
+        private static void write(
+                MemorySegment e, List<ItemStack> drops, List<ItemStack> original, int exp, int originalExp) {
             if (!drops.equals(original)) {
                 setStacks(e.get(ADDRESS, SoulEvents.EntityDropsEvent.drops_out), drops);
             }
@@ -1046,22 +1104,26 @@ final class WorldEvents {
             if (entity instanceof org.bukkit.entity.Item item) {
                 // Paper fires ItemSpawnEvent for items.
                 return Events.listens(org.bukkit.event.entity.ItemSpawnEvent.class)
-                        ? new Spawn(e, new org.bukkit.event.entity.ItemSpawnEvent(item, at)) : null;
+                        ? new Spawn(e, new org.bukkit.event.entity.ItemSpawnEvent(item, at))
+                        : null;
             }
             // Paper: a projectile's spawn is its launch (a thrown one's comes with the server's
             // launch event; a plugin's spawn fires it here unless the plugin call fires its own),
             // a vehicle's its VehicleCreateEvent, and lightning has only its strike event.
             Boolean plugin = PLUGIN_SPAWN.get();
             if (entity instanceof org.bukkit.entity.Projectile projectile) {
-                return Boolean.TRUE.equals(plugin) && Events.listens(org.bukkit.event.entity.ProjectileLaunchEvent.class)
-                        ? new Spawn(e, new org.bukkit.event.entity.ProjectileLaunchEvent(projectile)) : null;
+                return Boolean.TRUE.equals(plugin)
+                                && Events.listens(org.bukkit.event.entity.ProjectileLaunchEvent.class)
+                        ? new Spawn(e, new org.bukkit.event.entity.ProjectileLaunchEvent(projectile))
+                        : null;
             }
             if (entity instanceof org.bukkit.entity.LightningStrike) {
                 return null;
             }
             if (entity instanceof org.bukkit.entity.Vehicle vehicle && plugin != null) {
                 return Events.listens(org.bukkit.event.vehicle.VehicleCreateEvent.class)
-                        ? new Spawn(e, new org.bukkit.event.vehicle.VehicleCreateEvent(vehicle)) : null;
+                        ? new Spawn(e, new org.bukkit.event.vehicle.VehicleCreateEvent(vehicle))
+                        : null;
             }
             return Events.listens(EntitySpawnEvent.class) ? new Spawn(e, new EntitySpawnEvent(entity)) : null;
         }
@@ -1072,7 +1134,8 @@ final class WorldEvents {
          * Whether a plugin stopped the spawn.
          */
         private static boolean aborted(Location at, EntityType type, CreatureSpawnEvent.SpawnReason reason) {
-            if (!type.isAlive() || !Events.listens(com.destroystokyo.paper.event.entity.PreCreatureSpawnEvent.class)
+            if (!type.isAlive()
+                    || !Events.listens(com.destroystokyo.paper.event.entity.PreCreatureSpawnEvent.class)
                     || reason != CreatureSpawnEvent.SpawnReason.SPAWNER_EGG) {
                 return false;
             }
@@ -1156,7 +1219,8 @@ final class WorldEvents {
         }
 
         private boolean retargeted() {
-            return !((EntityTargetEvent) event).isCancelled() && !targetId((EntityTargetEvent) event).equals(original);
+            return !((EntityTargetEvent) event).isCancelled()
+                    && !targetId((EntityTargetEvent) event).equals(original);
         }
 
         @Override
@@ -1205,26 +1269,35 @@ final class WorldEvents {
             if (clicked == null) {
                 return null;
             }
-            EquipmentSlot hand = e.get(JAVA_INT, SoulEvents.InteractEntityEvent.hand) == SoulCore.hand.OFF ? EquipmentSlot.OFF_HAND
+            EquipmentSlot hand = e.get(JAVA_INT, SoulEvents.InteractEntityEvent.hand) == SoulCore.hand.OFF
+                    ? EquipmentSlot.OFF_HAND
                     : EquipmentSlot.HAND;
             long point = SoulEvents.InteractEntityEvent.point;
             Location base = clicked.getLocation();
-            return new InteractEntity(e, new org.bukkit.event.player.PlayerInteractAtEntityEvent(player, clicked,
-                    new org.bukkit.util.Vector(e.get(JAVA_DOUBLE, point + SoulCore.Vec3.x) - base.getX(),
-                            e.get(JAVA_DOUBLE, point + SoulCore.Vec3.y) - base.getY(),
-                            e.get(JAVA_DOUBLE, point + SoulCore.Vec3.z) - base.getZ()), hand));
+            return new InteractEntity(
+                    e,
+                    new org.bukkit.event.player.PlayerInteractAtEntityEvent(
+                            player,
+                            clicked,
+                            new org.bukkit.util.Vector(
+                                    e.get(JAVA_DOUBLE, point + SoulCore.Vec3.x) - base.getX(),
+                                    e.get(JAVA_DOUBLE, point + SoulCore.Vec3.y) - base.getY(),
+                                    e.get(JAVA_DOUBLE, point + SoulCore.Vec3.z) - base.getZ()),
+                            hand));
         }
     }
 
     private static final class Move extends Events.State {
         /** Paper fires the event only for a move of more than 1/16 block or a turn of more than 10°. */
         private static final double MIN_MOVE_SQ = 1.0 / 256;
+
         private static final float MIN_TURN = 10;
 
         private final PlayerMoveEvent event;
         private final VPlayer player;
         /** Where the player was before the packet. */
         private final Location before;
+
         private Location to;
 
         private Move(MemorySegment e, VPlayer player, Location from, Location before, Location to) {
@@ -1251,8 +1324,12 @@ final class WorldEvents {
             Location from = player.moveEventAt;
             Location seen = player.movePacketTo;
             player.movePacketTo = to;
-            if (from == null || seen == null || seen.getWorld() != before.getWorld() || seen.getX() != before.getX()
-                    || seen.getY() != before.getY() || seen.getZ() != before.getZ()) {
+            if (from == null
+                    || seen == null
+                    || seen.getWorld() != before.getWorld()
+                    || seen.getX() != before.getX()
+                    || seen.getY() != before.getY()
+                    || seen.getZ() != before.getZ()) {
                 from = before;
             }
             player.moveEventAt = from;
@@ -1274,7 +1351,8 @@ final class WorldEvents {
         void stage(EventPriority p) {
             // Paper: the player is still where it was before the packet while the event runs,
             // with the packet's onGround.
-            player.movedOnGround = (header.get(JAVA_INT, SoulEvents.PlayerMoveEvent.flags) & SoulWorlds.move_flag.ON_GROUND) != 0;
+            player.movedOnGround =
+                    (header.get(JAVA_INT, SoulEvents.PlayerMoveEvent.flags) & SoulWorlds.move_flag.ON_GROUND) != 0;
             player.movedFrom = before;
             try {
                 Layer.server.pluginManager.call(event, p);
@@ -1298,259 +1376,20 @@ final class WorldEvents {
         }
     }
 
-    // ----- Menus
-
-    /** The view of a player's menu event: the plugin's when it opened it, else the server menu's. */
-    private static VInventoryView view(VPlayer player, String key, int flags, String title) {
-        boolean plugin = (flags & SoulEvents.menu_flag.PLUGIN) != 0;
-        if (key.equals("minecraft:inventory")) {
-            return (VInventoryView) player.getOpenInventory();
-        }
-        if (plugin && player.pendingView != null) {
-            return player.pendingView;
-        }
-        if (player.openView != null) {
-            return player.openView;
-        }
-        return VInventoryView.create(player, VMenuInventory.create(player, key), Events.fromJson(title));
-    }
-
-    /**
-     * For a menu event while the layer opens a plugin menu: -1 (the layer fires both events
-     * itself). For a plugin menu event while the layer's own menu is open: 1 when it is about
-     * that menu, -1 when about another (one the layer replaced). Else 0.
-     */
-    private static int layerOpened(VPlayer player, MemorySegment e) {
-        if (player.openingMenu) {
-            return -1;
-        }
-        VInventoryView open = player.openView;
-        if ((e.get(JAVA_INT, SoulEvents.MenuEvent.flags) & SoulEvents.menu_flag.PLUGIN) == 0 || open == null
-                || open.containerId == 0) {
-            return 0;
-        }
-        return e.get(JAVA_INT, SoulEvents.MenuEvent.container) == open.containerId ? 1 : -1;
-    }
-
-    /** The view of a {@code MenuEvent}. */
-    private static VInventoryView menuView(VPlayer player, MemorySegment e) {
-        return view(player, str(e, SoulEvents.MenuEvent.menu_type), e.get(JAVA_INT, SoulEvents.MenuEvent.flags),
-                str(e, SoulEvents.MenuEvent.title));
-    }
-
-    /**
-     * The view the open and close events of a block's plain container menu (a chest, a barrel, a
-     * hopper, ...) show: as on Paper, its top is the block's inventory, read from the block (the
-     * menu is not open yet, or no longer). Else the view itself.
-     */
-    private static VInventoryView blockView(VPlayer player, MemorySegment e, VInventoryView view) {
-        return blockView(player, e, view, false);
-    }
-
-    /**
-     * {@code closing}: also the player's open view, whose menu copy the core empties as it closes (Paper's
-     * close event still shows the block's contents).
-     */
-    private static VInventoryView blockView(VPlayer player, MemorySegment e, VInventoryView view, boolean closing) {
-        if (!closing && view == player.openView || view == player.pendingView || !(view.top instanceof VMenuInventory m)
-                || m.bound != null || VMenuViews.viewClass(m.menuType) != null
-                || e.get(java.lang.foreign.ValueLayout.JAVA_BYTE, SoulEvents.MenuEvent.has_pos) == 0) {
-            return view;
-        }
-        Block block = block((VWorld) player.getWorld(), pos(e, SoulEvents.MenuEvent.pos));
-        if (block.getState(false) instanceof VContainerState c && c.getInventory() instanceof VInventory inv
-                && inv.getType() == m.getType() && inv.getSize() == m.getSize()) {
-            return VInventoryView.create(player, inv, view.title);
-        }
-        return view;
-    }
-
-    private abstract static class Menu extends Events.State {
-        final Event event;
-
-        Menu(MemorySegment header, Event event) {
-            super(header);
-            this.event = event;
-            if (event instanceof org.bukkit.event.Cancellable c) {
-                c.setCancelled(cancelled());
-            }
-        }
-
-        @Override
-        void stage(EventPriority p) {
-            boolean was = Events.inMenuEvent;
-            Events.inMenuEvent = true;
-            try {
-                Layer.server.pluginManager.call(event, p);
-            } finally {
-                Events.inMenuEvent = was;
-            }
-            if (p != EventPriority.MONITOR && event instanceof org.bukkit.event.Cancellable c) {
-                cancel(c.isCancelled());
-            }
-        }
-    }
-
-    private static final class MenuOpen extends Menu {
-        private final VPlayer player;
-        private final VInventoryView view;
-
-        MenuOpen(MemorySegment e, VPlayer player, VInventoryView view) {
-            super(e, new InventoryOpenEvent(blockView(player, e, view)));
-            this.player = player;
-            this.view = view;
-        }
-
-        @Override
-        void stage(EventPriority p) {
-            VPlayer before = VBlockInventory.OPENING.get();
-            VBlockInventory.OPENING.set(player);
-            try {
-                super.stage(p);
-            } finally {
-                VBlockInventory.OPENING.set(before);
-            }
-        }
-
-        static MenuOpen of(MemorySegment e) {
-            VPlayer player = Layer.server.players.get(uuid(e, SoulEvents.MenuEvent.player));
-            if (player == null) {
-                return null;
-            }
-            if (player.openingMenu || layerOpened(player, e) == 1) {
-                // The core's own event of a menu the layer opened and announced already.
-                return null;
-            }
-            if (!lockCheck(player, e)) {
-                e.set(JAVA_INT, SoulCore.EventHeader.cancelled, 1);
-                return null;
-            }
-            return new MenuOpen(e, player, menuView(player, e));
-        }
-
-        /** A lockable block entity's default name ({@code getDefaultName}): its container's, not the block's. */
-        private static Component containerName(org.bukkit.Material type) {
-            String key = switch (type) {
-                case CHEST, TRAPPED_CHEST -> "container.chest";
-                case BARREL -> "container.barrel";
-                case FURNACE -> "container.furnace";
-                case BLAST_FURNACE -> "container.blast_furnace";
-                case SMOKER -> "container.smoker";
-                case HOPPER -> "container.hopper";
-                case DISPENSER -> "container.dispenser";
-                case DROPPER -> "container.dropper";
-                case BREWING_STAND -> "container.brewing";
-                case BEACON -> "container.beacon";
-                case CRAFTER -> "container.crafter";
-                default -> type.name().endsWith("SHULKER_BOX") ? "container.shulkerBox" : type.translationKey();
-            };
-            return Component.translatable(key);
-        }
-
-        /**
-         * Paper's {@code BlockLockCheckEvent} before a lockable block's menu opens: denied, the menu stays shut
-         * and the player gets the locked message and sound. Only menus the server's own lock check let through
-         * reach the layer, so an allowed result changes nothing.
-         */
-        private static boolean lockCheck(VPlayer player, MemorySegment e) {
-            if (e.get(java.lang.foreign.ValueLayout.JAVA_BYTE, SoulEvents.MenuEvent.has_pos) == 0
-                    || io.papermc.paper.event.block.BlockLockCheckEvent.getHandlerList().getRegisteredListeners().length == 0) {
-                return true;
-            }
-            Block block = block((VWorld) player.getWorld(), pos(e, SoulEvents.MenuEvent.pos));
-            if (!(block.getState(false) instanceof io.papermc.paper.block.LockableTileState state)) {
-                return true;
-            }
-            Component name = state.customName() != null ? state.customName() : containerName(block.getType());
-            var event = new io.papermc.paper.event.block.BlockLockCheckEvent(block, player,
-                    Component.translatable("container.isLocked", name), net.kyori.adventure.sound.Sound.sound(
-                            net.kyori.adventure.key.Key.key("block.chest.locked"), net.kyori.adventure.sound.Sound.Source.BLOCK, 1, 1));
-            Layer.server.pluginManager.callEvent(event);
-            if (event.getResult() != Event.Result.DENY) {
-                return true;
-            }
-            if (event.getLockedMessage() != null) {
-                player.sendActionBar(event.getLockedMessage());
-            }
-            if (event.getLockedSound() != null) {
-                player.playSound(event.getLockedSound(), block.getX() + 0.5, block.getY() + 0.5, block.getZ() + 0.5);
-            }
-            return false;
-        }
-
-        @Override
-        void done() {
-            if (cancelled()) {
-                return;
-            }
-            if (view.top instanceof VCustomInventory c && player.pendingView == view) {
-                return;
-            }
-            player.openView = view;
-        }
-    }
-
-    private static final class MenuClose extends Menu {
-        private final VPlayer player;
-        private final VInventoryView view;
-
-        MenuClose(MemorySegment e, VPlayer player, VInventoryView view, InventoryCloseEvent.Reason reason) {
-            super(e, new InventoryCloseEvent(blockView(player, e, view, true), reason));
-            this.player = player;
-            this.view = view;
-        }
-
-        @Override
-        void stage(EventPriority p) {
-            // the closing player still views the block's inventory, as on Paper
-            VPlayer before = VBlockInventory.OPENING.get();
-            VBlockInventory.OPENING.set(player);
-            try {
-                super.stage(p);
-            } finally {
-                VBlockInventory.OPENING.set(before);
-            }
-        }
-
-        static MenuClose of(MemorySegment e) {
-            VPlayer player = Layer.server.players.get(uuid(e, SoulEvents.MenuEvent.player));
-            if (player == null) {
-                return null;
-            }
-            boolean client = (e.get(JAVA_INT, SoulEvents.MenuEvent.flags) & PaperEvents.MENU_CLIENT) != 0;
-            InventoryCloseEvent.Reason reason = player.closeReason != null ? player.closeReason
-                    : client ? InventoryCloseEvent.Reason.PLAYER : InventoryCloseEvent.Reason.UNKNOWN;
-            if (e.get(JAVA_INT, SoulEvents.MenuEvent.container) == 0) {
-                // The player closed its own inventory (events 1.11).
-                return player.openView != null || !(player.getOpenInventory() instanceof VInventoryView own) ? null
-                        : new MenuClose(e, player, own, reason);
-            }
-            if (layerOpened(player, e) == -1) {
-                // The core closing the menu the layer replaced: the layer fired its close already.
-                return null;
-            }
-            player.closeFired = player.closeReason != null;
-            return new MenuClose(e, player, menuView(player, e), reason);
-        }
-
-        @Override
-        void done() {
-            if (player.openView == view) {
-                player.menuClosed();
-            }
-        }
-    }
-
     static ClickType clickType(int click, int button, int slot) {
         return switch (click) {
             case SoulEvents.click.QUICK_MOVE -> button == 1 ? ClickType.SHIFT_RIGHT : ClickType.SHIFT_LEFT;
             case SoulEvents.click.SWAP -> button == 40 ? ClickType.SWAP_OFFHAND : ClickType.NUMBER_KEY;
             case SoulEvents.click.CLONE -> ClickType.MIDDLE;
-            case SoulEvents.click.THROW -> slot == -999 ? (button == 1 ? ClickType.RIGHT : ClickType.LEFT)
-                    : button == 1 ? ClickType.CONTROL_DROP : ClickType.DROP;
+            case SoulEvents.click.THROW ->
+                slot == -999
+                        ? (button == 1 ? ClickType.RIGHT : ClickType.LEFT)
+                        : button == 1 ? ClickType.CONTROL_DROP : ClickType.DROP;
             case SoulEvents.click.PICKUP_ALL -> ClickType.DOUBLE_CLICK;
-            default -> slot == -999 ? (button == 1 ? ClickType.WINDOW_BORDER_RIGHT : ClickType.WINDOW_BORDER_LEFT)
-                    : button == 1 ? ClickType.RIGHT : ClickType.LEFT;
+            default ->
+                slot == -999
+                        ? (button == 1 ? ClickType.WINDOW_BORDER_RIGHT : ClickType.WINDOW_BORDER_LEFT)
+                        : button == 1 ? ClickType.RIGHT : ClickType.LEFT;
         };
     }
 
@@ -1558,7 +1397,8 @@ final class WorldEvents {
         boolean hasCurrent = current != null && !current.isEmpty();
         boolean hasCursor = cursor != null && !cursor.isEmpty();
         return switch (type) {
-            case SHIFT_LEFT, SHIFT_RIGHT -> hasCurrent ? InventoryAction.MOVE_TO_OTHER_INVENTORY : InventoryAction.NOTHING;
+            case SHIFT_LEFT, SHIFT_RIGHT ->
+                hasCurrent ? InventoryAction.MOVE_TO_OTHER_INVENTORY : InventoryAction.NOTHING;
             case NUMBER_KEY, SWAP_OFFHAND -> InventoryAction.HOTBAR_SWAP;
             case MIDDLE -> hasCurrent ? InventoryAction.CLONE_STACK : InventoryAction.NOTHING;
             case DROP -> hasCurrent ? InventoryAction.DROP_ONE_SLOT : InventoryAction.NOTHING;
@@ -1566,81 +1406,18 @@ final class WorldEvents {
             case DOUBLE_CLICK -> InventoryAction.COLLECT_TO_CURSOR;
             case WINDOW_BORDER_LEFT -> hasCursor ? InventoryAction.DROP_ALL_CURSOR : InventoryAction.NOTHING;
             case WINDOW_BORDER_RIGHT -> hasCursor ? InventoryAction.DROP_ONE_CURSOR : InventoryAction.NOTHING;
-            case RIGHT -> !hasCursor ? (hasCurrent ? InventoryAction.PICKUP_HALF : InventoryAction.NOTHING)
-                    : !hasCurrent || current.isSimilar(cursor) ? InventoryAction.PLACE_ONE : InventoryAction.SWAP_WITH_CURSOR;
-            default -> !hasCursor ? (hasCurrent ? InventoryAction.PICKUP_ALL : InventoryAction.NOTHING)
-                    : !hasCurrent || current.isSimilar(cursor) ? InventoryAction.PLACE_ALL : InventoryAction.SWAP_WITH_CURSOR;
+            case RIGHT ->
+                !hasCursor
+                        ? (hasCurrent ? InventoryAction.PICKUP_HALF : InventoryAction.NOTHING)
+                        : !hasCurrent || current.isSimilar(cursor)
+                                ? InventoryAction.PLACE_ONE
+                                : InventoryAction.SWAP_WITH_CURSOR;
+            default ->
+                !hasCursor
+                        ? (hasCurrent ? InventoryAction.PICKUP_ALL : InventoryAction.NOTHING)
+                        : !hasCurrent || current.isSimilar(cursor)
+                                ? InventoryAction.PLACE_ALL
+                                : InventoryAction.SWAP_WITH_CURSOR;
         };
-    }
-
-    private static final class Click extends Menu {
-        private final VPlayer player;
-        private final VInventoryView view;
-
-        Click(MemorySegment e, VPlayer player, VInventoryView view, InventoryClickEvent event) {
-            super(e, event);
-            this.player = player;
-            this.view = view;
-        }
-
-        static Click of(MemorySegment e) {
-            VPlayer player = Layer.server.players.get(uuid(e, SoulEvents.ClickEvent.player));
-            if (player == null) {
-                return null;
-            }
-            VInventoryView view = view(player, str(e, SoulEvents.ClickEvent.menu_type), e.get(JAVA_INT, SoulEvents.ClickEvent.flags), "");
-            int slot = e.get(JAVA_INT, SoulEvents.ClickEvent.slot);
-            int button = e.get(JAVA_INT, SoulEvents.ClickEvent.button);
-            ClickType type = clickType(e.get(JAVA_INT, SoulEvents.ClickEvent.click), button, slot);
-            ItemStack cursor = stack(e, SoulEvents.ClickEvent.cursor);
-            view.cursor(cursor);
-            ItemStack current = slot < 0 ? null : stack(e, SoulEvents.ClickEvent.item);
-            InventoryType.SlotType slotType = view.getSlotType(slot);
-            InventoryAction action = action(type, current, cursor, slot);
-            // The result slot of a smithing or cartography table: Paper's special click events.
-            InventoryClickEvent event = MenuEvents.click(view, slotType, slot, type, action, button, current);
-            if (event == null) {
-                return null;
-            }
-            if (slot < 0) {
-                event.setCurrentItem(current);
-            } else if (!(view.top instanceof VCustomInventory)) {
-                view.eventItem(slot, current);
-            } else if (slot >= view.top.getSize()) {
-                // a plugin inventory's view hands out null for an empty slot
-                view.eventItem(slot, current == null || current.isEmpty() ? null : current);
-            }
-            return new Click(e, player, view, event);
-        }
-    }
-
-    private static final class Drag extends Menu {
-        Drag(MemorySegment e, InventoryDragEvent event) {
-            super(e, event);
-        }
-
-        static Drag of(MemorySegment e) {
-            VPlayer player = Layer.server.players.get(uuid(e, SoulEvents.DragEvent.player));
-            if (player == null || !Events.listens(InventoryDragEvent.class)) {
-                return null;
-            }
-            VInventoryView view = view(player, str(e, SoulEvents.DragEvent.menu_type), e.get(JAVA_INT, SoulEvents.DragEvent.flags), "");
-            ItemStack cursor = stack(e, SoulEvents.DragEvent.cursor);
-            Map<Integer, ItemStack> slots = new LinkedHashMap<>();
-            int n = count(e, SoulEvents.DragEvent.slots);
-            MemorySegment list = items(e, SoulEvents.DragEvent.slots, JAVA_INT.byteSize());
-            int type = e.get(JAVA_INT, SoulEvents.DragEvent.drag);
-            int each = n == 0 ? 0 : type == SoulEvents.drag_type.ONE_EACH ? 1
-                    : type == SoulEvents.drag_type.CLONE ? cursor.getMaxStackSize() : Math.max(1, cursor.getAmount() / n);
-            for (int i = 0; i < n; i++) {
-                ItemStack s = cursor.clone();
-                s.setAmount(each);
-                slots.put(list.getAtIndex(JAVA_INT, i), s);
-            }
-            ItemStack left = cursor.clone();
-            left.setAmount(Math.max(0, cursor.getAmount() - (type == SoulEvents.drag_type.CLONE ? 0 : each * slots.size())));
-            return new Drag(e, new InventoryDragEvent(view, left.isEmpty() ? null : left, cursor,
-                    type == SoulEvents.drag_type.ONE_EACH, slots));
-        }
     }
 }

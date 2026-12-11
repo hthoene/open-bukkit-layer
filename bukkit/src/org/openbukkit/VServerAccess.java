@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.*;
 import java.net.InetAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashSet;
@@ -12,6 +10,8 @@ import java.util.UUID;
 import net.kyori.adventure.text.Component;
 import org.bukkit.BanList;
 import org.bukkit.OfflinePlayer;
+import org.openbukkit.abi.*;
+import org.openbukkit.jvm.Native;
 
 /**
  * Server methods around the access lists (bans, whitelist), the server commands that change
@@ -40,8 +40,9 @@ public abstract class VServerAccess extends VServerSystems {
         getPluginManager().callEvent(event);
         if (event.getCodeOfConduct() != null && !conductWarned) {
             conductWarned = true;
-            getLogger().warning("A plugin set a code of conduct for joining players: it is not sent, as the server"
-                    + " has no code of conduct (enable-code-of-conduct in server.properties)");
+            getLogger()
+                    .warning("A plugin set a code of conduct for joining players: it is not sent, as the server"
+                            + " has no code of conduct (enable-code-of-conduct in server.properties)");
         }
     }
 
@@ -91,7 +92,10 @@ public abstract class VServerAccess extends VServerSystems {
     private Set<OfflinePlayer> onList(int list, String what) {
         Set<UUID> ids = new LinkedHashSet<>();
         Native.scratch();
-        Ctx.check(Native.forEach(sink -> SoulServer.access_list(Native.plugin, list, sink), item -> ids.add(Native.uuid(item))), what);
+        Ctx.check(
+                Native.forEach(
+                        sink -> SoulServer.access_list(Native.plugin, list, sink), item -> ids.add(Native.uuid(item))),
+                what);
         Set<OfflinePlayer> out = new LinkedHashSet<>();
         for (UUID id : ids) {
             out.add(getOfflinePlayer(id));
@@ -256,11 +260,13 @@ public abstract class VServerAccess extends VServerSystems {
         }
         Component text;
         try {
-            text = net.kyori.adventure.text.serializer.gson.GsonComponentSerializer.gson().deserialize(prompt);
+            text = net.kyori.adventure.text.serializer.gson.GsonComponentSerializer.gson()
+                    .deserialize(prompt);
         } catch (RuntimeException e) {
             text = Component.text(prompt);
         }
-        return net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.legacySection().serialize(text);
+        return net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.legacySection()
+                .serialize(text);
     }
 
     @Override

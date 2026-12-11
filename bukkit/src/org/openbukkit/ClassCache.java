@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.SoulCore;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -10,6 +8,8 @@ import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
+import org.openbukkit.abi.SoulCore;
+import org.openbukkit.jvm.Native;
 
 /**
  * Writes the class cache of {@code jvm.class-cache} (#580) after a start that recorded it
@@ -36,6 +36,7 @@ final class ClassCache {
 
     /** After the start: the plugins' first tasks load their classes too. */
     private static final long FIRST_MS = 20_000;
+
     private static final long RETRY_MS = 30_000;
     /** How long no plugin generator may have run before the dump starts. */
     private static final long GENERATION_QUIET_MS = 15_000;
@@ -58,6 +59,7 @@ final class ClassCache {
      * disk.
      */
     private static final long DUMP_BASE_MIB = 40;
+
     private static final long DUMP_PER_CLASS_KIB = 44;
     /** What the server may grow meanwhile. */
     private static final long MARGIN_MIB = 64;
@@ -69,56 +71,63 @@ final class ClassCache {
         if (archive == null || archive.isEmpty()) {
             return;
         }
-        Thread thread = new Thread(() -> {
-            boolean told = false;
-            int looks = 0;
-            try {
-                Thread.sleep(FIRST_MS);
-                long waitingSince = System.nanoTime();
-                while (!server.stopping) {
-                    // nobody online, and the server idle: the dump takes a core and much memory
-                    // for a while (it slowed a plugin's world creation down, #700); after a
-                    // while it no longer waits for that
-                    while ((!server.players.isEmpty() || !idle(waitingSince)) && !server.stopping) {
-                        Thread.sleep(RETRY_MS);
+        Thread thread = new Thread(
+                () -> {
+                    boolean told = false;
+                    int looks = 0;
+                    try {
+                        Thread.sleep(FIRST_MS);
+                        long waitingSince = System.nanoTime();
+                        while (!server.stopping) {
+                            // nobody online, and the server idle: the dump takes a core and much memory
+                            // for a while (it slowed a plugin's world creation down, #700); after a
+                            // while it no longer waits for that
+                            while ((!server.players.isEmpty() || !idle(waitingSince)) && !server.stopping) {
+                                Thread.sleep(RETRY_MS);
+                            }
+                            if (server.stopping) {
+                                return;
+                            }
+                            looks++;
+                            // The heap the start grew to shrinks back first (nobody is online): what
+                            // the plugins no longer use is free for the dump process.
+                            System.gc();
+                            Path path = Path.of(archive);
+                            long classes = recordedClasses(path);
+                            long free = freeMib();
+                            // nothing tells the memory (no limit, unknown system): enough for all
+                            long fit = free >= UNKNOWN_MIB
+                                    ? Long.MAX_VALUE
+                                    : (free - MARGIN_MIB - DUMP_HEAP_MIB - DUMP_BASE_MIB) * 1024 / DUMP_PER_CLASS_KIB;
+                            if (fit >= classes) {
+                                write(server, path, Long.MAX_VALUE, classes);
+                                return;
+                            }
+                            // The memory may be busy for a while (a pregeneration): only a later look
+                            // settles for the classes that fit.
+                            if (looks > 1 && fit >= MIN_CLASSES) {
+                                write(server, path, fit, classes);
+                                return;
+                            }
+                            if (!told) {
+                                told = true;
+                                Native.log(
+                                        SoulCore.log_level.INFO,
+                                        "The JVM class cache waits for memory: writing all "
+                                                + classes + " classes takes about " + needMib(classes) + " MiB, " + free
+                                                + " MiB are free (" + (limited ? "memory limit" : "available memory")
+                                                + "); in "
+                                                + MEMORY_RETRY_MS / 60_000
+                                                + " minutes it writes the ones that fit (jvm.class-cache = false turns"
+                                                + " it off)");
+                            }
+                            Thread.sleep(MEMORY_RETRY_MS);
+                        }
+                    } catch (InterruptedException e) {
+                        // the server stops
                     }
-                    if (server.stopping) {
-                        return;
-                    }
-                    looks++;
-                    // The heap the start grew to shrinks back first (nobody is online): what
-                    // the plugins no longer use is free for the dump process.
-                    System.gc();
-                    Path path = Path.of(archive);
-                    long classes = recordedClasses(path);
-                    long free = freeMib();
-                    // nothing tells the memory (no limit, unknown system): enough for all
-                    long fit = free >= UNKNOWN_MIB ? Long.MAX_VALUE
-                            : (free - MARGIN_MIB - DUMP_HEAP_MIB - DUMP_BASE_MIB) * 1024 / DUMP_PER_CLASS_KIB;
-                    if (fit >= classes) {
-                        write(server, path, Long.MAX_VALUE, classes);
-                        return;
-                    }
-                    // The memory may be busy for a while (a pregeneration): only a later look
-                    // settles for the classes that fit.
-                    if (looks > 1 && fit >= MIN_CLASSES) {
-                        write(server, path, fit, classes);
-                        return;
-                    }
-                    if (!told) {
-                        told = true;
-                        Native.log(SoulCore.log_level.INFO, "The JVM class cache waits for memory: writing all "
-                                + classes + " classes takes about " + needMib(classes) + " MiB, " + free
-                                + " MiB are free (" + (limited ? "memory limit" : "available memory") + "); in "
-                                + MEMORY_RETRY_MS / 60_000
-                                + " minutes it writes the ones that fit (jvm.class-cache = false turns it off)");
-                    }
-                    Thread.sleep(MEMORY_RETRY_MS);
-                }
-            } catch (InterruptedException e) {
-                // the server stops
-            }
-        }, "Open Bukkit Layer class cache");
+                },
+                "Open Bukkit Layer class cache");
         thread.setDaemon(true);
         thread.setPriority(Thread.MIN_PRIORITY);
         thread.start();
@@ -139,8 +148,13 @@ final class ClassCache {
         var info = ProcessHandle.current().info();
         long before = info.totalCpuDuration().map(java.time.Duration::toNanos).orElse(-1L);
         Thread.sleep(IDLE_SAMPLE_MS);
-        long after = ProcessHandle.current().info().totalCpuDuration().map(java.time.Duration::toNanos).orElse(-1L);
-        return before < 0 || after < 0
+        long after = ProcessHandle.current()
+                .info()
+                .totalCpuDuration()
+                .map(java.time.Duration::toNanos)
+                .orElse(-1L);
+        return before < 0
+                || after < 0
                 || after - before <= IDLE_CORES * IDLE_SAMPLE_MS * 1_000_000L && !Generators.busy(GENERATION_QUIET_MS);
     }
 
@@ -212,7 +226,8 @@ final class ClassCache {
                     }
                 }
             }
-            Path dir = root.resolve(path == null ? "" : path.replaceFirst("^/+", "")).normalize();
+            Path dir = root.resolve(path == null ? "" : path.replaceFirst("^/+", ""))
+                    .normalize();
             while (dir != null && dir.startsWith(root)) {
                 long limit = number(dir.resolve(max));
                 long used = number(dir.resolve(current));
@@ -261,7 +276,10 @@ final class ClassCache {
         try {
             for (String line : Files.readAllLines(Path.of("/proc/meminfo"))) {
                 if (line.startsWith(field)) {
-                    return Long.parseLong(line.substring(field.length()).replace("kB", "").trim()) << 10;
+                    return Long.parseLong(line.substring(field.length())
+                                    .replace("kB", "")
+                                    .trim())
+                            << 10;
                 }
             }
         } catch (Exception e) {
@@ -308,7 +326,8 @@ final class ClassCache {
         try {
             boolean windows = File.separatorChar == '\\';
             List<String> command = new ArrayList<>();
-            command.add(Path.of(System.getProperty("java.home"), "bin", windows ? "java.exe" : "java").toString());
+            command.add(Path.of(System.getProperty("java.home"), "bin", windows ? "java.exe" : "java")
+                    .toString());
             String args = System.getProperty("openbukkit.jvm.class-cache.args", "");
             for (String arg : args.split("\u001f")) {
                 if (!arg.isEmpty()) {
@@ -339,8 +358,10 @@ final class ClassCache {
                     i++;
                 }
             }
-            Files.write(snapshot, loadable(new String(recorded, 0, end, java.nio.charset.StandardCharsets.UTF_8))
-                    .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            Files.write(
+                    snapshot,
+                    loadable(new String(recorded, 0, end, java.nio.charset.StandardCharsets.UTF_8))
+                            .getBytes(java.nio.charset.StandardCharsets.UTF_8));
             Files.deleteIfExists(tmp);
             Process process = new ProcessBuilder(command)
                     .redirectErrorStream(true)
@@ -367,20 +388,33 @@ final class ClassCache {
             }
             if (!done || process.exitValue() != 0 || !Files.isRegularFile(tmp) || Files.size(tmp) == 0) {
                 Files.deleteIfExists(tmp);
-                failed(archive, (done ? "exit code " + process.exitValue()
-                        + (process.exitValue() == 137 ? ": killed, as a rule for lack of memory" : "")
-                        : "timed out") + "), see " + log);
+                failed(
+                        archive,
+                        (done
+                                        ? "exit code " + process.exitValue()
+                                                + (process.exitValue() == 137
+                                                        ? ": killed, as a rule for lack of memory"
+                                                        : "")
+                                        : "timed out")
+                                + "), see " + log);
                 return;
             }
             Files.move(tmp, archive, StandardCopyOption.REPLACE_EXISTING);
-            Files.move(archive.resolveSibling("jvm-classes.key.pending"), archive.resolveSibling("jvm-classes.key"),
+            Files.move(
+                    archive.resolveSibling("jvm-classes.key.pending"),
+                    archive.resolveSibling("jvm-classes.key"),
                     StandardCopyOption.REPLACE_EXISTING);
             Files.deleteIfExists(log);
             Files.deleteIfExists(archive.resolveSibling("jvm-classes.failed"));
-            Native.log(SoulCore.log_level.INFO, "JVM class cache written (" + (Files.size(archive) >> 20) + " MiB in "
-                    + (System.nanoTime() - start) / 1_000_000 + " ms"
-                    + (limit < classes ? ", the first " + limit + " of " + classes + " classes: what the memory limit leaves room for" : "")
-                    + "): the next starts load the Java classes faster");
+            Native.log(
+                    SoulCore.log_level.INFO,
+                    "JVM class cache written (" + (Files.size(archive) >> 20) + " MiB in "
+                            + (System.nanoTime() - start) / 1_000_000 + " ms"
+                            + (limit < classes
+                                    ? ", the first " + limit + " of " + classes
+                                            + " classes: what the memory limit leaves room for"
+                                    : "")
+                            + "): the next starts load the Java classes faster");
         } catch (Throwable t) {
             failed(archive, t + ")");
         }
@@ -421,7 +455,7 @@ final class ClassCache {
                 String source = null;
                 for (int i = 1; i < words.length; i++) {
                     switch (words[i]) {
-                        case "super:", "interfaces:" -> { }
+                        case "super:", "interfaces:" -> {}
                         case "source:" -> {
                             source = line.substring(line.indexOf(" source: ") + 9);
                             i = words.length;
@@ -463,12 +497,16 @@ final class ClassCache {
     /** Logs a failed write and keeps the next starts from trying the same again (openbukkit-jvm). */
     private static void failed(Path archive, String why) {
         try {
-            Files.copy(archive.resolveSibling("jvm-classes.key.pending"), archive.resolveSibling("jvm-classes.failed"),
+            Files.copy(
+                    archive.resolveSibling("jvm-classes.key.pending"),
+                    archive.resolveSibling("jvm-classes.failed"),
                     StandardCopyOption.REPLACE_EXISTING);
         } catch (Exception e) {
             // then the next start tries again
         }
-        Native.log(SoulCore.log_level.WARN, "The JVM class cache was not written (" + why
-                + "; tried again when the plugins, the layer or the JVM options change, or after 7 days");
+        Native.log(
+                SoulCore.log_level.WARN,
+                "The JVM class cache was not written (" + why
+                        + "; tried again when the plugins, the layer or the JVM options change, or after 7 days");
     }
 }

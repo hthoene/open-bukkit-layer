@@ -37,6 +37,7 @@ public class VItemStack extends ItemStack {
     Object handleSeen;
     /** The slots whose stack this one mirrors (as Paper's {@code CraftItemStack} mirrors), null for a copy. */
     private Slots owner;
+
     private int ownerSlot;
     /** The mirrored slot's stack ({@link #rawSnbt}) before this stack's first change since it was last written. */
     private String before;
@@ -180,7 +181,9 @@ public class VItemStack extends ItemStack {
         }
         NamespacedKey key = NamespacedKey.fromString(id);
         Material type = key == null ? null : Material.getMaterial(key.getKey().toUpperCase(Locale.ROOT));
-        int count = m.get("count") instanceof Number n ? n.intValue() : m.get("Count") instanceof Number n2 ? n2.intValue() : 1;
+        int count = m.get("count") instanceof Number n
+                ? n.intValue()
+                : m.get("Count") instanceof Number n2 ? n2.intValue() : 1;
         VItemStack v = create(type == null ? Material.AIR : type, count);
         if (m.get("components") instanceof Map<?, ?> c && !c.isEmpty() && !v.type.isAir()) {
             v.meta = VItemMeta.fromComponents(v.type, (Map<String, Object>) c);
@@ -435,7 +438,8 @@ public class VItemStack extends ItemStack {
     }
 
     @Override
-    public <T> T getDataOrDefault(io.papermc.paper.datacomponent.DataComponentType.Valued<? extends T> type, T fallback) {
+    public <T> T getDataOrDefault(
+            io.papermc.paper.datacomponent.DataComponentType.Valued<? extends T> type, T fallback) {
         T v = getData(type);
         return v == null ? fallback : v;
     }
@@ -514,8 +518,8 @@ public class VItemStack extends ItemStack {
     }
 
     @Override
-    public void copyDataFrom(ItemStack source,
-            java.util.function.Predicate<io.papermc.paper.datacomponent.DataComponentType> filter) {
+    public void copyDataFrom(
+            ItemStack source, java.util.function.Predicate<io.papermc.paper.datacomponent.DataComponentType> filter) {
         Map<String, Object> c = components();
         of(source).components().forEach((id, v) -> {
             var t = VComponents.type(id.startsWith("!") ? id.substring(1) : id);
@@ -527,8 +531,10 @@ public class VItemStack extends ItemStack {
     }
 
     @Override
-    public boolean matchesWithoutData(ItemStack item,
-            java.util.Set<io.papermc.paper.datacomponent.DataComponentType> exclude, boolean ignoreCount) {
+    public boolean matchesWithoutData(
+            ItemStack item,
+            java.util.Set<io.papermc.paper.datacomponent.DataComponentType> exclude,
+            boolean ignoreCount) {
         VItemStack o = of(item);
         if (o.getType() != getType() || (!ignoreCount && o.getAmount() != getAmount())) {
             return false;
@@ -714,7 +720,9 @@ public class VItemStack extends ItemStack {
     @Override
     public Component effectiveName() {
         Component name = Component.empty().append(hoverName()).color(rarityColor());
-        return meta != null && meta.displayName() != null ? name.decorate(net.kyori.adventure.text.format.TextDecoration.ITALIC) : name;
+        return meta != null && meta.displayName() != null
+                ? name.decorate(net.kyori.adventure.text.format.TextDecoration.ITALIC)
+                : name;
     }
 
     /** Vanilla's {@code getHoverName}: the custom name, else the item name, else the type's. */
@@ -743,7 +751,8 @@ public class VItemStack extends ItemStack {
         }
         if (meta != null && meta.hasEnchants()) {
             r = r == org.bukkit.inventory.ItemRarity.COMMON || r == org.bukkit.inventory.ItemRarity.UNCOMMON
-                    ? org.bukkit.inventory.ItemRarity.RARE : org.bukkit.inventory.ItemRarity.EPIC;
+                    ? org.bukkit.inventory.ItemRarity.RARE
+                    : org.bukkit.inventory.ItemRarity.EPIC;
         }
         return switch (r) {
             case UNCOMMON -> net.kyori.adventure.text.format.NamedTextColor.YELLOW;
@@ -757,7 +766,8 @@ public class VItemStack extends ItemStack {
     public String translationKey() {
         pull();
         Material type = getType();
-        return (type.isBlock() ? "block." : "item.") + type.getKey().getNamespace() + "." + type.getKey().getKey();
+        return (type.isBlock() ? "block." : "item.") + type.getKey().getNamespace() + "."
+                + type.getKey().getKey();
     }
 
     @Override

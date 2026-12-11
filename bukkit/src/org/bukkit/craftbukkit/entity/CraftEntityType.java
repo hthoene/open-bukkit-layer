@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.bukkit.craftbukkit.entity;
 
-import org.openbukkit.NmsMode;
 import org.bukkit.Registry;
 import org.bukkit.entity.EntityType;
+import org.openbukkit.NmsMode;
 
 /** Compatibility name: Bukkit's entity types and Mojang's, by registry key (NMS mode). */
 public final class CraftEntityType {

@@ -24,7 +24,10 @@ public class StripBridges {
                 var model = cf.parse(Files.readAllBytes(p));
                 boolean any = model.methods().stream().anyMatch(StripBridges::bridge);
                 if (any) {
-                    Files.write(p, cf.transformClass(model, ClassTransform.dropping(e -> e instanceof MethodModel m && bridge(m))));
+                    Files.write(
+                            p,
+                            cf.transformClass(
+                                    model, ClassTransform.dropping(e -> e instanceof MethodModel m && bridge(m))));
                 }
             }
         }

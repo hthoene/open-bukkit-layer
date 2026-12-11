@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.SoulCore;
-import org.openbukkit.abi.SoulWorlds;
+import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+
 import java.lang.foreign.MemorySegment;
 import java.util.ArrayList;
 import java.util.List;
@@ -18,9 +18,9 @@ import org.bukkit.entity.Player;
 import org.bukkit.generator.BiomeProvider;
 import org.bukkit.generator.WorldInfo;
 import org.bukkit.plugin.Plugin;
-
-import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
-import static java.lang.foreign.ValueLayout.JAVA_INT;
+import org.openbukkit.abi.SoulCore;
+import org.openbukkit.abi.SoulWorlds;
+import org.openbukkit.jvm.Native;
 
 /**
  * World methods of #692 on top of {@link VWorld}: Paper's void damage, the block entity counts,
@@ -42,28 +42,37 @@ interface VWorldPaper extends World {
 
     @Override
     default void setVoidDamageEnabled(boolean enabled) {
-        NativeProps.setWorld(this, SoulWorlds.world_prop.VOID_DAMAGE, () -> NativeProps.flag(enabled), "World.setVoidDamageEnabled");
+        NativeProps.setWorld(
+                this, SoulWorlds.world_prop.VOID_DAMAGE, () -> NativeProps.flag(enabled), "World.setVoidDamageEnabled");
     }
 
     @Override
     default float getVoidDamageAmount() {
-        return (float) NativeProps.worldNumber(this, SoulWorlds.world_prop.VOID_DAMAGE_AMOUNT, "World.getVoidDamageAmount");
+        return (float)
+                NativeProps.worldNumber(this, SoulWorlds.world_prop.VOID_DAMAGE_AMOUNT, "World.getVoidDamageAmount");
     }
 
     @Override
     default void setVoidDamageAmount(float amount) {
-        NativeProps.setWorld(this, SoulWorlds.world_prop.VOID_DAMAGE_AMOUNT, () -> Api.floatValue(amount),
+        NativeProps.setWorld(
+                this,
+                SoulWorlds.world_prop.VOID_DAMAGE_AMOUNT,
+                () -> Api.floatValue(amount),
                 "World.setVoidDamageAmount");
     }
 
     @Override
     default double getVoidDamageMinBuildHeightOffset() {
-        return NativeProps.worldNumber(this, SoulWorlds.world_prop.VOID_DAMAGE_OFFSET, "World.getVoidDamageMinBuildHeightOffset");
+        return NativeProps.worldNumber(
+                this, SoulWorlds.world_prop.VOID_DAMAGE_OFFSET, "World.getVoidDamageMinBuildHeightOffset");
     }
 
     @Override
     default void setVoidDamageMinBuildHeightOffset(double offset) {
-        NativeProps.setWorld(this, SoulWorlds.world_prop.VOID_DAMAGE_OFFSET, () -> Api.floatValue(offset),
+        NativeProps.setWorld(
+                this,
+                SoulWorlds.world_prop.VOID_DAMAGE_OFFSET,
+                () -> Api.floatValue(offset),
                 "World.setVoidDamageMinBuildHeightOffset");
     }
 
@@ -76,7 +85,8 @@ interface VWorldPaper extends World {
 
     @Override
     default int getTickableTileEntityCount() {
-        return (int) NativeProps.worldNumber(this, SoulWorlds.world_prop.TICKING_BLOCK_ENTITIES, "World.getTickableTileEntityCount");
+        return (int) NativeProps.worldNumber(
+                this, SoulWorlds.world_prop.TICKING_BLOCK_ENTITIES, "World.getTickableTileEntityCount");
     }
 
     // ----- Lightning
@@ -90,13 +100,22 @@ interface VWorldPaper extends World {
         }
         var s = Native.scratch();
         MemorySegment out = s.alloc(SoulCore.Value.SIZE);
-        Ctx.check(SoulWorlds.lightning_target(Ctx.current(), s.world(Api.handle(self().id)),
-                s.pos(at.getBlockX(), at.getBlockY(), at.getBlockZ()), rodOnly ? 1 : 0, out), what);
+        Ctx.check(
+                SoulWorlds.lightning_target(
+                        Ctx.current(),
+                        s.world(Api.handle(self().id)),
+                        s.pos(at.getBlockX(), at.getBlockY(), at.getBlockZ()),
+                        rodOnly ? 1 : 0,
+                        out),
+                what);
         if (out.get(JAVA_INT, SoulCore.Value.tag) != SoulCore.value_tag.VEC3) {
             return null;
         }
-        return new Location(this, out.get(JAVA_DOUBLE, SoulCore.Value.v + SoulCore.Vec3.x),
-                out.get(JAVA_DOUBLE, SoulCore.Value.v + SoulCore.Vec3.y), out.get(JAVA_DOUBLE, SoulCore.Value.v + SoulCore.Vec3.z));
+        return new Location(
+                this,
+                out.get(JAVA_DOUBLE, SoulCore.Value.v + SoulCore.Vec3.x),
+                out.get(JAVA_DOUBLE, SoulCore.Value.v + SoulCore.Vec3.y),
+                out.get(JAVA_DOUBLE, SoulCore.Value.v + SoulCore.Vec3.z));
     }
 
     @Override
@@ -153,7 +172,8 @@ interface VWorldPaper extends World {
 
     /** A snapshot of an empty chunk (air, full sky light) with the world's biomes there when asked for. */
     @Override
-    default org.bukkit.ChunkSnapshot getEmptyChunkSnapshot(int x, int z, boolean includeBiome, boolean includeBiomeTempRain) {
+    default org.bukkit.ChunkSnapshot getEmptyChunkSnapshot(
+            int x, int z, boolean includeBiome, boolean includeBiomeTempRain) {
         return VChunkSnapshot.empty(self(), x, z, includeBiome || includeBiomeTempRain);
     }
 
@@ -163,7 +183,8 @@ interface VWorldPaper extends World {
     private static boolean inHeightMap(HeightMap heightMap, int state) {
         org.bukkit.Material type = Materials.of(state);
         // `BlockState.blocksMotion`: solid, but not cobwebs and bamboo saplings.
-        boolean motion = type.isSolid() && type != org.bukkit.Material.COBWEB && type != org.bukkit.Material.BAMBOO_SAPLING;
+        boolean motion =
+                type.isSolid() && type != org.bukkit.Material.COBWEB && type != org.bukkit.Material.BAMBOO_SAPLING;
         return switch (heightMap) {
             case WORLD_SURFACE, WORLD_SURFACE_WG -> !type.isAir();
             case OCEAN_FLOOR, OCEAN_FLOOR_WG -> motion;
@@ -174,7 +195,9 @@ interface VWorldPaper extends World {
 
     /** Whether a block holds a fluid (a fluid block, a bubble column or a waterlogged block). */
     private static boolean fluid(org.bukkit.Material type, int state) {
-        if (type == org.bukkit.Material.WATER || type == org.bukkit.Material.LAVA || type == org.bukkit.Material.BUBBLE_COLUMN) {
+        if (type == org.bukkit.Material.WATER
+                || type == org.bukkit.Material.LAVA
+                || type == org.bukkit.Material.BUBBLE_COLUMN) {
             return true;
         }
         String name = NativeAccess.stateName(state);
@@ -269,8 +292,8 @@ interface VWorldPaper extends World {
                 List<Biome> out = new ArrayList<>();
                 MemorySegment registry = Native.scratch().str("minecraft:worldgen/biome");
                 MemorySegment name = Native.scratchKept().str("minecraft:" + tag);
-                List<String> keys = Native.strings(sink -> org.openbukkit.abi.SoulData.tag_entries(Native.plugin, registry, name,
-                        sink));
+                List<String> keys = Native.strings(
+                        sink -> org.openbukkit.abi.SoulData.tag_entries(Native.plugin, registry, name, sink));
                 if (keys != null) {
                     for (String k : keys) {
                         Biome b = org.bukkit.Registry.BIOME.get(org.bukkit.NamespacedKey.fromString(k));

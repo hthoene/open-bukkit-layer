@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.*;
+import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
+import static java.lang.foreign.ValueLayout.JAVA_FLOAT;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+
 import java.lang.foreign.MemorySegment;
 import java.util.Map;
 import java.util.UUID;
@@ -10,10 +12,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.entity.Entity;
-
-import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
-import static java.lang.foreign.ValueLayout.JAVA_FLOAT;
-import static java.lang.foreign.ValueLayout.JAVA_INT;
+import org.openbukkit.abi.*;
+import org.openbukkit.jvm.Native;
 
 /**
  * The server's NPCs ({@code ai.spawn_npc}) for the layer's plugin adapters ({@code
@@ -75,8 +75,8 @@ public final class Npcs {
      * ({@code name}, {@code properties} as JSON), else a living entity's type. False when the
      * server refuses it.
      */
-    public static boolean spawn(Location at, UUID id, String type, String name, String properties, boolean listed,
-            boolean ai) {
+    public static boolean spawn(
+            Location at, UUID id, String type, String name, String properties, boolean listed, boolean ai) {
         int kind = Api.key(type);
         if (kind == 0) {
             Native.log(SoulCore.log_level.WARN, "NPC " + type + " " + id + " not spawned (unknown type)");
@@ -94,7 +94,8 @@ public final class Npcs {
         spec.set(JAVA_FLOAT, SoulAi.NpcSpec.pitch, at.getPitch());
         MemorySegment.copy(s.uuid(id), 0, spec, SoulAi.NpcSpec.uuid, SoulCore.Uuid.SIZE);
         MemorySegment.copy(s.str(name == null ? "" : name), 0, spec, SoulAi.NpcSpec.name, SoulCore.Str.SIZE);
-        MemorySegment.copy(s.str(properties == null ? "" : properties), 0, spec, SoulAi.NpcSpec.properties, SoulCore.Str.SIZE);
+        MemorySegment.copy(
+                s.str(properties == null ? "" : properties), 0, spec, SoulAi.NpcSpec.properties, SoulCore.Str.SIZE);
         spec.set(JAVA_INT, SoulAi.NpcSpec.flags, (listed ? SoulAi.npc_flag.LISTED : 0) | (ai ? SoulAi.npc_flag.AI : 0));
         MemorySegment out = s.alloc(SoulCore.Uuid.SIZE);
         int status = SoulAi.spawn_npc(Ctx.current(), world(s, at.getWorld()), spec, out);
@@ -108,8 +109,12 @@ public final class Npcs {
     /** Changes a player NPC's profile; its viewers see it again. */
     public static boolean setProfile(Entity npc, String name, String properties) {
         var s = Native.scratch();
-        return SoulAi.set_npc_profile(Ctx.current(), s.uuid(npc.getUniqueId()), s.str(name),
-                s.str(properties == null ? "" : properties)) == SoulCore.status.OK;
+        return SoulAi.set_npc_profile(
+                        Ctx.current(),
+                        s.uuid(npc.getUniqueId()),
+                        s.str(name),
+                        s.str(properties == null ? "" : properties))
+                == SoulCore.status.OK;
     }
 
     /** A property ({@code SoulEntities.prop}) of an entity; {@code fallback} when it has none. */
@@ -129,30 +134,32 @@ public final class Npcs {
     /** Lets a mob walk to a point with Soulshale's pathfinding (speed 0 stops it); false without a path. */
     public static boolean navigate(Entity mob, double x, double y, double z, double speed) {
         var s = Native.scratch();
-        return SoulAi.navigate(Ctx.current(), s.uuid(mob.getUniqueId()), s.vec3(x, y, z), speed)
-                == SoulCore.status.OK;
+        return SoulAi.navigate(Ctx.current(), s.uuid(mob.getUniqueId()), s.vec3(x, y, z), speed) == SoulCore.status.OK;
     }
 
     /** Lets a mob walk straight towards a point for its next AI tick. */
     public static boolean moveTo(Entity mob, double x, double y, double z, double speed) {
         var s = Native.scratch();
-        return SoulAi.move_to(Ctx.current(), s.uuid(mob.getUniqueId()), s.vec3(x, y, z), speed)
-                == SoulCore.status.OK;
+        return SoulAi.move_to(Ctx.current(), s.uuid(mob.getUniqueId()), s.vec3(x, y, z), speed) == SoulCore.status.OK;
     }
 
     /** Sets (null: forgets) a mob's target. */
     public static boolean target(Entity mob, Entity target) {
         var s = Native.scratch();
-        return SoulAi.set_target(Ctx.current(), s.uuid(mob.getUniqueId()),
-                s.uuid(target == null ? new UUID(0, 0) : target.getUniqueId())) == SoulCore.status.OK;
+        return SoulAi.set_target(
+                        Ctx.current(),
+                        s.uuid(mob.getUniqueId()),
+                        s.uuid(target == null ? new UUID(0, 0) : target.getUniqueId()))
+                == SoulCore.status.OK;
     }
 
     /** A mob's melee attack on an entity, with the swing of its arm; whether it hit. */
     public static boolean attack(Entity mob, Entity target) {
         var s = Native.scratch();
         MemorySegment hit = s.alloc(4);
-        return SoulAi.attack(Ctx.current(), s.uuid(mob.getUniqueId()),
-                s.uuid(target.getUniqueId()), hit) == SoulCore.status.OK && hit.get(JAVA_INT, 0) != 0;
+        return SoulAi.attack(Ctx.current(), s.uuid(mob.getUniqueId()), s.uuid(target.getUniqueId()), hit)
+                        == SoulCore.status.OK
+                && hit.get(JAVA_INT, 0) != 0;
     }
 
     /** Removes an NPC from its world. */
@@ -174,7 +181,12 @@ public final class Npcs {
     public static boolean send(UUID player, String packet, byte[] fields) {
         var s = Native.scratch();
         MemorySegment idOut = s.alloc(4);
-        if (SoulNetwork.packet_id(Native.plugin, SoulNetwork.packet_state.PLAY, SoulNetwork.packet_direction.CLIENTBOUND, s.str(packet), idOut)
+        if (SoulNetwork.packet_id(
+                        Native.plugin,
+                        SoulNetwork.packet_state.PLAY,
+                        SoulNetwork.packet_direction.CLIENTBOUND,
+                        s.str(packet),
+                        idOut)
                 != SoulCore.status.OK) {
             return false;
         }

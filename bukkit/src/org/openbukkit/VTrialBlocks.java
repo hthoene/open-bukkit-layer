@@ -144,7 +144,8 @@ final class VTrialBlocks {
         @Override
         public void setActivationRange(double range) {
             if (!Double.isFinite(range) || range > getDeactivationRange()) {
-                throw new IllegalArgumentException("activation range must be a number not above the deactivation range");
+                throw new IllegalArgumentException(
+                        "activation range must be a number not above the deactivation range");
             }
             Map<String, Object> c = config();
             c.put("activation_range", range);
@@ -159,7 +160,8 @@ final class VTrialBlocks {
         @Override
         public void setDeactivationRange(double range) {
             if (!Double.isFinite(range) || range < getActivationRange()) {
-                throw new IllegalArgumentException("deactivation range must be a number not below the activation range");
+                throw new IllegalArgumentException(
+                        "deactivation range must be a number not below the activation range");
             }
             Map<String, Object> c = config();
             c.put("deactivation_range", range);
@@ -210,7 +212,8 @@ final class VTrialBlocks {
             if (table == null) {
                 if (c.containsKey("override_loot_table_to_display") && isPlaced()) {
                     // A merge into the block entity only adds and replaces keys.
-                    throw new UnsupportedOperationException("Open Bukkit Layer: clearing a vault's displayed loot table is not implemented yet");
+                    throw new UnsupportedOperationException(
+                            "Open Bukkit Layer: clearing a vault's displayed loot table is not implemented yet");
                 }
                 c.remove("override_loot_table_to_display");
             } else {
@@ -568,8 +571,11 @@ final class VTrialBlocks {
         public EntityType getSpawnedType() {
             // The first potential spawn: Vanilla picks among them by weight.
             for (Object o : VTileState.list(config().get("spawn_potentials"))) {
-                if (o instanceof Map<?, ?> e && e.get("data") instanceof Map<?, ?> d && d.get("entity") instanceof Map<?, ?> en
-                        && en.get("id") instanceof String id && NamespacedKey.fromString(id) != null) {
+                if (o instanceof Map<?, ?> e
+                        && e.get("data") instanceof Map<?, ?> d
+                        && d.get("entity") instanceof Map<?, ?> en
+                        && en.get("id") instanceof String id
+                        && NamespacedKey.fromString(id) != null) {
                     return Registry.ENTITY_TYPE.get(NamespacedKey.fromString(id));
                 }
             }
@@ -583,7 +589,8 @@ final class VTrialBlocks {
             }
             List<Object> potentials = new ArrayList<>();
             if (type != null) {
-                Map<String, Object> entity = new LinkedHashMap<>(Map.of("id", type.getKey().toString()));
+                Map<String, Object> entity =
+                        new LinkedHashMap<>(Map.of("id", type.getKey().toString()));
                 Map<String, Object> entry = new LinkedHashMap<>();
                 entry.put("data", new LinkedHashMap<>(Map.of("entity", entity)));
                 entry.put("weight", 1);
@@ -603,7 +610,9 @@ final class VTrialBlocks {
             }
             for (Object o : VTileState.list(list)) {
                 if (o instanceof Map<?, ?> e && e.get("data") instanceof String id) {
-                    out.put(id.contains(":") ? id : "minecraft:" + id, e.get("weight") instanceof Number n ? n.intValue() : 1);
+                    out.put(
+                            id.contains(":") ? id : "minecraft:" + id,
+                            e.get("weight") instanceof Number n ? n.intValue() : 1);
                 }
             }
             return out;
@@ -679,8 +688,12 @@ final class VTrialBlocks {
         /** Whether a block holds water: water, a bubble column, an underwater plant or a waterlogged block. */
         private static boolean water(Block b) {
             Material m = b.getType();
-            return m == Material.WATER || m == Material.BUBBLE_COLUMN || m == Material.KELP || m == Material.KELP_PLANT
-                    || m == Material.SEAGRASS || m == Material.TALL_SEAGRASS
+            return m == Material.WATER
+                    || m == Material.BUBBLE_COLUMN
+                    || m == Material.KELP
+                    || m == Material.KELP_PLANT
+                    || m == Material.SEAGRASS
+                    || m == Material.TALL_SEAGRASS
                     || b.getBlockData() instanceof org.bukkit.block.data.Waterlogged w && w.isWaterlogged();
         }
 
@@ -704,7 +717,9 @@ final class VTrialBlocks {
             int ay = Math.abs(dy);
             int az = Math.abs(dz);
             return (ax > 1 || ay > 1 || az > 1)
-                    && (dx == 0 && (ay == 2 || az == 2) || dy == 0 && (ax == 2 || az == 2) || dz == 0 && (ax == 2 || ay == 2));
+                    && (dx == 0 && (ay == 2 || az == 2)
+                            || dy == 0 && (ax == 2 || az == 2)
+                            || dz == 0 && (ax == 2 || ay == 2));
         }
 
         @Override

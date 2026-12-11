@@ -22,7 +22,10 @@ public final class TickData {
         int ticks = (int) Math.clamp(intervalNanos / Math.max(nanosecondsPerTick, 1), 1, MAX_TICKS);
         long[] measured = org.openbukkit.nms.Nms.tickTimes();
         if (measured != null) {
-            long[] times = java.util.Arrays.stream(measured).limit(ticks).filter(t -> t > 0).toArray();
+            long[] times = java.util.Arrays.stream(measured)
+                    .limit(ticks)
+                    .filter(t -> t > 0)
+                    .toArray();
             if (times.length > 0) {
                 return new TickReportData(new SegmentedAverage(times));
             }

@@ -1,0 +1,649 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package org.openbukkit;
+
+import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
+import static java.lang.foreign.ValueLayout.JAVA_FLOAT;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+
+import java.lang.foreign.MemorySegment;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.bukkit.Location;
+import org.bukkit.block.Block;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.Player;
+import org.openbukkit.abi.*;
+import org.openbukkit.jvm.Native;
+
+/** What plugins do in a world: lightning, spawning, explosions, dropped items, falling blocks, arrows and ray traces. */
+public abstract class VWorldActions extends VWorldRules {
+    protected VWorldActions(int id, String key) {
+        super(id, key);
+    }
+
+    // ----- Effects in the world
+
+    @Override
+    public org.bukkit.entity.LightningStrike strikeLightning(Location loc) {
+        return strike(loc, 0, "World.strikeLightning");
+    }
+
+    /** A bolt that only flashes and sounds: no fire, no damage ({@code LightningBolt.setVisualOnly}). */
+    @Override
+    public org.bukkit.entity.LightningStrike strikeLightningEffect(Location loc) {
+        return strike(loc, SoulWorlds.lightning_flag.VISUAL_ONLY, "World.strikeLightningEffect");
+    }
+
+    /** A bolt a plugin strikes (the strike event's cause is {@code CUSTOM}, as in Paper). */
+    private org.bukkit.entity.LightningStrike strike(Location loc, int flags, String what) {
+        var s = Native.scratch();
+        MemorySegment out = s.alloc(SoulCore.Uuid.SIZE);
+        Ctx.check(
+                SoulWorlds.strike_lightning(
+                        Ctx.current(), Api.world(id), s.vec3(loc.getX(), loc.getY(), loc.getZ()), flags, out),
+                what);
+        return (org.bukkit.entity.LightningStrike)
+                VEntity.create((VWorld) this, Native.uuid(out), org.bukkit.entity.EntityType.LIGHTNING_BOLT);
+    }
+
+    // ----- Spawning. The host adds an entity at once: a plugin's function runs on the entity
+    // just after it entered the world, not before as on Paper.
+
+    /** Spawns an entity of a type as {@code /summon} does, turned as the location. */
+    private Entity spawnType(Location loc, org.bukkit.entity.EntityType type) {
+        return spawnType(loc, type, "");
+    }
+
+    /** Spawns an entity as {@code /summon} does, with its data as SNBT (empty for none). */
+    Entity spawnType(Location loc, org.bukkit.entity.EntityType type, String nbt) {
+        return spawnType(loc, type, nbt, true);
+    }
+
+    /**
+     * {@link #spawnType(Location, org.bukkit.entity.EntityType, String)}; {@code launch} false
+     * when the caller fires a projectile's {@code ProjectileLaunchEvent} itself.
+     */
+    Entity spawnType(Location loc, org.bukkit.entity.EntityType type, String nbt, boolean launch) {
+        if (type == null || !type.isSpawnable() || type == org.bukkit.entity.EntityType.PLAYER) {
+            throw new IllegalArgumentException("Cannot spawn an entity of type " + type);
+        }
+        int kind = Api.key(type.getKey().toString());
+        WorldEvents.spawnStarts();
+        Boolean outer = WorldEvents.PLUGIN_SPAWN.get();
+        WorldEvents.PLUGIN_SPAWN.set(launch);
+        Spawned spawned;
+        try {
+            spawned = spawnNative(loc, kind, nbt);
+        } finally {
+            if (outer == null) {
+                WorldEvents.PLUGIN_SPAWN.remove();
+            } else {
+                WorldEvents.PLUGIN_SPAWN.set(outer);
+            }
+        }
+        if (spawned.status != SoulCore.status.OK && WorldEvents.spawnCancelled()) {
+            // Paper: a spawn a listener cancelled still returns the entity, never added (isValid false).
+            return VWorldGaps.Unspawned.create(
+                    (VWorld) this, type, loc, nbt.isEmpty() ? java.util.Map.of() : Snbt.compound(nbt));
+        }
+        if (spawned.status == SoulCore.status.WRONG_OWNER && Ctx.current().address() != 0) {
+            // An event fired while the world ticks, which only reads it: the entity comes in the
+            // world's next tick, with its UUID chosen now so that the plugin gets it at once.
+            UUID uuid = UUID.randomUUID();
+            String withId = withUuid(nbt, uuid);
+            Layer.server.scheduler.onWorld(
+                    id, () -> Ctx.check(spawnNative(loc, kind, withId).status, "World.spawn " + type.getKey()));
+            return VEntity.pending((VWorld) this, uuid, type, loc);
+        }
+        Ctx.check(spawned.status, "World.spawn " + type.getKey());
+        return VEntity.create((VWorld) this, spawned.uuid, type);
+    }
+
+    /** A spawn's status and, when it succeeded, the entity's UUID. */
+    private record Spawned(int status, UUID uuid) {}
+
+    /** Spawns an entity of a kind with its data as SNBT. */
+    private Spawned spawnNative(Location loc, int kind, String nbt) {
+        var s = Native.scratch();
+        MemorySegment spec = s.alloc(SoulEntities.SpawnSpec.SIZE);
+        spec.set(JAVA_INT, SoulEntities.SpawnSpec.size, (int) SoulEntities.SpawnSpec.SIZE);
+        spec.set(JAVA_INT, SoulEntities.SpawnSpec.kind, kind);
+        spec.set(JAVA_DOUBLE, SoulEntities.SpawnSpec.pos + SoulCore.Vec3.x, loc.getX());
+        spec.set(JAVA_DOUBLE, SoulEntities.SpawnSpec.pos + SoulCore.Vec3.y, loc.getY());
+        spec.set(JAVA_DOUBLE, SoulEntities.SpawnSpec.pos + SoulCore.Vec3.z, loc.getZ());
+        spec.set(JAVA_FLOAT, SoulEntities.SpawnSpec.yaw, loc.getYaw());
+        spec.set(JAVA_FLOAT, SoulEntities.SpawnSpec.pitch, loc.getPitch());
+        MemorySegment.copy(s.str(nbt), 0, spec, SoulEntities.SpawnSpec.nbt, SoulCore.Str.SIZE);
+        MemorySegment out = s.alloc(SoulCore.Uuid.SIZE);
+        int status = SoulEntities.spawn(Ctx.current(), Api.world(id), spec, out);
+        return new Spawned(status, status == SoulCore.status.OK ? Native.uuid(out) : null);
+    }
+
+    /** Entity data as SNBT with its {@code UUID} set (as {@code /summon} takes it). */
+    static String withUuid(String nbt, UUID uuid) {
+        long m = uuid.getMostSignificantBits();
+        long l = uuid.getLeastSignificantBits();
+        String id = "UUID:[I;" + (int) (m >> 32) + "," + (int) m + "," + (int) (l >> 32) + "," + (int) l + "]";
+        String body = nbt == null ? "" : nbt.strip();
+        if (body.isEmpty() || body.equals("{}")) {
+            return "{" + id + "}";
+        }
+        return "{" + id + "," + body.substring(1);
+    }
+
+    static org.bukkit.entity.EntityType typeOf(Class<?> clazz) {
+        org.bukkit.entity.EntityType fallback = null;
+        for (org.bukkit.entity.EntityType t : org.bukkit.entity.EntityType.values()) {
+            Class<?> c = t.getEntityClass();
+            if (c == clazz) {
+                return t;
+            }
+            if (fallback == null
+                    && c != null
+                    && t.isSpawnable()
+                    && clazz.isAssignableFrom(c)
+                    && clazz != Entity.class
+                    && clazz != org.bukkit.entity.LivingEntity.class) {
+                fallback = t;
+            }
+        }
+        return fallback;
+    }
+
+    private <T extends Entity> T spawnClass(
+            Location loc, Class<T> clazz, java.util.function.Consumer<? super T> function) {
+        if (loc == null || clazz == null) {
+            throw new IllegalArgumentException("Location and entity class cannot be null");
+        }
+        org.bukkit.entity.EntityType type = typeOf(clazz);
+        if (type == null) {
+            throw new IllegalArgumentException("Cannot spawn an entity for " + clazz.getName());
+        }
+        T entity = clazz.cast(spawnType(loc, type));
+        if (function != null) {
+            function.accept(entity);
+        }
+        return entity;
+    }
+
+    @Override
+    public Entity spawnEntity(Location loc, org.bukkit.entity.EntityType type, boolean randomizeData) {
+        return spawnType(loc, type);
+    }
+
+    @Override
+    public <T extends Entity> T spawn(
+            Location location,
+            Class<T> clazz,
+            java.util.function.Consumer<? super T> function,
+            org.bukkit.event.entity.CreatureSpawnEvent.SpawnReason reason) {
+        return spawnClass(location, clazz, function);
+    }
+
+    @Override
+    public <T extends Entity> T spawn(
+            Location location, Class<T> clazz, boolean randomizeData, java.util.function.Consumer<? super T> function) {
+        return spawnClass(location, clazz, function);
+    }
+
+    @Override
+    public <T extends org.bukkit.entity.LivingEntity> T spawn(
+            Location location,
+            Class<T> clazz,
+            org.bukkit.event.entity.CreatureSpawnEvent.SpawnReason reason,
+            boolean randomizeData,
+            java.util.function.Consumer<? super T> function) {
+        return spawnClass(location, clazz, function);
+    }
+
+    private boolean explode(
+            double x, double y, double z, float power, boolean fire, boolean breakBlocks, Entity source) {
+        var s = Native.scratch();
+        MemorySegment spec = s.alloc(SoulWorlds.ExplosionSpec.SIZE);
+        spec.set(JAVA_INT, SoulWorlds.ExplosionSpec.size, (int) SoulWorlds.ExplosionSpec.SIZE);
+        spec.set(JAVA_DOUBLE, SoulWorlds.ExplosionSpec.center + SoulCore.Vec3.x, x);
+        spec.set(JAVA_DOUBLE, SoulWorlds.ExplosionSpec.center + SoulCore.Vec3.y, y);
+        spec.set(JAVA_DOUBLE, SoulWorlds.ExplosionSpec.center + SoulCore.Vec3.z, z);
+        spec.set(JAVA_FLOAT, SoulWorlds.ExplosionSpec.radius, power);
+        spec.set(
+                JAVA_INT,
+                SoulWorlds.ExplosionSpec.flags,
+                (breakBlocks ? SoulWorlds.explode_flag.BREAK_BLOCKS : 0) | (fire ? SoulWorlds.explode_flag.FIRE : 0));
+        MemorySegment.copy(
+                s.uuid(source == null ? new UUID(0, 0) : source.getUniqueId()),
+                0,
+                spec,
+                SoulWorlds.ExplosionSpec.source,
+                SoulCore.Uuid.SIZE);
+        return SoulWorlds.explode(Ctx.current(), Api.world(id), spec) == SoulCore.status.OK;
+    }
+
+    @Override
+    public boolean createExplosion(
+            double x, double y, double z, float power, boolean setFire, boolean breakBlocks, Entity source) {
+        return explode(x, y, z, power, setFire, breakBlocks, source);
+    }
+
+    @Override
+    public boolean createExplosion(Location loc, float power, boolean setFire, boolean breakBlocks, Entity source) {
+        return explode(loc.getX(), loc.getY(), loc.getZ(), power, setFire, breakBlocks, source);
+    }
+
+    @Override
+    public boolean createExplosion(
+            Entity source,
+            Location loc,
+            float power,
+            boolean setFire,
+            boolean breakBlocks,
+            boolean excludeSourceFromDamage) {
+        return explode(loc.getX(), loc.getY(), loc.getZ(), power, setFire, breakBlocks, source);
+    }
+
+    /**
+     * A ray through the blocks: their collision shapes, with {@code ignorePassableBlocks} off
+     * their outline shapes (also blocks without collision, such as grass); with {@code ALWAYS}
+     * also fluids, with {@code SOURCE_ONLY} fluid sources. Blocks {@code canCollide} refuses
+     * are passed through.
+     */
+    @Override
+    public org.bukkit.util.RayTraceResult rayTraceBlocks(
+            io.papermc.paper.math.Position start,
+            org.bukkit.util.Vector direction,
+            double maxDistance,
+            org.bukkit.FluidCollisionMode fluidCollisionMode,
+            boolean ignorePassableBlocks,
+            java.util.function.Predicate<? super Block> canCollide) {
+        if (direction.lengthSquared() <= 0) {
+            throw new IllegalArgumentException(
+                    "Direction's magnitude (" + direction.length() + ") need to be greater than 0");
+        }
+        if (maxDistance <= 0) {
+            return null;
+        }
+        org.bukkit.util.Vector dir = direction.clone().normalize();
+        int flags = SoulWorlds.raytrace_flag.BLOCKS | (ignorePassableBlocks ? 0 : SoulWorlds.raytrace_flag.OUTLINE);
+        if (fluidCollisionMode == org.bukkit.FluidCollisionMode.ALWAYS) {
+            flags |= SoulWorlds.raytrace_flag.FLUIDS;
+        } else if (fluidCollisionMode == org.bukkit.FluidCollisionMode.SOURCE_ONLY) {
+            flags |= SoulWorlds.raytrace_flag.FLUIDS | SoulWorlds.raytrace_flag.SOURCE_FLUIDS;
+        }
+        double x = start.x();
+        double y = start.y();
+        double z = start.z();
+        double left = maxDistance;
+        // Each refused block is left at its far side and the ray goes on from there.
+        for (int i = 0; i < 4096 && left > 0; i++) {
+            // The server traces at most RAY_SEGMENT blocks at once; a longer ray goes on in pieces
+            // while it stays in loaded chunks (as Paper's, which misses where they end).
+            double length = Math.min(left, RAY_SEGMENT);
+            org.bukkit.util.RayTraceResult hit = rayTraceOnce(x, y, z, dir, length, flags);
+            if (hit == null && left > length) {
+                x += dir.getX() * length;
+                y += dir.getY() * length;
+                z += dir.getZ() * length;
+                left -= length;
+                if (!isChunkLoaded((int) Math.floor(x) >> 4, (int) Math.floor(z) >> 4)) {
+                    return null;
+                }
+                continue;
+            }
+            if (hit == null || canCollide == null || canCollide.test(hit.getHitBlock())) {
+                return hit;
+            }
+            Block b = hit.getHitBlock();
+            double exit = cellExit(x, y, z, dir, b.getX(), b.getY(), b.getZ());
+            double step = (exit == Double.MAX_VALUE ? 1.0e-3 : exit) + 1.0e-7;
+            x += dir.getX() * step;
+            y += dir.getY() * step;
+            z += dir.getZ() * step;
+            left -= step;
+        }
+        return null;
+    }
+
+    /** The longest ray the server traces in one call. */
+    private static final double RAY_SEGMENT = 1024.0;
+
+    /** How far along {@code dir} (normalized) from the point the ray leaves the block cell at {@code bx, by, bz}. */
+    static double cellExit(double x, double y, double z, org.bukkit.util.Vector dir, int bx, int by, int bz) {
+        double t = Double.MAX_VALUE;
+        t = Math.min(t, axisExit(x, dir.getX(), bx));
+        t = Math.min(t, axisExit(y, dir.getY(), by));
+        t = Math.min(t, axisExit(z, dir.getZ(), bz));
+        return t;
+    }
+
+    private static double axisExit(double p, double d, int b) {
+        double t = d > 0 ? (b + 1 - p) / d : d < 0 ? (b - p) / d : Double.MAX_VALUE;
+        // A hit outside its cell (a fence's top) may be past the plane already.
+        return t > 0 ? t : Double.MAX_VALUE;
+    }
+
+    /** One ray of the host from a point along a normalized direction. */
+    private org.bukkit.util.RayTraceResult rayTraceOnce(
+            double x, double y, double z, org.bukkit.util.Vector dir, double length, int flags) {
+        if (Ctx.asyncTask()) {
+            return Layer.server.scheduler.onWorldAndWait(id, () -> rayTraceOnce(x, y, z, dir, length, flags));
+        }
+        var s = Native.scratch();
+        MemorySegment ray = s.alloc(SoulWorlds.RaySpec.SIZE);
+        ray.fill((byte) 0);
+        ray.set(JAVA_INT, SoulWorlds.RaySpec.size, (int) SoulWorlds.RaySpec.SIZE);
+        ray.set(JAVA_DOUBLE, SoulWorlds.RaySpec.from + SoulCore.Vec3.x, x);
+        ray.set(JAVA_DOUBLE, SoulWorlds.RaySpec.from + SoulCore.Vec3.y, y);
+        ray.set(JAVA_DOUBLE, SoulWorlds.RaySpec.from + SoulCore.Vec3.z, z);
+        ray.set(JAVA_DOUBLE, SoulWorlds.RaySpec.to + SoulCore.Vec3.x, x + dir.getX() * length);
+        ray.set(JAVA_DOUBLE, SoulWorlds.RaySpec.to + SoulCore.Vec3.y, y + dir.getY() * length);
+        ray.set(JAVA_DOUBLE, SoulWorlds.RaySpec.to + SoulCore.Vec3.z, z + dir.getZ() * length);
+        ray.set(JAVA_INT, SoulWorlds.RaySpec.flags, flags);
+        MemorySegment hit = s.alloc(SoulWorlds.RayHit.SIZE);
+        hit.set(JAVA_INT, SoulWorlds.RayHit.size, (int) SoulWorlds.RayHit.SIZE);
+        Ctx.check(SoulWorlds.raytrace(Ctx.current(), Api.world(id), ray, hit), "World.rayTraceBlocks");
+        if (hit.get(JAVA_INT, SoulWorlds.RayHit.kind) != SoulWorlds.ray_hit.BLOCK) {
+            return null;
+        }
+        org.bukkit.util.Vector point = new org.bukkit.util.Vector(
+                hit.get(JAVA_DOUBLE, SoulWorlds.RayHit.pos + SoulCore.Vec3.x),
+                hit.get(JAVA_DOUBLE, SoulWorlds.RayHit.pos + SoulCore.Vec3.y),
+                hit.get(JAVA_DOUBLE, SoulWorlds.RayHit.pos + SoulCore.Vec3.z));
+        Block block = getBlockAt(
+                hit.get(JAVA_INT, SoulWorlds.RayHit.block + SoulCore.BlockPos.x),
+                hit.get(JAVA_INT, SoulWorlds.RayHit.block + SoulCore.BlockPos.y),
+                hit.get(JAVA_INT, SoulWorlds.RayHit.block + SoulCore.BlockPos.z));
+        org.bukkit.block.BlockFace face = switch (hit.get(JAVA_INT, SoulWorlds.RayHit.face)) {
+            case 0 -> org.bukkit.block.BlockFace.DOWN;
+            case 1 -> org.bukkit.block.BlockFace.UP;
+            case 2 -> org.bukkit.block.BlockFace.NORTH;
+            case 3 -> org.bukkit.block.BlockFace.SOUTH;
+            case 4 -> org.bukkit.block.BlockFace.WEST;
+            default -> org.bukkit.block.BlockFace.EAST;
+        };
+        return new org.bukkit.util.RayTraceResult(point, block, face);
+    }
+
+    // ----- Items, falling blocks and arrows
+
+    /** An item entity as Vanilla drops one: a little upward motion and the drop's pickup delay. */
+    private org.bukkit.entity.Item drop(
+            Location at,
+            org.bukkit.inventory.ItemStack item,
+            java.util.function.Consumer<? super org.bukkit.entity.Item> function) {
+        if (item == null || item.isEmpty()) {
+            throw new IllegalArgumentException("Cannot drop an empty item");
+        }
+        java.util.Random random = java.util.concurrent.ThreadLocalRandom.current();
+        Map<String, Object> nbt = new java.util.LinkedHashMap<>();
+        nbt.put("Item", VTileState.itemNbt(item));
+        nbt.put("PickupDelay", (short) 10);
+        nbt.put("Motion", List.of(random.nextDouble() * 0.2 - 0.1, 0.2, random.nextDouble() * 0.2 - 0.1));
+        // Vanilla's item entity starts with a random yaw, whatever the location's
+        Location turned = at.clone();
+        turned.setYaw(random.nextFloat() * 360);
+        org.bukkit.entity.Item entity =
+                (org.bukkit.entity.Item) spawnType(turned, org.bukkit.entity.EntityType.ITEM, Snbt.write(nbt));
+        if (function != null) {
+            function.accept(entity);
+        }
+        return entity;
+    }
+
+    @Override
+    public org.bukkit.entity.Item dropItem(
+            Location location,
+            org.bukkit.inventory.ItemStack item,
+            java.util.function.Consumer<? super org.bukkit.entity.Item> function) {
+        return drop(location, item, function);
+    }
+
+    /** Drops an item at a random place within the block of {@code location}. */
+    @Override
+    public org.bukkit.entity.Item dropItemNaturally(
+            Location location,
+            org.bukkit.inventory.ItemStack item,
+            java.util.function.Consumer<? super org.bukkit.entity.Item> function) {
+        java.util.Random random = java.util.concurrent.ThreadLocalRandom.current();
+        Location at = location.clone()
+                .add(
+                        random.nextDouble() * 0.5 - 0.25,
+                        random.nextDouble() * 0.5 - 0.25,
+                        random.nextDouble() * 0.5 - 0.25);
+        return drop(at, item, function);
+    }
+
+    @Override
+    public org.bukkit.entity.FallingBlock spawnFallingBlock(Location location, org.bukkit.block.data.BlockData data) {
+        if (location == null || data == null) {
+            throw new IllegalArgumentException("Location and block data cannot be null");
+        }
+        Map<String, Object> nbt = new java.util.LinkedHashMap<>();
+        nbt.put("BlockState", VEntityKinds.blockDataNbt(data));
+        nbt.put("Time", 1);
+        return (org.bukkit.entity.FallingBlock)
+                spawnType(location, org.bukkit.entity.EntityType.FALLING_BLOCK, Snbt.write(nbt));
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public org.bukkit.entity.FallingBlock spawnFallingBlock(Location location, org.bukkit.material.MaterialData data) {
+        return spawnFallingBlock(location, data.getItemType(), data.getData());
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public org.bukkit.entity.FallingBlock spawnFallingBlock(
+            Location location, org.bukkit.Material material, byte data) {
+        org.bukkit.block.data.BlockData block = material == null ? null : LegacyMaterials.blockData(material, data);
+        if (block == null) {
+            throw new IllegalArgumentException("Material must be a block, was " + material);
+        }
+        return spawnFallingBlock(location, block);
+    }
+
+    /** An arrow shot as Vanilla shoots projectiles: the direction with a random spread, times the speed. */
+    // IdentityBinaryExpression: two draws of the random source (Vanilla's triangular spread), not one value twice.
+    @SuppressWarnings("IdentityBinaryExpression")
+    @Override
+    public <T extends org.bukkit.entity.AbstractArrow> T spawnArrow(
+            Location location, org.bukkit.util.Vector direction, float speed, float spread, Class<T> clazz) {
+        if (location == null || direction == null || clazz == null) {
+            throw new IllegalArgumentException("Location, direction and arrow class cannot be null");
+        }
+        // as Paper: a spectral arrow or a trident when asked for one, otherwise a plain arrow
+        Class<? extends org.bukkit.entity.AbstractArrow> kind =
+                org.bukkit.entity.SpectralArrow.class.isAssignableFrom(clazz)
+                        ? org.bukkit.entity.SpectralArrow.class
+                        : org.bukkit.entity.Trident.class.isAssignableFrom(clazz)
+                                ? org.bukkit.entity.Trident.class
+                                : org.bukkit.entity.Arrow.class;
+        @SuppressWarnings("unchecked")
+        T arrow = (T) spawn(location, kind);
+        java.util.Random random = java.util.concurrent.ThreadLocalRandom.current();
+        double deviation = 0.0172275 * spread;
+        org.bukkit.util.Vector motion = direction
+                .clone()
+                .normalize()
+                .add(new org.bukkit.util.Vector(
+                        deviation * (random.nextDouble() - random.nextDouble()),
+                        deviation * (random.nextDouble() - random.nextDouble()),
+                        deviation * (random.nextDouble() - random.nextDouble())))
+                .multiply(speed);
+        arrow.setVelocity(motion);
+        double horizontal = Math.sqrt(motion.getX() * motion.getX() + motion.getZ() * motion.getZ());
+        arrow.setRotation((float) Math.toDegrees(Math.atan2(motion.getX(), motion.getZ())), (float)
+                Math.toDegrees(Math.atan2(motion.getY(), horizontal)));
+        return arrow;
+    }
+
+    // ----- Ray traces
+
+    /**
+     * The nearest entity whose box (grown by {@code raySize}) the ray hits; entities the filter
+     * leaves out and spectators are skipped.
+     */
+    @Override
+    public org.bukkit.util.RayTraceResult rayTraceEntities(
+            io.papermc.paper.math.Position start,
+            org.bukkit.util.Vector direction,
+            double maxDistance,
+            double raySize,
+            java.util.function.Predicate<? super Entity> filter) {
+        if (maxDistance < 0 || direction.lengthSquared() == 0) {
+            return null;
+        }
+        org.bukkit.util.Vector from = new org.bukkit.util.Vector(start.x(), start.y(), start.z());
+        org.bukkit.util.Vector dir = direction.clone().normalize();
+        org.bukkit.util.BoundingBox area = org.bukkit.util.BoundingBox.of(
+                        from, from.clone().add(dir.clone().multiply(maxDistance)))
+                .expand(raySize);
+        org.bukkit.util.RayTraceResult best = null;
+        double bestDistance = Double.MAX_VALUE;
+        for (Entity e : getNearbyEntities(area)) {
+            if ((filter != null && !filter.test(e))
+                    || (e instanceof Player p && p.getGameMode() == org.bukkit.GameMode.SPECTATOR)) {
+                continue;
+            }
+            org.bukkit.util.RayTraceResult hit =
+                    e.getBoundingBox().expand(raySize).rayTrace(from, dir, maxDistance);
+            if (hit != null) {
+                double d = hit.getHitPosition().distanceSquared(from);
+                if (d < bestDistance) {
+                    bestDistance = d;
+                    best = new org.bukkit.util.RayTraceResult(hit.getHitPosition(), e, hit.getHitBlockFace());
+                }
+            }
+        }
+        return best;
+    }
+
+    /** Blocks first, then the entities in front of the block that was hit. */
+    @Override
+    public org.bukkit.util.RayTraceResult rayTrace(
+            io.papermc.paper.math.Position start,
+            org.bukkit.util.Vector direction,
+            double maxDistance,
+            org.bukkit.FluidCollisionMode fluidCollisionMode,
+            boolean ignorePassableBlocks,
+            double raySize,
+            java.util.function.Predicate<? super Entity> filter,
+            java.util.function.Predicate<? super Block> canCollide) {
+        org.bukkit.util.RayTraceResult blocks =
+                rayTraceBlocks(start, direction, maxDistance, fluidCollisionMode, ignorePassableBlocks, canCollide);
+        double entityDistance = maxDistance;
+        org.bukkit.util.Vector from = new org.bukkit.util.Vector(start.x(), start.y(), start.z());
+        if (blocks != null) {
+            entityDistance = blocks.getHitPosition().distance(from);
+        }
+        org.bukkit.util.RayTraceResult entities = rayTraceEntities(start, direction, entityDistance, raySize, filter);
+        return entities != null ? entities : blocks;
+    }
+
+    @Override
+    public org.bukkit.util.RayTraceResult rayTrace(
+            java.util.function.Consumer<io.papermc.paper.raytracing.PositionedRayTraceConfigurationBuilder> configure) {
+        RayTraceConfig c = new RayTraceConfig();
+        configure.accept(c);
+        if (c.start == null || c.direction == null || c.maxDistance < 0) {
+            throw new IllegalArgumentException("A ray trace needs a start, a direction and a maximum distance");
+        }
+        io.papermc.paper.math.Position start = io.papermc.paper.math.Position.fine(c.start);
+        boolean blocks = c.targets.contains(io.papermc.paper.raytracing.RayTraceTarget.BLOCK);
+        boolean entities = c.targets.contains(io.papermc.paper.raytracing.RayTraceTarget.ENTITY);
+        if (blocks && entities) {
+            return rayTrace(
+                    start,
+                    c.direction,
+                    c.maxDistance,
+                    c.fluid,
+                    c.ignorePassable,
+                    c.raySize,
+                    c.entityFilter,
+                    c.blockFilter);
+        }
+        if (blocks) {
+            return rayTraceBlocks(start, c.direction, c.maxDistance, c.fluid, c.ignorePassable, c.blockFilter);
+        }
+        return entities ? rayTraceEntities(start, c.direction, c.maxDistance, c.raySize, c.entityFilter) : null;
+    }
+
+    /** Paper's ray trace settings. */
+    private static final class RayTraceConfig
+            implements io.papermc.paper.raytracing.PositionedRayTraceConfigurationBuilder {
+        Location start;
+        org.bukkit.util.Vector direction;
+        double maxDistance = -1;
+        org.bukkit.FluidCollisionMode fluid = org.bukkit.FluidCollisionMode.NEVER;
+        boolean ignorePassable;
+        double raySize;
+        java.util.function.Predicate<? super Entity> entityFilter;
+        java.util.function.Predicate<? super Block> blockFilter;
+        java.util.Set<io.papermc.paper.raytracing.RayTraceTarget> targets =
+                java.util.EnumSet.allOf(io.papermc.paper.raytracing.RayTraceTarget.class);
+
+        @Override
+        public RayTraceConfig start(Location l) {
+            start = l.clone();
+            return this;
+        }
+
+        @Override
+        public RayTraceConfig direction(org.bukkit.util.Vector v) {
+            direction = v.clone();
+            return this;
+        }
+
+        @Override
+        public RayTraceConfig maxDistance(double d) {
+            maxDistance = d;
+            return this;
+        }
+
+        @Override
+        public RayTraceConfig fluidCollisionMode(org.bukkit.FluidCollisionMode m) {
+            fluid = m;
+            return this;
+        }
+
+        /** Vanilla's ray traces collide with collision shapes; another mode is not available. */
+        @Override
+        public RayTraceConfig blockCollisionMode(io.papermc.paper.raytracing.BlockCollisionMode m) {
+            if (m != io.papermc.paper.raytracing.BlockCollisionMode.COLLIDER) {
+                throw new UnsupportedOperationException(
+                        "Open Bukkit Layer: block collision mode " + m + " is not implemented yet");
+            }
+            return this;
+        }
+
+        @Override
+        public RayTraceConfig ignorePassableBlocks(boolean b) {
+            ignorePassable = b;
+            return this;
+        }
+
+        @Override
+        public RayTraceConfig raySize(double d) {
+            raySize = d;
+            return this;
+        }
+
+        @Override
+        public RayTraceConfig entityFilter(java.util.function.Predicate<? super Entity> p) {
+            entityFilter = p;
+            return this;
+        }
+
+        @Override
+        public RayTraceConfig blockFilter(java.util.function.Predicate<? super Block> p) {
+            blockFilter = p;
+            return this;
+        }
+
+        @Override
+        public RayTraceConfig targets(
+                io.papermc.paper.raytracing.RayTraceTarget first, io.papermc.paper.raytracing.RayTraceTarget... more) {
+            targets = java.util.EnumSet.of(first, more);
+            return this;
+        }
+    }
+}

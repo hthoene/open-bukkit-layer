@@ -6,7 +6,16 @@ package ca.spottedleaf.concurrentutil.util;
  * Soulshale's chunk loads take their own order; the priority is not looked at.
  */
 public enum Priority {
-    COMPLETING, BLOCKING, HIGHEST, HIGHER, HIGH, NORMAL, LOW, LOWER, LOWEST, IDLE;
+    COMPLETING,
+    BLOCKING,
+    HIGHEST,
+    HIGHER,
+    HIGH,
+    NORMAL,
+    LOW,
+    LOWER,
+    LOWEST,
+    IDLE;
 
     public boolean isHigherPriority(Priority than) {
         return ordinal() < than.ordinal();

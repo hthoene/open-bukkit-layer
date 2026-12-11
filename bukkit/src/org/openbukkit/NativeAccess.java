@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.*;
+import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
+import static java.lang.foreign.ValueLayout.JAVA_FLOAT;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static java.lang.foreign.ValueLayout.JAVA_LONG;
+
 import java.lang.foreign.MemorySegment;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -12,11 +15,8 @@ import java.util.Map;
 import java.util.UUID;
 import org.bukkit.World;
 import org.bukkit.entity.Entity;
-
-import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
-import static java.lang.foreign.ValueLayout.JAVA_FLOAT;
-import static java.lang.foreign.ValueLayout.JAVA_INT;
-import static java.lang.foreign.ValueLayout.JAVA_LONG;
+import org.openbukkit.abi.*;
+import org.openbukkit.jvm.Native;
 
 /**
  * Direct world access by block state id for the layer's plugin adapters ({@code compat/}): what
@@ -138,8 +138,13 @@ public final class NativeAccess {
 
     private static int setStateNow(World world, int x, int y, int z, int state, boolean physics, int bits) {
         var s = Native.scratch();
-        return SoulBlocks.set(Ctx.current(), world(s, world), s.pos(x, y, z), state,
-                (physics ? SoulBlocks.set_mode.UPDATE : SoulBlocks.set_mode.NO_PHYSICS) | bits, s.alloc(4));
+        return SoulBlocks.set(
+                Ctx.current(),
+                world(s, world),
+                s.pos(x, y, z),
+                state,
+                (physics ? SoulBlocks.set_mode.UPDATE : SoulBlocks.set_mode.NO_PHYSICS) | bits,
+                s.alloc(4));
     }
 
     /** The text of a block state id, e.g. {@code minecraft:oak_log[axis=y]}; null for an unknown id. */
@@ -189,7 +194,8 @@ public final class NativeAccess {
         int def = info.get(JAVA_INT, SoulData.BlockTypeInfo.default_state);
         int count = info.get(JAVA_INT, SoulData.BlockTypeInfo.state_count);
         int flags = info.get(JAVA_INT, SoulData.BlockTypeInfo.flags);
-        if (Integer.toUnsignedLong(info.get(JAVA_INT, SoulData.BlockTypeInfo.size)) >= SoulData.BlockTypeInfo.first_state + 4) {
+        if (Integer.toUnsignedLong(info.get(JAVA_INT, SoulData.BlockTypeInfo.size))
+                >= SoulData.BlockTypeInfo.first_state + 4) {
             // data 1.8: the server says where the states start.
             return new int[] {def, info.get(JAVA_INT, SoulData.BlockTypeInfo.first_state), count, flags};
         }
@@ -243,7 +249,8 @@ public final class NativeAccess {
             case SoulData.mob_category.CREATURE -> org.bukkit.entity.SpawnCategory.ANIMAL;
             case SoulData.mob_category.AMBIENT -> org.bukkit.entity.SpawnCategory.AMBIENT;
             case SoulData.mob_category.AXOLOTLS -> org.bukkit.entity.SpawnCategory.AXOLOTL;
-            case SoulData.mob_category.UNDERGROUND_WATER_CREATURE -> org.bukkit.entity.SpawnCategory.WATER_UNDERGROUND_CREATURE;
+            case SoulData.mob_category.UNDERGROUND_WATER_CREATURE ->
+                org.bukkit.entity.SpawnCategory.WATER_UNDERGROUND_CREATURE;
             case SoulData.mob_category.WATER_CREATURE -> org.bukkit.entity.SpawnCategory.WATER_ANIMAL;
             case SoulData.mob_category.WATER_AMBIENT -> org.bukkit.entity.SpawnCategory.WATER_AMBIENT;
             default -> org.bukkit.entity.SpawnCategory.MISC;
@@ -268,8 +275,11 @@ public final class NativeAccess {
         if (info == null) {
             return null;
         }
-        return new float[] {info.get(JAVA_FLOAT, SoulData.BlockTypeInfo.hardness),
-            info.get(JAVA_FLOAT, SoulData.BlockTypeInfo.blast_resistance), info.get(JAVA_FLOAT, SoulData.BlockTypeInfo.friction)};
+        return new float[] {
+            info.get(JAVA_FLOAT, SoulData.BlockTypeInfo.hardness),
+            info.get(JAVA_FLOAT, SoulData.BlockTypeInfo.blast_resistance),
+            info.get(JAVA_FLOAT, SoulData.BlockTypeInfo.friction)
+        };
     }
 
     /**
@@ -304,8 +314,7 @@ public final class NativeAccess {
     /** Merges SNBT into the block entity at a position ({@code /data merge block}); false without one. */
     public static boolean mergeBlockEntity(World world, int x, int y, int z, String snbt) {
         int status = mergeBlockEntityNow(world, x, y, z, snbt);
-        return status == SoulCore.status.OK
-                || deferred(world, status, () -> mergeBlockEntityNow(world, x, y, z, snbt));
+        return status == SoulCore.status.OK || deferred(world, status, () -> mergeBlockEntityNow(world, x, y, z, snbt));
     }
 
     private static int mergeBlockEntityNow(World world, int x, int y, int z, String snbt) {
@@ -389,7 +398,8 @@ public final class NativeAccess {
         if (spawned.status() == SoulCore.status.OK) {
             return VEntity.create((VWorld) world, spawned.uuid());
         }
-        org.bukkit.entity.EntityType bukkitType = org.bukkit.Registry.ENTITY_TYPE.get(org.bukkit.NamespacedKey.fromString(type));
+        org.bukkit.entity.EntityType bukkitType =
+                org.bukkit.Registry.ENTITY_TYPE.get(org.bukkit.NamespacedKey.fromString(type));
         if (spawned.status() != SoulCore.status.WRONG_OWNER || bukkitType == null) {
             return null;
         }
@@ -397,7 +407,10 @@ public final class NativeAccess {
         // its UUID chosen now (as World.spawn in such an event).
         UUID uuid = UUID.randomUUID();
         String withId = VWorld.withUuid(snbt, uuid);
-        if (!deferred(world, spawned.status(), () -> Ctx.check(spawnNow(world, kind, x, y, z, withId).status(), "spawn " + type))) {
+        if (!deferred(
+                world,
+                spawned.status(),
+                () -> Ctx.check(spawnNow(world, kind, x, y, z, withId).status(), "spawn " + type))) {
             return null;
         }
         return VEntity.pending((VWorld) world, uuid, bukkitType, new org.bukkit.Location(world, x, y, z));

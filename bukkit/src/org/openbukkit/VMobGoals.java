@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
+import static java.lang.foreign.ValueLayout.ADDRESS;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static java.lang.foreign.ValueLayout.JAVA_LONG;
+
 import com.destroystokyo.paper.entity.ai.Goal;
 import com.destroystokyo.paper.entity.ai.GoalKey;
 import com.destroystokyo.paper.entity.ai.GoalType;
 import com.destroystokyo.paper.entity.ai.MobGoals;
 import com.destroystokyo.paper.entity.ai.VanillaGoal;
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.*;
 import java.lang.foreign.MemorySegment;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -20,10 +22,8 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Predicate;
 import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Mob;
-
-import static java.lang.foreign.ValueLayout.ADDRESS;
-import static java.lang.foreign.ValueLayout.JAVA_INT;
-import static java.lang.foreign.ValueLayout.JAVA_LONG;
+import org.openbukkit.abi.*;
+import org.openbukkit.jvm.Native;
 
 /**
  * Paper's mob goals on {@code soulshale.ai}: plugin goals are goals with a context, so their
@@ -163,6 +163,8 @@ public final class VMobGoals implements MobGoals {
     }
 
     /** Runs a write on the mob's owner: now when this callback owns it, else in its next tick. */
+    // ReturnValueIgnored: the write is retried for its effect; a status after the event has no caller to go to.
+    @SuppressWarnings("ReturnValueIgnored")
     private static void write(Mob mob, java.util.function.IntSupplier call, String what) {
         int status = Ctx.current().address() == 0 ? SoulCore.status.WRONG_OWNER : call.getAsInt();
         if (status == SoulCore.status.WRONG_OWNER) {
@@ -189,31 +191,34 @@ public final class VMobGoals implements MobGoals {
         int flags = flags(goal.getTypes());
         boolean target = goal.getTypes().contains(GoalType.TARGET);
         int key = Api.key(goal.getKey().getNamespacedKey().toString());
-        write(mob, () -> {
-            var s = Native.scratch();
-            MemorySegment spec = s.alloc(SoulAi.ContextGoalSpec.SIZE);
-            spec.set(JAVA_INT, SoulAi.ContextGoalSpec.size, (int) SoulAi.ContextGoalSpec.SIZE);
-            spec.set(JAVA_INT, SoulAi.ContextGoalSpec.priority, priority);
-            spec.set(JAVA_INT, SoulAi.ContextGoalSpec.flags, flags);
-            spec.set(JAVA_INT, SoulAi.ContextGoalSpec.target, target ? 1 : 0);
-            spec.set(JAVA_INT, SoulAi.ContextGoalSpec.key, key);
-            spec.set(ADDRESS, SoulAi.ContextGoalSpec.can_use, canUse);
-            spec.set(ADDRESS, SoulAi.ContextGoalSpec.can_continue, canContinue);
-            spec.set(ADDRESS, SoulAi.ContextGoalSpec.start, start);
-            spec.set(ADDRESS, SoulAi.ContextGoalSpec.stop, stop);
-            spec.set(ADDRESS, SoulAi.ContextGoalSpec.tick, tick);
-            spec.set(ADDRESS, SoulAi.ContextGoalSpec.drop, drop);
-            spec.set(ADDRESS, SoulAi.ContextGoalSpec.user, MemorySegment.ofAddress(user));
-            MemorySegment out = s.alloc(8);
-            int status = SoulAi.add_context_goal(Ctx.current(), s.uuid(uuid), spec, out);
-            if (status == SoulCore.status.OK) {
-                id[0] = out.get(JAVA_LONG, 0);
-            } else if (status != SoulCore.status.WRONG_OWNER) {
-                // Refused (the spec's drop ran) or no goal selector: the goal is not kept.
-                GOALS.remove(user);
-            }
-            return status;
-        }, "MobGoals.addGoal");
+        write(
+                mob,
+                () -> {
+                    var s = Native.scratch();
+                    MemorySegment spec = s.alloc(SoulAi.ContextGoalSpec.SIZE);
+                    spec.set(JAVA_INT, SoulAi.ContextGoalSpec.size, (int) SoulAi.ContextGoalSpec.SIZE);
+                    spec.set(JAVA_INT, SoulAi.ContextGoalSpec.priority, priority);
+                    spec.set(JAVA_INT, SoulAi.ContextGoalSpec.flags, flags);
+                    spec.set(JAVA_INT, SoulAi.ContextGoalSpec.target, target ? 1 : 0);
+                    spec.set(JAVA_INT, SoulAi.ContextGoalSpec.key, key);
+                    spec.set(ADDRESS, SoulAi.ContextGoalSpec.can_use, canUse);
+                    spec.set(ADDRESS, SoulAi.ContextGoalSpec.can_continue, canContinue);
+                    spec.set(ADDRESS, SoulAi.ContextGoalSpec.start, start);
+                    spec.set(ADDRESS, SoulAi.ContextGoalSpec.stop, stop);
+                    spec.set(ADDRESS, SoulAi.ContextGoalSpec.tick, tick);
+                    spec.set(ADDRESS, SoulAi.ContextGoalSpec.drop, drop);
+                    spec.set(ADDRESS, SoulAi.ContextGoalSpec.user, MemorySegment.ofAddress(user));
+                    MemorySegment out = s.alloc(8);
+                    int status = SoulAi.add_context_goal(Ctx.current(), s.uuid(uuid), spec, out);
+                    if (status == SoulCore.status.OK) {
+                        id[0] = out.get(JAVA_LONG, 0);
+                    } else if (status != SoulCore.status.WRONG_OWNER) {
+                        // Refused (the spec's drop ran) or no goal selector: the goal is not kept.
+                        GOALS.remove(user);
+                    }
+                    return status;
+                },
+                "MobGoals.addGoal");
     }
 
     private static List<Map.Entry<Long, Added>> added(Mob mob, Predicate<Goal<?>> which) {
@@ -231,7 +236,10 @@ public final class VMobGoals implements MobGoals {
         for (var e : added(mob, which)) {
             long id = e.getValue().id[0];
             if (id != 0) {
-                write(mob, () -> SoulAi.remove_goal(Ctx.current(), Native.scratch().uuid(uuid), id), "MobGoals.removeGoal");
+                write(
+                        mob,
+                        () -> SoulAi.remove_goal(Ctx.current(), Native.scratch().uuid(uuid), id),
+                        "MobGoals.removeGoal");
             }
         }
     }
@@ -249,8 +257,13 @@ public final class VMobGoals implements MobGoals {
     public <T extends Mob> void removeAllGoals(T mob) {
         removeAdded(mob, g -> true);
         UUID uuid = mob.getUniqueId();
-        write(mob, () -> SoulAi.clear_goals(Ctx.current(), Native.scratch().uuid(uuid),
-                SoulAi.goal_clear.GOALS | SoulAi.goal_clear.TARGETS), "MobGoals.removeAllGoals");
+        write(
+                mob,
+                () -> SoulAi.clear_goals(
+                        Ctx.current(),
+                        Native.scratch().uuid(uuid),
+                        SoulAi.goal_clear.GOALS | SoulAi.goal_clear.TARGETS),
+                "MobGoals.removeAllGoals");
     }
 
     @Override
@@ -270,7 +283,11 @@ public final class VMobGoals implements MobGoals {
         UUID uuid = mob.getUniqueId();
         int k = Api.key(name);
         if (k != 0) {
-            write(mob, () -> SoulAi.remove_vanilla_goals(Ctx.current(), Native.scratch().uuid(uuid), k), "MobGoals.removeGoal");
+            write(
+                    mob,
+                    () -> SoulAi.remove_vanilla_goals(
+                            Ctx.current(), Native.scratch().uuid(uuid), k),
+                    "MobGoals.removeGoal");
         }
     }
 
@@ -333,12 +350,14 @@ public final class VMobGoals implements MobGoals {
     private static <T extends Mob> Collection<Goal<T>> list(T mob, Filter filter) {
         List<Info> infos = new ArrayList<>();
         var s = Native.scratch();
-        int status = Native.forEach(sink -> SoulAi.goals(Ctx.current(), s.uuid(mob.getUniqueId()), sink), item -> infos.add(new Info(
-                item.get(JAVA_INT, SoulAi.GoalInfo.key),
-                item.get(JAVA_LONG, SoulAi.GoalInfo.id),
-                item.get(JAVA_INT, SoulAi.GoalInfo.priority),
-                item.get(JAVA_INT, SoulAi.GoalInfo.flags),
-                item.get(JAVA_INT, SoulAi.GoalInfo.running) != 0)));
+        int status = Native.forEach(
+                sink -> SoulAi.goals(Ctx.current(), s.uuid(mob.getUniqueId()), sink),
+                item -> infos.add(new Info(
+                        item.get(JAVA_INT, SoulAi.GoalInfo.key),
+                        item.get(JAVA_LONG, SoulAi.GoalInfo.id),
+                        item.get(JAVA_INT, SoulAi.GoalInfo.priority),
+                        item.get(JAVA_INT, SoulAi.GoalInfo.flags),
+                        item.get(JAVA_INT, SoulAi.GoalInfo.running) != 0)));
         List<Goal<T>> out = new ArrayList<>();
         if (status != SoulCore.status.OK) {
             return out;

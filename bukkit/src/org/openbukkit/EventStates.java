@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.abi.SoulEvents;
 import java.lang.foreign.MemorySegment;
 import java.util.HashMap;
 import java.util.List;
@@ -10,6 +9,7 @@ import java.util.Set;
 import org.bukkit.event.Cancellable;
 import org.bukkit.event.Event;
 import org.bukkit.event.EventPriority;
+import org.openbukkit.abi.SoulEvents;
 
 /**
  * The native events of the areas in {@link PlayerEvents}, {@link EntityEvents},
@@ -124,18 +124,36 @@ final class EventStates {
         if (kinds.contains(SoulEvents.event.VEHICLE_ENTITY_COLLISION)) {
             kinds.add(SoulEvents.event.VEHICLE_BLOCK_COLLISION);
         }
-        List<Integer> starts = List.of(SoulEvents.event.FURNACE_START_SMELT, SoulEvents.event.CAMPFIRE_START, SoulEvents.event.BREWING_START);
+        List<Integer> starts = List.of(
+                SoulEvents.event.FURNACE_START_SMELT, SoulEvents.event.CAMPFIRE_START, SoulEvents.event.BREWING_START);
         if (starts.stream().anyMatch(kinds::contains)) {
             kinds.addAll(starts);
         }
-        List<Integer> menus = List.of(SoulEvents.event.INVENTORY_OPEN, SoulEvents.event.INVENTORY_CLICK, SoulEvents.event.INVENTORY_DRAG,
-                SoulEvents.event.INVENTORY_CLOSE, SoulEvents.event.CRAFT_PREPARE, SoulEvents.event.CRAFT_ITEM, SoulEvents.event.ANVIL_PREPARE,
-                SoulEvents.event.ENCHANT_ITEM, SoulEvents.event.PREPARE_RESULT, SoulEvents.event.ENCHANT_PREPARE,
-                SoulEvents.event.INVENTORY_CREATIVE, SoulEvents.event.TRADE_SELECT, SoulEvents.event.PLAYER_TRADE, SoulEvents.event.MENU_SELECT,
-                SoulEvents.event.BUNDLE_SELECT, SoulEvents.event.ANVIL_DAMAGE, SoulEvents.event.BEACON_EFFECT);
+        List<Integer> menus = List.of(
+                SoulEvents.event.INVENTORY_OPEN,
+                SoulEvents.event.INVENTORY_CLICK,
+                SoulEvents.event.INVENTORY_DRAG,
+                SoulEvents.event.INVENTORY_CLOSE,
+                SoulEvents.event.CRAFT_PREPARE,
+                SoulEvents.event.CRAFT_ITEM,
+                SoulEvents.event.ANVIL_PREPARE,
+                SoulEvents.event.ENCHANT_ITEM,
+                SoulEvents.event.PREPARE_RESULT,
+                SoulEvents.event.ENCHANT_PREPARE,
+                SoulEvents.event.INVENTORY_CREATIVE,
+                SoulEvents.event.TRADE_SELECT,
+                SoulEvents.event.PLAYER_TRADE,
+                SoulEvents.event.MENU_SELECT,
+                SoulEvents.event.BUNDLE_SELECT,
+                SoulEvents.event.ANVIL_DAMAGE,
+                SoulEvents.event.BEACON_EFFECT);
         if (menus.stream().anyMatch(kinds::contains)) {
-            kinds.addAll(List.of(SoulEvents.event.INVENTORY_OPEN, SoulEvents.event.INVENTORY_CLOSE, SoulEvents.event.INVENTORY_CLICK,
-                    SoulEvents.event.CRAFT_ITEM, SoulEvents.event.INVENTORY_CREATIVE));
+            kinds.addAll(List.of(
+                    SoulEvents.event.INVENTORY_OPEN,
+                    SoulEvents.event.INVENTORY_CLOSE,
+                    SoulEvents.event.INVENTORY_CLICK,
+                    SoulEvents.event.CRAFT_ITEM,
+                    SoulEvents.event.INVENTORY_CREATIVE));
         }
     }
 
@@ -159,6 +177,7 @@ final class EventStates {
         private final List<Event> events;
         /** Whether any of the events can be cancelled (their state is written back after each stage). */
         private final boolean cancellable;
+
         private final Runnable after;
         private Runnable done;
         /** Whether an event after a cancelled one is not fired any further (Paper fires it only after one that went through). */

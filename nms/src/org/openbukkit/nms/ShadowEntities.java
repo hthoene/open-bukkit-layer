@@ -5,12 +5,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Consumer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.AbortableIterationConsumer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.entity.EntityTypeTest;
 import net.minecraft.world.level.entity.LevelEntityGetter;
 import net.minecraft.world.level.entity.PersistentEntitySectionManager;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.AABB;
 
 /**
@@ -55,8 +55,10 @@ final class ShadowEntities implements LevelEntityGetter<Entity> {
 
     /** The world's entities, or those near a box (Soulshale finds them: no mirror is made for the others). */
     private List<Entity> list(AABB bb) {
-        List<Object> all = Nms.host().entities(level.dimensionName(),
-                bb == null ? null : new double[] {bb.minX, bb.minY, bb.minZ, bb.maxX, bb.maxY, bb.maxZ});
+        List<Object> all = Nms.host()
+                .entities(
+                        level.dimensionName(),
+                        bb == null ? null : new double[] {bb.minX, bb.minY, bb.minZ, bb.maxX, bb.maxY, bb.maxZ});
         if (all == null) {
             return Mirrors.in(level);
         }
@@ -87,10 +89,13 @@ final class ShadowEntities implements LevelEntityGetter<Entity> {
     }
 
     @Override
-    public <U extends Entity> void get(EntityTypeTest<Entity, U> type, AABB bb, AbortableIterationConsumer<U> consumer) {
+    public <U extends Entity> void get(
+            EntityTypeTest<Entity, U> type, AABB bb, AbortableIterationConsumer<U> consumer) {
         for (Entity e : list(bb)) {
             U u = type.tryCast(e);
-            if (u != null && e.getBoundingBox().intersects(bb) && consumer.accept(u).shouldAbort()) {
+            if (u != null
+                    && e.getBoundingBox().intersects(bb)
+                    && consumer.accept(u).shouldAbort()) {
                 return;
             }
         }

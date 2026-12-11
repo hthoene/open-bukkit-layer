@@ -12,7 +12,9 @@ import java.util.List;
 class VSkinParts implements SkinParts {
     static final int ALL = 0x7f;
     /** Vanilla's part names by bit (a mannequin's {@code hidden_layers}). */
-    static final String[] NAMES = {"cape", "jacket", "left_sleeve", "right_sleeve", "left_pants_leg", "right_pants_leg", "hat"};
+    static final String[] NAMES = {
+        "cape", "jacket", "left_sleeve", "right_sleeve", "left_pants_leg", "right_pants_leg", "hat"
+    };
 
     int raw;
 

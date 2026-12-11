@@ -93,7 +93,8 @@ public final class PaperChunks {
         ChunkPos pos = chunk.getPos();
         CompletableFuture<byte[]> nbt = Nms.host().chunkNbt(level.dimensionName(), pos.x(), pos.z());
         try {
-            byte[] bytes = nbt.isDone() || !Nms.host().isServerThread() ? nbt.get(LIGHT_WAIT_SECONDS, TimeUnit.SECONDS) : null;
+            byte[] bytes =
+                    nbt.isDone() || !Nms.host().isServerThread() ? nbt.get(LIGHT_WAIT_SECONDS, TimeUnit.SECONDS) : null;
             SerializableChunkData data = bytes == null ? null : parse(level, read(bytes));
             return data == null ? null : light(level, data);
         } catch (java.util.concurrent.ExecutionException | java.util.concurrent.TimeoutException e) {
@@ -132,7 +133,9 @@ public final class PaperChunks {
     }
 
     private static SWMRNibbleArray nibble(DataLayer layer) {
-        return layer == null ? new SWMRNibbleArray() : new SWMRNibbleArray(layer.getData().clone());
+        return layer == null
+                ? new SWMRNibbleArray()
+                : new SWMRNibbleArray(layer.getData().clone());
     }
 
     /**
@@ -152,8 +155,16 @@ public final class PaperChunks {
                 sections[i] = section.chunkSection();
             }
         }
-        LevelChunk chunk = new LevelChunk(level, data.chunkPos(), data.upgradeData(), new LevelChunkTicks<>(),
-                new LevelChunkTicks<>(), data.inhabitedTime(), sections, null, null);
+        LevelChunk chunk = new LevelChunk(
+                level,
+                data.chunkPos(),
+                data.upgradeData(),
+                new LevelChunkTicks<>(),
+                new LevelChunkTicks<>(),
+                data.inhabitedTime(),
+                sections,
+                null,
+                null);
         data.heightmaps().forEach(chunk::setHeightmap);
         chunk.setLightCorrect(data.lightCorrect());
         SWMRNibbleArray[][] light = light(level, data);
@@ -170,7 +181,8 @@ public final class PaperChunks {
     public static void load(ServerLevel level, int x, int z, boolean gen, Consumer<ChunkAccess> onComplete) {
         org.bukkit.World world = (org.bukkit.World) Nms.host().bukkitWorld(((ShadowLevel) level).dimensionName());
         world.getChunkAtAsync(x, z, gen)
-                .thenCompose(c -> c == null ? CompletableFuture.completedFuture(java.util.Optional.<CompoundTag>empty())
+                .thenCompose(c -> c == null
+                        ? CompletableFuture.completedFuture(java.util.Optional.<CompoundTag>empty())
                         : level.getChunkSource().chunkMap.read(new ChunkPos(x, z)))
                 .handle((tag, error) -> error == null && tag.isPresent() ? copy(level, tag.get()) : null)
                 .thenAccept(chunk -> Nms.host().runOnServer(() -> onComplete.accept(chunk)));
@@ -185,16 +197,21 @@ public final class PaperChunks {
         int minY = QuartPos.fromBlock(chunk.getMinY());
         int y = Mth.clamp(quartY, minY, minY + QuartPos.fromBlock(chunk.getHeight()) - 1);
         if (chunk instanceof ShadowChunk shadow && shadow.getLevel() instanceof ShadowLevel level) {
-            org.bukkit.block.Biome bukkit = org.bukkit.Registry.BIOME.getOrThrow(
-                    org.bukkit.NamespacedKey.fromString(biome.unwrapKey().orElseThrow().identifier().toString()));
+            org.bukkit.block.Biome bukkit = org.bukkit.Registry.BIOME.getOrThrow(org.bukkit.NamespacedKey.fromString(
+                    biome.unwrapKey().orElseThrow().identifier().toString()));
             ChunkPos pos = chunk.getPos();
-            ((org.bukkit.World) Nms.host().bukkitWorld(level.dimensionName())).setBiome(pos.getMinBlockX() + QuartPos.toBlock(quartX & 3), QuartPos.toBlock(y),
-                    pos.getMinBlockZ() + QuartPos.toBlock(quartZ & 3), bukkit);
+            ((org.bukkit.World) Nms.host().bukkitWorld(level.dimensionName()))
+                    .setBiome(
+                            pos.getMinBlockX() + QuartPos.toBlock(quartX & 3),
+                            QuartPos.toBlock(y),
+                            pos.getMinBlockZ() + QuartPos.toBlock(quartZ & 3),
+                            bukkit);
             return;
         }
         LevelChunkSection section = chunk.getSection(chunk.getSectionIndex(QuartPos.toBlock(y)));
         PalettedContainerRO<Holder<Biome>> biomes = section.getBiomes();
-        PalettedContainer<Holder<Biome>> writable = biomes instanceof PalettedContainer<Holder<Biome>> own ? own : biomes.recreate();
+        PalettedContainer<Holder<Biome>> writable =
+                biomes instanceof PalettedContainer<Holder<Biome>> own ? own : biomes.recreate();
         writable.getAndSetUnchecked(quartX & 3, y & 3, quartZ & 3, biome);
         if (writable != biomes) {
             Fields.set(section, LevelChunkSection.class, "biomes", writable);
@@ -207,8 +224,11 @@ public final class PaperChunks {
     }
 
     /** Paper's {@code PalettedContainerFactory.biomeContainerRWCodec()}: biome palettes read writable. */
-    static com.mojang.serialization.Codec<PalettedContainer<Holder<Biome>>> biomeContainerRWCodec(PalettedContainerFactory factory) {
-        return PalettedContainer.codecRW(Nms.registries().lookupOrThrow(Registries.BIOME).holderByNameCodec(),
-                factory.biomeStrategy(), factory.defaultBiome());
+    static com.mojang.serialization.Codec<PalettedContainer<Holder<Biome>>> biomeContainerRWCodec(
+            PalettedContainerFactory factory) {
+        return PalettedContainer.codecRW(
+                Nms.registries().lookupOrThrow(Registries.BIOME).holderByNameCodec(),
+                factory.biomeStrategy(),
+                factory.defaultBiome());
     }
 }

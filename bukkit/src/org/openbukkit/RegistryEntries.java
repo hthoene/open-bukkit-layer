@@ -64,7 +64,8 @@ final class RegistryEntries {
             return null;
         }
         if (json.isJsonPrimitive() && json.getAsString().startsWith("#")) {
-            return new BootstrapEvents.TagRef<>(TagKey.create(registry, Key.key(json.getAsString().substring(1))));
+            return new BootstrapEvents.TagRef<>(
+                    TagKey.create(registry, Key.key(json.getAsString().substring(1))));
         }
         List<TypedKey<T>> keys = new ArrayList<>();
         if (json.isJsonArray()) {
@@ -111,8 +112,11 @@ final class RegistryEntries {
 
         private EnchantmentCost cost(String field) {
             if (json.get(field) instanceof JsonObject o) {
-                return EnchantmentCost.of(o.has("base") ? o.get("base").getAsInt() : 0,
-                        o.has("per_level_above_first") ? o.get("per_level_above_first").getAsInt() : 0);
+                return EnchantmentCost.of(
+                        o.has("base") ? o.get("base").getAsInt() : 0,
+                        o.has("per_level_above_first")
+                                ? o.get("per_level_above_first").getAsInt()
+                                : 0);
             }
             return EnchantmentCost.of(0, 0);
         }
@@ -123,7 +127,8 @@ final class RegistryEntries {
 
         @Override
         public Component description() {
-            return json.has("description") ? GsonComponentSerializer.gson().deserializeFromTree(json.get("description"))
+            return json.has("description")
+                    ? GsonComponentSerializer.gson().deserializeFromTree(json.get("description"))
                     : Component.empty();
         }
 

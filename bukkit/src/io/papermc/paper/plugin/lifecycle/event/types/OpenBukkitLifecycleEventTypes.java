@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package io.papermc.paper.plugin.lifecycle.event.types;
 
-import org.openbukkit.PaperCommands;
 import io.papermc.paper.plugin.lifecycle.event.LifecycleEvent;
 import io.papermc.paper.plugin.lifecycle.event.LifecycleEventOwner;
+import org.openbukkit.PaperCommands;
 
 /**
  * The API's lifecycle event types on Soulshale (found through {@link java.util.ServiceLoader}).

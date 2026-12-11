@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.*;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+
 import java.lang.foreign.MemorySegment;
 import java.lang.invoke.MethodHandle;
 import org.bukkit.Chunk;
 import org.bukkit.World;
 import org.bukkit.block.Block;
-
-import static java.lang.foreign.ValueLayout.JAVA_INT;
+import org.openbukkit.abi.*;
+import org.openbukkit.jvm.Native;
 
 /** A chunk position of a world as a Bukkit {@link Chunk}; it holds no chunk data. */
 public abstract class VChunk extends org.bukkit.craftbukkit.CraftChunk {
@@ -45,7 +45,8 @@ public abstract class VChunk extends org.bukkit.craftbukkit.CraftChunk {
         int state = out.get(JAVA_INT, 0);
         // In its load event the chunk is in memory and readable even if no ticket holds it any more.
         return state == SoulChunks.chunk_state.UNLOADED && world.loadEventChunk == VWorld.packChunk(x, z)
-                ? SoulChunks.chunk_state.FULL : state;
+                ? SoulChunks.chunk_state.FULL
+                : state;
     }
 
     @Override
@@ -104,8 +105,8 @@ public abstract class VChunk extends org.bukkit.craftbukkit.CraftChunk {
     }
 
     @Override
-    public org.bukkit.ChunkSnapshot getChunkSnapshot(boolean includeMaxBlockY, boolean includeBiome, boolean includeBiomeTempRain,
-            boolean includeLightData) {
+    public org.bukkit.ChunkSnapshot getChunkSnapshot(
+            boolean includeMaxBlockY, boolean includeBiome, boolean includeBiomeTempRain, boolean includeLightData) {
         return VChunkSnapshot.take(world, x, z);
     }
 
@@ -138,7 +139,8 @@ public abstract class VChunk extends org.bukkit.craftbukkit.CraftChunk {
     /** Whether the chunk was generated in full (it is loaded, or saved as a full chunk). */
     @Override
     public boolean isGenerated() {
-        return ChunkLoads.generationStateNow(world, x, z) == io.papermc.paper.world.chunk.ChunkGenerationState.GENERATED;
+        return ChunkLoads.generationStateNow(world, x, z)
+                == io.papermc.paper.world.chunk.ChunkGenerationState.GENERATED;
     }
 
     /** Sets the ticks players spent in the loaded chunk (local difficulty grows with them); saved with it. */
@@ -147,7 +149,8 @@ public abstract class VChunk extends org.bukkit.craftbukkit.CraftChunk {
         if (ticks < 0) {
             throw new IllegalArgumentException("ticks cannot be negative");
         }
-        Ctx.check(org.openbukkit.abi.SoulChunks.set_inhabited_time(Ctx.current(), Api.world(world.id), x, z, ticks),
+        Ctx.check(
+                org.openbukkit.abi.SoulChunks.set_inhabited_time(Ctx.current(), Api.world(world.id), x, z, ticks),
                 "Chunk.setInhabitedTime");
     }
 
@@ -215,8 +218,8 @@ public abstract class VChunk extends org.bukkit.craftbukkit.CraftChunk {
     /** The entities whose position is in the chunk. */
     @Override
     public org.bukkit.entity.Entity[] getEntities() {
-        org.bukkit.util.BoundingBox box = new org.bukkit.util.BoundingBox(x << 4, world.getMinHeight(), z << 4, (x << 4) + 16,
-                world.getMaxHeight(), (z << 4) + 16);
+        org.bukkit.util.BoundingBox box = new org.bukkit.util.BoundingBox(
+                x << 4, world.getMinHeight(), z << 4, (x << 4) + 16, world.getMaxHeight(), (z << 4) + 16);
         java.util.List<org.bukkit.entity.Entity> out = new java.util.ArrayList<>();
         for (org.bukkit.entity.Entity e : world.getNearbyEntities(box)) {
             org.bukkit.Location at = e.getLocation();
@@ -234,8 +237,8 @@ public abstract class VChunk extends org.bukkit.craftbukkit.CraftChunk {
 
     /** The block entities of the chunk (read with its blocks, as {@code SoulChunks.read} lists them). */
     @Override
-    public java.util.Collection<org.bukkit.block.BlockState> getTileEntities(java.util.function.Predicate<? super Block> filter,
-            boolean useSnapshot) {
+    public java.util.Collection<org.bukkit.block.BlockState> getTileEntities(
+            java.util.function.Predicate<? super Block> filter, boolean useSnapshot) {
         if (Ctx.asyncTask()) {
             // as Paper's async catcher: block states are read on the main thread only
             throw new IllegalStateException("Asynchronous Chunk.getTileEntities!");
@@ -248,7 +251,9 @@ public abstract class VChunk extends org.bukkit.craftbukkit.CraftChunk {
         java.util.List<org.bukkit.block.BlockState> out = new java.util.ArrayList<>();
         if (BinaryNbt.read(Native.sunkBytes()).get("block_entities") instanceof java.util.List<?> list) {
             for (Object o : list) {
-                if (o instanceof java.util.Map<?, ?> m && m.get("x") instanceof Number bx && m.get("y") instanceof Number by
+                if (o instanceof java.util.Map<?, ?> m
+                        && m.get("x") instanceof Number bx
+                        && m.get("y") instanceof Number by
                         && m.get("z") instanceof Number bz) {
                     Block b = world.getBlockAt(bx.intValue(), by.intValue(), bz.intValue());
                     if (filter.test(b)) {
@@ -267,8 +272,14 @@ public abstract class VChunk extends org.bukkit.craftbukkit.CraftChunk {
     }
 
     static boolean slime(long seed, int x, int z) {
-        return new java.util.Random(seed + (long) (x * x * 0x4c1906) + (long) (x * 0x5ac0db) + (long) (z * z) * 0x4307a7L
-                + (long) (z * 0x5f24f) ^ 0x3ad8025fL).nextInt(10) == 0;
+        return new java.util.Random(seed
+                                        + (long) (x * x * 0x4c1906)
+                                        + (long) (x * 0x5ac0db)
+                                        + (long) (z * z) * 0x4307a7L
+                                        + (long) (z * 0x5f24f)
+                                ^ 0x3ad8025fL)
+                        .nextInt(10)
+                == 0;
     }
 
     @Override

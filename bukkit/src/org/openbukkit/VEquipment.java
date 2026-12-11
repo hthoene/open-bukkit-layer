@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.*;
 import java.util.Map;
 import org.bukkit.entity.Entity;
 import org.bukkit.inventory.EntityEquipment;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
+import org.openbukkit.abi.*;
+import org.openbukkit.jvm.Native;
 
 /**
  * The equipment of a living entity that is not a player (players' equipment is their inventory):
@@ -57,14 +57,16 @@ public abstract class VEquipment implements EntityEquipment, VItemStack.Slots {
     private String raw(String name) {
         String[] snbt = new String[1];
         return EntityApi.slot(entity.getUniqueId(), name, snbt) == SoulCore.status.OK
-                ? VItemStack.Slots.raw(VItemStack.fromSnbt(snbt[0])) : null;
+                ? VItemStack.Slots.raw(VItemStack.fromSnbt(snbt[0]))
+                : null;
     }
 
     @Override
     public String writeBack(int slot, VItemStack stack, String before) {
         String name = names(EquipmentSlot.values()[slot])[0];
         String now = raw(name);
-        if (now == null || !now.equals(before)
+        if (now == null
+                || !now.equals(before)
                 || EntityApi.setSlot(entity.getUniqueId(), name, VItemStack.snbt(stack)) != SoulCore.status.OK) {
             return null;
         }
@@ -73,7 +75,9 @@ public abstract class VEquipment implements EntityEquipment, VItemStack.Slots {
 
     @Override
     public void setItem(EquipmentSlot slot, ItemStack item) {
-        Ctx.check(EntityApi.setSlot(entity.getUniqueId(), names(slot)[0], VItemStack.snbt(item)), "EntityEquipment.setItem");
+        Ctx.check(
+                EntityApi.setSlot(entity.getUniqueId(), names(slot)[0], VItemStack.snbt(item)),
+                "EntityEquipment.setItem");
     }
 
     @Override
@@ -216,8 +220,12 @@ public abstract class VEquipment implements EntityEquipment, VItemStack.Slots {
     @Override
     public void setDropChance(EquipmentSlot slot, float chance) {
         var s = Native.scratch();
-        Ctx.check(SoulEntities.merge_nbt(Ctx.current(), s.uuid(entity.getUniqueId()),
-                s.str("{drop_chances:{" + names(slot)[1] + ":" + chance + "f}}")), "EntityEquipment.setDropChance");
+        Ctx.check(
+                SoulEntities.merge_nbt(
+                        Ctx.current(),
+                        s.uuid(entity.getUniqueId()),
+                        s.str("{drop_chances:{" + names(slot)[1] + ":" + chance + "f}}")),
+                "EntityEquipment.setDropChance");
     }
 
     @Override

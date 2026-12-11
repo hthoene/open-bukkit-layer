@@ -1,0 +1,1061 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package org.openbukkit;
+
+import java.io.InputStream;
+import java.util.UUID;
+import org.bukkit.entity.Player;
+import org.bukkit.plugin.PluginDescriptionFile;
+
+/** Self test parts: event kinds, dialogs, item metas and components, and the calls that reach the server. */
+final class SelfTestEvents {
+    private SelfTestEvents() {}
+
+    private static void check(boolean ok, String what) {
+        if (!ok) {
+            throw new AssertionError(what);
+        }
+        System.out.println("ok: " + what);
+    }
+
+    /**
+     * The events protection plugins rely on (#652): hanging, entity placing, armour stand,
+     * bucket, sign and lingering potion actions, item drops; the pre-login events come with
+     * their own native kind where the server has it, and a refusal there ends the login.
+     */
+    static void protectionEvents() {
+        int action = org.openbukkit.abi.SoulEvents.event.GAMEPLAY_ACTION;
+        java.util.Map<Class<?>, Integer> expected = java.util.Map.ofEntries(
+                java.util.Map.entry(org.bukkit.event.hanging.HangingPlaceEvent.class, action),
+                java.util.Map.entry(org.bukkit.event.hanging.HangingBreakEvent.class, action),
+                java.util.Map.entry(org.bukkit.event.hanging.HangingBreakByEntityEvent.class, action),
+                java.util.Map.entry(org.bukkit.event.entity.EntityPlaceEvent.class, action),
+                java.util.Map.entry(org.bukkit.event.player.PlayerArmorStandManipulateEvent.class, action),
+                java.util.Map.entry(org.bukkit.event.player.PlayerBucketEntityEvent.class, action),
+                java.util.Map.entry(io.papermc.paper.event.player.PlayerOpenSignEvent.class, action),
+                java.util.Map.entry(org.bukkit.event.entity.LingeringPotionSplashEvent.class, action),
+                java.util.Map.entry(
+                        org.bukkit.event.player.PlayerDropItemEvent.class,
+                        org.openbukkit.abi.SoulEvents.event.PLAYER_DROP_ITEM),
+                java.util.Map.entry(org.bukkit.event.player.AsyncPlayerPreLoginEvent.class, PreLogin.KIND),
+                java.util.Map.entry(org.bukkit.event.player.PlayerPreLoginEvent.class, PreLogin.KIND));
+        boolean all = true;
+        for (var e : expected.entrySet()) {
+            all &= e.getValue().equals(Events.KINDS.get(e.getKey().getName().replace('.', '/')));
+        }
+        check(all, "protection event classes map to their native events");
+        check(
+                PreLogin.refusal(java.util.UUID.randomUUID(), "Steve", "127.0.0.1", "") == null,
+                "a pre-login nobody refuses goes on");
+        var plugin = (org.bukkit.plugin.Plugin) java.lang.reflect.Proxy.newProxyInstance(
+                SelfTest.class.getClassLoader(),
+                new Class<?>[] {org.bukkit.plugin.Plugin.class},
+                (proxy, m, a) -> switch (m.getName()) {
+                    case "getName" -> "Test";
+                    case "isEnabled" -> true;
+                    default -> null;
+                });
+        var listener = new org.bukkit.event.Listener() {};
+        var handlers = org.bukkit.event.player.AsyncPlayerPreLoginEvent.getHandlerList();
+        var banned = new org.bukkit.plugin.RegisteredListener(
+                listener,
+                (l, event) -> ((org.bukkit.event.player.AsyncPlayerPreLoginEvent) event)
+                        .disallow(
+                                org.bukkit.event.player.AsyncPlayerPreLoginEvent.Result.KICK_BANNED,
+                                net.kyori.adventure.text.Component.text("banned")),
+                org.bukkit.event.EventPriority.NORMAL,
+                plugin,
+                false);
+        handlers.register(banned);
+        try {
+            check(
+                    net.kyori.adventure.text.Component.text("banned")
+                            .equals(PreLogin.refusal(java.util.UUID.randomUUID(), "Steve", "127.0.0.1", "")),
+                    "a pre-login refusal and its message");
+        } finally {
+            handlers.unregister(banned);
+        }
+    }
+
+    /**
+     * The vehicle, menu, crafting and container events (#581): each class maps to its kind, and a
+     * class whose handler list its subclasses share gets their kinds too.
+     */
+    static void menuEventKinds() {
+        java.util.Map<Class<?>, Integer> expected = java.util.Map.ofEntries(
+                java.util.Map.entry(
+                        org.bukkit.event.vehicle.VehicleMoveEvent.class,
+                        org.openbukkit.abi.SoulEvents.event.VEHICLE_MOVE),
+                java.util.Map.entry(
+                        org.bukkit.event.vehicle.VehicleCollisionEvent.class,
+                        org.openbukkit.abi.SoulEvents.event.VEHICLE_ENTITY_COLLISION),
+                java.util.Map.entry(
+                        org.bukkit.event.inventory.PrepareInventoryResultEvent.class,
+                        org.openbukkit.abi.SoulEvents.event.PREPARE_RESULT),
+                java.util.Map.entry(
+                        org.bukkit.event.inventory.PrepareAnvilEvent.class,
+                        org.openbukkit.abi.SoulEvents.event.ANVIL_PREPARE),
+                java.util.Map.entry(
+                        org.bukkit.event.enchantment.PrepareItemEnchantEvent.class,
+                        org.openbukkit.abi.SoulEvents.event.ENCHANT_PREPARE),
+                java.util.Map.entry(
+                        org.bukkit.event.inventory.SmithItemEvent.class,
+                        org.openbukkit.abi.SoulEvents.event.INVENTORY_CLICK),
+                java.util.Map.entry(
+                        org.bukkit.event.block.BlockCookEvent.class, org.openbukkit.abi.SoulEvents.event.CAMPFIRE_COOK),
+                java.util.Map.entry(
+                        io.papermc.paper.event.player.PlayerPurchaseEvent.class,
+                        org.openbukkit.abi.SoulEvents.event.PLAYER_TRADE),
+                java.util.Map.entry(
+                        io.papermc.paper.event.inventory.ItemCraftedEvent.class,
+                        org.openbukkit.abi.SoulEvents.event.CRAFT_ITEM),
+                java.util.Map.entry(
+                        com.destroystokyo.paper.event.player.PlayerRecipeBookClickEvent.class,
+                        org.openbukkit.abi.SoulEvents.event.PLAYER_RECIPE_BOOK_CLICK),
+                java.util.Map.entry(
+                        io.papermc.paper.event.player.PlayerLecternPageChangeEvent.class,
+                        org.openbukkit.abi.SoulEvents.event.LECTERN_PAGE));
+        boolean all = true;
+        for (var e : expected.entrySet()) {
+            all &= e.getValue().equals(Events.KINDS.get(e.getKey().getName().replace('.', '/')));
+        }
+        check(all, "vehicle, menu and container event classes map to their native events");
+        java.util.Set<Integer> kinds = new java.util.HashSet<>(java.util.Set.of(
+                org.openbukkit.abi.SoulEvents.event.PREPARE_RESULT,
+                org.openbukkit.abi.SoulEvents.event.CAMPFIRE_COOK,
+                org.openbukkit.abi.SoulEvents.event.BREWING_START));
+        WorldEvents.implied(kinds);
+        check(
+                kinds.contains(org.openbukkit.abi.SoulEvents.event.ANVIL_PREPARE)
+                        && kinds.contains(org.openbukkit.abi.SoulEvents.event.FURNACE_SMELT)
+                        && kinds.contains(org.openbukkit.abi.SoulEvents.event.FURNACE_START_SMELT)
+                        && kinds.contains(org.openbukkit.abi.SoulEvents.event.INVENTORY_OPEN)
+                        && kinds.contains(org.openbukkit.abi.SoulEvents.event.CRAFT_ITEM)
+                        && !kinds.contains(org.openbukkit.abi.SoulEvents.event.VEHICLE_MOVE),
+                "shared handler lists imply their kinds");
+    }
+
+    /** The native events the layer delivers as Bukkit events (#529): each class maps to its kind. */
+    static void eventKinds() {
+        java.util.Map<Class<?>, Integer> expected = java.util.Map.of(
+                org.bukkit.event.player.PlayerToggleSneakEvent.class,
+                        org.openbukkit.abi.SoulEvents.event.PLAYER_TOGGLE_SNEAK,
+                org.bukkit.event.player.PlayerBedEnterEvent.class, org.openbukkit.abi.SoulEvents.event.PLAYER_BED_ENTER,
+                org.bukkit.event.entity.ProjectileHitEvent.class, org.openbukkit.abi.SoulEvents.event.PROJECTILE_HIT,
+                org.bukkit.event.vehicle.VehicleEnterEvent.class, org.openbukkit.abi.SoulEvents.event.VEHICLE_ENTER,
+                org.bukkit.event.block.BlockGrowEvent.class, org.openbukkit.abi.SoulEvents.event.BLOCK_GROW,
+                org.bukkit.event.world.ChunkLoadEvent.class, org.openbukkit.abi.SoulEvents.event.CHUNK_LOAD,
+                org.bukkit.event.weather.ThunderChangeEvent.class, org.openbukkit.abi.SoulEvents.event.WEATHER_CHANGE,
+                org.bukkit.event.inventory.FurnaceSmeltEvent.class, org.openbukkit.abi.SoulEvents.event.FURNACE_SMELT,
+                org.bukkit.event.inventory.CraftItemEvent.class, org.openbukkit.abi.SoulEvents.event.CRAFT_ITEM,
+                org.bukkit.event.block.BlockPlaceEvent.class, org.openbukkit.abi.SoulEvents.event.BLOCK_PLACE);
+        boolean all = true;
+        for (var e : expected.entrySet()) {
+            all &= e.getValue().equals(Events.KINDS.get(e.getKey().getName().replace('.', '/')));
+        }
+        check(all, "Bukkit event classes map to their native events");
+        menuEventKinds();
+        protectionEvents();
+        VStatistics.Parsed jump = VStatistics.parse("minecraft.custom:minecraft.jump");
+        VStatistics.Parsed mined = VStatistics.parse("minecraft.mined:minecraft.stone");
+        check(
+                jump != null
+                        && jump.statistic() == org.bukkit.Statistic.JUMP
+                        && mined != null
+                        && mined.statistic() == org.bukkit.Statistic.MINE_BLOCK
+                        && mined.material() == org.bukkit.Material.STONE
+                        && VStatistics.parse("minecraft:nothing") == null,
+                "statistics by their ids");
+        check(
+                BlockEvents.tree(org.bukkit.Material.SPRUCE_SAPLING) == org.bukkit.TreeType.REDWOOD
+                        && BlockEvents.tree(org.bukkit.Material.OAK_SAPLING) == org.bukkit.TreeType.TREE
+                        && BlockEvents.tree(org.bukkit.Material.CRIMSON_FUNGUS) == org.bukkit.TreeType.CRIMSON_FUNGUS,
+                "tree types of saplings");
+        check(
+                PlayerEvents.gameMode(3) == org.bukkit.GameMode.SPECTATOR
+                        && PlayerEvents.gameMode(0) == org.bukkit.GameMode.SURVIVAL,
+                "game modes by their ids");
+    }
+
+    /**
+     * The parts of recipes, advancements and the main scoreboard over the ABI that need no server
+     * (#529): records, number formats, display slots, requirements. Their calls need the server.
+     */
+    static void abi2Areas() {
+        var s = org.openbukkit.jvm.Native.scratch();
+        var at = s.alloc(org.openbukkit.abi.SoulRecipes.RecipeIngredient.SIZE);
+        VRecipes.ingredient(s, at, org.bukkit.inventory.RecipeChoice.empty());
+        check(VRecipes.choice(at) == org.bukkit.inventory.RecipeChoice.empty(), "empty recipe ingredient as a record");
+        var styled = io.papermc.paper.scoreboard.numbers.NumberFormat.styled(
+                net.kyori.adventure.text.format.Style.style(net.kyori.adventure.text.format.NamedTextColor.RED));
+        var fixed =
+                io.papermc.paper.scoreboard.numbers.NumberFormat.fixed(net.kyori.adventure.text.Component.text("x"));
+        java.util.function.Function<
+                        io.papermc.paper.scoreboard.numbers.NumberFormat,
+                        io.papermc.paper.scoreboard.numbers.NumberFormat>
+                trip = f -> VMainObjectives.format(
+                VMainObjectives.formatKind(f),
+                VMainObjectives.formatValue(f) == null
+                        ? ""
+                        : net.kyori.adventure.text.serializer.gson.GsonComponentSerializer.gson()
+                                .serialize(VMainObjectives.formatValue(f)));
+        check(
+                trip.apply(styled).equals(styled)
+                        && trip.apply(fixed).equals(fixed)
+                        && trip.apply(io.papermc.paper.scoreboard.numbers.NumberFormat.blank())
+                                .equals(io.papermc.paper.scoreboard.numbers.NumberFormat.blank())
+                        && trip.apply(null) == null,
+                "score number formats as the server's");
+        boolean slots = true;
+        for (org.bukkit.scoreboard.DisplaySlot d : org.bukkit.scoreboard.DisplaySlot.values()) {
+            slots &= VMainObjectives.slot(VPluginScoreboard.slotId(d)) == d;
+        }
+        check(slots, "display slots as the server's ids");
+        check(
+                new VAdvancements.VRequirement(java.util.List.of("a")).isStrict()
+                        && !new VAdvancements.VRequirement(java.util.List.of("a", "b")).isStrict(),
+                "advancement requirements");
+    }
+
+    /** What the 0.1.15 plugin run found (#595): parts that need no world. */
+    static void pluginRun595() throws Exception {
+        // A spawn deferred out of an event hook carries the UUID the plugin got at once.
+        java.util.UUID id = new java.util.UUID(0x0000000100000002L, 0x0000000300000004L);
+        check(
+                VWorld.withUuid("", id).equals("{UUID:[I;1,2,3,4]}")
+                        && VWorld.withUuid("{Item:{id:\"minecraft:stone\"}}", id)
+                                .equals("{UUID:[I;1,2,3,4],Item:{id:\"minecraft:stone\"}}"),
+                "World.spawn from an event hook: the data with the chosen UUID");
+        // Paper's brigadier: CommandNode.removeCommand (Typewriter unregisters its commands).
+        var node = com.mojang.brigadier.builder.LiteralArgumentBuilder.<Object>literal("tw")
+                .then(com.mojang.brigadier.builder.LiteralArgumentBuilder.<Object>literal("a"))
+                .then(com.mojang.brigadier.builder.RequiredArgumentBuilder.<Object, Integer>argument(
+                        "n", com.mojang.brigadier.arguments.IntegerArgumentType.integer()))
+                .build();
+        byte[] plainNode;
+        try (InputStream in =
+                SelfTest.class.getClassLoader().getResourceAsStream("com/mojang/brigadier/tree/CommandNode.class")) {
+            plainNode = in.readAllBytes();
+        }
+        check(
+                java.lang.classfile.ClassFile.of()
+                        .parse(org.openbukkit.boot.LayerLoader.withRemoveCommand(plainNode))
+                        .methods()
+                        .stream()
+                        .anyMatch(m -> m.methodName().equalsString("removeCommand")),
+                "CommandNode declares removeCommand");
+        if (node.getClass().getClassLoader() instanceof org.openbukkit.boot.LayerLoader) {
+            java.lang.reflect.Method remove =
+                    com.mojang.brigadier.tree.CommandNode.class.getMethod("removeCommand", String.class);
+            remove.invoke(node, "a");
+            remove.invoke(node, "n");
+            check(
+                    node.getChild("a") == null
+                            && node.getChild("n") == null
+                            && node.getChildren().isEmpty(),
+                    "CommandNode.removeCommand");
+        }
+        // CraftCow.CraftVariant and the like are classes of their own: the name CraftCow is the
+        // generated entity class's in NMS mode (MythicMobs' LinkageError).
+        for (String name : new String[] {
+            "CraftCat$CraftType",
+            "CraftChicken$CraftVariant",
+            "CraftCow$CraftVariant",
+            "CraftFrog$CraftVariant",
+            "CraftPig$CraftVariant",
+            "CraftWolf$CraftVariant"
+        }) {
+            String outer = name.substring(0, name.indexOf('$'));
+            check(
+                    SelfTest.class.getClassLoader().getResource("org/bukkit/craftbukkit/entity/" + name + ".class")
+                                    != null
+                            && SelfTest.class
+                                            .getClassLoader()
+                                            .getResource("org/bukkit/craftbukkit/entity/" + outer + ".class")
+                                    == null,
+                    name + " without a class " + outer);
+        }
+        // Paper's feature flag provider is found (Worlds); its data comes from Mojang's registries.
+        boolean provided;
+        try {
+            provided = org.bukkit.entity.EntityType.PIG.requiredFeatures().contains(org.bukkit.FeatureFlag.VANILLA);
+        } catch (UnsupportedOperationException e) {
+            provided = !NmsMode.running();
+        }
+        check(provided, "FeatureDependant.requiredFeatures through the provider");
+        // EssentialsX 2.22 says "unsupported server version" for anything newer than 26.1.2.
+        PluginDescriptionFile essentials = new PluginDescriptionFile("Essentials", "2.22.0-dev+1", "x.Main");
+        check(
+                "26.1.2".equals(PretendVersions.of(essentials, java.util.logging.Logger.getAnonymousLogger())),
+                "EssentialsX 2.22 is told Minecraft 26.1.2");
+    }
+
+    /**
+     * Paper's dialog API without a server (#551): Dialog.create through the service providers,
+     * the SNBT definition the server gets, inputs of a custom click, layer callbacks.
+     */
+    static void dialogs() {
+        io.papermc.paper.dialog.Dialog dialog = io.papermc.paper.dialog.Dialog.create(b -> b.empty()
+                .base(io.papermc.paper.registry.data.dialog.DialogBase.builder(
+                                net.kyori.adventure.text.Component.text("Settings"))
+                        .body(java.util.List.of(io.papermc.paper.registry.data.dialog.body.DialogBody.plainMessage(
+                                net.kyori.adventure.text.Component.text("Hello"))))
+                        .inputs(java.util.List.of(
+                                io.papermc.paper.registry.data.dialog.input.DialogInput.text(
+                                                "name", net.kyori.adventure.text.Component.text("Name"))
+                                        .maxLength(16)
+                                        .build(),
+                                io.papermc.paper.registry.data.dialog.input.DialogInput.bool(
+                                                "sort", net.kyori.adventure.text.Component.text("Sort"))
+                                        .initial(true)
+                                        .build()))
+                        .build())
+                .type(io.papermc.paper.registry.data.dialog.type.DialogType.multiAction(java.util.List.of(
+                                io.papermc.paper.registry.data.dialog.ActionButton.builder(
+                                                net.kyori.adventure.text.Component.text("Save"))
+                                        .action(io.papermc.paper.registry.data.dialog.action.DialogAction.customClick(
+                                                net.kyori.adventure.key.Key.key("test:save"),
+                                                net.kyori.adventure.nbt.api.BinaryTagHolder.binaryTagHolder(
+                                                        "{page:2}")))
+                                        .build(),
+                                io.papermc.paper.registry.data.dialog.ActionButton.builder(
+                                                net.kyori.adventure.text.Component.text("Help"))
+                                        .action(io.papermc.paper.registry.data.dialog.action.DialogAction.staticAction(
+                                                net.kyori.adventure.text.event.ClickEvent.openUrl(
+                                                        "https://example.org")))
+                                        .build()))
+                        .columns(1)
+                        .build()));
+        var def = (java.util.Map<?, ?>) Snbt.parse(VDialogs.spec(dialog));
+        var actions = (java.util.List<?>) def.get("actions");
+        var save = (java.util.Map<?, ?>) ((java.util.Map<?, ?>) actions.get(0)).get("action");
+        var help = (java.util.Map<?, ?>) ((java.util.Map<?, ?>) actions.get(1)).get("action");
+        var inputs = (java.util.List<?>) def.get("inputs");
+        check(
+                "minecraft:multi_action".equals(def.get("type"))
+                        && ((Number) def.get("columns")).intValue() == 1
+                        && "minecraft:dynamic/custom".equals(save.get("type"))
+                        && "test:save".equals(save.get("id"))
+                        && ((Number) ((java.util.Map<?, ?>) save.get("additions")).get("page")).intValue() == 2
+                        && "minecraft:open_url".equals(help.get("type"))
+                        && "https://example.org".equals(help.get("url"))
+                        && "minecraft:text".equals(((java.util.Map<?, ?>) inputs.get(0)).get("type"))
+                        && ((Number) ((java.util.Map<?, ?>) inputs.get(0)).get("max_length")).intValue() == 16
+                        && "minecraft:plain_message"
+                                .equals(((java.util.Map<?, ?>) ((java.util.List<?>) def.get("body")).get(0))
+                                        .get("type"))
+                        && "close".equals(def.get("after_action")),
+                "dialog as Vanilla's SNBT definition");
+        var view = new VDialogs.Response("{name:\"Steve\",sort:1b,amount:2.5f}");
+        check(
+                "Steve".equals(view.getText("name"))
+                        && Boolean.TRUE.equals(view.getBoolean("sort"))
+                        && view.getFloat("amount") == 2.5f
+                        && view.getText("none") == null,
+                "dialog response view");
+        String[] got = new String[1];
+        var callback = io.papermc.paper.registry.data.dialog.action.DialogAction.customClick(
+                (r, a) -> got[0] = r.getText("name"),
+                net.kyori.adventure.text.event.ClickCallback.Options.builder()
+                        .uses(1)
+                        .build());
+        String id = callback.id().asString();
+        boolean ran = VDialogs.runCallback(id, "{name:\"Alex\"}", net.kyori.adventure.audience.Audience.empty());
+        got[0] = "Alex".equals(got[0]) ? "first" : null;
+        VDialogs.runCallback(id, "{name:\"Again\"}", net.kyori.adventure.audience.Audience.empty());
+        check(
+                ran
+                        && "first".equals(got[0])
+                        && !VDialogs.runCallback("test:save", "", net.kyori.adventure.audience.Audience.empty()),
+                "dialog callbacks: run once, other ids are no callbacks");
+        check(
+                new VDialogs.Notice(null).action().width() == 150
+                        && VDialogs.spec(io.papermc.paper.dialog.Dialog.create(b -> b.empty()
+                                        .base(io.papermc.paper.registry.data.dialog.DialogBase.builder(
+                                                        net.kyori.adventure.text.Component.text("x"))
+                                                .build())
+                                        .type(io.papermc.paper.registry.data.dialog.type.DialogType.notice())))
+                                .contains("minecraft:notice"),
+                "notice dialog with Vanilla's default button");
+    }
+
+    /** Item metas of the kinds over item components (#529). */
+    static void itemMetas() {
+        var book = (org.bukkit.inventory.meta.BookMeta) VItemMeta.create(org.bukkit.Material.WRITTEN_BOOK);
+        book.setTitle("Story");
+        book.setAuthor("Alex");
+        book.addPages(net.kyori.adventure.text.Component.text("one"), net.kyori.adventure.text.Component.text("two"));
+        book.setGeneration(org.bukkit.inventory.meta.BookMeta.Generation.COPY_OF_COPY);
+        var copy = book.clone();
+        check(
+                copy.getTitle().equals("Story")
+                        && copy.getAuthor().equals("Alex")
+                        && copy.getPageCount() == 2
+                        && copy.getPage(2).equals("two")
+                        && copy.getGeneration() == org.bukkit.inventory.meta.BookMeta.Generation.COPY_OF_COPY
+                        && copy.equals(book),
+                "written book meta");
+        var writable = (org.bukkit.inventory.meta.WritableBookMeta) VItemMeta.create(org.bukkit.Material.WRITABLE_BOOK);
+        writable.addPage("draft");
+        check(
+                writable.getPages().equals(java.util.List.of("draft"))
+                        && !((org.bukkit.inventory.meta.BookMeta) writable).hasTitle(),
+                "writable book meta");
+        var bottle = (org.bukkit.inventory.meta.OminousBottleMeta) VItemMeta.create(org.bukkit.Material.OMINOUS_BOTTLE);
+        bottle.setAmplifier(3);
+        var stand = (com.destroystokyo.paper.inventory.meta.ArmorStandMeta)
+                VItemMeta.create(org.bukkit.Material.ARMOR_STAND);
+        stand.setSmall(true);
+        var map = (org.bukkit.inventory.meta.MapMeta) VItemMeta.create(org.bukkit.Material.FILLED_MAP);
+        map.setMapId(7);
+        map.setScaling(true);
+        var recipes =
+                (org.bukkit.inventory.meta.KnowledgeBookMeta) VItemMeta.create(org.bukkit.Material.KNOWLEDGE_BOOK);
+        recipes.addRecipe(org.bukkit.NamespacedKey.minecraft("stick"));
+        var axolotl =
+                (org.bukkit.inventory.meta.AxolotlBucketMeta) VItemMeta.create(org.bukkit.Material.AXOLOTL_BUCKET);
+        axolotl.setVariant(org.bukkit.entity.Axolotl.Variant.BLUE);
+        check(
+                bottle.getAmplifier() == 3
+                        && stand.isSmall()
+                        && !stand.isMarker()
+                        && map.getMapId() == 7
+                        && map.isScaling()
+                        && recipes.getRecipes().equals(java.util.List.of(org.bukkit.NamespacedKey.minecraft("stick")))
+                        && axolotl.getVariant() == org.bukkit.entity.Axolotl.Variant.BLUE
+                        && VItemMeta.create(org.bukkit.Material.SHIELD) instanceof org.bukkit.inventory.meta.ShieldMeta
+                        && VItemMeta.create(org.bukkit.Material.SHIELD)
+                                instanceof org.bukkit.inventory.meta.BlockStateMeta
+                        && !(VItemMeta.create(org.bukkit.Material.WHITE_BANNER)
+                                instanceof org.bukkit.inventory.meta.ShieldMeta),
+                "item meta kinds over their components");
+    }
+
+    /** Armor trims, legacy potion data, Spigot's book pages, map views and mount inventories (#550). */
+    static void itemMetasMore() throws ReflectiveOperationException {
+        var armor = (org.bukkit.inventory.meta.ArmorMeta)
+                Impl.of(VMetaKinds.VArmorMeta.class).getDeclaredConstructor().newInstance();
+        // Trim entries come from the server's registries, which this test has not: the component as read.
+        ((VItemMeta) armor)
+                .tags()
+                .put(
+                        "minecraft:trim",
+                        new java.util.LinkedHashMap<>(
+                                java.util.Map.of("material", "minecraft:gold", "pattern", "minecraft:coast")));
+        var trim = ((VItemMeta) armor).toComponents().get("minecraft:trim");
+        check(
+                armor.hasTrim()
+                        && trim instanceof java.util.Map<?, ?> t
+                        && "minecraft:gold".equals(t.get("material"))
+                        && "minecraft:coast".equals(t.get("pattern")),
+                "armor trim component");
+        armor.setTrim(null);
+        check(!armor.hasTrim(), "armor trim removed");
+
+        var potion = (org.bukkit.inventory.meta.PotionMeta) VItemMeta.create(org.bukkit.Material.POTION);
+        potion.setBasePotionData(new org.bukkit.potion.PotionData(org.bukkit.potion.PotionType.SWIFTNESS, true, false));
+        // Reading the potion back needs the server's registries: the component as written.
+        check(
+                String.valueOf(((VItemMeta) potion).toComponents().get("minecraft:potion_contents"))
+                        .contains("minecraft:long_swiftness"),
+                "legacy potion data writes the long_ potion");
+
+        var book = (org.bukkit.inventory.meta.BookMeta) VItemMeta.create(org.bukkit.Material.WRITTEN_BOOK);
+        book.spigot()
+                .setPages(new net.md_5.bungee.api.chat.BaseComponent[] {new net.md_5.bungee.api.chat.TextComponent("hi")
+                });
+        book.spigot().addPage(new net.md_5.bungee.api.chat.BaseComponent[] {
+            new net.md_5.bungee.api.chat.TextComponent("there")
+        });
+        check(
+                book.getPageCount() == 2
+                        && book.getPage(2).equals("there")
+                        && net.md_5.bungee.api.chat.BaseComponent.toPlainText(
+                                        book.spigot().getPage(1))
+                                .equals("hi"),
+                "Spigot's book pages");
+
+        var map = (org.bukkit.inventory.meta.MapMeta) VItemMeta.create(org.bukkit.Material.FILLED_MAP);
+        check(!map.hasMapView() && map.getMapView() == null, "map without a view");
+        map.setMapView(VMapView.of(9));
+        check(
+                map.hasMapView()
+                        && map.getMapId() == 9
+                        && map.getMapView().getId() == 9
+                        && !map.getMapView().isVirtual(),
+                "map view by id");
+
+        var egg = (org.bukkit.inventory.meta.SpawnEggMeta) VItemMeta.create(org.bukkit.Material.PIG_SPAWN_EGG);
+        try {
+            egg.getSpawnedType();
+            check(false, "spawn egg type as Paper");
+        } catch (UnsupportedOperationException e) {
+            check(e.getMessage().contains("item type"), "spawn egg type as Paper");
+        }
+        check(!((org.bukkit.inventory.meta.BlockDataMeta) egg).hasBlockData(), "block data meta without block state");
+        check(
+                org.bukkit.inventory.LlamaInventory.class.isAssignableFrom(
+                                Impl.of(VMountInventory.VLlamaInventory.class))
+                        && org.bukkit.inventory.HorseInventory.class.isAssignableFrom(
+                                Impl.of(VMountInventory.VHorseInventory.class)),
+                "mount inventories");
+    }
+
+    /** Paper's data component values over Vanilla's components (#529): built, written and read back. */
+    static void dataComponents() {
+        Impl.of(io.papermc.paper.datacomponent.item.OpenBukkitItemComponents.class);
+        var food = io.papermc.paper.datacomponent.item.FoodProperties.food()
+                .nutrition(4)
+                .saturation(2.5f)
+                .canAlwaysEat(true)
+                .build();
+        check(
+                VMoreComponents.read(
+                                        io.papermc.paper.datacomponent.item.FoodProperties.class,
+                                        VMoreComponents.write(food))
+                                .equals(food)
+                        && food.toBuilder().nutrition(6).build().nutrition() == 6,
+                "food component");
+        var book = io.papermc.paper.datacomponent.item.WrittenBookContent.writtenBookContent("Title", "Alex")
+                .addPage(net.kyori.adventure.text.Component.text("page"))
+                .generation(1)
+                .build();
+        var back = (io.papermc.paper.datacomponent.item.WrittenBookContent) VMoreComponents.read(
+                io.papermc.paper.datacomponent.item.WrittenBookContent.class, VMoreComponents.write(book));
+        check(
+                back.title().raw().equals("Title")
+                        && back.author().equals("Alex")
+                        && back.generation() == 1
+                        && back.pages().getFirst().raw().equals(net.kyori.adventure.text.Component.text("page")),
+                "written book component");
+        var equip = io.papermc.paper.datacomponent.item.Equippable.equippable(org.bukkit.inventory.EquipmentSlot.HEAD)
+                .assetId(net.kyori.adventure.key.Key.key("test:hat"))
+                .build();
+        @SuppressWarnings("unchecked")
+        java.util.Map<String, Object> nbt = (java.util.Map<String, Object>) VMoreComponents.write(equip);
+        check(
+                nbt.get("slot").equals("head")
+                        && nbt.get("asset_id").equals("test:hat")
+                        && Boolean.TRUE.equals(nbt.get("swappable"))
+                        && VMoreComponents.read(io.papermc.paper.datacomponent.item.Equippable.class, nbt)
+                                .equals(equip),
+                "equippable component");
+        var weapon = io.papermc.paper.datacomponent.item.Weapon.weapon()
+                .itemDamagePerAttack(2)
+                .build();
+        var cooldown = io.papermc.paper.datacomponent.item.UseCooldown.useCooldown(1.5f)
+                .build();
+        check(
+                VMoreComponents.read(io.papermc.paper.datacomponent.item.Weapon.class, VMoreComponents.write(weapon))
+                                .equals(weapon)
+                        && VMoreComponents.read(
+                                        io.papermc.paper.datacomponent.item.UseCooldown.class,
+                                        VMoreComponents.write(cooldown))
+                                .equals(cooldown),
+                "weapon and cooldown components");
+    }
+
+    /** Paper's components for using items (#529): built through the bridges, written as Vanilla's and read back. */
+    static void useComponents() {
+        Impl.of(io.papermc.paper.datacomponent.item.OpenBukkitItemComponents.class);
+        java.util.function.BiFunction<Class<?>, Object, Object> round =
+                (c, v) -> VUseComponents.read(c, Snbt.parse(Snbt.write(VUseComponents.write(v))));
+        var block = io.papermc.paper.registry.TypedKey.create(
+                io.papermc.paper.registry.RegistryKey.BLOCK, net.kyori.adventure.key.Key.key("stone"));
+        var tag = io.papermc.paper.registry.tag.TagKey.create(
+                io.papermc.paper.registry.RegistryKey.DAMAGE_TYPE, "is_fire");
+        var fire = new VUseComponents.TagSet<>(tag);
+        var tool = io.papermc.paper.datacomponent.item.Tool.tool()
+                .damagePerBlock(2)
+                .defaultMiningSpeed(1.5f)
+                .addRule(io.papermc.paper.datacomponent.item.Tool.rule(
+                        io.papermc.paper.registry.set.RegistrySet.keySet(
+                                io.papermc.paper.registry.RegistryKey.BLOCK, block),
+                        8f,
+                        net.kyori.adventure.util.TriState.TRUE))
+                .build();
+        check(round.apply(io.papermc.paper.datacomponent.item.Tool.class, tool).equals(tool), "tool component");
+        var consumable = io.papermc.paper.datacomponent.item.Consumable.consumable()
+                .consumeSeconds(0.8f)
+                .animation(io.papermc.paper.datacomponent.item.consumable.ItemUseAnimation.DRINK)
+                .addEffect(io.papermc.paper.datacomponent.item.consumable.ConsumeEffect.teleportRandomlyEffect(8))
+                .addEffect(io.papermc.paper.datacomponent.item.consumable.ConsumeEffect.clearAllStatusEffects())
+                .addEffect(io.papermc.paper.datacomponent.item.consumable.ConsumeEffect.playSoundConsumeEffect(
+                        net.kyori.adventure.key.Key.key("entity.cat.ambient")))
+                .build();
+        @SuppressWarnings("unchecked")
+        var nbt = (java.util.Map<String, Object>) VUseComponents.write(consumable);
+        check(
+                "drink".equals(nbt.get("animation"))
+                        && round.apply(io.papermc.paper.datacomponent.item.Consumable.class, consumable)
+                                .equals(consumable)
+                        && consumable.toBuilder().consumeSeconds(2).build().consumeSeconds() == 2,
+                "consumable component");
+        var death = io.papermc.paper.datacomponent.item.DeathProtection.deathProtection(java.util.List.of(
+                io.papermc.paper.datacomponent.item.consumable.ConsumeEffect.clearAllStatusEffects()));
+        check(
+                round.apply(io.papermc.paper.datacomponent.item.DeathProtection.class, death)
+                        .equals(death),
+                "death protection component");
+        var blocking = io.papermc.paper.datacomponent.item.BlocksAttacks.blocksAttacks()
+                .blockDelaySeconds(0.25f)
+                .addDamageReduction(io.papermc.paper.datacomponent.item.blocksattacks.DamageReduction.damageReduction()
+                        .base(1)
+                        .factor(0.5f)
+                        .build())
+                .itemDamage(io.papermc.paper.datacomponent.item.blocksattacks.ItemDamageFunction.itemDamageFunction()
+                        .threshold(3)
+                        .base(1)
+                        .factor(1)
+                        .build())
+                .bypassedBy(fire)
+                .blockSound(net.kyori.adventure.key.Key.key("item.shield.block"))
+                .build();
+        @SuppressWarnings("unchecked")
+        var blockingNbt = (java.util.Map<String, Object>) VUseComponents.write(blocking);
+        check(
+                "#minecraft:is_fire".equals(blockingNbt.get("bypassed_by"))
+                        && round.apply(io.papermc.paper.datacomponent.item.BlocksAttacks.class, blocking)
+                                .equals(blocking)
+                        && blocking.itemDamage().damageToApply(2) == 0
+                        && blocking.itemDamage().damageToApply(4.5f) == 5,
+                "blocks attacks component");
+        var kinetic = io.papermc.paper.datacomponent.item.KineticWeapon.kineticWeapon()
+                .delayTicks(5)
+                .damageConditions(io.papermc.paper.datacomponent.item.KineticWeapon.condition(20, 0.5f, 0.1f))
+                .damageMultiplier(1.5f)
+                .build();
+        var piercing = io.papermc.paper.datacomponent.item.PiercingWeapon.piercingWeapon()
+                .dismounts(true)
+                .build();
+        var range = io.papermc.paper.datacomponent.item.AttackRange.attackRange()
+                .maxReach(4)
+                .build();
+        var swing = io.papermc.paper.datacomponent.item.SwingAnimation.swingAnimation()
+                .type(io.papermc.paper.datacomponent.item.SwingAnimation.Animation.STAB)
+                .duration(10)
+                .build();
+        var use = io.papermc.paper.datacomponent.item.UseEffects.useEffects()
+                .canSprint(true)
+                .speedMultiplier(0.5f)
+                .build();
+        check(
+                round.apply(io.papermc.paper.datacomponent.item.KineticWeapon.class, kinetic)
+                                .equals(kinetic)
+                        && round.apply(io.papermc.paper.datacomponent.item.PiercingWeapon.class, piercing)
+                                .equals(piercing)
+                        && round.apply(io.papermc.paper.datacomponent.item.AttackRange.class, range)
+                                .equals(range)
+                        && round.apply(io.papermc.paper.datacomponent.item.SwingAnimation.class, swing)
+                                .equals(swing)
+                        && round.apply(io.papermc.paper.datacomponent.item.UseEffects.class, use)
+                                .equals(use),
+                "weapon components");
+        useComponentsMore(round, block, fire);
+    }
+
+    /** Number, set, sign, predicate and profile components (the rest of {@link #useComponents}). */
+    private static void useComponentsMore(
+            java.util.function.BiFunction<Class<?>, Object, Object> round,
+            io.papermc.paper.registry.TypedKey<org.bukkit.block.BlockType> block,
+            VUseComponents.TagSet<org.bukkit.damage.DamageType> fire) {
+        var resistant = io.papermc.paper.datacomponent.item.DamageResistant.damageResistant(fire);
+        var enchantable = io.papermc.paper.datacomponent.item.Enchantable.enchantable(15);
+        var visibility = io.papermc.paper.datacomponent.item.MobVisibility.mobVisibility(
+                io.papermc.paper.registry.set.RegistrySet.keySet(
+                        io.papermc.paper.registry.RegistryKey.ENTITY_TYPE,
+                        io.papermc.paper.registry.TypedKey.create(
+                                io.papermc.paper.registry.RegistryKey.ENTITY_TYPE,
+                                net.kyori.adventure.key.Key.key("zombie"))),
+                0.5f);
+        check(
+                round.apply(io.papermc.paper.datacomponent.item.DamageResistant.class, resistant)
+                                .equals(resistant)
+                        && round.apply(io.papermc.paper.datacomponent.item.Enchantable.class, enchantable)
+                                .equals(enchantable)
+                        && round.apply(io.papermc.paper.datacomponent.item.MobVisibility.class, visibility)
+                                .equals(visibility)
+                        && round.apply(
+                                        io.papermc.paper.datacomponent.item.VillagerFood.class,
+                                        io.papermc.paper.datacomponent.item.VillagerFood.villagerFood(4))
+                                .equals(io.papermc.paper.datacomponent.item.VillagerFood.villagerFood(4))
+                        && round.apply(
+                                        io.papermc.paper.datacomponent.item.MapId.class,
+                                        io.papermc.paper.datacomponent.item.MapId.mapId(7))
+                                .equals(io.papermc.paper.datacomponent.item.MapId.mapId(7)),
+                "number and set components");
+        var sign = io.papermc.paper.datacomponent.item.SignText.signText()
+                .line(1, net.kyori.adventure.text.Component.text("Hi"))
+                .color(org.bukkit.DyeColor.RED)
+                .hasGlowingText(true)
+                .build();
+        check(
+                round.apply(io.papermc.paper.datacomponent.item.SignText.class, sign)
+                                .equals(sign)
+                        && sign.lines().get(1).equals(net.kyori.adventure.text.Component.text("Hi")),
+                "sign text component");
+        var predicate = io.papermc.paper.datacomponent.item.ItemAdventurePredicate.itemAdventurePredicate()
+                .addPredicate(io.papermc.paper.block.BlockPredicate.predicate()
+                        .blocks(io.papermc.paper.registry.set.RegistrySet.keySet(
+                                io.papermc.paper.registry.RegistryKey.BLOCK, block))
+                        .build())
+                .build();
+        var predicateBack = (io.papermc.paper.datacomponent.item.ItemAdventurePredicate)
+                round.apply(io.papermc.paper.datacomponent.item.ItemAdventurePredicate.class, predicate);
+        check(predicateBack.predicates().getFirst().blocks().contains(block), "adventure predicate component");
+        var skin = io.papermc.paper.datacomponent.item.ResolvableProfile.resolvableProfile()
+                .name("Alex")
+                .skinPatch(p -> p.body(net.kyori.adventure.key.Key.key("entity/player/wide/alex"))
+                        .model(org.bukkit.profile.PlayerTextures.SkinModel.SLIM))
+                .build();
+        var skinBack = (io.papermc.paper.datacomponent.item.ResolvableProfile) VComponents.read(
+                "minecraft:profile", Snbt.parse(Snbt.write(VComponents.write("minecraft:profile", skin))));
+        check(
+                skinBack.skinPatch().model() == org.bukkit.profile.PlayerTextures.SkinModel.SLIM
+                        && skinBack.skinPatch().body().asString().equals("minecraft:entity/player/wide/alex"),
+                "profile skin patch");
+        var byName = VProfile.create(null, "ProfileTest");
+        check(
+                byName.completeFromCache(false, false)
+                        && byName.getId()
+                                .equals(java.util.UUID.nameUUIDFromBytes(
+                                        "OfflinePlayer:ProfileTest".getBytes(java.nio.charset.StandardCharsets.UTF_8))),
+                "profile completes from the cache (offline UUID)");
+        check(
+                io.papermc.paper.datacomponent.item.attribute.AttributeModifierDisplay.hidden()
+                        == VUseComponents.Display.HIDDEN,
+                "attribute modifier display bridge");
+    }
+
+    /**
+     * Entity, living entity and player members of #529 that need no server: brain memories and
+     * entity data as Vanilla saves them, and a player's input keys.
+     */
+    static void entityMore(VWorld world) {
+        VPlayer distant = VPlayer.create(world, UUID.randomUUID(), "Distant");
+        int view = VEntityTraits.PLAYER_VIEW_DISTANCE;
+        check(
+                VEntityTraits.distance(distant, view, org.openbukkit.abi.SoulCore.status.WRONG_PHASE, 0) == null
+                        && VEntityTraits.distance(distant, view, org.openbukkit.abi.SoulCore.status.OK, 12) == 12
+                        && VEntityTraits.distance(distant, view, org.openbukkit.abi.SoulCore.status.WRONG_PHASE, 0)
+                                == 12
+                        && VEntityTraits.distance(
+                                        distant,
+                                        VEntityTraits.PLAYER_SIMULATION_DISTANCE,
+                                        org.openbukkit.abi.SoulCore.status.WRONG_PHASE,
+                                        0)
+                                == null
+                        && VEntityTraits.distance(distant, view, org.openbukkit.abi.SoulCore.status.NOT_FOUND, 0)
+                                == null,
+                "a player's view distance read on a network thread is the last read (BetterView)");
+        // #588: an entity created outside the world keeps its data in the layer until it is added.
+        var created = world.createEntity(new org.bukkit.Location(world, 1, 2, 3), org.bukkit.entity.Zombie.class);
+        check(
+                !created.isInWorld()
+                        && !created.isValid()
+                        && created.getOrigin() == null
+                        && created.getEntitySpawnReason()
+                                == org.bukkit.event.entity.CreatureSpawnEvent.SpawnReason.DEFAULT
+                        && java.util.List.of(1.0, 2.0, 3.0)
+                                .equals(VEntityKinds.nbt(created).get("Pos")),
+                "createEntity: outside the world, its data in the layer: " + VEntityKinds.nbt(created));
+        UUID id = UUID.randomUUID();
+        java.util.Map<String, Object> data = new java.util.LinkedHashMap<>();
+        VEntityKinds.DETACHED.put(id, data);
+        try {
+            var villager =
+                    (org.bukkit.entity.Villager) VEntity.create(world, id, org.bukkit.entity.EntityType.VILLAGER);
+            villager.setMemory(org.bukkit.entity.memory.MemoryKey.LAST_SLEPT, 1200L);
+            villager.setMemory(org.bukkit.entity.memory.MemoryKey.GOLEM_DETECTED_RECENTLY, true);
+            check(
+                    Snbt.write(data)
+                                    .equals("{Brain:{memories:{\"minecraft:last_slept\":{value:1200L},"
+                                            + "\"minecraft:golem_detected_recently\":{value:1b}}}}")
+                            && villager.getMemory(org.bukkit.entity.memory.MemoryKey.LAST_SLEPT) == 1200L
+                            && villager.getMemory(org.bukkit.entity.memory.MemoryKey.GOLEM_DETECTED_RECENTLY)
+                            && villager.getMemory(org.bukkit.entity.memory.MemoryKey.HOME) == null,
+                    "brain memories as Vanilla saves them: " + Snbt.write(data));
+            villager.setNoDamageTicks(7);
+            villager.setInvulnerableTime(3);
+            check(
+                    villager.getNoDamageTicks() == 7 && villager.getInvulnerableTime() == 3,
+                    "no damage ticks apart from the invulnerable time, as Paper");
+            check(
+                    villager.getAsString().startsWith("{Brain:")
+                            && villager.getAsString().contains(",id:\"minecraft:villager\",")
+                            && !villager.getAsString().contains("UUID")
+                            && villager.createSnapshot().getEntityType() == org.bukkit.entity.EntityType.VILLAGER,
+                    "entity as a summon string (sorted keys, as Paper): " + villager.getAsString());
+        } finally {
+            VEntityKinds.DETACHED.remove(id);
+        }
+        var zombie = (org.bukkit.entity.Zombie)
+                VEntity.create(world, UUID.randomUUID(), org.bukkit.entity.EntityType.ZOMBIE);
+        var pathfinder = zombie.getPathfinder();
+        check(
+                pathfinder.getEntity() == zombie
+                        && pathfinder.findPath(new org.bukkit.Location(world, 0, 64, 0)) == null
+                        && Layer.server.getMobGoals() == VMobGoals.INSTANCE,
+                "mob pathfinder and mob goals (off a callback: no path)");
+        var input = new VPlayerMore.Input(
+                org.openbukkit.abi.SoulPlayers.input_key.FORWARD | org.openbukkit.abi.SoulPlayers.input_key.SHIFT);
+        check(input.isForward() && input.isSneak() && !input.isJump() && !input.isBackward(), "player input keys");
+    }
+
+    /**
+     * API calls that threw on Soulshale where Paper answers (#683) and the player inventory's
+     * body and saddle slots (#685), as far as they need no server.
+     */
+    static void unsupported683(VWorld world) {
+        Player player = VPlayer.create(world, UUID.randomUUID(), "Steve");
+        check(player.getInventory().getSize() == 43, "player inventory has Paper's 43 slots (body 41, saddle 42)");
+        var zombie = (org.bukkit.entity.Zombie)
+                VEntity.create(world, UUID.randomUUID(), org.bukkit.entity.EntityType.ZOMBIE);
+        var pig = VEntity.create(world, UUID.randomUUID(), org.bukkit.entity.EntityType.PIG);
+        var item = VEntity.create(world, UUID.randomUUID(), org.bukkit.entity.EntityType.ITEM);
+        var bolt = VEntity.create(world, UUID.randomUUID(), org.bukkit.entity.EntityType.LIGHTNING_BOLT);
+        check(
+                zombie.soundSource() == net.kyori.adventure.sound.Sound.Source.HOSTILE
+                        && pig.soundSource() == net.kyori.adventure.sound.Sound.Source.NEUTRAL
+                        && item.soundSource() == net.kyori.adventure.sound.Sound.Source.AMBIENT
+                        && bolt.soundSource() == net.kyori.adventure.sound.Sound.Source.WEATHER
+                        && player.soundSource() == net.kyori.adventure.sound.Sound.Source.PLAYER,
+                "entity sound sources");
+        check(
+                !zombie.canBreed()
+                        && !zombie.getAgeLock()
+                        && zombie.getVillagerProfession() == null
+                        && item.getWeapon() == null,
+                "zombie Ageable members and a non-living entity's weapon");
+        UUID id = UUID.randomUUID();
+        java.util.Map<String, Object> data = new java.util.LinkedHashMap<>();
+        data.put("DeathLootTable", "minecraft:entities/pig");
+        VEntityKinds.DETACHED.put(id, data);
+        try {
+            var cow = (org.bukkit.entity.Cow) VEntity.create(world, id, org.bukkit.entity.EntityType.COW);
+            cow.setSeed(9L);
+            cow.setLootTable(null);
+            check(
+                    cow.getSeed() == 9L && Byte.valueOf((byte) 0).equals(data.get("DeathLootTable")),
+                    "mob loot table seed, cleared table as Vanilla reads none: " + data);
+        } finally {
+            VEntityKinds.DETACHED.remove(id);
+        }
+        var links = (VServerLinks) Layer.server.getServerLinks();
+        var bug = links.addLink(org.bukkit.ServerLinks.Type.REPORT_BUG, java.net.URI.create("https://example.org/bug"));
+        links.setLink(org.bukkit.ServerLinks.Type.REPORT_BUG, java.net.URI.create("https://example.org/bugs"));
+        var own = links.addLink(
+                net.kyori.adventure.text.Component.text("Map"), java.net.URI.create("https://example.org/map"));
+        check(
+                links.getLinks().size() == 2
+                        && !links.removeLink(bug)
+                        && links.copy().getLinks().size() == 2
+                        && links.getLink(org.bukkit.ServerLinks.Type.REPORT_BUG)
+                                .getUrl()
+                                .toString()
+                                .endsWith("/bugs")
+                        && links.removeLink(own)
+                        && links.removeLink(links.getLink(org.bukkit.ServerLinks.Type.REPORT_BUG))
+                        && links.getLinks().isEmpty(),
+                "server links");
+        var meta = VItemMeta.create(org.bukkit.Material.WRITTEN_BOOK);
+        meta.setCanDestroy(java.util.EnumSet.of(org.bukkit.Material.STONE));
+        boolean stone = meta.getCanDestroy().equals(java.util.Set.of(org.bukkit.Material.STONE))
+                && meta.getDestroyableKeys().equals(java.util.Set.of(org.bukkit.NamespacedKey.minecraft("stone")))
+                && meta.tags().get("minecraft:can_break") instanceof java.util.Map<?, ?> m
+                && "minecraft:stone".equals(m.get("blocks"));
+        meta.setPlaceableKeys(java.util.List.of(new com.destroystokyo.paper.NamespacedTag("minecraft", "logs")));
+        meta.setCanDestroy(java.util.Set.of());
+        check(
+                stone
+                        && meta.hasPlaceableKeys()
+                        && meta.getCanPlaceOn().isEmpty()
+                        && !meta.hasDestroyableKeys()
+                        && meta.tags().get("minecraft:can_place_on") instanceof java.util.Map<?, ?> p
+                        && "#minecraft:logs".equals(p.get("blocks")),
+                "adventure predicates as Bukkit's block lists");
+        meta.setDamageResistantTypes(io.papermc.paper.registry.set.RegistrySet.keySet(
+                io.papermc.paper.registry.RegistryKey.DAMAGE_TYPE,
+                io.papermc.paper.registry.TypedKey.create(
+                        io.papermc.paper.registry.RegistryKey.DAMAGE_TYPE,
+                        net.kyori.adventure.key.Key.key("minecraft:fall"))));
+        check(
+                meta.getDamageResistantTypes().values().size() == 1
+                        && meta.tags().get("minecraft:damage_resistant") instanceof java.util.Map<?, ?> d
+                        && "minecraft:fall".equals(d.get("types")),
+                "damage resistant types");
+        var console = Layer.server.getConsoleSender();
+        boolean opChange;
+        try {
+            console.setOp(false);
+            opChange = true;
+        } catch (UnsupportedOperationException e) {
+            opChange = false;
+        }
+        check(
+                console.hasPermission("any.node") && !console.isPermissionSet("any.node") && !opChange,
+                "console permissions are an operator's PermissibleBase");
+        var offline = Layer.server.getOfflinePlayer(UUID.randomUUID());
+        boolean typed = false;
+        boolean amount = false;
+        try {
+            offline.decrementStatistic(org.bukkit.Statistic.MINE_BLOCK);
+        } catch (IllegalArgumentException e) {
+            typed = true;
+        }
+        try {
+            offline.incrementStatistic(org.bukkit.Statistic.JUMP, 0);
+        } catch (IllegalArgumentException e) {
+            amount = true;
+        }
+        check(typed && amount, "offline player statistics check their arguments as Paper");
+    }
+
+    /** The remaining Paper methods of #692: what the layer answers itself, and that the rest reaches the server. */
+    @SuppressWarnings("deprecation")
+    static void unsupported692(VWorld world) throws java.io.IOException {
+        Player player = VPlayer.create(world, UUID.randomUUID(), "Steve");
+        Player other = VPlayer.create(world, UUID.randomUUID(), "Alex");
+        var zombie = (org.bukkit.entity.Zombie)
+                VEntity.create(world, UUID.randomUUID(), org.bukkit.entity.EntityType.ZOMBIE);
+        // The deprecated item tag container is a view of the persistent data container.
+        var meta = VItemMeta.create(org.bukkit.Material.WRITTEN_BOOK);
+        var tags = meta.getCustomTagContainer();
+        var key = new org.bukkit.NamespacedKey("test", "level");
+        var nestedKey = new org.bukkit.NamespacedKey("test", "nested");
+        tags.setCustomTag(key, org.bukkit.inventory.meta.tags.ItemTagType.INTEGER, 7);
+        var nested = tags.getAdapterContext().newTagContainer();
+        nested.setCustomTag(key, org.bukkit.inventory.meta.tags.ItemTagType.STRING, "x");
+        tags.setCustomTag(nestedKey, org.bukkit.inventory.meta.tags.ItemTagType.TAG_CONTAINER, nested);
+        var back = tags.getCustomTag(nestedKey, org.bukkit.inventory.meta.tags.ItemTagType.TAG_CONTAINER);
+        check(
+                Integer.valueOf(7)
+                                .equals(meta.getPersistentDataContainer()
+                                        .get(key, org.bukkit.persistence.PersistentDataType.INTEGER))
+                        && tags.hasCustomTag(key, org.bukkit.inventory.meta.tags.ItemTagType.INTEGER)
+                        && !tags.hasCustomTag(key, org.bukkit.inventory.meta.tags.ItemTagType.STRING)
+                        && back != null
+                        && "x".equals(back.getCustomTag(key, org.bukkit.inventory.meta.tags.ItemTagType.STRING))
+                        && meta.getPersistentDataContainer()
+                                .has(nestedKey, org.bukkit.persistence.PersistentDataType.TAG_CONTAINER),
+                "item tag container over the persistent data container");
+        tags.removeCustomTag(key);
+        tags.removeCustomTag(nestedKey);
+        check(tags.isEmpty() && meta.getPersistentDataContainer().isEmpty(), "item tag container removes");
+        // A plugin's permission manager in place of the server's.
+        var pm = Layer.server.getPluginManager();
+        var fixed = new org.bukkit.permissions.Permission("test.fixed");
+        var manager = (io.papermc.paper.plugin.PermissionManager) java.lang.reflect.Proxy.newProxyInstance(
+                SelfTest.class.getClassLoader(),
+                new Class<?>[] {io.papermc.paper.plugin.PermissionManager.class},
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "getPermission" -> fixed;
+                    case "hashCode" -> 1;
+                    case "equals" -> proxy == args[0];
+                    default -> null;
+                });
+        pm.overridePermissionManager(null, manager);
+        boolean overridden = pm.getPermission("any.thing") == fixed;
+        pm.overridePermissionManager(null, null);
+        check(overridden && pm.getPermission("any.thing") == null, "overridePermissionManager and its reset");
+        // Argument checks Paper makes before anything happens.
+        check(
+                SelfTest.refuses(() -> world.getHighestBlockYAt(0, 0, null), NullPointerException.class)
+                        && SelfTest.refuses(
+                                () -> Layer.server.craftItemResult(new org.bukkit.inventory.ItemStack[8], world),
+                                IllegalArgumentException.class)
+                        && SelfTest.refuses(
+                                () -> Layer.server.getCraftingRecipe(new org.bukkit.inventory.ItemStack[4], world),
+                                IllegalArgumentException.class)
+                        && SelfTest.refuses(() -> Layer.server.setMaxPlayers(-1), IllegalArgumentException.class)
+                        && SelfTest.refuses(
+                                () -> player.openInventory(other.getOpenInventory()), IllegalArgumentException.class)
+                        && SelfTest.refuses(
+                                () -> ((VPlayer) player).startRiptideAttack(0, 1, null), IllegalArgumentException.class)
+                        && SelfTest.refuses(() -> player.listPlayer(null), NullPointerException.class),
+                "#692 argument checks");
+        player.openInventory((org.bukkit.inventory.InventoryView) null);
+        check(
+                !Layer.server.isTickingWorlds()
+                        && world.getListeningPluginChannels().isEmpty(),
+                "ticking worlds and channels");
+        // Combat entries and fall locations.
+        var source = new VBridge.VDamageSource(
+                org.bukkit.damage.DamageType.FALL, null, null, null, net.kyori.adventure.pointer.Pointers.empty());
+        var entry = VEntityCombat.create(source, 3f, io.papermc.paper.world.damagesource.FallLocationType.LADDER, 4f);
+        check(
+                entry.getDamageSource() == source
+                        && entry.getDamage() == 3f
+                        && entry.getFallDistance() == 4f
+                        && VEntityCombat.fall("ladder") == io.papermc.paper.world.damagesource.FallLocationType.LADDER
+                        && VEntityCombat.fall("unknown") == null,
+                "combat entries");
+        // Offline statistics in the player's statistics file.
+        UUID id = UUID.randomUUID();
+        var offline = Layer.server.getOfflinePlayer(id);
+        java.nio.file.Path file = Layer.server
+                .getLevelDirectory()
+                .resolve("players")
+                .resolve("stats")
+                .resolve(id + ".json");
+        offline.setStatistic(org.bukkit.Statistic.JUMP, 5);
+        offline.incrementStatistic(org.bukkit.Statistic.JUMP, 2);
+        offline.incrementStatistic(org.bukkit.Statistic.DEATHS);
+        offline.decrementStatistic(org.bukkit.Statistic.DEATHS);
+        boolean belowZero = SelfTest.refuses(
+                () -> offline.decrementStatistic(org.bukkit.Statistic.DEATHS), IllegalArgumentException.class);
+        String json = java.nio.file.Files.readString(file);
+        check(
+                belowZero
+                        && offline.getStatistic(org.bukkit.Statistic.JUMP) == 7
+                        && offline.getStatistic(org.bukkit.Statistic.DEATHS) == 0
+                        && offline.getStatistic(org.bukkit.Statistic.LEAVE_GAME) == 0
+                        && json.contains("\"minecraft:custom\":{\"minecraft:jump\":7,\"minecraft:deaths\":0}"),
+                "offline statistics file: " + json);
+        java.nio.file.Files.delete(file);
+        // What needs the server's newer interface versions reaches them.
+        java.util.Map<String, Runnable> calls = new java.util.LinkedHashMap<>();
+        calls.put("isVoidDamageEnabled", world::isVoidDamageEnabled);
+        calls.put("getTileEntityCount", world::getTileEntityCount);
+        calls.put("findLightningRod", () -> world.findLightningRod(new org.bukkit.Location(world, 0, 64, 0)));
+        calls.put("world PDC", () -> world.getPersistentDataContainer().isEmpty());
+        calls.put("getCombatTracker", () -> player.getCombatTracker().isInCombat());
+        calls.put("getFrictionState", zombie::getFrictionState);
+        calls.put("getPossibleExperienceReward", zombie::getPossibleExperienceReward);
+        calls.put("isInDaylight", zombie::isInDaylight);
+        calls.put("setMaxPlayers", () -> Layer.server.setMaxPlayers(30));
+        calls.put("setPauseWhenEmptyTime", () -> Layer.server.setPauseWhenEmptyTime(60));
+        calls.put("setRespawnWorld", () -> Layer.server.setRespawnWorld(world));
+        calls.put("updateResources", Layer.server::updateResources);
+        calls.put("craftItemResult", () -> Layer.server.craftItemResult(new org.bukkit.inventory.ItemStack[9], world));
+        calls.put("setWardenWarningLevel", () -> player.setWardenWarningLevel(1));
+        calls.put("setEnchantmentSeed", () -> player.setEnchantmentSeed(1));
+        calls.put("getSentChunkKeys", player::getSentChunkKeys);
+        calls.forEach((name, call) -> check(SelfTest.wired(call), name + " reaches the server"));
+        check(player.getVirtualHost() == null, "no virtual host from an older server");
+    }
+
+    /** Particles and level events as Vanilla takes them (#529). */
+    static void worldEffects() {
+        String dust = VParticles.text(
+                org.bukkit.Particle.DUST, new org.bukkit.Particle.DustOptions(org.bukkit.Color.RED, 1.5f));
+        check(
+                dust.startsWith("minecraft:dust{") && dust.contains("color:16711680") && dust.contains("scale:1.5"),
+                "dust particle: " + dust);
+        String trail = VParticles.text(
+                org.bukkit.Particle.TRAIL,
+                new org.bukkit.Particle.Trail(new org.bukkit.Location(null, 1, 2, 3), org.bukkit.Color.BLUE, 20));
+        check(trail.contains("duration:20") && trail.contains("color:255"), "trail particle: " + trail);
+        check(VParticles.text(org.bukkit.Particle.FLAME, null).equals("minecraft:flame"), "plain particle");
+        boolean missing = false;
+        try {
+            VParticles.text(org.bukkit.Particle.DUST, null);
+        } catch (IllegalArgumentException e) {
+            missing = true;
+        }
+        check(missing, "particle without its data is refused");
+        check(
+                VParticles.effectData(org.bukkit.Effect.SMOKE, org.bukkit.block.BlockFace.WEST) == 4
+                        && VParticles.effectData(org.bukkit.Effect.BONE_MEAL_USE, 15) == 15,
+                "level event data");
+    }
+}

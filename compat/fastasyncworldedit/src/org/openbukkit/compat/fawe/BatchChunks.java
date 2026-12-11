@@ -8,12 +8,12 @@ import static java.lang.foreign.ValueLayout.JAVA_LONG;
 import static java.lang.foreign.ValueLayout.JAVA_SHORT;
 
 import com.sk89q.worldedit.world.block.BlockTypesCache;
-import org.openbukkit.Api;
-import org.openbukkit.Ctx;
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.*;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
+import org.openbukkit.Api;
+import org.openbukkit.Ctx;
+import org.openbukkit.abi.*;
+import org.openbukkit.jvm.Native;
 
 /**
  * Whole chunk sections through the server's batch block functions ({@code soulshale.chunks}
@@ -90,7 +90,9 @@ final class BatchChunks {
      */
     private static int call(boolean write, int world, MemorySegment d) {
         MemorySegment handle = Api.world(world);
-        int status = write ? SoulChunks.write_queued(Native.plugin, handle, d) : SoulChunks.read_queued(Native.plugin, handle, d);
+        int status = write
+                ? SoulChunks.write_queued(Native.plugin, handle, d)
+                : SoulChunks.read_queued(Native.plugin, handle, d);
         MemorySegment ctx = Ctx.current();
         if (status == SoulCore.status.WRONG_OWNER && !ctx.equals(MemorySegment.NULL)) {
             status = write ? SoulChunks.write(ctx, handle, d) : SoulChunks.read(ctx, handle, d);
@@ -110,7 +112,14 @@ final class BatchChunks {
     }
 
     /** Reads every section of a chunk; null when it is not loaded (and {@code load} is false). */
-    static Snapshot read(OpenBukkitFaweAdapter adapter, int world, int x, int z, int minSection, int count, boolean load,
+    static Snapshot read(
+            OpenBukkitFaweAdapter adapter,
+            int world,
+            int x,
+            int z,
+            int minSection,
+            int count,
+            boolean load,
             boolean blockEntities) {
         Buffers b = BUFFERS.get();
         b.ensure(count);
@@ -168,8 +177,16 @@ final class BatchChunks {
      * 64 server biome ids with {@link #NO_BLOCK} for "keep", or null) and block entities (binary NBT).
      * Returns the number of blocks that changed; -1 when the chunk is not loaded.
      */
-    static int write(OpenBukkitFaweAdapter adapter, int world, int x, int z, int[] ys, char[][] blocks, int[][] biomes,
-            byte[] blockEntities, boolean update) {
+    static int write(
+            OpenBukkitFaweAdapter adapter,
+            int world,
+            int x,
+            int z,
+            int[] ys,
+            char[][] blocks,
+            int[][] biomes,
+            byte[] blockEntities,
+            boolean update) {
         int count = ys.length;
         Buffers b = BUFFERS.get();
         b.ensure(Math.max(count, 1));
@@ -204,17 +221,24 @@ final class BatchChunks {
             }
             items(r, SoulChunks.ChunkSection.palette, b.palettes.asSlice(4L * VOLUME * i), len);
             r.set(JAVA_INT, SoulChunks.ChunkSection.palette_len, len);
-            items(r, SoulChunks.ChunkSection.indices, section == null ? MemorySegment.NULL : b.indices.asSlice(2L * VOLUME * i),
+            items(
+                    r,
+                    SoulChunks.ChunkSection.indices,
+                    section == null ? MemorySegment.NULL : b.indices.asSlice(2L * VOLUME * i),
                     VOLUME);
             int[] cells = biomes == null ? null : biomes[i];
             if (cells != null) {
                 MemorySegment.copy(cells, 0, b.biomes, JAVA_INT, 4L * BIOMES * i, BIOMES);
             }
-            items(r, SoulChunks.ChunkSection.biomes, cells == null ? MemorySegment.NULL : b.biomes.asSlice(4L * BIOMES * i),
+            items(
+                    r,
+                    SoulChunks.ChunkSection.biomes,
+                    cells == null ? MemorySegment.NULL : b.biomes.asSlice(4L * BIOMES * i),
                     BIOMES);
         }
         var s = Native.scratch();
-        MemorySegment d = header(b, x, z, SoulChunks.batch_flag.LOAD | (update ? SoulChunks.batch_flag.UPDATE : 0), count);
+        MemorySegment d =
+                header(b, x, z, SoulChunks.batch_flag.LOAD | (update ? SoulChunks.batch_flag.UPDATE : 0), count);
         if (blockEntities != null && blockEntities.length > 0) {
             MemorySegment bytes = s.alloc(blockEntities.length);
             MemorySegment.copy(blockEntities, 0, bytes, JAVA_BYTE, 0, blockEntities.length);

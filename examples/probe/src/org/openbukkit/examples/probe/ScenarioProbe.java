@@ -64,8 +64,12 @@ final class ScenarioProbe implements CommandExecutor {
         line.put("result", result);
         try {
             Files.createDirectories(plugin.getDataFolder().toPath());
-            Files.writeString(plugin.getDataFolder().toPath().resolve("out.jsonl"), json(line) + "\n",
-                    StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+            Files.writeString(
+                    plugin.getDataFolder().toPath().resolve("out.jsonl"),
+                    json(line) + "\n",
+                    StandardCharsets.UTF_8,
+                    StandardOpenOption.CREATE,
+                    StandardOpenOption.APPEND);
         } catch (IOException e) {
             plugin.getLogger().severe("cannot write out.jsonl: " + e);
         }
@@ -125,23 +129,31 @@ final class ScenarioProbe implements CommandExecutor {
     private static final Map<String, Object> THREAD_POSITIONS = new java.util.concurrent.ConcurrentHashMap<>();
 
     static void startPositionReader() {
-        Thread reader = new Thread(() -> {
-            while (true) {
-                for (Player p : Bukkit.getOnlinePlayers()) {
-                    try {
-                        Location l = p.getLocation();
-                        THREAD_POSITIONS.put(p.getName(), List.of(l.getWorld().getName(), round(l.getX()), round(l.getY()), round(l.getZ())));
-                    } catch (RuntimeException e) {
-                        THREAD_POSITIONS.put(p.getName(), String.valueOf(e));
+        Thread reader = new Thread(
+                () -> {
+                    while (true) {
+                        for (Player p : Bukkit.getOnlinePlayers()) {
+                            try {
+                                Location l = p.getLocation();
+                                THREAD_POSITIONS.put(
+                                        p.getName(),
+                                        List.of(
+                                                l.getWorld().getName(),
+                                                round(l.getX()),
+                                                round(l.getY()),
+                                                round(l.getZ())));
+                            } catch (RuntimeException e) {
+                                THREAD_POSITIONS.put(p.getName(), String.valueOf(e));
+                            }
+                        }
+                        try {
+                            Thread.sleep(50);
+                        } catch (InterruptedException e) {
+                            return;
+                        }
                     }
-                }
-                try {
-                    Thread.sleep(50);
-                } catch (InterruptedException e) {
-                    return;
-                }
-            }
-        }, "probe position reader");
+                },
+                "probe position reader");
         reader.setDaemon(true);
         reader.start();
     }
@@ -153,7 +165,8 @@ final class ScenarioProbe implements CommandExecutor {
         io.papermc.paper.registry.RegistryKey<?> found = null;
         for (var f : key.getFields()) {
             try {
-                if (f.get(null) instanceof io.papermc.paper.registry.RegistryKey<?> k && k.key().value().equals(registry)) {
+                if (f.get(null) instanceof io.papermc.paper.registry.RegistryKey<?> k
+                        && k.key().value().equals(registry)) {
                     found = k;
                 }
             } catch (IllegalAccessException e) {
@@ -163,7 +176,8 @@ final class ScenarioProbe implements CommandExecutor {
         if (found == null) {
             return "unknown registry";
         }
-        Object value = io.papermc.paper.registry.RegistryAccess.registryAccess().getRegistry((io.papermc.paper.registry.RegistryKey) found)
+        Object value = io.papermc.paper.registry.RegistryAccess.registryAccess()
+                .getRegistry((io.papermc.paper.registry.RegistryKey) found)
                 .get(net.kyori.adventure.key.Key.key(entry));
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("exists", value != null);
@@ -188,7 +202,9 @@ final class ScenarioProbe implements CommandExecutor {
         m.put("flying", p.isFlying());
         m.put("allowFlight", p.getAllowFlight());
         m.put("op", p.isOp());
-        m.put("vehicle", p.getVehicle() == null ? null : p.getVehicle().getType().name());
+        m.put(
+                "vehicle",
+                p.getVehicle() == null ? null : p.getVehicle().getType().name());
         m.put("displayName", PLAIN.serialize(p.displayName()));
         m.put("listName", PLAIN.serialize(p.playerListName()));
         m.put("inventory", items(p.getInventory()));
@@ -203,8 +219,10 @@ final class ScenarioProbe implements CommandExecutor {
     private static Object skin(Player p) {
         for (var property : p.getPlayerProfile().getProperties()) {
             if (property.getName().equals("textures")) {
-                String json = new String(java.util.Base64.getDecoder().decode(property.getValue()), StandardCharsets.UTF_8);
-                java.util.regex.Matcher m = java.util.regex.Pattern.compile("\"url\"\\s*:\\s*\"([^\"]+)\"").matcher(json);
+                String json =
+                        new String(java.util.Base64.getDecoder().decode(property.getValue()), StandardCharsets.UTF_8);
+                java.util.regex.Matcher m = java.util.regex.Pattern.compile("\"url\"\\s*:\\s*\"([^\"]+)\"")
+                        .matcher(json);
                 return m.find() ? m.group(1) : "textures without a skin";
             }
         }
@@ -223,9 +241,11 @@ final class ScenarioProbe implements CommandExecutor {
                 continue;
             }
             String name = s.hasItemMeta() && s.getItemMeta().hasDisplayName()
-                    ? " '" + PLAIN.serialize(s.getItemMeta().displayName()) + "'" : "";
+                    ? " '" + PLAIN.serialize(s.getItemMeta().displayName()) + "'"
+                    : "";
             if (s.hasItemMeta() && s.getItemMeta().hasLore()) {
-                name += " " + s.getItemMeta().lore().stream().map(PLAIN::serialize).toList();
+                name += " "
+                        + s.getItemMeta().lore().stream().map(PLAIN::serialize).toList();
             }
             out.put(String.valueOf(i), s.getType().name() + " x" + s.getAmount() + name);
         }
@@ -288,7 +308,9 @@ final class ScenarioProbe implements CommandExecutor {
     }
 
     private static Object placeholders(String name, String text) throws ReflectiveOperationException {
-        Class<?> api = Class.forName("me.clip.placeholderapi.PlaceholderAPI", true,
+        Class<?> api = Class.forName(
+                "me.clip.placeholderapi.PlaceholderAPI",
+                true,
                 Bukkit.getPluginManager().getPlugin("PlaceholderAPI").getClass().getClassLoader());
         Method set = api.getMethod("setPlaceholders", OfflinePlayer.class, String.class);
         return set.invoke(null, Bukkit.getOfflinePlayer(name), text);
@@ -313,7 +335,9 @@ final class ScenarioProbe implements CommandExecutor {
         if (o instanceof Map<?, ?> m) {
             b.append('{');
             for (Map.Entry<?, ?> e : m.entrySet()) {
-                b.append(b.length() > 1 ? "," : "").append(ProbePlugin.quote(String.valueOf(e.getKey()))).append(':')
+                b.append(b.length() > 1 ? "," : "")
+                        .append(ProbePlugin.quote(String.valueOf(e.getKey())))
+                        .append(':')
                         .append(json(e.getValue()));
             }
             return b.append('}').toString();

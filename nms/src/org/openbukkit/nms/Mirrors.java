@@ -89,7 +89,8 @@ final class Mirrors {
         if (p.level() instanceof ShadowLevel level) {
             level.playerList().remove(p);
         }
-        Connection connection = (Connection) Fields.get(p.connection, ServerCommonPacketListenerImpl.class, "connection");
+        Connection connection =
+                (Connection) Fields.get(p.connection, ServerCommonPacketListenerImpl.class, "connection");
         ((io.netty.channel.Channel) Fields.get(connection, Connection.class, "channel")).close();
     }
 
@@ -111,13 +112,15 @@ final class Mirrors {
     private static void watchAttributes(Entity e) {
         if (e instanceof net.minecraft.world.entity.LivingEntity living) {
             var map = living.getAttributes();
-            var attributes = (Map<Holder<Attribute>, AttributeInstance>) Fields.get(map, AttributeMap.class, "attributes");
+            var attributes =
+                    (Map<Holder<Attribute>, AttributeInstance>) Fields.get(map, AttributeMap.class, "attributes");
             Fields.set(map, AttributeMap.class, "attributes", new WatchedAttributes(e.getUUID(), attributes));
         }
     }
 
     /** {@code AttributeMap.attributes} of a living mirror: a new attribute is registered on Soulshale's entity. */
-    private static final class WatchedAttributes extends Object2ObjectOpenHashMap<Holder<Attribute>, AttributeInstance> {
+    private static final class WatchedAttributes
+            extends Object2ObjectOpenHashMap<Holder<Attribute>, AttributeInstance> {
         private final transient UUID entity;
 
         WatchedAttributes(UUID entity, Map<Holder<Attribute>, AttributeInstance> from) {
@@ -129,7 +132,9 @@ final class Mirrors {
         public AttributeInstance put(Holder<Attribute> key, AttributeInstance value) {
             AttributeInstance old = super.put(key, value);
             if (old == null) {
-                key.unwrapKey().ifPresent(k -> Nms.host().registerAttribute(entity, k.identifier().toString()));
+                key.unwrapKey()
+                        .ifPresent(k -> Nms.host()
+                                .registerAttribute(entity, k.identifier().toString()));
             }
             return old;
         }
@@ -248,7 +253,8 @@ final class Mirrors {
     }
 
     private static io.netty.channel.Channel channel(ServerPlayer p) {
-        Connection connection = (Connection) Fields.get(p.connection, ServerCommonPacketListenerImpl.class, "connection");
+        Connection connection =
+                (Connection) Fields.get(p.connection, ServerCommonPacketListenerImpl.class, "connection");
         return (io.netty.channel.Channel) Fields.get(connection, Connection.class, "channel");
     }
 
@@ -264,10 +270,12 @@ final class Mirrors {
         ServerGamePacketListenerImpl listener = m.player.connection;
         Fields.set(tap.connection, Connection.class, "packetListener", listener);
         Fields.set(listener, ServerCommonPacketListenerImpl.class, "connection", tap.connection);
-        return own.moveHandlers(tap, task -> tap.loop.call(() -> {
-            task.run();
-            return null;
-        }));
+        return own.moveHandlers(
+                tap,
+                task -> tap.loop.call(() -> {
+                    task.run();
+                    return null;
+                }));
     }
 
     /** The player's profile as the server has it: its name and properties (the skin in {@code textures}). */
@@ -279,9 +287,11 @@ final class Mirrors {
                 properties.put(p.name(), p);
             }
         } else if (info.skinValue() != null && !info.skinValue().isEmpty()) {
-            properties.put("textures", info.skinSignature() == null || info.skinSignature().isEmpty()
-                    ? new Property("textures", info.skinValue())
-                    : new Property("textures", info.skinValue(), info.skinSignature()));
+            properties.put(
+                    "textures",
+                    info.skinSignature() == null || info.skinSignature().isEmpty()
+                            ? new Property("textures", info.skinValue())
+                            : new Property("textures", info.skinValue(), info.skinSignature()));
         }
         return new GameProfile(info.uuid(), info.name(), new PropertyMap(properties.build()));
     }
@@ -289,10 +299,13 @@ final class Mirrors {
     private static List<Property> properties(String json) {
         List<Property> out = new java.util.ArrayList<>();
         try {
-            for (com.google.gson.JsonElement e : com.google.gson.JsonParser.parseString(json).getAsJsonArray()) {
+            for (com.google.gson.JsonElement e :
+                    com.google.gson.JsonParser.parseString(json).getAsJsonArray()) {
                 com.google.gson.JsonObject o = e.getAsJsonObject();
                 com.google.gson.JsonElement sig = o.get("signature");
-                out.add(new Property(o.get("name").getAsString(), o.get("value").getAsString(),
+                out.add(new Property(
+                        o.get("name").getAsString(),
+                        o.get("value").getAsString(),
                         sig == null || sig.isJsonNull() ? null : sig.getAsString()));
             }
         } catch (RuntimeException e) {

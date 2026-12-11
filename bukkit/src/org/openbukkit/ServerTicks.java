@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import com.destroystokyo.paper.event.server.ServerTickEndEvent;
-import com.destroystokyo.paper.event.server.ServerTickStartEvent;
-import org.openbukkit.abi.SoulServer;
-import java.lang.foreign.MemorySegment;
-import org.bukkit.Bukkit;
-
 import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
+
+import com.destroystokyo.paper.event.server.ServerTickEndEvent;
+import com.destroystokyo.paper.event.server.ServerTickStartEvent;
+import java.lang.foreign.MemorySegment;
+import org.bukkit.Bukkit;
+import org.openbukkit.abi.SoulServer;
 
 /**
  * Paper's {@link ServerTickStartEvent} and {@link ServerTickEndEvent}: a task of the main thread

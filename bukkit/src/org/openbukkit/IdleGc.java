@@ -16,6 +16,7 @@ final class IdleGc {
             Long.getLong("openbukkit.jvm.idle-gc-delay", Long.getLong("openbukkit.jvm.idle-gc-delay", 0)) * 1000;
     /** How long no plugin generator may have run before the collection. */
     private static final long GENERATION_QUIET_MS = 15_000;
+
     private static boolean pending;
     /** When the pending collection runs ({@link System#currentTimeMillis}). */
     private static long due;
@@ -33,34 +34,36 @@ final class IdleGc {
             return;
         }
         pending = true;
-        Thread thread = new Thread(() -> {
-            try {
-                while (true) {
-                    long wait;
-                    synchronized (IdleGc.class) {
-                        wait = due - System.currentTimeMillis();
-                        if (wait <= 0 && Generators.busy(GENERATION_QUIET_MS)) {
-                            // not while a world is generated: the heap it shrinks grows again at
-                            // once, and the collection stops the generation (#700)
-                            due = System.currentTimeMillis() + GENERATION_QUIET_MS;
-                            wait = GENERATION_QUIET_MS;
-                        } else if (wait <= 0) {
-                            pending = false;
-                            break;
+        Thread thread = new Thread(
+                () -> {
+                    try {
+                        while (true) {
+                            long wait;
+                            synchronized (IdleGc.class) {
+                                wait = due - System.currentTimeMillis();
+                                if (wait <= 0 && Generators.busy(GENERATION_QUIET_MS)) {
+                                    // not while a world is generated: the heap it shrinks grows again at
+                                    // once, and the collection stops the generation (#700)
+                                    due = System.currentTimeMillis() + GENERATION_QUIET_MS;
+                                    wait = GENERATION_QUIET_MS;
+                                } else if (wait <= 0) {
+                                    pending = false;
+                                    break;
+                                }
+                            }
+                            Thread.sleep(wait);
                         }
+                    } catch (InterruptedException e) {
+                        synchronized (IdleGc.class) {
+                            pending = false;
+                        }
+                        return;
                     }
-                    Thread.sleep(wait);
-                }
-            } catch (InterruptedException e) {
-                synchronized (IdleGc.class) {
-                    pending = false;
-                }
-                return;
-            }
-            if (server.players.isEmpty()) {
-                System.gc();
-            }
-        }, "Open Bukkit Layer idle GC");
+                    if (server.players.isEmpty()) {
+                        System.gc();
+                    }
+                },
+                "Open Bukkit Layer idle GC");
         thread.setDaemon(true);
         thread.setPriority(Thread.MIN_PRIORITY);
         thread.start();

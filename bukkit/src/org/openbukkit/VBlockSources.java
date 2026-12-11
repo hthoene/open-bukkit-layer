@@ -16,8 +16,8 @@ import org.bukkit.block.BlockFace;
 import org.bukkit.entity.AbstractArrow;
 import org.bukkit.entity.AbstractWindCharge;
 import org.bukkit.entity.Egg;
-import org.bukkit.entity.Entity;
 import org.bukkit.entity.EnderPearl;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.LingeringPotion;
 import org.bukkit.entity.Projectile;
@@ -92,13 +92,17 @@ final class VBlockSources {
 
         @Override
         @SuppressWarnings("unchecked")
-        public <T extends Projectile> T launchProjectile(Class<? extends T> projectile, Vector velocity, Consumer<? super T> function) {
+        public <T extends Projectile> T launchProjectile(
+                Class<? extends T> projectile, Vector velocity, Consumer<? super T> function) {
             VEntityKinds.notNull(projectile, "Projectile class");
             if (block.getType() != Material.DISPENSER) {
                 throw new IllegalArgumentException("Block is no longer dispenser");
             }
-            BlockFace face = block.getBlockData() instanceof org.bukkit.block.data.Directional d ? d.getFacing() : BlockFace.NORTH;
-            Location at = block.getLocation().add(0.5 + 0.7 * face.getModX(), 0.5 + 0.7 * face.getModY(), 0.5 + 0.7 * face.getModZ());
+            BlockFace face = block.getBlockData() instanceof org.bukkit.block.data.Directional d
+                    ? d.getFacing()
+                    : BlockFace.NORTH;
+            Location at = block.getLocation()
+                    .add(0.5 + 0.7 * face.getModX(), 0.5 + 0.7 * face.getModY(), 0.5 + 0.7 * face.getModZ());
             Vector direction = new Vector(face.getModX(), face.getModY() + 0.1f, face.getModZ());
             Map<String, Object> nbt = new LinkedHashMap<>();
             EntityType type;
@@ -116,7 +120,9 @@ final class VBlockSources {
                 type = EntityType.EXPERIENCE_BOTTLE;
                 motion = shoot(direction, 1.375f, 3);
             } else if (ThrownPotion.class.isAssignableFrom(projectile)) {
-                type = LingeringPotion.class.isAssignableFrom(projectile) ? EntityType.LINGERING_POTION : EntityType.SPLASH_POTION;
+                type = LingeringPotion.class.isAssignableFrom(projectile)
+                        ? EntityType.LINGERING_POTION
+                        : EntityType.SPLASH_POTION;
                 motion = shoot(direction, 1.375f, 3);
             } else if (AbstractArrow.class.isAssignableFrom(projectile)) {
                 type = SpectralArrow.class.isAssignableFrom(projectile) ? EntityType.SPECTRAL_ARROW : EntityType.ARROW;
@@ -127,8 +133,10 @@ final class VBlockSources {
                 type = EntityType.SMALL_FIREBALL;
                 Random r = ThreadLocalRandom.current();
                 // FireChargeItem: the face with a triangular spread, at the default acceleration (0.1).
-                motion = new Vector(triangle(r, face.getModX()), triangle(r, face.getModY()), triangle(r, face.getModZ()))
-                        .normalize().multiply(0.1);
+                motion = new Vector(
+                                triangle(r, face.getModX()), triangle(r, face.getModY()), triangle(r, face.getModZ()))
+                        .normalize()
+                        .multiply(0.1);
             } else if (AbstractWindCharge.class.isAssignableFrom(projectile)) {
                 type = EntityType.WIND_CHARGE;
                 motion = shoot(direction, 1.0f, 6.6666665f);
@@ -160,21 +168,34 @@ final class VBlockSources {
     }
 
     /** {@code Projectile.shoot}: the direction with a triangular spread of {@code inaccuracy}, times the power. */
+    // IdentityBinaryExpression: two draws of the random source (Vanilla's triangular spread), not one value twice.
+    @SuppressWarnings("IdentityBinaryExpression")
     private static Vector shoot(Vector direction, float power, float inaccuracy) {
         Random r = ThreadLocalRandom.current();
         double spread = 0.0172275 * inaccuracy;
-        return direction.clone().normalize().add(new Vector(spread * (r.nextDouble() - r.nextDouble()),
-                spread * (r.nextDouble() - r.nextDouble()), spread * (r.nextDouble() - r.nextDouble()))).multiply(power);
+        return direction
+                .clone()
+                .normalize()
+                .add(new Vector(
+                        spread * (r.nextDouble() - r.nextDouble()),
+                        spread * (r.nextDouble() - r.nextDouble()),
+                        spread * (r.nextDouble() - r.nextDouble())))
+                .multiply(power);
     }
 
     /** {@code RandomSource.triangle(mode, 0.11485)}. */
+    // IdentityBinaryExpression: two draws of the random source (Vanilla's triangular spread), not one value twice.
+    @SuppressWarnings("IdentityBinaryExpression")
     private static double triangle(Random r, double mode) {
         return mode + 0.11485000000000001 * (r.nextDouble() - r.nextDouble());
     }
 
     /** A block call of {@code soulshale.blocks} at a position that writes a flag. */
     interface PosCall {
-        int call(java.lang.foreign.MemorySegment ctx, java.lang.foreign.MemorySegment world, java.lang.foreign.MemorySegment pos,
+        int call(
+                java.lang.foreign.MemorySegment ctx,
+                java.lang.foreign.MemorySegment world,
+                java.lang.foreign.MemorySegment pos,
                 java.lang.foreign.MemorySegment out);
     }
 

@@ -23,6 +23,7 @@ final class VMapCanvas implements MapCanvas {
     private final byte[] pixels = new byte[SIZE * SIZE];
     /** What the renderers before this one drew in the current render. */
     byte[] base = new byte[SIZE * SIZE];
+
     private MapCursorCollection cursors = new MapCursorCollection();
 
     VMapCanvas(VMapView view) {

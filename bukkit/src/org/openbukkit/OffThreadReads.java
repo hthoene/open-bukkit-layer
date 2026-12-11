@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.SoulCore;
-import org.openbukkit.abi.SoulPlayers;
+import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
+import static java.lang.foreign.ValueLayout.JAVA_FLOAT;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+
 import java.lang.foreign.MemorySegment;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
@@ -12,10 +13,9 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import org.bukkit.Location;
-
-import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
-import static java.lang.foreign.ValueLayout.JAVA_FLOAT;
-import static java.lang.foreign.ValueLayout.JAVA_INT;
+import org.openbukkit.abi.SoulCore;
+import org.openbukkit.abi.SoulPlayers;
+import org.openbukkit.jvm.Native;
 
 /**
  * Player positions for threads outside the layer's callbacks. Paper lets any thread read
@@ -27,6 +27,7 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
 final class OffThreadReads {
     /** How long the first read of a player waits for its world's tick. */
     private static final long FIRST_WAIT_MS = 100;
+
     private static final Set<VPlayer> READ = ConcurrentHashMap.newKeySet();
     /** The worlds (ids) with a refresh task. */
     private static final Set<Integer> WORLDS = ConcurrentHashMap.newKeySet();
@@ -93,7 +94,8 @@ final class OffThreadReads {
             return false;
         }
         into.setWorld(world);
-        into.set(out.get(JAVA_DOUBLE, SoulPlayers.PlayerPosition.pos + SoulCore.Vec3.x),
+        into.set(
+                out.get(JAVA_DOUBLE, SoulPlayers.PlayerPosition.pos + SoulCore.Vec3.x),
                 out.get(JAVA_DOUBLE, SoulPlayers.PlayerPosition.pos + SoulCore.Vec3.y),
                 out.get(JAVA_DOUBLE, SoulPlayers.PlayerPosition.pos + SoulCore.Vec3.z));
         into.setYaw(out.get(JAVA_FLOAT, SoulPlayers.PlayerPosition.yaw));

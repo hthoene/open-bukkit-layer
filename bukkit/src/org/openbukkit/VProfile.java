@@ -3,11 +3,11 @@ package org.openbukkit;
 
 import com.destroystokyo.paper.profile.PlayerProfile;
 import com.destroystokyo.paper.profile.ProfileProperty;
-import org.openbukkit.jvm.Native;
 import java.lang.invoke.MethodHandle;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
+import org.openbukkit.jvm.Native;
 
 /** A player's profile (UUID, name, properties). */
 public abstract class VProfile implements PlayerProfile {
@@ -120,7 +120,8 @@ public abstract class VProfile implements PlayerProfile {
                 id = known.getUniqueId();
                 name = known.getName() != null ? known.getName() : name;
             } else if (!onlineMode) {
-                id = UUID.nameUUIDFromBytes(("OfflinePlayer:" + name).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                id = UUID.nameUUIDFromBytes(
+                        ("OfflinePlayer:" + name).getBytes(java.nio.charset.StandardCharsets.UTF_8));
             }
         }
         if (name == null && id != null) {
@@ -178,7 +179,9 @@ public abstract class VProfile implements PlayerProfile {
             for (ProfileProperty p : properties) {
                 if (p.getName().equals("textures")) {
                     try {
-                        String text = new String(java.util.Base64.getDecoder().decode(p.getValue()), java.nio.charset.StandardCharsets.UTF_8);
+                        String text = new String(
+                                java.util.Base64.getDecoder().decode(p.getValue()),
+                                java.nio.charset.StandardCharsets.UTF_8);
                         return com.google.gson.JsonParser.parseString(text).getAsJsonObject();
                     } catch (RuntimeException e) {
                         return new com.google.gson.JsonObject();
@@ -190,7 +193,9 @@ public abstract class VProfile implements PlayerProfile {
 
         private com.google.gson.JsonObject texture(String kind) {
             com.google.gson.JsonObject j = json();
-            return j.has("textures") && j.getAsJsonObject("textures").has(kind) ? j.getAsJsonObject("textures").getAsJsonObject(kind) : null;
+            return j.has("textures") && j.getAsJsonObject("textures").has(kind)
+                    ? j.getAsJsonObject("textures").getAsJsonObject(kind)
+                    : null;
         }
 
         private static java.net.URL url(com.google.gson.JsonObject texture) {
@@ -235,8 +240,10 @@ public abstract class VProfile implements PlayerProfile {
             }
             j.addProperty("signatureRequired", false);
             j.add("textures", textures);
-            properties.add(new ProfileProperty("textures",
-                    java.util.Base64.getEncoder().encodeToString(j.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8))));
+            properties.add(new ProfileProperty(
+                    "textures",
+                    java.util.Base64.getEncoder()
+                            .encodeToString(j.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8))));
         }
 
         @Override
@@ -267,8 +274,15 @@ public abstract class VProfile implements PlayerProfile {
         @Override
         public SkinModel getSkinModel() {
             com.google.gson.JsonObject skin = texture("SKIN");
-            return skin != null && skin.has("metadata") && skin.getAsJsonObject("metadata").has("model")
-                    && skin.getAsJsonObject("metadata").get("model").getAsString().equals("slim") ? SkinModel.SLIM : SkinModel.CLASSIC;
+            return skin != null
+                            && skin.has("metadata")
+                            && skin.getAsJsonObject("metadata").has("model")
+                            && skin.getAsJsonObject("metadata")
+                                    .get("model")
+                                    .getAsString()
+                                    .equals("slim")
+                    ? SkinModel.SLIM
+                    : SkinModel.CLASSIC;
         }
 
         @Override

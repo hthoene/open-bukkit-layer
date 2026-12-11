@@ -15,6 +15,7 @@ final class Fields {
 
     /** {@code sun.misc.Unsafe.allocateInstance}, looked up by name (jdk.unsupported). */
     private static final java.lang.invoke.MethodHandle ALLOCATE;
+
     private static final Map<String, Field> CACHE = new ConcurrentHashMap<>();
 
     static {
@@ -23,7 +24,8 @@ final class Fields {
             Field f = type.getDeclaredField("theUnsafe");
             f.setAccessible(true);
             ALLOCATE = java.lang.invoke.MethodHandles.lookup()
-                    .findVirtual(type, "allocateInstance", java.lang.invoke.MethodType.methodType(Object.class, Class.class))
+                    .findVirtual(
+                            type, "allocateInstance", java.lang.invoke.MethodType.methodType(Object.class, Class.class))
                     .bindTo(f.get(null));
         } catch (ReflectiveOperationException e) {
             throw new ExceptionInInitializerError(e);

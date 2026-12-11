@@ -13,8 +13,8 @@ public class MovingObjectPositionBlock implements Cloneable {
 
     public MovingObjectPositionBlock() {}
 
-    public MovingObjectPositionBlock(BlockPosition position, Vector posVector, EnumWrappers.Direction direction,
-            boolean insideBlock) {
+    public MovingObjectPositionBlock(
+            BlockPosition position, Vector posVector, EnumWrappers.Direction direction, boolean insideBlock) {
         this.position = position;
         this.posVector = posVector;
         this.direction = direction;

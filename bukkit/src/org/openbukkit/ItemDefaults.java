@@ -1,14 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.SoulCore;
-import org.openbukkit.abi.SoulData;
-import org.openbukkit.abi.SoulItems;
 import io.papermc.paper.datacomponent.DataComponentType;
 import java.lang.foreign.MemorySegment;
 import java.util.Collections;
@@ -20,8 +18,10 @@ import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Registry;
 import org.bukkit.inventory.meta.ItemMeta;
-
-import static java.lang.foreign.ValueLayout.JAVA_INT;
+import org.openbukkit.abi.SoulCore;
+import org.openbukkit.abi.SoulData;
+import org.openbukkit.abi.SoulItems;
+import org.openbukkit.jvm.Native;
 
 /**
  * The facts of an item type that live in its default components (Vanilla's item prototype), read
@@ -44,7 +44,8 @@ public final class ItemDefaults {
             return null;
         }
         try {
-            return Native.readString(buf -> SoulItems.component(Native.plugin, stack, Native.scratchKept().str(id), buf));
+            return Native.readString(buf -> SoulItems.component(
+                    Native.plugin, stack, Native.scratchKept().str(id), buf));
         } finally {
             Api.release(stack);
         }
@@ -119,7 +120,8 @@ public final class ItemDefaults {
             json = JsonParser.parseString(Native.sunk());
         } else {
             int colon = id.indexOf(':');
-            String path = "data/" + id.substring(0, colon) + "/context_int_provider/" + id.substring(colon + 1) + ".json";
+            String path =
+                    "data/" + id.substring(0, colon) + "/context_int_provider/" + id.substring(colon + 1) + ".json";
             json = VanillaJar.json(VanillaJar.read(path::equals), path);
         }
         return json == null ? 0 : chance(json);
@@ -170,6 +172,6 @@ public final class ItemDefaults {
 
     /** {@code ItemType.getItemMetaClass}: the meta interface the layer gives stacks of {@code type}. */
     public static Class<? extends ItemMeta> metaClass(Material type) {
-        return VItemMeta.metaInterface(type);
+        return VItemMetaReading.metaInterface(type);
     }
 }

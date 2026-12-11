@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.*;
 import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
@@ -20,8 +20,8 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.Style;
-
-import static java.lang.foreign.ValueLayout.JAVA_INT;
+import org.openbukkit.abi.*;
+import org.openbukkit.jvm.Native;
 
 /**
  * Clientbound play packets the layer builds itself (the scoreboards of plugins, which only their
@@ -38,8 +38,15 @@ final class ClientPackets {
         return IDS.computeIfAbsent(name, n -> {
             var s = Native.scratch();
             MemorySegment out = s.alloc(4);
-            return SoulNetwork.packet_id(Native.plugin, SoulNetwork.packet_state.PLAY, SoulNetwork.packet_direction.CLIENTBOUND, s.str(n), out)
-                    == SoulCore.status.OK ? out.get(JAVA_INT, 0) : -1;
+            return SoulNetwork.packet_id(
+                                    Native.plugin,
+                                    SoulNetwork.packet_state.PLAY,
+                                    SoulNetwork.packet_direction.CLIENTBOUND,
+                                    s.str(n),
+                                    out)
+                            == SoulCore.status.OK
+                    ? out.get(JAVA_INT, 0)
+                    : -1;
         });
     }
 

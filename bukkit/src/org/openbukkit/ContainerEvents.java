@@ -1,8 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.abi.SoulCore;
-import org.openbukkit.abi.SoulEvents;
+import static java.lang.foreign.ValueLayout.ADDRESS;
+import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static java.lang.foreign.ValueLayout.JAVA_LONG;
+import static org.openbukkit.Events.str;
+import static org.openbukkit.Events.uuid;
+import static org.openbukkit.Events.world;
+
 import io.papermc.paper.event.inventory.ItemCraftedEvent;
 import io.papermc.paper.event.inventory.PrepareHopperTransferEvent;
 import java.lang.foreign.MemorySegment;
@@ -33,14 +39,8 @@ import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.InventoryView;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.Recipe;
-
-import static org.openbukkit.Events.str;
-import static org.openbukkit.Events.uuid;
-import static org.openbukkit.Events.world;
-import static java.lang.foreign.ValueLayout.ADDRESS;
-import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
-import static java.lang.foreign.ValueLayout.JAVA_INT;
-import static java.lang.foreign.ValueLayout.JAVA_LONG;
+import org.openbukkit.abi.SoulCore;
+import org.openbukkit.abi.SoulEvents;
 
 /**
  * Native container events → Bukkit events: furnaces smelting, burning fuel and giving their
@@ -76,7 +76,8 @@ final class ContainerEvents {
     }
 
     /** Writes a changed stack into a stack handle field (a new handle the host takes). */
-    static Runnable stackBack(MemorySegment e, long offset, java.util.function.Supplier<ItemStack> now, ItemStack first) {
+    static Runnable stackBack(
+            MemorySegment e, long offset, java.util.function.Supplier<ItemStack> now, ItemStack first) {
         ItemStack[] written = {first.clone()};
         return () -> {
             ItemStack s = now.get();
@@ -95,7 +96,8 @@ final class ContainerEvents {
         }
         Block block = WorldEvents.block(w, WorldEvents.pos(e, SoulEvents.SmeltEvent.pos));
         ItemStack result = WorldEvents.stack(e, SoulEvents.SmeltEvent.result);
-        FurnaceSmeltEvent event = new FurnaceSmeltEvent(block, WorldEvents.stack(e, SoulEvents.SmeltEvent.input), result);
+        FurnaceSmeltEvent event =
+                new FurnaceSmeltEvent(block, WorldEvents.stack(e, SoulEvents.SmeltEvent.input), result);
         return EventStates.Fire.of(e, event, stackBack(e, SoulEvents.SmeltEvent.result, event::getResult, result));
     }
 
@@ -105,7 +107,9 @@ final class ContainerEvents {
             return null;
         }
         Block block = WorldEvents.block(w, WorldEvents.pos(e, SoulEvents.FuelBurnEvent.pos));
-        FurnaceBurnEvent event = new FurnaceBurnEvent(block, WorldEvents.stack(e, SoulEvents.FuelBurnEvent.fuel),
+        FurnaceBurnEvent event = new FurnaceBurnEvent(
+                block,
+                WorldEvents.stack(e, SoulEvents.FuelBurnEvent.fuel),
                 e.get(JAVA_INT, SoulEvents.FuelBurnEvent.burn_ticks));
         return EventStates.Fire.of(e, event, () -> {
             e.set(JAVA_INT, SoulEvents.FuelBurnEvent.burn_ticks, event.getBurnTime());
@@ -123,9 +127,10 @@ final class ContainerEvents {
         }
         Block block = WorldEvents.block(w, WorldEvents.pos(e, SoulEvents.FurnaceExtractEvent.pos));
         ItemStack item = WorldEvents.stack(e, SoulEvents.FurnaceExtractEvent.item);
-        FurnaceExtractEvent event = new FurnaceExtractEvent(p, block, item, item.getAmount(),
-                e.get(JAVA_INT, SoulEvents.FurnaceExtractEvent.experience));
-        return EventStates.Fire.of(e, event, () -> e.set(JAVA_INT, SoulEvents.FurnaceExtractEvent.experience, event.getExpToDrop()));
+        FurnaceExtractEvent event = new FurnaceExtractEvent(
+                p, block, item, item.getAmount(), e.get(JAVA_INT, SoulEvents.FurnaceExtractEvent.experience));
+        return EventStates.Fire.of(
+                e, event, () -> e.set(JAVA_INT, SoulEvents.FurnaceExtractEvent.experience, event.getExpToDrop()));
     }
 
     private static Events.State brew(MemorySegment e) {
@@ -158,8 +163,10 @@ final class ContainerEvents {
 
     /** The inventory at a position: a container block's, else the hopper minecart's. */
     static Inventory inventoryAt(VWorld w, MemorySegment e, long offset, Entity minecart) {
-        Block b = w.getBlockAt((int) Math.floor(e.get(JAVA_DOUBLE, offset + SoulCore.Vec3.x)),
-                (int) Math.floor(e.get(JAVA_DOUBLE, offset + SoulCore.Vec3.y)), (int) Math.floor(e.get(JAVA_DOUBLE, offset + SoulCore.Vec3.z)));
+        Block b = w.getBlockAt(
+                (int) Math.floor(e.get(JAVA_DOUBLE, offset + SoulCore.Vec3.x)),
+                (int) Math.floor(e.get(JAVA_DOUBLE, offset + SoulCore.Vec3.y)),
+                (int) Math.floor(e.get(JAVA_DOUBLE, offset + SoulCore.Vec3.z)));
         if (b.getState() instanceof Container c) {
             return c.getInventory();
         }
@@ -199,7 +206,8 @@ final class ContainerEvents {
             }
         }
         return Events.listens(InventoryMoveItemEvent.class)
-                ? EventStates.Fire.of(e, new InventoryMoveItemEvent(from, item, to, sourceMoves)) : null;
+                ? EventStates.Fire.of(e, new InventoryMoveItemEvent(from, item, to, sourceMoves))
+                : null;
     }
 
     /** The first slot of an inventory holding a stack like this one; -1 for none. */
@@ -232,7 +240,8 @@ final class ContainerEvents {
             int button = e.get(JAVA_INT, SoulEvents.CraftEvent.button);
             ClickType click = WorldEvents.clickType(e.get(JAVA_INT, SoulEvents.CraftEvent.click), button, 0);
             InventoryAction action = WorldEvents.action(click, result, p.getItemOnCursor(), 0);
-            event = recipe != null ? new CraftItemEvent(recipe, view, InventoryType.SlotType.RESULT, 0, click, action)
+            event = recipe != null
+                    ? new CraftItemEvent(recipe, view, InventoryType.SlotType.RESULT, 0, click, action)
                     : new InventoryClickEvent(view, InventoryType.SlotType.RESULT, 0, click, action);
         }
         EventStates.Fire fire = new EventStates.Fire(e, event == null ? List.of() : List.of(event), null);
@@ -267,7 +276,8 @@ final class ContainerEvents {
             if (p == null || !Events.listens(PrepareAnvilEvent.class)) {
                 return null;
             }
-            return new AnvilPrepare(e, VMenuViews.anvilView(p), WorldEvents.stack(e, SoulEvents.AnvilPrepareEvent.result));
+            return new AnvilPrepare(
+                    e, VMenuViews.anvilView(p), WorldEvents.stack(e, SoulEvents.AnvilPrepareEvent.result));
         }
 
         @Override

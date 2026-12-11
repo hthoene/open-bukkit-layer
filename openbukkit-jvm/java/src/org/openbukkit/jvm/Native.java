@@ -1,7 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 package org.openbukkit.jvm;
 
-import org.openbukkit.abi.SoulCore;
+import static java.lang.foreign.ValueLayout.ADDRESS;
+import static java.lang.foreign.ValueLayout.JAVA_BYTE;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static java.lang.foreign.ValueLayout.JAVA_LONG;
+import static java.lang.foreign.ValueLayout.JAVA_SHORT;
+
 import java.io.ByteArrayOutputStream;
 import java.io.PrintWriter;
 import java.io.StringWriter;
@@ -20,12 +25,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import java.util.function.Function;
-
-import static java.lang.foreign.ValueLayout.ADDRESS;
-import static java.lang.foreign.ValueLayout.JAVA_BYTE;
-import static java.lang.foreign.ValueLayout.JAVA_INT;
-import static java.lang.foreign.ValueLayout.JAVA_LONG;
-import static java.lang.foreign.ValueLayout.JAVA_SHORT;
+import org.openbukkit.abi.SoulCore;
 
 /**
  * Access to the host: the function table, the plugin id, linking of downcalls and upcalls, and
@@ -104,8 +104,8 @@ public final class Native {
             str.set(ADDRESS, SoulCore.Str.ptr, data);
             str.set(JAVA_LONG, SoulCore.Str.len, bytes.length);
             MemorySegment found = arena.allocate(JAVA_SHORT);
-            MemorySegment table = (MemorySegment) Root.INTERFACE.invokeExact(
-                    plugin, str, (short) major, (short) minor, found);
+            MemorySegment table =
+                    (MemorySegment) Root.INTERFACE.invokeExact(plugin, str, (short) major, (short) minor, found);
             if (table.equals(MemorySegment.NULL)) {
                 return MemorySegment.NULL;
             }
@@ -134,9 +134,14 @@ public final class Native {
         if (offset + 8 > table.byteSize()) {
             MethodHandle fail = MethodHandles.throwException(
                     descriptor.toMethodType().returnType(), UnsupportedOperationException.class);
-            fail = MethodHandles.foldArguments(fail, MethodHandles.constant(UnsupportedOperationException.class,
-                    new UnsupportedOperationException("this server does not support this call (its plugin API lacks it)")));
-            return MethodHandles.dropArguments(fail, 0, descriptor.toMethodType().parameterList());
+            fail = MethodHandles.foldArguments(
+                    fail,
+                    MethodHandles.constant(
+                            UnsupportedOperationException.class,
+                            new UnsupportedOperationException(
+                                    "this server does not support this call (its plugin API lacks it)")));
+            return MethodHandles.dropArguments(
+                    fail, 0, descriptor.toMethodType().parameterList());
         }
         MemorySegment fn = table.get(ADDRESS, offset);
         return critical
@@ -172,12 +177,18 @@ public final class Native {
         try {
             var lookup = MethodHandles.lookup();
             MethodHandle enter = lookup.findStatic(Native.class, "enterUpcall", MethodType.methodType(long.class));
-            MethodHandle leave = lookup.findStatic(Native.class, "leaveUpcall", MethodType.methodType(void.class, long.class));
+            MethodHandle leave =
+                    lookup.findStatic(Native.class, "leaveUpcall", MethodType.methodType(void.class, long.class));
             Class<?> r = target.type().returnType();
             MethodHandle cleanup = r == void.class
                     ? MethodHandles.dropArguments(leave, 0, Throwable.class)
-                    : MethodHandles.foldArguments(MethodHandles.dropArguments(
-                            MethodHandles.dropArguments(MethodHandles.identity(r), 0, Throwable.class), 2, long.class), 2, leave);
+                    : MethodHandles.foldArguments(
+                            MethodHandles.dropArguments(
+                                    MethodHandles.dropArguments(MethodHandles.identity(r), 0, Throwable.class),
+                                    2,
+                                    long.class),
+                            2,
+                            leave);
             MethodHandle body = MethodHandles.tryFinally(MethodHandles.dropArguments(target, 0, long.class), cleanup);
             return MethodHandles.foldArguments(body, enter);
         } catch (ReflectiveOperationException e) {
@@ -211,13 +222,16 @@ public final class Native {
         MethodType type = descriptor.toMethodType();
         MethodHandle target;
         try {
-            target = MethodHandles.privateLookupIn(owner, MethodHandles.lookup()).findStatic(owner, name, type);
+            target =
+                    MethodHandles.privateLookupIn(owner, MethodHandles.lookup()).findStatic(owner, name, type);
         } catch (ReflectiveOperationException e) {
             throw new IllegalArgumentException(e);
         }
         Site site = SITES.computeIfAbsent(owner.getName() + "#" + name + type.toMethodDescriptorString(), k -> {
             MutableCallSite cs = new MutableCallSite(MethodHandles.empty(type));
-            return new Site(cs, LINKER.upcallStub(guarded(cs.dynamicInvoker()), descriptor, Arena.global()),
+            return new Site(
+                    cs,
+                    LINKER.upcallStub(guarded(cs.dynamicInvoker()), descriptor, Arena.global()),
                     owner.getClassLoader() == Native.class.getClassLoader());
         });
         site.site.setTarget(target);
@@ -231,8 +245,8 @@ public final class Native {
      * host still makes then reaches none of them.
      */
     static void releaseUpcalls() {
-        MutableCallSite[] sites = SITES.values().stream().filter(s -> !s.own).map(Site::site)
-                .toArray(MutableCallSite[]::new);
+        MutableCallSite[] sites =
+                SITES.values().stream().filter(s -> !s.own).map(Site::site).toArray(MutableCallSite[]::new);
         for (MutableCallSite site : sites) {
             site.setTarget(MethodHandles.empty(site.type()));
         }
@@ -265,7 +279,8 @@ public final class Native {
      * the end of its record, #809) answers the same visible garbage every time instead of whatever
      * an earlier call left there.
      */
-    public static final boolean CHECKS = Boolean.getBoolean("openbukkit.abi.checks") || Native.class.desiredAssertionStatus();
+    public static final boolean CHECKS =
+            Boolean.getBoolean("openbukkit.abi.checks") || Native.class.desiredAssertionStatus();
     /** The byte unwritten scratch memory holds in {@link #CHECKS} runs. */
     public static final byte POISON = (byte) 0xA5;
 
@@ -405,7 +420,13 @@ public final class Native {
     private static void sinkWrite(MemorySegment state, MemorySegment bytes) {
         long len = bytes.get(JAVA_LONG, SoulCore.Bytes.len);
         if (len > 0) {
-            SINK.get().write(bytes.get(ADDRESS, SoulCore.Bytes.ptr).reinterpret(len).toArray(JAVA_BYTE), 0, (int) len);
+            SINK.get()
+                    .write(
+                            bytes.get(ADDRESS, SoulCore.Bytes.ptr)
+                                    .reinterpret(len)
+                                    .toArray(JAVA_BYTE),
+                            0,
+                            (int) len);
         }
     }
 

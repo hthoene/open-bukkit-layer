@@ -40,11 +40,14 @@ final class Opened {
      * (an empty set) or the named ones.
      */
     private static final Map<String, Set<String>> KEEP_FIELDS = Map.of(
-            "net/minecraft/server/network/ServerConnectionListener", Set.of(),
-            "net/minecraft/world/level/levelgen/structure/ScatteredFeaturePiece", Set.of("heightPosition"),
+            "net/minecraft/server/network/ServerConnectionListener",
+            Set.of(),
+            "net/minecraft/world/level/levelgen/structure/ScatteredFeaturePiece",
+            Set.of("heightPosition"),
             "net/minecraft/world/level/levelgen/structure/structures/OceanMonumentPieces$MonumentBuilding",
             Set.of("childPieces"),
-            "net/minecraft/world/level/levelgen/structure/pools/SinglePoolElement", Set.of("template"));
+            "net/minecraft/world/level/levelgen/structure/pools/SinglePoolElement",
+            Set.of("template"));
 
     /**
      * Per class: its superclass, its package and the instance methods it widens (name and

@@ -7,8 +7,8 @@ import org.bukkit.NamespacedKey;
 import org.bukkit.entity.HumanEntity;
 import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.inventory.InventoryView;
-import org.bukkit.inventory.Merchant;
 import org.bukkit.inventory.MenuType;
+import org.bukkit.inventory.Merchant;
 import org.bukkit.inventory.view.builder.InventoryViewBuilder;
 import org.bukkit.inventory.view.builder.LocationInventoryViewBuilder;
 import org.bukkit.inventory.view.builder.MerchantInventoryViewBuilder;
@@ -191,7 +191,8 @@ public final class VMenuTypes {
             String path = type.key.getKey();
             Object[] storage = storage(path);
             if (storage != null) {
-                VCustomInventory inv = VCustomInventory.create((InventoryType) storage[0], (int) storage[1], null, title);
+                VCustomInventory inv =
+                        VCustomInventory.create((InventoryType) storage[0], (int) storage[1], null, title);
                 return VInventoryView.create(player, inv, inv.title);
             }
             if (path.equals("merchant")) {
@@ -214,7 +215,8 @@ public final class VMenuTypes {
 
     /** Whether a view is a plugin workstation (opened through {@code open_menu} without a container). */
     static boolean pluginWorkstation(InventoryView view) {
-        return view instanceof VInventoryView v && v.top instanceof VMenuInventory m
+        return view instanceof VInventoryView v
+                && v.top instanceof VMenuInventory m
                 && workstation(m.menuType.substring(m.menuType.indexOf(':') + 1)) != null;
     }
 }

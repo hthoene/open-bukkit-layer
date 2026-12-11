@@ -66,12 +66,14 @@ final class VConfigConnection implements PlayerConfigurationConnection {
 
     @Override
     public void sendReportDetails(Map<String, String> details) {
-        throw new UnsupportedOperationException("Open Bukkit Layer: report details during the login are not supported yet");
+        throw new UnsupportedOperationException(
+                "Open Bukkit Layer: report details during the login are not supported yet");
     }
 
     @Override
     public void sendLinks(ServerLinks links) {
-        throw new UnsupportedOperationException("Open Bukkit Layer: server links during the login are not supported yet");
+        throw new UnsupportedOperationException(
+                "Open Bukkit Layer: server links during the login are not supported yet");
     }
 
     @Override
@@ -123,7 +125,8 @@ final class VConfigConnection implements PlayerConfigurationConnection {
 
     @Override
     public void sendPluginMessage(Plugin source, String channel, byte[] message) {
-        throw new UnsupportedOperationException("Open Bukkit Layer: plugin messages during the login are not supported yet");
+        throw new UnsupportedOperationException(
+                "Open Bukkit Layer: plugin messages during the login are not supported yet");
     }
 
     @Override

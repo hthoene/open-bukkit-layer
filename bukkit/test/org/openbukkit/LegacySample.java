@@ -18,6 +18,7 @@ public final class LegacySample {
         };
         block.setType(Material.STONE);
         return type.name() + " " + kind + " " + Material.STONE.name() + " " + Material.values().length + " "
-                + Material.valueOf("WOOL").name() + " " + Material.matchMaterial("35").name() + " " + Material.DIRT.ordinal();
+                + Material.valueOf("WOOL").name() + " "
+                + Material.matchMaterial("35").name() + " " + Material.DIRT.ordinal();
     }
 }

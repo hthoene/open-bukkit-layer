@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.bukkit.craftbukkit.command;
 
-import org.openbukkit.NmsMode;
 import org.bukkit.command.CommandSender;
+import org.openbukkit.NmsMode;
 
 /**
  * Compatibility name for command frameworks (cloud) that map a Bukkit sender to Mojang's command

@@ -14,13 +14,18 @@ import org.bukkit.craftbukkit.persistence.CraftPersistentDataContainer;
  * ({@code World.getPersistentDataContainer()}).
  */
 public final class PaperWorldPDC extends SavedData {
-    public static final Codec<PaperWorldPDC> CODEC = CompoundTag.CODEC.xmap(tag -> {
-        PaperWorldPDC pdc = new PaperWorldPDC(new org.openbukkit.VPersistentData());
-        pdc.data.putAll(tag);
-        return pdc;
-    }, pdc -> pdc.data.toTagCompound());
-    public static final SavedDataType<PaperWorldPDC> TYPE = new SavedDataType<>(Identifier.fromNamespaceAndPath("paper", "world_pdc"),
-            () -> new PaperWorldPDC(new org.openbukkit.VPersistentData()), CODEC, null);
+    public static final Codec<PaperWorldPDC> CODEC = CompoundTag.CODEC.xmap(
+            tag -> {
+                PaperWorldPDC pdc = new PaperWorldPDC(new org.openbukkit.VPersistentData());
+                pdc.data.putAll(tag);
+                return pdc;
+            },
+            pdc -> pdc.data.toTagCompound());
+    public static final SavedDataType<PaperWorldPDC> TYPE = new SavedDataType<>(
+            Identifier.fromNamespaceAndPath("paper", "world_pdc"),
+            () -> new PaperWorldPDC(new org.openbukkit.VPersistentData()),
+            CODEC,
+            null);
 
     private final CraftPersistentDataContainer data;
 

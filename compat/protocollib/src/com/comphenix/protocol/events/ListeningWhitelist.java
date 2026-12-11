@@ -12,16 +12,16 @@ import java.util.Set;
 
 /** The packet types and priority a listener listens to. */
 public class ListeningWhitelist {
-    public static final ListeningWhitelist EMPTY_WHITELIST = new ListeningWhitelist(ListenerPriority.LOW, Set.of(),
-            GamePhase.PLAYING, Set.of());
+    public static final ListeningWhitelist EMPTY_WHITELIST =
+            new ListeningWhitelist(ListenerPriority.LOW, Set.of(), GamePhase.PLAYING, Set.of());
 
     private final ListenerPriority priority;
     private final Set<PacketType> types;
     private final GamePhase gamePhase;
     private final Set<ListenerOptions> options;
 
-    private ListeningWhitelist(ListenerPriority priority, Set<PacketType> types, GamePhase gamePhase,
-            Set<ListenerOptions> options) {
+    private ListeningWhitelist(
+            ListenerPriority priority, Set<PacketType> types, GamePhase gamePhase, Set<ListenerOptions> options) {
         this.priority = priority;
         this.types = Set.copyOf(types);
         this.gamePhase = gamePhase;
@@ -67,13 +67,17 @@ public class ListeningWhitelist {
 
     @Override
     public boolean equals(Object o) {
-        return o instanceof ListeningWhitelist w && w.priority == priority && w.types.equals(types)
-                && w.gamePhase == gamePhase && w.options.equals(options);
+        return o instanceof ListeningWhitelist w
+                && w.priority == priority
+                && w.types.equals(types)
+                && w.gamePhase == gamePhase
+                && w.options.equals(options);
     }
 
     @Override
     public String toString() {
-        return this == EMPTY_WHITELIST ? "EMPTY_WHITELIST"
+        return this == EMPTY_WHITELIST
+                ? "EMPTY_WHITELIST"
                 : "ListeningWhitelist[priority=" + priority + ", packets=" + types + ", gamephase=" + gamePhase
                         + ", options=" + options + "]";
     }

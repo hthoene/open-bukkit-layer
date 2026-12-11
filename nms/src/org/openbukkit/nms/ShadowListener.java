@@ -41,11 +41,19 @@ final class ShadowListener extends ServerGamePacketListenerImpl {
      */
     @Override
     public void teleport(PositionMoveRotation pos, Set<Relative> relatives) {
-        PositionMoveRotation to = PositionMoveRotation.calculateAbsolute(PositionMoveRotation.of(player), pos, relatives);
+        PositionMoveRotation to =
+                PositionMoveRotation.calculateAbsolute(PositionMoveRotation.of(player), pos, relatives);
         player.teleportSetPosition(pos, relatives);
         if (player.level() instanceof ShadowLevel level) {
-            Nms.host().teleport(player.getUUID(), level.dimensionName(), to.position().x, to.position().y,
-                    to.position().z, to.yRot(), to.xRot());
+            Nms.host()
+                    .teleport(
+                            player.getUUID(),
+                            level.dimensionName(),
+                            to.position().x,
+                            to.position().y,
+                            to.position().z,
+                            to.yRot(),
+                            to.xRot());
         }
     }
 }

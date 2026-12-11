@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.SoulCore;
-import org.openbukkit.abi.SoulMaps;
+import static java.lang.foreign.ValueLayout.ADDRESS;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static java.lang.foreign.ValueLayout.JAVA_LONG;
+
 import java.lang.foreign.MemorySegment;
 import java.lang.invoke.MethodHandle;
 import java.util.ArrayList;
@@ -20,10 +21,9 @@ import org.bukkit.entity.Player;
 import org.bukkit.map.MapCanvas;
 import org.bukkit.map.MapRenderer;
 import org.bukkit.map.MapView;
-
-import static java.lang.foreign.ValueLayout.ADDRESS;
-import static java.lang.foreign.ValueLayout.JAVA_INT;
-import static java.lang.foreign.ValueLayout.JAVA_LONG;
+import org.openbukkit.abi.SoulCore;
+import org.openbukkit.abi.SoulMaps;
+import org.openbukkit.jvm.Native;
 
 /**
  * A map by its id: its state is the server's map data ({@code soulshale.maps}). It starts with
@@ -36,6 +36,7 @@ public abstract class VMapView extends org.bukkit.craftbukkit.map.CraftMapView {
     private static final Map<Integer, VMapView> VIEWS = new ConcurrentHashMap<>();
     /** The views plugins draw, rendered every tick. */
     private static final Set<VMapView> DRAWN = ConcurrentHashMap.newKeySet();
+
     private static volatile boolean ticking;
 
     private final int id;
@@ -73,8 +74,16 @@ public abstract class VMapView extends org.bukkit.craftbukkit.map.CraftMapView {
         org.bukkit.Location spawn = world.getSpawnLocation();
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
-        Ctx.check(SoulMaps.create(Native.plugin, Api.key(((VWorld) world).dimensionKey()), spawn.getBlockX(), spawn.getBlockZ(),
-                3, 0, out), "Server.createMap");
+        Ctx.check(
+                SoulMaps.create(
+                        Native.plugin,
+                        Api.key(((VWorld) world).dimensionKey()),
+                        spawn.getBlockX(),
+                        spawn.getBlockZ(),
+                        3,
+                        0,
+                        out),
+                "Server.createMap");
         VMapView view = of(out.get(JAVA_INT, 0));
         Bukkit.getPluginManager().callEvent(new org.bukkit.event.server.MapInitializeEvent(view));
         return view;
@@ -347,7 +356,8 @@ public abstract class VMapView extends org.bukkit.craftbukkit.map.CraftMapView {
         org.bukkit.craftbukkit.map.RenderData data = new org.bukkit.craftbukkit.map.RenderData(draw(player));
         for (MapRenderer renderer : renderers) {
             Map<UUID, VMapCanvas> own = canvases.get(renderer);
-            VMapCanvas canvas = own == null ? null : own.get(renderer.isContextual() ? player.getUniqueId() : NO_PLAYER);
+            VMapCanvas canvas =
+                    own == null ? null : own.get(renderer.isContextual() ? player.getUniqueId() : NO_PLAYER);
             if (canvas != null) {
                 org.bukkit.map.MapCursorCollection cursors = canvas.getCursors();
                 for (int i = 0; i < cursors.size(); i++) {
@@ -357,7 +367,6 @@ public abstract class VMapView extends org.bukkit.craftbukkit.map.CraftMapView {
         }
         return data;
     }
-
 
     /** {@code map_item_data} with the box of pixels that differ from {@code last} (all without it); null without a change. */
     private ClientPackets.Packet patch(byte[] last, byte[] image, byte scale, boolean locked) {
@@ -386,8 +395,16 @@ public abstract class VMapView extends org.bukkit.craftbukkit.map.CraftMapView {
         for (int y = 0; y < height; y++) {
             System.arraycopy(image, (minY + y) * size + minX, colors, y * width, width);
         }
-        ClientPackets.Buf b = new ClientPackets.Buf().varInt(id).u8(scale).bool(locked).bool(false)
-                .u8(width).u8(height).u8(minX).u8(minY).varInt(colors.length);
+        ClientPackets.Buf b = new ClientPackets.Buf()
+                .varInt(id)
+                .u8(scale)
+                .bool(locked)
+                .bool(false)
+                .u8(width)
+                .u8(height)
+                .u8(minX)
+                .u8(minY)
+                .varInt(colors.length);
         b.out.writeBytes(colors);
         return ClientPackets.of("minecraft:map_item_data", b);
     }

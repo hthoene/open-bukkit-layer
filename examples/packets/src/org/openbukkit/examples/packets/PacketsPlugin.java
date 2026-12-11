@@ -38,7 +38,8 @@ public final class PacketsPlugin extends JavaPlugin {
         packets.addPacketListener(new PacketAdapter(this, ListenerPriority.NORMAL, PacketType.Play.Server.SYSTEM_CHAT) {
             @Override
             public void onPacketSending(PacketEvent event) {
-                WrappedChatComponent text = event.getPacket().getChatComponents().readSafely(0);
+                WrappedChatComponent text =
+                        event.getPacket().getChatComponents().readSafely(0);
                 if (text != null && text.getJson().contains("hidden")) {
                     event.setCancelled(true);
                 }

@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.*;
+import static java.lang.foreign.ValueLayout.ADDRESS;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static java.lang.foreign.ValueLayout.JAVA_LONG;
+
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.util.ArrayList;
@@ -24,10 +26,8 @@ import org.bukkit.generator.structure.Structure;
 import org.bukkit.util.BlockTransformer;
 import org.bukkit.util.BoundingBox;
 import org.bukkit.util.EntityTransformer;
-
-import static java.lang.foreign.ValueLayout.ADDRESS;
-import static java.lang.foreign.ValueLayout.JAVA_INT;
-import static java.lang.foreign.ValueLayout.JAVA_LONG;
+import org.openbukkit.abi.*;
+import org.openbukkit.jvm.Native;
 
 /**
  * Paper's {@code AsyncStructureSpawnEvent} and Bukkit's {@code AsyncStructureGenerateEvent} on the
@@ -52,6 +52,7 @@ final class StructureEvents {
 
     /** The transformers handed to the server, by the {@code user} value they went with. */
     private static final Map<Long, Transformers> LIVE = new ConcurrentHashMap<>();
+
     private static final AtomicLong NEXT = new AtomicLong(1);
 
     /** Subscribes the concurrent handler; whether the server took it. */
@@ -87,9 +88,13 @@ final class StructureEvents {
             int cz = e.get(JAVA_INT, SoulEvents.StructureGenerateEvent.chunk_z);
             long min = BOUNDS + SoulCore.BlockBox.min;
             long max = BOUNDS + SoulCore.BlockBox.max;
-            BoundingBox box = new BoundingBox(e.get(JAVA_INT, min + SoulCore.BlockPos.x), e.get(JAVA_INT, min + SoulCore.BlockPos.y),
-                    e.get(JAVA_INT, min + SoulCore.BlockPos.z), e.get(JAVA_INT, max + SoulCore.BlockPos.x) + 1,
-                    e.get(JAVA_INT, max + SoulCore.BlockPos.y) + 1, e.get(JAVA_INT, max + SoulCore.BlockPos.z) + 1);
+            BoundingBox box = new BoundingBox(
+                    e.get(JAVA_INT, min + SoulCore.BlockPos.x),
+                    e.get(JAVA_INT, min + SoulCore.BlockPos.y),
+                    e.get(JAVA_INT, min + SoulCore.BlockPos.z),
+                    e.get(JAVA_INT, max + SoulCore.BlockPos.x) + 1,
+                    e.get(JAVA_INT, max + SoulCore.BlockPos.y) + 1,
+                    e.get(JAVA_INT, max + SoulCore.BlockPos.z) + 1);
             if (Events.listens(AsyncStructureSpawnEvent.class)) {
                 AsyncStructureSpawnEvent spawn = new AsyncStructureSpawnEvent(world, structure, box.clone(), cx, cz);
                 Layer.server.pluginManager.callEvent(spawn);
@@ -99,11 +104,19 @@ final class StructureEvents {
                 }
             }
             if (Events.listens(AsyncStructureGenerateEvent.class)) {
-                AsyncStructureGenerateEvent generate = new AsyncStructureGenerateEvent(world, true,
-                        AsyncStructureGenerateEvent.Cause.WORLD_GENERATION, structure, box.clone(), cx, cz);
+                AsyncStructureGenerateEvent generate = new AsyncStructureGenerateEvent(
+                        world,
+                        true,
+                        AsyncStructureGenerateEvent.Cause.WORLD_GENERATION,
+                        structure,
+                        box.clone(),
+                        cx,
+                        cz);
                 Layer.server.pluginManager.callEvent(generate);
-                List<BlockTransformer> blocks = new ArrayList<>(generate.getBlockTransformers().values());
-                List<EntityTransformer> entities = new ArrayList<>(generate.getEntityTransformers().values());
+                List<BlockTransformer> blocks =
+                        new ArrayList<>(generate.getBlockTransformers().values());
+                List<EntityTransformer> entities =
+                        new ArrayList<>(generate.getEntityTransformers().values());
                 if (!blocks.isEmpty() || !entities.isEmpty()) {
                     hand(new Transformers(world, cx, cz, blocks, entities));
                 }
@@ -122,8 +135,14 @@ final class StructureEvents {
             MemorySegment spec = arena.allocate(SoulWorldgen.StructureTransformer.LAYOUT);
             spec.set(JAVA_INT, SoulWorldgen.StructureTransformer.size, (int) SoulWorldgen.StructureTransformer.SIZE);
             spec.set(ADDRESS, SoulWorldgen.StructureTransformer.user, MemorySegment.ofAddress(id));
-            spec.set(ADDRESS, SoulWorldgen.StructureTransformer.block, t.blocks.isEmpty() ? MemorySegment.NULL : Stubs.BLOCK);
-            spec.set(ADDRESS, SoulWorldgen.StructureTransformer.entity, t.entities.isEmpty() ? MemorySegment.NULL : Stubs.ENTITY);
+            spec.set(
+                    ADDRESS,
+                    SoulWorldgen.StructureTransformer.block,
+                    t.blocks.isEmpty() ? MemorySegment.NULL : Stubs.BLOCK);
+            spec.set(
+                    ADDRESS,
+                    SoulWorldgen.StructureTransformer.entity,
+                    t.entities.isEmpty() ? MemorySegment.NULL : Stubs.ENTITY);
             spec.set(ADDRESS, SoulWorldgen.StructureTransformer.drop, Stubs.DROP);
             if (SoulWorldgen.transform(Native.plugin, spec) != SoulCore.status.OK) {
                 // Refused: the server keeps nothing and calls no drop.
@@ -134,8 +153,10 @@ final class StructureEvents {
 
     /** The upcall stubs of the transformer functions. */
     private static final class Stubs {
-        static final MemorySegment BLOCK = Native.upcall(StructureEvents.class, "block", SoulWorldgen.Fn.TransformBlockFn);
-        static final MemorySegment ENTITY = Native.upcall(StructureEvents.class, "entity", SoulWorldgen.Fn.TransformEntityFn);
+        static final MemorySegment BLOCK =
+                Native.upcall(StructureEvents.class, "block", SoulWorldgen.Fn.TransformBlockFn);
+        static final MemorySegment ENTITY =
+                Native.upcall(StructureEvents.class, "entity", SoulWorldgen.Fn.TransformEntityFn);
         static final MemorySegment DROP = Native.upcall(StructureEvents.class, "drop", SoulCore.Fn.DropFn);
     }
 
@@ -143,8 +164,16 @@ final class StructureEvents {
         try {
             Transformers t = LIVE.get(user.address());
             if (t != null) {
-                out.reinterpret(4).set(JAVA_INT, 0, t.block(pos.get(JAVA_INT, SoulCore.BlockPos.x),
-                        pos.get(JAVA_INT, SoulCore.BlockPos.y), pos.get(JAVA_INT, SoulCore.BlockPos.z), current, world));
+                out.reinterpret(4)
+                        .set(
+                                JAVA_INT,
+                                0,
+                                t.block(
+                                        pos.get(JAVA_INT, SoulCore.BlockPos.x),
+                                        pos.get(JAVA_INT, SoulCore.BlockPos.y),
+                                        pos.get(JAVA_INT, SoulCore.BlockPos.z),
+                                        current,
+                                        world));
             }
         } catch (Throwable ex) {
             Native.log(SoulCore.log_level.ERROR, "A structure block transformer failed: " + Native.trace(ex));
@@ -190,8 +219,10 @@ final class StructureEvents {
 
         /** The block to place at the position, as numeric state. */
         int block(int x, int y, int z, int current, int there) {
-            BlockState now = chain(x, y, z, VBlockState.create(null, x, y, z, current), VBlockState.create(null, x, y, z, there));
-            return now.getBlockData() instanceof VBlockData d ? d.stateId()
+            BlockState now = chain(
+                    x, y, z, VBlockState.create(null, x, y, z, current), VBlockState.create(null, x, y, z, there));
+            return now.getBlockData() instanceof VBlockData d
+                    ? d.stateId()
                     : ((VBlockData) VBlockData.parse(now.getBlockData().getAsString())).stateId();
         }
 
@@ -235,7 +266,8 @@ final class StructureEvents {
             boolean allowed = true;
             try {
                 for (EntityTransformer t : entities) {
-                    allowed = t.transform(region, (int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z), entity, allowed);
+                    allowed = t.transform(
+                            region, (int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z), entity, allowed);
                 }
             } finally {
                 nbt = VWorldGaps.Unspawned.release(entity);
@@ -256,8 +288,10 @@ final class StructureEvents {
      * every read and write is refused; only its centre is known.
      */
     static LimitedRegion noRegion(VWorld world, int cx, int cz) {
-        return (LimitedRegion) java.lang.reflect.Proxy.newProxyInstance(LimitedRegion.class.getClassLoader(),
-                new Class<?>[] {LimitedRegion.class}, (proxy, method, args) -> switch (method.getName()) {
+        return (LimitedRegion) java.lang.reflect.Proxy.newProxyInstance(
+                LimitedRegion.class.getClassLoader(),
+                new Class<?>[] {LimitedRegion.class},
+                (proxy, method, args) -> switch (method.getName()) {
                     case "getCenterChunkX" -> cx;
                     case "getCenterChunkZ" -> cz;
                     case "getCenterBlockX" -> cx << 4;
@@ -267,8 +301,10 @@ final class StructureEvents {
                     case "hashCode" -> System.identityHashCode(proxy);
                     case "equals" -> proxy == args[0];
                     case "toString" -> "LimitedRegion of a structure transformer";
-                    default -> throw new UnsupportedOperationException(
-                            "Open Bukkit Layer: the region of a structure transformer cannot be read or changed (" + method.getName() + ")");
+                    default ->
+                        throw new UnsupportedOperationException(
+                                "Open Bukkit Layer: the region of a structure transformer cannot be read or changed ("
+                                        + method.getName() + ")");
                 });
     }
 }

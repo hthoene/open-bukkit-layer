@@ -38,7 +38,8 @@ final class ShadowChunkMap extends ChunkMap {
                         new java.io.DataInputStream(new java.io.ByteArrayInputStream(bytes)));
                 if (tag.getBooleanOr("isLightOn", false)) {
                     // Complete light, marked as Paper marks it (BetterView sends only lit chunks).
-                    tag.putInt(LIGHT_VERSION, ca.spottedleaf.moonrise.patches.starlight.util.SaveUtil.getLightVersion());
+                    tag.putInt(
+                            LIGHT_VERSION, ca.spottedleaf.moonrise.patches.starlight.util.SaveUtil.getLightVersion());
                 }
                 return java.util.Optional.of(tag);
             } catch (java.io.IOException e) {
@@ -55,13 +56,14 @@ final class ShadowChunkMap extends ChunkMap {
      */
     public net.minecraft.nbt.CompoundTag upgradeChunkTag(net.minecraft.nbt.CompoundTag tag) {
         int version = net.minecraft.nbt.NbtUtils.getDataVersion(tag, -1);
-        int current = net.minecraft.SharedConstants.getCurrentVersion().dataVersion().version();
+        int current =
+                net.minecraft.SharedConstants.getCurrentVersion().dataVersion().version();
         if (version >= current) {
             return tag;
         }
         ShadowLevel level = (ShadowLevel) Fields.get(this, ChunkMap.class, "level");
-        net.minecraft.world.level.chunk.storage.SimpleRegionStorage.injectDatafixingContext(tag,
-                getChunkDataFixContextTag(level.dimension(), java.util.Optional.empty()));
+        net.minecraft.world.level.chunk.storage.SimpleRegionStorage.injectDatafixingContext(
+                tag, getChunkDataFixContextTag(level.dimension(), java.util.Optional.empty()));
         net.minecraft.nbt.CompoundTag out = net.minecraft.util.datafix.DataFixTypes.CHUNK.update(
                 net.minecraft.util.datafix.DataFixers.getDataFixer(), tag, version, current);
         out.remove("__context");

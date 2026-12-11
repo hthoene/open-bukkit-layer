@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.SoulInventories;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -11,6 +9,8 @@ import org.bukkit.entity.HumanEntity;
 import org.bukkit.inventory.InventoryView;
 import org.bukkit.inventory.Merchant;
 import org.bukkit.inventory.MerchantRecipe;
+import org.openbukkit.abi.SoulInventories;
+import org.openbukkit.jvm.Native;
 
 /**
  * A plugin's merchant ({@code Server.createMerchant}): its offers live here; while a player
@@ -30,7 +30,8 @@ final class VMerchant implements Merchant {
     /** A merchant menu view for a plugin's merchant (a new one without); villagers trade only through the game. */
     static InventoryView view(VPlayer player, Merchant merchant, Component title) {
         if (merchant != null && !(merchant instanceof VMerchant)) {
-            throw new UnsupportedOperationException("Open Bukkit Layer: opening the trades of a villager or wandering trader for a player");
+            throw new UnsupportedOperationException(
+                    "Open Bukkit Layer: opening the trades of a villager or wandering trader for a player");
         }
         VMerchant m = merchant != null ? (VMerchant) merchant : new VMerchant(title);
         VMenuInventory inv = VMenuInventory.create(player, "minecraft:merchant");
@@ -64,7 +65,8 @@ final class VMerchant implements Merchant {
         if (p == null || !(p.openView != null && p.openView.top instanceof VMenuInventory m && m.merchant == this)) {
             return;
         }
-        String text = Native.readString(buf -> SoulInventories.menu_offers(Ctx.current(), Native.scratch().uuid(p.getUniqueId()), buf));
+        String text = Native.readString(buf ->
+                SoulInventories.menu_offers(Ctx.current(), Native.scratch().uuid(p.getUniqueId()), buf));
         if (text == null || text.isEmpty()) {
             return;
         }
@@ -113,6 +115,12 @@ final class VMerchant implements Merchant {
     @Override
     public HumanEntity getTrader() {
         VPlayer p = trader;
-        return p != null && p.isOnline() && p.openView != null && p.openView.top instanceof VMenuInventory m && m.merchant == this ? p : null;
+        return p != null
+                        && p.isOnline()
+                        && p.openView != null
+                        && p.openView.top instanceof VMenuInventory m
+                        && m.merchant == this
+                ? p
+                : null;
     }
 }

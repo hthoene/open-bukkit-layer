@@ -31,7 +31,6 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.ComponentLike;
 import org.bukkit.Color;
 import org.bukkit.DyeColor;
 import org.bukkit.FireworkEffect;
@@ -85,7 +84,8 @@ public final class VComponents {
     }
 
     private static UnsupportedOperationException unsupported(String id) {
-        return new UnsupportedOperationException("Open Bukkit Layer: the data component " + id + " is not implemented yet");
+        return new UnsupportedOperationException(
+                "Open Bukkit Layer: the data component " + id + " is not implemented yet");
     }
 
     /** The API value of a component (parsed SNBT). */
@@ -193,7 +193,8 @@ public final class VComponents {
         }
         if (c == ItemArmorTrim.class) {
             Map<?, ?> m = (Map<?, ?>) v;
-            return new Trim(new ArmorTrim(registered(Registry.TRIM_MATERIAL, m.get("material")),
+            return new Trim(new ArmorTrim(
+                    registered(Registry.TRIM_MATERIAL, m.get("material")),
                     registered(Registry.TRIM_PATTERN, m.get("pattern"))));
         }
         Object more = VMoreComponents.read(c, v);
@@ -297,7 +298,9 @@ public final class VComponents {
     }
 
     private static List<?> list(Object v) {
-        return v instanceof List<?> l ? l : v instanceof int[] a ? java.util.Arrays.stream(a).boxed().toList() : List.of();
+        return v instanceof List<?> l
+                ? l
+                : v instanceof int[] a ? java.util.Arrays.stream(a).boxed().toList() : List.of();
     }
 
     private static boolean flag(Object v) {
@@ -326,8 +329,10 @@ public final class VComponents {
 
     private static FireworkEffect explosion(Map<?, ?> m) {
         FireworkEffect.Type shape = FireworkEffect.Type.NAMES.value(String.valueOf(m.get("shape")));
-        FireworkEffect.Builder b = FireworkEffect.builder().with(shape == null ? FireworkEffect.Type.BALL : shape)
-                .flicker(flag(m.get("has_twinkle"))).trail(flag(m.get("has_trail")));
+        FireworkEffect.Builder b = FireworkEffect.builder()
+                .with(shape == null ? FireworkEffect.Type.BALL : shape)
+                .flicker(flag(m.get("has_twinkle")))
+                .trail(flag(m.get("has_trail")));
         list(m.get("colors")).forEach(x -> b.withColor(Color.fromRGB(((Number) x).intValue() & 0xFFFFFF)));
         list(m.get("fade_colors")).forEach(x -> b.withFade(Color.fromRGB(((Number) x).intValue() & 0xFFFFFF)));
         return b.build();
@@ -357,8 +362,10 @@ public final class VComponents {
                 effects.add(e);
             }
         }
-        return new Potion(registered(Registry.POTION, m.get("potion")),
-                m.get("custom_color") instanceof Number n ? Color.fromRGB(n.intValue() & 0xFFFFFF) : null, List.copyOf(effects),
+        return new Potion(
+                registered(Registry.POTION, m.get("potion")),
+                m.get("custom_color") instanceof Number n ? Color.fromRGB(n.intValue() & 0xFFFFFF) : null,
+                List.copyOf(effects),
                 m.get("custom_name") instanceof String s ? s : null);
     }
 
@@ -369,8 +376,12 @@ public final class VComponents {
             return null;
         }
         boolean particles = !e.containsKey("show_particles") || flag(e.get("show_particles"));
-        return new PotionEffect(type, e.get("duration") instanceof Number n ? n.intValue() : 0,
-                e.get("amplifier") instanceof Number n ? n.intValue() : 0, flag(e.get("ambient")), particles,
+        return new PotionEffect(
+                type,
+                e.get("duration") instanceof Number n ? n.intValue() : 0,
+                e.get("amplifier") instanceof Number n ? n.intValue() : 0,
+                flag(e.get("ambient")),
+                particles,
                 e.containsKey("show_icon") ? flag(e.get("show_icon")) : particles);
     }
 
@@ -414,11 +425,14 @@ public final class VComponents {
         List<ProfileProperty> props = new ArrayList<>();
         for (Object x : list(m.get("properties"))) {
             Map<?, ?> p = (Map<?, ?>) x;
-            props.add(new ProfileProperty(String.valueOf(p.get("name")), String.valueOf(p.get("value")),
+            props.add(new ProfileProperty(
+                    String.valueOf(p.get("name")),
+                    String.valueOf(p.get("value")),
                     p.get("signature") instanceof String s ? s : null));
         }
         UUID id = m.get("id") instanceof int[] a && a.length == 4
-                ? new UUID((long) a[0] << 32 | (a[1] & 0xffffffffL), (long) a[2] << 32 | (a[3] & 0xffffffffL)) : null;
+                ? new UUID((long) a[0] << 32 | (a[1] & 0xffffffffL), (long) a[2] << 32 | (a[3] & 0xffffffffL))
+                : null;
         return new Profile(id, m.get("name") instanceof String s ? s : null, List.copyOf(props), skin(m));
     }
 
@@ -429,8 +443,11 @@ public final class VComponents {
             case "wide" -> org.bukkit.profile.PlayerTextures.SkinModel.CLASSIC;
             default -> null;
         };
-        return new Skin(m.get("texture") instanceof String t ? Key.key(t) : null, m.get("cape") instanceof String c ? Key.key(c) : null,
-                m.get("elytra") instanceof String e ? Key.key(e) : null, model);
+        return new Skin(
+                m.get("texture") instanceof String t ? Key.key(t) : null,
+                m.get("cape") instanceof String c ? Key.key(c) : null,
+                m.get("elytra") instanceof String e ? Key.key(e) : null,
+                model);
     }
 
     private static Map<String, Object> profile(ResolvableProfile p) {
@@ -440,8 +457,12 @@ public final class VComponents {
         }
         UUID id = p.uuid();
         if (id != null) {
-            m.put("id", new int[] {(int) (id.getMostSignificantBits() >> 32), (int) id.getMostSignificantBits(),
-                (int) (id.getLeastSignificantBits() >> 32), (int) id.getLeastSignificantBits()});
+            m.put("id", new int[] {
+                (int) (id.getMostSignificantBits() >> 32),
+                (int) id.getMostSignificantBits(),
+                (int) (id.getLeastSignificantBits() >> 32),
+                (int) id.getLeastSignificantBits()
+            });
         }
         List<Object> props = new ArrayList<>();
         for (ProfileProperty prop : p.properties()) {
@@ -481,7 +502,8 @@ public final class VComponents {
 
     public record Tooltip(boolean hideTooltip, Set<DataComponentType> hiddenComponents) implements TooltipDisplay {}
 
-    public record ModelData(List<Float> floats, List<Boolean> flags, List<String> strings, List<Color> colors) implements CustomModelData {}
+    public record ModelData(List<Float> floats, List<Boolean> flags, List<String> strings, List<Color> colors)
+            implements CustomModelData {}
 
     public record Enchants(Map<Enchantment, Integer> enchantments) implements ItemEnchantments {}
 
@@ -507,7 +529,8 @@ public final class VComponents {
             if (customColor != null) {
                 return customColor;
             }
-            throw new UnsupportedOperationException("Open Bukkit Layer: PotionContents.computeEffectiveColor is not implemented yet");
+            throw new UnsupportedOperationException(
+                    "Open Bukkit Layer: PotionContents.computeEffectiveColor is not implemented yet");
         }
     }
 
@@ -553,7 +576,8 @@ public final class VComponents {
         }
     }
 
-    public record Profile(UUID uuid, String name, Collection<ProfileProperty> properties, SkinPatch skinPatch) implements ResolvableProfile {
+    public record Profile(UUID uuid, String name, Collection<ProfileProperty> properties, SkinPatch skinPatch)
+            implements ResolvableProfile {
         @Override
         public boolean dynamic() {
             return uuid == null && properties.isEmpty();
@@ -567,8 +591,10 @@ public final class VComponents {
         }
 
         @Override
-        public void applySkinToPlayerHeadContents(net.kyori.adventure.text.object.PlayerHeadObjectContents.Builder builder) {
-            throw new UnsupportedOperationException("Open Bukkit Layer: ResolvableProfile.applySkinToPlayerHeadContents is not implemented yet");
+        public void applySkinToPlayerHeadContents(
+                net.kyori.adventure.text.object.PlayerHeadObjectContents.Builder builder) {
+            throw new UnsupportedOperationException(
+                    "Open Bukkit Layer: ResolvableProfile.applySkinToPlayerHeadContents is not implemented yet");
         }
     }
 }

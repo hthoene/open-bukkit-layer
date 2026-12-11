@@ -8,8 +8,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ForkJoinPool;
 import java.util.stream.Stream;
@@ -19,8 +19,11 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.core.LayeredRegistryAccess;
 import net.minecraft.core.Registry;
 import net.minecraft.core.RegistryAccess;
-import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.core.component.DataComponentInitializers;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.network.ProtocolInfo;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.GameProtocols;
 import net.minecraft.network.protocol.game.ServerGamePacketListener;
@@ -30,9 +33,6 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.RegistryLayer;
-import net.minecraft.core.component.DataComponentInitializers;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.server.ReloadableServerRegistries;
 import net.minecraft.server.ReloadableServerResources;
 import net.minecraft.server.level.ServerLevel;
@@ -51,9 +51,9 @@ import net.minecraft.world.flag.FeatureFlagSet;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
 import net.minecraft.world.level.storage.PlayerDataStorage;
 import net.minecraft.world.level.validation.DirectoryValidator;
-import net.minecraft.world.level.levelgen.presets.WorldPresets;
 
 /**
  * NMS mode: Mojang's real classes on top of Soulshale, without a second simulation. Two steps:
@@ -77,6 +77,7 @@ public final class Nms {
     private static volatile PlayerDataStorage playerIo;
     /** The shadow server object before {@link #start} fills it in ({@link #allocate}). */
     private static volatile ShadowServer allocated;
+
     private static volatile ProtocolInfo<ClientGamePacketListener> clientbound;
     private static volatile ProtocolInfo<ServerGamePacketListener> serverbound;
     private static final Map<String, ShadowLevel> LEVELS = new ConcurrentHashMap<>();
@@ -114,9 +115,11 @@ public final class Nms {
      */
     public static synchronized List<String> start(Path datapacks, List<String> packs) throws Exception {
         Executor executor = ForkJoinPool.commonPool();
-        PackRepository repository = ServerPacksSource.createPackRepository(datapacks, new DirectoryValidator(p -> true));
+        PackRepository repository =
+                ServerPacksSource.createPackRepository(datapacks, new DirectoryValidator(p -> true));
         repository.reload();
-        List<String> unknown = packs.stream().filter(id -> repository.getPack(id) == null).toList();
+        List<String> unknown =
+                packs.stream().filter(id -> repository.getPack(id) == null).toList();
         if (!unknown.isEmpty()) {
             return List.of("data packs Mojang's loader does not find: " + unknown);
         }
@@ -128,16 +131,22 @@ public final class Nms {
                 TagLoader.loadTagsForExistingRegistries(resourceManager, initial.getLayer(RegistryLayer.STATIC));
         RegistryAccess.Frozen worldContext = initial.getAccessForLoading(RegistryLayer.WORLD);
         List<HolderLookup.RegistryLookup<?>> worldLookups = TagLoader.buildUpdatedLookups(worldContext, staticTags);
-        RegistryAccess.Frozen world =
-                RegistryDataLoader.load(resourceManager, worldLookups, RegistryDataLoader.WORLD_REGISTRIES, executor).join();
+        RegistryAccess.Frozen world = RegistryDataLoader.load(
+                        resourceManager, worldLookups, RegistryDataLoader.WORLD_REGISTRIES, executor)
+                .join();
         List<HolderLookup.RegistryLookup<?>> dimensionLookups =
                 Stream.concat(worldLookups.stream(), world.listRegistries()).toList();
         RegistryAccess.Frozen dimensions = RegistryDataLoader.load(
-                resourceManager, dimensionLookups, RegistryDataLoader.DIMENSION_REGISTRIES, executor).join();
+                        resourceManager, dimensionLookups, RegistryDataLoader.DIMENSION_REGISTRIES, executor)
+                .join();
         // As a server's world loader: the dimensions layer holds the default world preset's
         // dimensions baked with the data packs' (Worlds looks the overworld's stem up in it).
-        RegistryAccess.Frozen baked = world.lookupOrThrow(Registries.WORLD_PRESET).getOrThrow(WorldPresets.NORMAL).value()
-                .createWorldDimensions().bake(dimensions.lookupOrThrow(Registries.LEVEL_STEM)).dimensionsRegistryAccess();
+        RegistryAccess.Frozen baked = world.lookupOrThrow(Registries.WORLD_PRESET)
+                .getOrThrow(WorldPresets.NORMAL)
+                .value()
+                .createWorldDimensions()
+                .bake(dimensions.lookupOrThrow(Registries.LEVEL_STEM))
+                .dimensionsRegistryAccess();
         LayeredRegistryAccess<RegistryLayer> layers = initial.replaceFrom(RegistryLayer.WORLD, world, baked);
         features = repository.getRequestedFeatureFlags();
         // Item components and the tags of the static registries: what items, blocks and entities
@@ -145,16 +154,26 @@ public final class Nms {
         // functions and Mojang's command tree only load when a plugin asks (fullRegistries(),
         // resources()).
         HolderLookup.Provider withTags = HolderLookup.Provider.create(
-                TagLoader.buildUpdatedLookups(layers.getAccessForLoading(RegistryLayer.RELOADABLE), staticTags).stream());
+                TagLoader.buildUpdatedLookups(layers.getAccessForLoading(RegistryLayer.RELOADABLE), staticTags)
+                        .stream());
         List<DataComponentInitializers.PendingComponents<?>> components =
                 BuiltInRegistries.DATA_COMPONENT_INITIALIZERS.build(withTags);
         staticTags.forEach(Registry.PendingTags::apply);
         components.forEach(DataComponentInitializers.PendingComponents::apply);
         pendingLoot = () -> new ReloadableServerRegistries.Holder(
-                ReloadableServerRegistries.reload(layers, staticTags, resourceManager, executor).join().lookupWithUpdatedTags());
+                ReloadableServerRegistries.reload(layers, staticTags, resourceManager, executor)
+                        .join()
+                        .lookupWithUpdatedTags());
         pending = () -> {
-            ReloadableServerResources loaded = ReloadableServerResources.loadResources(resourceManager, layers, staticTags,
-                    features, Commands.CommandSelection.DEDICATED, LevelBasedPermissionSet.GAMEMASTER, executor, Runnable::run)
+            ReloadableServerResources loaded = ReloadableServerResources.loadResources(
+                            resourceManager,
+                            layers,
+                            staticTags,
+                            features,
+                            Commands.CommandSelection.DEDICATED,
+                            LevelBasedPermissionSet.GAMEMASTER,
+                            executor,
+                            Runnable::run)
                     .join();
             loaded.updateComponentsAndStaticRegistryTags();
             return loaded;
@@ -166,8 +185,8 @@ public final class Nms {
         }
         addRawChatType();
         clientbound = GameProtocols.CLIENTBOUND_TEMPLATE.bind(RegistryFriendlyByteBuf.decorator(registries));
-        serverbound = GameProtocols.SERVERBOUND_TEMPLATE.bind(RegistryFriendlyByteBuf.decorator(registries),
-                new GameProtocols.Context() {
+        serverbound = GameProtocols.SERVERBOUND_TEMPLATE.bind(
+                RegistryFriendlyByteBuf.decorator(registries), new GameProtocols.Context() {
                     @Override
                     public boolean hasInfiniteMaterials() {
                         return false;
@@ -205,8 +224,12 @@ public final class Nms {
         ShadowServerData.install(s, packs, features);
         // Paper's worldLoaderContext: the data packs' registries, from which plugins build the
         // dimensions of worlds they create (Worlds).
-        Fields.set(s, MinecraftServer.class, "worldLoaderContext", new net.minecraft.server.WorldLoader.DataLoadContext(
-                resourceManager, s.getWorldData().getDataConfiguration(), world, dimensions));
+        Fields.set(
+                s,
+                MinecraftServer.class,
+                "worldLoaderContext",
+                new net.minecraft.server.WorldLoader.DataLoadContext(
+                        resourceManager, s.getWorldData().getDataConfiguration(), world, dimensions));
         server = s;
         EntityIds.init();
         for (NmsHost.World w : host.worlds()) {
@@ -241,15 +264,20 @@ public final class Nms {
         parser.allowsUnrecognizedOptions();
         java.io.File paperConfig = new java.io.File("config");
         String[][] files = {
-            {"config", "server.properties"}, {"plugins", "plugins"}, {"world-container", "."},
-            {"bukkit-settings", "bukkit.yml"}, {"commands-settings", "commands.yml"},
-            {"spigot-settings", "spigot.yml"}, {"paper-settings-directory", paperConfig.getPath()},
+            {"config", "server.properties"},
+            {"plugins", "plugins"},
+            {"world-container", "."},
+            {"bukkit-settings", "bukkit.yml"},
+            {"commands-settings", "commands.yml"},
+            {"spigot-settings", "spigot.yml"},
+            {"paper-settings-directory", paperConfig.getPath()},
         };
         for (String[] f : files) {
             parser.accepts(f[0]).withRequiredArg().ofType(java.io.File.class).defaultsTo(new java.io.File(f[1]));
         }
         for (java.nio.file.Path file : new java.nio.file.Path[] {
-            java.nio.file.Path.of("spigot.yml"), paperConfig.toPath().resolve("paper-global.yml")}) {
+            java.nio.file.Path.of("spigot.yml"), paperConfig.toPath().resolve("paper-global.yml")
+        }) {
             try {
                 if (!java.nio.file.Files.exists(file)) {
                     java.nio.file.Files.createDirectories(file.toAbsolutePath().getParent());
@@ -271,15 +299,19 @@ public final class Nms {
     private static void addRawChatType() {
         var chatTypes = (net.minecraft.core.MappedRegistry<net.minecraft.network.chat.ChatType>)
                 registries.lookupOrThrow(net.minecraft.core.registries.Registries.CHAT_TYPE);
-        var key = net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.CHAT_TYPE,
+        var key = net.minecraft.resources.ResourceKey.create(
+                net.minecraft.core.registries.Registries.CHAT_TYPE,
                 net.minecraft.resources.Identifier.withDefaultNamespace("raw"));
         if (chatTypes.containsKey(key)) {
             return;
         }
-        var content = new net.minecraft.network.chat.ChatTypeDecoration("%s",
-                List.of(net.minecraft.network.chat.ChatTypeDecoration.Parameter.CONTENT), net.minecraft.network.chat.Style.EMPTY);
+        var content = new net.minecraft.network.chat.ChatTypeDecoration(
+                "%s",
+                List.of(net.minecraft.network.chat.ChatTypeDecoration.Parameter.CONTENT),
+                net.minecraft.network.chat.Style.EMPTY);
         var raw = new net.minecraft.network.chat.ChatType(content, content);
-        // Registered after freezing, as freezing would (the value bound, no tags): the registry's tags are bound already.
+        // Registered after freezing, as freezing would (the value bound, no tags): the registry's tags are bound
+        // already.
         Fields.set(chatTypes, net.minecraft.core.MappedRegistry.class, "frozen", Boolean.FALSE);
         var holder = chatTypes.register(key, raw, net.minecraft.core.RegistrationInfo.BUILT_IN);
         Fields.set(chatTypes, net.minecraft.core.MappedRegistry.class, "frozen", Boolean.TRUE);
@@ -287,7 +319,8 @@ public final class Nms {
             var bindValue = net.minecraft.core.Holder.Reference.class.getDeclaredMethod("bindValue", Object.class);
             bindValue.setAccessible(true);
             bindValue.invoke(holder, raw);
-            var bindTags = net.minecraft.core.Holder.Reference.class.getDeclaredMethod("bindTags", java.util.Collection.class);
+            var bindTags =
+                    net.minecraft.core.Holder.Reference.class.getDeclaredMethod("bindTags", java.util.Collection.class);
             bindTags.setAccessible(true);
             bindTags.invoke(holder, java.util.Set.of());
         } catch (ReflectiveOperationException e) {
@@ -379,8 +412,11 @@ public final class Nms {
         return registries;
     }
 
-    private static volatile java.util.function.Supplier<net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager> templates;
-    private static volatile net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager structureTemplates;
+    private static volatile java.util.function.Supplier<
+                    net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager>
+            templates;
+    private static volatile net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager
+            structureTemplates;
 
     /** Mojang's structure templates of the data packs (jigsaw pools, NBT structures); created on first use. */
     static net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager structureTemplates() {
@@ -434,7 +470,8 @@ public final class Nms {
     @SuppressWarnings({"unchecked", "rawtypes"})
     public static byte[] encode(net.minecraft.network.protocol.Packet<?> packet) {
         ProtocolInfo info = packet.type().flow() == net.minecraft.network.protocol.PacketFlow.CLIENTBOUND
-                ? clientbound : serverbound;
+                ? clientbound
+                : serverbound;
         if (info == null) {
             return null;
         }
@@ -597,8 +634,10 @@ public final class Nms {
     public static Class<?> entityClass(String type) {
         return ENTITY_CLASSES.computeIfAbsent(type, t -> {
             net.minecraft.world.entity.EntityType<?> et = BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.parse(t));
-            Entity e = et.create(level(host.worlds().getFirst().dimension()), new net.minecraft.world.entity.EntitySpawnRequest(
-                    net.minecraft.world.entity.EntitySpawnReason.LOAD, true));
+            Entity e = et.create(
+                    level(host.worlds().getFirst().dimension()),
+                    new net.minecraft.world.entity.EntitySpawnRequest(
+                            net.minecraft.world.entity.EntitySpawnReason.LOAD, true));
             return e == null ? Entity.class : e.getClass();
         });
     }

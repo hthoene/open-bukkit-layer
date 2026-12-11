@@ -28,6 +28,7 @@ import java.util.concurrent.LinkedBlockingQueue;
 final class LocalRelay extends ChannelInitializer<Channel> {
     /** Geyser adds its handlers after the one named so (Mojang's packet encoder). */
     private static final String NAME = "encoder";
+
     private static final int CONNECT_TIMEOUT_MS = 10_000;
     private static final byte[] END = new byte[0];
 

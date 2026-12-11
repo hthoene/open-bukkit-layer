@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.bukkit.craftbukkit.entity;
 
-import org.openbukkit.VWorld;
 import java.util.UUID;
+import org.openbukkit.VWorld;
 
 /**
  * Compatibility name of players. {@code getHandle()}, {@code setExtraData} and
@@ -33,8 +33,9 @@ public abstract class CraftPlayer extends CraftPlayerHandle {
         }
         String c = org.bukkit.plugin.messaging.StandardMessenger.validateAndCorrectChannel(channel);
         if (channels.add(c)) {
-            org.bukkit.Bukkit.getPluginManager().callEvent(
-                    new org.bukkit.event.player.PlayerRegisterChannelEvent((org.bukkit.entity.Player) this, c));
+            org.bukkit.Bukkit.getPluginManager()
+                    .callEvent(
+                            new org.bukkit.event.player.PlayerRegisterChannelEvent((org.bukkit.entity.Player) this, c));
         }
     }
 
@@ -50,8 +51,9 @@ public abstract class CraftPlayer extends CraftPlayerHandle {
     public void removeChannel(String channel) {
         String c = org.bukkit.plugin.messaging.StandardMessenger.validateAndCorrectChannel(channel);
         if (channels.remove(c)) {
-            org.bukkit.Bukkit.getPluginManager().callEvent(
-                    new org.bukkit.event.player.PlayerUnregisterChannelEvent((org.bukkit.entity.Player) this, c));
+            org.bukkit.Bukkit.getPluginManager()
+                    .callEvent(new org.bukkit.event.player.PlayerUnregisterChannelEvent(
+                            (org.bukkit.entity.Player) this, c));
         }
     }
 }

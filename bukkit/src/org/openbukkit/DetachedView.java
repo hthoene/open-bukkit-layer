@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.jvm.Native;
 import net.kyori.adventure.text.Component;
 import org.bukkit.entity.HumanEntity;
 import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryView;
 import org.bukkit.inventory.ItemStack;
+import org.openbukkit.jvm.Native;
 
 /**
  * NMS mode: the Bukkit view of a detached player's own menu ({@link DetachedHuman}): the
@@ -15,7 +15,8 @@ import org.bukkit.inventory.ItemStack;
  */
 public abstract class DetachedView implements InventoryView {
     private static final class New {
-        static final java.lang.invoke.MethodHandle VIEW = Impl.constructor(DetachedView.class, HumanEntity.class, Object.class);
+        static final java.lang.invoke.MethodHandle VIEW =
+                Impl.constructor(DetachedView.class, HumanEntity.class, Object.class);
     }
 
     private final HumanEntity player;
@@ -45,14 +46,16 @@ public abstract class DetachedView implements InventoryView {
         if (m instanceof net.minecraft.world.inventory.InventoryMenu own) {
             return new org.bukkit.craftbukkit.inventory.CraftInventoryCrafting(own.getCraftSlots());
         }
-        return new org.bukkit.craftbukkit.inventory.CraftInventory(m.slots.isEmpty()
-                ? new net.minecraft.world.SimpleContainer(0) : m.getSlot(0).container);
+        return new org.bukkit.craftbukkit.inventory.CraftInventory(
+                m.slots.isEmpty() ? new net.minecraft.world.SimpleContainer(0) : m.getSlot(0).container);
     }
 
     @Override
     public Inventory getBottomInventory() {
         return new org.bukkit.craftbukkit.inventory.CraftInventory(
-                ((org.bukkit.craftbukkit.entity.CraftHumanEntity) player).getHandle().getInventory());
+                ((org.bukkit.craftbukkit.entity.CraftHumanEntity) player)
+                        .getHandle()
+                        .getInventory());
     }
 
     @Override
@@ -62,7 +65,9 @@ public abstract class DetachedView implements InventoryView {
 
     @Override
     public InventoryType getType() {
-        return menu() instanceof net.minecraft.world.inventory.InventoryMenu ? InventoryType.CRAFTING : getTopInventory().getType();
+        return menu() instanceof net.minecraft.world.inventory.InventoryMenu
+                ? InventoryType.CRAFTING
+                : getTopInventory().getType();
     }
 
     @Override

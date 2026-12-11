@@ -36,7 +36,9 @@ public abstract class VBannerState implements Banner {
         }
         if (components.get(PATTERNS) instanceof List<?> list) {
             for (Object o : list) {
-                if (o instanceof Map<?, ?> m && m.get("pattern") instanceof String p && m.get("color") instanceof String c) {
+                if (o instanceof Map<?, ?> m
+                        && m.get("pattern") instanceof String p
+                        && m.get("color") instanceof String c) {
                     PatternType type = Registry.BANNER_PATTERN.get(NamespacedKey.fromString(p));
                     DyeColor color = dye(c);
                     if (type != null && color != null) {
@@ -74,7 +76,9 @@ public abstract class VBannerState implements Banner {
         List<Pattern> out = new ArrayList<>();
         if (list instanceof List<?> l) {
             for (Object o : l) {
-                if (o instanceof Map<?, ?> m && m.get("pattern") instanceof String p && m.get("color") instanceof String c) {
+                if (o instanceof Map<?, ?> m
+                        && m.get("pattern") instanceof String p
+                        && m.get("color") instanceof String c) {
                     PatternType type = Registry.BANNER_PATTERN.get(NamespacedKey.fromString(p));
                     DyeColor color = dye(c);
                     if (type != null && color != null) {

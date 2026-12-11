@@ -83,8 +83,12 @@ public abstract class VSkullMeta extends VItemMeta implements SkullMeta {
         }
         UUID id = profile.getId();
         if (id != null) {
-            p.put("id", new int[] {(int) (id.getMostSignificantBits() >> 32), (int) id.getMostSignificantBits(),
-                (int) (id.getLeastSignificantBits() >> 32), (int) id.getLeastSignificantBits()});
+            p.put("id", new int[] {
+                (int) (id.getMostSignificantBits() >> 32),
+                (int) id.getMostSignificantBits(),
+                (int) (id.getLeastSignificantBits() >> 32),
+                (int) id.getLeastSignificantBits()
+            });
         }
         List<Object> props = new ArrayList<>();
         for (ProfileProperty prop : profile.getProperties()) {
@@ -137,8 +141,11 @@ public abstract class VSkullMeta extends VItemMeta implements SkullMeta {
         PlayerProfile profile = VProfile.create(uuid(p.get("id")), p.get("name") instanceof String n ? n : null);
         if (p.get("properties") instanceof List<?> props) {
             for (Object o : props) {
-                if (o instanceof Map<?, ?> m && m.get("name") instanceof String name && m.get("value") instanceof String value) {
-                    profile.setProperty(new ProfileProperty(name, value, m.get("signature") instanceof String sig ? sig : null));
+                if (o instanceof Map<?, ?> m
+                        && m.get("name") instanceof String name
+                        && m.get("value") instanceof String value) {
+                    profile.setProperty(
+                            new ProfileProperty(name, value, m.get("signature") instanceof String sig ? sig : null));
                 }
             }
         }
@@ -171,7 +178,9 @@ public abstract class VSkullMeta extends VItemMeta implements SkullMeta {
 
     @Override
     public org.bukkit.NamespacedKey getNoteBlockSound() {
-        return unhandledTags.get("minecraft:note_block_sound") instanceof String s ? org.bukkit.NamespacedKey.fromString(s) : null;
+        return unhandledTags.get("minecraft:note_block_sound") instanceof String s
+                ? org.bukkit.NamespacedKey.fromString(s)
+                : null;
     }
 
     @Override

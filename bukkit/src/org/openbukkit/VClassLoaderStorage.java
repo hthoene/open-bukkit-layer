@@ -39,7 +39,8 @@ public final class VClassLoaderStorage implements PaperClassLoaderStorage {
     }
 
     @Override
-    public PluginClassLoaderGroup registerAccessBackedGroup(ConfiguredPluginClassLoader loader, ClassLoaderAccess access) {
+    public PluginClassLoaderGroup registerAccessBackedGroup(
+            ConfiguredPluginClassLoader loader, ClassLoaderAccess access) {
         GLOBAL.add(loader);
         return GLOBAL;
     }
@@ -76,8 +77,8 @@ public final class VClassLoaderStorage implements PaperClassLoaderStorage {
             return null;
         }
 
-        private static Class<?> find(ConfiguredPluginClassLoader l, String name, boolean resolve,
-                ConfiguredPluginClassLoader requester) {
+        private static Class<?> find(
+                ConfiguredPluginClassLoader l, String name, boolean resolve, ConfiguredPluginClassLoader requester) {
             if (l == requester) {
                 return null;
             }

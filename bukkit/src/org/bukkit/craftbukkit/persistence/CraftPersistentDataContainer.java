@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.bukkit.craftbukkit.persistence;
 
-import org.openbukkit.NmsMode;
 import java.util.AbstractMap;
 import java.util.Map;
 import java.util.Set;
 import org.bukkit.persistence.PersistentDataContainer;
+import org.openbukkit.NmsMode;
 
 /**
  * Compatibility name of persistent data containers, the base of the layer's: in NMS mode its

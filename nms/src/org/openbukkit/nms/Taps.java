@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 package org.openbukkit.nms;
 
+import io.netty.buffer.ByteBuf;
+import io.netty.buffer.Unpooled;
 import io.netty.channel.ChannelFuture;
 import io.netty.channel.ChannelHandler;
 import io.netty.channel.ChannelHandlerContext;
@@ -11,8 +13,6 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
-import io.netty.buffer.ByteBuf;
-import io.netty.buffer.Unpooled;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.login.ClientboundLoginFinishedPacket;
 import net.minecraft.network.protocol.login.LoginProtocols;
@@ -33,6 +33,7 @@ public final class Taps {
 
     /** Directions and states as the plugin ABI numbers them. */
     public static final int CLIENTBOUND = 0, SERVERBOUND = 1;
+
     public static final int HANDSHAKE = 0, STATUS = 1, LOGIN = 2, CONFIGURATION = 3, PLAY = 4;
     /** {@link #packet}: the plugins dropped the packet. */
     public static final byte[] CANCEL = new byte[0];
@@ -58,6 +59,7 @@ public final class Taps {
      * tapped from its next packet on ({@link #late}).
      */
     private static volatile java.util.Set<UUID> late = java.util.Set.of();
+
     private static boolean lateLogged;
     private static final Map<Long, TapChannel> BY_CONNECTION = new ConcurrentHashMap<>();
     private static final Map<UUID, TapChannel> BY_PLAYER = new ConcurrentHashMap<>();
@@ -109,10 +111,17 @@ public final class Taps {
     static void afterJoin(UUID player) {
         TapChannel c = BY_PLAYER.get(player);
         net.minecraft.server.level.ServerPlayer p = Mirrors.player(player);
-        if (c != null && c.isActive() && p != null
-                && Fields.get(p.connection, net.minecraft.server.network.ServerCommonPacketListenerImpl.class, "connection") == c.connection) {
+        if (c != null
+                && c.isActive()
+                && p != null
+                && Fields.get(
+                                p.connection,
+                                net.minecraft.server.network.ServerCommonPacketListenerImpl.class,
+                                "connection")
+                        == c.connection) {
             net.minecraft.world.level.ChunkPos pos = p.chunkPosition();
-            p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetChunkCacheCenterPacket(pos.x(), pos.z()));
+            p.connection.send(
+                    new net.minecraft.network.protocol.game.ClientboundSetChunkCacheCenterPacket(pos.x(), pos.z()));
         }
     }
 
@@ -124,9 +133,11 @@ public final class Taps {
         try {
             TapChannel.Server s = server;
             late = Mirrors.pluginChannels();
-            boolean wanted = ChannelInitializeListenerHolder.any() || s.pipeline().names().stream().anyMatch(
-                    n -> !n.equals(ACCEPTOR) && !n.startsWith("DefaultChannelPipeline$TailContext"))
-                    || !late.isEmpty() || BY_CONNECTION.values().stream().anyMatch(c -> c.late);
+            boolean wanted = ChannelInitializeListenerHolder.any()
+                    || s.pipeline().names().stream()
+                            .anyMatch(n -> !n.equals(ACCEPTOR) && !n.startsWith("DefaultChannelPipeline$TailContext"))
+                    || !late.isEmpty()
+                    || BY_CONNECTION.values().stream().anyMatch(c -> c.late);
             if (wanted != tapping) {
                 if (wanted && !Nms.host().packetTap(true)) {
                     return;
@@ -136,13 +147,17 @@ public final class Taps {
                     Nms.host().packetTap(false);
                     BY_CONNECTION.values().forEach(Taps::closeQuietly);
                 } else {
-                    Nms.host().log(NmsHost.INFO, "A plugin taps the network (" + s.pipeline().names()
-                            + "): the server's packets pass the Netty pipelines from now on");
+                    Nms.host()
+                            .log(
+                                    NmsHost.INFO,
+                                    "A plugin taps the network (" + s.pipeline().names()
+                                            + "): the server's packets pass the Netty pipelines from now on");
                 }
             }
             long now = System.nanoTime();
             for (TapChannel c : BY_CONNECTION.values()) {
-                if (now - c.lastPacket > IDLE_NANOS && (c.player == null || Nms.host().player(c.player) == null)) {
+                if (now - c.lastPacket > IDLE_NANOS
+                        && (c.player == null || Nms.host().player(c.player) == null)) {
                     closeQuietly(c);
                 } else if (c.player == null) {
                     // A connection that ends before the login is finished gets no quit: its
@@ -170,8 +185,8 @@ public final class Taps {
      *     order around it, as on a Netty channel), null to send them after it
      * @return null to leave it, {@link #CANCEL} to drop it, else the new body
      */
-    public static byte[] packet(int direction, int state, long connection, UUID player, String address, byte[] body,
-            Around around) {
+    public static byte[] packet(
+            int direction, int state, long connection, UUID player, String address, byte[] body, Around around) {
         if (!tapping || connection == 0) {
             return null;
         }
@@ -222,8 +237,11 @@ public final class Taps {
             // Translating a client needs a server that sends and feeds packets in any state
             // (NmsHost.connections); without, Soulshale answers the real version (it translates
             // it or turns the client away).
-            Nms.host().log(NmsHost.INFO, "A plugin changed the protocol version of a client's handshake ("
-                    + protocol(body) + " -> " + protocol(out) + "); the server keeps the client's version");
+            Nms.host()
+                    .log(
+                            NmsHost.INFO,
+                            "A plugin changed the protocol version of a client's handshake (" + protocol(body) + " -> "
+                                    + protocol(out) + "); the server keeps the client's version");
             closeQuietly(c);
             return null;
         }
@@ -347,8 +365,11 @@ public final class Taps {
         late = waiting;
         if (!lateLogged) {
             lateLogged = true;
-            Nms.host().log(NmsHost.INFO, "A plugin adds network handlers to players in play (" + moved
-                    + "): their packets pass them from then on");
+            Nms.host()
+                    .log(
+                            NmsHost.INFO,
+                            "A plugin adds network handlers to players in play (" + moved
+                                    + "): their packets pass them from then on");
         }
         return c;
     }

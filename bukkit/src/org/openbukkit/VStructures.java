@@ -92,7 +92,8 @@ final class VStructures implements StructureManager {
             List<Entity> out = new ArrayList<>();
             for (EntityEntry e : entities) {
                 Map<String, Object> nbt = new LinkedHashMap<>(e.nbt());
-                org.bukkit.NamespacedKey key = nbt.remove("id") instanceof String id ? org.bukkit.NamespacedKey.fromString(id) : null;
+                org.bukkit.NamespacedKey key =
+                        nbt.remove("id") instanceof String id ? org.bukkit.NamespacedKey.fromString(id) : null;
                 org.bukkit.entity.EntityType type = key == null ? null : org.bukkit.Registry.ENTITY_TYPE.get(key);
                 if (type == null || !type.isSpawnable()) {
                     continue;
@@ -115,50 +116,107 @@ final class VStructures implements StructureManager {
         }
 
         @Override
-        public void place(Location location, boolean includeEntities, StructureRotation rotation, Mirror mirror,
-                int palette, float integrity, Random random) {
+        public void place(
+                Location location,
+                boolean includeEntities,
+                StructureRotation rotation,
+                Mirror mirror,
+                int palette,
+                float integrity,
+                Random random) {
             if (location.getWorld() == null) {
                 throw new IllegalArgumentException("location must have a world");
             }
-            placeIn(location.getWorld(), location.getBlockX(), location.getBlockY(), location.getBlockZ(),
-                    includeEntities, rotation, mirror, palette, integrity, random);
+            placeIn(
+                    location.getWorld(),
+                    location.getBlockX(),
+                    location.getBlockY(),
+                    location.getBlockZ(),
+                    includeEntities,
+                    rotation,
+                    mirror,
+                    palette,
+                    integrity,
+                    random);
         }
 
         @Override
-        public void place(Location location, boolean includeEntities, StructureRotation rotation, Mirror mirror,
-                int palette, float integrity, Random random, Collection<BlockTransformer> blockTransformers,
+        public void place(
+                Location location,
+                boolean includeEntities,
+                StructureRotation rotation,
+                Mirror mirror,
+                int palette,
+                float integrity,
+                Random random,
+                Collection<BlockTransformer> blockTransformers,
                 Collection<EntityTransformer> entityTransformers) {
             noTransformers(blockTransformers, entityTransformers);
             place(location, includeEntities, rotation, mirror, palette, integrity, random);
         }
 
         @Override
-        public void place(RegionAccessor region, BlockVector location, boolean includeEntities, StructureRotation rotation,
-                Mirror mirror, int palette, float integrity, Random random) {
+        public void place(
+                RegionAccessor region,
+                BlockVector location,
+                boolean includeEntities,
+                StructureRotation rotation,
+                Mirror mirror,
+                int palette,
+                float integrity,
+                Random random) {
             if (!(region instanceof World world)) {
                 throw new UnsupportedOperationException("Open Bukkit Layer: structures placed into a limited region");
             }
-            placeIn(world, location.getBlockX(), location.getBlockY(), location.getBlockZ(), includeEntities, rotation,
-                    mirror, palette, integrity, random);
+            placeIn(
+                    world,
+                    location.getBlockX(),
+                    location.getBlockY(),
+                    location.getBlockZ(),
+                    includeEntities,
+                    rotation,
+                    mirror,
+                    palette,
+                    integrity,
+                    random);
         }
 
         @Override
-        public void place(RegionAccessor region, BlockVector location, boolean includeEntities, StructureRotation rotation,
-                Mirror mirror, int palette, float integrity, Random random, Collection<BlockTransformer> blockTransformers,
+        public void place(
+                RegionAccessor region,
+                BlockVector location,
+                boolean includeEntities,
+                StructureRotation rotation,
+                Mirror mirror,
+                int palette,
+                float integrity,
+                Random random,
+                Collection<BlockTransformer> blockTransformers,
                 Collection<EntityTransformer> entityTransformers) {
             noTransformers(blockTransformers, entityTransformers);
             place(region, location, includeEntities, rotation, mirror, palette, integrity, random);
         }
 
-        private static void noTransformers(Collection<BlockTransformer> blocks, Collection<EntityTransformer> entities) {
+        private static void noTransformers(
+                Collection<BlockTransformer> blocks, Collection<EntityTransformer> entities) {
             if ((blocks != null && !blocks.isEmpty()) || (entities != null && !entities.isEmpty())) {
-                throw new UnsupportedOperationException("Open Bukkit Layer: block and entity transformers of structures");
+                throw new UnsupportedOperationException(
+                        "Open Bukkit Layer: block and entity transformers of structures");
             }
         }
 
         /** {@code StructureTemplate.placeInWorld} with a {@code BlockRotProcessor} for the integrity. */
-        void placeIn(World world, int ox, int oy, int oz, boolean includeEntities, StructureRotation rotation,
-                Mirror mirror, int palette, float integrity, Random random) {
+        void placeIn(
+                World world,
+                int ox,
+                int oy,
+                int oz,
+                boolean includeEntities,
+                StructureRotation rotation,
+                Mirror mirror,
+                int palette,
+                float integrity,
+                Random random) {
             if (integrity < 0 || integrity > 1) {
                 throw new IllegalArgumentException("Integrity must be between 0 and 1 inclusive");
             }
@@ -204,12 +262,13 @@ final class VStructures implements StructureManager {
                 nbt.remove("UUID");
                 if (nbt.get("Rotation") instanceof List<?> r && r.size() == 2 && r.get(0) instanceof Number yaw) {
                     float y0 = yaw.floatValue();
-                    float rotated = y0 + switch (rotation) {
-                        case CLOCKWISE_90 -> 90.0F;
-                        case CLOCKWISE_180 -> 180.0F;
-                        case COUNTERCLOCKWISE_90 -> 270.0F;
-                        default -> 0.0F;
-                    };
+                    float rotated = y0
+                            + switch (rotation) {
+                                case CLOCKWISE_90 -> 90.0F;
+                                case CLOCKWISE_180 -> 180.0F;
+                                case COUNTERCLOCKWISE_90 -> 270.0F;
+                                default -> 0.0F;
+                            };
                     float mirrored = switch (mirror) {
                         case LEFT_RIGHT -> 180.0F - y0;
                         case FRONT_BACK -> -y0;
@@ -228,7 +287,10 @@ final class VStructures implements StructureManager {
             }
             BoundingBox box = BoundingBox.of(corner1.getBlock(), corner2.getBlock());
             Location origin = new Location(corner1.getWorld(), box.getMinX(), box.getMinY(), box.getMinZ());
-            fill(origin, new BlockVector((int) box.getWidthX(), (int) box.getHeight(), (int) box.getWidthZ()), includeEntities);
+            fill(
+                    origin,
+                    new BlockVector((int) box.getWidthX(), (int) box.getHeight(), (int) box.getWidthZ()),
+                    includeEntities);
         }
 
         /** {@code StructureTemplate.fillFromWorld}, ignoring structure voids as Paper does. */
@@ -289,8 +351,14 @@ final class VStructures implements StructureManager {
                     nbt.remove("UUID");
                     nbt.put("id", e.getType().getKey().toString());
                     Location l = e.getLocation();
-                    entities.add(new EntityEntry(l.getX() - ox, l.getY() - oy, l.getZ() - oz, l.getBlockX() - ox,
-                            l.getBlockY() - oy, l.getBlockZ() - oz, nbt));
+                    entities.add(new EntityEntry(
+                            l.getX() - ox,
+                            l.getY() - oy,
+                            l.getZ() - oz,
+                            l.getBlockX() - ox,
+                            l.getBlockY() - oy,
+                            l.getBlockZ() - oz,
+                            nbt));
                 }
             }
             sizeX = sx;
@@ -304,7 +372,7 @@ final class VStructures implements StructureManager {
         switch (mirror) {
             case LEFT_RIGHT -> z = -z;
             case FRONT_BACK -> x = -x;
-            default -> { }
+            default -> {}
         }
         return switch (rotation) {
             case CLOCKWISE_90 -> new int[] {-z, x};
@@ -319,7 +387,7 @@ final class VStructures implements StructureManager {
         switch (mirror) {
             case LEFT_RIGHT -> z = 1.0 - z;
             case FRONT_BACK -> x = 1.0 - x;
-            default -> { }
+            default -> {}
         }
         return switch (rotation) {
             case CLOCKWISE_90 -> new double[] {1.0 - z, x};
@@ -384,13 +452,17 @@ final class VStructures implements StructureManager {
             blocks.add(e);
         }
         root.put("size", List.of(s.sizeX, s.sizeY, s.sizeZ));
-        root.put("entities", s.entities.stream().map(e -> {
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("pos", List.of(e.x(), e.y(), e.z()));
-            m.put("blockPos", List.of(e.bx(), e.by(), e.bz()));
-            m.put("nbt", e.nbt());
-            return (Object) m;
-        }).toList());
+        root.put(
+                "entities",
+                s.entities.stream()
+                        .map(e -> {
+                            Map<String, Object> m = new LinkedHashMap<>();
+                            m.put("pos", List.of(e.x(), e.y(), e.z()));
+                            m.put("blockPos", List.of(e.bx(), e.by(), e.bz()));
+                            m.put("nbt", e.nbt());
+                            return (Object) m;
+                        })
+                        .toList());
         root.put("blocks", blocks);
         if (palettes.size() <= 1) {
             root.put("palette", palettes.isEmpty() ? List.of() : palettes.get(0));
@@ -466,7 +538,10 @@ final class VStructures implements StructureManager {
         List<List<BlockData>> stateLists = new ArrayList<>();
         if (root.get("palettes") instanceof List<?> ps) {
             for (Object p : ps) {
-                stateLists.add(p instanceof List<?> l ? l.stream().map(VStructures::blockData).toList() : List.of());
+                stateLists.add(
+                        p instanceof List<?> l
+                                ? l.stream().map(VStructures::blockData).toList()
+                                : List.of());
             }
         } else if (root.get("palette") instanceof List<?> p) {
             stateLists.add(p.stream().map(VStructures::blockData).toList());
@@ -475,12 +550,15 @@ final class VStructures implements StructureManager {
         for (List<BlockData> states : stateLists) {
             List<Block> palette = new ArrayList<>(blocks.size());
             for (Object o : blocks) {
-                if (!(o instanceof Map<?, ?> b) || !(b.get("state") instanceof Number index)
-                        || index.intValue() < 0 || index.intValue() >= states.size()) {
+                if (!(o instanceof Map<?, ?> b)
+                        || !(b.get("state") instanceof Number index)
+                        || index.intValue() < 0
+                        || index.intValue() >= states.size()) {
                     continue;
                 }
                 Object pos = b.get("pos");
-                Map<String, Object> nbt = b.get("nbt") instanceof Map<?, ?> n ? new LinkedHashMap<>((Map<String, Object>) n) : null;
+                Map<String, Object> nbt =
+                        b.get("nbt") instanceof Map<?, ?> n ? new LinkedHashMap<>((Map<String, Object>) n) : null;
                 palette.add(new Block(intAt(pos, 0), intAt(pos, 1), intAt(pos, 2), states.get(index.intValue()), nbt));
             }
             s.palettes.add(palette);
@@ -490,8 +568,14 @@ final class VStructures implements StructureManager {
                 if (o instanceof Map<?, ?> e && e.get("nbt") instanceof Map<?, ?> n) {
                     Object pos = e.get("pos");
                     Object bp = e.get("blockPos");
-                    s.entities.add(new EntityEntry(doubleAt(pos, 0), doubleAt(pos, 1), doubleAt(pos, 2), intAt(bp, 0),
-                            intAt(bp, 1), intAt(bp, 2), new LinkedHashMap<>((Map<String, Object>) n)));
+                    s.entities.add(new EntityEntry(
+                            doubleAt(pos, 0),
+                            doubleAt(pos, 1),
+                            doubleAt(pos, 2),
+                            intAt(bp, 0),
+                            intAt(bp, 1),
+                            intAt(bp, 2),
+                            new LinkedHashMap<>((Map<String, Object>) n)));
                 }
             }
         }
@@ -610,7 +694,12 @@ final class VStructures implements StructureManager {
 
     @Override
     public File getStructureFile(NamespacedKey key) {
-        return world.toPath().resolve("generated").resolve(key.getNamespace()).resolve("structures").resolve(key.getKey() + ".nbt").toFile();
+        return world.toPath()
+                .resolve("generated")
+                .resolve(key.getNamespace())
+                .resolve("structures")
+                .resolve(key.getKey() + ".nbt")
+                .toFile();
     }
 
     @Override

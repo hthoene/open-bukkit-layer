@@ -21,7 +21,8 @@ import org.bukkit.inventory.ItemStack;
 final class EnchantPicker {
     private EnchantPicker() {}
 
-    static List<Map.Entry<Enchantment, Integer>> select(ItemStack stack, int levels, List<Enchantment> pool, Random random) {
+    static List<Map.Entry<Enchantment, Integer>> select(
+            ItemStack stack, int levels, List<Enchantment> pool, Random random) {
         List<Map.Entry<Enchantment, Integer>> out = new ArrayList<>();
         var enchantable = stack.getData(DataComponentTypes.ENCHANTABLE);
         int value = enchantable == null ? 0 : enchantable.value();
@@ -42,7 +43,8 @@ final class EnchantPicker {
         out.add(first);
         while (random.nextInt(50) <= level) {
             Enchantment last = out.getLast().getKey();
-            available.removeIf(e -> e.getKey().equals(last) || e.getKey().conflictsWith(last) || last.conflictsWith(e.getKey()));
+            available.removeIf(
+                    e -> e.getKey().equals(last) || e.getKey().conflictsWith(last) || last.conflictsWith(e.getKey()));
             if (available.isEmpty()) {
                 break;
             }
@@ -59,7 +61,8 @@ final class EnchantPicker {
     private static List<Map.Entry<Enchantment, Integer>> available(int level, ItemStack stack, List<Enchantment> pool) {
         List<Map.Entry<Enchantment, Integer>> out = new ArrayList<>();
         boolean book = stack.getType() == Material.BOOK;
-        TypedKey<org.bukkit.inventory.ItemType> item = TypedKey.create(RegistryKey.ITEM, stack.getType().getKey());
+        TypedKey<org.bukkit.inventory.ItemType> item =
+                TypedKey.create(RegistryKey.ITEM, stack.getType().getKey());
         for (Enchantment e : pool) {
             var primary = e.getPrimaryItems() != null ? e.getPrimaryItems() : e.getSupportedItems();
             if (!book && !primary.contains(item)) {

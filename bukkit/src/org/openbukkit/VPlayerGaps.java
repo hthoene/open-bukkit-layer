@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Queue;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
 import org.bukkit.block.TileState;
@@ -42,11 +42,20 @@ public interface VPlayerGaps extends Player {
         Objects.requireNonNull(effect, "Effect cannot be null");
         int id = VMenuViews.registryId("minecraft:mob_effect", effect.getType().getKey());
         if (id < 0) {
-            throw new IllegalArgumentException("Unknown effect " + effect.getType().getKey());
+            throw new IllegalArgumentException(
+                    "Unknown effect " + effect.getType().getKey());
         }
         int flags = (effect.isAmbient() ? 1 : 0) | (effect.hasParticles() ? 2 : 0) | (effect.hasIcon() ? 4 : 0);
-        ClientPackets.send(getUniqueId(), ClientPackets.of("minecraft:update_mob_effect", new ClientPackets.Buf()
-                .varInt(entity.getEntityId()).varInt(id).varInt(effect.getAmplifier()).varInt(effect.getDuration()).u8(flags)));
+        ClientPackets.send(
+                getUniqueId(),
+                ClientPackets.of(
+                        "minecraft:update_mob_effect",
+                        new ClientPackets.Buf()
+                                .varInt(entity.getEntityId())
+                                .varInt(id)
+                                .varInt(effect.getAmplifier())
+                                .varInt(effect.getDuration())
+                                .u8(flags)));
     }
 
     @Override
@@ -57,8 +66,11 @@ public interface VPlayerGaps extends Player {
         if (id < 0) {
             throw new IllegalArgumentException("Unknown effect " + type.getKey());
         }
-        ClientPackets.send(getUniqueId(), ClientPackets.of("minecraft:remove_mob_effect",
-                new ClientPackets.Buf().varInt(entity.getEntityId()).varInt(id)));
+        ClientPackets.send(
+                getUniqueId(),
+                ClientPackets.of(
+                        "minecraft:remove_mob_effect",
+                        new ClientPackets.Buf().varInt(entity.getEntityId()).varInt(id)));
     }
 
     /** {@code block_entity_data} with the tile state's data at the location, seen only by this player. */
@@ -71,7 +83,9 @@ public interface VPlayerGaps extends Player {
         }
         Map<String, Object> data = new java.util.LinkedHashMap<>(t.nbt());
         Object type = data.remove("id");
-        int typeId = type instanceof String s ? VMenuViews.registryId("minecraft:block_entity_type", NamespacedKey.fromString(s)) : -1;
+        int typeId = type instanceof String s
+                ? VMenuViews.registryId("minecraft:block_entity_type", NamespacedKey.fromString(s))
+                : -1;
         if (typeId < 0) {
             throw new IllegalArgumentException("A tile state without a block entity type: " + tileState);
         }
@@ -87,7 +101,9 @@ public interface VPlayerGaps extends Player {
     }
 
     private static long blockPos(Location l) {
-        return ((long) (l.getBlockX() & 0x3FFFFFF) << 38) | ((long) (l.getBlockZ() & 0x3FFFFFF) << 12) | (l.getBlockY() & 0xFFF);
+        return ((long) (l.getBlockX() & 0x3FFFFFF) << 38)
+                | ((long) (l.getBlockZ() & 0x3FFFFFF) << 12)
+                | (l.getBlockY() & 0xFFF);
     }
 
     @Override
@@ -110,10 +126,17 @@ public interface VPlayerGaps extends Player {
         Objects.requireNonNull(key, "Cookie key cannot be null");
         CompletableFuture<byte[]> future = new CompletableFuture<>();
         Cookies.listen();
-        Cookies.PENDING.computeIfAbsent(getUniqueId(), k -> new ConcurrentHashMap<>())
-                .computeIfAbsent(key.toString(), k -> new ConcurrentLinkedQueue<>()).add(future);
-        if (!ClientPackets.send(getUniqueId(), ClientPackets.of("minecraft:cookie_request", new ClientPackets.Buf().string(key.toString())))) {
-            Cookies.PENDING.getOrDefault(getUniqueId(), Map.of()).getOrDefault(key.toString(), new ConcurrentLinkedQueue<>()).remove(future);
+        Cookies.PENDING
+                .computeIfAbsent(getUniqueId(), k -> new ConcurrentHashMap<>())
+                .computeIfAbsent(key.toString(), k -> new ConcurrentLinkedQueue<>())
+                .add(future);
+        if (!ClientPackets.send(
+                getUniqueId(),
+                ClientPackets.of("minecraft:cookie_request", new ClientPackets.Buf().string(key.toString())))) {
+            Cookies.PENDING
+                    .getOrDefault(getUniqueId(), Map.of())
+                    .getOrDefault(key.toString(), new ConcurrentLinkedQueue<>())
+                    .remove(future);
             future.completeExceptionally(new IllegalStateException("Player is not online"));
         }
         return future;
@@ -133,8 +156,11 @@ public interface VPlayerGaps extends Player {
                 return;
             }
             listening = true;
-            ServerPackets.listen(org.openbukkit.abi.SoulNetwork.packet_state.PLAY, org.openbukkit.abi.SoulNetwork.packet_direction.SERVERBOUND,
-                    "minecraft:cookie_response", Cookies::answer);
+            ServerPackets.listen(
+                    org.openbukkit.abi.SoulNetwork.packet_state.PLAY,
+                    org.openbukkit.abi.SoulNetwork.packet_direction.SERVERBOUND,
+                    "minecraft:cookie_response",
+                    Cookies::answer);
         }
 
         /** {@code cookie_response}: the key, then the payload when the client has one. */
@@ -192,7 +218,8 @@ public interface VPlayerGaps extends Player {
     /** Since the player's last action (moving, clicking, chatting), as the idle timeout counts. */
     @Override
     default java.time.Duration getIdleDuration() {
-        return java.time.Duration.ofMillis((long) VEntityTraits.number(this, VEntityTraits.PLAYER_IDLE_MILLIS, "Player.getIdleDuration"));
+        return java.time.Duration.ofMillis(
+                (long) VEntityTraits.number(this, VEntityTraits.PLAYER_IDLE_MILLIS, "Player.getIdleDuration"));
     }
 
     @Override
@@ -251,9 +278,11 @@ public interface VPlayerGaps extends Player {
     @Override
     default void setSimulationDistance(int simulationDistance) {
         if (simulationDistance < 2 || simulationDistance > 32) {
-            throw new IllegalArgumentException("Simulation distance " + simulationDistance + " is out of range of [2, 32]");
+            throw new IllegalArgumentException(
+                    "Simulation distance " + simulationDistance + " is out of range of [2, 32]");
         }
-        VEntityTraits.set(this, VEntityTraits.PLAYER_SIMULATION_DISTANCE, simulationDistance, "Player.setSimulationDistance");
+        VEntityTraits.set(
+                this, VEntityTraits.PLAYER_SIMULATION_DISTANCE, simulationDistance, "Player.setSimulationDistance");
     }
 
     @Override
@@ -278,7 +307,8 @@ public interface VPlayerGaps extends Player {
         if (block.getType().isAir()) {
             return false;
         }
-        return VEntityTraits.actFlag(this, VEntityTraits.BREAK_BLOCK, 0, null, block.getLocation(), "Player.breakBlock");
+        return VEntityTraits.actFlag(
+                this, VEntityTraits.BREAK_BLOCK, 0, null, block.getLocation(), "Player.breakBlock");
     }
 
     @Override
@@ -286,7 +316,12 @@ public interface VPlayerGaps extends Player {
         if (location != null && location.getWorld() == null) {
             throw new IllegalArgumentException("Location has no world");
         }
-        VEntityTraits.act(this, VEntityTraits.SET_LAST_DEATH, 0, location == null ? null : location.getWorld().getUID(), location,
+        VEntityTraits.act(
+                this,
+                VEntityTraits.SET_LAST_DEATH,
+                0,
+                location == null ? null : location.getWorld().getUID(),
+                location,
                 "HumanEntity.setLastDeathLocation");
     }
 
@@ -300,8 +335,8 @@ public interface VPlayerGaps extends Player {
             nbt.put("FireworksItem", VEntityKinds.itemNbt(fireworkItemStack));
         }
         nbt.put("Owner", VEntityKinds.uuidNbt(getUniqueId()));
-        org.bukkit.entity.Firework rocket = (org.bukkit.entity.Firework) ((VWorld) getWorld()).spawnType(getLocation(),
-                org.bukkit.entity.EntityType.FIREWORK_ROCKET, Snbt.write(nbt));
+        org.bukkit.entity.Firework rocket = (org.bukkit.entity.Firework) ((VWorld) getWorld())
+                .spawnType(getLocation(), org.bukkit.entity.EntityType.FIREWORK_ROCKET, Snbt.write(nbt));
         VEntityTraits.act(rocket, VEntityTraits.FIREWORK_ATTACH, 0, getUniqueId(), null, "HumanEntity.fireworkBoost");
         return rocket;
     }
@@ -317,7 +352,8 @@ public interface VPlayerGaps extends Player {
         }
         Map<String, Object> nbt = new java.util.LinkedHashMap<>();
         m.forEach((k, v) -> nbt.put(String.valueOf(k), v));
-        org.bukkit.NamespacedKey key = nbt.remove("id") instanceof String id ? org.bukkit.NamespacedKey.fromString(id) : null;
+        org.bukkit.NamespacedKey key =
+                nbt.remove("id") instanceof String id ? org.bukkit.NamespacedKey.fromString(id) : null;
         org.bukkit.entity.EntityType type = key == null ? null : org.bukkit.Registry.ENTITY_TYPE.get(key);
         if (type == null) {
             return null;
@@ -328,7 +364,8 @@ public interface VPlayerGaps extends Player {
     }
 
     private void setShoulder(int side, org.bukkit.entity.Entity entity, String what) {
-        VEntityTraits.act(this, VEntityTraits.SET_SHOULDER, side, entity == null ? null : entity.getUniqueId(), null, what);
+        VEntityTraits.act(
+                this, VEntityTraits.SET_SHOULDER, side, entity == null ? null : entity.getUniqueId(), null, what);
     }
 
     private org.bukkit.entity.Entity release(int side, String what) {

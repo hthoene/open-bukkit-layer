@@ -17,8 +17,10 @@ public final class HelloPlugin extends JavaPlugin implements Listener {
     @Override
     public void onEnable() {
         getServer().getPluginManager().registerEvents(this, this);
-        getLogger().info("Hello from a Bukkit plugin on " + getServer().getName() + " " + getServer().getVersion()
-                + ", worlds " + getServer().getWorlds().stream().map(w -> w.getName()).toList());
+        getLogger()
+                .info("Hello from a Bukkit plugin on " + getServer().getName() + " "
+                        + getServer().getVersion() + ", worlds "
+                        + getServer().getWorlds().stream().map(w -> w.getName()).toList());
     }
 
     @Override
@@ -30,7 +32,8 @@ public final class HelloPlugin extends JavaPlugin implements Listener {
     public void onJoin(PlayerJoinEvent event) {
         greeted++;
         getLogger().info("Greeting " + event.getPlayer().getName());
-        event.getPlayer().sendMessage(ChatColor.GOLD + "Welcome, " + event.getPlayer().getName() + "! (HelloBukkit)");
+        event.getPlayer()
+                .sendMessage(ChatColor.GOLD + "Welcome, " + event.getPlayer().getName() + "! (HelloBukkit)");
     }
 
     @EventHandler
@@ -45,14 +48,18 @@ public final class HelloPlugin extends JavaPlugin implements Listener {
             event.getPlayer().sendMessage(ChatColor.RED + "HelloBukkit protects bedrock.");
             return;
         }
-        event.getPlayer().sendMessage("You broke " + event.getBlock().getType() + " at "
-                + event.getBlock().getX() + " " + event.getBlock().getY() + " " + event.getBlock().getZ());
+        event.getPlayer()
+                .sendMessage("You broke " + event.getBlock().getType() + " at "
+                        + event.getBlock().getX() + " " + event.getBlock().getY() + " "
+                        + event.getBlock().getZ());
     }
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         sender.sendMessage(ChatColor.GREEN + "Hello, " + sender.getName() + "!");
-        getServer().getScheduler().runTaskLater(this, () -> sender.sendMessage("...and hello again, one second later."), 20);
+        getServer()
+                .getScheduler()
+                .runTaskLater(this, () -> sender.sendMessage("...and hello again, one second later."), 20);
         return true;
     }
 }

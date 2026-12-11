@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.*;
+import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static java.lang.foreign.ValueLayout.JAVA_LONG;
+
 import java.lang.foreign.MemorySegment;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -15,10 +17,8 @@ import org.bukkit.NamespacedKey;
 import org.bukkit.Server;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.Recipe;
-
-import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
-import static java.lang.foreign.ValueLayout.JAVA_INT;
-import static java.lang.foreign.ValueLayout.JAVA_LONG;
+import org.openbukkit.abi.*;
+import org.openbukkit.jvm.Native;
 
 /**
  * Server methods that need none of {@link VServer}'s state: tick statistics from the server,
@@ -27,6 +27,7 @@ import static java.lang.foreign.ValueLayout.JAVA_LONG;
 public abstract class VServerExtra implements Server, VServerPaper {
     /** The recipes plugins added, as they added them (also those the server cannot craft). */
     private final Map<NamespacedKey, Recipe> recipes = new LinkedHashMap<>();
+
     private boolean recipeWarned;
 
     protected VServerExtra() {}
@@ -96,13 +97,17 @@ public abstract class VServerExtra implements Server, VServerPaper {
                 recipes.put(keyed.getKey(), recipe);
                 return true;
             } catch (VRecipes.Unsupported e) {
-                Native.log(SoulCore.log_level.WARN, "Recipe " + keyed.getKey() + " is kept for its plugin but cannot be crafted: "
-                        + e.getMessage());
+                Native.log(
+                        SoulCore.log_level.WARN,
+                        "Recipe " + keyed.getKey() + " is kept for its plugin but cannot be crafted: "
+                                + e.getMessage());
             }
         } else if (!recipeWarned) {
             recipeWarned = true;
-            Native.log(SoulCore.log_level.WARN, "Recipes that plugins add (first: " + keyed.getKey() + ") are kept for the "
-                    + "plugins but cannot be crafted: the server offers no recipes to plugins");
+            Native.log(
+                    SoulCore.log_level.WARN,
+                    "Recipes that plugins add (first: " + keyed.getKey() + ") are kept for the "
+                            + "plugins but cannot be crafted: the server offers no recipes to plugins");
         }
         recipes.put(keyed.getKey(), recipe);
         return true;
@@ -162,7 +167,8 @@ public abstract class VServerExtra implements Server, VServerPaper {
         while (it.hasNext()) {
             Recipe r = it.next();
             ItemStack made = r.getResult();
-            if (made != null && made.getType() == result.getType()
+            if (made != null
+                    && made.getType() == result.getType()
                     && (result.getDurability() == -1 || result.getDurability() == made.getDurability())) {
                 out.add(r);
             }
@@ -210,7 +216,8 @@ public abstract class VServerExtra implements Server, VServerPaper {
             @Override
             public void remove() {
                 if (last instanceof Keyed k && !removeRecipe(k.getKey())) {
-                    throw new UnsupportedOperationException("Open Bukkit Layer: removing data pack recipes is not implemented yet");
+                    throw new UnsupportedOperationException(
+                            "Open Bukkit Layer: removing data pack recipes is not implemented yet");
                 }
             }
         };
@@ -294,7 +301,8 @@ public abstract class VServerExtra implements Server, VServerPaper {
         @Override
         public int getFrozenTicksToRun() {
             if (Native.table(SoulServer.NAME, SoulServer.MAJOR, 5).equals(MemorySegment.NULL)) {
-                throw new UnsupportedOperationException("Open Bukkit Layer: getFrozenTicksToRun needs a newer server (server 1.5)");
+                throw new UnsupportedOperationException(
+                        "Open Bukkit Layer: getFrozenTicksToRun needs a newer server (server 1.5)");
             }
             MemorySegment out = Native.scratch().alloc(4);
             Ctx.check(SoulServer.frozen_ticks_to_run(Native.plugin, out), "ServerTickManager.getFrozenTicksToRun");
@@ -433,7 +441,11 @@ public abstract class VServerExtra implements Server, VServerPaper {
     @Override
     @SuppressWarnings("deprecation")
     public org.bukkit.inventory.Merchant createMerchant(String title) {
-        return new VMerchant(title == null ? null : net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.legacySection().deserialize(title));
+        return new VMerchant(
+                title == null
+                        ? null
+                        : net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.legacySection()
+                                .deserialize(title));
     }
 
     // ----- Explorer maps
@@ -444,14 +456,25 @@ public abstract class VServerExtra implements Server, VServerPaper {
      * as a cartographer's map finds it; null when there is none in reach. The biome preview of
      * Vanilla's explorer maps is not drawn: the map fills in as it is explored.
      */
-    private org.bukkit.inventory.ItemStack explorerMap(org.bukkit.World world, org.bukkit.Location location, org.bukkit.Location target,
+    private org.bukkit.inventory.ItemStack explorerMap(
+            org.bukkit.World world,
+            org.bukkit.Location location,
+            org.bukkit.Location target,
             org.bukkit.map.MapCursor.Type cursor) {
         if (target == null) {
             return null;
         }
         MemorySegment out = Native.scratch().alloc(4);
-        Ctx.check(SoulMaps.create(Native.plugin, Api.key(((VWorld) world).dimensionKey()), target.getBlockX(), target.getBlockZ(), 2,
-                SoulMaps.map_flag.TRACKING_POSITION | SoulMaps.map_flag.UNLIMITED_TRACKING, out), "Server.createExplorerMap");
+        Ctx.check(
+                SoulMaps.create(
+                        Native.plugin,
+                        Api.key(((VWorld) world).dimensionKey()),
+                        target.getBlockX(),
+                        target.getBlockZ(),
+                        2,
+                        SoulMaps.map_flag.TRACKING_POSITION | SoulMaps.map_flag.UNLIMITED_TRACKING,
+                        out),
+                "Server.createExplorerMap");
         int id = out.get(java.lang.foreign.ValueLayout.JAVA_INT, 0);
         String type = cursor.getKey().toString();
         String snbt = "{id:\"minecraft:filled_map\",count:1,components:{\"minecraft:map_id\":" + id
@@ -462,8 +485,12 @@ public abstract class VServerExtra implements Server, VServerPaper {
 
     @Override
     @SuppressWarnings("deprecation")
-    public org.bukkit.inventory.ItemStack createExplorerMap(org.bukkit.World world, org.bukkit.Location location,
-            org.bukkit.StructureType structureType, int radius, boolean findUnexplored) {
+    public org.bukkit.inventory.ItemStack createExplorerMap(
+            org.bukkit.World world,
+            org.bukkit.Location location,
+            org.bukkit.StructureType structureType,
+            int radius,
+            boolean findUnexplored) {
         VEntityKinds.notNull(world, "World");
         VEntityKinds.notNull(location, "Location");
         org.bukkit.Location target = world.locateNearestStructure(location, structureType, radius, findUnexplored);
@@ -471,21 +498,32 @@ public abstract class VServerExtra implements Server, VServerPaper {
     }
 
     @Override
-    public org.bukkit.inventory.ItemStack createExplorerMap(org.bukkit.World world, org.bukkit.Location location,
-            org.bukkit.generator.structure.StructureType structureType, org.bukkit.map.MapCursor.Type mapIcon, int radius,
+    public org.bukkit.inventory.ItemStack createExplorerMap(
+            org.bukkit.World world,
+            org.bukkit.Location location,
+            org.bukkit.generator.structure.StructureType structureType,
+            org.bukkit.map.MapCursor.Type mapIcon,
+            int radius,
             boolean findUnexplored) {
         VEntityKinds.notNull(world, "World");
         VEntityKinds.notNull(location, "Location");
-        org.bukkit.util.StructureSearchResult r = world.locateNearestStructure(location, structureType, radius, findUnexplored);
+        org.bukkit.util.StructureSearchResult r =
+                world.locateNearestStructure(location, structureType, radius, findUnexplored);
         return explorerMap(world, location, r == null ? null : r.getLocation(), mapIcon);
     }
 
     @Override
-    public org.bukkit.inventory.ItemStack createExplorerMap(org.bukkit.World world, org.bukkit.Location location,
-            org.bukkit.generator.structure.Structure structure, org.bukkit.map.MapCursor.Type mapIcon, int radius, boolean findUnexplored) {
+    public org.bukkit.inventory.ItemStack createExplorerMap(
+            org.bukkit.World world,
+            org.bukkit.Location location,
+            org.bukkit.generator.structure.Structure structure,
+            org.bukkit.map.MapCursor.Type mapIcon,
+            int radius,
+            boolean findUnexplored) {
         VEntityKinds.notNull(world, "World");
         VEntityKinds.notNull(location, "Location");
-        org.bukkit.util.StructureSearchResult r = world.locateNearestStructure(location, structure, radius, findUnexplored);
+        org.bukkit.util.StructureSearchResult r =
+                world.locateNearestStructure(location, structure, radius, findUnexplored);
         return explorerMap(world, location, r == null ? null : r.getLocation(), mapIcon);
     }
 
@@ -493,7 +531,8 @@ public abstract class VServerExtra implements Server, VServerPaper {
     // unless configured); what plugins set on a world stays that world's, as on Paper.
 
     /** The main world's spawn limits and spawn intervals when the server started, by category. */
-    java.util.Map<org.bukkit.entity.SpawnCategory, int[]> spawnDefaults = new java.util.concurrent.ConcurrentHashMap<>();
+    java.util.Map<org.bukkit.entity.SpawnCategory, int[]> spawnDefaults =
+            new java.util.concurrent.ConcurrentHashMap<>();
 
     /** Keeps the main world's spawn settings as the server's (once its worlds are there). */
     public void keepSpawnDefaults() {
@@ -613,7 +652,8 @@ public abstract class VServerExtra implements Server, VServerPaper {
     }
 
     /** The links of the players' {@code PlayerLinksSendEvent}s, until they join. */
-    private final Map<java.util.UUID, org.bukkit.ServerLinks> joinLinks = new java.util.concurrent.ConcurrentHashMap<>();
+    private final Map<java.util.UUID, org.bukkit.ServerLinks> joinLinks =
+            new java.util.concurrent.ConcurrentHashMap<>();
 
     /**
      * Paper's {@code PlayerLinksSendEvent} of a player's configuration: the links it gets when it
@@ -624,8 +664,9 @@ public abstract class VServerExtra implements Server, VServerPaper {
             return;
         }
         org.bukkit.ServerLinks copy = links.copy();
-        getPluginManager().callEvent(new org.bukkit.event.player.PlayerLinksSendEvent(
-                new VConfigConnection(profile, address), copy));
+        getPluginManager()
+                .callEvent(new org.bukkit.event.player.PlayerLinksSendEvent(
+                        new VConfigConnection(profile, address), copy));
         if (joinLinks.size() > 1024) {
             // logins that never joined
             joinLinks.clear();

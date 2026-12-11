@@ -155,7 +155,11 @@ public final class Nbt {
         }
         if (p.isNumber()) {
             double d = p.getAsDouble();
-            return d == Math.rint(d) && Math.abs(d) <= Integer.MAX_VALUE && !p.getAsString().contains(".") ? 3 : 6;
+            return d == Math.rint(d)
+                            && Math.abs(d) <= Integer.MAX_VALUE
+                            && !p.getAsString().contains(".")
+                    ? 3
+                    : 6;
         }
         return 8;
     }

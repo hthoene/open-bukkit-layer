@@ -63,7 +63,7 @@ public final class BenchPlugin extends JavaPlugin implements Listener {
         double[] r = new double[5];
         for (int i = 0; i < 8; i++) {
             long start = System.nanoTime();
-            round.applyAsLong(n);
+            var _ = round.applyAsLong(n);
             long ns = System.nanoTime() - start;
             if (i >= 3) {
                 r[i - 3] = (double) ns / n;
@@ -117,7 +117,8 @@ public final class BenchPlugin extends JavaPlugin implements Listener {
                 long snapshot = 0;
                 for (int cx = -7; cx < 7; cx++) {
                     for (int cz = -7; cz < 7; cz++) {
-                        org.bukkit.ChunkSnapshot chunk = world.getChunkAt(cx, cz).getChunkSnapshot();
+                        org.bukkit.ChunkSnapshot chunk =
+                                world.getChunkAt(cx, cz).getChunkSnapshot();
                         for (int y = min; y < max; y++) {
                             for (int x = 0; x < 16; x++) {
                                 for (int z = 0; z < 16; z++) {
@@ -129,8 +130,9 @@ public final class BenchPlugin extends JavaPlugin implements Listener {
                 }
                 out.add(server + " vbench scan check: chunk snapshots have " + snapshot + " blocks not air");
             }
-            out.add(String.format("%s vbench scan %s (%d getType, %d not air): %d ms, %.1f ns per call", server,
-                    order == 0 ? "y outer" : "y inner", calls, solid, ns / 1_000_000, (double) ns / calls));
+            out.add(String.format(
+                    "%s vbench scan %s (%d getType, %d not air): %d ms, %.1f ns per call",
+                    server, order == 0 ? "y outer" : "y inner", calls, solid, ns / 1_000_000, (double) ns / calls));
         }
         long start = System.nanoTime();
         long reads = 0;
@@ -148,8 +150,9 @@ public final class BenchPlugin extends JavaPlugin implements Listener {
                 }
             }
         }
-        out.add(String.format("%s vbench scan with writes (%d getType, %d setType): %d ms", server, reads, writes,
-                (System.nanoTime() - start) / 1_000_000));
+        out.add(String.format(
+                "%s vbench scan with writes (%d getType, %d setType): %d ms",
+                server, reads, writes, (System.nanoTime() - start) / 1_000_000));
         for (int cx = -7; cx < 7; cx++) {
             for (int cz = -7; cz < 7; cz++) {
                 world.getChunkAt(cx, cz).removePluginChunkTicket(this);
@@ -163,64 +166,81 @@ public final class BenchPlugin extends JavaPlugin implements Listener {
         World world = getServer().getWorlds().get(0);
         Block block = world.getBlockAt(0, 64, 0);
         out.add(server + " vbench: block at 0 64 0 is " + block.getType());
-        out.add(String.format("%s vbench Block.getType (same Block): %.1f ns", server, median(1_000_000, n -> {
-            long h = 0;
-            for (long i = 0; i < n; i++) {
-                h += block.getType().ordinal();
-            }
-            return sink = h;
-        })));
-        out.add(String.format("%s vbench World.getBlockAt(..).getType: %.1f ns", server, median(1_000_000, n -> {
-            long h = 0;
-            for (long i = 0; i < n; i++) {
-                h += world.getBlockAt((int) (i & 15), 64, (int) ((i >> 4) & 15)).getType().ordinal();
-            }
-            return sink = h;
-        })));
+        out.add(String.format(
+                "%s vbench Block.getType (same Block): %.1f ns",
+                server, median(1_000_000, n -> {
+                    long h = 0;
+                    for (long i = 0; i < n; i++) {
+                        h += block.getType().ordinal();
+                    }
+                    return sink = h;
+                })));
+        out.add(String.format(
+                "%s vbench World.getBlockAt(..).getType: %.1f ns",
+                server, median(1_000_000, n -> {
+                    long h = 0;
+                    for (long i = 0; i < n; i++) {
+                        h += world.getBlockAt((int) (i & 15), 64, (int) ((i >> 4) & 15))
+                                .getType()
+                                .ordinal();
+                    }
+                    return sink = h;
+                })));
         scan(out, server, world);
         Block high = world.getBlockAt(0, 300, 0);
-        out.add(String.format("%s vbench Block.setType (physics on): %.1f ns", server, median(20_000, n -> {
-            for (long i = 0; i < n; i++) {
-                high.setType((i & 1) == 0 ? Material.STONE : Material.DIRT);
-            }
-            return n;
-        })));
+        out.add(String.format(
+                "%s vbench Block.setType (physics on): %.1f ns",
+                server, median(20_000, n -> {
+                    for (long i = 0; i < n; i++) {
+                        high.setType((i & 1) == 0 ? Material.STONE : Material.DIRT);
+                    }
+                    return n;
+                })));
         high.setType(Material.AIR);
         Location center = new Location(world, 0.5, 65, 0.5);
         Collection<Entity> near = world.getNearbyEntities(center, 8, 8, 8);
-        Entity entity = near.stream().filter(e -> !(e instanceof Player)).findFirst().orElse(null);
+        Entity entity =
+                near.stream().filter(e -> !(e instanceof Player)).findFirst().orElse(null);
         out.add(server + " vbench: " + near.size() + " entities near 0 65 0");
         if (entity != null) {
-            out.add(String.format("%s vbench Entity.getLocation: %.1f ns", server, median(1_000_000, n -> {
-                double h = 0;
-                for (long i = 0; i < n; i++) {
-                    h += entity.getLocation().getY();
-                }
-                return sink = (long) h;
-            })));
+            out.add(String.format(
+                    "%s vbench Entity.getLocation: %.1f ns",
+                    server, median(1_000_000, n -> {
+                        double h = 0;
+                        for (long i = 0; i < n; i++) {
+                            h += entity.getLocation().getY();
+                        }
+                        return sink = (long) h;
+                    })));
         }
-        out.add(String.format("%s vbench World.getNearbyEntities(8): %.1f ns", server, median(100_000, n -> {
-            long h = 0;
-            for (long i = 0; i < n; i++) {
-                h += world.getNearbyEntities(center, 8, 8, 8).size();
-            }
-            return sink = h;
-        })));
+        out.add(String.format(
+                "%s vbench World.getNearbyEntities(8): %.1f ns",
+                server, median(100_000, n -> {
+                    long h = 0;
+                    for (long i = 0; i < n; i++) {
+                        h += world.getNearbyEntities(center, 8, 8, 8).size();
+                    }
+                    return sink = h;
+                })));
         Player player = getServer().getOnlinePlayers().stream().findFirst().orElse(null);
         if (player != null) {
-            out.add(String.format("%s vbench Player.sendMessage: %.1f ns", server, median(10_000, n -> {
-                for (long i = 0; i < n; i++) {
-                    player.sendMessage("vbench " + i);
-                }
-                return n;
-            })));
+            out.add(String.format(
+                    "%s vbench Player.sendMessage: %.1f ns",
+                    server, median(10_000, n -> {
+                        for (long i = 0; i < n; i++) {
+                            player.sendMessage("vbench " + i);
+                        }
+                        return n;
+                    })));
         }
-        out.add(String.format("%s vbench callEvent (1 listener): %.1f ns", server, median(1_000_000, n -> {
-            for (long i = 0; i < n; i++) {
-                getServer().getPluginManager().callEvent(new BenchEvent());
-            }
-            return n;
-        })));
+        out.add(String.format(
+                "%s vbench callEvent (1 listener): %.1f ns",
+                server, median(1_000_000, n -> {
+                    for (long i = 0; i < n; i++) {
+                        getServer().getPluginManager().callEvent(new BenchEvent());
+                    }
+                    return n;
+                })));
         return out;
     }
 }

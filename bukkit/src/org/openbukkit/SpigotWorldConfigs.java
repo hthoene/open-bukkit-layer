@@ -17,6 +17,7 @@ final class SpigotWorldConfigs {
 
     /** {@code world_prop.MAX_TNT_PER_TICK} of worlds 1.13: 0 is no limit. */
     private static final int MAX_TNT_PER_TICK = 10;
+
     private static final String WHAT = "spigotConfig.maxTntTicksPerTick";
 
     /** One world's settings and the TNT limit the server has. */
@@ -25,6 +26,7 @@ final class SpigotWorldConfigs {
         final SpigotWorldConfig config;
         /** The server's limit as the field shows it; valid once {@link #known}. */
         int sent;
+
         boolean known;
 
         Entry(String dimension, SpigotWorldConfig config) {
@@ -84,8 +86,12 @@ final class SpigotWorldConfigs {
             try {
                 NativeProps.setWorld(world, MAX_TNT_PER_TICK, () -> Api.floatValue(value), WHAT);
             } catch (RuntimeException ex) {
-                Layer.server.getLogger().log(Level.WARNING, "Open Bukkit Layer: " + WHAT + " of " + world.getName()
-                        + " not taken over: " + ex.getMessage());
+                Layer.server
+                        .getLogger()
+                        .log(
+                                Level.WARNING,
+                                "Open Bukkit Layer: " + WHAT + " of " + world.getName() + " not taken over: "
+                                        + ex.getMessage());
             }
         }
     }

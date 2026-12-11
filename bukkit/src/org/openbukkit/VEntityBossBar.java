@@ -6,9 +6,6 @@ import static java.lang.foreign.ValueLayout.JAVA_FLOAT;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.SoulBossBars;
-import org.openbukkit.abi.SoulCore;
 import java.lang.foreign.MemorySegment;
 import java.util.ArrayList;
 import java.util.List;
@@ -21,6 +18,9 @@ import org.bukkit.boss.BarFlag;
 import org.bukkit.boss.BarStyle;
 import org.bukkit.boss.BossBar;
 import org.bukkit.entity.Player;
+import org.openbukkit.abi.SoulBossBars;
+import org.openbukkit.abi.SoulCore;
+import org.openbukkit.jvm.Native;
 
 /**
  * The boss bar of an entity ({@code Boss.getBossBar}): a wither's, or the ender dragon's fight's,
@@ -39,7 +39,8 @@ final class VEntityBossBar implements BossBar {
         return info(entity) == null ? null : new VEntityBossBar(entity);
     }
 
-    private record Info(String name, float progress, int color, int style, int flags, boolean visible, List<UUID> players) {}
+    private record Info(
+            String name, float progress, int color, int style, int flags, boolean visible, List<UUID> players) {}
 
     private static Info info(UUID entity) {
         var s = Native.scratch();
@@ -48,17 +49,21 @@ final class VEntityBossBar implements BossBar {
             long state = SoulBossBars.EntityBarInfo.state;
             MemorySegment items = rec.asSlice(SoulBossBars.EntityBarInfo.players, SoulCore.Items.SIZE);
             long n = items.get(JAVA_LONG, SoulCore.Items.len);
-            MemorySegment data = n == 0 ? MemorySegment.NULL : items.get(ADDRESS, SoulCore.Items.ptr).reinterpret(n * SoulCore.Uuid.SIZE);
+            MemorySegment data = n == 0
+                    ? MemorySegment.NULL
+                    : items.get(ADDRESS, SoulCore.Items.ptr).reinterpret(n * SoulCore.Uuid.SIZE);
             List<UUID> players = new ArrayList<>((int) n);
             for (long i = 0; i < n; i++) {
                 players.add(Native.uuid(data.asSlice(i * SoulCore.Uuid.SIZE, SoulCore.Uuid.SIZE)));
             }
-            out[0] = new Info(Native.string(rec.asSlice(SoulBossBars.EntityBarInfo.name, SoulCore.Str.SIZE)),
+            out[0] = new Info(
+                    Native.string(rec.asSlice(SoulBossBars.EntityBarInfo.name, SoulCore.Str.SIZE)),
                     rec.get(JAVA_FLOAT, state + SoulBossBars.EntityBarState.progress),
                     rec.get(JAVA_INT, state + SoulBossBars.EntityBarState.color),
                     rec.get(JAVA_INT, state + SoulBossBars.EntityBarState.style),
                     rec.get(JAVA_INT, state + SoulBossBars.EntityBarState.flags),
-                    rec.get(JAVA_INT, state + SoulBossBars.EntityBarState.visible) != 0, players);
+                    rec.get(JAVA_INT, state + SoulBossBars.EntityBarState.visible) != 0,
+                    players);
         });
         if (status == SoulCore.status.NOT_FOUND) {
             return null;
@@ -100,14 +105,19 @@ final class VEntityBossBar implements BossBar {
 
     @Override
     public String getTitle() {
-        return LegacyComponentSerializer.legacySection().serialize(GsonComponentSerializer.gson().deserialize(info().name()));
+        return LegacyComponentSerializer.legacySection()
+                .serialize(GsonComponentSerializer.gson().deserialize(info().name()));
     }
 
     @Override
     public void setTitle(String title) {
         var s = Native.scratch();
-        Ctx.check(SoulBossBars.set_entity_bar_name(Ctx.current(), s.uuid(entity),
-                s.text(Texts.legacyJson(title == null ? "" : title), SoulCore.text_format.JSON)), "BossBar.setTitle");
+        Ctx.check(
+                SoulBossBars.set_entity_bar_name(
+                        Ctx.current(),
+                        s.uuid(entity),
+                        s.text(Texts.legacyJson(title == null ? "" : title), SoulCore.text_format.JSON)),
+                "BossBar.setTitle");
     }
 
     @Override
@@ -132,13 +142,17 @@ final class VEntityBossBar implements BossBar {
 
     @Override
     public void addFlag(BarFlag flag) {
-        set(state -> state.set(JAVA_INT, SoulBossBars.EntityBarState.flags,
+        set(state -> state.set(
+                JAVA_INT,
+                SoulBossBars.EntityBarState.flags,
                 state.get(JAVA_INT, SoulBossBars.EntityBarState.flags) | bit(flag)));
     }
 
     @Override
     public void removeFlag(BarFlag flag) {
-        set(state -> state.set(JAVA_INT, SoulBossBars.EntityBarState.flags,
+        set(state -> state.set(
+                JAVA_INT,
+                SoulBossBars.EntityBarState.flags,
                 state.get(JAVA_INT, SoulBossBars.EntityBarState.flags) & ~bit(flag)));
     }
 
@@ -162,7 +176,8 @@ final class VEntityBossBar implements BossBar {
 
     private void player(UUID player, boolean show) {
         var s = Native.scratch();
-        Ctx.check(SoulBossBars.show_entity_bar(Ctx.current(), s.uuid(entity), s.uuid(player), show ? 1 : 0),
+        Ctx.check(
+                SoulBossBars.show_entity_bar(Ctx.current(), s.uuid(entity), s.uuid(player), show ? 1 : 0),
                 "BossBar player");
     }
 

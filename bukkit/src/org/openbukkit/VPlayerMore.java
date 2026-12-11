@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.*;
+import static java.lang.foreign.ValueLayout.JAVA_FLOAT;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+
 import java.lang.foreign.MemorySegment;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -20,9 +21,8 @@ import org.bukkit.entity.Item;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
-
-import static java.lang.foreign.ValueLayout.JAVA_FLOAT;
-import static java.lang.foreign.ValueLayout.JAVA_INT;
+import org.openbukkit.abi.*;
+import org.openbukkit.jvm.Native;
 
 /**
  * What a player answers besides {@link VPlayer}'s members (#529): the attack cooldown and input
@@ -38,8 +38,7 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
         var s = Native.scratch();
         MemorySegment out = s.alloc(SoulPlayers.PlayerState.SIZE);
         out.set(JAVA_INT, SoulPlayers.PlayerState.size, (int) SoulPlayers.PlayerState.SIZE);
-        return SoulPlayers.state(Ctx.current(), s.uuid(getUniqueId()), out) == SoulCore.status.OK
-                ? out : null;
+        return SoulPlayers.state(Ctx.current(), s.uuid(getUniqueId()), out) == SoulCore.status.OK ? out : null;
     }
 
     /** Vanilla's {@code getAttackStrengthScale(0.5)}: 1 once the weapon is charged. */
@@ -122,9 +121,14 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
         if (target == null) {
             throw new IllegalArgumentException("target cannot be null");
         }
-        return getFallDistance() > 0 && !isOnGround() && !isClimbing() && !isInWater()
-                && !hasPotionEffect(org.bukkit.potion.PotionEffectType.BLINDNESS) && !isInsideVehicle()
-                && target instanceof org.bukkit.entity.LivingEntity && !isSprinting();
+        return getFallDistance() > 0
+                && !isOnGround()
+                && !isClimbing()
+                && !isInWater()
+                && !hasPotionEffect(org.bukkit.potion.PotionEffectType.BLINDNESS)
+                && !isInsideVehicle()
+                && target instanceof org.bukkit.entity.LivingEntity
+                && !isSprinting();
     }
 
     // ----- What Vanilla saves of a player
@@ -153,7 +157,8 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
         if (!location.getWorld().equals(getWorld())) {
             throw new IllegalArgumentException("Cannot sleep across worlds");
         }
-        return VEntityActions.flag(this, SoulEntities.entity_action.PLAYER_SLEEP, force ? 1 : 0, location, "HumanEntity.sleep");
+        return VEntityActions.flag(
+                this, SoulEntities.entity_action.PLAYER_SLEEP, force ? 1 : 0, location, "HumanEntity.sleep");
     }
 
     /** {@code stopSleepInBed(true, setSpawnLocation)}, as on Paper. */
@@ -162,8 +167,8 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
         if (!isSleeping()) {
             throw new IllegalStateException("Cannot wakeup if not sleeping");
         }
-        VEntityActions.flag(this, SoulEntities.entity_action.PLAYER_WAKE_UP, setSpawnLocation ? 1 : 0, null,
-                "HumanEntity.wakeup");
+        VEntityActions.flag(
+                this, SoulEntities.entity_action.PLAYER_WAKE_UP, setSpawnLocation ? 1 : 0, null, "HumanEntity.wakeup");
     }
 
     @Override
@@ -227,7 +232,8 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
         if (!setRespawn(respawn)) {
             // an older server or not on the player's world: Vanilla's command (always forced)
             command("execute in " + world.getKey() + " run spawnpoint " + getUniqueId() + " " + location.getBlockX()
-                    + " " + location.getBlockY() + " " + location.getBlockZ() + " " + location.getYaw() + " " + location.getPitch());
+                    + " " + location.getBlockY() + " " + location.getBlockZ() + " " + location.getYaw() + " "
+                    + location.getPitch());
         }
     }
 
@@ -255,7 +261,9 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
     }
 
     private int warden(String key) {
-        return saved().get("warden_spawn_tracker") instanceof Map<?, ?> m && m.get(key) instanceof Number n ? n.intValue() : 0;
+        return saved().get("warden_spawn_tracker") instanceof Map<?, ?> m && m.get(key) instanceof Number n
+                ? n.intValue()
+                : 0;
     }
 
     @Override
@@ -322,8 +330,10 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
         if (getGameMode() != GameMode.SPECTATOR) {
             throw new IllegalArgumentException("Player must be in spectator mode");
         }
-        command(entity == null ? "execute as " + getUniqueId() + " run spectate"
-                : "spectate " + entity.getUniqueId() + " " + getUniqueId());
+        command(
+                entity == null
+                        ? "execute as " + getUniqueId() + " run spectate"
+                        : "spectate " + entity.getUniqueId() + " " + getUniqueId());
     }
 
     /** A console command, at once where this callback owns the world (as Paper's setters), else in its next tick. */
@@ -342,7 +352,8 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
     default String getClientBrandName() {
         var s = Native.scratch();
         String[] brand = new String[1];
-        int status = Native.forEach(sink -> SoulPlayers.client(Native.plugin, s.uuid(getUniqueId()), sink),
+        int status = Native.forEach(
+                sink -> SoulPlayers.client(Native.plugin, s.uuid(getUniqueId()), sink),
                 info -> brand[0] = Native.string(info.asSlice(SoulPlayers.ClientInfo.brand, SoulCore.Str.SIZE)));
         String b = brand[0];
         return status != SoulCore.status.OK || b == null || b.isEmpty() ? null : b;
@@ -351,21 +362,28 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
     /** The player's own view distance (Paper's {@code setViewDistance}), else its world's. */
     @Override
     default int getViewDistance() {
-        int own = VEntityTraits.on() ? (int) VEntityTraits.number(this, VEntityTraits.PLAYER_VIEW_DISTANCE, "Player.getViewDistance") : -1;
+        int own = VEntityTraits.on()
+                ? (int) VEntityTraits.number(this, VEntityTraits.PLAYER_VIEW_DISTANCE, "Player.getViewDistance")
+                : -1;
         return own < 0 ? getWorld().getViewDistance() : own;
     }
 
     /** The player's own view distance ({@code setSendViewDistance}: Soulshale sends what it shows), else its world's. */
     @Override
     default int getSendViewDistance() {
-        int own = VEntityTraits.on() ? (int) VEntityTraits.number(this, VEntityTraits.PLAYER_VIEW_DISTANCE, "Player.getSendViewDistance") : -1;
+        int own = VEntityTraits.on()
+                ? (int) VEntityTraits.number(this, VEntityTraits.PLAYER_VIEW_DISTANCE, "Player.getSendViewDistance")
+                : -1;
         return own < 0 ? getWorld().getSendViewDistance() : own;
     }
 
     /** The player's own simulation distance (Paper's {@code setSimulationDistance}), else its world's. */
     @Override
     default int getSimulationDistance() {
-        int own = VEntityTraits.on() ? (int) VEntityTraits.number(this, VEntityTraits.PLAYER_SIMULATION_DISTANCE, "Player.getSimulationDistance") : -1;
+        int own = VEntityTraits.on()
+                ? (int) VEntityTraits.number(
+                        this, VEntityTraits.PLAYER_SIMULATION_DISTANCE, "Player.getSimulationDistance")
+                : -1;
         return own < 0 ? getWorld().getSimulationDistance() : own;
     }
 
@@ -401,15 +419,20 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
         MemorySegment.copy(s.uuid(id), 0, spec, SoulPlayers.ResourcePackSpec.id, SoulCore.Uuid.SIZE);
         MemorySegment.copy(s.str(url), 0, spec, SoulPlayers.ResourcePackSpec.url, SoulCore.Str.SIZE);
         MemorySegment.copy(s.str(hex(hash)), 0, spec, SoulPlayers.ResourcePackSpec.hash, SoulCore.Str.SIZE);
-        MemorySegment.copy(prompt == null ? s.text("", SoulCore.text_format.PLAIN) : EntityApi.json(s, Texts.json(prompt)), 0,
-                spec, SoulPlayers.ResourcePackSpec.prompt, SoulCore.Text.SIZE);
+        MemorySegment.copy(
+                prompt == null ? s.text("", SoulCore.text_format.PLAIN) : EntityApi.json(s, Texts.json(prompt)),
+                0,
+                spec,
+                SoulPlayers.ResourcePackSpec.prompt,
+                SoulCore.Text.SIZE);
         spec.set(JAVA_INT, SoulPlayers.ResourcePackSpec.required, force ? 1 : 0);
         SoulPlayers.push_resource_pack(Native.plugin, s.uuid(getUniqueId()), spec);
     }
 
     private void popPacks(UUID id, boolean all) {
         var s = Native.scratch();
-        SoulPlayers.pop_resource_pack(Native.plugin, s.uuid(getUniqueId()), s.uuid(id == null ? new UUID(0, 0) : id), all ? 1 : 0);
+        SoulPlayers.pop_resource_pack(
+                Native.plugin, s.uuid(getUniqueId()), s.uuid(id == null ? new UUID(0, 0) : id), all ? 1 : 0);
     }
 
     @Override
@@ -443,7 +466,12 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
     @Override
     @SuppressWarnings("deprecation")
     default void setResourcePack(String url, byte[] hash, String prompt, boolean force) {
-        setResourcePack(UUID.nameUUIDFromBytes(url.getBytes(java.nio.charset.StandardCharsets.UTF_8)), url, hash, prompt, force);
+        setResourcePack(
+                UUID.nameUUIDFromBytes(url.getBytes(java.nio.charset.StandardCharsets.UTF_8)),
+                url,
+                hash,
+                prompt,
+                force);
     }
 
     // ----- Bans and the whitelist
@@ -454,27 +482,32 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
     }
 
     @Override
-    default <E extends org.bukkit.BanEntry<? super com.destroystokyo.paper.profile.PlayerProfile>> E ban(String reason,
-            java.util.Date expires, String source) {
+    default <E extends org.bukkit.BanEntry<? super com.destroystokyo.paper.profile.PlayerProfile>> E ban(
+            String reason, java.util.Date expires, String source) {
         return VOfflinePlayer.ban(this, reason, expires, source);
     }
 
     @Override
-    default <E extends org.bukkit.BanEntry<? super com.destroystokyo.paper.profile.PlayerProfile>> E ban(String reason,
-            java.time.Instant expires, String source) {
+    default <E extends org.bukkit.BanEntry<? super com.destroystokyo.paper.profile.PlayerProfile>> E ban(
+            String reason, java.time.Instant expires, String source) {
         return ban(reason, expires == null ? null : java.util.Date.from(expires), source);
     }
 
     @Override
-    default <E extends org.bukkit.BanEntry<? super com.destroystokyo.paper.profile.PlayerProfile>> E ban(String reason,
-            java.time.Duration duration, String source) {
-        return ban(reason, duration == null ? null : java.util.Date.from(java.time.Instant.now().plus(duration)), source);
+    default <E extends org.bukkit.BanEntry<? super com.destroystokyo.paper.profile.PlayerProfile>> E ban(
+            String reason, java.time.Duration duration, String source) {
+        return ban(
+                reason,
+                duration == null
+                        ? null
+                        : java.util.Date.from(java.time.Instant.now().plus(duration)),
+                source);
     }
 
     @Override
     @SuppressWarnings("deprecation")
-    default <E extends org.bukkit.BanEntry<? super com.destroystokyo.paper.profile.PlayerProfile>> E ban(String reason,
-            java.util.Date expires, String source, boolean kickPlayer) {
+    default <E extends org.bukkit.BanEntry<? super com.destroystokyo.paper.profile.PlayerProfile>> E ban(
+            String reason, java.util.Date expires, String source, boolean kickPlayer) {
         E entry = ban(reason, expires, source);
         if (kickPlayer) {
             kickPlayer(reason);
@@ -483,22 +516,27 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
     }
 
     @Override
-    default <E extends org.bukkit.BanEntry<? super com.destroystokyo.paper.profile.PlayerProfile>> E ban(String reason,
-            java.time.Instant expires, String source, boolean kickPlayer) {
+    default <E extends org.bukkit.BanEntry<? super com.destroystokyo.paper.profile.PlayerProfile>> E ban(
+            String reason, java.time.Instant expires, String source, boolean kickPlayer) {
         return ban(reason, expires == null ? null : java.util.Date.from(expires), source, kickPlayer);
     }
 
     @Override
-    default <E extends org.bukkit.BanEntry<? super com.destroystokyo.paper.profile.PlayerProfile>> E ban(String reason,
-            java.time.Duration duration, String source, boolean kickPlayer) {
-        return ban(reason, duration == null ? null : java.util.Date.from(java.time.Instant.now().plus(duration)), source,
+    default <E extends org.bukkit.BanEntry<? super com.destroystokyo.paper.profile.PlayerProfile>> E ban(
+            String reason, java.time.Duration duration, String source, boolean kickPlayer) {
+        return ban(
+                reason,
+                duration == null
+                        ? null
+                        : java.util.Date.from(java.time.Instant.now().plus(duration)),
+                source,
                 kickPlayer);
     }
 
     @Override
     @SuppressWarnings("deprecation")
-    default org.bukkit.BanEntry<java.net.InetAddress> banIp(String reason, java.util.Date expires, String source,
-            boolean kickPlayer) {
+    default org.bukkit.BanEntry<java.net.InetAddress> banIp(
+            String reason, java.util.Date expires, String source, boolean kickPlayer) {
         java.net.InetSocketAddress address = getAddress();
         if (address == null) {
             throw new IllegalStateException("The player has no address");
@@ -511,22 +549,28 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
     }
 
     @Override
-    default org.bukkit.BanEntry<java.net.InetAddress> banIp(String reason, java.time.Instant expires, String source,
-            boolean kickPlayer) {
+    default org.bukkit.BanEntry<java.net.InetAddress> banIp(
+            String reason, java.time.Instant expires, String source, boolean kickPlayer) {
         return banIp(reason, expires == null ? null : java.util.Date.from(expires), source, kickPlayer);
     }
 
     @Override
-    default org.bukkit.BanEntry<java.net.InetAddress> banIp(String reason, java.time.Duration duration, String source,
-            boolean kickPlayer) {
-        return banIp(reason, duration == null ? null : java.util.Date.from(java.time.Instant.now().plus(duration)), source,
+    default org.bukkit.BanEntry<java.net.InetAddress> banIp(
+            String reason, java.time.Duration duration, String source, boolean kickPlayer) {
+        return banIp(
+                reason,
+                duration == null
+                        ? null
+                        : java.util.Date.from(java.time.Instant.now().plus(duration)),
+                source,
                 kickPlayer);
     }
 
     // ----- Items: giving and dropping
 
     /** What {@link #give} could not put into the inventory, and the items it dropped of it. */
-    record GiveResult(Collection<ItemStack> leftovers, Collection<Item> drops) implements io.papermc.paper.entity.PlayerGiveResult {}
+    record GiveResult(Collection<ItemStack> leftovers, Collection<Item> drops)
+            implements io.papermc.paper.entity.PlayerGiveResult {}
 
     /** Gives items as {@code /give} does: into the inventory, the rest dropped at the player for them only (or left over). */
     @Override
@@ -558,6 +602,8 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
      * direction), picked up after 2 seconds, the player its thrower.
      */
     @Override
+    // IdentityBinaryExpression: two draws of the random source (Vanilla's triangular spread), not one value twice.
+    @SuppressWarnings("IdentityBinaryExpression")
     default Item dropItem(ItemStack item, boolean throwRandomly, Consumer<Item> function) {
         if (item == null || item.isEmpty()) {
             return null;
@@ -574,7 +620,8 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
             double yaw = Math.toRadians(at.getYaw());
             double k = r.nextFloat() * Math.PI * 2;
             double l = 0.02 * r.nextFloat();
-            velocity = new org.bukkit.util.Vector(-Math.sin(yaw) * Math.cos(pitch) * 0.3 + Math.cos(k) * l,
+            velocity = new org.bukkit.util.Vector(
+                    -Math.sin(yaw) * Math.cos(pitch) * 0.3 + Math.cos(k) * l,
                     -Math.sin(pitch) * 0.3 + 0.1 + (r.nextFloat() - r.nextFloat()) * 0.1,
                     Math.cos(yaw) * Math.cos(pitch) * 0.3 + Math.sin(k) * l);
         }

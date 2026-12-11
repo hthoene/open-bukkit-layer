@@ -6,10 +6,10 @@ import com.sk89q.worldedit.math.BlockVector3;
 import com.sk89q.worldedit.util.SideEffect;
 import com.sk89q.worldedit.util.SideEffectSet;
 import com.sk89q.worldedit.world.block.BlockState;
-import org.openbukkit.NativeAccess;
 import org.bukkit.World;
 import org.enginehub.linbus.format.snbt.LinStringIO;
 import org.enginehub.linbus.tree.LinCompoundTag;
+import org.openbukkit.NativeAccess;
 
 /**
  * WorldEdit's block writes into a Soulshale world by state id. The server applies Vanilla's
@@ -73,7 +73,8 @@ final class OpenBukkitWorldAccess implements WorldNativeAccess<World, Integer, B
 
     @Override
     public boolean updateTileEntity(BlockVector3 position, LinCompoundTag tag) {
-        return NativeAccess.mergeBlockEntity(world, position.x(), position.y(), position.z(), LinStringIO.writeToString(tag));
+        return NativeAccess.mergeBlockEntity(
+                world, position.x(), position.y(), position.z(), LinStringIO.writeToString(tag));
     }
 
     @Override

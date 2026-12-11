@@ -16,8 +16,19 @@ public final class CraftCriteria {
 
     private static Map<String, Criteria> defaults() {
         java.util.TreeMap<String, Criteria> map = new java.util.TreeMap<>();
-        for (String name : new String[] {"dummy", "trigger", "deathCount", "playerKillCount", "totalKillCount",
-                "health", "xp", "level", "food", "air", "armor"}) {
+        for (String name : new String[] {
+            "dummy",
+            "trigger",
+            "deathCount",
+            "playerKillCount",
+            "totalKillCount",
+            "health",
+            "xp",
+            "level",
+            "food",
+            "air",
+            "armor"
+        }) {
             map.put(name, Bukkit.getScoreboardCriteria(name));
         }
         return java.util.Collections.unmodifiableMap(map);

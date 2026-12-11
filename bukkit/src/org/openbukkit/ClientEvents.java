@@ -1,20 +1,26 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
+import static java.lang.foreign.ValueLayout.ADDRESS;
+import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static org.openbukkit.Events.fromJson;
+import static org.openbukkit.Events.setText;
+import static org.openbukkit.Events.str;
+import static org.openbukkit.Events.uuid;
+
 import com.destroystokyo.paper.ClientOption;
 import com.destroystokyo.paper.event.player.PlayerClientOptionsChangeEvent;
 import com.destroystokyo.paper.event.player.PlayerConnectionCloseEvent;
 import com.destroystokyo.paper.event.player.PlayerUseUnknownEntityEvent;
 import com.destroystokyo.paper.event.profile.ProfileWhitelistVerifyEvent;
 import com.destroystokyo.paper.profile.PlayerProfile;
-import org.openbukkit.abi.SoulCore;
-import org.openbukkit.abi.SoulEvents;
 import io.papermc.paper.event.connection.PlayerConnectionValidateLoginEvent;
 import io.papermc.paper.event.connection.configuration.PlayerConnectionInitialConfigureEvent;
-import io.papermc.paper.event.player.PlayerServerFullCheckEvent;
 import io.papermc.paper.event.player.AsyncPlayerSpawnLocationEvent;
 import io.papermc.paper.event.player.PlayerArmSwingEvent;
 import io.papermc.paper.event.player.PlayerClientLoadedWorldEvent;
+import io.papermc.paper.event.player.PlayerServerFullCheckEvent;
 import java.lang.foreign.MemorySegment;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -40,15 +46,9 @@ import org.bukkit.event.server.RemoteServerCommandEvent;
 import org.bukkit.event.server.ServerCommandEvent;
 import org.bukkit.inventory.MainHand;
 import org.bukkit.util.Vector;
+import org.openbukkit.abi.SoulCore;
+import org.openbukkit.abi.SoulEvents;
 import org.spigotmc.event.player.PlayerSpawnLocationEvent;
-
-import static org.openbukkit.Events.fromJson;
-import static org.openbukkit.Events.setText;
-import static org.openbukkit.Events.str;
-import static org.openbukkit.Events.uuid;
-import static java.lang.foreign.ValueLayout.ADDRESS;
-import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
-import static java.lang.foreign.ValueLayout.JAVA_INT;
 
 /**
  * Native events of connections, clients and commands → Bukkit and Paper events: client options
@@ -61,8 +61,8 @@ final class ClientEvents {
     private ClientEvents() {}
 
     /** Events the layer fires itself, without a native event. */
-    static final java.util.Set<Class<? extends Event>> FIRED = java.util.Set.of(PlayerHideEntityEvent.class,
-            PlayerShowEntityEvent.class);
+    static final java.util.Set<Class<? extends Event>> FIRED =
+            java.util.Set.of(PlayerHideEntityEvent.class, PlayerShowEntityEvent.class);
 
     static void kinds(Map<Class<? extends Event>, Integer> m) {
         m.put(PlayerClientOptionsChangeEvent.class, SoulEvents.event.PLAYER_CLIENT_OPTIONS);
@@ -92,10 +92,13 @@ final class ClientEvents {
             case SoulEvents.event.PLAYER_CLIENT_LOADED -> loaded(h.reinterpret(SoulEvents.ClientLoadedEvent.SIZE));
             case SoulEvents.event.PLAYER_INPUT -> input(h.reinterpret(SoulEvents.InputEvent.SIZE));
             case SoulEvents.event.PLAYER_ARM_SWING -> swing(h.reinterpret(SoulEvents.ArmSwingEvent.SIZE));
-            case SoulEvents.event.PLAYER_USE_UNKNOWN_ENTITY -> unknownEntity(h.reinterpret(SoulEvents.UnknownEntityEvent.SIZE));
-            case SoulEvents.event.PLAYER_RECIPE_BOOK_SETTINGS -> recipeBook(h.reinterpret(SoulEvents.RecipeBookSettingsEvent.SIZE));
+            case SoulEvents.event.PLAYER_USE_UNKNOWN_ENTITY ->
+                unknownEntity(h.reinterpret(SoulEvents.UnknownEntityEvent.SIZE));
+            case SoulEvents.event.PLAYER_RECIPE_BOOK_SETTINGS ->
+                recipeBook(h.reinterpret(SoulEvents.RecipeBookSettingsEvent.SIZE));
             case SoulEvents.event.PLAYER_CONNECTION_CLOSE -> close(h.reinterpret(SoulEvents.ConnectionCloseEvent.SIZE));
-            case SoulEvents.event.PLAYER_SPAWN_LOCATION -> SpawnLocation.of(h.reinterpret(SoulEvents.SpawnLocationEvent.SIZE));
+            case SoulEvents.event.PLAYER_SPAWN_LOCATION ->
+                SpawnLocation.of(h.reinterpret(SoulEvents.SpawnLocationEvent.SIZE));
             case SoulEvents.event.SERVER_COMMAND -> serverCommand(h.reinterpret(SoulEvents.ServerCommandEvent.SIZE));
             case SoulEvents.event.UNKNOWN_COMMAND -> unknownCommand(h.reinterpret(SoulEvents.UnknownCommandEvent.SIZE));
             default -> null;
@@ -121,8 +124,16 @@ final class ClientEvents {
     // ----- Client options
 
     /** What a player's client last reported in {@code client_information}. */
-    record Options(String locale, int viewDistance, int chatVisibility, boolean chatColors, int skinParts,
-            MainHand mainHand, boolean textFiltering, boolean listings, int particles) {
+    record Options(
+            String locale,
+            int viewDistance,
+            int chatVisibility,
+            boolean chatColors,
+            int skinParts,
+            MainHand mainHand,
+            boolean textFiltering,
+            boolean listings,
+            int particles) {
         /** Vanilla's {@code ClientInformation.createDefault()}: what the server knows before the client says. */
         static final Options DEFAULT = new Options("en_us", 2, 0, true, 0, MainHand.RIGHT, false, false, 0);
 
@@ -162,10 +173,17 @@ final class ClientEvents {
 
         Map<ClientOption<?>, ?> map() {
             Map<ClientOption<?>, Object> m = new IdentityHashMap<>();
-            for (ClientOption<?> o : new ClientOption<?>[] {ClientOption.LOCALE, ClientOption.VIEW_DISTANCE,
-                    ClientOption.CHAT_VISIBILITY, ClientOption.CHAT_COLORS_ENABLED, ClientOption.SKIN_PARTS,
-                    ClientOption.MAIN_HAND, ClientOption.TEXT_FILTERING_ENABLED, ClientOption.ALLOW_SERVER_LISTINGS,
-                    ClientOption.PARTICLE_VISIBILITY}) {
+            for (ClientOption<?> o : new ClientOption<?>[] {
+                ClientOption.LOCALE,
+                ClientOption.VIEW_DISTANCE,
+                ClientOption.CHAT_VISIBILITY,
+                ClientOption.CHAT_COLORS_ENABLED,
+                ClientOption.SKIN_PARTS,
+                ClientOption.MAIN_HAND,
+                ClientOption.TEXT_FILTERING_ENABLED,
+                ClientOption.ALLOW_SERVER_LISTINGS,
+                ClientOption.PARTICLE_VISIBILITY
+            }) {
                 m.put(o, value(o));
             }
             return m;
@@ -179,7 +197,8 @@ final class ClientEvents {
         if (p == null) {
             return null;
         }
-        Options o = new Options(str(e, SoulEvents.ClientOptionsEvent.locale),
+        Options o = new Options(
+                str(e, SoulEvents.ClientOptionsEvent.locale),
                 e.get(JAVA_INT, SoulEvents.ClientOptionsEvent.view_distance),
                 e.get(JAVA_INT, SoulEvents.ClientOptionsEvent.chat_visibility),
                 flag(e, SoulEvents.ClientOptionsEvent.chat_colors),
@@ -226,7 +245,8 @@ final class ClientEvents {
         if (p == null || !Events.listens(PlayerClientLoadedWorldEvent.class)) {
             return null;
         }
-        return EventStates.Fire.of(e, new PlayerClientLoadedWorldEvent(p, flag(e, SoulEvents.ClientLoadedEvent.timed_out)));
+        return EventStates.Fire.of(
+                e, new PlayerClientLoadedWorldEvent(p, flag(e, SoulEvents.ClientLoadedEvent.timed_out)));
     }
 
     private static Events.State input(MemorySegment e) {
@@ -234,7 +254,8 @@ final class ClientEvents {
         if (p == null || !Events.listens(PlayerInputEvent.class)) {
             return null;
         }
-        return EventStates.Fire.of(e, new PlayerInputEvent(p, new VPlayerMore.Input(e.get(JAVA_INT, SoulEvents.InputEvent.keys))));
+        return EventStates.Fire.of(
+                e, new PlayerInputEvent(p, new VPlayerMore.Input(e.get(JAVA_INT, SoulEvents.InputEvent.keys))));
     }
 
     private static Events.State swing(MemorySegment e) {
@@ -242,7 +263,8 @@ final class ClientEvents {
         if (p == null || !EventStates.listens(PlayerArmSwingEvent.class, PlayerAnimationEvent.class)) {
             return null;
         }
-        return EventStates.Fire.of(e, new PlayerArmSwingEvent(p, PlayerEvents.hand(e.get(JAVA_INT, SoulEvents.ArmSwingEvent.hand))));
+        return EventStates.Fire.of(
+                e, new PlayerArmSwingEvent(p, PlayerEvents.hand(e.get(JAVA_INT, SoulEvents.ArmSwingEvent.hand))));
     }
 
     private static Events.State unknownEntity(MemorySegment e) {
@@ -251,21 +273,37 @@ final class ClientEvents {
             return null;
         }
         long point = SoulEvents.UnknownEntityEvent.point;
-        Vector at = new Vector(e.get(JAVA_DOUBLE, point + SoulCore.Vec3.x), e.get(JAVA_DOUBLE, point + SoulCore.Vec3.y),
+        Vector at = new Vector(
+                e.get(JAVA_DOUBLE, point + SoulCore.Vec3.x),
+                e.get(JAVA_DOUBLE, point + SoulCore.Vec3.y),
                 e.get(JAVA_DOUBLE, point + SoulCore.Vec3.z));
-        return EventStates.Fire.of(e, new PlayerUseUnknownEntityEvent(p, e.get(JAVA_INT, SoulEvents.UnknownEntityEvent.entity_id),
-                flag(e, SoulEvents.UnknownEntityEvent.attack), PlayerEvents.hand(e.get(JAVA_INT, SoulEvents.UnknownEntityEvent.hand)), at));
+        return EventStates.Fire.of(
+                e,
+                new PlayerUseUnknownEntityEvent(
+                        p,
+                        e.get(JAVA_INT, SoulEvents.UnknownEntityEvent.entity_id),
+                        flag(e, SoulEvents.UnknownEntityEvent.attack),
+                        PlayerEvents.hand(e.get(JAVA_INT, SoulEvents.UnknownEntityEvent.hand)),
+                        at));
     }
 
     private static Events.State recipeBook(MemorySegment e) {
         VPlayer p = player(e, SoulEvents.RecipeBookSettingsEvent.player);
         var types = PlayerRecipeBookSettingsChangeEvent.RecipeBookType.values();
         int book = e.get(JAVA_INT, SoulEvents.RecipeBookSettingsEvent.book);
-        if (p == null || book < 0 || book >= types.length || !Events.listens(PlayerRecipeBookSettingsChangeEvent.class)) {
+        if (p == null
+                || book < 0
+                || book >= types.length
+                || !Events.listens(PlayerRecipeBookSettingsChangeEvent.class)) {
             return null;
         }
-        return EventStates.Fire.of(e, new PlayerRecipeBookSettingsChangeEvent(p, types[book],
-                flag(e, SoulEvents.RecipeBookSettingsEvent.open), flag(e, SoulEvents.RecipeBookSettingsEvent.filtering)));
+        return EventStates.Fire.of(
+                e,
+                new PlayerRecipeBookSettingsChangeEvent(
+                        p,
+                        types[book],
+                        flag(e, SoulEvents.RecipeBookSettingsEvent.open),
+                        flag(e, SoulEvents.RecipeBookSettingsEvent.filtering)));
     }
 
     // ----- Connections
@@ -275,8 +313,13 @@ final class ClientEvents {
             return null;
         }
         InetAddress address = inet(str(e, SoulEvents.ConnectionCloseEvent.address));
-        return EventStates.Fire.of(e, new PlayerConnectionCloseEvent(uuid(e, SoulEvents.ConnectionCloseEvent.player),
-                str(e, SoulEvents.ConnectionCloseEvent.name), new InetSocketAddress(address, 0), true));
+        return EventStates.Fire.of(
+                e,
+                new PlayerConnectionCloseEvent(
+                        uuid(e, SoulEvents.ConnectionCloseEvent.player),
+                        str(e, SoulEvents.ConnectionCloseEvent.name),
+                        new InetSocketAddress(address, 0),
+                        true));
     }
 
     /**
@@ -304,7 +347,8 @@ final class ClientEvents {
             Location start = at.clone();
             if (Events.listens(AsyncPlayerSpawnLocationEvent.class)) {
                 var connection = new VConfigConnection(VProfile.create(id, name), InetAddress.getLoopbackAddress());
-                var async = new AsyncPlayerSpawnLocationEvent(connection, at, flag(e, SoulEvents.SpawnLocationEvent.new_player));
+                var async = new AsyncPlayerSpawnLocationEvent(
+                        connection, at, flag(e, SoulEvents.SpawnLocationEvent.new_player));
                 Layer.server.pluginManager.callEvent(async);
                 if (async.getSpawnLocation() != null && async.getSpawnLocation().getWorld() != null) {
                     at = async.getSpawnLocation();
@@ -312,7 +356,8 @@ final class ClientEvents {
             }
             VPlayer p = Layer.server.joining(id);
             PlayerSpawnLocationEvent spigot = p != null && Events.listens(PlayerSpawnLocationEvent.class)
-                    ? new PlayerSpawnLocationEvent(p, at) : null;
+                    ? new PlayerSpawnLocationEvent(p, at)
+                    : null;
             SpawnLocation s = new SpawnLocation(e, spigot, start);
             s.write(at);
             return s;
@@ -347,12 +392,16 @@ final class ClientEvents {
             // Paper's AsyncChatCommandDecorateEvent of the console's chat commands (say, me, msg, ...)
             String decorated = remote ? null : Events.decorateCommand(null, command);
             if (decorated != null) {
-                setText(e.get(ADDRESS, SoulEvents.ServerCommandEvent.command_out), decorated, SoulCore.text_format.PLAIN);
+                setText(
+                        e.get(ADDRESS, SoulEvents.ServerCommandEvent.command_out),
+                        decorated,
+                        SoulCore.text_format.PLAIN);
             }
             return null;
         }
         CommandSender sender = remote ? VRemoteConsole.of(rconAddress(e)) : Layer.server.getConsoleSender();
-        ServerCommandEvent event = !listened ? null
+        ServerCommandEvent event = !listened
+                ? null
                 : remote ? new RemoteServerCommandEvent(sender, command) : new ServerCommandEvent(sender, command);
         return new ConsoleCommand(e, remote, sender, event, command);
     }
@@ -363,7 +412,8 @@ final class ClientEvents {
      * line the server runs itself.
      */
     private static org.bukkit.command.Command bukkitCommand(String line) {
-        String label = (line.startsWith("/") ? line.substring(1) : line).split(" ", 2)[0].toLowerCase(java.util.Locale.ROOT);
+        String label =
+                (line.startsWith("/") ? line.substring(1) : line).split(" ", 2)[0].toLowerCase(java.util.Locale.ROOT);
         return label.isEmpty() ? null : Layer.server.commandMap.getCommand(label);
     }
 
@@ -404,7 +454,10 @@ final class ClientEvents {
                 }
                 if (!event.getCommand().equals(line)) {
                     line = event.getCommand();
-                    setText(header.get(ADDRESS, SoulEvents.ServerCommandEvent.command_out), line, SoulCore.text_format.PLAIN);
+                    setText(
+                            header.get(ADDRESS, SoulEvents.ServerCommandEvent.command_out),
+                            line,
+                            SoulCore.text_format.PLAIN);
                 }
             }
             if (p != EventPriority.HIGHEST) {
@@ -418,7 +471,10 @@ final class ClientEvents {
             }
             String decorated = remote ? null : Events.decorateCommand(null, line);
             if (decorated != null) {
-                setText(header.get(ADDRESS, SoulEvents.ServerCommandEvent.command_out), decorated, SoulCore.text_format.PLAIN);
+                setText(
+                        header.get(ADDRESS, SoulEvents.ServerCommandEvent.command_out),
+                        decorated,
+                        SoulCore.text_format.PLAIN);
             }
         }
     }
@@ -449,7 +505,8 @@ final class ClientEvents {
             return null;
         }
         UUID id = uuid(e, SoulEvents.UnknownCommandEvent.player);
-        CommandSender sender = id.equals(WorldEvents.NIL) ? Layer.server.getConsoleSender() : Layer.server.players.get(id);
+        CommandSender sender =
+                id.equals(WorldEvents.NIL) ? Layer.server.getConsoleSender() : Layer.server.players.get(id);
         if (sender == null) {
             return null;
         }
@@ -459,7 +516,9 @@ final class ClientEvents {
         return EventStates.Fire.of(e, event, () -> {
             Component now = event.message();
             if (now != message) {
-                setText(e.get(ADDRESS, SoulEvents.UnknownCommandEvent.message_out), now == null ? "" : Texts.json(now),
+                setText(
+                        e.get(ADDRESS, SoulEvents.UnknownCommandEvent.message_out),
+                        now == null ? "" : Texts.json(now),
                         SoulCore.text_format.JSON);
             }
         });
@@ -471,17 +530,24 @@ final class ClientEvents {
      */
     static Component unknownMessage(Component error, String line) {
         if (!(error instanceof net.kyori.adventure.text.TranslatableComponent t)
-                || !t.key().equals("command.unknown.command") || !t.children().isEmpty()) {
+                || !t.key().equals("command.unknown.command")
+                || !t.children().isEmpty()) {
             return error;
         }
         var red = net.kyori.adventure.text.format.NamedTextColor.RED;
-        Component context = Component.text().color(net.kyori.adventure.text.format.NamedTextColor.GRAY)
+        Component context = Component.text()
+                .color(net.kyori.adventure.text.format.NamedTextColor.GRAY)
                 .clickEvent(net.kyori.adventure.text.event.ClickEvent.suggestCommand("/" + line))
                 .append(Component.text(line, red, net.kyori.adventure.text.format.TextDecoration.UNDERLINED))
-                .append(Component.translatable("command.context.here", red,
-                        net.kyori.adventure.text.format.TextDecoration.ITALIC))
+                .append(Component.translatable(
+                        "command.context.here", red, net.kyori.adventure.text.format.TextDecoration.ITALIC))
                 .build();
-        return Component.text().color(red).append(error).append(Component.text("\n")).append(context).build();
+        return Component.text()
+                .color(red)
+                .append(error)
+                .append(Component.text("\n"))
+                .append(context)
+                .build();
     }
 
     // ----- The login (from PLAYER_LOGIN)
@@ -513,9 +579,11 @@ final class ClientEvents {
         if (login.cancelled() && !refused && reason != SoulEvents.login_reason.FULL) {
             return;
         }
-        Component message = refused ? fromJson(str(e, SoulEvents.LoginEvent.message))
+        Component message = refused
+                ? fromJson(str(e, SoulEvents.LoginEvent.message))
                 : Component.text("You are not whitelisted on this server!");
-        boolean op = profile.getId() != null && Layer.server.getOfflinePlayer(profile.getId()).isOp();
+        boolean op = profile.getId() != null
+                && Layer.server.getOfflinePlayer(profile.getId()).isOp();
         var event = new ProfileWhitelistVerifyEvent(profile, Layer.server.hasWhitelist(), !refused, op, message);
         Layer.server.pluginManager.callEvent(event);
         if (event.isWhitelisted() == refused) {
@@ -536,11 +604,13 @@ final class ClientEvents {
             return;
         }
         MemorySegment e = login.header;
-        boolean full = login.cancelled() && e.get(JAVA_INT, SoulEvents.LoginEvent.reason) == SoulEvents.login_reason.FULL;
+        boolean full =
+                login.cancelled() && e.get(JAVA_INT, SoulEvents.LoginEvent.reason) == SoulEvents.login_reason.FULL;
         if (login.cancelled() && !full) {
             return;
         }
-        Component message = full ? fromJson(str(e, SoulEvents.LoginEvent.message))
+        Component message = full
+                ? fromJson(str(e, SoulEvents.LoginEvent.message))
                 : Component.translatable("multiplayer.disconnect.server_full");
         var event = new PlayerServerFullCheckEvent(profile, message, full);
         Layer.server.pluginManager.callEvent(event);
@@ -582,33 +652,39 @@ final class ClientEvents {
         boolean full = Events.listens(PlayerServerFullCheckEvent.class);
         // with the network tap, the connection's configuration fired it already with its Mojang
         // listener (Configuration.finish), which PacketEvents reads the channel from
-        boolean validate = (!NmsMode.attached() || !NmsBridge.tapping) && Events.listens(PlayerConnectionValidateLoginEvent.class);
+        boolean validate =
+                (!NmsMode.attached() || !NmsBridge.tapping) && Events.listens(PlayerConnectionValidateLoginEvent.class);
         if (!whitelist && !full && !validate) {
             return null;
         }
         PlayerProfile profile = VProfile.create(player.getUniqueId(), player.getName());
         if (whitelist) {
             Component message = Component.text("You are not whitelisted on this server!");
-            var event = new ProfileWhitelistVerifyEvent(profile, Layer.server.hasWhitelist(), true, player.isOp(), message);
+            var event =
+                    new ProfileWhitelistVerifyEvent(profile, Layer.server.hasWhitelist(), true, player.isOp(), message);
             Layer.server.pluginManager.callEvent(event);
             if (!event.isWhitelisted()) {
                 return event.kickMessage() == null ? message : event.kickMessage();
             }
         }
         if (full) {
-            var event = new PlayerServerFullCheckEvent(profile, Component.translatable("multiplayer.disconnect.server_full"), false);
+            var event = new PlayerServerFullCheckEvent(
+                    profile, Component.translatable("multiplayer.disconnect.server_full"), false);
             Layer.server.pluginManager.callEvent(event);
             if (!event.isAllowed()) {
                 return event.kickMessage();
             }
         }
         if (validate) {
-            InetAddress address = player.getAddress() == null ? InetAddress.getLoopbackAddress() : player.getAddress().getAddress();
+            InetAddress address = player.getAddress() == null
+                    ? InetAddress.getLoopbackAddress()
+                    : player.getAddress().getAddress();
             VConfigConnection connection = new VConfigConnection(profile, address);
             var event = new PlayerConnectionValidateLoginEvent(connection, null);
             Layer.server.pluginManager.callEvent(event);
             if (!event.isAllowed()) {
-                return event.getKickMessage() == null ? Component.translatable("multiplayer.disconnect.generic")
+                return event.getKickMessage() == null
+                        ? Component.translatable("multiplayer.disconnect.generic")
                         : event.getKickMessage();
             }
         }
@@ -618,14 +694,17 @@ final class ClientEvents {
     /** Paper's {@code PlayerConnectionInitialConfigureEvent}: the admitted player's configuration starts. */
     static void initialConfigure(PlayerProfile profile, InetAddress address) {
         // with the network tap, the connection's configuration fires it with its Mojang listener
-        if ((!NmsMode.attached() || !NmsBridge.tapping) && Events.listens(PlayerConnectionInitialConfigureEvent.class)) {
-            Layer.server.pluginManager.callEvent(new PlayerConnectionInitialConfigureEvent(new VConfigConnection(profile, address)));
+        if ((!NmsMode.attached() || !NmsBridge.tapping)
+                && Events.listens(PlayerConnectionInitialConfigureEvent.class)) {
+            Layer.server.pluginManager.callEvent(
+                    new PlayerConnectionInitialConfigureEvent(new VConfigConnection(profile, address)));
         }
     }
 
     private static void refuse(Events.State login, Component message) {
         login.cancel(true);
-        setText(login.header.get(ADDRESS, SoulEvents.LoginEvent.message_out),
+        setText(
+                login.header.get(ADDRESS, SoulEvents.LoginEvent.message_out),
                 Texts.json(message == null ? Component.translatable("multiplayer.disconnect.generic") : message),
                 SoulCore.text_format.JSON);
     }

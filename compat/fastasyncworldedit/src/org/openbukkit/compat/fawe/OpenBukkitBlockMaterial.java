@@ -6,7 +6,8 @@ import com.sk89q.worldedit.world.registry.BlockMaterial;
 import org.enginehub.linbus.tree.LinCompoundTag;
 
 /** A block type's material facts from the server ({@code data.block_type}), for FAWE. */
-record OpenBukkitBlockMaterial(String id, int flags, float hardness, float resistance, float friction) implements BlockMaterial {
+record OpenBukkitBlockMaterial(String id, int flags, float hardness, float resistance, float friction)
+        implements BlockMaterial {
     private static final int AIR = 1;
     private static final int SOLID = 2;
     private static final int OCCLUDING = 4;
@@ -127,7 +128,10 @@ record OpenBukkitBlockMaterial(String id, int flags, float hardness, float resis
 
     @Override
     public FaweCompoundTag defaultTile() {
-        return has(BLOCK_ENTITY) ? FaweCompoundTag.of(LinCompoundTag.builder().putString("id", id).build()) : null;
+        return has(BLOCK_ENTITY)
+                ? FaweCompoundTag.of(
+                        LinCompoundTag.builder().putString("id", id).build())
+                : null;
     }
 
     @Override

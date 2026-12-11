@@ -89,7 +89,10 @@ final class Configuration {
         Fields.set(listener, ServerCommonPacketListenerImpl.class, "connection", c.connection);
         Fields.set(listener, ServerConfigurationPacketListenerImpl.class, "gameProfile", c.profile);
         Fields.set(listener, ServerConfigurationPacketListenerImpl.class, "configurationTasks", tasks);
-        Fields.set(listener, ServerConfigurationPacketListenerImpl.class, "clientInformation",
+        Fields.set(
+                listener,
+                ServerConfigurationPacketListenerImpl.class,
+                "clientInformation",
                 ClientInformation.createDefault());
         ConfigurationConnection api = new ConfigurationConnection(listener, c);
         Fields.set(listener, ServerConfigurationPacketListenerImpl.class, "openbukkitApiConnection", api);
@@ -121,7 +124,9 @@ final class Configuration {
     /** The connection entered the configuration (on the network thread, before its first packet passes the plugins). */
     static void begin(TapChannel c) {
         GameProfile profile = c.profile;
-        if (profile == null || !Nms.host().configuresConnections() || !Nms.host().holdConfiguration(c.id)) {
+        if (profile == null
+                || !Nms.host().configuresConnections()
+                || !Nms.host().holdConfiguration(c.id)) {
             return;
         }
         Tasks tasks = new Tasks(c.id);

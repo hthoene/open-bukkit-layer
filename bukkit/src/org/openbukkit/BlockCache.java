@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.SoulBlocks;
-import org.openbukkit.abi.SoulCore;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static java.lang.foreign.ValueLayout.JAVA_LONG;
+
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.util.Arrays;
-
-import static java.lang.foreign.ValueLayout.JAVA_INT;
-import static java.lang.foreign.ValueLayout.JAVA_LONG;
+import org.openbukkit.abi.SoulBlocks;
+import org.openbukkit.abi.SoulCore;
+import org.openbukkit.jvm.Native;
 
 /**
  * Block states read ahead by section for the thread that runs the current callback (#844): bulk
@@ -37,11 +37,13 @@ final class BlockCache {
 
     /** Cached sections: two ways per set, at most 8 KiB each (4 MiB per thread). */
     private static final int SLOTS = 512;
+
     private static final long EMPTY = Long.MIN_VALUE;
     /** Reads straight from the server after the cache was dropped, before it fills again. */
     private static final int WARM_UP = 16;
     /** Fills judged at once: fewer than {@link #MIN_HITS} reads per fill do not pay for them. */
     private static final int JUDGED = 16;
+
     private static final int MIN_HITS = 32;
     /** Reads straight from the server after fills did not pay. */
     private static final int BACK_OFF = 4096;
@@ -56,15 +58,18 @@ final class BlockCache {
     private final short[][] states = new short[SLOTS][];
     /** Per set: the way read last (the other one is replaced first). */
     private final boolean[] recent = new boolean[SLOTS / 2];
+
     private final long[] key = new long[2];
     private int world = -1;
     private long table;
     private long epoch;
     /** {@link Native#epoch} when the key was last confirmed; the cache is current while it is unchanged. */
     private long confirmed = -1;
+
     private boolean valid;
     /** Misses read straight from the server before the next fill. */
     private int direct;
+
     private int fills;
     private int hits;
 
@@ -207,8 +212,13 @@ final class BlockCache {
         public boolean section(int world, int sx, int sy, int sz, short[] out) {
             var s = Native.scratch();
             MemorySegment area = s.alloc(SoulCore.BlockBox.SIZE);
-            MemorySegment.copy(s.pos(sx << 4, sy << 4, sz << 4), 0, area, SoulCore.BlockBox.min, SoulCore.BlockPos.SIZE);
-            MemorySegment.copy(s.pos((sx << 4) + 15, (sy << 4) + 15, (sz << 4) + 15), 0, area, SoulCore.BlockBox.max,
+            MemorySegment.copy(
+                    s.pos(sx << 4, sy << 4, sz << 4), 0, area, SoulCore.BlockBox.min, SoulCore.BlockPos.SIZE);
+            MemorySegment.copy(
+                    s.pos((sx << 4) + 15, (sy << 4) + 15, (sz << 4) + 15),
+                    0,
+                    area,
+                    SoulCore.BlockBox.max,
                     SoulCore.BlockPos.SIZE);
             int status = SoulBlocks.get_box(Ctx.current(), s.world(Api.handle(world)), area, s.items(buffer, 4096));
             if (status != SoulCore.status.OK || buffer.get(JAVA_INT, 0) == SoulCore.block_state.NONE) {

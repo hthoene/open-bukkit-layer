@@ -43,11 +43,16 @@ final class DamageModifiers {
         f.put(DamageModifier.ARMOR, d -> armor ? -(d - afterArmor((float) (double) d, points, toughness)) : -0.0);
         boolean effects = type == null || !DamageTypeTags.BYPASSES_EFFECTS.isTagged(type);
         PotionEffect resistance = effects && (type == null || !DamageTypeTags.BYPASSES_RESISTANCE.isTagged(type))
-                ? effect(victim, PotionEffectType.RESISTANCE) : null;
-        f.put(DamageModifier.RESISTANCE, d -> resistance == null ? -0.0
-                : -(d - afterResistance((float) (double) d, resistance.getAmplifier())));
-        boolean enchants = effects && protection > 0f && (type == null || !DamageTypeTags.BYPASSES_ENCHANTMENTS.isTagged(type));
-        f.put(DamageModifier.MAGIC, d -> !enchants || d <= 0 ? -0.0 : -(d - afterProtection((float) (double) d, protection)));
+                ? effect(victim, PotionEffectType.RESISTANCE)
+                : null;
+        f.put(
+                DamageModifier.RESISTANCE,
+                d -> resistance == null ? -0.0 : -(d - afterResistance((float) (double) d, resistance.getAmplifier())));
+        boolean enchants =
+                effects && protection > 0f && (type == null || !DamageTypeTags.BYPASSES_ENCHANTMENTS.isTagged(type));
+        f.put(
+                DamageModifier.MAGIC,
+                d -> !enchants || d <= 0 ? -0.0 : -(d - afterProtection((float) (double) d, protection)));
         double absorption = absorption(victim);
         f.put(DamageModifier.ABSORPTION, d -> -Math.max(d - Math.max(d - absorption, 0.0), 0.0));
         Map<DamageModifier, Double> v = new EnumMap<>(DamageModifier.class);

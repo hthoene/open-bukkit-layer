@@ -52,7 +52,9 @@ public abstract class VPotionMeta extends VItemMeta implements PotionMeta {
         boolean extended = name.startsWith(LONG);
         boolean upgraded = name.startsWith(STRONG);
         PotionType base = extended || upgraded ? byKey(name.substring(name.indexOf('_') + 1)) : null;
-        return base == null ? new org.bukkit.potion.PotionData(type) : new org.bukkit.potion.PotionData(base, extended, upgraded);
+        return base == null
+                ? new org.bukkit.potion.PotionData(type)
+                : new org.bukkit.potion.PotionData(base, extended, upgraded);
     }
 
     /** The potion of a legacy form: its {@code long_} or {@code strong_} variant when the flags ask for one. */

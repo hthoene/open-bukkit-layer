@@ -96,7 +96,10 @@ public abstract class BlockProperties extends org.bukkit.craftbukkit.block.data.
         }
         p.put(key, value);
         StringBuilder b = new StringBuilder(type(name)).append('[');
-        p.forEach((k, v) -> b.append(b.charAt(b.length() - 1) == '[' ? "" : ",").append(k).append('=').append(v));
+        p.forEach((k, v) -> b.append(b.charAt(b.length() - 1) == '[' ? "" : ",")
+                .append(k)
+                .append('=')
+                .append(v));
         int id = NativeAccess.stateId(b.append(']').toString());
         if (id < 0) {
             throw new IllegalArgumentException("Invalid value " + value + " of " + key + " for " + type(name));
@@ -118,7 +121,8 @@ public abstract class BlockProperties extends org.bukkit.craftbukkit.block.data.
 
     protected final void integer(String key, int value) {
         if (!values(key).contains(Integer.toString(value))) {
-            throw new IllegalArgumentException("Value " + value + " of " + key + " must be between " + min(key) + " and " + max(key));
+            throw new IllegalArgumentException(
+                    "Value " + value + " of " + key + " must be between " + min(key) + " and " + max(key));
         }
         set(key, Integer.toString(value));
     }
@@ -147,7 +151,10 @@ public abstract class BlockProperties extends org.bukkit.craftbukkit.block.data.
             for (String c : candidates) {
                 p.put(key, c);
                 StringBuilder b = new StringBuilder(type).append('[');
-                p.forEach((pk, pv) -> b.append(b.charAt(b.length() - 1) == '[' ? "" : ",").append(pk).append('=').append(pv));
+                p.forEach((pk, pv) -> b.append(b.charAt(b.length() - 1) == '[' ? "" : ",")
+                        .append(pk)
+                        .append('=')
+                        .append(pv));
                 if (NativeAccess.stateId(b.append(']').toString()) >= 0) {
                     out.add(c);
                 }
@@ -161,21 +168,50 @@ public abstract class BlockProperties extends org.bukkit.craftbukkit.block.data.
 
     private static java.util.List<String> buildEnumValues() {
         Set<String> all = new LinkedHashSet<>();
-        for (Class<? extends Enum<?>> e : java.util.List.<Class<? extends Enum<?>>>of(BlockFace.class, Axis.class, Orientation.class,
-                org.bukkit.block.data.Rail.Shape.class, org.bukkit.block.data.type.Stairs.Shape.class,
-                org.bukkit.block.data.type.Slab.Type.class, org.bukkit.block.data.type.Chest.Type.class,
-                org.bukkit.block.data.type.Comparator.Mode.class, org.bukkit.block.data.type.StructureBlock.Mode.class,
-                org.bukkit.block.data.type.TechnicalPiston.Type.class, Bamboo.Leaves.class, Bed.Part.class,
-                Bell.Attachment.class, BigDripleaf.Tilt.class, CopperGolemStatue.Pose.class, CreakingHeart.State.class,
-                Door.Hinge.class, RedstoneWire.Connection.class, SculkSensor.Phase.class, Speleothem.Thickness.class,
-                TrialSpawner.State.class, Vault.State.class, Wall.Height.class, FaceAttachable.AttachedFace.class,
-                SideChaining.ChainPart.class, org.bukkit.block.data.type.TestBlock.Mode.class)) {
+        for (Class<? extends Enum<?>> e : java.util.List.<Class<? extends Enum<?>>>of(
+                BlockFace.class,
+                Axis.class,
+                Orientation.class,
+                org.bukkit.block.data.Rail.Shape.class,
+                org.bukkit.block.data.type.Stairs.Shape.class,
+                org.bukkit.block.data.type.Slab.Type.class,
+                org.bukkit.block.data.type.Chest.Type.class,
+                org.bukkit.block.data.type.Comparator.Mode.class,
+                org.bukkit.block.data.type.StructureBlock.Mode.class,
+                org.bukkit.block.data.type.TechnicalPiston.Type.class,
+                Bamboo.Leaves.class,
+                Bed.Part.class,
+                Bell.Attachment.class,
+                BigDripleaf.Tilt.class,
+                CopperGolemStatue.Pose.class,
+                CreakingHeart.State.class,
+                Door.Hinge.class,
+                RedstoneWire.Connection.class,
+                SculkSensor.Phase.class,
+                Speleothem.Thickness.class,
+                TrialSpawner.State.class,
+                Vault.State.class,
+                Wall.Height.class,
+                FaceAttachable.AttachedFace.class,
+                SideChaining.ChainPart.class,
+                org.bukkit.block.data.type.TestBlock.Mode.class)) {
             for (Enum<?> c : e.getEnumConstants()) {
                 all.add(c.name().toLowerCase(Locale.ROOT));
             }
         }
-        all.addAll(java.util.List.of("upper", "lower", "top", "bottom", "double", "inner_left", "inner_right", "outer_left",
-                "outer_right", "straight", "sticky", "normal"));
+        all.addAll(java.util.List.of(
+                "upper",
+                "lower",
+                "top",
+                "bottom",
+                "double",
+                "inner_left",
+                "inner_right",
+                "outer_left",
+                "outer_right",
+                "straight",
+                "sticky",
+                "normal"));
         return java.util.List.copyOf(all);
     }
 
@@ -267,7 +303,8 @@ public abstract class BlockProperties extends org.bukkit.craftbukkit.block.data.
         Map<String, String> p = props(name());
         String facing = p.get("facing");
         if (facing != null) {
-            String to = frontBack ? (facing.equals("east") ? "west" : facing.equals("west") ? "east" : facing)
+            String to = frontBack
+                    ? (facing.equals("east") ? "west" : facing.equals("west") ? "east" : facing)
                     : (facing.equals("north") ? "south" : facing.equals("south") ? "north" : facing);
             if (!to.equals(facing)) {
                 set("facing", to);
@@ -349,7 +386,8 @@ public abstract class BlockProperties extends org.bukkit.craftbukkit.block.data.
             throw new IllegalArgumentException("facing cannot be null");
         }
         if (!values("facing").contains(face(facing))) {
-            throw new IllegalArgumentException("Invalid face, only " + values("facing") + " are allowed for this block");
+            throw new IllegalArgumentException(
+                    "Invalid face, only " + values("facing") + " are allowed for this block");
         }
         enumValue("facing", facing);
     }
@@ -425,7 +463,9 @@ public abstract class BlockProperties extends org.bukkit.craftbukkit.block.data.
     /** {@code MultipleFacing}: the faces this block may have. */
     public Set<BlockFace> getAllowedFaces() {
         Set<BlockFace> out = EnumSet.noneOf(BlockFace.class);
-        for (BlockFace f : new BlockFace[] {BlockFace.NORTH, BlockFace.EAST, BlockFace.SOUTH, BlockFace.WEST, BlockFace.UP, BlockFace.DOWN}) {
+        for (BlockFace f : new BlockFace[] {
+            BlockFace.NORTH, BlockFace.EAST, BlockFace.SOUTH, BlockFace.WEST, BlockFace.UP, BlockFace.DOWN
+        }) {
             if (has(face(f))) {
                 out.add(f);
             }
@@ -465,10 +505,24 @@ public abstract class BlockProperties extends org.bukkit.craftbukkit.block.data.
     }
 
     /** The 16 directions of {@code rotation}, 0 = south, clockwise. */
-    private static final BlockFace[] ROTATIONS = {BlockFace.SOUTH, BlockFace.SOUTH_SOUTH_WEST, BlockFace.SOUTH_WEST,
-        BlockFace.WEST_SOUTH_WEST, BlockFace.WEST, BlockFace.WEST_NORTH_WEST, BlockFace.NORTH_WEST, BlockFace.NORTH_NORTH_WEST,
-        BlockFace.NORTH, BlockFace.NORTH_NORTH_EAST, BlockFace.NORTH_EAST, BlockFace.EAST_NORTH_EAST, BlockFace.EAST,
-        BlockFace.EAST_SOUTH_EAST, BlockFace.SOUTH_EAST, BlockFace.SOUTH_SOUTH_EAST};
+    private static final BlockFace[] ROTATIONS = {
+        BlockFace.SOUTH,
+        BlockFace.SOUTH_SOUTH_WEST,
+        BlockFace.SOUTH_WEST,
+        BlockFace.WEST_SOUTH_WEST,
+        BlockFace.WEST,
+        BlockFace.WEST_NORTH_WEST,
+        BlockFace.NORTH_WEST,
+        BlockFace.NORTH_NORTH_WEST,
+        BlockFace.NORTH,
+        BlockFace.NORTH_NORTH_EAST,
+        BlockFace.NORTH_EAST,
+        BlockFace.EAST_NORTH_EAST,
+        BlockFace.EAST,
+        BlockFace.EAST_SOUTH_EAST,
+        BlockFace.SOUTH_EAST,
+        BlockFace.SOUTH_SOUTH_EAST
+    };
 
     public BlockFace getRotation() {
         return ROTATIONS[integer("rotation") & 15];
@@ -941,7 +995,9 @@ public abstract class BlockProperties extends org.bukkit.craftbukkit.block.data.
             for (org.bukkit.Instrument i : org.bukkit.Instrument.values()) {
                 known.add(instrumentValue(i));
             }
-            v = values("instrument").stream().filter(x -> !known.contains(x)).findFirst()
+            v = values("instrument").stream()
+                    .filter(x -> !known.contains(x))
+                    .findFirst()
                     .orElseThrow(() -> new IllegalArgumentException("No instrument value for " + instrument));
         }
         set("instrument", v);

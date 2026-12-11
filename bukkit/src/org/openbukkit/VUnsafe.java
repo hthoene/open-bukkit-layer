@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.*;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+
 import java.lang.foreign.MemorySegment;
 import org.bukkit.Material;
 import org.bukkit.UnsafeValues;
 import org.bukkit.material.MaterialData;
 import org.bukkit.plugin.PluginDescriptionFile;
-
-import static java.lang.foreign.ValueLayout.JAVA_INT;
+import org.openbukkit.abi.*;
+import org.openbukkit.jvm.Native;
 
 /**
  * Bukkit's {@link UnsafeValues}, as far as plugins use it without server internals. Legacy
@@ -34,17 +34,20 @@ public abstract class VUnsafe implements UnsafeValues {
         try {
             return VAdvancements.load(key, advancement);
         } catch (IllegalArgumentException e) {
-            org.openbukkit.jvm.Native.log(SoulCore.log_level.WARN, "Could not load advancement " + key + ": " + e.getMessage());
+            org.openbukkit.jvm.Native.log(
+                    SoulCore.log_level.WARN, "Could not load advancement " + key + ": " + e.getMessage());
             return null;
         }
     }
 
     /** As {@link #loadAdvancement(org.bukkit.NamespacedKey, String)}; with {@code persist} also saved in the {@code bukkit} data pack. */
     @Override
-    public org.bukkit.advancement.Advancement loadAdvancement(net.kyori.adventure.key.Key key, String advancement, boolean persist) {
+    public org.bukkit.advancement.Advancement loadAdvancement(
+            net.kyori.adventure.key.Key key, String advancement, boolean persist) {
         VEntityKinds.notNull(key, "Key");
         VEntityKinds.notNull(advancement, "Advancement");
-        org.bukkit.advancement.Advancement loaded = loadAdvancement(new org.bukkit.NamespacedKey(key.namespace(), key.value()), advancement);
+        org.bukkit.advancement.Advancement loaded =
+                loadAdvancement(new org.bukkit.NamespacedKey(key.namespace(), key.value()), advancement);
         if (loaded != null && persist) {
             UnsafeEntities.persist(key, advancement);
         }
@@ -73,12 +76,14 @@ public abstract class VUnsafe implements UnsafeValues {
     }
 
     @Override
-    public byte[] serializeEntity(org.bukkit.entity.Entity entity, io.papermc.paper.entity.EntitySerializationFlag... flags) {
+    public byte[] serializeEntity(
+            org.bukkit.entity.Entity entity, io.papermc.paper.entity.EntitySerializationFlag... flags) {
         return UnsafeEntities.serialize(entity, flags);
     }
 
     @Override
-    public org.bukkit.entity.Entity deserializeEntity(byte[] data, org.bukkit.World world, boolean preserveUUID, boolean preservePassengers) {
+    public org.bukkit.entity.Entity deserializeEntity(
+            byte[] data, org.bukkit.World world, boolean preserveUUID, boolean preservePassengers) {
         return UnsafeEntities.deserialize(data, world, preserveUUID, preservePassengers);
     }
 
@@ -86,7 +91,8 @@ public abstract class VUnsafe implements UnsafeValues {
     @Override
     public int nextEntityId(org.bukkit.World world) {
         if (Native.table(SoulServer.NAME, SoulServer.MAJOR, 5).equals(MemorySegment.NULL)) {
-            throw new UnsupportedOperationException("Open Bukkit Layer: nextEntityId needs a newer server (server 1.5)");
+            throw new UnsupportedOperationException(
+                    "Open Bukkit Layer: nextEntityId needs a newer server (server 1.5)");
         }
         MemorySegment out = Native.scratch().alloc(4);
         Ctx.check(SoulServer.next_entity_id(Native.plugin, out), "nextEntityId");
@@ -95,7 +101,8 @@ public abstract class VUnsafe implements UnsafeValues {
 
     /** The shown item: its type, count and the components the hover carries. */
     @Override
-    public org.bukkit.inventory.ItemStack deserializeItemHover(net.kyori.adventure.text.event.HoverEvent.ShowItem hover) {
+    public org.bukkit.inventory.ItemStack deserializeItemHover(
+            net.kyori.adventure.text.event.HoverEvent.ShowItem hover) {
         VEntityKinds.notNull(hover, "Hover");
         java.util.Map<String, Object> nbt = new java.util.LinkedHashMap<>();
         nbt.put("id", hover.item().asString());
@@ -103,7 +110,8 @@ public abstract class VUnsafe implements UnsafeValues {
         java.util.Map<String, Object> components = new java.util.LinkedHashMap<>();
         for (var e : hover.dataComponents().entrySet()) {
             if (e.getValue() instanceof net.kyori.adventure.text.event.DataComponentValue.TagSerializable tag) {
-                components.put(e.getKey().asString(), Snbt.parse(tag.asBinaryTag().string()));
+                components.put(
+                        e.getKey().asString(), Snbt.parse(tag.asBinaryTag().string()));
             } else if (e.getValue() instanceof net.kyori.adventure.text.event.DataComponentValue.Removed) {
                 components.put("!" + e.getKey().asString(), java.util.Map.of());
             }
@@ -163,7 +171,8 @@ public abstract class VUnsafe implements UnsafeValues {
     public int getProtocolVersion() {
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
-        return SoulNetwork.protocol_version(Native.plugin, out) == SoulCore.status.OK ? out.get(JAVA_INT, 0)
+        return SoulNetwork.protocol_version(Native.plugin, out) == SoulCore.status.OK
+                ? out.get(JAVA_INT, 0)
                 : ServerGame.get().protocol();
     }
 
@@ -174,8 +183,7 @@ public abstract class VUnsafe implements UnsafeValues {
     }
 
     @Override
-    public void checkSupported(PluginDescriptionFile pdf) {
-    }
+    public void checkSupported(PluginDescriptionFile pdf) {}
 
     @Override
     public String getMainLevelName() {
@@ -184,8 +192,10 @@ public abstract class VUnsafe implements UnsafeValues {
 
     @Override
     public org.bukkit.inventory.ItemStack deserializeStack(java.util.Map<String, Object> args) {
-        StringBuilder b = new StringBuilder("{id:").append(Snbt.quote(String.valueOf(args.get("id"))))
-                .append(",count:").append(args.get("count") instanceof Number n ? n.intValue() : 1);
+        StringBuilder b = new StringBuilder("{id:")
+                .append(Snbt.quote(String.valueOf(args.get("id"))))
+                .append(",count:")
+                .append(args.get("count") instanceof Number n ? n.intValue() : 1);
         if (args.get("components") instanceof String c && !c.isBlank()) {
             b.append(",components:").append(c);
         } else if (args.get("components") instanceof java.util.Map<?, ?> m && !m.isEmpty()) {
@@ -208,7 +218,8 @@ public abstract class VUnsafe implements UnsafeValues {
     public org.bukkit.inventory.ItemStack modifyItemStack(org.bukkit.inventory.ItemStack stack, String arguments) {
         java.util.Map<String, Object> item = Snbt.compound(VItemStack.snbt(stack));
         java.util.Map<String, Object> components = item.get("components") instanceof java.util.Map<?, ?> m
-                ? new java.util.LinkedHashMap<>((java.util.Map<String, Object>) m) : new java.util.LinkedHashMap<>();
+                ? new java.util.LinkedHashMap<>((java.util.Map<String, Object>) m)
+                : new java.util.LinkedHashMap<>();
         parseComponents(arguments.strip(), components);
         item.put("components", components);
         stack.setItemMeta(VItemStack.fromSnbt(Snbt.write(item)).getItemMeta());
@@ -272,13 +283,18 @@ public abstract class VUnsafe implements UnsafeValues {
     /** The current name of a constant the API renamed ({@code EntityType}, {@code ENDER_CRYSTAL}); the name itself otherwise. */
     @Override
     public String get(Class<?> type, String value) {
-        String to = type == null || value == null ? null : LegacyNames.newName(type.getName().replace('.', '/'), value);
+        String to = type == null || value == null
+                ? null
+                : LegacyNames.newName(type.getName().replace('.', '/'), value);
         return to != null ? to : value;
     }
 
     @Override
-    public <B extends org.bukkit.Keyed> B get(io.papermc.paper.registry.RegistryKey<B> registry, org.bukkit.NamespacedKey key) {
-        return io.papermc.paper.registry.RegistryAccess.registryAccess().getRegistry(registry).get(key);
+    public <B extends org.bukkit.Keyed> B get(
+            io.papermc.paper.registry.RegistryKey<B> registry, org.bukkit.NamespacedKey key) {
+        return io.papermc.paper.registry.RegistryAccess.registryAccess()
+                .getRegistry(registry)
+                .get(key);
     }
 
     /** The class as the layer would load it for that plugin; unchanged for a plugin it did not load. */
@@ -298,7 +314,8 @@ public abstract class VUnsafe implements UnsafeValues {
         if (itemStack == null || itemStack.isEmpty()) {
             throw new IllegalArgumentException("Cannot serialize empty ItemStack");
         }
-        com.google.gson.JsonObject json = Snbt.json(Snbt.compound(VItemStack.of(itemStack).toSnbt())).getAsJsonObject();
+        com.google.gson.JsonObject json =
+                Snbt.json(Snbt.compound(VItemStack.of(itemStack).toSnbt())).getAsJsonObject();
         json.addProperty("DataVersion", getDataVersion());
         return json;
     }

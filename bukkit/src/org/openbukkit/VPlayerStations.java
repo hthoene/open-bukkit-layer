@@ -21,7 +21,10 @@ public interface VPlayerStations extends Player {
         if (!force && !blocks.contains(at.getBlock().getType())) {
             return null;
         }
-        InventoryView view = new VMenuTypes.Builder(new VMenuTypes.Type(NamespacedKey.minecraft(menu))).location(at).checkReachable(!force).build(this);
+        InventoryView view = new VMenuTypes.Builder(new VMenuTypes.Type(NamespacedKey.minecraft(menu)))
+                .location(at)
+                .checkReachable(!force)
+                .build(this);
         openInventory(view);
         return view;
     }
@@ -83,7 +86,9 @@ public interface VPlayerStations extends Player {
             }
             merchant.getTrader().closeInventory();
         }
-        InventoryView view = new VMenuTypes.Builder(new VMenuTypes.Type(NamespacedKey.minecraft("merchant"))).merchant(merchant).build(this);
+        InventoryView view = new VMenuTypes.Builder(new VMenuTypes.Type(NamespacedKey.minecraft("merchant")))
+                .merchant(merchant)
+                .build(this);
         openInventory(view);
         return view;
     }
@@ -102,7 +107,8 @@ public interface VPlayerStations extends Player {
         // As Paper's openMenu: the open menu makes way without an InventoryCloseEvent; only the
         // forced end of this player's own trade with the villager fires one.
         boolean own = equals(villager.getTrader());
-        VInventoryView view = VInventoryView.create(self, VMenuInventory.create(self, "minecraft:merchant"), villager.name());
+        VInventoryView view =
+                VInventoryView.create(self, VMenuInventory.create(self, "minecraft:merchant"), villager.name());
         if (view instanceof VMenuViews.Merchants m) {
             m.merchant = villager;
         }
@@ -111,7 +117,8 @@ public interface VPlayerStations extends Player {
         if (!own && !force && villager.isTrading()) {
             return null;
         }
-        if (!own && Events.listens(org.bukkit.event.inventory.InventoryOpenEvent.class)
+        if (!own
+                && Events.listens(org.bukkit.event.inventory.InventoryOpenEvent.class)
                 && !ApiEvents.call(new org.bukkit.event.inventory.InventoryOpenEvent(view))) {
             return null;
         }
@@ -119,8 +126,8 @@ public interface VPlayerStations extends Player {
         int status;
         self.openingMenu = !own;
         try {
-            status = org.openbukkit.abi.SoulPlayers.open_merchant(Ctx.current(), s.uuid(getUniqueId()),
-                    s.uuid(villager.getUniqueId()), force ? 1 : 0);
+            status = org.openbukkit.abi.SoulPlayers.open_merchant(
+                    Ctx.current(), s.uuid(getUniqueId()), s.uuid(villager.getUniqueId()), force ? 1 : 0);
         } finally {
             self.openingMenu = false;
         }

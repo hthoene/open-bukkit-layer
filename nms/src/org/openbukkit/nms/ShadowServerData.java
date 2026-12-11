@@ -28,17 +28,31 @@ final class ShadowServerData {
 
     /** Paper's tick time intervals: the field name's suffix and its length. */
     private static final String[] INTERVALS = {"5s", "15s", "1m"};
+
     private static final long[] INTERVAL_NANOS = {5_000_000_000L, 15_000_000_000L, 60_000_000_000L};
 
     static void install(MinecraftServer server, List<String> packs, FeatureFlagSet features) {
         Path dir = Nms.host().levelDirectory();
-        String name = dir == null || dir.getFileName() == null ? "world" : dir.getFileName().toString();
-        LevelSettings settings = new LevelSettings(name, GameType.SURVIVAL, LevelSettings.DifficultySettings.DEFAULT, false,
+        String name = dir == null || dir.getFileName() == null
+                ? "world"
+                : dir.getFileName().toString();
+        LevelSettings settings = new LevelSettings(
+                name,
+                GameType.SURVIVAL,
+                LevelSettings.DifficultySettings.DEFAULT,
+                false,
                 new WorldDataConfiguration(new DataPackConfig(packs, List.of()), features));
-        Fields.set(server, MinecraftServer.class, "worldData",
+        Fields.set(
+                server,
+                MinecraftServer.class,
+                "worldData",
                 new PrimaryLevelData(settings, PrimaryLevelData.SpecialWorldProperty.NONE, Lifecycle.stable()));
         if (dir != null) {
-            Fields.set(server, MinecraftServer.class, "storageSource", storage(dir.toAbsolutePath().normalize(), name));
+            Fields.set(
+                    server,
+                    MinecraftServer.class,
+                    "storageSource",
+                    storage(dir.toAbsolutePath().normalize(), name));
         }
         Fields.set(server, MinecraftServer.class, "tickRateManager", new ServerTickRateManager(server));
         for (int i = 0; i < INTERVALS.length; i++) {

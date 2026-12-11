@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.bukkit.craftbukkit.util;
 
-import org.openbukkit.NmsMode;
 import net.minecraft.core.registries.BuiltInRegistries;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
+import org.openbukkit.NmsMode;
 
 /** Compatibility name: Bukkit's {@link Material} and Mojang's items and blocks by their keys (NMS mode). */
 public final class CraftMagicNumbers {
@@ -25,12 +25,16 @@ public final class CraftMagicNumbers {
 
     public static net.minecraft.world.item.Item getItem(Material material) {
         NmsMode.require("CraftMagicNumbers.getItem");
-        return material == null ? null : BuiltInRegistries.ITEM.getValue(CraftNamespacedKey.toMinecraft(material.getKey()));
+        return material == null
+                ? null
+                : BuiltInRegistries.ITEM.getValue(CraftNamespacedKey.toMinecraft(material.getKey()));
     }
 
     public static net.minecraft.world.level.block.Block getBlock(Material material) {
         NmsMode.require("CraftMagicNumbers.getBlock");
-        return material == null ? null : BuiltInRegistries.BLOCK.getValue(CraftNamespacedKey.toMinecraft(material.getKey()));
+        return material == null
+                ? null
+                : BuiltInRegistries.BLOCK.getValue(CraftNamespacedKey.toMinecraft(material.getKey()));
     }
 
     public static Material getMaterial(net.minecraft.world.item.Item item) {

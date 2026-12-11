@@ -4,8 +4,6 @@ package org.openbukkit;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.*;
 import io.papermc.paper.datapack.Datapack;
 import io.papermc.paper.datapack.DatapackManager;
 import io.papermc.paper.datapack.DatapackSource;
@@ -27,6 +25,8 @@ import net.kyori.adventure.text.event.HoverEvent;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.serializer.gson.GsonComponentSerializer;
 import org.bukkit.FeatureFlag;
+import org.openbukkit.abi.*;
+import org.openbukkit.jvm.Native;
 
 /**
  * Paper's {@link DatapackManager}: the server's pack repository as Vanilla builds it (the
@@ -71,11 +71,19 @@ final class VDatapacks implements DatapackManager {
     @Override
     public Collection<Datapack> getPacks() {
         List<Datapack> out = new ArrayList<>();
-        out.add(new Pack("vanilla", Component.translatable("dataPack.vanilla.name"),
-                Component.translatable("dataPack.vanilla.description"), Datapack.Compatibility.COMPATIBLE, Set.of(),
-                DatapackSource.BUILT_IN, true));
+        out.add(new Pack(
+                "vanilla",
+                Component.translatable("dataPack.vanilla.name"),
+                Component.translatable("dataPack.vanilla.description"),
+                Datapack.Compatibility.COMPATIBLE,
+                Set.of(),
+                DatapackSource.BUILT_IN,
+                true));
         for (var f : VanillaJar.featurePacks().entrySet()) {
-            out.add(of(f.getKey(), Component.translatable("dataPack." + f.getKey() + ".name"), f.getValue(),
+            out.add(of(
+                    f.getKey(),
+                    Component.translatable("dataPack." + f.getKey() + ".name"),
+                    f.getValue(),
                     DatapackSource.FEATURE));
         }
         Path folder = folder();
@@ -86,7 +94,8 @@ final class VDatapacks implements DatapackManager {
                     JsonObject meta = meta(p);
                     if (meta != null) {
                         DatapackSource source = Files.isRegularFile(p.resolve(PluginPacks.MARKER))
-                                ? DatapackSource.PLUGIN : DatapackSource.WORLD;
+                                ? DatapackSource.PLUGIN
+                                : DatapackSource.WORLD;
                         out.add(of("file/" + name, PluginPacks.title(p, name), meta, source));
                     }
                 }
@@ -119,8 +128,10 @@ final class VDatapacks implements DatapackManager {
         try {
             if (Files.isDirectory(pack)) {
                 Path meta = pack.resolve("pack.mcmeta");
-                return Files.isRegularFile(meta) && JsonParser.parseString(Files.readString(meta)) instanceof JsonObject o
-                        ? o : null;
+                return Files.isRegularFile(meta)
+                                && JsonParser.parseString(Files.readString(meta)) instanceof JsonObject o
+                        ? o
+                        : null;
             }
             if (pack.getFileName().toString().endsWith(".zip") && Files.isRegularFile(pack)) {
                 try (ZipFile zip = new ZipFile(pack.toFile())) {
@@ -130,7 +141,9 @@ final class VDatapacks implements DatapackManager {
                     }
                     try (InputStream in = zip.getInputStream(entry)) {
                         return JsonParser.parseString(new String(in.readAllBytes(), StandardCharsets.UTF_8))
-                                instanceof JsonObject o ? o : null;
+                                        instanceof JsonObject o
+                                ? o
+                                : null;
                     }
                 }
             }
@@ -213,10 +226,14 @@ final class VDatapacks implements DatapackManager {
             return new int[] {e.getAsInt(), e.getAsInt()};
         }
         if (e.isJsonArray() && e.getAsJsonArray().size() == 2) {
-            return new int[] {e.getAsJsonArray().get(0).getAsInt(), e.getAsJsonArray().get(1).getAsInt()};
+            return new int[] {
+                e.getAsJsonArray().get(0).getAsInt(), e.getAsJsonArray().get(1).getAsInt()
+            };
         }
         if (e instanceof JsonObject o && o.has("min_inclusive") && o.has("max_inclusive")) {
-            return new int[] {o.get("min_inclusive").getAsInt(), o.get("max_inclusive").getAsInt()};
+            return new int[] {
+                o.get("min_inclusive").getAsInt(), o.get("max_inclusive").getAsInt()
+            };
         }
         return null;
     }
@@ -226,8 +243,15 @@ final class VDatapacks implements DatapackManager {
     }
 
     /** One pack of the repository. */
-    record Pack(String name, Component title, Component description, Datapack.Compatibility compatibility,
-            Set<FeatureFlag> features, DatapackSource source, boolean required) implements Datapack {
+    record Pack(
+            String name,
+            Component title,
+            Component description,
+            Datapack.Compatibility compatibility,
+            Set<FeatureFlag> features,
+            DatapackSource source,
+            boolean required)
+            implements Datapack {
         @Override
         public String getName() {
             return name;
@@ -275,15 +299,19 @@ final class VDatapacks implements DatapackManager {
                 return;
             }
             var s = Native.scratch();
-            org.openbukkit.abi.SoulCommands.run_console(Native.plugin, s.str("datapack " + (enabled ? "enable " : "disable ")
-                    + com.mojang.brigadier.arguments.StringArgumentType.escapeIfRequired(name)));
+            org.openbukkit.abi.SoulCommands.run_console(
+                    Native.plugin,
+                    s.str("datapack " + (enabled ? "enable " : "disable ")
+                            + com.mojang.brigadier.arguments.StringArgumentType.escapeIfRequired(name)));
         }
 
         /** {@code Pack.getChatLink}: the title in brackets, green when enabled, the description on hover. */
         @Override
         public Component computeDisplayName() {
             Component hover = title.append(Component.newline()).append(description);
-            return Component.text("[").append(title).append(Component.text("]"))
+            return Component.text("[")
+                    .append(title)
+                    .append(Component.text("]"))
                     .color(isEnabled() ? NamedTextColor.GREEN : NamedTextColor.RED)
                     .hoverEvent(HoverEvent.showText(hover));
         }

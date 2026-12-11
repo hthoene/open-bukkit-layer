@@ -4,9 +4,6 @@ package org.openbukkit;
 import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.SoulCore;
-import org.openbukkit.abi.SoulEntities;
 import java.lang.foreign.MemorySegment;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
@@ -24,6 +21,9 @@ import org.bukkit.entity.Strider;
 import org.bukkit.entity.Tameable;
 import org.bukkit.entity.Vex;
 import org.bukkit.entity.Wolf;
+import org.openbukkit.abi.SoulCore;
+import org.openbukkit.abi.SoulEntities;
+import org.openbukkit.jvm.Native;
 
 /**
  * The entity properties and calls of entities 1.3 and 2.4 (#550): damage with a source, tame,
@@ -34,6 +34,7 @@ final class VEntityProps {
 
     /** Vanilla's {@code PERSISTENT_ANGER_TIME} of wolves: 20 to 39 seconds. */
     private static final int ANGER_MIN = 400;
+
     private static final int ANGER_MAX = 780;
 
     /** Paper's {@code PigZombie.setAngry(true)}: 400 ticks of anger. */
@@ -125,26 +126,32 @@ final class VEntityProps {
             throw new IllegalArgumentException("DamageSource cannot be null");
         }
         Entity direct = source.getDirectEntity();
-        damage(target, amount, source.getDamageType().getKey().toString(), source.getCausingEntity(),
-                direct != null ? direct : source.getCausingEntity(), source.getDamageLocation());
+        damage(
+                target,
+                amount,
+                source.getDamageType().getKey().toString(),
+                source.getCausingEntity(),
+                direct != null ? direct : source.getCausingEntity(),
+                source.getDamageLocation());
     }
 
     /** {@code hurtServer} on the entity's world, now or (from elsewhere) in its next tick. */
-    private static void damage(LivingEntity target, double amount, String type, Entity causing, Entity direct,
-            Location pos) {
+    private static void damage(
+            LivingEntity target, double amount, String type, Entity causing, Entity direct, Location pos) {
         UUID uuid = target.getUniqueId();
         UUID cause = causing != null ? causing.getUniqueId() : null;
         UUID hit = direct != null ? direct.getUniqueId() : null;
         double[] at = pos != null ? new double[] {pos.getX(), pos.getY(), pos.getZ()} : null;
         // an armor stand a hit breaks at once keeps its data, as Paper's detached entity its fields
-        Object[] before = target instanceof org.bukkit.entity.ArmorStand && target instanceof VEntity v ? v.dataNow() : null;
+        Object[] before =
+                target instanceof org.bukkit.entity.ArmorStand && target instanceof VEntity v ? v.dataNow() : null;
         int status = hurt(uuid, (float) amount, type, cause, hit, at);
         if (before != null && status == SoulCore.status.OK) {
             ((VEntity) target).keepIfGone(before);
         }
         if (status == SoulCore.status.WRONG_OWNER || Ctx.current().address() == 0) {
-            Layer.server.scheduler.onWorld(((VWorld) target.getWorld()).id(),
-                    () -> hurt(uuid, (float) amount, type, cause, hit, at));
+            Layer.server.scheduler.onWorld(
+                    ((VWorld) target.getWorld()).id(), () -> hurt(uuid, (float) amount, type, cause, hit, at));
             return;
         }
         if (status == SoulCore.status.INVALID_ARGUMENT) {
@@ -207,7 +214,11 @@ final class VEntityProps {
 
         @Override
         default void setSpell(Spellcaster.Spell spell) {
-            set(this, SoulEntities.prop.SPELL, VEntityKinds.notNull(spell, "Spell").ordinal(), "Spellcaster.setSpell");
+            set(
+                    this,
+                    SoulEntities.prop.SPELL,
+                    VEntityKinds.notNull(spell, "Spell").ordinal(),
+                    "Spellcaster.setSpell");
         }
     }
 

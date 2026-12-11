@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit.compat.floodgate;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.*;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+
 import java.lang.foreign.MemorySegment;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
-
-import static java.lang.foreign.ValueLayout.JAVA_INT;
+import org.openbukkit.abi.*;
+import org.openbukkit.jvm.Native;
 
 /**
  * Forms sent through the Bedrock frontend ({@code bedrock_send_form}) and their answers
@@ -53,7 +53,8 @@ final class Forms {
             }
             PENDING.remove(id);
         }
-        String data = e.get(JAVA_INT, SoulEvents.FormResponseEvent.closed) != 0 ? "null"
+        String data = e.get(JAVA_INT, SoulEvents.FormResponseEvent.closed) != 0
+                ? "null"
                 : Native.string(e.asSlice(SoulEvents.FormResponseEvent.data, SoulCore.Str.SIZE));
         try {
             pending.answer.accept(data);

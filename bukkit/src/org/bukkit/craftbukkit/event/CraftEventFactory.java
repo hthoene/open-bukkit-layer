@@ -17,8 +17,11 @@ public final class CraftEventFactory {
 
     static {
         try {
-            VIEW = java.lang.invoke.MethodHandles.publicLookup().findVirtual(AbstractContainerMenu.class, "getBukkitView",
-                    java.lang.invoke.MethodType.methodType(org.bukkit.inventory.InventoryView.class));
+            VIEW = java.lang.invoke.MethodHandles.publicLookup()
+                    .findVirtual(
+                            AbstractContainerMenu.class,
+                            "getBukkitView",
+                            java.lang.invoke.MethodType.methodType(org.bukkit.inventory.InventoryView.class));
         } catch (ReflectiveOperationException e) {
             throw new ExceptionInInitializerError(e);
         }
@@ -38,7 +41,8 @@ public final class CraftEventFactory {
     }
 
     /** As {@link #callInventoryOpenEvent(ServerPlayer, AbstractContainerMenu)}; {@code cancelled}: the event starts cancelled. */
-    public static AbstractContainerMenu callInventoryOpenEvent(ServerPlayer player, AbstractContainerMenu menu, boolean cancelled) {
+    public static AbstractContainerMenu callInventoryOpenEvent(
+            ServerPlayer player, AbstractContainerMenu menu, boolean cancelled) {
         if (player.containerMenu != player.inventoryMenu) {
             player.closeContainer();
         }

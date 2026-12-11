@@ -80,7 +80,9 @@ public final class Wire {
 
         public int i32() {
             need(4);
-            int v = ((data[at] & 0xff) << 24) | ((data[at + 1] & 0xff) << 16) | ((data[at + 2] & 0xff) << 8)
+            int v = ((data[at] & 0xff) << 24)
+                    | ((data[at + 1] & 0xff) << 16)
+                    | ((data[at + 2] & 0xff) << 8)
                     | (data[at + 3] & 0xff);
             at += 4;
             return v;

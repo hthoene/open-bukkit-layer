@@ -1,9 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
+import static java.lang.foreign.ValueLayout.ADDRESS;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static java.lang.foreign.ValueLayout.JAVA_LONG;
+import static org.openbukkit.Events.uuid;
+import static org.openbukkit.Events.world;
+
 import com.google.gson.JsonArray;
-import org.openbukkit.abi.SoulCore;
-import org.openbukkit.abi.SoulEvents;
 import java.lang.foreign.MemorySegment;
 import java.util.ArrayList;
 import java.util.List;
@@ -27,12 +31,8 @@ import org.bukkit.event.block.SignChangeEvent;
 import org.bukkit.event.world.StructureGrowEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.util.Vector;
-
-import static org.openbukkit.Events.uuid;
-import static org.openbukkit.Events.world;
-import static java.lang.foreign.ValueLayout.ADDRESS;
-import static java.lang.foreign.ValueLayout.JAVA_INT;
-import static java.lang.foreign.ValueLayout.JAVA_LONG;
+import org.openbukkit.abi.SoulCore;
+import org.openbukkit.abi.SoulEvents;
 
 /**
  * Native block events → Bukkit events: growing, forming, spreading, fading, leaves decaying,
@@ -55,7 +55,10 @@ final class BlockEvents {
 
     static Events.State create(int kind, MemorySegment h) {
         return switch (kind) {
-            case SoulEvents.event.BLOCK_GROW, SoulEvents.event.BLOCK_FORM, SoulEvents.event.BLOCK_SPREAD, SoulEvents.event.BLOCK_FADE,
+            case SoulEvents.event.BLOCK_GROW,
+                    SoulEvents.event.BLOCK_FORM,
+                    SoulEvents.event.BLOCK_SPREAD,
+                    SoulEvents.event.BLOCK_FADE,
                     SoulEvents.event.LEAVES_DECAY -> change(kind, h.reinterpret(SoulEvents.BlockChangeEvent.SIZE));
             case SoulEvents.event.BLOCK_FERTILIZE -> fertilize(h.reinterpret(SoulEvents.PlayerBlockEvent.SIZE));
             case SoulEvents.event.STRUCTURE_GROW -> structure(h.reinterpret(SoulEvents.StructureGrowEvent.SIZE));
@@ -80,7 +83,8 @@ final class BlockEvents {
         }
         int[] p = WorldEvents.pos(e, SoulEvents.BlockChangeEvent.pos);
         Block block = WorldEvents.block(w, p);
-        BlockState next = VBlockState.create(w, p[0], p[1], p[2], e.get(JAVA_INT, SoulEvents.BlockChangeEvent.new_state));
+        BlockState next =
+                VBlockState.create(w, p[0], p[1], p[2], e.get(JAVA_INT, SoulEvents.BlockChangeEvent.new_state));
         Event event = switch (kind) {
             case SoulEvents.event.BLOCK_GROW -> new BlockGrowEvent(block, next);
             case SoulEvents.event.BLOCK_FORM -> new BlockFormEvent(block, next);
@@ -132,8 +136,14 @@ final class BlockEvents {
         Material from = Materials.of(e.get(JAVA_INT, SoulEvents.StructureGrowEvent.state));
         Player player = Layer.server.players.get(uuid(e, SoulEvents.StructureGrowEvent.player));
         // The blocks of the tree are not known before it grows: the list is empty.
-        return EventStates.Fire.of(e, new StructureGrowEvent(new org.bukkit.Location(w, p[0], p[1], p[2]), tree(from),
-                player != null, player, new ArrayList<>()));
+        return EventStates.Fire.of(
+                e,
+                new StructureGrowEvent(
+                        new org.bukkit.Location(w, p[0], p[1], p[2]),
+                        tree(from),
+                        player != null,
+                        player,
+                        new ArrayList<>()));
     }
 
     private static Events.State sign(MemorySegment e) {
@@ -147,7 +157,8 @@ final class BlockEvents {
         int n = WorldEvents.count(e, SoulEvents.SignChangeEvent.lines);
         MemorySegment data = WorldEvents.items(e, SoulEvents.SignChangeEvent.lines, SoulCore.Str.SIZE);
         for (int i = 0; i < n; i++) {
-            lines.add(Component.text(org.openbukkit.jvm.Native.string(data.asSlice(i * SoulCore.Str.SIZE, SoulCore.Str.SIZE))));
+            lines.add(Component.text(
+                    org.openbukkit.jvm.Native.string(data.asSlice(i * SoulCore.Str.SIZE, SoulCore.Str.SIZE))));
         }
         while (lines.size() < 4) {
             lines.add(Component.empty());
@@ -162,7 +173,10 @@ final class BlockEvents {
                     out.add(net.kyori.adventure.text.serializer.gson.GsonComponentSerializer.gson()
                             .serializeToTree(c == null ? Component.empty() : c));
                 }
-                Events.setText(e.get(ADDRESS, SoulEvents.SignChangeEvent.lines_out), out.toString(), SoulCore.text_format.JSON);
+                Events.setText(
+                        e.get(ADDRESS, SoulEvents.SignChangeEvent.lines_out),
+                        out.toString(),
+                        SoulCore.text_format.JSON);
             }
         });
     }

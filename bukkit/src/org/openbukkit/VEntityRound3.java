@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.jvm.Native;
-import org.openbukkit.abi.SoulCore;
-import org.openbukkit.abi.SoulEntities;
+import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static java.lang.foreign.ValueLayout.JAVA_LONG;
+
 import java.lang.foreign.MemorySegment;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -45,10 +46,9 @@ import org.bukkit.entity.minecart.HopperMinecart;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataType;
-
-import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
-import static java.lang.foreign.ValueLayout.JAVA_INT;
-import static java.lang.foreign.ValueLayout.JAVA_LONG;
+import org.openbukkit.abi.SoulCore;
+import org.openbukkit.abi.SoulEntities;
+import org.openbukkit.jvm.Native;
 
 /**
  * The entity states and actions of {@code soulshale.entities} 1.13 (#739): fishing hooks,
@@ -94,7 +94,8 @@ final class VEntityRound3 {
 
     /** Paper's spawn reasons in the order of {@code xp_orb_reason} (0 is unknown). */
     private static final ExperienceOrb.SpawnReason[] ORB_REASONS = {
-        ExperienceOrb.SpawnReason.UNKNOWN, ExperienceOrb.SpawnReason.PLAYER_DEATH, ExperienceOrb.SpawnReason.ENTITY_DEATH,
+        ExperienceOrb.SpawnReason.UNKNOWN, ExperienceOrb.SpawnReason.PLAYER_DEATH,
+                ExperienceOrb.SpawnReason.ENTITY_DEATH,
         ExperienceOrb.SpawnReason.FURNACE, ExperienceOrb.SpawnReason.BREED, ExperienceOrb.SpawnReason.VILLAGER_TRADE,
         ExperienceOrb.SpawnReason.FISHING, ExperienceOrb.SpawnReason.BLOCK_BREAK, ExperienceOrb.SpawnReason.EXP_BOTTLE,
         ExperienceOrb.SpawnReason.GRINDSTONE,
@@ -102,12 +103,14 @@ final class VEntityRound3 {
 
     /** Whether the server has entities 1.13 (asked once). */
     private static final class On {
-        static final boolean ON = !Native.table(SoulEntities.NAME, SoulEntities.MAJOR, 13).equals(MemorySegment.NULL);
+        static final boolean ON =
+                !Native.table(SoulEntities.NAME, SoulEntities.MAJOR, 13).equals(MemorySegment.NULL);
     }
 
     static void need(String what) {
         if (!On.ON) {
-            throw new UnsupportedOperationException("Open Bukkit Layer: " + what + " needs a newer server (entities 1.13)");
+            throw new UnsupportedOperationException(
+                    "Open Bukkit Layer: " + what + " needs a newer server (entities 1.13)");
         }
     }
 
@@ -186,8 +189,11 @@ final class VEntityRound3 {
         if (v.get(JAVA_INT, SoulCore.Value.tag) != SoulCore.value_tag.VEC3) {
             return null;
         }
-        return new Location(e.getWorld(), v.get(JAVA_DOUBLE, SoulCore.Value.v + SoulCore.Vec3.x),
-                v.get(JAVA_DOUBLE, SoulCore.Value.v + SoulCore.Vec3.y), v.get(JAVA_DOUBLE, SoulCore.Value.v + SoulCore.Vec3.z));
+        return new Location(
+                e.getWorld(),
+                v.get(JAVA_DOUBLE, SoulCore.Value.v + SoulCore.Vec3.x),
+                v.get(JAVA_DOUBLE, SoulCore.Value.v + SoulCore.Vec3.y),
+                v.get(JAVA_DOUBLE, SoulCore.Value.v + SoulCore.Vec3.z));
     }
 
     private static String itemSnbt(ItemStack item) {
@@ -376,7 +382,8 @@ final class VEntityRound3 {
         @Override
         default Collection<Location> getExploredLocations() {
             List<Location> out = new ArrayList<>();
-            for (String line : actText(this, SNIFFER_EXPLORED, 0, "Sniffer.getExploredLocations").split("\n")) {
+            for (String line : actText(this, SNIFFER_EXPLORED, 0, "Sniffer.getExploredLocations")
+                    .split("\n")) {
                 String[] p = line.trim().split(" ");
                 if (p.length != 4) {
                     continue;
@@ -405,8 +412,12 @@ final class VEntityRound3 {
                 spec.set(JAVA_INT, SoulEntities.ActionSpec.size, (int) SoulEntities.ActionSpec.SIZE);
                 spec.set(JAVA_INT, SoulEntities.ActionSpec.action, SNIFFER_EXPLORE);
                 spec.set(JAVA_LONG, SoulEntities.ActionSpec.arg, add ? 1 : 0);
-                MemorySegment.copy(s.pos(location.getBlockX(), location.getBlockY(), location.getBlockZ()), 0, spec,
-                        SoulEntities.ActionSpec.pos, SoulCore.BlockPos.SIZE);
+                MemorySegment.copy(
+                        s.pos(location.getBlockX(), location.getBlockY(), location.getBlockZ()),
+                        0,
+                        spec,
+                        SoulEntities.ActionSpec.pos,
+                        SoulCore.BlockPos.SIZE);
                 MemorySegment out = s.alloc(SoulCore.Value.SIZE);
                 Ctx.check(SoulEntities.act(Ctx.current(), s.uuid(getUniqueId()), spec, out), what);
                 return null;
@@ -614,7 +625,12 @@ final class VEntityRound3 {
         default void hitEntity(Entity entity, org.bukkit.util.Vector vector) {
             VEntityKinds.notNull(entity, "Entity");
             VEntityKinds.notNull(vector, "Vector");
-            act(this, PROJECTILE_HIT, 0, entity.getUniqueId(), vector.getX() + " " + vector.getY() + " " + vector.getZ(),
+            act(
+                    this,
+                    PROJECTILE_HIT,
+                    0,
+                    entity.getUniqueId(),
+                    vector.getX() + " " + vector.getY() + " " + vector.getZ(),
                     "Projectile.hitEntity");
         }
     }

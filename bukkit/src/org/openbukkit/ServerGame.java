@@ -3,9 +3,9 @@ package org.openbukkit;
 
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 
-import org.openbukkit.jvm.Native;
 import org.openbukkit.abi.SoulCore;
 import org.openbukkit.abi.SoulData;
+import org.openbukkit.jvm.Native;
 
 /**
  * What the server is ({@code data.game}, data 1.8): the Minecraft version, data and protocol version, and the
@@ -28,12 +28,14 @@ record ServerGame(String minecraft, int dataVersion, int protocol, String brand,
         ServerGame[] found = {null};
         try {
             Native.scratch();
-            int status = Native.forEach(sink -> SoulData.game(Native.plugin, sink), item -> found[0] = new ServerGame(
-                    Native.string(item.asSlice(SoulData.GameInfo.minecraft, SoulCore.Str.SIZE)),
-                    item.get(JAVA_INT, SoulData.GameInfo.data_version),
-                    item.get(JAVA_INT, SoulData.GameInfo.protocol),
-                    Native.string(item.asSlice(SoulData.GameInfo.brand, SoulCore.Str.SIZE)),
-                    Native.string(item.asSlice(SoulData.GameInfo.version, SoulCore.Str.SIZE))));
+            int status = Native.forEach(
+                    sink -> SoulData.game(Native.plugin, sink),
+                    item -> found[0] = new ServerGame(
+                            Native.string(item.asSlice(SoulData.GameInfo.minecraft, SoulCore.Str.SIZE)),
+                            item.get(JAVA_INT, SoulData.GameInfo.data_version),
+                            item.get(JAVA_INT, SoulData.GameInfo.protocol),
+                            Native.string(item.asSlice(SoulData.GameInfo.brand, SoulCore.Str.SIZE)),
+                            Native.string(item.asSlice(SoulData.GameInfo.version, SoulCore.Str.SIZE))));
             if (status != SoulCore.status.OK || found[0] == null) {
                 return SOULSHALE;
             }

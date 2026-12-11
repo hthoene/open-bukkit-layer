@@ -158,8 +158,8 @@ final class VEntityState {
         @Override
         @SuppressWarnings("deprecation")
         default void setCarriedMaterial(org.bukkit.material.MaterialData material) {
-            setCarriedBlock(material == null ? null
-                    : VUnsafe.INSTANCE.fromLegacy(material.getItemType(), material.getData()));
+            setCarriedBlock(
+                    material == null ? null : VUnsafe.INSTANCE.fromLegacy(material.getItemType(), material.getData()));
         }
     }
 

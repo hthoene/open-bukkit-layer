@@ -886,6 +886,8 @@ public abstract class VEntity extends org.bukkit.craftbukkit.entity.CraftEntity 
      * the server keeps no state for on this kind of entity (the custom name of a dropped item)
      * is left as it is instead of failing the plugin, as {@link #setProp} does.
      */
+    // ReturnValueIgnored: the write is retried for its effect; a status after the event has no caller to go to.
+    @SuppressWarnings("ReturnValueIgnored")
     protected final void write(java.util.function.IntSupplier call, String what) {
         if (Ctx.asyncTask()) {
             onOwner(

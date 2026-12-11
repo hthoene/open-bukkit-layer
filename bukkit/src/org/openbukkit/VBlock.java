@@ -128,6 +128,8 @@ public abstract class VBlock implements Block {
      * Sets the block: now when the running callback owns its world, else in the world's next tick
      * (an event fired while the world ticks, which only reads it).
      */
+    // ReturnValueIgnored: the write is retried for its effect; a status after the event has no caller to go to.
+    @SuppressWarnings("ReturnValueIgnored")
     private void set(int state, boolean applyPhysics, String what) {
         // CraftBukkit removes the old block entity first: no contents, experience, record or book drop.
         int mode = (applyPhysics ? SoulBlocks.set_mode.UPDATE : SoulBlocks.set_mode.NO_PHYSICS)

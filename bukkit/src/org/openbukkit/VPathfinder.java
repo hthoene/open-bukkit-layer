@@ -64,6 +64,8 @@ final class VPathfinder implements Pathfinder {
     }
 
     /** A write on the mob's owner: now when this callback owns it, else in its next tick. */
+    // ReturnValueIgnored: the write is retried for its effect; a status after the event has no caller to go to.
+    @SuppressWarnings("ReturnValueIgnored")
     private int write(java.util.function.IntSupplier call) {
         int status = Ctx.current().address() == 0 ? SoulCore.status.WRONG_OWNER : call.getAsInt();
         if (status == SoulCore.status.WRONG_OWNER && worldId() >= 0) {

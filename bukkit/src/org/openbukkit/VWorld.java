@@ -1853,6 +1853,8 @@ public abstract class VWorld extends org.bukkit.craftbukkit.CraftWorld implement
     }
 
     /** An arrow shot as Vanilla shoots projectiles: the direction with a random spread, times the speed. */
+    // IdentityBinaryExpression: two draws of the random source (Vanilla's triangular spread), not one value twice.
+    @SuppressWarnings("IdentityBinaryExpression")
     @Override
     public <T extends org.bukkit.entity.AbstractArrow> T spawnArrow(
             Location location, org.bukkit.util.Vector direction, float speed, float spread, Class<T> clazz) {

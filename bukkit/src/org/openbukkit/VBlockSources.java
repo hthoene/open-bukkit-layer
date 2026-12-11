@@ -168,6 +168,8 @@ final class VBlockSources {
     }
 
     /** {@code Projectile.shoot}: the direction with a triangular spread of {@code inaccuracy}, times the power. */
+    // IdentityBinaryExpression: two draws of the random source (Vanilla's triangular spread), not one value twice.
+    @SuppressWarnings("IdentityBinaryExpression")
     private static Vector shoot(Vector direction, float power, float inaccuracy) {
         Random r = ThreadLocalRandom.current();
         double spread = 0.0172275 * inaccuracy;
@@ -182,6 +184,8 @@ final class VBlockSources {
     }
 
     /** {@code RandomSource.triangle(mode, 0.11485)}. */
+    // IdentityBinaryExpression: two draws of the random source (Vanilla's triangular spread), not one value twice.
+    @SuppressWarnings("IdentityBinaryExpression")
     private static double triangle(Random r, double mode) {
         return mode + 0.11485000000000001 * (r.nextDouble() - r.nextDouble());
     }

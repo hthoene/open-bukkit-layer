@@ -87,8 +87,7 @@ public abstract class VBlockType implements BlockType.Typed<BlockData> {
             return true;
         }
         try {
-            BlockType.class.getField(key.getKey().toUpperCase(Locale.ROOT));
-            return true;
+            return BlockType.class.getField(key.getKey().toUpperCase(Locale.ROOT)) != null;
         } catch (NoSuchFieldException e) {
             return false;
         }

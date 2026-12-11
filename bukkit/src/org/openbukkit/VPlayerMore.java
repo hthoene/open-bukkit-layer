@@ -602,6 +602,8 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
      * direction), picked up after 2 seconds, the player its thrower.
      */
     @Override
+    // IdentityBinaryExpression: two draws of the random source (Vanilla's triangular spread), not one value twice.
+    @SuppressWarnings("IdentityBinaryExpression")
     default Item dropItem(ItemStack item, boolean throwRandomly, Consumer<Item> function) {
         if (item == null || item.isEmpty()) {
             return null;

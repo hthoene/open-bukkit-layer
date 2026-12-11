@@ -1011,6 +1011,8 @@ final class WorldEvents {
          * source, volume 1 and the voice pitch, one random draw as {@code getVoicePitch}) and the revive health
          * (the maximum health).
          */
+        // IdentityBinaryExpression: two draws of the random source (Vanilla's triangular spread), not one value twice.
+        @SuppressWarnings("IdentityBinaryExpression")
         private static void mobDeathDefaults(EntityDeathEvent event, LivingEntity victim) {
             try {
                 event.setDeathSound(victim.getDeathSound());

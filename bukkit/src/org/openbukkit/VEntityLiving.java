@@ -941,6 +941,8 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
 
     /** Vanilla's voice pitch: random around 1, around 1.5 for babies. */
     @Override
+    // IdentityBinaryExpression: two draws of the random source (Vanilla's triangular spread), not one value twice.
+    @SuppressWarnings("IdentityBinaryExpression")
     default float getSoundPitch() {
         var r = java.util.concurrent.ThreadLocalRandom.current();
         boolean baby = this instanceof org.bukkit.entity.Ageable a && !a.isAdult();

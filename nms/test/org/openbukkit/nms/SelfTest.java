@@ -221,9 +221,8 @@ public final class SelfTest {
                                 == level.getChunkSource().getGenerator()
                         && dimensions.containsKey(net.minecraft.world.level.dimension.LevelStem.NETHER),
                 "ServerLevel.getSeed and the dimensions of the world gen settings (Pl3xMap)");
-        check(
-                level.getWorldBorder() == level.getWorldBorder(),
-                "one world border object per level (Pl3xMap reads it per block)");
+        var border = level.getWorldBorder();
+        check(border == level.getWorldBorder(), "one world border object per level (Pl3xMap reads it per block)");
         check(
                 Nms.server()
                         .getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT)

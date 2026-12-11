@@ -603,8 +603,7 @@ public final class LegacyNames {
 
     private static boolean exists(String owner, String field, ClassLoader api) {
         try {
-            Class.forName(owner.replace('/', '.'), false, api).getField(field);
-            return true;
+            return Class.forName(owner.replace('/', '.'), false, api).getField(field) != null;
         } catch (ReflectiveOperationException | LinkageError e) {
             return false;
         }

@@ -174,6 +174,8 @@ public interface VEntityLaunch extends LivingEntity {
     }
 
     /** {@code RandomSource.triangle(0.5, 0.0103365)}. */
+    // IdentityBinaryExpression: two draws of the random source (Vanilla's triangular spread), not one value twice.
+    @SuppressWarnings("IdentityBinaryExpression")
     private static double triangle(Random r) {
         return 0.5 + 0.0103365 * (r.nextDouble() - r.nextDouble());
     }
@@ -192,6 +194,8 @@ public interface VEntityLaunch extends LivingEntity {
     }
 
     /** {@code Projectile.shoot}: the direction with a triangular spread of {@code inaccuracy}, times the power. */
+    // IdentityBinaryExpression: two draws of the random source (Vanilla's triangular spread), not one value twice.
+    @SuppressWarnings("IdentityBinaryExpression")
     private static Vector shoot(Vector direction, float power, float inaccuracy) {
         Random r = ThreadLocalRandom.current();
         double spread = 0.0172275 * inaccuracy;

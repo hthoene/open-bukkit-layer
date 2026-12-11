@@ -1089,6 +1089,8 @@ public abstract class VPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer
     }
 
     /** Runs a menu write now; inside an event where the server refuses it, after the event. */
+    // ReturnValueIgnored: the write is retried for its effect; a status after the event has no caller to go to.
+    @SuppressWarnings("ReturnValueIgnored")
     private void atOnceOrAfter(java.util.function.IntSupplier write) {
         int status = write.getAsInt();
         if (status == SoulCore.status.WRONG_OWNER && Events.depth > 0) {

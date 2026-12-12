@@ -136,7 +136,7 @@ public abstract class VBlockInventory extends VInventory {
             for (int i = 0; i < stacks.length; i++) {
                 copy[i] = stacks[i] == null ? null : stacks[i].clone();
             }
-            return NativeAccess.defer(world, status, () -> NativeBatch.setSlots(h, first, copy));
+            return NativeAccess.deferBlock(world, x, y, z, status, () -> NativeBatch.setSlots(h, first, copy));
         }
         return status == org.openbukkit.abi.SoulCore.status.OK;
     }

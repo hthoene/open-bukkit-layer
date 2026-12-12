@@ -285,8 +285,13 @@ final class VStructures implements StructureManager {
             if (corner1.getWorld() == null || !corner1.getWorld().equals(corner2.getWorld())) {
                 throw new IllegalArgumentException("The corners must be in the same world");
             }
-            BoundingBox box = BoundingBox.of(corner1.getBlock(), corner2.getBlock());
-            Location origin = new Location(corner1.getWorld(), box.getMinX(), box.getMinY(), box.getMinZ());
+            // The box between the two points: corners one block apart make a structure of one block.
+            BoundingBox box = BoundingBox.of(corner1, corner2);
+            Location origin = new Location(
+                    corner1.getWorld(),
+                    Math.floor(box.getMinX()),
+                    Math.floor(box.getMinY()),
+                    Math.floor(box.getMinZ()));
             fill(
                     origin,
                     new BlockVector((int) box.getWidthX(), (int) box.getHeight(), (int) box.getWidthZ()),

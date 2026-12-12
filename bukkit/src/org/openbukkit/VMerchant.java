@@ -36,7 +36,9 @@ final class VMerchant implements Merchant {
         VMerchant m = merchant != null ? (VMerchant) merchant : new VMerchant(title);
         VMenuInventory inv = VMenuInventory.create(player, "minecraft:merchant");
         inv.merchant = m;
-        Component t = title != null ? title : m.title != null ? m.title : Component.translatable("merchant.trades");
+        // Without a title, a plugin's merchant is named as a villager (as on Paper).
+        Component t =
+                title != null ? title : m.title != null ? m.title : Component.translatable("entity.minecraft.villager");
         InventoryView view = VInventoryView.create(player, inv, t);
         if (view instanceof VMenuViews.Merchants v) {
             v.merchant = m;

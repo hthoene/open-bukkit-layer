@@ -24,6 +24,7 @@ public final class ProbePlugin extends JavaPlugin {
         var command = getCommand("ssprobe");
         if (command != null) {
             command.setExecutor(new ScenarioProbe(this));
+            getServer().getPluginManager().registerEvents(new LocateProbe(), this);
             ScenarioProbe.startPositionReader();
         }
     }

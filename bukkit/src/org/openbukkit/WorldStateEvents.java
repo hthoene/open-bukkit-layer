@@ -1,13 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
+import static java.lang.foreign.ValueLayout.ADDRESS;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static java.lang.foreign.ValueLayout.JAVA_LONG;
 import static org.openbukkit.Events.world;
 
+import io.papermc.paper.event.world.StructuresLocateEvent;
 import java.lang.foreign.MemorySegment;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import org.bukkit.NamespacedKey;
+import org.bukkit.Registry;
 import org.bukkit.event.Event;
 import org.bukkit.event.weather.ThunderChangeEvent;
 import org.bukkit.event.weather.WeatherChangeEvent;
@@ -16,12 +21,14 @@ import org.bukkit.event.world.ChunkUnloadEvent;
 import org.bukkit.event.world.PortalCreateEvent;
 import org.bukkit.event.world.WorldSaveEvent;
 import org.bukkit.event.world.WorldUnloadEvent;
+import org.bukkit.generator.structure.Structure;
+import org.openbukkit.abi.SoulCore;
 import org.openbukkit.abi.SoulEvents;
 import org.openbukkit.abi.SoulWorlds;
 
 /**
  * Native world events → Bukkit events: chunks loading and unloading, worlds saving and
- * unloading, and weather changes (rain and thunder).
+ * unloading, weather changes (rain and thunder) and structure searches.
  */
 final class WorldStateEvents {
     private WorldStateEvents() {}
@@ -39,6 +46,7 @@ final class WorldStateEvents {
         m.put(org.bukkit.event.world.TimeSkipEvent.class, SoulEvents.event.TIME_SKIP);
         m.put(org.bukkit.event.world.ClockTimeSkipEvent.class, SoulEvents.event.TIME_SKIP);
         m.put(PortalCreateEvent.class, SoulEvents.event.PORTAL_CREATE);
+        m.put(StructuresLocateEvent.class, SoulEvents.event.STRUCTURES_LOCATE);
     }
 
     static Events.State create(int kind, MemorySegment h) {
@@ -50,6 +58,8 @@ final class WorldStateEvents {
             case SoulEvents.event.WEATHER_CHANGE -> weather(h.reinterpret(SoulEvents.WeatherChangeEvent.SIZE));
             case SoulEvents.event.PORTAL_CREATE -> portal(h.reinterpret(SoulEvents.PortalCreateEvent.SIZE));
             case SoulEvents.event.TIME_SKIP -> timeSkip(h.reinterpret(SoulEvents.TimeSkipEvent.SIZE));
+            case SoulEvents.event.STRUCTURES_LOCATE ->
+                structuresLocate(h.reinterpret(SoulEvents.StructuresLocateEvent.SIZE));
             default -> null;
         };
     }
@@ -133,6 +143,67 @@ final class WorldStateEvents {
                         java.lang.foreign.ValueLayout.JAVA_LONG,
                         SoulEvents.TimeSkipEvent.ticks,
                         event.getSkipAmount()));
+    }
+
+    /**
+     * A structure search is about to run (Paper's {@code StructuresLocateEvent}): listeners may
+     * cancel it, give its result or change the structures, the radius and whether only unexplored
+     * structures count. Structures the registry does not know are left out of the list.
+     */
+    private static Events.State structuresLocate(MemorySegment e) {
+        VWorld w = world(e, SoulEvents.StructuresLocateEvent.world);
+        if (w == null || !Events.listens(StructuresLocateEvent.class)) {
+            return null;
+        }
+        int[] origin = WorldEvents.pos(e, SoulEvents.StructuresLocateEvent.origin);
+        long list = SoulEvents.StructuresLocateEvent.structures;
+        long count = e.get(JAVA_LONG, list + SoulCore.Items.len);
+        MemorySegment keys = e.get(ADDRESS, list + SoulCore.Items.ptr).reinterpret(count * JAVA_INT.byteSize());
+        List<Structure> structures = new ArrayList<>((int) count);
+        for (long i = 0; i < count; i++) {
+            Structure st = structure(Api.keyName(keys.getAtIndex(JAVA_INT, i)));
+            if (st != null) {
+                structures.add(st);
+            }
+        }
+        List<Structure> before = List.copyOf(structures);
+        var event = new StructuresLocateEvent(
+                w,
+                new org.bukkit.Location(w, origin[0], origin[1], origin[2]),
+                structures,
+                e.get(JAVA_INT, SoulEvents.StructuresLocateEvent.radius),
+                e.get(JAVA_INT, SoulEvents.StructuresLocateEvent.find_unexplored) != 0);
+        return EventStates.Fire.of(e, event, () -> {
+            e.set(JAVA_INT, SoulEvents.StructuresLocateEvent.radius, event.getRadius());
+            e.set(JAVA_INT, SoulEvents.StructuresLocateEvent.find_unexplored, event.shouldFindUnexplored() ? 1 : 0);
+            if (!event.getStructures().equals(before)) {
+                StringBuilder ids = new StringBuilder();
+                for (Structure st : event.getStructures()) {
+                    ids.append(ids.isEmpty() ? "" : " ").append(st.getKey());
+                }
+                Events.setText(
+                        e.get(ADDRESS, SoulEvents.StructuresLocateEvent.structures_out),
+                        ids.toString(),
+                        SoulCore.text_format.PLAIN);
+            }
+            StructuresLocateEvent.Result result = event.getResult();
+            e.set(JAVA_INT, SoulEvents.StructuresLocateEvent.found, result == null ? 0 : 1);
+            if (result != null) {
+                long at = SoulEvents.StructuresLocateEvent.result;
+                e.set(JAVA_INT, at + SoulCore.BlockPos.x, result.pos().blockX());
+                e.set(JAVA_INT, at + SoulCore.BlockPos.y, result.pos().blockY());
+                e.set(JAVA_INT, at + SoulCore.BlockPos.z, result.pos().blockZ());
+                e.set(
+                        JAVA_INT,
+                        SoulEvents.StructuresLocateEvent.result_structure,
+                        Api.key(result.structure().getKey().toString()));
+            }
+        });
+    }
+
+    private static Structure structure(String key) {
+        NamespacedKey k = key == null ? null : NamespacedKey.fromString(key);
+        return k == null ? null : Registry.STRUCTURE.get(k);
     }
 
     /**

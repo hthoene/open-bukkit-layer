@@ -37,7 +37,8 @@ import org.bukkit.plugin.RegisteredServiceProvider;
  * {@code thread_pos <name>} (getLocation on a plugin's thread), {@code perm <name> <node>},
  * {@code blocks <world> <x1 y1 z1> <x2 y2 z2>}, {@code entities <world> <x y z> <radius>},
  * {@code bal <name>} (Vault), {@code papi <name> <text>} (PlaceholderAPI), {@code worlds},
- * {@code generated <world> <cx1 cz1> <cx2 cz2>} (generated chunks).
+ * {@code generated <world> <cx1 cz1> <cx2 cz2>} (generated chunks), the structure searches of
+ * {@link LocateProbe} ({@code locate_mode}, {@code locate_seen}, {@code locate}).
  */
 final class ScenarioProbe implements CommandExecutor {
     private static final PlainTextComponentSerializer PLAIN = PlainTextComponentSerializer.plainText();
@@ -121,6 +122,9 @@ final class ScenarioProbe implements CommandExecutor {
                 disabled.sort(null);
                 yield Map.of("enabled", enabled, "disabled", disabled);
             }
+            case "locate_mode" -> LocateProbe.mode(a);
+            case "locate_seen" -> LocateProbe.seen();
+            case "locate" -> LocateProbe.locate(a);
             case "loaddata" -> {
                 Player p = Bukkit.getPlayerExact(a[0]);
                 if (p != null) {

@@ -66,7 +66,9 @@ import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
+import org.openbukkit.abi.SoulCore;
 import org.openbukkit.abi.SoulEvents;
+import org.openbukkit.jvm.Native;
 
 /**
  * Native block events of ABI 1.2 → Bukkit and Paper block events: redstone, note blocks, bells,
@@ -394,6 +396,66 @@ final class BlockSystemEvents {
         Block source = block(w, pos(e, SoulEvents.PhysicsEvent.source));
         var data = VBlockData.of(e.get(JAVA_INT, SoulEvents.PhysicsEvent.source_state));
         return EventStates.Fire.of(e, new BlockPhysicsEvent(block, data, source));
+    }
+
+    /** A single {@code PhysicsEvent} record per event depth, for the entries of a batch. */
+    private static MemorySegment[] physicsRecords = new MemorySegment[0];
+
+    /**
+     * The entries of a {@code PhysicsBatchEvent} (events 1.29): each fires its
+     * {@link BlockPhysicsEvent} through all stages, in order, as its single event would, and
+     * gets its outcome written back.
+     */
+    static void physicsBatch(MemorySegment header) {
+        MemorySegment b = header.reinterpret(SoulEvents.PhysicsBatchEvent.SIZE);
+        int count = b.get(JAVA_INT, SoulEvents.PhysicsBatchEvent.count);
+        if (count <= 0
+                || w(b, SoulEvents.PhysicsBatchEvent.world) == null
+                || !Events.listens(BlockPhysicsEvent.class)) {
+            return;
+        }
+        MemorySegment entries = b.get(java.lang.foreign.ValueLayout.ADDRESS, SoulEvents.PhysicsBatchEvent.entries)
+                .reinterpret(count * SoulEvents.PhysicsEntry.SIZE);
+        MemorySegment rec = physicsRecord();
+        rec.fill((byte) 0);
+        rec.set(JAVA_INT, SoulCore.EventHeader.size, (int) SoulEvents.PhysicsEvent.SIZE);
+        rec.set(JAVA_INT, SoulCore.EventHeader.kind, SoulEvents.event.BLOCK_PHYSICS);
+        MemorySegment.copy(
+                b, SoulEvents.PhysicsBatchEvent.world, rec, SoulEvents.PhysicsEvent.world, SoulCore.WorldHandle.SIZE);
+        rec.set(
+                JAVA_INT,
+                SoulEvents.PhysicsEvent.source_state,
+                b.get(JAVA_INT, SoulEvents.PhysicsBatchEvent.source_state));
+        for (int entryIndex = 0; entryIndex < count; entryIndex++) {
+            MemorySegment entry =
+                    entries.asSlice(entryIndex * SoulEvents.PhysicsEntry.SIZE, SoulEvents.PhysicsEntry.SIZE);
+            rec.set(JAVA_INT, SoulCore.EventHeader.cancelled, 0);
+            MemorySegment.copy(
+                    entry, SoulEvents.PhysicsEntry.pos, rec, SoulEvents.PhysicsEvent.pos, SoulCore.BlockPos.SIZE);
+            rec.set(JAVA_INT, SoulEvents.PhysicsEvent.state, entry.get(JAVA_INT, SoulEvents.PhysicsEntry.state));
+            MemorySegment.copy(
+                    entry, SoulEvents.PhysicsEntry.source, rec, SoulEvents.PhysicsEvent.source, SoulCore.BlockPos.SIZE);
+            Native.epoch++;
+            Events.State state = physics(rec);
+            if (state != null) {
+                state.allStages();
+                entry.set(JAVA_INT, SoulEvents.PhysicsEntry.cancelled, state.cancelled() ? 1 : 0);
+            }
+        }
+    }
+
+    /** The record of this event depth (a listener's own block change may fire a nested batch). */
+    private static MemorySegment physicsRecord() {
+        int depth = Events.depth;
+        if (depth >= physicsRecords.length) {
+            physicsRecords = java.util.Arrays.copyOf(physicsRecords, depth + 4);
+        }
+        MemorySegment rec = physicsRecords[depth];
+        if (rec == null) {
+            rec = java.lang.foreign.Arena.global().allocate(SoulEvents.PhysicsEvent.LAYOUT);
+            physicsRecords[depth] = rec;
+        }
+        return rec;
     }
 
     private static Events.State damage(int kind, MemorySegment e) {

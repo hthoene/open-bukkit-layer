@@ -5,7 +5,7 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 1 of the constants and records of {@link SoulEvents} 1.28, reached through {@code SoulEvents}. */
+/** Part 1 of the constants and records of {@link SoulEvents} 1.29, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     SoulEventsPart1() {}
@@ -178,6 +178,7 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
         public static final int TARGET_HIT = 1327;
         public static final int BLOCK_DESTROY = 1328;
         public static final int COMPOST_ITEM = 1329;
+        public static final int BLOCK_PHYSICS_BATCH = 1330;
         public static final int INVENTORY_OPEN = 1537;
         public static final int INVENTORY_CLICK = 1538;
         public static final int INVENTORY_DRAG = 1539;
@@ -258,6 +259,7 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
         public static final int IGNORE_CANCELLED = 1;
         public static final int NESTED = 2;
         public static final int CONCURRENT = 4;
+        public static final int BATCH = 8;
     }
 
     /** Constants bucket_action. */

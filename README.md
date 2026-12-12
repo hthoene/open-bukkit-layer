@@ -3,7 +3,8 @@
 **Run Paper and Spigot plugins on any Minecraft Java server through a stable C interface.** The
 Open Bukkit Layer implements the Bukkit, Spigot and Paper API on top of a plain C plugin
 interface. A server that offers this interface loads the layer as a native library, and the
-layer runs the plugin jars in a Java virtual machine of its own.
+layer runs the plugin jars as they are, inside the server process, in a Java virtual machine it
+starts there. No Paper server runs alongside it.
 
 Not affiliated with Mojang, Microsoft or the Bukkit project. "Bukkit" only describes the plugin
 API the layer is compatible with.

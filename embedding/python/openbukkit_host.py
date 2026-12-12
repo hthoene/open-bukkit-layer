@@ -24,12 +24,13 @@ ABI_MAJOR = 1
 OK = c.SOUL_STATUS_OK
 ERROR = c.SOUL_STATUS_ERROR
 NOT_FOUND = c.SOUL_STATUS_NOT_FOUND
+UNSUPPORTED = c.SOUL_STATUS_UNSUPPORTED
 BUFFER_TOO_SMALL = c.SOUL_STATUS_BUFFER_TOO_SMALL
 
 
 def text(s):
-    """A `SoulStr` the plugin passed, copied into a Python string."""
-    return ffi.unpack(ffi.cast("char *", s.ptr), s.len).decode("utf-8") if s.len else ""
+    """A `SoulStr` the plugin passed, copied into a Python string (invalid UTF-8 replaced)."""
+    return ffi.unpack(ffi.cast("char *", s.ptr), s.len).decode("utf-8", "replace") if s.len else ""
 
 
 def write_text(out, value):
@@ -55,17 +56,34 @@ class Host:
         self.root.size = ffi.sizeof("SoulHostRoot")
         self.root.abi_major = ABI_MAJOR
         self.root.abi_minor = abi_minor
-        self.root.interface = self.callback("SoulHostRoot", "interface", self._interface, ffi.NULL)
-        self.root.log = self.callback("SoulHostRoot", "log", self._on_log, None)
-        self.root.last_error = self.callback("SoulHostRoot", "last_error", self._last_error, ERROR)
+        self.root.interface = self._keep_alive("SoulHostRoot", "interface", self._interface, ffi.NULL)
+        self.root.log = self._keep_alive("SoulHostRoot", "log", self._on_log, None)
+        self.root.last_error = self._keep_alive("SoulHostRoot", "last_error", self._last_error, ERROR)
+        # Stands in for every function a table leaves out (see `provide`). It ignores its
+        # arguments, which is safe for every C calling convention of the supported targets: the
+        # caller passes and removes them, and every interface function returns its status the
+        # same way.
+        self._unsupported = ffi.callback(
+            "int32_t(void)", lambda: self.fail("not implemented by this host", UNSUPPORTED), error=ERROR)
 
-    def callback(self, record, field, fn, on_error):
-        """A C function pointer for field `field` of record `record`, kept alive by the host. An
-        exception in `fn` returns `on_error` to the plugin (and is printed)."""
+    def _keep_alive(self, record, field, fn, on_error):
         kind = dict(ffi.typeof(record).fields)[field].type
         cb = ffi.callback(kind, fn, error=on_error) if on_error is not None else ffi.callback(kind, fn)
         self._keep.append(cb)
         return cb
+
+    def callback(self, record, field, fn, on_error):
+        """A C function pointer for function `field` of interface table `record`, kept alive by
+        the host. Each call sets this thread's last error: none after OK, the message of `fail`
+        or the status otherwise. An exception in `fn` returns `on_error` to the plugin (and is
+        printed)."""
+        def call(*args):
+            self._errors.message = None
+            status = fn(*args)
+            if status != OK and self._errors.message is None:
+                self._errors.message = "the buffer is too small" if status == BUFFER_TOO_SMALL else f"failed with status {status}"
+            return status
+        return self._keep_alive(record, field, call, on_error)
 
     def table(self, record, major, minor):
         """A new, zeroed interface table with its header (`size`, `major`, `minor`) set."""
@@ -75,11 +93,17 @@ class Host:
         return t
 
     def provide(self, name, major, table):
-        """Offers an interface table under its name and major version."""
+        """Offers an interface table under its name and major version. Every function the
+        table leaves null answers UNSUPPORTED."""
+        for field, kind in ffi.typeof(table[0]).fields:
+            if kind.type.kind == "function" or (kind.type.kind == "pointer" and kind.type.item.kind == "function"):
+                if getattr(table, field) == ffi.NULL:
+                    setattr(table, field, ffi.cast(kind.type, self._unsupported))
         self._tables[(name, major)] = table
 
     def fail(self, message, status=ERROR):
-        """Records this thread's last error for `last_error` and returns `status`."""
+        """Records this thread's last error for `last_error` and returns `status` (a callback
+        that returns OK clears it)."""
         self._errors.message = message
         return status
 

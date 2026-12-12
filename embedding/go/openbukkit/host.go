@@ -29,7 +29,6 @@ import "C"
 import (
 	"fmt"
 	"sync"
-	"sync/atomic"
 	"unsafe"
 )
 
@@ -57,27 +56,35 @@ type Host struct {
 	tables map[string]table
 }
 
-var (
-	hosts     sync.Map     // plugin id -> *Host
-	lastError atomic.Value // string; last_error has no plugin id and Go no thread-local state
-)
+var hosts sync.Map // plugin id -> *Host
 
 // NewHost creates the root table; log receives the plugins' messages.
 func NewHost(log func(plugin, level uint32, message string)) *Host {
 	return &Host{log: log, root: C.ob_root_new(0), tables: map[string]table{}}
 }
 
-// Provide offers an interface table under its name and major version.
+// Provide offers an interface table under its name and major version. Every slot the table
+// leaves null answers StatusUnsupported.
 func (h *Host) Provide(name string, major, minor uint16, ptr unsafe.Pointer) {
+	C.ob_fill_unsupported(ptr)
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.tables[fmt.Sprintf("%s/%d", name, major)] = table{ptr, minor}
 }
 
-// Fail records the last error for last_error and returns StatusError.
+// Fail records this thread's last error for last_error and returns StatusError.
 func (h *Host) Fail(message string) int32 {
-	lastError.Store(message)
+	cmessage := C.CString(message)
+	defer C.free(unsafe.Pointer(cmessage))
+	C.ob_set_error(cmessage)
 	return StatusError
+}
+
+// Ok clears this thread's last error (last_error answers StatusNotFound after a successful call)
+// and returns StatusOK: the end of a callback that succeeded.
+func Ok() int32 {
+	C.ob_clear_error()
+	return StatusOK
 }
 
 // Close frees the root table; only after every plugin of the host stopped.
@@ -94,16 +101,19 @@ func Text(ptr unsafe.Pointer, length uintptr) string {
 	return C.GoStringN((*C.char)(ptr), C.int(length))
 }
 
-// WriteText writes a string into the plugin's SoulStrBuf; StatusBufferTooSmall (with the
-// needed length) when it does not fit.
+// WriteText writes a string result into the plugin's SoulStrBuf and returns the call's status:
+// StatusOK (see Ok), or StatusBufferTooSmall with the needed length when it does not fit.
 func WriteText(out unsafe.Pointer, value string) int32 {
 	buf := (*C.SoulStrBuf)(out)
 	buf.len = C.size_t(len(value))
 	if uintptr(len(value)) > uintptr(buf.cap) {
+		cmessage := C.CString("the buffer is too small")
+		defer C.free(unsafe.Pointer(cmessage))
+		C.ob_set_error(cmessage)
 		return StatusBufferTooSmall
 	}
 	copy(unsafe.Slice((*byte)(unsafe.Pointer(buf.ptr)), len(value)), value)
-	return StatusOK
+	return Ok()
 }
 
 func hostOf(plugin C.SoulPluginId) *Host {
@@ -135,15 +145,6 @@ func goSoulLog(plugin C.SoulPluginId, level C.uint32_t, message C.SoulStr) {
 	if h := hostOf(plugin); h != nil {
 		h.log(uint32(plugin), uint32(level), Text(unsafe.Pointer(message.ptr), uintptr(message.len)))
 	}
-}
-
-//export goSoulLastError
-func goSoulLastError(out *C.SoulStrBuf) C.SoulStatus {
-	message, _ := lastError.Load().(string)
-	if message == "" {
-		return C.SoulStatus(StatusNotFound)
-	}
-	return C.SoulStatus(WriteText(unsafe.Pointer(out), message))
 }
 
 // Plugin is a loaded plugin library and its SoulPluginInfo.

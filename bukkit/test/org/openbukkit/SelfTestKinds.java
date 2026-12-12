@@ -51,6 +51,57 @@ final class SelfTestKinds {
     static void entityKinds(VWorld world) throws Exception {
         entityRoundTrips(world);
         entityData(world);
+        goneNotNull(world);
+    }
+
+    /**
+     * Gone entities never answer null where Paper promises a value (#1067): every getter of every
+     * entity type's API whose return is annotated non-null ({@link Impl#notNull}), called on an
+     * entity that is not in a world, answers a value of its type or throws, as the generated
+     * guards answer for removed and unloaded entities ({@link VEntity#goneValue}).
+     */
+    private static void goneNotNull(VWorld world) throws Exception {
+        int getters = 0;
+        java.util.List<String> nulls = new java.util.ArrayList<>();
+        for (org.bukkit.entity.EntityType type : org.bukkit.entity.EntityType.values()) {
+            Class<?> api = type.getEntityClass();
+            if (api == null || !api.isInterface() || type == org.bukkit.entity.EntityType.PLAYER) {
+                continue;
+            }
+            org.bukkit.entity.Entity e = VWorldGaps.Unspawned.create(
+                    world, type, new org.bukkit.Location(world, 1, 2, 3), java.util.Map.of());
+            for (java.lang.reflect.Method m : api.getMethods()) {
+                String n = m.getName();
+                if (m.getParameterCount() != 0
+                        || m.getReturnType().isPrimitive()
+                        || java.lang.reflect.Modifier.isStatic(m.getModifiers())
+                        || !(n.startsWith("get") || n.startsWith("is") || n.startsWith("has"))
+                        || !Impl.notNull(m)) {
+                    continue;
+                }
+                Object value;
+                try {
+                    value = m.invoke(e);
+                } catch (java.lang.reflect.InvocationTargetException ex) {
+                    continue; // throwing is allowed (a type without an empty value, an unimplemented method)
+                }
+                if (value == null || !m.getReturnType().isInstance(value)) {
+                    nulls.add(type + " " + n + " = " + value);
+                }
+                getters++;
+            }
+            VWorldGaps.Unspawned.release(e);
+        }
+        check(nulls.isEmpty(), "gone entities answer no non-null getter with null: " + nulls);
+        check(getters > 1000, "gone entities answer every non-null getter with a value: " + getters + " getters");
+        org.bukkit.entity.Entity e = VEntity.create(world, UUID.randomUUID(), org.bukkit.entity.EntityType.ARMOR_STAND);
+        java.lang.reflect.Method location = org.bukkit.entity.Entity.class.getMethod("getLocation");
+        check(
+                Impl.notNull(location)
+                        && VEntity.goneValue(e, org.bukkit.Location.class, new IllegalStateException("gone"))
+                                instanceof org.bukkit.Location at
+                        && at.getWorld() == world,
+                "a gone armor stand never read answers a location in its world");
     }
 
     /** Every mixin setter of every entity type, given a value, makes its getter answer that value. */

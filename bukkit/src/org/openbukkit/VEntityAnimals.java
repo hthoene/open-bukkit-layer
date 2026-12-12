@@ -306,7 +306,13 @@ final class VEntityAnimals {
     public interface KTurtle extends Turtle {
         @Override
         default Location getHome() {
-            return VEntityKinds.pos(this, nbt(this).get("home_pos"));
+            // Without a home in its data, where it is: Vanilla sets the home where a turtle spawns.
+            Location home = VEntityKinds.pos(this, nbt(this).get("home_pos"));
+            if (home == null) {
+                Location at = getLocation();
+                home = new Location(at.getWorld(), at.getBlockX(), at.getBlockY(), at.getBlockZ());
+            }
+            return home;
         }
 
         @Override

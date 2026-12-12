@@ -97,7 +97,13 @@ public abstract class VWorldActions extends VWorldRules {
             return VEntity.pending((VWorld) this, uuid, type, loc);
         }
         Ctx.check(spawned.status, "World.spawn " + type.getKey());
-        return VEntity.create((VWorld) this, spawned.uuid, type);
+        Entity entity = VEntity.create((VWorld) this, spawned.uuid, type);
+        if (entity instanceof VEntity v) {
+            // Where it entered the world: what it answers if it is gone before the first read (its chunk unloaded).
+            v.cacheLocation(
+                    new Location((VWorld) this, loc.getX(), loc.getY(), loc.getZ(), loc.getYaw(), loc.getPitch()));
+        }
+        return entity;
     }
 
     /** A spawn's status and, when it succeeded, the entity's UUID. */

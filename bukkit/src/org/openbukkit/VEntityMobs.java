@@ -123,6 +123,15 @@ final class VEntityMobs {
         return VEntityKinds.registry(registry, nbt(e).get(key));
     }
 
+    /**
+     * {@link #variant(Entity, String, RegistryKey)}, or the entry Vanilla gives the entity without
+     * one in its data ({@code fallback}): the API promises a variant.
+     */
+    static <T extends Keyed> T variant(Entity e, String key, RegistryKey<T> registry, String fallback) {
+        T v = variant(e, key, registry);
+        return v != null ? v : VEntityKinds.registry(registry, fallback);
+    }
+
     /** The sound variants' entries as the server loaded them, by registry and entry. */
     private static final Map<String, com.google.gson.JsonObject> SOUND_SETS =
             new java.util.concurrent.ConcurrentHashMap<>();
@@ -406,7 +415,7 @@ final class VEntityMobs {
     public interface KWolf extends Wolf {
         @Override
         default Wolf.Variant getVariant() {
-            return variant(this, "variant", RegistryKey.WOLF_VARIANT);
+            return variant(this, "variant", RegistryKey.WOLF_VARIANT, "minecraft:pale");
         }
 
         @Override
@@ -416,7 +425,7 @@ final class VEntityMobs {
 
         @Override
         default Wolf.SoundVariant getSoundVariant() {
-            return variant(this, "sound_variant", RegistryKey.WOLF_SOUND_VARIANT);
+            return variant(this, "sound_variant", RegistryKey.WOLF_SOUND_VARIANT, "minecraft:classic");
         }
 
         @Override
@@ -428,7 +437,7 @@ final class VEntityMobs {
     public interface KCat extends Cat {
         @Override
         default Cat.Type getCatType() {
-            return variant(this, "variant", RegistryKey.CAT_VARIANT);
+            return variant(this, "variant", RegistryKey.CAT_VARIANT, "minecraft:black");
         }
 
         @Override
@@ -438,7 +447,7 @@ final class VEntityMobs {
 
         @Override
         default Cat.SoundVariant getSoundVariant() {
-            return variant(this, "sound_variant", RegistryKey.CAT_SOUND_VARIANT);
+            return variant(this, "sound_variant", RegistryKey.CAT_SOUND_VARIANT, "minecraft:classic");
         }
 
         @Override
@@ -536,7 +545,7 @@ final class VEntityMobs {
     public interface KFrog extends Frog {
         @Override
         default Frog.Variant getVariant() {
-            return variant(this, "variant", RegistryKey.FROG_VARIANT);
+            return variant(this, "variant", RegistryKey.FROG_VARIANT, "minecraft:temperate");
         }
 
         @Override

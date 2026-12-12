@@ -276,7 +276,7 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
 
     /** The entity's potion contents (a potion id or a compound), {@code null} when it has none. */
     private Object potionContents() {
-        java.util.Map<String, Object> nbt = nbt();
+        java.util.Map<String, Object> nbt = VEntityKinds.nbt(this);
         if (nbt.get("item") instanceof java.util.Map<?, ?> item
                 && item.get("components") instanceof java.util.Map<?, ?> components) {
             return components.get("minecraft:potion_contents");
@@ -300,6 +300,40 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
 
     public List<org.bukkit.potion.PotionEffect> getCustomEffects() {
         return potionContents() instanceof java.util.Map<?, ?> m ? effects(m.get("custom_effects")) : List.of();
+    }
+
+    /**
+     * {@code PotionContents.getColor}: the custom color, else the effects' colors (of the base
+     * potion, then the custom effects) mixed by level, of the visible ones; the water bottle's
+     * color without any.
+     */
+    public org.bukkit.Color potionColor() {
+        if (potionContents() instanceof java.util.Map<?, ?> m && m.get("custom_color") instanceof Number c) {
+            return org.bukkit.Color.fromARGB(c.intValue());
+        }
+        List<org.bukkit.potion.PotionEffect> all = new java.util.ArrayList<>();
+        org.bukkit.potion.PotionType base = getBasePotionType();
+        if (base != null) {
+            all.addAll(base.getPotionEffects());
+        }
+        all.addAll(getCustomEffects());
+        long r = 0;
+        long g = 0;
+        long b = 0;
+        long total = 0;
+        for (org.bukkit.potion.PotionEffect e : all) {
+            if (e.hasParticles()) {
+                org.bukkit.Color c = e.getType().getColor();
+                int w = e.getAmplifier() + 1;
+                r += (long) w * c.getRed();
+                g += (long) w * c.getGreen();
+                b += (long) w * c.getBlue();
+                total += w;
+            }
+        }
+        return total == 0
+                ? org.bukkit.Color.fromRGB(0x385DC6)
+                : org.bukkit.Color.fromRGB((int) (r / total), (int) (g / total), (int) (b / total));
     }
 
     public boolean hasCustomEffects() {

@@ -1209,9 +1209,9 @@ final class VEntityObjects {
     public interface KPainting extends Painting {
         @Override
         default org.bukkit.Art getArt() {
-            return VEntityKinds.registry(
-                    io.papermc.paper.registry.RegistryKey.PAINTING_VARIANT,
-                    nbt(this).get("variant"));
+            // Without a variant in its data, the registry's first painting, as Vanilla's
+            return VEntityMobs.variant(
+                    this, "variant", io.papermc.paper.registry.RegistryKey.PAINTING_VARIANT, "minecraft:kebab");
         }
     }
 

@@ -1130,15 +1130,12 @@ public abstract class SoulEventsPart2 extends SoulEventsPart3 {
         public static final long header = 0;
         public static final long world = 12;
         public static final long source_state = 20;
-        public static final long count = 24;
-        public static final long entries = 32;
+        public static final long entries = 24;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             SoulCore.EventHeader.LAYOUT.withName("header"),
             SoulCore.WorldHandle.LAYOUT.withName("world"),
             JAVA_INT.withName("source_state"),
-            JAVA_INT.withName("count"),
-            MemoryLayout.paddingLayout(4),
-            ADDRESS.withName("entries")).withName("PhysicsBatchEvent");
+            SoulCore.Items.LAYOUT.withName("entries")).withName("PhysicsBatchEvent");
     }
 
     /** Record PhysicsEntry: layout, size and field offsets. */

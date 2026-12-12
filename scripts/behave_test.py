@@ -777,6 +777,7 @@ def report(args, paper, soul, diffs):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--server", required=True)
+    ap.add_argument("--ready", default=st.pt.READY, help="regular expression of the host's log line once it runs")
     ap.add_argument("--loadbot", required=True)
     ap.add_argument("--layer", required=True)
     ap.add_argument("--probe", required=True, help="the OpenBukkitBehave jar")

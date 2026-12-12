@@ -61,7 +61,8 @@ final class EventStates {
         if (SYSTEM_KINDS.contains(kind)) {
             return BlockSystemEvents.create(kind, header);
         }
-        if (kind >= SoulEvents.event.CHUNK_LOAD && kind <= SoulEvents.event.WORLD_UNLOAD) {
+        if (kind >= SoulEvents.event.CHUNK_LOAD && kind <= SoulEvents.event.WORLD_UNLOAD
+                || kind == SoulEvents.event.STRUCTURES_LOCATE) {
             return WorldStateEvents.create(kind, header);
         }
         if (kind >= SoulEvents.event.VEHICLE_CREATE && kind <= SoulEvents.event.VEHICLE_ENTITY_COLLISION) {

@@ -287,6 +287,26 @@ SCENARIOS = [
         "con give pt00000 gold_ingot 3", "wait 1", "probe saveload saveload pt00000", "wait 3",
         "probe reloaded player pt00000", "chat chat",
     ]},
+    # Paper's StructuresLocateEvent around /locate and World.locateNearestStructure: the searches
+    # as listeners see them, then cancelled, answered by the listener and narrowed by it.
+    {"name": "StructuresLocateEvent", "plugins": [], "steps": [
+        "probe mode_pass locate_mode pass",
+        "run pass execute positioned 0 200 0 run locate structure minecraft:village_plains",
+        "probe api_pass locate world 0 200 0 minecraft:desert_pyramid 50 false",
+        "probe seen_pass locate_seen",
+        "probe mode_cancel locate_mode cancel",
+        "run cancel execute positioned 0 200 0 run locate structure #minecraft:village",
+        "probe api_cancel locate world 0 200 0 minecraft:desert_pyramid 50 true",
+        "probe seen_cancel locate_seen",
+        "probe mode_result locate_mode result",
+        "run result execute positioned 0 200 0 run locate structure minecraft:village_plains",
+        "probe api_result locate world 0 200 0 minecraft:desert_pyramid 50 false",
+        "probe seen_result locate_seen",
+        "probe mode_narrow locate_mode narrow",
+        "probe api_narrow locate world 0 200 0 minecraft:desert_pyramid 50 false",
+        "probe seen_narrow locate_seen",
+        "probe mode_end locate_mode pass",
+    ]},
     # The fixed set (SUITE) beyond the scenarios above: plot worlds, skins, packets, NPCs and
     # block logs.
     {"name": "PlotSquared", "plugins": ["PlotSquared", "WorldEdit", "Multiverse-Core"], "mask": NUMBERS,
@@ -349,5 +369,5 @@ SCENARIOS = [
 SUITE = [
     "Baseline (no plugins)", "Player.loadData", "WorldEdit", "PlotSquared", "Multiverse-Core", "LuckPerms",
     "EssentialsX", "EssentialsX Chat", "SkinsRestorer", "ProtocolLib", "Citizens", "CoreProtect", "WorldGuard",
-    "DecentHolograms", "CommandPanels", "PlaceholderAPI", "floodgate",
+    "DecentHolograms", "CommandPanels", "PlaceholderAPI", "floodgate", "StructuresLocateEvent",
 ]

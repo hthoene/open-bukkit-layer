@@ -616,9 +616,16 @@ interface VWorldGaps extends World {
         return found == null ? null : new BiomeHit(found, at);
     }
 
-    /** The nearest of several searches, by horizontal distance to the origin. */
+    /**
+     * The nearest of several structures: one search for all of them (one locate event, as on
+     * Paper); on a server before worlds 1.15 the nearest of one search each, by horizontal
+     * distance to the origin.
+     */
     private StructureResult nearest(
             Location origin, java.util.List<String> structures, int radius, boolean findUnexplored) {
+        if (NativeProps.hasLocateMany()) {
+            return structures.isEmpty() ? null : locate(origin, String.join(" ", structures), radius, findUnexplored);
+        }
         StructureResult best = null;
         for (String structure : structures) {
             StructureResult r = locate(origin, structure, radius, findUnexplored);

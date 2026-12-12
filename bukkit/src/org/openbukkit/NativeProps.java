@@ -40,6 +40,7 @@ final class NativeProps {
         static final boolean DIFFICULTY = on(SoulWorlds.NAME, SoulWorlds.MAJOR, 11);
         static final boolean WEATHER_FLAGS = on(SoulWorlds.NAME, SoulWorlds.MAJOR, 12);
         static final boolean TNT_LIMIT = on(SoulWorlds.NAME, SoulWorlds.MAJOR, 13);
+        static final boolean LOCATE_MANY = on(SoulWorlds.NAME, SoulWorlds.MAJOR, 15);
         static final boolean EVENT_CAUSES = on(SoulEvents.NAME, SoulEvents.MAJOR, 17);
         static final boolean EVENTS_18 = on(SoulEvents.NAME, SoulEvents.MAJOR, 18);
         static final boolean EVENTS_19 = on(SoulEvents.NAME, SoulEvents.MAJOR, 19);
@@ -141,6 +142,11 @@ final class NativeProps {
     /** Events 2.24: {@code STRUCTURE_GENERATE} on the generator threads, inside-block events of every block. */
     static boolean hasEvents24() {
         return Has.EVENTS_24;
+    }
+
+    /** Worlds 1.15: {@code locate_structure} searches several structures at once (one locate event). */
+    static boolean hasLocateMany() {
+        return Has.LOCATE_MANY;
     }
 
     static void players(String what) {

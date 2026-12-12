@@ -19,8 +19,6 @@ fetch_paper
 fetch_legacy_api
 JAVA_ANALYSIS=1
 LOGS="$BUILD/check/logs"
-rm -rf "$LOGS"
-mkdir -p "$LOGS"
 STORE="$CACHE/quick-check"
 mkdir -p "$STORE"
 # Classes nobody used for a day.
@@ -31,7 +29,7 @@ COMPILER_KEY="$({
     realpath "$JAVA_HOME"
     cat "$JAVA_HOME/release"
     echo "$JAVA_RELEASE $JAVA_ANALYSIS $ERRORPRONE_CP"
-    declare -f compile_java
+    declare -f compile_java javac_classes
 } | sha256sum | cut -c1-32)"
 declare -A CLASSES # step -> its output folder in the store
 declare -A KEY_OF  # output folder -> its key
@@ -69,45 +67,6 @@ compile() {
     compile_java "$out.tmp.$BASHPID" "$2" "${@:3}"
     # Another checkout may have stored the same classes meanwhile.
     mv -T "$out.tmp.$BASHPID" "$out" 2>/dev/null || rm -rf "$out.tmp.$BASHPID"
-}
-
-declare -a ORDER
-declare -A NEEDS COMMAND STATE PID_STEP STARTED TOOK
-# step <name> "<steps it needs>" <command>...
-step() {
-    ORDER+=("$1")
-    NEEDS[$1]="$2"
-    COMMAND[$1]="$(printf '%q ' "${@:3}")"
-    STATE[$1]=waiting
-}
-# Starts every waiting step whose inputs passed (skips those with a failed input) until all ran.
-run_steps() {
-    local name need ready pid running=0
-    while :; do
-        for name in "${ORDER[@]}"; do
-            [[ "${STATE[$name]}" == waiting ]] || continue
-            ready=1
-            for need in ${NEEDS[$name]}; do
-                case "${STATE[$need]}" in
-                    passed) ;;
-                    failed | skipped) STATE[$name]=skipped; echo "skipped $name (needs $need)"; ready="" ; break ;;
-                    *) ready="" ;;
-                esac
-            done
-            [[ -n "$ready" && "${STATE[$name]}" == waiting ]] || continue
-            STATE[$name]=running
-            STARTED[$name]=$EPOCHREALTIME
-            (eval "${COMMAND[$name]}") >"$LOGS/$name.log" 2>&1 &
-            PID_STEP[$!]="$name"
-            running=$((running + 1))
-        done
-        ((running > 0)) || break
-        wait -n -p pid && STATE[${PID_STEP[$pid]}]=passed || STATE[${PID_STEP[$pid]}]=failed
-        name="${PID_STEP[$pid]}"
-        running=$((running - 1))
-        TOOK[$name]="$(awk -v a="${STARTED[$name]}" -v b="$EPOCHREALTIME" 'BEGIN { printf "%.1f", b - a }')"
-        echo "${STATE[$name]} $name (${TOOK[$name]} s)"
-    done
 }
 
 # Size limits: only the files whose content has not passed this SizeCheck.java.
@@ -168,17 +127,5 @@ classes examples-packets "$CLASSPATH_LIBS:${CLASSES[compat-protocollib]}" exampl
 step examples-packets "compat-protocollib" compile examples-packets "$CLASSPATH_LIBS:${CLASSES[compat-protocollib]}" examples/packets/src
 
 run_steps
-status=0
-for name in "${ORDER[@]}"; do
-    if [[ "${STATE[$name]}" == failed ]]; then
-        printf '\n=== %s failed:\n' "$name"
-        cat "$LOGS/$name.log"
-        status=1
-    fi
-done
-printf '\nstep times (s), in parallel:\n'
-for name in "${ORDER[@]}"; do
-    printf '  %-32s %7s  %s\n' "$name" "${TOOK[$name]:--}" "${STATE[$name]}"
-done
-((status == 0)) || { echo "quick check failed"; exit 1; }
+report_steps "quick check"
 echo "quick check passed"

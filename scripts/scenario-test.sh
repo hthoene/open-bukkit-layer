@@ -12,7 +12,9 @@
 # default 3), --port <first port> (default 30900; uses up to 2 + 2 * jobs ports), --no-build,
 # --suite (the fixed set of scripts/scenarios.py SUITE with the jars pinned in
 # scripts/plugins.lock.json only, checksums verified; exits 1 unless every scenario passes or,
-# where its scenario names a reference_gap, passes on Soulshale alone),
+# where its scenario names a reference_gap, passes on Soulshale alone, or is unsupported by its
+# plugin on both servers; scenarios with such a marker are re-tested with the newest Paper build
+# and plugin versions, and the run fails once the marker no longer holds there),
 # --pin (renews scripts/plugins.lock.json, see scripts/plugin_lock.py).
 # Exits 1 when a server of either side does not start or its bots do not join (status broken).
 # Paper and the plugin jars are downloaded at test time into the cache, never into the repository.
@@ -47,5 +49,5 @@ fetch_paper_jar
 CATALOGUE="$BUILD/plugin-test/catalogue.json"
 exec python3 "$ROOT/scripts/scenario_test.py" --server "$SERVER" \
     --loadbot "$(realpath "$LOADBOT_BIN")" --layer "$BUILD/dist/plugins/openbukkit" --probe "$BUILD/OpenBukkitProbe.jar" --local "$BUILD/local-plugins" \
-    --paper "$PAPER_JAR" --paper-version "$PAPER_VERSION" --java-home "$JAVA_HOME" --catalogue "$CATALOGUE" \
+    --paper "$PAPER_JAR" --paper-version "$PAPER_VERSION" --paper-build "$PAPER_BUILD" --java-home "$JAVA_HOME" --catalogue "$CATALOGUE" \
     --out "$BUILD/scenario-test" --cache "$CACHE" "${ARGS[@]}"

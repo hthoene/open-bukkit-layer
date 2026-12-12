@@ -125,11 +125,11 @@ fetch_minecraft() {
 # PAPER_VERSION to it: the reference server of the comparison tests. Never part of the
 # repository or the build output.
 fetch_paper_jar() {
-    local build url sha mc
-    read -r PAPER_VERSION build url sha < <(grep -v '^#' nms/paper.txt)
+    local url sha mc
+    read -r PAPER_VERSION PAPER_BUILD url sha < <(grep -v '^#' nms/paper.txt)
     read -r mc _ < <(grep -v '^#' nms/minecraft.txt)
     if [[ "$PAPER_VERSION" != "$mc" ]]; then
-        echo "nms/paper.txt (Paper $PAPER_VERSION build $build) is not the Paper of Minecraft $mc" >&2
+        echo "nms/paper.txt (Paper $PAPER_VERSION build $PAPER_BUILD) is not the Paper of Minecraft $mc" >&2
         exit 1
     fi
     PAPER_JAR="$CACHE/paper/paper-$sha.jar"

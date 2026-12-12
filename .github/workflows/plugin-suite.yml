@@ -8,7 +8,9 @@
 # scripts/plugins.lock.json and cached. A Soulshale build plus 17 scenarios on two servers each
 # take far longer than a check run of the branches, so it runs nightly and by hand; the report
 # is the run's summary and an artifact, and the run fails when a scenario does not pass (or
-# pass alone where Paper cannot run its plugins: reference_gap in scripts/scenarios.py). Then
+# pass alone where Paper cannot run its plugins: reference_gap in scripts/scenarios.py; or be
+# unsupported by its plugin on both servers), or when such a known gap no longer holds with the
+# newest Paper build and plugin versions (re-tested in the same run). Then
 # the startup time of a part of that set, first and second start (scripts/startup-bench.sh).
 name: plugin-suite
 

@@ -5,7 +5,7 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 2 of the constants and records of {@link SoulEvents} 1.27, reached through {@code SoulEvents}. */
+/** Part 2 of the constants and records of {@link SoulEvents} 1.28, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart2 extends SoulEventsPart3 {
     SoulEventsPart2() {}

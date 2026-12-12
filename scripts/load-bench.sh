@@ -3,10 +3,12 @@
 # pinned in scripts/plugins.lock.json) under 100 walking, chatting load bots, first on Paper (the
 # build of nms/paper.txt) and then on a host with this layer, on the same machine: tick times
 # (/tick query), CPU and RSS of the server, and VBench's single calls on the loaded server.
-# Report in build/load-bench/report.md and report.json; exits 1 when a side does not run.
+# Report in build/load-bench/report.md and report.json; exits 1 when a side does not run or a
+# --gate fails.
 #   EULA=true SOULSHALE_BIN=<soulshale> LOADBOT_BIN=<loadbot> scripts/load-bench.sh [options]
 # Options (see scripts/load_bench.py --help): --bots <n>, --hold <s>, --plugins <a,b>, --sides
-# <paper,soulshale>, --port <first port> (default 30900, uses 3), --no-build.
+# <paper,soulshale>, --port <first port> (default 30900, uses 3), --gate '<VBench call>=<max ratio>'
+# (repeatable), --no-build.
 # SPDX-License-Identifier: Apache-2.0
 source "$(dirname "$0")/env.sh"
 host_server

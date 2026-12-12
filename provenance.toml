@@ -80,19 +80,9 @@ api = "The Bukkit/Paper interface forces the shape: trivial delegations or const
 # Accepted clone-detection runs (reviewed by hand, #534): path, source, a line of the run
 # (anchor) and the reason (see [reasons]).
 [[clone]]
-path = "compat/protocollib/src/com/comphenix/protocol/wrappers/EnumWrappers.java"
-source = "mojang"
-anchor = "MASTER(\"master\"), MUSIC(\"music\"), RECORDS(\"record\"), WEATHER(\"weather\"), BLOCKS(\"block\"), HOSTILE(\"h"
-reason = "vanilla-data"
-[[clone]]
 path = "bukkit/src/org/openbukkit/VBlock.java"
 source = "craftbukkit"
 anchor = "return getRelative(face.getModX() * distance, face.getModY() * distance, face.getModZ() * distance);"
-reason = "api"
-[[clone]]
-path = "bukkit/src/org/openbukkit/VPlayer.java"
-source = "glowstone"
-anchor = "public PermissionAttachment addAttachment(Plugin plugin, String name, boolean value, int ticks) {"
 reason = "api"
 [[clone]]
 path = "bukkit/src/org/openbukkit/VEquipment.java"
@@ -105,12 +95,42 @@ source = "craftbukkit"
 anchor = "public void setPattern(int i, Pattern pattern) {"
 reason = "api"
 [[clone]]
-path = "bukkit/src/org/openbukkit/VEntity.java"
-source = "craftbukkit"
-anchor = "/** Messages to entities that are not players go nowhere, as on Paper. */"
+path = "bukkit/src/io/papermc/paper/command/brigadier/argument/OpenBukkitArguments.java"
+source = "mojang"
+anchor = "public Criteria parse(StringReader reader) throws CommandSyntaxException {"
+reason = "api"
+[[clone]]
+path = "bukkit/src/org/openbukkit/VItemFactory.java"
+source = "paper"
+anchor = "org.bukkit.entity.Entity entity, net.md_5.bungee.api.chat.BaseComponent[] customName) {"
 reason = "api"
 [[clone]]
 path = "bukkit/src/org/openbukkit/BlockProperties.java"
 source = "paper"
-anchor = "BlockFace.WEST_SOUTH_WEST, BlockFace.WEST, BlockFace.WEST_NORTH_WEST, BlockFace.NORTH_WEST, BlockFac"
+anchor = "private static final BlockFace[] ROTATIONS = {"
+reason = "vanilla-data"
+[[clone]]
+path = "bukkit/src/org/openbukkit/VTrialBlocks.java"
+source = "mojang"
+anchor = "if (!water(world.getBlockAt(x + dx, y + dy, z + dz))) {"
+reason = "standard"
+[[clone]]
+path = "bukkit/src/org/openbukkit/VPlayer.java"
+source = "craftbukkit"
+anchor = "public PermissionAttachment addAttachment(Plugin plugin, String name, boolean value, int ticks) {"
+reason = "api"
+[[clone]]
+path = "bukkit/src/org/openbukkit/VEntityCommon.java"
+source = "craftbukkit"
+anchor = "/** Messages to entities that are not players go nowhere, as on Paper. */"
+reason = "api"
+[[clone]]
+path = "bukkit/src/org/openbukkit/ProtectionEvents.java"
+source = "mojang"
+anchor = "for (int y = y0; y <= y1; y++) {"
+reason = "standard"
+[[clone]]
+path = "compat/protocollib/src/com/comphenix/protocol/wrappers/EnumWrappers.java"
+source = "mojang"
+anchor = "public enum SoundCategory {"
 reason = "vanilla-data"

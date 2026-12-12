@@ -31,9 +31,15 @@ final class ClientApi {
     /** Releases host handles of bars and boards nobody references any more. */
     static final Cleaner CLEANER = Cleaner.create();
 
+    /**
+     * The JVM option {@code -Dopenbukkit.client-views=packets} keeps the layer's own packets even on
+     * servers with {@code soulshale.client} (to compare both paths, or to work around a host).
+     */
+    private static final boolean PACKETS_ONLY = "packets".equals(System.getProperty("openbukkit.client-views"));
+
     /** Whether the server keeps client views ({@code soulshale.client}). */
     static boolean on() {
-        return SoulClient.available();
+        return !PACKETS_ONLY && SoulClient.available();
     }
 
     /**

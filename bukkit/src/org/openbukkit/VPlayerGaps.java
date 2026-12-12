@@ -26,7 +26,7 @@ import org.bukkit.potion.PotionEffectType;
 public interface VPlayerGaps extends Player {
     // ----- Packets to this client only
 
-    /** {@code update_mob_effect} of an entity, seen only by this player (Vanilla's flags: ambient, particles, icon). */
+    /** {@code update_mob_effect} of an entity, seen only by this player (Vanilla's flags: ambient, particles, icon, blend). */
     @Override
     default void sendPotionEffectChange(LivingEntity entity, PotionEffect effect) {
         Objects.requireNonNull(entity, "Entity cannot be null");
@@ -48,7 +48,8 @@ public interface VPlayerGaps extends Player {
                             | (effect.hasIcon() ? 0 : org.openbukkit.abi.SoulEntities.effect_flag.HIDE_ICON));
             return;
         }
-        int flags = (effect.isAmbient() ? 1 : 0) | (effect.hasParticles() ? 2 : 0) | (effect.hasIcon() ? 4 : 0);
+        // Shown as newly added: the client blends its visuals in (8).
+        int flags = (effect.isAmbient() ? 1 : 0) | (effect.hasParticles() ? 2 : 0) | (effect.hasIcon() ? 4 : 0) | 8;
         ClientPackets.send(
                 getUniqueId(),
                 ClientPackets.of(

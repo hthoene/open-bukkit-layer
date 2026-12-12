@@ -29,7 +29,7 @@ import plugin_test as pt
 PLUGINS = "WorldEdit,PlotSquared,ProtocolLib,SkinsRestorer"
 LINES = {
     "done_s": r"Done \(([\d.]+)s\)",
-    "jvm_ms": r"\[openbukkit\] JVM from .* started in (\d+) ms",
+    "jvm_ms": r"\[openbukkit\] JVM and plugins started in (\d+) ms",
     "plugins_ms": r"Loaded \d+ Bukkit plugin\(s\) in (\d+) ms",
     "nms_wait_ms": r"waited (\d+) ms for the bootstrap",
 }

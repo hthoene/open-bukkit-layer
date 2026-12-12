@@ -57,7 +57,7 @@ static INFO: Info = Info(abi::PluginInfo {
     },
     // The Bukkit main thread may touch every world: `enable`, `disable` and the layer's main
     // thread tasks run on the exclusive owner.
-    flags: abi::plugin_flag::EXCLUSIVE_LIFECYCLE,
+    flags: abi::plugin_flag::EXCLUSIVE_LIFECYCLE | NAMED_LOG,
     load,
     enable,
     disable,
@@ -185,12 +185,25 @@ fn default_config(key: &str) -> &'static str {
 /// The host's root table, kept for logging.
 static HOST: AtomicUsize = AtomicUsize::new(0);
 
+/// `plugin_flag::NAMED_LOG` (ABI 1.3): the host logs the layer's messages as they are, so the
+/// layer names their source itself (`[openbukkit] …` for its own lines, `[Plugin] …` for its
+/// plugins'). Hosts before ABI 1.3 ignore it and put `[openbukkit] ` in front of every message.
+const NAMED_LOG: u32 = 8;
+
+/// Logs one of the layer's own lines: `[openbukkit] …` on every host.
 fn log(plugin: abi::PluginId, level: u32, message: &str) {
     let host = HOST.load(Ordering::Relaxed) as *const abi::HostRoot;
     // SAFETY: the root table outlives the plugin.
     if let Some(host) = unsafe { host.as_ref() } {
+        let named;
+        let text = if host.abi_minor >= 3 {
+            named = format!("[openbukkit] {message}");
+            &named
+        } else {
+            message
+        };
         // SAFETY: the string is valid for the call.
-        unsafe { (host.log)(plugin, level, str(message)) };
+        unsafe { (host.log)(plugin, level, str(text)) };
     }
 }
 
@@ -587,15 +600,20 @@ fn start(host: *const abi::HostRoot, plugin: abi::PluginId) -> Result<(), String
     if let Some((limit, _)) = hardware::memory_limit() {
         options.push(format!("-XX:MaxRAM={limit}"));
     }
-    let heap = match heap_option(&admin) {
-        Some(xmx) => format!("{xmx} from jvm.options"),
-        None => format!("up to {max_heap} MiB ({heap_why})"),
+    let (heap, heap_why) = match heap_option(&admin) {
+        Some(xmx) => (xmx.to_owned(), "from jvm.options".to_owned()),
+        None => (format!("up to {max_heap} MiB"), heap_why),
     };
     log(
         plugin,
         abi::log_level::INFO,
+        &format!("JVM memory: heap {heap}, {gc:?} collector"),
+    );
+    log(
+        plugin,
+        abi::log_level::DEBUG,
         &format!(
-            "JVM memory: {gc:?} collector ({why}), heap {heap}; hardware: {}",
+            "JVM memory: {gc:?} collector ({why}), heap {heap} ({heap_why}); hardware: {}",
             hw.describe()
         ),
     );
@@ -684,10 +702,14 @@ fn start(host: *const abi::HostRoot, plugin: abi::PluginId) -> Result<(), String
     let result = call_boot(&attached, host, plugin);
     log(
         plugin,
+        abi::log_level::DEBUG,
+        &format!("JVM from {}", home.display()),
+    );
+    log(
+        plugin,
         abi::log_level::INFO,
         &format!(
-            "JVM from {} started in {} ms{}",
-            home.display(),
+            "JVM and plugins started in {} ms{}",
             started.elapsed().as_millis(),
             match class_cache {
                 Some(class_cache::Use::Map(..)) => " (class cache in use)",

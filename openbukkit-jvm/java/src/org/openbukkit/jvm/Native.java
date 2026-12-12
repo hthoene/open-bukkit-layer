@@ -494,14 +494,40 @@ public final class Native {
         return new UUID(rec.get(JAVA_LONG, SoulCore.Uuid.hi), rec.get(JAVA_LONG, SoulCore.Uuid.lo));
     }
 
-    /** Logs through the host. */
+    /** The plugin id the layer's own lines carry ({@code [openbukkit] …}). */
+    public static final String ID = "openbukkit";
+
+    /**
+     * Whether the host logs the messages as they are (ABI 1.3, {@code plugin_flag.NAMED_LOG}, set
+     * in the plugin info): then the layer names every line's source itself; older hosts put
+     * {@code [openbukkit] } in front of every message. Only with a host ({@link #host} set).
+     */
+    private static boolean namedLog() {
+        return host.get(JAVA_SHORT, SoulCore.HostRoot.abi_minor) >= 3;
+    }
+
+    /** Logs one of the layer's own lines through the host ({@code [openbukkit] …}). */
     public static void log(int level, String message) {
+        log(level, ID, message);
+    }
+
+    /**
+     * Logs a line of {@code source} through the host, as Paper's console shows it: {@code [source]
+     * message}, or the bare message for an empty source (Minecraft's and the console's lines).
+     */
+    public static void log(int level, String source, String message) {
         if (host.byteSize() == 0) {
             System.err.println(message);
             return;
         }
+        String text;
+        if (source.isEmpty() || (!namedLog() && source.equals(ID))) {
+            text = message;
+        } else {
+            text = "[" + source + "] " + message;
+        }
         try {
-            Root.LOG.invokeExact(plugin, level, scratch().str(message));
+            Root.LOG.invokeExact(plugin, level, scratch().str(text));
         } catch (Throwable t) {
             throw rethrow(t);
         }

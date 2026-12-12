@@ -317,6 +317,22 @@ public final class NativeAccess {
         return status == SoulCore.status.OK || deferred(world, status, () -> mergeBlockEntityNow(world, x, y, z, snbt));
     }
 
+    /** The block entity at a position as a compound (binary NBT where the server has it), empty without one. */
+    static Map<String, Object> blockEntityData(World world, int x, int y, int z) {
+        Map<String, Object> data = NativeBatch.blockEntity(world, x, y, z);
+        return data != null ? data : Snbt.compound(blockEntity(world, x, y, z));
+    }
+
+    /** {@link #mergeBlockEntity} of a compound, as binary NBT where the server has it. */
+    static boolean mergeBlockEntityData(World world, int x, int y, int z, Map<String, Object> data) {
+        int status = NativeBatch.mergeBlockEntity(world, x, y, z, data);
+        if (status == NativeBatch.MISSING) {
+            return mergeBlockEntity(world, x, y, z, Snbt.write(data));
+        }
+        return status == SoulCore.status.OK
+                || deferred(world, status, () -> NativeBatch.mergeBlockEntity(world, x, y, z, data));
+    }
+
     private static int mergeBlockEntityNow(World world, int x, int y, int z, String snbt) {
         var s = Native.scratch();
         return SoulBlocks.merge_entity_nbt(Ctx.current(), world(s, world), s.pos(x, y, z), s.str(snbt));

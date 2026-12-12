@@ -65,6 +65,13 @@ final class VMerchant implements Merchant {
         if (p == null || !(p.openView != null && p.openView.top instanceof VMenuInventory m && m.merchant == this)) {
             return;
         }
+        int[] counted = NativeBatch.offerUses(NativeBatch.Holder.menu(p.getUniqueId()));
+        if (counted != null) {
+            for (int i = 0; i < Math.min(counted.length, recipes.size()); i++) {
+                recipes.get(i).setUses(counted[i]);
+            }
+            return;
+        }
         String text = Native.readString(buf ->
                 SoulInventories.menu_offers(Ctx.current(), Native.scratch().uuid(p.getUniqueId()), buf));
         if (text == null || text.isEmpty()) {

@@ -245,7 +245,7 @@ final class VStructures implements StructureManager {
                     nbt.remove("x");
                     nbt.remove("y");
                     nbt.remove("z");
-                    NativeAccess.mergeBlockEntity(world, x, y, z, Snbt.write(nbt));
+                    NativeAccess.mergeBlockEntityData(world, x, y, z, nbt);
                 }
             }
             if (!includeEntities) {
@@ -319,9 +319,8 @@ final class VStructures implements StructureManager {
                         if (d.getMaterial() == org.bukkit.Material.STRUCTURE_VOID) {
                             continue;
                         }
-                        String be = NativeAccess.blockEntity(world, ox + x, oy + y, oz + z);
-                        if (be != null && !be.isEmpty()) {
-                            Map<String, Object> nbt = Snbt.compound(be);
+                        Map<String, Object> nbt = NativeAccess.blockEntityData(world, ox + x, oy + y, oz + z);
+                        if (!nbt.isEmpty()) {
                             nbt.remove("x");
                             nbt.remove("y");
                             nbt.remove("z");

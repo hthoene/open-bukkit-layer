@@ -103,6 +103,14 @@ final class Events {
 
     private static final EventPriority[] PRIORITIES = EventPriority.values();
 
+    /**
+     * Whether the server lets a handler take the rest of its dispatch (events 1.28): when no
+     * other plugin's handler comes after it, the first stage runs all six at once, one upcall
+     * instead of six.
+     */
+    private static final boolean TAKES =
+            !Native.table(SoulEvents.NAME, SoulEvents.MAJOR, 28).equals(MemorySegment.NULL);
+
     /** Events the layer fires itself, without a native event of their own. */
     private static final Set<Class<?>> LAYER_FIRED = Set.of(
             org.bukkit.event.world.WorldInitEvent.class,
@@ -290,6 +298,12 @@ final class Events {
                 }
                 state = create(header);
                 if (state == null) {
+                    // Nothing to fire: the later stages need not come.
+                    take(ctx);
+                    return SoulCore.status.OK;
+                }
+                if (take(ctx)) {
+                    allStages(state);
                     return SoulCore.status.OK;
                 }
                 STATES.put(key, state);
@@ -308,6 +322,32 @@ final class Events {
             Native.epoch++;
         }
         return SoulCore.status.OK;
+    }
+
+    /** Whether the server skips the layer's later stages of the running dispatch (see {@link #TAKES}). */
+    private static boolean take(MemorySegment ctx) {
+        if (!TAKES) {
+            return false;
+        }
+        MemorySegment out = Native.scratch().reset().alloc(4);
+        return SoulEvents.take_stages(Native.plugin, ctx, out) == SoulCore.status.OK && out.get(JAVA_INT, 0) != 0;
+    }
+
+    /**
+     * Runs every stage of an event in one call, as the six upcalls would: the {@code MONITOR}
+     * stage cannot change whether it is cancelled, as the server keeps it for monitors.
+     */
+    private static void allStages(State state) {
+        for (EventPriority p : PRIORITIES) {
+            if (p == EventPriority.MONITOR) {
+                int cancelled = state.header.get(JAVA_INT, SoulCore.EventHeader.cancelled);
+                state.stage(p);
+                state.header.set(JAVA_INT, SoulCore.EventHeader.cancelled, cancelled);
+            } else {
+                state.stage(p);
+            }
+        }
+        state.done();
     }
 
     /**

@@ -161,6 +161,21 @@ def ratio(a, b):
     return f"{a / b:.2f}×" if a and b else "–"
 
 
+def gate_failures(gates, results):
+    """The gates (``CALL=MAX``) whose VBench call costs Soulshale more than MAX times Paper's."""
+    failures = []
+    paper = results.get("paper", {}).get("vbench", {})
+    soul = results.get("soulshale", {}).get("vbench", {})
+    for gate in gates:
+        name, _, limit = gate.rpartition("=")
+        a, b = paper.get(name), soul.get(name)
+        if not a or not b:
+            failures.append(f"gate {name}: not measured on both sides")
+        elif b / a > float(limit):
+            failures.append(f"gate {name}: Soulshale / Paper {b / a:.2f}× is above {limit}×")
+    return failures
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--server", required=True, help="the command that starts the host in the current directory")
@@ -185,6 +200,8 @@ def main():
     ap.add_argument("--port", type=int, default=30900)
     ap.add_argument("--start-timeout", type=int, default=300)
     ap.add_argument("--sides", default="paper,soulshale")
+    ap.add_argument("--gate", action="append", default=[], metavar="CALL=MAX",
+                    help="fail when the Soulshale / Paper ratio of a VBench call is above MAX (repeatable)")
     args = ap.parse_args()
     pt.CACHE_DIR = args.cache
     os.makedirs(args.out, exist_ok=True)
@@ -208,6 +225,7 @@ def main():
         except RuntimeError as e:
             failures.append(f"{kind}: {e}")
             pt.log(f"FAILED {kind}: {e} (see {os.path.join(args.out, 'run', 'load', kind)})")
+    failures += gate_failures(args.gate, results)
     report = {"plugins": args.plugins.split(","), "bots": args.bots, "hold_s": args.hold,
               "paper_version": args.paper_version, "results": results, "failures": failures}
     with open(os.path.join(args.out, "report.json"), "w") as fh:

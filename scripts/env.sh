@@ -223,13 +223,121 @@ passed_files() {
     fi
 }
 
+# Steps that run in parallel as far as they need each other: step <name> "<steps it needs>"
+# <command>... declares one, run_steps runs them all (every step runs; a step whose input failed is
+# skipped), each with its output in $LOGS/<name>.log, and report_steps <what> prints the failed
+# steps' output and the time of each step and fails when one failed. A command may be a function
+# of the script; it runs in a subshell with errexit.
+declare -a ORDER=()
+declare -A NEEDS=() COMMAND=() STATE=() PID_STEP=() STARTED=() TOOK=()
+step() {
+    ORDER+=("$1")
+    NEEDS[$1]="$2"
+    COMMAND[$1]="$(printf '%q ' "${@:3}")"
+    STATE[$1]=waiting
+}
+# Starts every waiting step whose inputs passed (skips those with a failed input) until all ran.
+run_steps() {
+    local name need ready pid running=0
+    rm -rf "$LOGS"
+    mkdir -p "$LOGS"
+    while :; do
+        for name in "${ORDER[@]}"; do
+            [[ "${STATE[$name]}" == waiting ]] || continue
+            ready=1
+            for need in ${NEEDS[$name]}; do
+                case "${STATE[$need]}" in
+                    passed) ;;
+                    failed | skipped) STATE[$name]=skipped; echo "skipped $name (needs $need)"; ready="" ; break ;;
+                    *) ready="" ;;
+                esac
+            done
+            [[ -n "$ready" && "${STATE[$name]}" == waiting ]] || continue
+            STATE[$name]=running
+            STARTED[$name]=$EPOCHREALTIME
+            (eval "${COMMAND[$name]}") >"$LOGS/$name.log" 2>&1 &
+            PID_STEP[$!]="$name"
+            running=$((running + 1))
+        done
+        ((running > 0)) || break
+        wait -n -p pid && STATE[${PID_STEP[$pid]}]=passed || STATE[${PID_STEP[$pid]}]=failed
+        name="${PID_STEP[$pid]}"
+        running=$((running - 1))
+        TOOK[$name]="$(awk -v a="${STARTED[$name]}" -v b="$EPOCHREALTIME" 'BEGIN { printf "%.1f", b - a }')"
+        echo "${STATE[$name]} $name (${TOOK[$name]} s)"
+    done
+}
+
+report_steps() {
+    local name status=0
+    for name in "${ORDER[@]}"; do
+        if [[ "${STATE[$name]}" == failed ]]; then
+            printf '\n=== %s failed:\n' "$name"
+            cat "$LOGS/$name.log"
+            status=1
+        fi
+    done
+    printf '\nstep times (s), in parallel:\n'
+    for name in "${ORDER[@]}"; do
+        printf '  %-32s %7s  %s\n' "$name" "${TOOK[$name]:--}" "${STATE[$name]}"
+    done
+    ((status == 0)) || { echo "$1 failed"; exit 1; }
+}
+
 # Compiles Java sources: compile_java <out dir> <class path> <source dir>...
 # With JAVA_ANALYSIS=1 (the quick check, after fetch_java_tools) Error Prone's error checks run
 # in the same compilation; its warnings are off, so -Werror stays about javac's own lints.
+# With OPENBUKKIT_CLASS_CACHE=<dir> (the full check) the classes are kept in that folder under a
+# hash of everything the compiler reads (class_key) and copied from there while it is the same.
 compile_java() {
-    local out="$1" cp="$2"
+    local out="$1" cp="$2" stored
     shift 2
     rm -rf "$out"
+    if [[ -z "${OPENBUKKIT_CLASS_CACHE:-}" ]]; then
+        javac_classes "$out" "$cp" "$@"
+        return
+    fi
+    stored="$OPENBUKKIT_CLASS_CACHE/$(class_key "$cp" "$@")"
+    if [[ -d "$stored" ]]; then
+        touch "$stored"
+        echo "unchanged, compiled before: $stored"
+    else
+        javac_classes "$stored.tmp.$BASHPID" "$cp" "$@" || { rm -rf "$stored.tmp.$BASHPID"; return 1; }
+        # Another check may have stored the same classes meanwhile.
+        mv -T "$stored.tmp.$BASHPID" "$stored" 2>/dev/null || rm -rf "$stored.tmp.$BASHPID"
+    fi
+    mkdir -p "$(dirname "$out")"
+    # A copy: the build changes some classes in place (scripts/StripBridges.java).
+    cp -r "$stored" "$out"
+}
+
+# The key of a compilation: the compiler and its flags, the class path (the content of its
+# folders, size and time of its jars) and the sources (content and path below the checkout).
+class_key() {
+    local cp="$1" entry entries=()
+    shift
+    IFS=: read -r -a entries <<<"$cp"
+    {
+        realpath "$JAVA_HOME"
+        cat "$JAVA_HOME/release"
+        echo "$JAVA_RELEASE ${JAVA_ANALYSIS:-} ${ERRORPRONE_CP:-}"
+        declare -f javac_classes
+        for entry in "${entries[@]}"; do
+            if [[ -d "$entry" ]]; then
+                echo "folder"
+                (cd "$entry" && find . -type f -print0 | sort -z | xargs -0 -r sha256sum)
+            elif [[ -n "$entry" ]]; then
+                stat -c 'jar %n %s %Y' -- "$entry" 2>/dev/null || echo "missing $entry"
+            fi
+        done
+        find "$@" -name '*.java' -print0 | sort -z | xargs -0 -r sha256sum | sed "s|  $ROOT/|  |"
+    } | sha256sum | cut -c1-32
+}
+
+# javac into <out dir>: javac_classes <out dir> <class path> <source dir>...
+javac_classes() {
+    local out="$1" cp="$2"
+    shift 2
     mkdir -p "$out"
     local analysis=()
     if [[ "${JAVA_ANALYSIS:-}" == 1 ]]; then

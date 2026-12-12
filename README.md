@@ -36,6 +36,21 @@ Some plugins reach into a server's internals. For those the layer ships its own 
 adapters (`plugins/openbukkit/compat/openbukkit-compat-<plugin>.jar`). They are made by the Open
 Bukkit Layer, not by the plugins' authors: please report problems with them here, not to the plugin.
 
+## Embed it in your server
+
+The layer is a native library behind a plain C interface, so a server in any language with a C
+foreign function interface can host it. [`embedding/`](embedding/) has the generated C header and
+bindings with an example host for each of these languages:
+
+- C and Rust
+- Go (cgo)
+- C# (.NET 10)
+- Java (Java 25+, FFM via jextract)
+- Python (cffi)
+- TypeScript (Node, koffi)
+
+How a host loads the layer and what it must provide: [Embedding in other languages](docs/embedding.md).
+
 ## Servers that host it
 
 - [Soulshale](https://github.com/hthoene/soulshale): downloads the layer and, if needed, a Java

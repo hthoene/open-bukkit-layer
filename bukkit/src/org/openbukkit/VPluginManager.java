@@ -406,18 +406,23 @@ public abstract class VPluginManager implements org.bukkit.plugin.PluginManager 
             if (only != null && listener.getPriority() != only) {
                 continue;
             }
-            if (!listener.getPlugin().isEnabled()) {
-                continue;
-            }
-            try {
-                listener.callEvent(event);
-            } catch (Throwable t) {
-                RepeatedErrors.log(
-                        SoulCore.log_level.ERROR,
-                        "Could not pass event " + event.getEventName() + " to "
-                                + listener.getPlugin().getPluginMeta().getDisplayName(),
-                        t);
-            }
+            callListener(event, listener);
+        }
+    }
+
+    /** Calls one listener of an event when its plugin is enabled; what it throws is logged. */
+    static void callListener(Event event, RegisteredListener listener) {
+        if (!listener.getPlugin().isEnabled()) {
+            return;
+        }
+        try {
+            listener.callEvent(event);
+        } catch (Throwable t) {
+            RepeatedErrors.log(
+                    SoulCore.log_level.ERROR,
+                    "Could not pass event " + event.getEventName() + " to "
+                            + listener.getPlugin().getPluginMeta().getDisplayName(),
+                    t);
         }
     }
 

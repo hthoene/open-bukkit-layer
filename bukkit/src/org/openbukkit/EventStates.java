@@ -9,6 +9,7 @@ import java.util.Set;
 import org.bukkit.event.Cancellable;
 import org.bukkit.event.Event;
 import org.bukkit.event.EventPriority;
+import org.bukkit.plugin.RegisteredListener;
 import org.openbukkit.abi.SoulEvents;
 
 /**
@@ -223,6 +224,32 @@ final class EventStates {
             if (done != null) {
                 done.run();
             }
+        }
+
+        /**
+         * One event without write-backs between stages: one pass over its listeners, which
+         * its handler list keeps in priority order (as Paper calls them); whether it is
+         * cancelled is written back before the first {@code MONITOR} listener.
+         */
+        @Override
+        void allStages() {
+            if (events.size() != 1 || after != null) {
+                super.allStages();
+                return;
+            }
+            Event e = events.get(0);
+            boolean written = !cancellable;
+            for (RegisteredListener l : e.getHandlers().getRegisteredListeners()) {
+                if (!written && l.getPriority() == EventPriority.MONITOR) {
+                    cancel(((Cancellable) e).isCancelled());
+                    written = true;
+                }
+                VPluginManager.callListener(e, l);
+            }
+            if (!written) {
+                cancel(((Cancellable) e).isCancelled());
+            }
+            done();
         }
 
         @Override

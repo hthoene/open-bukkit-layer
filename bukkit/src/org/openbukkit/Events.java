@@ -272,6 +272,24 @@ final class Events {
         /** After the {@code MONITOR} stage. */
         void done() {}
 
+        /**
+         * Runs every stage in one call, as the six upcalls would, then {@link #done}: the
+         * {@code MONITOR} stage cannot change whether it is cancelled, as the server keeps it
+         * for monitors.
+         */
+        void allStages() {
+            for (EventPriority p : PRIORITIES) {
+                if (p == EventPriority.MONITOR) {
+                    int cancelled = header.get(JAVA_INT, SoulCore.EventHeader.cancelled);
+                    stage(p);
+                    header.set(JAVA_INT, SoulCore.EventHeader.cancelled, cancelled);
+                } else {
+                    stage(p);
+                }
+            }
+            done();
+        }
+
         boolean cancelled() {
             return header.get(JAVA_INT, SoulCore.EventHeader.cancelled) != 0;
         }
@@ -303,7 +321,7 @@ final class Events {
                     return SoulCore.status.OK;
                 }
                 if (take(ctx)) {
-                    allStages(state);
+                    state.allStages();
                     return SoulCore.status.OK;
                 }
                 STATES.put(key, state);
@@ -331,23 +349,6 @@ final class Events {
         }
         MemorySegment out = Native.scratch().reset().alloc(4);
         return SoulEvents.take_stages(Native.plugin, ctx, out) == SoulCore.status.OK && out.get(JAVA_INT, 0) != 0;
-    }
-
-    /**
-     * Runs every stage of an event in one call, as the six upcalls would: the {@code MONITOR}
-     * stage cannot change whether it is cancelled, as the server keeps it for monitors.
-     */
-    private static void allStages(State state) {
-        for (EventPriority p : PRIORITIES) {
-            if (p == EventPriority.MONITOR) {
-                int cancelled = state.header.get(JAVA_INT, SoulCore.EventHeader.cancelled);
-                state.stage(p);
-                state.header.set(JAVA_INT, SoulCore.EventHeader.cancelled, cancelled);
-            } else {
-                state.stage(p);
-            }
-        }
-        state.done();
     }
 
     /**

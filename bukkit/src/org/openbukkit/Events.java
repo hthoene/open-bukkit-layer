@@ -111,6 +111,13 @@ final class Events {
     private static final boolean TAKES =
             !Native.table(SoulEvents.NAME, SoulEvents.MAJOR, 28).equals(MemorySegment.NULL);
 
+    /**
+     * Whether the server delivers the neighbour {@code BLOCK_PHYSICS} events of one block
+     * change in one call (events 1.29, {@link BlockSystemEvents#physicsBatch}).
+     */
+    private static final boolean BATCHES =
+            !Native.table(SoulEvents.NAME, SoulEvents.MAJOR, 29).equals(MemorySegment.NULL);
+
     /** Events the layer fires itself, without a native event of their own. */
     private static final Set<Class<?>> LAYER_FIRED = Set.of(
             org.bukkit.event.world.WorldInitEvent.class,
@@ -226,6 +233,12 @@ final class Events {
                     continue;
                 }
                 spec.set(JAVA_INT, SoulEvents.SubscribeSpec.kind, kind);
+                spec.set(
+                        JAVA_INT,
+                        SoulEvents.SubscribeSpec.flags,
+                        kind == SoulEvents.event.BLOCK_PHYSICS && BATCHES
+                                ? SoulEvents.subscribe_flag.NESTED | SoulEvents.subscribe_flag.BATCH
+                                : SoulEvents.subscribe_flag.NESTED);
                 for (int i = PRIORITIES.length - 1; i >= 0; i--) {
                     EventPriority p = PRIORITIES[i];
                     spec.set(JAVA_INT, SoulEvents.SubscribeSpec.priority, nativePriority(p));
@@ -312,6 +325,13 @@ final class Events {
             State state = STATES.get(key);
             if (state == null) {
                 if (priority != EventPriority.LOWEST) {
+                    return SoulCore.status.OK;
+                }
+                if (header.reinterpret(SoulCore.EventHeader.SIZE).get(JAVA_INT, SoulCore.EventHeader.kind)
+                        == SoulEvents.event.BLOCK_PHYSICS_BATCH) {
+                    // Every stage of every entry runs here; later stages, if they come, find no state.
+                    take(ctx);
+                    BlockSystemEvents.physicsBatch(header);
                     return SoulCore.status.OK;
                 }
                 state = create(header);

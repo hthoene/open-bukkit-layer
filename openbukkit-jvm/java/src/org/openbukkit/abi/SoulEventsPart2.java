@@ -5,7 +5,7 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 2 of the constants and records of {@link SoulEvents} 1.28, reached through {@code SoulEvents}. */
+/** Part 2 of the constants and records of {@link SoulEvents} 1.29, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart2 extends SoulEventsPart3 {
     SoulEventsPart2() {}
@@ -1123,6 +1123,39 @@ public abstract class SoulEventsPart2 extends SoulEventsPart3 {
             JAVA_INT.withName("source_state")).withName("PhysicsEvent");
     }
 
+    /** Record PhysicsBatchEvent: layout, size and field offsets. */
+    public static final class PhysicsBatchEvent {
+        private PhysicsBatchEvent() {}
+        public static final long SIZE = 40;
+        public static final long header = 0;
+        public static final long world = 12;
+        public static final long source_state = 20;
+        public static final long count = 24;
+        public static final long entries = 32;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SoulCore.EventHeader.LAYOUT.withName("header"),
+            SoulCore.WorldHandle.LAYOUT.withName("world"),
+            JAVA_INT.withName("source_state"),
+            JAVA_INT.withName("count"),
+            MemoryLayout.paddingLayout(4),
+            ADDRESS.withName("entries")).withName("PhysicsBatchEvent");
+    }
+
+    /** Record PhysicsEntry: layout, size and field offsets. */
+    public static final class PhysicsEntry {
+        private PhysicsEntry() {}
+        public static final long SIZE = 32;
+        public static final long pos = 0;
+        public static final long state = 12;
+        public static final long source = 16;
+        public static final long cancelled = 28;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SoulCore.BlockPos.LAYOUT.withName("pos"),
+            JAVA_INT.withName("state"),
+            SoulCore.BlockPos.LAYOUT.withName("source"),
+            JAVA_INT.withName("cancelled")).withName("PhysicsEntry");
+    }
+
     /** Record BlockDamageEvent: layout, size and field offsets. */
     public static final class BlockDamageEvent {
         private BlockDamageEvent() {}
@@ -1353,45 +1386,6 @@ public abstract class SoulEventsPart2 extends SoulEventsPart3 {
             SoulCore.BlockPos.LAYOUT.withName("source"),
             SoulCore.Items.LAYOUT.withName("drops"),
             ADDRESS.withName("drops_out")).withName("BlockBreakBlockEvent");
-    }
-
-    /** Record BreakProgressEvent: layout, size and field offsets. */
-    public static final class BreakProgressEvent {
-        private BreakProgressEvent() {}
-        public static final long SIZE = 56;
-        public static final long header = 0;
-        public static final long world = 12;
-        public static final long pos = 20;
-        public static final long entity = 32;
-        public static final long progress = 48;
-        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
-            SoulCore.EventHeader.LAYOUT.withName("header"),
-            SoulCore.WorldHandle.LAYOUT.withName("world"),
-            SoulCore.BlockPos.LAYOUT.withName("pos"),
-            SoulCore.Uuid.LAYOUT.withName("entity"),
-            JAVA_FLOAT.withName("progress"),
-            MemoryLayout.paddingLayout(4)).withName("BreakProgressEvent");
-    }
-
-    /** Record PreDispenseEvent: layout, size and field offsets. */
-    public static final class PreDispenseEvent {
-        private PreDispenseEvent() {}
-        public static final long SIZE = 56;
-        public static final long header = 0;
-        public static final long world = 12;
-        public static final long pos = 20;
-        public static final long state = 32;
-        public static final long item = 40;
-        public static final long slot = 48;
-        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
-            SoulCore.EventHeader.LAYOUT.withName("header"),
-            SoulCore.WorldHandle.LAYOUT.withName("world"),
-            SoulCore.BlockPos.LAYOUT.withName("pos"),
-            JAVA_INT.withName("state"),
-            MemoryLayout.paddingLayout(4),
-            JAVA_LONG.withName("item"),
-            JAVA_INT.withName("slot"),
-            MemoryLayout.paddingLayout(4)).withName("PreDispenseEvent");
     }
 
 }

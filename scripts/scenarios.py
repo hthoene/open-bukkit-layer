@@ -134,8 +134,8 @@ SCENARIOS = [
         "run list mv list", "a /mv tp world", "wait 2", "probe back player pt00000", "chat tp_chat",
     ]},
     # Worlds creates its worlds through Paper's ServerLevel constructor and the server's level
-    # methods (Mojang's classes). Soulshale names a world of another namespace
-    # <level>_<namespace>_<path>, Paper <namespace>_<path>.
+    # methods (Mojang's classes); a world of its key worlds:scen is named worlds_scen, and the
+    # list shows the loaded worlds by their dimension folders (World.getWorldPath).
     {"name": "Worlds", "plugins": ["Worlds"], "steps": [
         "run create world create scen type flat", "wait 20", "probe worlds worlds",
         "run list world list", "a /world teleport worlds:scen", "wait 3", "probe tp player pt00000", "chat tp",
@@ -307,6 +307,16 @@ SCENARIOS = [
         "probe seen_narrow locate_seen",
         "probe mode_end locate_mode pass",
     ]},
+    # A world created from a command while 16 compute threads are cold, with a parallel generator
+    # that calls back into the server from its chunk steps, getDefaultPopulators and WorldInitEvent
+    # inside a synchronized method (plot plugins): no deadlock, no crash, the world loads.
+    {"name": "World creation reentrancy", "plugins": ["local:reentrancy"],
+     "files": {"soulshale.toml": 'profile = "paper"\n\n[plugins.openbukkit]\nauto-update = false\n\n'
+                                 '[performance.threads]\ncompute = 16\n'},
+     "drop": [r"[Gg]enerat", r"Preparing", r"took \d+"], "steps": [
+        "con reentrancy create reentrant", "wait 20", "probe worlds worlds",
+        "run check reentrancy check reentrant",
+    ]},
     # The fixed set (SUITE) beyond the scenarios above: plot worlds, skins, packets, NPCs and
     # block logs.
     {"name": "PlotSquared", "plugins": ["PlotSquared", "WorldEdit", "Multiverse-Core"], "mask": NUMBERS,
@@ -370,4 +380,5 @@ SUITE = [
     "Baseline (no plugins)", "Player.loadData", "WorldEdit", "PlotSquared", "Multiverse-Core", "LuckPerms",
     "EssentialsX", "EssentialsX Chat", "SkinsRestorer", "ProtocolLib", "Citizens", "CoreProtect", "WorldGuard",
     "DecentHolograms", "CommandPanels", "PlaceholderAPI", "floodgate", "StructuresLocateEvent",
+    "World creation reentrancy",
 ]

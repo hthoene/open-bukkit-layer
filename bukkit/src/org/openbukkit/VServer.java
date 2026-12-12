@@ -756,8 +756,8 @@ public abstract class VServer extends VServerWorlds {
     /** The folder of the main world ({@code level-name}). */
     @Override
     public java.nio.file.Path getLevelDirectory() {
-        VWorld main = world(0);
-        return main != null ? main.getWorldPath() : Path.of(property("level-name", "world"));
+        WorldApi.Info main = world(0) == null ? null : WorldApi.info(0);
+        return main != null ? Path.of(main.folder()) : Path.of(levelName());
     }
 
     @Override

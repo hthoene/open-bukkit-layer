@@ -210,13 +210,21 @@ final class Generators {
         return VChunkData.detached(min, max - min);
     }
 
-    /** The Bukkit name of the world a generator is created for (Paper's names of the default world's dimensions). */
+    /**
+     * The Bukkit name of the world a generator is created for, {@code name} the server's name of
+     * it (an extra world's name, which is the key of a plugin's keyed world, or level-name for the
+     * default world's dimensions): the name of the creator that creates it, else Paper's.
+     */
     private static String bukkitName(String dimension, String name) {
-        return switch (dimension) {
-            case "minecraft:the_nether" -> name + "_nether";
-            case "minecraft:the_end" -> name + "_the_end";
-            default -> dimension.startsWith("minecraft:") ? name : VWorld.paperName(dimension);
-        };
+        String creating = Layer.server == null ? null : Layer.server.creatingName(dimension);
+        if (creating != null) {
+            return creating;
+        }
+        if (dimension.startsWith("minecraft:")
+                && !name.equals(Layer.server == null ? "world" : Layer.server.levelName())) {
+            return name; // an extra world of its own folder
+        }
+        return VWorld.defaultName(dimension, name.equals(dimension));
     }
 
     private static int create(MemorySegment user, MemorySegment world, MemorySegment out) {

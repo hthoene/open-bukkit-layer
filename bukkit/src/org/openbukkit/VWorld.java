@@ -23,7 +23,7 @@ import org.openbukkit.jvm.Native;
 
 /** A Soulshale world (dimension) as a Bukkit {@link World}: a thin wrapper around its id. */
 public abstract class VWorld extends VWorldActions implements VWorldMore {
-    static final MethodHandle NEW = Impl.constructor(VWorld.class, int.class, String.class);
+    static final MethodHandle NEW = Impl.constructor(VWorld.class, int.class, String.class, String.class);
 
     private final String name;
     private final UUID uid;
@@ -45,31 +45,34 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
         return ((long) x << 32) | (z & 0xffffffffL);
     }
 
-    protected VWorld(int id, String key) {
+    /** The world {@code id} of the dimension {@code key}, named {@code name} ({@link #defaultName}, or its creator's). */
+    protected VWorld(int id, String key, String name) {
         super(id, key);
-        // The default world's dimensions are named after level-name, as on Paper.
-        String level = Layer.server == null ? "world" : Layer.server.levelName();
-        this.name = switch (key) {
-            case "minecraft:overworld" -> level;
-            case "minecraft:the_nether" -> level + "_nether";
-            case "minecraft:the_end" -> level + "_the_end";
-            default ->
-                key.startsWith("minecraft:")
-                        ? key.substring(key.indexOf(':') + 1).replace('/', '_')
-                        : paperName(key);
-        };
+        this.name = name;
         this.uid = UUID.nameUUIDFromBytes(key.getBytes(StandardCharsets.UTF_8));
     }
 
     /**
-     * Paper's name of a dimension of another namespace than {@code minecraft} (a data pack's, or
-     * a plugin's {@code WorldCreator} key): {@code <level-name>_<namespace>_<path>}.
+     * Paper's name of a world no {@code WorldCreator} of this run named: the default world's
+     * dimensions are named after level-name ({@code <level>}, {@code <level>_nether},
+     * {@code <level>_the_end}, {@code <level>_<namespace>_<path>} for a data pack's); an extra
+     * world ({@code extra}) has the name {@code WorldCreator} gives its key: its folder name in
+     * {@code minecraft}, else {@code <namespace>_<path>} ({@code nameFromKey}).
      */
-    static String paperName(String key) {
-        String level = Layer.server == null ? "world" : Layer.server.levelName();
+    static String defaultName(String key, boolean extra) {
         int colon = key.indexOf(':');
-        return level + "_" + key.substring(0, colon) + "_"
-                + key.substring(colon + 1).replace('/', '_');
+        String namespace = key.substring(0, colon);
+        String path = key.substring(colon + 1);
+        if (extra) {
+            return namespace.equals("minecraft") ? path : namespace + "_" + path;
+        }
+        String level = Layer.server == null ? "world" : Layer.server.levelName();
+        return switch (key) {
+            case "minecraft:overworld" -> level;
+            case "minecraft:the_nether" -> level + "_nether";
+            case "minecraft:the_end" -> level + "_the_end";
+            default -> level + "_" + namespace + "_" + path;
+        };
     }
 
     public int id() {
@@ -726,19 +729,23 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
         return getKey();
     }
 
-    /** The world's folder as the server reports it (relative to the server directory). */
+    /**
+     * As on Paper 26: the folder of the world's chunks (region/, entities/, poi/, data/), e.g.
+     * {@code world/dimensions/minecraft/overworld}, relative to the server directory; from older
+     * servers the world folder they report.
+     */
     @Override
-    public java.io.File getWorldFolder() {
+    public java.nio.file.Path getWorldPath() {
         WorldApi.Info info = WorldApi.info(id);
         if (info == null) {
-            throw new IllegalStateException("World.getWorldFolder: not loaded or not found");
+            throw new IllegalStateException("World.getWorldPath: not loaded or not found");
         }
-        return new java.io.File(info.folder());
+        return java.nio.file.Path.of(info.dimensionDir().isEmpty() ? info.folder() : info.dimensionDir());
     }
 
     @Override
-    public java.nio.file.Path getWorldPath() {
-        return getWorldFolder().toPath();
+    public java.io.File getWorldFolder() {
+        return getWorldPath().toFile();
     }
 
     /** {@code world_prop.DIFFICULTY} of worlds 1.11. */

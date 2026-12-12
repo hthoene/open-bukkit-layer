@@ -119,7 +119,8 @@ final class SelfTestApi {
             {"minecraft:mining", "mining"}
         };
         for (String[] w : worlds) {
-            VWorld world = (VWorld) VWorld.NEW.invokeExact(0, w[0]);
+            // mining: an extra world of its own folder
+            VWorld world = (VWorld) VWorld.NEW.invokeExact(0, w[0], VWorld.defaultName(w[0], w[1].equals("mining")));
             check(
                     world.getName().equals(w[1]) && world.getKey().toString().equals(w[0]),
                     "world " + w[0] + " is named " + w[1]);
@@ -888,7 +889,7 @@ final class SelfTestApi {
 
     /** Block states of block entities (#529): the kind by block entity type, its data as the snapshot. */
     static void blockStates() throws Throwable {
-        VWorld world = (VWorld) VWorld.NEW.invokeExact(0, "minecraft:overworld");
+        VWorld world = (VWorld) VWorld.NEW.invokeExact(0, "minecraft:overworld", "world");
         java.util.function.Function<String, java.util.Map<String, Object>> nbt = s -> Snbt.compound(s);
         var sign = VTileKinds.of(
                 world,
@@ -1019,7 +1020,7 @@ final class SelfTestApi {
 
     /** Vaults, trial spawners and conduits over their block entity data (#529). */
     static void trialBlocks() throws Throwable {
-        VWorld world = (VWorld) VWorld.NEW.invokeExact(0, "minecraft:overworld");
+        VWorld world = (VWorld) VWorld.NEW.invokeExact(0, "minecraft:overworld", "world");
         var vault = (org.bukkit.block.Vault) VTileKinds.of(
                 world,
                 0,

@@ -99,7 +99,7 @@ public abstract class VServer extends VServerWorlds {
 
     final VHelpMap helpMap = new VHelpMap();
     final VItemFactory itemFactory = Impl.create(VItemFactory.class);
-    private final Logger logger = Layer.logger("Open Bukkit Layer");
+    private final Logger logger = Layer.logger(Log4j.SERVER_LOGGER);
     private final Properties properties = new Properties();
     File pluginsFolder;
 

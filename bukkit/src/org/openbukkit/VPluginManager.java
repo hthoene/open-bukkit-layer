@@ -146,9 +146,7 @@ public abstract class VPluginManager implements org.bukkit.plugin.PluginManager 
             return;
         }
         try {
-            Native.log(
-                    SoulCore.log_level.INFO,
-                    "Enabling " + plugin.getPluginMeta().getDisplayName());
+            plugin.getLogger().info("Enabling " + plugin.getPluginMeta().getDisplayName());
             SET_ENABLED.invoke(java, true);
             if (plugin.isEnabled()) {
                 callEvent(new org.bukkit.event.server.PluginEnableEvent(plugin));

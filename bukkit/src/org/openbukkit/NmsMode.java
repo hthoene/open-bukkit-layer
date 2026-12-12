@@ -422,6 +422,8 @@ public final class NmsMode {
             return;
         }
         List<String> reasons = new ArrayList<>();
+        // The plugins (jar names without .jar) for the log line; details at debug level.
+        List<String> names = new ArrayList<>();
         if (mode.equals("auto")) {
             ScanCache cache = ScanCache.read();
             // Side by side: reading every class of the plugin jars took a third of a second of
@@ -436,6 +438,7 @@ public final class NmsMode {
                 String hit = hits.get(i++);
                 if (hit != null) {
                     reasons.add(jar.getName() + " (" + hit + ")");
+                    names.add(jar.getName().replaceFirst("(?i)\\.jar$", ""));
                 }
             }
             if (reasons.isEmpty()) {
@@ -443,6 +446,7 @@ public final class NmsMode {
             }
         } else {
             reasons.add("nms = \"on\"");
+            names.add("all plugins (nms = \"on\")");
         }
         if (!(NmsMode.class.getClassLoader() instanceof LayerLoader loader)) {
             off = "the layer runs from the JVM's class path (jvm.class-path); NMS mode needs the default";
@@ -483,8 +487,9 @@ public final class NmsMode {
             Native.log(SoulCore.log_level.ERROR, "NMS mode is off: " + Native.trace(t));
             return;
         }
+        Native.log(SoulCore.log_level.INFO, "NMS mode for " + String.join(", ", names));
         Native.log(
-                SoulCore.log_level.INFO,
+                SoulCore.log_level.DEBUG,
                 "NMS mode for " + String.join(", ", reasons) + ": Mojang's classes attached in "
                         + (System.nanoTime() - start) / 1_000_000 + " ms; bootstrapping in the background");
         bootstrap = CompletableFuture.runAsync(NmsBridge::bootstrap, r -> {
@@ -593,7 +598,7 @@ public final class NmsMode {
                     VScheduler.GLOBAL);
             Native.log(
                     SoulCore.log_level.INFO,
-                    "NMS mode: shadow server ready in " + (System.nanoTime() - start) / 1_000_000 + " ms (waited "
+                    "NMS mode ready in " + (System.nanoTime() - start) / 1_000_000 + " ms (waited "
                             + (booted - start) / 1_000_000 + " ms for the bootstrap)");
         } catch (Throwable t) {
             off = "the shadow server failed to start: " + t;

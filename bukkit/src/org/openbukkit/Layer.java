@@ -67,14 +67,17 @@ public final class Layer implements JvmPlugin {
 
     public Layer() {}
 
-    /** A logger that writes through the host under {@code [name]}. */
+    /**
+     * A logger that writes through the host under {@code [name]} ({@link Log4j#source}): what its
+     * child loggers log, too.
+     */
     static Logger logger(String name) {
         Logger logger = Logger.getLogger(name);
         logger.setUseParentHandlers(false);
         for (Handler h : logger.getHandlers()) {
             logger.removeHandler(h);
         }
-        logger.addHandler(handler("[" + name + "] "));
+        logger.addHandler(handler(name));
         return logger;
     }
 
@@ -85,11 +88,12 @@ public final class Layer implements JvmPlugin {
         for (Handler h : root.getHandlers()) {
             root.removeHandler(h);
         }
-        root.addHandler(handler(""));
+        root.addHandler(handler(null));
         Log4j.captureStdio();
     }
 
-    private static Handler handler(String prefix) {
+    /** A JUL handler that logs through Log4j under {@code logger} (null: the record's logger). */
+    private static Handler handler(String logger) {
         return new Handler() {
             @Override
             public void publish(LogRecord r) {
@@ -101,7 +105,7 @@ public final class Layer implements JvmPlugin {
                         // keep the pattern
                     }
                 }
-                Log4j.log(r.getLoggerName(), r.getLevel(), prefix + message, r.getThrown());
+                Log4j.log(logger != null ? logger : r.getLoggerName(), r.getLevel(), message, r.getThrown());
             }
 
             @Override
@@ -296,8 +300,8 @@ public final class Layer implements JvmPlugin {
         }
         Native.log(
                 SoulCore.log_level.INFO,
-                "Loaded " + plugins.size() + " Bukkit plugin(s) in " + (System.nanoTime() - start) / 1_000_000
-                        + " ms; native events " + kinds);
+                "Loaded " + plugins.size() + " Bukkit plugin(s) in " + (System.nanoTime() - start) / 1_000_000 + " ms");
+        Native.log(SoulCore.log_level.DEBUG, "Native events: " + kinds);
     }
 
     /**
@@ -761,7 +765,7 @@ public final class Layer implements JvmPlugin {
         ClassLoader previous = thread.getContextClassLoader();
         thread.setContextClassLoader(loader);
         try {
-            Native.log(SoulCore.log_level.INFO, "Loading " + description.getFullName());
+            plugin.getLogger().info("Loading server plugin " + description.getFullName());
             try {
                 plugin.onLoad();
             } catch (Throwable t) {

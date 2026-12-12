@@ -69,8 +69,30 @@ final class Log4j {
             if (event.getThrown() != null) {
                 text += "\n" + Native.trace(event.getThrown());
             }
-            Native.log(out, text);
+            Native.log(out, source(event.getLoggerName()), text);
         }
+    }
+
+    /** The server logger's name ({@code Bukkit.getLogger()}): the layer's own lines. */
+    static final String SERVER_LOGGER = "Open Bukkit Layer";
+
+    /**
+     * The source a line of logger {@code name} shows, as on Paper's console: {@code [name]}, except
+     * the root logger, Minecraft's loggers and the plugins Paper shows without one (they log under
+     * class names); the server logger's lines are the layer's own ({@code [openbukkit]}).
+     */
+    static String source(String name) {
+        if (name == null
+                || name.isEmpty()
+                || name.equals("Minecraft")
+                || name.equals("Minecraft.AWE")
+                || name.startsWith("net.minecraft.")
+                || name.startsWith("com.mojang.")
+                || name.startsWith("com.sk89q.")
+                || name.startsWith("ru.tehkode.")) {
+            return "";
+        }
+        return name.equals(SERVER_LOGGER) ? Native.ID : name;
     }
 
     /** The process's own streams while {@link #captureStdio} is in effect. */
@@ -78,7 +100,7 @@ final class Log4j {
 
     /**
      * Sends what plugins print to {@code System.out} and {@code System.err} to the server log as
-     * {@code [STDOUT]} and {@code [STDERR]} lines, like Vanilla and Paper, so it also reaches
+     * {@code [STDOUT]} and {@code [STDERR]} lines (the loggers' names), like Vanilla and Paper, so it also reaches
      * {@code logs/latest.log}.
      */
     static synchronized void captureStdio() {
@@ -109,14 +131,12 @@ final class Log4j {
         private static final ThreadLocal<Boolean> LOGGING = ThreadLocal.withInitial(() -> false);
         private final org.apache.logging.log4j.Logger logger;
         private final Level level;
-        private final String prefix;
         private final java.io.PrintStream original;
         private final java.io.ByteArrayOutputStream line = new java.io.ByteArrayOutputStream(128);
 
         LineStream(String name, Level level, java.io.PrintStream original) {
             this.logger = LogManager.getLogger(name);
             this.level = level;
-            this.prefix = "[" + name + "] ";
             this.original = original;
         }
 
@@ -160,7 +180,7 @@ final class Log4j {
             }
             LOGGING.set(true);
             try {
-                logger.log(level, prefix + text);
+                logger.log(level, text);
             } finally {
                 LOGGING.set(false);
             }

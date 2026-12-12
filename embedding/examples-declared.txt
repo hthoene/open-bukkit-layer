@@ -1,0 +1,31 @@
+# What the example hosts do not offer, for the host conformance plugin that scripts/embedding.sh
+# runs against each of them: they offer soulshale.lifecycle with data_dir only.
+soulshale.lifecycle.plugins
+soulshale.lifecycle.provide_service
+soulshale.lifecycle.withdraw_service
+soulshale.lifecycle.find_service
+soulshale.data.*
+soulshale.events.*
+soulshale.commands.*
+soulshale.players.*
+soulshale.scoreboard.*
+soulshale.bossbars.*
+soulshale.server.*
+soulshale.entities.*
+soulshale.ai.*
+soulshale.worlds.*
+soulshale.blocks.*
+soulshale.chunks.*
+soulshale.items.*
+soulshale.inventories.*
+soulshale.recipes.*
+soulshale.advancements.*
+soulshale.scheduler.*
+soulshale.network.*
+soulshale.slots.*
+soulshale.hosting.*
+soulshale.bedrock.*
+soulshale.loot.*
+soulshale.raids.*
+soulshale.maps.*
+soulshale.worldgen.*

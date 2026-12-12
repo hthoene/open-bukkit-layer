@@ -11,7 +11,12 @@ import * as abi from './generated/soulshale.ts';
 
 export const ABI_MAJOR = 1;
 
-/** A SoulStr the plugin passed, copied into a string. */
+// Stands in for every function a table leaves out (see Host.provide). It ignores its
+// arguments, which is safe for every C calling convention of the supported targets: the caller
+// passes and removes them, and every interface function returns its status the same way.
+const UNSUPPORTED_FN = koffi.proto('int32_t SoulHostUnsupportedFn(void)');
+
+/** A SoulStr the plugin passed, copied into a string (invalid UTF-8 replaced). */
 export function text(s: { ptr: unknown; len: number | bigint }): string {
   const len = Number(s.len);
   return len === 0 ? '' : Buffer.from(koffi.view(s.ptr, len)).toString('utf8');
@@ -36,28 +41,43 @@ export class Host {
   private readonly callbacks: bigint[] = [];
   private readonly memory: unknown[] = [];
   private lastError: string | undefined;
+  private readonly unsupported: unknown;
 
   constructor(log: (plugin: number, level: number, message: string) => void, abiMinor = 0) {
     this.root = this.table('SoulHostRoot', {
       abi_major: ABI_MAJOR,
       abi_minor: abiMinor,
-      interface: this.callback('SoulHostRoot_interfaceFn', (plugin: number, name: never, major: number, minMinor: number, minorOut: unknown) => {
+      interface: this.register('SoulHostRoot_interfaceFn', (plugin: number, name: never, major: number, minMinor: number, minorOut: unknown) => {
         const t = this.tables.get(`${text(name)}/${major}`);
         if (t === undefined || t.minor < minMinor) return null;
         if (minorOut !== null) koffi.encode(minorOut, 'uint16_t', t.minor);
         return t.ptr;
       }),
-      log: this.callback('SoulHostRoot_logFn', (plugin: number, level: number, message: never) => log(plugin, level, text(message))),
-      last_error: this.callback('SoulHostRoot_last_errorFn', (out: unknown) =>
+      log: this.register('SoulHostRoot_logFn', (plugin: number, level: number, message: never) => log(plugin, level, text(message))),
+      last_error: this.register('SoulHostRoot_last_errorFn', (out: unknown) =>
         this.lastError === undefined ? abi.SOUL_STATUS_NOT_FOUND : writeText(out, this.lastError)),
     });
+    this.unsupported = this.register(UNSUPPORTED_FN, () => this.fail('not implemented by this host', abi.SOUL_STATUS_UNSUPPORTED));
   }
 
-  /** A C function pointer of prototype `proto` (a callback type of the bindings), kept until close(). */
-  callback(proto: string, fn: (...args: never[]) => unknown): bigint {
-    const ptr = koffi.register(fn, koffi.pointer(proto));
+  private register(proto: unknown, fn: (...args: never[]) => unknown): bigint {
+    const ptr = koffi.register(fn, koffi.pointer(proto as string));
     this.callbacks.push(ptr);
     return ptr;
+  }
+
+  /** A C function pointer for an interface function of prototype `proto` (a callback type of the
+   * bindings), kept until close(). Each call sets the last error: none after OK, the message of
+   * fail() or the status otherwise. */
+  callback(proto: string, fn: (...args: never[]) => number): bigint {
+    return this.register(proto, (...args: never[]) => {
+      this.lastError = undefined;
+      const status = fn(...args);
+      if (status !== abi.SOUL_STATUS_OK && this.lastError === undefined) {
+        this.lastError = status === abi.SOUL_STATUS_BUFFER_TOO_SMALL ? 'the buffer is too small' : `failed with status ${status}`;
+      }
+      return status;
+    });
   }
 
   /** A record in native memory with its `size` set; kept until close(). */
@@ -68,8 +88,14 @@ export class Host {
     return ptr;
   }
 
-  /** Offers an interface table (from table()) under its name and major version. */
+  /** Offers an interface table (from table()) under its name and major version. Every function
+   * the table leaves null answers UNSUPPORTED. */
   provide(name: string, major: number, minor: number, table: unknown): void {
+    const size = koffi.decode(table, 'uint32_t') as number;
+    const step = koffi.sizeof('void *');
+    for (let at = 8; at + step <= size; at += step) {
+      if (koffi.decode(table, at, 'void *') === null) koffi.encode(table, at, 'void *', this.unsupported);
+    }
     this.tables.set(`${name}/${major}`, { ptr: table, minor });
   }
 

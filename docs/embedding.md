@@ -12,11 +12,13 @@ with a C foreign function interface can host it. `embedding/` has what such a se
 | `embedding/python/` | Python: `openbukkit_host` on cffi (ABI mode), example host |
 | `embedding/typescript/` | TypeScript (Node 22.18+): `openbukkit-host.ts` on koffi, example host |
 | `embedding/hello/hello.c` | A minimal plugin library the example hosts load |
+| `embedding/conformance/` | The host conformance plugin (C), generated from the interface definition (see [Conformance test](#conformance-test)) |
 | `embedding/generate.py` | The Python and TypeScript generators |
 
 The bindings are generated, not committed: `scripts/embedding.sh` generates them for every
 language from the header with that language's standard tool, builds `hello.c` and runs each
-example host against it (load, enable, disable). The full check (`scripts/check.sh`) runs it,
+example host against it (load, enable, disable), then runs the conformance plugin against each
+host. The full check (`scripts/check.sh`) runs it,
 and the quick check fails when the header differs from the interface definition, so neither
 the header nor the bindings can go stale. The script names the tools it needs in its header.
 
@@ -40,7 +42,10 @@ Every language does the same five things; the wrappers do the first three for yo
 5. **Keep the memory rules**: a `SoulStr` the plugin passes is borrowed for the call (copy it);
    a string result goes into the caller's `SoulStrBuf` (set `len`; when it does not fit, answer
    `SOUL_STATUS_BUFFER_TOO_SMALL` with the needed `len`); your tables and callbacks stay valid
-   while the plugin may call them. Every function returns a `SoulStatus`.
+   while the plugin may call them. Every function returns a `SoulStatus`; `last_error` answers
+   `SOUL_STATUS_NOT_FOUND` after a successful call and a message after a failed one, per
+   thread. A table you hand out has every slot filled: what you do not implement answers
+   `SOUL_STATUS_UNSUPPORTED` (each wrapper's `provide` fills the empty slots for you).
 
 The layer calls `[global]` functions from its own Java threads. Callbacks must be safe to call
 from any thread, and an exception or panic must never cross the C boundary: catch it and
@@ -128,3 +133,60 @@ Plugin.open(path).load(host, 1);
 
 C and C++ servers include `embedding/include/soulshale.h` directly; Rust servers use the
 `soulshale-abi` and `soulshale-plugin-host` crates (see [Host the layer](hosting.md)).
+
+## Conformance test
+
+`embedding/conformance/` is a plugin library that checks the host side of the interface: it
+calls every function of every interface the host offers and checks the rules no type expresses.
+Its cases are generated from the interface definition, like the header, so a new function
+always has one. Run it on a throwaway server: the calls have real effects (time, weather, blocks
+near 0 64 0, server settings, a world named `conformance`).
+
+What it checks, for every function in several modes (valid-looking arguments with a real world,
+block, item and key where the host lists them; edge values; invalid UTF-8; a world handle and an
+item stack the host never handed out; a buffer of capacity 0; `[global]` functions from other
+threads; context functions with the context of an earlier callback and in a task of the global
+owner on a world's subject):
+
+- every status is one of the interface and never `PANICKED`; handles the host never handed out
+  are refused; a stale context answers `WRONG_PHASE`, a context that does not own the subject
+  `WRONG_OWNER`;
+- `last_error` answers `NOT_FOUND` after a success and a message after a failure; a string that
+  does not fit answers `BUFFER_TOO_SMALL` with the needed length; nothing is written past a
+  buffer or a result record;
+- user data: never dropped for a refused call, at most once otherwise, exactly once after the
+  plugin cancelled or removed what held it, and never used after its drop;
+- list and byte sinks may call back into the host (the plugin calls the same function again from
+  the first element); a call that does not return within 30 seconds fails the run;
+- the root table: unknown names, a higher major or minor give no table; every slot of a table
+  is filled.
+
+**Run it.** Build the library for your host's target triple and load it as a plugin:
+
+```sh
+cc -std=c11 -shared -fPIC -pthread -I embedding/include -DSOUL_TARGET='"x86_64-unknown-linux-gnu"' \
+    -o libsoulshale_host_conformance.so embedding/conformance/conformance.c
+```
+
+`SOULSHALE_CONFORMANCE_OUT` names the report file (else `conformance-report.txt` in the
+plugin's data folder). The plugin runs its cases in `load`, in `enable` and in two tasks it
+schedules (on the global owner and on the owner of the first listed world); then it writes
+`tasks finished`. Stop the server: `disable` writes the summary and the verdict. A host that
+loads plugins from `plugins/<id>/` with a `plugin.toml` can let `scripts/conformance-test.sh` do
+all of this (`EULA=true SERVER_CMD=<command that starts your server> scripts/conformance-test.sh
+--declared <file>`).
+
+**Declare what you do not offer.** A function the host does not offer (no table for its
+interface, a table of an older minor, or `SOUL_STATUS_UNSUPPORTED`) fails the run unless the
+declaration names it. `SOULSHALE_CONFORMANCE_DECLARED` names the declaration files (separated
+like `PATH`): one `interface.function` per line, `interface.*` for a whole interface, `#` starts
+a comment, and `!threads` when the host cannot take `[global]` calls from other threads while a
+callback of the plugin runs (the thread cases are then skipped). A declared function that does
+answer fails the run too, so the declaration stays true. `embedding/examples-declared.txt` is the
+declaration of the example hosts.
+
+**Read the report.** One line per call (`call <phase> <mode> <interface>.<function> <status>`),
+one per finding (`FAIL <phase> <mode> <interface>.<function>: <reason>`), notes on what could not
+run (`note: ...`), then one line per function (`function <name> <tier> implemented|unsupported|absent
+calls <n> violations <n>`), the counts per tier and the summary. The last line is the verdict:
+`verdict: pass` or `verdict: FAIL (<n> violations)`.

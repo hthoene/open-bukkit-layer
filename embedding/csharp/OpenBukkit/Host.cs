@@ -50,8 +50,24 @@ public sealed unsafe class Host : IDisposable
         return table;
     }
 
-    /// <summary>Offers an interface table under its name and major version.</summary>
-    public void Provide(string name, ushort major, ushort minor, void* table) => tables[(name, major)] = ((nint)table, minor);
+    /// <summary>
+    /// Offers an interface table under its name and major version. Every function the table
+    /// leaves null answers SOUL_STATUS_UNSUPPORTED.
+    /// </summary>
+    public void Provide(string name, ushort major, ushort minor, void* table)
+    {
+        var bytes = (byte*)table;
+        var size = *(uint*)bytes;
+        for (var at = 8; at + sizeof(nint) <= size; at += sizeof(nint))
+        {
+            if (*(nint*)(bytes + at) == 0)
+            {
+                *(nint*)(bytes + at) = (nint)(delegate* unmanaged[Cdecl]<int>)&Unsupported;
+            }
+        }
+
+        tables[(name, major)] = ((nint)table, minor);
+    }
 
     /// <summary>Records this thread's last error for last_error and returns SOUL_STATUS_ERROR.</summary>
     public static int Fail(string message)
@@ -60,11 +76,33 @@ public sealed unsafe class Host : IDisposable
         return SOUL_STATUS_ERROR;
     }
 
+    /// <summary>Clears this thread's last error (last_error answers NOT_FOUND after a successful call) and returns SOUL_STATUS_OK.</summary>
+    public static int Ok()
+    {
+        lastError = null;
+        return SOUL_STATUS_OK;
+    }
+
     /// <summary>Copies a string the plugin passed.</summary>
     public static string Text(SoulStr s) => s.len == 0 ? string.Empty : Encoding.UTF8.GetString(s.ptr, checked((int)s.len));
 
-    /// <summary>Writes a string into the plugin's buffer; SOUL_STATUS_BUFFER_TOO_SMALL (with the needed length) when it does not fit.</summary>
+    /// <summary>
+    /// Writes a string result into the plugin's buffer and returns the call's status: SOUL_STATUS_OK
+    /// (see Ok), or SOUL_STATUS_BUFFER_TOO_SMALL with the needed length when it does not fit.
+    /// </summary>
     public static int WriteText(SoulStrBuf* output, string value)
+    {
+        var status = Write(output, value);
+        if (status == SOUL_STATUS_OK)
+        {
+            return Ok();
+        }
+
+        lastError = "the buffer is too small";
+        return status;
+    }
+
+    private static int Write(SoulStrBuf* output, string value)
     {
         var bytes = Encoding.UTF8.GetBytes(value);
         output->len = (nuint)bytes.Length;
@@ -75,6 +113,16 @@ public sealed unsafe class Host : IDisposable
 
         bytes.CopyTo(new Span<byte>(output->ptr, bytes.Length));
         return SOUL_STATUS_OK;
+    }
+
+    // Stands in for every function a table leaves out. It ignores its arguments, which is safe
+    // for every C calling convention of the supported targets: the caller passes and removes
+    // them, and every interface function returns its status the same way.
+    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
+    private static int Unsupported()
+    {
+        lastError = "not implemented by this host";
+        return SOUL_STATUS_UNSUPPORTED;
     }
 
     internal void Register(uint plugin) => Hosts[plugin] = this;
@@ -119,7 +167,7 @@ public sealed unsafe class Host : IDisposable
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
-    private static int OnLastError(SoulStrBuf* output) => lastError is null ? SOUL_STATUS_NOT_FOUND : WriteText(output, lastError);
+    private static int OnLastError(SoulStrBuf* output) => lastError is null ? SOUL_STATUS_NOT_FOUND : Write(output, lastError);
 }
 
 /// <summary>A loaded plugin library and its SoulPluginInfo.</summary>

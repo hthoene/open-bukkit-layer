@@ -1,0 +1,2 @@
+# What Soulshale's plugin host does not offer, for scripts/conformance-test.sh with SOULSHALE_BIN:
+# it offers every interface and function of ABI v1, so nothing is declared.

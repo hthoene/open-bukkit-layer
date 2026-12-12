@@ -1,0 +1,4 @@
+# Callbacks of the TypeScript host run on the JavaScript thread: a call from another thread waits
+# until the event loop runs, so [global] calls from other threads while a callback of the plugin
+# runs would wait for good.
+!threads

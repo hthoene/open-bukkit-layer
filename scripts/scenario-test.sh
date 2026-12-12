@@ -45,6 +45,9 @@ cp -r examples/packets/resources/. "$BUILD/classes/packets/"
 compile_java "$BUILD/classes/reentrancy" "$CLASSPATH_LIBS" examples/reentrancy/src
 cp -r examples/reentrancy/resources/. "$BUILD/classes/reentrancy/"
 "$JAR" --create --file "$BUILD/local-plugins/reentrancy.jar" -C "$BUILD/classes/reentrancy" .
+compile_java "$BUILD/classes/clientviews" "$CLASSPATH_LIBS" examples/clientviews/src
+cp -r examples/clientviews/resources/. "$BUILD/classes/clientviews/"
+"$JAR" --create --file "$BUILD/local-plugins/clientviews.jar" -C "$BUILD/classes/clientviews" .
 fetch_paper_jar
 CATALOGUE="$BUILD/plugin-test/catalogue.json"
 exec python3 "$ROOT/scripts/scenario_test.py" --server "$SERVER" \

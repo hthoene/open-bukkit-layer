@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.hosting 1.1: its constants, records and functions. */
+/** Interface soulshale.hosting 1.2: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulHosting {
     private SoulHosting() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 1;
+    public static final int VERSION_MINOR = 2;
 
     /** Constants hosting_limits. */
     public static final class hosting_limits {
@@ -82,10 +82,32 @@ public final class SoulHosting {
             SoulCore.Str.LAYOUT.withName("sha256")).withName("ChildPlugin");
     }
 
+    /** Record HangReport: layout, size and field offsets. */
+    public static final class HangReport {
+        private HangReport() {}
+        public static final long SIZE = 32;
+        public static final long size = 0;
+        public static final long write = 8;
+        public static final long drop = 16;
+        public static final long user = 24;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            JAVA_INT.withName("size"),
+            MemoryLayout.paddingLayout(4),
+            ADDRESS.withName("write"),
+            ADDRESS.withName("drop"),
+            ADDRESS.withName("user")).withName("HangReport");
+    }
+
+    /** Descriptors of the callback types (for upcall stubs). */
+    public static final class Fn {
+        private Fn() {}
+        public static final FunctionDescriptor HangReportFn = FunctionDescriptor.ofVoid(ADDRESS, ADDRESS);
+    }
+
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.hosting";
     public static final int MAJOR = 1;
-    public static final int MINOR = 1;
+    public static final int MINOR = 2;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);
@@ -185,6 +207,21 @@ public final class SoulHosting {
         Native.bump();
         try {
             return (int) H_set_child_state.H.invokeExact(plugin, child, state);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_set_hang_report {
+        static final MethodHandle H = Native.link(T.TABLE, 56, FunctionDescriptor.of(JAVA_INT, JAVA_INT, ADDRESS), false);
+    }
+    /** hosting.set_hang_report [host] (normal). */
+    public static int set_hang_report(int plugin, MemorySegment report) {
+        Native.bump();
+        try {
+            return (int) H_set_hang_report.H.invokeExact(plugin, report);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

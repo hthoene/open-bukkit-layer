@@ -453,6 +453,7 @@ public final class SelfTest {
         SelfTest824.run();
         SelfTest844.run();
         SelfTestWorldNames.run();
+        SelfTest1030.run();
         SelfTestKinds.worldParts();
         SelfTestKinds.worldServerAccess(world);
         legacyMaterials(args.length > 1 ? args[1] : null);

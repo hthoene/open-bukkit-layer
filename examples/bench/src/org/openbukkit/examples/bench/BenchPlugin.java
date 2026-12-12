@@ -13,6 +13,8 @@ import org.bukkit.block.Block;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.EntityType;
+import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.Event;
 import org.bukkit.event.EventHandler;
@@ -55,6 +57,7 @@ public final class BenchPlugin extends JavaPlugin implements Listener {
                 sender.sendMessage(line);
                 getLogger().info(line);
             }
+            perTick(sender);
         });
         return true;
     }
@@ -158,6 +161,102 @@ public final class BenchPlugin extends JavaPlugin implements Listener {
                 world.getChunkAt(cx, cz).removePluginChunkTicket(this);
             }
         }
+    }
+
+    /** A getter read once per entity and tick, as plugins read entities from tick handlers. */
+    private record TickProbe(String name, java.util.function.ToDoubleFunction<Entity> read) {}
+
+    private static final java.lang.management.ThreadMXBean CPU =
+            java.lang.management.ManagementFactory.getThreadMXBean();
+
+    private static final List<TickProbe> TICK_PROBES = List.of(
+            new TickProbe("Entity.getLocation", e -> {
+                Location at = e.getLocation();
+                if (at == null) {
+                    throw new IllegalStateException(
+                            "getLocation is null: " + e.getClass().getName() + " " + e);
+                }
+                return at.getY();
+            }),
+            new TickProbe("Entity.isValid", e -> e.isValid() ? 1 : 0),
+            new TickProbe("Entity.getType", e -> e.getType().ordinal()),
+            new TickProbe("Entity.getVelocity", e -> e.getVelocity().getY()),
+            new TickProbe("Entity.isOnGround", e -> e.isOnGround() ? 1 : 0),
+            new TickProbe("LivingEntity.getHealth", e -> e instanceof LivingEntity l ? l.getHealth() : 0));
+
+    /**
+     * Per tick: every probe once on each entity a plugin holds across ticks (the players and 100
+     * armor stands spawned at 0 65 0), and the main world's entities from {@code getEntities}
+     * with {@code getLocation} each, as plugins look at all entities every tick; one probe per
+     * tick, 40 times each after 5 warm-up ticks, the median counts, in ns per entity. A new tick starts with
+     * nothing the server cached for the previous one, so this is the cost of a first read, unlike
+     * the loops above that read one entity again and again. Timed in the thread's CPU time: a
+     * busy machine that takes the CPU away mid-loop does not count.
+     */
+    private void perTick(CommandSender sender) {
+        World world = getServer().getWorlds().get(0);
+        List<Entity> held = new ArrayList<>(getServer().getOnlinePlayers());
+        for (int i = 0; i < 100; i++) {
+            held.add(
+                    world.spawnEntity(new Location(world, (i % 10) - 4.5, 65, (i / 10) - 4.5), EntityType.ARMOR_STAND));
+        }
+        String server = getServer().getName();
+        double[][] ns = new double[TICK_PROBES.size() + 1][40];
+        int[] tick = {0};
+        long[] entities = {0};
+        getServer()
+                .getScheduler()
+                .runTaskTimer(
+                        this,
+                        task -> {
+                            int t = tick[0]++;
+                            if (t < 5) {
+                                return;
+                            }
+                            int probes = TICK_PROBES.size() + 1;
+                            if (t < 5 + 40 * probes) {
+                                // One probe per tick, so none reads what another one cached in the same tick.
+                                int p = (t - 5) % probes;
+                                int sample = (t - 5) / probes;
+                                double h = 0;
+                                if (p < TICK_PROBES.size()) {
+                                    var read = TICK_PROBES.get(p).read();
+                                    long start = CPU.getCurrentThreadCpuTime();
+                                    for (Entity e : held) {
+                                        h += read.applyAsDouble(e);
+                                    }
+                                    ns[p][sample] = (double) (CPU.getCurrentThreadCpuTime() - start) / held.size();
+                                } else {
+                                    long start = CPU.getCurrentThreadCpuTime();
+                                    List<Entity> all = world.getEntities();
+                                    for (Entity e : all) {
+                                        h += e.getLocation().getY();
+                                    }
+                                    ns[p][sample] =
+                                            (double) (CPU.getCurrentThreadCpuTime() - start) / Math.max(1, all.size());
+                                    entities[0] = all.size();
+                                }
+                                sink += (long) h;
+                                return;
+                            }
+                            task.cancel();
+                            held.subList(held.size() - 100, held.size()).forEach(Entity::remove);
+                            getLogger()
+                                    .info(server + " vbench: " + held.size() + " held entities, " + entities[0]
+                                            + " in the world");
+                            for (int p = 0; p <= TICK_PROBES.size(); p++) {
+                                Arrays.sort(ns[p]);
+                                String name = p < TICK_PROBES.size()
+                                        ? "per tick " + TICK_PROBES.get(p).name()
+                                        : "per tick World.getEntities + Entity.getLocation";
+                                String line = String.format("%s vbench %s: %.1f ns", server, name, ns[p][20]);
+                                sender.sendMessage(line);
+                                getLogger().info(line);
+                            }
+                            getLogger().info(server + " vbench done");
+                        },
+                        1,
+                        1);
     }
 
     private List<String> run() {

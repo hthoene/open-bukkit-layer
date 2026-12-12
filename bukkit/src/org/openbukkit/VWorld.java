@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
+import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
+import static java.lang.foreign.ValueLayout.JAVA_FLOAT;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
@@ -681,18 +683,36 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
         MemorySegment world = Api.world(id);
         List<UUID> found = new ArrayList<>();
         List<Integer> kinds = new ArrayList<>();
+        // x, y, z, yaw and pitch of each found entity
+        List<double[]> at = new ArrayList<>();
         Ctx.check(
                 Native.forEach(
                         each -> SoulEntities.in_box(Ctx.current(), world, area, SoulCore.key.NONE, each), item -> {
                             found.add(Native.uuid(item.asSlice(SoulEntities.EntityInfo.uuid, SoulCore.Uuid.SIZE)));
                             kinds.add(item.get(JAVA_INT, SoulEntities.EntityInfo.kind));
+                            long pos = SoulEntities.EntityInfo.pos;
+                            at.add(new double[] {
+                                item.get(JAVA_DOUBLE, pos + SoulCore.Vec3.x),
+                                item.get(JAVA_DOUBLE, pos + SoulCore.Vec3.y),
+                                item.get(JAVA_DOUBLE, pos + SoulCore.Vec3.z),
+                                item.get(JAVA_FLOAT, SoulEntities.EntityInfo.yaw),
+                                item.get(JAVA_FLOAT, SoulEntities.EntityInfo.pitch)
+                            });
                         }),
                 "getNearbyEntities");
+        // The positions hold for the read epoch after the call (it read them as the call ended):
+        // the entities' getLocation and isValid answer from them until the epoch moves on.
+        boolean mine = Ctx.mine();
         for (int i = 0; i < found.size(); i++) {
             UUID uuid = found.get(i);
             VPlayer player = Layer.server.players.get(uuid);
             // Typed (an item is an Item), so plugins' instanceof checks work.
-            sink.accept(player != null ? player : VEntity.create(this, uuid, VEntity.typeOfKind(kinds.get(i))));
+            Entity e = player != null ? player : VEntity.create(this, uuid, VEntity.typeOfKind(kinds.get(i)));
+            if (mine && e instanceof VEntityBase v) {
+                double[] a = at.get(i);
+                v.remember(this, a[0], a[1], a[2], (float) a[3], (float) a[4]);
+            }
+            sink.accept(e);
         }
     }
 

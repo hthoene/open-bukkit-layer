@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.entities 1.15: its constants, records and functions. */
+/** Interface soulshale.entities 1.16: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulEntities {
     private SoulEntities() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 15;
+    public static final int VERSION_MINOR = 16;
 
     /** Constants prop. */
     public static final class prop {
@@ -489,7 +489,7 @@ public final class SoulEntities {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.entities";
     public static final int MAJOR = 1;
-    public static final int MINOR = 15;
+    public static final int MINOR = 16;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);
@@ -1060,6 +1060,33 @@ public final class SoulEntities {
         Native.bump();
         try {
             return (int) H_touch_attribute.H.invokeExact(ctx, entity, attribute);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_velocity {
+        static final MethodHandle H = Native.link(T.TABLE, 288, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, ADDRESS), true);
+    }
+    /** entities.velocity [read(entity)] -> Vec3 (critical). */
+    public static int velocity(MemorySegment ctx, MemorySegment entity, MemorySegment out) {
+        try {
+            return (int) H_velocity.H.invokeExact(ctx, entity, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        }
+    }
+
+    private static final class H_velocity_transition {
+        static final MethodHandle H = Native.link(T.TABLE, 288, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, ADDRESS), false);
+    }
+    /** entities.velocity [read(entity)] -> Vec3 (normal). */
+    public static int velocity_transition(MemorySegment ctx, MemorySegment entity, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_velocity_transition.H.invokeExact(ctx, entity, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

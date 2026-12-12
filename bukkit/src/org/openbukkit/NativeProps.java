@@ -31,6 +31,7 @@ final class NativeProps {
     /** Which of the interface versions the server has (asked once). */
     private static final class Has {
         static final boolean ENTITIES = on(SoulEntities.NAME, SoulEntities.MAJOR, 11);
+        static final boolean ENTITIES_16 = on(SoulEntities.NAME, SoulEntities.MAJOR, 16);
         static final boolean BLOCKS = on(SoulBlocks.NAME, SoulBlocks.MAJOR, 6);
         static final boolean BLOCKS_8 = on(SoulBlocks.NAME, SoulBlocks.MAJOR, 8);
         static final boolean WORLDS = on(SoulWorlds.NAME, SoulWorlds.MAJOR, 8);
@@ -142,6 +143,11 @@ final class NativeProps {
     /** Events 2.24: {@code STRUCTURE_GENERATE} on the generator threads, inside-block events of every block. */
     static boolean hasEvents24() {
         return Has.EVENTS_24;
+    }
+
+    /** Entities 1.16: an entity's motion without its whole data ({@code entities.velocity}). */
+    static boolean hasVelocity() {
+        return Has.ENTITIES_16;
     }
 
     /** Worlds 1.15: {@code locate_structure} searches several structures at once (one locate event). */

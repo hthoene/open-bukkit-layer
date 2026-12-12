@@ -367,20 +367,28 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         into.setYaw(out.get(JAVA_FLOAT, SoulCore.Location.yaw));
         into.setPitch(out.get(JAVA_FLOAT, SoulCore.Location.pitch));
         if (mine) {
-            // Only the thread of the layer's callback keeps the read (threads outside its lock
-            // must not write the cache it relies on).
-            lastWorld = into.getWorld();
-            lastX = into.getX();
-            lastY = into.getY();
-            lastZ = into.getZ();
-            lastYaw = into.getYaw();
-            lastPitch = into.getPitch();
-            lastEpoch = Native.epoch;
-            if (readElsewhere) {
-                published = into.clone();
-            }
+            remember(into.getWorld(), into.getX(), into.getY(), into.getZ(), into.getYaw(), into.getPitch());
         }
         return into;
+    }
+
+    /**
+     * Keeps a position the server reported during the current read epoch: {@link #getLocation}
+     * and {@link #isValid} answer from it until the epoch moves on (the next host call that may
+     * change a world, or the end of the callback). Only the thread of the layer's callback calls
+     * this: threads outside its lock must not write the cache it relies on.
+     */
+    final void remember(World w, double x, double y, double z, float yaw, float pitch) {
+        lastWorld = w;
+        lastX = x;
+        lastY = y;
+        lastZ = z;
+        lastYaw = yaw;
+        lastPitch = pitch;
+        lastEpoch = Native.epoch;
+        if (readElsewhere) {
+            published = new Location(w, x, y, z, yaw, pitch);
+        }
     }
 
     @Override
@@ -466,9 +474,25 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
             return onOwner(this::isValid, false);
         }
         // Paper: false once the entity left its world (removed, died, exploded, unloaded).
+        boolean mine = Ctx.mine();
+        if (mine && lastEpoch == Native.epoch && lastWorld != null) {
+            // The server reported it in its world in this read epoch: nothing removed it since.
+            return true;
+        }
         var s = Native.scratch();
-        if (SoulEntities.location(Ctx.current(), s.uuid(uuid), s.alloc(SoulCore.Location.SIZE))
-                != SoulCore.status.NOT_FOUND) {
+        MemorySegment out = s.alloc(SoulCore.Location.SIZE);
+        int status = SoulEntities.location(Ctx.current(), s.uuid(uuid), out);
+        if (status == SoulCore.status.OK && mine) {
+            VWorld w = Layer.server.world(EntityApi.worldIndex(out, SoulCore.Location.world));
+            remember(
+                    w != null ? w : world,
+                    out.get(JAVA_DOUBLE, SoulCore.Location.pos + SoulCore.Vec3.x),
+                    out.get(JAVA_DOUBLE, SoulCore.Location.pos + SoulCore.Vec3.y),
+                    out.get(JAVA_DOUBLE, SoulCore.Location.pos + SoulCore.Vec3.z),
+                    out.get(JAVA_FLOAT, SoulCore.Location.yaw),
+                    out.get(JAVA_FLOAT, SoulCore.Location.pitch));
+        }
+        if (status != SoulCore.status.NOT_FOUND) {
             return true;
         }
         // A spawn waiting for its world's next tick is valid already, as in Paper.

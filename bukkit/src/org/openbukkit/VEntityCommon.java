@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
+import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
+
 import java.lang.foreign.MemorySegment;
 import java.util.ArrayList;
 import java.util.List;
@@ -351,6 +353,17 @@ public abstract class VEntityCommon extends VEntityBase {
 
     @Override
     public org.bukkit.util.Vector getVelocity() {
+        if (NativeProps.hasVelocity()) {
+            var s = Native.scratch();
+            MemorySegment out = s.alloc(SoulCore.Vec3.SIZE);
+            if (SoulEntities.velocity(Ctx.current(), s.uuid(uuid), out) == SoulCore.status.OK) {
+                return new org.bukkit.util.Vector(
+                        out.get(JAVA_DOUBLE, SoulCore.Vec3.x),
+                        out.get(JAVA_DOUBLE, SoulCore.Vec3.y),
+                        out.get(JAVA_DOUBLE, SoulCore.Vec3.z));
+            }
+            // Gone, another thread or another world's entity: its data answers as before.
+        }
         if (nbt().get("Motion") instanceof List<?> m && m.size() == 3) {
             return new org.bukkit.util.Vector(number(m.get(0)), number(m.get(1)), number(m.get(2)));
         }

@@ -33,6 +33,7 @@ const CRITICAL: &[&str] = &[
     "entities.location",
     "entities.kind",
     "entities.get",
+    "entities.velocity",
     "players.state",
 ];
 

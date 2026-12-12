@@ -1,0 +1,236 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Plugin load test (scripts/load-bench.sh): the same popular plugins under the same bot load on
+Paper (nms/paper.txt) and on a host with this layer, one server after the other on the same machine.
+
+Each side: a copy of the scenario test's template world, the plugins (scripts/plugins.lock.json,
+checksums verified), the probe and VBench. The probe's bot joins and the probe's plugin list must
+show every plugin enabled; then --bots load bots walk at random and chat, and over --hold seconds
+the run records `/tick query` every 10 s (the same command on both servers), the server process's
+CPU time and its RSS. Then `/vbench` measures single API calls on the loaded server (loops and
+once per entity and tick, see examples/bench).
+
+Report in <out>/report.md and report.json. Exits 1 when a side does not run: the server does not
+start, a plugin is not enabled, the bots do not join, the tick query or VBench does not answer.
+"""
+
+import argparse
+import json
+import os
+import re
+import statistics
+import subprocess
+import sys
+import threading
+import time
+
+import plugin_lock
+import plugin_test as pt
+import scenario_test as st
+
+PLUGINS = "WorldEdit,LuckPerms,EssentialsX,PlotSquared"
+QUERY = re.compile(r"P50: ([\d.]+) ?ms P95: ([\d.]+) ?ms P99: ([\d.]+) ?ms")
+AVERAGE = re.compile(r"Average time per tick: ([\d.]+) ?ms")
+VBENCH = re.compile(r"vbench (.+?): ([\d.]+) ns$", re.M)
+SCAN = re.compile(r"vbench scan (y outer|y inner) .*?, ([\d.]+) ns per call", re.M)
+
+
+class Load:
+    """The load bot with --bots players walking at random and chatting; its join count."""
+
+    def __init__(self, binary, port, logpath, count, chat_interval):
+        self.online = 0
+        self.err = open(logpath, "w")
+        self.proc = subprocess.Popen([binary, "--host", "127.0.0.1", "--port", str(port), "--prefix", "lb",
+                                      "--movement", "random", "--chat-interval", str(chat_interval),
+                                      "--view-distance", "4", "--join-rate", "10"],
+                                     stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self.err, text=True)
+        threading.Thread(target=self._read, daemon=True).start()
+        self.proc.stdin.write(f"target {count}\n")
+        self.proc.stdin.flush()
+
+    def _read(self):
+        for line in self.proc.stdout:
+            try:
+                m = json.loads(line)
+            except ValueError:
+                continue
+            if "online" in m:
+                self.online = m["online"]
+
+    def quit(self):
+        try:
+            self.proc.stdin.write("quit\n")
+            self.proc.stdin.flush()
+            self.proc.wait(20)
+        except (BrokenPipeError, OSError, subprocess.TimeoutExpired):
+            self.proc.kill()
+        self.err.close()
+
+
+def proc_cpu_s(pid):
+    """User plus system CPU time of a process and its threads, in seconds."""
+    with open(f"/proc/{pid}/stat") as fh:
+        fields = fh.read().rsplit(")", 1)[1].split()
+    return (int(fields[11]) + int(fields[12])) / os.sysconf("SC_CLK_TCK")
+
+
+def proc_mem_mib(pid):
+    """RSS and peak RSS of a process in MiB."""
+    got = {}
+    with open(f"/proc/{pid}/status") as fh:
+        for line in fh:
+            key, _, value = line.partition(":")
+            if key in ("VmRSS", "VmHWM"):
+                got[key] = int(value.split()[0]) / 1024
+    return round(got.get("VmRSS", 0), 1), round(got.get("VmHWM", 0), 1)
+
+
+def measure(args, side):
+    """The load phase and VBench on a started side; raises RuntimeError when something does not run."""
+    server = side.server
+    load = Load(args.loadbot, side.port, os.path.join(side.work, "load.log"), args.bots, args.chat_interval)
+    try:
+        end = time.time() + args.join_timeout
+        while load.online < args.bots and time.time() < end and load.proc.poll() is None:
+            time.sleep(1)
+        if load.online < args.bots:
+            raise RuntimeError(f"{load.online} of {args.bots} load bots online after {args.join_timeout} s")
+        pt.log(f"{side.kind}: {args.bots} bots online, settling {args.settle} s ...")
+        time.sleep(args.settle)
+        start_text = len(server.text())
+        cpu0, t0 = proc_cpu_s(server.proc.pid), time.time()
+        queries = 0
+        while time.time() - t0 < args.hold:
+            server.send("tick query")
+            queries += 1
+            time.sleep(10)
+        cpu1, t1 = proc_cpu_s(server.proc.pid), time.time()
+        if load.online < args.bots:
+            raise RuntimeError(f"only {load.online} of {args.bots} load bots stayed online")
+        text = pt.strip_ansi(server.text()[start_text:])
+        windows = [tuple(map(float, m.groups())) for m in QUERY.finditer(text)]
+        averages = [float(m.group(1)) for m in AVERAGE.finditer(text)]
+        if len(windows) < queries // 2:
+            raise RuntimeError(f"{len(windows)} answers to {queries} tick queries")
+        rss, peak = proc_mem_mib(server.proc.pid)
+        result = {
+            "mspt_mean": round(statistics.mean(averages), 2) if averages else None,
+            "mspt_p50": round(statistics.mean(w[0] for w in windows), 2),
+            "mspt_p95": round(statistics.mean(w[1] for w in windows), 2),
+            "mspt_p99": round(statistics.mean(w[2] for w in windows), 2),
+            "mspt_max_p99": max(w[2] for w in windows),
+            "cpu_cores": round((cpu1 - cpu0) / (t1 - t0), 3),
+            "rss_mib": rss,
+            "peak_rss_mib": peak,
+            "windows": len(windows),
+        }
+        pt.log(f"{side.kind}: {result}")
+        # VBench on the loaded server: an entity near 0 65 0 for its getLocation loop.
+        mark = len(server.text())
+        server.send("summon armor_stand 0.5 65 0.5")
+        time.sleep(1)
+        server.send("vbench")
+        if not server.wait_for(r"vbench done", args.vbench_timeout):
+            raise RuntimeError(f"VBench did not finish within {args.vbench_timeout} s")
+        text = pt.strip_ansi(server.text()[mark:])
+        result["vbench"] = {m.group(1).strip(): float(m.group(2)) for m in VBENCH.finditer(text)}
+        result["vbench"].update({f"scan {m.group(1)}": float(m.group(2)) for m in SCAN.finditer(text)})
+        return result
+    finally:
+        load.quit()
+
+
+def run_side(args, kind, jars, port):
+    side = st.Side(kind, args, {"name": "load", "bots": 1}, jars, port)
+    with open(os.path.join(side.work, "server.properties"), "a") as fh:
+        fh.write(f"max-players={args.bots + 10}\n")
+    side.start()
+    try:
+        if not side.ready():
+            raise RuntimeError(side.error)
+        if side.plugin_problem:
+            raise RuntimeError(side.plugin_problem)
+        side.bots.quit()
+        side.bots = None
+        return measure(args, side)
+    finally:
+        side.stop()
+
+
+def ratio(a, b):
+    return f"{a / b:.2f}×" if a and b else "–"
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--server", required=True, help="the command that starts the host in the current directory")
+    ap.add_argument("--ready", default=pt.READY, help="regular expression of the host's log line once it runs")
+    ap.add_argument("--loadbot", required=True)
+    ap.add_argument("--layer", required=True)
+    ap.add_argument("--probe", required=True)
+    ap.add_argument("--vbench-jar", required=True)
+    ap.add_argument("--paper", required=True, help="the Paper server jar")
+    ap.add_argument("--paper-version", default="")
+    ap.add_argument("--java-home", required=True)
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--cache", required=True)
+    ap.add_argument("--lock", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "plugins.lock.json"))
+    ap.add_argument("--plugins", default=PLUGINS, help="comma separated names of the lock")
+    ap.add_argument("--bots", type=int, default=100)
+    ap.add_argument("--chat-interval", type=int, default=20, help="seconds between a bot's chat messages")
+    ap.add_argument("--settle", type=int, default=30, help="seconds after the last join before measuring")
+    ap.add_argument("--hold", type=int, default=120, help="seconds measured")
+    ap.add_argument("--join-timeout", type=int, default=180)
+    ap.add_argument("--vbench-timeout", type=int, default=300)
+    ap.add_argument("--port", type=int, default=30900)
+    ap.add_argument("--start-timeout", type=int, default=300)
+    ap.add_argument("--sides", default="paper,soulshale")
+    args = ap.parse_args()
+    pt.CACHE_DIR = args.cache
+    os.makedirs(args.out, exist_ok=True)
+
+    lock = plugin_lock.load(args.lock)
+    jars = []
+    for name in args.plugins.split(","):
+        entry = plugin_lock.entry_for(lock, name)
+        if entry is None:
+            sys.exit(f"{name} is not in {args.lock}")
+        jars.append(plugin_lock.jar(name, entry, args.cache, args.java_home))
+    jars.append(args.vbench_jar)
+    args.paper_template = st.paper_template(args)
+    args.soulshale_template = st.soulshale_template(args)
+
+    results, failures = {}, []
+    for kind in args.sides.split(","):
+        pt.log(f"{kind}: starting with {args.plugins} ...")
+        try:
+            results[kind] = run_side(args, kind, jars, args.port + 2)
+        except RuntimeError as e:
+            failures.append(f"{kind}: {e}")
+            pt.log(f"FAILED {kind}: {e} (see {os.path.join(args.out, 'run', 'load', kind)})")
+    report = {"plugins": args.plugins.split(","), "bots": args.bots, "hold_s": args.hold,
+              "paper_version": args.paper_version, "results": results, "failures": failures}
+    with open(os.path.join(args.out, "report.json"), "w") as fh:
+        json.dump(report, fh, indent=2)
+    paper, soul = results.get("paper", {}), results.get("soulshale", {})
+    lines = [f"## Plugin load: {', '.join(report['plugins'])}, {args.bots} bots", "",
+             f"Paper {args.paper_version} and Soulshale with this layer, one after the other; "
+             f"{args.hold} s measured after {args.settle} s.", "",
+             "| | Paper | Soulshale | Soulshale / Paper |", "|---|---|---|---|"]
+    for key in ("mspt_mean", "mspt_p50", "mspt_p95", "mspt_p99", "cpu_cores", "rss_mib", "peak_rss_mib"):
+        lines.append(f"| {key} | {paper.get(key, '–')} | {soul.get(key, '–')} | {ratio(soul.get(key), paper.get(key))} |")
+    lines += ["", "VBench on the loaded servers (ns per call):", "",
+              "| call | Paper | Soulshale | Soulshale / Paper |", "|---|---|---|---|"]
+    names = list(dict.fromkeys(list(paper.get("vbench", {})) + list(soul.get("vbench", {}))))
+    for name in names:
+        a, b = paper.get("vbench", {}).get(name), soul.get("vbench", {}).get(name)
+        lines.append(f"| {name} | {a if a is not None else '–'} | {b if b is not None else '–'} | {ratio(b, a)} |")
+    lines += ["", ("Failed: " + "; ".join(failures)) if failures else "Both sides ran."]
+    with open(os.path.join(args.out, "report.md"), "w") as fh:
+        fh.write("\n".join(lines) + "\n")
+    print("\n".join(lines))
+    sys.exit(1 if failures else 0)
+
+
+if __name__ == "__main__":
+    main()

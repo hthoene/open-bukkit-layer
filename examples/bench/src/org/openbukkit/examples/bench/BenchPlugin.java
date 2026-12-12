@@ -50,8 +50,26 @@ public final class BenchPlugin extends JavaPlugin implements Listener {
         sink++;
     }
 
+    /** Counts the {@code EntityDamageEvent}s it gets: the one trivial listener of {@code /vbench events}. */
+    public static final class DamageCounter implements Listener {
+        long events;
+
+        @EventHandler
+        public void onDamage(org.bukkit.event.entity.EntityDamageEvent event) {
+            events++;
+        }
+    }
+
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        if (args.length > 0 && args[0].equals("events")) {
+            getServer().getScheduler().runTask(this, () -> events(sender));
+            return true;
+        }
+        if (args.length > 0 && args[0].equals("mem")) {
+            getServer().getScheduler().runTask(this, () -> say(sender, memory()));
+            return true;
+        }
         getServer().getScheduler().runTask(this, () -> {
             for (String line : run()) {
                 sender.sendMessage(line);
@@ -74,6 +92,105 @@ public final class BenchPlugin extends JavaPlugin implements Listener {
         }
         Arrays.sort(r);
         return r[2];
+    }
+
+    private void say(CommandSender sender, String line) {
+        sender.sendMessage(line);
+        getLogger().info(line);
+    }
+
+    /** The Java heap: in use now and after a full collection, committed, the limit, the collectors. */
+    private String memory() {
+        Runtime rt = Runtime.getRuntime();
+        long used = rt.totalMemory() - rt.freeMemory();
+        System.gc();
+        long live = rt.totalMemory() - rt.freeMemory();
+        String gcs = java.lang.management.ManagementFactory.getGarbageCollectorMXBeans().stream()
+                .map(java.lang.management.GarbageCollectorMXBean::getName)
+                .reduce((a, b) -> a + "/" + b)
+                .orElse("?");
+        double mib = 1024.0 * 1024.0;
+        return String.format(
+                "%s vbench mem: heap used %.1f MiB, after GC %.1f MiB, committed %.1f MiB, max %.1f MiB, gc %s",
+                getServer().getName(), used / mib, live / mib, rt.totalMemory() / mib, rt.maxMemory() / mib, gcs);
+    }
+
+    /**
+     * {@code /vbench events}: the cost of a synchronous, cancellable server event that reaches the
+     * plugins. {@code Damageable.damage} on an iron golem without AI (out_of_world damage of
+     * 0.0005, no armor; its invulnerability ticks set to 0 before each call and its health back to
+     * full before each round, so every call fires {@code EntityDamageEvent}) runs the server's
+     * damage code, which fires the event; on the layer that event comes from the native server,
+     * through the event upcall into the JVM. After 20 warm-up rounds, measured with the listeners
+     * the server has at the start (none, or those of the installed plugins); then three times with
+     * one trivial listener more and without it again (on the layer the server keeps delivering the
+     * event: the crossing without a Bukkit listener). The differences are the event's cost. 5000
+     * calls per round, timed in the thread's CPU time; median and range of the rounds in ns per call.
+     */
+    private void events(CommandSender sender) {
+        World world = getServer().getWorlds().get(0);
+        world.getChunkAt(0, 0).addPluginChunkTicket(this);
+        String server = getServer().getName();
+        LivingEntity golem =
+                (LivingEntity) world.spawnEntity(new Location(world, 8.5, 250, 8.5), EntityType.IRON_GOLEM);
+        golem.setAI(false);
+        golem.setGravity(false);
+        golem.setSilent(true);
+        var source = org.bukkit.damage.DamageSource.builder(org.bukkit.damage.DamageType.OUT_OF_WORLD)
+                .build();
+        double full = golem.getHealth();
+        LongUnaryOperator round = n -> {
+            golem.setHealth(full);
+            for (long i = 0; i < n; i++) {
+                golem.setNoDamageTicks(0);
+                golem.damage(0.0005, source);
+            }
+            return n;
+        };
+        var handlers = org.bukkit.event.entity.EntityDamageEvent.getHandlerList();
+        say(
+                sender,
+                server + " vbench events: EntityDamageEvent listeners at the start: "
+                        + handlers.getRegisteredListeners().length);
+        rounds(round, 20);
+        say(sender, line(server, "Damageable.damage (listeners at the start)", rounds(round, 7)));
+        DamageCounter counter = new DamageCounter();
+        List<Double> with = new ArrayList<>();
+        List<Double> without = new ArrayList<>();
+        for (int k = 0; k < 3; k++) {
+            getServer().getPluginManager().registerEvents(counter, this);
+            rounds(round, 3);
+            with.addAll(rounds(round, 7));
+            HandlerList.unregisterAll(counter);
+            rounds(round, 3);
+            without.addAll(rounds(round, 7));
+        }
+        say(sender, line(server, "Damageable.damage (+1 trivial listener)", with));
+        say(sender, line(server, "Damageable.damage (listener removed again)", without));
+        say(sender, server + " vbench events: the trivial listener got " + counter.events + " of 150000 events");
+        golem.remove();
+        world.getChunkAt(0, 0).removePluginChunkTicket(this);
+        say(sender, server + " vbench events done");
+    }
+
+    /** `count` rounds of 5000 calls: ns per call of each, in the thread's CPU time. */
+    private static List<Double> rounds(LongUnaryOperator round, int count) {
+        int n = 5000;
+        List<Double> r = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            long start = CPU.getCurrentThreadCpuTime();
+            var _ = round.applyAsLong(n);
+            r.add((double) (CPU.getCurrentThreadCpuTime() - start) / n);
+        }
+        return r;
+    }
+
+    private static String line(String server, String name, List<Double> rounds) {
+        List<Double> r = new ArrayList<>(rounds);
+        r.sort(null);
+        return String.format(
+                "%s vbench %s: %.1f ns (range %.1f-%.1f)",
+                server, name, r.get(r.size() / 2), r.get(0), r.get(r.size() - 1));
     }
 
     /**

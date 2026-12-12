@@ -202,16 +202,31 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
 
     /** The API type of an entity type key such as {@code minecraft:zombie}. */
     static EntityType typeOf(String key) {
+        if (key.startsWith("minecraft:")) {
+            // the server's own keys, as events carry them: valid by construction
+            EntityType t = BY_NAME.get(key.substring("minecraft:".length()));
+            if (t != null) {
+                return t;
+            }
+        }
         NamespacedKey k = NamespacedKey.fromString(key);
         if (k == null) {
             return EntityType.UNKNOWN;
         }
+        return BY_NAME.getOrDefault(k.getKey(), EntityType.UNKNOWN);
+    }
+
+    /** The API types by their lower case name (without {@code UNKNOWN}). */
+    private static final java.util.Map<String, EntityType> BY_NAME = byName();
+
+    private static java.util.Map<String, EntityType> byName() {
+        java.util.Map<String, EntityType> m = new java.util.HashMap<>();
         for (EntityType t : EntityType.values()) {
-            if (t != EntityType.UNKNOWN && k.getKey().equals(t.name().toLowerCase(java.util.Locale.ROOT))) {
-                return t;
+            if (t != EntityType.UNKNOWN) {
+                m.putIfAbsent(t.name().toLowerCase(java.util.Locale.ROOT), t);
             }
         }
-        return EntityType.UNKNOWN;
+        return java.util.Map.copyOf(m);
     }
 
     protected int worldId() {

@@ -161,6 +161,27 @@ def ratio(a, b):
     return f"{a / b:.2f}×" if a and b else "–"
 
 
+# Gates of one side's VBench calls against each other, checked whenever Soulshale ran: (call,
+# reference call, largest ratio). A cancellable server event with one trivial listener
+# (EntityDamageEvent through Damageable.damage), which on this layer crosses from the native
+# server into the JVM, against the same call without a listener: about 1.4 since the event's
+# Bukkit side is built without lookups by name, 2.3 before (Paper: 1.1).
+SELF_GATES = [("Damageable.damage (1 damage listener)", "Damageable.damage (no damage listener)", 1.8)]
+
+
+def self_gate_failures(results):
+    """The SELF_GATES whose call costs Soulshale more than the limit times its reference call."""
+    failures = []
+    soul = results.get("soulshale", {}).get("vbench", {})
+    for name, ref, limit in SELF_GATES:
+        a, b = soul.get(ref), soul.get(name)
+        if not a or not b:
+            failures.append(f"gate {name}: not measured")
+        elif b / a > limit:
+            failures.append(f"gate {name}: {b / a:.2f}× of {ref} is above {limit}×")
+    return failures
+
+
 def gate_failures(gates, results):
     """The gates (``CALL=MAX``) whose VBench call costs Soulshale more than MAX times Paper's."""
     failures = []
@@ -226,6 +247,8 @@ def main():
             failures.append(f"{kind}: {e}")
             pt.log(f"FAILED {kind}: {e} (see {os.path.join(args.out, 'run', 'load', kind)})")
     failures += gate_failures(args.gate, results)
+    if "soulshale" in results:
+        failures += self_gate_failures(results)
     report = {"plugins": args.plugins.split(","), "bots": args.bots, "hold_s": args.hold,
               "paper_version": args.paper_version, "results": results, "failures": failures}
     with open(os.path.join(args.out, "report.json"), "w") as fh:

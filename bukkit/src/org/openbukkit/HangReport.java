@@ -105,7 +105,8 @@ final class HangReport {
         } else {
             out.append("No deadlocked Java threads.\n");
         }
-        List<Map.Entry<Thread, StackTraceElement[]>> all = new ArrayList<>(Thread.getAllStackTraces().entrySet());
+        List<Map.Entry<Thread, StackTraceElement[]>> all =
+                new ArrayList<>(Thread.getAllStackTraces().entrySet());
         all.sort(Comparator.comparing(e -> e.getKey().getName()));
         out.append("Java threads (").append(all.size()).append("):\n");
         for (Map.Entry<Thread, StackTraceElement[]> e : all) {

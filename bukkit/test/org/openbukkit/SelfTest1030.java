@@ -21,7 +21,9 @@ final class SelfTest1030 {
     static void run() throws InterruptedException {
         HangReport.register();
         String calm = HangReport.dump();
-        check(calm.startsWith("No deadlocked Java threads.\n"), "dump without deadlock: " + calm.lines().findFirst());
+        check(
+                calm.startsWith("No deadlocked Java threads.\n"),
+                "dump without deadlock: " + calm.lines().findFirst());
         check(calm.contains("\"" + Thread.currentThread().getName() + "\" #"), "dump names this thread");
         check(calm.contains("org.openbukkit.HangReport.dump("), "dump has this thread's stack");
 
@@ -41,7 +43,9 @@ final class SelfTest1030 {
                 Thread.sleep(10);
                 dump = HangReport.dump();
             }
-            check(dump.startsWith("Deadlocked Java threads:\n"), "deadlock found: " + dump.lines().findFirst());
+            check(
+                    dump.startsWith("Deadlocked Java threads:\n"),
+                    "deadlock found: " + dump.lines().findFirst());
             String head = dump.substring(0, dump.indexOf("Java threads ("));
             check(
                     head.contains("\"selftest-deadlock-a\"") && head.contains("held by \"selftest-deadlock-b\""),

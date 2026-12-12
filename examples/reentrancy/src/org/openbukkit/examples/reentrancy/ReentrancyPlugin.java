@@ -88,8 +88,10 @@ public final class ReentrancyPlugin extends JavaPlugin implements Listener {
         int minY = world.getMinHeight();
         // The blocks first: reading them generates the chunks where nothing did yet.
         String[] lines = {
-            "blocks: " + world.getBlockAt(0, SURFACE, 0).getType() + " " + world.getBlockAt(0, SURFACE - 1, 0).getType()
-                    + " " + world.getBlockAt(0, SURFACE - 10, 0).getType() + " " + world.getBlockAt(0, minY, 0).getType()
+            "blocks: " + world.getBlockAt(0, SURFACE, 0).getType() + " "
+                    + world.getBlockAt(0, SURFACE - 1, 0).getType()
+                    + " " + world.getBlockAt(0, SURFACE - 10, 0).getType() + " "
+                    + world.getBlockAt(0, minY, 0).getType()
                     + " cave " + world.getBlockAt(8, minY + 10, 8).getType(),
             "highest block: " + world.getHighestBlockYAt(0, 0),
             "biome: " + world.getBiome(0, SURFACE, 0).getKey(),

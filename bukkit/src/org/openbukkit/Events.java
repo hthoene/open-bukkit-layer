@@ -330,8 +330,7 @@ final class Events {
             return false;
         }
         MemorySegment out = Native.scratch().reset().alloc(4);
-        return SoulEvents.take_stages(Native.plugin, ctx, out) == SoulCore.status.OK
-                && out.get(JAVA_INT, 0) != 0;
+        return SoulEvents.take_stages(Native.plugin, ctx, out) == SoulCore.status.OK && out.get(JAVA_INT, 0) != 0;
     }
 
     /**

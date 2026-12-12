@@ -797,7 +797,7 @@ public abstract class VServer extends VServerWorlds {
 
     @Override
     public boolean isPrimaryThread() {
-        return !Ctx.current().equals(MemorySegment.NULL);
+        return Ctx.primary();
     }
 
     @Override

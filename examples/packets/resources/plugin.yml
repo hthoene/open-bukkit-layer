@@ -3,7 +3,9 @@ version: 1.0.0
 main: org.openbukkit.examples.packets.PacketsPlugin
 api-version: '1.21'
 depend: [ProtocolLib]
-description: Test helper of scripts/scenario-test.sh. Uses ProtocolLib as plugins do - drops incoming chat with "secret" in it, hides system messages with "hidden" in them and sends a title packet with /plsend.
+description: Test helper of scripts/scenario-test.sh. Uses ProtocolLib as plugins do - drops incoming chat with "secret" in it, hides system messages with "hidden" in them sends a title packet with /plsend and names the packet types ProtocolLib cannot find on the server with /pltypes.
 commands:
   plsend:
     description: Sends a title packet through ProtocolLib to the player.
+  pltypes:
+    description: Names the packet types ProtocolLib knows but cannot find on this server.

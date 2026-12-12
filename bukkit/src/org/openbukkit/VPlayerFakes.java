@@ -212,6 +212,28 @@ public interface VPlayerFakes extends Player {
         onWorld(() -> SoulPlayers.load_data(Ctx.current(), Native.scratch().uuid(uuid)), "Player.loadData");
     }
 
+    /**
+     * Paper's {@code saveData}: the player's data file written from its live state now
+     * ({@code players.save_live}, without statistics and advancements); a {@link #loadData}
+     * after it reads that state. Nothing for a player that is not online. From an async task it
+     * waits for the player's world.
+     */
+    @Override
+    default void saveData() {
+        if (!isOnline()) {
+            return;
+        }
+        if (Ctx.asyncTask()) {
+            Layer.server.scheduler.onWorldAndWait(((VPlayer) this).worldId(), () -> {
+                saveData();
+                return null;
+            });
+            return;
+        }
+        UUID uuid = getUniqueId();
+        onWorld(() -> SoulPlayers.save_live(Ctx.current(), Native.scratch().uuid(uuid)), "Player.saveData");
+    }
+
     // ----- Calls on the player's world
 
     /**

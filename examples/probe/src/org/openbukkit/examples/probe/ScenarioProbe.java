@@ -128,6 +128,16 @@ final class ScenarioProbe implements CommandExecutor {
                 }
                 yield p != null;
             }
+            // saveData, then the inventory cleared, then loadData in one go: the saved items come back.
+            case "saveload" -> {
+                Player p = Bukkit.getPlayerExact(a[0]);
+                if (p != null) {
+                    p.saveData();
+                    p.getInventory().clear();
+                    p.loadData();
+                }
+                yield p != null;
+            }
             default -> Map.of("error", "unknown query " + kind);
         };
     }

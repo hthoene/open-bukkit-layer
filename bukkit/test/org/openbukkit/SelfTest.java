@@ -395,13 +395,14 @@ public final class SelfTest {
                         && player.getUnsaturatedRegenRate() == 80
                         && player.getStarvationRate() == 80,
                 "Vanilla food regeneration rates");
-        // Paper's loadData reads the data file over the online player (the scenario test's
-        // "Player.loadData" compares it with Paper); a player object that is not online has no
-        // live state to load into and stays as it is.
+        // Paper's saveData and loadData write and read the data file of the online player (the
+        // scenario test's "Player.loadData" compares them with Paper); a player object that is
+        // not online has no live state to save or load into and stays as it is.
+        player.saveData();
         player.loadData();
         check(
                 !player.isOnline() && player.getName().equals("Alex"),
-                "loadData of a player that is not online changes nothing");
+                "saveData and loadData of a player that is not online change nothing");
         withoutMojangClasses();
         SelfTestKinds.nmsDetection();
         SelfTestKinds.apiGaps(world);

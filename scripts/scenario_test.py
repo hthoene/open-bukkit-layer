@@ -12,7 +12,10 @@ output of console commands). Report in <out>/report.md and report.json.
 
 A side whose server does not start or whose bots do not join makes the scenario broken and the
 run fail (exit 1), as does a Paper side that leaves a plugin of the scenario disabled or unloaded
-(no reference to compare with) unless the scenario names that as its reference_gap.
+(no reference to compare with) unless the scenario names that as its reference_gap (or the plugin
+refuses the Minecraft version on both servers: unsupported, see scripts/scenarios.py). With --suite
+the scenarios whose marker held run once more with Paper's newest build and their plugins' newest
+versions where these are newer than the pins; the run fails when a marker no longer holds there.
 
 Step syntax (strings):
   con <command>            a console command (server stdin)
@@ -30,6 +33,7 @@ Step syntax (strings):
 
 import argparse
 import concurrent.futures
+import copy
 import json
 import os
 import re
@@ -50,6 +54,9 @@ import scenarios as sc  # noqa: E402
 BOTS = {"a": "pt00000", "b": "pt00001"}
 STEP_PAUSE = 1.2
 PAPER_PROPERTIES_EXTRA = ""
+PAPER_BUILDS = "https://fill.papermc.io/v3/projects/paper/versions/{}/builds"
+# The statuses of a scenario whose marker (reference_gap, unsupported) holds.
+GAP_STATUSES = ("no-reference", "unsupported")
 
 
 def log(*a):
@@ -485,14 +492,28 @@ def run_scenario(args, scenario, jars, port):
     # A side that did not run, or a reference that does not run the scenario's plugins, leaves
     # nothing to compare: never a pass.
     failed = [f"{name} run failed: {e}" for name, e in (("Paper", paper.error), ("Soulshale", soul.error)) if e]
-    gap = scenario.get("reference_gap") if paper.plugin_problem else None
-    if paper.plugin_problem and not gap:
+    unsupported = scenario.get("unsupported")
+    if unsupported and not all(s.plugin_problem and s.server and re.search(unsupported["log"], s.server.text())
+                               for s in (paper, soul)):
+        unsupported = None
+    gap = None
+    if not unsupported and scenario.get("reference_gap"):
+        when = scenario.get("gap_when")
+        holds = re.search(when[1], json.dumps(paper.results.get(when[0]))) if when else paper.plugin_problem
+        gap = scenario["reference_gap"] if holds else None
+    if paper.plugin_problem and not gap and not unsupported:
         failed.append(f"Paper (the reference) has plugins not running: {paper.plugin_problem}")
     if failed:
         out["status"] = "broken"
         out["error"] = "; ".join(failed)
         return out
     out["new_errors"] = new_errors(paper, soul, scenario.get("mask", []))
+    if unsupported:
+        # The plugin refuses this Minecraft version on both servers: nothing runs to compare.
+        out["unsupported"] = unsupported["why"]
+        out["diffs"] = {}
+        out["status"] = "errors" if out["new_errors"] else "unsupported"
+        return out
     if gap:
         # Soulshale alone: its plugins run, and no probe answers an error.
         out["reference_gap"] = gap
@@ -509,12 +530,13 @@ def run_scenario(args, scenario, jars, port):
 
 # ---------------------------------------------------------------- templates
 
-def paper_template(args):
+def paper_template(args, jar=None, name="paper-template"):
     """A Paper directory after one start: its libraries, patched jar and generated world."""
-    template = os.path.join(args.out, "paper-template")
+    jar = jar or args.paper
+    template = os.path.join(args.out, name)
     # The template of another Paper jar (an earlier reference version) is made again.
     stamp = os.path.join(template, "paper.source")
-    source = os.path.realpath(args.paper)
+    source = os.path.realpath(jar)
     if os.path.isdir(os.path.join(template, "world")) and os.path.exists(stamp):
         with open(stamp) as fh:
             if fh.read() == source:
@@ -522,7 +544,7 @@ def paper_template(args):
     log("first Paper run: unpacking Paper and generating the world ...")
     shutil.rmtree(template, ignore_errors=True)
     os.makedirs(os.path.join(template, "plugins"))
-    shutil.copy2(args.paper, os.path.join(template, "paper.jar"))
+    shutil.copy2(jar, os.path.join(template, "paper.jar"))
     if getattr(args, "mojang", None):
         # Mojang's server jar from the cache: Paper's launcher downloads it otherwise.
         os.makedirs(os.path.join(template, "cache"))
@@ -566,6 +588,64 @@ def soulshale_template(args):
     return template
 
 
+# ---------------------------------------------------------------- re-test of the known gaps
+
+def newest_paper(args):
+    """Paper's newest build of --paper-version if it is newer than --paper-build: (build, verified jar)."""
+    builds = [b for b in pt.http_json(PAPER_BUILDS.format(args.paper_version)) if isinstance(b.get("id"), int)]
+    newest = max(builds, key=lambda b: b["id"], default=None)
+    if newest is None or newest["id"] <= args.paper_build:
+        return None
+    download = newest["downloads"]["server:default"]
+    digest = download["checksums"]["sha256"]
+    jar = plugin_lock.fetch_verified(download["url"], digest, os.path.join(args.cache, "paper", f"paper-{digest}.jar"))
+    return newest["id"], jar
+
+
+def retests(args, catalogue, gaps, results):
+    """The scenarios whose reference_gap or unsupported marker held, once more with Paper's newest
+    build and their plugins' newest versions (the hangar and modrinth pins, as --pin would renew
+    them) where these are newer than the pins: [(scenario, jars, args)]. What cannot be looked up
+    becomes a broken result."""
+    if not gaps:
+        return []
+    ns = args
+    try:
+        paper = newest_paper(args)
+    except Exception as e:  # noqa: BLE001 - reported as a broken result, the plugin re-tests go on
+        results.append({"name": "Re-test with the newest Paper build", "plugins": [], "status": "broken",
+                        "error": f"Paper {args.paper_version}: {e}"})
+        paper = None
+    if paper:
+        ns = argparse.Namespace(**vars(args))
+        ns.paper_template = paper_template(args, paper[1], "paper-template-newest")
+    lock = plugin_lock.load(args.lock)
+    out = []
+    for s in gaps:
+        row = next(r for r in results if r["name"] == s["name"])
+        names = [p for p in s["plugins"] if ":" not in p]
+        try:
+            newer = plugin_lock.pin(copy.deepcopy(lock), names)
+        except Exception as e:  # noqa: BLE001 - reported, the other scenarios go on
+            results.append({"name": f"{s['name']} (newest)", "plugins": s["plugins"], "status": "broken",
+                            "retest_of": s["name"], "error": f"newest plugin versions: {e}"})
+            continue
+        what = ([f"Paper build {paper[0]}"] if paper else []) + [
+            f"{k} {e.get('version', '')}" for k, e in sorted(newer.items()) if e.get("url") != lock.get(k, {}).get("url")]
+        if not what:
+            row["retest"] = "nothing newer than the pins"
+            continue
+        row["retest"] = "re-tested with " + ", ".join(what)
+        retest = dict(s, name=f"{s['name']} (newest: {', '.join(what)})", retest_of=s["name"])
+        jars, why = resolve_jars(ns, plugin_lock.LockedStore(args.cache, newer, args.java_home), catalogue, s["plugins"])
+        if why:
+            results.append({"name": retest["name"], "plugins": s["plugins"], "status": "broken",
+                            "retest_of": s["name"], "error": why})
+        else:
+            out.append((retest, jars, ns))
+    return out
+
+
 # ---------------------------------------------------------------- main
 
 def resolve_jars(args, store, catalogue, names):
@@ -602,6 +682,7 @@ def main():
     ap.add_argument("--local", default="", help="folder of the local test plugins (local:<name>.jar)")
     ap.add_argument("--paper", required=True, help="the Paper server jar")
     ap.add_argument("--paper-version", default="", help="its Minecraft version (for the report)")
+    ap.add_argument("--paper-build", type=int, default=0, help="its build (the suite re-tests the known gaps on newer ones)")
     ap.add_argument("--java-home", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--cache", required=True)
@@ -645,27 +726,32 @@ def main():
         if why:
             results.append({"name": s["name"], "plugins": s["plugins"], "status": "skip", "skip": why})
         else:
-            todo.append((s, jars))
+            todo.append((s, jars, args))
     log(f"running {len(todo)} scenarios, {args.jobs} at a time ...")
     ports = [args.port + 2 + 2 * i for i in range(args.jobs)]
     lock = threading.Lock()
 
     def one(item):
-        s, jars = item
+        s, jars, a = item
         with lock:
             port = ports.pop()
         try:
-            r = run_scenario(args, s, jars, port)
+            r = run_scenario(a, s, jars, port)
         finally:
             with lock:
                 ports.append(port)
+        if "retest_of" in s:
+            r["retest_of"] = s["retest_of"]
         log(f"{r['status']:>10}  {s['name']}")
         return r
 
     with concurrent.futures.ThreadPoolExecutor(args.jobs) as ex:
         results += list(ex.map(one, todo))
+        if args.suite:
+            held = {r["name"] for r in results if r["status"] in GAP_STATUSES}
+            results += list(ex.map(one, retests(args, catalogue, [s for s, _, _ in todo if s["name"] in held], results)))
     order = {s["name"]: i for i, s in enumerate(sc.SCENARIOS)}
-    results.sort(key=lambda r: order.get(r["name"], 999))
+    results.sort(key=lambda r: (order.get(r.get("retest_of", r["name"]), 999), "retest_of" in r))
     report(args, results)
     broken = [r for r in results if r["status"] == "broken"]
     for r in broken:
@@ -673,7 +759,14 @@ def main():
     for r in results:
         if r["status"] == "no-reference":
             log(f"no reference for {r['name']} ({r['reference_gap']}): Soulshale side checked alone")
-    if broken or args.suite and any(r["status"] not in ("pass", "no-reference") for r in results):
+        elif r["status"] == "unsupported":
+            log(f"unsupported: {r['name']} ({r['unsupported']}): nothing to compare")
+    # A marker that no longer holds with newer versions: renew the pins, then adjust the marker.
+    closed = [r for r in results if "retest_of" in r and r["status"] not in GAP_STATUSES]
+    for r in closed:
+        log(f"FAILED {r['name']}: the known gap of {r['retest_of']} no longer holds ({r['status']}): renew the pins "
+            "(scripts/scenario-test.sh --pin, nms/paper.txt) and adjust its marker in scripts/scenarios.py")
+    if broken or closed or args.suite and any(r["status"] not in ("pass",) + GAP_STATUSES for r in results):
         sys.exit(1)
 
 
@@ -702,6 +795,10 @@ def report(args, results):
                 detail = (detail + "; " if detail else "") + f"{len(r['new_errors'])} errors only on Soulshale"
             if r.get("reference_gap"):
                 detail = f"no reference: {r['reference_gap']}" + ("; " + detail if detail else "")
+            if r.get("unsupported"):
+                detail = f"unsupported: {r['unsupported']}" + ("; " + detail if detail else "")
+            if r.get("retest"):
+                detail += f" ({r['retest']})"
         lines.append(f"| {r['name']} | {', '.join(r['plugins'])} | {r['status']} | {short(detail)} |")
     errors = [r for r in results if r.get("new_errors")]
     if errors:

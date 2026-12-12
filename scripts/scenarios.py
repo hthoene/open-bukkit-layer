@@ -6,10 +6,20 @@ are in creative mode on a smooth stone platform at y 199 from (-4, -4) to (8, 4)
 "mask": regular expressions replaced by "#" in recorded texts (random or timing values).
 "drop": regular expressions of chat and console lines left out (lines only timing produces).
 "reference_gap": why a plugin of the scenario cannot run on the Paper reference (the plugin's own
-incompatibility with that Minecraft version). Only while Paper really leaves a plugin disabled or
+incompatibility with that Minecraft version, or a Paper bug, see gap_when). Only while Paper really leaves a plugin disabled or
 unloaded: then the Soulshale side runs alone (it must start, its bots join, every plugin enables,
 no probe answers an error, no errors only it logs), status no-reference. Otherwise the scenario
 compares as usual.
+"gap_when": [<label>, <regex>]: the reference_gap holds while Paper's recorded result of <label>
+(as JSON) matches <regex>, instead of while Paper leaves a plugin disabled (Paper runs the plugin
+but does something wrong).
+"unsupported": {"why", "log"}: the plugin refuses this Minecraft version on every server (its own
+version check). While both servers leave it disabled and both logs match "log", nothing can be
+compared: status unsupported.
+The suite re-tests every scenario with a reference_gap or unsupported against the newest Paper
+build and plugin versions when they are newer than the pins (scenario_test.py --suite; only the
+hangar and modrinth pins are looked up, url and build pins are renewed by hand); it fails once the
+marker no longer holds there.
 """
 
 NUMBERS = [r"\d+(\.\d+)?"]
@@ -175,7 +185,9 @@ SCENARIOS = [
         "probe trusted blocks world 23 199 3 23 199 3", "a /claimslist", "chat trusted",
     ]},
     {"name": "DecentHolograms", "plugins": ["DecentHolograms"],
-     "reference_gap": "DecentHolograms 2.10.2 disables itself on Paper 26.4 (unsupported server version)",
+     # 2.10.2 has NMS modules up to 26.3 only.
+     "unsupported": {"why": "DecentHolograms 2.10.2 has no support for Minecraft 26.4 and disables itself",
+                     "log": r"Unsupported server version"},
      "steps": [
         "a /dh create scenholo &aHello World", "wait 1", "a /dh line add scenholo 1 Second line", "wait 1",
         "run list dh list", "chat out",
@@ -320,6 +332,10 @@ SCENARIOS = [
     # The fixed set (SUITE) beyond the scenarios above: plot worlds, skins, packets, NPCs and
     # block logs.
     {"name": "PlotSquared", "plugins": ["PlotSquared", "WorldEdit", "Multiverse-Core"], "mask": NUMBERS,
+     "reference_gap": "Paper 26.4 ignores the ChunkGenerator of a world a plugin creates (WorldCreator.generator):"
+                      " the plot world is Vanilla terrain without plots, the bots drown",
+     # No road block (quartz) of PlotSquared's generator around the first plot.
+     "gap_when": ["ground", r"^\{(?!.*quartz_block)"],
      "drop": [r"[Gg]enerat", r"Preparing", r"took \d+"], "steps": [
         "con mv create plots normal -s 7 -g PlotSquared", "wait 40", "probe worlds worlds",
         "con mv tp pt00000 plots", "con mv tp pt00001 plots", "wait 5", "chat _tp",

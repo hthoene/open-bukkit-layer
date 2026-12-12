@@ -36,6 +36,18 @@ public interface VPlayerGaps extends Player {
             throw new IllegalArgumentException(
                     "Unknown effect " + effect.getType().getKey());
         }
+        if (ClientApi.on()) {
+            ClientApi.showEffect(
+                    getUniqueId(),
+                    entity.getEntityId(),
+                    effect.getType().getKey().toString(),
+                    effect.getAmplifier(),
+                    effect.getDuration(),
+                    (effect.isAmbient() ? org.openbukkit.abi.SoulEntities.effect_flag.AMBIENT : 0)
+                            | (effect.hasParticles() ? 0 : org.openbukkit.abi.SoulEntities.effect_flag.HIDE_PARTICLES)
+                            | (effect.hasIcon() ? 0 : org.openbukkit.abi.SoulEntities.effect_flag.HIDE_ICON));
+            return;
+        }
         int flags = (effect.isAmbient() ? 1 : 0) | (effect.hasParticles() ? 2 : 0) | (effect.hasIcon() ? 4 : 0);
         ClientPackets.send(
                 getUniqueId(),
@@ -56,6 +68,11 @@ public interface VPlayerGaps extends Player {
         int id = VMenuViews.registryId("minecraft:mob_effect", type.getKey());
         if (id < 0) {
             throw new IllegalArgumentException("Unknown effect " + type.getKey());
+        }
+        if (ClientApi.on()) {
+            ClientApi.hideEffect(
+                    getUniqueId(), entity.getEntityId(), type.getKey().toString());
+            return;
         }
         ClientPackets.send(
                 getUniqueId(),
@@ -84,6 +101,10 @@ public interface VPlayerGaps extends Player {
         data.remove("y");
         data.remove("z");
         byte[] named = BinaryNbt.write(data);
+        if (ClientApi.on()) {
+            ClientApi.showBlockEntity(getUniqueId(), location, (String) type, named);
+            return;
+        }
         ClientPackets.Buf b = new ClientPackets.Buf().i64(blockPos(location)).varInt(typeId);
         // Network NBT: the root's type byte without its name.
         b.u8(named[0]);

@@ -1159,7 +1159,7 @@ public final class SoulPlayers {
     }
 
     private static final class H_send_chat {
-        static final MethodHandle H = Native.link(T.TABLE, 400, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, "players.send_chat", 400, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, ADDRESS), false);
     }
     /** players.send_chat [global] (normal). */
     public static int send_chat(int plugin, MemorySegment player, MemorySegment chat) {
@@ -1174,7 +1174,7 @@ public final class SoulPlayers {
     }
 
     private static final class H_delete_chat {
-        static final MethodHandle H = Native.link(T.TABLE, 408, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, SoulCore.Bytes.LAYOUT), false);
+        static final MethodHandle H = Native.link(T.TABLE, "players.delete_chat", 408, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, SoulCore.Bytes.LAYOUT), false);
     }
     /** players.delete_chat [global] (normal). */
     public static int delete_chat(int plugin, MemorySegment player, MemorySegment signature) {

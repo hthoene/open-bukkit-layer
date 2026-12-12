@@ -219,7 +219,7 @@ public final class SoulAdvancements {
     }
 
     private static final class H_toast {
-        static final MethodHandle H = Native.link(T.TABLE, 48, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, "advancements.toast", 48, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, ADDRESS), false);
     }
     /** advancements.toast [global] (normal). */
     public static int toast(int plugin, MemorySegment player, MemorySegment spec) {

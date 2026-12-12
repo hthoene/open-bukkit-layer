@@ -1059,7 +1059,7 @@ public final class SoulClient {
     }
 
     private static final class H_request_cookie {
-        static final MethodHandle H = Native.link(T.TABLE, 344, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, SoulCore.Str.LAYOUT), false);
+        static final MethodHandle H = Native.link(T.TABLE, "client.request_cookie", 344, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, SoulCore.Str.LAYOUT), false);
     }
     /** client.request_cookie [global] (normal). */
     public static int request_cookie(int plugin, MemorySegment player, MemorySegment key) {

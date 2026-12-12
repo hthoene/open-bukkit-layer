@@ -388,7 +388,7 @@ public final class SoulCommands {
     }
 
     private static final class H_grant {
-        static final MethodHandle H = Native.link(T.TABLE, 64, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, SoulCore.Str.LAYOUT, JAVA_INT, JAVA_INT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, "commands.grant", 64, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Uuid.LAYOUT, SoulCore.Str.LAYOUT, JAVA_INT, JAVA_INT, ADDRESS), false);
     }
     /** commands.grant [global] -> u64 (normal). */
     public static int grant(int plugin, MemorySegment player, MemorySegment node, int value, int ticks, MemorySegment out) {
@@ -403,7 +403,7 @@ public final class SoulCommands {
     }
 
     private static final class H_revoke {
-        static final MethodHandle H = Native.link(T.TABLE, 72, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_LONG), false);
+        static final MethodHandle H = Native.link(T.TABLE, "commands.revoke", 72, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_LONG), false);
     }
     /** commands.revoke [global] (normal). */
     public static int revoke(int plugin, long grant) {
@@ -418,7 +418,7 @@ public final class SoulCommands {
     }
 
     private static final class H_remove {
-        static final MethodHandle H = Native.link(T.TABLE, 80, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Str.LAYOUT, ADDRESS), false);
+        static final MethodHandle H = Native.link(T.TABLE, "commands.remove", 80, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Str.LAYOUT, ADDRESS), false);
     }
     /** commands.remove [host] -> Bool (normal). */
     public static int remove(int plugin, MemorySegment name, MemorySegment out) {

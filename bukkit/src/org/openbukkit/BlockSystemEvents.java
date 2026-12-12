@@ -408,13 +408,15 @@ final class BlockSystemEvents {
      */
     static void physicsBatch(MemorySegment header) {
         MemorySegment b = header.reinterpret(SoulEvents.PhysicsBatchEvent.SIZE);
-        int count = b.get(JAVA_INT, SoulEvents.PhysicsBatchEvent.count);
+        long count = b.get(JAVA_LONG, SoulEvents.PhysicsBatchEvent.entries + SoulCore.Items.len);
         if (count <= 0
                 || w(b, SoulEvents.PhysicsBatchEvent.world) == null
                 || !Events.listens(BlockPhysicsEvent.class)) {
             return;
         }
-        MemorySegment entries = b.get(java.lang.foreign.ValueLayout.ADDRESS, SoulEvents.PhysicsBatchEvent.entries)
+        MemorySegment entries = b.get(
+                        java.lang.foreign.ValueLayout.ADDRESS,
+                        SoulEvents.PhysicsBatchEvent.entries + SoulCore.Items.ptr)
                 .reinterpret(count * SoulEvents.PhysicsEntry.SIZE);
         MemorySegment rec = physicsRecord();
         rec.fill((byte) 0);
@@ -426,7 +428,7 @@ final class BlockSystemEvents {
                 JAVA_INT,
                 SoulEvents.PhysicsEvent.source_state,
                 b.get(JAVA_INT, SoulEvents.PhysicsBatchEvent.source_state));
-        for (int entryIndex = 0; entryIndex < count; entryIndex++) {
+        for (long entryIndex = 0; entryIndex < count; entryIndex++) {
             MemorySegment entry =
                     entries.asSlice(entryIndex * SoulEvents.PhysicsEntry.SIZE, SoulEvents.PhysicsEntry.SIZE);
             rec.set(JAVA_INT, SoulCore.EventHeader.cancelled, 0);

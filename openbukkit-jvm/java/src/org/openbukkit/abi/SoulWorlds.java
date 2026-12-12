@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.worlds 1.15: its constants, records and functions. */
+/** Interface soulshale.worlds 1.16: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulWorlds {
     private SoulWorlds() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 15;
+    public static final int VERSION_MINOR = 16;
 
     /** Constants world_prop. */
     public static final class world_prop {
@@ -219,7 +219,7 @@ public final class SoulWorlds {
     /** Record WorldInfo: layout, size and field offsets. */
     public static final class WorldInfo {
         private WorldInfo() {}
-        public static final long SIZE = 88;
+        public static final long SIZE = 104;
         public static final long size = 0;
         public static final long world = 4;
         public static final long environment = 12;
@@ -230,6 +230,7 @@ public final class SoulWorlds {
         public static final long min_y = 64;
         public static final long height = 68;
         public static final long dimension_type = 72;
+        public static final long dimension_dir = 88;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             JAVA_INT.withName("size"),
             SoulCore.WorldHandle.LAYOUT.withName("world"),
@@ -241,7 +242,8 @@ public final class SoulWorlds {
             SoulCore.Str.LAYOUT.withName("folder"),
             JAVA_INT.withName("min_y"),
             JAVA_INT.withName("height"),
-            SoulCore.Str.LAYOUT.withName("dimension_type")).withName("WorldInfo");
+            SoulCore.Str.LAYOUT.withName("dimension_type"),
+            SoulCore.Str.LAYOUT.withName("dimension_dir")).withName("WorldInfo");
     }
 
     /** Record WeatherInfo: layout, size and field offsets. */
@@ -514,7 +516,7 @@ public final class SoulWorlds {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.worlds";
     public static final int MAJOR = 1;
-    public static final int MINOR = 15;
+    public static final int MINOR = 16;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);

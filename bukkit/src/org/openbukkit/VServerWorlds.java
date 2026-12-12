@@ -30,9 +30,12 @@ public abstract class VServerWorlds extends VServerAccess {
         for (long handle : handles) {
             var s = Native.scratch();
             String[] name = {null};
+            boolean[] extra = {false};
             Native.forEach(sink -> SoulWorlds.info(Native.plugin, s.world(handle), sink), info -> {
-                if ((info.get(JAVA_INT, SoulWorlds.WorldInfo.flags) & SoulWorlds.world_flag.LOADED) != 0) {
+                int flags = info.get(JAVA_INT, SoulWorlds.WorldInfo.flags);
+                if ((flags & SoulWorlds.world_flag.LOADED) != 0) {
                     name[0] = Native.string(info.asSlice(SoulWorlds.WorldInfo.dimension, SoulCore.Str.SIZE));
+                    extra[0] = (flags & SoulWorlds.world_flag.EXTRA) != 0;
                 }
             });
             int id = Native.index(handle);
@@ -41,7 +44,7 @@ public abstract class VServerWorlds extends VServerAccess {
             }
             if (name[0] != null) {
                 try {
-                    worlds.set(id, (VWorld) VWorld.NEW.invokeExact(id, name[0]));
+                    worlds.set(id, (VWorld) VWorld.NEW.invokeExact(id, name[0], VWorld.defaultName(name[0], extra[0])));
                 } catch (Throwable t) {
                     throw Native.rethrow(t);
                 }
@@ -73,33 +76,40 @@ public abstract class VServerWorlds extends VServerAccess {
      */
     @Override
     public World createWorld(org.bukkit.WorldCreator creator) {
-        World existing = getWorld(creator.name());
-        if (existing != null) {
+        // As Paper: a creator key of another namespace (WorldCreator.ofKey, Iris's iris:<name>) is
+        // the dimension's key, a dimension of the default world; else minecraft:<name>
+        boolean keyed = !creator.key().getNamespace().equals(org.bukkit.NamespacedKey.MINECRAFT);
+        String key =
+                keyed ? creator.key().asString() : "minecraft:" + creator.name().toLowerCase(Locale.ROOT);
+        World byKey = keyed ? getWorld(creator.key()) : null;
+        if (byKey != null) {
+            return byKey;
+        }
+        String name = creator.name();
+        World existing = getWorld(name);
+        if (existing != null && !keyed) {
             return existing;
+        }
+        if (keyed) {
+            name = WorldNames.paperName(key, name, existing);
         }
         org.bukkit.generator.ChunkGenerator chunkGenerator = creator.generator();
         org.bukkit.generator.BiomeProvider biomeProvider = creator.biomeProvider();
         if (chunkGenerator == null) {
             // As CraftBukkit: the generator bukkit.yml names for the world; plugins that create
             // their worlds again at a start rely on it (Iris)
-            Map.Entry<org.bukkit.plugin.Plugin, String> named = namedGenerator(creator.name());
+            Map.Entry<org.bukkit.plugin.Plugin, String> named = namedGenerator(name);
             if (named != null) {
-                chunkGenerator = named.getKey().getDefaultWorldGenerator(creator.name(), named.getValue());
+                chunkGenerator = named.getKey().getDefaultWorldGenerator(name, named.getValue());
                 if (biomeProvider == null) {
-                    biomeProvider = named.getKey().getDefaultBiomeProvider(creator.name(), named.getValue());
+                    biomeProvider = named.getKey().getDefaultBiomeProvider(name, named.getValue());
                 }
             }
         }
-        boolean keyed = !creator.key().getNamespace().equals(org.bukkit.NamespacedKey.MINECRAFT);
-        String generator = chunkGenerator == null
-                ? null
-                : Generators.forCreator(
-                        keyed ? VWorld.paperName(creator.key().asString()) : creator.name(),
-                        chunkGenerator,
-                        biomeProvider);
+        String generator = chunkGenerator == null ? null : Generators.forCreator(name, chunkGenerator, biomeProvider);
         if (generator == null && (chunkGenerator != null || biomeProvider != null)) {
             getLogger()
-                    .warning("World " + creator.name() + ": "
+                    .warning("World " + name + ": "
                             + (chunkGenerator == null
                                     ? "a biome provider without a chunk generator is not supported yet"
                                     : "the server has no named world generators")
@@ -119,11 +129,7 @@ public abstract class VServerWorlds extends VServerAccess {
             default -> SoulWorlds.environment.NORMAL;
         };
         // before the record: asking the plugin may use this thread's scratch
-        String dimensionType = WorldStems.dimensionType(creator.name(), chunkGenerator);
-        // As Paper: a creator key of another namespace (WorldCreator.ofKey, Iris's iris:<name>) is
-        // the dimension's key, a dimension of the default world; else minecraft:<name>
-        String key =
-                keyed ? creator.key().asString() : "minecraft:" + creator.name().toLowerCase(Locale.ROOT);
+        String dimensionType = WorldStems.dimensionType(name, chunkGenerator);
         int id;
         // Its own memory, not the thread's scratch: the WorldInitEvent of a plugin-generated
         // world runs plugins while the server creates it (initCreated).
@@ -157,7 +163,7 @@ public abstract class VServerWorlds extends VServerAccess {
             // (which generates chunks while the server waits)
             double[] spawn = chunkGenerator == null
                     ? null
-                    : Generators.fixedSpawn(chunkGenerator, creator.name(), creator.environment(), creator.seed());
+                    : Generators.fixedSpawn(chunkGenerator, name, creator.environment(), creator.seed());
             if (spawn != null) {
                 spec.set(
                         java.lang.foreign.ValueLayout.JAVA_DOUBLE,
@@ -179,7 +185,7 @@ public abstract class VServerWorlds extends VServerAccess {
                                 | SoulWorlds.world_create_flag.SPAWN);
             }
             MemorySegment out = arena.allocate(SoulCore.WorldHandle.SIZE, 8);
-            CREATING.set(new Creating(creator, key, dimensionType));
+            CREATING.set(new Creating(creator, key, name, dimensionType));
             try {
                 Ctx.check(openWorld(spec, out), "Server.createWorld");
             } finally {
@@ -191,7 +197,7 @@ public abstract class VServerWorlds extends VServerAccess {
         VWorld world = world(id);
         boolean initialized = world != null && world.dimensionKey().equals(key);
         if (!initialized) {
-            world = register(id, key, creator, dimensionType);
+            world = register(id, key, name, creator, dimensionType);
         }
         // As Paper: WorldInitEvent before the world's chunks, WorldLoadEvent once its spawn is ready.
         if (!initialized) {
@@ -234,9 +240,15 @@ public abstract class VServerWorlds extends VServerAccess {
     }
 
     /** The world {@link #createWorld} is creating on this thread. */
-    private record Creating(org.bukkit.WorldCreator creator, String key, String dimensionType) {}
+    private record Creating(org.bukkit.WorldCreator creator, String key, String name, String dimensionType) {}
 
     private static final ThreadLocal<Creating> CREATING = new ThreadLocal<>();
+
+    /** The name of the world {@link #createWorld} is creating on this thread, if its key is {@code dimension}; null otherwise. */
+    String creatingName(String dimension) {
+        Creating c = CREATING.get();
+        return c != null && c.key.equals(dimension) ? c.name : null;
+    }
 
     /**
      * The server built the generator of a world (a plugin's): when it is the one {@link
@@ -261,7 +273,7 @@ public abstract class VServerWorlds extends VServerAccess {
             }
             id = Native.index(Native.handle(out, 0));
         }
-        VWorld world = register(id, c.key, c.creator, c.dimensionType);
+        VWorld world = register(id, c.key, c.name, c.creator, c.dimensionType);
         MemorySegment ctx = Ctx.current();
         Ctx.set(MemorySegment.NULL);
         try {
@@ -281,9 +293,9 @@ public abstract class VServerWorlds extends VServerAccess {
     }
 
     /** Makes a world {@link #createWorld} created known to the plugins. */
-    private VWorld register(int id, String key, org.bukkit.WorldCreator creator, String dimensionType) {
+    private VWorld register(int id, String key, String name, org.bukkit.WorldCreator creator, String dimensionType) {
         try {
-            VWorld world = (VWorld) VWorld.NEW.invokeExact(id, key);
+            VWorld world = (VWorld) VWorld.NEW.invokeExact(id, key, name);
             world.worldType = creator.type();
             world.structures = creator.generateStructures();
             if (dimensionType != null) {
@@ -340,23 +352,12 @@ public abstract class VServerWorlds extends VServerAccess {
     public World getWorld(String name) {
         for (VWorld w : worlds) {
             if (w != null
-                    && (w.getName().equalsIgnoreCase(name)
-                            || w.dimensionKey().equals(name)
-                            || name.equals(keyName(w)))) {
+                    && (w.getName().equalsIgnoreCase(name) || w.dimensionKey().equals(name))) {
                 return w;
             }
         }
+        WorldNames.missed(name, worlds);
         return null;
-    }
-
-    /**
-     * The name Paper's {@code WorldCreator(NamespacedKey)} gives a world of another namespace than
-     * {@code minecraft} ({@code <namespace>_<path>}): plugins look a world they created by key up
-     * by it (Worlds).
-     */
-    private static String keyName(VWorld w) {
-        String key = w.dimensionKey();
-        return key.startsWith("minecraft:") ? null : key.replace(':', '_');
     }
 
     @Override

@@ -23,7 +23,8 @@ final class WorldApi {
             String folder,
             int minY,
             int height,
-            String dimensionType) {}
+            String dimensionType,
+            String dimensionDir) {}
 
     /** A world's info; null when the server does not know the world. */
     static Info info(int world) {
@@ -39,7 +40,8 @@ final class WorldApi {
                         Native.string(item.asSlice(SoulWorlds.WorldInfo.folder, SoulCore.Str.SIZE)),
                         item.get(JAVA_INT, SoulWorlds.WorldInfo.min_y),
                         item.get(JAVA_INT, SoulWorlds.WorldInfo.height),
-                        dimensionType(item)));
+                        dimensionType(item),
+                        dimensionDir(item)));
         return status == SoulCore.status.OK ? found[0] : null;
     }
 
@@ -56,6 +58,15 @@ final class WorldApi {
             case SoulWorlds.environment.THE_END -> "minecraft:the_end";
             default -> "minecraft:overworld";
         };
+    }
+
+    /** The dimension folder of a {@code WorldInfo} (since worlds 1.16); empty from older servers. */
+    private static String dimensionDir(MemorySegment item) {
+        if (item.get(JAVA_INT, SoulWorlds.WorldInfo.size) < SoulWorlds.WorldInfo.dimension_dir + SoulCore.Str.SIZE) {
+            return "";
+        }
+        String dir = Native.string(item.asSlice(SoulWorlds.WorldInfo.dimension_dir, SoulCore.Str.SIZE));
+        return dir == null ? "" : dir;
     }
 
     /** An {@code Aabb} record in the thread's scratch. */

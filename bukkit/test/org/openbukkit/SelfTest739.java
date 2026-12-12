@@ -130,7 +130,7 @@ final class SelfTest739 {
     }
 
     private static void blocks() throws Throwable {
-        VWorld world = (VWorld) VWorld.NEW.invokeExact(0, "minecraft:overworld");
+        VWorld world = (VWorld) VWorld.NEW.invokeExact(0, "minecraft:overworld", "world");
         java.util.function.BiFunction<VWorld, String, VTileState> state =
                 (w, id) -> VTileKinds.of(w, 0, 64, 0, 1, Snbt.compound("{id:\"minecraft:" + id + "\"}"));
         var furnace = (org.bukkit.block.Furnace) state.apply(null, "furnace");

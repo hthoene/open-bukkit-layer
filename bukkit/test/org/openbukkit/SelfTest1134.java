@@ -27,7 +27,7 @@ final class SelfTest1134 {
             call.run();
             return false;
         } catch (UnsupportedOperationException e) {
-            return e.getMessage() != null && e.getMessage().contains("does not support this call");
+            return e.getMessage() != null && e.getMessage().startsWith("this server does not support ");
         }
     }
 

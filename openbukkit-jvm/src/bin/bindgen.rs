@@ -9,7 +9,10 @@
 //! its constants and records into `<class>Part1`, `<class>Part2`, ...: the class extends the first
 //! part and each part the next, so `SoulEvents.PlayerItemEvent` still names a record of a part.
 //! With `--header <path>` it also writes the C header of the ABI (`soulshale.h`) there. With
-//! `--check` it fails when the files on disk differ.
+//! `--baseline <dir>` it compares each unit with its released layout `<dir>/<unit>.snapshot` and
+//! refuses every removal or change (the interface only grows, so hosts and embedders built against
+//! a released layer keep working); additions are recorded there. With `--check` it fails when the
+//! files on disk differ.
 #![allow(
     clippy::expect_used,
     clippy::panic,
@@ -21,7 +24,7 @@ use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::path::PathBuf;
 
-use soulshale_abi::layout::{self, Abi, StructLayout};
+use soulshale_abi::layout::{self, Abi, Change, StructLayout};
 
 /// Functions that only read and never call back into a plugin: linked as "critical" (no thread
 /// state transition). Each also gets a `<name>_transition` variant with a normal linkage, for
@@ -546,17 +549,66 @@ fn parts(class: &str, unit: &Abi, blocks: &[String]) -> Vec<(String, String)> {
         .collect()
 }
 
+/// The major version of a unit's layout text (`abi <major>.<minor>`).
+fn major(text: &str) -> Option<&str> {
+    text.lines().next()?.strip_prefix("abi ")?.split('.').next()
+}
+
+/// Compares every unit with its released layout in `dir`: `Err` on a removal or change (never
+/// written), otherwise the layouts to record (additions, a new minor version, a new unit).
+fn baseline(dir: &std::path::Path) -> Result<Vec<(PathBuf, String)>, Vec<String>> {
+    let mut errors = Vec::new();
+    let mut record = Vec::new();
+    for entry in std::fs::read_dir(dir).expect("read the ABI baseline folder") {
+        let path = entry.expect("read the ABI baseline folder").path();
+        let stem = path
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .unwrap_or_default();
+        if !soulshale_abi::UNITS.iter().any(|(name, _)| *name == stem) {
+            errors.push(format!("{}: the unit was removed", path.display()));
+        }
+    }
+    for (area, unit) in soulshale_abi::UNITS {
+        let path = dir.join(format!("{area}.snapshot"));
+        let current = layout::render(unit);
+        let Ok(released) = std::fs::read_to_string(&path) else {
+            record.push((path, current));
+            continue;
+        };
+        if major(&released) != major(&current) {
+            errors.push(format!("{area}: the major version changed"));
+        }
+        match layout::compare(&released, &current) {
+            Ok(Change::Breaking(changes)) => {
+                errors.push(format!("{area}:\n  {}", changes.join("\n  ")));
+            }
+            Ok(_) if released != current => record.push((path, current)),
+            Ok(_) => {}
+            Err(e) => errors.push(format!("{}: {e}", path.display())),
+        }
+    }
+    if errors.is_empty() {
+        Ok(record)
+    } else {
+        Err(errors)
+    }
+}
+
 fn main() {
     let mut args = std::env::args().skip(1);
     let mut check = false;
     let mut dir = None;
     let mut header = None;
     let mut conformance = None;
+    let mut released = None;
     while let Some(a) = args.next() {
         if a == "--check" {
             check = true;
         } else if a == "--header" {
             header = args.next().map(PathBuf::from);
+        } else if a == "--baseline" {
+            released = args.next().map(PathBuf::from);
         } else if a == "--conformance" {
             conformance = args.next().map(PathBuf::from);
         } else {
@@ -565,7 +617,7 @@ fn main() {
     }
     let dir = dir
         .expect(
-            "usage: openbukkit-jvm-bindgen [--check] [--header <soulshale.h>] [--conformance <dir>] <java source dir>",
+            "usage: openbukkit-jvm-bindgen [--check] [--baseline <dir>] [--header <soulshale.h>] [--conformance <dir>] <java source dir>",
         )
         .join("org/openbukkit/abi");
     let mut aliases: HashMap<&'static str, String> = HashMap::new();
@@ -593,6 +645,28 @@ fn main() {
         }
     }
     let mut stale = false;
+    if let Some(dir) = released {
+        match baseline(&dir) {
+            Err(errors) => {
+                eprintln!(
+                    "the interface may only grow (hosts and embedders built against a released \
+                     layer must keep working): append instead of removing or changing\n{}",
+                    errors.join("\n")
+                );
+                std::process::exit(1);
+            }
+            Ok(record) => {
+                for (path, text) in record {
+                    if check {
+                        eprintln!("{} is out of date: run scripts/bindgen.sh", path.display());
+                        stale = true;
+                    } else {
+                        std::fs::write(&path, text).expect("write the ABI baseline");
+                    }
+                }
+            }
+        }
+    }
     if let Some(path) = header {
         // The C header of the pinned ABI, for hosts in other languages (embedding/).
         let text = soulshale_abi::cheader::render(soulshale_abi::UNITS);

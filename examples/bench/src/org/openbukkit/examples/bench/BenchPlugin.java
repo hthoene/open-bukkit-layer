@@ -170,7 +170,14 @@ public final class BenchPlugin extends JavaPlugin implements Listener {
             java.lang.management.ManagementFactory.getThreadMXBean();
 
     private static final List<TickProbe> TICK_PROBES = List.of(
-            new TickProbe("Entity.getLocation", e -> e.getLocation().getY()),
+            new TickProbe("Entity.getLocation", e -> {
+                Location at = e.getLocation();
+                if (at == null) {
+                    throw new IllegalStateException(
+                            "getLocation is null: " + e.getClass().getName() + " " + e);
+                }
+                return at.getY();
+            }),
             new TickProbe("Entity.isValid", e -> e.isValid() ? 1 : 0),
             new TickProbe("Entity.getType", e -> e.getType().ordinal()),
             new TickProbe("Entity.getVelocity", e -> e.getVelocity().getY()),

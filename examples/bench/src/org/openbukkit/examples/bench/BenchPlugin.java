@@ -129,24 +129,9 @@ public final class BenchPlugin extends JavaPlugin implements Listener {
      */
     private void events(CommandSender sender) {
         World world = getServer().getWorlds().get(0);
-        world.getChunkAt(0, 0).addPluginChunkTicket(this);
         String server = getServer().getName();
-        LivingEntity golem =
-                (LivingEntity) world.spawnEntity(new Location(world, 8.5, 250, 8.5), EntityType.IRON_GOLEM);
-        golem.setAI(false);
-        golem.setGravity(false);
-        golem.setSilent(true);
-        var source = org.bukkit.damage.DamageSource.builder(org.bukkit.damage.DamageType.OUT_OF_WORLD)
-                .build();
-        double full = golem.getHealth();
-        LongUnaryOperator round = n -> {
-            golem.setHealth(full);
-            for (long i = 0; i < n; i++) {
-                golem.setNoDamageTicks(0);
-                golem.damage(0.0005, source);
-            }
-            return n;
-        };
+        Golem golem = golem(world);
+        LongUnaryOperator round = golem.round();
         var handlers = org.bukkit.event.entity.EntityDamageEvent.getHandlerList();
         say(
                 sender,
@@ -168,9 +153,41 @@ public final class BenchPlugin extends JavaPlugin implements Listener {
         say(sender, line(server, "Damageable.damage (+1 trivial listener)", with));
         say(sender, line(server, "Damageable.damage (listener removed again)", without));
         say(sender, server + " vbench events: the trivial listener got " + counter.events + " of 150000 events");
-        golem.remove();
-        world.getChunkAt(0, 0).removePluginChunkTicket(this);
+        golem.remove(this);
         say(sender, server + " vbench events done");
+    }
+
+    /**
+     * An iron golem without AI at 8.5 250 8.5 (its chunk held by a ticket) and a round of
+     * {@code n} {@code Damageable.damage} calls on it: out_of_world damage of 0.0005, its
+     * invulnerability ticks set to 0 before each call and its health back to full before the
+     * round, so that every call fires {@code EntityDamageEvent}.
+     */
+    private record Golem(LivingEntity entity, LongUnaryOperator round) {
+        void remove(JavaPlugin plugin) {
+            entity.remove();
+            entity.getWorld().getChunkAt(0, 0).removePluginChunkTicket(plugin);
+        }
+    }
+
+    private Golem golem(World world) {
+        world.getChunkAt(0, 0).addPluginChunkTicket(this);
+        LivingEntity golem =
+                (LivingEntity) world.spawnEntity(new Location(world, 8.5, 250, 8.5), EntityType.IRON_GOLEM);
+        golem.setAI(false);
+        golem.setGravity(false);
+        golem.setSilent(true);
+        var source = org.bukkit.damage.DamageSource.builder(org.bukkit.damage.DamageType.OUT_OF_WORLD)
+                .build();
+        double full = golem.getHealth();
+        return new Golem(golem, n -> {
+            golem.setHealth(full);
+            for (long i = 0; i < n; i++) {
+                golem.setNoDamageTicks(0);
+                golem.damage(0.0005, source);
+            }
+            return n;
+        });
     }
 
     /** `count` rounds of 5000 calls: ns per call of each, in the thread's CPU time. */
@@ -183,6 +200,12 @@ public final class BenchPlugin extends JavaPlugin implements Listener {
             r.add((double) (CPU.getCurrentThreadCpuTime() - start) / n);
         }
         return r;
+    }
+
+    private static double middle(List<Double> rounds) {
+        List<Double> r = new ArrayList<>(rounds);
+        r.sort(null);
+        return r.get(r.size() / 2);
     }
 
     private static String line(String server, String name, List<Double> rounds) {
@@ -508,6 +531,33 @@ public final class BenchPlugin extends JavaPlugin implements Listener {
                     }
                     return n;
                 })));
+        // A cancellable server event with one trivial listener and with none, in turns and in the
+        // thread's CPU time: on the layer the event crosses from the native server into the JVM
+        // (see /vbench events); the ratio of the two is its cost on this machine. The other
+        // plugins' listeners are off meanwhile, so that it measures the event, not what they do.
+        Golem golem = golem(world);
+        HandlerList handlers = org.bukkit.event.entity.EntityDamageEvent.getHandlerList();
+        List<org.bukkit.plugin.RegisteredListener> others = Arrays.asList(handlers.getRegisteredListeners());
+        others.forEach(handlers::unregister);
+        DamageCounter counter = new DamageCounter();
+        List<Double> with = new ArrayList<>();
+        List<Double> without = new ArrayList<>();
+        try {
+            for (int k = 0; k < 6; k++) {
+                getServer().getPluginManager().registerEvents(counter, this);
+                rounds(golem.round(), k == 0 ? 10 : 1);
+                with.addAll(rounds(golem.round(), 3));
+                HandlerList.unregisterAll(counter);
+                rounds(golem.round(), k == 0 ? 10 : 1);
+                without.addAll(rounds(golem.round(), 3));
+            }
+        } finally {
+            HandlerList.unregisterAll(counter);
+            handlers.registerAll(others);
+            golem.remove(this);
+        }
+        out.add(String.format("%s vbench Damageable.damage (1 damage listener): %.1f ns", server, middle(with)));
+        out.add(String.format("%s vbench Damageable.damage (no damage listener): %.1f ns", server, middle(without)));
         return out;
     }
 }

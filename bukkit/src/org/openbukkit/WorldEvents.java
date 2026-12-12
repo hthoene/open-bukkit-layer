@@ -678,6 +678,36 @@ final class WorldEvents {
         }
     }
 
+    /** What a damage type key of an event means to the API, parsed once per key. */
+    private record DamageKind(String typeKey, NamespacedKey k, EntityDamageEvent.DamageCause cause) {
+        private static volatile DamageKind[] known = new DamageKind[64];
+
+        static DamageKind of(int key) {
+            DamageKind[] cache = known;
+            DamageKind kind = key > 0 && key < cache.length ? cache[key] : null;
+            if (kind == null) {
+                String name = Api.keyName(key);
+                String typeKey = name == null ? "" : name;
+                kind = new DamageKind(typeKey, NamespacedKey.fromString(typeKey), WorldEvents.cause(typeKey));
+                remember(key, kind);
+            }
+            return kind;
+        }
+
+        private static synchronized void remember(int key, DamageKind kind) {
+            // keys from 65536 on are parsed each time
+            if (key <= 0 || key >= 1 << 16) {
+                return;
+            }
+            DamageKind[] cache = known;
+            if (key >= cache.length) {
+                cache = java.util.Arrays.copyOf(cache, Math.min(1 << 16, Math.max(key + 1, cache.length * 2)));
+            }
+            cache[key] = kind;
+            known = cache;
+        }
+    }
+
     private static final class Damage extends Events.State {
         private final EntityDamageEvent event;
         private double damage;
@@ -700,14 +730,14 @@ final class WorldEvents {
             if (victim == null || ApiEvents.killing(victim)) {
                 return null;
             }
-            String typeKey = key(e, SoulEvents.EntityDamageEvent.damage_type);
+            DamageKind kind = DamageKind.of(e.get(JAVA_INT, SoulEvents.EntityDamageEvent.damage_type));
+            String typeKey = kind.typeKey;
             double amount = e.get(JAVA_FLOAT, SoulEvents.EntityDamageEvent.amount);
             UUID attackerId = uuid(e, SoulEvents.EntityDamageEvent.attacker);
             UUID directId = uuid(e, SoulEvents.EntityDamageEvent.direct);
             Entity attacker = entity(w, attackerId, null);
             Entity direct = directId.equals(attackerId) ? attacker : entity(w, directId, null);
-            NamespacedKey k = NamespacedKey.fromString(typeKey);
-            DamageType type = k == null ? null : Registry.DAMAGE_TYPE.get(k);
+            DamageType type = kind.k == null ? null : Registry.DAMAGE_TYPE.get(kind.k);
             DamageSource.Builder source = DamageSource.builder(type != null ? type : DamageType.GENERIC);
             if (attacker != null) {
                 source.withCausingEntity(attacker);
@@ -715,7 +745,7 @@ final class WorldEvents {
             if (direct != null) {
                 source.withDirectEntity(direct);
             }
-            EntityDamageEvent.DamageCause cause = cause(typeKey);
+            EntityDamageEvent.DamageCause cause = kind.cause;
             // The damager: the player behind a projectile when there is one (protection plugins
             // look for players), else the entity that hit.
             Entity damager = attacker instanceof VPlayer ? attacker : direct != null ? direct : attacker;

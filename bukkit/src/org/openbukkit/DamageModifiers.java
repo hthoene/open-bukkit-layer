@@ -25,6 +25,11 @@ import org.bukkit.tag.DamageTypeTags;
 final class DamageModifiers {
     private DamageModifiers() {}
 
+    private static final Function<Double, Double> SAME = d -> d;
+
+    /** A modifier that does not apply. */
+    private static final Function<Double, Double> NONE = d -> -0.0;
+
     record Modifiers(Map<DamageModifier, Double> values, Map<DamageModifier, Function<Double, Double>> functions) {}
 
     /**
@@ -34,25 +39,25 @@ final class DamageModifiers {
     static Modifiers of(LivingEntity victim, DamageType type, double amount, float protection) {
         Map<DamageModifier, Function<Double, Double>> f = new EnumMap<>(DamageModifier.class);
         boolean helmet = type != null && DamageTypeTags.DAMAGES_HELMET.isTagged(type) && hasHelmet(victim);
-        f.put(DamageModifier.BASE, d -> d);
-        f.put(DamageModifier.HARD_HAT, d -> helmet ? -(d - (double) ((float) (double) d * 0.75f)) : -0.0);
-        f.put(DamageModifier.BLOCKING, d -> -0.0);
+        f.put(DamageModifier.BASE, SAME);
+        f.put(DamageModifier.HARD_HAT, helmet ? d -> -(d - (double) ((float) (double) d * 0.75f)) : NONE);
+        f.put(DamageModifier.BLOCKING, NONE);
         boolean armor = type == null || !DamageTypeTags.BYPASSES_ARMOR.isTagged(type);
         float points = armor ? (float) value(victim, Attribute.ARMOR) : 0f;
         float toughness = armor ? (float) value(victim, Attribute.ARMOR_TOUGHNESS) : 0f;
-        f.put(DamageModifier.ARMOR, d -> armor ? -(d - afterArmor((float) (double) d, points, toughness)) : -0.0);
+        f.put(DamageModifier.ARMOR, armor ? d -> -(d - afterArmor((float) (double) d, points, toughness)) : NONE);
         boolean effects = type == null || !DamageTypeTags.BYPASSES_EFFECTS.isTagged(type);
         PotionEffect resistance = effects && (type == null || !DamageTypeTags.BYPASSES_RESISTANCE.isTagged(type))
                 ? effect(victim, PotionEffectType.RESISTANCE)
                 : null;
         f.put(
                 DamageModifier.RESISTANCE,
-                d -> resistance == null ? -0.0 : -(d - afterResistance((float) (double) d, resistance.getAmplifier())));
+                resistance == null ? NONE : d -> -(d - afterResistance((float) (double) d, resistance.getAmplifier())));
         boolean enchants =
                 effects && protection > 0f && (type == null || !DamageTypeTags.BYPASSES_ENCHANTMENTS.isTagged(type));
         f.put(
                 DamageModifier.MAGIC,
-                d -> !enchants || d <= 0 ? -0.0 : -(d - afterProtection((float) (double) d, protection)));
+                enchants ? d -> d <= 0 ? -0.0 : -(d - afterProtection((float) (double) d, protection)) : NONE);
         double absorption = absorption(victim);
         f.put(DamageModifier.ABSORPTION, d -> -Math.max(d - Math.max(d - absorption, 0.0), 0.0));
         Map<DamageModifier, Double> v = new EnumMap<>(DamageModifier.class);

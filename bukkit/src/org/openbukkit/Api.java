@@ -33,7 +33,7 @@ public final class Api {
         int key = SoulData.key(Native.plugin, s.str(name), out) == SoulCore.status.OK ? out.get(JAVA_INT, 0) : 0;
         if (key != 0) {
             KEYS.put(name, key);
-            NAMES.put(key, name.contains(":") ? name : "minecraft:" + name);
+            remember(key, name.contains(":") ? name : "minecraft:" + name);
         }
         return key;
     }
@@ -43,15 +43,40 @@ public final class Api {
         if (key == 0) {
             return null;
         }
-        String cached = NAMES.get(key);
+        String[] known = names;
+        String cached = key > 0 && key < known.length ? known[key] : NAMES.get(key);
         if (cached != null) {
             return cached;
         }
         String name = Native.readString(buf -> SoulData.key_name(Native.plugin, key, buf));
         if (name != null) {
-            NAMES.put(key, name);
+            remember(key, name);
         }
         return name;
+    }
+
+    /**
+     * Names of keys up to {@link #DENSE_KEYS} by key: the server counts keys up from 1, so the
+     * names the events read come from an array, without boxing or hashing; larger keys go to
+     * {@link #NAMES}. Grown by copy; a reader that sees the old array asks again.
+     */
+    private static volatile String[] names = new String[256];
+
+    private static final int DENSE_KEYS = 1 << 16;
+
+    private static synchronized void remember(int key, String name) {
+        if (key <= 0 || key >= DENSE_KEYS) {
+            NAMES.put(key, name);
+            return;
+        }
+        String[] known = names;
+        if (key >= known.length) {
+            known = java.util.Arrays.copyOf(known, Math.min(DENSE_KEYS, Math.max(key + 1, known.length * 2)));
+            known[key] = name;
+            names = known;
+        } else {
+            known[key] = name;
+        }
     }
 
     // ----- World handles

@@ -6,13 +6,18 @@
 package org.openbukkit.embed;
 
 import java.lang.foreign.Arena;
+import java.lang.foreign.FunctionDescriptor;
+import java.lang.foreign.Linker;
 import java.lang.foreign.MemoryLayout;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import org.openbukkit.embed.ffi.SoulHostRoot;
+import org.openbukkit.embed.ffi.SoulLifecycle;
 import org.openbukkit.embed.ffi.SoulStr;
 import org.openbukkit.embed.ffi.SoulStrBuf;
 import org.openbukkit.embed.ffi.soulshale_h;
@@ -33,6 +38,7 @@ public final class Host implements AutoCloseable {
     private final Arena arena = Arena.ofShared();
     private final Map<String, Offer> tables = new ConcurrentHashMap<>();
     private final MemorySegment root;
+    private final MemorySegment unsupported;
 
     /** A logger of the plugins' messages. */
     @FunctionalInterface
@@ -50,6 +56,25 @@ public final class Host implements AutoCloseable {
                 root,
                 SoulHostRoot.log.allocate((plugin, level, message) -> log.log(plugin, level, text(message)), arena));
         SoulHostRoot.last_error(root, SoulHostRoot.last_error.allocate(Host::lastError, arena));
+        // Stands in for every function a table leaves out (see provide). It ignores its
+        // arguments, which is safe for every C calling convention of the supported targets: the
+        // caller passes and removes them, and every interface function returns its status the
+        // same way.
+        try {
+            unsupported = Linker.nativeLinker()
+                    .upcallStub(
+                            MethodHandles.lookup()
+                                    .findStatic(Host.class, "unsupported", MethodType.methodType(int.class)),
+                            FunctionDescriptor.of(ValueLayout.JAVA_INT),
+                            arena);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static int unsupported() {
+        LAST_ERROR.set("not implemented by this host");
+        return soulshale_h.SOUL_STATUS_UNSUPPORTED();
     }
 
     /** The root table to pass to a plugin's load hook. */
@@ -71,8 +96,19 @@ public final class Host implements AutoCloseable {
 
     private record Offer(MemorySegment table, short minor) {}
 
-    /** Offers an interface table under its name and version. */
+    /**
+     * Offers an interface table under its name and version. Every function the table leaves null
+     * answers UNSUPPORTED.
+     */
     public void provide(String name, short major, short minor, MemorySegment table) {
+        long size = Integer.toUnsignedLong(table.get(ValueLayout.JAVA_INT, 0));
+        long step = ValueLayout.ADDRESS.byteSize();
+        // Every table starts with the same size, major and minor fields; the functions follow.
+        for (long at = SoulLifecycle.data_dir$offset(); at + step <= size; at += step) {
+            if (table.get(ValueLayout.ADDRESS, at).equals(MemorySegment.NULL)) {
+                table.set(ValueLayout.ADDRESS, at, unsupported);
+            }
+        }
         tables.put(name + "/" + major, new Offer(table, minor));
     }
 
@@ -91,11 +127,26 @@ public final class Host implements AutoCloseable {
         return new String(SoulStr.ptr(str).reinterpret(len).toArray(ValueLayout.JAVA_BYTE), StandardCharsets.UTF_8);
     }
 
+    /** Clears this thread's last error ({@code last_error} answers NOT_FOUND after a successful call) and returns OK. */
+    public static int ok() {
+        LAST_ERROR.remove();
+        return soulshale_h.SOUL_STATUS_OK();
+    }
+
     /**
-     * Writes a string into the plugin's {@code SoulStrBuf}; BUFFER_TOO_SMALL (with the needed
-     * length) when it does not fit.
+     * Writes a string result into the plugin's {@code SoulStrBuf} and returns the call's status:
+     * OK (see {@link #ok}), or BUFFER_TOO_SMALL with the needed length when it does not fit.
      */
     public static int writeText(MemorySegment out, String value) {
+        int status = write(out, value);
+        if (status == soulshale_h.SOUL_STATUS_OK()) {
+            return ok();
+        }
+        LAST_ERROR.set("the buffer is too small");
+        return status;
+    }
+
+    private static int write(MemorySegment out, String value) {
         MemorySegment buf = out.reinterpret(SoulStrBuf.sizeof());
         byte[] bytes = value.getBytes(StandardCharsets.UTF_8);
         SoulStrBuf.len(buf, bytes.length);
@@ -120,7 +171,7 @@ public final class Host implements AutoCloseable {
 
     private static int lastError(MemorySegment out) {
         String message = LAST_ERROR.get();
-        return message == null ? soulshale_h.SOUL_STATUS_NOT_FOUND() : writeText(out, message);
+        return message == null ? soulshale_h.SOUL_STATUS_NOT_FOUND() : write(out, message);
     }
 
     /** Frees the tables and callbacks; only after every plugin of the host stopped. */

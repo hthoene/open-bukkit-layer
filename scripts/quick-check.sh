@@ -15,7 +15,7 @@ JAVA_ANALYSIS=1
 bash scripts/names.sh
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
-cargo run -q -p openbukkit-jvm --bin openbukkit-jvm-bindgen -- --check --header embedding/include/soulshale.h openbukkit-jvm/java/src
+cargo run -q -p openbukkit-jvm --bin openbukkit-jvm-bindgen -- --check --header embedding/include/soulshale.h --conformance embedding/conformance openbukkit-jvm/java/src
 python3 scripts/abi_offsets.py
 fetch_libraries
 fetch_minecraft

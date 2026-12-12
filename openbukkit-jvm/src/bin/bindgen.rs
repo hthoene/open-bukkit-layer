@@ -551,18 +551,21 @@ fn main() {
     let mut check = false;
     let mut dir = None;
     let mut header = None;
+    let mut conformance = None;
     while let Some(a) = args.next() {
         if a == "--check" {
             check = true;
         } else if a == "--header" {
             header = args.next().map(PathBuf::from);
+        } else if a == "--conformance" {
+            conformance = args.next().map(PathBuf::from);
         } else {
             dir = Some(PathBuf::from(a));
         }
     }
     let dir = dir
         .expect(
-            "usage: openbukkit-jvm-bindgen [--check] [--header <soulshale.h>] <java source dir>",
+            "usage: openbukkit-jvm-bindgen [--check] [--header <soulshale.h>] [--conformance <dir>] <java source dir>",
         )
         .join("org/openbukkit/abi");
     let mut aliases: HashMap<&'static str, String> = HashMap::new();
@@ -600,6 +603,27 @@ fn main() {
             }
         } else {
             std::fs::write(&path, text).expect("write the C header");
+        }
+    }
+    if let Some(folder) = conformance {
+        // The host conformance plugin of the pinned ABI (embedding/conformance/).
+        let cases = soulshale_abi::conformance::render(soulshale_abi::UNITS)
+            .unwrap_or_else(|e| panic!("the conformance cases: {e}"));
+        for (name, text) in [
+            ("conformance.c", soulshale_abi::conformance::RUNTIME),
+            ("cases.h", cases.as_str()),
+            ("plugin.toml", soulshale_abi::conformance::MANIFEST),
+        ] {
+            let path = folder.join(name);
+            if check {
+                if std::fs::read_to_string(&path).ok().as_deref() != Some(text) {
+                    eprintln!("{} is out of date: run scripts/bindgen.sh", path.display());
+                    stale = true;
+                }
+            } else {
+                std::fs::create_dir_all(&folder).expect("create the conformance folder");
+                std::fs::write(&path, text).expect("write the conformance plugin");
+            }
         }
     }
     for (class, text) in files {

@@ -554,10 +554,7 @@ final class VEntityProjectiles {
 
         @Override
         default Color getColor() {
-            if (nbt(this).get("potion_contents") instanceof Map<?, ?> p && p.get("custom_color") instanceof Number c) {
-                return Color.fromARGB(c.intValue());
-            }
-            return null;
+            return ((VEntity) this).potionColor();
         }
 
         @Override

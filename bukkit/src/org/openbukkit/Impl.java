@@ -663,6 +663,7 @@ public final class Impl {
         var ret = java.lang.classfile.TypeKind.from(m.getReturnType());
         String getKey = detachedGetter(m);
         String setKey = detachedSetter(m);
+        boolean notNull = ret == java.lang.classfile.TypeKind.REFERENCE && notNull(m);
         cb.withMethodBody(m.getName(), type, ClassFile.ACC_PUBLIC, code -> {
             if (getKey != null) {
                 // a value a plugin set while the entity was gone answers as on Paper's detached entity
@@ -713,8 +714,10 @@ public final class Impl {
             code.labelBinding(end);
             code.return_(ret);
             code.labelBinding(handler);
+            int thrown = code.allocateLocal(java.lang.classfile.TypeKind.REFERENCE);
+            code.astore(thrown);
             code.aload(0);
-            code.swap();
+            code.aload(thrown);
             code.invokestatic(ENTITY, "gone", MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_Object, ISE));
             if (setKey != null) {
                 Class<?> p = m.getParameterTypes()[0];
@@ -741,18 +744,87 @@ public final class Impl {
                 case LONG -> code.lconst_0();
                 case FLOAT -> code.fconst_0();
                 case DOUBLE -> code.dconst_0();
-                case REFERENCE ->
-                    code.ldc(ClassDesc.ofDescriptor(m.getReturnType().descriptorString()))
-                            .invokestatic(
+                case REFERENCE -> {
+                    code.aload(0).ldc(ClassDesc.ofDescriptor(m.getReturnType().descriptorString()));
+                    if (notNull) {
+                        code.aload(thrown);
+                    } else {
+                        code.aconst_null();
+                    }
+                    code.invokestatic(
                                     ENTITY,
                                     "goneValue",
-                                    MethodTypeDesc.of(ConstantDescs.CD_Object, ConstantDescs.CD_Class))
+                                    MethodTypeDesc.of(
+                                            ConstantDescs.CD_Object,
+                                            ConstantDescs.CD_Object,
+                                            ConstantDescs.CD_Class,
+                                            ISE))
                             .checkcast(ClassDesc.ofDescriptor(m.getReturnType().descriptorString()));
+                }
                 default -> code.iconst_0();
             }
             code.return_(ret);
             code.exceptionCatch(start, end, handler, ISE);
         });
+    }
+
+    /**
+     * Whether the API promises that {@code m} never returns null: its return is annotated
+     * {@code @NotNull} (JetBrains, kept in the class file only) or {@code @NonNull} (JSpecify).
+     * A gone entity's guard must then answer a value or throw ({@link VEntity#goneValue}), as
+     * Paper's detached entity never answers null there.
+     */
+    static boolean notNull(Method m) {
+        return NOT_NULL.computeIfAbsent(m.getDeclaringClass(), Impl::notNullMethods)
+                .contains(m.getName()
+                        + MethodType.methodType(m.getReturnType(), m.getParameterTypes())
+                                .toMethodDescriptorString());
+    }
+
+    private static final Map<Class<?>, Set<String>> NOT_NULL = new ConcurrentHashMap<>();
+
+    /** The methods of {@code c} whose return is annotated non-null, by name and descriptor. */
+    private static Set<String> notNullMethods(Class<?> c) {
+        String resource = "/" + c.getName().replace('.', '/') + ".class";
+        try (java.io.InputStream in = c.getResourceAsStream(resource)) {
+            if (in == null) {
+                return Set.of();
+            }
+            Set<String> out = new HashSet<>();
+            for (var m : ClassFile.of().parse(in.readAllBytes()).methods()) {
+                boolean marked = false;
+                for (var a : m.attributes()) {
+                    switch (a) {
+                        case java.lang.classfile.attribute.RuntimeInvisibleAnnotationsAttribute r ->
+                            marked |= r.annotations().stream().anyMatch(x -> nonNullName(x.className()));
+                        case java.lang.classfile.attribute.RuntimeVisibleAnnotationsAttribute r ->
+                            marked |= r.annotations().stream().anyMatch(x -> nonNullName(x.className()));
+                        case java.lang.classfile.attribute.RuntimeInvisibleTypeAnnotationsAttribute r ->
+                            marked |= r.annotations().stream().anyMatch(Impl::nonNullReturn);
+                        case java.lang.classfile.attribute.RuntimeVisibleTypeAnnotationsAttribute r ->
+                            marked |= r.annotations().stream().anyMatch(Impl::nonNullReturn);
+                        default -> {}
+                    }
+                }
+                if (marked) {
+                    out.add(m.methodName().stringValue() + m.methodType().stringValue());
+                }
+            }
+            return out;
+        } catch (java.io.IOException e) {
+            return Set.of();
+        }
+    }
+
+    private static boolean nonNullReturn(java.lang.classfile.TypeAnnotation t) {
+        return t.targetInfo().targetType() == java.lang.classfile.TypeAnnotation.TargetType.METHOD_RETURN
+                && t.targetPath().isEmpty()
+                && nonNullName(t.annotation().className());
+    }
+
+    private static boolean nonNullName(java.lang.classfile.constantpool.Utf8Entry name) {
+        String n = name.stringValue();
+        return n.equals("Lorg/jetbrains/annotations/NotNull;") || n.equals("Lorg/jspecify/annotations/NonNull;");
     }
 
     /** The property a getter ({@code getX}, {@code isX}, {@code hasX} or {@code x()}) reads, null for other methods. */

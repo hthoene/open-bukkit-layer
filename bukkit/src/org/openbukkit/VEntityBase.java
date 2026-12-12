@@ -728,8 +728,71 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
                 == SoulCore.status.NOT_FOUND;
     }
 
-    /** What a gone entity answers for a reference type: an empty collection, array or optional, else null. */
-    public static Object goneValue(Class<?> type) {
+    /**
+     * What a gone entity's guarded getter ({@link Impl}) answers for a reference type: an empty
+     * collection, array or optional, else null. A getter the API promises never answers null
+     * ({@code notNull}, the guard's exception) gets a value of the entity (where it was last seen,
+     * its world, its UUID) or an empty one, as Paper's detached entity answers there; for a type
+     * without such a value the exception is thrown on rather than answering null.
+     */
+    public static Object goneValue(Object self, Class<?> type, IllegalStateException notNull) {
+        Object empty = emptyValue(type);
+        if (empty != null || notNull == null) {
+            return empty;
+        }
+        Object value = self instanceof VEntityBase e ? e.goneNonNull(type) : null;
+        if (value == null) {
+            throw notNull;
+        }
+        return value;
+    }
+
+    /** A non-null value of {@code type} for a gone entity, null when there is none ({@link #goneValue}). */
+    private Object goneNonNull(Class<?> type) {
+        if (type == Location.class) {
+            // Where the layer last saw it, else its world's origin: the server keeps no position of an entity it
+            // removed.
+            return lastWorld != null
+                    ? new Location(lastWorld, lastX, lastY, lastZ, lastYaw, lastPitch)
+                    : new Location(world, 0, 0, 0);
+        }
+        if (type == org.bukkit.World.class) {
+            return lastWorld != null ? lastWorld : world;
+        }
+        if (type == UUID.class) {
+            return uuid;
+        }
+        if (type == org.bukkit.util.Vector.class) {
+            return new org.bukkit.util.Vector();
+        }
+        if (type == org.bukkit.util.BoundingBox.class) {
+            Location at = (Location) goneNonNull(Location.class);
+            return new org.bukkit.util.BoundingBox(at.getX(), at.getY(), at.getZ(), at.getX(), at.getY(), at.getZ());
+        }
+        if (type == String.class) {
+            return "";
+        }
+        if (type == org.bukkit.inventory.ItemStack.class) {
+            return org.bukkit.inventory.ItemStack.empty();
+        }
+        if (type == org.bukkit.util.EulerAngle.class) {
+            return org.bukkit.util.EulerAngle.ZERO;
+        }
+        if (type == io.papermc.paper.math.Rotations.class) {
+            return io.papermc.paper.math.Rotations.ZERO;
+        }
+        if (type == net.kyori.adventure.text.Component.class) {
+            return net.kyori.adventure.text.Component.empty();
+        }
+        if (type.isEnum()) {
+            Object[] values = type.getEnumConstants();
+            return values.length == 0 ? null : values[0];
+        }
+        return null;
+    }
+
+    /** An empty collection, array or optional of {@code type}, else null. */
+    private static Object emptyValue(Class<?> type) {
         if (type == java.util.List.class || type == java.util.Collection.class || type == Iterable.class) {
             return java.util.List.of();
         }

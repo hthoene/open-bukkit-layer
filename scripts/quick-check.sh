@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Quick check (format and lint): Rust format and clippy, generated bindings up to date, no
+# Quick check (format and lint): Rust format and clippy, generated bindings up to date, the
+# interface only grows against its released layout (embedding/abi/), no
 # hand-written ABI record positions, no two-letter ABI name prefix, Java compiles without
 # warnings and passes Error Prone's error checks, Java is formatted (scripts/format.sh) and keeps the
 # size limits (scripts/SizeCheck.java), API signatures match, Paper's additions to Mojang's
@@ -15,7 +16,7 @@ JAVA_ANALYSIS=1
 bash scripts/names.sh
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
-cargo run -q -p openbukkit-jvm --bin openbukkit-jvm-bindgen -- --check --header embedding/include/soulshale.h --conformance embedding/conformance openbukkit-jvm/java/src
+cargo run -q -p openbukkit-jvm --bin openbukkit-jvm-bindgen -- --check --baseline embedding/abi --header embedding/include/soulshale.h --conformance embedding/conformance openbukkit-jvm/java/src
 python3 scripts/abi_offsets.py
 fetch_libraries
 fetch_minecraft

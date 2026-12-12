@@ -75,8 +75,11 @@ with it:
 - the [host guide](https://github.com/hthoene/soulshale/blob/dev/docs/plugins-host.md) of the
   interface, and `soulshale-plugin-host`, which does most of the work for a Rust server.
 
-> **Heads-up:** the interface is still being reworked to make hosting easier. Expect breaking
-> changes until that is done.
+**Stability:** the interface only changes in backward-compatible ways. Hosts and embedders built
+against it keep working with newer layer versions: new versions only add (functions at the end
+of a table, fields at the end of a record, new constants and event kinds); nothing is removed,
+reordered or changes its signature, layout or value. The quick check compares the interface with
+its released layout (`embedding/abi/`) and fails on any removal or change.
 
 ## Build from source
 

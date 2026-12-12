@@ -14,6 +14,7 @@ with a C foreign function interface can host it. `embedding/` has what such a se
 | `embedding/hello/hello.c` | A minimal plugin library the example hosts load |
 | `embedding/conformance/` | The host conformance plugin (C), generated from the interface definition (see [Conformance test](#conformance-test)) |
 | `embedding/generate.py` | The Python and TypeScript generators |
+| `embedding/abi/` | The released layout of the interface: records, fields, offsets, functions, constants and versions |
 
 The bindings are generated, not committed: `scripts/embedding.sh` generates them for every
 language from the header with that language's standard tool, builds `hello.c` and runs each
@@ -21,6 +22,12 @@ example host against it (load, enable, disable), then runs the conformance plugi
 host. The full check (`scripts/check.sh`) runs it,
 and the quick check fails when the header differs from the interface definition, so neither
 the header nor the bindings can go stale. The script names the tools it needs in its header.
+
+The interface only changes in backward-compatible ways, so a host built against it keeps working
+with newer layer versions: new versions add functions at the end of a table, fields at the end of
+a record and new constants; nothing is removed, reordered or changes its signature, layout or
+value. `scripts/bindgen.sh` records additions in `embedding/abi/`, and the quick check fails on
+any removal or change against it.
 
 ## What a host does
 

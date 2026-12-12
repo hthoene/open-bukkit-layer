@@ -275,14 +275,17 @@ SCENARIOS = [
         "a /enchant pt00000 minecraft:sharpness 11", "wait 1", "chat enchant",
         "probe sword player pt00000",
     ]},
-    # Paper's Player.loadData: the saved data file read again over the online player.
+    # Paper's Player.loadData and saveData: the saved data file read again over the online player.
     {"name": "Player.loadData", "plugins": [], "steps": [
         "con give pt00000 diamond 5", "con give pt00000 iron_sword 1", "con effect give pt00000 speed 600 1",
         "wait 1", "con save-all", "wait 3",
         "con clear pt00000", "con effect clear pt00000", "con tp pt00000 5.5 200 -2.5", "wait 2",
         "probe changed player pt00000",
         "probe load loaddata pt00000", "wait 3", "probe loaded player pt00000",
-        "probe none loaddata pt00001", "wait 2", "probe none_b player pt00001", "chat chat",
+        "probe none loaddata pt00001", "wait 2", "probe none_b player pt00001",
+        # saveData writes the live state at once: cleared after it, loadData brings it back.
+        "con give pt00000 gold_ingot 3", "wait 1", "probe saveload saveload pt00000", "wait 3",
+        "probe reloaded player pt00000", "chat chat",
     ]},
     # The fixed set (SUITE) beyond the scenarios above: plot worlds, skins, packets, NPCs and
     # block logs.

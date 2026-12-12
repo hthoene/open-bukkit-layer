@@ -156,6 +156,7 @@ public final class Layer implements JvmPlugin {
         instance = this;
         java.util.concurrent.CompletableFuture<Void> drivers = jdbcDrivers();
         rootLogger();
+        optional("hang reports", HangReport::register);
         Impl.of(VBridge.class);
         Impl.of(io.papermc.paper.datacomponent.item.OpenBukkitItemComponents.class);
         Impl.of(io.papermc.paper.command.brigadier.argument.OpenBukkitArguments.class);

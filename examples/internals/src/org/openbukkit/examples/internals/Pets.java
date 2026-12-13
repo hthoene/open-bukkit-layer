@@ -1,0 +1,116 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package org.openbukkit.examples.internals;
+
+import java.util.UUID;
+import java.util.logging.Logger;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.EntityTypes;
+import org.bukkit.Bukkit;
+import org.bukkit.Location;
+import org.bukkit.World;
+import org.bukkit.craftbukkit.CraftServer;
+import org.bukkit.craftbukkit.entity.CraftEntity;
+import org.bukkit.craftbukkit.entity.CraftLivingEntity;
+import org.bukkit.craftbukkit.entity.CraftMob;
+import org.bukkit.entity.Entity;
+
+/**
+ * Plugins' own Mojang entity classes with their own Bukkit objects: a pig whose {@code
+ * getBukkitEntity()} is a plugin subclass of {@code CraftLivingEntity} (SimplePets' pets), a zombie
+ * whose object subclasses {@code CraftMob} (MyPet) and a plugin's {@code CraftEntity} view of an
+ * entity that exists (BetterHud). Reports which object the world hands out for each.
+ */
+final class Pets {
+    private Pets() {}
+
+    static void run(Logger log, World world, ServerLevel level) throws ReflectiveOperationException {
+        CraftServer server = (CraftServer) (Object) Bukkit.getServer();
+        PetPig pig = new PetPig(level, server);
+        pig.snapTo(-4.5, 200, 3.5, 0, 0);
+        log.info("pets pig: " + level.addFreshEntity(pig) + ", " + describe(world, pig, LivingView.class));
+        PetZombie zombie = new PetZombie(level, server);
+        zombie.snapTo(-6.5, 200, 3.5, 0, 0);
+        log.info("pets zombie: " + level.addFreshEntity(zombie) + ", " + describe(world, zombie, MobView.class));
+        Entity view = (Entity) (Object) new EntityView(server, zombie);
+        log.info("pets view: " + view.getType() + ", same entity "
+                + view.getUniqueId().equals(zombie.getUUID()) + ", handle " + (InternalsPlugin.handle(view) == zombie));
+        UUID pigId = pig.getUUID();
+        pig.discard();
+        zombie.discard();
+        log.info("pets removed: " + (world.getEntity(pigId) == null));
+    }
+
+    private static String describe(World world, net.minecraft.world.entity.Entity handle, Class<?> own)
+            throws ReflectiveOperationException {
+        Entity e = world.getEntity(handle.getUUID());
+        if (e == null) {
+            return "not found";
+        }
+        boolean near = false;
+        Location at = e.getLocation();
+        for (Entity n : world.getNearbyEntities(at, 1, 1, 1)) {
+            near |= n == e;
+        }
+        Object bukkit = e;
+        return e.getType() + " own object " + (e.getClass() == own) + ", CraftLivingEntity "
+                + (bukkit instanceof CraftLivingEntity) + ", CraftMob " + (bukkit instanceof CraftMob)
+                + ", Pig " + (e instanceof org.bukkit.entity.Pig) + ", handle "
+                + (InternalsPlugin.handle(e) == handle) + ", nearby same object " + near;
+    }
+
+    /** SimplePets' pet: its Bukkit object is its own subclass of CraftLivingEntity. */
+    static final class PetPig extends net.minecraft.world.entity.animal.pig.Pig {
+        private final CraftServer server;
+        private LivingView bukkit;
+
+        PetPig(ServerLevel level, CraftServer server) {
+            super(EntityTypes.PIG, level);
+            this.server = server;
+        }
+
+        /** Paper's member of Mojang's Entity, overridden. */
+        public CraftEntity getBukkitEntity() {
+            if (bukkit == null) {
+                bukkit = new LivingView(server, this);
+            }
+            return bukkit;
+        }
+    }
+
+    /** MyPet's pet: its Bukkit object is its own subclass of CraftMob. */
+    static final class PetZombie extends net.minecraft.world.entity.monster.zombie.Zombie {
+        private final CraftServer server;
+        private MobView bukkit;
+
+        PetZombie(ServerLevel level, CraftServer server) {
+            super(EntityTypes.ZOMBIE, level);
+            this.server = server;
+        }
+
+        /** Paper's member of Mojang's Entity, overridden. */
+        public CraftEntity getBukkitEntity() {
+            if (bukkit == null) {
+                bukkit = new MobView(server, this);
+            }
+            return bukkit;
+        }
+    }
+
+    static final class LivingView extends CraftLivingEntity {
+        LivingView(CraftServer server, net.minecraft.world.entity.LivingEntity entity) {
+            super(server, entity);
+        }
+    }
+
+    static final class MobView extends CraftMob {
+        MobView(CraftServer server, net.minecraft.world.entity.Mob entity) {
+            super(server, entity);
+        }
+    }
+
+    static final class EntityView extends CraftEntity {
+        EntityView(CraftServer server, net.minecraft.world.entity.Entity entity) {
+            super(server, entity);
+        }
+    }
+}

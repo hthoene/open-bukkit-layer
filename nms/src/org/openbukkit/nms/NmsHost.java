@@ -388,6 +388,13 @@ public interface NmsHost {
     /** Removes an entity from its world. */
     default void removeEntity(UUID entity) {}
 
+    /**
+     * A plugin's Mojang entity became the mirror of the entity Soulshale spawned for it (it has the
+     * new entity's UUID): as on Paper, the plugin's own Bukkit object of it ({@code getBukkitEntity()}
+     * of its class) is the entity's object wherever the layer hands it out.
+     */
+    default void adopted(Object entity) {}
+
     /** Moves a player (a plugin teleported its mirror); the server tells the client. */
     default void teleport(UUID player, String dimension, double x, double y, double z, float yaw, float pitch) {}
 

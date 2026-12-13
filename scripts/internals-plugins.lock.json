@@ -1,0 +1,3702 @@
+{
+  "5555ff-lib": {
+    "source": "modrinth:Lr1LVAwO",
+    "url": "https://cdn.modrinth.com/data/Lr1LVAwO/versions/eXu2I7pp/lib-5555ff-v1.4.1-paper.jar",
+    "version": "v1.4.1+plugin",
+    "sha256": "8a25a72d4a9e8614422a812402145d3985855dfc3ac9546677252653823ff552",
+    "downloads": 218217
+  },
+  "[1.17.1 - 26.2] Ultra Cosmetics [OPENSOURCE & FREE!!]": {
+    "source": "spigot:10905",
+    "url": "https://cdn.spiget.org/file/spiget-resources/10905.jar",
+    "version": "3.16-RELEASE",
+    "sha256": "f3e9a98665ba8499916223f36dca671b9eeb31c02e8d31ef522c88a42a3cca31",
+    "downloads": 396539
+  },
+  "[1.8.8 - 26.2] ClearLagTimer - Use a command to check when the next ClearLag happens!": {
+    "source": "spigot:64282",
+    "url": "https://cdn.spiget.org/file/spiget-resources/64282.jar",
+    "version": "2026.07",
+    "sha256": "522cf35a27693352f2e8fa98e41a7c6adeb5b0f5788186df38676d0bd1f6565e",
+    "downloads": 195865
+  },
+  "[1.8.8 - 26.3] UltimateAutoRestart - Need an autorestart plugin? Grab the best one today!": {
+    "source": "spigot:64414",
+    "url": "https://cdn.spiget.org/file/spiget-resources/64414.jar",
+    "version": "2026.11",
+    "sha256": "dc1b49da532c718aaa06538dfbea8b2b8f01f23b9ebee552301e2c8179a59320",
+    "downloads": 182125
+  },
+  "Action Bar Health": {
+    "source": "spigot:2661",
+    "url": "https://cdn.spiget.org/file/spiget-resources/2661.jar",
+    "version": "3.9.0",
+    "sha256": "ac617b07cb5fcbded7c64f58a113d8d543997393b27254ec27950a09df334ee8",
+    "downloads": 680047
+  },
+  "Advanced Portals": {
+    "source": "modrinth:axTqSWQA",
+    "url": "https://cdn.modrinth.com/data/axTqSWQA/versions/lyFt8T2z/advanced-portals-2.8.1-spigot.jar",
+    "version": "2.8.1-spigot",
+    "sha256": "003d1700776f9a8e78afdf61c17cc828bb95707e66ce0f1653c4c4a33a970109",
+    "downloads": 125554
+  },
+  "AdvancedReplay 1.8 - 26.3": {
+    "source": "spigot:52849",
+    "url": "https://cdn.spiget.org/file/spiget-resources/52849.jar",
+    "version": "1.8.20",
+    "sha256": "57eff2a2201f1181c532cf57118f5782956e58a7704cef77cd75974fd759f5d4",
+    "downloads": 92742
+  },
+  "AdvancedServerList": {
+    "source": "hangar:AdvancedServerList",
+    "url": "https://hangarcdn.papermc.io/plugins/Andre_601/AdvancedServerList/versions/5.9.1/PAPER/AdvancedServerList-Paper-5.9.1.jar",
+    "version": "5.9.1",
+    "sha256": "99ebbba2c51cac7162dc5e48194865f248e7148400b1b973e5c1f7a196da4ee7",
+    "downloads": 3786
+  },
+  "AdvancedTeleport": {
+    "source": "spigot:64139",
+    "url": "https://cdn.spiget.org/file/spiget-resources/64139.jar",
+    "version": "6.2.0",
+    "sha256": "3000fdfdf7d66a3ebb18fc286e4da97e5357cc5fb6b91ab45abd3025dc9f4546",
+    "downloads": 330159
+  },
+  "ajAntiXray": {
+    "source": "spigot:68409",
+    "url": "https://cdn.spiget.org/file/spiget-resources/68409.jar",
+    "version": "2.1.0",
+    "sha256": "8d7513acb6dd25c64c9ee2bd8d1dc215007bad37510276f8633bf4259305baaa",
+    "downloads": 102986
+  },
+  "ajLeaderboards": {
+    "source": "spigot:85548",
+    "url": "https://cdn.spiget.org/file/spiget-resources/85548.jar",
+    "version": "2.11.0",
+    "sha256": "e4cdc0b097b6f95a4e5781ccacf05785e26bd3c796d5ed894284aeadfb8714c5",
+    "downloads": 318460
+  },
+  "ajParkour": {
+    "source": "spigot:60909",
+    "url": "https://cdn.spiget.org/file/spiget-resources/60909.jar",
+    "version": "2.12.11",
+    "sha256": "60c68bc25ce6314eae1b1072822e17e2e9ccadf2f6f1738424a2ace854510633",
+    "downloads": 134465
+  },
+  "akropolis": {
+    "source": "hangar:akropolis",
+    "url": "https://hangarcdn.papermc.io/plugins/zetastormy/akropolis/versions/1.10.5/PAPER/Akropolis-1.10.5.jar",
+    "version": "1.10.5",
+    "sha256": "229a4f5a3a931170fef20886c879d0b2432f5f5111095411bed33681e21f2608",
+    "downloads": 1678
+  },
+  "All-in-One VeinMiner & TreeFelle": {
+    "source": "modrinth:nUay74Bn",
+    "url": "https://cdn.modrinth.com/data/nUay74Bn/versions/NbJBoTI7/all-in-one-veinminer-treefeller-1.1.8.1.jar",
+    "version": "1.1.8.1",
+    "sha256": "0f310a1f4e2a67ee1c5b6ec3fc198877fe3dd8f849d1ba18eaf78013e36375ba",
+    "downloads": 210788
+  },
+  "AlwaysOnline": {
+    "source": "spigot:66591",
+    "skip": "manual: external download page https://dev.bukkit.org/projects/alwaysonline/files/10153699",
+    "downloads": 200257
+  },
+  "AnarchySpawn": {
+    "source": "hangar:AnarchySpawn",
+    "url": "https://hangarcdn.papermc.io/plugins/Jelly-Pudding/AnarchySpawn/versions/1.1.7/PAPER/AnarchySpawn-1.1.7.jar",
+    "version": "1.1.7",
+    "sha256": "0d25f760f9a64aeb6b5a90937dc7047680d1c615d7c33a5d7cd05a1266bef21a",
+    "downloads": 712
+  },
+  "AngelChest Free": {
+    "source": "spigot:60383",
+    "url": "https://cdn.spiget.org/file/spiget-resources/60383.jar",
+    "version": "14.0.0-RC5",
+    "sha256": "bc7102a5f7b52d9fc7c7641dd96bda44dad0a5fcad0750cb96462ff4f9ab456c",
+    "downloads": 359313
+  },
+  "AnimatedScoreboard": {
+    "source": "spigot:20848",
+    "url": "https://cdn.spiget.org/file/spiget-resources/20848.jar",
+    "version": "0.3.9",
+    "sha256": "a9033664383518adf0e7150a72ec9125243b91783643c517c4fcc95e57ac2e2f",
+    "downloads": 583418
+  },
+  "AntiCheat Replay": {
+    "source": "spigot:97845",
+    "url": "https://cdn.spiget.org/file/spiget-resources/97845.jar",
+    "version": "3.0.6",
+    "sha256": "430097f974a168a127efc0a0c69ffc978443f5b78bcdc1ad2a8400ba13f0f943",
+    "downloads": 70697
+  },
+  "AntiCreeper \u2014 Explosions, Under Control": {
+    "source": "spigot:32129",
+    "url": "https://cdn.spiget.org/file/spiget-resources/32129.jar",
+    "version": "4.0.0",
+    "sha256": "e5fef7d50ec1aa43692cd52d93ae24ad4d0326381a3ebcfa3e7e7c9c96bea414",
+    "downloads": 76424
+  },
+  "AntiRedstoneClock-Remastered": {
+    "source": "hangar:AntiRedstoneClock-Remastered",
+    "url": "https://hangarcdn.papermc.io/plugins/OneLiteFeather/AntiRedstoneClock-Remastered/versions/2.10.1/PAPER/AntiRedstoneClock-Remastered-2.10.1.jar",
+    "version": "2.10.1",
+    "sha256": "11b9b0137ee8dee9ca40eab9212a823a7cbca7c0ea559824a689bd7186b50925",
+    "downloads": 2784
+  },
+  "Antixray": {
+    "source": "modrinth:7TbtGLSU",
+    "url": "https://cdn.modrinth.com/data/7TbtGLSU/versions/4I6r7kSg/AntiXray-4.4.0.jar",
+    "version": "4.4.0",
+    "sha256": "1d73c284f2858d8d1a0b319ce351d59b2123fbf959b021c25bab531a2209afae",
+    "downloads": 87872
+  },
+  "AOneBlock": {
+    "source": "hangar:AOneBlock",
+    "url": "https://hangarcdn.papermc.io/plugins/BentoboxWorld/AOneBlock/versions/1.30.0/PAPER/AOneBlock-1.30.0.jar",
+    "version": "1.30.0",
+    "sha256": "feeab22cf4bc3b80c365c400737097f7a209cd3f8cafbe35b65048ee52046680",
+    "downloads": 2113
+  },
+  "Armor Hider": {
+    "source": "modrinth:GgG2my3y",
+    "url": "https://cdn.modrinth.com/data/GgG2my3y/versions/nCpvODfD/armor-hider-paper-0.17.0%2Bpaper.jar",
+    "version": "ppr-0.17.0",
+    "sha256": "cf259c91335faf3c05624d8b72a1ed090a3d1c1db058a69861c51c5be717d51d",
+    "downloads": 370238
+  },
+  "Armor Stand Arms": {
+    "source": "modrinth:GWFnD2zx",
+    "url": "https://cdn.modrinth.com/data/GWFnD2zx/versions/GxJP05Cp/armor-stand-arms-v2.7.3-paper.jar",
+    "version": "v2.7.3+plugin",
+    "sha256": "4f1a3c77ee0855dbce15badbb15e2eb2cae93d2650686e5dd4acb2c0f1a2a964",
+    "downloads": 2214023
+  },
+  "ArmorStandEditor-Reborn": {
+    "source": "hangar:ArmorStandEditor-Reborn",
+    "url": "https://hangarcdn.papermc.io/plugins/Wolfieheart/ArmorStandEditor-Reborn/versions/26.3-52.1/PAPER/ArmorStandEditor-26.3-52.1.jar",
+    "version": "26.3-52.1",
+    "sha256": "ae80f6d14cefc08ba8bece4871b3245cd756e6784c94af02712696c65110ade4",
+    "downloads": 1977
+  },
+  "Attribute Swap Fixer": {
+    "source": "modrinth:P5oyhfVZ",
+    "url": "https://cdn.modrinth.com/data/P5oyhfVZ/versions/jeQxn0Ia/attributeswapfixer-1.0.jar",
+    "version": "1.0",
+    "sha256": "21c3d638a9da6845b1eaa2eb5b69d62b9d810f5fa2414d71cfc01bf487c1d70e",
+    "downloads": 129680
+  },
+  "AuctionHousePlugin": {
+    "source": "hangar:AuctionHousePlugin",
+    "url": "https://hangarcdn.papermc.io/plugins/ElaineQheart/AuctionHousePlugin/versions/1.5.8/PAPER/AuctionHouse-1.5.8.jar",
+    "version": "1.5.8",
+    "sha256": "a9c89ba692e2d3be0f4b2982aded1b38ad32647e5ecdde8d899efb94c4887599",
+    "downloads": 3903
+  },
+  "AuraMobs | A mob levels add-on for AuraSkills": {
+    "source": "spigot:94168",
+    "url": "https://cdn.spiget.org/file/spiget-resources/94168.jar",
+    "version": "2.2.1",
+    "sha256": "a4de6984a67024bb8e563f26790fec8c8aeee780ba2aadaf177b71d0f86ed02a",
+    "downloads": 132573
+  },
+  "AuraSkills": {
+    "source": "hangar:AuraSkills",
+    "url": "https://hangarcdn.papermc.io/plugins/Archy/AuraSkills/versions/2.4.0/PAPER/AuraSkills-2.4.0.jar",
+    "version": "2.4.0",
+    "sha256": "de54cbd2e33d65e8b1704751ae4121ed2f5b466ba89c63a1aadf3a3e629d6a40",
+    "downloads": 14556
+  },
+  "AuthMeReloaded": {
+    "source": "spigot:6269",
+    "url": "https://github.com/AuthMe/AuthMeReloaded/releases/download/6.0.1/AuthMe-6.0.1-Paper.jar",
+    "version": "6.0.1",
+    "sha256": "7704335e9e73a634d9d926344f77897f4c74f78f82453a59f5aa0f8d2722450a",
+    "downloads": 1617838
+  },
+  "AuthMeVelocity": {
+    "source": "modrinth:sG6SrXta",
+    "url": "https://cdn.modrinth.com/data/sG6SrXta/versions/tgIjpa3D/AuthMeVelocity-Paper-4.3.0.jar",
+    "version": "4.3.0",
+    "sha256": "bf71dd9dcdcdabf429bd2ea37ac206da275ff5a1df5a2dcdc04c4ddd60c1caac",
+    "downloads": 69825
+  },
+  "AutoBackup": {
+    "source": "hangar:AutoBackup",
+    "url": "https://hangarcdn.papermc.io/plugins/icecubetr/AutoBackup/versions/1.3/PAPER/AutoBackup-1.3.jar",
+    "version": "1.3",
+    "sha256": "c957f9f9f1a63564172328d2b053f6415346965cf1b17e3c0f1f2b323ffb4753",
+    "downloads": 1153
+  },
+  "Autorank": {
+    "source": "spigot:3239",
+    "url": "https://cdn.spiget.org/file/spiget-resources/3239.jar",
+    "version": "5.2.5",
+    "sha256": "99522b57254f39938e285fb43799d53511bf29972aa0e5c12b45270cec51484f",
+    "downloads": 94343
+  },
+  "AutoSmelt": {
+    "source": "spigot:71576",
+    "url": "https://cdn.spiget.org/file/spiget-resources/71576.jar",
+    "version": "1.0.0",
+    "sha256": "261b4ba1adfd2df24bd78c268602f941a47aa660383e1f159606c270dfe18db1",
+    "downloads": 63728
+  },
+  "AutoTreeChop": {
+    "source": "modrinth:pwCm0TtE",
+    "url": "https://cdn.modrinth.com/data/pwCm0TtE/versions/NAgxM8o2/AutoTreeChop-1.8.0.jar",
+    "version": "1.8.0",
+    "sha256": "c10e9a583693583e2a9128b0ebc7e81bf3da9f434458d0138589bb92b228ce98",
+    "downloads": 123408
+  },
+  "AxGraves": {
+    "source": "hangar:AxGraves",
+    "url": "https://hangarcdn.papermc.io/plugins/Artillex-Studios/AxGraves/versions/1.33.0/PAPER/AxGraves-1.33.0.jar",
+    "version": "1.33.0",
+    "sha256": "3db4a21bac9c7803dfd42db87d9fdbea04db59c457e94e0d64264a90b57fa423",
+    "downloads": 7329
+  },
+  "AxInventoryRestore": {
+    "source": "hangar:AxInventoryRestore",
+    "url": "https://hangarcdn.papermc.io/plugins/Artillex-Studios/AxInventoryRestore/versions/3.19.0/PAPER/AxInventoryRestore-3.19.0.jar",
+    "version": "3.19.0",
+    "sha256": "6c30285d1e0c4d012e0b77e054e9005714c5d72cfa8f14b99431b217538441c6",
+    "downloads": 1066
+  },
+  "Axiom Paper Plugin": {
+    "source": "modrinth:evkiwA7V",
+    "url": "https://cdn.modrinth.com/data/evkiwA7V/versions/V2yAy4up/AxiomPaper-6.0.1-for-MC26.3.jar",
+    "version": "6.0.1+26.3",
+    "sha256": "8f3c478c4c7d5e3e9864cb0c5cc848a6663c06864ea5761edad246eba4f40752",
+    "downloads": 292363
+  },
+  "AxMinions": {
+    "source": "hangar:AxMinions",
+    "url": "https://hangarcdn.papermc.io/plugins/Artillex-Studios/AxMinions/versions/1.0.21/PAPER/AxMinions-1.0.21-all.jar",
+    "version": "1.0.21",
+    "sha256": "8020150e5bddadc87307218438483cbe39d78426e3ffc2fc976c8d06ad58895c",
+    "downloads": 681
+  },
+  "AxPlayerWarps": {
+    "source": "hangar:AxPlayerWarps",
+    "url": "https://hangarcdn.papermc.io/plugins/Artillex-Studios/AxPlayerWarps/versions/1.20.0/PAPER/AxPlayerWarps-1.20.0.jar",
+    "version": "1.20.0",
+    "sha256": "820aec137509fa348012ec7bd816ce72d5aed9015e725848fe4dbb316c2105e1",
+    "downloads": 540
+  },
+  "AxRankMenu": {
+    "source": "hangar:AxRankMenu",
+    "url": "https://hangarcdn.papermc.io/plugins/Artillex-Studios/AxRankMenu/versions/1.18.0/PAPER/AxRankMenu-1.18.0.jar",
+    "version": "1.18.0",
+    "sha256": "86752b59b92180f6f769332b8a381176b452772af72f81d6fe0ad2bc4b12db89",
+    "downloads": 743
+  },
+  "AxRewards": {
+    "source": "hangar:AxRewards",
+    "url": "https://hangarcdn.papermc.io/plugins/Artillex-Studios/AxRewards/versions/3.11.0/PAPER/AxRewards-3.11.0.jar",
+    "version": "3.11.0",
+    "sha256": "199245f24f273790f9d914a554bdf836eeab0ef6a037f8de68a285f397a9eb28",
+    "downloads": 915
+  },
+  "AxShulkers": {
+    "source": "hangar:AxShulkers",
+    "url": "https://hangarcdn.papermc.io/plugins/Artillex-Studios/AxShulkers/versions/1.25.0/PAPER/AxShulkers-1.25.0.jar",
+    "version": "1.25.0",
+    "sha256": "afe0dde2f849c898dc275953291f6105e06eb995e49697e5cd6fa1c7d9c7eaac",
+    "downloads": 898
+  },
+  "AxTrade": {
+    "source": "hangar:AxTrade",
+    "url": "https://hangarcdn.papermc.io/plugins/Artillex-Studios/AxTrade/versions/1.29.0/PAPER/AxTrade-1.29.0.jar",
+    "version": "1.29.0",
+    "sha256": "471be1c8caa55153a7abebe305a46127de5364b36eb434596594d89c2c5e4f58",
+    "downloads": 1555
+  },
+  "AxVaults": {
+    "source": "hangar:AxVaults",
+    "url": "https://hangarcdn.papermc.io/plugins/Artillex-Studios/AxVaults/versions/2.17.0/PAPER/AxVaults-2.17.0.jar",
+    "version": "2.17.0",
+    "sha256": "8499c0b7e293f171cf2fec51ba53d0019611953870fad583b5c4934f15d72064",
+    "downloads": 906
+  },
+  "Back": {
+    "source": "spigot:94702",
+    "url": "https://cdn.spiget.org/file/spiget-resources/94702.jar",
+    "version": "1.8.8",
+    "sha256": "0a2d4b7bacf034bcbe6257fc8f5b2c253617142e1e9828636623c61e23b88629",
+    "downloads": 274108
+  },
+  "Backpack Plus": {
+    "source": "modrinth:lDAFcnRN",
+    "url": "https://cdn.modrinth.com/data/lDAFcnRN/versions/vsRfbexG/BackpackPlus-3.2.0-all.jar",
+    "version": "3.2.0",
+    "sha256": "f1c2c349dbb6e580597dcb07053050d8f5bd189031ed91f71cb7b5834dee37f1",
+    "downloads": 85370
+  },
+  "Backuper": {
+    "source": "hangar:Backuper",
+    "url": "https://cdn.modrinth.com/data/7cMAqMND/versions/RSvi3jve/Backuper-4.1.3.jar",
+    "version": "4.1.3",
+    "sha256": "2f71fa9a8557cc3b5deb26cbfa95cc57969b29f1d796e826313a7dfa7502425f",
+    "downloads": 10385
+  },
+  "BanItem [1.7+]": {
+    "source": "spigot:67701",
+    "url": "https://cdn.spiget.org/file/spiget-resources/67701.jar",
+    "version": "3.8",
+    "sha256": "0f1e44b6f45540be8682e02781d916d2fc19d61fcc07e178e8f39be631d82db8",
+    "downloads": 108834
+  },
+  "BattleLock": {
+    "source": "hangar:BattleLock",
+    "url": "https://hangarcdn.papermc.io/plugins/Jelly-Pudding/BattleLock/versions/1.9/PAPER/BattleLock-1.9.jar",
+    "version": "1.9",
+    "sha256": "691f7d7b9de9b93d2396590529448f1a6329f970d83eafb28005809ee678d57e",
+    "downloads": 2242
+  },
+  "BeastWithdraw (Multy withdraw)": {
+    "source": "spigot:13896",
+    "url": "https://cdn.spiget.org/file/spiget-resources/13896.jar",
+    "version": "2.6.0",
+    "sha256": "72c70de0bdd50c3c61016c78275873d96bce9e327702e1347270c3dec25250a1",
+    "downloads": 73566
+  },
+  "BeautyQuests": {
+    "source": "spigot:39255",
+    "url": "https://cdn.spiget.org/file/spiget-resources/39255.jar",
+    "version": "2.1.0 build #138",
+    "sha256": "506543e0e113187e0ade8c5f98402051813bf4c3cc1c5b0a03e95fb6b377b519",
+    "downloads": 164070
+  },
+  "Bending": {
+    "source": "hangar:Bending",
+    "url": "https://hangarcdn.papermc.io/plugins/Moros/Bending/versions/3.17.0/PAPER/bending-paper-3.17.0.jar",
+    "version": "3.17.0",
+    "sha256": "848a00d26a4160a50655aa4e07f0a0e4c97adeb6de5f54ae77275026eac8d16d",
+    "downloads": 1394
+  },
+  "bentobox": {
+    "source": "hangar:bentobox",
+    "url": "https://hangarcdn.papermc.io/plugins/BentoboxWorld/bentobox/versions/3.26.0/PAPER/BentoBox-3.26.0.jar",
+    "version": "3.26.0",
+    "sha256": "bfbdd91cfcde5a47b17ba1bd79a2672f4dc469187707a5040775acc2e7c202fa",
+    "downloads": 1969
+  },
+  "BentoBox (BSkyblock, AcidIsland, SkyGrid, CaveBlock, AOneBlock, Boxed)": {
+    "source": "spigot:73261",
+    "skip": "manual: external download page https://download.bentobox.world",
+    "downloads": 84933
+  },
+  "Better Boat Movement": {
+    "source": "modrinth:wTfH1dkt",
+    "url": "https://cdn.modrinth.com/data/wTfH1dkt/versions/SG1DyMJk/better-boat-movement-3.2.0-26.1%2Bpaper.jar",
+    "version": "3.2.0-26.1+paper",
+    "sha256": "9e03d9d893fcb34edbe2b09fc10c3931607dec867640263d776271f9aacc1907",
+    "downloads": 187548
+  },
+  "Better Teams": {
+    "source": "spigot:17129",
+    "url": "https://cdn.spiget.org/file/spiget-resources/17129.jar",
+    "version": "5.1.9",
+    "sha256": "b437753d16d841f26add1054286269efd70cf34a20ec88b6c9275fd089ef5636",
+    "downloads": 1121219
+  },
+  "BetterChairs": {
+    "source": "hangar:BetterChairs",
+    "url": "https://hangarcdn.papermc.io/plugins/Sprax/BetterChairs/versions/1.20.0/PAPER/BetterChairs-v1.20.0.jar",
+    "version": "1.20.0",
+    "sha256": "124293d0e63e84cf01c701302a50ea40d58f01abbb316b00ae45e16f3848b218",
+    "downloads": 3212
+  },
+  "BetterEnderChest": {
+    "source": "hangar:BetterEnderChest",
+    "url": "https://hangarcdn.papermc.io/plugins/Rutger/BetterEnderChest/versions/2.7.7/PAPER/BetterEnderChest-2.7.7.jar",
+    "version": "2.7.7",
+    "sha256": "5297cbe096711ef45f51fc8c53639171033916d3287199f28455d6235c4b3de7",
+    "downloads": 673
+  },
+  "BetterHud": {
+    "source": "hangar:BetterHud",
+    "url": "https://hangarcdn.papermc.io/plugins/toxicity188/BetterHud/versions/2.0.0/PAPER/BetterHud-bukkit-2.0.0.jar",
+    "version": "2.0.0",
+    "sha256": "4ff7892b474870adf5f3fc9b2419fe80fcdb5a7f895fadd0f9de91bebbd3307b",
+    "downloads": 1542
+  },
+  "BetterModel": {
+    "source": "hangar:BetterModel",
+    "url": "https://hangarcdn.papermc.io/plugins/toxicity188/BetterModel/versions/3.8.0/PAPER/bettermodel-3.8.0-paper.jar",
+    "version": "3.8.0",
+    "sha256": "ea37fed0782ca94b4543ed0b59eadc285171b86b6d78119b17c8afa5ba2df670",
+    "downloads": 996
+  },
+  "BetterStructures": {
+    "source": "modrinth:KYXglN2M",
+    "url": "https://cdn.modrinth.com/data/KYXglN2M/versions/YSf9epa7/BetterStructures.jar",
+    "version": "2.7.17",
+    "sha256": "1ef8870a6034169a6be23569e2e82428c626a2057760f056e5d65413133157c8",
+    "downloads": 121668
+  },
+  "BetterStructures - Winter Sale!": {
+    "source": "spigot:103241",
+    "skip": "manual: external download page https://nightbreak.io/plugin/betterstructures/betterstructures.jar",
+    "downloads": 176368
+  },
+  "BetterView": {
+    "source": "hangar:BetterView",
+    "url": "https://hangarcdn.papermc.io/plugins/Minceraft/BetterView/versions/2.2.1/PAPER/betterview-paper-2.2.1-all.jar",
+    "version": "2.2.1",
+    "sha256": "91b45928d8ef974001a474e8710c1eb6fc779d97a3378e4a55a6f65a01c43a17",
+    "downloads": 790
+  },
+  "Big Doors": {
+    "source": "spigot:58669",
+    "url": "https://cdn.spiget.org/file/spiget-resources/58669.jar",
+    "version": "0.1.8.73",
+    "sha256": "0d0ec6753c53b3cb2654159afbf7faa4c64e669cbb0330ab62bcfbebeed56a70",
+    "downloads": 146704
+  },
+  "Bigger Stack Size": {
+    "source": "modrinth:sypq9eA6",
+    "url": "https://cdn.modrinth.com/data/sypq9eA6/versions/Md1Va2Hx/bigger-stack-size-v2.8.0-paper.jar",
+    "version": "v2.8.0+plugin",
+    "sha256": "09732459a76a456419d0eeda3eef129d5e2d47291f032cb24b1316c541b7c8d0",
+    "downloads": 232905
+  },
+  "BKCommonLib": {
+    "source": "spigot:39590",
+    "skip": "manual: external download page https://ci.mg-dev.eu/job/BKCommonLib/2110/artifact/build/BKCommonLib-2.0.6-2110.jar",
+    "downloads": 220940
+  },
+  "Bliss SMP plugin (BlissGems)": {
+    "source": "modrinth:IJrTrG5E",
+    "url": "https://cdn.modrinth.com/data/IJrTrG5E/versions/ELpkereU/BlissGems-5.2.6.jar",
+    "version": "5.2.6",
+    "sha256": "92aed9005d0b06af156a0ff512fe81f16832b92d3456969c86fb89fe10a13b4c",
+    "downloads": 116055
+  },
+  "BlockBall [Minigame|Soccer|GeyserMC|Folia|26.4]": {
+    "source": "spigot:15320",
+    "skip": "paid: premium resource on SpigotMC",
+    "downloads": 100526
+  },
+  "BlockLocker": {
+    "source": "spigot:3268",
+    "url": "https://cdn.spiget.org/file/spiget-resources/3268.jar",
+    "version": "1.15",
+    "sha256": "8e21655ce029c2fe17b62568b2fefbe24e90b98543dfe54990777529edc0b962",
+    "downloads": 429006
+  },
+  "BlockRegen": {
+    "source": "spigot:9885",
+    "url": "https://cdn.spiget.org/file/spiget-resources/9885.jar",
+    "version": "3.33.1",
+    "sha256": "7fe9f4148d3abfccaf9cce2c8c360f9bf0eb57447237368abfce897bfe15522d",
+    "downloads": 62093
+  },
+  "BlockReports": {
+    "source": "hangar:BlockReports",
+    "url": "https://hangarcdn.papermc.io/plugins/Jelly-Pudding/BlockReports/versions/2.2/PAPER/BlockReports-2.2.jar",
+    "version": "2.2",
+    "sha256": "e195f73febdae7394ca6884c086ab0fe80713198bf5a54c7d74ab5c8e14bc1f8",
+    "downloads": 637
+  },
+  "BlueMap": {
+    "source": "hangar:BlueMap",
+    "url": "https://hangarcdn.papermc.io/plugins/Blue/BlueMap/versions/5.31/PAPER/bluemap-5.31-paper.jar",
+    "version": "5.31",
+    "sha256": "161b6001aa746a047bc42f4938c7f54d55bec43f380114002a6ce46522e8cc9a",
+    "downloads": 36889
+  },
+  "BlueSlimeCore": {
+    "source": "hangar:BlueSlimeCore",
+    "url": "https://hangarcdn.papermc.io/plugins/SirBlobman/BlueSlimeCore/versions/2.9.9.529/PAPER/BlueSlimeCore-2.9.9.529.jar",
+    "version": "2.9.9.529",
+    "sha256": "c98c8fbeecca618c3021ea7d116ef21f5e17632cf8ea235b0905ac6fafa0c33e",
+    "downloads": 3892
+  },
+  "Bolt": {
+    "source": "hangar:Bolt",
+    "url": "https://hangarcdn.papermc.io/plugins/pop4959/Bolt/versions/1.2.37/PAPER/Bolt-1.2.37.jar",
+    "version": "1.2.37",
+    "sha256": "a290973a093935df31626aff1841507ee488e90be52a51990f1ff3645aa495a6",
+    "downloads": 1193
+  },
+  "Bookshelf": {
+    "source": "hangar:Bookshelf",
+    "url": "https://hangarcdn.papermc.io/plugins/LOOHP/Bookshelf/versions/2026.1.4/PAPER/Bookshelf-2026.1.4.0.jar",
+    "version": "2026.1.4",
+    "sha256": "d8cfa4c64fc33a0897a478800fdc8fb01b199d5d5daa63cf3187d6829a3a4a9a",
+    "downloads": 1080
+  },
+  "BreweryX": {
+    "source": "modrinth:gvXaGv1n",
+    "url": "https://cdn.modrinth.com/data/gvXaGv1n/versions/XmLbPZhp/BreweryX-3.7.1.jar",
+    "version": "3.7.1",
+    "sha256": "c77e9cbb9cc57f06a8c2f46fefab9d907c00450c75db6dae3b6732a1e833371a",
+    "downloads": 77862
+  },
+  "Brutal Nightmare : Insane Difficult": {
+    "source": "modrinth:OBTB2hmO",
+    "url": "https://cdn.modrinth.com/data/OBTB2hmO/versions/DJRDfyJT/Brutal_Nightmare_-_Insane_Difficulty-7.jar",
+    "version": "7",
+    "sha256": "812be68045d65b105e84068725af203b4e16609ebadc548e58aa280e23fa48b7",
+    "downloads": 102157
+  },
+  "Build Battle | GuessTheBuild [1.8.8-26.3]": {
+    "source": "spigot:44703",
+    "url": "https://cdn.spiget.org/file/spiget-resources/44703.jar",
+    "version": "5.1.8",
+    "sha256": "346db2aeaa18baa879a337af62cc4519daaa915a1fdfef78d5472ab935161665",
+    "downloads": 73616
+  },
+  "BuildPaste - Instant Structures": {
+    "source": "modrinth:9kNC5Mrh",
+    "url": "https://cdn.modrinth.com/data/9kNC5Mrh/versions/nUEsW5fs/BuildPaste_Plugin-1.17.1-26.3v2.1.0.jar",
+    "version": "2.1.0",
+    "sha256": "956f24993b5cd43f30085d30e6d1fbf014dddbc459d5bd5c98ae41bef478f03b",
+    "downloads": 394068
+  },
+  "CalcMod": {
+    "source": "modrinth:XoHTb2Ap",
+    "url": "https://cdn.modrinth.com/data/XoHTb2Ap/versions/ZaI1Ynaa/calcmod-1.6.0%2Bpaper.26.3.jar",
+    "version": "1.6.0+paper.26.3",
+    "sha256": "4e1950f47702ba5f92a559bf9b8e7b2541f6ba4c201df436e91b69d92cf2fb79",
+    "downloads": 3699878
+  },
+  "Call Your Horse": {
+    "source": "modrinth:QuDyXDNw",
+    "url": "https://cdn.modrinth.com/data/QuDyXDNw/versions/2iUInB6a/call-your-horse-v2.2.4-paper.jar",
+    "version": "v2.2.4+plugin",
+    "sha256": "60123c9c43c0dc89d7f20fc0206969e0a7a961065c58d8450c821b09343a9972",
+    "downloads": 205605
+  },
+  "Carbon": {
+    "source": "hangar:Carbon",
+    "url": "https://hangarcdn.papermc.io/plugins/Vicarious/Carbon/versions/3.0.0-beta.39/PAPER/carbonchat-paper-3.0.0-beta.39.jar",
+    "version": "3.0.0-beta.39",
+    "sha256": "bc79bba5b67f4ceeca531775970ce6e2922ddff87999e12e463cdffa8e6fe4f5",
+    "downloads": 4114
+  },
+  "CarryOnPaper": {
+    "source": "hangar:CarryOnPaper",
+    "url": "https://hangarcdn.papermc.io/plugins/ABC_Nova/CarryOnPaper/versions/1.0.2/PAPER/CarryOnPaper-1.0.2.jar",
+    "version": "1.0.2",
+    "sha256": "fde04ee951687d8641ce2fb6112f3810a177d8031f73ed872879e19d59206a5b",
+    "downloads": 710
+  },
+  "Carz": {
+    "source": "spigot:56255",
+    "url": "https://cdn.spiget.org/file/spiget-resources/56255.jar",
+    "version": "7.4",
+    "sha256": "12768b5915d30e25800c8e67fc530b0e00e5459c370c29d7041027f4a82dee7f",
+    "downloads": 67864
+  },
+  "Challenges Plugin wie bei BastiGHG": {
+    "source": "spigot:80548",
+    "url": "https://cdn.spiget.org/file/spiget-resources/80548.jar",
+    "version": "3.1",
+    "sha256": "31b82e0b66ca1ed4a1c15264db360e6a0c2d5f3962e6baf2ad39703c1b3a2b04",
+    "downloads": 109539
+  },
+  "Characters": {
+    "source": "hangar:Characters",
+    "url": "https://hangarcdn.papermc.io/plugins/TheNextLvl/Characters/versions/0.9.3/PAPER/plugin-0.9.3-bundle.jar",
+    "version": "0.9.3",
+    "sha256": "87966662c4a454a09c34b577d802c9fc2509d377174baeaf2444a72f6308403e",
+    "downloads": 779
+  },
+  "ChatColor": {
+    "source": "spigot:22692",
+    "url": "https://cdn.spiget.org/file/spiget-resources/22692.jar",
+    "version": "1.17",
+    "sha256": "3a9900c5329acc6b5245d02dc04d35e27b81b94115c46e9b0fb7b2be265fc6e7",
+    "downloads": 105532
+  },
+  "ChatEx": {
+    "source": "spigot:71041",
+    "url": "https://cdn.spiget.org/file/spiget-resources/71041.jar",
+    "version": "3.3.0",
+    "sha256": "a86d49528d2eacd53a4267917799f5831ec26369f14987426096c5fa14018bba",
+    "downloads": 328860
+  },
+  "ChatFeelings": {
+    "source": "spigot:12987",
+    "url": "https://cdn.spiget.org/file/spiget-resources/12987.jar",
+    "version": "v4.16",
+    "sha256": "47e0bd35b61cdd1b265c7ae87fdc44e90db72168e069d350ab60d79db6b56f61",
+    "downloads": 119113
+  },
+  "ChessCraft": {
+    "source": "hangar:ChessCraft",
+    "url": "https://hangarcdn.papermc.io/plugins/jmp/ChessCraft/versions/0.5.6/PAPER/chesscraft-0.5.6-all.jar",
+    "version": "0.5.6",
+    "sha256": "0d02b0ed2241f3faabce80d484d19aa917e3f8e189efc8e914f9b4b247c182de",
+    "downloads": 1461
+  },
+  "ChestShop": {
+    "source": "hangar:ChestShop",
+    "url": "https://hangarcdn.papermc.io/plugins/ChestShop/ChestShop/versions/3.13-pre-1/PAPER/ChestShop.jar",
+    "version": "3.13-pre-1",
+    "sha256": "9b00b6de083ea18f30036e6f522fd2db4f67447a087f25c13b9bc44008453b11",
+    "downloads": 8129
+  },
+  "chestsort": {
+    "source": "hangar:chestsort",
+    "url": "https://hangarcdn.papermc.io/plugins/UrAvgCode/chestsort/versions/0.8.0/PAPER/chestsort-plus-0.8.0.jar",
+    "version": "0.8.0",
+    "sha256": "5c422ee0017557d809a9a6b14aa10ee32ba284800501667cd6e189a6643b21b4",
+    "downloads": 1481
+  },
+  "ChromaTag": {
+    "source": "hangar:ChromaTag",
+    "url": "https://hangarcdn.papermc.io/plugins/Jelly-Pudding/ChromaTag/versions/1.2.9/PAPER/ChromaTag-1.2.9.jar",
+    "version": "1.2.9",
+    "sha256": "cea3ad26361728966059c268721b3803617d5262ba0e4cae66593295ebb3347b",
+    "downloads": 1029
+  },
+  "Chunksmith": {
+    "source": "modrinth:4BeAEBIb",
+    "url": "https://cdn.modrinth.com/data/4BeAEBIb/versions/MMPoPQ7I/chunksmith-5.1.0%2B26.x-plugin.jar",
+    "version": "5.1.0+26.x-plugin",
+    "sha256": "a02876c09a27b0261ca5c06072fd4538e97a6fd6f07f6dbcba8b40f30d97a3d2",
+    "downloads": 337701
+  },
+  "Chunky": {
+    "source": "modrinth:fALzjamp",
+    "url": "https://cdn.modrinth.com/data/fALzjamp/versions/IGu4woND/Chunky-Paper-1.5.120.jar",
+    "version": "1.5.120",
+    "sha256": "9a389d6f33b6eb26c69dee6054e45877acca5a49aa26850c67ebdf43113d1b4a",
+    "downloads": 21274855
+  },
+  "Chunky Border": {
+    "source": "modrinth:s86X568j",
+    "url": "https://cdn.modrinth.com/data/s86X568j/versions/8Gt9E6mf/ChunkyBorder-Paper-1.2.87.jar",
+    "version": "1.2.87",
+    "sha256": "d742ec04a26df0bb86396659b4a60f25c701ef6fedbee9eede1a7024dd9d4dba",
+    "downloads": 408436
+  },
+  "ClansLite": {
+    "source": "hangar:ClansLite",
+    "url": "https://hangarcdn.papermc.io/plugins/Loving11ish/ClansLite/versions/1.6.5/PAPER/ClansLite-1.6.5.jar",
+    "version": "1.6.5",
+    "sha256": "3db92fe23a9b806eaca3d77818d1baa1665121014295b84408dd27689fce0469",
+    "downloads": 1900
+  },
+  "ClearLag++": {
+    "source": "modrinth:7bhTp28M",
+    "url": "https://cdn.modrinth.com/data/7bhTp28M/versions/hFTIZB4K/ClearLag-2.0.3-VER-1.18-26.3.jar",
+    "version": "2.0.3",
+    "sha256": "81d26103283f526c31a81fb7e1970f78ea84a2e18300cc8cf71a87597dca129b",
+    "downloads": 224314
+  },
+  "Click Mobs": {
+    "source": "modrinth:tRdRT5jS",
+    "url": "https://cdn.modrinth.com/data/tRdRT5jS/versions/tte1UNeO/ClickMobs-paper-1.3.1.jar",
+    "version": "paper-1.3.1",
+    "sha256": "16ddec27a61dcf0aab2bd7b7f686f682a0f4964e655051f2d315842fa6e3b511",
+    "downloads": 301288
+  },
+  "Click Villagers": {
+    "source": "modrinth:BITzwT7B",
+    "url": "https://cdn.modrinth.com/data/BITzwT7B/versions/doOhiqAV/ClickVillagers-paper-1.6.4.jar",
+    "version": "paper-1.6.4",
+    "sha256": "48590fb83d601ebe3abcd1cd6d5c24189e0a418b507b4bfb66e237d4801d610c",
+    "downloads": 788295
+  },
+  "ClientID": {
+    "source": "modrinth:BfVAPsBN",
+    "url": "https://cdn.modrinth.com/data/BfVAPsBN/versions/zvkPS2da/ClientID-Spigot-1.1.9.jar",
+    "version": "1.1.9",
+    "sha256": "57f6f81bbfaa3269cb5f7eba4412c1875c3f346d2bb4975c3d81761308fc256b",
+    "downloads": 95610
+  },
+  "CMILib": {
+    "source": "spigot:87610",
+    "url": "https://cdn.spiget.org/file/spiget-resources/87610.jar",
+    "version": "1.6.1.5",
+    "sha256": "968e04de4db843f58f612aa0b33718cf5b9fd3969b87a744ef562a99d18dd1a0",
+    "downloads": 428574
+  },
+  "Coins": {
+    "source": "hangar:Coins",
+    "url": "https://cdn.modrinth.com/data/4H1iyIGm/versions/Lgb2nutU/Coins-1.16.4.jar",
+    "version": "1.16.4",
+    "sha256": "d65f13430e0ae44fce55c6025b6ebc789f32ea1b052afbc1105c358b1315a5d0",
+    "downloads": 1578
+  },
+  "CommandAPI": {
+    "source": "hangar:CommandAPI",
+    "url": "https://hangarcdn.papermc.io/plugins/CommandAPI/CommandAPI/versions/12.1.0/PAPER/CommandAPI-12.1.0-Paper.jar",
+    "version": "12.1.0",
+    "sha256": "ab48e55fd06264dd239cf015b501936cb50eb6c38d967fbffca6c91a48064049",
+    "downloads": 1716
+  },
+  "CommandControl": {
+    "source": "hangar:CommandControl",
+    "url": "https://hangarcdn.papermc.io/plugins/TheNextLvl/CommandControl/versions/5.1.4/PAPER/commander-5.1.4-all.jar",
+    "version": "5.1.4",
+    "sha256": "f268e705fcab7ae6c56a6954172069d50cab89acbbe5c3799d00642d2cea9d86",
+    "downloads": 1317
+  },
+  "CommandPanels": {
+    "source": "hangar:CommandPanels",
+    "url": "https://hangarcdn.papermc.io/plugins/RockyHawk/CommandPanels/versions/4.2.5/PAPER/CommandPanels-4.2.5.jar",
+    "version": "4.2.5",
+    "sha256": "2308d96d258844aecea5a1da81143793e55dfca34435a0cd7def9dd60c224b9e",
+    "downloads": 4453
+  },
+  "CommandTimer": {
+    "source": "spigot:24141",
+    "url": "https://github.com/titivermeesch/CommandTimer/releases/download/8.20.0/commandtimer-java8.jar",
+    "version": "8.20.0",
+    "sha256": "ceff1dc770f0c64c053a9ff7b910e58ad41d7e0cff65c9d748445016fdbbf732",
+    "downloads": 84881
+  },
+  "CommandWhitelist": {
+    "source": "modrinth:NnzdhiPb",
+    "url": "https://cdn.modrinth.com/data/NnzdhiPb/versions/mPWa8xK1/CommandWhitelist-Bukkit-2.13.1.jar",
+    "version": "2.13.1",
+    "sha256": "2dd0cf4387ba451540261257d2bc8d55bca38974488b403a3ffea24f4ecff67f",
+    "downloads": 103266
+  },
+  "Common Network": {
+    "source": "modrinth:HIuqnQpi",
+    "url": "https://cdn.modrinth.com/data/HIuqnQpi/versions/wCSrElMg/common-networking-paper-26.4-1.1.1.jar",
+    "version": "26.4-1.1.1",
+    "sha256": "2257e6b7b18f2572bd729dead9b8ce797be9430ba928a2fa496d5e2b218ec1a6",
+    "downloads": 4796291
+  },
+  "Component And Data Editor": {
+    "source": "modrinth:MJW1h2CF",
+    "url": "https://cdn.modrinth.com/data/MJW1h2CF/versions/peiOSEkw/cadeditor-paper-26.3-0.100.3.jar",
+    "version": "0.100.3+paper-26.3",
+    "sha256": "86aba925ca1a1f1a404d087d29ed193dd51140bc7032a5bf8f1c7bbcd89d062f",
+    "downloads": 114811
+  },
+  "Concerto": {
+    "source": "modrinth:A0VZd1kW",
+    "url": "https://cdn.modrinth.com/data/A0VZd1kW/versions/zdxOfu29/Concerto-mc26.3-paper-2.2.0-rc.2.jar",
+    "version": "paper-2.2.0-rc.2-mc26.3",
+    "sha256": "43145202cb3151160be50a08f7a973a2fdec9d2e324889470c10a53356234017",
+    "downloads": 92731
+  },
+  "ConditionalEvents | Custom Actions for specific Events [1.8-26.4]": {
+    "source": "spigot:82271",
+    "url": "https://cdn.spiget.org/file/spiget-resources/82271.jar",
+    "version": "4.81.1",
+    "sha256": "3d1e654f8dd834c2fa87429588e03e6ced903d29c0aee9bc7986bc913dcc5b68",
+    "downloads": 240828
+  },
+  "CoreProtect": {
+    "source": "modrinth:Lu3KuzdV",
+    "url": "https://cdn.modrinth.com/data/Lu3KuzdV/versions/PTDli43x/CoreProtect-CE-25.0.jar",
+    "version": "25.0",
+    "sha256": "830ae2ed497dd9859444bc7ac675b1c23f064bfdb5edeae19a5d319279c06fed",
+    "downloads": 635683
+  },
+  "CoreProtect Community Edition": {
+    "source": "spigot:8631",
+    "skip": "manual: external download page https://www.spigotmc.org/resources/coreprotect-community-edition.8631/download?version=663631",
+    "downloads": 1280246
+  },
+  "Craft Spawn Eggs": {
+    "source": "modrinth:SxtZ1PPE",
+    "url": "https://cdn.modrinth.com/data/SxtZ1PPE/versions/UWfXLbKx/craft-spawn-eggs-v2.5.1-paper.jar",
+    "version": "v2.5.1+plugin",
+    "sha256": "c7c115b59cc75d098a7f8d73071cee591db78d7e1e8fd432d609d8db36f43aab",
+    "downloads": 75079
+  },
+  "CraftBook": {
+    "source": "hangar:CraftBook",
+    "url": "https://hangarcdn.papermc.io/plugins/EngineHub/CraftBook/versions/5.0.0-beta-05/PAPER/craftbook-bukkit-5.0.0-beta-05.jar",
+    "version": "5.0.0-beta-05",
+    "sha256": "922f8556c3e2035451a16dd04dd2b3980f64d14e032da665cc84a914335d9474",
+    "downloads": 1004
+  },
+  "CrazyAuctions": {
+    "source": "modrinth:U3Q9GAst",
+    "url": "https://cdn.modrinth.com/data/U3Q9GAst/versions/Dte27gNs/CrazyAuctions-26.1.2-722b786.jar",
+    "version": "26.1.2-722b786",
+    "sha256": "9199399864ef801c02440ac92010c05c26c2ae25cce111f48fc2bf94feceb126",
+    "downloads": 145635
+  },
+  "CrazyCrates": {
+    "source": "hangar:CrazyCrates",
+    "url": "https://hangarcdn.papermc.io/plugins/CrazyCrew/CrazyCrates/versions/5.2.0/PAPER/CrazyCrates-5.2.0.jar",
+    "version": "5.2.0",
+    "sha256": "11e7560a39b31901244409cb501606f54cdab2c1cfed7d4bd9e5bb84caf89e43",
+    "downloads": 4725
+  },
+  "CrazyEnchantments": {
+    "source": "hangar:CrazyEnchantments",
+    "url": "https://hangarcdn.papermc.io/plugins/CrazyCrew/CrazyEnchantments/versions/2.9.0/PAPER/CrazyEnchantments-2.9.0.jar",
+    "version": "2.9.0",
+    "sha256": "8331b06ed4a74f840fe0b3c0121ef046d31b19bb019777eafd387db03667ad6e",
+    "downloads": 5487
+  },
+  "CreeperGuard": {
+    "source": "hangar:CreeperGuard",
+    "url": "https://hangarcdn.papermc.io/plugins/karlsson1000/CreeperGuard/versions/1.5/PAPER/CreeperGuard.jar",
+    "version": "1.5",
+    "sha256": "c9b29a01df216084d4a7d1fc6fcc732a67b08b6c7abbd57f4a4518054e6af54a",
+    "downloads": 955
+  },
+  "CubeNex": {
+    "source": "spigot:54958",
+    "url": "https://cdn.spiget.org/file/spiget-resources/54958.jar",
+    "version": "6.3.0",
+    "sha256": "5f95c6b4a5c1b97455716a8ce0d9527d372388dc83ebf97b9f97e32b7a6e72df",
+    "downloads": 435426
+  },
+  "Custom Blocks Plugin - Executable Blocks": {
+    "source": "spigot:93406",
+    "skip": "manual: the SpigotMC download is a .zip, not a jar",
+    "downloads": 218555
+  },
+  "Custom Images": {
+    "source": "spigot:53036",
+    "url": "https://cdn.spiget.org/file/spiget-resources/53036.jar",
+    "version": "2.5.12",
+    "sha256": "182f5a2e0a55e1f575a07bb8ff77da07f2582aa1fdaa3a570e7c104ff2a0dc51",
+    "downloads": 492289
+  },
+  "Custom Items Plugin - Executable Items": {
+    "source": "spigot:77578",
+    "skip": "manual: the SpigotMC download is a .zip, not a jar",
+    "downloads": 705480
+  },
+  "Custom Jumppads | [1.8 - 1.21]": {
+    "source": "spigot:44876",
+    "url": "https://cdn.spiget.org/file/spiget-resources/44876.jar",
+    "version": "1.26.1",
+    "sha256": "dfa1ad98635105b877d6bbe1b64c4909d90abc8d02d644f65b1967b3e9df2ade",
+    "downloads": 154719
+  },
+  "Custom-Join-Messages": {
+    "source": "hangar:Custom-Join-Messages",
+    "url": "https://hangarcdn.papermc.io/plugins/Insprill/Custom-Join-Messages/versions/17.12.0/PAPER/custom-join-messages-17.12.0.jar",
+    "version": "17.12.0",
+    "sha256": "c0198b43490bce8278cd44c615f944003fa24012e8710d796a957a266f34e34b",
+    "downloads": 1001
+  },
+  "CustomAnvil": {
+    "source": "hangar:CustomAnvil",
+    "url": "https://hangarcdn.papermc.io/plugins/alexcrea/CustomAnvil/versions/2.3.1/PAPER/CustomAnvil-2.3.1.jar",
+    "version": "2.3.1",
+    "sha256": "47fa29bf31b6eaee43bb2160e96feda1a146c9ea54716323f7a5392ea86746e0",
+    "downloads": 886
+  },
+  "CustomCrafting": {
+    "source": "modrinth:qmTmOySQ",
+    "url": "https://cdn.modrinth.com/data/qmTmOySQ/versions/i30vxjtd/customcrafting-5.0-alpha.6-paper-26.4.jar",
+    "version": "5.0-alpha.6+paper",
+    "sha256": "616dd8713331ca6bebd8159a56186699088400632fd9cec4b00495f683619887",
+    "downloads": 246356
+  },
+  "CustomDiscs": {
+    "source": "hangar:CustomDiscs",
+    "url": "https://cdn.modrinth.com/data/b7pWaVta/versions/sEv4epDj/custom-discs-6.0.4.jar",
+    "version": "6.0.4",
+    "sha256": "cf4e78987af6c82787a72e72c0a727400c3cc9e67cf8e9d1707de2ade8ecce7d",
+    "downloads": 600
+  },
+  "Customizable Player Models": {
+    "source": "modrinth:h1E7sQNL",
+    "url": "https://cdn.modrinth.com/data/h1E7sQNL/versions/BmJi7q7r/CustomPlayerModels-Paper-0.6.28a.jar",
+    "version": "Paperv0.6.28a-paper",
+    "sha256": "9d2ac21e5ff3d53961ea548ea6815250ca8fab95226c5e0f9e57f5c3d84da181",
+    "downloads": 3302072
+  },
+  "CustomOreGen": {
+    "source": "spigot:9532",
+    "url": "https://cdn.spiget.org/file/spiget-resources/9532.jar",
+    "version": "1.3.41",
+    "sha256": "16aa30cfee5c826e7240878772268c9d14a29851980122d4749b416556a44ecc",
+    "downloads": 95108
+  },
+  "DeathChest": {
+    "source": "hangar:DeathChest",
+    "url": "https://hangarcdn.papermc.io/plugins/CyntrixAlgorithm/DeathChest/versions/3.0.1/PAPER/deathchest.jar",
+    "version": "3.0.1",
+    "sha256": "a0fbb06857f1d3d8806e477d09bce9a1a716af22e253e43d7ae325110180e191",
+    "downloads": 20072
+  },
+  "DeathMessages": {
+    "source": "spigot:3789",
+    "url": "https://cdn.spiget.org/file/spiget-resources/3789.jar",
+    "version": "1.4.21 Modern",
+    "sha256": "06f3c46ca002f3abb9add8143e5a60f665bedf2b41ffcb1a1053058288fed549",
+    "downloads": 165538
+  },
+  "DecentHolograms | 1.8 - 26.3 | Displays | Folia | PAPI Support | No Dependencies": {
+    "source": "spigot:96927",
+    "url": "https://cdn.spiget.org/file/spiget-resources/96927.jar",
+    "version": "2.10.2",
+    "sha256": "99bc2b7b0af7846cc45d5800ea0acfae6846d479e048b8e5995c5afa53df27be",
+    "downloads": 730728
+  },
+  "DeluxeHub 3 - Professional Hub Management": {
+    "source": "spigot:49425",
+    "url": "https://cdn.spiget.org/file/spiget-resources/49425.jar",
+    "version": "v3.8.1",
+    "sha256": "8a217a8f4d9ad01b86d5d77a1fa939d51ab7b6213ece7e96b689c95008b013ba",
+    "downloads": 739486
+  },
+  "DeluxeMenus": {
+    "source": "modrinth:kKZkPgJ7",
+    "url": "https://cdn.modrinth.com/data/kKZkPgJ7/versions/PNKQ6RMs/DeluxeMenus-1.14.1-Release.jar",
+    "version": "1.14.1-Release",
+    "sha256": "ec10a1317152aa57d76eec8cb3e1e7dc7f52e45c7a5d742c0baa1e394496ec20",
+    "downloads": 139705
+  },
+  "DeluxeTags": {
+    "source": "spigot:4390",
+    "url": "https://cdn.spiget.org/file/spiget-resources/4390.jar",
+    "version": "1.10.1",
+    "sha256": "c622bfa85050cbda9707bb3598bc276294cf2dc2553a225b6f8bef65c9bba285",
+    "downloads": 196378
+  },
+  "DiscordRelay": {
+    "source": "hangar:DiscordRelay",
+    "url": "https://github.com/Jelly-Pudding/minecraft-discord-relay/releases/download/v1.3.2/BasicDiscordRelay-1.3.2.jar",
+    "version": "v1.3.2",
+    "sha256": "7bba6ab7dac47a4f8f4b0a83f68fce3348ba441fb1c132436ae29e474db973eb",
+    "downloads": 1713
+  },
+  "DiscordSRV": {
+    "source": "modrinth:UmLGoGij",
+    "url": "https://cdn.modrinth.com/data/UmLGoGij/versions/ATlquwiT/DiscordSRV-Build-1.30.5.jar",
+    "version": "1.30.5",
+    "sha256": "ef2fa1f2eb146c7c77412b7190a7dd33f1fc91282683fe45407739554c8aefef",
+    "downloads": 564372
+  },
+  "distant-horizons-support": {
+    "source": "hangar:distant-horizons-support",
+    "url": "https://hangarcdn.papermc.io/plugins/Jckf/distant-horizons-support/versions/0.14.0/PAPER/DistantHorizonsSupport-0.14.0.jar",
+    "version": "0.14.0",
+    "sha256": "3dd299bb8dc6fb38cde9bec54e9a87b51161ed1e44b9245f637513472c1985ca",
+    "downloads": 4945
+  },
+  "Dominion": {
+    "source": "hangar:Dominion",
+    "url": "https://hangarcdn.papermc.io/plugins/zhangyuheng/Dominion/versions/4.9.10-release/PAPER/Dominion-4.9.10-release-lite.jar",
+    "version": "4.9.10-release",
+    "sha256": "500447b78d5bcc304a8b5e638079336fcd46d8a10336c563c3fe3704edaa292c",
+    "downloads": 986
+  },
+  "Double Jump": {
+    "source": "modrinth:hvSJRj1T",
+    "url": "https://cdn.modrinth.com/data/hvSJRj1T/versions/4ZCgsTQO/Double_Jump-4.6.jar",
+    "version": "4.6",
+    "sha256": "ab480766aeb0dfa970d975a5ff60888e8031cd7491a1051ae83da63735fa4a1e",
+    "downloads": 69084
+  },
+  "DragonSlayer": {
+    "source": "spigot:36250",
+    "url": "https://cdn.spiget.org/file/spiget-resources/36250.jar",
+    "version": "0.15.6",
+    "sha256": "b924cc94c02a70b1002dc94a31b23e387473e29e55b5e2b3ec1a2e81d3ffb48f",
+    "downloads": 60790
+  },
+  "Dream Displays": {
+    "source": "modrinth:4IIKQyBu",
+    "url": "https://cdn.modrinth.com/data/4IIKQyBu/versions/sqlnkuEZ/dreamdisplays-paper-1.10.12.jar",
+    "version": "1.10.12",
+    "sha256": "50096320a1365dd3be518026b70832ebb16899f3a8e9ed28bf8cc674850e41db",
+    "downloads": 154250
+  },
+  "DriveBackupV2": {
+    "source": "hangar:DriveBackupV2",
+    "url": "https://github.com/MaxMaeder/DriveBackupV2/releases/download/v1.8.1/DriveBackupV2.jar",
+    "version": "1.8.1",
+    "sha256": "c531e8fb6dc446fc710c59440c33ca2c71f15ec3933487cf4ae266b5617c591f",
+    "downloads": 902
+  },
+  "dtlTraders": {
+    "source": "spigot:35890",
+    "url": "https://cdn.spiget.org/file/spiget-resources/35890.jar",
+    "version": "6.4.40",
+    "sha256": "12741ab3abd395e219e72e3de03f86c2c38b56966e5cde0dd20989b5b6841004",
+    "downloads": 122520
+  },
+  "Duels": {
+    "source": "modrinth:pQyMZOan",
+    "url": "https://cdn.modrinth.com/data/pQyMZOan/versions/IwSqLejY/Duels-Optimised-8.4.jar",
+    "version": "8.4",
+    "sha256": "f5ff354b01bc4e81f8d5e46bad8255d7ce3b002deb8eaef46cb80c8090b5f3d5",
+    "downloads": 104748
+  },
+  "Dynmap\u00ae": {
+    "source": "spigot:274",
+    "skip": "manual: external download page https://www.curseforge.com/minecraft/bukkit-plugins/dynmap/files/7460127",
+    "downloads": 1234712
+  },
+  "EasyArmorStands": {
+    "source": "hangar:EasyArmorStands",
+    "url": "https://hangarcdn.papermc.io/plugins/56738/EasyArmorStands/versions/3.3.2/PAPER/EasyArmorStands-3.3.2.jar",
+    "version": "3.3.2",
+    "sha256": "e830257512d3b95557fd3bf2a787015c18e52ff87314478b014ac1c45dff57c3",
+    "downloads": 1473
+  },
+  "EasyPrefix | Prefix, Chat Color & Tab List GUI": {
+    "source": "spigot:44580",
+    "url": "https://cdn.spiget.org/file/spiget-resources/44580.jar",
+    "version": "2.2.1",
+    "sha256": "fd5ad0e57a78fc22cac1a5d050d0a549713c92a717291e50c1efe84426bbc4e1",
+    "downloads": 71883
+  },
+  "EconomyShopGUI": {
+    "source": "spigot:69927",
+    "url": "https://cdn.spiget.org/file/spiget-resources/69927.jar",
+    "version": "7.3.4",
+    "sha256": "26c26a2523f4d504b29ee2ada9f37639983938e17ca54bc61837d751d2ed1c3e",
+    "downloads": 2492875
+  },
+  "EliteMobs": {
+    "source": "modrinth:ypMp4OVC",
+    "url": "https://cdn.modrinth.com/data/ypMp4OVC/versions/nVI2LpOe/EliteMobs.jar",
+    "version": "10.9.24",
+    "sha256": "637735ed3392436b948a628b654e98b38c02afcc685c540254a2bc44ec7465aa",
+    "downloads": 92095
+  },
+  "EliteMobs - Winter Sale!": {
+    "source": "spigot:40090",
+    "skip": "manual: external download page https://www.spigotmc.org/resources/elitemobs-winter-sale.40090/download?version=664126",
+    "downloads": 229087
+  },
+  "Elytra Vaults": {
+    "source": "modrinth:qvUvo44k",
+    "url": "https://cdn.modrinth.com/data/qvUvo44k/versions/vOZEkdj3/ElytraVaults-2.0.0.jar",
+    "version": "2.0.0+plugin",
+    "sha256": "bc0ac1211aae6cc81fc33282ff11e42336e5e58da399886515241f4cf4713b33",
+    "downloads": 64290
+  },
+  "Emotecraft": {
+    "source": "modrinth:pZ2wrerK",
+    "url": "https://cdn.modrinth.com/data/pZ2wrerK/versions/xZe2IrKO/emotecraft-paper-for-MC26.1-26.4-3.6.0-a.build.181.jar",
+    "version": "3.6.0-a.build.181-paper",
+    "sha256": "c8b6f7d7438c5f7f70c1c1bf57aa77d84a3d2ac01582b69854da1b8b96cb7b8e",
+    "downloads": 8281297
+  },
+  "EnchantGui 1.8 ~ 26.x Editable MaxLevel/Prices/Support custom enchantment & economy": {
+    "source": "spigot:63088",
+    "url": "https://cdn.spiget.org/file/spiget-resources/63088.jar",
+    "version": "3.9.4",
+    "sha256": "dbc74e6aff10dfb13fc7ab5b7209fb701c51e5ddfc53ac7292f237a066f2fd62",
+    "downloads": 74312
+  },
+  "Enchants Squared - The EnchantsPlus rewrite! [1.14-1.21.11*]": {
+    "source": "spigot:86747",
+    "url": "https://cdn.spiget.org/file/spiget-resources/86747.jar",
+    "version": "2.5.20",
+    "sha256": "b9684fada0283de7d3199c340d9fada29c0e63d637cf2cd2342af96a073f8f0b",
+    "downloads": 187880
+  },
+  "EntityClearer": {
+    "source": "hangar:EntityClearer",
+    "url": "https://hangarcdn.papermc.io/plugins/Silverstone/EntityClearer/versions/4.1.4/PAPER/EntityClearer.jar",
+    "version": "4.1.4",
+    "sha256": "4b9e6a887f53335a875fd41852133d5d15ac5e30df81aa75d644cb9fd997ef0d",
+    "downloads": 2299
+  },
+  "EpicHomes": {
+    "source": "hangar:EpicHomes",
+    "url": "https://hangarcdn.papermc.io/plugins/Loving11ish/EpicHomes/versions/1.1.4/PAPER/EpicHomes-1.1.4.jar",
+    "version": "1.1.4",
+    "sha256": "345374eba859245417af2fab1bd4520a6a94143e126e87b660330d7afac4a769",
+    "downloads": 546
+  },
+  "Essentials Kit GUI": {
+    "source": "spigot:15160",
+    "url": "https://cdn.spiget.org/file/spiget-resources/15160.jar",
+    "version": "3.3",
+    "sha256": "6512388affa7cc39aeff1d439a552dd3cd20f3d03a778451a04c1ea2044cf7b2",
+    "downloads": 102035
+  },
+  "Essentials Warp GUI": {
+    "source": "spigot:13571",
+    "url": "https://cdn.spiget.org/file/spiget-resources/13571.jar",
+    "version": "3.2",
+    "sha256": "58ee7bb4a8a4e38c6d84323e6608ce79c2b2ffd0346106dba174e8c2918b20bb",
+    "downloads": 207190
+  },
+  "EssentialsX": {
+    "source": "spigot:9089",
+    "url": "https://github.com/EssentialsX/Essentials/releases/download/2.22.0/EssentialsX-2.22.0.jar",
+    "version": "2.22.0",
+    "sha256": "bda4685105977fca2e209820a9f0ad24275bd103390a03236f38e59bfdac58e6",
+    "downloads": 5920254
+  },
+  "EssentialsX Chat": {
+    "source": "modrinth:2qgyQbO1",
+    "url": "https://cdn.modrinth.com/data/2qgyQbO1/versions/2k7YvKOk/EssentialsXChat-2.22.0.jar",
+    "version": "2.22.0",
+    "sha256": "e5b0211f98af1eaba712d9294997639a39209db1fc842394a0923820073ec65a",
+    "downloads": 243527
+  },
+  "EssentialsX Spawn": {
+    "source": "modrinth:sYpvDxGJ",
+    "url": "https://cdn.modrinth.com/data/sYpvDxGJ/versions/lc5JHiNJ/EssentialsXSpawn-2.22.0.jar",
+    "version": "2.22.0",
+    "sha256": "dd5377c4c921b9b67814209f4f6646ffbb959729003e721ec5e63c47c7c010b8",
+    "downloads": 231198
+  },
+  "EternalCombat": {
+    "source": "hangar:EternalCombat",
+    "url": "https://hangarcdn.papermc.io/plugins/EternalCodeTeam/EternalCombat/versions/2.5.2/PAPER/EternalCombat%20v2.5.2.jar",
+    "version": "2.5.2",
+    "sha256": "17c398349c536c21401f4c2edf40f627623a8074291874a193cbb0194c6afa7c",
+    "downloads": 774
+  },
+  "EternalCore": {
+    "source": "hangar:EternalCore",
+    "url": "https://hangarcdn.papermc.io/plugins/EternalCodeTeam/EternalCore/versions/2.1.0/PAPER/EternalCore%20v2.1.0.jar",
+    "version": "2.1.0",
+    "sha256": "587456e7b3e6ac3ddf853b8f562fef2f86c17f2dc4ec2384ebf1a3bf6aa44f72",
+    "downloads": 1197
+  },
+  "Eunomia": {
+    "source": "modrinth:BvzQw4wL",
+    "url": "https://cdn.modrinth.com/data/BvzQw4wL/versions/ifxW3euL/eunomia-paper-0.3.19%2Bpaper.jar",
+    "version": "ppr-0.3.19",
+    "sha256": "28a7c0109dd15b7ddd698a0d0242698fab482a32dc37d617f10cecd5ea097b60",
+    "downloads": 152862
+  },
+  "ExcellentCrates": {
+    "source": "hangar:ExcellentCrates",
+    "url": "https://hangarcdn.papermc.io/plugins/NightExpress/ExcellentCrates/versions/7.3.1/PAPER/ExcellentCrates-7.3.1.jar",
+    "version": "7.3.1",
+    "sha256": "8629709e8c35eacd2d7b601fba39370db4722161ea1e6454542fc82f744d04c4",
+    "downloads": 1806
+  },
+  "ExcellentEconomy": {
+    "source": "hangar:ExcellentEconomy",
+    "url": "https://hangarcdn.papermc.io/plugins/NightExpress/ExcellentEconomy/versions/2.8.0/PAPER/ExcellentEconomy-2.8.0.jar",
+    "version": "2.8.0",
+    "sha256": "dfcc93ad4c2ca60a85f1e0e58a02b2a8983ccb15428b0f7a372c86819a8b752a",
+    "downloads": 694
+  },
+  "ExcellentEnchants": {
+    "source": "hangar:ExcellentEnchants",
+    "url": "https://hangarcdn.papermc.io/plugins/NightExpress/ExcellentEnchants/versions/5.4.3/PAPER/ExcellentEnchants-5.4.3.jar",
+    "version": "5.4.3",
+    "sha256": "01991c6dcf3030e736db69b9d5fd49ac6ab030d3c09feabdf1bd7674d9570133",
+    "downloads": 1190
+  },
+  "ExecutableItems": {
+    "source": "modrinth:g8Zwnnmn",
+    "url": "https://cdn.modrinth.com/data/g8Zwnnmn/versions/ckmYYIBv/ExecutableItems-7.26.12.8.jar",
+    "version": "7.26.12.8",
+    "sha256": "8985451b2f6263e63c359e5ebf4acd1c274d052512c2531a11653fa0aa6ea947",
+    "downloads": 156581
+  },
+  "ExplosionsTrimGrass": {
+    "source": "hangar:ExplosionsTrimGrass",
+    "skip": "manual: external download page https://www.spigotmc.org/resources/explosionstrimgrass.73305/download?version=634322",
+    "downloads": 741
+  },
+  "EzRTP": {
+    "source": "hangar:EzRTP",
+    "url": "https://cdn.modrinth.com/data/14xPXPKx/versions/WcaZBkvT/EzRTP-3.5.0.jar",
+    "version": "3.5.0",
+    "sha256": "f4d093b4aff222dc62a55f011f82765794a64178510f4c738694ad1ab44e0373",
+    "downloads": 684
+  },
+  "EzShops": {
+    "source": "hangar:EzShops",
+    "url": "https://cdn.modrinth.com/data/zaW55ehx/versions/QUQ0URdC/EzShops-2.5.9.jar",
+    "version": "2.5.9",
+    "sha256": "54a6a731d2a2cd1e7a6dabd27f9ff6ccec155c4f4a11718375f10c32e3344bdf",
+    "downloads": 1142
+  },
+  "Fahare": {
+    "source": "hangar:Fahare",
+    "url": "https://hangarcdn.papermc.io/plugins/qixils/Fahare/versions/1.4.0/PAPER/Fahare-1.4.0.jar",
+    "version": "1.4.0",
+    "sha256": "742793077d5e24e33f9e3f0131070e3d8fd5d8ae4914a0f152f228222f029e46",
+    "downloads": 984
+  },
+  "FakePlayerPlugin": {
+    "source": "hangar:FakePlayerPlugin",
+    "url": "https://hangarcdn.papermc.io/plugins/Janky-Development/FakePlayerPlugin/versions/2.1.8/PAPER/fake-player-plugin-2.1.8.jar",
+    "version": "2.1.8",
+    "sha256": "52098c03c9e59dd44d434dd0725770adec6e67f1534b1ebae205b83e847bbcff",
+    "downloads": 3291
+  },
+  "FallenKingdom": {
+    "source": "spigot:38878",
+    "url": "https://cdn.spiget.org/file/spiget-resources/38878.jar",
+    "version": "2.24.10",
+    "sha256": "0caa988c1c758e287ef43a140dce197d566d2b46306a424f46a75ac585337e80",
+    "downloads": 79414
+  },
+  "FancyEconomy": {
+    "source": "hangar:FancyEconomy",
+    "url": "https://hangarcdn.papermc.io/plugins/Oliver/FancyEconomy/versions/1.0.3%2B14/PAPER/FancyEconomy-1.0.3%2B14.jar",
+    "version": "1.0.3+14",
+    "sha256": "6bd79025b3e7cc29b9a5e78035be61f1102da5ed946ac3f7c5723c573684cb68",
+    "downloads": 567
+  },
+  "FancyHolograms": {
+    "source": "hangar:FancyHolograms",
+    "url": "https://hangarcdn.papermc.io/plugins/Oliver/FancyHolograms/versions/2.10.1/PAPER/FancyHolograms-2.10.1.jar",
+    "version": "2.10.1",
+    "sha256": "2de1a1b4bbb2a5350374c35d6e2082ea75ee2637754f106cca65d1ef95d71699",
+    "downloads": 9971
+  },
+  "FancyNpcs": {
+    "source": "hangar:FancyNpcs",
+    "url": "https://hangarcdn.papermc.io/plugins/Oliver/FancyNpcs/versions/2.12.1/PAPER/FancyNpcs-2.12.1.jar",
+    "version": "2.12.1",
+    "sha256": "a3464906d6c797781a29831706ebd5cdfa6d076fa094da2f0e7574b436fb9532",
+    "downloads": 12620
+  },
+  "FartherViewDistance": {
+    "source": "hangar:FartherViewDistance",
+    "url": "https://hangarcdn.papermc.io/plugins/EuSouVoce/FartherViewDistance/versions/10.7.0/PAPER/FartherViewDistance-10.7.0.jar",
+    "version": "10.7.0",
+    "sha256": "43c0eae52f7422198b0e3a8e2d94e216f66c963dae05fdf8aeaa3f28215d87c9",
+    "downloads": 707
+  },
+  "FastAsyncWorldEdit": {
+    "source": "modrinth:z4HZZnLr",
+    "url": "https://cdn.modrinth.com/data/z4HZZnLr/versions/lmHhJ4ZF/FastAsyncWorldEdit-Paper-2.16.3.jar",
+    "version": "2.16.3",
+    "sha256": "ee8c30a18bfc0909cb708f45a6d33c64c3e47b48b5b10d98673987b2cbdc3bce",
+    "downloads": 659216
+  },
+  "FasterCrystals": {
+    "source": "hangar:FasterCrystals",
+    "url": "https://hangarcdn.papermc.io/plugins/PvPClub/FasterCrystals/versions/2.3.0/PAPER/pvpclub-FasterCrystals-2.3.0.jar",
+    "version": "2.3.0",
+    "sha256": "ff7840df67b7eb1da697be06232d6650d7a18566e144ebba0e05bba18644a785",
+    "downloads": 2989
+  },
+  "FAuction": {
+    "source": "hangar:FAuction",
+    "url": "https://hangarcdn.papermc.io/plugins/Florianpal/FAuction/versions/V2.3.0/PAPER/fauction-2.3.0.jar",
+    "version": "V2.3.0",
+    "sha256": "162ac22e84c85099f49324fe0c236fce76019664c15ec0a5d12c2252161e4afc",
+    "downloads": 555
+  },
+  "FileCleaner": {
+    "source": "hangar:FileCleaner",
+    "url": "https://hangarcdn.papermc.io/plugins/Silverstone/FileCleaner/versions/4.0.2/PAPER/FileCleaner.jar",
+    "version": "4.0.2",
+    "sha256": "a22651b01981763da27b1e89644dd6f9894cdc3514528228433b26cdfe39cfa1",
+    "downloads": 2569
+  },
+  "FishRewards": {
+    "source": "hangar:FishRewards",
+    "url": "https://cdn.modrinth.com/data/1ZFAsVv2/versions/TEV5XXNh/FishRewards-1.7.0.jar",
+    "version": "1.7.0",
+    "sha256": "f7432c7e8092109b39fc7d36144f5811d4bf721a30d393b2384c2a47b7626c30",
+    "downloads": 1921
+  },
+  "FlagsH": {
+    "source": "hangar:FlagsH",
+    "url": "https://github.com/HydrolienF/FlagsH/releases/download/4.5.5/FlagsH-4.5.5.jar",
+    "version": "4.5.5",
+    "sha256": "744482998bafb7a00ed42a47ade1f0589030be37ff11aea9cbd61bc874f40f5b",
+    "downloads": 811
+  },
+  "Floodgate": {
+    "source": "hangar:Floodgate",
+    "url": "https://download.geysermc.org/v2/projects/floodgate/versions/2.2.5/builds/141/downloads/spigot",
+    "version": "2.2.5-b141",
+    "sha256": "21570aff9ce17d6983928e8552777760e1ede5050026b04c686b0ae112e6fd7e",
+    "downloads": 77173
+  },
+  "FokusAPI": {
+    "source": "modrinth:rvZnCrhx",
+    "url": "https://cdn.modrinth.com/data/rvZnCrhx/versions/LmvZR3yU/FokusAPI-4.9.jar",
+    "version": "4.9",
+    "sha256": "84f39db0851796328c3a0117175a6b9cecf16f6c69764cc69948ffa60611e9d4",
+    "downloads": 180279
+  },
+  "FoxAddition Anti-Cheat": {
+    "source": "modrinth:q9Lcd0FU",
+    "url": "https://cdn.modrinth.com/data/q9Lcd0FU/versions/2BMx3SKk/FoxAddition.jar",
+    "version": "1.2.0",
+    "sha256": "d618f90a64b957dd36588a64378234e14c5846f4a60f87eba14d864502e32916",
+    "downloads": 77601
+  },
+  "Freecam (Fair Play)": {
+    "source": "modrinth:tWqI1yhH",
+    "url": "https://cdn.modrinth.com/data/tWqI1yhH/versions/gH2NxG51/legacyfreecam-paper-2.0.0.jar",
+    "version": "2.0.0",
+    "sha256": "822e55869bda905824924b6979241878e4e5191c9b777373e821c30330c8f0d2",
+    "downloads": 368689
+  },
+  "FreedomChat": {
+    "source": "modrinth:MubyTbnA",
+    "url": "https://cdn.modrinth.com/data/MubyTbnA/versions/EizopLcV/FreedomChat-Paper-1.7.10.jar",
+    "version": "1.7.10",
+    "sha256": "2b23719fcf64ffa6947634cdf6fdc5f4d12e32bafec7e00efc7fdfa8a56a7be2",
+    "downloads": 147881
+  },
+  "FurnitureLib": {
+    "source": "modrinth:DqcgUFzu",
+    "url": "https://cdn.modrinth.com/data/DqcgUFzu/versions/pbCY0pG9/FurnitureLib-3.3.3SNAPSHOT-c286a72d.jar",
+    "version": "3.3.3SNAPSHOT-c286a72d",
+    "sha256": "a2bcd443da226736e874ca0c65ece57c2340b27909b6fc18841d20d6cf61d66d",
+    "downloads": 65685
+  },
+  "FurnitureLibary/ProtectionLib": {
+    "source": "spigot:9368",
+    "skip": "manual: the SpigotMC download is a .zip, not a jar",
+    "downloads": 324724
+  },
+  "FurnitureMaker": {
+    "source": "spigot:20667",
+    "url": "https://cdn.spiget.org/file/spiget-resources/20667.jar",
+    "version": "2.3.6",
+    "sha256": "a2e65cde704ae18a6c8309030b992b7efa7c811c152a8ec3f59766aa1f5c948b",
+    "downloads": 125166
+  },
+  "GadgetsMenu [Free]": {
+    "source": "spigot:10885",
+    "url": "https://cdn.spiget.org/file/spiget-resources/10885.jar",
+    "version": "4.24.0",
+    "sha256": "49a84619a7adef962ec067fbf4986585cd907cea36af432810302ce4ac2e7f53",
+    "downloads": 530637
+  },
+  "Geyser": {
+    "source": "hangar:Geyser",
+    "url": "https://download.geysermc.org/v2/projects/geyser/versions/2.12.2/builds/1333/downloads/spigot",
+    "version": "2.12.2-b1333",
+    "sha256": "619df9192645e3a79f4f5444495f3feb8800224085c101e1f423e7ee7ce30dc7",
+    "downloads": 87605
+  },
+  "Geyser and Floodgate auto uploader": {
+    "source": "modrinth:GOBGotbW",
+    "url": "https://cdn.modrinth.com/data/GOBGotbW/versions/g43RFIc8/geyserupdater-spigot.jar",
+    "version": "1.4.1",
+    "sha256": "e560d8fdd1f4f676d71d5624e93fbb1138bb8f3db733eebea71072ed1a93cc6b",
+    "downloads": 166175
+  },
+  "Goodnight": {
+    "source": "hangar:Goodnight",
+    "url": "https://hangarcdn.papermc.io/plugins/Jelly-Pudding/Goodnight/versions/1.0.11/PAPER/goodnight-1.0.11.jar",
+    "version": "1.0.11",
+    "sha256": "7e2fc7dc0202f709048434dc9689e8a0bc73e3703814b2da611cf984cb89fb1f",
+    "downloads": 735
+  },
+  "GraveBox": {
+    "source": "hangar:GraveBox",
+    "skip": "manual: external download page https://www.dropbox.com/scl/fi/1kjjc0q7ni18bbmuj1mp2/GraveBox-2.1.jar?rlkey=ix2ic0bdhrwwt4qeh2p0g76lf&st=zrkxclhk&dl=1",
+    "downloads": 1312
+  },
+  "GraveStonesPlus": {
+    "source": "spigot:95132",
+    "url": "https://cdn.spiget.org/file/spiget-resources/95132.jar",
+    "version": "2.0",
+    "sha256": "5887d59d6de7e129e0209eb3168cbc5f6392378e472c63b1c379f9dc961f22ee",
+    "downloads": 111759
+  },
+  "GravesX": {
+    "source": "hangar:GravesX",
+    "url": "https://hangarcdn.papermc.io/plugins/Legoman99573/GravesX/versions/2026.4.9.3/PAPER/GravesX-2026.4.9.3.jar",
+    "version": "2026.4.9.3",
+    "sha256": "c88c52ea8ce83e57c26db6d65244b6f16e26e76b0f86c533440c638dab5e6c2c",
+    "downloads": 1414
+  },
+  "GriefPrevention": {
+    "source": "spigot:1884",
+    "url": "https://cdn.modrinth.com/data/O4o4mKaq/versions/MtwPHMAS/GriefPrevention.jar",
+    "version": "16.18.8",
+    "sha256": "83d199575808ddbab49de36990b99ed1e5549a8c4e844a9906ac30e90fe51701",
+    "downloads": 514574
+  },
+  "Grim Anticheat": {
+    "source": "modrinth:LJNGWSvH",
+    "url": "https://cdn.modrinth.com/data/LJNGWSvH/versions/GDeF9QUi/grimac-bukkit-2.3.75-62963a7.jar",
+    "version": "2.3.75-62963a7",
+    "sha256": "6ceb9745aa74bdbe687fc86798aecf436c565d0aacd830fcdd926cf6a35495cc",
+    "downloads": 879468
+  },
+  "GSit - Modern Sit (Seat and Chair), Lay and Crawl Plugin! - [1.16 - 26.4]": {
+    "source": "spigot:62325",
+    "url": "https://cdn.spiget.org/file/spiget-resources/62325.jar",
+    "version": "3.9.0",
+    "sha256": "cf1bb050e00583bfb541ab6bb8d608dfa74a73398745a9b2daa0d921e1ab3a41",
+    "downloads": 2312553
+  },
+  "GUIShop": {
+    "source": "spigot:2451",
+    "url": "https://cdn.spiget.org/file/spiget-resources/2451.jar",
+    "version": "9.4.4",
+    "sha256": "5d519ee69804d712f9de640ab34b002f3e87b029cc9b3a4a07a30bacd7cefe94",
+    "downloads": 545083
+  },
+  "Head Drop": {
+    "source": "modrinth:mT6OgveE",
+    "url": "https://cdn.modrinth.com/data/mT6OgveE/versions/j0dOHL8P/headdrop-3.1.0.jar",
+    "version": "3.1.0",
+    "sha256": "83bcd294b8440651aadbc7604582d085bfffdac987b4f1cbd9da42f28484ae53",
+    "downloads": 69297
+  },
+  "HeadDB": {
+    "source": "spigot:84967",
+    "url": "https://cdn.spiget.org/file/spiget-resources/84967.jar",
+    "version": "7.0.0-rc.8",
+    "sha256": "d0ba5ee2be104fbb5a5a125aae0fb3f1bb77b4cb077dd7007a221501f25733b6",
+    "downloads": 96758
+  },
+  "Headpat a Friend!": {
+    "source": "modrinth:vETxChiy",
+    "url": "https://cdn.modrinth.com/data/vETxChiy/versions/okBLyTSG/headpats-plugin-1.0.2%2Bpaper.jar",
+    "version": "1.0.2+paper",
+    "sha256": "5cd1570286fd0069ff1577340b2da8f7a6f6a9d12bddd6463c80da8188a116c5",
+    "downloads": 196618
+  },
+  "Heads Plugin API 3 [1.17 - 26.2.x]": {
+    "source": "spigot:19672",
+    "url": "https://github.com/CC007/HeadsPluginAPI/releases/download/3.5.0/HeadsPluginAPI-3.5.0.jar",
+    "version": "3.5.0",
+    "sha256": "8a0f78859478795853290b21192d1239f83db9d3d58bcd67d633af7ff49fde8e",
+    "downloads": 73936
+  },
+  "HeadsPlus \u00bb 1.15.2 - 1.21.x": {
+    "source": "spigot:40265",
+    "url": "https://cdn.spiget.org/file/spiget-resources/40265.jar",
+    "version": "7.2.0",
+    "sha256": "a3804df527bc52244194a67ca37a9530ad8075be92f5b231e72a8a74c2bb5fe5",
+    "downloads": 196823
+  },
+  "HoloMobHealth": {
+    "source": "hangar:HoloMobHealth",
+    "url": "https://hangarcdn.papermc.io/plugins/LOOHP/HoloMobHealth/versions/2026.1.4/PAPER/HoloMobHealth-2026.1.4.0.jar",
+    "version": "2026.1.4",
+    "sha256": "722e113ede49689029b48124785fd90a212df22bdcdb6cce584434ff8f7178f1",
+    "downloads": 3270
+  },
+  "HuskHomes": {
+    "source": "hangar:HuskHomes",
+    "url": "https://hangarcdn.papermc.io/plugins/William278/HuskHomes/versions/4.11.2/PAPER/HuskHomes-Paper-4.11.2.jar",
+    "version": "4.11.2",
+    "sha256": "61528149601e622b626e7e2b1b09b466df9450972617a53e37a003fc3814b7ca",
+    "downloads": 12276
+  },
+  "iDisguise": {
+    "source": "spigot:5509",
+    "url": "https://cdn.spiget.org/file/spiget-resources/5509.jar",
+    "version": "6.0.4",
+    "sha256": "e43a6f45bedb6d066e56ed8503d26a81f9d0dd05070821d4e25adc18c48f1ae9",
+    "downloads": 388529
+  },
+  "ImageFrame": {
+    "source": "hangar:ImageFrame",
+    "url": "https://hangarcdn.papermc.io/plugins/LOOHP/ImageFrame/versions/2026.1.6/PAPER/ImageFrame-2026.1.6.0.jar",
+    "version": "2026.1.6",
+    "sha256": "16f34cca7dbe363f6bc264af641b5ec945a8a475c3e8d61db8ae2173d3a34d4f",
+    "downloads": 22742
+  },
+  "ImageFrame | Load Images on Maps & Item Frames! | Support GIFs! | Map Markers! | Survival Friendly": {
+    "source": "spigot:106031",
+    "skip": "manual: external download page https://www.spigotmc.org/resources/imageframe-load-images-on-maps-item-frames-support-gifs-map-markers-survival-friendly.106031/download?version=663705",
+    "downloads": 106556
+  },
+  "Infernal Mobs": {
+    "source": "spigot:2156",
+    "url": "https://cdn.spiget.org/file/spiget-resources/2156.jar",
+    "version": "6.9.3",
+    "sha256": "c9657317211d38e5ab9396d1ee25b5accc9bffa390973e0855c222bdb7d5ac0f",
+    "downloads": 207562
+  },
+  "InfiniteVillagerTrades": {
+    "source": "hangar:InfiniteVillagerTrades",
+    "url": "https://cdn.modrinth.com/data/7pdfxYHV/versions/9M9nEfaP/instantrestock_2.6.8.jar",
+    "version": "2.6.8",
+    "sha256": "b0a7e513f350ae720ddc57c9e9f77af3ade7b6f62fe57b352868b49d2461726c",
+    "downloads": 6832
+  },
+  "Infuse": {
+    "source": "modrinth:x1wqx4cm",
+    "url": "https://cdn.modrinth.com/data/x1wqx4cm/versions/1Svtbg29/InfuseSMP-2.4.5-beta22.jar",
+    "version": "2.4.5-beta22",
+    "sha256": "4034231fa87bb9a84a5ce484fde96d2e1b8781975e9923577590e5d2e89d6701",
+    "downloads": 157072
+  },
+  "InstaRestock": {
+    "source": "modrinth:5kZMR4tZ",
+    "url": "https://cdn.modrinth.com/data/5kZMR4tZ/versions/pNsQMAWJ/InstaRestock-Plugin-3.0.0.jar",
+    "version": "3.0.0",
+    "sha256": "e313c64ff1ced4207778b37185006e076d5b79e5a468c5270ccd12800499ccfc",
+    "downloads": 135084
+  },
+  "InteractionVisualizer": {
+    "source": "hangar:InteractionVisualizer",
+    "url": "https://hangarcdn.papermc.io/plugins/LOOHP/InteractionVisualizer/versions/2026.1.5/PAPER/InteractionVisualizer-2026.1.5.0.jar",
+    "version": "2026.1.5",
+    "sha256": "438cecce42ddf0e2ad7228e65c69730909b24fa25216ca7d90393486a49f72b9",
+    "downloads": 13679
+  },
+  "InteractiveChat": {
+    "source": "hangar:InteractiveChat",
+    "url": "https://hangarcdn.papermc.io/plugins/LOOHP/InteractiveChat/versions/2026.1.3/PAPER/InteractiveChat-2026.1.3.0.jar",
+    "version": "2026.1.3",
+    "sha256": "8a159a6546016b8415f4f4d5693b8f97d1355a8c7e4212dcb78cf0bbd635ecb0",
+    "downloads": 3515
+  },
+  "InteractiveChatDiscordSRV": {
+    "source": "hangar:InteractiveChatDiscordSRV",
+    "url": "https://hangarcdn.papermc.io/plugins/LOOHP/InteractiveChatDiscordSRV/versions/2026.1.3/PAPER/InteractiveChatDiscordSrvAddon-2026.1.3.0.jar",
+    "version": "2026.1.3",
+    "sha256": "d0772ab64626c203a73b24bdf2e6f3e551f0bab331415b3eb8c275c793efec11",
+    "downloads": 792
+  },
+  "InventoryRollbackPlus": {
+    "source": "modrinth:XWKWAzd8",
+    "url": "https://cdn.modrinth.com/data/XWKWAzd8/versions/XwGZ4WVN/InventoryRollbackPlus-1.8.6.jar",
+    "version": "1.8.6",
+    "sha256": "3b31bb96ec8721920949b0f3dd438406bbb4df3b481031be9ff63c529c1d0f71",
+    "downloads": 166466
+  },
+  "InventoryStacks": {
+    "source": "hangar:InventoryStacks",
+    "url": "https://hangarcdn.papermc.io/plugins/CodingGuru1968/InventoryStacks/versions/3.7.4/PAPER/inventorystacks-3.7.4.jar",
+    "version": "3.7.4",
+    "sha256": "25741c1337d0de58656eed1f709fcd42124e8b0e59ef7b8476a7faca63174e5e",
+    "downloads": 597
+  },
+  "InventoryWizard": {
+    "source": "hangar:InventoryWizard",
+    "url": "https://hangarcdn.papermc.io/plugins/VanishingTacos/InventoryWizard/versions/2.3.5/PAPER/InventoryWizard-paper-2.3.5.jar",
+    "version": "2.3.5",
+    "sha256": "bae7c3bcfb3f46192183af98f0dd9e183389eb8b80d008794fd9ccaa1ff44bdc",
+    "downloads": 587
+  },
+  "InvisibleItemFrames - Better Item Frames": {
+    "source": "spigot:85085",
+    "url": "https://cdn.spiget.org/file/spiget-resources/85085.jar",
+    "version": "2.16.5",
+    "sha256": "eb8181d72c2a58d967be6733f97e5ef4962b43853c09f35af8fc3222cb9b8a49",
+    "downloads": 75087
+  },
+  "InvisibleItemFramesLite": {
+    "source": "hangar:InvisibleItemFramesLite",
+    "url": "https://hangarcdn.papermc.io/plugins/atlasgong/InvisibleItemFramesLite/versions/v3.2.3/PAPER/InvisibleItemFramesLite-3.2.3.jar",
+    "version": "v3.2.3",
+    "sha256": "a334efa59353e5c8d495aa42d37d789a0b0bc498fc5141c518965b05e0ba7180",
+    "downloads": 554
+  },
+  "InvSee": {
+    "source": "hangar:InvSee",
+    "url": "https://hangarcdn.papermc.io/plugins/MCmitNoah/InvSee/versions/1.0.4/PAPER/Invsee-1.0.4.jar",
+    "version": "1.0.4",
+    "sha256": "1281c02e5cf691110de3ca0393c173c72290252e94a53b821f348ac88d8b0fb0",
+    "downloads": 1739
+  },
+  "InvSee++": {
+    "source": "spigot:82342",
+    "skip": "manual: the SpigotMC download is a .zip, not a jar",
+    "downloads": 574967
+  },
+  "InvSee-plus-plus": {
+    "source": "hangar:InvSee-plus-plus",
+    "url": "https://hangarcdn.papermc.io/plugins/Jannyboy11/InvSee-plus-plus/versions/0.31.23/PAPER/InvSee%2B%2B.jar",
+    "version": "0.31.23",
+    "sha256": "4498e47a25424bfdedcb4f02f5d17e3f26b972517dd2e336c964a56cd86ec98a",
+    "downloads": 13325
+  },
+  "Iridium Skyblock [1.13-1.21.10]": {
+    "source": "spigot:62480",
+    "url": "https://cdn.spiget.org/file/spiget-resources/62480.jar",
+    "version": "Version 4.1.5",
+    "sha256": "3af9ddf3c32931e17ee83bb4697548d5c4d3f5bee0236a16c3d702e90a5a7739",
+    "downloads": 367846
+  },
+  "ItemEdit [1.8.x-26.x]": {
+    "source": "spigot:40993",
+    "url": "https://cdn.spiget.org/file/spiget-resources/40993.jar",
+    "version": "3.7.10",
+    "sha256": "c4cce1f40feef80b9b07ff98df0ff3daf8e4a1223475d99fff0ecd78ccb562db",
+    "downloads": 1037152
+  },
+  "ItemJoin": {
+    "source": "spigot:12661",
+    "url": "https://cdn.modrinth.com/data/8OiYKudu/versions/b9bEW4dn/ItemJoin.jar",
+    "version": "6.1.9",
+    "sha256": "b2c3ac60ea5cbda43f9446a6c22a23c6e370aa4beb85847a65e6564592b4e9d1",
+    "downloads": 150616
+  },
+  "ItemModel_PackConverter": {
+    "source": "hangar:ItemModel_PackConverter",
+    "skip": "manual: external download page https://github.com/BrilliantTeam/Minecraft-ResourcePack-Migrator/releases/download/1.5/MCPackConverter.exe",
+    "downloads": 761
+  },
+  "ItemTag [1.8.x-26.x]": {
+    "source": "spigot:89634",
+    "url": "https://cdn.spiget.org/file/spiget-resources/89634.jar",
+    "version": "3.7.7",
+    "sha256": "4fb90a06a801ad9016e64c9593af97cb2b7b22ed0c62ac913b0e95228b834b7a",
+    "downloads": 612072
+  },
+  "Jetpacks": {
+    "source": "hangar:Jetpacks",
+    "url": "https://github.com/xenondevs/Nova-Addons/releases/download/62/Jetpacks-0.7.0%2BNova-0.24.jar",
+    "version": "0.7.0",
+    "sha256": "3c9c22fccc4504eb3017a31ede04209dee90c7bc389b97729328e7bc063ab397",
+    "downloads": 4535
+  },
+  "Jobs Reborn": {
+    "source": "spigot:4216",
+    "url": "https://cdn.spiget.org/file/spiget-resources/4216.jar",
+    "version": "5.2.6.7",
+    "sha256": "21dfc80ec85bb253e88cbc0de1bd379ea69c96ba5135d04dd185043ebb903b3f",
+    "downloads": 827938
+  },
+  "Jodek's Mob Heads": {
+    "source": "modrinth:82uI0waE",
+    "url": "https://cdn.modrinth.com/data/82uI0waE/versions/MysVJQn4/mob-heads-v5.6.0-paper.jar",
+    "version": "v5.6.0+plugin",
+    "sha256": "c9e11cc78c57311e87ed5be281f764e0b3518b9885f4428d854fdd0642d15b19",
+    "downloads": 407905
+  },
+  "JourneyMap": {
+    "source": "modrinth:lfHFW1mp",
+    "url": "https://cdn.modrinth.com/data/lfHFW1mp/versions/zjX8FTRa/journeymap-paper-26.4-6.0.12.jar",
+    "version": "26.4-6.0.12+paper",
+    "sha256": "a6aacd39cb8b688554bdb3e69758a02f9ab3f50bc96863b66ac808c40ccee6f3",
+    "downloads": 15964865
+  },
+  "JourneyMap Teams": {
+    "source": "modrinth:EV5wjtvP",
+    "url": "https://cdn.modrinth.com/data/EV5wjtvP/versions/lYP8N7ON/JourneyMap-Teams-paper-26.3-1.3.1.jar",
+    "version": "26.3-1.3.1+paper",
+    "sha256": "f72d108cf5c37ea80be4dfe194346eedebc4f68585378f5a9e2c3d4123974fb7",
+    "downloads": 218749
+  },
+  "JukeBox - Music Plugin": {
+    "source": "spigot:40580",
+    "url": "https://cdn.spiget.org/file/spiget-resources/40580.jar",
+    "version": "1.20.15",
+    "sha256": "1e93794826df5857f83cc21592496653283bbad68b632cac5b9c71b7e7ceb7d2",
+    "downloads": 114301
+  },
+  "JukeboxExtendedReborn": {
+    "source": "hangar:JukeboxExtendedReborn",
+    "url": "https://cdn.modrinth.com/data/LRzd464N/versions/JqTUo6CE/JEXT-Reborn_2.2.10.jar",
+    "version": "2.2.10",
+    "sha256": "9c00831cc935420dd8f5749f37bdfd5119eed9bffc7ac3ba33230d726bf7874d",
+    "downloads": 1382
+  },
+  "Just TPA": {
+    "source": "modrinth:GM9AuKjX",
+    "url": "https://cdn.modrinth.com/data/GM9AuKjX/versions/5hfMKnoW/just-tpa-20260625-0111.jar",
+    "version": "20260625-0111",
+    "sha256": "a8ef376f9c598ae8af3b81bbe0c0e6e5b0e9c72dc4cbba2a3d6614d0ea452d78",
+    "downloads": 252145
+  },
+  "KnockbackSync": {
+    "source": "modrinth:wGTbjSTq",
+    "url": "https://cdn.modrinth.com/data/wGTbjSTq/versions/ydVLBRzX/knockbacksync-bukkit-1.3.6-dev-b143.jar",
+    "version": "1.3.6-dev-b143",
+    "sha256": "60666dd373bb911dea49178775dd30d31104e66a86490226e94e8632acba3627",
+    "downloads": 84566
+  },
+  "KP-PVP (The ultimate kitpvp plugin)": {
+    "source": "spigot:50969",
+    "skip": "manual: the SpigotMC download is a .zip, not a jar",
+    "downloads": 123732
+  },
+  "Kryptonite": {
+    "source": "hangar:Kryptonite",
+    "url": "https://hangarcdn.papermc.io/plugins/LewMC/Kryptonite/versions/2.1.1/PAPER/kryptonite-2.1.1.jar",
+    "version": "2.1.1",
+    "sha256": "94e4877294aaad02ebeffa43f6b1430f7ed258f87c26633cf221074e557805cb",
+    "downloads": 2192
+  },
+  "LagFixer": {
+    "source": "modrinth:fD1X4Kwd",
+    "url": "https://cdn.modrinth.com/data/fD1X4Kwd/versions/HgUPBmbu/LagFixer-1.7.2.jar",
+    "version": "1.7.2",
+    "sha256": "a126f7542db2e84ed6678ac4f447424e677934249b6a65bc048542b43bdbece1",
+    "downloads": 357404
+  },
+  "LeafRTP": {
+    "source": "spigot:94812",
+    "skip": "manual: external download page https://www.spigotmc.org/resources/leafrtp.94812/download?version=658868",
+    "downloads": 444094
+  },
+  "Leashable Players": {
+    "source": "modrinth:BKyMf6XK",
+    "url": "https://cdn.modrinth.com/data/BKyMf6XK/versions/ir8urScS/leashmod-bukkit-1.3.0.jar",
+    "version": "1.3.0-bukkit",
+    "sha256": "a0828d1cdc61d6fce1820bd7db1014107d86c9727203ed70d0cb40f9f56876e5",
+    "downloads": 282242
+  },
+  "Let Me Despawn": {
+    "source": "modrinth:vE2FN5qn",
+    "url": "https://cdn.modrinth.com/data/vE2FN5qn/versions/TQCJjueW/LetMeDespawn-1.26.10.3.jar",
+    "version": "1.26.10.3",
+    "sha256": "f3f1f8fe90aaa044299b046d38412a82ba80e66ead5b35cdae8980033c5309d1",
+    "downloads": 26452409
+  },
+  "LevelledMobs": {
+    "source": "hangar:LevelledMobs",
+    "url": "https://hangarcdn.papermc.io/plugins/ArcanePlugins/LevelledMobs/versions/4.5.3.2-b159/PAPER/LevelledMobs-4.5.3.2%20b159.jar",
+    "version": "4.5.3.2-b159",
+    "sha256": "80b26f86bae76b8e32828f576e630e2d24d1d0c7210194e296fe408011e3fb4f",
+    "downloads": 14804
+  },
+  "Lib's Disguises [Free]": {
+    "source": "spigot:81",
+    "url": "https://cdn.spiget.org/file/spiget-resources/81.jar",
+    "version": "26.11.10",
+    "sha256": "e08d107b9cf65484d416a12038b3ab7c402ceb3936981985a3ca2433fbf044c7",
+    "downloads": 930345
+  },
+  "LibertyBans": {
+    "source": "hangar:LibertyBans",
+    "url": "https://hangarcdn.papermc.io/plugins/A248/LibertyBans/versions/1.1.4/PAPER/LibertyBans_Release-1.1.4.jar",
+    "version": "1.1.4",
+    "sha256": "57303df011ff49747856af4ed818546f19b5dd84b8c627a6666431d0df962634",
+    "downloads": 4548
+  },
+  "LifeSteal": {
+    "source": "modrinth:dofwJOgz",
+    "url": "https://cdn.modrinth.com/data/dofwJOgz/versions/kDiKtQEo/LifeSteal-3.9.3.jar",
+    "version": "3.9.3",
+    "sha256": "9e6354fc48ad2d515f98ecad7665702decdb96243fd70274f07e3563acccba25",
+    "downloads": 88039
+  },
+  "LifestealZ": {
+    "source": "hangar:LifestealZ",
+    "url": "https://hangarcdn.papermc.io/plugins/KartoffelChipss/LifestealZ/versions/2.21.1/PAPER/lifestealz-2.21.1.jar",
+    "version": "2.21.1",
+    "sha256": "c4d466f579ec91ef3dd51c01fbdcab3aa8cf98009489c229abe4c823a4dbaea1",
+    "downloads": 9516
+  },
+  "LimitedLives": {
+    "source": "hangar:LimitedLives",
+    "url": "https://hangarcdn.papermc.io/plugins/srnyx/LimitedLives/versions/4.2.2/PAPER/LimitedLives-4.2.2.jar",
+    "version": "4.2.2",
+    "sha256": "b69abc9f4bd583f63257b0c6873ee706e18b6213b1a79a222a3f5fa00c2844cb",
+    "downloads": 615
+  },
+  "LiteEco": {
+    "source": "hangar:LiteEco",
+    "url": "https://hangarcdn.papermc.io/plugins/EncryptSL/LiteEco/versions/1.8.0-SNAPSHOT/PAPER/LiteEco-1.8.0-SNAPSHOT.jar",
+    "version": "1.8.0-SNAPSHOT",
+    "sha256": "0e6b31262d2499f931cc03a3696a7fa741eb8507d26df854af71656e4efed16c",
+    "downloads": 849
+  },
+  "LOD Server Support": {
+    "source": "modrinth:lKiXKLvv",
+    "url": "https://cdn.modrinth.com/data/lKiXKLvv/versions/3QLchg8L/lod-server-support-paper-0.24.0%2B26.3.jar",
+    "version": "v0.24.0+paper+mc26.3",
+    "sha256": "b96ebfc718267947392e0117da07687c42bd471ea98c3f7c74b1045325ca9767",
+    "downloads": 77041
+  },
+  "loginPassword": {
+    "source": "hangar:loginPassword",
+    "url": "https://hangarcdn.papermc.io/plugins/trim02/loginPassword/versions/2.1/PAPER/loginPassword-2.1.jar",
+    "version": "2.1",
+    "sha256": "81144d11625c7e681f22e14b5fe4e4a256a96d3ba8462db2286606a12a7731d1",
+    "downloads": 1544
+  },
+  "LoginTo": {
+    "source": "modrinth:A5foNgax",
+    "url": "https://cdn.modrinth.com/data/A5foNgax/versions/wySgKj2K/LoginTo-4.2.1.jar",
+    "version": "4.2.1",
+    "sha256": "a2a58a3e76109e1b6a80ce95dae41c6a5e605f228373d149f8f60c6dd92edf4c",
+    "downloads": 70330
+  },
+  "Logistics": {
+    "source": "hangar:Logistics",
+    "url": "https://github.com/xenondevs/Nova-Addons/releases/download/62/Logistics-0.8.0%2BNova-0.24.jar",
+    "version": "0.8.0",
+    "sha256": "812a1b87d63446618e335e9282469501a8fa77b77f6eaa09e08a1fddb274518f",
+    "downloads": 6450
+  },
+  "LootChest": {
+    "source": "spigot:61564",
+    "url": "https://cdn.spiget.org/file/spiget-resources/61564.jar",
+    "version": "2.5.8",
+    "sha256": "9b608bd220a91ba0c1933ce2d1bffcdd10a949f52b68cf73dac7a9036123f3df",
+    "downloads": 181506
+  },
+  "Lottery": {
+    "source": "spigot:22137",
+    "url": "https://cdn.spiget.org/file/spiget-resources/22137.jar",
+    "version": "1.5.0",
+    "sha256": "05190106ea4a1e98d497ecadbdfb42c4f4f68b44d18407afa5c4cab035902e32",
+    "downloads": 74875
+  },
+  "LPC - Chat Formatter [1.7.10 - 26.2]": {
+    "source": "spigot:68965",
+    "url": "https://cdn.spiget.org/file/spiget-resources/68965.jar",
+    "version": "3.7.2",
+    "sha256": "1ed82992c2d315392d4ff2a4eb963e056f262359d4f23655aa4bfa8222b2ec6f",
+    "downloads": 495478
+  },
+  "LuckPerms": {
+    "source": "spigot:28140",
+    "url": "https://cdn.spiget.org/file/spiget-resources/28140.jar",
+    "version": "5.5.95",
+    "sha256": "f559bad1effa0eaa00f44191d13512dcce962f271186043ed7ee1c10f39f36cf",
+    "downloads": 9075572
+  },
+  "LuckTab": {
+    "source": "spigot:80192",
+    "url": "https://cdn.spiget.org/file/spiget-resources/80192.jar",
+    "version": "2.0.1",
+    "sha256": "b4370fa8f0582549017203dd92c56ec48897d763d8e56214dce985db98c8de34",
+    "downloads": 124749
+  },
+  "LuckyBlock NTD (\ua730\u0280\u1d07\u1d07) | 1.8 - 26.x | 16 colors \u26a1 Special drops": {
+    "source": "spigot:92026",
+    "url": "https://cdn.spiget.org/file/spiget-resources/92026.jar",
+    "version": "2.8.36",
+    "sha256": "7bba2b9fa688823ec570a502d923494e056cd8ce1022f99d94660c89534f8efd",
+    "downloads": 86166
+  },
+  "LWC Extended": {
+    "source": "spigot:69551",
+    "url": "https://cdn.spiget.org/file/spiget-resources/69551.jar",
+    "version": "2.5.0",
+    "sha256": "65d56e343b6e90fdfe3b7ce676151b823b705f24c23d4173d9ea80bbfb306e7e",
+    "downloads": 88369
+  },
+  "Machines": {
+    "source": "hangar:Machines",
+    "url": "https://github.com/xenondevs/Nova-Addons/releases/download/62/Machines-0.10.0%2BNova-0.24.jar",
+    "version": "0.10.0",
+    "sha256": "0765f3bab955c67259ed1346dfb740a9d5c6aaf9a2378fbc6bbd231bda7d4a42",
+    "downloads": 8250
+  },
+  "Magic": {
+    "source": "spigot:1056",
+    "skip": "manual: external download page https://releases.elmakers.com/Magic-11.3.jar",
+    "downloads": 367229
+  },
+  "MagicSpells": {
+    "source": "hangar:MagicSpells",
+    "url": "https://hangarcdn.papermc.io/plugins/MagicSpells/MagicSpells/versions/4.0-Beta-19/PAPER/MagicSpells-4.0-Beta-19.jar",
+    "version": "4.0-Beta-19",
+    "sha256": "5221afe397b4095edb6f0ecda8d9cece4a0a0bf8741a58d92f42858e847f343a",
+    "downloads": 636
+  },
+  "magnetic": {
+    "source": "modrinth:LLfA8jAD",
+    "url": "https://cdn.modrinth.com/data/LLfA8jAD/versions/qQZitLZX/magnetic-3.17.0-26.4%2Bpaper.jar",
+    "version": "3.17.0-26.4+paper",
+    "sha256": "8e8c74eb164c8e45f2593dfaa3ce70a66ead96aa88e0e5bf2ee3794bca66d0cd",
+    "downloads": 62372
+  },
+  "Maintenance": {
+    "source": "hangar:Maintenance",
+    "url": "https://hangarcdn.papermc.io/plugins/kennytv/Maintenance/versions/5.1.1/PAPER/Maintenance-Paper-5.1.1.jar",
+    "version": "5.1.1",
+    "sha256": "56dd1df8ac6b807c246f0611e54a04b5efb1c8489390ca4d8aa559a775dbee12",
+    "downloads": 29002
+  },
+  "MaintenanceAddon": {
+    "source": "hangar:MaintenanceAddon",
+    "url": "https://hangarcdn.papermc.io/plugins/kennytv/MaintenanceAddon/versions/3.0.0/PAPER/MaintenanceAddon-3.0.0.jar",
+    "version": "3.0.0",
+    "sha256": "f0e5c22ac7c84e9105d2c1864a11220ebef8a85dcf6ae436a6ea7b8418e1ab4e",
+    "downloads": 2905
+  },
+  "Majestic-Spawners": {
+    "source": "hangar:Majestic-Spawners",
+    "url": "https://github.com/Braandn/Spawners/releases/download/v1.0.2/MajesticSpawners-26.1.1.jar",
+    "version": "v1.0.2",
+    "sha256": "1dd21a33307fb460d897e34c3a0498d44979b0053fa6a7eca64d563916815b22",
+    "downloads": 792
+  },
+  "MapEngine": {
+    "source": "hangar:MapEngine",
+    "url": "https://hangarcdn.papermc.io/plugins/Minceraft/MapEngine/versions/1.8.12/PAPER/MapEngine-1.8.12-all.jar",
+    "version": "1.8.12",
+    "sha256": "5b4d5d1740a8074827f152ed908afe437944e7a090018c3bc499d18492b9323d",
+    "downloads": 1641
+  },
+  "Marriage Master (MC 1.7-26.3)": {
+    "source": "spigot:19273",
+    "url": "https://cdn.spiget.org/file/spiget-resources/19273.jar",
+    "version": "2.9.4",
+    "sha256": "da4d32fa37001d77e619d6d75b3da9a520755962ed6470e670fff076e538d360",
+    "downloads": 136999
+  },
+  "MC Pets - 3D-model pets & mounts": {
+    "source": "spigot:97628",
+    "url": "https://cdn.spiget.org/file/spiget-resources/97628.jar",
+    "version": "4.2.1 MC 1.21+",
+    "sha256": "96e9743cfe6fb75ff31585f97cec793ec25120b614a15a444a01782754b66577",
+    "downloads": 69581
+  },
+  "mclo.gs": {
+    "source": "modrinth:6DdCzpTL",
+    "url": "https://cdn.modrinth.com/data/6DdCzpTL/versions/5KE5pEiD/mclogs-bukkit-26.4-3.4.0-all.jar",
+    "version": "3.4.0",
+    "sha256": "fb9fb543c99b6848b11f753ae0cea38c85412563d5d838e5a7cb7bfdff3141b0",
+    "downloads": 481089
+  },
+  "Medieval Factions": {
+    "source": "spigot:79941",
+    "url": "https://github.com/Dans-Plugins/Medieval-Factions/releases/download/v11.2.0/medieval-factions-11.2.0-all.jar",
+    "version": "medieval-factions-11.2.0-all",
+    "sha256": "0eab00b56597e3aa511ed8f6d22ff82c551100ba31db9c2be65882e0bab55726",
+    "downloads": 64214
+  },
+  "Memory Leak": {
+    "source": "modrinth:Aqk3l0pH",
+    "url": "https://cdn.modrinth.com/data/Aqk3l0pH/versions/fnXL2hk9/memory-leak-bukkit-2.1.0.jar",
+    "version": "2.1.0+bukkit",
+    "sha256": "dfaf812cedf90581fa4e5b3bba9d71254eb66f7af20883d0cb5f76041269a7a1",
+    "downloads": 65739
+  },
+  "Mineable Spawner": {
+    "source": "modrinth:vj1HfksH",
+    "url": "https://cdn.modrinth.com/data/vj1HfksH/versions/CxLEIx1E/mineable-spawner-v2.4.4-paper.jar",
+    "version": "v2.4.4+plugin",
+    "sha256": "7f614a0105024942cc52df52c585ad5e352836ac83520c9e9c950b72b03337be",
+    "downloads": 132636
+  },
+  "minecraft_discord_statusbot": {
+    "source": "hangar:minecraft_discord_statusbot",
+    "url": "https://hangarcdn.papermc.io/plugins/Mopsy/minecraft_discord_statusbot/versions/24.0-Paper/PAPER/Statusbot-24.0-Spigot.jar",
+    "version": "24.0-Paper",
+    "sha256": "a9eea35fc713a4b9a78e2f336979a21d3fb2918c24bcc194939174a9329472cf",
+    "downloads": 779
+  },
+  "Minepacks (Backpack Plugin) (MC 1.7-26.3)": {
+    "source": "spigot:19286",
+    "url": "https://cdn.spiget.org/file/spiget-resources/19286.jar",
+    "version": "2.5.9.1",
+    "sha256": "8c7c91b36eb3edca01c4a4d0f806a6ab725c34838813c381fe56fc3dea3d2390",
+    "downloads": 279764
+  },
+  "MinerTrack": {
+    "source": "hangar:MinerTrack",
+    "url": "https://cdn.modrinth.com/data/O3VQnhG2/versions/Iv7993pf/MinerTrack-2.1.2.0%2Bbukkit.jar",
+    "version": "2.1.2.0",
+    "sha256": "8704de922044f5b2a5171fccc92a2dae32ddb27a4167c3570af8a83342519a21",
+    "downloads": 2294
+  },
+  "MiniMOTD": {
+    "source": "hangar:MiniMOTD",
+    "url": "https://hangarcdn.papermc.io/plugins/jmp/MiniMOTD/versions/2.2.5/PAPER/minimotd-paper-2.2.5.jar",
+    "version": "2.2.5",
+    "sha256": "a1f5bff3abf4c9c90bd4417ce26612e621c83a1564f3fc7aa39848996cbea6c6",
+    "downloads": 23516
+  },
+  "MobArena": {
+    "source": "hangar:MobArena",
+    "url": "https://hangarcdn.papermc.io/plugins/garbagemule/MobArena/versions/0.109/PAPER/MobArena-0.109.jar",
+    "version": "0.109",
+    "sha256": "c2b6f60ee486942753f529bba867500c409ea4b6aa803d873e20b81742f04042",
+    "downloads": 824
+  },
+  "MonkeyLib538": {
+    "source": "modrinth:gYap5A8T",
+    "url": "https://cdn.modrinth.com/data/gYap5A8T/versions/gP9vvMXg/monkeylib538-paper-26.2-5.5.0%2Bpaper%2B26.2-all.jar",
+    "version": "5.5.0+paper+26.2",
+    "sha256": "a289974a49e2212eafe5231e74f131f47e32aec24e13ebc42a40335b6b6c4270",
+    "downloads": 118129
+  },
+  "MoreMobHeads": {
+    "source": "spigot:73997",
+    "skip": "manual: external download page https://dev.bukkit.org/projects/moremobheads2/files/8249109/download",
+    "downloads": 129921
+  },
+  "Morph": {
+    "source": "spigot:8846",
+    "url": "https://cdn.spiget.org/file/spiget-resources/8846.jar",
+    "version": "3.7.0",
+    "sha256": "fbb97ce1ef3ac09ca3fcf50c9b3f75687c99943bf49059f65aff9c66b0e8efc0",
+    "downloads": 436329
+  },
+  "motdgg": {
+    "source": "hangar:motdgg",
+    "url": "https://hangarcdn.papermc.io/plugins/Aternos/motdgg/versions/1.3.5/PAPER/motdgg-bukkit-1.3.5.jar",
+    "version": "1.3.5",
+    "sha256": "9da55673ed750af156b2aaacd4736ced339b5252ef959af92f35a3cdd6558a9b",
+    "downloads": 591
+  },
+  "MTVehicles | Vehicle Plugin | Free downloadable": {
+    "source": "spigot:80910",
+    "url": "https://cdn.spiget.org/file/spiget-resources/80910.jar",
+    "version": "2.5.9",
+    "sha256": "ae425b7082a83500607159274804bfe4f771f240cabb122aa01c0cc05df98751",
+    "downloads": 505121
+  },
+  "Multiverse-Core": {
+    "source": "hangar:Multiverse-Core",
+    "url": "https://hangarcdn.papermc.io/plugins/Multiverse/Multiverse-Core/versions/5.8.3/PAPER/multiverse-core-5.8.3.jar",
+    "version": "5.8.3",
+    "sha256": "7d573bcf796960f9d389a5e686a427e59205d199d817c95a80590f144751efa2",
+    "downloads": 34495
+  },
+  "Multiverse-Inventories": {
+    "source": "hangar:Multiverse-Inventories",
+    "url": "https://hangarcdn.papermc.io/plugins/Multiverse/Multiverse-Inventories/versions/5.3.7/PAPER/multiverse-inventories-5.3.7.jar",
+    "version": "5.3.7",
+    "sha256": "6e0c19a4bca45f8da1a231a3df0b8a9154708ea55d6fc0d8f4a2e3053b4d5a9f",
+    "downloads": 9054
+  },
+  "Multiverse-NetherPortals": {
+    "source": "hangar:Multiverse-NetherPortals",
+    "url": "https://hangarcdn.papermc.io/plugins/Multiverse/Multiverse-NetherPortals/versions/5.1.0/PAPER/multiverse-netherportals-5.1.0.jar",
+    "version": "5.1.0",
+    "sha256": "a4b3750970b5b710aa942baaff07a8fcef56802cf286b9dcda7e69dd904492cc",
+    "downloads": 4250
+  },
+  "Multiverse-Portals": {
+    "source": "hangar:Multiverse-Portals",
+    "url": "https://hangarcdn.papermc.io/plugins/Multiverse/Multiverse-Portals/versions/5.3.0/PAPER/multiverse-portals-5.3.0.jar",
+    "version": "5.3.0",
+    "sha256": "345f0f296bb54e1fd98494260f93fb1ab97ba92f8ad7f6bfba129ea90021ea8d",
+    "downloads": 8972
+  },
+  "Multiverse-SignPortals": {
+    "source": "hangar:Multiverse-SignPortals",
+    "url": "https://hangarcdn.papermc.io/plugins/Multiverse/Multiverse-SignPortals/versions/5.0.4/PAPER/multiverse-signportals-5.0.4.jar",
+    "version": "5.0.4",
+    "sha256": "956eef8a1c80a203ebfded6862611def1838db5250cc670852c1a6d936312f93",
+    "downloads": 2340
+  },
+  "MultiWorld": {
+    "source": "hangar:MultiWorld",
+    "skip": "failed: HTTP Error 404: Not Found",
+    "downloads": 2700
+  },
+  "Murder Mystery [1.8.8-26.3]": {
+    "source": "spigot:66614",
+    "url": "https://cdn.spiget.org/file/spiget-resources/66614.jar",
+    "version": "2.1.10",
+    "sha256": "ca6559ff2dd1e3d2fb6db5e87186934732bc687eff92c39cbe1cd0ff86208a23",
+    "downloads": 98854
+  },
+  "MyPet Legacy": {
+    "source": "spigot:12725",
+    "url": "https://cdn.modrinth.com/data/SnE2iTno/versions/gb2DnGKw/MyPet-3.15.0.jar",
+    "version": "3.15.0",
+    "sha256": "f62d3a2e1109ab08b6b5ac498b993bf89e33a5c32f454ba2889ba6a57451988b",
+    "downloads": 275929
+  },
+  "MySpawn": {
+    "source": "spigot:64762",
+    "url": "https://cdn.spiget.org/file/spiget-resources/64762.jar",
+    "version": "2.2.3",
+    "sha256": "315dc9030eff83ddb90c34a31b478e0e5834fcf004ceeb1ea07837a6cd276234",
+    "downloads": 184756
+  },
+  "MythicMobs": {
+    "source": "modrinth:NLuc7Jjh",
+    "url": "https://cdn.modrinth.com/data/NLuc7Jjh/versions/ionz4v5c/MythicMobs-5.14.0.jar",
+    "version": "5.14.0",
+    "sha256": "664ae11591ed8d78638a711eeb95af18ecd776d032c8da6eb24888704f9efefc",
+    "downloads": 129109
+  },
+  "MyWorlds": {
+    "source": "spigot:39594",
+    "url": "https://cdn.spiget.org/file/spiget-resources/39594.jar",
+    "version": "2.0.1",
+    "sha256": "5703eb8b553f80b7423306d55678458937cb2b32425cc8ede0e8ced561429aa7",
+    "downloads": 64525
+  },
+  "NameColor": {
+    "source": "hangar:NameColor",
+    "url": "https://hangarcdn.papermc.io/plugins/wiicart/NameColor/versions/1.11.5/PAPER/namecolor-bukkit-1.11.5.jar",
+    "version": "1.11.5",
+    "sha256": "284d677d2aa9243cb6543a78dce2d58187c24324ee6f3dc38089df118f072d5e",
+    "downloads": 1019
+  },
+  "NBT-API": {
+    "source": "modrinth:nfGCP9fk",
+    "url": "https://cdn.modrinth.com/data/nfGCP9fk/versions/YbFHnngu/item-nbt-api-plugin-2.16.2.jar",
+    "version": "2.16.2",
+    "sha256": "5808e514107bc6c0b62a71f1bfa0a605e5467c7983c70bae2f41ff31b17e4ef4",
+    "downloads": 367232
+  },
+  "Networks": {
+    "source": "hangar:Networks",
+    "url": "https://hangarcdn.papermc.io/plugins/Kwantux/Networks/versions/3.1.20/PAPER/Networks-3.1.20.jar",
+    "version": "3.1.20",
+    "sha256": "85056905472e4cd6f7fbd28f7d36a14bd1c89aa3d0ec389a1beaaca5e9d48205",
+    "downloads": 1031
+  },
+  "NexusAuctionHouse": {
+    "source": "modrinth:7jTY70FG",
+    "url": "https://cdn.modrinth.com/data/7jTY70FG/versions/yLRiGODU/NexusAuctionHouse-2.5.0.jar",
+    "version": "2.5.0",
+    "sha256": "1e49c231d1e726552c61658858e81e24f8babb57bd838b04ea3714ebf12601db",
+    "downloads": 160573
+  },
+  "NexusCore": {
+    "source": "modrinth:wdQpi4W8",
+    "url": "https://cdn.modrinth.com/data/wdQpi4W8/versions/TGCg28en/NexusCore-2.3.0.jar",
+    "version": "2.3.0",
+    "sha256": "e0c8c8583899bab14c481a0cd47335748f86fede7706a578ad90865b83f17bd1",
+    "downloads": 171962
+  },
+  "NickAPI | 1.8.8, 1.20.2+, 1.21": {
+    "source": "spigot:26013",
+    "url": "https://cdn.spiget.org/file/spiget-resources/26013.jar",
+    "version": "7.11",
+    "sha256": "5e569c92cfb42710a5efdfdf2ddc4fcda30c3398729443d90b93833280716151",
+    "downloads": 74092
+  },
+  "nightcore": {
+    "source": "hangar:nightcore",
+    "url": "https://hangarcdn.papermc.io/plugins/NightExpress/nightcore/versions/2.17.1/PAPER/nightcore-2.17.1.jar",
+    "version": "2.17.1",
+    "sha256": "4386f2bd6a8a518909d7be4d858c87870e6429add5b495f6250cc8af0bddd34f",
+    "downloads": 4516
+  },
+  "NMinimap": {
+    "source": "hangar:NMinimap",
+    "url": "https://hangarcdn.papermc.io/plugins/NezuShin/NMinimap/versions/1.0.10/PAPER/NMinimap.jar",
+    "version": "1.0.10",
+    "sha256": "09fc892e67b9b20ee2733cb52829c65707daa6a1520c937f0a5c037ea922069a",
+    "downloads": 1944
+  },
+  "No Creeper Grief": {
+    "source": "modrinth:flHpkyzN",
+    "url": "https://cdn.modrinth.com/data/flHpkyzN/versions/HQfkWMaZ/no-creeper-grief-v1.3.1-paper.jar",
+    "version": "v1.3.1+plugin",
+    "sha256": "7c736c6db4ba6293de7f47ba42582ac0eb21756b2d0ecc462c46c06c986601fc",
+    "downloads": 111558
+  },
+  "No Enderman Grief": {
+    "source": "modrinth:ss02V75k",
+    "url": "https://cdn.modrinth.com/data/ss02V75k/versions/SNXJs8aB/no-enderman-grief-v3.1.2-paper.jar",
+    "version": "v3.1.2+plugin",
+    "sha256": "ad12ccf6493a2f391f08bcfd750bd5e216bf91afb1709693d85a6f923995c544",
+    "downloads": 437006
+  },
+  "NobleWhitelist": {
+    "source": "hangar:NobleWhitelist",
+    "url": "https://hangarcdn.papermc.io/plugins/NobelD/NobleWhitelist/versions/1.2.27/PAPER/NobleWhitelist-1.2.27.jar",
+    "version": "1.2.27",
+    "sha256": "4986bc05a588ea0fbaa6ef9e43889f30cbb49b356352aa59746b9e33dfa4047e",
+    "downloads": 524
+  },
+  "NoCreeperCraters": {
+    "source": "hangar:NoCreeperCraters",
+    "skip": "failed: HTTP Error 404: Not Found",
+    "downloads": 1039
+  },
+  "NoPlugins": {
+    "source": "spigot:12965",
+    "url": "https://cdn.spiget.org/file/spiget-resources/12965.jar",
+    "version": "9.0",
+    "sha256": "8801948d04ec8647f39f12b1d51277c90aaee896c1cf6bcba2688321d2848e7a",
+    "downloads": 179665
+  },
+  "NoteBlockAPI": {
+    "source": "spigot:19287",
+    "url": "https://cdn.spiget.org/file/spiget-resources/19287.jar",
+    "version": "1.7.0",
+    "sha256": "9f83897b4fa465828ab94003aeb2c7ffa3e0503cd091a881f0d3900b39c50f6c",
+    "downloads": 113108
+  },
+  "NotQuests": {
+    "source": "hangar:NotQuests",
+    "url": "https://cdn.modrinth.com/data/17DyGUnO/versions/RokayyvV/notquests-7.0.0-26.3-paper.jar",
+    "version": "7.0.0",
+    "sha256": "7dbc4ff6f20af1b9f65259a61f5bcd497f0b05d4d777def32e4bf3608449760b",
+    "downloads": 1202
+  },
+  "Nova": {
+    "source": "hangar:Nova",
+    "url": "https://github.com/xenondevs/Nova/releases/download/0.24.0/Nova-0.24.0%2BMC-26.2.jar",
+    "version": "0.24.0",
+    "sha256": "86255ed51d66ca3d15e009406a9b9b3c6d45336aa8d67bab02249acaae7df805",
+    "downloads": 10839
+  },
+  "Nova-FarmersDelight": {
+    "source": "hangar:Nova-FarmersDelight",
+    "url": "https://hangarcdn.papermc.io/plugins/Katalijst/Nova-FarmersDelight/versions/1.4.1/PAPER/FarmersDelight-1.4.1%2BNova-0.24.jar",
+    "version": "1.4.1",
+    "sha256": "df6357e7d84dbf95d0e7b7e0f58a2843376e7d1d124a8f59c179ac6f2da5aa7c",
+    "downloads": 1883
+  },
+  "NPC Plugin": {
+    "source": "modrinth:lMVQTkWl",
+    "url": "https://cdn.modrinth.com/data/lMVQTkWl/versions/8ZknFLGU/NpcPlugin-Paper-3.7.0-beta-all.jar",
+    "version": "3.7.0-beta",
+    "sha256": "406bb22d876d83631da7d73655d6777289cf348f1c51a519c4fcd661ff3fa859",
+    "downloads": 64216
+  },
+  "OldCombatMechanics": {
+    "source": "hangar:OldCombatMechanics",
+    "url": "https://hangarcdn.papermc.io/plugins/kernitus/OldCombatMechanics/versions/2.8.1/PAPER/OldCombatMechanics.jar",
+    "version": "2.8.1",
+    "sha256": "b1dccb81c147be7342ac838a5dd36396af5cec9df30ec726872623f067ee988c",
+    "downloads": 3135
+  },
+  "OneBlock \u2b50 ItemsAdder & Oraxen & Nexo & CraftEngine blocks support \u26a1": {
+    "source": "spigot:83215",
+    "url": "https://cdn.modrinth.com/data/gMMDcC2d/versions/s0ziuK5C/OneBlock-1.6.4.jar",
+    "version": "1.6.4",
+    "sha256": "d455318a845ff643ca86313b78616073ab9a605966bcef20dc0dd825fc7ae44a",
+    "downloads": 463611
+  },
+  "OneMace": {
+    "source": "modrinth:OQrFoWOz",
+    "url": "https://cdn.modrinth.com/data/OQrFoWOz/versions/xGTssxDN/OneMace-1.08.jar",
+    "version": "1.08",
+    "sha256": "5f3c83e4ad6f61fec5644a05dbcfe0204fdaf333f1380ea323f5569447252918",
+    "downloads": 90722
+  },
+  "OnePlayerSleep": {
+    "source": "spigot:76534",
+    "url": "https://cdn.spiget.org/file/spiget-resources/76534.jar",
+    "version": "3.1.17",
+    "sha256": "02a8ae17edb85c46437d74795048771f0cd4fa478c0f72038da7e6d1a50a3caf",
+    "downloads": 540729
+  },
+  "OnlySleep": {
+    "source": "hangar:OnlySleep",
+    "url": "https://hangarcdn.papermc.io/plugins/DemonZ-Development/OnlySleep/versions/1.5.0/PAPER/Onlysleep-1.5.0.jar",
+    "version": "1.5.0",
+    "sha256": "2e282e9b9663303265105d5e20df87a91cd9f43d9ecb79d879d0302cdd67c299",
+    "downloads": 536
+  },
+  "OpenAudioMc - Proximity Voice Chat and Music without mods": {
+    "source": "spigot:30691",
+    "skip": "manual: external download page https://releases.openaudiomc.net/?version=6.10.18",
+    "downloads": 555599
+  },
+  "OpenInv": {
+    "source": "hangar:OpenInv",
+    "skip": "failed: <urlopen error [Errno 101] Network is unreachable>",
+    "downloads": 623
+  },
+  "OpeNLogin": {
+    "source": "spigot:57272",
+    "url": "https://cdn.spiget.org/file/spiget-resources/57272.jar",
+    "version": "2.0.0-alpha.0",
+    "sha256": "535c8f37d0f3216acac2fb5551f3b53b1bbf531a080b19aaa4e28867f0c8299c",
+    "downloads": 836600
+  },
+  "OpenSit": {
+    "source": "hangar:OpenSit",
+    "url": "https://hangarcdn.papermc.io/plugins/illa4257/OpenSit/versions/1.0.6/PAPER/OpenSit-1.0.6.jar",
+    "version": "1.0.6",
+    "sha256": "581c3f4f9cf0657525ede6de3f78653ad4b942d622de27b0e7678a0f21839fef",
+    "downloads": 523
+  },
+  "Orbital Strike Cannon": {
+    "source": "modrinth:Y1ZEvtor",
+    "url": "https://cdn.modrinth.com/data/Y1ZEvtor/versions/pDM578r0/OrbitalStrikeCannon-7.0.jar",
+    "version": "V7.0+plugin",
+    "sha256": "0b6a44e638c41cf912aa41af1f46d01efb7bdc85324ed712df4c3f3dfc51b7f4",
+    "downloads": 850220
+  },
+  "Orbital Strike Cannon + More Rods": {
+    "source": "modrinth:cXnIbaAI",
+    "url": "https://cdn.modrinth.com/data/cXnIbaAI/versions/ybr2bD03/OrbitalStrikeCannonPlus%2026.3%20V1.6.jar",
+    "version": "1.6plugin",
+    "sha256": "923f66dbb41773a92d10cf54e331309b9850daea775cd168f11d7a35e5ef735d",
+    "downloads": 115878
+  },
+  "Orebfuscator": {
+    "source": "hangar:Orebfuscator",
+    "url": "https://hangarcdn.papermc.io/plugins/Imprex-Development/Orebfuscator/versions/5.6.2/PAPER/orebfuscator-bukkit-5.6.2.jar",
+    "version": "5.6.2",
+    "sha256": "a9c2979d93e188408dbe08c707596781fb8bef2b07f2b7a6f3e204527efd5411",
+    "downloads": 12329
+  },
+  "Origins-Reborn": {
+    "source": "modrinth:17wKhP5n",
+    "url": "https://cdn.modrinth.com/data/17wKhP5n/versions/XneO23OF/Origins-Reborn-2.10.11-all.jar",
+    "version": "2.10.11",
+    "sha256": "ae5083e1a3c89f09b33e714f69f351737f67693f1f99bb2675411856e36f6764",
+    "downloads": 80641
+  },
+  "OtterLib": {
+    "source": "modrinth:zVVpzurY",
+    "url": "https://cdn.modrinth.com/data/zVVpzurY/versions/syzBi0rF/otterlib-0.4.0.1%2B26.2-spigot.jar",
+    "version": "0.4.0.1+26.2",
+    "sha256": "d27be8cc00aaa388990605b0a50fb2b526a977d6717736751ac211ecf468c683",
+    "downloads": 226235
+  },
+  "PacketEvents": {
+    "source": "modrinth:HYKaKraK",
+    "url": "https://cdn.modrinth.com/data/HYKaKraK/versions/qayhOCO2/packetevents-spigot-2.15.1.jar",
+    "version": "2.15.1+spigot",
+    "sha256": "7574f06ce5bbe2fc6c342c220465eeba4bae95b1aa9765d7ae2c636f370ddd53",
+    "downloads": 992022
+  },
+  "Parkour": {
+    "source": "spigot:23685",
+    "url": "https://cdn.spiget.org/file/spiget-resources/23685.jar",
+    "version": "7.2.8",
+    "sha256": "bce6b53abb6bacf5c79790e122866930ab012acdb3d82b45069d243e60cbce2b",
+    "downloads": 73847
+  },
+  "Parties - An advanced parties manager": {
+    "source": "spigot:3709",
+    "url": "https://cdn.spiget.org/file/spiget-resources/3709.jar",
+    "version": "3.2.18",
+    "sha256": "6e399cc16a16e677a74b98c2585d9b4c092cf7bb97f58ce99fdfc269f42ee10d",
+    "downloads": 108307
+  },
+  "Party and Friends For Bungeecord | Supports 1.7.x to 26.3": {
+    "source": "spigot:9531",
+    "skip": "manual: no plugin.yml (not a Bukkit/Paper plugin jar)",
+    "downloads": 85455
+  },
+  "Passky": {
+    "source": "hangar:Passky",
+    "url": "https://hangarcdn.papermc.io/plugins/Black1_TV/Passky/versions/3.3.0/PAPER/Passky-3.3.0.jar",
+    "version": "3.3.0",
+    "sha256": "b3809e2aaa652144888d4260f97015fb446b3d68c9ae0ffa1c00be4a7dc4725b",
+    "downloads": 5248
+  },
+  "PatPat [Mod & Plugin]": {
+    "source": "modrinth:dw7LChq9",
+    "url": "https://cdn.modrinth.com/data/dw7LChq9/versions/5GCMlK4e/patpat-plugin-1.2.5.jar",
+    "version": "1.2.5",
+    "sha256": "f7597f5a923e31998a1504bbd90dad7188b6879189fdb26e3c906a8a644faf83",
+    "downloads": 3541731
+  },
+  "PerfoBooster": {
+    "source": "hangar:PerfoBooster",
+    "url": "https://cdn.modrinth.com/data/ko3c7w1p/versions/Xyx5VuQg/PerfoBooster-2.10.jar",
+    "version": "2.10",
+    "sha256": "e1ef0e34a26392639ad51a45805271b9fe9eeea6138265de577ce929da42d183",
+    "downloads": 590
+  },
+  "PerPlayerKit": {
+    "source": "hangar:PerPlayerKit",
+    "url": "https://hangarcdn.papermc.io/plugins/noah32/PerPlayerKit/versions/1.8.0/PAPER/PerPlayerKit-1.8.0.jar",
+    "version": "1.8.0",
+    "sha256": "680685deafba7d22052cdc65637658fb54e3c6e6152515daff502eddc09804ae",
+    "downloads": 985
+  },
+  "PerWorldPlugins": {
+    "source": "spigot:96161",
+    "url": "https://cdn.modrinth.com/data/L9do5kHN/versions/r3HWoj3L/PerWorldPlugins-1.6.2.jar",
+    "version": "1.6.2",
+    "sha256": "2eadd308b86c61efb9bb5403f67f170b16de02b7f098d6ed8a3c2dc0c2761a60",
+    "downloads": 114227
+  },
+  "PetBlocks [GUI|Programmable|GeyserMC|Custom Models|Folia|26.4]": {
+    "source": "spigot:12056",
+    "skip": "paid: premium resource on SpigotMC",
+    "downloads": 131835
+  },
+  "PingDisplay": {
+    "source": "hangar:PingDisplay",
+    "url": "https://hangarcdn.papermc.io/plugins/emptyenemy/PingDisplay/versions/1.0.2/PAPER/PingDisplay-1.0.2.jar",
+    "version": "1.0.2",
+    "sha256": "406e150fa9b28e423209dda8810aff0fe1d5f35947d807e6ba7f02afec6b9c57",
+    "downloads": 2202
+  },
+  "PixelStacker - photo realistic pixel art generator": {
+    "source": "spigot:46812",
+    "skip": "manual: GitHub release Pangamma/PixelStacker 26.3a has no Paper jar",
+    "downloads": 60475
+  },
+  "Pl3xMap": {
+    "source": "modrinth:34T8oVNY",
+    "url": "https://cdn.modrinth.com/data/34T8oVNY/versions/2GEUQuu3/Pl3xMap-26.3-557.jar",
+    "version": "26.3-557",
+    "sha256": "d40b44c5fd64fc316c72112f4efc2448164b00f41bf87c74120aaa283ec2d757",
+    "downloads": 115881
+  },
+  "PlaceholderAPI": {
+    "source": "spigot:6245",
+    "url": "https://cdn.spiget.org/file/spiget-resources/6245.jar",
+    "version": "2.12.3",
+    "sha256": "fde03259f5af6938f3c33eeb4d814000a1adabf1d2304ce14970be81f609a437",
+    "downloads": 2169087
+  },
+  "Plan-Player-Analytics": {
+    "source": "hangar:Plan-Player-Analytics",
+    "url": "https://github.com/plan-player-analytics/Plan/releases/download/5.9.3904/Plan-5.9-build-3904.jar",
+    "version": "5.9+build.3904",
+    "sha256": "f7d18cdf1f8000724dd766d95680c1f6d2f0f8e6acaf5c7c5753446692d907ff",
+    "downloads": 14566
+  },
+  "Plasmo Voice": {
+    "source": "modrinth:1bZhdhsH",
+    "url": "https://cdn.modrinth.com/data/1bZhdhsH/versions/SJZs01tC/PlasmoVoice-Paper-2.2.0.jar",
+    "version": "paper-2.2.0",
+    "sha256": "5fe71f188af446e46392d091d4a64a25e25219dc942b03f916f71a2879f52e32",
+    "downloads": 4279831
+  },
+  "Player Corpses": {
+    "source": "modrinth:jzoouHnf",
+    "url": "https://cdn.modrinth.com/data/jzoouHnf/versions/qYoFGmOw/player-corpses-plugin-1.0.0.jar",
+    "version": "1.0.0",
+    "sha256": "2f496e6e6ff775e727ce8dc805c84eedf10ad93803b5af55f80eed07594c19b7",
+    "downloads": 97903
+  },
+  "Player Drops Head": {
+    "source": "modrinth:cz5Ve1NT",
+    "url": "https://cdn.modrinth.com/data/cz5Ve1NT/versions/R2AiEWik/player-drops-head-v3.7.3.1-paper.jar",
+    "version": "v3.7.3.1+plugin",
+    "sha256": "59adf9ed0495c380bcacbcb7fbdc4cc0cc0b26dea406172ea6f42652dbe0135b",
+    "downloads": 79809
+  },
+  "Player Report | 1.21 | GUI for /reports": {
+    "source": "spigot:22371",
+    "url": "https://cdn.spiget.org/file/spiget-resources/22371.jar",
+    "version": "4.1.1",
+    "sha256": "681fc0b201850f08336ff61a510e1d14f4a295a14047316d8a3b979ad38e8847",
+    "downloads": 91592
+  },
+  "PlayerKits 2": {
+    "source": "modrinth:VuKoQN3Q",
+    "url": "https://cdn.modrinth.com/data/VuKoQN3Q/versions/LttZDk1F/PlayerKits2-1.25.1.jar",
+    "version": "1.25.1",
+    "sha256": "b367a49855db0ef640bf317813d018d2c2d019b04c6e37cd68316e4bf58a32f2",
+    "downloads": 355639
+  },
+  "PlayerParticles": {
+    "source": "spigot:40261",
+    "url": "https://cdn.spiget.org/file/spiget-resources/40261.jar",
+    "version": "8.13",
+    "sha256": "64dbaba98b518e07a55e1b988254f33f28eb12fd271b2ced518c1f7d5e50fa84",
+    "downloads": 150697
+  },
+  "PlayerPoints": {
+    "source": "spigot:80745",
+    "url": "https://cdn.spiget.org/file/spiget-resources/80745.jar",
+    "version": "3.3.5",
+    "sha256": "4b15ba1654463a3f7363dc3d9b7330d5675b800d55efe70631b32eed03669ac3",
+    "downloads": 195389
+  },
+  "PlayTimeManager": {
+    "source": "hangar:PlayTimeManager",
+    "url": "https://hangarcdn.papermc.io/plugins/TheGabro/PlayTimeManager/versions/4.0.0/PAPER/PlayTimeManager-4.0.0.jar",
+    "version": "4.0.0",
+    "sha256": "79ce29923930e8d08cf21cf8baa47753f7b33667d5ef556e1452373def20a9bc",
+    "downloads": 867
+  },
+  "PluginPortal": {
+    "source": "hangar:PluginPortal",
+    "url": "https://hangarcdn.papermc.io/plugins/Flyte/PluginPortal/versions/3.8.7/PAPER/PluginPortal-3.8.7.jar",
+    "version": "3.8.7",
+    "sha256": "b2ef92b7c94771e01c7569879fc1fae970f075556aa49b3e73ac20fd9d5b32cf",
+    "downloads": 23238
+  },
+  "PlugManX": {
+    "source": "modrinth:yro4niHu",
+    "url": "https://cdn.modrinth.com/data/yro4niHu/versions/j22EUw2Y/PlugManX-3.2.1.jar",
+    "version": "3.2.1",
+    "sha256": "660a48c5975ab1eae67a9273e8eb0fdb607f34d7644730e51041d3f8bdfedcf2",
+    "downloads": 168661
+  },
+  "Portals": {
+    "source": "hangar:Portals",
+    "url": "https://hangarcdn.papermc.io/plugins/TheNextLvl/Portals/versions/1.7.0/PAPER/portals-1.7.0-all.jar",
+    "version": "1.7.0",
+    "sha256": "e31ae9980b19e1c000cf8468da32abe2ff91217c96b2fba672c73be99dd0260a",
+    "downloads": 547
+  },
+  "PowerGems": {
+    "source": "modrinth:kCgEfc6s",
+    "url": "https://cdn.modrinth.com/data/kCgEfc6s/versions/Di5S3qjs/PowerGems-3.6.4.3.jar",
+    "version": "3.6.4.3",
+    "sha256": "776fb92c89b31e29a5b75123138a8ec98049a1a525a7ee6f433251f320c608e9",
+    "downloads": 121940
+  },
+  "PrefiX": {
+    "source": "hangar:PrefiX",
+    "url": "https://cdn.modrinth.com/data/oTIEBNzO/versions/n5Z6ELrs/PrefiX-7.7.jar",
+    "version": "7.7",
+    "sha256": "ca76eeeeba7ef7cce6e376146ed67b89932501121bba403e118c7bf1259b148d",
+    "downloads": 6055
+  },
+  "Prison": {
+    "source": "spigot:1223",
+    "url": "https://cdn.spiget.org/file/spiget-resources/1223.jar",
+    "version": "3.3.1_spigot26",
+    "sha256": "972766f261e0b9476a3abd2b1637d808ef79b2fa3a2a4d3af93ff9617473d018",
+    "downloads": 221155
+  },
+  "ProAntiTab": {
+    "source": "hangar:ProAntiTab",
+    "url": "https://hangarcdn.papermc.io/plugins/Alihan/ProAntiTab/versions/2.4.3/PAPER/ProAntiTab-2.4.3.jar",
+    "version": "2.4.3",
+    "sha256": "16c1f47682572e44b6bc56ebf2ba99e20513c4beb809202b091176d4150bc0c2",
+    "downloads": 1873
+  },
+  "ProbablyBackpacks": {
+    "source": "hangar:ProbablyBackpacks",
+    "url": "https://cdn.modrinth.com/data/d4Eqdm1Q/versions/A7Mn2yy6/ProbablyBackpacks-2.5.jar",
+    "version": "2.5",
+    "sha256": "bd46b9b0e5a6c7b85fe8434bedad23c5eeabc6c8b0111238bd96033e58ddd4bc",
+    "downloads": 752
+  },
+  "Protect": {
+    "source": "hangar:Protect",
+    "url": "https://hangarcdn.papermc.io/plugins/TheNextLvl/Protect/versions/3.4.1/PAPER/protect-3.4.1-all.jar",
+    "version": "3.4.1",
+    "sha256": "db0e0c4fff05a5c6f9c795d0872c36e209903b47d04a9fac9e2f57bd4af348f9",
+    "downloads": 2019
+  },
+  "ProtectionStones [Updated for 1.21+]": {
+    "source": "spigot:61797",
+    "url": "https://cdn.spiget.org/file/spiget-resources/61797.jar",
+    "version": "2.10.6",
+    "sha256": "dbe4dabeb427fb018a6b900788480321b6d762e4fb91a4491178760ebdef1ade",
+    "downloads": 374016
+  },
+  "pv-addon-groups": {
+    "source": "modrinth:g2HFPeCl",
+    "url": "https://cdn.modrinth.com/data/g2HFPeCl/versions/2LpCfVDd/pv-addon-groups-2.0.0-beta.2.jar",
+    "version": "2.0.0-beta.2",
+    "sha256": "8e21746487f2921989b58c425954ebccfb2349b0d8bf40c608986e7e1cb75183",
+    "downloads": 108179
+  },
+  "pv-addon-lavaplayer-lib": {
+    "source": "modrinth:Kx9d4acU",
+    "url": "https://cdn.modrinth.com/data/Kx9d4acU/versions/kxLi3Vh0/pv-addon-lavaplayer-lib-1.2.3.jar",
+    "version": "1.2.3",
+    "sha256": "d986355c3f74a884e50ece5ee76f089d7c8af9d7ec1e8230b4cf2b85cb909b9c",
+    "downloads": 75836
+  },
+  "pv-addon-sculk": {
+    "source": "modrinth:7dI2zrDy",
+    "url": "https://cdn.modrinth.com/data/7dI2zrDy/versions/HmseAzbt/pv-addon-sculk-1.1.0.jar",
+    "version": "1.1.0",
+    "sha256": "6e3c195c976be29d20e37ea3e8dcb489342c813e84e9c3561b39cfe0a543228f",
+    "downloads": 86049
+  },
+  "PVP Arena": {
+    "source": "spigot:16584",
+    "url": "https://cdn.spiget.org/file/spiget-resources/16584.jar",
+    "version": "2.1.2",
+    "sha256": "c30e033d363bea3442c761108f3b441358e69e638c9a4d318fe29f176ea66ece",
+    "downloads": 94484
+  },
+  "PvPManager Lite": {
+    "source": "spigot:845",
+    "url": "https://cdn.spiget.org/file/spiget-resources/845.jar",
+    "version": "4.0.30",
+    "sha256": "37681ba31ef9f72609a74ae085f9b5d043efc1e8e18037c33611b08028932b94",
+    "downloads": 239965
+  },
+  "Quality Armory": {
+    "source": "spigot:47561",
+    "url": "https://cdn.spiget.org/file/spiget-resources/47561.jar",
+    "version": "2.2.1",
+    "sha256": "3bbf3a9f3794a4bfeec3ee8106859ed1c3e28e6b14100dbc47ceb426671d239e",
+    "downloads": 502082
+  },
+  "Quests": {
+    "source": "spigot:3711",
+    "url": "https://cdn.spiget.org/file/spiget-resources/3711.jar",
+    "version": "5.3.2",
+    "sha256": "d969b77c5beb8f08d54538e43cdb4765507d7faf3bf08e5ffb03d1ebe39140c0",
+    "downloads": 335863
+  },
+  "Quick Ender Chest": {
+    "source": "modrinth:BKtFPESp",
+    "url": "https://cdn.modrinth.com/data/BKtFPESp/versions/WiHcBqYj/QuickEC-modern-2.1.4.jar",
+    "version": "2.1.4",
+    "sha256": "b215238cf835e97158d321f3897195ae78101e6d8f5c9221314751f9c8da5d2c",
+    "downloads": 67243
+  },
+  "QuickShop-Hikari": {
+    "source": "modrinth:ijC5dDkD",
+    "url": "https://cdn.modrinth.com/data/ijC5dDkD/versions/5QTdwNxF/QuickShop-Hikari-6.3.0.4.jar",
+    "version": "6.3.0.4",
+    "sha256": "ce1e36d4bd6081b1258a9943ed28416b3e26c3bf0bbca6ec69cf0a397e320b5d",
+    "downloads": 275989
+  },
+  "Random Death Drop": {
+    "source": "modrinth:iNF3Xo0k",
+    "url": "https://cdn.modrinth.com/data/iNF3Xo0k/versions/c1ZAToqi/deathdroprandom-2.0.jar",
+    "version": "V2",
+    "sha256": "96e93d31c81d421a375d7d7e9af394205ec00bf83df3fe298a4b2fdb3f4c7d80",
+    "downloads": 65604
+  },
+  "RankGrant+ ~ Give Ranks Through Intuitive GUI Menus (/grant)": {
+    "source": "spigot:63403",
+    "url": "https://cdn.spiget.org/file/spiget-resources/63403.jar",
+    "version": "4.2.4",
+    "sha256": "2b014a173ead074ab605c9445a2434d39ec84d2ee619458389db0039cbb6ba29",
+    "downloads": 112974
+  },
+  "RealMines": {
+    "source": "spigot:73707",
+    "url": "https://cdn.spiget.org/file/spiget-resources/73707.jar",
+    "version": "1.9",
+    "sha256": "3c5d9b553d56f2b07681ab3cbef643c983e76f074ffbab814baa40e24aaeb738",
+    "downloads": 260216
+  },
+  "RealScoreboard": {
+    "source": "spigot:22928",
+    "url": "https://cdn.spiget.org/file/spiget-resources/22928.jar",
+    "version": "1.6",
+    "sha256": "f849fb18244267699556404de74447dab5759e11d6468dfd7d8ee9f84de9d87d",
+    "downloads": 294123
+  },
+  "RegionName [WorldGuard Show Region]": {
+    "source": "spigot:25470",
+    "url": "https://cdn.spiget.org/file/spiget-resources/25470.jar",
+    "version": "3.4",
+    "sha256": "0c819a24ab7702646835d0e5d3ba4d7f8fec142774de998c269303dce31d1cfd",
+    "downloads": 68566
+  },
+  "RegisterPlus | 1.21": {
+    "source": "spigot:111685",
+    "url": "https://cdn.spiget.org/file/spiget-resources/111685.jar",
+    "version": "2.0",
+    "sha256": "7b05515487401856f0eb90c724e67f98ac39c6c5c20b7cf2429fa9b544a13fa7",
+    "downloads": 123383
+  },
+  "Reward Pro | Daily rewards with Web Editor + Reward NPC | 1.8.8 - 26.3": {
+    "source": "spigot:24346",
+    "url": "https://cdn.spiget.org/file/spiget-resources/24346.jar",
+    "version": "5.0.15",
+    "sha256": "92d05078f3d20abc0ded8a014adf4ab40a476288ab7055a42d56d8a43915022e",
+    "downloads": 67132
+  },
+  "RHLeafDecay": {
+    "source": "hangar:RHLeafDecay",
+    "url": "https://hangarcdn.papermc.io/plugins/X0R3/RHLeafDecay/versions/26.1-build.1/PAPER/RHLeafDecay-Paper-26.1-build.1.jar",
+    "version": "26.1-build.1",
+    "sha256": "be15ea8c8d87478e2c366591a8b9281e01182d7247acea3c0438ed4695b85188",
+    "downloads": 2202
+  },
+  "RHSignItem": {
+    "source": "hangar:RHSignItem",
+    "url": "https://hangarcdn.papermc.io/plugins/X0R3/RHSignItem/versions/26.1-build.1/PAPER/RHSignItem-Folia-26.1-build.1.jar",
+    "version": "26.1-build.1",
+    "sha256": "8a0d0118f6bc348960ed3ffce84f86dbaf66300de1369883945b31ff284acc7f",
+    "downloads": 1477
+  },
+  "RoseStacker": {
+    "source": "spigot:82729",
+    "url": "https://cdn.spiget.org/file/spiget-resources/82729.jar",
+    "version": "1.5.42",
+    "sha256": "b125525c64a0cdd1814d65de4f1fa360a05613e29998ceec5386a526fe064396",
+    "downloads": 95873
+  },
+  "RPGChat [1.8-26.2]": {
+    "source": "spigot:87571",
+    "skip": "manual: the SpigotMC download is a .zip, not a jar",
+    "downloads": 65841
+  },
+  "SaberFactions - 1.8 -1.21.x // discord.gg/saber // The Complete Factions Solution!": {
+    "source": "spigot:69771",
+    "url": "https://github.com/SaberLLC/Saber-Factions/releases/download/4.2.5-STABLE/SaberFactions.jar",
+    "version": "SaberFactions",
+    "sha256": "f4d617314ba613e6af82ea1978d6b72389a68e754852a76d774868b0fa5ebfc2",
+    "downloads": 181281
+  },
+  "SCore": {
+    "source": "modrinth:ZfcV7L06",
+    "url": "https://cdn.modrinth.com/data/ZfcV7L06/versions/ufYgQ07o/SCore-5.26.12.8.jar",
+    "version": "5.26.12.8",
+    "sha256": "d67e1db883d699983cddbd86d4dc58a1f4e7c0d2a7953e3282482d2a1ad9a150",
+    "downloads": 127828
+  },
+  "Screaming BedWars [1.8.8 - 26.4]": {
+    "source": "spigot:63714",
+    "url": "https://cdn.spiget.org/file/spiget-resources/63714.jar",
+    "version": "0.2.45",
+    "sha256": "35a4f8ca104d9a2432988bf73b885fc4e1c80f75d37d9d61f3a5b5c2ba22874f",
+    "downloads": 506126
+  },
+  "SeasonsPlus": {
+    "source": "hangar:SeasonsPlus",
+    "url": "https://hangarcdn.papermc.io/plugins/icecubetr/SeasonsPlus/versions/1.4.1/PAPER/Seasons-1.4.1.jar",
+    "version": "1.4.1",
+    "sha256": "9e6117fba416fbf5be9a237a0bee834c0424d16dbd0ac644bfa01baa6299401c",
+    "downloads": 792
+  },
+  "Security Camera Plugin - CCTV [1.12.2 -> 26.3]": {
+    "source": "spigot:60310",
+    "url": "https://cdn.spiget.org/file/spiget-resources/60310.jar",
+    "version": "CCTV 9.2.0",
+    "sha256": "a66e95157f59b392a34fd56b352401907603f57099c07bf55d2f02e446351567",
+    "downloads": 198806
+  },
+  "SeeU": {
+    "source": "modrinth:coyNPDey",
+    "url": "https://cdn.modrinth.com/data/coyNPDey/versions/dFjv1rbl/seeu-paper-26.3-0.9.6.jar",
+    "version": "0.9.6",
+    "sha256": "a407da6c10d63de851f11e04257e69dc05fbfb4398ca1dcf18d72d9888221907",
+    "downloads": 68160
+  },
+  "ServiceIO": {
+    "source": "hangar:ServiceIO",
+    "url": "https://hangarcdn.papermc.io/plugins/TheNextLvl/ServiceIO/versions/2.6.0/PAPER/service-io-2.6.0-all.jar",
+    "version": "2.6.0",
+    "sha256": "5245e71f5a4bd7dd44bbd63584b0fac74f9b2ec751ffc5039e8ac116ed76299f",
+    "downloads": 775
+  },
+  "SetHome": {
+    "source": "modrinth:1apsbntF",
+    "url": "https://cdn.modrinth.com/data/1apsbntF/versions/O0IwFbmQ/sethome-6.3-SNAPSHOT.jar",
+    "version": "6.3",
+    "sha256": "6c5fc74bd328d428ed653255b77ac2f1c0e6506d528ed39b8140723e9d6c7e0c",
+    "downloads": 354652
+  },
+  "SetSpawn \u2014 Spawn, Made Simple": {
+    "source": "spigot:31966",
+    "url": "https://cdn.spiget.org/file/spiget-resources/31966.jar",
+    "version": "5.7.1",
+    "sha256": "ffbb601b21d679cf952ac99f8564c4b9e00c532616155e27bd8b0ce556d64ec9",
+    "downloads": 323731
+  },
+  "Shopkeepers": {
+    "source": "spigot:80756",
+    "skip": "manual: external download page https://dev.bukkit.org/projects/shopkeepers/files/8983363/download",
+    "downloads": 797744
+  },
+  "Shopkeepers Addon": {
+    "source": "modrinth:pznDR0gz",
+    "url": "https://cdn.modrinth.com/data/pznDR0gz/versions/rAJFbY3K/ShopkeepersAddon-2.28.1-261101.jar",
+    "version": "2.28.1-261101",
+    "sha256": "b65c060913def222c676a55803ca3f049b1e7ca7667b82119b04bee7bec7eaf2",
+    "downloads": 85722
+  },
+  "SignedVelocity": {
+    "source": "modrinth:7IbzD4Zm",
+    "url": "https://cdn.modrinth.com/data/7IbzD4Zm/versions/oEqZsNvv/SignedVelocity-Paper-1.5.0.jar",
+    "version": "1.5.0",
+    "sha256": "ea420dbe31c4839480ece611760dc3039026df6fed74b101a5b907e96c158a81",
+    "downloads": 63892
+  },
+  "SignShop": {
+    "source": "spigot:10997",
+    "url": "https://cdn.spiget.org/file/spiget-resources/10997.jar",
+    "version": "5.2.2",
+    "sha256": "e9095767df9ca6e2b3168d043a0f5b8769e167011c669644a6f9cbfa1cd4c49e",
+    "downloads": 136880
+  },
+  "SilkSpawners": {
+    "source": "hangar:SilkSpawners",
+    "url": "https://hangarcdn.papermc.io/plugins/SilkSpawners/SilkSpawners/versions/3.1.0/PAPER/SilkSpawners_v2.jar",
+    "version": "3.1.0",
+    "sha256": "11c1c963fa710f45fcea36d073b55057dce688f4d820cdd4906d59218ada9429",
+    "downloads": 5129
+  },
+  "Simple Combat Log": {
+    "source": "modrinth:LI8sodAD",
+    "url": "https://cdn.modrinth.com/data/LI8sodAD/versions/A87Yjb8q/CombatLog-1.21-paper-26.3-final.jar",
+    "version": "1.21+26.3",
+    "sha256": "355def9e6e6e48118a0f0a2d5361741b85dbb2389e9642460e81b3a8a721fb3b",
+    "downloads": 102460
+  },
+  "Simple Elevators | [1.8 - 26.2]": {
+    "source": "spigot:44462",
+    "url": "https://cdn.spiget.org/file/spiget-resources/44462.jar",
+    "version": "3.16.0",
+    "sha256": "b673f56084e8551c4bdde8c29022bca70622e8cffc4d26e73e9da3be10dc9239",
+    "downloads": 183287
+  },
+  "Simple Login": {
+    "source": "modrinth:Gh3tnMca",
+    "url": "https://cdn.modrinth.com/data/Gh3tnMca/versions/EqZtcyxR/SimpleLogin-1.16.7.jar",
+    "version": "1.16.7",
+    "sha256": "d04e79965eae5868bdbdfa1e25158d0a9facf4415795b3f4b93de5e6d0e4df02",
+    "downloads": 192614
+  },
+  "Simple Revive": {
+    "source": "modrinth:x1IFRoPF",
+    "url": "https://cdn.modrinth.com/data/x1IFRoPF/versions/QOjY7RRX/SimpleRevive-1.5.0.0.jar",
+    "version": "v1.5-plugin",
+    "sha256": "0c2ebf682e7a711d35905ccb8057495d74289554dfa723fafc488ff0c02092b5",
+    "downloads": 74101
+  },
+  "Simple Voice Chat": {
+    "source": "modrinth:9eGKb6K1",
+    "url": "https://cdn.modrinth.com/data/9eGKb6K1/versions/D1HSyonS/voicechat-bukkit-2.6.28.jar",
+    "version": "bukkit-2.6.28",
+    "sha256": "0765ea4edcd45e244fd2aa2f96d5ccaebb29494903e7186f39ea300d575718bc",
+    "downloads": 79989639
+  },
+  "Simple Voice Chat Discord Bridge": {
+    "source": "modrinth:S1jG5YV5",
+    "url": "https://cdn.modrinth.com/data/S1jG5YV5/versions/SUialMd7/voicechat-discord-paper-3.2.2.jar",
+    "version": "paper-3.2.2",
+    "sha256": "0dbb666496414b803d3fd96f4dc1c921d4d32484172a7cf1f62cc537cecc9a89",
+    "downloads": 349081
+  },
+  "Simple-Upgrades": {
+    "source": "hangar:Simple-Upgrades",
+    "url": "https://github.com/xenondevs/Nova-Addons/releases/download/62/Simple_Upgrades-1.11.0%2BNova-0.24.jar",
+    "version": "1.11.0",
+    "sha256": "738b1f35de3ad2f73a70fe8381cf12f977a9ce0ba9927b30004eccdc91c9923b",
+    "downloads": 5988
+  },
+  "SimpleClaimSystem \u2705 [1.18-26.4] Fully configurable \u2699\ufe0f Folia & Bedrock supported!\u26a1": {
+    "source": "spigot:115568",
+    "url": "https://cdn.spiget.org/file/spiget-resources/115568.jar",
+    "version": "1.13.3",
+    "sha256": "a68aee0e232886b9f83d484c4cb6e9064f746da181f82d00c11a8e2019fb5167",
+    "downloads": 61733
+  },
+  "SimpleHome": {
+    "source": "hangar:SimpleHome",
+    "url": "https://hangarcdn.papermc.io/plugins/Jelly-Pudding/SimpleHome/versions/1.1.1/PAPER/SimpleHome-1.1.1.jar",
+    "version": "1.1.1",
+    "sha256": "e2b2d884b812db6321645932f25270c77e732f12ced7feea69e706d6b0db9185",
+    "downloads": 6504
+  },
+  "SimpleLifesteal": {
+    "source": "hangar:SimpleLifesteal",
+    "url": "https://hangarcdn.papermc.io/plugins/Jelly-Pudding/SimpleLifesteal/versions/2.4/PAPER/SimpleLifesteal-2.4.jar",
+    "version": "2.4",
+    "sha256": "54bdc2f1ea319a483aad97e9c8b9dc5a2243760078cfe098df030e1ba1914c64",
+    "downloads": 2155
+  },
+  "SimplePets": {
+    "source": "hangar:SimplePets",
+    "url": "https://hangarcdn.papermc.io/plugins/BSDevelopment/SimplePets/versions/R5-B321/PAPER/SimplePets.jar",
+    "version": "R5-B321",
+    "sha256": "726b898e4f4f417e67e9117996b259a0e3b5d0e8e51be315ba94e30fec0ca18f",
+    "downloads": 2443
+  },
+  "SimpleProxyChat": {
+    "source": "hangar:SimpleProxyChat",
+    "url": "https://github.com/beanbeanjuice/SimpleProxyChat/releases/download/v1.0.4/SimpleProxyChat-1.0.4.jar",
+    "version": "v1.0.4",
+    "sha256": "5edbdd698993de721547cbf5f19d61d8d6829b594f20e6d0fb2fc2c583aad50e",
+    "downloads": 734
+  },
+  "SimpleRTP |  Random Teleport Command": {
+    "source": "spigot:61988",
+    "url": "https://cdn.spiget.org/file/spiget-resources/61988.jar",
+    "version": "5.7",
+    "sha256": "8c8a59710f0f4a0b76fad4571426fd0c82cce415891c74383a28bc4286909cbb",
+    "downloads": 128468
+  },
+  "SimpleScore | Animated Scoreboard": {
+    "source": "spigot:23243",
+    "url": "https://cdn.spiget.org/file/spiget-resources/23243.jar",
+    "version": "4.4.0",
+    "sha256": "6684184450fd9cdcfeda467e1ab148172229215e47287f4e63bf0250f7b07499",
+    "downloads": 526830
+  },
+  "SimpleTPA": {
+    "source": "hangar:SimpleTPA",
+    "url": "https://hangarcdn.papermc.io/plugins/Jelly-Pudding/SimpleTPA/versions/2.3/PAPER/SimpleTPA-2.3.jar",
+    "version": "2.3",
+    "sha256": "98744f711627b41b4f1458e0d3f0b4557c59dc9e49f40e664c3887b1917870bc",
+    "downloads": 9311
+  },
+  "SimpleVote": {
+    "source": "hangar:SimpleVote",
+    "url": "https://hangarcdn.papermc.io/plugins/Jelly-Pudding/SimpleVote/versions/2.8/PAPER/SimpleVote-2.8.jar",
+    "version": "2.8",
+    "sha256": "130f49c61c2daa1a1a48f1778127ce1acf0c0eb8a8294c7db0f1036dea308095",
+    "downloads": 525
+  },
+  "SinglePlayerSleep": {
+    "source": "spigot:68139",
+    "skip": "manual: external download page https://dev.bukkit.org/projects/singleplayersleep2/files/8314760/download",
+    "downloads": 125147
+  },
+  "Sit": {
+    "source": "modrinth:tFLdoQMh",
+    "url": "https://cdn.modrinth.com/data/tFLdoQMh/versions/UlPgR7YT/sit-2.0.0.jar",
+    "version": "2.0",
+    "sha256": "39e0c27e8d40f529057ea28e11705998517acee12af874ce3e824cb2cbc207d2",
+    "downloads": 250472
+  },
+  "SkBee": {
+    "source": "modrinth:a0tlbHZO",
+    "url": "https://cdn.modrinth.com/data/a0tlbHZO/versions/FUHfTDWo/SkBee-3.26.0.jar",
+    "version": "3.26.0",
+    "sha256": "68c0bc5a98478ffe16ad08e179bdf3825bbb4efcc4c68bfe81345e28b79ed4a2",
+    "downloads": 292918
+  },
+  "SkinsRestorer": {
+    "source": "hangar:SkinsRestorer",
+    "url": "https://hangarcdn.papermc.io/plugins/SRTeam/SkinsRestorer/versions/15.12.7/PAPER/SkinsRestorer.jar",
+    "version": "15.12.7",
+    "sha256": "5f28100e4b684434f90790211487868ca715ec80df2702d33a3d11829becac28",
+    "downloads": 77045
+  },
+  "Skippy Pearls": {
+    "source": "modrinth:KM7gMSY1",
+    "url": "https://cdn.modrinth.com/data/KM7gMSY1/versions/VnVKmHdg/SkippyPearls-1.1.0.0.jar",
+    "version": "v1.3+plugin",
+    "sha256": "94aaaeb7e098fd6a49e60ad9101d19b199218d4b577dd56a5bda21b9723dd5e6",
+    "downloads": 471390
+  },
+  "Skoice: Proximity Voice Chat": {
+    "source": "spigot:82861",
+    "skip": "manual: external download page https://clementraynaud.net/files/skoice-3.4/Skoice.jar",
+    "downloads": 259742
+  },
+  "SkQuery [1.21-26.3+]": {
+    "source": "spigot:36631",
+    "url": "https://github.com/SkQuery/SkQuery/releases/download/v4.4.0/SkQuery-4.4.0.jar",
+    "version": "v4.4.0",
+    "sha256": "cdd6fd4e54a163cc5e4ea72cca0769d8fc51514c23bc993358ccb084e0b5d88d",
+    "downloads": 262159
+  },
+  "skRayFall": {
+    "source": "spigot:10012",
+    "skip": "manual: external download page https://dev.bukkit.org/projects/skrayfall",
+    "downloads": 77023
+  },
+  "Skript": {
+    "source": "hangar:Skript",
+    "url": "https://hangarcdn.papermc.io/plugins/SkriptLang/Skript/versions/2.17.2/PAPER/Skript-2.17.2.jar",
+    "version": "2.17.2",
+    "sha256": "046d28f809b1d8834dad34ea91d727e4b25e8a2b587cbb9c80bd98482659866a",
+    "downloads": 15818
+  },
+  "skript-db": {
+    "source": "hangar:skript-db",
+    "url": "https://hangarcdn.papermc.io/plugins/4w3/skript-db/versions/2.0.0/PAPER/skript-db-2.0.0.jar",
+    "version": "2.0.0",
+    "sha256": "ab7b06f2d503163471860ef4e129a1335ee3933760b9818fc5fbf481345e90dc",
+    "downloads": 564
+  },
+  "Skulls - The Ultimate Head Database": {
+    "source": "spigot:90098",
+    "url": "https://cdn.spiget.org/file/spiget-resources/90098.jar",
+    "version": "3.32.0",
+    "sha256": "45f4ae267fdab2a1ec3761fa583ae9adf8c3e095e852da13192efe78ec6445b6",
+    "downloads": 179036
+  },
+  "SkyBlock-BSkyBlock": {
+    "source": "hangar:SkyBlock-BSkyBlock",
+    "url": "https://hangarcdn.papermc.io/plugins/BentoboxWorld/SkyBlock-BSkyBlock/versions/1.21.0/PAPER/BSkyBlock-1.21.0.jar",
+    "version": "1.21.0",
+    "sha256": "8eea01c36b101d32df019bef5b5eafed892f463746f3002186c4d3f61f8de1bf",
+    "downloads": 1280
+  },
+  "Sleep": {
+    "source": "modrinth:WTzuSu8P",
+    "url": "https://cdn.modrinth.com/data/WTzuSu8P/versions/N031woYg/sleep-v4.5.1-paper.jar",
+    "version": "v4.5.1+plugin",
+    "sha256": "58bbeb63701a735ecedab6a44c1c4de8002805cd0138524d48b5af834cdb231d",
+    "downloads": 298912
+  },
+  "Sleep most [1.8 > 1.21.X] The most advanced sleep plugin available (percentage, animations, ..)": {
+    "source": "spigot:60623",
+    "url": "https://cdn.spiget.org/file/spiget-resources/60623.jar",
+    "version": "5.7.0",
+    "sha256": "46d1f6e84387b19e750f972a543baee9e92324f595f9f562fc85400bc0760222",
+    "downloads": 403547
+  },
+  "Slimefun": {
+    "source": "hangar:Slimefun",
+    "url": "https://hangarcdn.papermc.io/plugins/Slimefun/Slimefun/versions/5.3.3/PAPER/Slimefun-5.3.3.jar",
+    "version": "5.3.3",
+    "sha256": "f55657a8f6158957f301ff925c9f2481eef7d871712fbbbaa2687be29371b914",
+    "downloads": 713
+  },
+  "SmartSpawner": {
+    "source": "modrinth:9tQwxSFr",
+    "url": "https://cdn.modrinth.com/data/9tQwxSFr/versions/1DHK0j7H/SmartSpawner-1.9.0.jar",
+    "version": "1.9.0",
+    "sha256": "0b936edfe2e9607a05e989bd8576ad83b7b902ebc76752c752679d22bf4413ce",
+    "downloads": 240606
+  },
+  "SmoothTimber": {
+    "source": "spigot:39965",
+    "url": "https://cdn.spiget.org/file/spiget-resources/39965.jar",
+    "version": "1.27.9",
+    "sha256": "bc1a29661ccdbd7f81a5b779ed7f09ab806862ac67c7fbff4a8058e8abfd6c8e",
+    "downloads": 895542
+  },
+  "sonar": {
+    "source": "hangar:sonar",
+    "url": "https://github.com/jonesdevelopment/sonar/releases/download/2.1.53/Sonar-Paper.jar",
+    "version": "2.1.53",
+    "sha256": "e58d28a72fd57dcd559dc155ddfa888f4a3844dd9bf155a56d4e655a20de2ddc",
+    "downloads": 2385
+  },
+  "Spawn": {
+    "source": "hangar:Spawn",
+    "url": "https://hangarcdn.papermc.io/plugins/rockquiet/Spawn/versions/2.4.4/PAPER/Spawn-2.4.4.jar",
+    "version": "2.4.4",
+    "sha256": "d11d8aee0521d1cdf2a9d364aa4cee2bf9de8b1d054bb72165b8c54176fbc168",
+    "downloads": 3331
+  },
+  "SpawnerMeta | Fully customizable, upgradable, modifiable spawners [ 1.14 - 26.3 ]": {
+    "source": "spigot:74188",
+    "url": "https://cdn.spiget.org/file/spiget-resources/74188.jar",
+    "version": "26.1",
+    "sha256": "a3f7b8d63c54019f8f5783dd1a2eb58d7e9c1ddc7c8c6d9946733f7d20bc0b57",
+    "downloads": 96678
+  },
+  "SpawnTP": {
+    "source": "spigot:13527",
+    "url": "https://cdn.spiget.org/file/spiget-resources/13527.jar",
+    "version": "4.0.6",
+    "sha256": "f27bbb7de600b4e8726b3b08aaf10da8221c2c78ca5db99c34a8728d1042494c",
+    "downloads": 480803
+  },
+  "SpigotBoard": {
+    "source": "spigot:47497",
+    "url": "https://cdn.spiget.org/file/spiget-resources/47497.jar",
+    "version": "3.3.0",
+    "sha256": "593faf56ca925ae231e43f05b54ad94ef4f011eec1971cfea4080879a8b57c21",
+    "downloads": 87713
+  },
+  "squaremap": {
+    "source": "hangar:squaremap",
+    "url": "https://hangarcdn.papermc.io/plugins/jmp/squaremap/versions/1.3.13.6/PAPER/squaremap-paper-mc26.1.2-1.3.13.6.jar",
+    "version": "1.3.13.6",
+    "sha256": "afa95a1291f808d03ced2db9b3f9ab20da6d8d5e15a650d6054e8bb6663d56e6",
+    "downloads": 20128
+  },
+  "SquidServers Server-mod": {
+    "source": "modrinth:fmOvPGnu",
+    "url": "https://cdn.modrinth.com/data/fmOvPGnu/versions/vpEBi7rH/squidserversitems-paper-1.0.0-SNAPSHOT.jar",
+    "version": "1.0.0-SNAPSHOT",
+    "sha256": "1cf057308309e6e948b18a491a7ae9d08dfdf0dd8f9bdffef83dbd8fde1cb11b",
+    "downloads": 98349
+  },
+  "Staff++": {
+    "source": "spigot:83562",
+    "skip": "manual: external download page https://staffplusplus.org/",
+    "downloads": 85956
+  },
+  "SternalBoard | Simple & Animated Scoreboard |": {
+    "source": "spigot:89245",
+    "url": "https://cdn.spiget.org/file/spiget-resources/89245.jar",
+    "version": "2.3.3.1",
+    "sha256": "61708682a39175a802613393fbdf42c632e83f0370970a01f4930973d638dbe6",
+    "downloads": 308881
+  },
+  "StormCode-Anarchia-Items": {
+    "source": "spigot:122499",
+    "url": "https://cdn.spiget.org/file/spiget-resources/122499.jar",
+    "version": "1.20",
+    "sha256": "86281f77a4ac5a1079b3c3a1864b3a960d9d7feb91823f38d80f6c19ac8610f9",
+    "downloads": 474845
+  },
+  "Streamotes: Streamer Emotes": {
+    "source": "modrinth:IAJz3K09",
+    "url": "https://cdn.modrinth.com/data/IAJz3K09/versions/iPbL3l0a/streamotes-paper-1.2.16.jar",
+    "version": "1.2.16",
+    "sha256": "b25ba171f0471a54e8808771c5ec2ab311b2e92699155a4b6047efe958cd9403",
+    "downloads": 140559
+  },
+  "String Dupers Return": {
+    "source": "modrinth:U6d1TJQm",
+    "url": "https://cdn.modrinth.com/data/U6d1TJQm/versions/T5Oc8Lj5/StringDupersReturn-1.0.15.jar",
+    "version": "1.0.15",
+    "sha256": "0d37d9b2a8a98b736c2024f4ae742313ed09e4d9f0b1ebfdc88a4658a3407726",
+    "downloads": 442963
+  },
+  "Subtitle Mod": {
+    "source": "modrinth:E2wOuMwA",
+    "url": "https://cdn.modrinth.com/data/E2wOuMwA/versions/hNbmDCJH/SubtitleMod-Spigot-1.3.3.jar",
+    "version": "1.3.3",
+    "sha256": "a7c900e7a24d7eb251b7b6c186c5d7f20bb18767d1e90f1468a809cd5dd94a90",
+    "downloads": 81866
+  },
+  "Superheroes | Classes, Origins, Races": {
+    "source": "spigot:79766",
+    "url": "https://cdn.modrinth.com/data/QoUlL4B4/versions/NSci22t9/superheroes-9.1.4-all.jar",
+    "version": "9.1.4",
+    "sha256": "db0f933d3cec8f25d7de2afbf6413dbfeb7cfc47f9a6afcd6670f7e5fb5f1232",
+    "downloads": 122967
+  },
+  "SuperVanish >> Be invisible": {
+    "source": "spigot:1331",
+    "url": "https://cdn.spiget.org/file/spiget-resources/1331.jar",
+    "version": "6.3.0",
+    "sha256": "8ea6a015c027cfa06a0d739cc48a8527164c3bc800491ea60056f1f963179e80",
+    "downloads": 967523
+  },
+  "Swinging Lanterns": {
+    "source": "modrinth:3IOcW74j",
+    "url": "https://cdn.modrinth.com/data/3IOcW74j/versions/F5D4RTtN/swinginglanterns-paper-1.0.1.jar",
+    "version": "1.0.1",
+    "sha256": "e444d5e7f0ec7b278eebfd9a00f6227785d1049d14d83404897b03c83680b066",
+    "downloads": 958142
+  },
+  "TAB": {
+    "source": "modrinth:gG7VFbG0",
+    "url": "https://cdn.modrinth.com/data/gG7VFbG0/versions/HlsRTW5F/TAB%20v6.2.1.jar",
+    "version": "6.2.1",
+    "sha256": "0b6a21af6fd3b113c05821daaed00ff92234a84ca94b29b3aec0ef1bd313b8a9",
+    "downloads": 1432830
+  },
+  "TabTPS": {
+    "source": "hangar:TabTPS",
+    "url": "https://hangarcdn.papermc.io/plugins/jmp/TabTPS/versions/1.4.3/PAPER/tabtps-paper-1.4.3.jar",
+    "version": "1.4.3",
+    "sha256": "48b7e614867168c14b556ada5e63367eea459bcbe27b93d74bbc8f6cb1d34d44",
+    "downloads": 31896
+  },
+  "Take It Out \u2014 Minecraft Mod (Shulker Picking + Easy Place)": {
+    "source": "modrinth:usAyJ0Wy",
+    "url": "https://cdn.modrinth.com/data/usAyJ0Wy/versions/tD2gQzIy/TakeItOutPlugin-1.15.jar",
+    "version": "1.15",
+    "sha256": "9fcd1ca3c20f68f0f5cd952f2a3b19110c31ba420a4a170618b584fba04fe006",
+    "downloads": 137676
+  },
+  "Tebex": {
+    "source": "hangar:Tebex",
+    "url": "https://hangarcdn.papermc.io/plugins/Tebex/Tebex/versions/2.4.0/PAPER/tebex-folia-2.4.0-974a9d5.jar",
+    "version": "2.4.0",
+    "sha256": "9742198baaf3bb6b6d8d3803a0f3e3b163b17d155ffbba075d4b1b16be79c1bd",
+    "downloads": 775
+  },
+  "TerraformGenerator [1.21.10-26.3]": {
+    "source": "spigot:75132",
+    "url": "https://cdn.spiget.org/file/spiget-resources/75132.jar",
+    "version": "28.1.2",
+    "sha256": "7bc53d86cd7dd77045d4458554c8ccfa9bc43f4b35f896c6f273f71b1e5035b6",
+    "downloads": 439424
+  },
+  "TheBrewingProject": {
+    "source": "hangar:TheBrewingProject",
+    "url": "https://hangarcdn.papermc.io/plugins/BreweryTeam/TheBrewingProject/versions/3.5.3/PAPER/TheBrewingProject-3.5.3.jar",
+    "version": "3.5.3",
+    "sha256": "3992520a6d9c57ddc0bdd44e979b65fdd6ca200efecff2075d9b58712699f802",
+    "downloads": 539
+  },
+  "Themis Anti Cheat | 1.17 - 1.21 | Bedrock Support | Paper Compatibility | Free, Optimized": {
+    "source": "spigot:90766",
+    "url": "https://cdn.spiget.org/file/spiget-resources/90766.jar",
+    "version": "0.17.7",
+    "sha256": "e415a53f38344267ddadbdc5bddd178c7d8fc0ea816c3196747de8bbf3221830",
+    "downloads": 131729
+  },
+  "Thizzy'z Tree Feller": {
+    "source": "modrinth:YrkmSvXh",
+    "url": "https://cdn.modrinth.com/data/YrkmSvXh/versions/bPFqoFvZ/TreeFeller-1.33.0.jar",
+    "version": "1.33.0",
+    "sha256": "798053757e215d90f4a894900c96d752b3a8486ff654822d0c04ccb76057eee5",
+    "downloads": 78055
+  },
+  "Timber": {
+    "source": "hangar:Timber",
+    "url": "https://cdn.modrinth.com/data/52W2RPUh/versions/SDM4TbVq/timber-1.8.6.jar",
+    "version": "1.8.6",
+    "sha256": "e80255fa2c5758c7707670e9ac716ac1d3d382a805b1bc4def4982591cf5bdbb",
+    "downloads": 9381
+  },
+  "timberella": {
+    "source": "hangar:timberella",
+    "url": "https://hangarcdn.papermc.io/plugins/hro_basti/timberella/versions/2.0.0/PAPER/timberella-paper-2.0.0.jar",
+    "version": "2.0.0",
+    "sha256": "cb58f47eafaaa42c68b464a28832ce16ec46d7fa01705e84a70d617047640ea5",
+    "downloads": 1847
+  },
+  "Time is Money": {
+    "source": "spigot:12409",
+    "skip": "manual: external download page https://ci.spaceio.xyz/job/TimeIsMoney/31/artifact/target/TimeIsMoney-1.9.13.jar",
+    "downloads": 422359
+  },
+  "TNTRun_reloaded | TNTRun for 1.13 - 26.2 |": {
+    "source": "spigot:53359",
+    "url": "https://cdn.spiget.org/file/spiget-resources/53359.jar",
+    "version": "9.34",
+    "sha256": "292f341bc9fd96347c8a835cad0a6df974de39ec49e1a3609ad16980a3225b7d",
+    "downloads": 106259
+  },
+  "Too Expensive Removed": {
+    "source": "modrinth:LrtCyjyV",
+    "url": "https://cdn.modrinth.com/data/LrtCyjyV/versions/3kz4VXg8/too-expensive-removed-v2.0.2-paper.jar",
+    "version": "v2.0.2+plugin",
+    "sha256": "2330f88a255a2e353fdbfd035ffae30ecaffbd9d2e1bb7ebc1d8bbb7628b6521",
+    "downloads": 84907
+  },
+  "ToolStats": {
+    "source": "hangar:ToolStats",
+    "url": "https://hangarcdn.papermc.io/plugins/hyperdefined/ToolStats/versions/2.0.8-fix/PAPER/toolstats-2.0.8-fix.jar",
+    "version": "2.0.8-fix",
+    "sha256": "882d8b16e8efca7d83253ad53767a302743f4c614e7dc06fdb073b7f169cbd9d",
+    "downloads": 21777
+  },
+  "TownyMenus": {
+    "source": "hangar:TownyMenus",
+    "url": "https://hangarcdn.papermc.io/plugins/Warrior/TownyMenus/versions/0.0.16/PAPER/TownyMenus-0.0.16.jar",
+    "version": "0.0.16",
+    "sha256": "b0ddb034b677afe4e51e74a4080673f25a8a49d6993649c7ba91b4474affd1de",
+    "downloads": 934
+  },
+  "TPA": {
+    "source": "modrinth:t0Xh802L",
+    "url": "https://cdn.modrinth.com/data/t0Xh802L/versions/OMqtECRn/TPA-4.0.2.jar",
+    "version": "4.0.2",
+    "sha256": "4628d6887a3c6b22ce34f50491071ed432342e0b2e1f78a68ecdee69af3afe73",
+    "downloads": 160160
+  },
+  "TPort": {
+    "source": "hangar:TPort",
+    "url": "https://hangarcdn.papermc.io/plugins/Uluruho/TPort/versions/TPort-26.4/PAPER/TPort.jar",
+    "version": "TPort-26.4",
+    "sha256": "6073caa3cd39955cdca81a7caa3072afb7b54e21c97eb5cb6e10e6bf5df95de3",
+    "downloads": 948
+  },
+  "TPS HUD": {
+    "source": "modrinth:2UeET9aA",
+    "url": "https://cdn.modrinth.com/data/2UeET9aA/versions/LzmGBWcf/tps-hud-2.0.0%2B26.2.jar",
+    "version": "2.0.0+26.2",
+    "sha256": "01b73b3fb289a69446f560cc40a07b5953e4eb8d8cafb0422f5051cf078305b5",
+    "downloads": 533769
+  },
+  "TradeCycle": {
+    "source": "hangar:TradeCycle",
+    "url": "https://hangarcdn.papermc.io/plugins/S42yt/TradeCycle/versions/2.1.0/PAPER/TradeCycle-2.1.0.jar",
+    "version": "2.1.0",
+    "sha256": "4ee533db5ef8241f58ebe8eff8befc02043142ea5879e26989fbf279fe0822d0",
+    "downloads": 1481
+  },
+  "TrainCarts": {
+    "source": "spigot:39592",
+    "url": "https://cdn.spiget.org/file/spiget-resources/39592.jar",
+    "version": "2.0.5",
+    "sha256": "b0c023a2d9c8164dcab64354d9584df9acc9f5ad980215d961ee2e0b6be2e964",
+    "downloads": 135429
+  },
+  "TreeAssist": {
+    "source": "spigot:67436",
+    "url": "https://cdn.spiget.org/file/spiget-resources/67436.jar",
+    "version": "v7.3.76",
+    "sha256": "b03806a9b64c11da2dda1a91cc5fc47a50fc84d897dca0708f6ebfcaf448f873",
+    "downloads": 839572
+  },
+  "TreeFalls": {
+    "source": "hangar:TreeFalls",
+    "url": "https://github.com/Mvndi/TreeFalls/releases/download/1.4.0/TreeFalls-1.4.0.jar",
+    "version": "1.4.0",
+    "sha256": "70fa2d67c1897ab73c3a4d3cd030968a26f2510c859cb8bc1b748a55a9d01449",
+    "downloads": 853
+  },
+  "TreeForce": {
+    "source": "hangar:TreeForce",
+    "url": "https://hangarcdn.papermc.io/plugins/demi/TreeForce/versions/1.0/PAPER/TreeForce-1.0.jar",
+    "version": "1.0",
+    "sha256": "14972ac90404fd453d8dd900a03eb6451bdbdd0b906f5e6ac1fee5b8e5dc4290",
+    "downloads": 1002
+  },
+  "TrollBoss": {
+    "source": "spigot:47423",
+    "url": "https://cdn.spiget.org/file/spiget-resources/47423.jar",
+    "version": "v7.2",
+    "sha256": "51ccee1c2e01a2c4d12c984310af7979fdfb05b9f9dac8e7be086917ea81136c",
+    "downloads": 203724
+  },
+  "TrollV4 - Troll Plugin - Troll Plugin with GUI": {
+    "source": "spigot:67318",
+    "skip": "manual: external download page https://hangar.papermc.io/Presti/TrollV4",
+    "downloads": 114467
+  },
+  "Tweaks": {
+    "source": "hangar:Tweaks",
+    "url": "https://hangarcdn.papermc.io/plugins/TheNextLvl/Tweaks/versions/3.5.1/PAPER/tweaks-3.5.1-all.jar",
+    "version": "3.5.1",
+    "sha256": "421273df6c9706640f06a55d7407ef2ca8a4c3357ee8ca3eeb0030107a713a4c",
+    "downloads": 1269
+  },
+  "Typewriter": {
+    "source": "modrinth:Vm7B3ymm",
+    "url": "https://cdn.modrinth.com/data/Vm7B3ymm/versions/728uFaZd/Typewriter-0.9.0-beta-177.jar",
+    "version": "0.9.0-beta-177",
+    "sha256": "ffea29388b83b43f5bd48bba787e826deee6bfe8c0511a250f04e53977a1d4f8",
+    "downloads": 157819
+  },
+  "UberEnchant": {
+    "source": "spigot:19448",
+    "url": "https://cdn.modrinth.com/data/PoPWpJ4U/versions/Vca0yOJP/UberEnchant.jar",
+    "version": "8.12.13",
+    "sha256": "ef686659f2a99a76e400e4ae2dd46a3d2ffb66242b3b5dcc5d9cfb371f8c7312",
+    "downloads": 208827
+  },
+  "Ultimate Teams": {
+    "source": "modrinth:O5OQXCl8",
+    "url": "https://cdn.modrinth.com/data/O5OQXCl8/versions/bWbGjJKk/UltimateTeams-5.0.4.jar",
+    "version": "5.1",
+    "sha256": "022b63d0c452a45bc62185a5b9ccab1a7cc42548b12f1813b26f2b09e0c5fb8d",
+    "downloads": 117075
+  },
+  "uSkyBlock Revived": {
+    "source": "spigot:66795",
+    "url": "https://cdn.modrinth.com/data/KmR5sN3n/versions/7Eskk6pP/uSkyBlock-3.8.2.jar",
+    "version": "uSkyBlock-3.8.2",
+    "sha256": "c77f624c974bf90f8d30733e48c0fae9fd1967d39d420a59cf690ec0f18f5c3c",
+    "downloads": 234624
+  },
+  "UTitleAuth - AuthMe Addon [1.8.x - 1.21.x]": {
+    "source": "spigot:88058",
+    "url": "https://cdn.spiget.org/file/spiget-resources/88058.jar",
+    "version": "8.3.8",
+    "sha256": "8cca6ceebe28169450665c52db5ca2db5788ff2f491ee8e7285ea869945b2b2b",
+    "downloads": 65955
+  },
+  "Vanilla-Hammers": {
+    "source": "hangar:Vanilla-Hammers",
+    "url": "https://github.com/xenondevs/Nova-Addons/releases/download/62/Vanilla_Hammers-1.12.0%2BNova-0.24.jar",
+    "version": "1.12.0",
+    "sha256": "7308c6ebe0fcdca743bab2dd43e48794bbd8f7aebc9c4fe65ac20648c6fa95d7",
+    "downloads": 5406
+  },
+  "Vanish": {
+    "source": "modrinth:Mv4AIFSE",
+    "url": "https://cdn.modrinth.com/data/Mv4AIFSE/versions/upXEIsWr/Vanish.jar",
+    "version": "4.0",
+    "sha256": "94a8eae5576f44bcf4a00dea9acf93ef61eed1f8f6f3c2f442239458f0fc1f47",
+    "downloads": 206241
+  },
+  "VaultUnlocked": {
+    "source": "hangar:VaultUnlocked",
+    "url": "https://hangarcdn.papermc.io/plugins/TNE/VaultUnlocked/versions/2.20.2/PAPER/VaultUnlocked-2.20.2.jar",
+    "version": "2.20.2",
+    "sha256": "bd9e7a31f1b2d31a591497174887eea7ae7e632c6b179da13e4f0ad732de2df7",
+    "downloads": 6751
+  },
+  "VeinMiner": {
+    "source": "modrinth:OhduvhIc",
+    "url": "https://cdn.modrinth.com/data/OhduvhIc/versions/SFHXVWPw/veinminer-paper-2.14.1.jar",
+    "version": "2.14.1",
+    "sha256": "303b1b3af3e4d19d13c0155f59ed07e8606eee0fada371e880c35eb5dcf57cb2",
+    "downloads": 112967720
+  },
+  "VeinMiner Enchantment": {
+    "source": "modrinth:4sP0LXxp",
+    "url": "https://cdn.modrinth.com/data/4sP0LXxp/versions/8PcSaPJW/veinminer-enchant-2.14.1.jar",
+    "version": "2.14.1",
+    "sha256": "6a99a7cbcc6eab96e8ec671e5d6d21235ebdcc6d69aaeef45d258d3318b79db6",
+    "downloads": 18961326
+  },
+  "VelocityGuard": {
+    "source": "hangar:VelocityGuard",
+    "url": "https://hangarcdn.papermc.io/plugins/Jelly-Pudding/VelocityGuard/versions/3.8/PAPER/VelocityGuard-3.8.jar",
+    "version": "3.8",
+    "sha256": "051f4017596d3fb1d442229b30b588ba3e152013aa908bb86329910caad37830",
+    "downloads": 1040
+  },
+  "VexBot": {
+    "source": "modrinth:EPgNYyCG",
+    "url": "https://cdn.modrinth.com/data/EPgNYyCG/versions/Mq0B14HS/vexbot-paper-3.3.16%2Bpaper-mc26.4.jar",
+    "version": "3.3.16+paper-mc26.4",
+    "sha256": "518a5b93d3bd52dd41b94b6ec7a92922cc3158d072fc6e0182f4f3f2febc6e4b",
+    "downloads": 439616
+  },
+  "ViaAprilFools": {
+    "source": "hangar:ViaAprilFools",
+    "url": "https://hangarcdn.papermc.io/plugins/ViaVersion/ViaAprilFools/versions/4.3.0/PAPER/ViaAprilFools-4.3.0.jar",
+    "version": "4.3.0",
+    "sha256": "a36126893c2e79a7308d22cc5f593e187a333b8298533dd5155d298dfa0d7065",
+    "downloads": 2413
+  },
+  "ViaBackwards": {
+    "source": "hangar:ViaBackwards",
+    "url": "https://hangarcdn.papermc.io/plugins/ViaVersion/ViaBackwards/versions/5.13.0/PAPER/ViaBackwards-5.13.0.jar",
+    "version": "5.13.0",
+    "sha256": "e4917afcbce7035c4fa8ae1e719ad1230f1827325f9fe2adc4aae1404092dc35",
+    "downloads": 782414
+  },
+  "ViaCheckConnection": {
+    "source": "spigot:31805",
+    "skip": "manual: the SpigotMC download is a .zip, not a jar",
+    "downloads": 113205
+  },
+  "ViaRewind": {
+    "source": "hangar:ViaRewind",
+    "url": "https://hangarcdn.papermc.io/plugins/ViaVersion/ViaRewind/versions/4.2.1/PAPER/ViaRewind-4.2.1.jar",
+    "version": "4.2.1",
+    "sha256": "2dab430de6858b262f766652498201d4e37081baf8faf097e6bc1f83b0413612",
+    "downloads": 255289
+  },
+  "ViaRewindLegacySupport": {
+    "source": "hangar:ViaRewindLegacySupport",
+    "url": "https://hangarcdn.papermc.io/plugins/ViaVersion/ViaRewindLegacySupport/versions/1.5.5-SNAPSHOT%2B72/PAPER/ViaRewind-Legacy-Support-1.5.5-SNAPSHOT.jar",
+    "version": "1.5.5-SNAPSHOT+72",
+    "sha256": "63dd56e7ac011233a9ffa8ecf9a779ee6928fe3e6d8e00b196eb0f3a2b69b074",
+    "downloads": 13159
+  },
+  "ViaVersion": {
+    "source": "hangar:ViaVersion",
+    "url": "https://hangarcdn.papermc.io/plugins/ViaVersion/ViaVersion/versions/5.13.0/PAPER/ViaVersion-5.13.0.jar",
+    "version": "5.13.0",
+    "sha256": "f496d2323d89f16f00fd68cb2935ef7eb6971fd421b38155512bf5b02c7990dc",
+    "downloads": 544089
+  },
+  "ViaVersionStatus": {
+    "source": "spigot:66959",
+    "url": "https://cdn.spiget.org/file/spiget-resources/66959.jar",
+    "version": "4.01",
+    "sha256": "81fdf88c44850ce1d0cdb73feb522a4f85a1765c824d09034f224f0480dffbec",
+    "downloads": 694333
+  },
+  "Villager In A Bucket": {
+    "source": "modrinth:IAvnm8Mq",
+    "url": "https://cdn.modrinth.com/data/IAvnm8Mq/versions/dxwZ7agW/VillagerInABukkit-paper-1.6.4.jar",
+    "version": "1.6.4",
+    "sha256": "0ccdb5a069b9435fc8819583c021a1cab31fac4a8575c5be5a03ec08745404c0",
+    "downloads": 553321
+  },
+  "Villager Market | The ultimate shop plugin": {
+    "source": "spigot:82965",
+    "url": "https://cdn.spiget.org/file/spiget-resources/82965.jar",
+    "version": "1.13.3",
+    "sha256": "29b59ec956cb6225d865ddd412ed654e03aaa620623ccc433ad8e8581ff88139",
+    "downloads": 67453
+  },
+  "Vivecraft Spigot Extensions": {
+    "source": "spigot:33166",
+    "url": "https://cdn.spiget.org/file/spiget-resources/33166.jar",
+    "version": "1.3.17-0",
+    "sha256": "f6290f5f0dfab573a11943eb00bbfe848322601966032f32fe673ef55549cc8b",
+    "downloads": 136138
+  },
+  "Voice Messages": {
+    "source": "modrinth:WWLeFuHa",
+    "url": "https://cdn.modrinth.com/data/WWLeFuHa/versions/ih88DLMd/voicemessages-paper-1.0.14.jar",
+    "version": "paper-1.0.14",
+    "sha256": "a4ceb5b0d5ae1bc4598006081d22cd14b761abac2d044da84d112d96213d936a",
+    "downloads": 375167
+  },
+  "VoidGen": {
+    "source": "modrinth:DCTiMOWF",
+    "url": "https://cdn.modrinth.com/data/DCTiMOWF/versions/I6aqaoDV/VoidGen-2.4.0.jar",
+    "version": "2.4.0",
+    "sha256": "993f80797ad9786db80c6d2f5bcf1eedcc67bf6019a17aefe2102c6dbf3b4a18",
+    "downloads": 96804
+  },
+  "VoidWorldGenerator": {
+    "source": "hangar:VoidWorldGenerator",
+    "url": "https://github.com/HydrolienF/VoidWorldGenerator/releases/download/1.3.16/VoidWorldGenerator-1.3.16.jar",
+    "version": "1.3.16",
+    "sha256": "ffc7f78c716f1971b738f5d3187f00efde392901b7636d7ad717aa02eb7c0949",
+    "downloads": 2144
+  },
+  "VotingPlugin": {
+    "source": "spigot:15358",
+    "url": "https://cdn.spiget.org/file/spiget-resources/15358.jar",
+    "version": "7.1.1",
+    "sha256": "e2120aec46d032cf247da63eb692e202191329f12d7f44f7c060469e00a68a06",
+    "downloads": 224104
+  },
+  "Vouchers - The Ultimate Voucher Plugin": {
+    "source": "spigot:89864",
+    "url": "https://cdn.spiget.org/file/spiget-resources/89864.jar",
+    "version": "4.6.0",
+    "sha256": "0704c098b03d386efb569a79e803a66f38d800d1a3d3b818cef61952d41d3ae8",
+    "downloads": 67994
+  },
+  "VoxelMap-Updated": {
+    "source": "modrinth:wkzK5379",
+    "url": "https://cdn.modrinth.com/data/wkzK5379/versions/eAb7A4Xi/voxelmap-paper-26.3-1.17.0.jar",
+    "version": "26.3-1.17.0",
+    "sha256": "a86e965bbaad3a67ce9b4fe379ca7c177552487dc1ed9a545fde410ed1010702",
+    "downloads": 1400974
+  },
+  "Voxy Server Side": {
+    "source": "modrinth:84zcagOb",
+    "url": "https://cdn.modrinth.com/data/84zcagOb/versions/JqxeuwqH/voxy-server-side-paper.jar",
+    "version": "0.24.0",
+    "sha256": "3dc939ea9e506cf45d8a51dee93670c8c6ca4965b6eee2c5a8c77271835e5e0b",
+    "downloads": 461942
+  },
+  "Waypoints": {
+    "source": "modrinth:1c2olKOU",
+    "url": "https://cdn.modrinth.com/data/1c2olKOU/versions/xuikCt6l/waypoints-5.0.0.jar",
+    "version": "5.0.0",
+    "sha256": "21e0c0993c49c5e15d9c8e84b75503a73852b5c8fa1166742df001a32f0c1fb5",
+    "downloads": 84449
+  },
+  "Waystones": {
+    "source": "hangar:Waystones",
+    "url": "https://hangarcdn.papermc.io/plugins/Atri/Waystones/versions/2.4.1-26.3/PAPER/waystones-2.4.1-26.3.jar",
+    "version": "2.4.1-26.3",
+    "sha256": "147d4cfe2b86637b09279da0fffe7c98f08102b98a2f255b0a180e990f563cbf",
+    "downloads": 1248
+  },
+  "WeaponMechanics | Guns in Minecraft": {
+    "source": "spigot:99913",
+    "skip": "manual: external download page https://pluginify.org/resources/weaponmechanics-guns-in-minecraft.10/updates#resource-update-62",
+    "downloads": 132177
+  },
+  "Webcam": {
+    "source": "modrinth:KLTWlg59",
+    "url": "https://cdn.modrinth.com/data/KLTWlg59/versions/ytZ6pvYZ/webcam-paper-4.4.0.jar",
+    "version": "paper-4.4.0",
+    "sha256": "08d55046aae7c32d09a3b9206a7e819819cd261211cef52a96962bc912d0f2b6",
+    "downloads": 155576
+  },
+  "WildRTP": {
+    "source": "modrinth:5AKhI9Ob",
+    "url": "https://cdn.modrinth.com/data/5AKhI9Ob/versions/zuy338yN/WildRTP-4.1.jar",
+    "version": "4.1",
+    "sha256": "1d85e338540f1c13f154ef2fed7e33a7b8a851745b93fb3a2df4685b3eed838d",
+    "downloads": 100495
+  },
+  "WorldEdit": {
+    "source": "hangar:WorldEdit",
+    "url": "https://hangarcdn.papermc.io/plugins/EngineHub/WorldEdit/versions/7.4.6/PAPER/worldedit-bukkit-7.4.6.jar",
+    "version": "7.4.6",
+    "sha256": "e0ce67d870ad1fef8a40dd9d7926360caf3bb44722438545d6b20b55f82a0c91",
+    "downloads": 102550
+  },
+  "WorldEditSelectionVisualizer [1.7.10-26.3]": {
+    "source": "spigot:17311",
+    "url": "https://cdn.spiget.org/file/spiget-resources/17311.jar",
+    "version": "2.1.10",
+    "sha256": "5897fd8de2fafa3fadcde94bb4e48d69047817548bcb9190254190a596509bd2",
+    "downloads": 824251
+  },
+  "WorldEditSUI": {
+    "source": "hangar:WorldEditSUI",
+    "url": "https://hangarcdn.papermc.io/plugins/kennytv/WorldEditSUI/versions/1.8.0/PAPER/WorldEditSUI-1.8.0.jar",
+    "version": "1.8.0",
+    "sha256": "c12dbcdda6636dab9f6c80f3458b3c1a9508717e430a6381f82573f3afc3f094",
+    "downloads": 9610
+  },
+  "WorldGuard": {
+    "source": "modrinth:DKY9btbd",
+    "url": "https://cdn.modrinth.com/data/DKY9btbd/versions/dsmlZDF4/worldguard-bukkit-7.0.22.jar",
+    "version": "7.0.22",
+    "sha256": "63cd44720f57312dc23bdeddab8996c4a9453f977ed7fece546fedb916e42291",
+    "downloads": 1095187
+  },
+  "WorldGuardExtraFlagsPlus": {
+    "source": "hangar:WorldGuardExtraFlagsPlus",
+    "url": "https://hangarcdn.papermc.io/plugins/tins/WorldGuardExtraFlagsPlus/versions/4.4.6/PAPER/worldguard-extraflagsplus-4.4.6.jar",
+    "version": "4.4.6",
+    "sha256": "8db4840acf469a42cebe17099bae889f0f6027300ba29ed6d704543dbf84ed2d",
+    "downloads": 1300
+  },
+  "WorldGuardRegionProtect": {
+    "source": "hangar:WorldGuardRegionProtect",
+    "url": "https://hangarcdn.papermc.io/plugins/RSTeamCore/WorldGuardRegionProtect/versions/1.12.2.25/PAPER/WorldGuardRegionProtect-1.12.2.25.jar",
+    "version": "1.12.2.25",
+    "sha256": "cc15f910c9b91b128b3b536396f19e6a4fe6484c5fb4579e36abc58ac0b38e69",
+    "downloads": 3312
+  },
+  "Worlds": {
+    "source": "hangar:Worlds",
+    "url": "https://hangarcdn.papermc.io/plugins/TheNextLvl/Worlds/versions/4.5.1/PAPER/worlds-4.5.1-all.jar",
+    "version": "4.5.1",
+    "sha256": "e53df0323f2ad4aff8a49794baa1a2f855651f64457b7ef8e3110944a1842e99",
+    "downloads": 3127
+  },
+  "X-To-Xray-Serverside": {
+    "source": "hangar:X-To-Xray-Serverside",
+    "skip": "failed: HTTP Error 404: Not Found",
+    "downloads": 1016
+  },
+  "xTokenSMP Season 1 - Is Back!": {
+    "source": "spigot:125286",
+    "url": "https://cdn.modrinth.com/data/jm08Wh0o/versions/oe54rdCf/xTokenSMP-1.2.6.jar",
+    "version": "1.3.0",
+    "sha256": "e76a19654f99da12e099150673e56528252056a920a9d873ffeb838c670b3db2",
+    "downloads": 139794
+  },
+  "zHomes": {
+    "source": "hangar:zHomes",
+    "url": "https://hangarcdn.papermc.io/plugins/yLeoft/zHomes/versions/3.0.7/PAPER/zHomes-3.0.7.jar",
+    "version": "3.0.7",
+    "sha256": "4418dcd8c29e17b5ba86f24b386738cbadfb7aa6d06d4e489e21c1d7a058af32",
+    "downloads": 579
+  },
+  "ZIP-Backpacks": {
+    "source": "hangar:ZIP-Backpacks",
+    "url": "https://github.com/Imprex-Development/zero-inventory-problems/releases/download/1.2.0/zip-plugin-1.2.0.jar",
+    "version": "1.2.0",
+    "sha256": "a41dd4a490b0eac25e4aa7a394fd0225bd0123c9c08d23d8b27272e338058cad",
+    "downloads": 2418
+  },
+  "zMenu - Ultra complete menu plugin": {
+    "source": "spigot:110402",
+    "url": "https://cdn.spiget.org/file/spiget-resources/110402.jar",
+    "version": "1.1.2.1",
+    "sha256": "3064b73cb09cf5c6935f68e5bdd7a12786e408013d4314f003145c21fcb68e64",
+    "downloads": 61758
+  },
+  "ZNPCs": {
+    "source": "spigot:80940",
+    "url": "https://cdn.spiget.org/file/spiget-resources/80940.jar",
+    "version": "5.3",
+    "sha256": "e26b8d912fee7177e2ec5342c28157cf588b96a4c5052f9402b0755fee9426b1",
+    "downloads": 2026022
+  },
+  "\u25ba\u25ba CustomRecipes (1.8.x-1.21.x) || Advanced Recipes Made Easy || \u25c4\u25c4": {
+    "source": "spigot:36925",
+    "url": "https://cdn.spiget.org/file/spiget-resources/36925.jar",
+    "version": "2.0.6.3",
+    "sha256": "acc7b4203f7e91db643760bb710e6fba22072c2ee324fdc9752e5263ded7549b",
+    "downloads": 77815
+  },
+  "\u2694 MythicMobs [Free Version] \u25baThe #1 Custom Mob Creator\u25c4": {
+    "source": "spigot:5702",
+    "skip": "manual: external download page https://mythiccraft.io/index.php?resources/mythicmobs.1/product-download&spigot&version=5.14.0",
+    "downloads": 394396
+  },
+  "\u2694\ufe0f Combat Plus \u2694\ufe0f ~ The all in one Combat System! (MUST HAVE!)": {
+    "source": "spigot:76788",
+    "url": "https://cdn.spiget.org/file/spiget-resources/76788.jar",
+    "version": "1.8.1",
+    "sha256": "5e97063b1c6f3c4826b9f31329cda807beeb85743adf55be5e35693e02613880",
+    "downloads": 101216
+  },
+  "\u26a1\ufe0f SuperiorSkyblock2 \u26a1\ufe0f The best core on market! \u26a1\ufe0f 26.3 Support!": {
+    "source": "spigot:87411",
+    "skip": "manual: external download page https://bg-software.com/superiorskyblock/",
+    "downloads": 101016
+  },
+  "\u26cf\ufe0f The Bridge [1.8 - 26.2] \u2694\ufe0f": {
+    "source": "spigot:60170",
+    "url": "https://cdn.spiget.org/file/spiget-resources/60170.jar",
+    "version": "4.4.0",
+    "sha256": "f71bc933d2860a9307b8259448d3a58b056945e82b7fce182b78bc0c55a64f26",
+    "downloads": 65705
+  },
+  "\u26cf\ufe0fMore Ores\u26cf\ufe0f": {
+    "source": "spigot:77221",
+    "url": "https://cdn.spiget.org/file/spiget-resources/77221.jar",
+    "version": "v1.13.13",
+    "sha256": "55fbdeae4b62e6232b5150530dd5690b5a111cae7a7f7dce66f0030dae210540",
+    "downloads": 130081
+  },
+  "\u2705 BetterTalismans [1.8+] \u2022 Custom heads! Recipes! Permissions! Model data! Boosts! Folia support!": {
+    "source": "spigot:82961",
+    "url": "https://cdn.spiget.org/file/spiget-resources/82961.jar",
+    "version": "0.9-BETA",
+    "sha256": "4095baac1ab879ebdff9709ffb5aade6061b624644f401b5435fa9beed326419",
+    "downloads": 151524
+  },
+  "\u2705Rewards System | Daily, Weekly & Monthly - Now with Folia Support [1.8 - 26.3]": {
+    "source": "spigot:81780",
+    "url": "https://cdn.modrinth.com/data/lNmhMgUv/versions/QOoyx2Nk/DailyReward-2.16.0.jar",
+    "version": "2.16.0",
+    "sha256": "3cad552264576990db11d96e516016f64314d69be7f323341a62687ff308ce57",
+    "downloads": 87653
+  },
+  "\u2714\ufe0fPlugin Hide  |  Clean up your tab-completion & block server commands!\u2714\ufe0f": {
+    "source": "spigot:68767",
+    "url": "https://cdn.spiget.org/file/spiget-resources/68767.jar",
+    "version": "2.0.8",
+    "sha256": "d7ad12a4c3b01daed7a89d23cde9b9a7bbbcd7a068a54771dcb763967137e577",
+    "downloads": 111278
+  },
+  "\u2728 StormSzafka - SZAFKA z Anarchia.GG": {
+    "source": "spigot:126020",
+    "url": "https://cdn.spiget.org/file/spiget-resources/126020.jar",
+    "version": "1.1",
+    "sha256": "ec423722213b1bf0db7d89f27bc42e2252e1f512ed45a538ddd230cab5fb0d2c",
+    "downloads": 111337
+  },
+  "\u2728Phoenix Crates [Free]\u2728Stunning Animations\u26a1\ufe0fUser Friendly  \u2699\ufe0f 26.3": {
+    "source": "spigot:118442",
+    "url": "https://cdn.spiget.org/file/spiget-resources/118442.jar",
+    "version": "6.8.0",
+    "sha256": "b89dbcf2b569a847ca82e45b4e88ded32564e9821e0ffbed9a82055fde1d9eb6",
+    "downloads": 92353
+  },
+  "\u272f Custom Enchantments 3 - RPG \u272f [1.16+] [Spigot/Paper/Folia] \u272f [LITE]": {
+    "source": "spigot:89793",
+    "url": "https://cdn.spiget.org/file/spiget-resources/89793.jar",
+    "version": "1.16.2-lite",
+    "sha256": "2b68f0b0f161269eda43213c63c8ede6057e25a8ec5213b1e74a55041dff9f12",
+    "downloads": 327335
+  },
+  "\u2b50 Player Auctions \u2b50 \u27a2 Let your players sell items! [1.7-1.21.11]": {
+    "source": "spigot:83073",
+    "url": "https://cdn.spiget.org/file/spiget-resources/83073.jar",
+    "version": "1.34.2",
+    "sha256": "eb55fdf24f1af8fa363882ccd7b04ed902a8d2e4fc46073347bd35e559758a25",
+    "downloads": 124851
+  }
+}

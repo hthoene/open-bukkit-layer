@@ -1,198 +1,360 @@
 # Paper internals that plugins use (scripts/InternalsScan.java scan, scripts/internals-scan.sh): <plugins>\t<kind> <ref>\t<plugin names>; a name ending in ~ only looks the class up by name (reflection, it can fall back).
-61	class org/bukkit/craftbukkit/entity/CraftPlayer	AuthMe ReReloaded(Fork)~,AxShulkers~,Axiom Paper Plugin,BetterEnderChest,BetterHorses~,Bookshelf,Citizens,Common Network,CoordinateOffset,DecentHolograms,DiscordSRV~,Emotecraft,EssentialsX~,FakePlayer-CE,FancyHolograms,FancyNpcs,FartherViewDistance,FastAsyncWorldEdit,GHolo,GMusic,GSit,Grim Anticheat~,Hawn~,Headpat a Friend!,HuskHomes~,ImageFrame,InteractionVisualizer,InvSee++,InvSee-plus-plus,JourneyMap,LagFixer~,Multiverse-Inventories~,NexusCore,PacketEvents~,PatPat [Mod & Plugin]~,PlaceholderAPI~,PlayerKits 2~,ProtocolLib~,Simple Voice Chat~,SkBee~,SkinsRestorer,SunLight,TAB,TARDIS,TPort,TabTPS~,Thorium~,Tracel~,VeinMiner,VexBot,ViaVersion~,VillagersRemember,Voxy Server Side,Vystorm-AntiXray~,Vystorm-Core~,WorldEdit,WorldGuard~,floodgate~,intave~,mclogs~,squaremap
-55	class org/bukkit/craftbukkit/CraftWorld	AdvancedServerList~,AuraSkills~,AuthMe ReReloaded(Fork)~,AxShulkers~,Axiom Paper Plugin,BetterEnderChest,BetterHorses~,Citizens,DecentHolograms~,DiscordSRV~,EssentialsX~,FakePlayer-CE,FancyNpcs,FartherViewDistance,FastAsyncWorldEdit,GHolo,GSit,Geyser,Grim Anticheat~,Hawn~,Headpat a Friend!,HoloMobHealth,HuskHomes~,IOSync~,ImageFrame,InteractionVisualizer,InvSee++,InvSee-plus-plus,JourneyMap,LagFixer,NBT-API~,NexusCore,PacketEvents~,PatPat [Mod & Plugin]~,PlaceholderAPI~,Polar,ProtocolLib~,SkBee~,SkinsRestorer~,SunLight,TARDIS,TabTPS~,Thorium~,Tracel~,VeinMiner,VexBot,ViaVersion~,Voxy Server Side,Vystorm-AntiXray~,Vystorm-Core~,WorldEdit,bentobox,floodgate~,mclogs~,squaremap
-54	class org/bukkit/craftbukkit/CraftServer	AdvancedServerList~,AuraSkills~,AuthMe ReReloaded(Fork)~,AxAFKZone~,AxCalendar~,AxGraves~,AxInventoryRestore~,AxPlayerWarps~,AxRankMenu~,AxRewards~,AxSellwands~,AxShulkers~,AxTrade~,AxVaults~,BetterHorses~,Citizens,DecentHolograms~,DiscordSRV~,EssentialsX~,FancyHolograms,FancyNpcs,FartherViewDistance,FastAsyncWorldEdit,GSit,Geyser~,Grim Anticheat~,Homestead~,HuskHomes~,IOSync~,InvSee++,InvSee-plus-plus,JourneyMap,LagFixer,NBT-API~,NexusCore~,PacketEvents~,PatPat [Mod & Plugin]~,PlaceholderAPI~,Polar,ProtocolLib~,SkBee~,SkinsRestorer~,Skript~,SunLight,TARDIS,TabTPS~,Thorium~,Voxy Server Side,Vystorm-AntiXray~,Vystorm-Core~,WorldEdit,floodgate~,mclogs~,squaremap~
-54	class org/bukkit/craftbukkit/inventory/CraftItemStack	AdvancedServerList~,AuraSkills~,AuthMe ReReloaded(Fork)~,AxRankMenu~,AxRewards~,AxShulkers~,AxTrade~,Axiom Paper Plugin,BetterEnderChest,BetterHorses~,Bookshelf,Citizens,CrazyCrates,CrazyEnchantments,CrazyVouchers,DecentHolograms,DiscordSRV~,EssentialsX~,FancyHolograms,FancyNpcs,FastAsyncWorldEdit,Geyser~,GriefPrevention3D~,Grim Anticheat~,HuskHomes~,IOSync~,ImageFrame,InteractionVisualizer,InvSee++,InvSee-plus-plus,LagFixer~,NBT-API~,NexusCore~,PacketEvents~,PatPat [Mod & Plugin]~,PlaceholderAPI~,PlayerKits 2~,ProtocolLib~,ScreamingBedWars~,SkBee~,SkinsRestorer~,TARDIS,TabTPS~,Thorium~,VeinMiner,VexBot,ViaVersion~,VillagersRemember,Vystorm-Core~,WorldEdit,floodgate~,intave~,mclogs~,squaremap~
-45	class com/destroystokyo/paper/PaperConfig	AuraSkills~,AuthMe ReReloaded(Fork)~,AxAFKZone~,AxCalendar~,AxGraves~,AxInventoryRestore~,AxPlayerWarps~,AxRankMenu~,AxRewards~,AxSellwands~,AxShulkers~,AxTrade~,AxVaults~,BetonQuest~,CalcMod~,Chunksmith~,CoreProtect~,DecentHolograms~,DiscordSRV~,EssentialsX~,FancyHolograms~,FancyNpcs~,FastAsyncWorldEdit~,GriefPrevention3D~,GriefPrevention~,Grim Anticheat~,Multiverse-Core~,NexusCore~,Orebfuscator~,PrivateMessages~,QuickShop-Hikari~,Sit~,SkinsRestorer~,TabTPS~,Thorium~,TrashChest~,ViaVersion~,Vystorm-AntiXray~,Vystorm-Core~,WorldEdit~,WorldGuard~,bentobox~,connection-guard~,floodgate~,squaremap~
-44	class org/bukkit/craftbukkit/entity/CraftEntity	AuraSkills~,AuthMe ReReloaded(Fork)~,AxShulkers~,Axiom Paper Plugin,BetterHorses~,Citizens,CrazyCrates,DecentHolograms~,DiscordSRV~,Emotecraft,EssentialsX~,FastAsyncWorldEdit,FasterCrystals,GSit,Grim Anticheat~,HoloMobHealth,HuskHomes~,IOSync~,ImageFrame,InteractionVisualizer,InvSee++,InvSee-plus-plus,JourneyMap,LagFixer~,NBT-API~,NexusCore~,PacketEvents~,PatPat [Mod & Plugin]~,PlaceholderAPI~,Polar,ProtocolLib~,SkBee~,TARDIS,TPort~,TabTPS~,Thorium~,Tracel~,VexBot,ViaVersion~,VillagersRemember,WorldEdit,intave~,mclogs~,squaremap
-33	method org/bukkit/craftbukkit/entity/CraftPlayer getHandle()Lnet/minecraft/server/level/ServerPlayer;	Axiom Paper Plugin,BetterEnderChest,Bookshelf,Citizens,Common Network,CoordinateOffset,DecentHolograms,Emotecraft,FancyHolograms,FancyNpcs,FartherViewDistance,FastAsyncWorldEdit,GHolo,GMusic,GSit,Headpat a Friend!,ImageFrame,InteractionVisualizer,InvSee++,InvSee-plus-plus,JourneyMap,NexusCore,SkinsRestorer,SunLight,TAB,TARDIS,TPort,VeinMiner,VexBot,VillagersRemember,Voxy Server Side,WorldEdit,squaremap
-31	class io/papermc/paper/configuration/Configuration	AuraSkills~,AxAFKZone~,AxCalendar~,AxGraves~,AxInventoryRestore~,AxPlayerWarps~,AxRankMenu~,AxRewards~,AxSellwands~,AxShulkers~,AxTrade~,AxVaults~,BetonQuest~,CalcMod~,Chunksmith~,DecentHolograms~,FastAsyncWorldEdit~,GriefPrevention3D~,GriefPrevention~,Grim Anticheat~,Homestead~,Multiverse-Core~,QuickShop-Hikari~,Sit~,SkinsRestorer~,TabTPS~,Thorium~,Vystorm-AntiXray~,Vystorm-Core~,WorldEdit~,WorldGuard~
-26	method org/bukkit/craftbukkit/CraftWorld getHandle()Lnet/minecraft/server/level/ServerLevel;	Axiom Paper Plugin,BetterEnderChest,Citizens,FancyNpcs,FartherViewDistance,FastAsyncWorldEdit,GHolo,GSit,Geyser,Headpat a Friend!,HoloMobHealth,ImageFrame,InteractionVisualizer,InvSee++,InvSee-plus-plus,JourneyMap,LagFixer,NexusCore,Polar,SunLight,TARDIS,VeinMiner,VexBot,WorldEdit,bentobox,squaremap
-22	class org/bukkit/craftbukkit/CraftRegistry	AuthMe ReReloaded(Fork)~,AxShulkers~,BetterEnderChest,BetterHorses~,CrazyCrates,CrazyEnchantments,CrazyVouchers,DiscordSRV~,EssentialsX~,Grim Anticheat~,HuskHomes~,InteractionVisualizer,InvSee++,InvSee-plus-plus,LagFixer~,NexusCore~,PatPat [Mod & Plugin]~,PlaceholderAPI~,TabTPS~,Vystorm-Core~,mclogs~,nightcore~
-19	class io/papermc/paper/adventure/PaperAdventure	AuthMe ReReloaded(Fork)~,AxShulkers~,BetterHorses~,DiscordSRV~,EssentialsX~,FancyHolograms,FancyNpcs,GHolo,Grim Anticheat~,HuskHomes~,LagFixer~,NexusCore~,PatPat [Mod & Plugin]~,PlaceholderAPI~,SkBee~,TabTPS~,VexBot,Vystorm-Chat~,mclogs~
-18	class org/bukkit/craftbukkit/util/CraftChatMessage	Bookshelf,CrazyCrates,CrazyEnchantments,CrazyVouchers,GHolo,GMusic,Hawn~,HoloMobHealth,ImageFrame,InteractionVisualizer,InvSee++,InvSee-plus-plus,NexusCore,ProtocolLib~,Simple Voice Chat~,SkBee~,TPort,Vystorm-Core~
-18	method org/bukkit/craftbukkit/inventory/CraftItemStack asNMSCopy(Lorg/bukkit/inventory/ItemStack;)Lnet/minecraft/world/item/ItemStack;	Axiom Paper Plugin,BetterEnderChest,Bookshelf,Citizens,CrazyEnchantments,DecentHolograms,FancyHolograms,FancyNpcs,FastAsyncWorldEdit,ImageFrame,InteractionVisualizer,InvSee++,InvSee-plus-plus,TARDIS,VeinMiner,VexBot,VillagersRemember,WorldEdit
-17	class org/bukkit/craftbukkit/util/CraftMagicNumbers	AdvancedServerList~,Citizens,FancyNpcs~,Geyser~,Grim Anticheat~,InteractionVisualizer,PacketEvents~,ProtocolLib~,SkinsRestorer~,TARDIS,TabTPS~,Thorium~,VillagersRemember,Vystorm-AntiXray~,floodgate~,intave~,squaremap~
-15	class org/bukkit/craftbukkit/block/data/CraftBlockData	Axiom Paper Plugin,Citizens,FartherViewDistance,FastAsyncWorldEdit,Grim Anticheat~,PacketEvents~,Polar,ProtocolLib~,TARDIS,Thorium~,Tracel~,Vystorm-AntiXray~,Vystorm-Core~,WorldEdit,bentobox
-15	method org/bukkit/craftbukkit/CraftServer getServer()Lnet/minecraft/server/dedicated/DedicatedServer;	Citizens,FancyHolograms,FancyNpcs,FartherViewDistance,FastAsyncWorldEdit,GSit,InvSee++,InvSee-plus-plus,JourneyMap,LagFixer,Polar,SunLight,TARDIS,Voxy Server Side,WorldEdit
-15	method org/bukkit/craftbukkit/entity/CraftEntity getHandle()Lnet/minecraft/world/entity/Entity;	Citizens,CrazyCrates,Emotecraft,FastAsyncWorldEdit,FasterCrystals,GSit,HoloMobHealth,ImageFrame,InteractionVisualizer,JourneyMap,Polar,TARDIS,VexBot,VillagersRemember,WorldEdit
-14	class org/bukkit/craftbukkit/boss/CraftBossBar	AuthMe ReReloaded(Fork)~,AxShulkers~,BetterHorses~,Citizens,DiscordSRV~,EssentialsX~,Grim Anticheat~,HuskHomes~,LagFixer~,NexusCore~,PatPat [Mod & Plugin]~,PlaceholderAPI~,TabTPS~,mclogs~
-10	class org/bukkit/craftbukkit/entity/CraftHumanEntity	Citizens,CrazyCrates,CrazyEnchantments,CrazyVouchers,ImageFrame,InvSee++,InvSee-plus-plus,SunLight,VexBot,Voxy Server Side
-10	class org/bukkit/craftbukkit/inventory/CraftMetaItem	AuraSkills~,AxRankMenu~,AxRewards~,AxShulkers~,AxTrade~,DecentHolograms~,IOSync~,NBT-API~,NexusCore~,SkBee~
-10	class org/bukkit/craftbukkit/persistence/CraftPersistentDataContainer	AuraSkills~,AxShulkers~,DecentHolograms~,FastAsyncWorldEdit,IOSync~,NBT-API~,SkBee~,TARDIS,WorldEdit,squaremap
-8	class org/bukkit/craftbukkit/block/CraftBlock	Axiom Paper Plugin,Citizens,CrazyEnchantments,FastAsyncWorldEdit,Geyser,TARDIS,VeinMiner,VillagersRemember
-8	method org/bukkit/craftbukkit/block/data/CraftBlockData getState()Lnet/minecraft/world/level/block/state/BlockState;	Axiom Paper Plugin,Citizens,FartherViewDistance,FastAsyncWorldEdit,Polar,TARDIS,WorldEdit,bentobox
-8	method org/bukkit/craftbukkit/util/CraftChatMessage fromJSON(Ljava/lang/String;)Lnet/minecraft/network/chat/Component;	Bookshelf,CrazyCrates,CrazyEnchantments,CrazyVouchers,HoloMobHealth,InteractionVisualizer,NexusCore,TPort
-7	class org/bukkit/craftbukkit/CraftChunk	Axiom Paper Plugin,CoordinateOffset,FartherViewDistance,FastAsyncWorldEdit,LagFixer,TARDIS,Vystorm-Core~
-7	method org/bukkit/craftbukkit/CraftRegistry getMinecraftRegistry()Lnet/minecraft/core/RegistryAccess;	BetterEnderChest,CrazyCrates,CrazyEnchantments,CrazyVouchers,InteractionVisualizer,InvSee++,InvSee-plus-plus
-7	method org/bukkit/craftbukkit/inventory/CraftItemStack asBukkitMirror(Lnet/minecraft/world/item/ItemStack;)Lorg/bukkit/inventory/ItemStack;	BetterEnderChest,CrazyEnchantments,CrazyVouchers,FastAsyncWorldEdit,InvSee++,InvSee-plus-plus,WorldEdit
-6	class io/papermc/paper/configuration/GlobalConfiguration	DecentHolograms~,EssentialsX~,Orbital Strike Cannon~,Thorium~,connection-guard~,floodgate~
-6	class org/bukkit/craftbukkit/block/CraftBlockState	Axiom Paper Plugin,FancyHolograms,FancyNpcs,FastAsyncWorldEdit,TARDIS,VillagersRemember
-6	class org/bukkit/craftbukkit/entity/CraftLivingEntity	Citizens,Emotecraft,Grim Anticheat~,InvSee++,InvSee-plus-plus,TARDIS
-6	class org/bukkit/craftbukkit/util/CraftNamespacedKey	Axiom Paper Plugin,FancyHolograms,FancyNpcs,FastAsyncWorldEdit,Polar,TARDIS
-6	method org/bukkit/craftbukkit/CraftChunk getHandle(Lnet/minecraft/world/level/chunk/status/ChunkStatus;)Lnet/minecraft/world/level/chunk/ChunkAccess;	Axiom Paper Plugin,CoordinateOffset,FartherViewDistance,FastAsyncWorldEdit,LagFixer,TARDIS
-5	class io/papermc/paper/network/ChannelInitializeListener	Emotecraft,ProtocolLib,ViaVersion~,Vystorm-Core~,intave~
-5	class io/papermc/paper/network/ChannelInitializeListenerHolder	Emotecraft,ProtocolLib,ViaVersion~,Vystorm-Core~,intave~
-5	class org/bukkit/craftbukkit/entity/CraftVillager	Citizens,TARDIS,Villager In A Bucket,VillagersRemember,survival-unlocked
-5	class org/bukkit/craftbukkit/inventory/CraftContainer	Bookshelf,CrazyCrates,CrazyEnchantments,CrazyVouchers,TPort
-5	method org/bukkit/craftbukkit/CraftServer getHandle()Lnet/minecraft/server/dedicated/DedicatedPlayerList;	Citizens,InvSee++,InvSee-plus-plus,Polar,SunLight
-5	method org/bukkit/craftbukkit/block/CraftBlock getPosition()Lnet/minecraft/core/BlockPos;	Citizens,CrazyEnchantments,Geyser,TARDIS,VeinMiner
-5	method org/bukkit/craftbukkit/entity/CraftHumanEntity getHandle()Lnet/minecraft/world/entity/player/Player;	CrazyCrates,CrazyEnchantments,CrazyVouchers,InvSee++,InvSee-plus-plus
-5	method org/bukkit/craftbukkit/inventory/CraftContainer getNotchInventoryType(Lorg/bukkit/inventory/Inventory;)Lnet/minecraft/world/inventory/MenuType;	Bookshelf,CrazyCrates,CrazyEnchantments,CrazyVouchers,TPort
-4	class io/papermc/paper/connection/PaperCommonConnection	Emotecraft,Grim Anticheat~,PacketEvents~,Thorium~
-4	class io/papermc/paper/network/ConnectionEvent	Grim Anticheat~,PacketEvents~,Thorium~,ViaVersion~
-4	class io/papermc/paper/world/saveddata/PaperLevelOverrides	FastAsyncWorldEdit,Polar,WorldEdit,squaremap
-4	class org/bukkit/craftbukkit/CraftParticle	Grim Anticheat~,PacketEvents~,ProtocolLib~,Thorium~
-4	class org/bukkit/craftbukkit/event/CraftEventFactory	Axiom Paper Plugin,LagFixer,NexusCore,TARDIS
-4	class org/bukkit/craftbukkit/inventory/CraftInventory	InvSee++,InvSee-plus-plus,SunLight,VexBot
-4	class org/bukkit/craftbukkit/inventory/CraftInventoryView	InvSee++,InvSee-plus-plus,VexBot,VillagersRemember
-4	method io/papermc/paper/adventure/PaperAdventure asVanilla(Lnet/kyori/adventure/text/Component;)Lnet/minecraft/network/chat/Component;	FancyHolograms,FancyNpcs,GHolo,VexBot
-4	method org/bukkit/craftbukkit/CraftServer getPluginManager()Lorg/bukkit/plugin/PluginManager;	FastAsyncWorldEdit,InvSee++,InvSee-plus-plus,WorldEdit
-4	method org/bukkit/craftbukkit/CraftWorld getName()Ljava/lang/String;	FancyNpcs,FastAsyncWorldEdit,Voxy Server Side,squaremap
-4	method org/bukkit/craftbukkit/block/CraftBlockState getHandle()Lnet/minecraft/world/level/block/state/BlockState;	FancyHolograms,FancyNpcs,TARDIS,VillagersRemember
-4	method org/bukkit/craftbukkit/entity/CraftVillager getHandle()Lnet/minecraft/world/entity/npc/villager/Villager;	TARDIS,Villager In A Bucket,VillagersRemember,survival-unlocked
-4	method org/bukkit/craftbukkit/inventory/CraftInventory <init>(Lnet/minecraft/world/Container;)V	InvSee++,InvSee-plus-plus,SunLight,VexBot
-4	method org/bukkit/craftbukkit/util/CraftNamespacedKey toMinecraft(Lorg/bukkit/NamespacedKey;)Lnet/minecraft/resources/Identifier;	Axiom Paper Plugin,FancyHolograms,FancyNpcs,TARDIS
-3	class ca/spottedleaf/moonrise/common/PlatformHooks	Polar,Voxy Server Side,squaremap
-3	class ca/spottedleaf/moonrise/patches/chunk_system/level/entity/EntityLookup	FastAsyncWorldEdit,GSit,Polar
-3	class ca/spottedleaf/moonrise/patches/chunk_system/scheduling/ChunkHolderManager	FastAsyncWorldEdit,Polar,squaremap
-3	class ca/spottedleaf/moonrise/patches/starlight/light/SWMRNibbleArray	FartherViewDistance,FastAsyncWorldEdit,Polar
-3	class io/papermc/paper/antixray/ChunkPacketBlockController	Axiom Paper Plugin,FartherViewDistance,Polar
-3	class io/papermc/paper/configuration/WorldConfiguration	FastAsyncWorldEdit,Polar,Voxy Server Side
-3	class io/papermc/paper/world/PaperWorldLoader	FastAsyncWorldEdit,Polar,WorldEdit
-3	class io/papermc/paper/world/PaperWorldLoader$LoadedWorldData	FastAsyncWorldEdit,Polar,WorldEdit
-3	class io/papermc/paper/world/saveddata/PaperWorldPDC	FastAsyncWorldEdit,Polar,WorldEdit
-3	class org/bukkit/craftbukkit/entity/CraftItem	Citizens,InteractionVisualizer,VillagersRemember
-3	method ca/spottedleaf/moonrise/common/PlatformHooks get()Lca/spottedleaf/moonrise/common/PlatformHooks;	Polar,Voxy Server Side,squaremap
-3	method io/papermc/paper/world/PaperWorldLoader$LoadedWorldData <init>(Ljava/lang/String;Ljava/util/UUID;Lio/papermc/paper/world/saveddata/PaperWorldPDC;Lio/papermc/paper/world/saveddata/PaperLevelOverrides;)V	FastAsyncWorldEdit,Polar,WorldEdit
-3	method org/bukkit/craftbukkit/CraftServer getWorld(Ljava/lang/String;)Lorg/bukkit/World;	InvSee++,InvSee-plus-plus,Polar
-3	method org/bukkit/craftbukkit/CraftWorld getBlockAt(III)Lorg/bukkit/block/Block;	Axiom Paper Plugin,FastAsyncWorldEdit,WorldEdit
-3	method org/bukkit/craftbukkit/CraftWorld getSpawnLocation()Lorg/bukkit/Location;	FakePlayer-CE,InvSee++,InvSee-plus-plus
-3	method org/bukkit/craftbukkit/block/data/CraftBlockData createData(Lnet/minecraft/world/level/block/state/BlockState;)Lorg/bukkit/craftbukkit/block/data/CraftBlockData;	FartherViewDistance,FastAsyncWorldEdit,WorldEdit
-3	method org/bukkit/craftbukkit/entity/CraftPlayer <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/server/level/ServerPlayer;)V	Citizens,InvSee++,InvSee-plus-plus
-3	method org/bukkit/craftbukkit/entity/CraftPlayer getWorld()Lorg/bukkit/World;	Axiom Paper Plugin,Citizens,VexBot
-3	method org/bukkit/craftbukkit/inventory/CraftItemStack asBukkitCopy(Lnet/minecraft/world/item/ItemInstance;)Lorg/bukkit/inventory/ItemStack;	InvSee++,InvSee-plus-plus,TARDIS
-3	method org/bukkit/craftbukkit/util/CraftChatMessage fromString(Ljava/lang/String;)[Lnet/minecraft/network/chat/Component;	GMusic,InvSee++,InvSee-plus-plus
-3	method org/bukkit/craftbukkit/util/CraftChatMessage fromStringOrNull(Ljava/lang/String;)Lnet/minecraft/network/chat/Component;	ImageFrame,InvSee++,InvSee-plus-plus
-3	method org/bukkit/craftbukkit/util/CraftChatMessage toJSON(Lnet/minecraft/network/chat/Component;)Ljava/lang/String;	Bookshelf,HoloMobHealth,InteractionVisualizer
-2	class ca/spottedleaf/moonrise/patches/chunk_system/io/MoonriseRegionFileIO	Voxy Server Side,squaremap
-2	class ca/spottedleaf/moonrise/patches/chunk_system/io/MoonriseRegionFileIO$RegionFileType	Voxy Server Side,squaremap
-2	class ca/spottedleaf/moonrise/patches/chunk_system/level/entity/ChunkEntitySlices	FastAsyncWorldEdit,Polar
-2	class ca/spottedleaf/moonrise/patches/chunk_system/scheduling/ChunkTaskScheduler	Polar,squaremap
-2	class ca/spottedleaf/moonrise/patches/chunk_system/scheduling/NewChunkHolder	Polar,squaremap
-2	class io/papermc/paper/FeatureHooks	CoordinateOffset,Polar
-2	class org/bukkit/craftbukkit/CraftEquipmentSlot	DecentHolograms,InteractionVisualizer
-2	class org/bukkit/craftbukkit/CraftSound	Citizens,ProtocolLib~
-2	class org/bukkit/craftbukkit/advancement/CraftAdvancement	DiscordSRV~,ProtocolLib~
-2	class org/bukkit/craftbukkit/entity/CraftArmorStand	Citizens,TARDIS
+165	class org/bukkit/craftbukkit/entity/CraftPlayer	Akropolis~,AnimatedScoreboard~,Autorank~,AxShulkers~,AxiomPaper,Backuper,BetterEnderChest,BetterHud,BetterModel,BetterStructures,BetterTeams~,BetterView,BigDoors~,BlockRegen~,BlueSlimeCore~,Bookshelf,BuildBattle~,CADEditor,CCTV,CMILib~,ChestShop~,Citizens,ClansLite~,ClearLagTimer~,CommandAPI,CommandTimer~,CommandWhitelist~,ConditionalEvents~,CustomAnvil,CustomDiscs,CustomRecipes~,DailyRewards~,DeathMessages~,DecentHolograms,DeluxeHub~,DeluxeMenus~,DeluxeTags~,DiscordSRV~,DragonSlayer~,DriveBackupV2~,Duels~,EconomyShopGUI,Elevator~,EliteMobs,EpicHomes~,EssentialsKitGUI~,EssentialsWarpGUI~,EssentialsX~,Essentials~,EternalCombat~,Factions~,FakePlayerPlugin,FallenKingdom~,FancyHolograms,FancyNpcs,FartherViewDistance,FastAsyncWorldEdit,FurnitureLib~,GSit,GadgetsMenu,GraveStonesPlus~,GrimAC~,HuskHomes~,ImageFrame,Images,Infuse,InteractionVisualizer,InteractiveChat,InteractiveChatDiscordSrvAddon,InvSeePlusPlus,InventoryStacks~,Invsee,IridiumSkyblock~,JumpPads~,KnockbackSync~,LagFixer~,LevelledMobs~,LodServerSupport,LoginTo~,LootChest,LuckTab~,MTVehicles~,MagicSpells,MapEngine,MarriageMaster,Minepacks,Multiverse-Inventories~,MurderMystery~,MyPet,MythicMobs,NexusCore,NotQuests,Nova,NpcPlugin-Paper,OldCombatMechanics~,Origins-Reborn,Parties~,PatPatPlugin~,PerPlayerKit~,PhoenixCratesLite,Pl3xMap,PlaceholderAPI~,Plan~,PlayerKits2~,PluginPortal~,Prison~,ProAntiTab~,ProtocolLib~,QualityArmory~,Quests~,RankGrantPlus~,RealScoreboard~,RegionName~,RoseStacker,SCore~,ServersNPC~,SimpleScore~,SkBee~,SkinsRestorer,Skulls~,Slimefun~,Sonar~,SpawnerMeta~,SternalBoard~,TAB,TPA~,TPort,TabTPS~,Themis~,TownyMenus,TreeFeller,UTitleAuth~,UltimateAutoRestart~,UltraCosmetics,Veinminer,VelocityGuard,VexBot,ViaVersion~,VotingPlugin~,Vouchers~,VoxyServerSide,WorldEdit,WorldEditSelectionVisualizer~,WorldGuard~,Worlds,ajAntiXray~,ajLeaderboards~,ajParkour~,commonnetworking,dtlTraders,eco,emotecraft,floodgate~,headpats-sync-plugin,iDisguise~,journeymap,magnetic,mclogs~,monkeylib538,motdgg~,packetevents~,squaremap,voicechat~,xTokenSMP~,zMenu
+142	class org/bukkit/craftbukkit/CraftWorld	AdvancedServerList~,Akropolis~,AntiRedstoneClock-Remastered~,AuraSkills~,Autorank~,AxMinions,AxShulkers~,AxiomPaper,Backuper,Bending,BentoBox,BetterChairs,BetterEnderChest,BetterModel,BetterStructures~,BetterTeams~,BetterView,BigDoors,BlueSlimeCore~,CMILib~,CarbonChat~,ChessCraft~,ChestShop~,Citizens,ClansLite~,CommandAPI,CommandTimer~,CommandWhitelist~,CustomDiscs,CustomRecipes~,DailyRewards~,DeathChest~,DeathMessages~,DecentHolograms~,DeluxeHub~,DeluxeMenus~,DeluxeTags~,DiscordSRV~,DragonSlayer~,DriveBackupV2~,EasyArmorStands~,EasyPrefix~,EliteMobs~,EpicHomes~,EssentialsKitGUI~,EssentialsWarpGUI~,EssentialsX~,Essentials~,EternalCombat~,FAuction~,Factions~,FakePlayerPlugin,FallenKingdom~,FancyNpcs,FartherViewDistance,FastAsyncWorldEdit,FurnitureLib~,GSit,GadgetsMenu,Geyser-Spigot,GrimAC~,HoloMobHealth,HuskHomes~,ImageFrame,Images,Infuse,InteractionVisualizer,InteractiveChatDiscordSrvAddon,InteractiveChat~,InvSeePlusPlus,InventoryStacks~,Invsee,IridiumSkyblock~,JukeboxExtendedReborn~,KnockbackSync~,LagFixer,LibsDisguises,LodServerSupport,LoginTo~,LootChest~,MTVehicles~,MagicSpells,MyPet,MythicMobs,NBTAPI~,NexusCore,Nova,NpcPlugin-Paper,OldCombatMechanics~,Origins-Reborn,PatPatPlugin~,PerPlayerKit~,PhoenixCratesLite,Pl3xMap,PlaceholderAPI~,PluginPortal~,Prison~,ProAntiTab~,ProtocolLib~,QualityArmory~,Quests~,RoseStacker,ServersNPC~,SimplePets,SkBee~,SkinsRestorer~,Skulls~,Slimefun~,Sonar~,TPA~,TabTPS~,TerraformGenerator,Themis~,TownyMenus,TreeFalls,TreeFeller,UTitleAuth~,UltraCosmetics,Veinminer,VexBot,ViaVersion~,Vivecraft-Spigot-Extension~,Vouchers~,VoxyServerSide,WorldEdit,WorldEditSelectionVisualizer~,Worlds,ajAntiXray~,ajLeaderboards~,dtlTraders,eco,floodgate~,headpats-sync-plugin,journeymap,magnetic,mclogs~,motdgg~,packetevents~,squaremap,xTokenSMP~,zHomes~,zMenu~
+142	class org/bukkit/craftbukkit/inventory/CraftItemStack	AdvancedServerList~,AntiRedstoneClock-Remastered~,AuraSkills~,Autorank~,AxMinions,AxRankMenu~,AxRewards~,AxShulkers~,AxTrade~,AxiomPaper,Backuper,BedWars~,Bending~,BetterChairs~,BetterEnderChest,BetterModel,BetterStructures~,BetterTeams~,BlueSlimeCore,Bookshelf,CMILib~,CarbonChat~,ChessCraft~,ChestShop~,Citizens,ClansLite~,CommandAPI,CommandWhitelist~,CrazyAuctions,CrazyCrates,CrazyEnchantments,CustomDiscs,CustomRecipes~,DeathMessages~,DecentHolograms,DeluxeHub~,DeluxeMenus~,DiscordSRV~,Dominion,DriveBackupV2~,Duels~,EasyArmorStands~,EasyPrefix~,EconomyShopGUI,EliteMobs~,EpicHomes~,EssentialsX~,Essentials~,FAuction~,Factions~,FakePlayerPlugin,FallenKingdom~,FancyHolograms,FancyNpcs,FarmersDelight,FastAsyncWorldEdit,FurnitureLib~,FurnitureMaker~,GadgetsMenu,Geyser-Spigot~,GraveStonesPlus~,GrimAC~,HuskHomes~,ImageFrame,Infuse,InteractionVisualizer,InteractiveChat,InteractiveChatDiscordSrvAddon,InvSeePlusPlus,InventoryRollbackPlus~,InventoryStacks~,IridiumSkyblock~,ItemJoin~,KnockbackSync~,LagFixer~,LibsDisguises,LoginTo~,LootChest,MTVehicles~,MagicSpells,MarriageMaster,Minepacks,MyPet,MythicMobs,NBTAPI~,NexusCore~,NotQuests,Nova,NpcPlugin-Paper,OldCombatMechanics~,Origins-Reborn,PatPatPlugin~,PerPlayerKit~,PhoenixCratesLite,Pl3xMap~,PlaceholderAPI~,PlayerAuctions~,PlayerKits2~,PluginPortal~,Prison~,ProAntiTab~,ProtocolLib~,QualityArmory~,Quests~,RoseStacker,SCore~,ServersNPC~,SilkSpawners_v2~,SimplePets,SkBee~,SkinsRestorer~,Skulls~,Slimefun~,Sonar~,SpawnerMeta~,StormCode-Anarchia-Items~,TPA~,TabTPS~,Themis~,TreeFalls,UltraCosmetics,Veinminer,VexBot,ViaVersion~,Vivecraft-Spigot-Extension~,VotingPlugin~,Vouchers~,WorldEdit,ajAntiXray~,ajLeaderboards~,dtlTraders~,eco,floodgate~,magnetic,mclogs~,motdgg~,ntdLuckyBlock,packetevents~,squaremap~,xTokenSMP~,zHomes~,zMenu
+132	class org/bukkit/craftbukkit/CraftServer	AdvancedServerList~,Akropolis,AntiRedstoneClock-Remastered~,AuraSkills~,AutoTreeChop~,Autorank~,AxGraves~,AxInventoryRestore~,AxMinions~,AxPlayerWarps~,AxRankMenu~,AxRewards~,AxShulkers~,AxTrade~,AxVaults~,Backuper,Bending~,BetterChairs~,BetterHud,BetterModel,BetterStructures~,BetterTeams~,BigDoors,BlueSlimeCore,CMILib~,CarbonChat~,ChessCraft~,ChestShop~,Citizens,ClansLite~,CommandAPI,CommandWhitelist~,CustomDiscs,CustomRecipes~,DeathMessages~,DecentHolograms~,DeluxeHub~,DeluxeMenus~,DiscordSRV~,DriveBackupV2~,EasyArmorStands~,EasyPrefix~,EliteMobs~,EpicHomes~,EssentialsX~,Essentials~,FAuction~,Factions~,FakePlayerPlugin,FallenKingdom~,FancyEconomy~,FancyHolograms,FancyNpcs,FartherViewDistance,FastAsyncWorldEdit,FurnitureLib~,GSit,GadgetsMenu,Geyser-Spigot~,GrimAC~,HuskHomes~,InteractiveChat,InvSeePlusPlus,InventoryStacks~,Invsee,IridiumSkyblock~,ItemJoin~,JukeboxExtendedReborn~,KnockbackSync~,LagFixer,LibsDisguises,LodServerSupport,LoginTo~,LootChest~,MTVehicles~,MagicSpells,MapEngine~,MarriageMaster,Minepacks,MyPet,MythicMobs,NBTAPI~,NexusCore~,Nova,NpcPlugin-Paper,OldCombatMechanics~,Origins-Reborn~,PatPatPlugin~,PerPlayerKit~,PhoenixCratesLite,Pl3xMap~,PlaceholderAPI~,Plan~,PlayerAuctions~,PluginPortal~,Prison~,ProAntiTab~,ProtocolLib~,QualityArmory~,Quests~,RankGrantPlus~,RealMines~,RealScoreboard~,SCore~,ServersNPC~,SimplePets,SkBee~,SkinsRestorer~,Skript~,Skulls~,Sonar~,TPA~,TabTPS~,TerraformGenerator,Themis~,UltraCosmetics,Vouchers~,VoxyServerSide,WorldEdit,Worlds,ajAntiXray~,ajLeaderboards~,eco,floodgate~,journeymap,mclogs~,motdgg~,packetevents~,squaremap~,xTokenSMP~,zHomes~,zMenu~
+123	class com/destroystokyo/paper/PaperConfig	AngelChest~,AntiCheatReplay~,ArmorStandEditor~,AuraSkills~,AutoTreeChop~,AxGraves~,AxInventoryRestore~,AxMinions~,AxPlayerWarps~,AxRankMenu~,AxRewards~,AxShulkers~,AxTrade~,AxVaults~,BackpackPlus~,BentoBox~,BetterTalismans~,BlueSlimeCore~,BreweryX~,BuildBattle~,CMILib~,CalcMod~,CarbonChat~,ChatFeelings~,ChessCraft~,Chunksmith~,ClansLite~,ClientID~,Coins~,CoreProtect~,CustomAnvil~,CustomJoinMessages~,DHSupport~,DailyRewards~,DeathChest~,DeathMessages~,DecentHolograms~,DeluxeHub~,DeluxeMenus~,DeluxeTags~,DiscordSRV~,Duels~,EconomyShopGUI~,EnchantGui~,EpicHomes~,EssentialsX~,Essentials~,EzRTP~,EzShops~,FAuction~,FallenKingdom~,FancyEconomy~,FastAsyncWorldEdit~,GUIShop~,GadgetsMenu~,GraveStonesPlus~,GravesX~,GriefPrevention~,GrimAC~,HeadDB~,HeadsPlus~,InteractiveChat~,InventoryRollbackPlus~,InvisibleItemFrames~,IridiumSkyblock~,Kryptonite~,LibsDisguises~,LoginTo~,MTVehicles~,MarriageMaster~,Minepacks~,Multiverse-Core~,MurderMystery~,NexusCore~,NobleWhitelist~,NotQuests~,OldCombatMechanics~,OpeNLogin~,Orebfuscator~,Parties~,PhoenixCratesLite~,PlayerParticles~,PlayerPoints~,PlugManX~,PluginPortal~,PvPManager~,QualityArmory~,QuickShop-Hikari~,RankGrantPlus~,RealMines~,RealScoreboard~,RoseStacker~,SCore~,ServersNPC~,SimplePets~,Sit~,SkinsRestorer~,Skulls~,Slimefun~,SpawnerMeta~,Superheroes~,TPA~,TabTPS~,TradeCycle~,TreeAssist~,Typewriter~,UTitleAuth~,UltimateTeams~,UltraCosmetics~,ViaVersion~,VoidGen~,VotingPlugin~,Vouchers~,WorldEdit~,WorldGuardExtraFlagsPlus~,WorldGuard~,ZeroInventoryProblems~,ajLeaderboards~,floodgate~,sleep-most~,squaremap~,zHomes~,zMenu~
+113	class org/bukkit/craftbukkit/entity/CraftEntity	AuraSkills~,Autorank~,AxMinions,AxShulkers~,AxiomPaper,Backuper,Bending,BetterChairs,BetterHud,BetterModel,BetterStructures,BetterTeams~,BigDoors,BlueSlimeCore,CCTV,CMILib~,ChestShop~,Citizens,ClansLite~,CommandAPI,CommandWhitelist~,CrazyAuctions,CrazyCrates,CustomDiscs,CustomRecipes~,DeathMessages~,DecentHolograms~,DeluxeHub~,DeluxeMenus~,DiscordSRV~,DriveBackupV2~,EconomyShopGUI~,EliteMobs,EpicHomes~,EssentialsX~,Essentials~,Factions~,FakePlayerPlugin,FallenKingdom~,FastAsyncWorldEdit,FasterCrystals,FurnitureLib~,GSit,GadgetsMenu,GrimAC~,HoloMobHealth,HuskHomes~,ImageFrame,Infuse,InteractionVisualizer,InteractiveChatDiscordSrvAddon,InvSeePlusPlus,InventoryStacks~,IridiumSkyblock~,KnockbackSync~,LagFixer~,LevelledMobs~,LibsDisguises,LoginTo~,MTVehicles~,Machines,MagicSpells,MyPet,MythicMobs,NBTAPI~,NexusCore~,Nova,NpcPlugin-Paper,OldCombatMechanics~,Origins-Reborn,PatPatPlugin~,PerPlayerKit~,PhoenixCratesLite,Pl3xMap~,PlaceholderAPI~,PluginPortal~,Prison~,ProAntiTab~,ProtocolLib~,QualityArmory~,Quests~,RoseStacker,SCore~,SimplePets,SkBee~,Skulls~,Slimefun~,Sonar~,TPA~,TPort~,TabTPS~,Themis~,UltraCosmetics,VexBot,ViaVersion~,Vivecraft-Spigot-Extension~,Vouchers~,WorldEdit,Worlds,ajAntiXray~,ajLeaderboards~,eco,emotecraft,iDisguise~,journeymap,magnetic,mclogs~,motdgg~,packetevents~,squaremap,xTokenSMP~,zHomes~,zMenu~
+82	class io/papermc/paper/configuration/Configuration	AntiCheatReplay~,ArmorStandEditor~,AuraSkills~,AxGraves~,AxInventoryRestore~,AxMinions~,AxPlayerWarps~,AxRankMenu~,AxRewards~,AxShulkers~,AxTrade~,AxVaults~,BackpackPlus~,BlueSlimeCore~,BreweryX~,BuildBattle~,CalcMod~,CarbonChat~,ChessCraft~,Chunksmith~,ClansLite~,Coins~,CustomAnvil~,DHSupport~,DailyRewards~,DeathChest~,DeathMessages~,DecentHolograms~,DeluxeHub~,Duels~,EasyArmorStands~,EnchantGui~,EpicHomes~,EzRTP~,EzShops~,FAuction~,FallenKingdom~,FastAsyncWorldEdit~,GUIShop~,GraveStonesPlus~,GravesX~,GriefPrevention~,GrimAC~,InvisibleItemFrames~,IridiumSkyblock~,Kryptonite~,LWC~,LoginTo~,MTVehicles~,MarriageMaster~,Minepacks~,Multiverse-Core~,MurderMystery~,MyPet~,NotQuests~,OpeNLogin~,Parties~,PhoenixCratesLite~,PlugManX~,PluginPortal~,PvPManager~,QuickShop-Hikari~,SCore~,SimplePets~,Sit~,SkinsRestorer~,Slimefun~,SpawnerMeta~,TabTPS~,TreeAssist~,Typewriter~,UTitleAuth~,UltimateTeams~,UltraCosmetics~,VoidGen~,VotingPlugin~,Waypoints~,WorldEdit~,WorldGuardExtraFlagsPlus~,WorldGuard~,zHomes~,zMenu~
+64	method org/bukkit/craftbukkit/entity/CraftPlayer getHandle()Lnet/minecraft/server/level/ServerPlayer;	AxiomPaper,BetterEnderChest,BetterHud,BetterModel,BetterView,Bookshelf,CADEditor,CCTV,Citizens,CustomAnvil,DecentHolograms,EconomyShopGUI,FakePlayerPlugin,FancyHolograms,FancyNpcs,FartherViewDistance,FastAsyncWorldEdit,GSit,GadgetsMenu,ImageFrame,Images,Infuse,InteractionVisualizer,InteractiveChat,InteractiveChatDiscordSrvAddon,InvSeePlusPlus,LodServerSupport,LootChest,MagicSpells,MapEngine,MarriageMaster,Minepacks,MyPet,MythicMobs,NexusCore,NotQuests,Nova,NpcPlugin-Paper,Origins-Reborn,PhoenixCratesLite,Pl3xMap,RoseStacker,SkinsRestorer,TAB,TPort,TownyMenus,TreeFeller,UltraCosmetics,Veinminer,VelocityGuard,VexBot,VoxyServerSide,WorldEdit,Worlds,commonnetworking,dtlTraders,eco,emotecraft,headpats-sync-plugin,journeymap,magnetic,monkeylib538,squaremap,zMenu
+56	method org/bukkit/craftbukkit/CraftWorld getHandle()Lnet/minecraft/server/level/ServerLevel;	AxMinions,AxiomPaper,Backuper,Bending,BentoBox,BetterChairs,BetterEnderChest,BetterModel,BetterView,BigDoors,Citizens,CommandAPI,CustomDiscs,FakePlayerPlugin,FancyNpcs,FartherViewDistance,FastAsyncWorldEdit,GSit,GadgetsMenu,Geyser-Spigot,HoloMobHealth,ImageFrame,Images,Infuse,InteractionVisualizer,InteractiveChatDiscordSrvAddon,InvSeePlusPlus,Invsee,LagFixer,LibsDisguises,MagicSpells,MyPet,MythicMobs,NexusCore,Nova,NpcPlugin-Paper,Origins-Reborn,PhoenixCratesLite,Pl3xMap,RoseStacker,SimplePets,TerraformGenerator,TownyMenus,TreeFalls,TreeFeller,UltraCosmetics,Veinminer,VexBot,WorldEdit,Worlds,dtlTraders,eco,headpats-sync-plugin,journeymap,magnetic,squaremap
+53	class org/bukkit/craftbukkit/CraftRegistry	Akropolis~,Autorank~,AxShulkers~,Backuper,BetterEnderChest,BetterTeams~,BlueSlimeCore,CMILib~,ChestShop~,ClansLite~,CommandAPI,CommandWhitelist~,CrazyAuctions,CrazyCrates,CrazyEnchantments,CustomDiscs,DeluxeMenus~,DiscordSRV~,DriveBackupV2~,EpicHomes~,EssentialsX~,Essentials~,Factions~,FurnitureLib~,GrimAC~,HuskHomes~,InteractionVisualizer,InteractiveChat,InteractiveChatDiscordSrvAddon,InvSeePlusPlus,InventoryStacks~,LagFixer~,LibsDisguises,LoginTo~,MyPet,NexusCore~,Origins-Reborn~,PatPatPlugin~,PerPlayerKit~,Pl3xMap~,PlaceholderAPI~,PluginPortal~,ProAntiTab~,SimplePets,Sonar~,TPA~,TabTPS~,UltraCosmetics~,ajAntiXray~,ajLeaderboards~,eco,mclogs~,nightcore~
+51	class io/papermc/paper/adventure/PaperAdventure	Autorank~,AxShulkers~,Bending,BetterModel,BetterTeams~,BlueSlimeCore~,ChestShop~,ClansLite~,CommandWhitelist~,DeluxeMenus~,DiscordSRV~,DriveBackupV2~,EconomyShopGUI~,EpicHomes~,EssentialsX~,Essentials~,Factions~,FakePlayerPlugin~,FancyHolograms,FancyNpcs,FurnitureLib~,GrimAC~,HuskHomes~,InventoryStacks~,LagFixer~,LevelledMobs~,LoginTo~,MagicSpells,MapEngine,NexusCore~,NotQuests,Nova,Origins-Reborn~,PatPatPlugin~,PerPlayerKit~,Pl3xMap~,PlaceholderAPI~,PluginPortal~,ProAntiTab~,RealScoreboard~,SkBee~,Sonar~,SternalBoard~,TPA~,TabTPS~,UltraCosmetics~,VexBot,ajAntiXray~,ajLeaderboards~,eco,mclogs~
+45	class org/bukkit/craftbukkit/util/CraftChatMessage	AnimatedScoreboard~,BetterHud,BetterModel,BetterStructures~,BlueSlimeCore,Bookshelf,BuildBattle~,CMILib~,CrazyAuctions,CrazyCrates,CrazyEnchantments,Dominion,EconomyShopGUI,EliteMobs~,FallenKingdom~,GadgetsMenu,HoloMobHealth,ImageFrame,InteractionVisualizer,InteractiveChat,InteractiveChatDiscordSrvAddon,InvSeePlusPlus,LootChest,MarriageMaster,Minepacks,MurderMystery~,MyPet,MythicMobs,NexusCore,NpcPlugin-Paper,PhoenixCratesLite,ProtocolLib~,RealScoreboard~,RoseStacker,ServersNPC~,SimpleScore~,SkBee~,Slimefun~,SpawnerMeta~,SternalBoard~,TPort,TownyMenus,TreeFeller,dtlTraders,voicechat~
+43	method org/bukkit/craftbukkit/inventory/CraftItemStack asNMSCopy(Lorg/bukkit/inventory/ItemStack;)Lnet/minecraft/world/item/ItemStack;	AxMinions,AxiomPaper,Backuper,BetterEnderChest,BetterModel,BlueSlimeCore,Bookshelf,Citizens,CommandAPI,CrazyEnchantments,CustomDiscs,DecentHolograms,Dominion,EconomyShopGUI,FakePlayerPlugin,FancyHolograms,FancyNpcs,FastAsyncWorldEdit,GadgetsMenu,ImageFrame,Infuse,InteractionVisualizer,InteractiveChat,InteractiveChatDiscordSrvAddon,InvSeePlusPlus,LootChest,MagicSpells,MarriageMaster,Minepacks,MyPet,MythicMobs,NpcPlugin-Paper,Origins-Reborn,PhoenixCratesLite,RoseStacker,SimplePets,UltraCosmetics,Veinminer,VexBot,WorldEdit,eco,ntdLuckyBlock,zMenu
+41	method org/bukkit/craftbukkit/entity/CraftEntity getHandle()Lnet/minecraft/world/entity/Entity;	AxMinions,Backuper,Bending,BetterChairs,BetterHud,BetterModel,BlueSlimeCore,CCTV,Citizens,CommandAPI,CrazyAuctions,CrazyCrates,CustomDiscs,FakePlayerPlugin,FastAsyncWorldEdit,FasterCrystals,GSit,GadgetsMenu,HoloMobHealth,ImageFrame,Infuse,InteractionVisualizer,InteractiveChatDiscordSrvAddon,LibsDisguises,MagicSpells,MyPet,MythicMobs,Nova,NpcPlugin-Paper,Origins-Reborn,PhoenixCratesLite,RoseStacker,SimplePets,UltraCosmetics,VexBot,WorldEdit,Worlds,eco,emotecraft,journeymap,magnetic
+40	class org/bukkit/craftbukkit/boss/CraftBossBar	Autorank~,AxShulkers~,BetterTeams~,BlueSlimeCore~,ChestShop~,Citizens,ClansLite~,CommandWhitelist~,DeluxeMenus~,DiscordSRV~,DriveBackupV2~,EpicHomes~,EssentialsX~,Essentials~,Factions~,FurnitureLib~,GrimAC~,HuskHomes~,InteractiveChat,InventoryStacks~,LagFixer~,LoginTo~,NexusCore~,Origins-Reborn~,PatPatPlugin~,PerPlayerKit~,Pl3xMap~,PlaceholderAPI~,PluginPortal~,ProAntiTab~,Quests~,Sonar~,TPA~,TabTPS~,UltraCosmetics~,ajAntiXray~,ajLeaderboards~,mclogs~,motdgg~,xTokenSMP~
+38	class org/bukkit/craftbukkit/util/CraftMagicNumbers	AdvancedServerList~,AntiRedstoneClock-Remastered~,Bending~,BigDoors,CarbonChat~,ChessCraft~,Citizens,EasyArmorStands~,EasyPrefix~,FAuction~,FakePlayerPlugin,FancyNpcs~,GadgetsMenu~,Geyser-Spigot~,GrimAC~,InteractionVisualizer,InteractiveChatDiscordSrvAddon,InventoryStacks~,KnockbackSync~,LibsDisguises,MagicSpells~,MyPet,NotQuests,Nova,OldCombatMechanics~,Pl3xMap~,ProtocolLib~,Quests~,SkinsRestorer~,Slimefun~,TabTPS~,TerraformGenerator,Themis~,UltraCosmetics,eco,floodgate~,packetevents~,squaremap~
+31	method org/bukkit/craftbukkit/CraftServer getServer()Lnet/minecraft/server/dedicated/DedicatedServer;	Backuper,BetterHud,BlueSlimeCore,Citizens,CommandAPI,CustomDiscs,FakePlayerPlugin,FancyHolograms,FancyNpcs,FartherViewDistance,FastAsyncWorldEdit,GSit,InteractiveChat,InvSeePlusPlus,Invsee,LagFixer,LibsDisguises,LodServerSupport,MagicSpells,MarriageMaster,Minepacks,Nova,NpcPlugin-Paper,PhoenixCratesLite,TerraformGenerator,UltraCosmetics,VoxyServerSide,WorldEdit,Worlds,eco,journeymap
+29	class org/bukkit/craftbukkit/block/data/CraftBlockData	AxiomPaper,Backuper,Bending,BentoBox,BetterStructures~,BigDoors,Citizens,CommandAPI,CustomDiscs,EliteMobs~,FartherViewDistance,FastAsyncWorldEdit,FurnitureLib~,GrimAC~,KnockbackSync~,LibsDisguises,My_Worlds~,MythicMobs,Nova,OldCombatMechanics~,PhoenixCratesLite,ProtocolLib~,SimplePets,TerraformGenerator,Themis~,Train_Carts~,TreeFalls,WorldEdit,packetevents~
+27	class org/bukkit/craftbukkit/persistence/CraftPersistentDataContainer	AuraSkills~,AxShulkers~,BetterChairs~,BetterHud,BetterModel,CustomRecipes~,DeathMessages~,DecentHolograms~,DeluxeHub~,Factions~,FastAsyncWorldEdit,IridiumSkyblock~,MTVehicles~,NBTAPI~,Prison~,QualityArmory~,RoseStacker,SkBee~,Skulls~,Vouchers~,WorldEdit,Worlds,eco,magnetic,squaremap,zHomes~,zMenu~
+25	class org/bukkit/craftbukkit/inventory/CraftMetaItem	AuraSkills~,AxRankMenu~,AxRewards~,AxShulkers~,AxTrade~,BeautyQuests~,BetterChairs~,CustomRecipes~,DeathMessages~,DecentHolograms~,DeluxeHub~,EconomyShopGUI~,Factions~,FallenKingdom~,IridiumSkyblock~,MTVehicles~,NBTAPI~,NexusCore~,Prison~,QualityArmory~,SkBee~,Skulls~,Vouchers~,zHomes~,zMenu~
+22	class org/bukkit/craftbukkit/entity/CraftLivingEntity	AxMinions,BetterHud,BetterModel,BetterStructures~,Citizens,EliteMobs~,GrimAC~,InteractiveChatDiscordSrvAddon,InvSeePlusPlus,LevelledMobs~,Machines,MagicSpells,MyPet,MythicMobs,Nova,Origins-Reborn,RoseStacker,SimplePets,SpawnerMeta~,UltraCosmetics,eco,emotecraft
+20	method org/bukkit/craftbukkit/util/CraftChatMessage fromJSON(Ljava/lang/String;)Lnet/minecraft/network/chat/Component;	BetterHud,BetterModel,Bookshelf,CrazyAuctions,CrazyCrates,CrazyEnchantments,Dominion,EconomyShopGUI,HoloMobHealth,InteractionVisualizer,InteractiveChat,MarriageMaster,Minepacks,MythicMobs,NexusCore,NpcPlugin-Paper,TPort,TownyMenus,TreeFeller,dtlTraders
+15	class io/papermc/paper/configuration/GlobalConfiguration	AuthMe~,BetterModel,BetterStructures~,BuildBattle~,DecentHolograms~,EliteMobs~,EssentialsX~,Essentials~,InteractiveChat~,MurderMystery~,OldCombatMechanics~,OrbitalStrikeCannon~,QualityArmory~,RankGrantPlus~,floodgate~
+15	method org/bukkit/craftbukkit/block/data/CraftBlockData getState()Lnet/minecraft/world/level/block/state/BlockState;	AxiomPaper,Bending,BentoBox,BigDoors,Citizens,FartherViewDistance,FastAsyncWorldEdit,LibsDisguises,MythicMobs,Nova,PhoenixCratesLite,SimplePets,TerraformGenerator,TreeFalls,WorldEdit
+14	class org/bukkit/craftbukkit/entity/CraftHumanEntity	BetterChairs,BetterModel,Citizens,CrazyEnchantments,ImageFrame,InvSeePlusPlus,LodServerSupport,MyPet,Nova,Origins-Reborn,ServersNPC~,SimplePets,VexBot,VoxyServerSide
+14	method org/bukkit/craftbukkit/CraftRegistry getMinecraftRegistry()Lnet/minecraft/core/RegistryAccess;	Backuper,BetterEnderChest,BlueSlimeCore,CommandAPI,CrazyAuctions,CrazyCrates,CrazyEnchantments,CustomDiscs,InteractionVisualizer,InteractiveChat,InteractiveChatDiscordSrvAddon,InvSeePlusPlus,LibsDisguises,MyPet
+12	class org/bukkit/craftbukkit/block/CraftBlock	AxMinions,AxiomPaper,Citizens,CrazyEnchantments,FastAsyncWorldEdit,Geyser-Spigot,Images,MythicMobs,Nova,PhoenixCratesLite,Veinminer,Worlds
+12	class org/bukkit/craftbukkit/event/CraftEventFactory	AxiomPaper,CustomAnvil,ItemJoin~,LagFixer,MyPet,NexusCore,Nova,PhoenixCratesLite,TownyMenus,TreeFeller,dtlTraders,eco
+11	class org/bukkit/craftbukkit/CraftParticle	Backuper,CMILib~,CommandAPI,CustomDiscs,GrimAC~,KnockbackSync~,MythicMobs,OldCombatMechanics~,ProtocolLib~,Themis~,packetevents~
+11	class org/bukkit/craftbukkit/util/CraftNamespacedKey	AxiomPaper,CMILib~,FancyHolograms,FancyNpcs,FastAsyncWorldEdit,LibsDisguises,RoseStacker,SimplePets,UltraCosmetics,Worlds,eco
+10	method io/papermc/paper/adventure/PaperAdventure asVanilla(Lnet/kyori/adventure/text/Component;)Lnet/minecraft/network/chat/Component;	Bending,BetterModel,FancyHolograms,FancyNpcs,MagicSpells,MapEngine,NotQuests,Nova,VexBot,eco
+10	method org/bukkit/craftbukkit/entity/CraftLivingEntity getHandle()Lnet/minecraft/world/entity/LivingEntity;	InteractiveChatDiscordSrvAddon,Machines,MagicSpells,MyPet,MythicMobs,Nova,Origins-Reborn,RoseStacker,UltraCosmetics,eco
+9	class org/bukkit/craftbukkit/entity/CraftEntityType	HoloMobHealth,InteractiveChatDiscordSrvAddon,LibsDisguises,MythicMobs,NpcPlugin-Paper,RoseStacker,ServersNPC~,StormCode-Anarchia-Items~,TerraformGenerator
+9	method org/bukkit/craftbukkit/inventory/CraftItemStack asBukkitMirror(Lnet/minecraft/world/item/ItemStack;)Lorg/bukkit/inventory/ItemStack;	BetterEnderChest,BetterModel,CrazyEnchantments,FastAsyncWorldEdit,InvSeePlusPlus,MythicMobs,NotQuests,WorldEdit,eco
+9	method org/bukkit/craftbukkit/util/CraftChatMessage toJSON(Lnet/minecraft/network/chat/Component;)Ljava/lang/String;	BetterHud,BetterModel,Bookshelf,EconomyShopGUI,HoloMobHealth,InteractionVisualizer,InteractiveChat,InteractiveChatDiscordSrvAddon,NpcPlugin-Paper
+8	class org/bukkit/craftbukkit/CraftSound	Backuper,Citizens,CommandAPI,CustomDiscs,PhoenixCratesLite,ProtocolLib~,UltraCosmetics,eco
+8	class org/bukkit/craftbukkit/block/CraftBlockState	AxMinions,AxiomPaper,FancyHolograms,FancyNpcs,FastAsyncWorldEdit,GadgetsMenu~,MythicMobs,Origins-Reborn
+8	method org/bukkit/craftbukkit/entity/CraftEntity getLocation()Lorg/bukkit/Location;	BetterModel,BetterStructures,Citizens,EliteMobs,MyPet,PhoenixCratesLite,SimplePets,UltraCosmetics
+8	method org/bukkit/craftbukkit/util/CraftChatMessage fromStringOrNull(Ljava/lang/String;)Lnet/minecraft/network/chat/Component;	EconomyShopGUI,ImageFrame,InteractiveChat,InvSeePlusPlus,LootChest,MyPet,PhoenixCratesLite,RoseStacker
+8	method org/bukkit/craftbukkit/util/CraftNamespacedKey toMinecraft(Lorg/bukkit/NamespacedKey;)Lnet/minecraft/resources/Identifier;	AxiomPaper,FancyHolograms,FancyNpcs,LibsDisguises,RoseStacker,SimplePets,UltraCosmetics,eco
+7	class org/bukkit/craftbukkit/inventory/CraftInventory	Duels~,InvSeePlusPlus,MarriageMaster~,Minepacks~,NotQuests,Nova,VexBot
+7	class org/bukkit/craftbukkit/inventory/CraftMetaSkull	Duels~,FallenKingdom~,FurnitureLib~,InteractiveChat~,ItemJoin~,RealMines~,Slimefun~
+7	method org/bukkit/craftbukkit/CraftWorld getName()Ljava/lang/String;	FancyNpcs,FastAsyncWorldEdit,LodServerSupport,SimplePets,TerraformGenerator,VoxyServerSide,squaremap
+7	method org/bukkit/craftbukkit/util/CraftMagicNumbers getMaterial(Lnet/minecraft/world/level/block/Block;)Lorg/bukkit/Material;	FakePlayerPlugin,InteractionVisualizer,InteractiveChatDiscordSrvAddon,LibsDisguises,Nova,TerraformGenerator,UltraCosmetics
+6	class io/papermc/paper/command/brigadier/PaperCommands	Backuper,CommandAPI,CustomDiscs,PlugManX~,TheBrewingProject~,zMenu~
+6	class io/papermc/paper/connection/PaperCommonConnection	GrimAC~,KnockbackSync~,OldCombatMechanics~,Themis~,emotecraft,packetevents~
+6	class io/papermc/paper/network/ConnectionEvent	GrimAC~,KnockbackSync~,OldCombatMechanics~,Themis~,ViaVersion~,packetevents~
+6	class io/papermc/paper/plugin/entrypoint/classloader/PaperPluginClassLoader	AdvancedServerList~,AuthMeVelocity~,GravesX~,NobleWhitelist~,PlayerAuctions~,Sonar~
+6	class org/bukkit/craftbukkit/CraftChunk	AxiomPaper,FartherViewDistance,FastAsyncWorldEdit,LagFixer,MythicMobs,TerraformGenerator
+6	class org/bukkit/craftbukkit/entity/CraftItem	Citizens,FallenKingdom~,InteractionVisualizer,MythicMobs,RoseStacker,UltraCosmetics
+6	class org/bukkit/craftbukkit/inventory/view/CraftAnvilView	Citizens,CustomAnvil,NexusCore,TownyMenus,TreeFeller,dtlTraders
+6	method org/bukkit/craftbukkit/entity/CraftEntityType bukkitToMinecraft(Lorg/bukkit/entity/EntityType;)Lnet/minecraft/world/entity/EntityType;	HoloMobHealth,LibsDisguises,MythicMobs,NpcPlugin-Paper,RoseStacker,TerraformGenerator
+6	method org/bukkit/craftbukkit/inventory/CraftItemStack asBukkitCopy(Lnet/minecraft/world/item/ItemInstance;)Lorg/bukkit/inventory/ItemStack;	AxMinions,InvSeePlusPlus,LibsDisguises,NotQuests,Nova,TreeFalls
+5	class ca/spottedleaf/moonrise/common/PlatformHooks	BetterView,LodServerSupport,Nova,VoxyServerSide,squaremap
+5	class ca/spottedleaf/moonrise/patches/chunk_system/level/entity/EntityLookup	BetterModel,FastAsyncWorldEdit,GSit,MagicSpells,MythicMobs
+5	class io/papermc/paper/configuration/WorldConfiguration	FastAsyncWorldEdit,LodServerSupport,MythicMobs,VoxyServerSide,Worlds
+5	class io/papermc/paper/dialog/PaperDialogResponseView	GraveStonesPlus~,RealMines~,RealScoreboard~,SimplePets~,VotingPlugin~
+5	class io/papermc/paper/network/ChannelInitializeListener	BetterView,FreedomChat,ProtocolLib,ViaVersion~,emotecraft
+5	class io/papermc/paper/network/ChannelInitializeListenerHolder	BetterView,FreedomChat,ProtocolLib,ViaVersion~,emotecraft
+5	class org/bukkit/craftbukkit/entity/CraftCow	Citizens,LibsDisguises,MyPet,MythicMobs,Nova
+5	class org/bukkit/craftbukkit/entity/CraftVillager	Citizens,MyPet,SimplePets,UltraCosmetics,VillagerInABukkit
+5	class org/bukkit/craftbukkit/inventory/CraftContainer	Bookshelf,CrazyAuctions,CrazyCrates,CrazyEnchantments,TPort
+5	class org/bukkit/craftbukkit/potion/CraftPotionEffectType	Backuper,CommandAPI,CustomDiscs,InteractiveChatDiscordSrvAddon,ProtocolLib~
+5	method org/bukkit/craftbukkit/CraftChunk getHandle(Lnet/minecraft/world/level/chunk/status/ChunkStatus;)Lnet/minecraft/world/level/chunk/ChunkAccess;	AxiomPaper,FartherViewDistance,FastAsyncWorldEdit,LagFixer,TerraformGenerator
+5	method org/bukkit/craftbukkit/CraftServer getCommandMap()Lorg/bukkit/command/SimpleCommandMap;	Backuper,BlueSlimeCore,CommandAPI,CustomDiscs,eco
+5	method org/bukkit/craftbukkit/CraftServer getHandle()Lnet/minecraft/server/dedicated/DedicatedPlayerList;	BlueSlimeCore,Citizens,InvSeePlusPlus,MythicMobs,UltraCosmetics
+5	method org/bukkit/craftbukkit/CraftSound minecraftToBukkit(Lnet/minecraft/sounds/SoundEvent;)Lorg/bukkit/Sound;	Backuper,CommandAPI,CustomDiscs,PhoenixCratesLite,UltraCosmetics
+5	method org/bukkit/craftbukkit/CraftWorld getBlockAt(III)Lorg/bukkit/block/Block;	AxiomPaper,FastAsyncWorldEdit,MythicMobs,Nova,WorldEdit
+5	method org/bukkit/craftbukkit/block/CraftBlock getPosition()Lnet/minecraft/core/BlockPos;	Citizens,CrazyEnchantments,Geyser-Spigot,Veinminer,Worlds
+5	method org/bukkit/craftbukkit/block/CraftBlockState getHandle()Lnet/minecraft/world/level/block/state/BlockState;	AxMinions,FancyHolograms,FancyNpcs,MythicMobs,Origins-Reborn
+5	method org/bukkit/craftbukkit/block/data/CraftBlockData createData(Lnet/minecraft/world/level/block/state/BlockState;)Lorg/bukkit/craftbukkit/block/data/CraftBlockData;	FartherViewDistance,FastAsyncWorldEdit,Nova,TerraformGenerator,WorldEdit
+5	method org/bukkit/craftbukkit/inventory/CraftContainer getNotchInventoryType(Lorg/bukkit/inventory/Inventory;)Lnet/minecraft/world/inventory/MenuType;	Bookshelf,CrazyAuctions,CrazyCrates,CrazyEnchantments,TPort
+5	method org/bukkit/craftbukkit/util/CraftMagicNumbers getBlock(Lorg/bukkit/Material;)Lnet/minecraft/world/level/block/Block;	Citizens,LibsDisguises,MyPet,Nova,UltraCosmetics
+4	class ca/spottedleaf/moonrise/patches/chunk_system/io/MoonriseRegionFileIO	LodServerSupport,VoxyServerSide,Worlds,squaremap
+4	class io/papermc/paper/commands/FeedbackForwardingSender	Backuper~,CommandAPI~,CustomDiscs~,DiscordSRV~
+4	class io/papermc/paper/plugin/entrypoint/LaunchEntryPointHandler	BetterStructures~,EliteMobs~,Nova,PlugManX~
+4	class io/papermc/paper/plugin/provider/PluginProvider	BetterStructures~,EliteMobs~,Nova,PlugManX~
+4	class io/papermc/paper/world/saveddata/PaperLevelOverrides	FastAsyncWorldEdit,WorldEdit,Worlds,squaremap
+4	class org/bukkit/craftbukkit/CraftEquipmentSlot	DecentHolograms,InteractionVisualizer,InteractiveChatDiscordSrvAddon,LootChest
+4	class org/bukkit/craftbukkit/advancement/CraftAdvancement	DiscordSRV~,FallenKingdom~,InteractiveChatDiscordSrvAddon,ProtocolLib~
+4	class org/bukkit/craftbukkit/block/CraftBlockEntityState	Backuper,CommandAPI,CustomDiscs,TerraformGenerator
+4	class org/bukkit/craftbukkit/enchantments/CraftEnchantment	Infuse,InteractiveChatDiscordSrvAddon,Nova,eco
+4	class org/bukkit/craftbukkit/entity/CraftArmorStand	BetterModel,Citizens,GadgetsMenu,UltraCosmetics
+4	class org/bukkit/craftbukkit/entity/CraftChicken	Citizens,LibsDisguises,MythicMobs,Nova
+4	class org/bukkit/craftbukkit/entity/CraftFrog	Citizens,LibsDisguises,Nova,PhoenixCratesLite
+4	class org/bukkit/craftbukkit/entity/CraftMob	MyPet,Origins-Reborn,UltraCosmetics,eco
+4	class org/bukkit/craftbukkit/inventory/CraftMetaBook	GraveStonesPlus~,PhoenixCratesLite~,Quests~,VotingPlugin~
+4	class org/bukkit/craftbukkit/scoreboard/CraftScoreboard	BetterStructures,EliteMobs,LibsDisguises,NpcPlugin-Paper
+4	method ca/spottedleaf/moonrise/common/PlatformHooks get()Lca/spottedleaf/moonrise/common/PlatformHooks;	BetterView,LodServerSupport,VoxyServerSide,squaremap
+4	method io/papermc/paper/adventure/PaperAdventure asAdventure(Lnet/minecraft/network/chat/Component;)Lnet/kyori/adventure/text/Component;	BetterModel,NotQuests,Nova,eco
+4	method io/papermc/paper/network/ChannelInitializeListenerHolder addListener(Lnet/kyori/adventure/key/Key;Lio/papermc/paper/network/ChannelInitializeListener;)V	BetterView,FreedomChat,ProtocolLib,emotecraft
+4	method org/bukkit/craftbukkit/CraftParticle createParticleParam(Lorg/bukkit/Particle;Ljava/lang/Object;)Lnet/minecraft/core/particles/ParticleOptions;	Backuper,CommandAPI,CustomDiscs,MythicMobs
+4	method org/bukkit/craftbukkit/enchantments/CraftEnchantment minecraftHolderToBukkit(Lnet/minecraft/core/Holder;)Lorg/bukkit/enchantments/Enchantment;	Infuse,InteractiveChatDiscordSrvAddon,Nova,eco
+4	method org/bukkit/craftbukkit/entity/CraftEntity getType()Lorg/bukkit/entity/EntityType;	Citizens,MythicMobs,Nova,NpcPlugin-Paper
+4	method org/bukkit/craftbukkit/entity/CraftItem getHandle()Lnet/minecraft/world/entity/item/ItemEntity;	InteractionVisualizer,MythicMobs,RoseStacker,UltraCosmetics
+4	method org/bukkit/craftbukkit/entity/CraftPlayer getListeningPluginChannels()Ljava/util/Set;	BetterModel,LodServerSupport,VexBot,VoxyServerSide
+4	method org/bukkit/craftbukkit/entity/CraftPlayer getUniqueId()Ljava/util/UUID;	BetterHud,BetterModel,FakePlayerPlugin,eco
+4	method org/bukkit/craftbukkit/entity/CraftPlayer getWorld()Lorg/bukkit/World;	AxiomPaper,Citizens,NpcPlugin-Paper,VexBot
+4	method org/bukkit/craftbukkit/entity/CraftPlayer hasPermission(Ljava/lang/String;)Z	BetterHud,CADEditor,LodServerSupport,VoxyServerSide
+4	method org/bukkit/craftbukkit/inventory/CraftInventory <init>(Lnet/minecraft/world/Container;)V	InvSeePlusPlus,NotQuests,Nova,VexBot
+4	method org/bukkit/craftbukkit/inventory/CraftItemStack unwrap(Lorg/bukkit/inventory/ItemStack;)Lnet/minecraft/world/item/ItemStack;	FarmersDelight,MythicMobs,NotQuests,Nova
+4	method org/bukkit/craftbukkit/inventory/view/CraftAnvilView getTopInventory()Lorg/bukkit/inventory/Inventory;	NexusCore,TownyMenus,TreeFeller,dtlTraders
+4	method org/bukkit/craftbukkit/scoreboard/CraftScoreboard getHandle()Lnet/minecraft/world/scores/Scoreboard;	BetterStructures,EliteMobs,LibsDisguises,NpcPlugin-Paper
+4	method org/bukkit/craftbukkit/util/CraftMagicNumbers getDataVersion()I	LibsDisguises,NotQuests,Nova,eco
+4	method org/bukkit/craftbukkit/util/CraftNamespacedKey fromMinecraft(Lnet/minecraft/resources/Identifier;)Lorg/bukkit/NamespacedKey;	AxiomPaper,FastAsyncWorldEdit,UltraCosmetics,Worlds
+3	class ca/spottedleaf/moonrise/patches/chunk_system/io/MoonriseRegionFileIO$RegionFileType	LodServerSupport,VoxyServerSide,squaremap
+3	class ca/spottedleaf/moonrise/patches/chunk_system/scheduling/ChunkHolderManager	BetterView,FastAsyncWorldEdit,squaremap
+3	class ca/spottedleaf/moonrise/patches/chunk_system/scheduling/NewChunkHolder	BetterView,Nova,squaremap
+3	class ca/spottedleaf/moonrise/patches/starlight/light/SWMRNibbleArray	BetterView,FartherViewDistance,FastAsyncWorldEdit
+3	class com/destroystokyo/paper/VersionHistoryManager$VersionData	ItemEdit~,LibsDisguises~,MythicMobs~
+3	class io/papermc/paper/PaperBootstrap	DecentHolograms~,LootChest~,WorldGuardExtraFlagsPlus~
+3	class io/papermc/paper/antixray/ChunkPacketBlockController	AxiomPaper,BetterView,FartherViewDistance
+3	class io/papermc/paper/brigadier/NullCommandSender	Backuper~,CommandAPI~,CustomDiscs~
+3	class io/papermc/paper/command/brigadier/bukkit/BukkitCommandNode	Backuper,CommandAPI,CustomDiscs
+3	class io/papermc/paper/command/brigadier/bukkit/BukkitCommandNode$BukkitBrigCommand	Backuper,CommandAPI,CustomDiscs
+3	class io/papermc/paper/configuration/GlobalConfiguration$Proxies	BetterModel,EssentialsX~,Essentials~
+3	class io/papermc/paper/configuration/PaperConfigurations	BetterHud~,BetterModel~,NpcPlugin-Paper~
+3	class io/papermc/paper/plugin/manager/PaperPluginManagerImpl	GadgetsMenu~,Nova,PlugManX~
+3	class io/papermc/paper/world/PaperWorldLoader	FastAsyncWorldEdit,WorldEdit,Worlds
+3	class io/papermc/paper/world/PaperWorldLoader$LoadedWorldData	FastAsyncWorldEdit,WorldEdit,Worlds
+3	class io/papermc/paper/world/saveddata/PaperWorldPDC	FastAsyncWorldEdit,WorldEdit,Worlds
+3	class org/bukkit/craftbukkit/CraftLootTable	Backuper,CommandAPI,CustomDiscs
+3	class org/bukkit/craftbukkit/attribute/CraftAttribute	CMILib~,MythicMobs,ServersNPC~
+3	class org/bukkit/craftbukkit/attribute/CraftAttributeInstance	InteractiveChatDiscordSrvAddon,MythicMobs,UltraCosmetics
+3	class org/bukkit/craftbukkit/block/CraftBlockStates	Backuper,CommandAPI,CustomDiscs
+3	class org/bukkit/craftbukkit/block/CraftSkull	FurnitureLib~,FurnitureMaker~,Slimefun~
+3	class org/bukkit/craftbukkit/command/ProxiedNativeCommandSender	Backuper,CommandAPI,CustomDiscs
+3	class org/bukkit/craftbukkit/command/VanillaCommandWrapper	Backuper,CommandAPI,CustomDiscs
+3	class org/bukkit/craftbukkit/entity/CraftCat	Citizens,LibsDisguises,Nova
+3	class org/bukkit/craftbukkit/entity/CraftEnderDragon	Citizens,DragonSlayer~,UltraCosmetics
+3	class org/bukkit/craftbukkit/entity/CraftPig	Citizens,LibsDisguises,Nova
+3	class org/bukkit/craftbukkit/entity/CraftTrident	Citizens,MyPet,MythicMobs
+3	class org/bukkit/craftbukkit/entity/CraftWolf	Citizens,LibsDisguises,Nova
+3	class org/bukkit/craftbukkit/help/CustomHelpTopic	Backuper,CommandAPI,CustomDiscs
+3	class org/bukkit/craftbukkit/help/SimpleHelpMap	Backuper,CommandAPI,CustomDiscs
+3	class org/bukkit/craftbukkit/inventory/CraftInventoryCustom$MinecraftInventory	Duels~,MarriageMaster~,Minepacks~
+3	class org/bukkit/craftbukkit/inventory/CraftInventoryView	CustomAnvil,InvSeePlusPlus,VexBot
+3	class org/bukkit/craftbukkit/map/CraftMapCursor	ImageFrame,InteractiveChat,InteractiveChatDiscordSrvAddon
+3	class org/bukkit/craftbukkit/map/CraftMapCursor$CraftType	ImageFrame,InteractiveChat,InteractiveChatDiscordSrvAddon
+3	class org/bukkit/craftbukkit/util/CraftLocation	AxMinions,BetterModel,InteractiveChatDiscordSrvAddon
+3	class org/spigotmc/WatchdogThread	FastAsyncWorldEdit,Nova,WorldEdit
+3	field ca/spottedleaf/moonrise/patches/chunk_system/io/MoonriseRegionFileIO$RegionFileType CHUNK_DATA:Lca/spottedleaf/moonrise/patches/chunk_system/io/MoonriseRegionFileIO$RegionFileType;	LodServerSupport,VoxyServerSide,squaremap
+3	field io/papermc/paper/command/brigadier/PaperCommands INSTANCE:Lio/papermc/paper/command/brigadier/PaperCommands;	Backuper,CommandAPI,CustomDiscs
+3	field org/bukkit/craftbukkit/inventory/CraftItemStack handle:Lnet/minecraft/world/item/ItemStack;	FancyNpcs,Veinminer,magnetic
+3	field org/bukkit/craftbukkit/util/CraftMagicNumbers INSTANCE:Lorg/bukkit/craftbukkit/util/CraftMagicNumbers;	NotQuests,Nova,eco
+3	method ca/spottedleaf/moonrise/common/PlatformHooks scheduleChunkLoad(Lnet/minecraft/server/level/ServerLevel;IIZLnet/minecraft/world/level/chunk/status/ChunkStatus;ZLca/spottedleaf/concurrentutil/util/Priority;Ljava/util/function/Consumer;)V	BetterView,LodServerSupport,VoxyServerSide
+3	method ca/spottedleaf/moonrise/patches/chunk_system/io/MoonriseRegionFileIO loadDataAsync(Lnet/minecraft/server/level/ServerLevel;IILca/spottedleaf/moonrise/patches/chunk_system/io/MoonriseRegionFileIO$RegionFileType;Ljava/util/function/BiConsumer;ZLca/spottedleaf/concurrentutil/util/Priority;)Lca/spottedleaf/concurrentutil/executor/Cancellable;	LodServerSupport,VoxyServerSide,squaremap
+3	method io/papermc/paper/adventure/PaperAdventure asVanilla(Lnet/kyori/adventure/key/Key;)Lnet/minecraft/resources/Identifier;	FancyHolograms,FancyNpcs,MagicSpells
+3	method io/papermc/paper/command/brigadier/PaperCommands getBuildContext()Lnet/minecraft/commands/CommandBuildContext;	Backuper,CommandAPI,CustomDiscs
+3	method io/papermc/paper/network/ChannelInitializeListenerHolder removeListener(Lnet/kyori/adventure/key/Key;)Lio/papermc/paper/network/ChannelInitializeListener;	BetterView,FreedomChat,ProtocolLib
+3	method io/papermc/paper/world/PaperWorldLoader$LoadedWorldData <init>(Ljava/lang/String;Ljava/util/UUID;Lio/papermc/paper/world/saveddata/PaperWorldPDC;Lio/papermc/paper/world/saveddata/PaperLevelOverrides;)V	FastAsyncWorldEdit,WorldEdit,Worlds
+3	method org/bukkit/craftbukkit/CraftEquipmentSlot getNMS(Lorg/bukkit/inventory/EquipmentSlot;)Lnet/minecraft/world/entity/EquipmentSlot;	DecentHolograms,InteractionVisualizer,LootChest
+3	method org/bukkit/craftbukkit/CraftLootTable minecraftToBukkit(Lnet/minecraft/resources/Identifier;)Lorg/bukkit/loot/LootTable;	Backuper,CommandAPI,CustomDiscs
+3	method org/bukkit/craftbukkit/CraftParticle minecraftToBukkit(Lnet/minecraft/core/particles/ParticleType;)Lorg/bukkit/Particle;	Backuper,CommandAPI,CustomDiscs
+3	method org/bukkit/craftbukkit/CraftServer getPluginManager()Lorg/bukkit/plugin/PluginManager;	FastAsyncWorldEdit,InvSeePlusPlus,WorldEdit
+3	method org/bukkit/craftbukkit/CraftSound bukkitToMinecraft(Lorg/bukkit/Sound;)Lnet/minecraft/sounds/SoundEvent;	Citizens,UltraCosmetics,eco
+3	method org/bukkit/craftbukkit/block/CraftBlock getBlockState()Lnet/minecraft/world/level/block/state/BlockState;	AxMinions,CrazyEnchantments,Worlds
+3	method org/bukkit/craftbukkit/block/CraftBlock getLevel()Lnet/minecraft/world/level/LevelAccessor;	AxMinions,CrazyEnchantments,Veinminer
+3	method org/bukkit/craftbukkit/block/CraftBlockEntityState loadData(Lnet/minecraft/nbt/CompoundTag;)V	Backuper,CommandAPI,CustomDiscs
+3	method org/bukkit/craftbukkit/block/CraftBlockStates getBlockState(Lnet/minecraft/core/RegistryAccess;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/nbt/CompoundTag;)Lorg/bukkit/block/BlockState;	Backuper,CommandAPI,CustomDiscs
+3	method org/bukkit/craftbukkit/command/ProxiedNativeCommandSender <init>(Lnet/minecraft/commands/CommandSourceStack;Lorg/bukkit/command/CommandSender;Lorg/bukkit/command/CommandSender;)V	Backuper,CommandAPI,CustomDiscs
+3	method org/bukkit/craftbukkit/command/VanillaCommandWrapper getListener(Lorg/bukkit/command/CommandSender;)Lnet/minecraft/commands/CommandSourceStack;	Backuper,CommandAPI,CustomDiscs
+3	method org/bukkit/craftbukkit/entity/CraftArmorStand <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/decoration/ArmorStand;)V	BetterModel,Citizens,GadgetsMenu
+3	method org/bukkit/craftbukkit/entity/CraftEntity <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/Entity;)V	BetterHud,BigDoors,MyPet
+3	method org/bukkit/craftbukkit/entity/CraftEntity getPersistentDataContainer()Lorg/bukkit/craftbukkit/persistence/CraftPersistentDataContainer;	BetterHud,BetterModel,magnetic
+3	method org/bukkit/craftbukkit/entity/CraftEntity getWorld()Lorg/bukkit/World;	BetterStructures,EliteMobs,Worlds
+3	method org/bukkit/craftbukkit/entity/CraftEntity remove()V	BetterChairs,Citizens,GadgetsMenu
+3	method org/bukkit/craftbukkit/entity/CraftMob getHandle()Lnet/minecraft/world/entity/Mob;	Origins-Reborn,UltraCosmetics,eco
+3	method org/bukkit/craftbukkit/entity/CraftPlayer <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/server/level/ServerPlayer;)V	BetterHud,Citizens,InvSeePlusPlus
+3	method org/bukkit/craftbukkit/entity/CraftPlayer getName()Ljava/lang/String;	AxiomPaper,BetterHud,VelocityGuard
+3	method org/bukkit/craftbukkit/entity/CraftPlayer getProfile()Lcom/mojang/authlib/GameProfile;	Citizens,InteractiveChat,TAB
+3	method org/bukkit/craftbukkit/entity/CraftVillager getHandle()Lnet/minecraft/world/entity/npc/villager/Villager;	MyPet,UltraCosmetics,VillagerInABukkit
+3	method org/bukkit/craftbukkit/help/CustomHelpTopic <init>(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V	Backuper,CommandAPI,CustomDiscs
+3	method org/bukkit/craftbukkit/map/CraftMapCursor$CraftType bukkitToMinecraftHolder(Lorg/bukkit/map/MapCursor$Type;)Lnet/minecraft/core/Holder;	ImageFrame,InteractiveChat,InteractiveChatDiscordSrvAddon
+3	method org/bukkit/craftbukkit/potion/CraftPotionEffectType minecraftToBukkit(Lnet/minecraft/world/effect/MobEffect;)Lorg/bukkit/potion/PotionEffectType;	Backuper,CommandAPI,CustomDiscs
+3	method org/bukkit/craftbukkit/util/CraftChatMessage fromComponent(Lnet/minecraft/network/chat/Component;)Ljava/lang/String;	BlueSlimeCore,EconomyShopGUI,NpcPlugin-Paper
+2	class ca/spottedleaf/moonrise/patches/chunk_system/level/entity/ChunkEntitySlices	FastAsyncWorldEdit,MythicMobs
+2	class ca/spottedleaf/moonrise/patches/chunk_system/scheduling/ChunkTaskScheduler	BetterView,squaremap
+2	class io/papermc/paper/adventure/AdventureComponent	Akropolis~,SimpleScore~
+2	class io/papermc/paper/adventure/providers/ComponentLoggerProviderImpl	EssentialsX~,Essentials~
+2	class io/papermc/paper/antixray/ChunkPacketInfo	BetterView,FartherViewDistance
+2	class io/papermc/paper/configuration/WorldConfiguration$Anticheat	LodServerSupport,VoxyServerSide
+2	class io/papermc/paper/configuration/WorldConfiguration$Anticheat$AntiXray	LodServerSupport,VoxyServerSide
+2	class io/papermc/paper/plugin/manager/PaperPluginInstanceManager	GadgetsMenu~,Nova
+2	class org/bukkit/craftbukkit/CraftOfflinePlayer	floodgate~,iDisguise~
+2	class org/bukkit/craftbukkit/CraftStatistic	MarriageMaster~,Minepacks~
+2	class org/bukkit/craftbukkit/block/CraftBiome	FartherViewDistance,TerraformGenerator
+2	class org/bukkit/craftbukkit/entity/CraftAllay	Citizens,Origins-Reborn
+2	class org/bukkit/craftbukkit/entity/CraftArrow	Citizens,MyPet
 2	class org/bukkit/craftbukkit/entity/CraftBoat	Citizens,LagFixer
-2	class org/bukkit/craftbukkit/entity/CraftCat	Citizens,TARDIS
-2	class org/bukkit/craftbukkit/entity/CraftChicken	Citizens,TARDIS
-2	class org/bukkit/craftbukkit/entity/CraftCow	Citizens,TARDIS
-2	class org/bukkit/craftbukkit/entity/CraftEntityType	HoloMobHealth,Vystorm-Core~
-2	class org/bukkit/craftbukkit/entity/CraftFallingBlock	Citizens,SunLight
-2	class org/bukkit/craftbukkit/entity/CraftFrog	Citizens,TARDIS
-2	class org/bukkit/craftbukkit/entity/CraftItemFrame	Citizens,TARDIS
-2	class org/bukkit/craftbukkit/entity/CraftMannequin	Citizens,Emotecraft
-2	class org/bukkit/craftbukkit/entity/CraftPainting	Citizens,TARDIS
-2	class org/bukkit/craftbukkit/entity/CraftPig	Citizens,TARDIS
-2	class org/bukkit/craftbukkit/entity/CraftWolf	Citizens,TARDIS
-2	class org/bukkit/craftbukkit/inventory/CraftInventoryCrafting	InvSee++,InvSee-plus-plus
-2	class org/bukkit/craftbukkit/inventory/CraftInventoryEnchanting	InvSee++,InvSee-plus-plus
-2	class org/bukkit/craftbukkit/inventory/CraftInventoryMerchant	InvSee++,InvSee-plus-plus
-2	class org/bukkit/craftbukkit/inventory/CraftMenuType	InvSee++,InvSee-plus-plus
-2	class org/bukkit/craftbukkit/inventory/CraftResultInventory	InvSee++,InvSee-plus-plus
-2	class org/bukkit/craftbukkit/inventory/view/CraftAnvilView	Citizens,NexusCore
-2	class org/bukkit/craftbukkit/map/CraftMapView	ImageFrame,TARDIS
-2	class org/spigotmc/WatchdogThread	FastAsyncWorldEdit,WorldEdit
-2	field ca/spottedleaf/moonrise/patches/chunk_system/io/MoonriseRegionFileIO$RegionFileType CHUNK_DATA:Lca/spottedleaf/moonrise/patches/chunk_system/io/MoonriseRegionFileIO$RegionFileType;	Voxy Server Side,squaremap
-2	field ca/spottedleaf/moonrise/patches/chunk_system/scheduling/ChunkTaskScheduler chunkHolderManager:Lca/spottedleaf/moonrise/patches/chunk_system/scheduling/ChunkHolderManager;	Polar,squaremap
-2	field ca/spottedleaf/moonrise/patches/chunk_system/scheduling/ChunkTaskScheduler schedulingLockArea:Lca/spottedleaf/concurrentutil/lock/ReentrantAreaLock;	Polar,squaremap
-2	field org/bukkit/craftbukkit/inventory/CraftItemStack handle:Lnet/minecraft/world/item/ItemStack;	FancyNpcs,VeinMiner
-2	method ca/spottedleaf/moonrise/patches/chunk_system/io/MoonriseRegionFileIO loadDataAsync(Lnet/minecraft/server/level/ServerLevel;IILca/spottedleaf/moonrise/patches/chunk_system/io/MoonriseRegionFileIO$RegionFileType;Ljava/util/function/BiConsumer;ZLca/spottedleaf/concurrentutil/util/Priority;)Lca/spottedleaf/concurrentutil/executor/Cancellable;	Voxy Server Side,squaremap
-2	method ca/spottedleaf/moonrise/patches/chunk_system/level/entity/ChunkEntitySlices getAllEntities()Ljava/util/List;	FastAsyncWorldEdit,Polar
+2	class org/bukkit/craftbukkit/entity/CraftCat$CraftType	LibsDisguises,Nova
+2	class org/bukkit/craftbukkit/entity/CraftChicken$CraftVariant	LibsDisguises,Nova
+2	class org/bukkit/craftbukkit/entity/CraftCopperGolem	Citizens,MyPet
+2	class org/bukkit/craftbukkit/entity/CraftCow$CraftVariant	LibsDisguises,Nova
+2	class org/bukkit/craftbukkit/entity/CraftCreature	LagFixer,UltraCosmetics
+2	class org/bukkit/craftbukkit/entity/CraftCreeper	Citizens,RoseStacker
+2	class org/bukkit/craftbukkit/entity/CraftDragonFireball	Citizens,MyPet
+2	class org/bukkit/craftbukkit/entity/CraftEgg	Citizens,MyPet
+2	class org/bukkit/craftbukkit/entity/CraftEnderPearl	Citizens,MyPet
+2	class org/bukkit/craftbukkit/entity/CraftFrog$CraftVariant	LibsDisguises,Nova
+2	class org/bukkit/craftbukkit/entity/CraftInteraction	BetterModel,Citizens
+2	class org/bukkit/craftbukkit/entity/CraftLargeFireball	Citizens,MyPet
+2	class org/bukkit/craftbukkit/entity/CraftLlamaSpit	Citizens,MyPet
+2	class org/bukkit/craftbukkit/entity/CraftMannequin	Citizens,emotecraft
+2	class org/bukkit/craftbukkit/entity/CraftMinecartCommand	Citizens,TreeFeller
+2	class org/bukkit/craftbukkit/entity/CraftPig$CraftVariant	LibsDisguises,Nova
+2	class org/bukkit/craftbukkit/entity/CraftPiglin	Citizens,Origins-Reborn
+2	class org/bukkit/craftbukkit/entity/CraftSmallFireball	Citizens,MyPet
+2	class org/bukkit/craftbukkit/entity/CraftSnowball	Citizens,MyPet
+2	class org/bukkit/craftbukkit/entity/CraftTNTPrimed	Citizens,MagicSpells
+2	class org/bukkit/craftbukkit/entity/CraftTropicalFish	Citizens,MyPet
+2	class org/bukkit/craftbukkit/entity/CraftVillagerZombie	Citizens,MyPet
+2	class org/bukkit/craftbukkit/entity/CraftWarden	Citizens,UltraCosmetics
+2	class org/bukkit/craftbukkit/entity/CraftWitherSkull	Citizens,MyPet
+2	class org/bukkit/craftbukkit/entity/CraftWolf$CraftVariant	LibsDisguises,Nova
+2	class org/bukkit/craftbukkit/entity/CraftZombie	Citizens,GadgetsMenu
+2	class org/bukkit/craftbukkit/inventory/CraftRecipe	Nova,eco
+2	class org/bukkit/craftbukkit/legacy/CraftLegacy	BigDoors~,PhoenixCratesLite~
+2	class org/bukkit/craftbukkit/map/CraftMapView	ImageFrame,InteractiveChat
+2	class org/bukkit/craftbukkit/map/RenderData	ImageFrame,InteractiveChat
+2	class org/bukkit/craftbukkit/profile/CraftPlayerProfile	LibsDisguises~,iDisguise~
+2	class org/bukkit/craftbukkit/util/CraftSpawnCategory	Multiverse-Core~,MythicMobs
+2	class org/spigotmc/TrackingRange	BetterStructures,EliteMobs
+2	field ca/spottedleaf/moonrise/patches/chunk_system/scheduling/ChunkTaskScheduler chunkHolderManager:Lca/spottedleaf/moonrise/patches/chunk_system/scheduling/ChunkHolderManager;	BetterView,squaremap
+2	field io/papermc/paper/configuration/WorldConfiguration anticheat:Lio/papermc/paper/configuration/WorldConfiguration$Anticheat;	LodServerSupport,VoxyServerSide
+2	field io/papermc/paper/configuration/WorldConfiguration$Anticheat antiXray:Lio/papermc/paper/configuration/WorldConfiguration$Anticheat$AntiXray;	LodServerSupport,VoxyServerSide
+2	field io/papermc/paper/configuration/WorldConfiguration$Anticheat$AntiXray enabled:Z	LodServerSupport,VoxyServerSide
+2	field io/papermc/paper/configuration/WorldConfiguration$Anticheat$AntiXray hiddenBlocks:Ljava/util/List;	LodServerSupport,VoxyServerSide
+2	field io/papermc/paper/configuration/WorldConfiguration$Anticheat$AntiXray maxBlockHeight:I	LodServerSupport,VoxyServerSide
+2	field org/bukkit/craftbukkit/map/RenderData buffer:[B	ImageFrame,InteractiveChat
 2	method ca/spottedleaf/moonrise/patches/chunk_system/level/entity/EntityLookup addNewEntity(Lnet/minecraft/world/entity/Entity;)Z	FastAsyncWorldEdit,GSit
-2	method ca/spottedleaf/moonrise/patches/chunk_system/scheduling/ChunkHolderManager getChunkHolder(II)Lca/spottedleaf/moonrise/patches/chunk_system/scheduling/NewChunkHolder;	Polar,squaremap
-2	method ca/spottedleaf/moonrise/patches/starlight/light/SWMRNibbleArray toVanillaNibble()Lnet/minecraft/world/level/chunk/DataLayer;	FartherViewDistance,Polar
+2	method ca/spottedleaf/moonrise/patches/chunk_system/level/entity/EntityLookup get(I)Lnet/minecraft/world/entity/Entity;	BetterModel,MagicSpells
+2	method ca/spottedleaf/moonrise/patches/chunk_system/level/entity/EntityLookup getChunk(II)Lca/spottedleaf/moonrise/patches/chunk_system/level/entity/ChunkEntitySlices;	FastAsyncWorldEdit,MythicMobs
 2	method io/papermc/paper/adventure/PaperAdventure asAdventure(Lnet/minecraft/resources/Identifier;)Lnet/kyori/adventure/key/Key;	FancyHolograms,FancyNpcs
-2	method io/papermc/paper/adventure/PaperAdventure asVanilla(Lnet/kyori/adventure/key/Key;)Lnet/minecraft/resources/Identifier;	FancyHolograms,FancyNpcs
-2	method io/papermc/paper/antixray/ChunkPacketBlockController getPresetBlockStates(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/ChunkPos;I)[Lnet/minecraft/world/level/block/state/BlockState;	FartherViewDistance,Polar
-2	method io/papermc/paper/antixray/ChunkPacketBlockController shouldModify(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/world/level/chunk/LevelChunk;)Z	Axiom Paper Plugin,FartherViewDistance
-2	method io/papermc/paper/network/ChannelInitializeListenerHolder addListener(Lnet/kyori/adventure/key/Key;Lio/papermc/paper/network/ChannelInitializeListener;)V	Emotecraft,ProtocolLib
+2	method io/papermc/paper/antixray/ChunkPacketBlockController getPresetBlockStates(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/ChunkPos;I)[Lnet/minecraft/world/level/block/state/BlockState;	BetterView,FartherViewDistance
+2	method io/papermc/paper/antixray/ChunkPacketBlockController shouldModify(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/world/level/chunk/LevelChunk;)Z	AxiomPaper,FartherViewDistance
 2	method io/papermc/paper/world/saveddata/PaperWorldPDC <init>(Lorg/bukkit/craftbukkit/persistence/CraftPersistentDataContainer;)V	FastAsyncWorldEdit,WorldEdit
-2	method org/bukkit/craftbukkit/CraftChunk getCraftWorld()Lorg/bukkit/craftbukkit/CraftWorld;	FartherViewDistance,TARDIS
-2	method org/bukkit/craftbukkit/CraftEquipmentSlot getNMS(Lorg/bukkit/inventory/EquipmentSlot;)Lnet/minecraft/world/entity/EquipmentSlot;	DecentHolograms,InteractionVisualizer
-2	method org/bukkit/craftbukkit/CraftServer getWorld(Ljava/util/UUID;)Lorg/bukkit/World;	InvSee++,InvSee-plus-plus
-2	method org/bukkit/craftbukkit/CraftServer getWorlds()Ljava/util/List;	InvSee++,InvSee-plus-plus
-2	method org/bukkit/craftbukkit/CraftWorld getChunkAtAsync(II)Ljava/util/concurrent/CompletableFuture;	Axiom Paper Plugin,FastAsyncWorldEdit
-2	method org/bukkit/craftbukkit/CraftWorld getHighestBlockAt(Lorg/bukkit/Location;)Lorg/bukkit/block/Block;	InvSee++,InvSee-plus-plus
-2	method org/bukkit/craftbukkit/block/CraftBlock getBlockState()Lnet/minecraft/world/level/block/state/BlockState;	CrazyEnchantments,TARDIS
-2	method org/bukkit/craftbukkit/block/CraftBlock getCraftWorld()Lorg/bukkit/craftbukkit/CraftWorld;	Geyser,VeinMiner
-2	method org/bukkit/craftbukkit/block/CraftBlock getLevel()Lnet/minecraft/world/level/LevelAccessor;	CrazyEnchantments,VeinMiner
-2	method org/bukkit/craftbukkit/entity/CraftEntity getLocation()Lorg/bukkit/Location;	Citizens,Polar
-2	method org/bukkit/craftbukkit/entity/CraftHumanEntity <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/player/Player;)V	InvSee++,InvSee-plus-plus
-2	method org/bukkit/craftbukkit/entity/CraftHumanEntity getInventory()Lorg/bukkit/inventory/PlayerInventory;	InvSee++,InvSee-plus-plus
-2	method org/bukkit/craftbukkit/entity/CraftItem getHandle()Lnet/minecraft/world/entity/item/ItemEntity;	InteractionVisualizer,VillagersRemember
-2	method org/bukkit/craftbukkit/entity/CraftPlayer getListeningPluginChannels()Ljava/util/Set;	VexBot,Voxy Server Side
-2	method org/bukkit/craftbukkit/entity/CraftPlayer getLocation()Lorg/bukkit/Location;	Citizens,TARDIS
-2	method org/bukkit/craftbukkit/entity/CraftPlayer getOpenInventory()Lorg/bukkit/inventory/InventoryView;	InvSee++,InvSee-plus-plus
-2	method org/bukkit/craftbukkit/entity/CraftPlayer getProfile()Lcom/mojang/authlib/GameProfile;	Citizens,TAB
-2	method org/bukkit/craftbukkit/entity/CraftPlayer setExtraData(Lnet/minecraft/world/level/storage/ValueOutput;)V	InvSee++,InvSee-plus-plus
+2	method org/bukkit/craftbukkit/CraftChunk <init>(Lnet/minecraft/world/level/chunk/LevelChunk;)V	FartherViewDistance,MythicMobs
+2	method org/bukkit/craftbukkit/CraftRegistry getMinecraftRegistry(Lnet/minecraft/resources/ResourceKey;)Lnet/minecraft/core/Registry;	MyPet,SimplePets
+2	method org/bukkit/craftbukkit/CraftServer getWorld(Ljava/lang/String;)Lorg/bukkit/World;	InvSeePlusPlus,Worlds
+2	method org/bukkit/craftbukkit/CraftServer getWorld(Ljava/util/UUID;)Lorg/bukkit/World;	InvSeePlusPlus,Worlds
+2	method org/bukkit/craftbukkit/CraftServer syncCommands()V	Akropolis,eco
+2	method org/bukkit/craftbukkit/CraftWorld getChunkAtAsync(II)Ljava/util/concurrent/CompletableFuture;	AxiomPaper,FastAsyncWorldEdit
+2	method org/bukkit/craftbukkit/attribute/CraftAttributeInstance convert(Lnet/minecraft/world/entity/ai/attributes/AttributeModifier;)Lorg/bukkit/attribute/AttributeModifier;	InteractiveChatDiscordSrvAddon,UltraCosmetics
+2	method org/bukkit/craftbukkit/block/CraftBiome bukkitToMinecraftHolder(Lorg/bukkit/block/Biome;)Lnet/minecraft/core/Holder;	FartherViewDistance,TerraformGenerator
+2	method org/bukkit/craftbukkit/block/CraftBlock getCraftWorld()Lorg/bukkit/craftbukkit/CraftWorld;	Geyser-Spigot,Veinminer
+2	method org/bukkit/craftbukkit/block/CraftBlock notchToBlockFace(Lnet/minecraft/core/Direction;)Lorg/bukkit/block/BlockFace;	AxiomPaper,MythicMobs
+2	method org/bukkit/craftbukkit/enchantments/CraftEnchantment bukkitToMinecraftHolder(Lorg/bukkit/enchantments/Enchantment;)Lnet/minecraft/core/Holder;	InteractiveChatDiscordSrvAddon,eco
+2	method org/bukkit/craftbukkit/entity/CraftArrow <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/projectile/arrow/Arrow;)V	Citizens,MyPet
+2	method org/bukkit/craftbukkit/entity/CraftCat$CraftType minecraftHolderToBukkit(Lnet/minecraft/core/Holder;)Lorg/bukkit/entity/Cat$Type;	LibsDisguises,Nova
+2	method org/bukkit/craftbukkit/entity/CraftChicken$CraftVariant minecraftHolderToBukkit(Lnet/minecraft/core/Holder;)Lorg/bukkit/entity/Chicken$Variant;	LibsDisguises,Nova
+2	method org/bukkit/craftbukkit/entity/CraftCow getHandle()Lnet/minecraft/world/entity/animal/cow/Cow;	MyPet,MythicMobs
+2	method org/bukkit/craftbukkit/entity/CraftCow$CraftVariant minecraftHolderToBukkit(Lnet/minecraft/core/Holder;)Lorg/bukkit/entity/Cow$Variant;	LibsDisguises,Nova
+2	method org/bukkit/craftbukkit/entity/CraftCreature getHandle()Lnet/minecraft/world/entity/PathfinderMob;	LagFixer,UltraCosmetics
+2	method org/bukkit/craftbukkit/entity/CraftDragonFireball <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/projectile/hurtingprojectile/DragonFireball;)V	Citizens,MyPet
+2	method org/bukkit/craftbukkit/entity/CraftEgg <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/projectile/throwableitemprojectile/ThrownEgg;)V	Citizens,MyPet
+2	method org/bukkit/craftbukkit/entity/CraftEnderPearl <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/projectile/throwableitemprojectile/ThrownEnderpearl;)V	Citizens,MyPet
+2	method org/bukkit/craftbukkit/entity/CraftEntity addPassenger(Lorg/bukkit/entity/Entity;)Z	BetterModel,SimplePets
+2	method org/bukkit/craftbukkit/entity/CraftEntity getHandleRaw()Lnet/minecraft/world/entity/Entity;	BetterHud,BetterModel
+2	method org/bukkit/craftbukkit/entity/CraftEntity getScheduler()Lio/papermc/paper/threadedregions/scheduler/EntityScheduler;	Worlds,squaremap
+2	method org/bukkit/craftbukkit/entity/CraftEntity getUniqueId()Ljava/util/UUID;	BetterModel,NpcPlugin-Paper
+2	method org/bukkit/craftbukkit/entity/CraftFrog$CraftVariant minecraftHolderToBukkit(Lnet/minecraft/core/Holder;)Lorg/bukkit/entity/Frog$Variant;	LibsDisguises,Nova
+2	method org/bukkit/craftbukkit/entity/CraftHumanEntity getHandle()Lnet/minecraft/world/entity/player/Player;	CrazyEnchantments,InvSeePlusPlus
+2	method org/bukkit/craftbukkit/entity/CraftHumanEntity hasPermission(Ljava/lang/String;)Z	LodServerSupport,VoxyServerSide
+2	method org/bukkit/craftbukkit/entity/CraftInteraction <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/Interaction;)V	BetterModel,Citizens
+2	method org/bukkit/craftbukkit/entity/CraftLargeFireball <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/projectile/hurtingprojectile/LargeFireball;)V	Citizens,MyPet
+2	method org/bukkit/craftbukkit/entity/CraftLivingEntity <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/LivingEntity;)V	BetterHud,SimplePets
+2	method org/bukkit/craftbukkit/entity/CraftLlamaSpit <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/projectile/LlamaSpit;)V	Citizens,MyPet
+2	method org/bukkit/craftbukkit/entity/CraftPig$CraftVariant minecraftHolderToBukkit(Lnet/minecraft/core/Holder;)Lorg/bukkit/entity/Pig$Variant;	LibsDisguises,Nova
+2	method org/bukkit/craftbukkit/entity/CraftPlayer getInventory()Lorg/bukkit/inventory/PlayerInventory;	BetterHud,BetterModel
+2	method org/bukkit/craftbukkit/entity/CraftPlayer getLocation()Lorg/bukkit/Location;	BetterHud,Citizens
+2	method org/bukkit/craftbukkit/entity/CraftPlayer getPersistentDataContainer()Lorg/bukkit/craftbukkit/persistence/CraftPersistentDataContainer;	BetterHud,squaremap
+2	method org/bukkit/craftbukkit/entity/CraftPlayer getScheduler()Lio/papermc/paper/threadedregions/scheduler/EntityScheduler;	LodServerSupport,VoxyServerSide
+2	method org/bukkit/craftbukkit/entity/CraftPlayer isPermissionSet(Ljava/lang/String;)Z	BetterHud,CADEditor
+2	method org/bukkit/craftbukkit/entity/CraftPlayer sendPluginMessage(Lorg/bukkit/plugin/Plugin;Ljava/lang/String;[B)V	CADEditor,VexBot
+2	method org/bukkit/craftbukkit/entity/CraftPlayer updateInventory()V	BetterStructures,EliteMobs
+2	method org/bukkit/craftbukkit/entity/CraftSmallFireball <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/projectile/hurtingprojectile/SmallFireball;)V	Citizens,MyPet
+2	method org/bukkit/craftbukkit/entity/CraftSnowball <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/projectile/throwableitemprojectile/Snowball;)V	Citizens,MyPet
+2	method org/bukkit/craftbukkit/entity/CraftTNTPrimed <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/item/PrimedTnt;)V	Citizens,MagicSpells
+2	method org/bukkit/craftbukkit/entity/CraftTrident <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/projectile/arrow/ThrownTrident;)V	Citizens,MyPet
+2	method org/bukkit/craftbukkit/entity/CraftWitherSkull <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/projectile/hurtingprojectile/WitherSkull;)V	Citizens,MyPet
+2	method org/bukkit/craftbukkit/entity/CraftWolf$CraftVariant minecraftHolderToBukkit(Lnet/minecraft/core/Holder;)Lorg/bukkit/entity/Wolf$Variant;	LibsDisguises,Nova
 2	method org/bukkit/craftbukkit/inventory/CraftContainer <init>(Lorg/bukkit/inventory/Inventory;Lnet/minecraft/world/entity/player/Player;I)V	Bookshelf,TPort
-2	method org/bukkit/craftbukkit/inventory/CraftInventory getInventory()Lnet/minecraft/world/Container;	InvSee++,InvSee-plus-plus
-2	method org/bukkit/craftbukkit/inventory/CraftInventoryCrafting getInventory()Lnet/minecraft/world/Container;	InvSee++,InvSee-plus-plus
-2	method org/bukkit/craftbukkit/inventory/CraftInventoryEnchanting getInventory()Lnet/minecraft/world/Container;	InvSee++,InvSee-plus-plus
-2	method org/bukkit/craftbukkit/inventory/CraftInventoryMerchant getInventory()Lnet/minecraft/world/inventory/MerchantContainer;	InvSee++,InvSee-plus-plus
-2	method org/bukkit/craftbukkit/inventory/CraftInventoryView sendInventoryTitleChange(Lorg/bukkit/inventory/InventoryView;Ljava/lang/String;)V	InvSee++,InvSee-plus-plus
-2	method org/bukkit/craftbukkit/inventory/CraftItemStack getCraftStack(Lorg/bukkit/inventory/ItemStack;)Lorg/bukkit/craftbukkit/inventory/CraftItemStack;	InvSee++,InvSee-plus-plus
-2	method org/bukkit/craftbukkit/inventory/CraftMenuType minecraftToBukkit(Lnet/minecraft/world/inventory/MenuType;)Lorg/bukkit/inventory/MenuType;	InvSee++,InvSee-plus-plus
-2	method org/bukkit/craftbukkit/inventory/CraftResultInventory getInventory()Lnet/minecraft/world/Container;	InvSee++,InvSee-plus-plus
-2	method org/bukkit/craftbukkit/inventory/CraftResultInventory getType()Lorg/bukkit/event/inventory/InventoryType;	InvSee++,InvSee-plus-plus
-2	method org/bukkit/craftbukkit/util/CraftMagicNumbers getBlock(Lorg/bukkit/Material;)Lnet/minecraft/world/level/block/Block;	Citizens,TARDIS
-2	method org/bukkit/craftbukkit/util/CraftNamespacedKey fromMinecraft(Lnet/minecraft/resources/Identifier;)Lorg/bukkit/NamespacedKey;	Axiom Paper Plugin,FastAsyncWorldEdit
+2	method org/bukkit/craftbukkit/inventory/CraftItemStack asTemplate(Lorg/bukkit/inventory/ItemStack;)Lnet/minecraft/world/item/ItemStackTemplate;	MagicSpells,eco
+2	method org/bukkit/craftbukkit/inventory/CraftItemStack getCraftStack(Lorg/bukkit/inventory/ItemStack;)Lorg/bukkit/craftbukkit/inventory/CraftItemStack;	InvSeePlusPlus,LibsDisguises
+2	method org/bukkit/craftbukkit/map/CraftMapView render(Lorg/bukkit/craftbukkit/entity/CraftPlayer;)Lorg/bukkit/craftbukkit/map/RenderData;	ImageFrame,InteractiveChat
+2	method org/bukkit/craftbukkit/util/CraftChatMessage fromString(Ljava/lang/String;)[Lnet/minecraft/network/chat/Component;	InvSeePlusPlus,PhoenixCratesLite
+2	method org/bukkit/craftbukkit/util/CraftChatMessage fromStringOrNull(Ljava/lang/String;Z)Lnet/minecraft/network/chat/Component;	NpcPlugin-Paper,PhoenixCratesLite
+2	method org/bukkit/craftbukkit/util/CraftMagicNumbers getItem(Lorg/bukkit/Material;)Lnet/minecraft/world/item/Item;	LibsDisguises,Nova
+2	method org/spigotmc/TrackingRange getEntityTrackingRange(Lnet/minecraft/world/entity/Entity;I)I	BetterStructures,EliteMobs
 2	method org/spigotmc/WatchdogThread tick()V	FastAsyncWorldEdit,WorldEdit
-1	class ca/spottedleaf/moonrise/common/list/ReferenceList	Polar
-1	class ca/spottedleaf/moonrise/common/util/CoordinateUtils	Polar
-1	class ca/spottedleaf/moonrise/common/util/TickThread	Polar
-1	class ca/spottedleaf/moonrise/common/util/WorldUtil	Polar
+1	class ca/spottedleaf/moonrise/common/util/TickThread	Worlds
+1	class ca/spottedleaf/moonrise/common/util/WorldUtil	BetterView
 1	class ca/spottedleaf/moonrise/patches/chunk_system/io/MoonriseRegionFileIO$NoCopyNBTData	squaremap
 1	class ca/spottedleaf/moonrise/patches/chunk_system/level/ChunkSystemServerLevel	squaremap
-1	class ca/spottedleaf/moonrise/patches/chunk_system/level/chunk/ChunkData	Polar
-1	class ca/spottedleaf/moonrise/patches/chunk_system/level/poi/PoiChunk	Polar
-1	class ca/spottedleaf/moonrise/patches/chunk_system/scheduling/NewChunkHolder$ChunkCompletion	Polar
-1	class ca/spottedleaf/moonrise/patches/starlight/light/StarLightEngine	Polar
-1	class ca/spottedleaf/moonrise/patches/starlight/light/StarLightInterface	Polar
-1	class com/destroystokyo/paper/VersionHistoryManager$VersionData	ItemEdit~
-1	class io/papermc/paper/PaperBootstrap	DecentHolograms~
-1	class io/papermc/paper/adventure/providers/ComponentLoggerProviderImpl	EssentialsX~
-1	class io/papermc/paper/antixray/ChunkPacketInfo	FartherViewDistance
-1	class io/papermc/paper/command/brigadier/APICommandMeta	Allium~
-1	class io/papermc/paper/commands/FeedbackForwardingSender	DiscordSRV~
-1	class io/papermc/paper/configuration/Configurations	Polar
-1	class io/papermc/paper/configuration/Configurations$ContextKey	Polar
-1	class io/papermc/paper/configuration/Configurations$ContextMap	Polar
-1	class io/papermc/paper/configuration/Configurations$ContextMap$Builder	Polar
-1	class io/papermc/paper/configuration/GlobalConfiguration$Proxies	EssentialsX~
-1	class io/papermc/paper/configuration/PaperConfigurations	Polar
-1	class io/papermc/paper/configuration/WorldConfiguration$Anticheat	Voxy Server Side
-1	class io/papermc/paper/configuration/WorldConfiguration$Anticheat$AntiXray	Voxy Server Side
-1	class io/papermc/paper/connection/PaperPlayerLoginConnection	connection-guard~
-1	class io/papermc/paper/plugin/entrypoint/classloader/PaperPluginClassLoader	AdvancedServerList~
+1	class ca/spottedleaf/moonrise/patches/chunk_system/scheduling/task/ChunkLoadTask	Nova
+1	class ca/spottedleaf/moonrise/patches/chunk_system/scheduling/task/ChunkLoadTask$ChunkDataLoadTask	Nova
+1	class ca/spottedleaf/moonrise/patches/chunk_system/scheduling/task/ChunkLoadTask$ReadChunk	Nova
+1	class ca/spottedleaf/moonrise/patches/chunk_system/scheduling/task/GenericDataLoadTask	Nova
+1	class ca/spottedleaf/moonrise/patches/chunk_system/scheduling/task/GenericDataLoadTask$TaskResult	Nova
+1	class ca/spottedleaf/moonrise/patches/starlight/util/SaveUtil	BetterView
+1	class com/destroystokyo/paper/Metrics	ProAntiTab~
+1	class com/destroystokyo/paper/VersionHistoryManager	Challenges~
+1	class io/papermc/paper/FeatureHooks	Worlds
+1	class io/papermc/paper/command/brigadier/PaperCommandSourceStack	NpcPlugin-Paper
+1	class io/papermc/paper/configuration/WorldConfiguration$Entities	MythicMobs
+1	class io/papermc/paper/configuration/WorldConfiguration$Misc	Worlds
+1	class io/papermc/paper/datacomponent/PaperDataComponentType	Nova
+1	class io/papermc/paper/datacomponent/PaperDataComponentType$ValuedImpl	Nova
+1	class io/papermc/paper/event/player/PaperPlayerCustomClickEvent	NpcPlugin-Paper
+1	class io/papermc/paper/plugin/entrypoint/Entrypoint	PlugManX~
+1	class io/papermc/paper/plugin/entrypoint/EntrypointHandler	PlugManX~
+1	class io/papermc/paper/plugin/lifecycle/event/LifecycleEventRunner	PlugManX~
+1	class io/papermc/paper/plugin/lifecycle/event/registrar/PaperRegistrar	PlugManX~
+1	class io/papermc/paper/plugin/lifecycle/event/registrar/RegistrarEventImpl$ReloadableImpl	PlugManX~
+1	class io/papermc/paper/plugin/provider/source/FileProviderSource	PlugManX~
+1	class io/papermc/paper/plugin/provider/type/paper/PaperPluginParent	Nova
+1	class io/papermc/paper/plugin/provider/type/paper/PaperPluginParent$PaperBootstrapProvider	Nova
+1	class io/papermc/paper/plugin/provider/type/paper/PaperPluginParent$PaperServerPluginProvider	PlugManX~
+1	class io/papermc/paper/plugin/storage/BootstrapProviderStorage	PlugManX~
+1	class io/papermc/paper/plugin/storage/ProviderStorage	Nova
+1	class io/papermc/paper/plugin/storage/ServerPluginProviderStorage	PlugManX~
+1	class io/papermc/paper/plugin/storage/SimpleProviderStorage	PlugManX~
+1	class io/papermc/paper/profile/MutablePropertyMap	StormCode-Anarchia-Items~
+1	class io/papermc/paper/registry/data/dialog/body/PlainMessageBodyImpl	NpcPlugin-Paper
+1	class io/papermc/paper/registry/data/dialog/input/TextDialogInputImpl	NpcPlugin-Paper
+1	class io/papermc/paper/registry/data/dialog/input/TextDialogInputImpl$BuilderImpl	NpcPlugin-Paper
+1	class io/papermc/paper/registry/data/dialog/type/MultiActionTypeImpl	NpcPlugin-Paper
+1	class io/papermc/paper/registry/data/dialog/type/MultiActionTypeImpl$BuilderImpl	NpcPlugin-Paper
+1	class io/papermc/paper/registry/data/util/Conversions	Nova
+1	class io/papermc/paper/registry/entry/RegistryTypeMapper	eco
+1	class io/papermc/paper/registry/legacy/DelayedRegistry	eco
+1	class io/papermc/paper/tag/TagEventConfig	Nova
+1	class io/papermc/paper/threadedregions/EntityScheduler	MagicSpells
+1	class io/papermc/paper/threadedregions/EntityScheduler$EntitySchedulerTickList	MagicSpells
+1	class io/papermc/paper/threadedregions/EntityScheduler$ScheduledTask	MagicSpells~
+1	class io/papermc/paper/threadedregions/TickRegions	Worlds
+1	class io/papermc/paper/threadedregions/scheduler/FoliaGlobalRegionScheduler	MagicSpells
+1	class io/papermc/paper/util/KeepAlive	NpcPlugin-Paper~
 1	class io/papermc/paper/util/MCUtil	FastAsyncWorldEdit
-1	class org/bukkit/craftbukkit/CraftGameRule	Polar
-1	class org/bukkit/craftbukkit/CraftOfflinePlayer	floodgate~
-1	class org/bukkit/craftbukkit/CraftRegionAccessor	TARDIS
+1	class io/papermc/paper/world/flag/PaperFeatureFlagProviderImpl	Worlds
+1	class io/papermc/paper/world/migration/WorldFolderMigration	Worlds
+1	class io/papermc/paper/world/migration/WorldMigrationSupport	Nova
+1	class org/bukkit/craftbukkit/CraftArt	LibsDisguises
 1	class org/bukkit/craftbukkit/Main	Skript~
-1	class org/bukkit/craftbukkit/attribute/CraftAttribute	Vystorm-Core~
-1	class org/bukkit/craftbukkit/attribute/CraftAttributeInstance	Vystorm-Core~
-1	class org/bukkit/craftbukkit/block/CraftBiome	FartherViewDistance
+1	class org/bukkit/craftbukkit/attribute/CraftAttributeMap	MyPet
+1	class org/bukkit/craftbukkit/block/CraftCreatureSpawner	SilkSpawners_v2~
+1	class org/bukkit/craftbukkit/block/CraftSign	Slimefun~
+1	class org/bukkit/craftbukkit/block/banner/CraftPatternType	InteractiveChatDiscordSrvAddon
+1	class org/bukkit/craftbukkit/block/impl/CraftBeehive	CMILib~
 1	class org/bukkit/craftbukkit/command/CraftBlockCommandSender	Citizens
-1	class org/bukkit/craftbukkit/damage/CraftDamageSource	VillagersRemember
+1	class org/bukkit/craftbukkit/damage/CraftDamageSource	Vivecraft-Spigot-Extension~
 1	class org/bukkit/craftbukkit/damage/CraftDamageType	ProtocolLib~
-1	class org/bukkit/craftbukkit/entity/CraftAllay	Citizens
+1	class org/bukkit/craftbukkit/entity/AbstractProjectile	Origins-Reborn
 1	class org/bukkit/craftbukkit/entity/CraftAreaEffectCloud	Citizens
 1	class org/bukkit/craftbukkit/entity/CraftArmadillo	Citizens
-1	class org/bukkit/craftbukkit/entity/CraftArrow	Citizens
 1	class org/bukkit/craftbukkit/entity/CraftAxolotl	Citizens
 1	class org/bukkit/craftbukkit/entity/CraftBat	Citizens
 1	class org/bukkit/craftbukkit/entity/CraftBee	Citizens
@@ -203,37 +365,26 @@
 1	class org/bukkit/craftbukkit/entity/CraftBreezeWindCharge	Citizens
 1	class org/bukkit/craftbukkit/entity/CraftCamel	Citizens
 1	class org/bukkit/craftbukkit/entity/CraftCamelHusk	Citizens
-1	class org/bukkit/craftbukkit/entity/CraftCat$CraftType	TARDIS
 1	class org/bukkit/craftbukkit/entity/CraftCaveSpider	Citizens
 1	class org/bukkit/craftbukkit/entity/CraftChestBoat	Citizens
-1	class org/bukkit/craftbukkit/entity/CraftChicken$CraftVariant	TARDIS
 1	class org/bukkit/craftbukkit/entity/CraftCod	Citizens
-1	class org/bukkit/craftbukkit/entity/CraftCopperGolem	Citizens
-1	class org/bukkit/craftbukkit/entity/CraftCow$CraftVariant	TARDIS
 1	class org/bukkit/craftbukkit/entity/CraftCreaking	Citizens
-1	class org/bukkit/craftbukkit/entity/CraftCreature	LagFixer
-1	class org/bukkit/craftbukkit/entity/CraftCreeper	Citizens
 1	class org/bukkit/craftbukkit/entity/CraftCushion	Citizens
 1	class org/bukkit/craftbukkit/entity/CraftDolphin	Citizens
 1	class org/bukkit/craftbukkit/entity/CraftDonkey	Citizens
-1	class org/bukkit/craftbukkit/entity/CraftDragonFireball	Citizens
 1	class org/bukkit/craftbukkit/entity/CraftDrowned	Citizens
-1	class org/bukkit/craftbukkit/entity/CraftEgg	Citizens
 1	class org/bukkit/craftbukkit/entity/CraftElderGuardian	Citizens
 1	class org/bukkit/craftbukkit/entity/CraftEnderCrystal	Citizens
-1	class org/bukkit/craftbukkit/entity/CraftEnderDragon	Citizens
-1	class org/bukkit/craftbukkit/entity/CraftEnderPearl	Citizens
 1	class org/bukkit/craftbukkit/entity/CraftEnderSignal	Citizens
 1	class org/bukkit/craftbukkit/entity/CraftEnderman	Citizens
 1	class org/bukkit/craftbukkit/entity/CraftEndermite	Citizens
-1	class org/bukkit/craftbukkit/entity/CraftEntitySnapshot	Vystorm-Core~
 1	class org/bukkit/craftbukkit/entity/CraftEvoker	Citizens
 1	class org/bukkit/craftbukkit/entity/CraftEvokerFangs	Citizens
 1	class org/bukkit/craftbukkit/entity/CraftExperienceOrb	Citizens
+1	class org/bukkit/craftbukkit/entity/CraftFallingBlock	Citizens
 1	class org/bukkit/craftbukkit/entity/CraftFirework	Citizens
 1	class org/bukkit/craftbukkit/entity/CraftFishHook	Citizens
 1	class org/bukkit/craftbukkit/entity/CraftFox	Citizens
-1	class org/bukkit/craftbukkit/entity/CraftFrog$CraftVariant	TARDIS
 1	class org/bukkit/craftbukkit/entity/CraftGhast	Citizens
 1	class org/bukkit/craftbukkit/entity/CraftGiant	Citizens
 1	class org/bukkit/craftbukkit/entity/CraftGlowItemFrame	Citizens
@@ -245,18 +396,15 @@
 1	class org/bukkit/craftbukkit/entity/CraftHorse	Citizens
 1	class org/bukkit/craftbukkit/entity/CraftHusk	Citizens
 1	class org/bukkit/craftbukkit/entity/CraftIllusioner	Citizens
-1	class org/bukkit/craftbukkit/entity/CraftInteraction	Citizens
 1	class org/bukkit/craftbukkit/entity/CraftIronGolem	Citizens
 1	class org/bukkit/craftbukkit/entity/CraftItemDisplay	Citizens
-1	class org/bukkit/craftbukkit/entity/CraftLargeFireball	Citizens
+1	class org/bukkit/craftbukkit/entity/CraftItemFrame	Citizens
 1	class org/bukkit/craftbukkit/entity/CraftLeash	Citizens
 1	class org/bukkit/craftbukkit/entity/CraftLlama	Citizens
-1	class org/bukkit/craftbukkit/entity/CraftLlamaSpit	Citizens
 1	class org/bukkit/craftbukkit/entity/CraftMagmaCube	Citizens
 1	class org/bukkit/craftbukkit/entity/CraftMarker	Citizens
 1	class org/bukkit/craftbukkit/entity/CraftMinecart	LagFixer
 1	class org/bukkit/craftbukkit/entity/CraftMinecartChest	Citizens
-1	class org/bukkit/craftbukkit/entity/CraftMinecartCommand	Citizens
 1	class org/bukkit/craftbukkit/entity/CraftMinecartFurnace	Citizens
 1	class org/bukkit/craftbukkit/entity/CraftMinecartRideable	Citizens
 1	class org/bukkit/craftbukkit/entity/CraftMule	Citizens
@@ -264,13 +412,12 @@
 1	class org/bukkit/craftbukkit/entity/CraftNautilus	Citizens
 1	class org/bukkit/craftbukkit/entity/CraftOcelot	Citizens
 1	class org/bukkit/craftbukkit/entity/CraftOminousItemSpawner	Citizens
+1	class org/bukkit/craftbukkit/entity/CraftPainting	Citizens
 1	class org/bukkit/craftbukkit/entity/CraftPanda	Citizens
 1	class org/bukkit/craftbukkit/entity/CraftParched	Citizens
 1	class org/bukkit/craftbukkit/entity/CraftParrot	Citizens
 1	class org/bukkit/craftbukkit/entity/CraftPhantom	Citizens
-1	class org/bukkit/craftbukkit/entity/CraftPig$CraftVariant	TARDIS
 1	class org/bukkit/craftbukkit/entity/CraftPigZombie	Citizens
-1	class org/bukkit/craftbukkit/entity/CraftPiglin	Citizens
 1	class org/bukkit/craftbukkit/entity/CraftPiglinBrute	Citizens
 1	class org/bukkit/craftbukkit/entity/CraftPillager	Citizens
 1	class org/bukkit/craftbukkit/entity/CraftPolarBear	Citizens
@@ -285,9 +432,7 @@
 1	class org/bukkit/craftbukkit/entity/CraftSkeleton	Citizens
 1	class org/bukkit/craftbukkit/entity/CraftSkeletonHorse	Citizens
 1	class org/bukkit/craftbukkit/entity/CraftSlime	Citizens
-1	class org/bukkit/craftbukkit/entity/CraftSmallFireball	Citizens
 1	class org/bukkit/craftbukkit/entity/CraftSniffer	Citizens
-1	class org/bukkit/craftbukkit/entity/CraftSnowball	Citizens
 1	class org/bukkit/craftbukkit/entity/CraftSnowman	Citizens
 1	class org/bukkit/craftbukkit/entity/CraftSpectralArrow	Citizens
 1	class org/bukkit/craftbukkit/entity/CraftSpider	Citizens
@@ -295,147 +440,172 @@
 1	class org/bukkit/craftbukkit/entity/CraftStray	Citizens
 1	class org/bukkit/craftbukkit/entity/CraftStrider	Citizens
 1	class org/bukkit/craftbukkit/entity/CraftSulfurCube	Citizens
-1	class org/bukkit/craftbukkit/entity/CraftTNTPrimed	Citizens
 1	class org/bukkit/craftbukkit/entity/CraftTadpole	Citizens
 1	class org/bukkit/craftbukkit/entity/CraftTextDisplay	Citizens
 1	class org/bukkit/craftbukkit/entity/CraftThrownExpBottle	Citizens
 1	class org/bukkit/craftbukkit/entity/CraftTraderLlama	Citizens
-1	class org/bukkit/craftbukkit/entity/CraftTrident	Citizens
-1	class org/bukkit/craftbukkit/entity/CraftTropicalFish	Citizens
 1	class org/bukkit/craftbukkit/entity/CraftTurtle	Citizens
 1	class org/bukkit/craftbukkit/entity/CraftVex	Citizens
-1	class org/bukkit/craftbukkit/entity/CraftVillager$CraftProfession	TARDIS
-1	class org/bukkit/craftbukkit/entity/CraftVillagerZombie	Citizens
+1	class org/bukkit/craftbukkit/entity/CraftVillager$CraftProfession	SimplePets
+1	class org/bukkit/craftbukkit/entity/CraftVillager$CraftType	SimplePets
 1	class org/bukkit/craftbukkit/entity/CraftVindicator	Citizens
 1	class org/bukkit/craftbukkit/entity/CraftWanderingTrader	Citizens
-1	class org/bukkit/craftbukkit/entity/CraftWarden	Citizens
 1	class org/bukkit/craftbukkit/entity/CraftWindCharge	Citizens
 1	class org/bukkit/craftbukkit/entity/CraftWitch	Citizens
 1	class org/bukkit/craftbukkit/entity/CraftWither	Citizens
 1	class org/bukkit/craftbukkit/entity/CraftWitherSkeleton	Citizens
-1	class org/bukkit/craftbukkit/entity/CraftWitherSkull	Citizens
-1	class org/bukkit/craftbukkit/entity/CraftWolf$CraftVariant	TARDIS
+1	class org/bukkit/craftbukkit/entity/CraftWolf$CraftSoundVariant	Nova
 1	class org/bukkit/craftbukkit/entity/CraftZoglin	Citizens
-1	class org/bukkit/craftbukkit/entity/CraftZombie	Citizens
 1	class org/bukkit/craftbukkit/entity/CraftZombieHorse	Citizens
 1	class org/bukkit/craftbukkit/entity/CraftZombieNautilus	Citizens
-1	class org/bukkit/craftbukkit/generator/CraftWorldInfo	Polar
+1	class org/bukkit/craftbukkit/generator/CraftLimitedRegion	TerraformGenerator
+1	class org/bukkit/craftbukkit/generator/CraftWorldInfo	Worlds
+1	class org/bukkit/craftbukkit/inventory/CraftEntityEquipment	MyPet
 1	class org/bukkit/craftbukkit/inventory/CraftInventoryAnvil	Citizens
+1	class org/bukkit/craftbukkit/inventory/CraftInventoryCrafting	InvSeePlusPlus
+1	class org/bukkit/craftbukkit/inventory/CraftInventoryEnchanting	InvSeePlusPlus
+1	class org/bukkit/craftbukkit/inventory/CraftInventoryMerchant	InvSeePlusPlus
+1	class org/bukkit/craftbukkit/inventory/CraftMenuType	InvSeePlusPlus
 1	class org/bukkit/craftbukkit/inventory/CraftMerchantRecipe	ProtocolLib~
+1	class org/bukkit/craftbukkit/inventory/CraftMetaArmor	eco
 1	class org/bukkit/craftbukkit/inventory/CraftMetaBookSigned	TPort
-1	class org/bukkit/craftbukkit/map/CraftMapCursor	ImageFrame
-1	class org/bukkit/craftbukkit/map/CraftMapCursor$CraftType	ImageFrame
-1	class org/bukkit/craftbukkit/map/RenderData	ImageFrame
+1	class org/bukkit/craftbukkit/inventory/CraftResultInventory	InvSeePlusPlus
+1	class org/bukkit/craftbukkit/inventory/CraftShapedRecipe	eco
+1	class org/bukkit/craftbukkit/inventory/CraftShapelessRecipe	eco
+1	class org/bukkit/craftbukkit/inventory/CraftStonecuttingRecipe	eco
+1	class org/bukkit/craftbukkit/inventory/SerializableMeta	LibsDisguises
+1	class org/bukkit/craftbukkit/inventory/trim/CraftTrimMaterial	InteractiveChatDiscordSrvAddon
+1	class org/bukkit/craftbukkit/inventory/trim/CraftTrimPattern	InteractiveChatDiscordSrvAddon
+1	class org/bukkit/craftbukkit/inventory/view/CraftEnchantmentView	Infuse
 1	class org/bukkit/craftbukkit/metadata/EntityMetadataStore	Citizens
-1	class org/bukkit/craftbukkit/persistence/DirtyCraftPersistentDataContainer	Polar
-1	class org/bukkit/craftbukkit/potion/CraftPotionEffectType	ProtocolLib~
-1	class org/bukkit/craftbukkit/profile/CraftPlayerProfile	Vystorm-Core~
+1	class org/bukkit/craftbukkit/persistence/CraftPersistentDataTypeRegistry	eco
+1	class org/bukkit/craftbukkit/potion/CraftPotionUtil	InteractiveChatDiscordSrvAddon
 1	class org/bukkit/craftbukkit/scoreboard/CraftCriteria	SkBee~
 1	class org/bukkit/craftbukkit/util/ApiVersion	SkinsRestorer~
 1	class org/bukkit/craftbukkit/util/BlockStateListPopulator	FastAsyncWorldEdit
-1	class org/bukkit/craftbukkit/util/CraftSpawnCategory	Multiverse-Core~
+1	class org/bukkit/craftbukkit/util/RandomSourceWrapper	TerraformGenerator
 1	class org/bukkit/craftbukkit/util/TransformerLevelAccessor	FastAsyncWorldEdit
-1	class org/bukkit/craftbukkit/util/Versioning	Polar
+1	class org/bukkit/craftbukkit/util/UnsafeList	MyPet
 1	field ca/spottedleaf/moonrise/patches/chunk_system/scheduling/ChunkHolderManager UNLOAD_COOLDOWN:Lnet/minecraft/server/level/TicketType;	FastAsyncWorldEdit
-1	field ca/spottedleaf/moonrise/patches/chunk_system/scheduling/ChunkHolderManager ticketLockArea:Lca/spottedleaf/concurrentutil/lock/ReentrantAreaLock;	Polar
 1	field ca/spottedleaf/moonrise/patches/chunk_system/scheduling/ChunkTaskScheduler loadExecutor:Lca/spottedleaf/concurrentutil/executor/thread/BalancedPrioritisedThreadPool$OrderedStreamGroup$Queue;	squaremap
-1	field ca/spottedleaf/moonrise/patches/chunk_system/scheduling/NewChunkHolder chunkX:I	Polar
-1	field ca/spottedleaf/moonrise/patches/chunk_system/scheduling/NewChunkHolder chunkZ:I	Polar
-1	field ca/spottedleaf/moonrise/patches/chunk_system/scheduling/NewChunkHolder holderData:Lca/spottedleaf/moonrise/patches/chunk_system/level/chunk/ChunkData;	Polar
-1	field ca/spottedleaf/moonrise/patches/chunk_system/scheduling/NewChunkHolder world:Lnet/minecraft/server/level/ServerLevel;	Polar
-1	field io/papermc/paper/configuration/WorldConfiguration anticheat:Lio/papermc/paper/configuration/WorldConfiguration$Anticheat;	Voxy Server Side
-1	field io/papermc/paper/configuration/WorldConfiguration$Anticheat antiXray:Lio/papermc/paper/configuration/WorldConfiguration$Anticheat$AntiXray;	Voxy Server Side
-1	field io/papermc/paper/configuration/WorldConfiguration$Anticheat$AntiXray enabled:Z	Voxy Server Side
-1	field io/papermc/paper/configuration/WorldConfiguration$Anticheat$AntiXray hiddenBlocks:Ljava/util/List;	Voxy Server Side
-1	field io/papermc/paper/configuration/WorldConfiguration$Anticheat$AntiXray maxBlockHeight:I	Voxy Server Side
+1	field ca/spottedleaf/moonrise/patches/chunk_system/scheduling/ChunkTaskScheduler schedulingLockArea:Lca/spottedleaf/concurrentutil/lock/ReentrantAreaLock;	squaremap
+1	field ca/spottedleaf/moonrise/patches/chunk_system/scheduling/task/ChunkLoadTask$ChunkDataLoadTask chunkX:I	Nova
+1	field ca/spottedleaf/moonrise/patches/chunk_system/scheduling/task/ChunkLoadTask$ChunkDataLoadTask chunkZ:I	Nova
+1	field ca/spottedleaf/moonrise/patches/chunk_system/scheduling/task/ChunkLoadTask$ChunkDataLoadTask world:Lnet/minecraft/server/level/ServerLevel;	Nova
+1	field io/papermc/paper/configuration/GlobalConfiguration proxies:Lio/papermc/paper/configuration/GlobalConfiguration$Proxies;	BetterModel
+1	field io/papermc/paper/configuration/WorldConfiguration entities:Lio/papermc/paper/configuration/WorldConfiguration$Entities;	MythicMobs
+1	field io/papermc/paper/configuration/WorldConfiguration misc:Lio/papermc/paper/configuration/WorldConfiguration$Misc;	Worlds
+1	field io/papermc/paper/configuration/WorldConfiguration$Misc disableEndCredits:Z	Worlds
+1	field io/papermc/paper/plugin/entrypoint/LaunchEntryPointHandler INSTANCE:Lio/papermc/paper/plugin/entrypoint/LaunchEntryPointHandler;	Nova
 1	field io/papermc/paper/util/MCUtil MAIN_EXECUTOR:Ljava/util/concurrent/Executor;	FastAsyncWorldEdit
-1	field org/bukkit/craftbukkit/map/RenderData buffer:[B	ImageFrame
-1	method ca/spottedleaf/moonrise/common/PlatformHooks convertNBT(Lcom/mojang/datafixers/DSL$TypeReference;Lcom/mojang/datafixers/DataFixer;Lnet/minecraft/nbt/CompoundTag;II)Lnet/minecraft/nbt/CompoundTag;	Polar
+1	field io/papermc/paper/world/migration/WorldMigrationSupport DIMENSION_DIRECTORIES:Ljava/util/List;	Nova
+1	field io/papermc/paper/world/saveddata/PaperWorldPDC TYPE:Lnet/minecraft/world/level/saveddata/SavedDataType;	Worlds
+1	field org/bukkit/craftbukkit/CraftServer reloadCount:I	Nova
 1	method ca/spottedleaf/moonrise/common/PlatformHooks scheduleChunkLoad(Lnet/minecraft/server/level/ServerLevel;IILnet/minecraft/world/level/chunk/status/ChunkStatus;ZLca/spottedleaf/concurrentutil/util/Priority;Ljava/util/function/Consumer;)V	squaremap
-1	method ca/spottedleaf/moonrise/common/PlatformHooks scheduleChunkLoad(Lnet/minecraft/server/level/ServerLevel;IIZLnet/minecraft/world/level/chunk/status/ChunkStatus;ZLca/spottedleaf/concurrentutil/util/Priority;Ljava/util/function/Consumer;)V	Voxy Server Side
-1	method ca/spottedleaf/moonrise/common/list/ReferenceList copy()Lca/spottedleaf/moonrise/common/list/ReferenceList;	Polar
-1	method ca/spottedleaf/moonrise/common/list/ReferenceList iterator()Ljava/util/Iterator;	Polar
-1	method ca/spottedleaf/moonrise/common/util/CoordinateUtils getChunkSectionKey(III)J	Polar
-1	method ca/spottedleaf/moonrise/common/util/TickThread isTickThread()Z	Polar
-1	method ca/spottedleaf/moonrise/common/util/WorldUtil getMaxSection(Lnet/minecraft/world/level/Level;)I	Polar
-1	method ca/spottedleaf/moonrise/common/util/WorldUtil getMinSection(Lnet/minecraft/world/level/Level;)I	Polar
+1	method ca/spottedleaf/moonrise/common/util/WorldUtil getMinLightSection(Lnet/minecraft/world/level/LevelHeightAccessor;)I	BetterView
+1	method ca/spottedleaf/moonrise/common/util/WorldUtil getTotalLightSections(Lnet/minecraft/world/level/LevelHeightAccessor;)I	BetterView
+1	method ca/spottedleaf/moonrise/patches/chunk_system/io/MoonriseRegionFileIO flush(Lnet/minecraft/server/level/ServerLevel;)V	Worlds
+1	method ca/spottedleaf/moonrise/patches/chunk_system/io/MoonriseRegionFileIO flushRegionStorages(Lnet/minecraft/server/level/ServerLevel;)V	Worlds
 1	method ca/spottedleaf/moonrise/patches/chunk_system/level/ChunkSystemServerLevel moonrise$getChunkTaskScheduler()Lca/spottedleaf/moonrise/patches/chunk_system/scheduling/ChunkTaskScheduler;	squaremap
-1	method ca/spottedleaf/moonrise/patches/chunk_system/level/entity/ChunkEntitySlices <init>(Lnet/minecraft/world/level/Level;IILnet/minecraft/server/level/FullChunkStatus;Lca/spottedleaf/moonrise/patches/chunk_system/level/chunk/ChunkData;II)V	Polar
-1	method ca/spottedleaf/moonrise/patches/chunk_system/level/entity/ChunkEntitySlices setTransient(Z)V	Polar
-1	method ca/spottedleaf/moonrise/patches/chunk_system/level/entity/EntityLookup addEntityChunkEntities(Ljava/util/List;Lnet/minecraft/world/level/ChunkPos;)V	Polar
+1	method ca/spottedleaf/moonrise/patches/chunk_system/level/entity/ChunkEntitySlices getAllEntities()Ljava/util/List;	FastAsyncWorldEdit
+1	method ca/spottedleaf/moonrise/patches/chunk_system/level/entity/ChunkEntitySlices isEmpty()Z	MythicMobs
 1	method ca/spottedleaf/moonrise/patches/chunk_system/level/entity/EntityLookup addNewEntity(Lnet/minecraft/world/entity/Entity;Z)Z	FastAsyncWorldEdit
-1	method ca/spottedleaf/moonrise/patches/chunk_system/level/entity/EntityLookup entitySectionLoad(IILca/spottedleaf/moonrise/patches/chunk_system/level/entity/ChunkEntitySlices;)V	Polar
-1	method ca/spottedleaf/moonrise/patches/chunk_system/level/entity/EntityLookup getAllMapped()Ljava/lang/Iterable;	Polar
-1	method ca/spottedleaf/moonrise/patches/chunk_system/level/entity/EntityLookup getChunk(II)Lca/spottedleaf/moonrise/patches/chunk_system/level/entity/ChunkEntitySlices;	FastAsyncWorldEdit
-1	method ca/spottedleaf/moonrise/patches/chunk_system/level/entity/EntityLookup hasEntity(Ljava/util/UUID;)Z	Polar
-1	method ca/spottedleaf/moonrise/patches/chunk_system/level/poi/PoiChunk <init>(Lnet/minecraft/server/level/ServerLevel;IIII[Lnet/minecraft/world/entity/ai/village/poi/PoiSection;)V	Polar
-1	method ca/spottedleaf/moonrise/patches/chunk_system/level/poi/PoiChunk empty(Lnet/minecraft/server/level/ServerLevel;II)Lca/spottedleaf/moonrise/patches/chunk_system/level/poi/PoiChunk;	Polar
-1	method ca/spottedleaf/moonrise/patches/chunk_system/level/poi/PoiChunk load()V	Polar
-1	method ca/spottedleaf/moonrise/patches/chunk_system/scheduling/ChunkHolderManager getChunkHolders()Ljava/util/List;	Polar
-1	method ca/spottedleaf/moonrise/patches/chunk_system/scheduling/ChunkTaskScheduler scheduleChunkLoad(IILnet/minecraft/world/level/chunk/status/ChunkStatus;ZLca/spottedleaf/concurrentutil/util/Priority;Ljava/util/function/Consumer;)V	Polar
+1	method ca/spottedleaf/moonrise/patches/chunk_system/scheduling/ChunkHolderManager getChunkHolder(II)Lca/spottedleaf/moonrise/patches/chunk_system/scheduling/NewChunkHolder;	squaremap
+1	method ca/spottedleaf/moonrise/patches/chunk_system/scheduling/ChunkHolderManager getChunkHolder(J)Lca/spottedleaf/moonrise/patches/chunk_system/scheduling/NewChunkHolder;	BetterView
+1	method ca/spottedleaf/moonrise/patches/chunk_system/scheduling/NewChunkHolder getChunkIfPresent(Lnet/minecraft/world/level/chunk/status/ChunkStatus;)Lnet/minecraft/world/level/chunk/ChunkAccess;	BetterView
 1	method ca/spottedleaf/moonrise/patches/chunk_system/scheduling/NewChunkHolder getChunkIfPresentUnchecked(Lnet/minecraft/world/level/chunk/status/ChunkStatus;)Lnet/minecraft/world/level/chunk/ChunkAccess;	squaremap
-1	method ca/spottedleaf/moonrise/patches/chunk_system/scheduling/NewChunkHolder getChunkStatus()Lnet/minecraft/server/level/FullChunkStatus;	Polar
-1	method ca/spottedleaf/moonrise/patches/chunk_system/scheduling/NewChunkHolder getCurrentChunk()Lnet/minecraft/world/level/chunk/ChunkAccess;	Polar
-1	method ca/spottedleaf/moonrise/patches/chunk_system/scheduling/NewChunkHolder getEntityChunk()Lca/spottedleaf/moonrise/patches/chunk_system/level/entity/ChunkEntitySlices;	Polar
-1	method ca/spottedleaf/moonrise/patches/chunk_system/scheduling/NewChunkHolder getPoiChunk()Lca/spottedleaf/moonrise/patches/chunk_system/level/poi/PoiChunk;	Polar
-1	method ca/spottedleaf/moonrise/patches/chunk_system/scheduling/NewChunkHolder$ChunkCompletion <init>(Lnet/minecraft/world/level/chunk/ChunkAccess;Lnet/minecraft/world/level/chunk/status/ChunkStatus;)V	Polar
-1	method ca/spottedleaf/moonrise/patches/starlight/light/SWMRNibbleArray <init>()V	Polar
-1	method ca/spottedleaf/moonrise/patches/starlight/light/SWMRNibbleArray <init>([B)V	Polar
-1	method ca/spottedleaf/moonrise/patches/starlight/light/StarLightEngine getEmptySectionsForChunk(Lnet/minecraft/world/level/chunk/ChunkAccess;)[Ljava/lang/Boolean;	Polar
-1	method ca/spottedleaf/moonrise/patches/starlight/light/StarLightInterface lightChunk(Lnet/minecraft/world/level/chunk/ChunkAccess;[Ljava/lang/Boolean;)V	Polar
-1	method io/papermc/paper/FeatureHooks getViewDistance(Lnet/minecraft/server/level/ServerLevel;)I	Polar
-1	method io/papermc/paper/FeatureHooks sendChunkRefreshPackets(Ljava/util/List;Lnet/minecraft/world/level/chunk/LevelChunk;)V	CoordinateOffset
+1	method ca/spottedleaf/moonrise/patches/starlight/light/SWMRNibbleArray isInitialisedVisible()Z	BetterView
+1	method ca/spottedleaf/moonrise/patches/starlight/light/SWMRNibbleArray toVanillaNibble()Lnet/minecraft/world/level/chunk/DataLayer;	FartherViewDistance
+1	method ca/spottedleaf/moonrise/patches/starlight/util/SaveUtil getLightVersion()I	BetterView
+1	method io/papermc/paper/FeatureHooks closeEntityManager(Lnet/minecraft/server/level/ServerLevel;Z)V	Worlds
+1	method io/papermc/paper/FeatureHooks tickEntityManager(Lnet/minecraft/server/level/ServerLevel;)V	Worlds
 1	method io/papermc/paper/adventure/PaperAdventure asVanilla(Lnet/kyori/adventure/text/format/NamedTextColor;)Lnet/minecraft/world/scores/TeamColor;	FancyNpcs
 1	method io/papermc/paper/antixray/ChunkPacketBlockController getChunkPacketInfo(Lnet/minecraft/world/level/chunk/LevelChunk;)Lio/papermc/paper/antixray/ChunkPacketInfo;	FartherViewDistance
-1	method io/papermc/paper/configuration/Configurations$ContextMap builder()Lio/papermc/paper/configuration/Configurations$ContextMap$Builder;	Polar
-1	method io/papermc/paper/configuration/Configurations$ContextMap has(Lio/papermc/paper/configuration/Configurations$ContextKey;)Z	Polar
-1	method io/papermc/paper/configuration/Configurations$ContextMap require(Lio/papermc/paper/configuration/Configurations$ContextKey;)Ljava/lang/Object;	Polar
-1	method io/papermc/paper/configuration/Configurations$ContextMap$Builder build()Lio/papermc/paper/configuration/Configurations$ContextMap;	Polar
-1	method io/papermc/paper/configuration/Configurations$ContextMap$Builder put(Lio/papermc/paper/configuration/Configurations$ContextKey;Ljava/lang/Object;)Lio/papermc/paper/configuration/Configurations$ContextMap$Builder;	Polar
-1	method io/papermc/paper/configuration/PaperConfigurations <init>(Ljava/nio/file/Path;)V	Polar
-1	method io/papermc/paper/configuration/PaperConfigurations createWorldConfig(Lio/papermc/paper/configuration/Configurations$ContextMap;)Lio/papermc/paper/configuration/WorldConfiguration;	Polar
-1	method io/papermc/paper/configuration/PaperConfigurations createWorldConfig(Lio/papermc/paper/configuration/Configurations$ContextMap;Lorg/spongepowered/configurate/util/CheckedFunction;)Ljava/lang/Object;	Polar
-1	method io/papermc/paper/configuration/PaperConfigurations reloadConfigs(Lnet/minecraft/server/dedicated/DedicatedServer;)V	Polar
-1	method io/papermc/paper/network/ChannelInitializeListenerHolder removeListener(Lnet/kyori/adventure/key/Key;)Lio/papermc/paper/network/ChannelInitializeListener;	ProtocolLib
-1	method io/papermc/paper/world/PaperWorldLoader loadWorldData(Lnet/minecraft/server/MinecraftServer;Lnet/minecraft/resources/ResourceKey;Ljava/lang/String;)Lio/papermc/paper/world/PaperWorldLoader$LoadedWorldData;	Polar
-1	method io/papermc/paper/world/PaperWorldLoader$LoadedWorldData bukkitName()Ljava/lang/String;	Polar
-1	method io/papermc/paper/world/PaperWorldLoader$LoadedWorldData levelOverrides()Lio/papermc/paper/world/saveddata/PaperLevelOverrides;	Polar
-1	method io/papermc/paper/world/PaperWorldLoader$LoadedWorldData pdc()Lio/papermc/paper/world/saveddata/PaperWorldPDC;	Polar
-1	method io/papermc/paper/world/PaperWorldLoader$LoadedWorldData uuid()Ljava/util/UUID;	Polar
+1	method io/papermc/paper/command/brigadier/PaperCommandSourceStack getHandle()Lnet/minecraft/commands/CommandSourceStack;	NpcPlugin-Paper
+1	method io/papermc/paper/configuration/GlobalConfiguration get()Lio/papermc/paper/configuration/GlobalConfiguration;	BetterModel
+1	method io/papermc/paper/configuration/GlobalConfiguration$Proxies isProxyOnlineMode()Z	BetterModel
+1	method io/papermc/paper/datacomponent/PaperDataComponentType bukkitToMinecraft(Lio/papermc/paper/datacomponent/DataComponentType;)Lnet/minecraft/core/component/DataComponentType;	Nova
+1	method io/papermc/paper/datacomponent/PaperDataComponentType convertDataComponentValue(Lnet/minecraft/core/component/DataComponentGetter;Lio/papermc/paper/datacomponent/PaperDataComponentType$ValuedImpl;)Ljava/lang/Object;	Nova
+1	method io/papermc/paper/datacomponent/PaperDataComponentType$ValuedImpl getHolder()Lnet/minecraft/core/Holder;	Nova
+1	method io/papermc/paper/event/player/PaperPlayerCustomClickEvent getCommonConnection()Lio/papermc/paper/connection/PlayerCommonConnection;	NpcPlugin-Paper
+1	method io/papermc/paper/event/player/PaperPlayerCustomClickEvent getIdentifier()Lnet/kyori/adventure/key/Key;	NpcPlugin-Paper
+1	method io/papermc/paper/event/player/PaperPlayerCustomClickEvent getTag()Lnet/kyori/adventure/nbt/api/BinaryTagHolder;	NpcPlugin-Paper
+1	method io/papermc/paper/network/ChannelInitializeListenerHolder hasListener(Lnet/kyori/adventure/key/Key;)Z	FreedomChat
+1	method io/papermc/paper/plugin/entrypoint/LaunchEntryPointHandler getStorage()Ljava/util/Map;	Nova
+1	method io/papermc/paper/plugin/provider/PluginProvider getMeta()Lio/papermc/paper/plugin/configuration/PluginMeta;	Nova
+1	method io/papermc/paper/plugin/provider/type/paper/PaperPluginParent$PaperBootstrapProvider getSource()Ljava/nio/file/Path;	Nova
+1	method io/papermc/paper/plugin/storage/ProviderStorage getRegisteredProviders()Ljava/lang/Iterable;	Nova
+1	method io/papermc/paper/registry/data/dialog/body/PlainMessageBodyImpl <init>(Lnet/kyori/adventure/text/Component;)V	NpcPlugin-Paper
+1	method io/papermc/paper/registry/data/dialog/input/TextDialogInputImpl$BuilderImpl <init>(Ljava/lang/String;Lnet/kyori/adventure/text/Component;)V	NpcPlugin-Paper
+1	method io/papermc/paper/registry/data/dialog/input/TextDialogInputImpl$BuilderImpl width(I)Lio/papermc/paper/registry/data/dialog/input/TextDialogInput$Builder;	NpcPlugin-Paper
+1	method io/papermc/paper/registry/data/dialog/type/MultiActionTypeImpl$BuilderImpl <init>(Ljava/util/List;)V	NpcPlugin-Paper
+1	method io/papermc/paper/registry/data/dialog/type/MultiActionTypeImpl$BuilderImpl columns(I)Lio/papermc/paper/registry/data/dialog/type/MultiActionType$Builder;	NpcPlugin-Paper
+1	method io/papermc/paper/registry/entry/RegistryTypeMapper <init>(Ljava/util/function/BiFunction;)V	eco
+1	method io/papermc/paper/registry/legacy/DelayedRegistry delegate()Lorg/bukkit/Registry;	eco
+1	method io/papermc/paper/tag/TagEventConfig apiRegistryKey()Lio/papermc/paper/registry/RegistryKey;	Nova
+1	method io/papermc/paper/threadedregions/EntityScheduler$EntitySchedulerTickList getAllSchedulers()[Lio/papermc/paper/threadedregions/EntityScheduler;	MagicSpells
+1	method io/papermc/paper/world/PaperWorldLoader loadWorldData(Lnet/minecraft/server/MinecraftServer;Lnet/minecraft/resources/ResourceKey;Ljava/lang/String;)Lio/papermc/paper/world/PaperWorldLoader$LoadedWorldData;	Worlds
+1	method io/papermc/paper/world/PaperWorldLoader$LoadedWorldData bukkitName()Ljava/lang/String;	Worlds
+1	method io/papermc/paper/world/PaperWorldLoader$LoadedWorldData levelOverrides()Lio/papermc/paper/world/saveddata/PaperLevelOverrides;	Worlds
+1	method io/papermc/paper/world/PaperWorldLoader$LoadedWorldData pdc()Lio/papermc/paper/world/saveddata/PaperWorldPDC;	Worlds
+1	method io/papermc/paper/world/PaperWorldLoader$LoadedWorldData uuid()Ljava/util/UUID;	Worlds
+1	method io/papermc/paper/world/flag/PaperFeatureFlagProviderImpl fromNms(Lnet/minecraft/world/flag/FeatureFlagSet;)Ljava/util/Set;	Worlds
+1	method io/papermc/paper/world/migration/WorldFolderMigration migrateApiWorld(Lnet/minecraft/world/level/storage/LevelStorageSource$LevelStorageAccess;Lnet/minecraft/core/HolderLookup$Provider;Ljava/lang/String;Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/resources/ResourceKey;)V	Worlds
+1	method io/papermc/paper/world/migration/WorldFolderMigration warnAndDelayStartupMigration()V	Worlds
 1	method io/papermc/paper/world/saveddata/PaperLevelOverrides getRespawnData()Lnet/minecraft/world/level/storage/LevelData$RespawnData;	squaremap
-1	method io/papermc/paper/world/saveddata/PaperLevelOverrides setDifficulty(Lnet/minecraft/world/Difficulty;)V	Polar
-1	method io/papermc/paper/world/saveddata/PaperLevelOverrides setHardcore(Z)V	Polar
-1	method io/papermc/paper/world/saveddata/PaperLevelOverrides setSpawn(Lnet/minecraft/world/level/storage/LevelData$RespawnData;)V	Polar
-1	method org/bukkit/craftbukkit/CraftChunk <init>(Lnet/minecraft/world/level/chunk/LevelChunk;)V	FartherViewDistance
-1	method org/bukkit/craftbukkit/CraftGameRule getHandle()Ljava/lang/Object;	Polar
-1	method org/bukkit/craftbukkit/CraftRegionAccessor getHandle()Lnet/minecraft/world/level/WorldGenLevel;	TARDIS
-1	method org/bukkit/craftbukkit/CraftServer getBiomeProvider(Ljava/lang/String;)Lorg/bukkit/generator/BiomeProvider;	Polar
-1	method org/bukkit/craftbukkit/CraftServer getDefaultGameMode()Lorg/bukkit/GameMode;	Polar
+1	method io/papermc/paper/world/saveddata/PaperLevelOverrides setHardcore(Z)V	Worlds
+1	method io/papermc/paper/world/saveddata/PaperLevelOverrides setInitialized(Z)V	Worlds
+1	method io/papermc/paper/world/saveddata/PaperWorldPDC persistentData()Lorg/bukkit/craftbukkit/persistence/CraftPersistentDataContainer;	Worlds
+1	method io/papermc/paper/world/saveddata/PaperWorldPDC setDirty()V	Worlds
+1	method io/papermc/paper/world/saveddata/PaperWorldPDC setFrom(Lorg/bukkit/craftbukkit/persistence/CraftPersistentDataContainer;)V	Worlds
+1	method org/bukkit/craftbukkit/CraftArt bukkitToMinecraftHolder(Lorg/bukkit/Art;)Lnet/minecraft/core/Holder;	LibsDisguises
+1	method org/bukkit/craftbukkit/CraftArt minecraftHolderToBukkit(Lnet/minecraft/core/Holder;)Lorg/bukkit/Art;	LibsDisguises
+1	method org/bukkit/craftbukkit/CraftChunk getCraftWorld()Lorg/bukkit/craftbukkit/CraftWorld;	FartherViewDistance
+1	method org/bukkit/craftbukkit/CraftEquipmentSlot getSlot(Lnet/minecraft/world/entity/EquipmentSlot;)Lorg/bukkit/inventory/EquipmentSlot;	InteractiveChatDiscordSrvAddon
+1	method org/bukkit/craftbukkit/CraftServer getBiomeProvider(Ljava/lang/String;)Lorg/bukkit/generator/BiomeProvider;	Worlds
 1	method org/bukkit/craftbukkit/CraftServer getEntityMetadata()Lorg/bukkit/craftbukkit/metadata/EntityMetadataStore;	Citizens
-1	method org/bukkit/craftbukkit/CraftServer getGenerator(Ljava/lang/String;)Lorg/bukkit/generator/ChunkGenerator;	Polar
-1	method org/bukkit/craftbukkit/CraftServer getWorld(Lorg/bukkit/NamespacedKey;)Lorg/bukkit/World;	Polar
-1	method org/bukkit/craftbukkit/CraftServer getWorldContainer()Ljava/io/File;	Polar
-1	method org/bukkit/craftbukkit/CraftServer isPrimaryThread()Z	Polar
-1	method org/bukkit/craftbukkit/CraftSound bukkitToMinecraft(Lorg/bukkit/Sound;)Lnet/minecraft/sounds/SoundEvent;	Citizens
+1	method org/bukkit/craftbukkit/CraftServer getGenerator(Ljava/lang/String;)Lorg/bukkit/generator/ChunkGenerator;	Worlds
+1	method org/bukkit/craftbukkit/CraftServer getTPS()[D	eco
+1	method org/bukkit/craftbukkit/CraftServer getWorld(Lnet/kyori/adventure/key/Key;)Lorg/bukkit/World;	Worlds
+1	method org/bukkit/craftbukkit/CraftServer getWorlds()Ljava/util/List;	InvSeePlusPlus
+1	method org/bukkit/craftbukkit/CraftWorld createEntity(Lorg/bukkit/Location;Ljava/lang/Class;)Lorg/bukkit/entity/Entity;	eco
+1	method org/bukkit/craftbukkit/CraftWorld createEntity(Lorg/bukkit/Location;Ljava/lang/Class;Z)Lnet/minecraft/world/entity/Entity;	PhoenixCratesLite
 1	method org/bukkit/craftbukkit/CraftWorld getChunkAtAsync(IIZZ)Ljava/util/concurrent/CompletableFuture;	FastAsyncWorldEdit
+1	method org/bukkit/craftbukkit/CraftWorld getGameRuleValue(Lorg/bukkit/GameRule;)Ljava/lang/Object;	MyPet
+1	method org/bukkit/craftbukkit/CraftWorld getHighestBlockAt(Lorg/bukkit/Location;)Lorg/bukkit/block/Block;	InvSeePlusPlus
+1	method org/bukkit/craftbukkit/CraftWorld getMaxHeight()I	MythicMobs
+1	method org/bukkit/craftbukkit/CraftWorld getMinHeight()I	MythicMobs
+1	method org/bukkit/craftbukkit/CraftWorld getNMSEntities()Ljava/lang/Iterable;	RoseStacker
+1	method org/bukkit/craftbukkit/CraftWorld getSpawnLimit(Lorg/bukkit/entity/SpawnCategory;)I	MythicMobs
+1	method org/bukkit/craftbukkit/CraftWorld getSpawnLocation()Lorg/bukkit/Location;	InvSeePlusPlus
+1	method org/bukkit/craftbukkit/CraftWorld getUID()Ljava/util/UUID;	UltraCosmetics
 1	method org/bukkit/craftbukkit/CraftWorld getWorldPath()Ljava/nio/file/Path;	squaremap
-1	method org/bukkit/craftbukkit/CraftWorld isChunkLoaded(II)Z	Axiom Paper Plugin
-1	method org/bukkit/craftbukkit/block/CraftBiome bukkitToMinecraftHolder(Lorg/bukkit/block/Biome;)Lnet/minecraft/core/Holder;	FartherViewDistance
+1	method org/bukkit/craftbukkit/CraftWorld isChunkLoaded(II)Z	AxiomPaper
+1	method org/bukkit/craftbukkit/advancement/CraftAdvancement getHandle()Lnet/minecraft/advancements/AdvancementHolder;	InteractiveChatDiscordSrvAddon
+1	method org/bukkit/craftbukkit/attribute/CraftAttribute bukkitToMinecraftHolder(Lorg/bukkit/attribute/Attribute;)Lnet/minecraft/core/Holder;	MythicMobs
+1	method org/bukkit/craftbukkit/attribute/CraftAttributeInstance <init>(Lnet/minecraft/world/entity/ai/attributes/AttributeInstance;Lorg/bukkit/attribute/Attribute;)V	MythicMobs
+1	method org/bukkit/craftbukkit/attribute/CraftAttributeInstance convert(Lorg/bukkit/attribute/AttributeModifier;)Lnet/minecraft/world/entity/ai/attributes/AttributeModifier;	UltraCosmetics
+1	method org/bukkit/craftbukkit/attribute/CraftAttributeMap <init>(Lnet/minecraft/world/entity/ai/attributes/AttributeMap;)V	MyPet
 1	method org/bukkit/craftbukkit/block/CraftBiome minecraftHolderToBukkit(Lnet/minecraft/core/Holder;)Lorg/bukkit/block/Biome;	FartherViewDistance
 1	method org/bukkit/craftbukkit/block/CraftBlock at(Lnet/minecraft/world/level/LevelAccessor;Lnet/minecraft/core/BlockPos;)Lorg/bukkit/craftbukkit/block/CraftBlock;	FastAsyncWorldEdit
-1	method org/bukkit/craftbukkit/block/CraftBlock blockFaceToNotch(Lorg/bukkit/block/BlockFace;)Lnet/minecraft/core/Direction;	VillagersRemember
-1	method org/bukkit/craftbukkit/block/CraftBlock notchToBlockFace(Lnet/minecraft/core/Direction;)Lorg/bukkit/block/BlockFace;	Axiom Paper Plugin
-1	method org/bukkit/craftbukkit/block/CraftBlockState <init>(Lorg/bukkit/World;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)V	Axiom Paper Plugin
+1	method org/bukkit/craftbukkit/block/CraftBlock blockFaceToNotch(Lorg/bukkit/block/BlockFace;)Lnet/minecraft/core/Direction;	Images
+1	method org/bukkit/craftbukkit/block/CraftBlock getLocation()Lorg/bukkit/Location;	AxMinions
+1	method org/bukkit/craftbukkit/block/CraftBlock getState()Lorg/bukkit/block/BlockState;	AxMinions
+1	method org/bukkit/craftbukkit/block/CraftBlockState <init>(Lorg/bukkit/World;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)V	AxiomPaper
 1	method org/bukkit/craftbukkit/block/CraftBlockState getBlockData()Lorg/bukkit/block/data/BlockData;	FastAsyncWorldEdit
 1	method org/bukkit/craftbukkit/block/CraftBlockState getPosition()Lnet/minecraft/core/BlockPos;	FastAsyncWorldEdit
+1	method org/bukkit/craftbukkit/block/banner/CraftPatternType bukkitToMinecraftHolder(Lorg/bukkit/block/banner/PatternType;)Lnet/minecraft/core/Holder;	InteractiveChatDiscordSrvAddon
 1	method org/bukkit/craftbukkit/block/data/CraftBlockData getAsString()Ljava/lang/String;	FastAsyncWorldEdit
-1	method org/bukkit/craftbukkit/damage/CraftDamageSource getHandle()Lnet/minecraft/world/damagesource/DamageSource;	VillagersRemember
+1	method org/bukkit/craftbukkit/block/data/CraftBlockData getMaterial()Lorg/bukkit/Material;	TerraformGenerator
+1	method org/bukkit/craftbukkit/boss/CraftBossBar getHandle()Lnet/minecraft/server/level/ServerBossEvent;	InteractiveChat
+1	method org/bukkit/craftbukkit/enchantments/CraftEnchantment <init>(Lnet/minecraft/core/Holder;)V	eco
+1	method org/bukkit/craftbukkit/enchantments/CraftEnchantment getKey()Lorg/bukkit/NamespacedKey;	eco
+1	method org/bukkit/craftbukkit/entity/AbstractProjectile getHandle()Lnet/minecraft/world/entity/projectile/Projectile;	Origins-Reborn
 1	method org/bukkit/craftbukkit/entity/CraftAllay <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/animal/allay/Allay;)V	Citizens
+1	method org/bukkit/craftbukkit/entity/CraftAllay getHandle()Lnet/minecraft/world/entity/animal/allay/Allay;	Origins-Reborn
 1	method org/bukkit/craftbukkit/entity/CraftAreaEffectCloud <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/AreaEffectCloud;)V	Citizens
 1	method org/bukkit/craftbukkit/entity/CraftArmadillo <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/animal/armadillo/Armadillo;)V	Citizens
-1	method org/bukkit/craftbukkit/entity/CraftArmorStand <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/decoration/ArmorStand;)V	Citizens
-1	method org/bukkit/craftbukkit/entity/CraftArmorStand getHandle()Lnet/minecraft/world/entity/decoration/ArmorStand;	TARDIS
-1	method org/bukkit/craftbukkit/entity/CraftArrow <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/projectile/arrow/Arrow;)V	Citizens
+1	method org/bukkit/craftbukkit/entity/CraftArmorStand getHandle()Lnet/minecraft/world/entity/decoration/ArmorStand;	UltraCosmetics
 1	method org/bukkit/craftbukkit/entity/CraftAxolotl <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/animal/axolotl/Axolotl;)V	Citizens
 1	method org/bukkit/craftbukkit/entity/CraftBat <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/ambient/Bat;)V	Citizens
 1	method org/bukkit/craftbukkit/entity/CraftBee <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/animal/bee/Bee;)V	Citizens
@@ -449,47 +619,68 @@
 1	method org/bukkit/craftbukkit/entity/CraftCamel <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/animal/camel/Camel;)V	Citizens
 1	method org/bukkit/craftbukkit/entity/CraftCamelHusk <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/animal/camel/CamelHusk;)V	Citizens
 1	method org/bukkit/craftbukkit/entity/CraftCat <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/animal/feline/Cat;)V	Citizens
-1	method org/bukkit/craftbukkit/entity/CraftCat$CraftType bukkitToMinecraftHolder(Lorg/bukkit/entity/Cat$Type;)Lnet/minecraft/core/Holder;	TARDIS
+1	method org/bukkit/craftbukkit/entity/CraftCat$CraftType bukkitToMinecraftHolder(Lorg/bukkit/entity/Cat$Type;)Lnet/minecraft/core/Holder;	LibsDisguises
 1	method org/bukkit/craftbukkit/entity/CraftCaveSpider <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/monster/spider/CaveSpider;)V	Citizens
 1	method org/bukkit/craftbukkit/entity/CraftChestBoat <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/vehicle/boat/AbstractChestBoat;)V	Citizens
 1	method org/bukkit/craftbukkit/entity/CraftChicken <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/animal/chicken/Chicken;)V	Citizens
-1	method org/bukkit/craftbukkit/entity/CraftChicken$CraftVariant bukkitToMinecraftHolder(Lorg/bukkit/entity/Chicken$Variant;)Lnet/minecraft/core/Holder;	TARDIS
+1	method org/bukkit/craftbukkit/entity/CraftChicken getHandle()Lnet/minecraft/world/entity/animal/chicken/Chicken;	MythicMobs
+1	method org/bukkit/craftbukkit/entity/CraftChicken$CraftVariant bukkitToMinecraftHolder(Lorg/bukkit/entity/Chicken$Variant;)Lnet/minecraft/core/Holder;	LibsDisguises
 1	method org/bukkit/craftbukkit/entity/CraftCod <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/animal/fish/Cod;)V	Citizens
 1	method org/bukkit/craftbukkit/entity/CraftCopperGolem <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/animal/golem/CopperGolem;)V	Citizens
+1	method org/bukkit/craftbukkit/entity/CraftCopperGolem getHandle()Lnet/minecraft/world/entity/animal/golem/CopperGolem;	MyPet
 1	method org/bukkit/craftbukkit/entity/CraftCow <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/animal/cow/Cow;)V	Citizens
-1	method org/bukkit/craftbukkit/entity/CraftCow$CraftVariant bukkitToMinecraftHolder(Lorg/bukkit/entity/Cow$Variant;)Lnet/minecraft/core/Holder;	TARDIS
+1	method org/bukkit/craftbukkit/entity/CraftCow$CraftVariant bukkitToMinecraftHolder(Lorg/bukkit/entity/Cow$Variant;)Lnet/minecraft/core/Holder;	LibsDisguises
 1	method org/bukkit/craftbukkit/entity/CraftCreaking <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/monster/creaking/Creaking;)V	Citizens
-1	method org/bukkit/craftbukkit/entity/CraftCreature getHandle()Lnet/minecraft/world/entity/PathfinderMob;	LagFixer
 1	method org/bukkit/craftbukkit/entity/CraftCreeper <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/monster/Creeper;)V	Citizens
+1	method org/bukkit/craftbukkit/entity/CraftCreeper getHandle()Lnet/minecraft/world/entity/monster/Creeper;	RoseStacker
 1	method org/bukkit/craftbukkit/entity/CraftCushion <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/decoration/Cushion;)V	Citizens
 1	method org/bukkit/craftbukkit/entity/CraftDolphin <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/animal/dolphin/Dolphin;)V	Citizens
 1	method org/bukkit/craftbukkit/entity/CraftDonkey <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/animal/equine/Donkey;)V	Citizens
-1	method org/bukkit/craftbukkit/entity/CraftDragonFireball <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/projectile/hurtingprojectile/DragonFireball;)V	Citizens
 1	method org/bukkit/craftbukkit/entity/CraftDrowned <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/monster/zombie/Drowned;)V	Citizens
-1	method org/bukkit/craftbukkit/entity/CraftEgg <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/projectile/throwableitemprojectile/ThrownEgg;)V	Citizens
 1	method org/bukkit/craftbukkit/entity/CraftElderGuardian <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/monster/ElderGuardian;)V	Citizens
 1	method org/bukkit/craftbukkit/entity/CraftEnderCrystal <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/boss/enderdragon/EndCrystal;)V	Citizens
 1	method org/bukkit/craftbukkit/entity/CraftEnderDragon <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/boss/enderdragon/EnderDragon;)V	Citizens
-1	method org/bukkit/craftbukkit/entity/CraftEnderPearl <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/projectile/throwableitemprojectile/ThrownEnderpearl;)V	Citizens
+1	method org/bukkit/craftbukkit/entity/CraftEnderDragon getHandle()Lnet/minecraft/world/entity/boss/enderdragon/EnderDragon;	UltraCosmetics
 1	method org/bukkit/craftbukkit/entity/CraftEnderSignal <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/projectile/EyeOfEnder;)V	Citizens
 1	method org/bukkit/craftbukkit/entity/CraftEnderman <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/monster/Enderman;)V	Citizens
 1	method org/bukkit/craftbukkit/entity/CraftEndermite <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/monster/Endermite;)V	Citizens
-1	method org/bukkit/craftbukkit/entity/CraftEntity getHandleRaw()Lnet/minecraft/world/entity/Entity;	Polar
+1	method org/bukkit/craftbukkit/entity/CraftEntity getEffectivePermissions()Ljava/util/Set;	BetterHud
+1	method org/bukkit/craftbukkit/entity/CraftEntity getEntity(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/Entity;)Lorg/bukkit/craftbukkit/entity/CraftEntity;	eco
+1	method org/bukkit/craftbukkit/entity/CraftEntity getLastDamageCause()Lorg/bukkit/event/entity/EntityDamageEvent;	BetterHud
+1	method org/bukkit/craftbukkit/entity/CraftEntity getNearbyEntities(DDD)Ljava/util/List;	UltraCosmetics
 1	method org/bukkit/craftbukkit/entity/CraftEntity getPassengers()Ljava/util/List;	Citizens
-1	method org/bukkit/craftbukkit/entity/CraftEntity getScheduler()Lio/papermc/paper/threadedregions/scheduler/EntityScheduler;	squaremap
-1	method org/bukkit/craftbukkit/entity/CraftEntity getType()Lorg/bukkit/entity/EntityType;	Citizens
-1	method org/bukkit/craftbukkit/entity/CraftEntity remove()V	Citizens
-1	method org/bukkit/craftbukkit/entity/CraftEntityType bukkitToMinecraft(Lorg/bukkit/entity/EntityType;)Lnet/minecraft/world/entity/EntityType;	HoloMobHealth
+1	method org/bukkit/craftbukkit/entity/CraftEntity getTrackedBy()Ljava/util/Set;	BetterModel
+1	method org/bukkit/craftbukkit/entity/CraftEntity getVelocity()Lorg/bukkit/util/Vector;	magnetic
+1	method org/bukkit/craftbukkit/entity/CraftEntity hasPermission(Ljava/lang/String;)Z	BetterHud
+1	method org/bukkit/craftbukkit/entity/CraftEntity hasPermission(Lorg/bukkit/permissions/Permission;)Z	BetterHud
+1	method org/bukkit/craftbukkit/entity/CraftEntity hashCode()I	BetterModel
+1	method org/bukkit/craftbukkit/entity/CraftEntity isPermissionSet(Ljava/lang/String;)Z	BetterHud
+1	method org/bukkit/craftbukkit/entity/CraftEntity isPermissionSet(Lorg/bukkit/permissions/Permission;)Z	BetterHud
+1	method org/bukkit/craftbukkit/entity/CraftEntity isVisualFire()Z	SimplePets
+1	method org/bukkit/craftbukkit/entity/CraftEntity permissionValue(Ljava/lang/String;)Lnet/kyori/adventure/util/TriState;	BetterHud
+1	method org/bukkit/craftbukkit/entity/CraftEntity permissionValue(Lorg/bukkit/permissions/Permission;)Lnet/kyori/adventure/util/TriState;	BetterHud
+1	method org/bukkit/craftbukkit/entity/CraftEntity playEffect(Lorg/bukkit/EntityEffect;)V	NpcPlugin-Paper
+1	method org/bukkit/craftbukkit/entity/CraftEntity recalculatePermissions()V	BetterHud
+1	method org/bukkit/craftbukkit/entity/CraftEntity removePassenger(Lorg/bukkit/entity/Entity;)Z	BetterModel
+1	method org/bukkit/craftbukkit/entity/CraftEntity setGravity(Z)V	SimplePets
+1	method org/bukkit/craftbukkit/entity/CraftEntity setLastDamageCause(Lorg/bukkit/event/entity/EntityDamageEvent;)V	BetterHud
+1	method org/bukkit/craftbukkit/entity/CraftEntity setMetadata(Ljava/lang/String;Lorg/bukkit/metadata/MetadataValue;)V	GadgetsMenu
+1	method org/bukkit/craftbukkit/entity/CraftEntity setRotation(FF)V	BetterChairs
+1	method org/bukkit/craftbukkit/entity/CraftEntity setTicksLived(I)V	BigDoors
+1	method org/bukkit/craftbukkit/entity/CraftEntity setVelocity(Lorg/bukkit/util/Vector;)V	magnetic
+1	method org/bukkit/craftbukkit/entity/CraftEntity setVisualFire(Z)V	SimplePets
+1	method org/bukkit/craftbukkit/entity/CraftEntityType bukkitToMinecraftHolder(Lorg/bukkit/entity/EntityType;)Lnet/minecraft/core/Holder;	InteractiveChatDiscordSrvAddon
 1	method org/bukkit/craftbukkit/entity/CraftEvoker <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/monster/illager/Evoker;)V	Citizens
 1	method org/bukkit/craftbukkit/entity/CraftEvokerFangs <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/projectile/EvokerFangs;)V	Citizens
 1	method org/bukkit/craftbukkit/entity/CraftExperienceOrb <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/ExperienceOrb;)V	Citizens
 1	method org/bukkit/craftbukkit/entity/CraftFallingBlock <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/item/FallingBlockEntity;)V	Citizens
-1	method org/bukkit/craftbukkit/entity/CraftFallingBlock getHandle()Lnet/minecraft/world/entity/item/FallingBlockEntity;	SunLight
 1	method org/bukkit/craftbukkit/entity/CraftFirework <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/projectile/FireworkRocketEntity;)V	Citizens
 1	method org/bukkit/craftbukkit/entity/CraftFishHook <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/projectile/FishingHook;)V	Citizens
 1	method org/bukkit/craftbukkit/entity/CraftFox <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/animal/fox/Fox;)V	Citizens
 1	method org/bukkit/craftbukkit/entity/CraftFrog <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/animal/frog/Frog;)V	Citizens
-1	method org/bukkit/craftbukkit/entity/CraftFrog$CraftVariant bukkitToMinecraftHolder(Lorg/bukkit/entity/Frog$Variant;)Lnet/minecraft/core/Holder;	TARDIS
+1	method org/bukkit/craftbukkit/entity/CraftFrog getVariant()Lorg/bukkit/entity/Frog$Variant;	PhoenixCratesLite
+1	method org/bukkit/craftbukkit/entity/CraftFrog setVariant(Lorg/bukkit/entity/Frog$Variant;)V	PhoenixCratesLite
+1	method org/bukkit/craftbukkit/entity/CraftFrog$CraftVariant bukkitToMinecraftHolder(Lorg/bukkit/entity/Frog$Variant;)Lnet/minecraft/core/Holder;	LibsDisguises
 1	method org/bukkit/craftbukkit/entity/CraftGhast <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/monster/Ghast;)V	Citizens
 1	method org/bukkit/craftbukkit/entity/CraftGiant <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/monster/Giant;)V	Citizens
 1	method org/bukkit/craftbukkit/entity/CraftGlowItemFrame <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/decoration/GlowItemFrame;)V	Citizens
@@ -499,65 +690,118 @@
 1	method org/bukkit/craftbukkit/entity/CraftHappyGhast <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/animal/happyghast/HappyGhast;)V	Citizens
 1	method org/bukkit/craftbukkit/entity/CraftHoglin <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/monster/hoglin/Hoglin;)V	Citizens
 1	method org/bukkit/craftbukkit/entity/CraftHorse <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/animal/equine/Horse;)V	Citizens
-1	method org/bukkit/craftbukkit/entity/CraftHumanEntity hasPermission(Ljava/lang/String;)Z	Voxy Server Side
+1	method org/bukkit/craftbukkit/entity/CraftHumanEntity <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/player/Player;)V	InvSeePlusPlus
+1	method org/bukkit/craftbukkit/entity/CraftHumanEntity getInventory()Lorg/bukkit/inventory/PlayerInventory;	InvSeePlusPlus
+1	method org/bukkit/craftbukkit/entity/CraftHumanEntity getLocation()Lorg/bukkit/Location;	MyPet
+1	method org/bukkit/craftbukkit/entity/CraftHumanEntity isGliding()Z	MyPet
 1	method org/bukkit/craftbukkit/entity/CraftHusk <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/monster/zombie/Husk;)V	Citizens
 1	method org/bukkit/craftbukkit/entity/CraftIllusioner <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/monster/illager/Illusioner;)V	Citizens
-1	method org/bukkit/craftbukkit/entity/CraftInteraction <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/Interaction;)V	Citizens
 1	method org/bukkit/craftbukkit/entity/CraftIronGolem <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/animal/golem/IronGolem;)V	Citizens
 1	method org/bukkit/craftbukkit/entity/CraftItem <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/item/ItemEntity;)V	Citizens
 1	method org/bukkit/craftbukkit/entity/CraftItemDisplay <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/Display$ItemDisplay;)V	Citizens
 1	method org/bukkit/craftbukkit/entity/CraftItemFrame <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/decoration/ItemFrame;)V	Citizens
-1	method org/bukkit/craftbukkit/entity/CraftItemFrame getHandle()Lnet/minecraft/world/entity/decoration/ItemFrame;	TARDIS
-1	method org/bukkit/craftbukkit/entity/CraftLargeFireball <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/projectile/hurtingprojectile/LargeFireball;)V	Citizens
 1	method org/bukkit/craftbukkit/entity/CraftLeash <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/decoration/LeashFenceKnotEntity;)V	Citizens
-1	method org/bukkit/craftbukkit/entity/CraftLivingEntity getPersistentDataContainer()Lorg/bukkit/craftbukkit/persistence/CraftPersistentDataContainer;	TARDIS
-1	method org/bukkit/craftbukkit/entity/CraftLivingEntity getTrackedBy()Ljava/util/Set;	Emotecraft
+1	method org/bukkit/craftbukkit/entity/CraftLivingEntity getAttribute(Lorg/bukkit/attribute/Attribute;)Lorg/bukkit/attribute/AttributeInstance;	MythicMobs
+1	method org/bukkit/craftbukkit/entity/CraftLivingEntity getEffectivePermissions()Ljava/util/Set;	BetterHud
+1	method org/bukkit/craftbukkit/entity/CraftLivingEntity getEquipment()Lorg/bukkit/inventory/EntityEquipment;	BetterHud
+1	method org/bukkit/craftbukkit/entity/CraftLivingEntity getLastDamageCause()Lorg/bukkit/event/entity/EntityDamageEvent;	BetterHud
+1	method org/bukkit/craftbukkit/entity/CraftLivingEntity getLocation()Lorg/bukkit/Location;	SimplePets
+1	method org/bukkit/craftbukkit/entity/CraftLivingEntity getPersistentDataContainer()Lorg/bukkit/craftbukkit/persistence/CraftPersistentDataContainer;	BetterHud
+1	method org/bukkit/craftbukkit/entity/CraftLivingEntity getTrackedBy()Ljava/util/Set;	emotecraft
+1	method org/bukkit/craftbukkit/entity/CraftLivingEntity getWorld()Lorg/bukkit/World;	BetterModel
+1	method org/bukkit/craftbukkit/entity/CraftLivingEntity hasPermission(Ljava/lang/String;)Z	BetterHud
+1	method org/bukkit/craftbukkit/entity/CraftLivingEntity hasPermission(Lorg/bukkit/permissions/Permission;)Z	BetterHud
+1	method org/bukkit/craftbukkit/entity/CraftLivingEntity isDead()Z	SimplePets
+1	method org/bukkit/craftbukkit/entity/CraftLivingEntity isPermissionSet(Ljava/lang/String;)Z	BetterHud
+1	method org/bukkit/craftbukkit/entity/CraftLivingEntity isPermissionSet(Lorg/bukkit/permissions/Permission;)Z	BetterHud
+1	method org/bukkit/craftbukkit/entity/CraftLivingEntity isValid()Z	SimplePets
+1	method org/bukkit/craftbukkit/entity/CraftLivingEntity permissionValue(Ljava/lang/String;)Lnet/kyori/adventure/util/TriState;	BetterHud
+1	method org/bukkit/craftbukkit/entity/CraftLivingEntity permissionValue(Lorg/bukkit/permissions/Permission;)Lnet/kyori/adventure/util/TriState;	BetterHud
+1	method org/bukkit/craftbukkit/entity/CraftLivingEntity remove()V	SimplePets
+1	method org/bukkit/craftbukkit/entity/CraftLivingEntity setCustomName(Ljava/lang/String;)V	SimplePets
+1	method org/bukkit/craftbukkit/entity/CraftLivingEntity setCustomNameVisible(Z)V	SimplePets
+1	method org/bukkit/craftbukkit/entity/CraftLivingEntity setInvisible(Z)V	MyPet
+1	method org/bukkit/craftbukkit/entity/CraftLivingEntity setLastDamageCause(Lorg/bukkit/event/entity/EntityDamageEvent;)V	BetterHud
 1	method org/bukkit/craftbukkit/entity/CraftLlama <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/animal/equine/Llama;)V	Citizens
-1	method org/bukkit/craftbukkit/entity/CraftLlamaSpit <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/projectile/LlamaSpit;)V	Citizens
 1	method org/bukkit/craftbukkit/entity/CraftMagmaCube <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/monster/cubemob/MagmaCube;)V	Citizens
 1	method org/bukkit/craftbukkit/entity/CraftMannequin <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/decoration/Mannequin;)V	Citizens
 1	method org/bukkit/craftbukkit/entity/CraftMarker <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/Marker;)V	Citizens
 1	method org/bukkit/craftbukkit/entity/CraftMinecart getHandle()Lnet/minecraft/world/entity/vehicle/minecart/AbstractMinecart;	LagFixer
 1	method org/bukkit/craftbukkit/entity/CraftMinecartChest <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/vehicle/minecart/MinecartChest;)V	Citizens
 1	method org/bukkit/craftbukkit/entity/CraftMinecartCommand <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/vehicle/minecart/MinecartCommandBlock;)V	Citizens
+1	method org/bukkit/craftbukkit/entity/CraftMinecartCommand getHandle()Lnet/minecraft/world/entity/vehicle/minecart/MinecartCommandBlock;	TreeFeller
 1	method org/bukkit/craftbukkit/entity/CraftMinecartFurnace <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/vehicle/minecart/MinecartFurnace;)V	Citizens
 1	method org/bukkit/craftbukkit/entity/CraftMinecartRideable <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/vehicle/minecart/Minecart;)V	Citizens
+1	method org/bukkit/craftbukkit/entity/CraftMob <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/Mob;)V	MyPet
+1	method org/bukkit/craftbukkit/entity/CraftMob setHealth(D)V	MyPet
 1	method org/bukkit/craftbukkit/entity/CraftMule <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/animal/equine/Mule;)V	Citizens
 1	method org/bukkit/craftbukkit/entity/CraftMushroomCow <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/animal/cow/MushroomCow;)V	Citizens
 1	method org/bukkit/craftbukkit/entity/CraftNautilus <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/animal/nautilus/Nautilus;)V	Citizens
 1	method org/bukkit/craftbukkit/entity/CraftOcelot <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/animal/feline/Ocelot;)V	Citizens
 1	method org/bukkit/craftbukkit/entity/CraftOminousItemSpawner <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/OminousItemSpawner;)V	Citizens
 1	method org/bukkit/craftbukkit/entity/CraftPainting <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/decoration/painting/Painting;)V	Citizens
-1	method org/bukkit/craftbukkit/entity/CraftPainting getHandle()Lnet/minecraft/world/entity/decoration/painting/Painting;	TARDIS
 1	method org/bukkit/craftbukkit/entity/CraftPanda <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/animal/panda/Panda;)V	Citizens
 1	method org/bukkit/craftbukkit/entity/CraftParched <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/monster/skeleton/Parched;)V	Citizens
 1	method org/bukkit/craftbukkit/entity/CraftParrot <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/animal/parrot/Parrot;)V	Citizens
 1	method org/bukkit/craftbukkit/entity/CraftPhantom <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/monster/Phantom;)V	Citizens
 1	method org/bukkit/craftbukkit/entity/CraftPig <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/animal/pig/Pig;)V	Citizens
-1	method org/bukkit/craftbukkit/entity/CraftPig$CraftVariant bukkitToMinecraftHolder(Lorg/bukkit/entity/Pig$Variant;)Lnet/minecraft/core/Holder;	TARDIS
+1	method org/bukkit/craftbukkit/entity/CraftPig$CraftVariant bukkitToMinecraftHolder(Lorg/bukkit/entity/Pig$Variant;)Lnet/minecraft/core/Holder;	LibsDisguises
 1	method org/bukkit/craftbukkit/entity/CraftPigZombie <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/monster/zombie/ZombifiedPiglin;)V	Citizens
 1	method org/bukkit/craftbukkit/entity/CraftPiglin <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/monster/piglin/Piglin;)V	Citizens
+1	method org/bukkit/craftbukkit/entity/CraftPiglin getHandle()Lnet/minecraft/world/entity/monster/piglin/Piglin;	Origins-Reborn
 1	method org/bukkit/craftbukkit/entity/CraftPiglinBrute <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/monster/piglin/PiglinBrute;)V	Citizens
 1	method org/bukkit/craftbukkit/entity/CraftPillager <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/monster/illager/Pillager;)V	Citizens
 1	method org/bukkit/craftbukkit/entity/CraftPlayer canSee(Lorg/bukkit/entity/Entity;)Z	Citizens
-1	method org/bukkit/craftbukkit/entity/CraftPlayer canSee(Lorg/bukkit/entity/Player;)Z	TARDIS
+1	method org/bukkit/craftbukkit/entity/CraftPlayer channels()Ljava/util/Set;	BetterModel
 1	method org/bukkit/craftbukkit/entity/CraftPlayer displayName()Lnet/kyori/adventure/text/Component;	squaremap
+1	method org/bukkit/craftbukkit/entity/CraftPlayer dropItem(IIZLjava/util/function/Consumer;)Lorg/bukkit/entity/Item;	BetterHud
+1	method org/bukkit/craftbukkit/entity/CraftPlayer dropItem(Lorg/bukkit/inventory/EquipmentSlot;IZLjava/util/function/Consumer;)Lorg/bukkit/entity/Item;	BetterHud
+1	method org/bukkit/craftbukkit/entity/CraftPlayer dropItem(Lorg/bukkit/inventory/ItemStack;ZLjava/util/function/Consumer;)Lorg/bukkit/entity/Item;	BetterHud
+1	method org/bukkit/craftbukkit/entity/CraftPlayer dropItem(Z)Z	BetterHud
 1	method org/bukkit/craftbukkit/entity/CraftPlayer getAffectsSpawning()Z	VexBot
-1	method org/bukkit/craftbukkit/entity/CraftPlayer getName()Ljava/lang/String;	Axiom Paper Plugin
-1	method org/bukkit/craftbukkit/entity/CraftPlayer getPersistentDataContainer()Lorg/bukkit/craftbukkit/persistence/CraftPersistentDataContainer;	squaremap
-1	method org/bukkit/craftbukkit/entity/CraftPlayer getScheduler()Lio/papermc/paper/threadedregions/scheduler/EntityScheduler;	Voxy Server Side
+1	method org/bukkit/craftbukkit/entity/CraftPlayer getCooldown(Lnet/kyori/adventure/key/Key;)I	BetterHud
+1	method org/bukkit/craftbukkit/entity/CraftPlayer getData(Lio/papermc/paper/datacomponent/DataComponentType$Valued;)Ljava/lang/Object;	BetterHud
+1	method org/bukkit/craftbukkit/entity/CraftPlayer getDataOrDefault(Lio/papermc/paper/datacomponent/DataComponentType$Valued;Ljava/lang/Object;)Ljava/lang/Object;	BetterHud
+1	method org/bukkit/craftbukkit/entity/CraftPlayer getEnderChest()Lorg/bukkit/inventory/Inventory;	BetterHud
+1	method org/bukkit/craftbukkit/entity/CraftPlayer getEquipment()Lorg/bukkit/inventory/EntityEquipment;	BetterHud
+1	method org/bukkit/craftbukkit/entity/CraftPlayer getFirstPlayed()J	BetterHud
+1	method org/bukkit/craftbukkit/entity/CraftPlayer getGameMode()Lorg/bukkit/GameMode;	BetterHud
+1	method org/bukkit/craftbukkit/entity/CraftPlayer getHealth()D	BetterHud
+1	method org/bukkit/craftbukkit/entity/CraftPlayer getHealthScale()D	BetterHud
+1	method org/bukkit/craftbukkit/entity/CraftPlayer getLastDamageCause()Lorg/bukkit/event/entity/EntityDamageEvent;	BetterHud
+1	method org/bukkit/craftbukkit/entity/CraftPlayer getLastDeathLocation()Lorg/bukkit/Location;	BetterHud
+1	method org/bukkit/craftbukkit/entity/CraftPlayer getLevel()I	BetterModel
+1	method org/bukkit/craftbukkit/entity/CraftPlayer getOpenInventory()Lorg/bukkit/inventory/InventoryView;	InvSeePlusPlus
+1	method org/bukkit/craftbukkit/entity/CraftPlayer getScaledHealth()F	BetterHud
 1	method org/bukkit/craftbukkit/entity/CraftPlayer getSimulationDistance()I	VexBot
+1	method org/bukkit/craftbukkit/entity/CraftPlayer getTrackedBy()Ljava/util/Set;	BetterModel
 1	method org/bukkit/craftbukkit/entity/CraftPlayer getVirtualHost()Ljava/net/InetSocketAddress;	VexBot
+1	method org/bukkit/craftbukkit/entity/CraftPlayer getWorldBorder()Lorg/bukkit/WorldBorder;	BetterHud
+1	method org/bukkit/craftbukkit/entity/CraftPlayer hasData(Lio/papermc/paper/datacomponent/DataComponentType;)Z	BetterHud
 1	method org/bukkit/craftbukkit/entity/CraftPlayer hasMetadata(Ljava/lang/String;)Z	squaremap
-1	method org/bukkit/craftbukkit/entity/CraftPlayer hasPermission(Ljava/lang/String;)Z	Voxy Server Side
-1	method org/bukkit/craftbukkit/entity/CraftPlayer kick(Lnet/kyori/adventure/text/Component;)V	Axiom Paper Plugin
-1	method org/bukkit/craftbukkit/entity/CraftPlayer readExtraData(Lnet/minecraft/world/level/storage/ValueInput;)V	FakePlayer-CE
-1	method org/bukkit/craftbukkit/entity/CraftPlayer saveData()V	SunLight
-1	method org/bukkit/craftbukkit/entity/CraftPlayer sendPluginMessage(Lorg/bukkit/plugin/Plugin;Ljava/lang/String;[B)V	VexBot
+1	method org/bukkit/craftbukkit/entity/CraftPlayer hasPermission(Lorg/bukkit/permissions/Permission;)Z	BetterHud
+1	method org/bukkit/craftbukkit/entity/CraftPlayer hasPlayedBefore()Z	BetterHud
+1	method org/bukkit/craftbukkit/entity/CraftPlayer hashCode()I	BetterModel
+1	method org/bukkit/craftbukkit/entity/CraftPlayer hideBossBar(Lnet/kyori/adventure/bossbar/BossBar;)V	BetterHud
+1	method org/bukkit/craftbukkit/entity/CraftPlayer isOnGround()Z	BetterHud
+1	method org/bukkit/craftbukkit/entity/CraftPlayer isOnline()Z	MyPet
+1	method org/bukkit/craftbukkit/entity/CraftPlayer isOp()Z	BetterHud
+1	method org/bukkit/craftbukkit/entity/CraftPlayer isPermissionSet(Lorg/bukkit/permissions/Permission;)Z	BetterHud
+1	method org/bukkit/craftbukkit/entity/CraftPlayer kick(Lnet/kyori/adventure/text/Component;)V	AxiomPaper
+1	method org/bukkit/craftbukkit/entity/CraftPlayer pointers()Lnet/kyori/adventure/pointer/Pointers;	BetterHud
+1	method org/bukkit/craftbukkit/entity/CraftPlayer sendMessage(Ljava/lang/String;)V	BetterHud
 1	method org/bukkit/craftbukkit/entity/CraftPlayer setAffectsSpawning(Z)V	VexBot
+1	method org/bukkit/craftbukkit/entity/CraftPlayer setCooldown(Lnet/kyori/adventure/key/Key;I)V	BetterHud
+1	method org/bukkit/craftbukkit/entity/CraftPlayer setExtraData(Lnet/minecraft/world/level/storage/ValueOutput;)V	InvSeePlusPlus
 1	method org/bukkit/craftbukkit/entity/CraftPlayer setMetadata(Ljava/lang/String;Lorg/bukkit/metadata/MetadataValue;)V	Citizens
+1	method org/bukkit/craftbukkit/entity/CraftPlayer setOp(Z)V	NpcPlugin-Paper
+1	method org/bukkit/craftbukkit/entity/CraftPlayer setPassenger(Lorg/bukkit/entity/Entity;)Z	GadgetsMenu
 1	method org/bukkit/craftbukkit/entity/CraftPlayer setSimulationDistance(I)V	VexBot
 1	method org/bukkit/craftbukkit/entity/CraftPlayer setSleepingIgnored(Z)V	Citizens
+1	method org/bukkit/craftbukkit/entity/CraftPlayer showBossBar(Lnet/kyori/adventure/bossbar/BossBar;)V	BetterHud
+1	method org/bukkit/craftbukkit/entity/CraftPlayer spigot()Lorg/bukkit/entity/Player$Spigot;	BetterHud
+1	method org/bukkit/craftbukkit/entity/CraftPlayer teleport(Lorg/bukkit/Location;)Z	MyPet
+1	method org/bukkit/craftbukkit/entity/CraftPlayer teleport(Lorg/bukkit/Location;Lorg/bukkit/event/player/PlayerTeleportEvent$TeleportCause;)Z	MyPet
 1	method org/bukkit/craftbukkit/entity/CraftPolarBear <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/animal/polarbear/PolarBear;)V	Citizens
 1	method org/bukkit/craftbukkit/entity/CraftPufferFish <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/animal/fish/Pufferfish;)V	Citizens
 1	method org/bukkit/craftbukkit/entity/CraftRabbit <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/animal/rabbit/Rabbit;)V	Citizens
@@ -570,9 +814,7 @@
 1	method org/bukkit/craftbukkit/entity/CraftSkeleton <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/monster/skeleton/Skeleton;)V	Citizens
 1	method org/bukkit/craftbukkit/entity/CraftSkeletonHorse <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/animal/equine/SkeletonHorse;)V	Citizens
 1	method org/bukkit/craftbukkit/entity/CraftSlime <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/monster/cubemob/Slime;)V	Citizens
-1	method org/bukkit/craftbukkit/entity/CraftSmallFireball <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/projectile/hurtingprojectile/SmallFireball;)V	Citizens
 1	method org/bukkit/craftbukkit/entity/CraftSniffer <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/animal/sniffer/Sniffer;)V	Citizens
-1	method org/bukkit/craftbukkit/entity/CraftSnowball <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/projectile/throwableitemprojectile/Snowball;)V	Citizens
 1	method org/bukkit/craftbukkit/entity/CraftSnowman <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/animal/golem/SnowGolem;)V	Citizens
 1	method org/bukkit/craftbukkit/entity/CraftSpectralArrow <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/projectile/arrow/SpectralArrow;)V	Citizens
 1	method org/bukkit/craftbukkit/entity/CraftSpider <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/monster/spider/Spider;)V	Citizens
@@ -580,61 +822,119 @@
 1	method org/bukkit/craftbukkit/entity/CraftStray <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/monster/skeleton/Stray;)V	Citizens
 1	method org/bukkit/craftbukkit/entity/CraftStrider <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/monster/Strider;)V	Citizens
 1	method org/bukkit/craftbukkit/entity/CraftSulfurCube <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/monster/cubemob/SulfurCube;)V	Citizens
-1	method org/bukkit/craftbukkit/entity/CraftTNTPrimed <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/item/PrimedTnt;)V	Citizens
 1	method org/bukkit/craftbukkit/entity/CraftTadpole <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/animal/frog/Tadpole;)V	Citizens
 1	method org/bukkit/craftbukkit/entity/CraftTextDisplay <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/Display$TextDisplay;)V	Citizens
 1	method org/bukkit/craftbukkit/entity/CraftThrownExpBottle <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/projectile/throwableitemprojectile/ThrownExperienceBottle;)V	Citizens
 1	method org/bukkit/craftbukkit/entity/CraftTraderLlama <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/animal/equine/TraderLlama;)V	Citizens
-1	method org/bukkit/craftbukkit/entity/CraftTrident <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/projectile/arrow/ThrownTrident;)V	Citizens
+1	method org/bukkit/craftbukkit/entity/CraftTrident setItem(Lorg/bukkit/inventory/ItemStack;)V	MythicMobs
 1	method org/bukkit/craftbukkit/entity/CraftTropicalFish <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/animal/fish/TropicalFish;)V	Citizens
+1	method org/bukkit/craftbukkit/entity/CraftTropicalFish getHandle()Lnet/minecraft/world/entity/animal/fish/TropicalFish;	MyPet
 1	method org/bukkit/craftbukkit/entity/CraftTurtle <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/animal/turtle/Turtle;)V	Citizens
 1	method org/bukkit/craftbukkit/entity/CraftVex <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/monster/Vex;)V	Citizens
 1	method org/bukkit/craftbukkit/entity/CraftVillager <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/npc/villager/Villager;)V	Citizens
-1	method org/bukkit/craftbukkit/entity/CraftVillager$CraftProfession bukkitToMinecraftHolder(Lorg/bukkit/entity/Villager$Profession;)Lnet/minecraft/core/Holder;	TARDIS
+1	method org/bukkit/craftbukkit/entity/CraftVillager$CraftProfession bukkitToMinecraftHolder(Lorg/bukkit/entity/Villager$Profession;)Lnet/minecraft/core/Holder;	SimplePets
+1	method org/bukkit/craftbukkit/entity/CraftVillager$CraftProfession minecraftHolderToBukkit(Lnet/minecraft/core/Holder;)Lorg/bukkit/entity/Villager$Profession;	SimplePets
+1	method org/bukkit/craftbukkit/entity/CraftVillager$CraftType bukkitToMinecraftHolder(Lorg/bukkit/entity/Villager$Type;)Lnet/minecraft/core/Holder;	SimplePets
+1	method org/bukkit/craftbukkit/entity/CraftVillager$CraftType minecraftHolderToBukkit(Lnet/minecraft/core/Holder;)Lorg/bukkit/entity/Villager$Type;	SimplePets
 1	method org/bukkit/craftbukkit/entity/CraftVillagerZombie <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/monster/zombie/ZombieVillager;)V	Citizens
+1	method org/bukkit/craftbukkit/entity/CraftVillagerZombie getHandle()Lnet/minecraft/world/entity/monster/zombie/ZombieVillager;	MyPet
 1	method org/bukkit/craftbukkit/entity/CraftVindicator <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/monster/illager/Vindicator;)V	Citizens
 1	method org/bukkit/craftbukkit/entity/CraftWanderingTrader <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/npc/wanderingtrader/WanderingTrader;)V	Citizens
 1	method org/bukkit/craftbukkit/entity/CraftWarden <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/monster/warden/Warden;)V	Citizens
+1	method org/bukkit/craftbukkit/entity/CraftWarden getHandle()Lnet/minecraft/world/entity/monster/warden/Warden;	UltraCosmetics
 1	method org/bukkit/craftbukkit/entity/CraftWindCharge <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/projectile/hurtingprojectile/windcharge/WindCharge;)V	Citizens
 1	method org/bukkit/craftbukkit/entity/CraftWitch <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/monster/Witch;)V	Citizens
 1	method org/bukkit/craftbukkit/entity/CraftWither <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/boss/wither/WitherBoss;)V	Citizens
 1	method org/bukkit/craftbukkit/entity/CraftWitherSkeleton <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/monster/skeleton/WitherSkeleton;)V	Citizens
-1	method org/bukkit/craftbukkit/entity/CraftWitherSkull <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/projectile/hurtingprojectile/WitherSkull;)V	Citizens
 1	method org/bukkit/craftbukkit/entity/CraftWolf <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/animal/wolf/Wolf;)V	Citizens
-1	method org/bukkit/craftbukkit/entity/CraftWolf$CraftVariant bukkitToMinecraftHolder(Lorg/bukkit/entity/Wolf$Variant;)Lnet/minecraft/core/Holder;	TARDIS
+1	method org/bukkit/craftbukkit/entity/CraftWolf getHandle()Lnet/minecraft/world/entity/animal/wolf/Wolf;	LibsDisguises
+1	method org/bukkit/craftbukkit/entity/CraftWolf$CraftSoundVariant minecraftHolderToBukkit(Lnet/minecraft/core/Holder;)Lorg/bukkit/entity/Wolf$SoundVariant;	Nova
+1	method org/bukkit/craftbukkit/entity/CraftWolf$CraftVariant bukkitToMinecraftHolder(Lorg/bukkit/entity/Wolf$Variant;)Lnet/minecraft/core/Holder;	LibsDisguises
 1	method org/bukkit/craftbukkit/entity/CraftZoglin <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/monster/Zoglin;)V	Citizens
 1	method org/bukkit/craftbukkit/entity/CraftZombie <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/monster/zombie/Zombie;)V	Citizens
+1	method org/bukkit/craftbukkit/entity/CraftZombie setBaby(Z)V	GadgetsMenu
 1	method org/bukkit/craftbukkit/entity/CraftZombieHorse <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/animal/equine/ZombieHorse;)V	Citizens
 1	method org/bukkit/craftbukkit/entity/CraftZombieNautilus <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/animal/nautilus/ZombieNautilus;)V	Citizens
-1	method org/bukkit/craftbukkit/event/CraftEventFactory callBlockMultiPlaceEvent(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/InteractionHand;Ljava/util/List;Lnet/minecraft/core/BlockPos;)Lorg/bukkit/event/block/BlockMultiPlaceEvent;	Axiom Paper Plugin
-1	method org/bukkit/craftbukkit/event/CraftEventFactory callBlockPlaceEvent(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/InteractionHand;Lorg/bukkit/block/BlockState;Lnet/minecraft/core/BlockPos;)Lorg/bukkit/event/block/BlockPlaceEvent;	Axiom Paper Plugin
+1	method org/bukkit/craftbukkit/event/CraftEventFactory callBlockMultiPlaceEvent(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/InteractionHand;Ljava/util/List;Lnet/minecraft/core/BlockPos;)Lorg/bukkit/event/block/BlockMultiPlaceEvent;	AxiomPaper
+1	method org/bukkit/craftbukkit/event/CraftEventFactory callBlockPlaceEvent(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/InteractionHand;Lorg/bukkit/block/BlockState;Lnet/minecraft/core/BlockPos;)Lorg/bukkit/event/block/BlockPlaceEvent;	AxiomPaper
+1	method org/bukkit/craftbukkit/event/CraftEventFactory callEntityChangeBlockEvent(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Z)Z	MyPet
 1	method org/bukkit/craftbukkit/event/CraftEventFactory callEntityTargetLivingEvent(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/entity/LivingEntity;Lorg/bukkit/event/entity/EntityTargetEvent$TargetReason;)Lorg/bukkit/event/entity/EntityTargetLivingEntityEvent;	LagFixer
-1	method org/bukkit/craftbukkit/event/CraftEventFactory callEntityTeleportEvent(Lnet/minecraft/world/entity/Entity;DDD)Lorg/bukkit/event/entity/EntityTeleportEvent;	TARDIS
+1	method org/bukkit/craftbukkit/event/CraftEventFactory callEntityTeleportEvent(Lnet/minecraft/world/entity/Entity;DDD)Lorg/bukkit/event/entity/EntityTeleportEvent;	PhoenixCratesLite
+1	method org/bukkit/craftbukkit/event/CraftEventFactory callPlayerInteractEvent(Lnet/minecraft/world/entity/player/Player;Lorg/bukkit/event/block/Action;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/InteractionHand;)Lorg/bukkit/event/player/PlayerInteractEvent;	Nova
+1	method org/bukkit/craftbukkit/event/CraftEventFactory callPlayerItemMendEvent(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/entity/ExperienceOrb;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/entity/EquipmentSlot;II)Lorg/bukkit/event/player/PlayerItemMendEvent;	eco
+1	method org/bukkit/craftbukkit/event/CraftEventFactory callPrepareResultEvent(Lnet/minecraft/world/inventory/AbstractContainerMenu;I)V	CustomAnvil
+1	method org/bukkit/craftbukkit/event/CraftEventFactory handleBlockDropItemEvent(Lorg/bukkit/block/Block;Lorg/bukkit/block/BlockState;Lnet/minecraft/server/level/ServerPlayer;Ljava/util/List;)V	Nova
+1	method org/bukkit/craftbukkit/generator/CraftLimitedRegion <init>(Lnet/minecraft/world/level/WorldGenLevel;Lnet/minecraft/world/level/ChunkPos;)V	TerraformGenerator
+1	method org/bukkit/craftbukkit/generator/CraftLimitedRegion createEntity(Lorg/bukkit/Location;Ljava/lang/Class;Z)Lnet/minecraft/world/entity/Entity;	TerraformGenerator
+1	method org/bukkit/craftbukkit/generator/CraftLimitedRegion getHandle()Lnet/minecraft/world/level/WorldGenLevel;	TerraformGenerator
+1	method org/bukkit/craftbukkit/generator/CraftWorldInfo <init>(Ljava/lang/String;Lorg/bukkit/NamespacedKey;JLnet/minecraft/world/flag/FeatureFlagSet;Lorg/bukkit/World$Environment;Lnet/minecraft/world/level/dimension/DimensionType;Lnet/minecraft/world/level/chunk/ChunkGenerator;Lnet/minecraft/core/RegistryAccess;Ljava/util/UUID;)V	Worlds
+1	method org/bukkit/craftbukkit/inventory/CraftEntityEquipment <init>(Lorg/bukkit/craftbukkit/entity/CraftLivingEntity;)V	MyPet
+1	method org/bukkit/craftbukkit/inventory/CraftInventory getInventory()Lnet/minecraft/world/Container;	InvSeePlusPlus
 1	method org/bukkit/craftbukkit/inventory/CraftInventoryAnvil <init>(Lorg/bukkit/Location;Lnet/minecraft/world/Container;Lnet/minecraft/world/Container;)V	Citizens
 1	method org/bukkit/craftbukkit/inventory/CraftInventoryAnvil setItem(ILorg/bukkit/inventory/ItemStack;)V	Citizens
+1	method org/bukkit/craftbukkit/inventory/CraftInventoryCrafting getInventory()Lnet/minecraft/world/Container;	InvSeePlusPlus
+1	method org/bukkit/craftbukkit/inventory/CraftInventoryEnchanting getInventory()Lnet/minecraft/world/Container;	InvSeePlusPlus
+1	method org/bukkit/craftbukkit/inventory/CraftInventoryMerchant getInventory()Lnet/minecraft/world/inventory/MerchantContainer;	InvSeePlusPlus
 1	method org/bukkit/craftbukkit/inventory/CraftInventoryView <init>(Lorg/bukkit/entity/HumanEntity;Lorg/bukkit/inventory/Inventory;Lnet/minecraft/world/inventory/AbstractContainerMenu;)V	VexBot
-1	method org/bukkit/craftbukkit/inventory/CraftInventoryView getHandle()Lnet/minecraft/world/inventory/AbstractContainerMenu;	VillagersRemember
+1	method org/bukkit/craftbukkit/inventory/CraftInventoryView sendInventoryTitleChange(Lorg/bukkit/inventory/InventoryView;Ljava/lang/String;)V	InvSeePlusPlus
+1	method org/bukkit/craftbukkit/inventory/CraftItemStack clone()Lorg/bukkit/craftbukkit/inventory/CraftItemStack;	InteractiveChat
+1	method org/bukkit/craftbukkit/inventory/CraftItemStack getItemMeta()Lorg/bukkit/inventory/meta/ItemMeta;	eco
+1	method org/bukkit/craftbukkit/inventory/CraftItemStack getItemMeta(Lnet/minecraft/world/item/ItemStack;)Lorg/bukkit/inventory/meta/ItemMeta;	InteractiveChat
+1	method org/bukkit/craftbukkit/inventory/CraftMenuType minecraftToBukkit(Lnet/minecraft/world/inventory/MenuType;)Lorg/bukkit/inventory/MenuType;	InvSeePlusPlus
 1	method org/bukkit/craftbukkit/inventory/CraftMetaBookSigned setAuthor(Ljava/lang/String;)V	TPort
 1	method org/bukkit/craftbukkit/inventory/CraftMetaBookSigned setTitle(Ljava/lang/String;)Z	TPort
+1	method org/bukkit/craftbukkit/inventory/CraftRecipe getCategory(Lorg/bukkit/inventory/recipe/CraftingBookCategory;)Lnet/minecraft/world/item/crafting/CraftingBookCategory;	eco
+1	method org/bukkit/craftbukkit/inventory/CraftRecipe toIngredient(Lorg/bukkit/inventory/RecipeChoice;Z)Lnet/minecraft/world/item/crafting/Ingredient;	eco
+1	method org/bukkit/craftbukkit/inventory/CraftResultInventory getInventory()Lnet/minecraft/world/Container;	InvSeePlusPlus
+1	method org/bukkit/craftbukkit/inventory/CraftResultInventory getType()Lorg/bukkit/event/inventory/InventoryType;	InvSeePlusPlus
+1	method org/bukkit/craftbukkit/inventory/CraftShapedRecipe fromBukkitRecipe(Lorg/bukkit/inventory/ShapedRecipe;)Lorg/bukkit/craftbukkit/inventory/CraftShapedRecipe;	eco
+1	method org/bukkit/craftbukkit/inventory/CraftShapedRecipe getChoiceMap()Ljava/util/Map;	eco
+1	method org/bukkit/craftbukkit/inventory/CraftShapedRecipe getShape()[Ljava/lang/String;	eco
+1	method org/bukkit/craftbukkit/inventory/CraftShapelessRecipe fromBukkitRecipe(Lorg/bukkit/inventory/ShapelessRecipe;)Lorg/bukkit/craftbukkit/inventory/CraftShapelessRecipe;	eco
+1	method org/bukkit/craftbukkit/inventory/CraftShapelessRecipe getChoiceList()Ljava/util/List;	eco
+1	method org/bukkit/craftbukkit/inventory/CraftStonecuttingRecipe fromBukkitRecipe(Lorg/bukkit/inventory/StonecuttingRecipe;)Lorg/bukkit/craftbukkit/inventory/CraftStonecuttingRecipe;	eco
+1	method org/bukkit/craftbukkit/inventory/CraftStonecuttingRecipe getInputChoice()Lorg/bukkit/inventory/RecipeChoice;	eco
+1	method org/bukkit/craftbukkit/inventory/CraftStonecuttingRecipe getResult()Lorg/bukkit/inventory/ItemStack;	eco
+1	method org/bukkit/craftbukkit/inventory/SerializableMeta deserialize(Ljava/util/Map;)Lorg/bukkit/inventory/meta/ItemMeta;	LibsDisguises
+1	method org/bukkit/craftbukkit/inventory/trim/CraftTrimMaterial bukkitToMinecraftHolder(Lorg/bukkit/inventory/meta/trim/TrimMaterial;)Lnet/minecraft/core/Holder;	InteractiveChatDiscordSrvAddon
+1	method org/bukkit/craftbukkit/inventory/trim/CraftTrimMaterial getHandle()Ljava/lang/Object;	InteractiveChatDiscordSrvAddon
+1	method org/bukkit/craftbukkit/inventory/trim/CraftTrimPattern bukkitToMinecraftHolder(Lorg/bukkit/inventory/meta/trim/TrimPattern;)Lnet/minecraft/core/Holder;	InteractiveChatDiscordSrvAddon
 1	method org/bukkit/craftbukkit/inventory/view/CraftAnvilView <init>(Lorg/bukkit/entity/HumanEntity;Lorg/bukkit/inventory/AnvilInventory;Lnet/minecraft/world/inventory/AnvilMenu;)V	Citizens
-1	method org/bukkit/craftbukkit/inventory/view/CraftAnvilView getTopInventory()Lorg/bukkit/inventory/Inventory;	NexusCore
+1	method org/bukkit/craftbukkit/inventory/view/CraftAnvilView getItem(I)Lorg/bukkit/inventory/ItemStack;	CustomAnvil
+1	method org/bukkit/craftbukkit/inventory/view/CraftAnvilView getRenameText()Ljava/lang/String;	CustomAnvil
 1	method org/bukkit/craftbukkit/inventory/view/CraftAnvilView setItem(ILorg/bukkit/inventory/ItemStack;)V	Citizens
-1	method org/bukkit/craftbukkit/map/CraftMapCursor$CraftType bukkitToMinecraftHolder(Lorg/bukkit/map/MapCursor$Type;)Lnet/minecraft/core/Holder;	ImageFrame
-1	method org/bukkit/craftbukkit/map/CraftMapView getCenterX()I	TARDIS
-1	method org/bukkit/craftbukkit/map/CraftMapView getCenterZ()I	TARDIS
-1	method org/bukkit/craftbukkit/map/CraftMapView render(Lorg/bukkit/craftbukkit/entity/CraftPlayer;)Lorg/bukkit/craftbukkit/map/RenderData;	ImageFrame
+1	method org/bukkit/craftbukkit/inventory/view/CraftEnchantmentView getHandle()Lnet/minecraft/world/inventory/AbstractContainerMenu;	Infuse
 1	method org/bukkit/craftbukkit/metadata/EntityMetadataStore getMetadata(Ljava/lang/Object;Ljava/lang/String;)Ljava/util/List;	Citizens
 1	method org/bukkit/craftbukkit/metadata/EntityMetadataStore hasMetadata(Ljava/lang/Object;Ljava/lang/String;)Z	Citizens
 1	method org/bukkit/craftbukkit/metadata/EntityMetadataStore removeMetadata(Ljava/lang/Object;Ljava/lang/String;Lorg/bukkit/plugin/Plugin;)V	Citizens
 1	method org/bukkit/craftbukkit/metadata/EntityMetadataStore setMetadata(Ljava/lang/Object;Ljava/lang/String;Lorg/bukkit/metadata/MetadataValue;)V	Citizens
-1	method org/bukkit/craftbukkit/persistence/CraftPersistentDataContainer get(Lorg/bukkit/NamespacedKey;Lorg/bukkit/persistence/PersistentDataType;)Ljava/lang/Object;	TARDIS
-1	method org/bukkit/craftbukkit/persistence/CraftPersistentDataContainer set(Lorg/bukkit/NamespacedKey;Lorg/bukkit/persistence/PersistentDataType;Ljava/lang/Object;)V	TARDIS
-1	method org/bukkit/craftbukkit/persistence/DirtyCraftPersistentDataContainer serializeToBytes()[B	Polar
+1	method org/bukkit/craftbukkit/persistence/CraftPersistentDataContainer <init>(Lorg/bukkit/craftbukkit/persistence/CraftPersistentDataTypeRegistry;)V	eco
+1	method org/bukkit/craftbukkit/persistence/CraftPersistentDataContainer getAdapterContext()Lorg/bukkit/persistence/PersistentDataAdapterContext;	eco
+1	method org/bukkit/craftbukkit/persistence/CraftPersistentDataContainer getRaw()Ljava/util/Map;	eco
+1	method org/bukkit/craftbukkit/persistence/CraftPersistentDataContainer isEmpty()Z	eco
+1	method org/bukkit/craftbukkit/persistence/CraftPersistentDataContainer put(Ljava/lang/String;Lnet/minecraft/nbt/Tag;)V	eco
+1	method org/bukkit/craftbukkit/persistence/CraftPersistentDataContainer remove(Lorg/bukkit/NamespacedKey;)V	Worlds
+1	method org/bukkit/craftbukkit/persistence/CraftPersistentDataContainer set(Lorg/bukkit/NamespacedKey;Lorg/bukkit/persistence/PersistentDataType;Ljava/lang/Object;)V	magnetic
+1	method org/bukkit/craftbukkit/persistence/CraftPersistentDataTypeRegistry extract(Lorg/bukkit/persistence/PersistentDataType;Lnet/minecraft/nbt/Tag;)Ljava/lang/Object;	eco
+1	method org/bukkit/craftbukkit/persistence/CraftPersistentDataTypeRegistry isInstanceOf(Lorg/bukkit/persistence/PersistentDataType;Lnet/minecraft/nbt/Tag;)Z	eco
+1	method org/bukkit/craftbukkit/persistence/CraftPersistentDataTypeRegistry wrap(Lorg/bukkit/persistence/PersistentDataType;Ljava/lang/Object;)Lnet/minecraft/nbt/Tag;	eco
+1	method org/bukkit/craftbukkit/potion/CraftPotionEffectType bukkitToMinecraftHolder(Lorg/bukkit/potion/PotionEffectType;)Lnet/minecraft/core/Holder;	InteractiveChatDiscordSrvAddon
+1	method org/bukkit/craftbukkit/potion/CraftPotionUtil fromBukkit(Lorg/bukkit/potion/PotionEffect;)Lnet/minecraft/world/effect/MobEffectInstance;	InteractiveChatDiscordSrvAddon
+1	method org/bukkit/craftbukkit/potion/CraftPotionUtil toBukkit(Lnet/minecraft/world/effect/MobEffectInstance;)Lorg/bukkit/potion/PotionEffect;	InteractiveChatDiscordSrvAddon
 1	method org/bukkit/craftbukkit/util/BlockStateListPopulator <init>(Lnet/minecraft/world/level/LevelAccessor;)V	FastAsyncWorldEdit
-1	method org/bukkit/craftbukkit/util/CraftChatMessage fromString(Ljava/lang/String;ZZ)[Lnet/minecraft/network/chat/Component;	GHolo
-1	method org/bukkit/craftbukkit/util/CraftMagicNumbers getItem(Lorg/bukkit/Material;)Lnet/minecraft/world/item/Item;	VillagersRemember
-1	method org/bukkit/craftbukkit/util/CraftMagicNumbers getMaterial(Lnet/minecraft/world/level/block/Block;)Lorg/bukkit/Material;	InteractionVisualizer
-1	method org/bukkit/craftbukkit/util/CraftNamespacedKey toResourceKey(Lnet/minecraft/resources/ResourceKey;Lorg/bukkit/NamespacedKey;)Lnet/minecraft/resources/ResourceKey;	Polar
+1	method org/bukkit/craftbukkit/util/CraftChatMessage fromJSONOrNull(Ljava/lang/String;)Lnet/minecraft/network/chat/Component;	NpcPlugin-Paper
+1	method org/bukkit/craftbukkit/util/CraftChatMessage fromString(Ljava/lang/String;Z)[Lnet/minecraft/network/chat/Component;	EconomyShopGUI
+1	method org/bukkit/craftbukkit/util/CraftChatMessage fromString(Ljava/lang/String;ZZ)[Lnet/minecraft/network/chat/Component;	GadgetsMenu
+1	method org/bukkit/craftbukkit/util/CraftLocation toBlockPos(Lorg/bukkit/Location;)Lnet/minecraft/core/BlockPos;	AxMinions
+1	method org/bukkit/craftbukkit/util/CraftLocation toBukkit(Lnet/minecraft/world/phys/Vec3;Lorg/bukkit/World;)Lorg/bukkit/Location;	BetterModel
+1	method org/bukkit/craftbukkit/util/CraftMagicNumbers getMaterial(Ljava/lang/String;I)Lorg/bukkit/Material;	LibsDisguises
+1	method org/bukkit/craftbukkit/util/CraftMagicNumbers getMaterial(Lnet/minecraft/world/item/Item;)Lorg/bukkit/Material;	Nova
+1	method org/bukkit/craftbukkit/util/CraftMagicNumbers getMaterial(Lnet/minecraft/world/level/block/state/BlockState;)Lorg/bukkit/material/MaterialData;	BigDoors
+1	method org/bukkit/craftbukkit/util/CraftNamespacedKey toResourceKey(Lnet/minecraft/resources/ResourceKey;Lorg/bukkit/NamespacedKey;)Lnet/minecraft/resources/ResourceKey;	eco
+1	method org/bukkit/craftbukkit/util/CraftSpawnCategory isValidForLimits(Lorg/bukkit/entity/SpawnCategory;)Z	MythicMobs
+1	method org/bukkit/craftbukkit/util/CraftSpawnCategory toBukkit(Lnet/minecraft/world/entity/MobCategory;)Lorg/bukkit/entity/SpawnCategory;	MythicMobs
+1	method org/bukkit/craftbukkit/util/RandomSourceWrapper <init>(Ljava/util/Random;)V	TerraformGenerator
 1	method org/bukkit/craftbukkit/util/TransformerLevelAccessor <init>()V	FastAsyncWorldEdit
 1	method org/bukkit/craftbukkit/util/TransformerLevelAccessor setDelegate(Lnet/minecraft/world/level/WorldGenLevel;)V	FastAsyncWorldEdit
-1	method org/bukkit/craftbukkit/util/Versioning getCurrentApiVersion()Ljava/lang/String;	Polar
+1	method org/bukkit/craftbukkit/util/UnsafeList <init>()V	MyPet
+1	method org/bukkit/craftbukkit/util/UnsafeList add(Ljava/lang/Object;)Z	MyPet

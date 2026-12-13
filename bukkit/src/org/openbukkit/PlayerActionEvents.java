@@ -14,6 +14,7 @@ import org.bukkit.GameEvent;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Registry;
 import org.bukkit.block.Block;
+import org.bukkit.entity.AbstractArrow;
 import org.bukkit.entity.Egg;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
@@ -24,6 +25,7 @@ import org.bukkit.event.player.PlayerBucketEvent;
 import org.bukkit.event.player.PlayerBucketFillEvent;
 import org.bukkit.event.player.PlayerEggThrowEvent;
 import org.bukkit.event.player.PlayerLocaleChangeEvent;
+import org.bukkit.event.player.PlayerPickupArrowEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.openbukkit.abi.SoulCore;
@@ -31,7 +33,8 @@ import org.openbukkit.abi.SoulEvents;
 
 /**
  * Native player actions and block reactions → Bukkit events: buckets, the client's language,
- * thrown eggs, recipe book clicks, advancement criteria and game events reaching sculk blocks.
+ * thrown eggs, picked up arrows, recipe book clicks, advancement criteria and game events reaching
+ * sculk blocks.
  */
 final class PlayerActionEvents {
     private PlayerActionEvents() {}
@@ -41,6 +44,7 @@ final class PlayerActionEvents {
         m.put(PlayerBucketFillEvent.class, SoulEvents.event.PLAYER_BUCKET);
         m.put(PlayerLocaleChangeEvent.class, SoulEvents.event.PLAYER_LOCALE_CHANGE);
         m.put(PlayerEggThrowEvent.class, SoulEvents.event.PLAYER_EGG_THROW);
+        m.put(PlayerPickupArrowEvent.class, SoulEvents.event.PLAYER_PICKUP_ARROW);
         m.put(PlayerRecipeBookClickEvent.class, SoulEvents.event.PLAYER_RECIPE_BOOK_CLICK);
         m.put(PlayerAdvancementCriterionGrantEvent.class, SoulEvents.event.PLAYER_ADVANCEMENT_CRITERION);
         m.put(BlockReceiveGameEvent.class, SoulEvents.event.BLOCK_RECEIVE_GAME_EVENT);
@@ -51,6 +55,7 @@ final class PlayerActionEvents {
             case SoulEvents.event.PLAYER_BUCKET -> bucket(h.reinterpret(SoulEvents.BucketEvent.SIZE));
             case SoulEvents.event.PLAYER_LOCALE_CHANGE -> locale(h.reinterpret(SoulEvents.LocaleChangeEvent.SIZE));
             case SoulEvents.event.PLAYER_EGG_THROW -> egg(h.reinterpret(SoulEvents.EggThrowEvent.SIZE));
+            case SoulEvents.event.PLAYER_PICKUP_ARROW -> arrow(h.reinterpret(SoulEvents.PickupArrowEvent.SIZE));
             case SoulEvents.event.PLAYER_RECIPE_BOOK_CLICK ->
                 recipe(h.reinterpret(SoulEvents.RecipeBookClickEvent.SIZE));
             case SoulEvents.event.PLAYER_ADVANCEMENT_CRITERION ->
@@ -132,6 +137,26 @@ final class PlayerActionEvents {
                     SoulEvents.EggThrowEvent.hatch_type,
                     Api.key(event.getHatchingType().getKey().toString()));
         });
+    }
+
+    /**
+     * An arrow or trident a player picks up. As on Paper, the event's item is an item entity of
+     * the arrow's stack at its place that never joins the world. It shares the handler list of
+     * {@code PlayerPickupItemEvent}, whose listeners get it too.
+     */
+    private static Events.State arrow(MemorySegment e) {
+        VWorld w = Events.world(e, SoulEvents.PickupArrowEvent.world);
+        VPlayer p = player(e, SoulEvents.PickupArrowEvent.player);
+        if (w == null
+                || p == null
+                || !Events.listens(PlayerPickupArrowEvent.class)
+                || !(WorldEvents.entity(w, uuid(e, SoulEvents.PickupArrowEvent.arrow), null)
+                        instanceof AbstractArrow arrow)) {
+            return null;
+        }
+        ItemStack stack = WorldEvents.stack(e, SoulEvents.PickupArrowEvent.item);
+        return EventStates.Fire.of(
+                e, new PlayerPickupArrowEvent(p, PaperEvents.droppedItem(w, arrow.getLocation(), stack), arrow));
     }
 
     private static Events.State recipe(MemorySegment e) {

@@ -34,11 +34,13 @@ import org.bukkit.plugin.RegisteredServiceProvider;
  * Scenario queries of scripts/scenario-test.sh, the same on Paper and on Soulshale: the console
  * command {@code ssprobe <id> <query> <args...>} appends one JSON line {@code {"id", "result"}}
  * to {@code out.jsonl} in the probe's data folder. Queries: {@code player <name>},
- * {@code thread_pos <name>} (getLocation on a plugin's thread), {@code perm <name> <node>},
+ * {@code thread_pos <name>} (getLocation on a plugin's thread), {@code async_stat <name>} and
+ * {@code async_stat_result <name>} (getStatistic on a thread of its own), {@code perm <name> <node>},
  * {@code blocks <world> <x1 y1 z1> <x2 y2 z2>}, {@code entities <world> <x y z> <radius>},
  * {@code bal <name>} (Vault), {@code papi <name> <text>} (PlaceholderAPI), {@code worlds},
  * {@code generated <world> <cx1 cz1> <cx2 cz2>} (generated chunks), the structure searches of
- * {@link LocateProbe} ({@code locate_mode}, {@code locate_seen}, {@code locate}).
+ * {@link LocateProbe} ({@code locate_mode}, {@code locate_seen}, {@code locate}), the arrow
+ * pickups of {@link ArrowProbe} ({@code arrows_mode}, {@code arrows_seen}).
  */
 final class ScenarioProbe implements CommandExecutor {
     private static final PlainTextComponentSerializer PLAIN = PlainTextComponentSerializer.plainText();
@@ -90,12 +92,15 @@ final class ScenarioProbe implements CommandExecutor {
                                 round(p.getLocation().getZ()));
             }
             case "thread_pos" -> THREAD_POSITIONS.get(a[0]);
+            case "async_stat" -> asyncStatistic(a[0]);
+            case "async_stat_result" -> ASYNC_STATISTICS.get(a[0]);
             case "perm" -> {
                 Player p = Bukkit.getPlayerExact(a[0]);
                 yield p == null ? null : p.hasPermission(a[1]);
             }
             case "blocks" -> blocks(a);
             case "entities" -> entities(a);
+            case "craft" -> craft(a);
             case "bal" -> balance(a[0]);
             case "papi" -> placeholders(a[0], String.join(" ", Arrays.copyOfRange(a, 1, a.length)));
             case "generated" -> {
@@ -134,6 +139,8 @@ final class ScenarioProbe implements CommandExecutor {
             case "locate_mode" -> LocateProbe.mode(a);
             case "locate_seen" -> LocateProbe.seen();
             case "locate" -> LocateProbe.locate(a);
+            case "arrows_mode" -> ArrowProbe.mode(a);
+            case "arrows_seen" -> ArrowProbe.seen();
             case "loaddata" -> {
                 Player p = Bukkit.getPlayerExact(a[0]);
                 if (p != null) {
@@ -161,6 +168,35 @@ final class ScenarioProbe implements CommandExecutor {
      * 50 ms; {@code thread_pos} answers its last read.
      */
     private static final Map<String, Object> THREAD_POSITIONS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private static final Map<String, Object> ASYNC_STATISTICS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * {@code async_stat <name>}: reads the player's deaths and jumps on a thread of its own (as
+     * leaderboard plugins do in async tasks); {@code async_stat_result <name>} answers them.
+     */
+    private static Object asyncStatistic(String name) {
+        Player p = Bukkit.getPlayerExact(name);
+        if (p == null) {
+            return null;
+        }
+        Thread reader = new Thread(
+                () -> {
+                    try {
+                        ASYNC_STATISTICS.put(
+                                name,
+                                List.of(
+                                        p.getStatistic(org.bukkit.Statistic.DEATHS),
+                                        p.getStatistic(org.bukkit.Statistic.LEAVE_GAME)));
+                    } catch (RuntimeException e) {
+                        ASYNC_STATISTICS.put(name, String.valueOf(e));
+                    }
+                },
+                "probe statistics reader");
+        reader.setDaemon(true);
+        reader.start();
+        return "started";
+    }
 
     static void startPositionReader() {
         Thread reader = new Thread(
@@ -348,6 +384,51 @@ final class ScenarioProbe implements CommandExecutor {
             }
             Component name = e.customName();
             out.add(e.getType().name() + (name == null ? "" : " '" + PLAIN.serialize(name) + "'"));
+        }
+        out.sort(null);
+        return out;
+    }
+
+    /**
+     * The entities near a place (not players) with the CraftBukkit entity classes among {@code a[5]}
+     * (comma separated, without package) each is an instance of, and the class of its {@code getHandle()}.
+     */
+    private static Object craft(String[] a) {
+        World w = Bukkit.getWorld(a[0]);
+        if (w == null) {
+            return null;
+        }
+        Location at = new Location(w, Double.parseDouble(a[1]), Double.parseDouble(a[2]), Double.parseDouble(a[3]));
+        double r = Double.parseDouble(a[4]);
+        String[] names = a[5].split(",");
+        List<Class<?>> classes = new ArrayList<>();
+        for (String n : names) {
+            try {
+                classes.add(Class.forName(
+                        "org.bukkit.craftbukkit.entity." + n, false, ScenarioProbe.class.getClassLoader()));
+            } catch (ClassNotFoundException | LinkageError e) {
+                classes.add(null);
+            }
+        }
+        List<String> out = new ArrayList<>();
+        for (Entity e : w.getNearbyEntities(at, r, r, r)) {
+            if (e instanceof Player) {
+                continue;
+            }
+            StringBuilder line = new StringBuilder(e.getType().name());
+            for (int i = 0; i < names.length; i++) {
+                if (classes.get(i) != null && classes.get(i).isInstance(e)) {
+                    line.append(' ').append(names[i]);
+                }
+            }
+            String handle;
+            try {
+                handle =
+                        e.getClass().getMethod("getHandle").invoke(e).getClass().getSimpleName();
+            } catch (ReflectiveOperationException | RuntimeException | LinkageError x) {
+                handle = x.getClass().getSimpleName();
+            }
+            out.add(line.append(" handle=").append(handle).toString());
         }
         out.sort(null);
         return out;

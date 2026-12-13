@@ -531,11 +531,26 @@ public final class InternalsScan {
             return layer && name.startsWith(ENTITY) && entityApi(name) != null;
         }
 
+        /** The generated classes whose name is not {@code Craft<API interface>} (as the layer's CraftEntities). */
+        private static final Map<String, String> RENAMED = Map.ofEntries(
+                Map.entry("CraftMinecartChest", "minecart/StorageMinecart"),
+                Map.entry("CraftMinecartCommand", "minecart/CommandMinecart"),
+                Map.entry("CraftMinecartHopper", "minecart/HopperMinecart"),
+                Map.entry("CraftMinecartFurnace", "minecart/PoweredMinecart"),
+                Map.entry("CraftMinecartMobSpawner", "minecart/SpawnerMinecart"),
+                Map.entry("CraftMinecartRideable", "minecart/RideableMinecart"),
+                Map.entry("CraftMinecartTNT", "minecart/ExplosiveMinecart"),
+                Map.entry("CraftLeash", "LeashHitch"),
+                Map.entry("CraftThrownLingeringPotion", "LingeringPotion"),
+                Map.entry("CraftThrownSplashPotion", "SplashPotion"),
+                Map.entry("CraftVillagerZombie", "ZombieVillager"));
+
         private String entityApi(String name) {
-            String api = "org/bukkit/entity/" + name.substring(ENTITY.length() + "Craft".length());
             if (!name.startsWith(ENTITY + "Craft") || name.indexOf('$') >= 0) {
                 return null;
             }
+            String simple = name.substring(ENTITY.length());
+            String api = "org/bukkit/entity/" + RENAMED.getOrDefault(simple, simple.substring("Craft".length()));
             try {
                 return bytes(api + ".class") != null ? api : null;
             } catch (IOException e) {

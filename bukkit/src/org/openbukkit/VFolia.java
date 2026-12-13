@@ -123,9 +123,13 @@ public final class VFolia {
     }
 
     private static void enabled(Plugin plugin) {
-        if (plugin == null || !plugin.isEnabled()) {
-            throw new IllegalStateException(
-                    "Plugin " + (plugin == null ? "null" : plugin.getName()) + " is not enabled");
+        if (plugin == null) {
+            throw new IllegalStateException("Plugin null is not enabled");
+        }
+        if (!plugin.isEnabled()) {
+            // Paper's schedulers: a disabled plugin's onDisable cannot schedule
+            throw new org.bukkit.plugin.IllegalPluginAccessException(
+                    "Plugin attempted to register task while disabled");
         }
     }
 

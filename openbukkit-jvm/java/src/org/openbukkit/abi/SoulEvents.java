@@ -7,19 +7,19 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.events 1.30: its constants, records and functions. */
+/** Interface soulshale.events 1.31: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulEvents extends SoulEventsPart1 {
     private SoulEvents() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 30;
+    public static final int VERSION_MINOR = 31;
 
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.events";
     public static final int MAJOR = 1;
-    public static final int MINOR = 30;
+    public static final int MINOR = 31;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);

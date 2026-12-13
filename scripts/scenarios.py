@@ -93,6 +93,24 @@ SCENARIOS = [
         # /top reads the height map of generated terrain away from the platform.
         "con tp pt00000 40.5 120 40.5", "wait 2", "a /top", "wait 2", "probe top player pt00000", "chat top",
     ]},
+    # EssentialsX listens to PlayerPickupArrowEvent (its fireball arrows); the probe records the
+    # pickups and cancels them first: the arrow stays in the ground, then it is picked up.
+    {"name": "Arrow pickup", "plugins": ["EssentialsX", "Vault"], "steps": [
+        "probe mode_cancel arrows_mode cancel", "con summon arrow 6.5 201 0.5 {pickup:1b}", "wait 3",
+        "con tp pt00000 6.5 200 0.5", "wait 2", "probe cancelled arrows_seen",
+        "probe kept entities world 6.5 200 0.5 2", "probe inv_kept player pt00000",
+        "probe mode_pass arrows_mode pass", "wait 2", "probe picked arrows_seen",
+        "probe gone entities world 6.5 200 0.5 2", "probe inv_picked player pt00000",
+    ]},
+    # ExcellentCrates builds its crate items through nightcore, whose textured heads come from a
+    # profile without UUID and name (Bukkit.createProfile(null, null), allowed on Paper).
+    # The crate's cost without an icon gets nightcore's question mark head.
+    {"name": "ExcellentCrates", "plugins": ["nightcore", "ExcellentCrates"],
+     "files": {"plugins/ExcellentCrates/crates/scen.yml": "CostOptions:\n  free:\n    Enabled: true\n    Name: Free\n"},
+     "steps": [
+        "wait 2", "a /crate", "wait 1", "chat help",
+        "run give crates give pt00000 scen 1", "wait 1", "probe inv player pt00000",
+    ]},
     {"name": "EssentialsX Chat", "plugins": ["EssentialsX", "EssentialsX Chat", "Vault", "LuckPerms"], "steps": [
         "con lp group default meta setprefix 1 [Member]", "wait 2",
         "b hello world", "wait 1", "chat format",
@@ -198,9 +216,8 @@ SCENARIOS = [
         "probe trusted blocks world 23 199 3 23 199 3", "a /claimslist", "chat trusted",
     ]},
     {"name": "DecentHolograms", "plugins": ["DecentHolograms"],
-     # 2.10.2 has NMS modules up to 26.3 only.
-     "unsupported": {"why": "DecentHolograms 2.10.2 has no support for Minecraft 26.4 and disables itself",
-                     "log": r"Unsupported server version"},
+     # 2.10.2 has NMS modules up to 26.3 only; the layer tells it 26.3 (PretendVersions).
+     "reference_gap": "DecentHolograms 2.10.2 has no support for Minecraft 26.4 and disables itself on Paper",
      "steps": [
         "a /dh create scenholo &aHello World", "wait 1", "a /dh line add scenholo 1 Second line", "wait 1",
         "run list dh list", "chat out",
@@ -459,6 +476,8 @@ SCENARIOS = [
         "con sa berries", "wait 1", "a !use 1 200 2", "wait 1", "probe bush blocks world 1 200 2 1 200 2",
         "run seen sa seen",
         "motd motd",
+        # getStatistic from a thread of the plugin's own (Paper answers there too).
+        "probe stat_start async_stat pt00000", "wait 2", "probe stat async_stat_result pt00000",
     ]},
     {"name": "Client views", "plugins": ["local:clientviews"],
      "drop": [r"view: got level_event (1025|2001) ", r"view: got health 20\.0 food=20 ",
@@ -572,4 +591,5 @@ SUITE = [
     "EssentialsX", "EssentialsX Chat", "SkinsRestorer", "ProtocolLib", "Citizens", "CoreProtect", "WorldGuard",
     "DecentHolograms", "CommandPanels", "PlaceholderAPI", "floodgate", "StructuresLocateEvent",
     "World creation reentrancy", "Client views", "Server calls", "Internals calls", "BlockLocker", "EcoItems",
+    "Arrow pickup", "ExcellentCrates",
 ]

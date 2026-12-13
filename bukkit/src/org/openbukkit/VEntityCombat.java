@@ -136,7 +136,7 @@ final class VEntityCombat {
         Location at = m.get("pos") instanceof List<?> l && l.size() == 3
                 ? new Location(owner.getWorld(), num(l.get(0)), num(l.get(1)), num(l.get(2)))
                 : null;
-        DamageSource source = new VBridge.VDamageSource(
+        DamageSource source = VBridge.damageSource(
                 type != null ? type : DamageType.GENERIC,
                 causing,
                 direct != null ? direct : causing,

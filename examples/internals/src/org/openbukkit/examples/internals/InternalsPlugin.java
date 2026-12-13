@@ -34,7 +34,10 @@ import org.bukkit.plugin.java.JavaPlugin;
  * Paper's internals as plugins built against Paper's server call them, from the console ({@code
  * it <step>}): CraftBukkit's event factory for blocks a plugin places (Axiom), mobs it aims (LagFixer)
  * and entities it moves (TARDIS), with a listener that sees each event and cancels it on the second
- * call, and the menu type CraftContainer gives an inventory (menu title updates: CrazyCrates). The
+ * call, and the menu type CraftContainer gives an inventory (menu title updates: CrazyCrates); Mojang's
+ * damage sources of Bukkit's (VillagersRemember), map decoration types (ImageFrame), Paper's executor of the
+ * server thread (FastAsyncWorldEdit), written books with pages as Mojang's texts (TPort) and the mend event
+ * (eco). The
  * Mojang handles are looked up by name ({@code getHandle()}), the internals are linked directly. The
  * scenario test compares the reports of both servers.
  */
@@ -76,6 +79,31 @@ public final class InternalsPlugin extends JavaPlugin implements Listener {
                 e,
                 e.getEntity().getType() + " to " + e.getTo().getBlockX() + ","
                         + e.getTo().getBlockZ());
+    }
+
+    @EventHandler
+    public void mend(org.bukkit.event.player.PlayerItemMendEvent e) {
+        saw(e, e.getPlayer().getName() + " " + e.getItem().getType() + " by " + e.getRepairAmount());
+    }
+
+    @EventHandler
+    public void damaged(org.bukkit.event.entity.EntityDamageEvent e) {
+        if (recording && e.getEntity() instanceof Zombie) {
+            seen = e.getEventName() + " " + source(e.getDamageSource());
+        }
+    }
+
+    /** Mojang's source of a Bukkit damage source, as plugins cast for it. */
+    private static String source(org.bukkit.damage.DamageSource source) {
+        var h = ((org.bukkit.craftbukkit.damage.CraftDamageSource) source).getHandle();
+        return h.typeHolder().getRegisteredName() + " entity " + name(h.getEntity()) + " direct "
+                + name(h.getDirectEntity()) + " at " + h.sourcePositionRaw();
+    }
+
+    private static String name(Entity e) {
+        return e == null
+                ? "none"
+                : e.getType().builtInRegistryHolder().getRegisteredName() + " " + e.getScoreboardName();
     }
 
     private static Object handle(Object bukkit) throws ReflectiveOperationException {
@@ -121,6 +149,12 @@ public final class InternalsPlugin extends JavaPlugin implements Listener {
                         + t.getFrom().getBlockZ() + " to " + t.getTo().getX() + ","
                         + t.getTo().getY() + ","
                         + t.getTo().getZ();
+            case org.bukkit.event.player.PlayerItemMendEvent m ->
+                m.getItem().getType() + " damage "
+                        + ((org.bukkit.inventory.meta.Damageable) m.getItem().getItemMeta()).getDamage()
+                        + ", slot " + m.getSlot() + ", orb "
+                        + m.getExperienceOrb().getType()
+                        + ", repair " + m.getRepairAmount() + ", consumed " + m.getConsumedExperience();
             default -> e.getEventName();
         };
     }
@@ -157,6 +191,11 @@ public final class InternalsPlugin extends JavaPlugin implements Listener {
                 }
                 case "mobs" -> mobs(world, player);
                 case "menus" -> menus(player);
+                case "damage" -> damage(world, player);
+                case "mapcursors" -> mapCursors();
+                case "executor" -> executor();
+                case "book" -> book();
+                case "mend" -> mend(world, player);
                 default -> {
                     return false;
                 }
@@ -210,5 +249,116 @@ public final class InternalsPlugin extends JavaPlugin implements Listener {
                     .append(BuiltInRegistries.MENU.getKey(CraftContainer.getNotchInventoryType(inv)));
         }
         getLogger().info(out.toString());
+    }
+
+    private void damage(World world, Player player) throws ReflectiveOperationException {
+        var built = org.bukkit.damage.DamageSource.builder(org.bukkit.damage.DamageType.MAGIC)
+                .withCausingEntity(player)
+                .withDirectEntity(player)
+                .build();
+        getLogger().info("damage built: " + source(built));
+        var at = org.bukkit.damage.DamageSource.builder(org.bukkit.damage.DamageType.EXPLOSION)
+                .withDamageLocation(new Location(world, 1.5, 70, -2.5))
+                .build();
+        getLogger().info("damage at: " + source(at));
+        getLogger()
+                .info("damage same handle: "
+                        + (((org.bukkit.craftbukkit.damage.CraftDamageSource) built).getHandle()
+                                == ((org.bukkit.craftbukkit.damage.CraftDamageSource) built).getHandle()));
+        Zombie zombie = world.spawn(new Location(world, 6.5, 200, -2.5), Zombie.class, z -> {
+            z.setAI(false);
+            z.setSilent(true);
+        });
+        try {
+            seen = "none";
+            recording = true;
+            zombie.damage(2.0, player);
+            recording = false;
+            getLogger().info("damage event: " + seen);
+        } finally {
+            recording = false;
+            zombie.remove();
+        }
+    }
+
+    private void mapCursors() {
+        StringBuilder out = new StringBuilder("map cursors:");
+        for (var type : List.of(
+                org.bukkit.map.MapCursor.Type.PLAYER,
+                org.bukkit.map.MapCursor.Type.FRAME,
+                org.bukkit.map.MapCursor.Type.RED_X,
+                org.bukkit.map.MapCursor.Type.BANNER_WHITE,
+                org.bukkit.map.MapCursor.Type.TARGET_POINT)) {
+            var holder = org.bukkit.craftbukkit.map.CraftMapCursor.CraftType.bukkitToMinecraftHolder(type);
+            out.append(' ')
+                    .append(holder.getRegisteredName())
+                    .append(holder.value().showOnItemFrame() ? "/frame" : "");
+        }
+        getLogger().info(out.toString());
+    }
+
+    /** Paper's executor of the server thread, called there and from another thread. */
+    private void executor() {
+        List<String> order = new java.util.ArrayList<>();
+        io.papermc.paper.util.MCUtil.MAIN_EXECUTOR.execute(() -> order.add("task"));
+        order.add("after");
+        getLogger().info("executor on the server thread: " + order);
+        Bukkit.getScheduler()
+                .runTaskAsynchronously(
+                        this,
+                        () -> io.papermc.paper.util.MCUtil.MAIN_EXECUTOR.execute(() -> getLogger()
+                                .info("executor from another thread: on the server thread "
+                                        + Bukkit.isPrimaryThread())));
+    }
+
+    /** A written book as TPort makes it: title, author and pages as Mojang's texts through the meta's own method. */
+    private void book() throws ReflectiveOperationException {
+        var item = new org.bukkit.inventory.ItemStack(org.bukkit.Material.WRITTEN_BOOK);
+        var meta = (org.bukkit.craftbukkit.inventory.CraftMetaBookSigned) item.getItemMeta();
+        meta.setAuthor("Spaceman");
+        boolean titled = meta.setTitle("TPort docs");
+        var add = org.bukkit.craftbukkit.inventory.CraftMetaBookSigned.class.getDeclaredMethod(
+                "internalAddPage", net.minecraft.network.chat.Component.class);
+        add.setAccessible(true);
+        add.invoke(
+                meta,
+                org.bukkit.craftbukkit.util.CraftChatMessage.fromJSON("{\"text\":\"page one\",\"color\":\"gold\"}"));
+        add.invoke(
+                meta,
+                org.bukkit.craftbukkit.util.CraftChatMessage.fromJSON("[\"two \",{\"text\":\"bold\",\"bold\":true}]"));
+        item.setItemMeta(meta);
+        var after = (org.bukkit.inventory.meta.BookMeta) item.getItemMeta();
+        getLogger()
+                .info("book: titled " + titled + ", " + after.getTitle() + " by " + after.getAuthor() + ", "
+                        + after.getPageCount() + " pages, signed meta "
+                        + (after instanceof org.bukkit.craftbukkit.inventory.CraftMetaBookSigned)
+                        + ", writable signed meta "
+                        + (new org.bukkit.inventory.ItemStack(org.bukkit.Material.WRITABLE_BOOK).getItemMeta()
+                                instanceof org.bukkit.craftbukkit.inventory.CraftMetaBookSigned));
+        getLogger()
+                .info("book content: "
+                        + org.bukkit.craftbukkit.inventory.CraftItemStack.asNMSCopy(item)
+                                .get(net.minecraft.core.component.DataComponents.WRITTEN_BOOK_CONTENT));
+    }
+
+    /** eco's mend event for an orb repairing the item in the player's hand. */
+    private void mend(World world, Player player) throws ReflectiveOperationException {
+        var tool = new org.bukkit.inventory.ItemStack(org.bukkit.Material.DIAMOND_PICKAXE);
+        tool.editMeta(org.bukkit.inventory.meta.Damageable.class, d -> d.setDamage(100));
+        player.getInventory().setItemInMainHand(tool);
+        var orb = world.spawn(
+                new Location(world, 6.5, 200, -2.5), org.bukkit.entity.ExperienceOrb.class, o -> o.setExperience(7));
+        try {
+            var who = (net.minecraft.world.entity.player.Player) handle(player);
+            var mojangOrb = (net.minecraft.world.entity.ExperienceOrb) handle(orb);
+            var stack = who.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND);
+            twice(
+                    "mend",
+                    () -> CraftEventFactory.callPlayerItemMendEvent(
+                            who, mojangOrb, stack, net.minecraft.world.entity.EquipmentSlot.MAINHAND, 6, 3));
+        } finally {
+            orb.remove();
+            player.getInventory().setItemInMainHand(null);
+        }
     }
 }

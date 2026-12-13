@@ -127,7 +127,7 @@ public abstract class VBridge implements InternalAPIBridge {
 
             @Override
             public DamageSource build() {
-                return new VDamageSource(type, causing, direct != null ? direct : causing, location, context);
+                return damageSource(type, causing, direct != null ? direct : causing, location, context);
             }
         };
     }
@@ -176,7 +176,17 @@ public abstract class VBridge implements InternalAPIBridge {
                 : "entity.minecraft." + type.getKey().getKey();
     }
 
-    /** A damage source built by a plugin. */
+    /**
+     * A damage source of the layer (of an event or built by a plugin): in NMS mode as Paper's
+     * class, which also has Mojang's source.
+     */
+    static DamageSource damageSource(
+            DamageType type, Entity causing, Entity direct, Location location, Pointers context) {
+        var source = new VDamageSource(type, causing, direct, location, context);
+        return NmsMode.attached() ? new org.bukkit.craftbukkit.damage.CraftDamageSource(source) : source;
+    }
+
+    /** A damage source built by a plugin or read from the server (see {@link #damageSource}). */
     record VDamageSource(DamageType type, Entity causing, Entity direct, Location location, Pointers context)
             implements DamageSource {
         @Override

@@ -439,12 +439,17 @@ abstract class VanillaArguments implements VanillaArgumentProvider {
         return new Selector(uuid == null ? text : null, uuid, ' ', List.of(), null, null, null, 1, null, players);
     }
 
+    /** Minecraft's {@code Identifier.readGreedy}: the characters an identifier may have, '/' included. */
     private static String readId(StringReader r) {
         int start = r.getCursor();
-        while (r.canRead() && (StringReader.isAllowedInUnquotedString(r.peek()) || r.peek() == ':')) {
+        while (r.canRead() && isIdentifierChar(r.peek())) {
             r.skip();
         }
         return r.getString().substring(start, r.getCursor());
+    }
+
+    private static boolean isIdentifierChar(char c) {
+        return c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c == '_' || c == ':' || c == '/' || c == '.' || c == '-';
     }
 
     private static GameMode gameMode(String name) {
@@ -1006,7 +1011,7 @@ abstract class VanillaArguments implements VanillaArgumentProvider {
                 type(
                         r -> {
                             int start = r.getCursor();
-                            String text = readId(r);
+                            String text = r.readUnquotedString();
                             for (DisplaySlot s : DisplaySlot.values()) {
                                 if (s.getId().equals(text)) {
                                     return s;

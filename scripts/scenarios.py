@@ -509,9 +509,8 @@ SCENARIOS = [
     ]},
     # The CommandAPI's block state and loot table arguments go through CraftBlockStates.getBlockState,
     # CraftBlockEntityState.loadData and CraftLootTable.minecraftToBukkit. CommandAPI 12.1.0 knows
-    # Minecraft up to 26.3: both servers run it with its fallback to its newest internals. Not in the
-    # suite yet: Soulshale reads the loot table argument only up to its '/' ("Expected whitespace to
-    # end one argument" after minecraft:chests), Paper reads the whole key.
+    # Minecraft up to 26.3: both servers run it with its fallback to its newest internals. On Paper it
+    # takes Paper's argument types (ArgumentTypes.namespacedKey for the loot table, read with '/').
     {"name": "CommandAPI arguments", "plugins": ["CommandAPI", "local:internals"],
      "files": {"plugins/CommandAPI/config.yml": "fallback-to-latest-nms: true\n"},
      "steps": [
@@ -800,5 +799,5 @@ SUITE = [
     "Arrow pickup", "ExcellentCrates", "Multiverse-Core 5.7", "VillagersRemember",
     "CrazyEnvoys", "Vehicle create",
     "GrimAC", "InteractiveChat", "TPort",
-    "CommandAPI", "Dialog responses",
+    "CommandAPI", "Dialog responses", "CommandAPI arguments",
 ]

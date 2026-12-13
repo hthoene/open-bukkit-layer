@@ -11,14 +11,16 @@ public final class RandomSourceWrapper implements net.minecraft.util.RandomSourc
         this.random = random;
     }
 
+    /** Not supported, as on Paper: a wrapped random has no forks. */
     @Override
     public net.minecraft.util.RandomSource fork() {
-        return new RandomSourceWrapper(new Random(random.nextLong()));
+        throw new UnsupportedOperationException("fork");
     }
 
+    /** Not supported, as on Paper. */
     @Override
     public net.minecraft.world.level.levelgen.PositionalRandomFactory forkPositional() {
-        return new net.minecraft.world.level.levelgen.LegacyRandomSource.LegacyPositionalRandomFactory(random.nextLong());
+        throw new UnsupportedOperationException("forkPositional");
     }
 
     @Override

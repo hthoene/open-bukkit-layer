@@ -512,22 +512,29 @@ public final class InternalsPlugin extends JavaPlugin implements Listener {
                 org.bukkit.potion.PotionEffectType.SPEED, 200, 1, true, false, true));
         log.info("helpers: effect " + effect.getEffect().getRegisteredName() + " " + effect.getDuration() + " "
                 + effect.getAmplifier() + " " + effect.isAmbient() + " " + effect.isVisible() + " "
-                + effect.showIcon() + " back " + org.bukkit.craftbukkit.potion.CraftPotionUtil.toBukkit(effect));
+                + effect.showIcon() + " back " + bukkitEffect(org.bukkit.craftbukkit.potion.CraftPotionUtil.toBukkit(effect)));
         var stack = new org.bukkit.inventory.ItemStack(org.bukkit.Material.DIAMOND_SWORD, 1);
         stack.addEnchantment(org.bukkit.enchantments.Enchantment.SHARPNESS, 2);
-        var craft = org.bukkit.craftbukkit.inventory.CraftItemStack.asCraftCopy(stack);
+        var craft = org.bukkit.craftbukkit.inventory.CraftItemStack.getCraftStack(stack);
         var template = org.bukkit.craftbukkit.inventory.CraftItemStack.asTemplate(stack);
         log.info("helpers: template " + template.item().getRegisteredName() + " x" + template.count() + " "
                 + template.components().size() + " changes, clone " + craft.clone().getClass().getSimpleName() + " "
                 + craft.clone().equals(craft));
         var pos = org.bukkit.craftbukkit.util.CraftLocation.toBlockPos(new Location(player.getWorld(), 1.5, -2.5, 3.9));
         var text = org.bukkit.craftbukkit.util.CraftChatMessage.fromStringOrNull("§cRed\nline", false);
-        log.info("helpers: pos " + pos.toShortString() + ", text '" + text.getString() + "' "
+        var lines = org.bukkit.craftbukkit.util.CraftChatMessage.fromString("§aOne\nTwo\n", false);
+        log.info("helpers: pos " + pos.toShortString() + ", text '" + text.getString() + "' " + lines.length + " lines '"
+                + lines[lines.length - 1].getString() + "' "
                 + org.bukkit.craftbukkit.util.CraftChatMessage.fromStringOrNull("", true));
         var random = new org.bukkit.craftbukkit.util.RandomSourceWrapper(new java.util.Random(42));
-        var fork = random.fork();
+        String fork;
+        try {
+            fork = "forked " + random.fork().nextInt();
+        } catch (UnsupportedOperationException e) {
+            fork = "no fork";
+        }
         log.info("helpers: random " + random.nextInt(100) + " " + random.nextLong() + " " + random.nextBoolean()
-                + " " + random.nextFloat() + " " + random.nextDouble() + " fork " + fork.nextInt());
+                + " " + random.nextFloat() + " " + random.nextDouble() + " " + fork);
         var list = new org.bukkit.craftbukkit.util.UnsafeList<String>();
         list.add("a");
         list.add("b");
@@ -537,6 +544,11 @@ public final class InternalsPlugin extends JavaPlugin implements Listener {
         player.setHealthScaled(false);
         log.info("helpers: list " + list + ", scaled health " + scaled + " plain " + craftPlayer.getScaledHealth()
                 + ", channels " + craftPlayer.channels().containsAll(player.getListeningPluginChannels()));
+    }
+
+    private static String bukkitEffect(org.bukkit.potion.PotionEffect e) {
+        return e.getType().getKey() + " " + e.getDuration() + " " + e.getAmplifier() + " " + e.isAmbient() + " "
+                + e.hasParticles() + " " + e.hasIcon();
     }
 
     /** Spigot's tracking range of an entity for the range Vanilla gives its type (BetterStructures, EliteMobs). */

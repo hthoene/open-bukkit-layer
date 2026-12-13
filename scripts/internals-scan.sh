@@ -11,15 +11,13 @@
 # layer to (without downloads). --refresh renews the catalogue. Nightly: plugin-suite.yml.
 # SPDX-License-Identifier: Apache-2.0
 source "$(dirname "$0")/env.sh"
-TOP=200
+PIN=()
 WRITE=""
-REFRESH=()
 while (($# > 0)); do
     case "$1" in
-        --top) TOP="$2"; shift ;;
+        --pin) PIN=(--pin "$2"); shift ;;
         --write) WRITE=1 ;;
-        --refresh) REFRESH=(--refresh) ;;
-        *) echo "usage: $0 [--top N] [--write] [--refresh]" >&2; exit 2 ;;
+        *) echo "usage: $0 [--pin N] [--write]" >&2; exit 2 ;;
     esac
     shift
 done
@@ -33,7 +31,10 @@ compile_java "$BUILD/classes/jvm" "" openbukkit-jvm/java/src
 compile_java "$BUILD/classes/nms" "$CLASSPATH_LIBS:$CLASSPATH_MC" nms/src
 compile_java "$BUILD/classes/bukkit" "$BUILD/classes/jvm:$BUILD/classes/nms:$CLASSPATH_LIBS:$CLASSPATH_MC" bukkit/src
 
-python3 scripts/internals_scan.py --cache "$CACHE" --out "$OUT" --top "$TOP" "${REFRESH[@]}" >"$OUT/plugins.txt"
+if ((${#PIN[@]} > 0)); then
+    python3 scripts/internals_scan.py --cache "$CACHE" --out "$OUT" "${PIN[@]}"
+fi
+python3 scripts/internals_scan.py --cache "$CACHE" --out "$OUT" >"$OUT/plugins.txt"
 "$JAVA" -Xmx2g scripts/InternalsScan.java scan "$CLASSPATH_LIBS" "$PAPER_SERVER_JAR" "$OUT/refs.txt" "@$OUT/plugins.txt"
 if [[ -n "$WRITE" ]]; then
     cp "$OUT/refs.txt" scripts/internals-refs.txt

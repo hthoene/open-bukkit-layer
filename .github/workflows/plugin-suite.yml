@@ -66,6 +66,14 @@ jobs:
           path: ~/.cache/openbukkit
           key: plugin-suite-${{ hashFiles('scripts/plugins.lock.json', 'bukkit/resources/libraries.txt', 'compat/*/libraries.txt') }}
           restore-keys: plugin-suite-
+      # Jars of the internals scan's pinned plugins (scripts/internals-plugins.lock.json): only
+      # jars the cache does not have are downloaded, slowly and one after the other. Saved even
+      # when the run fails, so no jar is downloaded twice.
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.cache/soulshale/plugins
+          key: plugin-index-${{ hashFiles('scripts/internals-plugins.lock.json') }}
+          restore-keys: plugin-index-
       - name: Build Soulshale and its load bot
         working-directory: soulshale
         run: cargo build --locked --profile release-fast -p soulshale -p loadbot
@@ -95,12 +103,20 @@ jobs:
         run: >-
           scripts/scenario-test.sh --suite --jobs 2 --no-build --older-host 1.21.11
           --only "Baseline (no plugins),EssentialsX,EssentialsX Chat,LuckPerms,WorldEdit,WorldGuard,Multiverse-Core,PlaceholderAPI,CommandPanels,CoreProtect"
-      # Paper's internals (CraftBukkit, Paper's non-API classes) that the 200 most downloaded
-      # plugins on Hangar and Modrinth use, downloaded fresh: fails when the layer misses one that
-      # is not a known gap with its reason (scripts/internals-gaps.txt), so new gaps show.
+      # Paper's internals (CraftBukkit, Paper's non-API classes) that the ~500 most downloaded
+      # plugins on Hangar, Modrinth and SpigotMC use (pinned in scripts/internals-plugins.lock.json):
+      # fails when the layer misses one that is not a known gap with its reason
+      # (scripts/internals-gaps.txt), so new gaps show. Unpinned jars leave the cache afterwards.
       - name: Internals scan
         if: success() || failure()
-        run: scripts/internals-scan.sh --top 200
+        run: |
+          scripts/internals-scan.sh
+          python3 scripts/internals_scan.py --cache ~/.cache/openbukkit --out build/internals --clean
+      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        if: always()
+        with:
+          path: ~/.cache/soulshale/plugins
+          key: plugin-index-${{ hashFiles('scripts/internals-plugins.lock.json') }}
       - name: Report
         if: always()
         run: |

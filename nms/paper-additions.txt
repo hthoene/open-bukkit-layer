@@ -1335,7 +1335,6 @@ method net/minecraft/world/inventory/AbstractContainerMenu startOpen()V
 method net/minecraft/world/inventory/AbstractContainerMenu stillValidWithApi(Lnet/minecraft/world/entity/player/Player;)Z
 method net/minecraft/world/inventory/AbstractCraftingMenu <init>(Lnet/minecraft/world/inventory/MenuType;IIILnet/minecraft/world/entity/player/Inventory;)V
 method net/minecraft/world/inventory/AbstractFurnaceMenu getBukkitView()Lorg/bukkit/craftbukkit/inventory/view/CraftFurnaceView;
-method net/minecraft/world/inventory/AnvilMenu getBukkitView()Lorg/bukkit/craftbukkit/inventory/view/CraftAnvilView;
 method net/minecraft/world/inventory/BeaconMenu getBukkitView()Lorg/bukkit/craftbukkit/inventory/view/CraftBeaconView;
 method net/minecraft/world/inventory/BeaconMenu$1 <init>(Lnet/minecraft/world/inventory/BeaconMenu;Ljava/util/function/Supplier;ILnet/minecraft/world/inventory/ContainerLevelAccess;)V
 method net/minecraft/world/inventory/BrewingStandMenu getBukkitView()Lorg/bukkit/craftbukkit/inventory/view/CraftBrewingStandView;

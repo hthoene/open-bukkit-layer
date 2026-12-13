@@ -487,6 +487,11 @@ SCENARIOS = [
         "run place it place", "run place_nonop it place pt00001", "run multiplace it multiplace",
         "run mobs it mobs", "run menus it menus", "run damage it damage", "run mapcursors it mapcursors",
         "run executor it executor", "run book it book", "run mend it mend",
+        "run particles it particles", "run converters it converters", "run names it names",
+        # The client takes the diamonds out of a plugin's menu and closes it: they end in its inventory.
+        "run container it container", "wait 1", "probe container_open player pt00000",
+        "a !click 0", "wait 2", "a !close", "wait 2",
+        "run container_after it container_after", "probe container_closed player pt00000",
     ]},
     {"name": "Server calls", "plugins": ["local:serverapi"], "steps": [
         "con sa build", "wait 1", "run capture sa capture", "run place sa place", "wait 1",
@@ -565,18 +570,26 @@ SCENARIOS = [
         "a /plot list mine", "wait 2", "chat list",
         "run plots plot list all",
     ]},
+    # TPort opens its menus as Mojang menus of Bukkit inventories with JSON titles (CraftContainer).
+    {"name": "TPort", "plugins": ["TPort"], "steps": [
+        "wait 2", "a /tport", "wait 2", "probe open player pt00000",
+        "a !click 0", "wait 2", "probe clicked player pt00000", "chat clicked",
+        "a !close", "wait 1", "probe closed player pt00000",
+    ]},
     {"name": "SkinsRestorer", "plugins": ["SkinsRestorer"], "steps": [
         "wait 3", "a /skin set Notch", "wait 10", "probe set skin pt00000", "chat set",
         "a /skin clear", "wait 8", "probe cleared skin pt00000", "chat clear",
         "b /skin set jeb_", "wait 10", "probe set_b skin pt00001", "chat set_b",
     ]},
-    {"name": "ProtocolLib", "plugins": ["ProtocolLib", "local:packets"], "steps": [
+    {"name": "ProtocolLib", "plugins": ["ProtocolLib", "local:packets", "local:internals"], "steps": [
         "b hello there", "wait 1", "b my secret word", "wait 2", "chat incoming",
         "con tellraw @a \"visible line\"", "con tellraw @a \"hidden line\"", "wait 2", "chat outgoing",
         "a /plsend", "wait 2", "chat title",
         # Every packet type ProtocolLib knows resolves to a packet of this release as on Paper.
         "a /pltypes", "wait 2", "chat types",
         "run version protocol version",
+        # ProtocolLib's particles convert through CraftParticle.
+        "run plparticles it plparticles",
     ], "mask": [r"(?<=ProtocolLib )\d\S*"]},
     {"name": "Citizens", "plugins": ["Citizens"],
      "reference_gap": "Citizens 2.0.44 b4278 disables itself on Minecraft 26.4 (not compatible)",
@@ -631,4 +644,5 @@ SUITE = [
     "World creation reentrancy", "Client views", "Server calls", "Internals calls", "BlockLocker", "EcoItems", "LagFixer",
     "Arrow pickup", "ExcellentCrates", "Multiverse-Core 5.7", "VillagersRemember",
     "CrazyEnvoys",
+    "TPort",
 ]

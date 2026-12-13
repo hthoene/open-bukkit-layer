@@ -2,7 +2,7 @@ name: OpenBukkitInternals
 version: 1.0.0
 main: org.openbukkit.examples.internals.InternalsPlugin
 api-version: '26.3'
-description: Test helper of scripts/scenario-test.sh. /it <step> calls Paper's internals (CraftBukkit's event factory, CraftContainer) the way plugins built against Paper's server call them and reports what came back.
+description: Test helper of scripts/scenario-test.sh. /it <step> calls Paper's internals (CraftBukkit's event factory, CraftContainer, CraftParticle) the way plugins built against Paper's server call them and reports what came back.
 commands:
   it:
     description: Runs an internals step (console).
@@ -11,3 +11,4 @@ commands:
 permissions:
   openbukkit.internals:
     default: op
+softdepend: [ProtocolLib]

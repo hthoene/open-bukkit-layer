@@ -223,7 +223,7 @@ public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftS
     }
 
     /** Runs {@code body} on the main thread (the global owner) at the start of the next tick. */
-    void onMain(Runnable body) {
+    public void onMain(Runnable body) {
         sync(null, body, 0, 0, GLOBAL);
     }
 

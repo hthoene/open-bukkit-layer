@@ -12,8 +12,6 @@ import org.bukkit.Registry;
 import org.bukkit.damage.DamageSource;
 import org.bukkit.damage.DamageType;
 import org.bukkit.entity.Entity;
-import org.bukkit.entity.EntityType;
-import org.bukkit.entity.Player;
 import org.bukkit.entity.Vehicle;
 import org.bukkit.event.Event;
 import org.bukkit.event.vehicle.VehicleBlockCollisionEvent;
@@ -24,7 +22,6 @@ import org.bukkit.event.vehicle.VehicleDestroyEvent;
 import org.bukkit.event.vehicle.VehicleEntityCollisionEvent;
 import org.bukkit.event.vehicle.VehicleMoveEvent;
 import org.bukkit.event.vehicle.VehicleUpdateEvent;
-import org.bukkit.inventory.ItemStack;
 import org.bukkit.util.Vector;
 import org.openbukkit.abi.SoulCore;
 import org.openbukkit.abi.SoulEvents;
@@ -38,7 +35,9 @@ final class VehicleEvents {
     private VehicleEvents() {}
 
     static void kinds(Map<Class<? extends Event>, Integer> m) {
-        m.put(VehicleCreateEvent.class, SoulEvents.event.VEHICLE_CREATE);
+        // Paper fires it from addFreshEntity instead of the spawn event, for every way a boat or
+        // minecart enters the world (item, dispenser, /summon, structure, plugin): the spawn event.
+        m.put(VehicleCreateEvent.class, SoulEvents.event.ENTITY_SPAWN);
         m.put(VehicleDamageEvent.class, SoulEvents.event.VEHICLE_DAMAGE);
         m.put(VehicleDestroyEvent.class, SoulEvents.event.VEHICLE_DESTROY);
         m.put(VehicleMoveEvent.class, SoulEvents.event.VEHICLE_MOVE);
@@ -51,7 +50,6 @@ final class VehicleEvents {
 
     static Events.State create(int kind, MemorySegment h) {
         return switch (kind) {
-            case SoulEvents.event.VEHICLE_CREATE -> created(h.reinterpret(SoulEvents.VehicleEvent.SIZE));
             case SoulEvents.event.VEHICLE_DAMAGE, SoulEvents.event.VEHICLE_DESTROY ->
                 damage(kind, h.reinterpret(SoulEvents.VehicleDamageEvent.SIZE));
             case SoulEvents.event.VEHICLE_MOVE -> move(h.reinterpret(SoulEvents.VehicleMoveEvent.SIZE));
@@ -65,39 +63,6 @@ final class VehicleEvents {
 
     private static Vehicle vehicle(MemorySegment e, long offset) {
         return EntityEvents.entity(e, offset) instanceof Vehicle v ? v : null;
-    }
-
-    /**
-     * A boat or minecart about to be placed: not in its world yet, so its type is the one of the
-     * placing player's boat or minecart item (a boat item and its entity share their key).
-     */
-    private static Events.State created(MemorySegment e) {
-        if (!Events.listens(VehicleCreateEvent.class)) {
-            return null;
-        }
-        Vehicle v = vehicle(e, SoulEvents.VehicleEvent.vehicle);
-        if (v == null
-                && EntityEvents.entity(e, SoulEvents.VehicleEvent.passenger) instanceof Player p
-                && p.getWorld() instanceof VWorld w) {
-            EntityType type = vehicleType(p.getInventory().getItemInMainHand());
-            if (type == null) {
-                type = vehicleType(p.getInventory().getItemInOffHand());
-            }
-            if (type != null
-                    && VEntity.pending(w, Events.uuid(e, SoulEvents.VehicleEvent.vehicle), type, p.getLocation())
-                            instanceof Vehicle pending) {
-                v = pending;
-            }
-        }
-        return v == null ? null : EventStates.Fire.of(e, new VehicleCreateEvent(v));
-    }
-
-    private static EntityType vehicleType(ItemStack item) {
-        if (item == null || item.isEmpty()) {
-            return null;
-        }
-        EntityType type = VEntity.typeOf(item.getType().getKey().toString());
-        return type.getEntityClass() != null && Vehicle.class.isAssignableFrom(type.getEntityClass()) ? type : null;
     }
 
     /** A damage source of a damage type key with the entity responsible. */

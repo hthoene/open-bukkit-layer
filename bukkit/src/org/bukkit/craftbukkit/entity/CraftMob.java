@@ -4,18 +4,15 @@ package org.bukkit.craftbukkit.entity;
 import java.util.UUID;
 import org.openbukkit.VWorld;
 
-/**
- * Compatibility name of CraftBukkit's mobs, for plugins that test for it (eco) and its subclass
- * {@link CraftCreature}. The layer's mobs are not instances: their handles are no Mojang mobs, so
- * such tests take the plugin's other path.
- */
-public abstract class CraftMob extends CraftLivingEntity {
+/** CraftBukkit's class of the same name in its place in the entity class hierarchy (see {@link org.openbukkit.CraftEntities}). */
+public abstract class CraftMob extends CraftLivingEntity implements org.bukkit.entity.Mob {
     protected CraftMob(VWorld world, UUID uuid) {
         super(world, uuid);
     }
 
     @Override
     public net.minecraft.world.entity.Mob getHandle() {
-        return (net.minecraft.world.entity.Mob) super.getHandle();
+        org.openbukkit.NmsMode.require("CraftMob.getHandle");
+        return (net.minecraft.world.entity.Mob) org.openbukkit.NmsMode.handle(this);
     }
 }

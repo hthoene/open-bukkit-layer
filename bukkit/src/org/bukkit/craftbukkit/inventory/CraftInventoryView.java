@@ -31,7 +31,7 @@ public class CraftInventoryView extends VInventoryView {
     }
 
     /** The container of a menu's first slot as an inventory. */
-    private static VInventory top(net.minecraft.world.inventory.AbstractContainerMenu menu) {
+    static VInventory top(net.minecraft.world.inventory.AbstractContainerMenu menu) {
         return new CraftInventory(
                 menu.slots.isEmpty() ? new net.minecraft.world.SimpleContainer(0) : menu.getSlot(0).container);
     }

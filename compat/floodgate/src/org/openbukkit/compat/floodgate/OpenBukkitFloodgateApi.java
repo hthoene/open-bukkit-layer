@@ -22,7 +22,7 @@ import org.openbukkit.abi.*;
 import org.openbukkit.jvm.Native;
 
 /** {@link FloodgateApi} on the server's Bedrock frontend. */
-final class OpenBukkitFloodgateApi implements FloodgateApi {
+public final class OpenBukkitFloodgateApi implements FloodgateApi {
     static final OpenBukkitFloodgateApi INSTANCE = new OpenBukkitFloodgateApi();
     /** Whether the server reports Bedrock players (its {@code soulshale.bedrock} interface). */
     static final boolean SUPPORTED = SoulBedrock.available();

@@ -8,7 +8,7 @@ import org.bukkit.event.inventory.InventoryOpenEvent;
 /**
  * The CraftBukkit event calls that plugins in NMS mode use around Mojang's code (OpenInv opens
  * its menus through {@link #callInventoryOpenEvent}; plugins that place blocks, aim mobs or move
- * entities themselves ask their listeners first: Axiom, LagFixer, TARDIS). Only in NMS mode: it
+ * entities themselves ask their listeners first: Axiom, LagFixer, TARDIS; eco fires the mend event). Only in NMS mode: it
  * names Mojang's types. Each call fires the Bukkit event and returns it; acting on its outcome is
  * the caller's.
  */
@@ -177,6 +177,28 @@ public final class CraftEventFactory {
         org.bukkit.Location from = self.getLocation();
         org.bukkit.Location to = new org.bukkit.Location(from.getWorld(), x, y, z, from.getYaw(), from.getPitch());
         var event = new org.bukkit.event.entity.EntityTeleportEvent(self, from, to);
+        org.bukkit.Bukkit.getPluginManager().callEvent(event);
+        return event;
+    }
+
+    /**
+     * Bukkit's mend event of {@code orb} repairing {@code item} (the stack itself, as a mirror) in
+     * {@code slot} of {@code who} by {@code repairAmount} durability for {@code consumedExperience}.
+     */
+    public static org.bukkit.event.player.PlayerItemMendEvent callPlayerItemMendEvent(
+            net.minecraft.world.entity.player.Player who,
+            net.minecraft.world.entity.ExperienceOrb orb,
+            net.minecraft.world.item.ItemStack item,
+            net.minecraft.world.entity.EquipmentSlot slot,
+            int repairAmount,
+            int consumedExperience) {
+        var event = new org.bukkit.event.player.PlayerItemMendEvent(
+                player(who),
+                org.bukkit.craftbukkit.inventory.CraftItemStack.asCraftMirror(item),
+                org.bukkit.craftbukkit.CraftEquipmentSlot.getSlot(slot),
+                bukkit(orb) instanceof org.bukkit.entity.ExperienceOrb o ? o : null,
+                repairAmount,
+                consumedExperience);
         org.bukkit.Bukkit.getPluginManager().callEvent(event);
         return event;
     }

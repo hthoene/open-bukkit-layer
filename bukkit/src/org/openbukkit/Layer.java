@@ -157,6 +157,7 @@ public final class Layer implements JvmPlugin {
     /** Finds, creates and loads the plugins and installs what the layer offers the server. */
     private void loadAll() throws Exception {
         long start = System.nanoTime();
+        CommandErrors.install();
         instance = this;
         java.util.concurrent.CompletableFuture<Void> drivers = jdbcDrivers();
         rootLogger();

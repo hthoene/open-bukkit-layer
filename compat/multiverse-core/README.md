@@ -4,7 +4,8 @@ Lets [Multiverse-Core](https://github.com/Multiverse/Multiverse-Core) sort entit
 spawn categories on the Open Bukkit Layer without NMS mode. Multiverse reads each type's mob category from
 Minecraft's internal classes (`SpawnCategoryMapper`); this adapter provides its own class of that
 name, which takes the categories from the server (Vanilla's mob categories). Multiverse's per-world
-spawn settings per category then work as on Paper.
+spawn settings per category then work as on Paper. It has the members of Multiverse 5.8 and of the 5.x versions
+before it (whose `getSpawnCategory` returns the category itself, not an `Option`).
 
 ## Licence
 

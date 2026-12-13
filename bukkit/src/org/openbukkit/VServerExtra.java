@@ -114,6 +114,10 @@ public abstract class VServerExtra implements Server, VServerPaper {
                         SoulCore.log_level.WARN,
                         "Recipe " + keyed.getKey() + " is kept for its plugin but cannot be crafted: "
                                 + e.getMessage());
+            } catch (RuntimeException e) {
+                // Plugins often swallow it: the log keeps it visible.
+                Native.log(SoulCore.log_level.WARN, "Recipe " + keyed.getKey() + " is not added: " + e);
+                throw e;
             }
         } else if (!recipeWarned) {
             recipeWarned = true;

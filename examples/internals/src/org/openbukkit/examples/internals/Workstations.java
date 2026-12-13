@@ -253,13 +253,11 @@ final class Workstations implements Listener {
         var loomView =
                 new CraftLoomView(player, loom, new net.minecraft.world.inventory.LoomMenu(96, who.getInventory()));
         var merchant = new net.minecraft.world.entity.npc.ClientSideMerchant(who);
-        var trades = new net.minecraft.world.inventory.MerchantContainer(merchant);
+        var merchantMenu = new net.minecraft.world.inventory.MerchantMenu(95, who.getInventory(), merchant);
+        // the menu's own trade container (Paper's constructor of it differs from Mojang's)
+        var trades = (net.minecraft.world.inventory.MerchantContainer) merchantMenu.getSlot(0).container;
         var merchantInventory = new CraftInventoryMerchant(merchant, trades) {};
-        var merchantView = new CraftMerchantView(
-                player,
-                merchantInventory,
-                new net.minecraft.world.inventory.MerchantMenu(95, who.getInventory(), merchant),
-                merchant);
+        var merchantView = new CraftMerchantView(player, merchantInventory, merchantMenu, merchant);
         log.info("stations views: stonecutter " + stonecutterView.getType() + " " + stonecutterView.getRecipeAmount()
                 + " " + stonecutterView.getSelectedRecipeIndex() + " "
                 + stonecutterView.getRecipes().size()

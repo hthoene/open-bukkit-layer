@@ -841,7 +841,7 @@ public final class NmsMode {
      * HumanEntity.openInventory}): the view of the open menu, null when a listener cancelled it.
      */
     static org.bukkit.inventory.InventoryView openMenu(VPlayer player, VMojangInventory inventory) {
-        return NmsBridge.openMenu(player, inventory);
+        return NmsOpenMenus.open(player, inventory);
     }
 
     /** Closes the menu a plugin runs that a player sees, with its close event; false when there is none. */

@@ -1442,53 +1442,6 @@ final class NmsBridge implements NmsHost {
         return menu == null ? null : view(menu);
     }
 
-    /**
-     * {@code HumanEntity.openInventory} of an inventory over one of Mojang's containers, as Paper:
-     * a container that makes its own menu ({@code MenuProvider}, a plugin's workstation menu as
-     * InventoryFramework's) opens that menu for the player's mirror, with Bukkit's open event (a
-     * cancelled one opens nothing) and the title a listener chose. The menu does not check the
-     * player's reach ({@code checkReachable}). The menu's view, null when nothing opened.
-     */
-    static org.bukkit.inventory.InventoryView openMenu(VPlayer player, VMojangInventory inventory) {
-        Object container = inventory instanceof org.bukkit.craftbukkit.inventory.CraftInventory craft
-                ? craft.getInventory()
-                : null;
-        if (!(container instanceof net.minecraft.world.MenuProvider provider)) {
-            throw new UnsupportedOperationException("Open Bukkit Layer: an inventory over one of Mojang's containers"
-                    + " opens only when its container makes its menu (MenuProvider)");
-        }
-        net.minecraft.server.level.ServerPlayer p = Nms.player(player.getUniqueId());
-        if (p == null) {
-            return null;
-        }
-        var before = p.containerMenu;
-        net.kyori.adventure.text.Component[] title = new net.kyori.adventure.text.Component[1];
-        p.openMenu(new net.minecraft.world.MenuProvider() {
-            @Override
-            public net.minecraft.world.inventory.AbstractContainerMenu createMenu(
-                    int id,
-                    net.minecraft.world.entity.player.Inventory own,
-                    net.minecraft.world.entity.player.Player who) {
-                var menu = provider.createMenu(id, own, who);
-                if (menu == null) {
-                    return null;
-                }
-                NmsPaperMembers.set(NmsPaperMembers.CHECK_REACHABLE, menu, false);
-                var opened = org.bukkit.craftbukkit.event.CraftEventFactory.callInventoryOpenEventWithTitle(p, menu);
-                title[0] = opened.getFirst();
-                return opened.getSecond();
-            }
-
-            @Override
-            public net.minecraft.network.chat.Component getDisplayName() {
-                return title[0] != null
-                        ? io.papermc.paper.adventure.PaperAdventure.asVanilla(title[0])
-                        : provider.getDisplayName();
-            }
-        });
-        return p.containerMenu == before || p.containerMenu == p.inventoryMenu ? null : view(p.containerMenu);
-    }
-
     static boolean closePluginMenu(UUID player) {
         return Nms.closePluginMenu(player);
     }

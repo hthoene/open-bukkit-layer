@@ -35,10 +35,7 @@ final class NmsBridge implements NmsHost {
         Nms.bootstrap(INSTANCE);
         org.openbukkit.nms.DataFixerLease.keep(NmsMode.dataFixerKeep);
         try {
-            // Paper's entity task lists, which plugins read through the server (MagicSpells)
-            net.minecraft.server.MinecraftServer.class
-                    .getField("entitySchedulerTickList")
-                    .set(Nms.allocate(), VFolia.ENTITY_SCHEDULERS);
+            NmsEntities.listSchedulers(Nms.allocate());
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException(e);
         }
@@ -128,39 +125,6 @@ final class NmsBridge implements NmsHost {
 
     static Object level(VWorld world) {
         return Nms.level(world.dimensionKey());
-    }
-
-    static Object createEntity(
-            VWorld world, org.bukkit.Location at, Class<? extends org.bukkit.entity.Entity> type, boolean randomize) {
-        org.bukkit.entity.EntityType bukkit = null;
-        for (org.bukkit.entity.EntityType t : org.bukkit.entity.EntityType.values()) {
-            if (t.getEntityClass() == type && t != org.bukkit.entity.EntityType.UNKNOWN) {
-                bukkit = t;
-                break;
-            }
-        }
-        if (bukkit == null || !bukkit.isSpawnable()) {
-            throw new IllegalArgumentException("Cannot spawn an entity for " + type.getName());
-        }
-        net.minecraft.server.level.ServerLevel level = (net.minecraft.server.level.ServerLevel) level(world);
-        var mojang = (net.minecraft.world.entity.EntityType<?>)
-                org.bukkit.craftbukkit.entity.CraftEntityType.bukkitToMinecraftHolder(bukkit)
-                        .value();
-        net.minecraft.world.entity.Entity entity =
-                mojang.create(level, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
-        if (entity == null) {
-            throw new IllegalArgumentException("Cannot spawn an entity for " + type.getName());
-        }
-        entity.snapTo(at.getX(), at.getY(), at.getZ(), at.getYaw(), at.getPitch());
-        entity.setYHeadRot(at.getYaw());
-        if (randomize && entity instanceof net.minecraft.world.entity.Mob mob) {
-            mob.finalizeSpawn(
-                    level,
-                    level.getCurrentDifficultyAt(mob.blockPosition()),
-                    net.minecraft.world.entity.EntitySpawnReason.COMMAND,
-                    null);
-        }
-        return entity;
     }
 
     static Object server() {

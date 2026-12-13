@@ -701,7 +701,7 @@ public final class NmsMode {
     /** A new Mojang entity of a Bukkit entity class, not added to the world ({@code CraftWorld.createEntity}). */
     public static Object createEntity(
             Object world, org.bukkit.Location at, Class<? extends org.bukkit.entity.Entity> type, boolean randomize) {
-        return NmsBridge.createEntity((VWorld) world, at, type, randomize);
+        return NmsEntities.create((VWorld) world, at, type, randomize);
     }
 
     /** A loaded chunk of a world's shadow level ({@code CraftChunk.getHandle()}); null when not loaded. */

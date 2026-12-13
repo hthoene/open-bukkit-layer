@@ -102,6 +102,32 @@ SCENARIOS = [
         "probe mode_pass arrows_mode pass", "wait 2", "probe picked arrows_seen",
         "probe gone entities world 6.5 200 0.5 2", "probe inv_picked player pt00000",
     ]},
+    # EntityDropItemEvent of a sheep a dispenser shears (cancelled: no wool drops, the sheep is
+    # shorn all the same; then allowed) and Paper's PlayerPickBlockEvent of a middle click on a
+    # block (cancelled: nothing changes; then moved to the last hotbar slot) and PlayerPickEntityEvent
+    # of one on a cow (cancelled, then allowed: the creative player gets its spawn egg).
+    {"name": "Drop and pick events", "plugins": [], "steps": [
+        "probe dmode_cancel drops_mode cancel",
+        'con setblock 5 200 -3 dispenser[facing=east]{Items:[{Slot:0b,id:"minecraft:shears",count:1}]}',
+        "con summon sheep 6.5 200 -2.5 {NoAI:1b,Color:14b}", "wait 1",
+        "con setblock 4 200 -3 redstone_block", "wait 2",
+        "probe drops_cancelled drops_seen", "probe items_cancelled item_types world 6.5 200 -2.5 3",
+        "probe dmode_pass drops_mode pass",
+        'con setblock 5 200 3 dispenser[facing=east]{Items:[{Slot:0b,id:"minecraft:shears",count:1}]}',
+        "con summon sheep 6.5 200 3.5 {NoAI:1b,Color:14b}", "wait 1",
+        "con setblock 4 200 3 redstone_block", "wait 2",
+        "probe drops_passed drops_seen", "probe items_passed item_types world 6.5 200 3.5 3",
+        "con setblock 2 200 -2 emerald_block", "wait 1",
+        "probe pmode_cancel picks_mode cancel", "a !pick 2 200 -2", "wait 1",
+        "probe picks_cancelled picks_seen", "probe held_cancelled held pt00000", "probe inv_cancelled player pt00000",
+        "probe pmode_slot picks_mode slot", "a !pick 2 200 -2", "wait 1",
+        "probe picks_slot picks_seen", "probe held_slot held pt00000", "probe inv_slot player pt00000",
+        "con summon cow 1.5 200 -1.5 {NoAI:1b}", "wait 2",
+        "probe emode_cancel picks_mode cancel", "a !pickentity", "wait 1",
+        "probe picks_entity_cancelled picks_seen", "probe inv_entity_cancelled player pt00000",
+        "probe emode_pass picks_mode pass", "a !pickentity", "wait 1",
+        "probe picks_entity picks_seen", "probe held_entity held pt00000", "probe inv_entity player pt00000",
+    ]},
     # ExcellentCrates builds its crate items through nightcore, whose textured heads come from a
     # profile without UUID and name (Bukkit.createProfile(null, null), allowed on Paper).
     # The crate's cost without an icon gets nightcore's question mark head.
@@ -524,6 +550,11 @@ SCENARIOS = [
         "run place it place", "run place_nonop it place pt00001", "run multiplace it multiplace",
         "run mobs it mobs", "run menus it menus", "run damage it damage", "run mapcursors it mapcursors",
         "run executor it executor", "run book it book", "run mend it mend",
+        "run particles it particles", "run converters it converters", "run names it names",
+        # The client takes the diamonds out of a plugin's menu and closes it: they end in its inventory.
+        "run container it container", "wait 1", "probe container_open player pt00000",
+        "a !click 0", "wait 2", "a !close", "wait 2",
+        "run container_after it container_after", "probe container_closed player pt00000",
     ]},
     {"name": "Server calls", "plugins": ["local:serverapi"], "steps": [
         "con sa build", "wait 1", "run capture sa capture", "run place sa place", "wait 1",
@@ -602,18 +633,26 @@ SCENARIOS = [
         "a /plot list mine", "wait 2", "chat list",
         "run plots plot list all",
     ]},
+    # TPort opens its menus as Mojang menus of Bukkit inventories with JSON titles (CraftContainer).
+    {"name": "TPort", "plugins": ["TPort"], "steps": [
+        "wait 2", "a /tport", "wait 2", "probe open player pt00000",
+        "a !click 0", "wait 2", "probe clicked player pt00000", "chat clicked",
+        "a !close", "wait 1", "probe closed player pt00000",
+    ]},
     {"name": "SkinsRestorer", "plugins": ["SkinsRestorer"], "steps": [
         "wait 3", "a /skin set Notch", "wait 10", "probe set skin pt00000", "chat set",
         "a /skin clear", "wait 8", "probe cleared skin pt00000", "chat clear",
         "b /skin set jeb_", "wait 10", "probe set_b skin pt00001", "chat set_b",
     ]},
-    {"name": "ProtocolLib", "plugins": ["ProtocolLib", "local:packets"], "steps": [
+    {"name": "ProtocolLib", "plugins": ["ProtocolLib", "local:packets", "local:internals"], "steps": [
         "b hello there", "wait 1", "b my secret word", "wait 2", "chat incoming",
         "con tellraw @a \"visible line\"", "con tellraw @a \"hidden line\"", "wait 2", "chat outgoing",
         "a /plsend", "wait 2", "chat title",
         # Every packet type ProtocolLib knows resolves to a packet of this release as on Paper.
         "a /pltypes", "wait 2", "chat types",
         "run version protocol version",
+        # ProtocolLib's particles convert through CraftParticle.
+        "run plparticles it plparticles",
     ], "mask": [r"(?<=ProtocolLib )\d\S*"]},
     {"name": "Citizens", "plugins": ["Citizens"],
      "reference_gap": "Citizens 2.0.44 b4278 disables itself on Minecraft 26.4 (not compatible)",
@@ -668,4 +707,5 @@ SUITE = [
     "World creation reentrancy", "Client views", "Server calls", "Internals calls", "BlockLocker", "EcoItems", "LagFixer",
     "Arrow pickup", "ExcellentCrates", "Multiverse-Core 5.7", "VillagersRemember",
     "CrazyEnvoys", "Vehicle create",
+    "TPort",
 ]

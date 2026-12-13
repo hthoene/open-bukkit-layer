@@ -130,6 +130,11 @@ final class WorldEvents {
         if (kinds.contains(SoulEvents.event.ENTITY_PICKUP_ITEM)) {
             kinds.add(SoulEvents.event.PLAYER_PICKUP_ARROW);
         }
+        // PlayerPickBlockEvent and PlayerPickEntityEvent share PlayerPickItemEvent's handler list.
+        if (kinds.contains(SoulEvents.event.PLAYER_PICK_BLOCK) || kinds.contains(SoulEvents.event.PLAYER_PICK_ENTITY)) {
+            kinds.add(SoulEvents.event.PLAYER_PICK_BLOCK);
+            kinds.add(SoulEvents.event.PLAYER_PICK_ENTITY);
+        }
         // PlayerLaunchProjectileEvent takes the stack of the throw before the launch.
         if (kinds.contains(SoulEvents.event.PROJECTILE_LAUNCH)) {
             kinds.add(SoulEvents.event.PLAYER_LAUNCH_PROJECTILE);

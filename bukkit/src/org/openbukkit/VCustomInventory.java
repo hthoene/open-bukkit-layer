@@ -47,6 +47,11 @@ public abstract class VCustomInventory extends VInventory {
         this.title = title == null ? type.defaultTitle() : title;
     }
 
+    /** The title the next viewer sees (CraftBukkit's menus of this inventory show it). */
+    public Component currentTitle() {
+        return title;
+    }
+
     static VCustomInventory create(InventoryType type, int size, InventoryHolder holder, Component title) {
         try {
             return Impl.of(VCustomInventory.class)

@@ -1354,6 +1354,15 @@ final class NmsBridge implements NmsHost {
             net.kyori.adventure.text.Component.class,
             Object.class);
 
+    private static final java.lang.invoke.MethodHandle NEW_ANVIL_VIEW = Impl.constructor(
+            org.bukkit.craftbukkit.inventory.view.CraftAnvilView.class,
+            VPlayer.class,
+            VInventory.class,
+            net.kyori.adventure.text.Component.class,
+            Object.class);
+    private static final java.lang.invoke.MethodHandle NEW_ANVIL_INVENTORY = Impl.constructor(
+            org.bukkit.craftbukkit.inventory.CraftInventoryAnvil.class, net.minecraft.world.inventory.AnvilMenu.class);
+
     @Override
     public Object bukkitView(Object menu) {
         if (menu instanceof net.minecraft.world.inventory.InventoryMenu inventory) {
@@ -1377,14 +1386,22 @@ final class NmsBridge implements NmsHost {
             return null;
         }
         var m = (net.minecraft.world.inventory.AbstractContainerMenu) menu;
-        net.minecraft.world.Container top =
-                m.slots.isEmpty() ? new net.minecraft.world.SimpleContainer(0) : m.getSlot(0).container;
         try {
-            var view = (org.bukkit.inventory.InventoryView) NEW_VIEW.invoke(
-                    viewer,
-                    (VInventory) new org.bukkit.craftbukkit.inventory.CraftInventory(top),
-                    net.kyori.adventure.text.Component.empty(),
-                    menu);
+            // Paper's anvil menus have an anvil view (AnvilGUI casts to it).
+            var view = m instanceof net.minecraft.world.inventory.AnvilMenu anvil
+                    ? (org.bukkit.inventory.InventoryView) NEW_ANVIL_VIEW.invoke(
+                            viewer,
+                            (VInventory) NEW_ANVIL_INVENTORY.invoke(anvil),
+                            net.kyori.adventure.text.Component.empty(),
+                            menu)
+                    : (org.bukkit.inventory.InventoryView) NEW_VIEW.invoke(
+                            viewer,
+                            (VInventory) new org.bukkit.craftbukkit.inventory.CraftInventory(
+                                    m.slots.isEmpty()
+                                            ? new net.minecraft.world.SimpleContainer(0)
+                                            : m.getSlot(0).container),
+                            net.kyori.adventure.text.Component.empty(),
+                            menu);
             VIEWS.put(menu, view);
             return view;
         } catch (Throwable t) {

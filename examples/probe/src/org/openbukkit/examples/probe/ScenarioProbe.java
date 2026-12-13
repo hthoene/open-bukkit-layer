@@ -40,7 +40,9 @@ import org.bukkit.plugin.RegisteredServiceProvider;
  * {@code bal <name>} (Vault), {@code papi <name> <text>} (PlaceholderAPI), {@code worlds},
  * {@code generated <world> <cx1 cz1> <cx2 cz2>} (generated chunks), the structure searches of
  * {@link LocateProbe} ({@code locate_mode}, {@code locate_seen}, {@code locate}), the arrow
- * pickups of {@link ArrowProbe} ({@code arrows_mode}, {@code arrows_seen}), the vehicle events of
+ * pickups of {@link ArrowProbe} ({@code arrows_mode}, {@code arrows_seen}), the drops and picks of
+ * {@link DropPickProbe} ({@code drops_mode}, {@code drops_seen}, {@code picks_mode}, {@code
+ * picks_seen}, {@code held}, {@code item_types}), the vehicle events of
  * {@link VehicleProbe} ({@code vehicles_mode}, {@code vehicles_seen}, {@code vehicles_spawn}).
  */
 final class ScenarioProbe implements CommandExecutor {
@@ -136,6 +138,12 @@ final class ScenarioProbe implements CommandExecutor {
             case "vehicles_mode" -> VehicleProbe.mode(a);
             case "vehicles_seen" -> VehicleProbe.seen();
             case "vehicles_spawn" -> VehicleProbe.spawn(a);
+            case "drops_mode" -> DropPickProbe.dropsMode(a);
+            case "drops_seen" -> DropPickProbe.dropsSeen();
+            case "picks_mode" -> DropPickProbe.picksMode(a);
+            case "picks_seen" -> DropPickProbe.picksSeen();
+            case "held" -> DropPickProbe.held(a);
+            case "item_types" -> DropPickProbe.itemTypes(a);
             case "loaddata" -> {
                 Player p = Bukkit.getPlayerExact(a[0]);
                 if (p != null) {

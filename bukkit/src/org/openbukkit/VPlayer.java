@@ -465,6 +465,15 @@ public abstract class VPlayer extends VPlayerDisplay
             performCommand(message.substring(1));
             return;
         }
+        if (Ctx.asyncTask()) {
+            // As Paper also from an async task (InteractiveChat says a player's line from one):
+            // said on the player's world, the task waits for it.
+            Layer.server.scheduler.onWorldAndWait(worldId(), () -> {
+                chat(message);
+                return null;
+            });
+            return;
+        }
         var s = Native.scratch();
         // as Paper: a plugin's line is a system message, which no decoration event sees
         Events.Chat.API.set(Boolean.TRUE);

@@ -21,6 +21,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.ServerPlayerGameMode;
 import net.minecraft.server.network.ServerCommonPacketListenerImpl;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import net.minecraft.util.TickThrottler;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntitySpawnRequest;
@@ -211,6 +212,11 @@ final class Mirrors {
         ShadowListener listener = Fields.allocate(ShadowListener.class);
         Fields.set(listener, ServerCommonPacketListenerImpl.class, "server", Nms.server());
         Fields.set(listener, ServerGamePacketListenerImpl.class, "player", p);
+        // The spam counters a plugin may feed (InteractiveChat's detectChatRateSpam) never trip:
+        // Soulshale counts the player's spam itself, and nothing ticks this listener's counters down.
+        for (String counter : List.of("chatSpamThrottler", "dropSpamThrottler", "commandSpamThrottler")) {
+            Fields.set(listener, ServerGamePacketListenerImpl.class, counter, new TickThrottler(0, Integer.MAX_VALUE));
+        }
         p.connection = listener;
         TapChannel tap = Taps.channel(info.uuid());
         if (tap != null) {

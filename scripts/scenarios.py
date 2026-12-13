@@ -555,6 +555,7 @@ SCENARIOS = [
         "run container it container", "wait 1", "probe container_open player pt00000",
         "a !click 0", "wait 2", "a !close", "wait 2",
         "run container_after it container_after", "probe container_closed player pt00000",
+        "run merchant it merchant", "run placing it placing", "run refresh it refresh",
     ]},
     {"name": "Server calls", "plugins": ["local:serverapi"], "steps": [
         "con sa build", "wait 1", "run capture sa capture", "run place sa place", "wait 1",
@@ -696,6 +697,26 @@ SCENARIOS = [
         "a /co rollback u:pt00001 t:1h r:20", "wait 8", "probe rolled_back blocks world 2 200 2 3 200 2", "chat rollback",
         "a /co inspect", "wait 1", "chat inspect",
     ]},
+    # GrimAC (PacketEvents shaded) checks a survival player's movement on the tapped network: an
+    # impossible step is set back. Its player arguments are Minecraft's entity selector (cloud).
+    {"name": "GrimAC", "plugins": ["GrimAC"], "mask": NUMBERS, "steps": [
+        "con gamemode survival pt00001", "wait 3", "chat survival",
+        "b !move 3.5 200 12.5", "wait 3", "probe set_back xz pt00001",
+        "a /grim profile pt00001", "wait 2", "chat profile",
+    ],
+     "deviations": {"chat:profile": {
+         "why": "Paper 26.4 has no ArgumentTypeInfos, so cloud's entity selector (shaded in GrimAC) fails there with"
+                " an internal error; the layer's stand-in parses it with Paper's selector",
+         "expect": [r"Profile for pt#", r"Client Brand: vanilla"]}}},
+    # InteractiveChat shows the item in hand for [item] through its internals of 26.3 (it is
+    # told 26.3, see PretendVersions) and ProtocolLib.
+    {"name": "InteractiveChat", "plugins": ["InteractiveChat", "ProtocolLib"], "steps": [
+        "con give pt00001 diamond_sword", "wait 2", "b look at my [item]", "wait 3", "chat item",
+    ],
+     "deviations": {"chat:item": {
+         "why": "InteractiveChat 2026.1.3 has no internals for Paper 26.4 and leaves its [item] marker in the line"
+                " there; told 26.3 by the layer, it shows the item",
+         "expect": [r"look at my \[item\.minecraft\.diamond_sword\]"]}}},
 ]
 
 # The fixed set: popular plugins with their main commands, run every night (CI) with the jars
@@ -707,5 +728,5 @@ SUITE = [
     "World creation reentrancy", "Client views", "Server calls", "Internals calls", "BlockLocker", "EcoItems", "LagFixer",
     "Arrow pickup", "ExcellentCrates", "Multiverse-Core 5.7", "VillagersRemember",
     "CrazyEnvoys", "Vehicle create",
-    "TPort",
+    "GrimAC", "InteractiveChat", "TPort",
 ]

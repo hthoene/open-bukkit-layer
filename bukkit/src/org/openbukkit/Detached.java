@@ -8,7 +8,8 @@ import java.util.Map;
 
 /**
  * NMS mode: Bukkit views of Mojang players that are not in any world ({@link DetachedHuman},
- * {@link DetachedPlayer}) and the class-load rewrite that lets plugin classes extend them.
+ * {@link DetachedPlayer}) and the class-load rewrite that lets plugin classes extend them and
+ * CraftBukkit's block state ({@link OpenBlockState}).
  */
 final class Detached {
     private Detached() {}
@@ -17,9 +18,10 @@ final class Detached {
     private static final String CRAFT_HUMAN = "org/bukkit/craftbukkit/entity/CraftHumanEntity";
     private static final byte[] PLAYER_NAME = CRAFT_PLAYER.getBytes(StandardCharsets.ISO_8859_1);
     private static final byte[] HUMAN_NAME = CRAFT_HUMAN.getBytes(StandardCharsets.ISO_8859_1);
-    private static final byte[][] NAMES = {PLAYER_NAME, HUMAN_NAME};
-    private static final byte[] ENTITY_PREFIX =
-            "org/bukkit/craftbukkit/entity/Craft".getBytes(StandardCharsets.ISO_8859_1);
+    private static final String CRAFT_BLOCK_STATE = "org/bukkit/craftbukkit/block/CraftBlockState";
+    private static final byte[] BLOCK_STATE_NAME = CRAFT_BLOCK_STATE.getBytes(StandardCharsets.ISO_8859_1);
+    private static final byte[][] NAMES = {PLAYER_NAME, HUMAN_NAME, BLOCK_STATE_NAME};
+    private static final byte[] CRAFT_PREFIX = "org/bukkit/craftbukkit/".getBytes(StandardCharsets.ISO_8859_1);
 
     /** The world a detached player's level stands for; the main world when there is none. */
     static VWorld world(net.minecraft.world.entity.player.Player handle) {
@@ -50,12 +52,14 @@ final class Detached {
      * plugin's own Bukkit view of a Mojang player, built with Paper's constructor {@code
      * (CraftServer, handle)}) gets the generated {@code DetachedPlayer$Open} or {@code
      * DetachedHuman$Open} as its superclass instead, which has that constructor and Paper's
-     * {@code server} and {@code entity} fields. Only the superclass and the super constructor
+     * {@code server} and {@code entity} fields; one whose superclass is {@code CraftBlockState}
+     * (Axiom's state of a block it places) gets {@code OpenBlockState$Open}, which has Paper's
+     * constructor {@code (World, BlockPos, BlockState)}. Only the superclass and the super constructor
      * calls change, in the constant pool, so the class's stack maps stay valid. Other classes
      * come back unchanged.
      */
     static byte[] rewrite(byte[] bytes) {
-        if (!NmsMode.running() || !LegacyNames.containsAny(bytes, ENTITY_PREFIX, NAMES)) {
+        if (!NmsMode.running() || !LegacyNames.containsAny(bytes, CRAFT_PREFIX, NAMES)) {
             return bytes;
         }
         try {
@@ -87,18 +91,17 @@ final class Detached {
         int end = pos;
         int superIndex = u2(in, end + 4);
         String parent = className(in, offsets, superIndex);
-        Class<?> base;
-        ClassDesc handle;
+        Class<?> open;
         if (CRAFT_PLAYER.equals(parent)) {
-            base = DetachedPlayer.class;
-            handle = ClassDesc.of("net.minecraft.server.level.ServerPlayer");
+            open = Impl.open(DetachedPlayer.class, ClassDesc.of("net.minecraft.server.level.ServerPlayer"));
         } else if (CRAFT_HUMAN.equals(parent)) {
-            base = DetachedHuman.class;
-            handle = ClassDesc.of("net.minecraft.world.entity.player.Player");
+            open = Impl.open(DetachedHuman.class, ClassDesc.of("net.minecraft.world.entity.player.Player"));
+        } else if (CRAFT_BLOCK_STATE.equals(parent)) {
+            open = Impl.extensible(OpenBlockState.class);
         } else {
             return in;
         }
-        byte[] name = Impl.open(base, handle).getName().replace('.', '/').getBytes(StandardCharsets.ISO_8859_1);
+        byte[] name = open.getName().replace('.', '/').getBytes(StandardCharsets.ISO_8859_1);
         byte[] out = new byte[in.length + 3 + name.length + 3];
         System.arraycopy(in, 0, out, 0, end);
         int utf = count;

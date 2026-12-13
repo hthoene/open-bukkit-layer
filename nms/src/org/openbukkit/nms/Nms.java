@@ -382,6 +382,12 @@ public final class Nms {
         return host;
     }
 
+    /** {@link NmsHost#selection}: a selector's result as command libraries read it. */
+    public static Object selection(Object resolver) {
+        NmsHost h = host;
+        return h == null ? resolver : h.selection(resolver);
+    }
+
     /** Ends the threads of NMS mode (the layer is unloaded): the mirror channels' loop, Mojang's executors. */
     public static void shutdown() {
         MinecraftServer s = server;

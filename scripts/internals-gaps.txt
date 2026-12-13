@@ -30,15 +30,14 @@ class io/papermc/paper/configuration/Configurations$ContextMap | Paper's configu
 class io/papermc/paper/configuration/Configurations$ContextMap$Builder | Paper's configuration files; Soulshale has its own configuration (plugins look these up by name and fall back)
 class io/papermc/paper/configuration/GlobalConfiguration$Proxies | Paper's configuration files; Soulshale has its own configuration (plugins look these up by name and fall back)
 class io/papermc/paper/configuration/PaperConfigurations | Paper's configuration files; Soulshale has its own configuration (plugins look these up by name and fall back)
-class io/papermc/paper/connection/PaperPlayerLoginConnection | open: Paper's network internals (connection events)
-class io/papermc/paper/plugin/entrypoint/classloader/PaperPluginClassLoader | open: not built yet
-class org/bukkit/craftbukkit/CraftGameRule | open: CraftBukkit block, world, server and util internals
-class org/bukkit/craftbukkit/CraftRegionAccessor | open: CraftBukkit block, world, server and util internals
+class io/papermc/paper/connection/PaperPlayerLoginConnection | connection-guard compares the login connection's class name with it only on the Paper 1.21.11 builds it qualifies (ServerBuildInfo); on 26.x it never looks
+class io/papermc/paper/plugin/entrypoint/classloader/PaperPluginClassLoader | AdvancedServerList looks it up only to download a library for its MiniMOTD migration command (Libby's PaperLibraryManager) and fails that command without it; the server list itself never needs it
+class org/bukkit/craftbukkit/CraftGameRule | Polar creates and loads its worlds as Mojang levels through Paper's world loader and chunk system (Moonrise), which Soulshale's core owns; this call is part of that path
+class org/bukkit/craftbukkit/CraftRegionAccessor | open: TARDIS's populators of its planet worlds (Gallifrey, Telos; off by default in planets.yml) place Mojang's features into getHandle()'s WorldGenLevel; the layer's LimitedRegion has no Mojang level behind it
 class org/bukkit/craftbukkit/Main | Skript looks it up only when org.bukkit.craftbukkit.CraftServer is missing; the layer has CraftServer
-class org/bukkit/craftbukkit/attribute/CraftAttributeInstance | open: not built yet
+class org/bukkit/craftbukkit/attribute/CraftAttributeInstance | Vystorm-Core looks it up by name for its client-side attribute packets and turns that feature off without it ("Client attribute packets unavailable")
 class org/bukkit/craftbukkit/command/CraftBlockCommandSender | runtime: only Citizens' net/citizensnpcs/nms classes use it, and the Citizens adapter replaces that package (compat/citizens, never loaded)
-class org/bukkit/craftbukkit/inventory/CraftMerchantRecipe | open: CraftMeta* and recipe classes
-class org/bukkit/craftbukkit/profile/CraftPlayerProfile | open: not built yet
+class org/bukkit/craftbukkit/profile/CraftPlayerProfile | Vystorm-Core builds it by name only for players that are no Adventure audience (Spigot); on Paper's API every player is one
 class org/bukkit/craftbukkit/util/BlockStateListPopulator | runtime: only FastAsyncWorldEdit's own adapters per Minecraft version use it; the layer gives FastAsyncWorldEdit its adapter (compat/fastasyncworldedit), so those never load
 class org/bukkit/craftbukkit/util/TransformerLevelAccessor | runtime: only FastAsyncWorldEdit's own adapters per Minecraft version use it; the layer gives FastAsyncWorldEdit its adapter (compat/fastasyncworldedit), so those never load
 field ca/spottedleaf/moonrise/patches/chunk_system/scheduling/ChunkHolderManager UNLOAD_COOLDOWN:Lnet/minecraft/server/level/TicketType; | Paper's chunk system (Moonrise); Soulshale's chunk system lives in the core and has no such internals
@@ -65,11 +64,10 @@ method ca/spottedleaf/moonrise/patches/chunk_system/scheduling/NewChunkHolder ge
 method ca/spottedleaf/moonrise/patches/chunk_system/scheduling/NewChunkHolder getCurrentChunk()Lnet/minecraft/world/level/chunk/ChunkAccess; | Paper's chunk system (Moonrise); Soulshale's chunk system lives in the core and has no such internals
 method ca/spottedleaf/moonrise/patches/chunk_system/scheduling/NewChunkHolder getEntityChunk()Lca/spottedleaf/moonrise/patches/chunk_system/level/entity/ChunkEntitySlices; | Paper's chunk system (Moonrise); Soulshale's chunk system lives in the core and has no such internals
 method ca/spottedleaf/moonrise/patches/chunk_system/scheduling/NewChunkHolder getPoiChunk()Lca/spottedleaf/moonrise/patches/chunk_system/level/poi/PoiChunk; | Paper's chunk system (Moonrise); Soulshale's chunk system lives in the core and has no such internals
-method io/papermc/paper/FeatureHooks getViewDistance(Lnet/minecraft/server/level/ServerLevel;)I | open: not built yet
-method io/papermc/paper/FeatureHooks sendChunkRefreshPackets(Ljava/util/List;Lnet/minecraft/world/level/chunk/LevelChunk;)V | open: not built yet
-method io/papermc/paper/world/saveddata/PaperLevelOverrides setDifficulty(Lnet/minecraft/world/Difficulty;)V | open: not built yet
-method org/bukkit/craftbukkit/CraftChunk <init>(Lnet/minecraft/world/level/chunk/LevelChunk;)V | open: CraftBukkit block, world, server and util internals
-method org/bukkit/craftbukkit/block/CraftBlockState <init>(Lorg/bukkit/World;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)V | open: CraftBukkit block, world, server and util internals
+method io/papermc/paper/FeatureHooks getViewDistance(Lnet/minecraft/server/level/ServerLevel;)I | Polar creates and loads its worlds as Mojang levels through Paper's world loader and chunk system (Moonrise), which Soulshale's core owns; this call is part of that path
+method io/papermc/paper/world/saveddata/PaperLevelOverrides setDifficulty(Lnet/minecraft/world/Difficulty;)V | Polar creates and loads its worlds as Mojang levels through Paper's world loader and chunk system (Moonrise), which Soulshale's core owns; this call is part of that path
+method org/bukkit/craftbukkit/CraftChunk <init>(Lnet/minecraft/world/level/chunk/LevelChunk;)V | FartherViewDistance builds it only in its API method BranchChunk.getChunk(), which no code of the plugin calls
+method org/bukkit/craftbukkit/block/CraftBlockState <init>(Lorg/bukkit/World;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)V | runtime: plugin subclasses (Axiom's placing state) get OpenBlockState$Open with this constructor (Detached.rewrite); CraftBlockState itself stays abstract, so Axiom's reflective use of it for its CoreProtect logging stays off, as it says at start
 method org/bukkit/craftbukkit/entity/CraftAllay <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/animal/allay/Allay;)V | runtime: only Citizens' net/citizensnpcs/nms classes call these, and the Citizens adapter replaces that package (compat/citizens, never loaded)
 method org/bukkit/craftbukkit/entity/CraftAreaEffectCloud <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/AreaEffectCloud;)V | runtime: only Citizens' net/citizensnpcs/nms classes call these, and the Citizens adapter replaces that package (compat/citizens, never loaded)
 method org/bukkit/craftbukkit/entity/CraftArmadillo <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/animal/armadillo/Armadillo;)V | runtime: only Citizens' net/citizensnpcs/nms classes call these, and the Citizens adapter replaces that package (compat/citizens, never loaded)

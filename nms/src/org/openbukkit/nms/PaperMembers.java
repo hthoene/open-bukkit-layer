@@ -178,6 +178,17 @@ public final class PaperMembers {
         return new ca.spottedleaf.moonrise.patches.chunk_system.level.entity.EntityLookup(level);
     }
 
+    /**
+     * Paper's {@code EntityLookup.addNewEntity}: the level's entity manager adds the entity
+     * without a spawn event ({@link ShadowEntityManager}: spawned in Soulshale's world, the
+     * plugin's object becomes its mirror); false when it is not added.
+     */
+    public static boolean addNewEntity(Level level, Entity entity) {
+        return level instanceof ServerLevel server
+                && Fields.get(server, ServerLevel.class, "entityManager") instanceof ShadowEntityManager manager
+                && manager.addNewEntity(entity);
+    }
+
     /** The entities of a level (of a shadow level: the mirrors there). */
     public static List<Entity> entities(Level level) {
         if (level instanceof ShadowLevel shadow) {

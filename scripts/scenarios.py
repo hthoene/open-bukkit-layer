@@ -268,12 +268,15 @@ SCENARIOS = [
     ]},
     # LagFixer's mob AI reducer casts spawned mobs to CraftBukkit's CraftCreature and works on its
     # getHandle(). The craft probe records the CraftBukkit classes of the entities (NMS mode: the
-    # hierarchy as on Paper, CraftHusk extends CraftZombie extends CraftMonster ...) and their handles.
+    # hierarchy as on Paper, CraftHusk extends CraftZombie extends CraftMonster ...) and their handles;
+    # its vehicle motion reducer does the same with CraftBoat and CraftMinecart.
     {"name": "LagFixer", "plugins": ["LagFixer"], "steps": [
         "wait 3", "con summon cow 6 200 -3 {NoAI:1b}", "con summon husk 7 200 -3 {NoAI:1b}",
         "con summon villager 5 200 -3 {NoAI:1b}", "wait 3",
         "probe mobs craft world 6 200 -3 2 CraftEntity,CraftLivingEntity,CraftMob,CraftCreature,CraftAgeable,"
         "CraftAnimals,CraftAbstractCow,CraftCow,CraftMonster,CraftZombie,CraftHusk,CraftAbstractVillager,CraftVillager",
+        "con summon oak_boat 4 200 3", "con summon minecart 6 200 3", "wait 3",
+        "probe vehicles craft world 5 200 3 2 CraftEntity,CraftVehicle,CraftBoat,CraftMinecart,CraftMinecartRideable",
     ]},
     # Casts damage sources to CraftDamageSource (getHandle) on damage and death. Not in SUITE yet:
     # its Waystones sync reads MinecraftServer.getCommandStorage(), which the shadow server lacks.

@@ -19,6 +19,8 @@ versions where these are newer than the pins; the run fails when a marker no lon
 
 Step syntax (strings):
   con <command>            a console command (server stdin)
+  fill <args>              the console command fill, sent again while a chunk of its box is not
+                           loaded yet (at most 30 s; chunks near a teleport target come later)
   a <text> / b <text>      bot a (pt00000, op) or b (pt00001) says <text>: chat, /command, or
                            !dig x y z, !use x y z [face], !slot n, !click slot [button], !close
                            (load bot actions; the clicks go to the menu opened last)
@@ -57,6 +59,9 @@ import scenarios as sc  # noqa: E402
 
 BOTS = {"a": "pt00000", "b": "pt00001"}
 STEP_PAUSE = 1.2
+FILL_WAIT = 30
+# The answers to a fill: group 1 when a chunk of the box was not loaded.
+FILL_ANSWER = re.compile(r"(That position is not loaded)|Successfully filled|No blocks were filled")
 PAPER_PROPERTIES_EXTRA = ""
 PAPER_BUILDS = "https://fill.papermc.io/v3/projects/paper/versions/{}/builds"
 # The statuses of a scenario whose marker (reference_gap, unsupported) holds.
@@ -348,6 +353,21 @@ def step(side, s, masks, drop=()):
     elif word in BOTS:
         side.bots.send(f"say @{BOTS[word]} {rest}")
         time.sleep(STEP_PAUSE)
+    elif word == "fill":
+        # After the teleport to the platform its chunks are still being generated; a fill that
+        # comes too early fails on either server and leaves the platform out.
+        end = time.time() + FILL_WAIT
+        while True:
+            start = len(side.server.text())
+            side.server.send("fill " + rest)
+            answer = None
+            until = time.time() + 5
+            while answer is None and time.time() < until:
+                time.sleep(0.2)
+                answer = FILL_ANSWER.search(side.server.text()[start:])
+            if answer is None or answer.group(1) is None or time.time() >= end:
+                break
+            time.sleep(1)
     elif word == "wait":
         time.sleep(float(rest))
     elif word == "until":
@@ -424,7 +444,7 @@ PRELUDE = [
     "con tp pt00000 0.5 200 0.5",
     "con tp pt00001 3.5 200 0.5",
     "wait 3",
-    "con fill -4 199 -4 8 199 4 smooth_stone",
+    "fill -4 199 -4 8 199 4 smooth_stone",
     "con effect give @a minecraft:saturation 1 20 true",
     "wait 5",
     "chat _prelude",

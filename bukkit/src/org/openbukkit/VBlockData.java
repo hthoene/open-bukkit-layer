@@ -30,6 +30,21 @@ public abstract class VBlockData extends BlockProperties implements BlockData {
     private static MethodHandle constructor(Material material) {
         Class<?> data = dataClass(material);
         Class<? extends VBlockData> base = BlockDataKinds.base(data);
+        if (NmsMode.attached() && data.getPackageName().equals("org.bukkit.block.data.type")) {
+            // CraftBukkit's class name of the block's data (CMILib casts a beehive's to CraftBeehive).
+            Class<?> c = Impl.named(
+                    base,
+                    "org.bukkit.craftbukkit.block.impl.Craft" + data.getSimpleName(),
+                    org.bukkit.craftbukkit.block.impl.BlockDataClasses.class,
+                    data);
+            try {
+                return java.lang.invoke.MethodHandles.privateLookupIn(c, java.lang.invoke.MethodHandles.lookup())
+                        .findConstructor(c, java.lang.invoke.MethodType.methodType(void.class, int.class))
+                        .asType(java.lang.invoke.MethodType.methodType(VBlockData.class, int.class));
+            } catch (ReflectiveOperationException e) {
+                throw new IllegalStateException(e);
+            }
+        }
         return data == BlockData.class
                 ? Impl.constructor(base, int.class)
                         .asType(java.lang.invoke.MethodType.methodType(VBlockData.class, int.class))

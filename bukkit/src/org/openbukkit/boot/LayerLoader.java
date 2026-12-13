@@ -90,8 +90,8 @@ public final class LayerLoader extends URLClassLoader {
             "org.bukkit.craftbukkit.entity.CraftPlayer", "net/minecraft/server/level/ServerPlayer");
 
     /**
-     * The superclasses of the CraftBukkit entity classes that declare their members naming Mojang's
-     * types. Without NMS mode those members are left out, so that {@code getMethod("getHandle")}
+     * The superclasses of the CraftBukkit entity, world and block classes that declare their members
+     * naming Mojang's types. Without NMS mode those members are left out, so that {@code getMethod("getHandle")}
      * on a player's or world's class fails with {@link NoSuchMethodException} (WorldGuard, Orbital
      * Strike Cannon fall back on it)
      * instead of a {@link NoClassDefFoundError}.
@@ -101,7 +101,10 @@ public final class LayerLoader extends URLClassLoader {
             "org.bukkit.craftbukkit.entity.CraftLivingEntityHandle",
             "org.bukkit.craftbukkit.entity.CraftHumanEntityHandle",
             "org.bukkit.craftbukkit.entity.CraftPlayerHandle",
-            "org.bukkit.craftbukkit.CraftWorld");
+            "org.bukkit.craftbukkit.CraftWorld",
+            "org.bukkit.craftbukkit.block.CraftBlock",
+            "org.bukkit.craftbukkit.block.CraftBlockState",
+            "org.bukkit.craftbukkit.block.CraftBlockEntityState");
 
     /**
      * Fields of the layer's libraries that Paper's builds of them make public, by class: plugins

@@ -129,6 +129,29 @@ final class VTileKinds {
     private static final Map<String, java.lang.invoke.MethodHandle> CONSTRUCTORS =
             new java.util.concurrent.ConcurrentHashMap<>();
 
+    /**
+     * CraftBukkit's class name of the block states of a block entity type, which plugins cast to
+     * ({@code CraftChest}, {@code CraftCreatureSpawner}): {@code Craft} and the type's name in camel
+     * case, except where CraftBukkit names it otherwise.
+     */
+    static String craftName(String id) {
+        String path = id.substring(id.indexOf(':') + 1);
+        String simple = switch (path) {
+            case "trapped_chest" -> "Chest";
+            case "mob_spawner" -> "CreatureSpawner";
+            case "furnace" -> "FurnaceFurnace";
+            case "piston" -> "MovingPiston";
+            default -> {
+                StringBuilder b = new StringBuilder();
+                for (String part : path.split("_")) {
+                    b.append(Character.toUpperCase(part.charAt(0))).append(part, 1, part.length());
+                }
+                yield b.toString();
+            }
+        };
+        return "org.bukkit.craftbukkit.block.Craft" + simple;
+    }
+
     /** The state of a block with a block entity: the kind of its block entity type, with its data as the snapshot. */
     static VTileState create(VWorld world, int x, int y, int z, int state) {
         return of(world, x, y, z, state, NativeAccess.blockEntityData(world, x, y, z));
@@ -138,9 +161,17 @@ final class VTileKinds {
     static VTileState of(VWorld world, int x, int y, int z, int state, Map<String, Object> nbt) {
         String id = nbt.get("id") instanceof String s ? s : "";
         java.lang.invoke.MethodHandle make = CONSTRUCTORS.computeIfAbsent(id, k -> {
-            Kind kind = KINDS.getOrDefault(k, new Kind(VTileState.class));
+            Kind kind = KINDS.get(k);
             try {
-                Class<?> c = Impl.of(kind.base(), kind.api());
+                Class<?> c = kind == null
+                        ? Impl.of(VTileState.class)
+                        : NmsMode.attached()
+                                ? Impl.named(
+                                        kind.base(),
+                                        craftName(k),
+                                        org.bukkit.craftbukkit.block.CraftBlockState.class,
+                                        kind.api())
+                                : Impl.of(kind.base(), kind.api());
                 return java.lang.invoke.MethodHandles.privateLookupIn(c, java.lang.invoke.MethodHandles.lookup())
                         .findConstructor(
                                 c,

@@ -186,6 +186,13 @@ public abstract class VPluginManager implements org.bukkit.plugin.PluginManager 
         }
     }
 
+    /** Paper's message for a plugin whose {@code onDisable} threw, with the trace below it. */
+    private static void disableFailed(Plugin plugin, Throwable t) {
+        Native.log(
+                SoulCore.log_level.ERROR,
+                "Error occurred while disabling " + plugin.getDescription().getFullName() + "\n" + Native.trace(t));
+    }
+
     @Override
     public void disablePlugin(Plugin plugin) {
         if (!plugin.isEnabled() || !(plugin instanceof JavaPlugin java)) {
@@ -194,11 +201,9 @@ public abstract class VPluginManager implements org.bukkit.plugin.PluginManager 
         try {
             SET_ENABLED.invoke(java, false);
         } catch (java.lang.reflect.InvocationTargetException e) {
-            Native.log(
-                    SoulCore.log_level.ERROR,
-                    "Error disabling " + plugin.getName() + ": " + Native.trace(e.getCause()));
+            disableFailed(plugin, e.getCause());
         } catch (Throwable t) {
-            Native.log(SoulCore.log_level.ERROR, "Error disabling " + plugin.getName() + ": " + Native.trace(t));
+            disableFailed(plugin, t);
         }
         try {
             callEvent(new org.bukkit.event.server.PluginDisableEvent(plugin));

@@ -23,6 +23,12 @@
     "sha256": "830ae2ed497dd9859444bc7ac675b1c23f064bfdb5edeae19a5d319279c06fed",
     "version": "25.0"
   },
+  "CrazyEnvoys": {
+    "source": "modrinth:mqwRS0rH",
+    "url": "https://cdn.modrinth.com/data/mqwRS0rH/versions/1KifVd5L/CrazyEnvoys-1.15.0.jar",
+    "version": "1.15.0",
+    "sha256": "968e7f16d6d9ddbe7f49293f20b02ea82c39b4663df19bfadd91764acd45456d"
+  },
   "DecentHolograms": {
     "source": "modrinth:w02MKsTg",
     "url": "https://cdn.modrinth.com/data/w02MKsTg/versions/fbE7wARc/DecentHolograms-2.10.2.jar",
@@ -85,6 +91,12 @@
     "url": "https://hangarcdn.papermc.io/plugins/Multiverse/Multiverse-Core/versions/5.8.2/PAPER/multiverse-core-5.8.2.jar",
     "version": "5.8.2",
     "sha256": "792252b6bbcf17c94ab8385e595281c830d7a40c946aea1832d8a010702bb630"
+  },
+  "Multiverse-Core 5.7": {
+    "source": "url",
+    "url": "https://hangarcdn.papermc.io/plugins/Multiverse/Multiverse-Core/versions/5.7.0/PAPER/multiverse-core-5.7.0.jar",
+    "version": "5.7.0",
+    "sha256": "1efa6a66a790b928b376d9addf8b90cb9ec6dd11e35558db6acd472f0c7c9ece"
   },
   "nightcore": {
     "source": "modrinth:Y4NRwMW5",

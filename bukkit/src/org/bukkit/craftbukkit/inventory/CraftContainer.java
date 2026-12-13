@@ -1,43 +1,32 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.bukkit.craftbukkit.inventory;
 
+import org.bukkit.NamespacedKey;
 import org.bukkit.inventory.Inventory;
 import org.openbukkit.NmsMode;
+import org.openbukkit.VInventoryView;
 
 /**
- * Compatibility name of CraftBukkit's menus of plugin inventories; plugins use its helper that
- * names Mojang's menu type of an inventory (NMS mode), to open the menu themselves.
+ * Compatibility name of CraftBukkit's menu of a Bukkit inventory (NMS mode). Plugins use its
+ * static {@link #getNotchInventoryType} to send a menu again with a new title (the open screen
+ * packet needs the menu type the client shows); the menu itself is not built here.
  */
 public final class CraftContainer {
     private CraftContainer() {}
 
-    /** Mojang's menu type an inventory opens as: storage by its rows, else its workstation's. */
+    /**
+     * Mojang's menu type that the client shows for {@code inventory} as the top of a view, the
+     * one the layer opens it with; {@code generic_9x3} for an inventory without a menu of its own
+     * (the player's inventory), as on Paper.
+     */
     public static net.minecraft.world.inventory.MenuType<?> getNotchInventoryType(Inventory inventory) {
         NmsMode.require("CraftContainer.getNotchInventoryType");
-        String key = switch (inventory.getType()) {
-            case PLAYER, CHEST, ENDER_CHEST, BARREL -> "generic_9x" + Math.clamp(inventory.getSize() / 9, 1, 6);
-            case WORKBENCH -> "crafting";
-            case FURNACE -> "furnace";
-            case DISPENSER, DROPPER -> "generic_3x3";
-            case ENCHANTING -> "enchantment";
-            case BREWING -> "brewing_stand";
-            case BEACON -> "beacon";
-            case ANVIL -> "anvil";
-            case HOPPER -> "hopper";
-            case SHULKER_BOX -> "shulker_box";
-            case BLAST_FURNACE -> "blast_furnace";
-            case LECTERN -> "lectern";
-            case SMOKER -> "smoker";
-            case LOOM -> "loom";
-            case CARTOGRAPHY -> "cartography_table";
-            case GRINDSTONE -> "grindstone";
-            case STONECUTTER -> "stonecutter";
-            case SMITHING -> "smithing";
-            case MERCHANT -> "merchant";
-            case CRAFTER -> "crafter_3x3";
-            default -> "generic_9x3";
-        };
-        return net.minecraft.core.registries.BuiltInRegistries.MENU.getValue(
-                net.minecraft.resources.Identifier.withDefaultNamespace(key));
+        org.bukkit.inventory.MenuType type = VInventoryView.menuTypeOf(inventory);
+        NamespacedKey key = type != null ? type.getKey() : NamespacedKey.minecraft("generic_9x3");
+        Object menu = NmsMode.registryValue("menu", key);
+        if (menu == null) {
+            throw new IllegalStateException("CraftContainer.getNotchInventoryType: no menu type " + key);
+        }
+        return (net.minecraft.world.inventory.MenuType<?>) menu;
     }
 }

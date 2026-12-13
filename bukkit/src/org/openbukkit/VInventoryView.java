@@ -53,6 +53,14 @@ public abstract class VInventoryView implements InventoryView {
         if (own() || top instanceof VMountInventory || top instanceof VMobInventory) {
             return null;
         }
+        return menuTypeOf(top);
+    }
+
+    /**
+     * The menu the client shows for an inventory as the top of a view (CraftBukkit's {@code
+     * CraftContainer.getNotchInventoryType}); null when it has no menu of its own.
+     */
+    public static org.bukkit.inventory.MenuType menuTypeOf(Inventory top) {
         String key = top instanceof VMenuInventory m
                 ? m.menuType
                 : top instanceof VCustomInventory || top.getType() == InventoryType.CHEST

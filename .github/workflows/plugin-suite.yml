@@ -13,7 +13,8 @@
 # newest Paper build and plugin versions (re-tested in the same run). Then
 # the startup time of a part of that set, first and second start (scripts/startup-bench.sh), and
 # the plugins of the set that use only the Bukkit/Paper API on a simulated host of an older
-# Minecraft version (scripts/scenario-test.sh --older-host).
+# Minecraft version (scripts/scenario-test.sh --older-host), and the scan of the most used plugins
+# for Paper's internals the layer misses (scripts/internals-scan.sh).
 name: plugin-suite
 
 on:
@@ -94,9 +95,16 @@ jobs:
         run: >-
           scripts/scenario-test.sh --suite --jobs 2 --no-build --older-host 1.21.11
           --only "Baseline (no plugins),EssentialsX,EssentialsX Chat,LuckPerms,WorldEdit,WorldGuard,Multiverse-Core,PlaceholderAPI,CommandPanels,CoreProtect"
+      # Paper's internals (CraftBukkit, Paper's non-API classes) that the 200 most downloaded
+      # plugins on Hangar and Modrinth use, downloaded fresh: fails when the layer misses one that
+      # is not a known gap with its reason (scripts/internals-gaps.txt), so new gaps show.
+      - name: Internals scan
+        if: success() || failure()
+        run: scripts/internals-scan.sh --top 200
       - name: Report
         if: always()
         run: |
+          cat build/internals/report.md >> "$GITHUB_STEP_SUMMARY" || true
           cat build/scenario-test/report.md >> "$GITHUB_STEP_SUMMARY" || true
           cat build/scenario-test-older-1.21.11/report.md >> "$GITHUB_STEP_SUMMARY" || true
           cat build/startup-bench/report.md >> "$GITHUB_STEP_SUMMARY" || true
@@ -113,4 +121,6 @@ jobs:
             build/scenario-test/run/*/*/logs/latest.log
             build/scenario-test-older-1.21.11/report.*
             build/scenario-test-older-1.21.11/run/*/*/logs/latest.log
+            build/internals/report.md
+            build/internals/refs.txt
           if-no-files-found: warn

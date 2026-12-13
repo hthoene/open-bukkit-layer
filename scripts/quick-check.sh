@@ -4,7 +4,7 @@
 # hand-written ABI record positions, no two-letter ABI name prefix, Java compiles without
 # warnings and passes Error Prone's error checks, Java is formatted (scripts/format.sh) and keeps the
 # size limits (scripts/SizeCheck.java), API signatures match, Paper's additions to Mojang's
-# classes are built or listed.
+# classes are built or listed, Paper's internals that popular plugins use are there or listed.
 # The steps run in parallel as far as they depend on each other, and every step runs (a step whose
 # input failed is skipped); the failed steps' output follows, then the time of each step.
 # Compiled classes are kept in the cache under a hash of everything the compiler reads (sources,
@@ -102,6 +102,10 @@ step bukkit "jvm nms" compile bukkit "$BUKKIT_CP" bukkit/src bukkit/test
 # Signatures (full descriptors): the layer serves the API's, and every older API member that
 # changed is adapted or listed as removed.
 step api-coverage "bukkit" bash scripts/api-coverage.sh --check "${CLASSES[bukkit]}"
+# Paper's internals that the most used plugins use (scripts/internals-refs.txt): the layer has
+# each one or lists it as a known gap with its reason (scripts/internals-scan.sh renews the list).
+step internals "bukkit" "$JAVA" scripts/InternalsScan.java check scripts/internals-refs.txt scripts/internals-gaps.txt \
+    "${CLASSES[bukkit]}:${CLASSES[nms]}:${CLASSES[jvm]}:$CLASSPATH_LIBS:$CLASSPATH_MC" "$BUILD/check/internals.md"
 step api-signatures "bukkit" "$JAVA" scripts/ApiSignatures.java "$CLASSPATH_LEGACY_API" "$CLASSPATH_LIBS" "${CLASSES[bukkit]}" scripts/api-signatures-baseline.txt
 for compat in compat/*/; do
     name="$(basename "$compat")"

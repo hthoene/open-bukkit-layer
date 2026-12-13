@@ -94,6 +94,8 @@ scripts/build.sh            # output in build/dist/plugins/
 scripts/api-coverage.sh     # share of the Paper API implemented, per package (build/api-coverage/)
 EULA=true SERVER_CMD=<host> LOADBOT_BIN=<loadbot> scripts/plugin-test.sh
                             # runs the most used plugins on a host (build/plugin-test/report.md)
+scripts/internals-scan.sh   # Paper internals the most used plugins use that the layer misses
+                            # (build/internals/report.md; --write renews scripts/internals-refs.txt)
 scripts/capabilities.sh     # capability matrix (docs/capabilities.md)
 scripts/embedding.sh        # bindings of other languages, runs each example host
 python3 scripts/provenance.py headers   # no foreign licence headers or Minecraft files

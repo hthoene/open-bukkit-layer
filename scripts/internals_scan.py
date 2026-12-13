@@ -22,7 +22,12 @@ Modes:
               three sites, deduplicated by title and by plugin.yml name), each one's newest
               26.x version. Progress in <out>/progress.json.
   --summary   compares the lock, refs.txt and the check's report.md with the last run's
-              (scripts/plugin-index-update.sh): <out>/summary.md and signals.tsv.
+              (scripts/plugin-index-update.sh): <out>/summary.md and signals.tsv. Only new gaps
+              of the top TOP_BAND plugins are action items (warn); the others are info.
+  --order-gaps  rewrites scripts/internals-gaps.txt from --refs: the references of --missing
+              added as "open: not built yet", the lines grouped by rank band (used by a top
+              TOP_BAND plugin, else only by lower ranked ones), each band ordered by the number
+              of plugins that use the line.
   --clean     deletes cached jars the lock does not pin (keeps <cache>/manual/), fails (exit 3)
               when the cache is larger than --max-mb.
 """
@@ -49,6 +54,10 @@ FIXED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "plugins.lock.j
 PAUSE = 5.0
 # SpigotMC resources count when updated in the last year and tested on 1.21 or 26.x.
 SPIGOT_MAX_AGE = 365 * 86400
+# Plugins up to this rank (lock "rank") are the top band: their gaps are worked on first and new
+# ones are action items; the plugins after it are scanned to see what they use.
+TOP_BAND = 500
+GAPS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "internals-gaps.txt")
 
 
 def plugin_cache():
@@ -337,8 +346,8 @@ def pin(n, cache, old, progress, path):
             continue
         names.add(key)
         done.add(pt.norm(title))
-        lock[title] = pinned
         progress.state["pinned"] += 1
+        lock[title] = dict(pinned, rank=progress.state["pinned"], plugin=meta["name"])
         progress.count("downloaded" if fresh else "cached", title)
     return lock
 
@@ -439,6 +448,79 @@ def read_gaps(path):
     return gaps
 
 
+def plugin_ranks(lock_path):
+    """{normalized plugin.yml name or title: rank} of the pinned list."""
+    ranks = {}
+    for title, e in plugin_lock.load(lock_path).items():
+        if not e.get("skip") and e.get("rank"):
+            for name in (title, e.get("plugin") or ""):
+                if name:
+                    ranks[pt.norm(name)] = e["rank"]
+    return ranks
+
+
+def ref_ranks(refs_path, lock_path):
+    """{ref: best rank of the plugins that use it}; plugins of the fixed set count as rank 0."""
+    ranks, out = plugin_ranks(lock_path), {}
+    if refs_path and os.path.exists(refs_path):
+        with open(refs_path) as fh:
+            for line in fh:
+                if line.strip() and not line.startswith("#"):
+                    p = line.rstrip("\n").split("\t")
+                    names = [x.rstrip("~") for x in (p[2] if len(p) > 2 else "").split(",") if x]
+                    out[p[1]] = min((ranks.get(pt.norm(x), 0) for x in names), default=0)
+    return out
+
+
+def band(rank):
+    return f"top {TOP_BAND}" if rank <= TOP_BAND else f"rank {TOP_BAND + 1}+"
+
+
+def order_gaps(args):
+    """Rewrites the known gaps file: missing references added, lines grouped by rank band and
+    ordered by the number of plugins that use them (a class line counts its members' users)."""
+    head, gaps = [], {}
+    with open(args.gaps) as fh:
+        for line in fh:
+            line = line.rstrip("\n")
+            if not line.strip() or line.startswith("# Band:"):
+                continue
+            if line.startswith("#"):
+                if not gaps:
+                    head.append(line)
+                continue
+            key, reason = line.split("|", 1)
+            gaps[key.strip()] = reason.strip()
+    if args.missing and os.path.exists(args.missing):
+        with open(args.missing) as fh:
+            for line in fh:
+                if line.strip():
+                    gaps.setdefault(line.rstrip("\n").split("\t")[1], "open: not built yet")
+    ranks, users = plugin_ranks(args.lock), {}
+    with open(args.refs) as fh:
+        for line in fh:
+            if line.strip() and not line.startswith("#"):
+                p = line.rstrip("\n").split("\t")
+                key = p[1] if p[1] in gaps else "class " + p[1].split(" ")[1]
+                if key in gaps:
+                    names = [x.rstrip("~") for x in (p[2] if len(p) > 2 else "").split(",") if x]
+                    users.setdefault(key, set()).update(pt.norm(x) for x in names)
+    best = {k: min((ranks.get(x, 0) for x in users.get(k, ())), default=10**9) for k in gaps}
+    order = sorted(gaps, key=lambda k: -len(users.get(k, ())))
+    lines = head
+    for title, inside in ((f"top {TOP_BAND}: used by a plugin ranked 1-{TOP_BAND} or of the fixed set (work on these first)",
+                           lambda k: best[k] <= TOP_BAND),
+                          (f"rank {TOP_BAND + 1}+: used only by lower ranked plugins (to see what they use)",
+                           lambda k: TOP_BAND < best[k] < 10**9),
+                          ("unreferenced: no scanned plugin uses it now", lambda k: best[k] == 10**9)):
+        part = [f"{k} | {gaps[k]}" for k in order if inside(k)]
+        if part:
+            lines += ["", f"# Band: {title}"] + part
+    with open(args.gaps, "w") as fh:
+        fh.write("\n".join(lines) + "\n")
+    pt.log(f"{args.gaps}: {len(gaps)} lines")
+
+
 def summary(args):
     """What changed since the last run: plugins, versions, references and gaps."""
     old = plugin_lock.load(args.old_lock) if args.old_lock and os.path.exists(args.old_lock) else {}
@@ -451,12 +533,16 @@ def summary(args):
     old_refs, new_refs = read_refs(args.old_refs), read_refs(args.refs)
     new_ref_keys = sorted(set(new_refs) - set(old_refs), key=lambda r: -new_refs[r][0])
     old_gaps, new_gaps = read_gaps(args.old_report), read_gaps(args.report)
+    rank = ref_ranks(args.refs, args.lock)
     opened = sorted(set(new_gaps) - set(old_gaps), key=lambda r: -new_gaps[r])
+    opened_top = [r for r in opened if rank.get(r, 0) <= TOP_BAND]
+    opened_low = [r for r in opened if rank.get(r, 0) > TOP_BAND]
     closed = sorted(set(old_gaps) - set(new_gaps), key=lambda r: -old_gaps[r])
     missing = []
     if args.missing and os.path.exists(args.missing):
         with open(args.missing) as fh:
             missing = [line.rstrip("\n").split("\t") for line in fh if line.strip()]
+    missing_top = [m for m in missing if rank.get(m[1], 0) <= TOP_BAND]
     progress = {}
     if args.progress and os.path.exists(args.progress):
         with open(args.progress) as fh:
@@ -469,13 +555,16 @@ def summary(args):
              f"Plugins: {len(added)} new, {len(updated)} new versions, {len(dropped)} dropped.",
              f"References: {len(new_refs)} (last run {len(old_refs)}), {len(new_ref_keys)} new.",
              f"Gaps: {len(new_gaps)} (last run {len(old_gaps)}): {len(opened)} new, {len(closed)} closed; "
-             f"{len(missing)} missing and not in scripts/internals-gaps.txt.", ""]
+             f"{len(missing)} missing and not in scripts/internals-gaps.txt.",
+             f"Top {TOP_BAND} (action items): {len(opened_top)} new gaps, {len(missing_top)} missing; "
+             f"rank {TOP_BAND + 1}+ (info): {len(opened_low)} new gaps, {len(missing) - len(missing_top)} missing.", ""]
     sections = (("New plugins", added),
                 ("New versions", [f"{k} {o[k].get('version')} -> {n[k].get('version')}" for k in updated]),
                 ("Dropped plugins", dropped),
-                ("New gaps", [f"{new_gaps[r]} `{r}`" for r in opened]),
+                (f"New gaps, top {TOP_BAND}", [f"{new_gaps[r]} `{r}`" for r in opened_top]),
+                (f"New gaps, rank {TOP_BAND + 1}+", [f"{new_gaps[r]} `{r}`" for r in opened_low]),
                 ("Closed gaps", [f"{old_gaps[r]} `{r}`" for r in closed]),
-                ("Missing and not a known gap", [f"{c} `{r}`" for c, r, *_ in missing]),
+                ("Missing and not a known gap", [f"{c} `{r}` ({band(rank.get(r, 0))})" for c, r, *_ in missing]),
                 ("New references", [f"{new_refs[r][0]} `{r}`" for r in new_ref_keys]))
     for title, items in sections:
         if items:
@@ -489,10 +578,11 @@ def summary(args):
         if added or updated or dropped or new_ref_keys or opened or closed or missing:
             digest = hashlib.sha256("\n".join(added + updated + dropped + new_ref_keys + opened + closed).encode())
             head = (f"{len(added)} new plugins, {len(updated)} new versions, {len(dropped)} dropped, "
-                    f"{len(opened)} new gaps, {len(closed)} closed gaps")
-            body = "\\n".join(lines[2:7] + [x for t, items in sections[:5] for x in [f"{t}: " + ", ".join(
+                    f"{len(opened_top)} new top {TOP_BAND} gaps, {len(opened_low)} new rank {TOP_BAND + 1}+ gaps, "
+                    f"{len(closed)} closed gaps")
+            body = "\\n".join(lines[2:8] + [x for t, items in sections[:6] for x in [f"{t}: " + ", ".join(
                 str(i) for i in items[:15])] if items])
-            fh.write(f"{'warn' if missing else 'info'}\tplugin-index:{digest.hexdigest()[:12]}\t"
+            fh.write(f"{'warn' if opened_top or missing_top else 'info'}\tplugin-index:{digest.hexdigest()[:12]}\t"
                      f"Plugin index: {head}\t{body}\n")
     print(text)
 
@@ -533,12 +623,17 @@ def main():
     ap.add_argument("--report", default="")
     ap.add_argument("--missing", default="")
     ap.add_argument("--progress", default="")
+    ap.add_argument("--order-gaps", action="store_true", help="rewrite --gaps from --refs and --missing")
+    ap.add_argument("--gaps", default=GAPS, help="the known gaps file (default scripts/internals-gaps.txt)")
     ap.add_argument("--clean", action="store_true", help="delete cached jars that are not pinned")
     ap.add_argument("--max-mb", type=int, default=4096, help="cap of the plugin cache for --clean")
     args = ap.parse_args()
     os.makedirs(args.out, exist_ok=True)
     if args.summary:
         summary(args)
+        return 0
+    if args.order_gaps:
+        order_gaps(args)
         return 0
     cache = plugin_cache()
     if args.clean:

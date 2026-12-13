@@ -507,6 +507,16 @@ SCENARIOS = [
         "run dialog it dialog", "wait 1",
         "a !customclick scenario:dialog name=Steve sort=true amount=2.5f", "wait 1", "chat answered",
     ]},
+    # The CommandAPI's block state and loot table arguments go through CraftBlockStates.getBlockState,
+    # CraftBlockEntityState.loadData and CraftLootTable.minecraftToBukkit. CommandAPI 12.1.0 knows
+    # Minecraft up to 26.3: both servers run it with its fallback to its newest internals. On Paper it
+    # takes Paper's argument types (ArgumentTypes.namespacedKey for the loot table, read with '/').
+    {"name": "CommandAPI arguments", "plugins": ["CommandAPI", "local:internals"],
+     "files": {"plugins/CommandAPI/config.yml": "fallback-to-latest-nms: true\n"},
+     "steps": [
+        'run chest itcapi chest[facing=east]{CustomName:"Box"} minecraft:chests/simple_dungeon',
+        "run stone itcapi stone minecraft:blocks/stone",
+    ]},
     # BlockLocker protects a container with a sign it places and marks (the sign's persistent data)
     # in the PlayerInteractEvent, reading the sign back in the same handler. The persistent data is
     # read key by key: /data get prints a compound's keys in insertion order, Paper in hash order.
@@ -595,6 +605,11 @@ SCENARIOS = [
         "a !click 0", "wait 2", "a !close", "wait 2",
         "run container_after it container_after", "probe container_closed player pt00000",
         "run merchant it merchant", "run placing it placing", "run refresh it refresh",
+        # A plugin's beacon menu opened through Bukkit (InventoryFramework): the client takes the payment
+        # and closes it; it ends in its inventory. The other workstation inventories and views.
+        "run workstation it workstation", "wait 1", "probe workstation_open player pt00000",
+        "a !click 0", "wait 2", "a !close", "wait 2",
+        "run workstation_after it workstation_after", "run stations it stations",
         "run helpers it helpers", "run tracking it tracking", "run extras it extras", "run schedulers it schedulers",
         # Plugins' own Bukkit objects of their Mojang entities (SimplePets, MyPet, BetterHud).
         "run pets it pets",
@@ -791,5 +806,5 @@ SUITE = [
     "Arrow pickup", "ExcellentCrates", "Multiverse-Core 5.7", "VillagersRemember",
     "CrazyEnvoys", "Vehicle create",
     "GrimAC", "InteractiveChat", "TPort",
-    "CommandAPI", "Dialog responses",
+    "CommandAPI", "Dialog responses", "CommandAPI arguments",
 ]

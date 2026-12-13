@@ -35,14 +35,21 @@ public final class ArgumentValues {
         } catch (IllegalArgumentException e) {
             return null;
         }
-        int state = ((VBlockData) data).stateId();
-        Material type = data.getMaterial();
+        return blockState(((VBlockData) data).stateId(), 0, 0, 0, nbt);
+    }
+
+    /**
+     * A detached block state (no world) of block state {@code state} at {@code x, y, z} with
+     * {@code nbt} as its block entity data where the block has one.
+     */
+    public static BlockState blockState(int state, int x, int y, int z, Map<String, Object> nbt) {
+        Material type = Materials.of(state);
         if (type.asBlockType() instanceof org.openbukkit.registry.VBlockType t && t.hasBlockEntity()) {
             Map<String, Object> m = new LinkedHashMap<>(nbt);
             m.put("id", VTileKinds.blockEntityId(type, Map.of()));
-            return VTileKinds.of(null, 0, 0, 0, state, m);
+            return VTileKinds.of(null, x, y, z, state, m);
         }
-        return VBlockState.create(null, 0, 0, 0, state);
+        return VBlockState.create(null, x, y, z, state);
     }
 
     /** Whether a block is known ({@code minecraft:stone}) or a block tag exists ({@code tag}). */

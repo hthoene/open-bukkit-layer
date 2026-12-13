@@ -44,6 +44,18 @@ public abstract class VTileState
         return Snbt.write(nbt());
     }
 
+    @Override
+    protected void loadSnbt(String snbt) {
+        Snbt.compound(snbt).forEach((k, v) -> {
+            if (!k.equals("id") && !k.equals("x") && !k.equals("y") && !k.equals("z")) {
+                put(k, v);
+                if (k.equals(KEY)) {
+                    data = null;
+                }
+            }
+        });
+    }
+
     /** Takes a block entity's data read already as the snapshot. */
     final void snapshot(Map<String, Object> read) {
         nbt = read;

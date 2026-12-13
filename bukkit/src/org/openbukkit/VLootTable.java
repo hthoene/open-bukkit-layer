@@ -17,7 +17,6 @@ import org.bukkit.NamespacedKey;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.loot.LootContext;
-import org.bukkit.loot.LootTable;
 import org.openbukkit.abi.SoulCore;
 import org.openbukkit.abi.SoulLoot;
 import org.openbukkit.jvm.Native;
@@ -27,7 +26,7 @@ import org.openbukkit.jvm.Native;
  * ({@code soulshale.loot}). Unknown tables (and looted entities outside the context's world)
  * roll nothing, like Vanilla's empty table.
  */
-public final class VLootTable implements LootTable {
+public final class VLootTable extends org.bukkit.craftbukkit.CraftLootTable {
     private final NamespacedKey key;
 
     VLootTable(NamespacedKey key) {

@@ -43,8 +43,12 @@ import scenario_test as st  # noqa: E402
 LEVEL = re.compile(r"(?:\d\d:\d\d:\d\d |/)(WARN|ERROR)\]")
 LOGGERS = re.compile(r"^(?:\[[^\]\s][^\]]*\] )+")
 # Identity hashes, lambda and hidden class names, temporary file names: different on every run.
-NOISE = [r"@[0-9a-f]{4,}\b", r"\$\$Lambda[^\s:]*", r"0x[0-9a-f]+", r"\b[0-9a-f]{12,}\b"]
+# The server's Bukkit version (26.4.build.64-alpha on Paper, 26.4-R0.1-SNAPSHOT with the layer).
+NOISE = [r"@[0-9a-f]{4,}\b", r"\$\$Lambda[^\s:]*", r"0x[0-9a-f]+", r"\b[0-9a-f]{12,}\b",
+         r"\b\d+\.\d+(?:\.\d+)?(?:-R\d+\.\d+-SNAPSHOT|\.build\.\d+-\w+)"]
 SEVERITY = ["does not start", "disabled", "errors", "warnings"]
+# The exception an error line ends with ("Could not load x.jar: java.lang.NoClassDefFoundError: a/B").
+EMBEDDED = re.compile(r": ((?:[a-z_$][\w$]*\.)+[A-Z][\w$]*(?:Exception|Error)\b.*)$")
 
 
 def log(*a):
@@ -69,15 +73,18 @@ def fixed_jar(cache, name, entry):
 
 def index(lock, cache):
     """Plugin jars of the pinned list, then of the fixed set (both only from the caches), by
-    normalised plugin.yml name and provides: {key: (jar, meta)}."""
+    normalised plugin.yml name and provides: {key: (jar, meta)}. A plugin's own name wins over
+    another plugin that provides it (WorldGuard needs WorldEdit, not FastAsyncWorldEdit)."""
     out = {}
     jars = [None if e.get("skip") else cached(n, e) for n, e in lock.items()]
     jars += [fixed_jar(cache, n, e) for n, e in plugin_lock.load(internals_scan.FIXED).items()]
-    for jar in jars:
-        meta = pt.plugin_meta(jar) if jar else None
-        if meta and meta["name"]:
-            for n in [meta["name"]] + meta["provides"]:
-                out.setdefault(pt.norm(n), (jar, meta))
+    metas = [(jar, pt.plugin_meta(jar)) for jar in jars if jar]
+    metas = [(jar, meta) for jar, meta in metas if meta and meta["name"]]
+    for jar, meta in metas:
+        out.setdefault(pt.norm(meta["name"]), (jar, meta))
+    for jar, meta in metas:
+        for n in meta["provides"]:
+            out.setdefault(pt.norm(n), (jar, meta))
     return out
 
 
@@ -220,6 +227,10 @@ def compare(args, case, base):
     paper, soul = run_pair(args, case["plugin"], case["plugins"], case["jars"])
     case["paper_error"], case["soulshale_error"] = paper.error, soul.error
     if paper.error:
+        # Why Paper stopped: its first error (AuthMe stops the server when its own start fails).
+        errors = [v for k, v in findings(paper.text).items() if k not in base["paper"] and not k.startswith("warn")]
+        if errors:
+            case["paper_error"] += f" (Paper: {errors[0][:200]})"
         case["status"] = "no-reference"
         return case
     names = case["plugins"]
@@ -240,7 +251,8 @@ def compare(args, case, base):
         if getattr(paper, "joined", False) and not getattr(soul, "joined", False):
             only.append(("errors", "the bot did not join"))
     for k, line in sf.items():
-        if k not in pf:
+        # An error line naming an exception Paper logs too (each server words "could not load" its own way).
+        if k not in pf and not any("exception: " + key(e) in pf for e in EMBEDDED.findall(line)):
             only.append(("warnings" if k.startswith("warn") else "errors", line))
     both += [sf[k] for k in sf if k in pf and not k.startswith("warn")]
     case["paper_only"] = [line for k, line in pf.items() if k not in sf]

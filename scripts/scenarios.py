@@ -596,6 +596,8 @@ SCENARIOS = [
         "run container_after it container_after", "probe container_closed player pt00000",
         "run merchant it merchant", "run placing it placing", "run refresh it refresh",
         "run helpers it helpers", "run tracking it tracking", "run extras it extras", "run schedulers it schedulers",
+        # Plugins' own Bukkit objects of their Mojang entities (SimplePets, MyPet, BetterHud).
+        "run pets it pets",
     ],
      "deviations": {
          "console:tracking": {"why": "Spigot's TrackingRange answers the ranges of spigot.yml; Soulshale tracks"

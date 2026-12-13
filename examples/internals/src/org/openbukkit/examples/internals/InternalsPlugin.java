@@ -60,8 +60,9 @@ import org.bukkit.plugin.java.JavaPlugin;
  * place events (Axiom) and a chunk sent again to a player (CoordinateOffset). The
  * Mojang handles are looked up by name ({@code getHandle()}), the internals are linked directly. A
  * dialog built from Paper's Impl classes (NpcPlugin) whose custom click SimplePets' dialog library
- * answers (it reads PaperDialogResponseView's payload by reflection). The scenario test compares the
- * reports of both servers.
+ * answers (it reads PaperDialogResponseView's payload by reflection). Mojang entities of the
+ * plugin's own classes with their own CraftBukkit entity objects ({@link Pets}). The scenario test
+ * compares the reports of both servers.
  */
 public final class InternalsPlugin extends JavaPlugin implements Listener {
     private boolean recording;
@@ -148,7 +149,7 @@ public final class InternalsPlugin extends JavaPlugin implements Listener {
                 : e.getType().builtInRegistryHolder().getRegisteredName() + " " + e.getScoreboardName();
     }
 
-    private static Object handle(Object bukkit) throws ReflectiveOperationException {
+    static Object handle(Object bukkit) throws ReflectiveOperationException {
         return bukkit.getClass().getMethod("getHandle").invoke(bukkit);
     }
 
@@ -251,6 +252,7 @@ public final class InternalsPlugin extends JavaPlugin implements Listener {
                 case "container_after" -> containerAfter(player);
                 case "merchant" -> merchant();
                 case "placing" -> placing(world, level, player);
+                case "pets" -> Pets.run(getLogger(), world, level);
                 case "refresh" -> refresh(world, player);
                 default -> {
                     return false;

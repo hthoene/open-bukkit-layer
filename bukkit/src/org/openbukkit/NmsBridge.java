@@ -79,43 +79,12 @@ final class NmsBridge implements NmsHost {
     }
 
     static Object handle(VEntity entity) {
-        if (entity instanceof DetachedHuman d) {
-            return d.entity;
-        }
-        if (entity instanceof DetachedPlayer d) {
-            return d.entity;
-        }
-        if (entity instanceof VPlayer p) {
-            net.minecraft.server.level.ServerPlayer mirror = Nms.player(p.getUniqueId());
-            if (mirror == null) {
-                // After quit (as on Paper): the last mirror, for plugin tasks that still run.
-                if (p.nmsHandle != null) {
-                    return p.nmsHandle;
-                }
-                throw new IllegalStateException("CraftPlayer.getHandle: " + p.getName() + " is offline");
-            }
-            p.nmsHandle = mirror;
-            return mirror;
-        }
-        Location at = entity.getLocation();
-        net.minecraft.world.entity.Entity mirror = Nms.entity(new NmsHost.Entity(
-                entity.getUniqueId(),
-                entity.getType().getKey().toString(),
-                entity.getEntityId(),
-                ((VWorld) at.getWorld()).dimensionKey(),
-                at.getX(),
-                at.getY(),
-                at.getZ(),
-                at.getYaw(),
-                at.getPitch()));
-        if (mirror == null) {
-            throw new UnsupportedOperationException("CraftEntity.getHandle: no Mojang class for " + entity.getType());
-        }
-        return mirror;
+        return EntityHandles.of(entity);
     }
 
-    /** An entity a plugin removed: its mirror is forgotten. */
+    /** An entity a plugin removed: its mirror (and a plugin's own Bukkit object of it) is forgotten. */
     static void removed(UUID uuid) {
+        EntityHandles.forget(uuid);
         Nms.removed(uuid);
     }
 
@@ -1025,8 +994,14 @@ final class NmsBridge implements NmsHost {
 
     @Override
     public void removeEntity(UUID entity) {
+        EntityHandles.forget(entity);
         var s = Native.scratch();
         SoulEntities.remove(Ctx.current(), s.uuid(entity));
+    }
+
+    @Override
+    public void adopted(Object entity) {
+        EntityHandles.adopted((net.minecraft.world.entity.Entity) entity);
     }
 
     @Override

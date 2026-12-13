@@ -8,7 +8,8 @@ import java.util.Map;
 
 /**
  * NMS mode: Bukkit views of Mojang players that are not in any world ({@link DetachedHuman},
- * {@link DetachedPlayer}) and the class-load rewrite that lets plugin classes extend them and
+ * {@link DetachedPlayer}) and the class-load rewrite that lets plugin classes extend them,
+ * CraftBukkit's entity classes ({@link OpenEntity}, {@link OpenLivingEntity}, {@link OpenMob}) and
  * CraftBukkit's block state ({@link OpenBlockState}).
  */
 final class Detached {
@@ -20,11 +21,21 @@ final class Detached {
     private static final byte[] HUMAN_NAME = CRAFT_HUMAN.getBytes(StandardCharsets.ISO_8859_1);
     private static final String CRAFT_BLOCK_STATE = "org/bukkit/craftbukkit/block/CraftBlockState";
     private static final byte[] BLOCK_STATE_NAME = CRAFT_BLOCK_STATE.getBytes(StandardCharsets.ISO_8859_1);
-    private static final byte[][] NAMES = {PLAYER_NAME, HUMAN_NAME, BLOCK_STATE_NAME};
+    private static final String CRAFT_ENTITY = "org/bukkit/craftbukkit/entity/CraftEntity";
+    private static final String CRAFT_LIVING = "org/bukkit/craftbukkit/entity/CraftLivingEntity";
+    private static final String CRAFT_MOB = "org/bukkit/craftbukkit/entity/CraftMob";
+    private static final byte[][] NAMES = {
+        PLAYER_NAME,
+        HUMAN_NAME,
+        BLOCK_STATE_NAME,
+        CRAFT_ENTITY.getBytes(StandardCharsets.ISO_8859_1),
+        CRAFT_LIVING.getBytes(StandardCharsets.ISO_8859_1),
+        CRAFT_MOB.getBytes(StandardCharsets.ISO_8859_1)
+    };
     private static final byte[] CRAFT_PREFIX = "org/bukkit/craftbukkit/".getBytes(StandardCharsets.ISO_8859_1);
 
-    /** The world a detached player's level stands for; the main world when there is none. */
-    static VWorld world(net.minecraft.world.entity.player.Player handle) {
+    /** The world a Mojang entity's level stands for; the main world when there is none. */
+    static VWorld world(net.minecraft.world.entity.Entity handle) {
         String dimension = handle.level() == null
                 ? null
                 : handle.level().dimension().identifier().toString();
@@ -52,7 +63,10 @@ final class Detached {
      * plugin's own Bukkit view of a Mojang player, built with Paper's constructor {@code
      * (CraftServer, handle)}) gets the generated {@code DetachedPlayer$Open} or {@code
      * DetachedHuman$Open} as its superclass instead, which has that constructor and Paper's
-     * {@code server} and {@code entity} fields; one whose superclass is {@code CraftBlockState}
+     * {@code server} and {@code entity} fields; likewise one whose superclass is {@code
+     * CraftEntity}, {@code CraftLivingEntity} or {@code CraftMob} (a plugin's view of its own
+     * Mojang entity: BigDoors, MyPet, SimplePets) gets {@code OpenEntity$Open}, {@code
+     * OpenLivingEntity$Open} or {@code OpenMob$Open}; one whose superclass is {@code CraftBlockState}
      * (Axiom's state of a block it places) gets {@code OpenBlockState$Open}, which has Paper's
      * constructor {@code (World, BlockPos, BlockState)}. Only the superclass and the super constructor
      * calls change, in the constant pool, so the class's stack maps stay valid. Other classes
@@ -96,6 +110,12 @@ final class Detached {
             open = Impl.open(DetachedPlayer.class, ClassDesc.of("net.minecraft.server.level.ServerPlayer"));
         } else if (CRAFT_HUMAN.equals(parent)) {
             open = Impl.open(DetachedHuman.class, ClassDesc.of("net.minecraft.world.entity.player.Player"));
+        } else if (CRAFT_ENTITY.equals(parent)) {
+            open = Impl.open(OpenEntity.class, ClassDesc.of("net.minecraft.world.entity.Entity"));
+        } else if (CRAFT_LIVING.equals(parent)) {
+            open = Impl.open(OpenLivingEntity.class, ClassDesc.of("net.minecraft.world.entity.LivingEntity"));
+        } else if (CRAFT_MOB.equals(parent)) {
+            open = Impl.open(OpenMob.class, ClassDesc.of("net.minecraft.world.entity.Mob"));
         } else if (CRAFT_BLOCK_STATE.equals(parent)) {
             open = Impl.extensible(OpenBlockState.class);
         } else {

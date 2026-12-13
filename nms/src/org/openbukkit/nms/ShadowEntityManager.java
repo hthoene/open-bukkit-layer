@@ -16,7 +16,8 @@ import net.minecraft.world.level.storage.TagValueOutput;
  * entity getter is {@link ShadowEntities}): an entity
  * a plugin adds ({@code addFreshEntity}, or {@code entityManager.addNewEntity} directly like a sit
  * plugin's seat) is spawned in Soulshale's world with its data and riders, and the plugin's object
- * becomes the mirror of the new entity; removing it removes Soulshale's. Players are not added.
+ * becomes the mirror of the new entity (and its Bukkit object, {@link NmsHost#adopted}, the new
+ * entity's); removing it removes Soulshale's. Players are not added.
  */
 final class ShadowEntityManager extends PersistentEntitySectionManager<Entity> {
     private ShadowEntityManager() {
@@ -47,6 +48,7 @@ final class ShadowEntityManager extends PersistentEntitySectionManager<Entity> {
         }
         Mirrors.adopt(entity, info);
         entity.setLevelCallback(new Callback(info.uuid()));
+        Nms.host().adopted(entity);
         for (Entity rider : entity.getPassengers()) {
             Nms.host().mount(rider.getUUID(), info.uuid());
         }

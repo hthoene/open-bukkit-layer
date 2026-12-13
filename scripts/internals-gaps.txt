@@ -13,7 +13,6 @@ class org/bukkit/craftbukkit/inventory/CraftMetaBook | open: not built yet
 class io/papermc/paper/plugin/entrypoint/LaunchEntryPointHandler | open: not built yet
 class io/papermc/paper/plugin/provider/PluginProvider | open: not built yet
 class io/papermc/paper/adventure/AdventureComponent | open: not built yet
-class io/papermc/paper/dialog/PaperDialogResponseView | open: not built yet
 class org/bukkit/craftbukkit/enchantments/CraftEnchantment | open: not built yet
 class io/papermc/paper/configuration/GlobalConfiguration$Proxies | Paper's configuration files; Soulshale has its own configuration (plugins look these up by name and fall back)
 class org/bukkit/craftbukkit/CraftLootTable | open: not built yet
@@ -216,11 +215,6 @@ class io/papermc/paper/plugin/provider/type/paper/PaperPluginParent | open: not 
 class io/papermc/paper/plugin/provider/type/paper/PaperPluginParent$PaperBootstrapProvider | open: not built yet
 class io/papermc/paper/plugin/storage/ProviderStorage | open: not built yet
 class io/papermc/paper/profile/MutablePropertyMap | open: not built yet
-class io/papermc/paper/registry/data/dialog/body/PlainMessageBodyImpl | open: not built yet
-class io/papermc/paper/registry/data/dialog/input/TextDialogInputImpl | open: not built yet
-class io/papermc/paper/registry/data/dialog/input/TextDialogInputImpl$BuilderImpl | open: not built yet
-class io/papermc/paper/registry/data/dialog/type/MultiActionTypeImpl | open: not built yet
-class io/papermc/paper/registry/data/dialog/type/MultiActionTypeImpl$BuilderImpl | open: not built yet
 class io/papermc/paper/tag/TagEventConfig | open: not built yet
 class io/papermc/paper/threadedregions/EntityScheduler | open: not built yet
 class io/papermc/paper/threadedregions/EntityScheduler$EntitySchedulerTickList | open: not built yet
@@ -230,7 +224,7 @@ class io/papermc/paper/world/migration/WorldMigrationSupport | open: not built y
 class org/bukkit/craftbukkit/attribute/CraftAttributeMap | open: not built yet
 class org/bukkit/craftbukkit/block/CraftCreatureSpawner | open: not built yet
 class org/bukkit/craftbukkit/block/banner/CraftPatternType | open: not built yet
-class org/bukkit/craftbukkit/block/impl/CraftBeehive | open: not built yet
+class org/bukkit/craftbukkit/block/impl/CraftBeehive | runtime: the plugin class loader generates CraftBukkit's block data classes block.impl.Craft<Name> on first lookup (VBlockData.craftClass), which the scan does not see; Jobs Reborn finds it
 class org/bukkit/craftbukkit/entity/CraftWolf$CraftSoundVariant | open: not built yet
 class org/bukkit/craftbukkit/inventory/CraftEntityEquipment | open: not built yet
 class org/bukkit/craftbukkit/inventory/trim/CraftTrimMaterial | open: not built yet
@@ -254,11 +248,6 @@ method io/papermc/paper/plugin/entrypoint/LaunchEntryPointHandler getStorage()Lj
 method io/papermc/paper/plugin/provider/PluginProvider getMeta()Lio/papermc/paper/plugin/configuration/PluginMeta; | open: not built yet
 method io/papermc/paper/plugin/provider/type/paper/PaperPluginParent$PaperBootstrapProvider getSource()Ljava/nio/file/Path; | open: not built yet
 method io/papermc/paper/plugin/storage/ProviderStorage getRegisteredProviders()Ljava/lang/Iterable; | open: not built yet
-method io/papermc/paper/registry/data/dialog/body/PlainMessageBodyImpl <init>(Lnet/kyori/adventure/text/Component;)V | open: not built yet
-method io/papermc/paper/registry/data/dialog/input/TextDialogInputImpl$BuilderImpl <init>(Ljava/lang/String;Lnet/kyori/adventure/text/Component;)V | open: not built yet
-method io/papermc/paper/registry/data/dialog/input/TextDialogInputImpl$BuilderImpl width(I)Lio/papermc/paper/registry/data/dialog/input/TextDialogInput$Builder; | open: not built yet
-method io/papermc/paper/registry/data/dialog/type/MultiActionTypeImpl$BuilderImpl <init>(Ljava/util/List;)V | open: not built yet
-method io/papermc/paper/registry/data/dialog/type/MultiActionTypeImpl$BuilderImpl columns(I)Lio/papermc/paper/registry/data/dialog/type/MultiActionType$Builder; | open: not built yet
 method io/papermc/paper/tag/TagEventConfig apiRegistryKey()Lio/papermc/paper/registry/RegistryKey; | open: not built yet
 method io/papermc/paper/threadedregions/EntityScheduler$EntitySchedulerTickList getAllSchedulers()[Lio/papermc/paper/threadedregions/EntityScheduler; | open: not built yet
 method io/papermc/paper/world/migration/WorldFolderMigration migrateApiWorld(Lnet/minecraft/world/level/storage/LevelStorageSource$LevelStorageAccess;Lnet/minecraft/core/HolderLookup$Provider;Ljava/lang/String;Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/resources/ResourceKey;)V | open: not built yet

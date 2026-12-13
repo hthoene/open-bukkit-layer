@@ -362,8 +362,10 @@ def report(args, cases, seconds):
     failing = [c for c in cases if c.get("both")]
     compared = sum(1 for c in cases if "seconds" in c)
     head = (f"{compared} of {len(cases)} new or updated plugins compared in {seconds // 60} min: "
-            f"{len(diffs)} differ only on Soulshale, {len(failing)} also fail on Paper, {count.get('same', 0)} the same; "
-            + ", ".join(f"{v} {k}" for k, v in sorted(count.items()) if k not in ("differs", "same")))
+            f"{len(diffs)} differ only on Soulshale, {count.get('also-fails-on-paper', 0)} fail only the same way as on Paper, "
+            f"{count.get('same', 0)} the same"
+            + "".join(f", {v} {k}" for k, v in sorted(count.items()) if k not in ("differs", "same", "also-fails-on-paper"))
+            + f"; {len(failing)} with failures that also show on Paper")
     lines = [f"# Plugin start comparison {time.strftime('%Y-%m-%d')} (Paper vs. Soulshale)", "", head, ""]
     entry = []
     if diffs:

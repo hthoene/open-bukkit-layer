@@ -500,6 +500,13 @@ SCENARIOS = [
         "run top_platform ct top 0 0", "run top_terrain ct top 40 40",
         "run effects ct effects", "run offline ct offline",
     ]},
+    # Dialogs: the internals plugin shows one built from Paper's Impl classes (NpcPlugin) and lets
+    # SimplePets' dialog library (UniDialog) answer its custom click; the library reads the inputs
+    # from the compound of PaperDialogResponseView's payload field by reflection.
+    {"name": "Dialog responses", "plugins": ["SimplePets", "local:internals"], "steps": [
+        "run dialog it dialog", "wait 1",
+        "a !customclick scenario:dialog name=Steve sort=true amount=2.5f", "wait 1", "chat answered",
+    ]},
     # BlockLocker protects a container with a sign it places and marks (the sign's persistent data)
     # in the PlayerInteractEvent, reading the sign back in the same handler. The persistent data is
     # read key by key: /data get prints a compound's keys in insertion order, Paper in hash order.
@@ -521,9 +528,30 @@ SCENARIOS = [
      "steps": [
         "con ecoitems give pt00000 enchanted_diamond", "wait 2", "probe held player pt00000",
         "run item data get entity pt00000 Inventory[0]",
+        # eco's crafting recipes (a material recipe plus an ExactChoice one for the recipe book):
+        # 5 stacks of 32 diamonds in a crafting table give an Enchanted Diamond and are used up;
+        # eco reads the grid in PrepareItemCraftEvent and takes 32 of each stack itself.
+        *[f"con item replace entity pt00000 hotbar.{i} with diamond 32" for i in range(1, 6)],
+        "con setblock 2 200 -2 crafting_table", "wait 1", "a !use 2 200 -2 1", "wait 2",
+        "a !click 38", "a !click 2", "a !click 39", "a !click 4", "a !click 40", "a !click 5",
+        "a !click 41", "a !click 6", "a !click 42", "a !click 8", "wait 2", "probe grid player pt00000",
+        "a !click 0", "wait 1", "a !click 43", "wait 1", "probe crafted player pt00000",
+        "run crafted_item data get entity pt00000 Inventory[{Slot:6b}]",
+        # A shift click with 40 in each stack crafts one: what is left (8 each) is too little, so
+        # eco takes the result away before the next round of the quick move.
+        *[f"con item replace entity pt00000 hotbar.{i} with diamond 40" for i in range(1, 6)], "wait 1",
+        "a !click 38", "a !click 2", "a !click 39", "a !click 4", "a !click 40", "a !click 5",
+        "a !click 41", "a !click 6", "a !click 42", "a !click 8", "wait 2",
+        "a !shift 0", "wait 3", "probe shift_crafted player pt00000", "a !close",
     ], "expect": {
         "held": [r"DIAMOND x1"],
         "console:item": [r"Enchanted Diamond", r"ecoitems:item", r"enchantment_glint_override"],
+        "grid": [r'"openItems": \{"0": "DIAMOND x1", "2": "DIAMOND x32"'],
+        "crafted": [r'"inventory": \{"0": "DIAMOND x1", "6": "DIAMOND x1"\}', r'"openItems": \{\}'],
+        "console:crafted_item": [r"Enchanted Diamond", r"ecoitems:item", r"Slot: 6b"],
+        "shift_crafted": [r'"inventory": \{"0": "DIAMOND x1", "6": "DIAMOND x2"\}',
+                          r'"openItems": \{"2": "DIAMOND x8", "4": "DIAMOND x8", "5": "DIAMOND x8", '
+                          r'"6": "DIAMOND x8", "8": "DIAMOND x8"\}'],
     }},
     # ChestSort sorts a chest's items when a player opens it (reads and writes the container).
     {"name": "ChestSort", "plugins": ["ChestSort", "local:containers"], "steps": [
@@ -744,5 +772,5 @@ SUITE = [
     "Arrow pickup", "ExcellentCrates", "Multiverse-Core 5.7", "VillagersRemember",
     "CrazyEnvoys", "Vehicle create",
     "GrimAC", "InteractiveChat", "TPort",
-    "CommandAPI",
+    "CommandAPI", "Dialog responses",
 ]

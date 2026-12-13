@@ -40,7 +40,8 @@ import org.bukkit.plugin.java.JavaPlugin;
  * (eco); particles with their data as Mojang's options (ProtocolLib, PacketEvents), potion effect and damage
  * types (ProtocolLib), classes plugins look up by name (PacketEvents, ViaVersion, DiscordSRV, EssentialsX) and a
  * Bukkit inventory opened as a Mojang menu with a title of the plugin's own (Bookshelf, TPort);
- * trades as Mojang's offers and back (ProtocolLib). The
+ * trades as Mojang's offers and back (ProtocolLib); a plugin's own subclass of CraftBukkit's block state in the
+ * place events (Axiom) and a chunk sent again to a player (CoordinateOffset). The
  * Mojang handles are looked up by name ({@code getHandle()}), the internals are linked directly. The
  * scenario test compares the reports of both servers.
  */
@@ -226,6 +227,8 @@ public final class InternalsPlugin extends JavaPlugin implements Listener {
                 case "container" -> openContainer(player);
                 case "container_after" -> containerAfter(player);
                 case "merchant" -> merchant();
+                case "placing" -> placing(world, level, player);
+                case "refresh" -> refresh(world, player);
                 default -> {
                     return false;
                 }
@@ -634,5 +637,40 @@ public final class InternalsPlugin extends JavaPlugin implements Listener {
                                         .serialize(s.getItemMeta().displayName())
                                 + "'"
                         : "");
+    }
+
+    /** Axiom's placing: its own block states of the blocks it places, in the place events. */
+    private void placing(World world, ServerLevel level, Player player) throws ReflectiveOperationException {
+        var pos = new BlockPos(2, 200, -2);
+        var state = (org.bukkit.block.BlockState) (Object)
+                new PlacingState(world, pos, net.minecraft.world.level.block.Blocks.OAK_LOG.defaultBlockState());
+        getLogger()
+                .info("placing state: " + state.getType() + " at " + state.getX() + "," + state.getY() + ","
+                        + state.getZ() + " in " + state.getWorld().getName() + ", data "
+                        + state.getBlockData().getAsString() + ", placed " + state.isPlaced() + ", block now "
+                        + world.getBlockAt(2, 200, -2).getType());
+        var who = (net.minecraft.world.entity.player.Player) handle(player);
+        twice(
+                "placing multi",
+                () -> CraftEventFactory.callBlockMultiPlaceEvent(
+                        level, who, InteractionHand.MAIN_HAND, List.of(state), new BlockPos(2, 199, -2)));
+        twice(
+                "placing single",
+                () -> CraftEventFactory.callBlockPlaceEvent(
+                        level, who, InteractionHand.MAIN_HAND, state, new BlockPos(2, 199, -2)));
+        getLogger().info("placing block after: " + world.getBlockAt(2, 200, -2).getType());
+    }
+
+    /** CoordinateOffset's refresh of a chunk for a player. */
+    private void refresh(World world, Player player) throws ReflectiveOperationException {
+        var chunk = (org.bukkit.craftbukkit.CraftChunk) world.getChunkAt(0, -1);
+        // By name: Paper's server class, not among the classes this plugin is compiled against.
+        Class.forName("io.papermc.paper.FeatureHooks")
+                .getMethod("sendChunkRefreshPackets", List.class, net.minecraft.world.level.chunk.LevelChunk.class)
+                .invoke(
+                        null,
+                        List.of(handle(player)),
+                        chunk.getHandle(net.minecraft.world.level.chunk.status.ChunkStatus.FULL));
+        getLogger().info("refresh: sent chunk " + chunk.getX() + "," + chunk.getZ());
     }
 }

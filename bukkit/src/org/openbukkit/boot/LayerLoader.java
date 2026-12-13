@@ -104,6 +104,16 @@ public final class LayerLoader extends URLClassLoader {
             "org.bukkit.craftbukkit.CraftWorld");
 
     /**
+     * Whether a class's members naming Mojang's types are left out without NMS mode: those of
+     * {@link #MOJANG_MEMBERS} and the CraftBukkit entity hierarchy ({@code CraftMob.getHandle()}),
+     * which plugins test entities against ({@code instanceof CraftMob}) also without NMS mode.
+     */
+    private static boolean mojangMembers(String name) {
+        return MOJANG_MEMBERS.contains(name)
+                || (name.startsWith("org.bukkit.craftbukkit.entity.") && name.indexOf('$') < 0);
+    }
+
+    /**
      * Fields of the layer's libraries that Paper's builds of them make public, by class: plugins
      * compiled against Paper read them directly (Dream Displays reads a command node's requirement).
      * Paper's brigadier also has {@code CommandNode.removeCommand(String)} ({@link #withRemoveCommand}),
@@ -118,7 +128,7 @@ public final class LayerLoader extends URLClassLoader {
         if (OPENED.containsKey(name)) {
             return defineOpened(name);
         }
-        if (attached ? !HANDLES.containsKey(name) : !MOJANG_MEMBERS.contains(name)) {
+        if (attached ? !HANDLES.containsKey(name) : !mojangMembers(name)) {
             return super.findClass(name);
         }
         URL url = findResource(name.replace('.', '/') + ".class");
@@ -198,9 +208,9 @@ public final class LayerLoader extends URLClassLoader {
                         })));
     }
 
-    /** The class file of a class in {@link #MOJANG_MEMBERS} without the methods whose signature names Mojang's types ({@link #mojangTypes}). */
+    /** The class file of a class of {@link #mojangMembers} without the methods whose signature names Mojang's types ({@link #mojangTypes}). */
     public static byte[] withoutMojangMembers(String name, byte[] bytes) {
-        if (!MOJANG_MEMBERS.contains(name)) {
+        if (!mojangMembers(name)) {
             return bytes;
         }
         java.lang.classfile.ClassFile cf = java.lang.classfile.ClassFile.of();

@@ -146,7 +146,11 @@ public final class Impl {
                 || base.getClassLoader() != Impl.class.getClassLoader()) {
             return null;
         }
-        String name = "org.bukkit.craftbukkit.entity.Craft" + api.getSimpleName();
+        String name = CraftEntities.craftName(api);
+        if (CraftEntities.written(name)) {
+            // a class of the hierarchy (CraftZombie): this one extends it under another name
+            return null;
+        }
         // one class per name: two entity types of one API interface (other mixins) or bases keep the other name
         java.util.List<Class<?>> key = new java.util.ArrayList<>(extra);
         key.add(0, base);

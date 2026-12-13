@@ -249,6 +249,15 @@ SCENARIOS = [
     {"name": "LevelledMobs", "plugins": ["LevelledMobs"], "mask": NUMBERS, "steps": [
         "wait 3", "con summon zombie 5 200 -2 {NoAI:1b}", "wait 3", "probe mob entities world 5 200 -2 2",
     ]},
+    # LagFixer's mob AI reducer casts spawned mobs to CraftBukkit's CraftCreature and works on its
+    # getHandle(). The craft probe records the CraftBukkit classes of the entities (NMS mode: the
+    # hierarchy as on Paper, CraftHusk extends CraftZombie extends CraftMonster ...) and their handles.
+    {"name": "LagFixer", "plugins": ["LagFixer"], "steps": [
+        "wait 3", "con summon cow 6 200 -3 {NoAI:1b}", "con summon husk 7 200 -3 {NoAI:1b}",
+        "con summon villager 5 200 -3 {NoAI:1b}", "wait 3",
+        "probe mobs craft world 6 200 -3 2 CraftEntity,CraftLivingEntity,CraftMob,CraftCreature,CraftAgeable,"
+        "CraftAnimals,CraftAbstractCow,CraftCow,CraftMonster,CraftZombie,CraftHusk,CraftAbstractVillager,CraftVillager",
+    ]},
     # More of the most used plugins.
     {"name": "EssentialsX Spawn", "plugins": ["EssentialsX Spawn", "EssentialsX"], "steps": [
         "con tp pt00000 6.5 200 -2.5", "wait 1", "a /setspawn", "wait 1", "con tp pt00000 0.5 200 3.5", "wait 1",
@@ -563,5 +572,5 @@ SUITE = [
     "Baseline (no plugins)", "Player.loadData", "WorldEdit", "PlotSquared", "Multiverse-Core", "LuckPerms",
     "EssentialsX", "EssentialsX Chat", "SkinsRestorer", "ProtocolLib", "Citizens", "CoreProtect", "WorldGuard",
     "DecentHolograms", "CommandPanels", "PlaceholderAPI", "floodgate", "StructuresLocateEvent",
-    "World creation reentrancy", "Client views", "Server calls", "BlockLocker", "EcoItems",
+    "World creation reentrancy", "Client views", "Server calls", "BlockLocker", "EcoItems", "LagFixer",
 ]

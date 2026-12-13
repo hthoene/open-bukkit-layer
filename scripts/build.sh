@@ -2,8 +2,10 @@
 # Builds the layer. Output in build/dist/plugins/: bukkit/ (the Soulshale plugin package:
 # plugin.toml, the library (libopenbukkit_jvm.so/.dylib, openbukkit_jvm.dll), openbukkit-jvm.jar, openbukkit.jar, nms.jar) and the example
 # plugins HelloBukkit.jar and VBench.jar. Copy the contents into a server's plugins/ directory.
+# Sourced (scripts/check.sh), it only declares its steps (BUILD_STEPS: their names) and
+# package_dist, so the check's own steps can start as soon as the classes they need are built.
 # SPDX-License-Identifier: Apache-2.0
-source "$(dirname "$0")/env.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/env.sh"
 
 # The steps run in parallel as far as they need each other (scripts/env.sh: step).
 LOGS="$BUILD/logs/build"
@@ -23,6 +25,10 @@ build_bukkit() {
 build_compat() {
     local name="$1" compat="compat/$1" bundle
     compile_java "$BUILD/classes/compat/$name" "$2" "$compat/src"
+    # Methods that differ only in their return type (scripts/ReturnOverloads.java).
+    if grep -rqF '$$' "$compat/src"; then
+        "$JAVA" scripts/ReturnOverloads.java "$BUILD/classes/compat/$name"
+    fi
     for bundle in $3; do
         (cd "$BUILD/classes/compat/$name" && "$JAR" --extract --file "$bundle" && rm -f META-INF/MANIFEST.MF)
     done
@@ -57,36 +63,44 @@ for compat in compat/*/; do
 done
 step hello "" build_example hello
 step bench "" build_example bench
+BUILD_STEPS="${ORDER[*]}"
+
+# Packs the built classes into build/dist/plugins (after every build step).
+package_dist() {
+    DIST="$BUILD/dist/plugins"
+    rm -rf "$BUILD/dist"
+    mkdir -p "$DIST/openbukkit"
+    cp package/plugin.toml "$DIST/openbukkit/"
+    case "$(uname -s)" in
+        Darwin) LIBRARY=libopenbukkit_jvm.dylib ;;
+        MINGW* | MSYS* | CYGWIN*) LIBRARY=openbukkit_jvm.dll ;;
+        *) LIBRARY=libopenbukkit_jvm.so ;;
+    esac
+    cp "target/release/$LIBRARY" "$DIST/openbukkit/"
+    pids=()
+    "$JAR" --create --file "$DIST/openbukkit/openbukkit-jvm.jar" -C "$BUILD/classes/jvm" . &
+    pids+=($!)
+    "$JAR" --create --file "$DIST/openbukkit/openbukkit.jar" -C "$BUILD/classes/bukkit" . &
+    pids+=($!)
+    "$JAR" --create --file "$DIST/openbukkit/nms.jar" -C "$BUILD/classes/nms" . &
+    pids+=($!)
+    mkdir -p "$DIST/openbukkit/compat"
+    for compat in "$BUILD"/classes/compat/*/; do
+        "$JAR" --create --file "$DIST/openbukkit/compat/openbukkit-compat-$(basename "$compat").jar" -C "$compat" . &
+        pids+=($!)
+    done
+    "$JAR" --create --file "$DIST/HelloBukkit.jar" -C "$BUILD/classes/hello" . &
+    pids+=($!)
+    "$JAR" --create --file "$DIST/VBench.jar" -C "$BUILD/classes/bench" . &
+    pids+=($!)
+    for pid in "${pids[@]}"; do
+        wait "$pid"
+    done
+    echo "built $DIST"
+}
+if [[ "${BASH_SOURCE[0]}" != "$0" ]]; then
+    return 0
+fi
 run_steps
 report_steps build
-
-DIST="$BUILD/dist/plugins"
-rm -rf "$BUILD/dist"
-mkdir -p "$DIST/openbukkit"
-cp package/plugin.toml "$DIST/openbukkit/"
-case "$(uname -s)" in
-    Darwin) LIBRARY=libopenbukkit_jvm.dylib ;;
-    MINGW* | MSYS* | CYGWIN*) LIBRARY=openbukkit_jvm.dll ;;
-    *) LIBRARY=libopenbukkit_jvm.so ;;
-esac
-cp "target/release/$LIBRARY" "$DIST/openbukkit/"
-pids=()
-"$JAR" --create --file "$DIST/openbukkit/openbukkit-jvm.jar" -C "$BUILD/classes/jvm" . &
-pids+=($!)
-"$JAR" --create --file "$DIST/openbukkit/openbukkit.jar" -C "$BUILD/classes/bukkit" . &
-pids+=($!)
-"$JAR" --create --file "$DIST/openbukkit/nms.jar" -C "$BUILD/classes/nms" . &
-pids+=($!)
-mkdir -p "$DIST/openbukkit/compat"
-for compat in "$BUILD"/classes/compat/*/; do
-    "$JAR" --create --file "$DIST/openbukkit/compat/openbukkit-compat-$(basename "$compat").jar" -C "$compat" . &
-    pids+=($!)
-done
-"$JAR" --create --file "$DIST/HelloBukkit.jar" -C "$BUILD/classes/hello" . &
-pids+=($!)
-"$JAR" --create --file "$DIST/VBench.jar" -C "$BUILD/classes/bench" . &
-pids+=($!)
-for pid in "${pids[@]}"; do
-    wait "$pid"
-done
-echo "built $DIST"
+package_dist

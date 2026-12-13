@@ -131,7 +131,7 @@ final class PaperEvents {
     }
 
     /** A stand-in for an item entity that does not exist yet: its stack, type, world and place. */
-    private static Item droppedItem(VWorld w, Location at, ItemStack stack) {
+    static Item droppedItem(VWorld w, Location at, ItemStack stack) {
         ItemStack[] held = {stack.clone()};
         UUID id = UUID.randomUUID();
         return (Item) Proxy.newProxyInstance(

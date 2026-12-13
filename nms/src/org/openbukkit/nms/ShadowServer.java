@@ -126,6 +126,127 @@ final class ShadowServer extends DedicatedServer {
     }
 
     @Override
+    public net.minecraft.server.packs.resources.ResourceManager getResourceManager() {
+        return Nms.resourceManager();
+    }
+
+    private volatile net.minecraft.world.level.storage.SavedDataStorage dataStorage;
+
+    /**
+     * Saved data of plugins' own types in the world's {@code data} folder; it takes Mojang's data
+     * fixer only when old data needs upgrading ({@link DataFixerLease}).
+     */
+    @Override
+    public net.minecraft.world.level.storage.SavedDataStorage getDataStorage() {
+        var d = dataStorage;
+        if (d == null) {
+            synchronized (this) {
+                if (dataStorage == null) {
+                    dataStorage = new PluginDataStorage(Nms.dataDir(), registryAccess());
+                }
+                d = dataStorage;
+            }
+        }
+        return d;
+    }
+
+    /**
+     * Mojang's saved data store for plugins' own types only: the game's ({@code minecraft:} map
+     * ids, raids, world border) are Soulshale's files, which a second writer would overwrite.
+     */
+    private static final class PluginDataStorage extends net.minecraft.world.level.storage.SavedDataStorage {
+        PluginDataStorage(java.nio.file.Path dir, net.minecraft.core.HolderGetter.Provider registries) {
+            super(dir, LAZY_FIXER, registries);
+        }
+
+        private static void own(net.minecraft.world.level.saveddata.SavedDataType<?> type) {
+            if ("minecraft".equals(type.id().getNamespace())) {
+                throw new UnsupportedOperationException("the game's saved data " + type.id() + " is the server's own");
+            }
+        }
+
+        @Override
+        public <T extends net.minecraft.world.level.saveddata.SavedData> T computeIfAbsent(
+                net.minecraft.world.level.saveddata.SavedDataType<T> type) {
+            own(type);
+            return super.computeIfAbsent(type);
+        }
+
+        @Override
+        public <T extends net.minecraft.world.level.saveddata.SavedData> T get(
+                net.minecraft.world.level.saveddata.SavedDataType<T> type) {
+            own(type);
+            return super.get(type);
+        }
+
+        @Override
+        public <T extends net.minecraft.world.level.saveddata.SavedData> void set(
+                net.minecraft.world.level.saveddata.SavedDataType<T> type, T data) {
+            own(type);
+            super.set(type, data);
+        }
+    }
+
+    /** Mojang's data fixer, looked up on each use so the lease can release it. */
+    private static final com.mojang.datafixers.DataFixer LAZY_FIXER = new com.mojang.datafixers.DataFixer() {
+        @Override
+        public <T> com.mojang.serialization.Dynamic<T> update(
+                com.mojang.datafixers.DSL.TypeReference type,
+                com.mojang.serialization.Dynamic<T> input,
+                int version,
+                int newVersion) {
+            return net.minecraft.util.datafix.DataFixers.getDataFixer().update(type, input, version, newVersion);
+        }
+
+        @Override
+        public com.mojang.datafixers.schemas.Schema getSchema(int key) {
+            return net.minecraft.util.datafix.DataFixers.getDataFixer().getSchema(key);
+        }
+    };
+
+    @Override
+    public net.minecraft.server.ServerAdvancementManager getAdvancements() {
+        return Nms.resources().getAdvancements();
+    }
+
+    private volatile net.minecraft.world.clock.ServerClockManager clocks;
+
+    /**
+     * The world clocks at Soulshale's day time of their dimension (the overworld's and the End's),
+     * read on each call; the shadow server runs no clock of its own.
+     */
+    @Override
+    public net.minecraft.world.clock.ServerClockManager clockManager() {
+        var c = clocks;
+        if (c == null) {
+            synchronized (this) {
+                if (clocks == null) {
+                    var created = net.minecraft.world.clock.ServerClockManager.TYPE
+                            .constructor()
+                            .get();
+                    created.init(this);
+                    clocks = created;
+                }
+                c = clocks;
+            }
+        }
+        for (var clock : registryAccess()
+                .lookupOrThrow(net.minecraft.core.registries.Registries.WORLD_CLOCK)
+                .listElements()
+                .toList()) {
+            String dimension = clock.key().identifier().toString();
+            long[] time;
+            try {
+                time = Nms.host().time(dimension);
+            } catch (IllegalArgumentException noWorld) {
+                continue;
+            }
+            c.getInstance(clock).loadFrom(new net.minecraft.world.clock.ClockState(time[1], 0.0F, 1.0F, false));
+        }
+        return c;
+    }
+
+    @Override
     public RecipeManager getRecipeManager() {
         return Nms.resources().getRecipeManager();
     }

@@ -93,6 +93,24 @@ SCENARIOS = [
         # /top reads the height map of generated terrain away from the platform.
         "con tp pt00000 40.5 120 40.5", "wait 2", "a /top", "wait 2", "probe top player pt00000", "chat top",
     ]},
+    # EssentialsX listens to PlayerPickupArrowEvent (its fireball arrows); the probe records the
+    # pickups and cancels them first: the arrow stays in the ground, then it is picked up.
+    {"name": "Arrow pickup", "plugins": ["EssentialsX", "Vault"], "steps": [
+        "probe mode_cancel arrows_mode cancel", "con summon arrow 6.5 201 0.5 {pickup:1b}", "wait 3",
+        "con tp pt00000 6.5 200 0.5", "wait 2", "probe cancelled arrows_seen",
+        "probe kept entities world 6.5 200 0.5 2", "probe inv_kept player pt00000",
+        "probe mode_pass arrows_mode pass", "wait 2", "probe picked arrows_seen",
+        "probe gone entities world 6.5 200 0.5 2", "probe inv_picked player pt00000",
+    ]},
+    # ExcellentCrates builds its crate items through nightcore, whose textured heads come from a
+    # profile without UUID and name (Bukkit.createProfile(null, null), allowed on Paper).
+    # The crate's cost without an icon gets nightcore's question mark head.
+    {"name": "ExcellentCrates", "plugins": ["nightcore", "ExcellentCrates"],
+     "files": {"plugins/ExcellentCrates/crates/scen.yml": "CostOptions:\n  free:\n    Enabled: true\n    Name: Free\n"},
+     "steps": [
+        "wait 2", "a /crate", "wait 1", "chat help",
+        "run give crates give pt00000 scen 1", "wait 1", "probe inv player pt00000",
+    ]},
     {"name": "EssentialsX Chat", "plugins": ["EssentialsX", "EssentialsX Chat", "Vault", "LuckPerms"], "steps": [
         "con lp group default meta setprefix 1 [Member]", "wait 2",
         "b hello world", "wait 1", "chat format",
@@ -153,7 +171,9 @@ SCENARIOS = [
     {"name": "Multiverse-Core", "plugins": ["Multiverse-Core"], "steps": [
         "a /mv setspawn", "wait 1",
         "con mv create scenworld normal -s 7", "wait 30", "probe worlds worlds",
-        "con mv tp pt00000 scenworld", "wait 3", "probe tp player pt00000",
+        "con mv tp pt00000 scenworld",
+        # Multiverse sets the world's game mode a tick after the player arrived there.
+        "await 30 player pt00000 ~ \"gamemode\": \"SURVIVAL\"", "probe tp player pt00000",
         "run list mv list", "a /mv tp world", "wait 2", "probe back player pt00000", "chat tp_chat",
     ]},
     # Worlds creates its worlds through Paper's ServerLevel constructor and the server's level
@@ -198,9 +218,8 @@ SCENARIOS = [
         "probe trusted blocks world 23 199 3 23 199 3", "a /claimslist", "chat trusted",
     ]},
     {"name": "DecentHolograms", "plugins": ["DecentHolograms"],
-     # 2.10.2 has NMS modules up to 26.3 only.
-     "unsupported": {"why": "DecentHolograms 2.10.2 has no support for Minecraft 26.4 and disables itself",
-                     "log": r"Unsupported server version"},
+     # 2.10.2 has NMS modules up to 26.3 only; the layer tells it 26.3 (PretendVersions).
+     "reference_gap": "DecentHolograms 2.10.2 has no support for Minecraft 26.4 and disables itself on Paper",
      "steps": [
         "a /dh create scenholo &aHello World", "wait 1", "a /dh line add scenholo 1 Second line", "wait 1",
         "run list dh list", "chat out",
@@ -248,6 +267,26 @@ SCENARIOS = [
     ]},
     {"name": "LevelledMobs", "plugins": ["LevelledMobs"], "mask": NUMBERS, "steps": [
         "wait 3", "con summon zombie 5 200 -2 {NoAI:1b}", "wait 3", "probe mob entities world 5 200 -2 2",
+    ]},
+    # LagFixer's mob AI reducer casts spawned mobs to CraftBukkit's CraftCreature and works on its
+    # getHandle(). The craft probe records the CraftBukkit classes of the entities (NMS mode: the
+    # hierarchy as on Paper, CraftHusk extends CraftZombie extends CraftMonster ...) and their handles;
+    # its vehicle motion reducer does the same with CraftBoat and CraftMinecart.
+    {"name": "LagFixer", "plugins": ["LagFixer"], "steps": [
+        "wait 3", "con summon cow 6 200 -3 {NoAI:1b}", "con summon husk 7 200 -3 {NoAI:1b}",
+        "con summon villager 5 200 -3 {NoAI:1b}", "wait 3",
+        "probe mobs craft world 6 200 -3 2 CraftEntity,CraftLivingEntity,CraftMob,CraftCreature,CraftAgeable,"
+        "CraftAnimals,CraftAbstractCow,CraftCow,CraftMonster,CraftZombie,CraftHusk,CraftAbstractVillager,CraftVillager",
+        "con summon oak_boat 4 200 3", "con summon minecart 6 200 3", "wait 3",
+        "probe vehicles craft world 5 200 3 2 CraftEntity,CraftVehicle,CraftBoat,CraftMinecart,CraftMinecartRideable",
+    ]},
+    # Casts damage sources to CraftDamageSource (getHandle) on damage and death. Not in SUITE yet:
+    # its Waystones sync reads MinecraftServer.getCommandStorage(), which the shadow server lacks.
+    {"name": "VillagersRemember", "plugins": ["VillagersRemember"], "steps": [
+        "wait 3", "con summon villager 6 200 -3 {NoAI:1b}", "wait 2",
+        "con damage @e[type=villager,limit=1,sort=nearest] 1 minecraft:player_attack by pt00000", "wait 2",
+        "probe hurt craft world 6 200 -3 2 CraftLivingEntity,CraftVillager",
+        "con kill @e[type=villager]", "wait 2", "probe dead craft world 6 200 -3 2 CraftVillager",
     ]},
     # More of the most used plugins.
     {"name": "EssentialsX Spawn", "plugins": ["EssentialsX Spawn", "EssentialsX"], "steps": [
@@ -460,6 +499,8 @@ SCENARIOS = [
         "con sa berries", "wait 1", "a !use 1 200 2", "wait 1", "probe bush blocks world 1 200 2 1 200 2",
         "run seen sa seen",
         "motd motd",
+        # getStatistic from a thread of the plugin's own (Paper answers there too).
+        "probe stat_start async_stat pt00000", "wait 2", "probe stat async_stat_result pt00000",
     ]},
     {"name": "Client views", "plugins": ["local:clientviews"],
      "drop": [r"view: got level_event (1025|2001) ", r"view: got health 20\.0 food=20 ",
@@ -546,6 +587,21 @@ SCENARIOS = [
         "a /npc list", "wait 1", "chat list",
         "a /npc remove", "wait 2", "probe removed entities world 4.5 200 2.5 4", "chat remove",
     ]},
+    # Multiverse before 5.8: its spawn category lookup returns the category itself, not an Option
+    # (the adapter has both). With animal spawning off in the world, it cancels the
+    # PreCreatureSpawnEvent of a pig spawner (pigs spawn on grass): no pig comes.
+    {"name": "Multiverse-Core 5.7", "plugins": ["Multiverse-Core 5.7"], "steps": [
+        "con mv entity-spawn-config modify world animal set spawn false", "wait 1",
+        "con fill 4 199 -4 8 199 4 grass_block", "con tp pt00001 -3.5 200 3.5",
+        "con setblock 6 200 -3 spawner{SpawnData:{entity:{id:\"minecraft:pig\"}},Delay:0s}", "wait 6",
+        "probe pigs entities world 6.5 200 -2.5 6", "run list mv list",
+    ]},
+    # Its onDisable reads the chunks of the crates it dropped (Chunk.isLoaded) at shutdown, with
+    # the worlds as on Paper's main thread. Not in SUITE yet: /envoy start generates its crate
+    # spots synchronously, which stalls Soulshale's server thread for a minute.
+    {"name": "CrazyEnvoys", "plugins": ["CrazyEnvoys"], "mask": NUMBERS, "steps": [
+        "a /envoy start", "wait 5", "chat start",
+    ]},
     # Floodgate injects into the server's connections (Bedrock logins); Java players still join
     # through it, and its API answers.
     {"name": "floodgate", "plugins": ["floodgate"],
@@ -572,5 +628,6 @@ SUITE = [
     "Baseline (no plugins)", "Player.loadData", "WorldEdit", "PlotSquared", "Multiverse-Core", "LuckPerms",
     "EssentialsX", "EssentialsX Chat", "SkinsRestorer", "ProtocolLib", "Citizens", "CoreProtect", "WorldGuard",
     "DecentHolograms", "CommandPanels", "PlaceholderAPI", "floodgate", "StructuresLocateEvent",
-    "World creation reentrancy", "Client views", "Server calls", "Internals calls", "BlockLocker", "EcoItems",
+    "World creation reentrancy", "Client views", "Server calls", "Internals calls", "BlockLocker", "EcoItems", "LagFixer",
+    "Arrow pickup", "ExcellentCrates", "Multiverse-Core 5.7",
 ]

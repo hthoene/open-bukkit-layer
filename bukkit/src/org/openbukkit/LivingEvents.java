@@ -7,16 +7,20 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static org.openbukkit.Events.uuid;
 
 import java.lang.foreign.MemorySegment;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.bukkit.Location;
 import org.bukkit.block.Block;
+import org.bukkit.entity.AreaEffectCloud;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.HumanEntity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.ThrownPotion;
 import org.bukkit.event.Event;
+import org.bukkit.event.entity.AreaEffectCloudApplyEvent;
 import org.bukkit.event.entity.EntityChangeBlockEvent;
 import org.bukkit.event.entity.EntityCombustByBlockEvent;
 import org.bukkit.event.entity.EntityCombustByEntityEvent;
@@ -31,7 +35,7 @@ import org.openbukkit.abi.SoulEvents;
 
 /**
  * Native events of living things → Bukkit events: food level, regained health, catching fire,
- * bow shots, entities changing blocks and splash potions.
+ * bow shots, entities changing blocks, splash potions and area effect clouds.
  */
 final class LivingEvents {
     private LivingEvents() {}
@@ -45,6 +49,7 @@ final class LivingEvents {
         m.put(EntityShootBowEvent.class, SoulEvents.event.ENTITY_SHOOT_BOW);
         m.put(EntityChangeBlockEvent.class, SoulEvents.event.ENTITY_CHANGE_BLOCK);
         m.put(PotionSplashEvent.class, SoulEvents.event.POTION_SPLASH);
+        m.put(AreaEffectCloudApplyEvent.class, SoulEvents.event.AREA_EFFECT_CLOUD_APPLY);
     }
 
     static Events.State create(int kind, MemorySegment h) {
@@ -55,6 +60,7 @@ final class LivingEvents {
             case SoulEvents.event.ENTITY_SHOOT_BOW -> shoot(h.reinterpret(SoulEvents.ShootBowEvent.SIZE));
             case SoulEvents.event.ENTITY_CHANGE_BLOCK -> changeBlock(h.reinterpret(SoulEvents.ChangeBlockEvent.SIZE));
             case SoulEvents.event.POTION_SPLASH -> splash(h.reinterpret(SoulEvents.PotionSplashEvent.SIZE));
+            case SoulEvents.event.AREA_EFFECT_CLOUD_APPLY -> cloud(h.reinterpret(SoulEvents.PotionSplashEvent.SIZE));
             default -> null;
         };
     }
@@ -201,6 +207,37 @@ final class LivingEvents {
                 if (order[i] != null) {
                     values.setAtIndex(JAVA_DOUBLE, i, Math.max(0, event.getIntensity(order[i])));
                 }
+            }
+        });
+    }
+
+    /**
+     * An area effect cloud about to affect the living entities in reach (the splash record:
+     * {@code potion} is the cloud). Those a plugin removes from the list get intensity 0.
+     */
+    private static Events.State cloud(MemorySegment e) {
+        if (!Events.listens(AreaEffectCloudApplyEvent.class)
+                || !(entity(e, SoulEvents.PotionSplashEvent.potion) instanceof AreaEffectCloud cloud)) {
+            return null;
+        }
+        int n = WorldEvents.count(e, SoulEvents.PotionSplashEvent.entities);
+        MemorySegment ids = WorldEvents.items(e, SoulEvents.PotionSplashEvent.entities, SoulCore.Uuid.SIZE);
+        MemorySegment values = WorldEvents.items(e, SoulEvents.PotionSplashEvent.intensities, JAVA_DOUBLE.byteSize());
+        LivingEntity[] order = new LivingEntity[n];
+        List<LivingEntity> affected = new ArrayList<>(n);
+        for (int i = 0; i < n; i++) {
+            if (entity(ids, i * SoulCore.Uuid.SIZE) instanceof LivingEntity l) {
+                order[i] = l;
+                affected.add(l);
+            }
+        }
+        var event = new AreaEffectCloudApplyEvent(cloud, affected);
+        return EventStates.Fire.of(e, event, () -> {
+            for (int i = 0; i < n; i++) {
+                values.setAtIndex(
+                        JAVA_DOUBLE,
+                        i,
+                        order[i] != null && event.getAffectedEntities().contains(order[i]) ? 1 : 0);
             }
         });
     }

@@ -584,6 +584,17 @@ SCENARIOS = [
     # event factory for blocks a plugin places (Axiom), mobs it aims (LagFixer) and entities it moves
     # (TARDIS), each with a listener that cancels the second call, and CraftContainer's menu types
     # of inventories (menu title updates: CrazyCrates, CrazyEnchantments, CrazyVouchers).
+    # MagicSpells' volatile code (Minecraft's internals) reads the task lists of Paper's global
+    # region scheduler and entity schedulers in its constructor; without them it runs disabled and
+    # its task info shows -1 for both.
+    {"name": "MagicSpells", "plugins": ["MagicSpells"], "mask": NUMBERS,
+     "reference_gap": "MagicSpells 4.0-Beta-19's shaded cloud command framework looks up Mojang's "
+                      "ArgumentTypeInfos, which Paper 26.4 does not have, and Paper disables the plugin",
+     "expect": {"console:taskinfo": [r'Entity Scheduler - #"', r'Global Region Scheduler - #"']},
+     "steps": ["wait 5", "run taskinfo ms taskinfo"]},
+    # NpcPlugin disables itself unless Paper's PaperConfigurations exists (its Spigot check) and
+    # listens to PaperPlayerCustomClickEvent, the class of the custom click events the server fires.
+    {"name": "NpcPlugin", "plugins": ["NpcPlugin"], "steps": ["wait 3"]},
     {"name": "Internals calls", "plugins": ["local:internals"], "steps": [
         "run place it place", "run place_nonop it place pt00001", "run multiplace it multiplace",
         "run mobs it mobs", "run menus it menus", "run damage it damage", "run mapcursors it mapcursors",
@@ -594,7 +605,13 @@ SCENARIOS = [
         "a !click 0", "wait 2", "a !close", "wait 2",
         "run container_after it container_after", "probe container_closed player pt00000",
         "run merchant it merchant", "run placing it placing", "run refresh it refresh",
-    ]},
+        "run helpers it helpers", "run tracking it tracking", "run extras it extras", "run schedulers it schedulers",
+    ],
+     "deviations": {
+         "console:tracking": {"why": "Spigot's TrackingRange answers the ranges of spigot.yml; Soulshale tracks"
+                                     " every entity at its type's Vanilla range, the range the caller passes in",
+                              "expect": [r"tracking: zombie 128 -> 128"]},
+     }},
     {"name": "Server calls", "plugins": ["local:serverapi"], "steps": [
         "con sa build", "wait 1", "run capture sa capture", "run place sa place", "wait 1",
         "probe source blocks world 0 205 -3 2 207 -1", "probe rotated blocks world 8 205 -3 10 207 -1",

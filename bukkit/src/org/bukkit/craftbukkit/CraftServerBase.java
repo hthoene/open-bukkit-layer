@@ -13,6 +13,15 @@ import org.openbukkit.VServer;
 public abstract class CraftServerBase extends VServer {
     protected CraftServerBase() {}
 
+    /** How often the server was reloaded ({@code /reload}); plugins read it to tell a reload from a start. */
+    public int reloadCount;
+
+    @Override
+    public void reload() {
+        reloadCount++;
+        super.reload();
+    }
+
     /** Mirrored: plugins look it up as a method of CraftServer itself (SCore, Take It Out). */
     @org.openbukkit.Impl.Mirrored
     public net.minecraft.server.dedicated.DedicatedServer getServer() {

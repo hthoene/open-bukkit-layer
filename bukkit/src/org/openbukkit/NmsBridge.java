@@ -35,7 +35,7 @@ final class NmsBridge implements NmsHost {
         Nms.bootstrap(INSTANCE);
         org.openbukkit.nms.DataFixerLease.keep(NmsMode.dataFixerKeep);
         try {
-            Nms.allocate();
+            NmsEntities.listSchedulers(Nms.allocate());
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException(e);
         }

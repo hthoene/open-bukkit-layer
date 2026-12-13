@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.recipes 1.2: its constants, records and functions. */
+/** Interface soulshale.recipes 1.3: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulRecipes {
     private SoulRecipes() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 2;
+    public static final int VERSION_MINOR = 3;
 
     /** Constants recipe_type. */
     public static final class recipe_type {
@@ -50,6 +50,7 @@ public final class SoulRecipes {
         public static final int UNKNOWN = 0;
         public static final int ITEM = 1;
         public static final int TAG = 2;
+        public static final int STACK = 3;
     }
 
     /** Record RecipeChoice: layout, size and field offsets. */
@@ -123,7 +124,7 @@ public final class SoulRecipes {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.recipes";
     public static final int MAJOR = 1;
-    public static final int MINOR = 2;
+    public static final int MINOR = 3;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);

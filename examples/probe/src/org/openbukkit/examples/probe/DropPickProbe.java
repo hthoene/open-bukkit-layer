@@ -2,6 +2,8 @@
 package org.openbukkit.examples.probe;
 
 import io.papermc.paper.event.player.PlayerPickBlockEvent;
+import io.papermc.paper.event.player.PlayerPickEntityEvent;
+import io.papermc.paper.event.player.PlayerPickItemEvent;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -22,8 +24,8 @@ import org.bukkit.event.entity.EntityDropItemEvent;
 /**
  * The drop and pick queries of the scenario probe: an {@code EntityDropItemEvent} listener that
  * records each different drop once (dropper type, item type) and, as {@code drops_mode} sets it,
- * lets them happen ({@code pass}) or cancels them ({@code cancel}); a {@code PlayerPickBlockEvent}
- * listener that records the picks (block, item, slots) and lets them happen ({@code pass}),
+ * lets them happen ({@code pass}) or cancels them ({@code cancel}); a {@code PlayerPickItemEvent}
+ * listener that records the picks of blocks and entities (block or entity, item, slots) and lets them happen ({@code pass}),
  * cancels them ({@code cancel}) or moves them to the last hotbar slot ({@code slot}). Queries
  * {@code drops_mode}, {@code drops_seen}, {@code picks_mode}, {@code picks_seen}, {@code held
  * <name>} (the selected hotbar slot) and {@code item_types <world> <x y z> <radius>} (the item
@@ -49,10 +51,14 @@ final class DropPickProbe implements Listener {
     }
 
     @EventHandler
-    public void onPick(PlayerPickBlockEvent event) {
+    public void onPick(PlayerPickItemEvent event) {
         Map<String, Object> seen = new LinkedHashMap<>();
         seen.put("player", event.getPlayer().getName());
-        seen.put("block", event.getBlock().getType().getKey().toString());
+        if (event instanceof PlayerPickBlockEvent block) {
+            seen.put("block", block.getBlock().getType().getKey().toString());
+        } else if (event instanceof PlayerPickEntityEvent entity) {
+            seen.put("entity", entity.getEntity().getType().getKey().toString());
+        }
         seen.put(
                 "item",
                 event.getItem().getType().getKey() + " x" + event.getItem().getAmount());

@@ -104,7 +104,8 @@ SCENARIOS = [
     ]},
     # EntityDropItemEvent of a sheep a dispenser shears (cancelled: no wool drops, the sheep is
     # shorn all the same; then allowed) and Paper's PlayerPickBlockEvent of a middle click on a
-    # block (cancelled: nothing changes; then moved to the last hotbar slot).
+    # block (cancelled: nothing changes; then moved to the last hotbar slot) and PlayerPickEntityEvent
+    # of one on a cow (cancelled, then allowed: the creative player gets its spawn egg).
     {"name": "Drop and pick events", "plugins": [], "steps": [
         "probe dmode_cancel drops_mode cancel",
         'con setblock 5 200 -3 dispenser[facing=east]{Items:[{Slot:0b,id:"minecraft:shears",count:1}]}',
@@ -121,6 +122,11 @@ SCENARIOS = [
         "probe picks_cancelled picks_seen", "probe held_cancelled held pt00000", "probe inv_cancelled player pt00000",
         "probe pmode_slot picks_mode slot", "a !pick 2 200 -2", "wait 1",
         "probe picks_slot picks_seen", "probe held_slot held pt00000", "probe inv_slot player pt00000",
+        "con summon cow 1.5 200 -1.5 {NoAI:1b}", "wait 2",
+        "probe emode_cancel picks_mode cancel", "a !pickentity", "wait 1",
+        "probe picks_entity_cancelled picks_seen", "probe inv_entity_cancelled player pt00000",
+        "probe emode_pass picks_mode pass", "a !pickentity", "wait 1",
+        "probe picks_entity picks_seen", "probe held_entity held pt00000", "probe inv_entity player pt00000",
     ]},
     # ExcellentCrates builds its crate items through nightcore, whose textured heads come from a
     # profile without UUID and name (Bukkit.createProfile(null, null), allowed on Paper).

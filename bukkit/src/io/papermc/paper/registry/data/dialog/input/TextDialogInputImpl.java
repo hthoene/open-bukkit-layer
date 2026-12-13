@@ -3,7 +3,6 @@ package io.papermc.paper.registry.data.dialog.input;
 
 import com.google.common.base.Preconditions;
 import net.kyori.adventure.text.Component;
-import net.minecraft.commands.functions.StringTemplate;
 
 /** A dialog's text input, Paper's class (plugins construct its builder directly). */
 public record TextDialogInputImpl(
@@ -26,9 +25,20 @@ public record TextDialogInputImpl(
         private TextDialogInput.MultilineOptions multiline;
 
         public BuilderImpl(String key, Component label) {
-            Preconditions.checkArgument(StringTemplate.isValidVariableName(key), "key must be a valid input name");
+            Preconditions.checkArgument(isValidInputName(key), "key must be a valid input name");
             this.key = key;
             this.label = label;
+        }
+
+        // Vanilla's macro variable name rule: letters, digits and underscores only.
+        private static boolean isValidInputName(String key) {
+            for (int i = 0; i < key.length(); i++) {
+                char c = key.charAt(i);
+                if (!Character.isLetterOrDigit(c) && c != '_') {
+                    return false;
+                }
+            }
+            return true;
         }
 
         @Override

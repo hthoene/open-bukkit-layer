@@ -940,16 +940,67 @@ public final class VDialogs implements InlinedRegistryBuilderProvider, DialogIns
 
     /**
      * The inputs a player sent with a custom click (the action's payload, SNBT), or null when
-     * the payload is no compound (as Paper's event answers).
+     * the payload is empty or (in NMS mode) no compound, as Paper's event answers. Only NMS mode
+     * has Mojang's classes, so only there the view is Paper's class with its compound tag.
      */
     static DialogResponseView response(String snbt) {
         if (snbt == null || snbt.isEmpty()) {
             return null;
         }
-        try {
-            return PaperDialogResponseView.createUnvalidatedResponse(TagParser.parseCompoundFully(snbt));
-        } catch (CommandSyntaxException e) {
-            return null;
+        return NmsMode.running() ? NmsResponse.of(snbt) : new Response(snbt);
+    }
+
+    /** The response as Paper's class; loaded in NMS mode only (it links Mojang's classes). */
+    private static final class NmsResponse {
+        static DialogResponseView of(String snbt) {
+            try {
+                return PaperDialogResponseView.createUnvalidatedResponse(TagParser.parseCompoundFully(snbt));
+            } catch (CommandSyntaxException e) {
+                return null;
+            }
+        }
+
+        static DialogResponseView empty() {
+            return PaperDialogResponseView.createUnvalidatedResponse(new CompoundTag());
+        }
+    }
+
+    /** The inputs a player sent with a custom click (the action's payload, SNBT), without NMS mode. */
+    record Response(String snbt) implements DialogResponseView {
+        private Map<String, Object> values() {
+            if (snbt == null || snbt.isEmpty()) {
+                return Map.of();
+            }
+            return Snbt.parse(snbt) instanceof Map<?, ?> m ? castMap(m) : Map.of();
+        }
+
+        @SuppressWarnings("unchecked")
+        private static Map<String, Object> castMap(Map<?, ?> m) {
+            return (Map<String, Object>) m;
+        }
+
+        @Override
+        public BinaryTagHolder payload() {
+            return snbt == null || snbt.isEmpty() ? null : BinaryTagHolder.binaryTagHolder(snbt);
+        }
+
+        @Override
+        public String getText(String key) {
+            return values().get(key) instanceof String s ? s : null;
+        }
+
+        @Override
+        public Boolean getBoolean(String key) {
+            return switch (values().get(key)) {
+                case Boolean b -> b;
+                case Byte b -> b != 0;
+                case null, default -> null;
+            };
+        }
+
+        @Override
+        public Float getFloat(String key) {
+            return values().get(key) instanceof Number n ? n.floatValue() : null;
         }
     }
 
@@ -979,9 +1030,7 @@ public final class VDialogs implements InlinedRegistryBuilderProvider, DialogIns
             }
         }
         DialogResponseView response = response(payload);
-        c.run.accept(
-                response != null ? response : PaperDialogResponseView.createUnvalidatedResponse(new CompoundTag()),
-                player);
+        c.run.accept(response != null ? response : NmsMode.running() ? NmsResponse.empty() : new Response(""), player);
         return true;
     }
 }

@@ -422,6 +422,19 @@ SCENARIOS = [
         "run dialog it dialog", "wait 1",
         "a !customclick scenario:dialog name=Steve sort=true amount=2.5f", "wait 1", "chat answered",
     ]},
+    # TPort's written books: its Book class casts the meta to CraftMetaBookSigned, sets title and
+    # author there and adds Mojang texts as pages through Paper's private internalAddPage.
+    {"name": "TPort books", "plugins": ["TPort", "local:internals"], "steps": ["run book it book"]},
+    # The CommandAPI's block state and loot table arguments go through CraftBlockStates.getBlockState,
+    # CraftBlockEntityState.loadData and CraftLootTable.minecraftToBukkit. CommandAPI 12.1.0 knows
+    # Minecraft up to 26.3: both servers run it with its fallback to its newest internals.
+    {"name": "CommandAPI arguments", "plugins": ["CommandAPI", "local:internals"],
+     "files": {"plugins/CommandAPI/config.yml": "fallback-to-latest-nms: true\n"},
+     "steps": [
+        "run register it capi", "wait 1",
+        'run chest itcapi chest[facing=east]{CustomName:"Box"} minecraft:chests/simple_dungeon',
+        "run stone itcapi stone minecraft:blocks/stone",
+    ]},
     # BlockLocker protects a container with a sign it places and marks (the sign's persistent data)
     # in the PlayerInteractEvent, reading the sign back in the same handler. The persistent data is
     # read key by key: /data get prints a compound's keys in insertion order, Paper in hash order.
@@ -598,5 +611,5 @@ SUITE = [
     "EssentialsX", "EssentialsX Chat", "SkinsRestorer", "ProtocolLib", "Citizens", "CoreProtect", "WorldGuard",
     "DecentHolograms", "CommandPanels", "PlaceholderAPI", "floodgate", "StructuresLocateEvent",
     "World creation reentrancy", "Client views", "Server calls", "Internals calls", "BlockLocker", "EcoItems",
-    "Arrow pickup", "ExcellentCrates", "Dialog responses",
+    "Arrow pickup", "ExcellentCrates", "Dialog responses", "TPort books", "CommandAPI arguments",
 ]

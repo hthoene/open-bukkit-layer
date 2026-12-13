@@ -15,7 +15,6 @@ class org/bukkit/craftbukkit/advancement/CraftAdvancement | open: not built yet
 method org/bukkit/craftbukkit/entity/CraftPlayer getListeningPluginChannels()Ljava/util/Set; | open: CraftBukkit entity classes (constructors for plugin subclasses, CraftPlayer as a Player)
 class io/papermc/paper/commands/FeedbackForwardingSender | open: not built yet
 class org/bukkit/craftbukkit/enchantments/CraftEnchantment | open: not built yet
-class org/bukkit/craftbukkit/inventory/CraftMetaBook | open: not built yet
 method org/bukkit/craftbukkit/enchantments/CraftEnchantment minecraftHolderToBukkit(Lnet/minecraft/core/Holder;)Lorg/bukkit/enchantments/Enchantment; | open: not built yet
 class io/papermc/paper/plugin/entrypoint/LaunchEntryPointHandler | open: not built yet
 class io/papermc/paper/plugin/provider/PluginProvider | open: not built yet
@@ -33,15 +32,11 @@ method org/bukkit/craftbukkit/entity/CraftArmorStand <init>(Lorg/bukkit/craftbuk
 class io/papermc/paper/brigadier/NullCommandSender | open: not built yet
 class io/papermc/paper/command/brigadier/bukkit/BukkitCommandNode | open: not built yet
 class io/papermc/paper/command/brigadier/bukkit/BukkitCommandNode$BukkitBrigCommand | open: not built yet
-class org/bukkit/craftbukkit/CraftLootTable | open: not built yet
-class org/bukkit/craftbukkit/block/CraftSkull | open: not built yet
+class org/bukkit/craftbukkit/block/CraftSkull | FurnitureLib and FurnitureMaker look it up in the version package (org.bukkit.craftbukkit.<version>.block), which Paper 26 has not either; Slimefun's shaded XSeries skull helpers are not called
 class org/bukkit/craftbukkit/command/ProxiedNativeCommandSender | open: not built yet
-class org/bukkit/craftbukkit/inventory/CraftInventoryCustom$MinecraftInventory | open: not built yet
+class org/bukkit/craftbukkit/inventory/CraftInventoryCustom$MinecraftInventory | PluginLib (MarriageMaster, Minepacks) uses it only in its reflection fallback for versions it does not know, which also needs Spigot names (PacketPlayOutOpenWindow, IChatBaseComponent) that Paper 26 has not; Duels' use is replaced by compat/duels
 field io/papermc/paper/command/brigadier/PaperCommands INSTANCE:Lio/papermc/paper/command/brigadier/PaperCommands; | open: not built yet
 method io/papermc/paper/command/brigadier/PaperCommands getBuildContext()Lnet/minecraft/commands/CommandBuildContext; | open: not built yet
-method org/bukkit/craftbukkit/CraftLootTable minecraftToBukkit(Lnet/minecraft/resources/Identifier;)Lorg/bukkit/loot/LootTable; | open: not built yet
-method org/bukkit/craftbukkit/block/CraftBlockEntityState loadData(Lnet/minecraft/nbt/CompoundTag;)V | open: not built yet
-method org/bukkit/craftbukkit/block/CraftBlockStates getBlockState(Lnet/minecraft/core/RegistryAccess;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/nbt/CompoundTag;)Lorg/bukkit/block/BlockState; | open: not built yet
 method org/bukkit/craftbukkit/command/ProxiedNativeCommandSender <init>(Lnet/minecraft/commands/CommandSourceStack;Lorg/bukkit/command/CommandSender;Lorg/bukkit/command/CommandSender;)V | open: not built yet
 method org/bukkit/craftbukkit/command/VanillaCommandWrapper getListener(Lorg/bukkit/command/CommandSender;)Lnet/minecraft/commands/CommandSourceStack; | open: not built yet
 method org/bukkit/craftbukkit/entity/CraftEntity <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/Entity;)V | open: CraftBukkit entity classes (constructors for plugin subclasses, CraftPlayer as a Player)
@@ -67,9 +62,9 @@ method org/bukkit/craftbukkit/entity/CraftTrident <init>(Lorg/bukkit/craftbukkit
 method org/bukkit/craftbukkit/entity/CraftWitherSkull <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/projectile/hurtingprojectile/WitherSkull;)V | open: CraftBukkit entity classes (constructors for plugin subclasses, CraftPlayer as a Player)
 class io/papermc/paper/adventure/AdventureComponent | open: not built yet
 class io/papermc/paper/plugin/manager/PaperPluginInstanceManager | open: not built yet
-class org/bukkit/craftbukkit/CraftStatistic | open: not built yet
-class org/bukkit/craftbukkit/inventory/CraftRecipe | open: not built yet
-class org/bukkit/craftbukkit/legacy/CraftLegacy | open: not built yet
+class org/bukkit/craftbukkit/CraftStatistic | PluginLib (MarriageMaster, Minepacks) uses it only in its reflection fallback for versions it does not know, which looks up methods (getMaterialStatistic, IScoreboardCriteria) that Paper 26 has not either; it catches the failure
+class org/bukkit/craftbukkit/inventory/CraftRecipe | Nova's mixin target: Nova is a Java agent that rewrites Paper's server classes, which the game does not run in here (see Layer.javaAgent)
+class org/bukkit/craftbukkit/legacy/CraftLegacy | BigDoors only loads it by name ahead of time and PhoenixCratesLite only probes for it; both catch its absence and go on
 class org/spigotmc/TrackingRange | open: not built yet
 method org/bukkit/craftbukkit/enchantments/CraftEnchantment bukkitToMinecraftHolder(Lorg/bukkit/enchantments/Enchantment;)Lnet/minecraft/core/Holder; | open: not built yet
 method org/bukkit/craftbukkit/entity/CraftLivingEntity <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/LivingEntity;)V | open: CraftBukkit entity classes (constructors for plugin subclasses, CraftPlayer as a Player)
@@ -95,7 +90,6 @@ class org/bukkit/craftbukkit/entity/CraftMinecartRideable | open: CraftBukkit en
 class org/bukkit/craftbukkit/entity/CraftVillager$CraftProfession | open: CraftBukkit entity classes (constructors for plugin subclasses, CraftPlayer as a Player)
 class org/bukkit/craftbukkit/inventory/CraftInventoryAnvil | open: CraftBukkit block, world, server and util internals
 class org/bukkit/craftbukkit/inventory/CraftMerchantRecipe | open: CraftMeta* and recipe classes
-class org/bukkit/craftbukkit/inventory/CraftMetaBookSigned | open: CraftMeta* and recipe classes
 class org/bukkit/craftbukkit/util/BlockStateListPopulator | open: CraftBukkit block, world, server and util internals
 class org/bukkit/craftbukkit/util/TransformerLevelAccessor | open: CraftBukkit block, world, server and util internals
 field ca/spottedleaf/moonrise/patches/chunk_system/scheduling/ChunkHolderManager UNLOAD_COOLDOWN:Lnet/minecraft/server/level/TicketType; | Paper's chunk system (Moonrise); Soulshale's chunk system lives in the core and has no such internals

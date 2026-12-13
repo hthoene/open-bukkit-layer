@@ -30,12 +30,22 @@ import org.bukkit.potion.PotionEffectType;
  * axolotls and tropical fish, spawn eggs, armor stands and firework stars. Each reads and writes
  * its components in the meta's component map.
  */
-final class VMetaKinds {
+public final class VMetaKinds {
     private VMetaKinds() {}
 
-    /** The meta class of a kind of meta (its API interface), null for one without its own. */
-    static Class<? extends VItemMeta> base(Class<?> kind) {
-        return BASES.get(kind);
+    /**
+     * The meta class of a kind of meta (its API interface) for an item type, null for one without
+     * its own. In NMS mode books get Paper's classes, which plugins cast to (TPort fills a written
+     * book through {@code CraftMetaBookSigned}).
+     */
+    static Class<? extends VItemMeta> base(Class<?> kind, org.bukkit.Material type) {
+        Class<? extends VItemMeta> base = BASES.get(kind);
+        if (base == VBookMeta.class && NmsMode.attached()) {
+            return type == org.bukkit.Material.WRITTEN_BOOK
+                    ? org.bukkit.craftbukkit.inventory.CraftMetaBookSigned.class
+                    : org.bukkit.craftbukkit.inventory.CraftMetaBook.class;
+        }
+        return base;
     }
 
     private static final Map<Class<?>, Class<? extends VItemMeta>> BASES = Map.ofEntries(

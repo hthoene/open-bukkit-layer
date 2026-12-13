@@ -17,6 +17,7 @@ import java.util.UUID;
 import java.util.function.BiConsumer;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
@@ -25,12 +26,17 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.Nameable;
 import org.bukkit.World;
 import org.bukkit.block.BlockState;
+import org.bukkit.block.TileState;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.craftbukkit.event.CraftEventFactory;
 import org.bukkit.craftbukkit.inventory.CraftContainer;
+import org.bukkit.craftbukkit.inventory.CraftMetaBook;
+import org.bukkit.craftbukkit.inventory.CraftMetaBookSigned;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Zombie;
 import org.bukkit.event.Cancellable;
@@ -43,6 +49,9 @@ import org.bukkit.event.entity.EntityTargetLivingEntityEvent;
 import org.bukkit.event.entity.EntityTeleportEvent;
 import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.BookMeta;
+import org.bukkit.loot.LootTable;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -53,8 +62,9 @@ import org.bukkit.plugin.java.JavaPlugin;
  * call, and the menu type CraftContainer gives an inventory (menu title updates: CrazyCrates). The
  * Mojang handles are looked up by name ({@code getHandle()}), the internals are linked directly. A
  * dialog built from Paper's Impl classes (NpcPlugin) whose custom click SimplePets' dialog library
- * answers (it reads PaperDialogResponseView's payload by reflection). The scenario test compares the
- * reports of both servers.
+ * answers (it reads PaperDialogResponseView's payload by reflection). TPort's written books (it casts
+ * to CraftMetaBookSigned) and the CommandAPI's block state and loot table arguments, both driven
+ * through the plugins' own classes. The scenario test compares the reports of both servers.
  */
 public final class InternalsPlugin extends JavaPlugin implements Listener {
     private boolean recording;
@@ -176,6 +186,8 @@ public final class InternalsPlugin extends JavaPlugin implements Listener {
                 case "mobs" -> mobs(world, player);
                 case "menus" -> menus(player);
                 case "dialog" -> dialog(player);
+                case "book" -> book();
+                case "capi" -> commandApi();
                 default -> {
                     return false;
                 }
@@ -263,5 +275,98 @@ public final class InternalsPlugin extends JavaPlugin implements Listener {
                     .append(BuiltInRegistries.MENU.getKey(CraftContainer.getNotchInventoryType(inv)));
         }
         getLogger().info(out.toString());
+    }
+
+    /** A plugin's class, loaded by that plugin. */
+    private static Class<?> pluginClass(String plugin, String name) throws ClassNotFoundException {
+        return Class.forName(
+                name,
+                true,
+                Bukkit.getPluginManager().getPlugin(plugin).getClass().getClassLoader());
+    }
+
+    /**
+     * TPort's written book: its Book casts the meta to CraftMetaBookSigned, sets title and author
+     * there and adds each page as Mojang's text through Paper's private internalAddPage.
+     */
+    private void book() throws ReflectiveOperationException {
+        Class<?> bookClass = pluginClass("TPort", "com.spaceman.tport.fancyMessage.book.Book");
+        Object book = bookClass.getConstructor(String.class, String.class).newInstance("Scenario", "Tester");
+        Object page = bookClass.getMethod("createPage").invoke(book);
+        page.getClass().getMethod("addText", String.class).invoke(page, "First page");
+        page = bookClass.getMethod("createPage").invoke(book);
+        page.getClass().getMethod("addText", String.class).invoke(page, "Second page");
+        ItemStack written =
+                (ItemStack) bookClass.getMethod("getWrittenBook", Player.class).invoke(book, (Player) null);
+        BookMeta meta = (BookMeta) written.getItemMeta();
+        StringBuilder out = new StringBuilder("book ")
+                .append(written.getType())
+                .append(" signed meta ")
+                .append(meta instanceof CraftMetaBookSigned)
+                .append(", writable meta ")
+                .append(new ItemStack(Material.WRITABLE_BOOK).getItemMeta() instanceof CraftMetaBook)
+                .append(", title ")
+                .append(meta.getTitle())
+                .append(", author ")
+                .append(meta.getAuthor())
+                .append(", pages");
+        for (Component c : meta.pages()) {
+            out.append(" '")
+                    .append(PlainTextComponentSerializer.plainText().serialize(c))
+                    .append('\'');
+        }
+        getLogger().info(out.toString());
+    }
+
+    /**
+     * The CommandAPI's block state and loot table arguments (its NMS code makes the state with
+     * CraftBlockStates.getBlockState, loads the data with CraftBlockEntityState.loadData and
+     * looks the table up with CraftLootTable.minecraftToBukkit): registers /itcapi once, which
+     * reports what it got.
+     */
+    private void commandApi() throws ReflectiveOperationException {
+        Class<?> command = pluginClass("CommandAPI", "dev.jorel.commandapi.CommandAPICommand");
+        Class<?> executor = pluginClass("CommandAPI", "dev.jorel.commandapi.executors.CommandExecutor");
+        Class<?> arguments = pluginClass("CommandAPI", "dev.jorel.commandapi.executors.CommandArguments");
+        Class<?> types = pluginClass("CommandAPI", "dev.jorel.commandapi.executors.ExecutorType");
+        Object block = pluginClass("CommandAPI", "dev.jorel.commandapi.arguments.BlockStateArgument")
+                .getConstructor(String.class)
+                .newInstance("block");
+        Object loot = pluginClass("CommandAPI", "dev.jorel.commandapi.arguments.LootTableArgument")
+                .getConstructor(String.class)
+                .newInstance("loot");
+        java.lang.reflect.Method get = arguments.getMethod("get", String.class);
+        Object run = java.lang.reflect.Proxy.newProxyInstance(
+                executor.getClassLoader(), new Class<?>[] {executor}, (proxy, method, args) -> {
+                    if (method.isDefault()) {
+                        return java.lang.reflect.InvocationHandler.invokeDefault(proxy, method, args);
+                    }
+                    if (method.getName().equals("run") && args.length == 2) {
+                        report((BlockState) get.invoke(args[1], "block"), (LootTable) get.invoke(args[1], "loot"));
+                        return null;
+                    }
+                    return switch (method.getName()) {
+                        case "hashCode" -> System.identityHashCode(proxy);
+                        case "equals" -> proxy == args[0];
+                        default -> "itcapi executor";
+                    };
+                });
+        Object cmd = command.getConstructor(String.class).newInstance("itcapi");
+        cmd = command.getMethod("withArguments", List.class).invoke(cmd, List.of(block, loot));
+        cmd = command.getMethod("executes", executor, types.arrayType())
+                .invoke(cmd, run, java.lang.reflect.Array.newInstance(types, 0));
+        command.getMethod("register", JavaPlugin.class).invoke(cmd, this);
+        getLogger().info("capi registered");
+    }
+
+    private void report(BlockState state, LootTable table) {
+        getLogger()
+                .info("capi block " + state.getBlockData().getAsString() + " at " + state.getX() + ","
+                        + state.getY() + "," + state.getZ() + ", placed " + state.isPlaced() + ", tile "
+                        + (state instanceof TileState) + ", name "
+                        + (state instanceof Nameable n && n.customName() != null
+                                ? PlainTextComponentSerializer.plainText().serialize(n.customName())
+                                : "none")
+                        + "; loot " + (table == null ? "none" : table.getKey()));
     }
 }

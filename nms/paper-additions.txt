@@ -105,7 +105,6 @@ field net/minecraft/server/MinecraftServer abnormalExit:Z
 field net/minecraft/server/MinecraftServer autosavePeriod:I
 field net/minecraft/server/MinecraftServer chatExecutor:Ljava/util/concurrent/ExecutorService;
 field net/minecraft/server/MinecraftServer console:Lorg/bukkit/command/ConsoleCommandSender;
-field net/minecraft/server/MinecraftServer entitySchedulerTickList:Lio/papermc/paper/threadedregions/EntityScheduler$EntitySchedulerTickList;
 field net/minecraft/server/MinecraftServer forceTicks:Z
 field net/minecraft/server/MinecraftServer hasStarted:Z
 field net/minecraft/server/MinecraftServer improvedChatDecorator:Lnet/minecraft/network/chat/ChatDecorator;

@@ -37,7 +37,7 @@ public abstract class VDataEntry {
     private final String registry;
     private volatile JsonObject definition;
 
-    VDataEntry(NamespacedKey key, String registry) {
+    protected VDataEntry(NamespacedKey key, String registry) {
         this.key = key;
         this.registry = registry;
     }
@@ -117,7 +117,7 @@ public abstract class VDataEntry {
     }
 
     /** A text field of the definition, null when absent. */
-    final Component text(String field) {
+    protected final Component text(String field) {
         JsonElement e = definition().get(field);
         return e == null || e.isJsonNull()
                 ? null
@@ -125,7 +125,7 @@ public abstract class VDataEntry {
     }
 
     /** The translation key of a text field ({@code {"translate": ...}}), else one made from the key. */
-    final String translationKey(String field, String kind) {
+    protected final String translationKey(String field, String kind) {
         JsonElement e = definition().get(field);
         JsonElement t = e != null && e.isJsonObject() ? e.getAsJsonObject().get("translate") : null;
         if (t != null && t.isJsonPrimitive()) {
@@ -174,7 +174,8 @@ public abstract class VDataEntry {
     }
 
     /** An armor trim material ({@code minecraft:trim_material}). */
-    static final class VTrimMaterial extends VDataEntry implements TrimMaterial {
+    static final class VTrimMaterial extends org.bukkit.craftbukkit.inventory.trim.CraftTrimMaterial
+            implements TrimMaterial {
         VTrimMaterial(NamespacedKey key, String registry) {
             super(key, registry);
         }

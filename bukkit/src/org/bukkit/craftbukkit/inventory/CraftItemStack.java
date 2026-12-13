@@ -38,6 +38,16 @@ public final class CraftItemStack extends VItemStack {
         return (net.minecraft.world.item.ItemStack) NmsMode.toMojang(stack);
     }
 
+    /** Mojang's immutable template of a Bukkit stack (item, count, components); an empty stack has none and throws. */
+    public static net.minecraft.world.item.ItemStackTemplate asTemplate(ItemStack stack) {
+        return net.minecraft.world.item.ItemStackTemplate.fromNonEmptyStack(asNMSCopy(stack));
+    }
+
+    @Override
+    public CraftItemStack clone() {
+        return (CraftItemStack) super.clone();
+    }
+
     public static ItemStack asBukkitCopy(net.minecraft.world.item.ItemStack stack) {
         NmsMode.require("CraftItemStack.asBukkitCopy");
         return NmsMode.toBukkit(stack, false);

@@ -15,6 +15,8 @@ final class NmsPaperMembers {
 
     static final java.lang.invoke.MethodHandle BUKKIT_VIEW, VIEWERS, OWNER, LOCATION, SET_MAX_STACK, ON_OPEN, ON_CLOSE;
     static final java.lang.reflect.Field MENU_OWNER;
+    /** Paper's {@code AbstractContainerMenu.checkReachable}. */
+    static final java.lang.reflect.Field CHECK_REACHABLE;
 
     static {
         var lookup = java.lang.invoke.MethodHandles.publicLookup();
@@ -40,6 +42,7 @@ final class NmsPaperMembers {
                     lookup.findVirtual(container, "onClose", java.lang.invoke.MethodType.methodType(void.class, human));
             MENU_OWNER = net.minecraft.world.inventory.InventoryMenu.class.getDeclaredField("owner");
             MENU_OWNER.setAccessible(true);
+            CHECK_REACHABLE = net.minecraft.world.inventory.AbstractContainerMenu.class.getField("checkReachable");
         } catch (ReflectiveOperationException e) {
             throw new ExceptionInInitializerError(e);
         }
@@ -56,6 +59,14 @@ final class NmsPaperMembers {
     static Object get(java.lang.reflect.Field field, Object owner) {
         try {
             return field.get(owner);
+        } catch (IllegalAccessException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    static void set(java.lang.reflect.Field field, Object owner, Object value) {
+        try {
+            field.set(owner, value);
         } catch (IllegalAccessException e) {
             throw new IllegalStateException(e);
         }

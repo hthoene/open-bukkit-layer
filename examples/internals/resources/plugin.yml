@@ -11,4 +11,4 @@ commands:
 permissions:
   openbukkit.internals:
     default: op
-softdepend: [ProtocolLib]
+softdepend: [ProtocolLib, CommandAPI]

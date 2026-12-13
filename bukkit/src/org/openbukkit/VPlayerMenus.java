@@ -111,6 +111,9 @@ public abstract class VPlayerMenus extends VPlayerProps {
         if (inventory instanceof VPlayerInventory) {
             return getOpenInventory();
         }
+        if (NmsMode.running() && inventory instanceof VMojangInventory mojang) {
+            return NmsMode.openMenu((VPlayer) this, mojang);
+        }
         if (!(inventory instanceof VCustomInventory custom)) {
             throw new UnsupportedOperationException(
                     "Open Bukkit Layer: only inventories made by Bukkit.createInventory can be opened yet");

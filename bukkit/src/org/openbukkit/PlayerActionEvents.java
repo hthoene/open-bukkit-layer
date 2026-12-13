@@ -7,6 +7,9 @@ import static org.openbukkit.Events.uuid;
 
 import com.destroystokyo.paper.event.player.PlayerAdvancementCriterionGrantEvent;
 import com.destroystokyo.paper.event.player.PlayerRecipeBookClickEvent;
+import io.papermc.paper.event.player.PlayerPickBlockEvent;
+import io.papermc.paper.event.player.PlayerPickEntityEvent;
+import io.papermc.paper.event.player.PlayerPickItemEvent;
 import java.lang.foreign.MemorySegment;
 import java.util.Map;
 import java.util.UUID;
@@ -33,8 +36,8 @@ import org.openbukkit.abi.SoulEvents;
 
 /**
  * Native player actions and block reactions → Bukkit events: buckets, the client's language,
- * thrown eggs, picked up arrows, recipe book clicks, advancement criteria and game events reaching
- * sculk blocks.
+ * thrown eggs, picked up arrows, picked blocks and entities, recipe book clicks, advancement criteria
+ * and game events reaching sculk blocks.
  */
 final class PlayerActionEvents {
     private PlayerActionEvents() {}
@@ -45,6 +48,9 @@ final class PlayerActionEvents {
         m.put(PlayerLocaleChangeEvent.class, SoulEvents.event.PLAYER_LOCALE_CHANGE);
         m.put(PlayerEggThrowEvent.class, SoulEvents.event.PLAYER_EGG_THROW);
         m.put(PlayerPickupArrowEvent.class, SoulEvents.event.PLAYER_PICKUP_ARROW);
+        m.put(PlayerPickItemEvent.class, SoulEvents.event.PLAYER_PICK_BLOCK);
+        m.put(PlayerPickBlockEvent.class, SoulEvents.event.PLAYER_PICK_BLOCK);
+        m.put(PlayerPickEntityEvent.class, SoulEvents.event.PLAYER_PICK_ENTITY);
         m.put(PlayerRecipeBookClickEvent.class, SoulEvents.event.PLAYER_RECIPE_BOOK_CLICK);
         m.put(PlayerAdvancementCriterionGrantEvent.class, SoulEvents.event.PLAYER_ADVANCEMENT_CRITERION);
         m.put(BlockReceiveGameEvent.class, SoulEvents.event.BLOCK_RECEIVE_GAME_EVENT);
@@ -56,6 +62,8 @@ final class PlayerActionEvents {
             case SoulEvents.event.PLAYER_LOCALE_CHANGE -> locale(h.reinterpret(SoulEvents.LocaleChangeEvent.SIZE));
             case SoulEvents.event.PLAYER_EGG_THROW -> egg(h.reinterpret(SoulEvents.EggThrowEvent.SIZE));
             case SoulEvents.event.PLAYER_PICKUP_ARROW -> arrow(h.reinterpret(SoulEvents.PickupArrowEvent.SIZE));
+            case SoulEvents.event.PLAYER_PICK_BLOCK, SoulEvents.event.PLAYER_PICK_ENTITY ->
+                pick(kind, h.reinterpret(SoulEvents.PickItemEvent.SIZE));
             case SoulEvents.event.PLAYER_RECIPE_BOOK_CLICK ->
                 recipe(h.reinterpret(SoulEvents.RecipeBookClickEvent.SIZE));
             case SoulEvents.event.PLAYER_ADVANCEMENT_CRITERION ->
@@ -157,6 +165,44 @@ final class PlayerActionEvents {
         ItemStack stack = WorldEvents.stack(e, SoulEvents.PickupArrowEvent.item);
         return EventStates.Fire.of(
                 e, new PlayerPickupArrowEvent(p, PaperEvents.droppedItem(w, arrow.getLocation(), stack), arrow));
+    }
+
+    /**
+     * A player picks a block or an entity (middle click): Paper's {@code PlayerPickBlockEvent} or
+     * {@code PlayerPickEntityEvent} with the slots the server would use; the slots a plugin sets
+     * go back.
+     */
+    private static Events.State pick(int kind, MemorySegment e) {
+        VPlayer p = player(e, SoulEvents.PickItemEvent.player);
+        VWorld w = Events.world(e, SoulEvents.PickItemEvent.world);
+        if (w == null && p != null && p.getWorld() instanceof VWorld own) {
+            w = own;
+        }
+        if (p == null || w == null) {
+            return null;
+        }
+        ItemStack stack = WorldEvents.stack(e, SoulEvents.PickItemEvent.item);
+        boolean data = e.get(JAVA_INT, SoulEvents.PickItemEvent.include_data) != 0;
+        int target = e.get(JAVA_INT, SoulEvents.PickItemEvent.target_slot);
+        int source = e.get(JAVA_INT, SoulEvents.PickItemEvent.source_slot);
+        PlayerPickItemEvent event;
+        if (kind == SoulEvents.event.PLAYER_PICK_BLOCK) {
+            if (!Events.listens(PlayerPickBlockEvent.class)) {
+                return null;
+            }
+            Block block = WorldEvents.block(w, WorldEvents.pos(e, SoulEvents.PickItemEvent.pos));
+            event = new PlayerPickBlockEvent(p, block, stack, data, target, source);
+        } else {
+            Entity picked = WorldEvents.entity(w, uuid(e, SoulEvents.PickItemEvent.entity), null);
+            if (picked == null || !Events.listens(PlayerPickEntityEvent.class)) {
+                return null;
+            }
+            event = new PlayerPickEntityEvent(p, picked, stack, data, target, source);
+        }
+        return EventStates.Fire.of(e, event, () -> {
+            e.set(JAVA_INT, SoulEvents.PickItemEvent.target_slot, event.getTargetSlot());
+            e.set(JAVA_INT, SoulEvents.PickItemEvent.source_slot, event.getSourceSlot());
+        });
     }
 
     private static Events.State recipe(MemorySegment e) {

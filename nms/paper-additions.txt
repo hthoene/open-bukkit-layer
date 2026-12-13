@@ -1409,7 +1409,6 @@ method net/minecraft/world/item/ServerItemCooldowns addCooldown(Lnet/minecraft/w
 method net/minecraft/world/item/component/BundleContents$Mutable getMaxAmountToAdd(Lnet/minecraft/world/item/ItemStack;Lorg/apache/commons/lang3/math/Fraction;)I
 method net/minecraft/world/item/component/Consumable cancelUsingItem(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/world/item/ItemStack;)V
 method net/minecraft/world/item/component/ConsumableListener cancelUsingItem(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/world/item/ItemStack;Ljava/util/List;)V
-method net/minecraft/world/item/component/CustomData contains(Ljava/lang/String;)Z
 method net/minecraft/world/item/component/OminousBottleAmplifier cancelUsingItem(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/world/item/ItemStack;Ljava/util/List;)V
 method net/minecraft/world/item/component/SuspiciousStewEffects cancelUsingItem(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/world/item/ItemStack;Ljava/util/List;)V
 method net/minecraft/world/item/component/TypedEntityData copyTagWithEntityId()Lnet/minecraft/nbt/CompoundTag;

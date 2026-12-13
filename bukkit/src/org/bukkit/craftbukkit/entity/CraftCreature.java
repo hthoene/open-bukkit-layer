@@ -9,7 +9,7 @@ import org.openbukkit.VWorld;
  * layer's mobs are not instances: their handles are no Mojang mobs, so such tests take the
  * plugin's other path.
  */
-public abstract class CraftCreature extends CraftLivingEntity {
+public abstract class CraftCreature extends CraftMob {
     protected CraftCreature(VWorld world, UUID uuid) {
         super(world, uuid);
     }

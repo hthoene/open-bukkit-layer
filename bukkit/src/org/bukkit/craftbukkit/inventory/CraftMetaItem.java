@@ -14,6 +14,13 @@ import org.bukkit.inventory.meta.ItemMeta;
  */
 @org.bukkit.configuration.serialization.DelegateDeserialization(SerializableMeta.class)
 public abstract class CraftMetaItem implements ItemMeta {
+    /**
+     * Paper's registry of persistent data conversions, which plugins read by reflection (eco
+     * finds it as the field of {@code CraftMetaArmor}'s superclass).
+     */
+    static final org.bukkit.craftbukkit.persistence.CraftPersistentDataTypeRegistry DATA_TYPE_REGISTRY =
+            org.bukkit.craftbukkit.persistence.CraftPersistentDataTypeRegistry.SHARED;
+
     /** The components the layer does not model, by id, as parsed SNBT (they survive a round trip). */
     protected Map<String, Object> unhandledTags = new LinkedHashMap<>();
     /** The custom name; here by this name because GUI libraries (triumph-gui) look the field up. */

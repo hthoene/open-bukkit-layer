@@ -59,10 +59,12 @@ public class PaperAdditions {
     /**
      * Members the layer adds that Paper does not have, on purpose: older Paper members that
      * plugins still use (TabTPS reads tickTimes*, Floodgate calls callPlayerPreLoginEvents and
-     * startClientVerification, VoxelBench raises spigotConfig.maxTntTicksPerTick) and the fields behind Paper's Starlight
-     * getters.
+     * startClientVerification, VoxelBench raises spigotConfig.maxTntTicksPerTick), the fields behind Paper's Starlight
+     * getters and Mojang members of the previous version that plugins built for it call (eco's RegistryOps.create).
      */
     static final Set<String> KEPT = Set.of(
+            "method net/minecraft/resources/RegistryOps create(Lcom/mojang/serialization/DynamicOps;"
+                    + "Lnet/minecraft/core/HolderLookup$Provider;)Lnet/minecraft/resources/RegistryOps;",
             "field net/minecraft/world/level/Level spigotConfig:Lorg/spigotmc/SpigotWorldConfig;",
             "field net/minecraft/server/MinecraftServer tickTimes5s:Lca/spottedleaf/moonrise/common/time/TickData;",
             "field net/minecraft/server/MinecraftServer tickTimes15s:Lca/spottedleaf/moonrise/common/time/TickData;",

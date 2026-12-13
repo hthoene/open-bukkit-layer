@@ -212,6 +212,20 @@ final class PaperMemberTable {
                         .return_());
     }
 
+    /** Paper's {@code CustomData.contains(key)}: whether the custom data has a value of that key. */
+    private static Member customDataContains() {
+        ClassDesc compound = ClassDesc.of("net.minecraft.nbt.CompoundTag");
+        return new Member(
+                "contains",
+                "(Ljava/lang/String;)Z",
+                ClassFile.ACC_PUBLIC,
+                code -> code.aload(0)
+                        .getfield(ClassDesc.of("net.minecraft.world.item.component.CustomData"), "tag", compound)
+                        .aload(1)
+                        .invokevirtual(compound, "contains", MethodTypeDesc.ofDescriptor("(Ljava/lang/String;)Z"))
+                        .ireturn());
+    }
+
     /** Paper's {@code TagValueOutput.createWrappingWithContext(reporter, registries, tag)}: an output that writes into {@code tag}. */
     private static Member wrappingOutput() {
         ClassDesc self = ClassDesc.ofInternalName(TAG_OUTPUT);
@@ -935,7 +949,8 @@ final class PaperMemberTable {
                                 "getUnsafe",
                                 "net/minecraft/nbt/CompoundTag",
                                 "tag",
-                                "net/minecraft/nbt/CompoundTag")),
+                                "net/minecraft/nbt/CompoundTag"),
+                        customDataContains()),
                 add(
                         "net/minecraft/world/item/component/TypedEntityData",
                         java(
@@ -1017,6 +1032,17 @@ final class PaperMemberTable {
                                 "createEndPlatform",
                                 "(Lnet/minecraft/world/level/ServerLevelAccessor;" + L_POS + "Z" + L_ENTITY + ")V",
                                 "(Lnet/minecraft/world/level/ServerLevelAccessor;" + L_POS + "Z)V")),
+                // 26.3's overload for registry lookups, which 26.4 widened to HolderGetter.Provider
+                // (a supertype): called by plugins built for 26.3 (eco).
+                add(
+                        "net/minecraft/resources/RegistryOps",
+                        forwardStatic(
+                                "net/minecraft/resources/RegistryOps",
+                                "create",
+                                "(Lcom/mojang/serialization/DynamicOps;Lnet/minecraft/core/HolderLookup$Provider;)"
+                                        + "Lnet/minecraft/resources/RegistryOps;",
+                                "(Lcom/mojang/serialization/DynamicOps;Lnet/minecraft/core/HolderGetter$Provider;)"
+                                        + "Lnet/minecraft/resources/RegistryOps;")),
                 // Paper's world name check before a world is created: Soulshale creates worlds itself.
                 add(
                         "net/minecraft/world/level/storage/PrimaryLevelData",

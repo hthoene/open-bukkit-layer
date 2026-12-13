@@ -13,6 +13,13 @@ public final class CraftNamespacedKey {
         return net.minecraft.resources.Identifier.fromNamespaceAndPath(key.getNamespace(), key.getKey());
     }
 
+    /** The key of a registry's entry. */
+    public static <T> net.minecraft.resources.ResourceKey<T> toResourceKey(
+            net.minecraft.resources.ResourceKey<? extends net.minecraft.core.Registry<T>> registry, NamespacedKey key) {
+        NmsMode.require("CraftNamespacedKey.toResourceKey");
+        return net.minecraft.resources.ResourceKey.create(registry, toMinecraft(key));
+    }
+
     public static NamespacedKey fromMinecraft(net.minecraft.resources.Identifier id) {
         return new NamespacedKey(id.getNamespace(), id.getPath());
     }

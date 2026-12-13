@@ -24,7 +24,6 @@ import net.kyori.adventure.text.Component;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.Server;
 import org.bukkit.World;
-import org.bukkit.command.CommandMap;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.ConsoleCommandSender;
 import org.bukkit.command.PluginCommand;
@@ -480,7 +479,7 @@ public abstract class VServer extends VServerWorlds {
 
     @Override
     @Impl.Mirrored
-    public CommandMap getCommandMap() {
+    public org.bukkit.command.SimpleCommandMap getCommandMap() {
         return commandMap;
     }
 

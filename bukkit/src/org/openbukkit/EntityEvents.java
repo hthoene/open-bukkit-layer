@@ -25,6 +25,7 @@ import org.bukkit.entity.Vehicle;
 import org.bukkit.event.Event;
 import org.bukkit.event.entity.EntityBreedEvent;
 import org.bukkit.event.entity.EntityDismountEvent;
+import org.bukkit.event.entity.EntityDropItemEvent;
 import org.bukkit.event.entity.EntityMountEvent;
 import org.bukkit.event.entity.EntityPickupItemEvent;
 import org.bukkit.event.entity.EntityPortalEvent;
@@ -43,8 +44,8 @@ import org.openbukkit.abi.SoulEvents;
 
 /**
  * Native entity events → Bukkit events: picking up items, taming, breeding, portals,
- * transformations, death protection, dyeing sheep, projectiles launched and hitting, mounting
- * and leaving vehicles.
+ * transformations, death protection, dyeing sheep, items an entity drops on its own, projectiles
+ * launched and hitting, mounting and leaving vehicles.
  */
 final class EntityEvents {
     private EntityEvents() {}
@@ -60,6 +61,7 @@ final class EntityEvents {
         m.put(EntityTransformEvent.class, SoulEvents.event.ENTITY_TRANSFORM);
         m.put(EntityResurrectEvent.class, SoulEvents.event.ENTITY_RESURRECT);
         m.put(SheepDyeWoolEvent.class, SoulEvents.event.SHEEP_DYE_WOOL);
+        m.put(EntityDropItemEvent.class, SoulEvents.event.ENTITY_DROP_ITEM);
         m.put(ProjectileLaunchEvent.class, SoulEvents.event.PROJECTILE_LAUNCH);
         m.put(ProjectileHitEvent.class, SoulEvents.event.PROJECTILE_HIT);
         m.put(VehicleEnterEvent.class, SoulEvents.event.VEHICLE_ENTER);
@@ -108,6 +110,7 @@ final class EntityEvents {
             case SoulEvents.event.ENTITY_TRANSFORM -> transform(h.reinterpret(SoulEvents.TransformEvent.SIZE));
             case SoulEvents.event.ENTITY_RESURRECT -> resurrect(h.reinterpret(SoulEvents.EntityEvent.SIZE));
             case SoulEvents.event.SHEEP_DYE_WOOL -> dye(h.reinterpret(SoulEvents.SheepDyeEvent.SIZE));
+            case SoulEvents.event.ENTITY_DROP_ITEM -> dropItem(h.reinterpret(SoulEvents.EntityDropItemEvent.SIZE));
             case SoulEvents.event.PROJECTILE_LAUNCH -> launch(h.reinterpret(SoulEvents.ProjectileLaunchEvent.SIZE));
             case SoulEvents.event.PROJECTILE_HIT -> hit(h.reinterpret(SoulEvents.ProjectileHitEvent.SIZE));
             case SoulEvents.event.VEHICLE_ENTER, SoulEvents.event.VEHICLE_EXIT ->
@@ -296,6 +299,34 @@ final class EntityEvents {
         }
         Player player = entity(e, SoulEvents.SheepDyeEvent.player) instanceof Player p ? p : null;
         return EventStates.Fire.of(e, new SheepDyeWoolEvent(sheep, color, player));
+    }
+
+    /** Whether the server names the item entity of a drop (events 1.32). */
+    private static final boolean DROP_ENTITY = !org.openbukkit.jvm.Native.table(SoulEvents.NAME, SoulEvents.MAJOR, 32)
+            .equals(MemorySegment.NULL);
+
+    /**
+     * An entity drops an item on its own (a chicken's egg, a sheep's wool, a piglin's barter, an
+     * item frame's item): {@code EntityDropItemEvent} with the item entity the server made, not yet
+     * in the world; cancelled, it goes again and nothing drops. The dropper may already be gone (a
+     * broken item frame), so its type comes with it.
+     */
+    private static Events.State dropItem(MemorySegment e) {
+        if (!DROP_ENTITY || !Events.listens(EntityDropItemEvent.class)) {
+            return null;
+        }
+        Entity dropper = entity(e, SoulEvents.EntityDropItemEvent.entity, SoulEvents.EntityDropItemEvent.kind);
+        VWorld w = WorldEvents.contextWorld();
+        if (w == null && dropper != null && dropper.getWorld() instanceof VWorld own) {
+            w = own;
+        }
+        if (dropper == null
+                || w == null
+                || !(WorldEvents.entity(w, uuid(e, SoulEvents.EntityDropItemEvent.drop), "minecraft:item")
+                        instanceof Item item)) {
+            return null;
+        }
+        return EventStates.Fire.of(e, new EntityDropItemEvent(dropper, item));
     }
 
     private static Events.State launch(MemorySegment e) {

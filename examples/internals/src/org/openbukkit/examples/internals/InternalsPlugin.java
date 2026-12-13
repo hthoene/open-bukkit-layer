@@ -261,10 +261,10 @@ public final class InternalsPlugin extends JavaPlugin implements Listener {
                 .withDamageLocation(new Location(world, 1.5, 70, -2.5))
                 .build();
         getLogger().info("damage at: " + source(at));
-        getLogger()
-                .info("damage same handle: "
-                        + (((org.bukkit.craftbukkit.damage.CraftDamageSource) built).getHandle()
-                                == ((org.bukkit.craftbukkit.damage.CraftDamageSource) built).getHandle()));
+        var craft = (org.bukkit.craftbukkit.damage.CraftDamageSource) built;
+        var first = craft.getHandle();
+        var second = craft.getHandle();
+        getLogger().info("damage same handle: " + (first == second));
         Zombie zombie = world.spawn(new Location(world, 6.5, 200, -2.5), Zombie.class, z -> {
             z.setAI(false);
             z.setSilent(true);

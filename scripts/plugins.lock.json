@@ -5,6 +5,12 @@
     "version": "1.15",
     "sha256": "8e21655ce029c2fe17b62568b2fefbe24e90b98543dfe54990777529edc0b962"
   },
+  "Backuper": {
+    "source": "hangar:Backuper",
+    "url": "https://cdn.modrinth.com/data/7cMAqMND/versions/RSvi3jve/Backuper-4.1.3.jar",
+    "version": "4.1.3",
+    "sha256": "2f71fa9a8557cc3b5deb26cbfa95cc57969b29f1d796e826313a7dfa7502425f"
+  },
   "Citizens": {
     "source": "url",
     "version": "2.0.44-b4278",

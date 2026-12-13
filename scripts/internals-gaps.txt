@@ -6,7 +6,6 @@
 class org/bukkit/craftbukkit/boss/CraftBossBar | adventure-platform-bukkit (shaded by the plugins looking it up by name) reads Mojang's boss event behind a Bukkit boss bar through it to set a component title, and without it sets the title through Bukkit's BossBar as legacy text; Citizens' use is in its nms bridge, which the Citizens adapter replaces
 class io/papermc/paper/configuration/GlobalConfiguration | Paper's configuration files; Soulshale has its own configuration (plugins look these up by name and fall back)
 class io/papermc/paper/plugin/entrypoint/classloader/PaperPluginClassLoader | AdvancedServerList looks it up only to download a library for its MiniMOTD migration command (Libby's PaperLibraryManager) and fails that command without it; the server list itself never needs it
-class io/papermc/paper/command/brigadier/PaperCommands | open: not built yet
 class io/papermc/paper/dialog/PaperDialogResponseView | open: not built yet
 class org/bukkit/craftbukkit/advancement/CraftAdvancement | DiscordSRV looks it up by name in its setup and never calls it; ProtocolLib's converter needs a constructor from Mojang's Advancement that Paper 26.4 does not have either
 class org/bukkit/craftbukkit/enchantments/CraftEnchantment | open: not built yet
@@ -23,20 +22,12 @@ class io/papermc/paper/configuration/GlobalConfiguration$Proxies | Paper's confi
 class io/papermc/paper/configuration/PaperConfigurations | Paper's configuration files; Soulshale has its own configuration (plugins look these up by name and fall back)
 class org/bukkit/craftbukkit/attribute/CraftAttributeInstance | Vystorm-Core looks it up by name for its client-side attribute packets and turns that feature off without it ("Client attribute packets unavailable")
 method org/bukkit/craftbukkit/entity/CraftArmorStand <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/decoration/ArmorStand;)V | runtime: only Citizens' net/citizensnpcs/nms classes call these, and the Citizens adapter replaces that package (compat/citizens, never loaded)
-class io/papermc/paper/brigadier/NullCommandSender | open: not built yet
-class io/papermc/paper/command/brigadier/bukkit/BukkitCommandNode | open: not built yet
-class io/papermc/paper/command/brigadier/bukkit/BukkitCommandNode$BukkitBrigCommand | open: not built yet
 class org/bukkit/craftbukkit/CraftLootTable | open: not built yet
 class org/bukkit/craftbukkit/block/CraftSkull | open: not built yet
-class org/bukkit/craftbukkit/command/ProxiedNativeCommandSender | open: not built yet
 class org/bukkit/craftbukkit/inventory/CraftInventoryCustom$MinecraftInventory | open: not built yet
-field io/papermc/paper/command/brigadier/PaperCommands INSTANCE:Lio/papermc/paper/command/brigadier/PaperCommands; | open: not built yet
-method io/papermc/paper/command/brigadier/PaperCommands getBuildContext()Lnet/minecraft/commands/CommandBuildContext; | open: not built yet
 method org/bukkit/craftbukkit/CraftLootTable minecraftToBukkit(Lnet/minecraft/resources/Identifier;)Lorg/bukkit/loot/LootTable; | open: not built yet
 method org/bukkit/craftbukkit/block/CraftBlockEntityState loadData(Lnet/minecraft/nbt/CompoundTag;)V | open: not built yet
 method org/bukkit/craftbukkit/block/CraftBlockStates getBlockState(Lnet/minecraft/core/RegistryAccess;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/nbt/CompoundTag;)Lorg/bukkit/block/BlockState; | open: not built yet
-method org/bukkit/craftbukkit/command/ProxiedNativeCommandSender <init>(Lnet/minecraft/commands/CommandSourceStack;Lorg/bukkit/command/CommandSender;Lorg/bukkit/command/CommandSender;)V | open: not built yet
-method org/bukkit/craftbukkit/command/VanillaCommandWrapper getListener(Lorg/bukkit/command/CommandSender;)Lnet/minecraft/commands/CommandSourceStack; | open: not built yet
 method org/bukkit/craftbukkit/entity/CraftEntity <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/Entity;)V | open: CraftBukkit entity classes (constructors for plugin subclasses, CraftPlayer as a Player)
 class io/papermc/paper/plugin/manager/PaperPluginManagerImpl | open: not built yet
 class org/bukkit/craftbukkit/profile/CraftPlayerProfile | Vystorm-Core builds it by name only for players that are no Adventure audience (Spigot); on Paper's API every player is one
@@ -200,7 +191,6 @@ class ca/spottedleaf/moonrise/patches/chunk_system/scheduling/task/ChunkLoadTask
 class ca/spottedleaf/moonrise/patches/chunk_system/scheduling/task/GenericDataLoadTask | Paper's chunk system (Moonrise); Soulshale's chunk system lives in the core and has no such internals
 class ca/spottedleaf/moonrise/patches/chunk_system/scheduling/task/GenericDataLoadTask$TaskResult | Paper's chunk system (Moonrise); Soulshale's chunk system lives in the core and has no such internals
 class com/destroystokyo/paper/Metrics | open: not built yet
-class io/papermc/paper/command/brigadier/PaperCommandSourceStack | open: not built yet
 class io/papermc/paper/datacomponent/PaperDataComponentType | open: not built yet
 class io/papermc/paper/datacomponent/PaperDataComponentType$ValuedImpl | open: not built yet
 class io/papermc/paper/event/player/PaperPlayerCustomClickEvent | open: not built yet
@@ -249,7 +239,6 @@ field io/papermc/paper/world/migration/WorldMigrationSupport DIMENSION_DIRECTORI
 field org/bukkit/craftbukkit/CraftServer reloadCount:I | open: not built yet
 method ca/spottedleaf/moonrise/patches/chunk_system/io/MoonriseRegionFileIO flushRegionStorages(Lnet/minecraft/server/level/ServerLevel;)V | Paper's chunk system (Moonrise); Soulshale's chunk system lives in the core and has no such internals
 method io/papermc/paper/FeatureHooks closeEntityManager(Lnet/minecraft/server/level/ServerLevel;Z)V | open: not built yet
-method io/papermc/paper/command/brigadier/PaperCommandSourceStack getHandle()Lnet/minecraft/commands/CommandSourceStack; | open: not built yet
 method io/papermc/paper/datacomponent/PaperDataComponentType bukkitToMinecraft(Lio/papermc/paper/datacomponent/DataComponentType;)Lnet/minecraft/core/component/DataComponentType; | open: not built yet
 method io/papermc/paper/datacomponent/PaperDataComponentType convertDataComponentValue(Lnet/minecraft/core/component/DataComponentGetter;Lio/papermc/paper/datacomponent/PaperDataComponentType$ValuedImpl;)Ljava/lang/Object; | open: not built yet
 method io/papermc/paper/datacomponent/PaperDataComponentType$ValuedImpl getHolder()Lnet/minecraft/core/Holder; | open: not built yet

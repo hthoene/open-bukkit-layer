@@ -1,0 +1,2 @@
+# Classes of eco this adapter replaces (never loaded): they change Mojang's recipe manager directly.
+com/willfp/eco/internal/spigot/proxy/v26_3/common/recipes/RecipeManager

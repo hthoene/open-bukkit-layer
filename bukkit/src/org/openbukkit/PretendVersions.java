@@ -37,6 +37,8 @@ final class PretendVersions {
             new Known("Essentials", "2.22.", "26.1.2"),
             // Loads its internals bridge by version; the layer's Citizens adapter is the 26.3 one.
             new Known("Citizens", "2.0.", "26.3"),
+            // Picks its internals adapter by version and has none newer than 26.3.
+            new Known("eco", "2026.", "26.3"),
             // Picks its internals module by version and has none for 26.4; the 26.2/26.3 one
             // (Mojang's names, entity packets) runs on 26.4 in NMS mode.
             new Known("DecentHolograms", "2.10.", "26.3"));

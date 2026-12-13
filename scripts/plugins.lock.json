@@ -29,6 +29,18 @@
     "version": "2.10.2",
     "sha256": "99bc2b7b0af7846cc45d5800ea0acfae6846d479e048b8e5995c5afa53df27be"
   },
+  "eco": {
+    "source": "modrinth:E4spwmyA",
+    "url": "https://cdn.modrinth.com/data/E4spwmyA/versions/osAhcVW7/eco-2026.50-modrinth.jar",
+    "version": "2026.50",
+    "sha256": "eba0b94c784b4ed9bfe35df7fb83b51942b794fb75594b68597456642d225a7c"
+  },
+  "EcoItems": {
+    "source": "url",
+    "url": "https://api.spiget.org/v2/resources/117785/download",
+    "version": "2026.49",
+    "sha256": "4871f4d14136465b6233c3362dae7b02f7a400270d88e3b425716f34bc9d40d6"
+  },
   "EssentialsX": {
     "source": "modrinth:essentialsx",
     "names": [

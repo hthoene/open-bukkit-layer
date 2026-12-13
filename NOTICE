@@ -21,8 +21,8 @@ Among those libraries are the ones Paper also puts on the class path of plugins:
 (org.xerial:sqlite-jdbc, Apache-2.0), MySQL Connector/J (com.mysql:mysql-connector-j, GPL-2.0
 with the Universal FOSS Exception) with Protocol Buffers (com.google.protobuf:protobuf-java,
 BSD-3-Clause), Apache Commons Lang 2 (commons-lang:commons-lang, Apache-2.0), Configurate
-(org.spongepowered:configurate-core and configurate-yaml, Apache-2.0) and Mojang's DataFixerUpper
-(com.mojang:datafixerupper, MIT).
+(org.spongepowered:configurate-core and configurate-yaml, Apache-2.0), Mojang's DataFixerUpper
+(com.mojang:datafixerupper, MIT) and ASM (org.ow2.asm:asm, asm-tree and asm-commons, BSD-3-Clause).
 
 Uses at build or run time: soulshale-abi (Apache-2.0), libloading (ISC), jni-sys (MIT or
 Apache-2.0).

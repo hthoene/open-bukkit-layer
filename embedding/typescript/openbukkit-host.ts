@@ -4,7 +4,8 @@
 // Memory: what the host passes stays owned by the host and alive while the plugin may use it
 // (Host keeps its tables and callbacks until close()); strings from the plugin are borrowed for
 // the call and copied by text(). Callbacks run on the JavaScript thread: a plugin that calls
-// from another thread waits until the event loop runs. The library stays loaded.
+// from another thread waits until the event loop runs. The library stays loaded for the life of
+// the process, as the server keeps plugin libraries (see keepLoaded).
 // SPDX-License-Identifier: Apache-2.0
 import koffi from 'koffi';
 import * as abi from './generated/soulshale.ts';
@@ -112,6 +113,16 @@ export class Host {
   }
 }
 
+/** Opens the library at `path` once more and never closes it: koffi unloads a library when its
+ * handle is collected, at the latest while the process exits, and threads the plugin started may
+ * still run its code then. */
+function keepLoaded(path: string): void {
+  const handle = process.platform === 'win32'
+    ? koffi.load('kernel32.dll').func('void *__stdcall LoadLibraryW(const char16_t *name)')(path)
+    : koffi.load(null).func('void *dlopen(const char *path, int flags)')(path, 2 /* RTLD_NOW */);
+  if (handle === null) throw new Error(`${path}: could not keep the library loaded`);
+}
+
 /** A loaded plugin library and its SoulPluginInfo. */
 export class Plugin {
   readonly info: Record<string, any>;
@@ -122,6 +133,7 @@ export class Plugin {
 
   static open(path: string): Plugin {
     const lib = koffi.load(path);
+    keepLoaded(path);
     const entry = lib.func('soulshale_plugin_abi', 'SoulPluginInfo *', []);
     const ptr = entry();
     const info = ptr === null ? null : koffi.decode(ptr, 'SoulPluginInfo');

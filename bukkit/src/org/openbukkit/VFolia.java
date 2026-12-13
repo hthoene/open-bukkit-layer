@@ -33,17 +33,33 @@ public final class VFolia {
         return t;
     });
 
+    /**
+     * Paper's {@code MinecraftServer.currentTick} while NMS mode runs (set at each tick start): the
+     * tick the task lists of Paper's names ({@code FoliaGlobalRegionScheduler}, {@code
+     * EntityScheduler}) count deadlines in. They are kept only then: the plugins reading them use
+     * Minecraft's internals.
+     */
+    static volatile int tick;
+
+    /** Paper's {@code MinecraftServer.entitySchedulerTickList}: the entities' task lists with tasks. */
+    static final io.papermc.paper.threadedregions.EntityScheduler.EntitySchedulerTickList ENTITY_SCHEDULERS =
+            new io.papermc.paper.threadedregions.EntityScheduler.EntitySchedulerTickList();
+
     /** Ends the timer thread (the layer is unloaded). */
     static void shutdown() {
         TIMER.shutdownNow();
     }
 
-    /** A task of one of the schedulers: its state and what cancels it. */
-    public static final class FTask implements ScheduledTask {
+    /**
+     * A task of one of the schedulers: its state and what cancels it. As on Paper it is also a
+     * {@code Consumer} that runs one execution (the {@code run} of Paper's entity task lists).
+     */
+    public static final class FTask implements ScheduledTask, Consumer<Object> {
         private final Plugin plugin;
         private final boolean repeating;
         private volatile ExecutionState state = ExecutionState.IDLE;
         private volatile Runnable cancel = () -> {};
+        private volatile Consumer<ScheduledTask> body = t -> {};
 
         FTask(Plugin plugin, boolean repeating) {
             this.plugin = plugin;
@@ -70,6 +86,11 @@ public final class VFolia {
                 }
             }
             return true;
+        }
+
+        @Override
+        public void accept(Object ignored) {
+            runOnce(body);
         }
 
         /** Marks the task finished without running (an entity's task after it was removed). */
@@ -135,11 +156,26 @@ public final class VFolia {
 
     /** A task on the owner of a world ({@link VScheduler#GLOBAL}: the main thread). */
     static FTask onWorld(Plugin plugin, int world, Consumer<ScheduledTask> body, long delay, long period) {
-        enabled(plugin);
-        FTask task = new FTask(plugin, period > 0);
-        VScheduler.Task host = Layer.server.scheduler.sync(plugin, () -> task.runOnce(body), delay, period, world);
+        return onWorld(new FTask(plugin, period > 0), world, body, delay, period);
+    }
+
+    /** {@code task} on the owner of a world. */
+    static FTask onWorld(FTask task, int world, Consumer<ScheduledTask> body, long delay, long period) {
+        enabled(task.plugin);
+        task.body = body;
+        VScheduler.Task host = Layer.server.scheduler.sync(task.plugin, () -> task.runOnce(body), delay, period, world);
         task.cancel = host::cancel;
         return task;
+    }
+
+    /** As on Paper, a cancelled task stays listed until its tick: {@code unlist} runs then, on {@code world}'s owner. */
+    private static void untilDeadline(int world, long deadline, Runnable unlist) {
+        Layer.server.scheduler.sync(null, unlist, Math.max(deadline - tick, 0), 0, world);
+    }
+
+    /** Whether {@code task} runs again after this execution (repeating and not cancelled). */
+    private static boolean again(FTask task) {
+        return task.repeating && task.state == ScheduledTask.ExecutionState.RUNNING;
     }
 
     private static int worldId(World world) {
@@ -149,14 +185,49 @@ public final class VFolia {
     /** The global region scheduler: tasks on the main thread. */
     static final GlobalRegionScheduler GLOBAL = new Global();
 
-    /** Public so that plugins may call its methods by reflection (MinerTrack). */
-    public static final class Global implements GlobalRegionScheduler {
+    /**
+     * Public so that plugins may call its methods by reflection (MinerTrack); a {@code
+     * FoliaGlobalRegionScheduler}, whose list of waiting tasks plugins read (MagicSpells).
+     */
+    public static final class Global extends io.papermc.paper.threadedregions.scheduler.FoliaGlobalRegionScheduler {
         private final Map<Plugin, java.util.Set<FTask>> tasks = new ConcurrentHashMap<>();
 
         private FTask track(FTask task) {
             tasks.computeIfAbsent(task.getOwningPlugin(), p -> ConcurrentHashMap.newKeySet())
                     .add(task);
             return task;
+        }
+
+        private FTask schedule(Plugin plugin, Consumer<ScheduledTask> body, long delay, long period) {
+            FTask task = new FTask(plugin, period > 0);
+            if (!NmsMode.running()) {
+                return track(onWorld(task, VScheduler.GLOBAL, body, delay, period));
+            }
+            long[] deadline = {tick + Math.max(delay, 1)};
+            waiting(task, deadline[0]);
+            Consumer<ScheduledTask> listed = t -> {
+                notWaiting(t, deadline[0]);
+                try {
+                    body.accept(t);
+                } finally {
+                    if (again(task)) {
+                        deadline[0] = tick + period;
+                        waiting(t, deadline[0]);
+                    }
+                }
+            };
+            try {
+                onWorld(task, VScheduler.GLOBAL, listed, delay, period);
+            } catch (RuntimeException e) {
+                notWaiting(task, deadline[0]);
+                throw e;
+            }
+            Runnable host = task.cancel;
+            task.cancel = () -> {
+                host.run();
+                untilDeadline(VScheduler.GLOBAL, deadline[0], () -> notWaiting(task, deadline[0]));
+            };
+            return track(task);
         }
 
         @Override
@@ -166,13 +237,13 @@ public final class VFolia {
 
         @Override
         public ScheduledTask run(Plugin plugin, Consumer<ScheduledTask> task) {
-            return track(onWorld(plugin, VScheduler.GLOBAL, task, 0, 0));
+            return schedule(plugin, task, 0, 0);
         }
 
         @Override
         public ScheduledTask runDelayed(Plugin plugin, Consumer<ScheduledTask> task, long delayTicks) {
             checkDelay(delayTicks);
-            return track(onWorld(plugin, VScheduler.GLOBAL, task, delayTicks, 0));
+            return schedule(plugin, task, delayTicks, 0);
         }
 
         @Override
@@ -180,7 +251,7 @@ public final class VFolia {
                 Plugin plugin, Consumer<ScheduledTask> task, long initialDelayTicks, long periodTicks) {
             checkDelay(initialDelayTicks);
             checkDelay(periodTicks);
-            return track(onWorld(plugin, VScheduler.GLOBAL, task, initialDelayTicks, periodTicks));
+            return schedule(plugin, task, initialDelayTicks, periodTicks);
         }
 
         @Override
@@ -300,6 +371,8 @@ public final class VFolia {
     /** An entity's scheduler; public so that plugins may call its methods by reflection. */
     public static final class Entities implements EntityScheduler {
         private final Entity entity;
+        /** Paper's task list of the entity (while NMS mode runs), made with the first task. */
+        private io.papermc.paper.threadedregions.EntityScheduler book;
 
         Entities(Entity entity) {
             this.entity = entity;
@@ -338,28 +411,70 @@ public final class VFolia {
             return schedule(plugin, task, retired, initialDelayTicks, periodTicks);
         }
 
+        private synchronized io.papermc.paper.threadedregions.EntityScheduler book() {
+            if (book == null) {
+                book = new io.papermc.paper.threadedregions.EntityScheduler(ENTITY_SCHEDULERS);
+            }
+            return book;
+        }
+
         private ScheduledTask schedule(
-                Plugin plugin, Consumer<ScheduledTask> task, Runnable retired, long delay, long period) {
+                Plugin plugin, Consumer<ScheduledTask> body, Runnable retired, long delay, long period) {
             if (!entity.isValid()) {
                 return null;
             }
-            FTask[] self = new FTask[1];
-            self[0] = onWorld(
-                    plugin,
-                    worldId(entity.getWorld()),
-                    t -> {
-                        if (entity.isValid()) {
-                            task.accept(t);
-                        } else {
-                            self[0].retire();
-                            if (retired != null) {
-                                retired.run();
+            FTask task = new FTask(plugin, period > 0);
+            var listed =
+                    NmsMode.running() ? new io.papermc.paper.threadedregions.EntityScheduler.ScheduledTask(task) : null;
+            var list = listed != null ? book() : null;
+            long[] deadline = {tick + Math.max(delay, 1)};
+            if (list != null) {
+                list.waiting(listed, deadline[0]);
+            }
+            int world = worldId(entity.getWorld());
+            try {
+                onWorld(
+                        task,
+                        world,
+                        t -> {
+                            if (list != null) {
+                                list.running(listed);
                             }
-                        }
-                    },
-                    delay,
-                    period);
-            return self[0];
+                            try {
+                                if (entity.isValid()) {
+                                    body.accept(t);
+                                } else {
+                                    task.retire();
+                                    if (retired != null) {
+                                        retired.run();
+                                    }
+                                }
+                            } finally {
+                                if (list != null) {
+                                    list.done(listed);
+                                    if (again(task)) {
+                                        deadline[0] = tick + period;
+                                        list.waiting(listed, deadline[0]);
+                                    }
+                                }
+                            }
+                        },
+                        delay,
+                        period);
+            } catch (RuntimeException e) {
+                if (list != null) {
+                    list.done(listed);
+                }
+                throw e;
+            }
+            if (list != null) {
+                Runnable host = task.cancel;
+                task.cancel = () -> {
+                    host.run();
+                    untilDeadline(world, deadline[0], () -> list.done(listed));
+                };
+            }
+            return task;
         }
     }
 

@@ -631,7 +631,11 @@ public final class NmsMode {
             // Paper's MinecraftServer.currentTick (a static field plugins read): set at each tick start.
             Layer.server.scheduler.sync(
                     null,
-                    () -> org.openbukkit.nms.PaperMembers.serverTick(Layer.server.getCurrentTick()),
+                    () -> {
+                        int tick = Layer.server.getCurrentTick();
+                        VFolia.tick = tick;
+                        org.openbukkit.nms.PaperMembers.serverTick(tick);
+                    },
                     0,
                     1,
                     VScheduler.GLOBAL);
@@ -692,6 +696,12 @@ public final class NmsMode {
     /** The shadow level of a world ({@code CraftWorld.getHandle()}). */
     public static Object level(Object world) {
         return NmsBridge.level((VWorld) world);
+    }
+
+    /** A new Mojang entity of a Bukkit entity class, not added to the world ({@code CraftWorld.createEntity}). */
+    public static Object createEntity(
+            Object world, org.bukkit.Location at, Class<? extends org.bukkit.entity.Entity> type, boolean randomize) {
+        return NmsEntities.create((VWorld) world, at, type, randomize);
     }
 
     /** A loaded chunk of a world's shadow level ({@code CraftChunk.getHandle()}); null when not loaded. */

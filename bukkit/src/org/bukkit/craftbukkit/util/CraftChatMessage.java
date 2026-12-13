@@ -13,6 +13,10 @@ public final class CraftChatMessage {
         return text == null || text.isEmpty() ? null : fromString(text)[0];
     }
 
+    public static net.minecraft.network.chat.Component fromStringOrNull(String text, boolean keepNewlines) {
+        return text == null || text.isEmpty() ? null : fromString(text, keepNewlines)[0];
+    }
+
     public static net.minecraft.network.chat.Component fromStringOrEmpty(String text) {
         return text == null ? net.minecraft.network.chat.Component.empty() : fromString(text)[0];
     }
@@ -24,9 +28,17 @@ public final class CraftChatMessage {
         };
     }
 
-    /** As {@link #fromString(String)}: legacy text is one component here, new lines kept or not. */
+    /** Legacy text as one component with its new lines, or without them as one component per line. */
     public static net.minecraft.network.chat.Component[] fromString(String text, boolean keepNewlines) {
-        return fromString(keepNewlines ? text : text.replace("\n", ""));
+        if (keepNewlines) {
+            return fromString(text);
+        }
+        String[] lines = text.split("\n");
+        var out = new net.minecraft.network.chat.Component[lines.length];
+        for (int i = 0; i < lines.length; i++) {
+            out[i] = fromString(lines[i])[0];
+        }
+        return out;
     }
 
     public static net.minecraft.network.chat.Component[] fromString(String text, boolean keepNewlines, boolean plain) {

@@ -14,6 +14,10 @@ public final class CraftEntityType {
         return (net.minecraft.world.entity.EntityType<?>) NmsMode.registryValue("entity_type", type.getKey());
     }
 
+    public static net.minecraft.core.Holder<?> bukkitToMinecraftHolder(EntityType type) {
+        return org.bukkit.craftbukkit.CraftVariants.toHolder("entity_type", type);
+    }
+
     public static EntityType minecraftToBukkit(net.minecraft.world.entity.EntityType<?> type) {
         NmsMode.require("CraftEntityType.minecraftToBukkit");
         return Registry.ENTITY_TYPE.get(NmsMode.registryKey("entity_type", type));

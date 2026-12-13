@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.commands 1.4: its constants, records and functions. */
+/** Interface soulshale.commands 1.5: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulCommands {
     private SoulCommands() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 4;
+    public static final int VERSION_MINOR = 5;
 
     /** Constants node. */
     public static final class node {
@@ -265,7 +265,7 @@ public final class SoulCommands {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.commands";
     public static final int MAJOR = 1;
-    public static final int MINOR = 4;
+    public static final int MINOR = 5;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);
@@ -425,6 +425,51 @@ public final class SoulCommands {
         Native.bump();
         try {
             return (int) H_remove.H.invokeExact(plugin, name, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_storage {
+        static final MethodHandle H = Native.link(T.TABLE, "commands.storage", 88, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Str.LAYOUT, ADDRESS), false);
+    }
+    /** commands.storage [global] -> Bytes (normal). */
+    public static int storage(int plugin, MemorySegment id, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_storage.H.invokeExact(plugin, id, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_set_storage {
+        static final MethodHandle H = Native.link(T.TABLE, "commands.set_storage", 96, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Str.LAYOUT, SoulCore.Bytes.LAYOUT), false);
+    }
+    /** commands.set_storage [global] (normal). */
+    public static int set_storage(int plugin, MemorySegment id, MemorySegment nbt) {
+        Native.bump();
+        try {
+            return (int) H_set_storage.H.invokeExact(plugin, id, nbt);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_storage_keys {
+        static final MethodHandle H = Native.link(T.TABLE, "commands.storage_keys", 104, FunctionDescriptor.of(JAVA_INT, JAVA_INT, ADDRESS), false);
+    }
+    /** commands.storage_keys [global] -> Each<Str> (normal). */
+    public static int storage_keys(int plugin, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_storage_keys.H.invokeExact(plugin, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

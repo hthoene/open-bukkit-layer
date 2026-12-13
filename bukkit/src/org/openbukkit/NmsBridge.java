@@ -53,6 +53,36 @@ final class NmsBridge implements NmsHost {
         return Nms.start(Path.of(dir), packs);
     }
 
+    static org.bukkit.entity.Entity entity(Object entity) {
+        return (org.bukkit.entity.Entity) INSTANCE.bukkitEntity(entity);
+    }
+
+    static Object damageSource(org.bukkit.damage.DamageSource source) {
+        @SuppressWarnings("unchecked")
+        var type =
+                (net.minecraft.core.Holder<net.minecraft.world.damagesource.DamageType>) NmsRegistries.registryHolder(
+                        "damage_type", source.getDamageType().getKey());
+        if (type == null) {
+            throw new IllegalArgumentException(
+                    "unknown damage type " + source.getDamageType().getKey());
+        }
+        var causing = mirror(source.getCausingEntity());
+        var direct = mirror(source.getDirectEntity());
+        if (causing != null || direct != null) {
+            return new net.minecraft.world.damagesource.DamageSource(type, direct, causing);
+        }
+        Location at = source.getDamageLocation();
+        if (at != null) {
+            return new net.minecraft.world.damagesource.DamageSource(
+                    type, new net.minecraft.world.phys.Vec3(at.getX(), at.getY(), at.getZ()));
+        }
+        return new net.minecraft.world.damagesource.DamageSource(type);
+    }
+
+    private static net.minecraft.world.entity.Entity mirror(org.bukkit.entity.Entity entity) {
+        return entity instanceof VEntity v ? (net.minecraft.world.entity.Entity) handle(v) : null;
+    }
+
     static Object handle(VEntity entity) {
         if (entity instanceof DetachedHuman d) {
             return d.entity;

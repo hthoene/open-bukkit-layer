@@ -258,6 +258,14 @@ SCENARIOS = [
         "probe mobs craft world 6 200 -3 2 CraftEntity,CraftLivingEntity,CraftMob,CraftCreature,CraftAgeable,"
         "CraftAnimals,CraftAbstractCow,CraftCow,CraftMonster,CraftZombie,CraftHusk,CraftAbstractVillager,CraftVillager",
     ]},
+    # Casts damage sources to CraftDamageSource (getHandle) on damage and death. Not in SUITE yet:
+    # its Waystones sync reads MinecraftServer.getCommandStorage(), which the shadow server lacks.
+    {"name": "VillagersRemember", "plugins": ["VillagersRemember"], "steps": [
+        "wait 3", "con summon villager 6 200 -3 {NoAI:1b}", "wait 2",
+        "con damage @e[type=villager,limit=1,sort=nearest] 1 minecraft:player_attack by pt00000", "wait 2",
+        "probe hurt craft world 6 200 -3 2 CraftLivingEntity,CraftVillager",
+        "con kill @e[type=villager]", "wait 2", "probe dead craft world 6 200 -3 2 CraftVillager",
+    ]},
     # More of the most used plugins.
     {"name": "EssentialsX Spawn", "plugins": ["EssentialsX Spawn", "EssentialsX"], "steps": [
         "con tp pt00000 6.5 200 -2.5", "wait 1", "a /setspawn", "wait 1", "con tp pt00000 0.5 200 3.5", "wait 1",

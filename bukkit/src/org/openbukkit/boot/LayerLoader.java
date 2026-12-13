@@ -110,7 +110,8 @@ public final class LayerLoader extends URLClassLoader {
      */
     private static boolean mojangMembers(String name) {
         return MOJANG_MEMBERS.contains(name)
-                || (name.startsWith("org.bukkit.craftbukkit.entity.") && name.indexOf('$') < 0);
+                || (name.startsWith("org.bukkit.craftbukkit.entity.") && name.indexOf('$') < 0)
+                || name.equals("org.bukkit.craftbukkit.damage.CraftDamageSource");
     }
 
     /**

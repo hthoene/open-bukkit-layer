@@ -123,5 +123,11 @@
     "url": "https://cdn.modrinth.com/data/DKY9btbd/versions/fiHLM6oY/worldguard-bukkit-7.0.21.jar",
     "version": "7.0.21",
     "sha256": "070223c535629f3f5d15f002388c1e3ae615a5f4ba051e7ccfb5d716540547a9"
+  },
+  "VillagersRemember": {
+    "source": "hangar:VillagersRemember",
+    "url": "https://hangarcdn.papermc.io/plugins/SasnycoN/VillagersRemember/versions/0.14.1-beta/PAPER/villagers-remember-paper-26.4-0.14.1-beta.jar",
+    "sha256": "fbd906f579ae07eb0eadd6fead4e1f71887d7c3945935747f36f3a96fbbcf267",
+    "version": "0.14.1-beta"
   }
 }

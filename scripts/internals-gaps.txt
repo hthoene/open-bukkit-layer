@@ -7,15 +7,11 @@
 # Band: top 500: used by a plugin ranked 1-500 or of the fixed set (work on these first)
 class org/bukkit/craftbukkit/boss/CraftBossBar | adventure-platform-bukkit (shaded by the plugins looking it up by name) reads Mojang's boss event behind a Bukkit boss bar through it to set a component title, and without it sets the title through Bukkit's BossBar as legacy text; Citizens' use is in its nms bridge, which the Citizens adapter replaces
 class io/papermc/paper/configuration/GlobalConfiguration | Paper's configuration files; Soulshale has its own configuration (plugins look these up by name and fall back)
-class io/papermc/paper/plugin/entrypoint/classloader/PaperPluginClassLoader | AdvancedServerList looks it up only to download a library for its MiniMOTD migration command (Libby's PaperLibraryManager) and fails that command without it; the server list itself never needs it
 class org/bukkit/craftbukkit/advancement/CraftAdvancement | DiscordSRV looks it up by name in its setup and never calls it; ProtocolLib's converter needs a constructor from Mojang's Advancement that Paper 26.4 does not have either
-class io/papermc/paper/plugin/entrypoint/LaunchEntryPointHandler | open: not built yet
-class io/papermc/paper/plugin/provider/PluginProvider | open: not built yet
 class io/papermc/paper/configuration/GlobalConfiguration$Proxies | Paper's configuration files; Soulshale has its own configuration (plugins look these up by name and fall back)
 class org/bukkit/craftbukkit/profile/CraftPlayerProfile | Vystorm-Core builds it by name only for players that are no Adventure audience (Spigot); on Paper's API every player is one
 method org/bukkit/craftbukkit/entity/CraftPlayer <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/server/level/ServerPlayer;)V | runtime: plugin subclasses get DetachedPlayer$Open / DetachedHuman$Open with this constructor (Detached.rewrite)
 class org/bukkit/craftbukkit/attribute/CraftAttributeInstance | Vystorm-Core looks it up by name for its client-side attribute packets and turns that feature off without it ("Client attribute packets unavailable")
-class io/papermc/paper/plugin/manager/PaperPluginManagerImpl | open: not built yet
 class ca/spottedleaf/moonrise/patches/chunk_system/io/MoonriseRegionFileIO$RegionFileType | Paper's chunk system (Moonrise); Soulshale's chunk system lives in the core and has no such internals
 class org/spigotmc/WatchdogThread | Soulshale has no Spigot watchdog thread; WorldEdit and FastAsyncWorldEdit look it up and skip feeding it
 method ca/spottedleaf/moonrise/patches/chunk_system/io/MoonriseRegionFileIO loadDataAsync(Lnet/minecraft/server/level/ServerLevel;IILca/spottedleaf/moonrise/patches/chunk_system/io/MoonriseRegionFileIO$RegionFileType;Ljava/util/function/BiConsumer;ZLca/spottedleaf/concurrentutil/util/Priority;)Lca/spottedleaf/concurrentutil/executor/Cancellable; | Paper's chunk system (Moonrise); Soulshale's chunk system lives in the core and has no such internals
@@ -41,7 +37,6 @@ method org/bukkit/craftbukkit/entity/CraftSnowball <init>(Lorg/bukkit/craftbukki
 method org/bukkit/craftbukkit/entity/CraftTNTPrimed <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/item/PrimedTnt;)V | runtime: only Citizens' net/citizensnpcs/nms classes call these, and the Citizens adapter replaces that package (compat/citizens, never loaded)
 method org/bukkit/craftbukkit/entity/CraftTrident <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/projectile/arrow/ThrownTrident;)V | runtime: only Citizens' net/citizensnpcs/nms classes call these, and the Citizens adapter replaces that package (compat/citizens, never loaded)
 method org/bukkit/craftbukkit/entity/CraftWitherSkull <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/projectile/hurtingprojectile/WitherSkull;)V | runtime: only Citizens' net/citizensnpcs/nms classes call these, and the Citizens adapter replaces that package (compat/citizens, never loaded)
-class io/papermc/paper/plugin/manager/PaperPluginInstanceManager | open: not built yet
 class org/bukkit/craftbukkit/CraftStatistic | PluginLib (MarriageMaster, Minepacks) uses it only in its reflection fallback for versions it does not know, which looks up methods (getMaterialStatistic, IScoreboardCriteria) that Paper 26 has not either; it catches the failure
 method org/bukkit/craftbukkit/entity/CraftLivingEntity <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/LivingEntity;)V | runtime: plugin subclasses (SimplePets, BetterHud) get OpenLivingEntity$Open with this constructor (Detached.rewrite)
 class org/bukkit/craftbukkit/Main | Skript looks it up only when org.bukkit.craftbukkit.CraftServer is missing; the layer has CraftServer
@@ -187,9 +182,6 @@ class ca/spottedleaf/moonrise/patches/chunk_system/scheduling/task/GenericDataLo
 class ca/spottedleaf/moonrise/patches/chunk_system/scheduling/task/GenericDataLoadTask$TaskResult | Paper's chunk system (Moonrise); Soulshale's chunk system lives in the core and has no such internals
 class io/papermc/paper/datacomponent/PaperDataComponentType | open: only Nova uses it, which needs its bootstrapper and its mixins into Paper's server classes to run at all (see the Paper plugin-loading family)
 class io/papermc/paper/datacomponent/PaperDataComponentType$ValuedImpl | open: only Nova uses it, which needs its bootstrapper and its mixins into Paper's server classes to run at all (see the Paper plugin-loading family)
-class io/papermc/paper/plugin/provider/type/paper/PaperPluginParent | open: not built yet
-class io/papermc/paper/plugin/provider/type/paper/PaperPluginParent$PaperBootstrapProvider | open: not built yet
-class io/papermc/paper/plugin/storage/ProviderStorage | open: not built yet
 class io/papermc/paper/profile/MutablePropertyMap | StormCode-Anarchia-Items makes one only to fill a game profile and catches its absence, then builds Mojang's PropertyMap from a Multimap instead (its utils.B)
 class io/papermc/paper/tag/TagEventConfig | open: only Nova's TagLoaderMixin and its RegistryEventManager use it; Nova changes Paper's server classes with mixins its bootstrapper loads (see the Paper plugin-loading family); Soulshale's server has none of them to change, so this waits for that decision
 class io/papermc/paper/world/migration/WorldMigrationSupport | open: only Nova's WorldMigrationSupportMixin names it; Nova changes Paper's server classes with mixins its bootstrapper loads (see the Paper plugin-loading family); Soulshale's server has none of them to change, so this waits for that decision
@@ -200,17 +192,12 @@ class org/bukkit/craftbukkit/inventory/CraftEntityEquipment | open: only MyPet's
 field ca/spottedleaf/moonrise/patches/chunk_system/scheduling/task/ChunkLoadTask$ChunkDataLoadTask chunkX:I | Paper's chunk system (Moonrise); Soulshale's chunk system lives in the core and has no such internals
 field ca/spottedleaf/moonrise/patches/chunk_system/scheduling/task/ChunkLoadTask$ChunkDataLoadTask chunkZ:I | Paper's chunk system (Moonrise); Soulshale's chunk system lives in the core and has no such internals
 field ca/spottedleaf/moonrise/patches/chunk_system/scheduling/task/ChunkLoadTask$ChunkDataLoadTask world:Lnet/minecraft/server/level/ServerLevel; | Paper's chunk system (Moonrise); Soulshale's chunk system lives in the core and has no such internals
-field io/papermc/paper/plugin/entrypoint/LaunchEntryPointHandler INSTANCE:Lio/papermc/paper/plugin/entrypoint/LaunchEntryPointHandler; | open: not built yet
 field io/papermc/paper/world/migration/WorldMigrationSupport DIMENSION_DIRECTORIES:Ljava/util/List; | open: only Nova's WorldMigrationSupportMixin names it; Nova changes Paper's server classes with mixins its bootstrapper loads (see the Paper plugin-loading family); Soulshale's server has none of them to change, so this waits for that decision
 method ca/spottedleaf/moonrise/patches/chunk_system/io/MoonriseRegionFileIO flushRegionStorages(Lnet/minecraft/server/level/ServerLevel;)V | Paper's chunk system (Moonrise); Soulshale's chunk system lives in the core and has no such internals
 method io/papermc/paper/FeatureHooks closeEntityManager(Lnet/minecraft/server/level/ServerLevel;Z)V | Worlds calls it only in its SimpleFoliaSupport, which it creates only when the server runs Folia (isRunningFolia); Soulshale has no region threading by design
 method io/papermc/paper/datacomponent/PaperDataComponentType bukkitToMinecraft(Lio/papermc/paper/datacomponent/DataComponentType;)Lnet/minecraft/core/component/DataComponentType; | open: only Nova uses it, which needs its bootstrapper and its mixins into Paper's server classes to run at all (see the Paper plugin-loading family)
 method io/papermc/paper/datacomponent/PaperDataComponentType convertDataComponentValue(Lnet/minecraft/core/component/DataComponentGetter;Lio/papermc/paper/datacomponent/PaperDataComponentType$ValuedImpl;)Ljava/lang/Object; | open: only Nova uses it, which needs its bootstrapper and its mixins into Paper's server classes to run at all (see the Paper plugin-loading family)
 method io/papermc/paper/datacomponent/PaperDataComponentType$ValuedImpl getHolder()Lnet/minecraft/core/Holder; | open: only Nova uses it, which needs its bootstrapper and its mixins into Paper's server classes to run at all (see the Paper plugin-loading family)
-method io/papermc/paper/plugin/entrypoint/LaunchEntryPointHandler getStorage()Ljava/util/Map; | open: not built yet
-method io/papermc/paper/plugin/provider/PluginProvider getMeta()Lio/papermc/paper/plugin/configuration/PluginMeta; | open: not built yet
-method io/papermc/paper/plugin/provider/type/paper/PaperPluginParent$PaperBootstrapProvider getSource()Ljava/nio/file/Path; | open: not built yet
-method io/papermc/paper/plugin/storage/ProviderStorage getRegisteredProviders()Ljava/lang/Iterable; | open: not built yet
 method io/papermc/paper/tag/TagEventConfig apiRegistryKey()Lio/papermc/paper/registry/RegistryKey; | open: only Nova's TagLoaderMixin and its RegistryEventManager use it; Nova changes Paper's server classes with mixins its bootstrapper loads (see the Paper plugin-loading family); Soulshale's server has none of them to change, so this waits for that decision
 method io/papermc/paper/world/migration/WorldFolderMigration migrateApiWorld(Lnet/minecraft/world/level/storage/LevelStorageSource$LevelStorageAccess;Lnet/minecraft/core/HolderLookup$Provider;Ljava/lang/String;Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/resources/ResourceKey;)V | open: Worlds calls it in createAsync only for a world with a legacy name (a world folder of the older layout it migrates); Soulshale's world layouts are the core's
 method org/bukkit/craftbukkit/attribute/CraftAttributeMap <init>(Lnet/minecraft/world/entity/ai/attributes/AttributeMap;)V | open: not built yet
@@ -220,16 +207,6 @@ method org/bukkit/craftbukkit/event/CraftEventFactory handleBlockDropItemEvent(L
 method org/bukkit/craftbukkit/generator/CraftLimitedRegion createEntity(Lorg/bukkit/Location;Ljava/lang/Class;Z)Lnet/minecraft/world/entity/Entity; | open: not built yet
 method org/bukkit/craftbukkit/inventory/CraftEntityEquipment <init>(Lorg/bukkit/craftbukkit/entity/CraftLivingEntity;)V | open: not built yet
 class io/papermc/paper/configuration/WorldConfiguration$Entities | Paper's configuration files; Soulshale has its own configuration (plugins look these up by name and fall back)
-class io/papermc/paper/plugin/entrypoint/Entrypoint | open: not built yet
-class io/papermc/paper/plugin/entrypoint/EntrypointHandler | open: not built yet
-class io/papermc/paper/plugin/lifecycle/event/LifecycleEventRunner | open: not built yet
-class io/papermc/paper/plugin/lifecycle/event/registrar/PaperRegistrar | open: not built yet
-class io/papermc/paper/plugin/lifecycle/event/registrar/RegistrarEventImpl$ReloadableImpl | open: not built yet
-class io/papermc/paper/plugin/provider/source/FileProviderSource | open: not built yet
-class io/papermc/paper/plugin/provider/type/paper/PaperPluginParent$PaperServerPluginProvider | open: not built yet
-class io/papermc/paper/plugin/storage/BootstrapProviderStorage | open: not built yet
-class io/papermc/paper/plugin/storage/ServerPluginProviderStorage | open: not built yet
-class io/papermc/paper/plugin/storage/SimpleProviderStorage | open: not built yet
 field io/papermc/paper/configuration/WorldConfiguration entities:Lio/papermc/paper/configuration/WorldConfiguration$Entities; | Paper's configuration files; Soulshale has its own configuration (plugins look these up by name and fall back)
 method org/bukkit/craftbukkit/entity/CraftLeash <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/decoration/LeashFenceKnotEntity;)V | runtime: only Citizens' net/citizensnpcs/nms classes call these, and the Citizens adapter replaces that package (compat/citizens, never loaded)
 method org/bukkit/craftbukkit/entity/CraftMinecartChest <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/vehicle/minecart/MinecartChest;)V | runtime: only Citizens' net/citizensnpcs/nms classes call these, and the Citizens adapter replaces that package (compat/citizens, never loaded)

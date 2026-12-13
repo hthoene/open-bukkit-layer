@@ -133,8 +133,12 @@ final class ScenarioProbe implements CommandExecutor {
             case "plugins" -> {
                 List<Object> enabled = new ArrayList<>();
                 List<Object> disabled = new ArrayList<>();
+                // Only the named plugins when names are given (the servers' own plugins differ).
+                List<String> only = Arrays.asList(a);
                 for (var p : Bukkit.getPluginManager().getPlugins()) {
-                    (p.isEnabled() ? enabled : disabled).add(p.getName());
+                    if (only.isEmpty() || only.contains(p.getName())) {
+                        (p.isEnabled() ? enabled : disabled).add(p.getName());
+                    }
                 }
                 enabled.sort(null);
                 disabled.sort(null);

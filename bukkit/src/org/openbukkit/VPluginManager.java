@@ -4,10 +4,13 @@ package org.openbukkit;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 
 import io.papermc.paper.plugin.configuration.PluginMeta;
+import io.papermc.paper.plugin.manager.PaperPluginInstanceManager;
+import io.papermc.paper.plugin.manager.PaperPluginManagerImpl;
 import java.io.File;
 import java.lang.foreign.MemorySegment;
 import java.lang.reflect.Method;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -38,12 +41,16 @@ import org.openbukkit.jvm.Native;
  * Plugins, event dispatch and Bukkit's permission registry, behind the server's
  * {@link SimplePluginManager} (which delegates to it as on Paper). Permission plugins replace the
  * public maps of that manager ({@code permissions}, {@code defaultPerms}, {@code permSubs},
- * {@code defSubs}) by reflection, so every method here reads those fields anew.
+ * {@code defSubs}) by reflection, so every method here reads those fields anew. The plugins are
+ * those of Paper's {@link PaperPluginInstanceManager} (its {@code plugins} and {@code lookupNames},
+ * which plugin managers like PlugManX edit by reflection), behind Paper's
+ * {@link PaperPluginManagerImpl}, the object plugins find in {@code SimplePluginManager.paperPluginManager}.
  */
 public abstract class VPluginManager implements org.bukkit.plugin.PluginManager {
     static final java.lang.invoke.MethodHandle NEW = Impl.constructor(VPluginManager.class, SimplePluginManager.class);
 
-    final Map<String, Plugin> plugins = new LinkedHashMap<>();
+    /** The loaded plugins in load order and by lower-case name ({@code PaperPluginManagerImpl.instanceManager}). */
+    final PaperPluginInstanceManager instances = new PaperPluginInstanceManager();
     /** Names of the plugins loaded from a {@code paper-plugin.yml}. */
     final Set<String> paperPlugins = new HashSet<>();
     /** Plugins an admin disabled for good: not loaded, listed as disabled. */
@@ -61,7 +68,7 @@ public abstract class VPluginManager implements org.bukkit.plugin.PluginManager 
         SimplePluginManager spm = new SimplePluginManager(server, commandMap);
         try {
             VPluginManager pm = (VPluginManager) NEW.invokeExact(spm);
-            spm.paperPluginManager = pm;
+            spm.paperPluginManager = new PaperPluginManagerImpl(pm, pm.instances);
             return pm;
         } catch (Throwable t) {
             throw Native.rethrow(t);
@@ -112,21 +119,12 @@ public abstract class VPluginManager implements org.bukkit.plugin.PluginManager 
 
     @Override
     public synchronized Plugin getPlugin(String name) {
-        Plugin p = plugins.get(name);
-        if (p == null) {
-            for (Plugin q : plugins.values()) {
-                if (q.getName().equalsIgnoreCase(name)
-                        || q.getPluginMeta().getProvidedPlugins().contains(name)) {
-                    return q;
-                }
-            }
-        }
-        return p;
+        return instances.getPlugin(name);
     }
 
     @Override
     public synchronized Plugin[] getPlugins() {
-        return plugins.values().toArray(Plugin[]::new);
+        return instances.getPlugins();
     }
 
     @Override
@@ -137,7 +135,7 @@ public abstract class VPluginManager implements org.bukkit.plugin.PluginManager 
 
     @Override
     public boolean isPluginEnabled(Plugin plugin) {
-        return plugin != null && plugins.containsValue(plugin) && plugin.isEnabled();
+        return instances.isPluginEnabled(plugin);
     }
 
     private static final Method SET_ENABLED;
@@ -198,6 +196,7 @@ public abstract class VPluginManager implements org.bukkit.plugin.PluginManager 
         if (!plugin.isEnabled() || !(plugin instanceof JavaPlugin java)) {
             return;
         }
+        plugin.getLogger().info("Disabling " + plugin.getPluginMeta().getDisplayName());
         try {
             SET_ENABLED.invoke(java, false);
         } catch (java.lang.reflect.InvocationTargetException e) {
@@ -229,10 +228,12 @@ public abstract class VPluginManager implements org.bukkit.plugin.PluginManager 
     synchronized void reportHosted() {
         List<PluginMeta> list = new java.util.ArrayList<>();
         Set<String> paper = new HashSet<>(paperPlugins);
-        for (Plugin p : plugins.values()) {
+        Map<String, Plugin> loaded = new HashMap<>();
+        for (Plugin p : instances.getPlugins()) {
             list.add(p.getPluginMeta());
+            loaded.putIfAbsent(p.getPluginMeta().getName(), p);
         }
-        Set<String> listed = new HashSet<>(plugins.keySet());
+        Set<String> listed = new HashSet<>(loaded.keySet());
         for (Map<String, Layer.Candidate> other : List.of(parked, found)) {
             for (Layer.Candidate c : other.values()) {
                 if (listed.add(c.description().getName())) {
@@ -248,7 +249,7 @@ public abstract class VPluginManager implements org.bukkit.plugin.PluginManager 
         MemorySegment records = s.alloc(Math.max(1, count) * SoulHosting.HostedPlugin.SIZE);
         for (int i = 0; i < count; i++) {
             PluginMeta meta = list.get(i);
-            Plugin p = plugins.get(meta.getName());
+            Plugin p = loaded.get(meta.getName());
             MemorySegment r = records.asSlice(i * SoulHosting.HostedPlugin.SIZE, SoulHosting.HostedPlugin.SIZE);
             r.set(JAVA_INT, SoulHosting.HostedPlugin.size, (int) SoulHosting.HostedPlugin.SIZE);
             r.set(JAVA_INT, SoulHosting.HostedPlugin.enabled, p != null && p.isEnabled() ? 1 : 0);
@@ -282,7 +283,7 @@ public abstract class VPluginManager implements org.bukkit.plugin.PluginManager 
 
     @Override
     public void disablePlugins() {
-        List<Plugin> list = new java.util.ArrayList<>(plugins.values());
+        List<Plugin> list = new java.util.ArrayList<>(List.of(instances.getPlugins()));
         Collections.reverse(list);
         for (Plugin p : list) {
             disablePlugin(p);
@@ -292,7 +293,7 @@ public abstract class VPluginManager implements org.bukkit.plugin.PluginManager 
     @Override
     public void clearPlugins() {
         disablePlugins();
-        plugins.clear();
+        instances.clearPlugins();
         paperPlugins.clear();
         reportHosted();
         HandlerList.unregisterAll();

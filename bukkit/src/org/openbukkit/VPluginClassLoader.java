@@ -15,9 +15,10 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 /**
  * The class loader of one plugin jar: the API and the layer first, then the jar, then its
- * {@code libraries:}, then the classes of the other plugins (Bukkit's shared class lookup).
+ * {@code libraries:}, then the classes of the other plugins (Bukkit's shared class lookup). A Paper
+ * plugin's loader is the subclass {@link io.papermc.paper.plugin.entrypoint.classloader.PaperPluginClassLoader}.
  */
-public final class VPluginClassLoader extends URLClassLoader implements ConfiguredPluginClassLoader {
+public class VPluginClassLoader extends URLClassLoader implements ConfiguredPluginClassLoader {
     static {
         ClassLoader.registerAsParallelCapable();
     }
@@ -51,7 +52,10 @@ public final class VPluginClassLoader extends URLClassLoader implements Configur
         return bytes;
     }
 
-    VPluginClassLoader(
+    // Listed at once for the shared class lookup; PaperPluginClassLoader only adds a field that
+    // lookups never read.
+    @SuppressWarnings("this-escape")
+    protected VPluginClassLoader(
             File file,
             PluginDescriptionFile description,
             File dataFolder,

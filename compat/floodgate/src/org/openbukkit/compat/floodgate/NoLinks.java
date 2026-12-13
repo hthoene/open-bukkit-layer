@@ -8,7 +8,7 @@ import org.geysermc.floodgate.api.link.PlayerLink;
 import org.geysermc.floodgate.util.LinkedPlayer;
 
 /** Account linking is off: no Bedrock account is linked to a Java one. */
-final class NoLinks implements PlayerLink {
+public final class NoLinks implements PlayerLink {
     static final NoLinks INSTANCE = new NoLinks();
 
     private NoLinks() {}

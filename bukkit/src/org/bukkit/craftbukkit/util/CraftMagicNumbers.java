@@ -49,4 +49,30 @@ public final class CraftMagicNumbers {
         net.minecraft.world.level.block.Block block = getBlock(material);
         return block == null ? null : block.defaultBlockState();
     }
+
+    /** The block state of a legacy material with a data value (ProtocolLib's {@code WrappedBlockData}). */
+    public static net.minecraft.world.level.block.state.BlockState getBlock(Material material, byte data) {
+        NmsMode.require("CraftMagicNumbers.getBlock");
+        org.bukkit.block.data.BlockData block = org.openbukkit.LegacyMaterials.blockData(material, data);
+        return block == null
+                ? net.minecraft.world.level.block.Blocks.AIR.defaultBlockState()
+                : ((org.bukkit.craftbukkit.block.data.CraftBlockData) block).getState();
+    }
+
+    @SuppressWarnings("deprecation")
+    public static net.minecraft.world.level.block.state.BlockState getBlock(org.bukkit.material.MaterialData data) {
+        return getBlock(data.getItemType(), data.getData());
+    }
+
+    /** The legacy material and data value of a block state. */
+    public static org.bukkit.material.MaterialData getMaterial(net.minecraft.world.level.block.state.BlockState state) {
+        NmsMode.require("CraftMagicNumbers.getMaterial");
+        return org.openbukkit.LegacyMaterials.data(org.bukkit.craftbukkit.block.data.CraftBlockData.fromData(state));
+    }
+
+    /** The legacy data value of a block state (ProtocolLib's {@code WrappedBlockData.getData}). */
+    @SuppressWarnings("deprecation")
+    public static byte toLegacyData(net.minecraft.world.level.block.state.BlockState state) {
+        return getMaterial(state).getData();
+    }
 }

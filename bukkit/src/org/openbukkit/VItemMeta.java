@@ -76,23 +76,28 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
                     ? (NmsMode.attached() ? Impl.of(VSkullMetaHandle.class) : Impl.of(VSkullMeta.class))
                             .getDeclaredConstructor()
                             .newInstance()
-                    : extra.length == 1 && extra[0] == org.bukkit.inventory.meta.PotionMeta.class
-                            ? Impl.of(VPotionMeta.class)
+                    : type == Material.WRITTEN_BOOK && NmsMode.attached()
+                            ? Impl.of(org.bukkit.craftbukkit.inventory.CraftMetaBookSigned.class)
                                     .getDeclaredConstructor()
                                     .newInstance()
-                            : extra.length == 1 && extra[0] == org.bukkit.inventory.meta.FireworkMeta.class
-                                    ? Impl.of(VFireworkMeta.class)
+                            : extra.length == 1 && extra[0] == org.bukkit.inventory.meta.PotionMeta.class
+                                    ? Impl.of(VPotionMeta.class)
                                             .getDeclaredConstructor()
                                             .newInstance()
-                                    : extra.length > 0 && VMetaKinds.base(extra[0]) != null
-                                            ? Impl.of(
-                                                            VMetaKinds.base(extra[0]),
-                                                            java.util.Arrays.copyOfRange(extra, 1, extra.length))
+                                    : extra.length == 1 && extra[0] == org.bukkit.inventory.meta.FireworkMeta.class
+                                            ? Impl.of(VFireworkMeta.class)
                                                     .getDeclaredConstructor()
                                                     .newInstance()
-                                            : Impl.of(VItemMeta.class, extra)
-                                                    .getDeclaredConstructor()
-                                                    .newInstance();
+                                            : extra.length > 0 && VMetaKinds.base(extra[0]) != null
+                                                    ? Impl.of(
+                                                                    VMetaKinds.base(extra[0]),
+                                                                    java.util.Arrays.copyOfRange(
+                                                                            extra, 1, extra.length))
+                                                            .getDeclaredConstructor()
+                                                            .newInstance()
+                                                    : Impl.of(VItemMeta.class, extra)
+                                                            .getDeclaredConstructor()
+                                                            .newInstance();
             m.type = type;
             return m;
         } catch (ReflectiveOperationException e) {

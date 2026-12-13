@@ -53,6 +53,32 @@ final class NmsBridge implements NmsHost {
         return Nms.start(Path.of(dir), packs);
     }
 
+    static Object damageSource(org.bukkit.damage.DamageSource source) {
+        @SuppressWarnings("unchecked")
+        var type =
+                (net.minecraft.core.Holder<net.minecraft.world.damagesource.DamageType>) NmsRegistries.registryHolder(
+                        "damage_type", source.getDamageType().getKey());
+        if (type == null) {
+            throw new IllegalArgumentException(
+                    "unknown damage type " + source.getDamageType().getKey());
+        }
+        var causing = mirror(source.getCausingEntity());
+        var direct = mirror(source.getDirectEntity());
+        if (causing != null || direct != null) {
+            return new net.minecraft.world.damagesource.DamageSource(type, direct, causing);
+        }
+        Location at = source.getDamageLocation();
+        if (at != null) {
+            return new net.minecraft.world.damagesource.DamageSource(
+                    type, new net.minecraft.world.phys.Vec3(at.getX(), at.getY(), at.getZ()));
+        }
+        return new net.minecraft.world.damagesource.DamageSource(type);
+    }
+
+    private static net.minecraft.world.entity.Entity mirror(org.bukkit.entity.Entity entity) {
+        return entity instanceof VEntity v ? (net.minecraft.world.entity.Entity) handle(v) : null;
+    }
+
     static Object handle(VEntity entity) {
         if (entity instanceof DetachedHuman d) {
             return d.entity;
@@ -669,6 +695,44 @@ final class NmsBridge implements NmsHost {
     @Override
     public Path levelDirectory() {
         return Layer.server.getLevelDirectory();
+    }
+
+    /** {@code commands} 1.5 reads and writes the server's command storage. */
+    private static final boolean COMMAND_STORAGE = SoulCommands.hostMinor() >= 5;
+
+    @Override
+    public byte[] commandStorage(String id) {
+        if (!COMMAND_STORAGE) {
+            return null;
+        }
+        var s = Native.scratch();
+        Ctx.check(SoulCommands.storage(Native.plugin, s.str(id), Native.sink(s)), "storage");
+        return Native.sunkBytes();
+    }
+
+    @Override
+    public boolean setCommandStorage(String id, byte[] nbt) {
+        if (!COMMAND_STORAGE) {
+            return false;
+        }
+        var s = Native.scratch();
+        MemorySegment data = s.alloc(Math.max(nbt.length, 1));
+        MemorySegment.copy(nbt, 0, data, JAVA_BYTE, 0, nbt.length);
+        MemorySegment bytes = s.alloc(SoulCore.Bytes.SIZE);
+        bytes.set(ADDRESS, SoulCore.Bytes.ptr, data);
+        bytes.set(JAVA_LONG, SoulCore.Bytes.len, nbt.length);
+        Ctx.check(SoulCommands.set_storage(Native.plugin, s.str(id), bytes), "set_storage");
+        return true;
+    }
+
+    @Override
+    public List<String> commandStorageKeys() {
+        if (!COMMAND_STORAGE) {
+            return null;
+        }
+        Native.scratch();
+        List<String> ids = Native.strings(sink -> SoulCommands.storage_keys(Native.plugin, sink));
+        return ids == null ? List.of() : ids;
     }
 
     @Override
@@ -1290,6 +1354,15 @@ final class NmsBridge implements NmsHost {
             net.kyori.adventure.text.Component.class,
             Object.class);
 
+    private static final java.lang.invoke.MethodHandle NEW_ANVIL_VIEW = Impl.constructor(
+            org.bukkit.craftbukkit.inventory.view.CraftAnvilView.class,
+            VPlayer.class,
+            VInventory.class,
+            net.kyori.adventure.text.Component.class,
+            Object.class);
+    private static final java.lang.invoke.MethodHandle NEW_ANVIL_INVENTORY = Impl.constructor(
+            org.bukkit.craftbukkit.inventory.CraftInventoryAnvil.class, net.minecraft.world.inventory.AnvilMenu.class);
+
     @Override
     public Object bukkitView(Object menu) {
         if (menu instanceof net.minecraft.world.inventory.InventoryMenu inventory) {
@@ -1313,14 +1386,22 @@ final class NmsBridge implements NmsHost {
             return null;
         }
         var m = (net.minecraft.world.inventory.AbstractContainerMenu) menu;
-        net.minecraft.world.Container top =
-                m.slots.isEmpty() ? new net.minecraft.world.SimpleContainer(0) : m.getSlot(0).container;
         try {
-            var view = (org.bukkit.inventory.InventoryView) NEW_VIEW.invoke(
-                    viewer,
-                    (VInventory) new org.bukkit.craftbukkit.inventory.CraftInventory(top),
-                    net.kyori.adventure.text.Component.empty(),
-                    menu);
+            // Paper's anvil menus have an anvil view (AnvilGUI casts to it).
+            var view = m instanceof net.minecraft.world.inventory.AnvilMenu anvil
+                    ? (org.bukkit.inventory.InventoryView) NEW_ANVIL_VIEW.invoke(
+                            viewer,
+                            (VInventory) NEW_ANVIL_INVENTORY.invoke(anvil),
+                            net.kyori.adventure.text.Component.empty(),
+                            menu)
+                    : (org.bukkit.inventory.InventoryView) NEW_VIEW.invoke(
+                            viewer,
+                            (VInventory) new org.bukkit.craftbukkit.inventory.CraftInventory(
+                                    m.slots.isEmpty()
+                                            ? new net.minecraft.world.SimpleContainer(0)
+                                            : m.getSlot(0).container),
+                            net.kyori.adventure.text.Component.empty(),
+                            menu);
             VIEWS.put(menu, view);
             return view;
         } catch (Throwable t) {

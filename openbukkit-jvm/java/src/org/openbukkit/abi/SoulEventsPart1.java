@@ -5,7 +5,7 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 1 of the constants and records of {@link SoulEvents} 1.31, reached through {@code SoulEvents}. */
+/** Part 1 of the constants and records of {@link SoulEvents} 1.32, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     SoulEventsPart1() {}
@@ -257,6 +257,8 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
         public static final int PLAYER_ITEM_FRAME_CHANGE = 315;
         public static final int COOKIE_RESPONSE = 316;
         public static final int PERMISSIONS_CHANGED = 317;
+        public static final int PLAYER_PICK_BLOCK = 318;
+        public static final int PLAYER_PICK_ENTITY = 319;
         public static final int ENTITIES_LOAD = 1816;
         public static final int ENTITIES_UNLOAD = 1817;
         public static final int SERVER_LIST_PING = 2566;

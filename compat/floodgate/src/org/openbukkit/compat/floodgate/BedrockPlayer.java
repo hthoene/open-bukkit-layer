@@ -17,7 +17,7 @@ import org.openbukkit.abi.*;
 import org.openbukkit.jvm.Native;
 
 /** A player of Soulshale's Bedrock frontend, from what the frontend learnt at the login. */
-final class BedrockPlayer implements FloodgatePlayer {
+public final class BedrockPlayer implements FloodgatePlayer {
     private final UUID uuid;
     private final String javaName;
     private final String username;

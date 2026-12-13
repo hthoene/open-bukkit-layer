@@ -30,7 +30,7 @@ import org.bukkit.potion.PotionEffectType;
  * axolotls and tropical fish, spawn eggs, armor stands and firework stars. Each reads and writes
  * its components in the meta's component map.
  */
-final class VMetaKinds {
+public final class VMetaKinds {
     private VMetaKinds() {}
 
     /** The meta class of a kind of meta (its API interface), null for one without its own. */

@@ -369,30 +369,13 @@ final class PlayerEvents {
             return null;
         }
         net.kyori.adventure.key.Key key = net.kyori.adventure.key.Key.key(id);
-        return EventStates.Fire.of(e, new CustomClick(key, VGameConnection.of(p), payload));
-    }
-
-    /** Paper's custom click event with the action's payload. */
-    static final class CustomClick extends io.papermc.paper.event.player.PlayerCustomClickEvent {
-        private final String payload;
-
-        CustomClick(
-                net.kyori.adventure.key.Key id,
-                io.papermc.paper.connection.PlayerCommonConnection connection,
-                String payload) {
-            super(id, connection);
-            this.payload = payload;
-        }
-
-        @Override
-        public net.kyori.adventure.nbt.api.BinaryTagHolder getTag() {
-            return payload.isEmpty() ? null : net.kyori.adventure.nbt.api.BinaryTagHolder.binaryTagHolder(payload);
-        }
-
-        @Override
-        public io.papermc.paper.dialog.DialogResponseView getDialogResponseView() {
-            return payload.isEmpty() ? null : new VDialogs.Response(payload);
-        }
+        return EventStates.Fire.of(
+                e,
+                new io.papermc.paper.event.player.PaperPlayerCustomClickEvent(
+                        key,
+                        VGameConnection.of(p),
+                        payload.isEmpty() ? null : net.kyori.adventure.nbt.api.BinaryTagHolder.binaryTagHolder(payload),
+                        payload.isEmpty() ? null : new VDialogs.Response(payload)));
     }
 
     /** The action of a player who falls asleep: the server fires the event only when sleeping is allowed. */

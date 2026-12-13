@@ -599,7 +599,11 @@ public final class NmsMode {
             // Paper's MinecraftServer.currentTick (a static field plugins read): set at each tick start.
             Layer.server.scheduler.sync(
                     null,
-                    () -> org.openbukkit.nms.PaperMembers.serverTick(Layer.server.getCurrentTick()),
+                    () -> {
+                        int tick = Layer.server.getCurrentTick();
+                        VFolia.tick = tick;
+                        org.openbukkit.nms.PaperMembers.serverTick(tick);
+                    },
                     0,
                     1,
                     VScheduler.GLOBAL);

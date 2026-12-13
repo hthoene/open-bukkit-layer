@@ -27,6 +27,9 @@ public final class PaperAdventure {
 
     public static Component asAdventure(net.minecraft.network.chat.Component text) {
         NmsMode.require("PaperAdventure.asAdventure");
+        if (text instanceof AdventureComponent a) {
+            return a.adventure;
+        }
         return text == null
                 ? Component.empty()
                 : GsonComponentSerializer.gson().deserialize(org.openbukkit.nms.Values.toJson(text));

@@ -521,10 +521,14 @@ final class PaperMemberTable {
                                         "(" + L_SERVER_LEVEL + ")V",
                                         "removeLevel")),
                         // currentTick: the server's tick, set each tick while NMS mode runs (PaperMembers.serverTick);
-                        // worldLoaderContext: the data packs' registries (set on the shadow server)
+                        // worldLoaderContext: the data packs' registries (set on the shadow server);
+                        // entitySchedulerTickList: the entities' task lists (set by the layer, VFolia)
                         List.of(
                                 new Field("currentTick", "I", ClassFile.ACC_STATIC | ClassFile.ACC_VOLATILE),
-                                new Field("worldLoaderContext", "Lnet/minecraft/server/WorldLoader$DataLoadContext;")),
+                                new Field("worldLoaderContext", "Lnet/minecraft/server/WorldLoader$DataLoadContext;"),
+                                new Field(
+                                        "entitySchedulerTickList",
+                                        "Lio/papermc/paper/threadedregions/EntityScheduler$EntitySchedulerTickList;")),
                         List.of()));
     }
 

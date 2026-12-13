@@ -36,7 +36,10 @@ final class NmsBridge implements NmsHost {
         Nms.bootstrap(INSTANCE);
         org.openbukkit.nms.DataFixerLease.keep(NmsMode.dataFixerKeep);
         try {
-            Nms.allocate();
+            // Paper's entity task lists, which plugins read through the server (MagicSpells)
+            net.minecraft.server.MinecraftServer.class
+                    .getField("entitySchedulerTickList")
+                    .set(Nms.allocate(), VFolia.ENTITY_SCHEDULERS);
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException(e);
         }

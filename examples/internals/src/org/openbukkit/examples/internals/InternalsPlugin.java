@@ -39,7 +39,8 @@ import org.bukkit.plugin.java.JavaPlugin;
  * server thread (FastAsyncWorldEdit), written books with pages as Mojang's texts (TPort) and the mend event
  * (eco); particles with their data as Mojang's options (ProtocolLib, PacketEvents), potion effect and damage
  * types (ProtocolLib), classes plugins look up by name (PacketEvents, ViaVersion, DiscordSRV, EssentialsX) and a
- * Bukkit inventory opened as a Mojang menu with a title of the plugin's own (Bookshelf, TPort). The
+ * Bukkit inventory opened as a Mojang menu with a title of the plugin's own (Bookshelf, TPort);
+ * trades as Mojang's offers and back (ProtocolLib). The
  * Mojang handles are looked up by name ({@code getHandle()}), the internals are linked directly. The
  * scenario test compares the reports of both servers.
  */
@@ -224,6 +225,7 @@ public final class InternalsPlugin extends JavaPlugin implements Listener {
                 case "names" -> names();
                 case "container" -> openContainer(player);
                 case "container_after" -> containerAfter(player);
+                case "merchant" -> merchant();
                 default -> {
                     return false;
                 }
@@ -546,5 +548,91 @@ public final class InternalsPlugin extends JavaPlugin implements Listener {
                                 .mapToInt(org.bukkit.inventory.ItemStack::getAmount)
                                 .sum()
                         + ", cursor " + player.getItemOnCursor().getType() + ", events " + clicks);
+    }
+
+    /** ProtocolLib's converter of trade lists: Bukkit's recipes to Mojang's offers and back. */
+    private void merchant() throws ReflectiveOperationException {
+        var named = new org.bukkit.inventory.ItemStack(org.bukkit.Material.BOOK, 2);
+        named.editMeta(m -> m.displayName(net.kyori.adventure.text.Component.text("Ledger")));
+        var recipe = new org.bukkit.inventory.MerchantRecipe(
+                new org.bukkit.inventory.ItemStack(org.bukkit.Material.DIAMOND, 3), 3, 12, false, 5, 0.2f, 4, -2, true);
+        recipe.addIngredient(new org.bukkit.inventory.ItemStack(org.bukkit.Material.EMERALD, 7));
+        recipe.addIngredient(named);
+        var craft = org.bukkit.craftbukkit.inventory.CraftMerchantRecipe.fromBukkit(recipe);
+        getLogger()
+                .info("merchant same recipe: "
+                        + (org.bukkit.craftbukkit.inventory.CraftMerchantRecipe.fromBukkit(craft) == craft));
+        net.minecraft.world.item.trading.MerchantOffer offer = craft.toMinecraft();
+        getLogger().info("merchant offer: " + offer(offer));
+        getLogger().info("merchant back: " + recipe(asBukkit(offer)));
+        var single = new org.bukkit.inventory.MerchantRecipe(
+                new org.bukkit.inventory.ItemStack(org.bukkit.Material.APPLE), 1);
+        single.addIngredient(new org.bukkit.inventory.ItemStack(org.bukkit.Material.EMERALD));
+        getLogger()
+                .info("merchant single: "
+                        + offer(org.bukkit.craftbukkit.inventory.CraftMerchantRecipe.fromBukkit(single)
+                                .toMinecraft()));
+        var mojang = new net.minecraft.world.item.trading.MerchantOffer(
+                new net.minecraft.world.item.trading.ItemCost(net.minecraft.world.item.Items.EMERALD, 5),
+                java.util.Optional.empty(),
+                new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.SADDLE),
+                1,
+                10,
+                2,
+                0.05f);
+        getLogger().info("merchant from mojang: " + recipe(asBukkit(mojang)));
+        try {
+            org.bukkit.craftbukkit.inventory.CraftMerchantRecipe.fromBukkit(new org.bukkit.inventory.MerchantRecipe(
+                            new org.bukkit.inventory.ItemStack(org.bukkit.Material.APPLE), 1))
+                    .toMinecraft();
+            getLogger().info("merchant no ingredients: made");
+        } catch (IllegalStateException e) {
+            getLogger().info("merchant no ingredients: " + e.getMessage());
+        }
+    }
+
+    private static org.bukkit.inventory.MerchantRecipe asBukkit(net.minecraft.world.item.trading.MerchantOffer offer)
+            throws ReflectiveOperationException {
+        return (org.bukkit.inventory.MerchantRecipe)
+                offer.getClass().getMethod("asBukkit").invoke(offer);
+    }
+
+    private static String offer(net.minecraft.world.item.trading.MerchantOffer o) throws ReflectiveOperationException {
+        return "a=" + cost(o.getItemCostA()) + " b=" + o.getItemCostB().map(InternalsPlugin::cost) + " result="
+                + o.getResult() + " uses="
+                + o.getUses() + "/" + o.getMaxUses() + " exp=" + o.shouldRewardExp() + " xp=" + o.getXp()
+                + " multiplier=" + o.getPriceMultiplier() + " demand=" + o.getDemand() + " special="
+                + o.getSpecialPriceDiff() + " ignoreDiscounts="
+                + o.getClass().getField("ignoreDiscounts").getBoolean(o);
+    }
+
+    /** A trade's cost: its item and count, its name and whether it takes the plain item and the named one. */
+    private static String cost(net.minecraft.world.item.trading.ItemCost c) {
+        var named = new net.minecraft.world.item.ItemStack(c.item(), c.count());
+        named.set(
+                net.minecraft.core.component.DataComponents.CUSTOM_NAME,
+                net.minecraft.network.chat.Component.literal("Ledger"));
+        var name = c.itemStack().get(net.minecraft.core.component.DataComponents.CUSTOM_NAME);
+        return c.item().getRegisteredName() + "x" + c.count() + (name == null ? "" : " '" + name.getString() + "'")
+                + " plain=" + c.test(new net.minecraft.world.item.ItemStack(c.item(), c.count())) + " named="
+                + c.test(named);
+    }
+
+    private static String recipe(org.bukkit.inventory.MerchantRecipe r) {
+        return r.getClass().getSimpleName() + " ingredients="
+                + r.getIngredients().stream().map(InternalsPlugin::stack).toList() + " result=" + stack(r.getResult())
+                + " uses=" + r.getUses() + "/" + r.getMaxUses() + " exp=" + r.hasExperienceReward() + " xp="
+                + r.getVillagerExperience() + " multiplier=" + r.getPriceMultiplier() + " demand=" + r.getDemand()
+                + " special=" + r.getSpecialPrice() + " ignoreDiscounts=" + r.shouldIgnoreDiscounts();
+    }
+
+    private static String stack(org.bukkit.inventory.ItemStack s) {
+        return s.getType() + "x" + s.getAmount()
+                + (s.hasItemMeta() && s.getItemMeta().hasDisplayName()
+                        ? " '"
+                                + net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText()
+                                        .serialize(s.getItemMeta().displayName())
+                                + "'"
+                        : "");
     }
 }

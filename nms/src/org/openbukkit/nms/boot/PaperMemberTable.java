@@ -212,6 +212,62 @@ final class PaperMemberTable {
                         .return_());
     }
 
+    private static final String COOKIE = "net/minecraft/server/network/CommonListenerCookie";
+    private static final String L_KEEP_ALIVE = "Lio/papermc/paper/util/KeepAlive;";
+
+    /**
+     * Paper's {@code CommonListenerCookie} components {@code channels} (the plugin channels the
+     * client registered) and {@code keepAlive}, with its constructor of seven: Mojang's five, then
+     * both (NpcPlugin builds the connection of an NPC with it). Mojang's own constructor gives a
+     * cookie an empty channel set and a new keep-alive state.
+     */
+    private static Map.Entry<String, Addition> cookie() {
+        ClassDesc self = ClassDesc.ofInternalName(COOKIE);
+        ClassDesc set = ClassDesc.of("java.util.Set");
+        ClassDesc keepAlive = ClassDesc.ofDescriptor(L_KEEP_ALIVE);
+        String mojang = "(Lcom/mojang/authlib/GameProfile;ILnet/minecraft/server/level/ClientInformation;Z"
+                + "Lnet/minecraft/server/network/ClientDebugInfo;";
+        Member constructor = new Member(
+                ConstantDescs.INIT_NAME,
+                mojang + "Ljava/util/Set;" + L_KEEP_ALIVE + ")V",
+                ClassFile.ACC_PUBLIC,
+                code -> code.aload(0)
+                        .aload(1)
+                        .iload(2)
+                        .aload(3)
+                        .iload(4)
+                        .aload(5)
+                        .invokespecial(self, ConstantDescs.INIT_NAME, MethodTypeDesc.ofDescriptor(mojang + ")V"))
+                        .aload(0)
+                        .aload(6)
+                        .putfield(self, "channels", set)
+                        .aload(0)
+                        .aload(7)
+                        .putfield(self, "keepAlive", keepAlive)
+                        .return_());
+        ClassDesc hashSet = ClassDesc.of("java.util.HashSet");
+        return add(
+                COOKIE,
+                List.of(
+                        constructor,
+                        MojangLoader.getter(COOKIE, "channels", "Ljava/util/Set;", "channels", "Ljava/util/Set;"),
+                        MojangLoader.getter(COOKIE, "keepAlive", L_KEEP_ALIVE, "keepAlive", L_KEEP_ALIVE)),
+                List.of(new Field("channels", "Ljava/util/Set;"), new Field("keepAlive", L_KEEP_ALIVE)),
+                List.of(
+                        init(
+                                "channels",
+                                "Ljava/util/Set;",
+                                c -> c.new_(hashSet)
+                                        .dup()
+                                        .invokespecial(hashSet, ConstantDescs.INIT_NAME, ConstantDescs.MTD_void)),
+                        init(
+                                "keepAlive",
+                                L_KEEP_ALIVE,
+                                c -> c.new_(keepAlive)
+                                        .dup()
+                                        .invokespecial(keepAlive, ConstantDescs.INIT_NAME, ConstantDescs.MTD_void))));
+    }
+
     /** Paper's {@code CustomData.contains(key)}: whether the custom data has a value of that key. */
     private static Member customDataContains() {
         ClassDesc compound = ClassDesc.of("net.minecraft.nbt.CompoundTag");
@@ -420,6 +476,7 @@ final class PaperMemberTable {
         all.addAll(entries6());
         all.addAll(entries7());
         all.addAll(entries8());
+        all.add(cookie());
         return List.copyOf(all);
     }
 

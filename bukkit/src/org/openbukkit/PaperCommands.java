@@ -17,6 +17,7 @@ import io.papermc.paper.plugin.lifecycle.event.LifecycleEventOwner;
 import io.papermc.paper.plugin.lifecycle.event.handler.LifecycleEventHandler;
 import io.papermc.paper.plugin.lifecycle.event.handler.configuration.MonitorLifecycleEventHandlerConfiguration;
 import io.papermc.paper.plugin.lifecycle.event.handler.configuration.PrioritizedLifecycleEventHandlerConfiguration;
+import io.papermc.paper.plugin.lifecycle.event.registrar.RegistrarEventImpl;
 import io.papermc.paper.plugin.lifecycle.event.registrar.ReloadableRegistrarEvent;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEventType;
 import io.papermc.paper.plugin.lifecycle.event.types.TagEventTypeProvider;
@@ -27,6 +28,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.function.Predicate;
 import net.kyori.adventure.text.ComponentLike;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Location;
@@ -236,6 +238,72 @@ public final class PaperCommands {
         if (!org.openbukkit.Commands.register()) {
             org.openbukkit.Commands.updateAll();
         }
+    }
+
+    /**
+     * Runs the handlers of a lifecycle event type whose plugin {@code owners} accepts, with
+     * {@code event} ({@code LifecycleEventRunner.callEvent}): PlugManX fires the {@code COMMANDS}
+     * handlers of a plugin it loaded at run time with its own registrar event. A registrar event
+     * has each handler's plugin as the registrar's context while the handler runs, as on Paper.
+     */
+    @SuppressWarnings("unchecked")
+    public static void callEvent(Object type, LifecycleEvent event, Predicate<?> owners) {
+        String name = type instanceof Type<?, ?> t ? t.name() : type instanceof MonitorType<?, ?> m ? m.name() : null;
+        if (name == null) {
+            return;
+        }
+        Predicate<Object> accepts = (Predicate<Object>) owners;
+        List<Registered> handlers = new ArrayList<>();
+        synchronized (HANDLERS) {
+            for (Registered r : HANDLERS) {
+                if (name.equals(r.config.type) && accepts.test(r.plugin)) {
+                    handlers.add(r);
+                }
+            }
+        }
+        handlers.sort(Comparator.comparingInt(r -> r.config.priority));
+        var registrar =
+                event instanceof RegistrarEventImpl<?, ?> e ? (RegistrarEventImpl<?, LifecycleEventOwner>) e : null;
+        try {
+            for (Registered r : handlers) {
+                if (!r.plugin.isEnabled()) {
+                    continue;
+                }
+                if (registrar != null) {
+                    registrar.setOwner(registrar.castOwner(r.plugin));
+                }
+                try {
+                    r.config.handler.run(event);
+                } catch (Throwable t) {
+                    Native.log(
+                            SoulCore.log_level.ERROR,
+                            "Lifecycle handler of " + r.plugin.getName() + " for " + name + " failed: "
+                                    + Native.trace(t));
+                }
+            }
+        } finally {
+            if (registrar != null) {
+                registrar.setOwner(null);
+            }
+        }
+        if (COMMANDS.equals(name) && !org.openbukkit.Commands.register()) {
+            org.openbukkit.Commands.updateAll();
+        }
+    }
+
+    /** Mojang's build context, made at the first use (the worlds' features are fixed); typed Object, see {@link PaperCommandsContext}. */
+    private static volatile Object buildContext;
+
+    /** {@code PaperCommands.getBuildContext} (NMS mode). */
+    static Object buildContext() {
+        Object context = buildContext;
+        if (context == null) {
+            var server = (net.minecraft.server.MinecraftServer) NmsMode.server();
+            context = net.minecraft.commands.CommandBuildContext.simple(
+                    server.getWorldData().enabledFeatures());
+            buildContext = context;
+        }
+        return context;
     }
 
     /** The dispatcher of Paper plugins' Brigadier commands ({@code PaperCommands.getDispatcherInternal}). */

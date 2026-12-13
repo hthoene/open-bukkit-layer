@@ -713,6 +713,11 @@ final class NmsBridge implements NmsHost {
     }
 
     @Override
+    public String setting(String key, String fallback) {
+        return Layer.server.setting(key, fallback);
+    }
+
+    @Override
     public long[] tickTimes() {
         long[] times = Layer.server.getTickTimes();
         int last = Layer.server.getCurrentTick();

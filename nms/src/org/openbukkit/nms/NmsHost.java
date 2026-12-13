@@ -456,6 +456,11 @@ public interface NmsHost {
         return null;
     }
 
+    /** A setting of server.properties as the server started with it; {@code fallback} without it. */
+    default String setting(String key, String fallback) {
+        return fallback;
+    }
+
     /** The server's average tick time in milliseconds over its last ticks. */
     default double averageTickMillis() {
         return 0;

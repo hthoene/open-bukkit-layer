@@ -274,6 +274,7 @@ public final class InternalsPlugin extends JavaPlugin implements Listener {
                     workstations.stations(player, (net.minecraft.server.level.ServerPlayer) handle(player));
                 case "placing" -> placing(world, level, player);
                 case "pets" -> Pets.run(getLogger(), world, level);
+                case "keepalive" -> KeepAlives.run(getLogger(), level);
                 case "refresh" -> refresh(world, player);
                 default -> {
                     return false;

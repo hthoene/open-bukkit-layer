@@ -629,6 +629,8 @@ SCENARIOS = [
         "run lower it lower",
         # Plugins' own Bukkit objects of their Mojang entities (SimplePets, MyPet, BetterHud).
         "run pets it pets",
+        # An NPC's connection with a latency of its own (NpcPlugin): Paper's KeepAlive and cookie.
+        "run keepalive it keepalive",
     ],
      "deviations": {
          "console:tracking": {"why": "Spigot's TrackingRange answers the ranges of spigot.yml; Soulshale tracks"
@@ -772,6 +774,23 @@ SCENARIOS = [
         "con minecraft:reload", "wait 5", "a /backuper task status", "wait 1", "chat after_reload",
         "probe perm_b perm pt00001 backuper.status",
     ]},
+    # PlugManX unloads and loads plugins at runtime through Paper's plugin manager internals: the
+    # instance manager's plugin list and name lookup, the launch entrypoint's provider storages
+    # and, for a paper-plugin.yml plugin, a file provider source registering into them. A
+    # paper-plugin.yml plugin (CommandPanels) and a plugin.yml one (Vault) go away and come back
+    # with their commands.
+    {"name": "PlugManX", "plugins": ["PlugManX", "CommandPanels", "Vault"], "mask": NUMBERS,
+     "files": {"plugins/CommandPanels/panels/scen.yml": PANEL}, "steps": [
+        "a /pa open scen", "wait 2", "a !close", "wait 1", "chat before",
+        "run unload_paper plugman unload CommandPanels", "probe paper_unloaded plugins CommandPanels Vault",
+        "a /pa open scen", "wait 2", "chat paper_unloaded",
+        "run load_paper plugman load CommandPanels", "probe paper_loaded plugins CommandPanels Vault",
+        "a /pa open scen", "wait 2", "a !close", "wait 1", "chat paper_loaded",
+        "run unload_bukkit plugman unload Vault", "probe bukkit_unloaded plugins CommandPanels Vault",
+        "a /vault-info", "wait 1", "chat bukkit_unloaded",
+        "run load_bukkit plugman load Vault", "probe bukkit_loaded plugins CommandPanels Vault",
+        "a /vault-info", "wait 1", "chat bukkit_loaded",
+    ]},
     # Floodgate injects into the server's connections (Bedrock logins); Java players still join
     # through it, and its API answers.
     {"name": "floodgate", "plugins": ["floodgate"],
@@ -823,5 +842,5 @@ SUITE = [
     "Arrow pickup", "ExcellentCrates", "Multiverse-Core 5.7", "VillagersRemember",
     "CrazyEnvoys", "Vehicle create",
     "GrimAC", "InteractiveChat", "TPort",
-    "CommandAPI", "Dialog responses", "CommandAPI arguments",
+    "CommandAPI", "PlugManX", "Dialog responses", "CommandAPI arguments",
 ]

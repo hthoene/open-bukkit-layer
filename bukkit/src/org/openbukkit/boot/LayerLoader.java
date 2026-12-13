@@ -248,7 +248,8 @@ public final class LayerLoader extends URLClassLoader {
 
     /**
      * The class file of a CraftBukkit entity class ({@link #HANDLES}) with its own {@code getHandle()},
-     * which calls its superclass's; other classes unchanged.
+     * which calls its superclass's; other classes unchanged. {@code CraftEntity} also gets Paper's
+     * {@code static CraftEntity getEntity(CraftServer, Entity)} ({@link #withGetEntity}).
      */
     public static byte[] declareHandle(String name, byte[] bytes) {
         String handle = HANDLES.get(name);
@@ -260,15 +261,38 @@ public final class LayerLoader extends URLClassLoader {
         java.lang.constant.ClassDesc owner = model.superclass().orElseThrow().asSymbol();
         java.lang.constant.MethodTypeDesc type =
                 java.lang.constant.MethodTypeDesc.of(java.lang.constant.ClassDesc.ofInternalName(handle));
-        return cf.transformClass(
-                model,
-                java.lang.classfile.ClassTransform.endHandler(cb -> cb.withMethodBody(
-                        "getHandle",
-                        type,
-                        java.lang.classfile.ClassFile.ACC_PUBLIC,
-                        code -> code.aload(0)
-                                .invokespecial(owner, "getHandle", type)
-                                .areturn())));
+        boolean entity = name.equals("org.bukkit.craftbukkit.entity.CraftEntity");
+        return cf.transformClass(model, java.lang.classfile.ClassTransform.endHandler(cb -> {
+            cb.withMethodBody(
+                    "getHandle",
+                    type,
+                    java.lang.classfile.ClassFile.ACC_PUBLIC,
+                    code -> code.aload(0)
+                            .invokespecial(owner, "getHandle", type)
+                            .areturn());
+            if (entity) {
+                withGetEntity(cb, java.lang.constant.ClassDesc.ofInternalName(handle));
+            }
+        }));
+    }
+
+    /**
+     * Paper's {@code CraftEntity.getEntity(CraftServer, Entity)}, the Bukkit object of a Mojang
+     * entity (eco's {@code toBukkitEntity}): the entity's own ({@code getBukkitEntity()}). Its
+     * descriptor names {@code CraftServer}, which the layer generates when the server starts, so it
+     * is added here instead of compiled.
+     */
+    private static void withGetEntity(java.lang.classfile.ClassBuilder cb, java.lang.constant.ClassDesc entity) {
+        java.lang.constant.ClassDesc craft =
+                java.lang.constant.ClassDesc.of("org.bukkit.craftbukkit.entity.CraftEntity");
+        cb.withMethodBody(
+                "getEntity",
+                java.lang.constant.MethodTypeDesc.of(
+                        craft, java.lang.constant.ClassDesc.of("org.bukkit.craftbukkit.CraftServer"), entity),
+                java.lang.classfile.ClassFile.ACC_PUBLIC | java.lang.classfile.ClassFile.ACC_STATIC,
+                code -> code.aload(1)
+                        .invokevirtual(entity, "getBukkitEntity", java.lang.constant.MethodTypeDesc.of(craft))
+                        .areturn());
     }
 
     private URL findResourceOwn(String name) {

@@ -281,6 +281,30 @@ final class ShadowServer extends DedicatedServer {
         return ((org.bukkit.Server) Nms.host().bukkitServer()).getOnlineMode();
     }
 
+    /**
+     * {@code command-spam-threshold-seconds} of server.properties: Mojang's game listener reads it
+     * when it is built (a plugin's listener of an NPC's connection, NpcPlugin).
+     */
+    @Override
+    public int getCommandSpamThresholdSeconds() {
+        return seconds("command-spam-threshold-seconds");
+    }
+
+    /** {@code chat-spam-threshold-seconds} of server.properties, as {@link #getCommandSpamThresholdSeconds}. */
+    @Override
+    public int getChatSpamThresholdSeconds() {
+        return seconds("chat-spam-threshold-seconds");
+    }
+
+    /** A threshold of server.properties in seconds; Vanilla's default 10 without it or when it is no number. */
+    private static int seconds(String key) {
+        try {
+            return Integer.parseInt(Nms.host().setting(key, "10").trim());
+        } catch (NumberFormatException e) {
+            return 10;
+        }
+    }
+
     /** Vanilla's default of {@code sync-chunk-writes}: Soulshale writes its chunks itself. */
     @Override
     public boolean forceSynchronousWrites() {

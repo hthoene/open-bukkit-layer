@@ -5,7 +5,7 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 2 of the constants and records of {@link SoulEvents} 1.31, reached through {@code SoulEvents}. */
+/** Part 2 of the constants and records of {@link SoulEvents} 1.32, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart2 extends SoulEventsPart3 {
     SoulEventsPart2() {}
@@ -220,6 +220,34 @@ public abstract class SoulEventsPart2 extends SoulEventsPart3 {
             SoulCore.Str.LAYOUT.withName("node"),
             JAVA_INT.withName("change"),
             MemoryLayout.paddingLayout(4)).withName("PermissionsEvent");
+    }
+
+    /** Record PickItemEvent: layout, size and field offsets. */
+    public static final class PickItemEvent {
+        private PickItemEvent() {}
+        public static final long SIZE = 96;
+        public static final long header = 0;
+        public static final long world = 12;
+        public static final long player = 24;
+        public static final long pos = 40;
+        public static final long entity = 56;
+        public static final long item = 72;
+        public static final long include_data = 80;
+        public static final long target_slot = 84;
+        public static final long source_slot = 88;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SoulCore.EventHeader.LAYOUT.withName("header"),
+            SoulCore.WorldHandle.LAYOUT.withName("world"),
+            MemoryLayout.paddingLayout(4),
+            SoulCore.Uuid.LAYOUT.withName("player"),
+            SoulCore.BlockPos.LAYOUT.withName("pos"),
+            MemoryLayout.paddingLayout(4),
+            SoulCore.Uuid.LAYOUT.withName("entity"),
+            JAVA_LONG.withName("item"),
+            JAVA_INT.withName("include_data"),
+            JAVA_INT.withName("target_slot"),
+            JAVA_INT.withName("source_slot"),
+            MemoryLayout.paddingLayout(4)).withName("PickItemEvent");
     }
 
     /** Record EntityDamageEvent: layout, size and field offsets. */
@@ -492,17 +520,19 @@ public abstract class SoulEventsPart2 extends SoulEventsPart3 {
     /** Record EntityDropItemEvent: layout, size and field offsets. */
     public static final class EntityDropItemEvent {
         private EntityDropItemEvent() {}
-        public static final long SIZE = 40;
+        public static final long SIZE = 56;
         public static final long header = 0;
         public static final long entity = 16;
         public static final long kind = 32;
         public static final long item = 36;
+        public static final long drop = 40;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             SoulCore.EventHeader.LAYOUT.withName("header"),
             MemoryLayout.paddingLayout(4),
             SoulCore.Uuid.LAYOUT.withName("entity"),
             JAVA_INT.withName("kind"),
-            JAVA_INT.withName("item")).withName("EntityDropItemEvent");
+            JAVA_INT.withName("item"),
+            SoulCore.Uuid.LAYOUT.withName("drop")).withName("EntityDropItemEvent");
     }
 
     /** Record AttributeChangeEvent: layout, size and field offsets. */
@@ -1355,30 +1385,6 @@ public abstract class SoulEventsPart2 extends SoulEventsPart3 {
             JAVA_INT.withName("state"),
             JAVA_INT.withName("hand"),
             JAVA_INT.withName("buildable")).withName("CanBuildEvent");
-    }
-
-    /** Record DispenseEntityEvent: layout, size and field offsets. */
-    public static final class DispenseEntityEvent {
-        private DispenseEntityEvent() {}
-        public static final long SIZE = 88;
-        public static final long header = 0;
-        public static final long world = 12;
-        public static final long pos = 20;
-        public static final long state = 32;
-        public static final long item = 40;
-        public static final long entity = 48;
-        public static final long drops = 64;
-        public static final long drops_out = 80;
-        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
-            SoulCore.EventHeader.LAYOUT.withName("header"),
-            SoulCore.WorldHandle.LAYOUT.withName("world"),
-            SoulCore.BlockPos.LAYOUT.withName("pos"),
-            JAVA_INT.withName("state"),
-            MemoryLayout.paddingLayout(4),
-            JAVA_LONG.withName("item"),
-            SoulCore.Uuid.LAYOUT.withName("entity"),
-            SoulCore.Items.LAYOUT.withName("drops"),
-            ADDRESS.withName("drops_out")).withName("DispenseEntityEvent");
     }
 
 }

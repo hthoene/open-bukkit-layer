@@ -127,7 +127,7 @@ public abstract class VBridge implements InternalAPIBridge {
 
             @Override
             public DamageSource build() {
-                return damageSource(type, causing, direct != null ? direct : causing, location, context);
+                return new VDamageSource(type, causing, direct != null ? direct : causing, location, context);
             }
         };
     }
@@ -176,62 +176,10 @@ public abstract class VBridge implements InternalAPIBridge {
                 : "entity.minecraft." + type.getKey().getKey();
     }
 
-    /**
-     * A damage source of the layer (of an event or built by a plugin): in NMS mode as Paper's
-     * class, which also has Mojang's source.
-     */
-    static DamageSource damageSource(
-            DamageType type, Entity causing, Entity direct, Location location, Pointers context) {
-        var source = new VDamageSource(type, causing, direct, location, context);
-        return NmsMode.attached() ? new org.bukkit.craftbukkit.damage.CraftDamageSource(source) : source;
-    }
-
-    /** A damage source built by a plugin or read from the server (see {@link #damageSource}). */
-    record VDamageSource(DamageType type, Entity causing, Entity direct, Location location, Pointers context)
-            implements DamageSource {
-        @Override
-        public DamageType getDamageType() {
-            return type;
-        }
-
-        @Override
-        public Entity getCausingEntity() {
-            return causing;
-        }
-
-        @Override
-        public Entity getDirectEntity() {
-            return direct;
-        }
-
-        @Override
-        public Location getDamageLocation() {
-            return location == null ? null : location.clone();
-        }
-
-        @Override
-        public Location getSourceLocation() {
-            return location != null ? location.clone() : direct != null ? direct.getLocation() : null;
-        }
-
-        @Override
-        public boolean isIndirect() {
-            return causing != direct;
-        }
-
-        @Override
-        public float getFoodExhaustion() {
-            return type.getExhaustion();
-        }
-
-        @Override
-        public boolean scalesWithDifficulty() {
-            return false;
-        }
-
-        @Override
-        public Pointers getDamageContext() {
-            return context;
+    /** A damage source built by a plugin. */
+    static final class VDamageSource extends org.bukkit.craftbukkit.damage.CraftDamageSource {
+        VDamageSource(DamageType type, Entity causing, Entity direct, Location location, Pointers context) {
+            super(type, causing, direct, location, context);
         }
     }
 }

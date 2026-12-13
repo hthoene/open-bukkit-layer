@@ -92,14 +92,11 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
     }
 
     /** The constructor of the class of a type's entities, generated once. */
-    private static MethodHandle typed(EntityType type) {
+    static MethodHandle typed(EntityType type) {
         return TYPED.computeIfAbsent(type, t -> {
             try {
-                // NMS mode: living entities are CraftLivingEntity too (plugins cast to it).
-                Class<? extends VEntity> base =
-                        NmsMode.running() && org.bukkit.entity.LivingEntity.class.isAssignableFrom(t.getEntityClass())
-                                ? org.bukkit.craftbukkit.entity.CraftLivingEntity.class
-                                : VEntity.class;
+                // NMS mode: in CraftBukkit's class hierarchy (plugins cast to CraftLivingEntity, CraftMob, ...).
+                Class<? extends VEntity> base = craftBase(t);
                 Class<? extends VEntity> c = Impl.of(base, VEntityKinds.interfaces(t));
                 return java.lang.invoke.MethodHandles.privateLookupIn(c, java.lang.invoke.MethodHandles.lookup())
                         .findConstructor(
@@ -123,10 +120,7 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         EntityType type = e.knownType != null ? e.knownType : e.getType();
         MethodHandle h = ALSO_AS.computeIfAbsent(java.util.List.of(type, extra), k -> {
             try {
-                Class<? extends VEntity> base = NmsMode.running()
-                                && org.bukkit.entity.LivingEntity.class.isAssignableFrom(type.getEntityClass())
-                        ? org.bukkit.craftbukkit.entity.CraftLivingEntity.class
-                        : VEntity.class;
+                Class<? extends VEntity> base = craftBase(type);
                 java.util.List<Class<?>> interfaces =
                         new java.util.ArrayList<>(java.util.List.of(VEntityKinds.interfaces(type)));
                 interfaces.add(extra);
@@ -148,6 +142,11 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         }
     }
 
+    /** The class a type's entity classes extend: in NMS mode its CraftBukkit parent ({@link CraftEntities}). */
+    private static Class<? extends VEntity> craftBase(EntityType type) {
+        return NmsMode.running() ? CraftEntities.base(type.getEntityClass()) : VEntity.class;
+    }
+
     /**
      * NMS mode: generates the classes of the entity types whose CraftBukkit name has nested
      * classes plugins use ({@code CraftCow.CraftVariant}), so that the name resolves before the
@@ -155,7 +154,13 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
      */
     static void prepareCraftClasses() {
         for (EntityType t : java.util.List.of(
-                EntityType.CAT, EntityType.CHICKEN, EntityType.COW, EntityType.FROG, EntityType.PIG, EntityType.WOLF)) {
+                EntityType.CAT,
+                EntityType.CHICKEN,
+                EntityType.COW,
+                EntityType.FROG,
+                EntityType.PIG,
+                EntityType.WOLF,
+                EntityType.VILLAGER)) {
             typed(t);
         }
     }

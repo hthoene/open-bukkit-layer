@@ -1449,7 +1449,6 @@ method net/minecraft/world/item/enchantment/EnchantmentHelper updateEnchantments
 method net/minecraft/world/item/trading/Merchant getCraftMerchant()Lorg/bukkit/craftbukkit/inventory/CraftMerchant;
 method net/minecraft/world/item/trading/Merchant processTrade(Lnet/minecraft/world/item/trading/MerchantOffer;Lio/papermc/paper/event/player/PlayerPurchaseEvent;)V
 method net/minecraft/world/item/trading/MerchantOffer <init>(Lnet/minecraft/world/item/trading/ItemCost;Ljava/util/Optional;Lnet/minecraft/world/item/ItemStack;IIIFIZLorg/bukkit/craftbukkit/inventory/CraftMerchantRecipe;)V
-method net/minecraft/world/item/trading/MerchantOffer asBukkit()Lorg/bukkit/craftbukkit/inventory/CraftMerchantRecipe;
 method net/minecraft/world/level/BaseCommandBlock getBukkitSender(Lnet/minecraft/commands/CommandSourceStack;)Lorg/bukkit/command/CommandSender;
 method net/minecraft/world/level/BaseCommandBlock getLevel()Lnet/minecraft/server/level/ServerLevel;
 method net/minecraft/world/level/BaseCommandBlock$CloseableCommandBlockSource <init>(Lnet/minecraft/world/level/BaseCommandBlock;Lnet/minecraft/server/level/ServerLevel;Z)V

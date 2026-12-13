@@ -23,6 +23,10 @@ build_bukkit() {
 build_compat() {
     local name="$1" compat="compat/$1" bundle
     compile_java "$BUILD/classes/compat/$name" "$2" "$compat/src"
+    # Methods that differ only in their return type (scripts/ReturnOverloads.java).
+    if grep -rqF '$$' "$compat/src"; then
+        "$JAVA" scripts/ReturnOverloads.java "$BUILD/classes/compat/$name"
+    fi
     for bundle in $3; do
         (cd "$BUILD/classes/compat/$name" && "$JAR" --extract --file "$bundle" && rm -f META-INF/MANIFEST.MF)
     done

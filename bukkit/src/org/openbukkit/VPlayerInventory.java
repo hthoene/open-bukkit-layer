@@ -5,8 +5,6 @@ import java.lang.invoke.MethodHandle;
 import java.util.List;
 import org.bukkit.entity.HumanEntity;
 import org.bukkit.entity.Player;
-import org.bukkit.event.inventory.InventoryType;
-import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
 import org.openbukkit.abi.*;
@@ -17,24 +15,15 @@ import org.openbukkit.jvm.Native;
  * off hand, 41 body, 42 saddle: Vanilla's {@code Inventory.EQUIPMENT_SLOT_MAPPING}); every slot
  * is read from and written to the server ({@code /item} slot names).
  */
-public abstract class VPlayerInventory extends VInventory
-        implements PlayerInventory, org.bukkit.inventory.EntityEquipment {
+public abstract class VPlayerInventory extends VHumanInventory {
     private static final MethodHandle NEW = Impl.constructor(VPlayerInventory.class, VPlayer.class);
     private static final String[] SLOTS = new String[43];
-    /** The slot number of the selected hotbar slot ({@code weapon.mainhand}) for mirrors. */
-    static final int MAIN_HAND = -1;
 
     static {
         for (int i = 0; i < 36; i++) {
             SLOTS[i] = "container." + i;
         }
-        SLOTS[36] = "armor.feet";
-        SLOTS[37] = "armor.legs";
-        SLOTS[38] = "armor.chest";
-        SLOTS[39] = "armor.head";
-        SLOTS[40] = "weapon.offhand";
-        SLOTS[41] = "armor.body";
-        SLOTS[42] = "saddle";
+        System.arraycopy(EQUIPMENT, 0, SLOTS, 36, EQUIPMENT.length);
     }
 
     private final VPlayer player;
@@ -181,16 +170,6 @@ public abstract class VPlayerInventory extends VInventory
     }
 
     @Override
-    int storageSize() {
-        return 36;
-    }
-
-    @Override
-    public int getSize() {
-        return 43;
-    }
-
-    @Override
     public Player getHolder() {
         return player;
     }
@@ -206,232 +185,6 @@ public abstract class VPlayerInventory extends VInventory
         return List.of(player);
     }
 
-    @Override
-    public InventoryType getType() {
-        return InventoryType.PLAYER;
-    }
-
-    private ItemStack orAir(VItemStack v) {
-        return v == null ? VItemStack.empty() : v;
-    }
-
-    @Override
-    public ItemStack[] getArmorContents() {
-        return new ItemStack[] {getItem(36), getItem(37), getItem(38), getItem(39)};
-    }
-
-    @Override
-    public void setArmorContents(ItemStack[] items) {
-        for (int i = 0; i < 4; i++) {
-            setItem(36 + i, items != null && i < items.length ? items[i] : null);
-        }
-    }
-
-    @Override
-    public ItemStack[] getExtraContents() {
-        return new ItemStack[] {getItem(40), getItem(41), getItem(42)};
-    }
-
-    @Override
-    public void setExtraContents(ItemStack[] items) {
-        for (int i = 0; i < 3; i++) {
-            setItem(40 + i, items != null && i < items.length ? items[i] : null);
-        }
-    }
-
-    @Override
-    public ItemStack getHelmet() {
-        return orAir(slot(39));
-    }
-
-    @Override
-    public ItemStack getChestplate() {
-        return orAir(slot(38));
-    }
-
-    @Override
-    public ItemStack getLeggings() {
-        return orAir(slot(37));
-    }
-
-    @Override
-    public ItemStack getBoots() {
-        return orAir(slot(36));
-    }
-
-    @Override
-    public void setHelmet(ItemStack item) {
-        setItem(39, item);
-    }
-
-    @Override
-    public void setChestplate(ItemStack item) {
-        setItem(38, item);
-    }
-
-    @Override
-    public void setLeggings(ItemStack item) {
-        setItem(37, item);
-    }
-
-    @Override
-    public void setBoots(ItemStack item) {
-        setItem(36, item);
-    }
-
-    private static int index(EquipmentSlot slot) {
-        return switch (slot) {
-            case FEET -> 36;
-            case LEGS -> 37;
-            case CHEST -> 38;
-            case HEAD -> 39;
-            case OFF_HAND -> 40;
-            case BODY -> 41;
-            case SADDLE -> 42;
-            default -> -1;
-        };
-    }
-
-    @Override
-    public void setItem(EquipmentSlot slot, ItemStack item) {
-        if (slot == EquipmentSlot.HAND) {
-            setItemInMainHand(item);
-        } else if (index(slot) >= 0) {
-            setItem(index(slot), item);
-        } else {
-            throw new IllegalArgumentException("Not a player slot: " + slot);
-        }
-    }
-
-    // ----- EntityEquipment (as CraftBukkit, a player's equipment is its inventory)
-
-    @Override
-    public void setItem(EquipmentSlot slot, ItemStack item, boolean silent) {
-        setItem(slot, item);
-    }
-
-    @Override
-    public void setItemInMainHand(ItemStack item, boolean silent) {
-        setItemInMainHand(item);
-    }
-
-    @Override
-    public void setItemInOffHand(ItemStack item, boolean silent) {
-        setItemInOffHand(item);
-    }
-
-    @Override
-    public void setHelmet(ItemStack item, boolean silent) {
-        setHelmet(item);
-    }
-
-    @Override
-    public void setChestplate(ItemStack item, boolean silent) {
-        setChestplate(item);
-    }
-
-    @Override
-    public void setLeggings(ItemStack item, boolean silent) {
-        setLeggings(item);
-    }
-
-    @Override
-    public void setBoots(ItemStack item, boolean silent) {
-        setBoots(item);
-    }
-
-    /** A player always drops its items. */
-    @Override
-    public float getDropChance(EquipmentSlot slot) {
-        return 1.0f;
-    }
-
-    @Override
-    public void setDropChance(EquipmentSlot slot, float chance) {
-        throw new IllegalArgumentException("Cannot set drop chance for non-Mob entity");
-    }
-
-    @Override
-    public float getItemInHandDropChance() {
-        return 1.0f;
-    }
-
-    @Override
-    public void setItemInHandDropChance(float chance) {
-        setDropChance(EquipmentSlot.HAND, chance);
-    }
-
-    @Override
-    public float getItemInMainHandDropChance() {
-        return 1.0f;
-    }
-
-    @Override
-    public void setItemInMainHandDropChance(float chance) {
-        setDropChance(EquipmentSlot.HAND, chance);
-    }
-
-    @Override
-    public float getItemInOffHandDropChance() {
-        return 1.0f;
-    }
-
-    @Override
-    public void setItemInOffHandDropChance(float chance) {
-        setDropChance(EquipmentSlot.OFF_HAND, chance);
-    }
-
-    @Override
-    public float getHelmetDropChance() {
-        return 1.0f;
-    }
-
-    @Override
-    public void setHelmetDropChance(float chance) {
-        setDropChance(EquipmentSlot.HEAD, chance);
-    }
-
-    @Override
-    public float getChestplateDropChance() {
-        return 1.0f;
-    }
-
-    @Override
-    public void setChestplateDropChance(float chance) {
-        setDropChance(EquipmentSlot.CHEST, chance);
-    }
-
-    @Override
-    public float getLeggingsDropChance() {
-        return 1.0f;
-    }
-
-    @Override
-    public void setLeggingsDropChance(float chance) {
-        setDropChance(EquipmentSlot.LEGS, chance);
-    }
-
-    @Override
-    public float getBootsDropChance() {
-        return 1.0f;
-    }
-
-    @Override
-    public void setBootsDropChance(float chance) {
-        setDropChance(EquipmentSlot.FEET, chance);
-    }
-
-    @Override
-    public ItemStack getItem(EquipmentSlot slot) {
-        if (slot == EquipmentSlot.HAND) {
-            return getItemInMainHand();
-        }
-        if (index(slot) < 0) {
-            throw new IllegalArgumentException("Not a player slot: " + slot);
-        }
-        return orAir(slot(index(slot)));
-    }
-
     /**
      * Reads the hand slots, so that packet listeners that show what the player holds while the
      * player's chat goes out (InteractiveChat's {@code [item]}) read them as they are now.
@@ -439,38 +192,6 @@ public abstract class VPlayerInventory extends VInventory
     void readHands() {
         read(MAIN_HAND);
         slot(40);
-    }
-
-    @Override
-    public ItemStack getItemInMainHand() {
-        return orAir(read(MAIN_HAND));
-    }
-
-    @Override
-    public void setItemInMainHand(ItemStack item) {
-        write(name(MAIN_HAND), item == null || item.isEmpty() ? null : VItemStack.of(item));
-    }
-
-    @Override
-    public ItemStack getItemInOffHand() {
-        return orAir(slot(40));
-    }
-
-    @Override
-    public void setItemInOffHand(ItemStack item) {
-        setItem(40, item);
-    }
-
-    @Override
-    @SuppressWarnings("deprecation")
-    public ItemStack getItemInHand() {
-        return getItemInMainHand();
-    }
-
-    @Override
-    @SuppressWarnings("deprecation")
-    public void setItemInHand(ItemStack stack) {
-        setItemInMainHand(stack);
     }
 
     @Override

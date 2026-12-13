@@ -82,21 +82,32 @@ public abstract class VPluginManager implements org.bukkit.plugin.PluginManager 
 
     @Override
     public Plugin[] loadPlugins(File directory) {
-        throw unsupported("loadPlugins (plugins are loaded at server start)");
+        return loadPlugins(directory, List.of());
     }
 
     public Plugin[] loadPlugins(File directory, List<File> extraPluginJars) {
-        throw unsupported("loadPlugins (plugins are loaded at server start)");
+        if (!directory.isDirectory()) {
+            throw new IllegalArgumentException("Directory must be a directory");
+        }
+        List<File> files = new java.util.ArrayList<>();
+        File[] jars = directory.listFiles((d, n) -> n.endsWith(".jar"));
+        if (jars != null) {
+            java.util.Arrays.sort(jars);
+            files.addAll(List.of(jars));
+        }
+        files.addAll(extraPluginJars);
+        return loadPlugins(files.toArray(File[]::new));
     }
 
     @Override
-    public Plugin[] loadPlugins(File[] files) {
-        throw unsupported("loadPlugins (plugins are loaded at server start)");
+    public synchronized Plugin[] loadPlugins(File[] files) {
+        return RuntimeLoads.load(List.of(files)).toArray(Plugin[]::new);
     }
 
     @Override
-    public synchronized Plugin loadPlugin(File file) {
-        throw unsupported("loadPlugin (plugins are loaded at server start)");
+    public synchronized Plugin loadPlugin(File file)
+            throws org.bukkit.plugin.InvalidPluginException, org.bukkit.plugin.UnknownDependencyException {
+        return RuntimeLoads.loadOne(file);
     }
 
     @Override

@@ -492,6 +492,18 @@ def compare(paper, soul):
     return diffs
 
 
+def unmet(scenario, soul):
+    """The scenario's "expect" labels whose Soulshale result (as JSON) misses one of its regular
+    expressions, with or without a reference: {label: ({"expected": missing}, result)}."""
+    out = {}
+    for label, wanted in scenario.get("expect", {}).items():
+        got = soul.results.get(label)
+        missing = [rx for rx in wanted if not re.search(rx, json.dumps(got, sort_keys=True))]
+        if missing:
+            out[label] = ({"expected": missing}, got)
+    return out
+
+
 def run_scenario(args, scenario, jars, port):
     paper = Side("paper", args, scenario, jars, port)
     soul = Side("soulshale", args, scenario, jars, port + 1)
@@ -538,6 +550,7 @@ def run_scenario(args, scenario, jars, port):
     else:
         out["diffs"] = compare(paper, soul)
         status = "pass"
+    out["diffs"].update(unmet(scenario, soul))
     if soul.plugin_problem:
         out["diffs"]["_plugins"] = (paper.plugin_problem, soul.plugin_problem)
     out["status"] = "differs" if out["diffs"] else "errors" if out["new_errors"] else status

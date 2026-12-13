@@ -19,6 +19,9 @@ compared: status unsupported.
 "deviations": {<label>: {"why", "expect": [<regex>, ...]}}: results where Soulshale deliberately
 differs from Paper (Paper's behaviour is a bug there): the label is not compared with Paper, its
 Soulshale result (as JSON) must match every regex instead.
+"expect": {<label>: [<regex>, ...]}: what Soulshale's result of a label (as JSON) must contain, also
+when there is no reference to compare with (reference_gap): a result that misses one is a
+difference.
 The suite re-tests every scenario with a reference_gap or unsupported against the newest Paper
 build and plugin versions when they are newer than the pins (scenario_test.py --suite; only the
 hangar and modrinth pins are looked up, url and build pins are renewed by hand); it fails once the
@@ -407,6 +410,19 @@ SCENARIOS = [
         "run sign_owner_id data get block 2 200 -1 PublicBukkitValues.\"blocklocker:profile_1\".\"blocklocker:u\"",
         "b !use 2 200 -2 3", "wait 2", "probe b_open player pt00001", "chat denied",
     ]},
+    # eco, libreforge and EcoItems: EcoItems loads libreforge from its own jar while it loads
+    # (PluginManager.loadPlugin) and gives an item eco builds through Minecraft's internals (NMS
+    # mode). eco 2026.50 picks its internals by version and has none for 26.4: Paper leaves it
+    # disabled, the layer tells it 26.3 (PretendVersions).
+    {"name": "EcoItems", "plugins": ["eco", "EcoItems"],
+     "reference_gap": "eco 2026.50 has no internals adapter for Minecraft 26.4 (Paper leaves it disabled)",
+     "steps": [
+        "con ecoitems give pt00000 enchanted_diamond", "wait 2", "probe held player pt00000",
+        "run item data get entity pt00000 Inventory[0]",
+    ], "expect": {
+        "held": [r"DIAMOND x1"],
+        "console:item": [r"Enchanted Diamond", r"ecoitems:item", r"enchantment_glint_override"],
+    }},
     # ChestSort sorts a chest's items when a player opens it (reads and writes the container).
     {"name": "ChestSort", "plugins": ["ChestSort", "local:containers"], "steps": [
         "con setblock -2 200 2 chest[facing=north]",
@@ -547,5 +563,5 @@ SUITE = [
     "Baseline (no plugins)", "Player.loadData", "WorldEdit", "PlotSquared", "Multiverse-Core", "LuckPerms",
     "EssentialsX", "EssentialsX Chat", "SkinsRestorer", "ProtocolLib", "Citizens", "CoreProtect", "WorldGuard",
     "DecentHolograms", "CommandPanels", "PlaceholderAPI", "floodgate", "StructuresLocateEvent",
-    "World creation reentrancy", "Client views", "Server calls", "BlockLocker",
+    "World creation reentrancy", "Client views", "Server calls", "BlockLocker", "EcoItems",
 ]

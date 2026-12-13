@@ -37,12 +37,18 @@ import org.bukkit.plugin.java.JavaPlugin;
  * call, and the menu type CraftContainer gives an inventory (menu title updates: CrazyCrates); Mojang's
  * damage sources of Bukkit's (VillagersRemember), map decoration types (ImageFrame), Paper's executor of the
  * server thread (FastAsyncWorldEdit), written books with pages as Mojang's texts (TPort) and the mend event
- * (eco). The
+ * (eco); particles with their data as Mojang's options (ProtocolLib, PacketEvents), potion effect and damage
+ * types (ProtocolLib), classes plugins look up by name (PacketEvents, ViaVersion, DiscordSRV, EssentialsX) and a
+ * Bukkit inventory opened as a Mojang menu with a title of the plugin's own (Bookshelf, TPort). The
  * Mojang handles are looked up by name ({@code getHandle()}), the internals are linked directly. The
  * scenario test compares the reports of both servers.
  */
 public final class InternalsPlugin extends JavaPlugin implements Listener {
     private boolean recording;
+    /** The inventory of the {@code container} step and what its listeners saw. */
+    private Inventory container;
+
+    private final List<String> clicks = new java.util.ArrayList<>();
     private boolean cancel;
     private String seen = "none";
 
@@ -79,6 +85,22 @@ public final class InternalsPlugin extends JavaPlugin implements Listener {
                 e,
                 e.getEntity().getType() + " to " + e.getTo().getBlockX() + ","
                         + e.getTo().getBlockZ());
+    }
+
+    @EventHandler
+    public void click(org.bukkit.event.inventory.InventoryClickEvent e) {
+        if (container != null && e.getInventory() == container) {
+            clicks.add("click " + e.getRawSlot() + " " + e.getClick() + " own inventory "
+                    + (e.getView().getTopInventory() == container) + " current "
+                    + (e.getCurrentItem() == null ? "none" : e.getCurrentItem().getType()));
+        }
+    }
+
+    @EventHandler
+    public void close(org.bukkit.event.inventory.InventoryCloseEvent e) {
+        if (container != null && e.getInventory() == container) {
+            clicks.add("close own inventory " + (e.getView().getTopInventory() == container));
+        }
     }
 
     @EventHandler
@@ -196,6 +218,12 @@ public final class InternalsPlugin extends JavaPlugin implements Listener {
                 case "executor" -> executor();
                 case "book" -> book();
                 case "mend" -> mend(world, player);
+                case "particles" -> particles(level);
+                case "plparticles" -> protocolLibParticles();
+                case "converters" -> converters();
+                case "names" -> names();
+                case "container" -> openContainer(player);
+                case "container_after" -> containerAfter(player);
                 default -> {
                     return false;
                 }
@@ -360,5 +388,163 @@ public final class InternalsPlugin extends JavaPlugin implements Listener {
             orb.remove();
             player.getInventory().setItemInMainHand(null);
         }
+    }
+
+    /** Particles with their data as Mojang's options (ProtocolLib's WrappedParticle), encoded with Mojang's codec. */
+    private void particles(ServerLevel level) {
+        var ops = level.registryAccess().createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE);
+        var stone = Bukkit.createBlockData(org.bukkit.Material.STONE);
+        var at = new Location(Bukkit.getWorlds().getFirst(), 1.5, 201, -2.5);
+        List<Object[]> cases = List.of(
+                new Object[] {org.bukkit.Particle.FLAME, null},
+                new Object[] {org.bukkit.Particle.DUST, new org.bukkit.Particle.DustOptions(org.bukkit.Color.RED, 1.5f)
+                },
+                new Object[] {
+                    org.bukkit.Particle.DUST_COLOR_TRANSITION,
+                    new org.bukkit.Particle.DustTransition(org.bukkit.Color.BLUE, org.bukkit.Color.LIME, 2f)
+                },
+                new Object[] {org.bukkit.Particle.ITEM, new org.bukkit.inventory.ItemStack(org.bukkit.Material.DIAMOND)
+                },
+                new Object[] {org.bukkit.Particle.BLOCK, stone},
+                new Object[] {org.bukkit.Particle.SCULK_CHARGE, 0.5f},
+                new Object[] {org.bukkit.Particle.SHRIEK, 7},
+                new Object[] {org.bukkit.Particle.ENTITY_EFFECT, org.bukkit.Color.fromARGB(128, 10, 20, 30)},
+                new Object[] {org.bukkit.Particle.EFFECT, new org.bukkit.Particle.Spell(org.bukkit.Color.AQUA, 0.25f)},
+                new Object[] {org.bukkit.Particle.TRAIL, new org.bukkit.Particle.Trail(at, org.bukkit.Color.ORANGE, 30)
+                },
+                new Object[] {
+                    org.bukkit.Particle.VIBRATION,
+                    new org.bukkit.Vibration(new org.bukkit.Vibration.Destination.BlockDestination(at), 20)
+                });
+        for (Object[] c : cases) {
+            var particle = (org.bukkit.Particle) c[0];
+            String out;
+            try {
+                var options = org.bukkit.craftbukkit.CraftParticle.createParticleParam(particle, c[1]);
+                out = net.minecraft.core.particles.ParticleTypes.CODEC
+                        .encodeStart(ops, options)
+                        .getOrThrow()
+                        .toString();
+                var type = org.bukkit.craftbukkit.CraftParticle.bukkitToMinecraft(particle);
+                out += " back " + org.bukkit.craftbukkit.CraftParticle.minecraftToBukkit(type);
+            } catch (RuntimeException e) {
+                out = "failed: " + e.getClass().getSimpleName();
+            }
+            getLogger().info("particle " + particle + ": " + out);
+        }
+        try {
+            org.bukkit.craftbukkit.CraftParticle.createParticleParam(org.bukkit.Particle.DUST, null);
+            getLogger().info("particle dust without data: accepted");
+        } catch (RuntimeException e) {
+            getLogger().info("particle dust without data: " + e.getClass().getSimpleName());
+        }
+    }
+
+    /** ProtocolLib's WrappedParticle, which converts through CraftParticle by reflection. */
+    private void protocolLibParticles() throws ReflectiveOperationException {
+        Class<?> wrapped = Class.forName("com.comphenix.protocol.wrappers.WrappedParticle");
+        var create = wrapped.getMethod("create", org.bukkit.Particle.class, Object.class);
+        var fromHandle = wrapped.getMethod("fromHandle", Object.class);
+        for (Object[] c : List.of(
+                new Object[] {org.bukkit.Particle.FLAME, null},
+                new Object[] {org.bukkit.Particle.DUST, new org.bukkit.Particle.DustOptions(org.bukkit.Color.RED, 1.5f)
+                },
+                new Object[] {org.bukkit.Particle.BLOCK, Bukkit.createBlockData(org.bukkit.Material.OAK_PLANKS)})) {
+            Object w = create.invoke(null, c[0], c[1]);
+            Object handle = wrapped.getMethod("getHandle").invoke(w);
+            Object back = fromHandle.invoke(null, handle);
+            Object data = wrapped.getMethod("getData").invoke(back);
+            getLogger()
+                    .info("protocollib particle " + c[0] + ": handle "
+                            + BuiltInRegistries.PARTICLE_TYPE.getKey(
+                                    ((net.minecraft.core.particles.ParticleOptions) handle).getType())
+                            + ", back " + wrapped.getMethod("getParticle").invoke(back) + " data "
+                            + (data == null ? "none" : data.getClass().getSimpleName()));
+        }
+    }
+
+    /** Bukkit's potion effect and damage types and Mojang's (ProtocolLib's converters). */
+    private void converters() {
+        var speed = org.bukkit.craftbukkit.potion.CraftPotionEffectType.bukkitToMinecraft(
+                org.bukkit.potion.PotionEffectType.SPEED);
+        var fall = org.bukkit.craftbukkit.damage.CraftDamageType.bukkitToMinecraftHolder(
+                org.bukkit.damage.DamageType.FALL);
+        getLogger()
+                .info("converters: speed " + BuiltInRegistries.MOB_EFFECT.getKey(speed) + " back "
+                        + org.bukkit.craftbukkit.potion.CraftPotionEffectType.minecraftToBukkit(speed)
+                                .getKey()
+                        + ", fall " + ((net.minecraft.world.damagesource.DamageType) fall.value()).msgId() + " back "
+                        + org.bukkit.craftbukkit.damage.CraftDamageType.minecraftHolderToBukkit(fall)
+                                .getKey());
+    }
+
+    /** Classes plugins look up by name to choose their way (PacketEvents, ViaVersion, DiscordSRV, EssentialsX). */
+    private void names() throws ReflectiveOperationException {
+        Class<?> events = Class.forName("io.papermc.paper.network.ConnectionEvent");
+        getLogger()
+                .info("names: connection events " + java.util.Arrays.toString(events.getEnumConstants())
+                        + ", compression "
+                        + events.getDeclaredField("COMPRESSION_THRESHOLD_SET").get(null));
+        Class.forName("io.papermc.paper.commands.FeedbackForwardingSender");
+        Class.forName("io.papermc.paper.adventure.providers.ComponentLoggerProviderImpl");
+        List<String> feedback = new java.util.ArrayList<>();
+        var sender = Bukkit.createCommandSender(
+                c -> feedback.add(net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText()
+                        .serialize(c)));
+        sender.sendMessage(net.kyori.adventure.text.Component.text("forwarded"));
+        getLogger().info("names: feedback sender " + sender.getName() + " got " + feedback);
+        getComponentLogger().info(net.kyori.adventure.text.Component.text("names: component logger"));
+    }
+
+    /**
+     * A Bukkit inventory opened as a Mojang menu under a title of the plugin's own, as Bookshelf and TPort
+     * do: a diamond in its first slot for the client to take.
+     */
+    private void openContainer(Player player) throws ReflectiveOperationException {
+        clicks.clear();
+        container = Bukkit.createInventory(null, 9);
+        container.setItem(0, new org.bukkit.inventory.ItemStack(org.bukkit.Material.DIAMOND, 3));
+        var who = (net.minecraft.server.level.ServerPlayer) handle(player);
+        // Paper's ServerPlayer.nextContainerCounter() returns the id and initMenu is public there.
+        var lookup = java.lang.invoke.MethodHandles.publicLookup();
+        int id;
+        try {
+            id = (int) lookup.findVirtual(
+                            net.minecraft.server.level.ServerPlayer.class,
+                            "nextContainerCounter",
+                            java.lang.invoke.MethodType.methodType(int.class))
+                    .invoke(who);
+        } catch (Throwable t) {
+            throw new IllegalStateException(t);
+        }
+        var menu = new CraftContainer(container, who, id);
+        who.connection.send(new net.minecraft.network.protocol.game.ClientboundOpenScreenPacket(
+                menu.containerId,
+                CraftContainer.getNotchInventoryType(container),
+                net.minecraft.network.chat.Component.literal("Internals menu")));
+        who.containerMenu = menu;
+        net.minecraft.server.level.ServerPlayer.class
+                .getMethod("initMenu", net.minecraft.world.inventory.AbstractContainerMenu.class)
+                .invoke(who, menu);
+        getLogger()
+                .info("container: open " + (player.getOpenInventory().getTopInventory() == container) + ", "
+                        + menu.slots.size() + " slots, top "
+                        + menu.getSlot(0).getItem().getCount() + " "
+                        + BuiltInRegistries.ITEM.getKey(
+                                menu.getSlot(0).getItem().getItem()));
+    }
+
+    /** What the container and the player hold after the client's clicks, and what the listeners saw. */
+    private void containerAfter(Player player) {
+        getLogger()
+                .info("container after: inventory "
+                        + java.util.Arrays.stream(container.getContents())
+                                .map(i -> i == null || i.isEmpty() ? "-" : i.getType() + "x" + i.getAmount())
+                                .toList()
+                        + ", player diamonds "
+                        + player.getInventory().all(org.bukkit.Material.DIAMOND).values().stream()
+                                .mapToInt(org.bukkit.inventory.ItemStack::getAmount)
+                                .sum()
+                        + ", cursor " + player.getItemOnCursor().getType() + ", events " + clicks);
     }
 }

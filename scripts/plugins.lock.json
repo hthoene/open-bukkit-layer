@@ -142,6 +142,12 @@
     "version": "15.12.7",
     "sha256": "5f28100e4b684434f90790211487868ca715ec80df2702d33a3d11829becac28"
   },
+  "TPort": {
+    "source": "hangar:TPort",
+    "version": "TPort-26.4",
+    "url": "https://hangarcdn.papermc.io/plugins/Uluruho/TPort/versions/TPort-26.4/PAPER/TPort.jar",
+    "sha256": "6073caa3cd39955cdca81a7caa3072afb7b54e21c97eb5cb6e10e6bf5df95de3"
+  },
   "Vault": {
     "source": "url",
     "version": "1.7.3",

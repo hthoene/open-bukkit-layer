@@ -584,6 +584,13 @@ final class VRecipes {
         if (status == SoulCore.status.NOT_FOUND) {
             return false;
         }
+        VPlayer p = Layer.server.players.get(player);
+        if (status == SoulCore.status.WRONG_OWNER && Events.depth > 0 && p != null) {
+            // In the discover event of a discovery the server makes itself (a crafted recipe),
+            // which holds the player: right after it.
+            Layer.server.scheduler.onWorld(p.worldId(), () -> discoverNow(player, key, discovered));
+            return true;
+        }
         Ctx.check(status, "discover recipe");
         return out.get(JAVA_INT, 0) != 0;
     }

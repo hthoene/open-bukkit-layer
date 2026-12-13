@@ -236,6 +236,10 @@ public final class VPluginClassLoader extends URLClassLoader implements Configur
                 }
             }
             if (c == null) {
+                // NMS mode: an entity type's CraftBukkit class before its first entity exists
+                c = CraftEntities.generated(name);
+            }
+            if (c == null) {
                 try {
                     c = findClass(name);
                 } catch (ClassNotFoundException e) {

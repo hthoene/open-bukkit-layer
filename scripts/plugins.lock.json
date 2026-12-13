@@ -68,6 +68,12 @@
     "version": "2.2.5-b141",
     "sha256": "21570aff9ce17d6983928e8552777760e1ede5050026b04c686b0ae112e6fd7e"
   },
+  "LagFixer": {
+    "source": "modrinth:lagfixer",
+    "url": "https://cdn.modrinth.com/data/fD1X4Kwd/versions/HgUPBmbu/LagFixer-1.7.2.jar",
+    "sha256": "a126f7542db2e84ed6678ac4f447424e677934249b6a65bc048542b43bdbece1",
+    "version": "1.7.2"
+  },
   "LuckPerms": {
     "source": "modrinth:Vebnzrzj",
     "url": "https://cdn.modrinth.com/data/Vebnzrzj/versions/kDV5uNjT/LuckPerms-Bukkit-5.5.95.jar",
@@ -129,5 +135,11 @@
     "url": "https://cdn.modrinth.com/data/DKY9btbd/versions/fiHLM6oY/worldguard-bukkit-7.0.21.jar",
     "version": "7.0.21",
     "sha256": "070223c535629f3f5d15f002388c1e3ae615a5f4ba051e7ccfb5d716540547a9"
+  },
+  "VillagersRemember": {
+    "source": "hangar:VillagersRemember",
+    "url": "https://hangarcdn.papermc.io/plugins/SasnycoN/VillagersRemember/versions/0.14.1-beta/PAPER/villagers-remember-paper-26.4-0.14.1-beta.jar",
+    "sha256": "fbd906f579ae07eb0eadd6fead4e1f71887d7c3945935747f36f3a96fbbcf267",
+    "version": "0.14.1-beta"
   }
 }

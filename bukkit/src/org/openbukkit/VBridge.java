@@ -177,51 +177,9 @@ public abstract class VBridge implements InternalAPIBridge {
     }
 
     /** A damage source built by a plugin. */
-    record VDamageSource(DamageType type, Entity causing, Entity direct, Location location, Pointers context)
-            implements DamageSource {
-        @Override
-        public DamageType getDamageType() {
-            return type;
-        }
-
-        @Override
-        public Entity getCausingEntity() {
-            return causing;
-        }
-
-        @Override
-        public Entity getDirectEntity() {
-            return direct;
-        }
-
-        @Override
-        public Location getDamageLocation() {
-            return location == null ? null : location.clone();
-        }
-
-        @Override
-        public Location getSourceLocation() {
-            return location != null ? location.clone() : direct != null ? direct.getLocation() : null;
-        }
-
-        @Override
-        public boolean isIndirect() {
-            return causing != direct;
-        }
-
-        @Override
-        public float getFoodExhaustion() {
-            return type.getExhaustion();
-        }
-
-        @Override
-        public boolean scalesWithDifficulty() {
-            return false;
-        }
-
-        @Override
-        public Pointers getDamageContext() {
-            return context;
+    static final class VDamageSource extends org.bukkit.craftbukkit.damage.CraftDamageSource {
+        VDamageSource(DamageType type, Entity causing, Entity direct, Location location, Pointers context) {
+            super(type, causing, direct, location, context);
         }
     }
 }

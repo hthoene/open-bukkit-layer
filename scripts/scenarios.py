@@ -266,6 +266,23 @@ SCENARIOS = [
     {"name": "LevelledMobs", "plugins": ["LevelledMobs"], "mask": NUMBERS, "steps": [
         "wait 3", "con summon zombie 5 200 -2 {NoAI:1b}", "wait 3", "probe mob entities world 5 200 -2 2",
     ]},
+    # LagFixer's mob AI reducer casts spawned mobs to CraftBukkit's CraftCreature and works on its
+    # getHandle(). The craft probe records the CraftBukkit classes of the entities (NMS mode: the
+    # hierarchy as on Paper, CraftHusk extends CraftZombie extends CraftMonster ...) and their handles.
+    {"name": "LagFixer", "plugins": ["LagFixer"], "steps": [
+        "wait 3", "con summon cow 6 200 -3 {NoAI:1b}", "con summon husk 7 200 -3 {NoAI:1b}",
+        "con summon villager 5 200 -3 {NoAI:1b}", "wait 3",
+        "probe mobs craft world 6 200 -3 2 CraftEntity,CraftLivingEntity,CraftMob,CraftCreature,CraftAgeable,"
+        "CraftAnimals,CraftAbstractCow,CraftCow,CraftMonster,CraftZombie,CraftHusk,CraftAbstractVillager,CraftVillager",
+    ]},
+    # Casts damage sources to CraftDamageSource (getHandle) on damage and death. Not in SUITE yet:
+    # its Waystones sync reads MinecraftServer.getCommandStorage(), which the shadow server lacks.
+    {"name": "VillagersRemember", "plugins": ["VillagersRemember"], "steps": [
+        "wait 3", "con summon villager 6 200 -3 {NoAI:1b}", "wait 2",
+        "con damage @e[type=villager,limit=1,sort=nearest] 1 minecraft:player_attack by pt00000", "wait 2",
+        "probe hurt craft world 6 200 -3 2 CraftLivingEntity,CraftVillager",
+        "con kill @e[type=villager]", "wait 2", "probe dead craft world 6 200 -3 2 CraftVillager",
+    ]},
     # More of the most used plugins.
     {"name": "EssentialsX Spawn", "plugins": ["EssentialsX Spawn", "EssentialsX"], "steps": [
         "con tp pt00000 6.5 200 -2.5", "wait 1", "a /setspawn", "wait 1", "con tp pt00000 0.5 200 3.5", "wait 1",
@@ -590,6 +607,6 @@ SUITE = [
     "Baseline (no plugins)", "Player.loadData", "WorldEdit", "PlotSquared", "Multiverse-Core", "LuckPerms",
     "EssentialsX", "EssentialsX Chat", "SkinsRestorer", "ProtocolLib", "Citizens", "CoreProtect", "WorldGuard",
     "DecentHolograms", "CommandPanels", "PlaceholderAPI", "floodgate", "StructuresLocateEvent",
-    "World creation reentrancy", "Client views", "Server calls", "Internals calls", "BlockLocker", "EcoItems",
+    "World creation reentrancy", "Client views", "Server calls", "Internals calls", "BlockLocker", "EcoItems", "LagFixer",
     "Arrow pickup", "ExcellentCrates",
 ]

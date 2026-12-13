@@ -644,6 +644,18 @@ final class SelfTestKinds {
                 org.bukkit.craftbukkit.entity.CraftLivingEntity.class.isAssignableFrom(
                         Class.forName("org.bukkit.craftbukkit.entity.CraftCreature")),
                 "CraftCreature loads without Mojang's classes (LagFixer)");
+        check(
+                CraftEntities.unwritten().isEmpty(),
+                "CraftBukkit entity hierarchy: every parent is written out " + CraftEntities.unwritten());
+        // Plugins call API methods on CraftBukkit's classes (CraftPlayer.canSee, CraftLivingEntity.damage):
+        // the JVM resolves them only through the classes' own interfaces.
+        check(
+                org.bukkit.entity.Player.class.isAssignableFrom(org.bukkit.craftbukkit.entity.CraftPlayer.class)
+                        && org.bukkit.entity.LivingEntity.class.isAssignableFrom(
+                                org.bukkit.craftbukkit.entity.CraftLivingEntity.class)
+                        && org.bukkit.entity.Mob.class.isAssignableFrom(
+                                Class.forName("org.bukkit.craftbukkit.entity.CraftMob")),
+                "CraftPlayer, CraftLivingEntity and CraftMob implement their API interfaces");
         // Read from the class files: their signatures name Mojang's classes, which only NMS mode has.
         check(
                 declared("org.bukkit.craftbukkit.block.CraftBiome")

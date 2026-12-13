@@ -197,7 +197,9 @@ SCENARIOS = [
     {"name": "Multiverse-Core", "plugins": ["Multiverse-Core"], "steps": [
         "a /mv setspawn", "wait 1",
         "con mv create scenworld normal -s 7", "wait 30", "probe worlds worlds",
-        "con mv tp pt00000 scenworld", "wait 3", "probe tp player pt00000",
+        "con mv tp pt00000 scenworld",
+        # Multiverse sets the world's game mode a tick after the player arrived there.
+        "await 30 player pt00000 ~ \"gamemode\": \"SURVIVAL\"", "probe tp player pt00000",
         "run list mv list", "a /mv tp world", "wait 2", "probe back player pt00000", "chat tp_chat",
     ]},
     # Worlds creates its worlds through Paper's ServerLevel constructor and the server's level
@@ -291,6 +293,26 @@ SCENARIOS = [
     ]},
     {"name": "LevelledMobs", "plugins": ["LevelledMobs"], "mask": NUMBERS, "steps": [
         "wait 3", "con summon zombie 5 200 -2 {NoAI:1b}", "wait 3", "probe mob entities world 5 200 -2 2",
+    ]},
+    # LagFixer's mob AI reducer casts spawned mobs to CraftBukkit's CraftCreature and works on its
+    # getHandle(). The craft probe records the CraftBukkit classes of the entities (NMS mode: the
+    # hierarchy as on Paper, CraftHusk extends CraftZombie extends CraftMonster ...) and their handles;
+    # its vehicle motion reducer does the same with CraftBoat and CraftMinecart.
+    {"name": "LagFixer", "plugins": ["LagFixer"], "steps": [
+        "wait 3", "con summon cow 6 200 -3 {NoAI:1b}", "con summon husk 7 200 -3 {NoAI:1b}",
+        "con summon villager 5 200 -3 {NoAI:1b}", "wait 3",
+        "probe mobs craft world 6 200 -3 2 CraftEntity,CraftLivingEntity,CraftMob,CraftCreature,CraftAgeable,"
+        "CraftAnimals,CraftAbstractCow,CraftCow,CraftMonster,CraftZombie,CraftHusk,CraftAbstractVillager,CraftVillager",
+        "con summon oak_boat 4 200 3", "con summon minecart 6 200 3", "wait 3",
+        "probe vehicles craft world 5 200 3 2 CraftEntity,CraftVehicle,CraftBoat,CraftMinecart,CraftMinecartRideable",
+    ]},
+    # Casts damage sources to CraftDamageSource (getHandle) on damage and death; its Waystones sync
+    # reads and writes MinecraftServer.getCommandStorage() each tick (the server's /data storage).
+    {"name": "VillagersRemember", "plugins": ["VillagersRemember"], "steps": [
+        "wait 3", "con summon villager 6 200 -3 {NoAI:1b}", "wait 2",
+        "con damage @e[type=villager,limit=1,sort=nearest] 1 minecraft:player_attack by pt00000", "wait 2",
+        "probe hurt craft world 6 200 -3 2 CraftLivingEntity,CraftVillager",
+        "con kill @e[type=villager]", "wait 2", "probe dead craft world 6 200 -3 2 CraftVillager",
     ]},
     # More of the most used plugins.
     {"name": "EssentialsX Spawn", "plugins": ["EssentialsX Spawn", "EssentialsX"], "steps": [
@@ -489,7 +511,8 @@ SCENARIOS = [
     # of inventories (menu title updates: CrazyCrates, CrazyEnchantments, CrazyVouchers).
     {"name": "Internals calls", "plugins": ["local:internals"], "steps": [
         "run place it place", "run place_nonop it place pt00001", "run multiplace it multiplace",
-        "run mobs it mobs", "run menus it menus",
+        "run mobs it mobs", "run menus it menus", "run damage it damage", "run mapcursors it mapcursors",
+        "run executor it executor", "run book it book", "run mend it mend",
     ]},
     {"name": "Server calls", "plugins": ["local:serverapi"], "steps": [
         "con sa build", "wait 1", "run capture sa capture", "run place sa place", "wait 1",
@@ -590,6 +613,21 @@ SCENARIOS = [
         "a /npc list", "wait 1", "chat list",
         "a /npc remove", "wait 2", "probe removed entities world 4.5 200 2.5 4", "chat remove",
     ]},
+    # Multiverse before 5.8: its spawn category lookup returns the category itself, not an Option
+    # (the adapter has both). With animal spawning off in the world, it cancels the
+    # PreCreatureSpawnEvent of a pig spawner (pigs spawn on grass): no pig comes.
+    {"name": "Multiverse-Core 5.7", "plugins": ["Multiverse-Core 5.7"], "steps": [
+        "con mv entity-spawn-config modify world animal set spawn false", "wait 1",
+        "con fill 4 199 -4 8 199 4 grass_block", "con tp pt00001 -3.5 200 3.5",
+        "con setblock 6 200 -3 spawner{SpawnData:{entity:{id:\"minecraft:pig\"}},Delay:0s}", "wait 6",
+        "probe pigs entities world 6.5 200 -2.5 6", "run list mv list",
+    ]},
+    # Its onDisable reads the chunks of the crates it dropped (Chunk.isLoaded) at shutdown, with
+    # the worlds as on Paper's main thread. /envoy start picks its crate spots with synchronous
+    # loads of new chunks from the server thread (seconds on both servers; until it is done).
+    {"name": "CrazyEnvoys", "plugins": ["CrazyEnvoys"], "mask": NUMBERS, "steps": [
+        "a /envoy start", "until a You have just started the envoy 120", "wait 1", "chat start",
+    ]},
     # Floodgate injects into the server's connections (Bedrock logins); Java players still join
     # through it, and its API answers.
     {"name": "floodgate", "plugins": ["floodgate"],
@@ -616,6 +654,7 @@ SUITE = [
     "Baseline (no plugins)", "Player.loadData", "WorldEdit", "PlotSquared", "Multiverse-Core", "LuckPerms",
     "EssentialsX", "EssentialsX Chat", "SkinsRestorer", "ProtocolLib", "Citizens", "CoreProtect", "WorldGuard",
     "DecentHolograms", "CommandPanels", "PlaceholderAPI", "floodgate", "StructuresLocateEvent",
-    "World creation reentrancy", "Client views", "Server calls", "Internals calls", "BlockLocker", "EcoItems",
-    "Arrow pickup", "ExcellentCrates",
+    "World creation reentrancy", "Client views", "Server calls", "Internals calls", "BlockLocker", "EcoItems", "LagFixer",
+    "Arrow pickup", "ExcellentCrates", "Multiverse-Core 5.7", "VillagersRemember",
+    "CrazyEnvoys",
 ]

@@ -93,6 +93,7 @@ final class ScenarioProbe implements CommandExecutor {
             }
             case "blocks" -> blocks(a);
             case "entities" -> entities(a);
+            case "craft" -> craft(a);
             case "bal" -> balance(a[0]);
             case "papi" -> placeholders(a[0], String.join(" ", Arrays.copyOfRange(a, 1, a.length)));
             case "generated" -> {
@@ -382,6 +383,51 @@ final class ScenarioProbe implements CommandExecutor {
             }
             Component name = e.customName();
             out.add(e.getType().name() + (name == null ? "" : " '" + PLAIN.serialize(name) + "'"));
+        }
+        out.sort(null);
+        return out;
+    }
+
+    /**
+     * The entities near a place (not players) with the CraftBukkit entity classes among {@code a[5]}
+     * (comma separated, without package) each is an instance of, and the class of its {@code getHandle()}.
+     */
+    private static Object craft(String[] a) {
+        World w = Bukkit.getWorld(a[0]);
+        if (w == null) {
+            return null;
+        }
+        Location at = new Location(w, Double.parseDouble(a[1]), Double.parseDouble(a[2]), Double.parseDouble(a[3]));
+        double r = Double.parseDouble(a[4]);
+        String[] names = a[5].split(",");
+        List<Class<?>> classes = new ArrayList<>();
+        for (String n : names) {
+            try {
+                classes.add(Class.forName(
+                        "org.bukkit.craftbukkit.entity." + n, false, ScenarioProbe.class.getClassLoader()));
+            } catch (ClassNotFoundException | LinkageError e) {
+                classes.add(null);
+            }
+        }
+        List<String> out = new ArrayList<>();
+        for (Entity e : w.getNearbyEntities(at, r, r, r)) {
+            if (e instanceof Player) {
+                continue;
+            }
+            StringBuilder line = new StringBuilder(e.getType().name());
+            for (int i = 0; i < names.length; i++) {
+                if (classes.get(i) != null && classes.get(i).isInstance(e)) {
+                    line.append(' ').append(names[i]);
+                }
+            }
+            String handle;
+            try {
+                handle =
+                        e.getClass().getMethod("getHandle").invoke(e).getClass().getSimpleName();
+            } catch (ReflectiveOperationException | RuntimeException | LinkageError x) {
+                handle = x.getClass().getSimpleName();
+            }
+            out.add(line.append(" handle=").append(handle).toString());
         }
         out.sort(null);
         return out;

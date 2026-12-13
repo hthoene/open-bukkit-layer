@@ -29,6 +29,9 @@ public abstract class CraftPlayerHandle extends CraftHumanEntity {
      */
     public void setExtraData(net.minecraft.world.level.storage.ValueOutput output) {}
 
+    /** Paper reads its own keys of a player's saved data here; Soulshale keeps them itself (see {@link #setExtraData}). */
+    public void readExtraData(net.minecraft.world.level.storage.ValueInput input) {}
+
     public com.mojang.authlib.GameProfile getProfile() {
         return getHandle().getGameProfile();
     }

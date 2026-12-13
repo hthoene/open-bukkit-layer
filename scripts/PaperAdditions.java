@@ -60,7 +60,8 @@ public class PaperAdditions {
      * Members the layer adds that Paper does not have, on purpose: older Paper members that
      * plugins still use (TabTPS reads tickTimes*, Floodgate calls callPlayerPreLoginEvents and
      * startClientVerification, VoxelBench raises spigotConfig.maxTntTicksPerTick), the fields behind Paper's Starlight
-     * getters and Mojang members of the previous version that plugins built for it call (eco's RegistryOps.create).
+     * getters and Mojang members of the previous version that plugins built for it call (eco's RegistryOps.create,
+     * InteractiveChat's TagValueInput.create with a HolderLookup.Provider).
      */
     static final Set<String> KEPT = Set.of(
             "method net/minecraft/resources/RegistryOps create(Lcom/mojang/serialization/DynamicOps;"
@@ -80,7 +81,10 @@ public class PaperAdditions {
             "method net/minecraft/server/network/ServerLoginPacketListenerImpl"
                     + " startClientVerification(Lcom/mojang/authlib/GameProfile;)V",
             "method net/minecraft/world/entity/LivingEntity"
-                    + " getBukkitLivingEntity()Lorg/bukkit/craftbukkit/entity/CraftLivingEntity;");
+                    + " getBukkitLivingEntity()Lorg/bukkit/craftbukkit/entity/CraftLivingEntity;",
+            "method net/minecraft/world/level/storage/TagValueInput create(Lnet/minecraft/util/ProblemReporter;"
+                    + "Lnet/minecraft/core/HolderLookup$Provider;Lnet/minecraft/nbt/CompoundTag;)"
+                    + "Lnet/minecraft/world/level/storage/ValueInput;");
 
     public static void main(String[] args) throws Exception {
         var paperJar = java.util.concurrent.CompletableFuture.supplyAsync(() -> readJarUnchecked(args[0]));

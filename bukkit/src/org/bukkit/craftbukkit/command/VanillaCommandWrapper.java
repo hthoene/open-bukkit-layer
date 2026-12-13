@@ -5,15 +5,18 @@ import org.bukkit.command.CommandSender;
 import org.openbukkit.NmsMode;
 
 /**
- * Compatibility name for command frameworks (cloud) that map a Bukkit sender to Mojang's command
- * source by reflection. The return type is {@code Object} (on Paper {@code CommandSourceStack}),
- * so looking the method up loads none of Mojang's classes without NMS mode.
+ * Compatibility name for command libraries (cloud, CommandAPI) that map a Bukkit sender to
+ * Mojang's command source (NMS mode). Loading the class loads none of Mojang's classes.
  */
 public final class VanillaCommandWrapper {
     private VanillaCommandWrapper() {}
 
-    public static Object getListener(CommandSender sender) {
+    /** Mojang's command source of {@code sender}: a proxied native sender's own, else the sender's. */
+    public static net.minecraft.commands.CommandSourceStack getListener(CommandSender sender) {
         NmsMode.require("VanillaCommandWrapper.getListener");
-        return NmsMode.commandSource(sender);
+        if (sender instanceof ProxiedNativeCommandSender proxied) {
+            return proxied.getHandle();
+        }
+        return (net.minecraft.commands.CommandSourceStack) NmsMode.commandSource(sender);
     }
 }

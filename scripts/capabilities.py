@@ -19,6 +19,7 @@ The analysis is approximate: calls through fields and parameters of the layer's 
 followed, so a function can be missing for a method; a plugin may name a method it never calls.
 
     scripts/capabilities.sh           # writes docs/capabilities.md
+    scripts/capabilities.py --check-bindings   # quick check: the bindings are still found
 """
 
 import argparse
@@ -37,6 +38,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 API_PREFIXES = ("org/bukkit/", "io/papermc/paper/", "com/destroystokyo/paper/", "net/kyori/adventure/",
                 "org/spigotmc/", "net/md_5/bungee/api/")
 NOT_API = ("org/bukkit/craftbukkit/",)
+BINDINGS = os.path.join(ROOT, "openbukkit-jvm/java/src/org/openbukkit/abi")
 # The interface tiers of soulshale_abi::tiers (the host guide's table).
 CORE = {"lifecycle", "data", "events", "commands", "scheduler", "server", "worlds", "players"}
 EXTENSION = {"hosting", "bedrock"}
@@ -55,21 +57,27 @@ def is_api(internal):
 # ---------------------------------------------------------------- the C interface (bindings)
 
 def bindings(directory):
-    """{binding class: (interface, {function})} and {event kind name: number}."""
-    out, kinds = {}, {}
+    """{binding class: (interface, {function})} and {event kind name: number}.
+
+    A large binding is split by the generator into ``Soul<Area>`` and ``Soul<Area>Part<n>``
+    classes it extends: they are read together as the one binding class."""
+    sources = collections.defaultdict(str)
     for f in sorted(os.listdir(directory)):
-        if not (f.startswith("Soul") and f.endswith(".java")):
-            continue
-        src = open(os.path.join(directory, f), encoding="utf-8").read()
+        if f.startswith("Soul") and f.endswith(".java"):
+            sources[re.sub(r"Part\d+$", "", f[:-5])] += open(os.path.join(directory, f), encoding="utf-8").read()
+    out, kinds = {}, {}
+    for name, src in sources.items():
         m = re.search(r"Interface soulshale\.(\w+)", src)
         if not m:
             continue
         fns = set(re.findall(r"public static int (\w+)\(", src)) - {"hostMinor"}
-        out[f[:-5]] = (m.group(1), fns)
-        if f == "SoulEvents.java":
+        out[name] = (m.group(1), fns)
+        if name == "SoulEvents":
             start = src.index("class event {")
             body = src[start:close(src, src.index("{", start))]
             kinds = {k: int(v) for k, v in re.findall(r"public static final int (\w+) = (\d+);", body)}
+    if not kinds:
+        sys.exit(f"no event kinds (class event of SoulEvents) in {directory}")
     return out, kinds
 
 
@@ -444,7 +452,7 @@ def plugin_use(path):
 # ---------------------------------------------------------------- matrix
 
 def build(args):
-    binding, kinds = bindings(os.path.join(ROOT, "openbukkit-jvm/java/src/org/openbukkit/abi"))
+    binding, kinds = bindings(BINDINGS)
     layer = Layer(os.path.join(ROOT, "bukkit/src"), binding)
     reach = layer.reach()
     supers = api_supers(args.api)
@@ -598,10 +606,19 @@ def render(binding, kinds, api_map, events, used, plugins):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--api", default="", help="the API jars, separated by ':'")
-    ap.add_argument("--cache", required=True, help="folder for the plugin jars")
+    ap.add_argument("--cache", help="folder for the plugin jars")
+    ap.add_argument("--check-bindings", action="store_true",
+                    help="only check that the bindings and their event kinds are found (quick check)")
     ap.add_argument("--lock", default=os.path.join(ROOT, "scripts", "plugins.lock.json"))
     ap.add_argument("--out", default=os.path.join(ROOT, "docs", "capabilities.md"))
     args = ap.parse_args()
+    if args.check_bindings:
+        binding, kinds = bindings(BINDINGS)
+        if not binding or "SoulEvents" not in binding or not binding["SoulEvents"][1]:
+            sys.exit(f"no binding classes with functions (SoulEvents) in {BINDINGS}")
+        return
+    if not args.cache:
+        ap.error("--cache is required")
     args.api = [p for p in args.api.split(":") if p]
     text = render(*build(args))
     os.makedirs(os.path.dirname(args.out), exist_ok=True)

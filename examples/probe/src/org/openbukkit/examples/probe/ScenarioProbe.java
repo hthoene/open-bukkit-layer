@@ -40,7 +40,10 @@ import org.bukkit.plugin.RegisteredServiceProvider;
  * {@code bal <name>} (Vault), {@code papi <name> <text>} (PlaceholderAPI), {@code worlds},
  * {@code generated <world> <cx1 cz1> <cx2 cz2>} (generated chunks), the structure searches of
  * {@link LocateProbe} ({@code locate_mode}, {@code locate_seen}, {@code locate}), the arrow
- * pickups of {@link ArrowProbe} ({@code arrows_mode}, {@code arrows_seen}).
+ * pickups of {@link ArrowProbe} ({@code arrows_mode}, {@code arrows_seen}), the drops and picks of
+ * {@link DropPickProbe} ({@code drops_mode}, {@code drops_seen}, {@code picks_mode}, {@code
+ * picks_seen}, {@code held}, {@code item_types}), the vehicle events of
+ * {@link VehicleProbe} ({@code vehicles_mode}, {@code vehicles_seen}, {@code vehicles_spawn}).
  */
 final class ScenarioProbe implements CommandExecutor {
     private static final PlainTextComponentSerializer PLAIN = PlainTextComponentSerializer.plainText();
@@ -82,15 +85,26 @@ final class ScenarioProbe implements CommandExecutor {
     private Object query(String kind, String[] a) throws ReflectiveOperationException {
         return switch (kind) {
             case "player" -> player(a[0]);
+            // Where a player stands horizontally (its height may depend on timing: falling).
+            case "xz" -> {
+                Player p = Bukkit.getPlayerExact(a[0]);
+                yield p == null
+                        ? null
+                        : List.of(
+                                round(p.getLocation().getX()),
+                                round(p.getLocation().getZ()));
+            }
             case "thread_pos" -> THREAD_POSITIONS.get(a[0]);
             case "async_stat" -> asyncStatistic(a[0]);
             case "async_stat_result" -> ASYNC_STATISTICS.get(a[0]);
+            case "exact" -> exactRecipe(a[0]);
             case "perm" -> {
                 Player p = Bukkit.getPlayerExact(a[0]);
                 yield p == null ? null : p.hasPermission(a[1]);
             }
             case "blocks" -> blocks(a);
             case "entities" -> entities(a);
+            case "craft" -> craft(a);
             case "bal" -> balance(a[0]);
             case "papi" -> placeholders(a[0], String.join(" ", Arrays.copyOfRange(a, 1, a.length)));
             case "generated" -> {
@@ -131,6 +145,15 @@ final class ScenarioProbe implements CommandExecutor {
             case "locate" -> LocateProbe.locate(a);
             case "arrows_mode" -> ArrowProbe.mode(a);
             case "arrows_seen" -> ArrowProbe.seen();
+            case "vehicles_mode" -> VehicleProbe.mode(a);
+            case "vehicles_seen" -> VehicleProbe.seen();
+            case "vehicles_spawn" -> VehicleProbe.spawn(a);
+            case "drops_mode" -> DropPickProbe.dropsMode(a);
+            case "drops_seen" -> DropPickProbe.dropsSeen();
+            case "picks_mode" -> DropPickProbe.picksMode(a);
+            case "picks_seen" -> DropPickProbe.picksSeen();
+            case "held" -> DropPickProbe.held(a);
+            case "item_types" -> DropPickProbe.itemTypes(a);
             case "loaddata" -> {
                 Player p = Bukkit.getPlayerExact(a[0]);
                 if (p != null) {
@@ -275,6 +298,56 @@ final class ScenarioProbe implements CommandExecutor {
         return m;
     }
 
+    /**
+     * {@code exact add}: a plugin's shaped recipe of one exact stack (Bukkit's ExactChoice: a
+     * diamond named "Probe Gem") to 3 emeralds; recipes apply at the next tick. {@code exact test}:
+     * the recipe a crafting grid finds for that stack (also as a stack of 5), for a plain diamond
+     * and for a diamond of another name, and what crafting the gem gives.
+     */
+    private static Object exactRecipe(String mode) {
+        org.bukkit.NamespacedKey key = new org.bukkit.NamespacedKey("openbukkitprobe", "exact_gem");
+        if (mode.equals("add")) {
+            org.bukkit.inventory.ShapedRecipe r =
+                    new org.bukkit.inventory.ShapedRecipe(key, new ItemStack(org.bukkit.Material.EMERALD, 3));
+            r.shape("G");
+            r.setIngredient('G', new org.bukkit.inventory.RecipeChoice.ExactChoice(namedDiamond("Probe Gem")));
+            return Bukkit.addRecipe(r);
+        }
+        World w = Bukkit.getWorlds().get(0);
+        ItemStack five = namedDiamond("Probe Gem");
+        five.setAmount(5);
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("named", recipeFor(namedDiamond("Probe Gem"), w));
+        m.put("named_five", recipeFor(five, w));
+        m.put("plain", recipeFor(new ItemStack(org.bukkit.Material.DIAMOND), w));
+        m.put("other_name", recipeFor(namedDiamond("Other Gem"), w));
+        ItemStack result =
+                Bukkit.craftItemResult(grid(namedDiamond("Probe Gem")), w).getResult();
+        m.put("result", result.getType().name() + " x" + result.getAmount());
+        return m;
+    }
+
+    private static ItemStack namedDiamond(String name) {
+        ItemStack s = new ItemStack(org.bukkit.Material.DIAMOND);
+        var meta = s.getItemMeta();
+        meta.displayName(Component.text(name));
+        s.setItemMeta(meta);
+        return s;
+    }
+
+    /** A 3 by 3 crafting grid with the stack in its middle. */
+    private static ItemStack[] grid(ItemStack middle) {
+        ItemStack[] grid = new ItemStack[9];
+        Arrays.fill(grid, new ItemStack(org.bukkit.Material.AIR));
+        grid[4] = middle;
+        return grid;
+    }
+
+    private static String recipeFor(ItemStack stack, World w) {
+        org.bukkit.inventory.Recipe r = Bukkit.getCraftingRecipe(grid(stack), w);
+        return r instanceof org.bukkit.Keyed k ? k.getKey().toString() : null;
+    }
+
     /** The skin texture URL of a player's profile (its {@code textures} property), null for none. */
     private static Object skin(Player p) {
         for (var property : p.getPlayerProfile().getProperties()) {
@@ -374,6 +447,51 @@ final class ScenarioProbe implements CommandExecutor {
             }
             Component name = e.customName();
             out.add(e.getType().name() + (name == null ? "" : " '" + PLAIN.serialize(name) + "'"));
+        }
+        out.sort(null);
+        return out;
+    }
+
+    /**
+     * The entities near a place (not players) with the CraftBukkit entity classes among {@code a[5]}
+     * (comma separated, without package) each is an instance of, and the class of its {@code getHandle()}.
+     */
+    private static Object craft(String[] a) {
+        World w = Bukkit.getWorld(a[0]);
+        if (w == null) {
+            return null;
+        }
+        Location at = new Location(w, Double.parseDouble(a[1]), Double.parseDouble(a[2]), Double.parseDouble(a[3]));
+        double r = Double.parseDouble(a[4]);
+        String[] names = a[5].split(",");
+        List<Class<?>> classes = new ArrayList<>();
+        for (String n : names) {
+            try {
+                classes.add(Class.forName(
+                        "org.bukkit.craftbukkit.entity." + n, false, ScenarioProbe.class.getClassLoader()));
+            } catch (ClassNotFoundException | LinkageError e) {
+                classes.add(null);
+            }
+        }
+        List<String> out = new ArrayList<>();
+        for (Entity e : w.getNearbyEntities(at, r, r, r)) {
+            if (e instanceof Player) {
+                continue;
+            }
+            StringBuilder line = new StringBuilder(e.getType().name());
+            for (int i = 0; i < names.length; i++) {
+                if (classes.get(i) != null && classes.get(i).isInstance(e)) {
+                    line.append(' ').append(names[i]);
+                }
+            }
+            String handle;
+            try {
+                handle =
+                        e.getClass().getMethod("getHandle").invoke(e).getClass().getSimpleName();
+            } catch (ReflectiveOperationException | RuntimeException | LinkageError x) {
+                handle = x.getClass().getSimpleName();
+            }
+            out.add(line.append(" handle=").append(handle).toString());
         }
         out.sort(null);
         return out;

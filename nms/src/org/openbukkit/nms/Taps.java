@@ -209,6 +209,9 @@ public final class Taps {
         if (state == LOGIN && direction == CLIENTBOUND && c.profile == null) {
             c.profile = profile(body);
         }
+        if (state == HANDSHAKE && direction == SERVERBOUND) {
+            c.clientProtocol = protocol(body);
+        }
         if (state != c.state) {
             // Not while check() asks whether the connection is open (that would release the
             // hold Configuration.begin takes).

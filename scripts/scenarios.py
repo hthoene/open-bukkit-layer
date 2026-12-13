@@ -102,6 +102,32 @@ SCENARIOS = [
         "probe mode_pass arrows_mode pass", "wait 2", "probe picked arrows_seen",
         "probe gone entities world 6.5 200 0.5 2", "probe inv_picked player pt00000",
     ]},
+    # EntityDropItemEvent of a sheep a dispenser shears (cancelled: no wool drops, the sheep is
+    # shorn all the same; then allowed) and Paper's PlayerPickBlockEvent of a middle click on a
+    # block (cancelled: nothing changes; then moved to the last hotbar slot) and PlayerPickEntityEvent
+    # of one on a cow (cancelled, then allowed: the creative player gets its spawn egg).
+    {"name": "Drop and pick events", "plugins": [], "steps": [
+        "probe dmode_cancel drops_mode cancel",
+        'con setblock 5 200 -3 dispenser[facing=east]{Items:[{Slot:0b,id:"minecraft:shears",count:1}]}',
+        "con summon sheep 6.5 200 -2.5 {NoAI:1b,Color:14b}", "wait 1",
+        "con setblock 4 200 -3 redstone_block", "wait 2",
+        "probe drops_cancelled drops_seen", "probe items_cancelled item_types world 6.5 200 -2.5 3",
+        "probe dmode_pass drops_mode pass",
+        'con setblock 5 200 3 dispenser[facing=east]{Items:[{Slot:0b,id:"minecraft:shears",count:1}]}',
+        "con summon sheep 6.5 200 3.5 {NoAI:1b,Color:14b}", "wait 1",
+        "con setblock 4 200 3 redstone_block", "wait 2",
+        "probe drops_passed drops_seen", "probe items_passed item_types world 6.5 200 3.5 3",
+        "con setblock 2 200 -2 emerald_block", "wait 1",
+        "probe pmode_cancel picks_mode cancel", "a !pick 2 200 -2", "wait 1",
+        "probe picks_cancelled picks_seen", "probe held_cancelled held pt00000", "probe inv_cancelled player pt00000",
+        "probe pmode_slot picks_mode slot", "a !pick 2 200 -2", "wait 1",
+        "probe picks_slot picks_seen", "probe held_slot held pt00000", "probe inv_slot player pt00000",
+        "con summon cow 1.5 200 -1.5 {NoAI:1b}", "wait 2",
+        "probe emode_cancel picks_mode cancel", "a !pickentity", "wait 1",
+        "probe picks_entity_cancelled picks_seen", "probe inv_entity_cancelled player pt00000",
+        "probe emode_pass picks_mode pass", "a !pickentity", "wait 1",
+        "probe picks_entity picks_seen", "probe held_entity held pt00000", "probe inv_entity player pt00000",
+    ]},
     # ExcellentCrates builds its crate items through nightcore, whose textured heads come from a
     # profile without UUID and name (Bukkit.createProfile(null, null), allowed on Paper).
     # The crate's cost without an icon gets nightcore's question mark head.
@@ -171,7 +197,9 @@ SCENARIOS = [
     {"name": "Multiverse-Core", "plugins": ["Multiverse-Core"], "steps": [
         "a /mv setspawn", "wait 1",
         "con mv create scenworld normal -s 7", "wait 30", "probe worlds worlds",
-        "con mv tp pt00000 scenworld", "wait 3", "probe tp player pt00000",
+        "con mv tp pt00000 scenworld",
+        # Multiverse sets the world's game mode a tick after the player arrived there.
+        "await 30 player pt00000 ~ \"gamemode\": \"SURVIVAL\"", "probe tp player pt00000",
         "run list mv list", "a /mv tp world", "wait 2", "probe back player pt00000", "chat tp_chat",
     ]},
     # Worlds creates its worlds through Paper's ServerLevel constructor and the server's level
@@ -265,6 +293,63 @@ SCENARIOS = [
     ]},
     {"name": "LevelledMobs", "plugins": ["LevelledMobs"], "mask": NUMBERS, "steps": [
         "wait 3", "con summon zombie 5 200 -2 {NoAI:1b}", "wait 3", "probe mob entities world 5 200 -2 2",
+    ]},
+    # LagFixer's mob AI reducer casts spawned mobs to CraftBukkit's CraftCreature and works on its
+    # getHandle(). The craft probe records the CraftBukkit classes of the entities (NMS mode: the
+    # hierarchy as on Paper, CraftHusk extends CraftZombie extends CraftMonster ...) and their handles;
+    # its vehicle motion reducer does the same with CraftBoat and CraftMinecart.
+    {"name": "LagFixer", "plugins": ["LagFixer"], "steps": [
+        "wait 3", "con summon cow 6 200 -3 {NoAI:1b}", "con summon husk 7 200 -3 {NoAI:1b}",
+        "con summon villager 5 200 -3 {NoAI:1b}", "wait 3",
+        "probe mobs craft world 6 200 -3 2 CraftEntity,CraftLivingEntity,CraftMob,CraftCreature,CraftAgeable,"
+        "CraftAnimals,CraftAbstractCow,CraftCow,CraftMonster,CraftZombie,CraftHusk,CraftAbstractVillager,CraftVillager",
+        "con summon oak_boat 4 200 3", "con summon minecart 6 200 3", "wait 3",
+        "probe vehicles craft world 5 200 3 2 CraftEntity,CraftVehicle,CraftBoat,CraftMinecart,CraftMinecartRideable",
+    ]},
+    # Paper fires VehicleCreateEvent (no EntitySpawnEvent) for a boat or minecart on every way it
+    # enters the world: /summon, a plugin's spawn, a dispenser, its item. The probe records the
+    # events and lets them pass, then cancels them: nothing enters, the dispensers and the player
+    # keep their items (bot b in survival), nothing is dropped or doubled.
+    {"name": "Vehicle create", "plugins": [],
+     "deviations": {
+         **{label: {"why": "Paper's dispenser takes the boat or minecart out even when a plugin cancels its"
+                           " VehicleCreateEvent, so the item is lost; Soulshale keeps it in the dispenser",
+                    "expect": [r"has the following block data: 2\b"]}
+            for label in ("console:cancel_cart_disp", "console:cancel_boat_disp")},
+     },
+     "steps": [
+        "con gamemode survival pt00001", "con setblock 3 200 2 rail",
+        "con fill 7 198 -3 7 198 3 stone", "con setblock 7 199 -3 water", "con setblock 7 199 3 water",
+        "con setblock 4 200 -3 rail", "con setblock 4 200 3 rail", "wait 1",
+        "probe pass vehicles_mode pass",
+        "con summon oak_boat -3 200 -3", "con summon minecart -1 200 -3",
+        "probe pass_plugin vehicles_spawn world 1.5 200 -2.5 MINECART",
+        "con setblock 3 200 -3 dispenser[facing=east]{Items:[{Slot:0b,id:\"minecraft:minecart\",count:2}]}",
+        "con setblock 6 200 -3 dispenser[facing=east]{Items:[{Slot:0b,id:\"minecraft:oak_boat\",count:2}]}",
+        "con setblock 3 201 -3 redstone_block", "con setblock 6 201 -3 redstone_block",
+        "con give pt00001 minecart 2", "wait 1", "b !use 3 200 2 1", "wait 3",
+        "probe pass_seen vehicles_seen", "probe pass_entities entities world 2 200 0 6",
+        "probe pass_inv player pt00001", "run pass_cart_disp data get block 3 200 -3 Items[0].count",
+        "run pass_boat_disp data get block 6 200 -3 Items[0].count",
+        "con kill @e[type=!player]", "con setblock 3 200 2 air", "wait 1", "con setblock 3 200 2 rail",
+        "wait 1", "probe cancel vehicles_mode cancel",
+        "con summon oak_boat -3 200 3", "con summon minecart -1 200 3",
+        "probe cancel_plugin vehicles_spawn world 1.5 200 3.5 MINECART",
+        "con setblock 3 200 3 dispenser[facing=east]{Items:[{Slot:0b,id:\"minecraft:minecart\",count:2}]}",
+        "con setblock 6 200 3 dispenser[facing=east]{Items:[{Slot:0b,id:\"minecraft:oak_boat\",count:2}]}",
+        "con setblock 3 201 3 redstone_block", "con setblock 6 201 3 redstone_block",
+        "wait 1", "b !slot 1", "wait 1", "b !use 3 200 2 1", "wait 3",
+        "probe cancel_seen vehicles_seen", "probe cancel_entities entities world 2 200 0 6",
+        "probe cancel_inv player pt00001", "run cancel_cart_disp data get block 3 200 3 Items[0].count",
+        "run cancel_boat_disp data get block 6 200 3 Items[0].count",
+    ]},
+    # Casts damage sources to CraftDamageSource (getHandle) on damage and death; its Waystones sync
+    # reads and writes MinecraftServer.getCommandStorage() each tick (the server's /data storage).
+    {"name": "VillagersRemember", "plugins": ["VillagersRemember"], "steps": [
+        "wait 3", "con summon villager 6 200 -3 {NoAI:1b}", "wait 2",
+        "con damage @e[type=villager,limit=1,sort=nearest] 1 minecraft:player_attack by pt00000", "wait 2",
+        "probe hurt craft world 6 200 -3 2 CraftLivingEntity,CraftVillager",
+        "con kill @e[type=villager]", "wait 2", "probe dead craft world 6 200 -3 2 CraftVillager",
     ]},
     # More of the most used plugins.
     {"name": "EssentialsX Spawn", "plugins": ["EssentialsX Spawn", "EssentialsX"], "steps": [
@@ -470,7 +555,14 @@ SCENARIOS = [
     # of inventories (menu title updates: CrazyCrates, CrazyEnchantments, CrazyVouchers).
     {"name": "Internals calls", "plugins": ["local:internals"], "steps": [
         "run place it place", "run place_nonop it place pt00001", "run multiplace it multiplace",
-        "run mobs it mobs", "run menus it menus",
+        "run mobs it mobs", "run menus it menus", "run damage it damage", "run mapcursors it mapcursors",
+        "run executor it executor", "run book it book", "run mend it mend",
+        "run particles it particles", "run converters it converters", "run names it names",
+        # The client takes the diamonds out of a plugin's menu and closes it: they end in its inventory.
+        "run container it container", "wait 1", "probe container_open player pt00000",
+        "a !click 0", "wait 2", "a !close", "wait 2",
+        "run container_after it container_after", "probe container_closed player pt00000",
+        "run merchant it merchant", "run placing it placing", "run refresh it refresh",
     ]},
     {"name": "Server calls", "plugins": ["local:serverapi"], "steps": [
         "con sa build", "wait 1", "run capture sa capture", "run place sa place", "wait 1",
@@ -485,6 +577,8 @@ SCENARIOS = [
         "motd motd",
         # getStatistic from a thread of the plugin's own (Paper answers there too).
         "probe stat_start async_stat pt00000", "wait 2", "probe stat async_stat_result pt00000",
+        # A plugin recipe of an exact stack (ExactChoice): matched by item and components, not count.
+        "probe exact_add exact add", "wait 1", "probe exact exact test",
     ]},
     {"name": "Client views", "plugins": ["local:clientviews"],
      "drop": [r"view: got level_event (1025|2001) ", r"view: got health 20\.0 food=20 ",
@@ -549,18 +643,26 @@ SCENARIOS = [
         "a /plot list mine", "wait 2", "chat list",
         "run plots plot list all",
     ]},
+    # TPort opens its menus as Mojang menus of Bukkit inventories with JSON titles (CraftContainer).
+    {"name": "TPort", "plugins": ["TPort"], "steps": [
+        "wait 2", "a /tport", "wait 2", "probe open player pt00000",
+        "a !click 0", "wait 2", "probe clicked player pt00000", "chat clicked",
+        "a !close", "wait 1", "probe closed player pt00000",
+    ]},
     {"name": "SkinsRestorer", "plugins": ["SkinsRestorer"], "steps": [
         "wait 3", "a /skin set Notch", "wait 10", "probe set skin pt00000", "chat set",
         "a /skin clear", "wait 8", "probe cleared skin pt00000", "chat clear",
         "b /skin set jeb_", "wait 10", "probe set_b skin pt00001", "chat set_b",
     ]},
-    {"name": "ProtocolLib", "plugins": ["ProtocolLib", "local:packets"], "steps": [
+    {"name": "ProtocolLib", "plugins": ["ProtocolLib", "local:packets", "local:internals"], "steps": [
         "b hello there", "wait 1", "b my secret word", "wait 2", "chat incoming",
         "con tellraw @a \"visible line\"", "con tellraw @a \"hidden line\"", "wait 2", "chat outgoing",
         "a /plsend", "wait 2", "chat title",
         # Every packet type ProtocolLib knows resolves to a packet of this release as on Paper.
         "a /pltypes", "wait 2", "chat types",
         "run version protocol version",
+        # ProtocolLib's particles convert through CraftParticle.
+        "run plparticles it plparticles",
     ], "mask": [r"(?<=ProtocolLib )\d\S*"]},
     {"name": "Citizens", "plugins": ["Citizens"],
      "reference_gap": "Citizens 2.0.44 b4278 disables itself on Minecraft 26.4 (not compatible)",
@@ -570,6 +672,34 @@ SCENARIOS = [
         "con tp pt00000 4.5 200 2.5", "wait 1", "a /npc tphere", "wait 2", "probe moved entities world 4.5 200 2.5 2",
         "a /npc list", "wait 1", "chat list",
         "a /npc remove", "wait 2", "probe removed entities world 4.5 200 2.5 4", "chat remove",
+    ]},
+    # Multiverse before 5.8: its spawn category lookup returns the category itself, not an Option
+    # (the adapter has both). With animal spawning off in the world, it cancels the
+    # PreCreatureSpawnEvent of a pig spawner (pigs spawn on grass): no pig comes.
+    {"name": "Multiverse-Core 5.7", "plugins": ["Multiverse-Core 5.7"], "steps": [
+        "con mv entity-spawn-config modify world animal set spawn false", "wait 1",
+        "con fill 4 199 -4 8 199 4 grass_block", "con tp pt00001 -3.5 200 3.5",
+        "con setblock 6 200 -3 spawner{SpawnData:{entity:{id:\"minecraft:pig\"}},Delay:0s}", "wait 6",
+        "probe pigs entities world 6.5 200 -2.5 6", "run list mv list",
+    ]},
+    # Its onDisable reads the chunks of the crates it dropped (Chunk.isLoaded) at shutdown, with
+    # the worlds as on Paper's main thread. /envoy start picks its crate spots with synchronous
+    # loads of new chunks from the server thread (seconds on both servers; until it is done).
+    {"name": "CrazyEnvoys", "plugins": ["CrazyEnvoys"], "mask": NUMBERS, "steps": [
+        "a /envoy start", "until a You have just started the envoy 120", "wait 1", "chat start",
+    ]},
+    # CommandAPI (shaded by Backuper) on Paper's command internals: it registers its Brigadier tree
+    # in the COMMANDS lifecycle event with Mojang's argument types and command source, and tells
+    # Bukkit's commands in the dispatcher by their BukkitBrigCommand. Permissions per literal,
+    # tab completion and a data pack reload (it registers again) as on Paper.
+    {"name": "CommandAPI", "plugins": ["Backuper"], "mask": NUMBERS, "steps": [
+        "wait 2", "a /backuper task status", "b /backuper task status", "wait 1", "chat status",
+        "a /backuper list local", "b /backuper list local", "wait 1", "chat list",
+        "view _prelude", "a !tab /backuper ", "b !tab /backuper ", "a !tab /backuper list ",
+        "a !tab /backuper:backuper ta", "wait 2", "view tab",
+        "a /backuper reload", "wait 1", "chat reload",
+        "con minecraft:reload", "wait 5", "a /backuper task status", "wait 1", "chat after_reload",
+        "probe perm_b perm pt00001 backuper.status",
     ]},
     # Floodgate injects into the server's connections (Bedrock logins); Java players still join
     # through it, and its API answers.
@@ -589,6 +719,26 @@ SCENARIOS = [
         "a /co rollback u:pt00001 t:1h r:20", "wait 8", "probe rolled_back blocks world 2 200 2 3 200 2", "chat rollback",
         "a /co inspect", "wait 1", "chat inspect",
     ]},
+    # GrimAC (PacketEvents shaded) checks a survival player's movement on the tapped network: an
+    # impossible step is set back. Its player arguments are Minecraft's entity selector (cloud).
+    {"name": "GrimAC", "plugins": ["GrimAC"], "mask": NUMBERS, "steps": [
+        "con gamemode survival pt00001", "wait 3", "chat survival",
+        "b !move 3.5 200 12.5", "wait 3", "probe set_back xz pt00001",
+        "a /grim profile pt00001", "wait 2", "chat profile",
+    ],
+     "deviations": {"chat:profile": {
+         "why": "Paper 26.4 has no ArgumentTypeInfos, so cloud's entity selector (shaded in GrimAC) fails there with"
+                " an internal error; the layer's stand-in parses it with Paper's selector",
+         "expect": [r"Profile for pt#", r"Client Brand: vanilla"]}}},
+    # InteractiveChat shows the item in hand for [item] through its internals of 26.3 (it is
+    # told 26.3, see PretendVersions) and ProtocolLib.
+    {"name": "InteractiveChat", "plugins": ["InteractiveChat", "ProtocolLib"], "steps": [
+        "con give pt00001 diamond_sword", "wait 2", "b look at my [item]", "wait 3", "chat item",
+    ],
+     "deviations": {"chat:item": {
+         "why": "InteractiveChat 2026.1.3 has no internals for Paper 26.4 and leaves its [item] marker in the line"
+                " there; told 26.3 by the layer, it shows the item",
+         "expect": [r"look at my \[item\.minecraft\.diamond_sword\]"]}}},
 ]
 
 # The fixed set: popular plugins with their main commands, run every night (CI) with the jars
@@ -597,6 +747,9 @@ SUITE = [
     "Baseline (no plugins)", "Player.loadData", "WorldEdit", "PlotSquared", "Multiverse-Core", "LuckPerms",
     "EssentialsX", "EssentialsX Chat", "SkinsRestorer", "ProtocolLib", "Citizens", "CoreProtect", "WorldGuard",
     "DecentHolograms", "CommandPanels", "PlaceholderAPI", "floodgate", "StructuresLocateEvent",
-    "World creation reentrancy", "Client views", "Server calls", "Internals calls", "BlockLocker", "EcoItems",
-    "Arrow pickup", "ExcellentCrates", "Dialog responses",
+    "World creation reentrancy", "Client views", "Server calls", "Internals calls", "BlockLocker", "EcoItems", "LagFixer",
+    "Arrow pickup", "ExcellentCrates", "Multiverse-Core 5.7", "VillagersRemember",
+    "CrazyEnvoys", "Vehicle create",
+    "GrimAC", "InteractiveChat", "TPort",
+    "CommandAPI", "Dialog responses",
 ]

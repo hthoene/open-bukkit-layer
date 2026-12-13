@@ -127,8 +127,10 @@ EXAMPLES="examples/hello/src examples/bench/src examples/probe/src examples/beha
 classes examples "$CLASSPATH_LIBS" $EXAMPLES
 # shellcheck disable=SC2086
 step examples "" compile examples "$CLASSPATH_LIBS" $EXAMPLES
-classes examples-internals "$CLASSPATH_LIBS:$CLASSPATH_MC:${CLASSES[bukkit]}" examples/internals/src
-step examples-internals "bukkit" compile examples-internals "$CLASSPATH_LIBS:$CLASSPATH_MC:${CLASSES[bukkit]}" examples/internals/src
+classes examples-internals "$CLASSPATH_LIBS:$CLASSPATH_MC:${CLASSES[bukkit]}" examples/internals/src \
+    examples/internals/stubs
+step examples-internals "bukkit" compile examples-internals "$CLASSPATH_LIBS:$CLASSPATH_MC:${CLASSES[bukkit]}" examples/internals/src \
+    examples/internals/stubs
 classes examples-packets "$CLASSPATH_LIBS:${CLASSES[compat-protocollib]}" examples/packets/src
 step examples-packets "compat-protocollib" compile examples-packets "$CLASSPATH_LIBS:${CLASSES[compat-protocollib]}" examples/packets/src
 

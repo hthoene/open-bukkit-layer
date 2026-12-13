@@ -21,7 +21,8 @@ Step syntax (strings):
   con <command>            a console command (server stdin)
   a <text> / b <text>      bot a (pt00000, op) or b (pt00001) says <text>: chat, /command, or
                            !dig x y z, !use x y z [face], !slot n, !click slot [button], !close
-                           (load bot actions; the clicks go to the menu opened last)
+                           (load bot actions; the clicks go to the menu opened last),
+                           !customclick <id> [key=value ...] (a dialog's custom click with inputs)
   wait <seconds>
   until <a|b> <regex> [s]  waits until the bot got a matching chat line (at most s seconds, 20)
   chat <label>             records the chat the bots got since the last chat step (and the

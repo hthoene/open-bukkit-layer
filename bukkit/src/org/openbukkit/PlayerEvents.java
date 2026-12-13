@@ -391,7 +391,7 @@ final class PlayerEvents {
 
         @Override
         public io.papermc.paper.dialog.DialogResponseView getDialogResponseView() {
-            return payload.isEmpty() ? null : new VDialogs.Response(payload);
+            return VDialogs.response(payload);
         }
     }
 

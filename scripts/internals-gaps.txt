@@ -11,7 +11,6 @@ class org/bukkit/craftbukkit/inventory/view/CraftAnvilView | open: not built yet
 class io/papermc/paper/plugin/entrypoint/classloader/PaperPluginClassLoader | open: not built yet
 class io/papermc/paper/command/brigadier/PaperCommands | open: not built yet
 class org/bukkit/craftbukkit/potion/CraftPotionEffectType | open: not built yet
-class io/papermc/paper/dialog/PaperDialogResponseView | open: not built yet
 class org/bukkit/craftbukkit/advancement/CraftAdvancement | open: not built yet
 method org/bukkit/craftbukkit/entity/CraftPlayer getListeningPluginChannels()Ljava/util/Set; | open: CraftBukkit entity classes (constructors for plugin subclasses, CraftPlayer as a Player)
 class io/papermc/paper/commands/FeedbackForwardingSender | open: not built yet
@@ -242,11 +241,6 @@ class io/papermc/paper/plugin/provider/type/paper/PaperPluginParent | open: not 
 class io/papermc/paper/plugin/provider/type/paper/PaperPluginParent$PaperBootstrapProvider | open: not built yet
 class io/papermc/paper/plugin/storage/ProviderStorage | open: not built yet
 class io/papermc/paper/profile/MutablePropertyMap | open: not built yet
-class io/papermc/paper/registry/data/dialog/body/PlainMessageBodyImpl | open: not built yet
-class io/papermc/paper/registry/data/dialog/input/TextDialogInputImpl | open: not built yet
-class io/papermc/paper/registry/data/dialog/input/TextDialogInputImpl$BuilderImpl | open: not built yet
-class io/papermc/paper/registry/data/dialog/type/MultiActionTypeImpl | open: not built yet
-class io/papermc/paper/registry/data/dialog/type/MultiActionTypeImpl$BuilderImpl | open: not built yet
 class io/papermc/paper/registry/data/util/Conversions | open: not built yet
 class io/papermc/paper/registry/entry/RegistryTypeMapper | open: not built yet
 class io/papermc/paper/registry/legacy/DelayedRegistry | open: not built yet
@@ -296,11 +290,6 @@ method io/papermc/paper/plugin/entrypoint/LaunchEntryPointHandler getStorage()Lj
 method io/papermc/paper/plugin/provider/PluginProvider getMeta()Lio/papermc/paper/plugin/configuration/PluginMeta; | open: not built yet
 method io/papermc/paper/plugin/provider/type/paper/PaperPluginParent$PaperBootstrapProvider getSource()Ljava/nio/file/Path; | open: not built yet
 method io/papermc/paper/plugin/storage/ProviderStorage getRegisteredProviders()Ljava/lang/Iterable; | open: not built yet
-method io/papermc/paper/registry/data/dialog/body/PlainMessageBodyImpl <init>(Lnet/kyori/adventure/text/Component;)V | open: not built yet
-method io/papermc/paper/registry/data/dialog/input/TextDialogInputImpl$BuilderImpl <init>(Ljava/lang/String;Lnet/kyori/adventure/text/Component;)V | open: not built yet
-method io/papermc/paper/registry/data/dialog/input/TextDialogInputImpl$BuilderImpl width(I)Lio/papermc/paper/registry/data/dialog/input/TextDialogInput$Builder; | open: not built yet
-method io/papermc/paper/registry/data/dialog/type/MultiActionTypeImpl$BuilderImpl <init>(Ljava/util/List;)V | open: not built yet
-method io/papermc/paper/registry/data/dialog/type/MultiActionTypeImpl$BuilderImpl columns(I)Lio/papermc/paper/registry/data/dialog/type/MultiActionType$Builder; | open: not built yet
 method io/papermc/paper/registry/entry/RegistryTypeMapper <init>(Ljava/util/function/BiFunction;)V | open: not built yet
 method io/papermc/paper/registry/legacy/DelayedRegistry delegate()Lorg/bukkit/Registry; | open: not built yet
 method io/papermc/paper/tag/TagEventConfig apiRegistryKey()Lio/papermc/paper/registry/RegistryKey; | open: not built yet

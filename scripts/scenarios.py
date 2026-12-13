@@ -415,6 +415,13 @@ SCENARIOS = [
         "run top_platform ct top 0 0", "run top_terrain ct top 40 40",
         "run effects ct effects", "run offline ct offline",
     ]},
+    # Dialogs: the internals plugin shows one built from Paper's Impl classes (NpcPlugin) and lets
+    # SimplePets' dialog library (UniDialog) answer its custom click; the library reads the inputs
+    # from the compound of PaperDialogResponseView's payload field by reflection.
+    {"name": "Dialog responses", "plugins": ["SimplePets", "local:internals"], "steps": [
+        "run dialog it dialog", "wait 1",
+        "a !customclick scenario:dialog name=Steve sort=true amount=2.5f", "wait 1", "chat answered",
+    ]},
     # BlockLocker protects a container with a sign it places and marks (the sign's persistent data)
     # in the PlayerInteractEvent, reading the sign back in the same handler. The persistent data is
     # read key by key: /data get prints a compound's keys in insertion order, Paper in hash order.
@@ -591,5 +598,5 @@ SUITE = [
     "EssentialsX", "EssentialsX Chat", "SkinsRestorer", "ProtocolLib", "Citizens", "CoreProtect", "WorldGuard",
     "DecentHolograms", "CommandPanels", "PlaceholderAPI", "floodgate", "StructuresLocateEvent",
     "World creation reentrancy", "Client views", "Server calls", "Internals calls", "BlockLocker", "EcoItems",
-    "Arrow pickup", "ExcellentCrates",
+    "Arrow pickup", "ExcellentCrates", "Dialog responses",
 ]

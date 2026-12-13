@@ -306,6 +306,43 @@ SCENARIOS = [
         "con summon oak_boat 4 200 3", "con summon minecart 6 200 3", "wait 3",
         "probe vehicles craft world 5 200 3 2 CraftEntity,CraftVehicle,CraftBoat,CraftMinecart,CraftMinecartRideable",
     ]},
+    # Paper fires VehicleCreateEvent (no EntitySpawnEvent) for a boat or minecart on every way it
+    # enters the world: /summon, a plugin's spawn, a dispenser, its item. The probe records the
+    # events and lets them pass, then cancels them: nothing enters, the dispensers and the player
+    # keep their items (bot b in survival), nothing is dropped or doubled.
+    {"name": "Vehicle create", "plugins": [],
+     "deviations": {
+         **{label: {"why": "Paper's dispenser takes the boat or minecart out even when a plugin cancels its"
+                           " VehicleCreateEvent, so the item is lost; Soulshale keeps it in the dispenser",
+                    "expect": [r"has the following block data: 2\b"]}
+            for label in ("console:cancel_cart_disp", "console:cancel_boat_disp")},
+     },
+     "steps": [
+        "con gamemode survival pt00001", "con setblock 3 200 2 rail",
+        "con fill 7 198 -3 7 198 3 stone", "con setblock 7 199 -3 water", "con setblock 7 199 3 water",
+        "con setblock 4 200 -3 rail", "con setblock 4 200 3 rail", "wait 1",
+        "probe pass vehicles_mode pass",
+        "con summon oak_boat -3 200 -3", "con summon minecart -1 200 -3",
+        "probe pass_plugin vehicles_spawn world 1.5 200 -2.5 MINECART",
+        "con setblock 3 200 -3 dispenser[facing=east]{Items:[{Slot:0b,id:\"minecraft:minecart\",count:2}]}",
+        "con setblock 6 200 -3 dispenser[facing=east]{Items:[{Slot:0b,id:\"minecraft:oak_boat\",count:2}]}",
+        "con setblock 3 201 -3 redstone_block", "con setblock 6 201 -3 redstone_block",
+        "con give pt00001 minecart 2", "wait 1", "b !use 3 200 2 1", "wait 3",
+        "probe pass_seen vehicles_seen", "probe pass_entities entities world 2 200 0 6",
+        "probe pass_inv player pt00001", "run pass_cart_disp data get block 3 200 -3 Items[0].count",
+        "run pass_boat_disp data get block 6 200 -3 Items[0].count",
+        "con kill @e[type=!player]", "con setblock 3 200 2 air", "wait 1", "con setblock 3 200 2 rail",
+        "wait 1", "probe cancel vehicles_mode cancel",
+        "con summon oak_boat -3 200 3", "con summon minecart -1 200 3",
+        "probe cancel_plugin vehicles_spawn world 1.5 200 3.5 MINECART",
+        "con setblock 3 200 3 dispenser[facing=east]{Items:[{Slot:0b,id:\"minecraft:minecart\",count:2}]}",
+        "con setblock 6 200 3 dispenser[facing=east]{Items:[{Slot:0b,id:\"minecraft:oak_boat\",count:2}]}",
+        "con setblock 3 201 3 redstone_block", "con setblock 6 201 3 redstone_block",
+        "wait 1", "b !slot 1", "wait 1", "b !use 3 200 2 1", "wait 3",
+        "probe cancel_seen vehicles_seen", "probe cancel_entities entities world 2 200 0 6",
+        "probe cancel_inv player pt00001", "run cancel_cart_disp data get block 3 200 3 Items[0].count",
+        "run cancel_boat_disp data get block 6 200 3 Items[0].count",
+    ]},
     # Casts damage sources to CraftDamageSource (getHandle) on damage and death; its Waystones sync
     # reads and writes MinecraftServer.getCommandStorage() each tick (the server's /data storage).
     {"name": "VillagersRemember", "plugins": ["VillagersRemember"], "steps": [
@@ -692,6 +729,6 @@ SUITE = [
     "DecentHolograms", "CommandPanels", "PlaceholderAPI", "floodgate", "StructuresLocateEvent",
     "World creation reentrancy", "Client views", "Server calls", "Internals calls", "BlockLocker", "EcoItems", "LagFixer",
     "Arrow pickup", "ExcellentCrates", "Multiverse-Core 5.7", "VillagersRemember",
-    "CrazyEnvoys",
+    "CrazyEnvoys", "Vehicle create",
     "GrimAC", "InteractiveChat", "TPort",
 ]

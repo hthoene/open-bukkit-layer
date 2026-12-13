@@ -42,7 +42,8 @@ import org.bukkit.plugin.RegisteredServiceProvider;
  * {@link LocateProbe} ({@code locate_mode}, {@code locate_seen}, {@code locate}), the arrow
  * pickups of {@link ArrowProbe} ({@code arrows_mode}, {@code arrows_seen}), the drops and picks of
  * {@link DropPickProbe} ({@code drops_mode}, {@code drops_seen}, {@code picks_mode}, {@code
- * picks_seen}, {@code held}, {@code item_types}).
+ * picks_seen}, {@code held}, {@code item_types}), the vehicle events of
+ * {@link VehicleProbe} ({@code vehicles_mode}, {@code vehicles_seen}, {@code vehicles_spawn}).
  */
 final class ScenarioProbe implements CommandExecutor {
     private static final PlainTextComponentSerializer PLAIN = PlainTextComponentSerializer.plainText();
@@ -144,6 +145,9 @@ final class ScenarioProbe implements CommandExecutor {
             case "locate" -> LocateProbe.locate(a);
             case "arrows_mode" -> ArrowProbe.mode(a);
             case "arrows_seen" -> ArrowProbe.seen();
+            case "vehicles_mode" -> VehicleProbe.mode(a);
+            case "vehicles_seen" -> VehicleProbe.seen();
+            case "vehicles_spawn" -> VehicleProbe.spawn(a);
             case "drops_mode" -> DropPickProbe.dropsMode(a);
             case "drops_seen" -> DropPickProbe.dropsSeen();
             case "picks_mode" -> DropPickProbe.picksMode(a);

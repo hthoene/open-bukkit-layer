@@ -88,6 +88,7 @@ step clippy "" cargo clippy --workspace --all-targets -- -D warnings
 step bindgen "" cargo run -q -p openbukkit-jvm --bin openbukkit-jvm-bindgen -- --check --baseline embedding/abi \
     --header embedding/include/soulshale.h --conformance embedding/conformance openbukkit-jvm/java/src
 step abi-offsets "" python3 scripts/abi_offsets.py
+step capabilities "" python3 scripts/capabilities.py --check-bindings
 
 classes jvm "" openbukkit-jvm/java/src
 step jvm "" compile jvm "" openbukkit-jvm/java/src

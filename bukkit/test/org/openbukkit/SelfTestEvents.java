@@ -351,7 +351,7 @@ final class SelfTestEvents {
                                         .get("type"))
                         && "close".equals(def.get("after_action")),
                 "dialog as Vanilla's SNBT definition");
-        var view = new VDialogs.Response("{name:\"Steve\",sort:1b,amount:2.5f}");
+        var view = VDialogs.response("{name:\"Steve\",sort:1b,amount:2.5f}");
         check(
                 "Steve".equals(view.getText("name"))
                         && Boolean.TRUE.equals(view.getBoolean("sort"))

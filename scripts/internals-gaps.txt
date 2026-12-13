@@ -3,25 +3,34 @@
 # scripts/InternalsScan.java check fails on a missing reference that is not listed here and on a
 # line the layer has now (remove it then).
 # Ordered by the number of scanned plugins that use the line, most first (build/internals/report.md has the counts).
+
+# Band: top 500: used by a plugin ranked 1-500 or of the fixed set (work on these first)
 class org/bukkit/craftbukkit/boss/CraftBossBar | adventure-platform-bukkit (shaded by the plugins looking it up by name) reads Mojang's boss event behind a Bukkit boss bar through it to set a component title, and without it sets the title through Bukkit's BossBar as legacy text; Citizens' use is in its nms bridge, which the Citizens adapter replaces
 class io/papermc/paper/configuration/GlobalConfiguration | Paper's configuration files; Soulshale has its own configuration (plugins look these up by name and fall back)
 class io/papermc/paper/plugin/entrypoint/classloader/PaperPluginClassLoader | AdvancedServerList looks it up only to download a library for its MiniMOTD migration command (Libby's PaperLibraryManager) and fails that command without it; the server list itself never needs it
 class org/bukkit/craftbukkit/advancement/CraftAdvancement | DiscordSRV looks it up by name in its setup and never calls it; ProtocolLib's converter needs a constructor from Mojang's Advancement that Paper 26.4 does not have either
 class io/papermc/paper/plugin/entrypoint/LaunchEntryPointHandler | open: not built yet
 class io/papermc/paper/plugin/provider/PluginProvider | open: not built yet
+class io/papermc/paper/configuration/GlobalConfiguration$Proxies | Paper's configuration files; Soulshale has its own configuration (plugins look these up by name and fall back)
+class org/bukkit/craftbukkit/profile/CraftPlayerProfile | Vystorm-Core builds it by name only for players that are no Adventure audience (Spigot); on Paper's API every player is one
 method org/bukkit/craftbukkit/entity/CraftPlayer <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/server/level/ServerPlayer;)V | runtime: plugin subclasses get DetachedPlayer$Open / DetachedHuman$Open with this constructor (Detached.rewrite)
+class org/bukkit/craftbukkit/attribute/CraftAttributeInstance | Vystorm-Core looks it up by name for its client-side attribute packets and turns that feature off without it ("Client attribute packets unavailable")
+class io/papermc/paper/plugin/manager/PaperPluginManagerImpl | open: not built yet
 class ca/spottedleaf/moonrise/patches/chunk_system/io/MoonriseRegionFileIO$RegionFileType | Paper's chunk system (Moonrise); Soulshale's chunk system lives in the core and has no such internals
 class org/spigotmc/WatchdogThread | Soulshale has no Spigot watchdog thread; WorldEdit and FastAsyncWorldEdit look it up and skip feeding it
 method ca/spottedleaf/moonrise/patches/chunk_system/io/MoonriseRegionFileIO loadDataAsync(Lnet/minecraft/server/level/ServerLevel;IILca/spottedleaf/moonrise/patches/chunk_system/io/MoonriseRegionFileIO$RegionFileType;Ljava/util/function/BiConsumer;ZLca/spottedleaf/concurrentutil/util/Priority;)Lca/spottedleaf/concurrentutil/executor/Cancellable; | Paper's chunk system (Moonrise); Soulshale's chunk system lives in the core and has no such internals
 class io/papermc/paper/PaperBootstrap | DecentHolograms' platform probe: it tells Paper by this class or com.destroystokyo.paper.PaperConfig, which the layer has
-class io/papermc/paper/configuration/GlobalConfiguration$Proxies | Paper's configuration files; Soulshale has its own configuration (plugins look these up by name and fall back)
-class org/bukkit/craftbukkit/attribute/CraftAttributeInstance | Vystorm-Core looks it up by name for its client-side attribute packets and turns that feature off without it ("Client attribute packets unavailable")
 method org/bukkit/craftbukkit/entity/CraftArmorStand <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/decoration/ArmorStand;)V | runtime: only Citizens' net/citizensnpcs/nms classes call these, and the Citizens adapter replaces that package (compat/citizens, never loaded)
 class org/bukkit/craftbukkit/block/CraftSkull | FurnitureLib and FurnitureMaker look it up in the version package (org.bukkit.craftbukkit.<version>.block), which Paper 26 has not either; Slimefun's shaded XSeries skull helpers are not called
 class org/bukkit/craftbukkit/inventory/CraftInventoryCustom$MinecraftInventory | PluginLib (MarriageMaster, Minepacks) uses it only in its reflection fallback for versions it does not know, which also needs Spigot names (PacketPlayOutOpenWindow, IChatBaseComponent) that Paper 26 has not; Duels' use is replaced by compat/duels
 method org/bukkit/craftbukkit/entity/CraftEntity <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/Entity;)V | open: CraftBukkit entity classes (constructors for plugin subclasses, CraftPlayer as a Player)
-class io/papermc/paper/plugin/manager/PaperPluginManagerImpl | open: not built yet
-class org/bukkit/craftbukkit/profile/CraftPlayerProfile | Vystorm-Core builds it by name only for players that are no Adventure audience (Spigot); on Paper's API every player is one
+class org/bukkit/craftbukkit/inventory/CraftRecipe | Nova's mixin target: Nova is a Java agent that rewrites Paper's server classes, which the game does not run in here (see Layer.javaAgent)
+class org/bukkit/craftbukkit/legacy/CraftLegacy | BigDoors only loads it by name ahead of time and PhoenixCratesLite only probes for it; both catch its absence and go on
+class org/bukkit/craftbukkit/generator/CraftLimitedRegion | open: only TerraformGenerator's NMS injectors (org/terraform/v26_x) use it, which wrap the chunk generator of Mojang's levels; Soulshale generates chunks in the core, which runs Bukkit generators and populators through the API only
+class org/bukkit/craftbukkit/inventory/view/CraftEnchantmentView | open: Infuse (its Emerald and Apophis effects) takes the Mojang EnchantmentMenu behind an enchanting view to call its private getEnchantmentList; the server's enchanting tables are the core's menus, with no Mojang menu behind them
+method org/bukkit/craftbukkit/generator/CraftLimitedRegion getHandle()Lnet/minecraft/world/level/WorldGenLevel; | open: not built yet
+method org/bukkit/craftbukkit/inventory/CraftInventoryAnvil <init>(Lorg/bukkit/Location;Lnet/minecraft/world/Container;Lnet/minecraft/world/Container;)V | runtime: only Citizens' net/citizensnpcs/nms classes call these, and the Citizens adapter replaces that package (compat/citizens, never loaded)
+method org/bukkit/craftbukkit/inventory/view/CraftAnvilView <init>(Lorg/bukkit/entity/HumanEntity;Lorg/bukkit/inventory/AnvilInventory;Lnet/minecraft/world/inventory/AnvilMenu;)V | runtime: only Citizens' net/citizensnpcs/nms classes call these, and the Citizens adapter replaces that package (compat/citizens, never loaded)
 method org/bukkit/craftbukkit/CraftChunk <init>(Lnet/minecraft/world/level/chunk/LevelChunk;)V | FartherViewDistance builds it only in its API method BranchChunk.getChunk(), which no code of the plugin calls
 method org/bukkit/craftbukkit/entity/CraftArrow <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/projectile/arrow/Arrow;)V | runtime: only Citizens' net/citizensnpcs/nms classes call these, and the Citizens adapter replaces that package (compat/citizens, never loaded)
 method org/bukkit/craftbukkit/entity/CraftDragonFireball <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/projectile/hurtingprojectile/DragonFireball;)V | runtime: only Citizens' net/citizensnpcs/nms classes call these, and the Citizens adapter replaces that package (compat/citizens, never loaded)
@@ -37,18 +46,22 @@ method org/bukkit/craftbukkit/entity/CraftTrident <init>(Lorg/bukkit/craftbukkit
 method org/bukkit/craftbukkit/entity/CraftWitherSkull <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/projectile/hurtingprojectile/WitherSkull;)V | runtime: only Citizens' net/citizensnpcs/nms classes call these, and the Citizens adapter replaces that package (compat/citizens, never loaded)
 class io/papermc/paper/plugin/manager/PaperPluginInstanceManager | open: not built yet
 class org/bukkit/craftbukkit/CraftStatistic | PluginLib (MarriageMaster, Minepacks) uses it only in its reflection fallback for versions it does not know, which looks up methods (getMaterialStatistic, IScoreboardCriteria) that Paper 26 has not either; it catches the failure
-class org/bukkit/craftbukkit/inventory/CraftRecipe | Nova's mixin target: Nova is a Java agent that rewrites Paper's server classes, which the game does not run in here (see Layer.javaAgent)
-class org/bukkit/craftbukkit/legacy/CraftLegacy | BigDoors only loads it by name ahead of time and PhoenixCratesLite only probes for it; both catch its absence and go on
 method org/bukkit/craftbukkit/entity/CraftLivingEntity <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/LivingEntity;)V | open: CraftBukkit entity classes (constructors for plugin subclasses, CraftPlayer as a Player)
+class org/bukkit/craftbukkit/Main | Skript looks it up only when org.bukkit.craftbukkit.CraftServer is missing; the layer has CraftServer
+class org/bukkit/craftbukkit/util/BlockStateListPopulator | runtime: only FastAsyncWorldEdit's own adapters per Minecraft version use it; the layer gives FastAsyncWorldEdit its adapter (compat/fastasyncworldedit), so those never load
+class io/papermc/paper/registry/data/util/Conversions | open: only Nova's ResourceManagerRegistryLoadTaskMixin names it; Nova changes Paper's server classes with mixins its bootstrapper loads (see the Paper plugin-loading family); Soulshale's server has none of them to change, so this waits for that decision
+class io/papermc/paper/threadedregions/TickRegions | Worlds uses it only in its SimpleFoliaSupport, which it creates only when the server runs Folia (isRunningFolia); Soulshale has no region threading by design
+class io/papermc/paper/util/KeepAlive | open: NpcPlugin-Paper builds the fake connection of an NPC's latency option with Paper's 7-argument CommonListenerCookie (channels, KeepAlive), which NMS mode does not add to Mojang's record yet (nms/paper-additions.txt); without it that option fails, the plugin runs
+class org/bukkit/craftbukkit/block/CraftSign | only Slimefun's shaded XSeries (SkullUtils, NMSExtras, XItemStack, XEntity) names it, and no Slimefun class uses those XSeries classes
+method org/bukkit/craftbukkit/event/CraftEventFactory callPlayerInteractEvent(Lnet/minecraft/world/entity/player/Player;Lorg/bukkit/event/block/Action;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/InteractionHand;)Lorg/bukkit/event/player/PlayerInteractEvent; | open: only Nova uses it, which needs its bootstrapper and its mixins into Paper's server classes to run at all (see the Paper plugin-loading family)
+method org/bukkit/craftbukkit/generator/CraftLimitedRegion <init>(Lnet/minecraft/world/level/WorldGenLevel;Lnet/minecraft/world/level/ChunkPos;)V | open: not built yet
 field ca/spottedleaf/moonrise/patches/chunk_system/scheduling/ChunkTaskScheduler schedulingLockArea:Lca/spottedleaf/concurrentutil/lock/ReentrantAreaLock; | Paper's chunk system (Moonrise); Soulshale's chunk system lives in the core and has no such internals
 method ca/spottedleaf/moonrise/patches/chunk_system/level/entity/ChunkEntitySlices getAllEntities()Ljava/util/List; | Paper's chunk system (Moonrise); Soulshale's chunk system lives in the core and has no such internals
 method org/bukkit/craftbukkit/entity/CraftHumanEntity <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/player/Player;)V | runtime: plugin subclasses get DetachedPlayer$Open / DetachedHuman$Open with this constructor (Detached.rewrite)
 class ca/spottedleaf/moonrise/common/util/TickThread | Paper's chunk system (Moonrise); Soulshale's chunk system lives in the core and has no such internals
 class ca/spottedleaf/moonrise/patches/chunk_system/io/MoonriseRegionFileIO$NoCopyNBTData | Paper's chunk system (Moonrise); Soulshale's chunk system lives in the core and has no such internals
 class ca/spottedleaf/moonrise/patches/chunk_system/level/ChunkSystemServerLevel | Paper's chunk system (Moonrise); Soulshale's chunk system lives in the core and has no such internals
-class org/bukkit/craftbukkit/Main | Skript looks it up only when org.bukkit.craftbukkit.CraftServer is missing; the layer has CraftServer
 class org/bukkit/craftbukkit/command/CraftBlockCommandSender | runtime: only Citizens' net/citizensnpcs/nms classes use it, and the Citizens adapter replaces that package (compat/citizens, never loaded)
-class org/bukkit/craftbukkit/util/BlockStateListPopulator | runtime: only FastAsyncWorldEdit's own adapters per Minecraft version use it; the layer gives FastAsyncWorldEdit its adapter (compat/fastasyncworldedit), so those never load
 class org/bukkit/craftbukkit/util/TransformerLevelAccessor | runtime: only FastAsyncWorldEdit's own adapters per Minecraft version use it; the layer gives FastAsyncWorldEdit its adapter (compat/fastasyncworldedit), so those never load
 field ca/spottedleaf/moonrise/patches/chunk_system/scheduling/ChunkHolderManager UNLOAD_COOLDOWN:Lnet/minecraft/server/level/TicketType; | Paper's chunk system (Moonrise); Soulshale's chunk system lives in the core and has no such internals
 field ca/spottedleaf/moonrise/patches/chunk_system/scheduling/ChunkTaskScheduler loadExecutor:Lca/spottedleaf/concurrentutil/executor/thread/BalancedPrioritisedThreadPool$OrderedStreamGroup$Queue; | Paper's chunk system (Moonrise); Soulshale's chunk system lives in the core and has no such internals
@@ -181,23 +194,12 @@ class io/papermc/paper/plugin/provider/type/paper/PaperPluginParent | open: not 
 class io/papermc/paper/plugin/provider/type/paper/PaperPluginParent$PaperBootstrapProvider | open: not built yet
 class io/papermc/paper/plugin/storage/ProviderStorage | open: not built yet
 class io/papermc/paper/profile/MutablePropertyMap | StormCode-Anarchia-Items makes one only to fill a game profile and catches its absence, then builds Mojang's PropertyMap from a Multimap instead (its utils.B)
-class io/papermc/paper/registry/data/util/Conversions | open: only Nova's ResourceManagerRegistryLoadTaskMixin names it; Nova changes Paper's server classes with mixins its bootstrapper loads (see the Paper plugin-loading family); Soulshale's server has none of them to change, so this waits for that decision
-class io/papermc/paper/registry/entry/RegistryTypeMapper | open: eco's enchantment registry (its EnchantmentRegistry proxy, used through EcoImpl by plugins that add enchantments, such as EcoEnchants) unfreezes Mojang's enchantment registry and adds enchantments of its own as CraftEnchantment subclasses; Soulshale's registries come from the core, which takes no enchantments from plugins yet
-class io/papermc/paper/registry/legacy/DelayedRegistry | open: eco's enchantment registry (its EnchantmentRegistry proxy, used through EcoImpl by plugins that add enchantments, such as EcoEnchants) unfreezes Mojang's enchantment registry and adds enchantments of its own as CraftEnchantment subclasses; Soulshale's registries come from the core, which takes no enchantments from plugins yet
 class io/papermc/paper/tag/TagEventConfig | open: only Nova's TagLoaderMixin and its RegistryEventManager use it; Nova changes Paper's server classes with mixins its bootstrapper loads (see the Paper plugin-loading family); Soulshale's server has none of them to change, so this waits for that decision
-class io/papermc/paper/threadedregions/TickRegions | Worlds uses it only in its SimpleFoliaSupport, which it creates only when the server runs Folia (isRunningFolia); Soulshale has no region threading by design
-class io/papermc/paper/util/KeepAlive | open: NpcPlugin-Paper builds the fake connection of an NPC's latency option with Paper's 7-argument CommonListenerCookie (channels, KeepAlive), which NMS mode does not add to Mojang's record yet (nms/paper-additions.txt); without it that option fails, the plugin runs
 class io/papermc/paper/world/migration/WorldMigrationSupport | open: only Nova's WorldMigrationSupportMixin names it; Nova changes Paper's server classes with mixins its bootstrapper loads (see the Paper plugin-loading family); Soulshale's server has none of them to change, so this waits for that decision
 class org/bukkit/craftbukkit/attribute/CraftAttributeMap | open: only MyPet's own entities use it (its compat/v26_x EntityMyPet, subclasses of Mojang's mobs, and their CraftMyPet); MyPet adds them to Mojang's level, and Soulshale's core runs no entities a plugin defines (as the CraftEntity constructors)
 class org/bukkit/craftbukkit/block/CraftCreatureSpawner | only SilkSpawners' legacy MobSpawnerFields uses it, which only its bukkit/v1_8 and v1_9_4 implementations load; they never load on 26.4
-class org/bukkit/craftbukkit/block/CraftSign | only Slimefun's shaded XSeries (SkullUtils, NMSExtras, XItemStack, XEntity) names it, and no Slimefun class uses those XSeries classes
 class org/bukkit/craftbukkit/block/impl/CraftBeehive | runtime: in NMS mode the layer makes the block data class of each block data interface under CraftBukkit's name in this package (VBlockData.craftClass, also when looked up by name first); CMILib's Reflections looks it up by name and casts Beehive block data to it
-class org/bukkit/craftbukkit/generator/CraftLimitedRegion | open: only TerraformGenerator's NMS injectors (org/terraform/v26_x) use it, which wrap the chunk generator of Mojang's levels; Soulshale generates chunks in the core, which runs Bukkit generators and populators through the API only
 class org/bukkit/craftbukkit/inventory/CraftEntityEquipment | open: only MyPet's own entities use it (its compat/v26_x EntityMyPet, subclasses of Mojang's mobs, and their CraftMyPet); MyPet adds them to Mojang's level, and Soulshale's core runs no entities a plugin defines (as the CraftEntity constructors)
-class org/bukkit/craftbukkit/inventory/CraftShapedRecipe | runtime: only eco's RecipeManager of its 26.3 internals (the ones it loads on 26.4) uses these, and the eco adapter replaces that class (compat/eco, never loaded); eco's internals for older versions never load
-class org/bukkit/craftbukkit/inventory/CraftShapelessRecipe | runtime: only eco's RecipeManager of its 26.3 internals (the ones it loads on 26.4) uses these, and the eco adapter replaces that class (compat/eco, never loaded); eco's internals for older versions never load
-class org/bukkit/craftbukkit/inventory/CraftStonecuttingRecipe | runtime: only eco's RecipeManager of its 26.3 internals (the ones it loads on 26.4) uses these, and the eco adapter replaces that class (compat/eco, never loaded); eco's internals for older versions never load
-class org/bukkit/craftbukkit/inventory/view/CraftEnchantmentView | open: Infuse (its Emerald and Apophis effects) takes the Mojang EnchantmentMenu behind an enchanting view to call its private getEnchantmentList; the server's enchanting tables are the core's menus, with no Mojang menu behind them
 field ca/spottedleaf/moonrise/patches/chunk_system/scheduling/task/ChunkLoadTask$ChunkDataLoadTask chunkX:I | Paper's chunk system (Moonrise); Soulshale's chunk system lives in the core and has no such internals
 field ca/spottedleaf/moonrise/patches/chunk_system/scheduling/task/ChunkLoadTask$ChunkDataLoadTask chunkZ:I | Paper's chunk system (Moonrise); Soulshale's chunk system lives in the core and has no such internals
 field ca/spottedleaf/moonrise/patches/chunk_system/scheduling/task/ChunkLoadTask$ChunkDataLoadTask world:Lnet/minecraft/server/level/ServerLevel; | Paper's chunk system (Moonrise); Soulshale's chunk system lives in the core and has no such internals
@@ -212,33 +214,15 @@ method io/papermc/paper/plugin/entrypoint/LaunchEntryPointHandler getStorage()Lj
 method io/papermc/paper/plugin/provider/PluginProvider getMeta()Lio/papermc/paper/plugin/configuration/PluginMeta; | open: not built yet
 method io/papermc/paper/plugin/provider/type/paper/PaperPluginParent$PaperBootstrapProvider getSource()Ljava/nio/file/Path; | open: not built yet
 method io/papermc/paper/plugin/storage/ProviderStorage getRegisteredProviders()Ljava/lang/Iterable; | open: not built yet
-method io/papermc/paper/registry/entry/RegistryTypeMapper <init>(Ljava/util/function/BiFunction;)V | open: eco's enchantment registry (its EnchantmentRegistry proxy, used through EcoImpl by plugins that add enchantments, such as EcoEnchants) unfreezes Mojang's enchantment registry and adds enchantments of its own as CraftEnchantment subclasses; Soulshale's registries come from the core, which takes no enchantments from plugins yet
-method io/papermc/paper/registry/legacy/DelayedRegistry delegate()Lorg/bukkit/Registry; | open: eco's enchantment registry (its EnchantmentRegistry proxy, used through EcoImpl by plugins that add enchantments, such as EcoEnchants) unfreezes Mojang's enchantment registry and adds enchantments of its own as CraftEnchantment subclasses; Soulshale's registries come from the core, which takes no enchantments from plugins yet
 method io/papermc/paper/tag/TagEventConfig apiRegistryKey()Lio/papermc/paper/registry/RegistryKey; | open: only Nova's TagLoaderMixin and its RegistryEventManager use it; Nova changes Paper's server classes with mixins its bootstrapper loads (see the Paper plugin-loading family); Soulshale's server has none of them to change, so this waits for that decision
 method io/papermc/paper/world/migration/WorldFolderMigration migrateApiWorld(Lnet/minecraft/world/level/storage/LevelStorageSource$LevelStorageAccess;Lnet/minecraft/core/HolderLookup$Provider;Ljava/lang/String;Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/resources/ResourceKey;)V | open: Worlds calls it in createAsync only for a world with a legacy name (a world folder of the older layout it migrates); Soulshale's world layouts are the core's
 method org/bukkit/craftbukkit/attribute/CraftAttributeMap <init>(Lnet/minecraft/world/entity/ai/attributes/AttributeMap;)V | open: not built yet
-method org/bukkit/craftbukkit/enchantments/CraftEnchantment <init>(Lnet/minecraft/core/Holder;)V | open: eco's enchantment registry (its EnchantmentRegistry proxy, used through EcoImpl by plugins that add enchantments, such as EcoEnchants) unfreezes Mojang's enchantment registry and adds enchantments of its own as CraftEnchantment subclasses; Soulshale's registries come from the core, which takes no enchantments from plugins yet
-method org/bukkit/craftbukkit/enchantments/CraftEnchantment getKey()Lorg/bukkit/NamespacedKey; | open: eco's enchantment registry (its EnchantmentRegistry proxy, used through EcoImpl by plugins that add enchantments, such as EcoEnchants) unfreezes Mojang's enchantment registry and adds enchantments of its own as CraftEnchantment subclasses; Soulshale's registries come from the core, which takes no enchantments from plugins yet
-method org/bukkit/craftbukkit/entity/CraftEntity getEntity(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/Entity;)Lorg/bukkit/craftbukkit/entity/CraftEntity; | open: its descriptor names CraftServer, a class the layer only generates at run time (eco's CommonsProviderImpl.toBukkitEntity calls it)
 method org/bukkit/craftbukkit/entity/CraftMob <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/Mob;)V | open: CraftBukkit entity classes (constructors for plugin subclasses, CraftPlayer as a Player)
 method org/bukkit/craftbukkit/event/CraftEventFactory callEntityChangeBlockEvent(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Z)Z | open: only MyPet's own entities use it (its compat/v26_x EntityMyPet, subclasses of Mojang's mobs, and their CraftMyPet); MyPet adds them to Mojang's level, and Soulshale's core runs no entities a plugin defines (as the CraftEntity constructors)
-method org/bukkit/craftbukkit/event/CraftEventFactory callPlayerInteractEvent(Lnet/minecraft/world/entity/player/Player;Lorg/bukkit/event/block/Action;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/InteractionHand;)Lorg/bukkit/event/player/PlayerInteractEvent; | open: only Nova uses it, which needs its bootstrapper and its mixins into Paper's server classes to run at all (see the Paper plugin-loading family)
 method org/bukkit/craftbukkit/event/CraftEventFactory callPrepareResultEvent(Lnet/minecraft/world/inventory/AbstractContainerMenu;I)V | open: only CustomAnvil's rename dialog calls it, with the Mojang AnvilMenu it reads from Paper's CraftInventoryView.container field of a player's anvil view; the server's anvils are the core's menus, with no Mojang menu behind them
 method org/bukkit/craftbukkit/event/CraftEventFactory handleBlockDropItemEvent(Lorg/bukkit/block/Block;Lorg/bukkit/block/BlockState;Lnet/minecraft/server/level/ServerPlayer;Ljava/util/List;)V | open: only Nova uses it, which needs its bootstrapper and its mixins into Paper's server classes to run at all (see the Paper plugin-loading family)
-method org/bukkit/craftbukkit/generator/CraftLimitedRegion <init>(Lnet/minecraft/world/level/WorldGenLevel;Lnet/minecraft/world/level/ChunkPos;)V | open: not built yet
 method org/bukkit/craftbukkit/generator/CraftLimitedRegion createEntity(Lorg/bukkit/Location;Ljava/lang/Class;Z)Lnet/minecraft/world/entity/Entity; | open: not built yet
-method org/bukkit/craftbukkit/generator/CraftLimitedRegion getHandle()Lnet/minecraft/world/level/WorldGenLevel; | open: not built yet
 method org/bukkit/craftbukkit/inventory/CraftEntityEquipment <init>(Lorg/bukkit/craftbukkit/entity/CraftLivingEntity;)V | open: not built yet
-method org/bukkit/craftbukkit/inventory/CraftRecipe getCategory(Lorg/bukkit/inventory/recipe/CraftingBookCategory;)Lnet/minecraft/world/item/crafting/CraftingBookCategory; | runtime: only eco's RecipeManager of its 26.3 internals (the ones it loads on 26.4) uses these, and the eco adapter replaces that class (compat/eco, never loaded); eco's internals for older versions never load
-method org/bukkit/craftbukkit/inventory/CraftRecipe toIngredient(Lorg/bukkit/inventory/RecipeChoice;Z)Lnet/minecraft/world/item/crafting/Ingredient; | runtime: only eco's RecipeManager of its 26.3 internals (the ones it loads on 26.4) uses these, and the eco adapter replaces that class (compat/eco, never loaded); eco's internals for older versions never load
-method org/bukkit/craftbukkit/inventory/CraftShapedRecipe fromBukkitRecipe(Lorg/bukkit/inventory/ShapedRecipe;)Lorg/bukkit/craftbukkit/inventory/CraftShapedRecipe; | runtime: only eco's RecipeManager of its 26.3 internals (the ones it loads on 26.4) uses these, and the eco adapter replaces that class (compat/eco, never loaded); eco's internals for older versions never load
-method org/bukkit/craftbukkit/inventory/CraftShapedRecipe getChoiceMap()Ljava/util/Map; | runtime: only eco's RecipeManager of its 26.3 internals (the ones it loads on 26.4) uses these, and the eco adapter replaces that class (compat/eco, never loaded); eco's internals for older versions never load
-method org/bukkit/craftbukkit/inventory/CraftShapedRecipe getShape()[Ljava/lang/String; | runtime: only eco's RecipeManager of its 26.3 internals (the ones it loads on 26.4) uses these, and the eco adapter replaces that class (compat/eco, never loaded); eco's internals for older versions never load
-method org/bukkit/craftbukkit/inventory/CraftShapelessRecipe fromBukkitRecipe(Lorg/bukkit/inventory/ShapelessRecipe;)Lorg/bukkit/craftbukkit/inventory/CraftShapelessRecipe; | runtime: only eco's RecipeManager of its 26.3 internals (the ones it loads on 26.4) uses these, and the eco adapter replaces that class (compat/eco, never loaded); eco's internals for older versions never load
-method org/bukkit/craftbukkit/inventory/CraftShapelessRecipe getChoiceList()Ljava/util/List; | runtime: only eco's RecipeManager of its 26.3 internals (the ones it loads on 26.4) uses these, and the eco adapter replaces that class (compat/eco, never loaded); eco's internals for older versions never load
-method org/bukkit/craftbukkit/inventory/CraftStonecuttingRecipe fromBukkitRecipe(Lorg/bukkit/inventory/StonecuttingRecipe;)Lorg/bukkit/craftbukkit/inventory/CraftStonecuttingRecipe; | runtime: only eco's RecipeManager of its 26.3 internals (the ones it loads on 26.4) uses these, and the eco adapter replaces that class (compat/eco, never loaded); eco's internals for older versions never load
-method org/bukkit/craftbukkit/inventory/CraftStonecuttingRecipe getInputChoice()Lorg/bukkit/inventory/RecipeChoice; | runtime: only eco's RecipeManager of its 26.3 internals (the ones it loads on 26.4) uses these, and the eco adapter replaces that class (compat/eco, never loaded); eco's internals for older versions never load
-method org/bukkit/craftbukkit/inventory/CraftStonecuttingRecipe getResult()Lorg/bukkit/inventory/ItemStack; | runtime: only eco's RecipeManager of its 26.3 internals (the ones it loads on 26.4) uses these, and the eco adapter replaces that class (compat/eco, never loaded); eco's internals for older versions never load
 method org/bukkit/craftbukkit/inventory/view/CraftEnchantmentView getHandle()Lnet/minecraft/world/inventory/AbstractContainerMenu; | open: Infuse (its Emerald and Apophis effects) takes the Mojang EnchantmentMenu behind an enchanting view to call its private getEnchantmentList; the server's enchanting tables are the core's menus, with no Mojang menu behind them
 class io/papermc/paper/configuration/WorldConfiguration$Entities | Paper's configuration files; Soulshale has its own configuration (plugins look these up by name and fall back)
 class io/papermc/paper/plugin/entrypoint/Entrypoint | open: not built yet
@@ -258,5 +242,168 @@ method org/bukkit/craftbukkit/entity/CraftMinecartCommand <init>(Lorg/bukkit/cra
 method org/bukkit/craftbukkit/entity/CraftMinecartFurnace <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/vehicle/minecart/MinecartFurnace;)V | runtime: only Citizens' net/citizensnpcs/nms classes call these, and the Citizens adapter replaces that package (compat/citizens, never loaded)
 method org/bukkit/craftbukkit/entity/CraftMinecartRideable <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/vehicle/minecart/Minecart;)V | runtime: only Citizens' net/citizensnpcs/nms classes call these, and the Citizens adapter replaces that package (compat/citizens, never loaded)
 method org/bukkit/craftbukkit/entity/CraftVillagerZombie <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/monster/zombie/ZombieVillager;)V | runtime: only Citizens' net/citizensnpcs/nms classes call these, and the Citizens adapter replaces that package (compat/citizens, never loaded)
-method org/bukkit/craftbukkit/inventory/CraftInventoryAnvil <init>(Lorg/bukkit/Location;Lnet/minecraft/world/Container;Lnet/minecraft/world/Container;)V | runtime: only Citizens' net/citizensnpcs/nms classes call these, and the Citizens adapter replaces that package (compat/citizens, never loaded)
-method org/bukkit/craftbukkit/inventory/view/CraftAnvilView <init>(Lorg/bukkit/entity/HumanEntity;Lorg/bukkit/inventory/AnvilInventory;Lnet/minecraft/world/inventory/AnvilMenu;)V | runtime: only Citizens' net/citizensnpcs/nms classes call these, and the Citizens adapter replaces that package (compat/citizens, never loaded)
+method org/bukkit/craftbukkit/event/CraftEventFactory callInventoryOpenEventWithTitle(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/world/inventory/AbstractContainerMenu;)Lcom/mojang/datafixers/util/Pair; | open: not built yet
+
+# Band: rank 501+: used only by lower ranked plugins (to see what they use)
+class io/papermc/paper/registry/entry/RegistryTypeMapper | open: eco's enchantment registry (its EnchantmentRegistry proxy, used through EcoImpl by plugins that add enchantments, such as EcoEnchants) unfreezes Mojang's enchantment registry and adds enchantments of its own as CraftEnchantment subclasses; Soulshale's registries come from the core, which takes no enchantments from plugins yet
+class org/bukkit/craftbukkit/inventory/CraftShapedRecipe | runtime: only eco's RecipeManager of its 26.3 internals (the ones it loads on 26.4) uses these, and the eco adapter replaces that class (compat/eco, never loaded); eco's internals for older versions never load
+class org/bukkit/craftbukkit/inventory/CraftShapelessRecipe | runtime: only eco's RecipeManager of its 26.3 internals (the ones it loads on 26.4) uses these, and the eco adapter replaces that class (compat/eco, never loaded); eco's internals for older versions never load
+class org/bukkit/craftbukkit/inventory/CraftStonecuttingRecipe | runtime: only eco's RecipeManager of its 26.3 internals (the ones it loads on 26.4) uses these, and the eco adapter replaces that class (compat/eco, never loaded); eco's internals for older versions never load
+method io/papermc/paper/registry/entry/RegistryTypeMapper <init>(Ljava/util/function/BiFunction;)V | open: eco's enchantment registry (its EnchantmentRegistry proxy, used through EcoImpl by plugins that add enchantments, such as EcoEnchants) unfreezes Mojang's enchantment registry and adds enchantments of its own as CraftEnchantment subclasses; Soulshale's registries come from the core, which takes no enchantments from plugins yet
+method org/bukkit/craftbukkit/enchantments/CraftEnchantment <init>(Lnet/minecraft/core/Holder;)V | open: eco's enchantment registry (its EnchantmentRegistry proxy, used through EcoImpl by plugins that add enchantments, such as EcoEnchants) unfreezes Mojang's enchantment registry and adds enchantments of its own as CraftEnchantment subclasses; Soulshale's registries come from the core, which takes no enchantments from plugins yet
+method org/bukkit/craftbukkit/inventory/CraftRecipe getCategory(Lorg/bukkit/inventory/recipe/CraftingBookCategory;)Lnet/minecraft/world/item/crafting/CraftingBookCategory; | runtime: only eco's RecipeManager of its 26.3 internals (the ones it loads on 26.4) uses these, and the eco adapter replaces that class (compat/eco, never loaded); eco's internals for older versions never load
+method org/bukkit/craftbukkit/inventory/CraftRecipe toIngredient(Lorg/bukkit/inventory/RecipeChoice;Z)Lnet/minecraft/world/item/crafting/Ingredient; | runtime: only eco's RecipeManager of its 26.3 internals (the ones it loads on 26.4) uses these, and the eco adapter replaces that class (compat/eco, never loaded); eco's internals for older versions never load
+method org/bukkit/craftbukkit/inventory/CraftShapedRecipe fromBukkitRecipe(Lorg/bukkit/inventory/ShapedRecipe;)Lorg/bukkit/craftbukkit/inventory/CraftShapedRecipe; | runtime: only eco's RecipeManager of its 26.3 internals (the ones it loads on 26.4) uses these, and the eco adapter replaces that class (compat/eco, never loaded); eco's internals for older versions never load
+method org/bukkit/craftbukkit/inventory/CraftShapedRecipe getChoiceMap()Ljava/util/Map; | runtime: only eco's RecipeManager of its 26.3 internals (the ones it loads on 26.4) uses these, and the eco adapter replaces that class (compat/eco, never loaded); eco's internals for older versions never load
+method org/bukkit/craftbukkit/inventory/CraftShapedRecipe getShape()[Ljava/lang/String; | runtime: only eco's RecipeManager of its 26.3 internals (the ones it loads on 26.4) uses these, and the eco adapter replaces that class (compat/eco, never loaded); eco's internals for older versions never load
+method org/bukkit/craftbukkit/inventory/CraftShapelessRecipe fromBukkitRecipe(Lorg/bukkit/inventory/ShapelessRecipe;)Lorg/bukkit/craftbukkit/inventory/CraftShapelessRecipe; | runtime: only eco's RecipeManager of its 26.3 internals (the ones it loads on 26.4) uses these, and the eco adapter replaces that class (compat/eco, never loaded); eco's internals for older versions never load
+method org/bukkit/craftbukkit/inventory/CraftShapelessRecipe getChoiceList()Ljava/util/List; | runtime: only eco's RecipeManager of its 26.3 internals (the ones it loads on 26.4) uses these, and the eco adapter replaces that class (compat/eco, never loaded); eco's internals for older versions never load
+method org/bukkit/craftbukkit/inventory/CraftStonecuttingRecipe fromBukkitRecipe(Lorg/bukkit/inventory/StonecuttingRecipe;)Lorg/bukkit/craftbukkit/inventory/CraftStonecuttingRecipe; | runtime: only eco's RecipeManager of its 26.3 internals (the ones it loads on 26.4) uses these, and the eco adapter replaces that class (compat/eco, never loaded); eco's internals for older versions never load
+method org/bukkit/craftbukkit/inventory/CraftStonecuttingRecipe getResult()Lorg/bukkit/inventory/ItemStack; | runtime: only eco's RecipeManager of its 26.3 internals (the ones it loads on 26.4) uses these, and the eco adapter replaces that class (compat/eco, never loaded); eco's internals for older versions never load
+class org/bukkit/craftbukkit/inventory/CraftInventoryBeacon | open: not built yet
+class org/bukkit/craftbukkit/inventory/CraftInventoryCartography | open: not built yet
+class org/bukkit/craftbukkit/inventory/CraftInventoryGrindstone | open: not built yet
+class org/bukkit/craftbukkit/inventory/CraftInventorySmithing | open: not built yet
+class org/bukkit/craftbukkit/inventory/CraftInventoryStonecutter | open: not built yet
+class org/bukkit/craftbukkit/inventory/view/CraftBeaconView | open: not built yet
+class org/bukkit/craftbukkit/inventory/view/CraftMerchantView | open: not built yet
+class org/bukkit/craftbukkit/inventory/view/CraftStonecutterView | open: not built yet
+class org/bukkit/craftbukkit/util/RandomSourceWrapper$RandomWrapper | open: not built yet
+class org/spigotmc/AsyncCatcher | open: not built yet
+method org/bukkit/craftbukkit/inventory/CraftInventoryBeacon <init>(Lnet/minecraft/world/Container;)V | open: not built yet
+method org/bukkit/craftbukkit/inventory/CraftInventoryCartography <init>(Lnet/minecraft/world/Container;Lnet/minecraft/world/Container;)V | open: not built yet
+method org/bukkit/craftbukkit/inventory/CraftInventoryGrindstone <init>(Lnet/minecraft/world/Container;Lnet/minecraft/world/Container;)V | open: not built yet
+method org/bukkit/craftbukkit/inventory/CraftInventoryMerchant <init>(Lnet/minecraft/world/item/trading/Merchant;Lnet/minecraft/world/inventory/MerchantContainer;)V | open: not built yet
+method org/bukkit/craftbukkit/inventory/CraftInventorySmithing <init>(Lorg/bukkit/Location;Lnet/minecraft/world/Container;Lnet/minecraft/world/inventory/ResultContainer;)V | open: not built yet
+method org/bukkit/craftbukkit/inventory/CraftInventoryStonecutter <init>(Lnet/minecraft/world/Container;Lnet/minecraft/world/Container;)V | open: not built yet
+method org/bukkit/craftbukkit/inventory/view/CraftAnvilView updateFromLegacy(Lorg/bukkit/craftbukkit/inventory/CraftInventoryAnvil;)V | open: not built yet
+method org/bukkit/craftbukkit/inventory/view/CraftBeaconView <init>(Lorg/bukkit/entity/HumanEntity;Lorg/bukkit/inventory/BeaconInventory;Lnet/minecraft/world/inventory/BeaconMenu;)V | open: not built yet
+method org/bukkit/craftbukkit/inventory/view/CraftMerchantView <init>(Lorg/bukkit/entity/HumanEntity;Lorg/bukkit/inventory/MerchantInventory;Lnet/minecraft/world/inventory/MerchantMenu;Lnet/minecraft/world/item/trading/Merchant;)V | open: not built yet
+method org/bukkit/craftbukkit/inventory/view/CraftStonecutterView <init>(Lorg/bukkit/entity/HumanEntity;Lorg/bukkit/inventory/StonecutterInventory;Lnet/minecraft/world/inventory/StonecutterMenu;)V | open: not built yet
+method org/bukkit/craftbukkit/util/RandomSourceWrapper$RandomWrapper <init>(Lnet/minecraft/util/RandomSource;)V | open: not built yet
+method org/spigotmc/AsyncCatcher catchOp(Ljava/lang/String;)V | open: not built yet
+class io/papermc/paper/registry/legacy/DelayedRegistry | open: eco's enchantment registry (its EnchantmentRegistry proxy, used through EcoImpl by plugins that add enchantments, such as EcoEnchants) unfreezes Mojang's enchantment registry and adds enchantments of its own as CraftEnchantment subclasses; Soulshale's registries come from the core, which takes no enchantments from plugins yet
+method io/papermc/paper/registry/legacy/DelayedRegistry delegate()Lorg/bukkit/Registry; | open: eco's enchantment registry (its EnchantmentRegistry proxy, used through EcoImpl by plugins that add enchantments, such as EcoEnchants) unfreezes Mojang's enchantment registry and adds enchantments of its own as CraftEnchantment subclasses; Soulshale's registries come from the core, which takes no enchantments from plugins yet
+method org/bukkit/craftbukkit/enchantments/CraftEnchantment getKey()Lorg/bukkit/NamespacedKey; | open: eco's enchantment registry (its EnchantmentRegistry proxy, used through EcoImpl by plugins that add enchantments, such as EcoEnchants) unfreezes Mojang's enchantment registry and adds enchantments of its own as CraftEnchantment subclasses; Soulshale's registries come from the core, which takes no enchantments from plugins yet
+method org/bukkit/craftbukkit/entity/CraftEntity getEntity(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/Entity;)Lorg/bukkit/craftbukkit/entity/CraftEntity; | open: its descriptor names CraftServer, a class the layer only generates at run time (eco's CommonsProviderImpl.toBukkitEntity calls it)
+method org/bukkit/craftbukkit/inventory/CraftStonecuttingRecipe getInputChoice()Lorg/bukkit/inventory/RecipeChoice; | runtime: only eco's RecipeManager of its 26.3 internals (the ones it loads on 26.4) uses these, and the eco adapter replaces that class (compat/eco, never loaded); eco's internals for older versions never load
+class ca/spottedleaf/dataconverter/minecraft/MCDataConverter | open: not built yet
+class ca/spottedleaf/dataconverter/minecraft/datatypes/IDDataType | open: not built yet
+class ca/spottedleaf/dataconverter/minecraft/datatypes/MCDataType | open: not built yet
+class ca/spottedleaf/dataconverter/minecraft/datatypes/MCTypeRegistry | open: not built yet
+class ca/spottedleaf/moonrise/common/misc/NearbyPlayers | open: not built yet
+class ca/spottedleaf/moonrise/common/misc/NearbyPlayers$TrackedChunk | open: not built yet
+class io/papermc/paper/configuration/GlobalConfiguration$Proxies$Velocity | open: not built yet
+class io/papermc/paper/connection/PaperPlayerConfigurationConnection | open: not built yet
+class io/papermc/paper/plugin/entrypoint/classloader/group/LockingClassLoaderGroup | open: not built yet
+class io/papermc/paper/plugin/entrypoint/classloader/group/SimpleListPluginClassLoaderGroup | open: not built yet
+class io/papermc/paper/registry/PaperRegistries | open: not built yet
+class io/papermc/paper/registry/PaperRegistryBuilder | open: not built yet
+class io/papermc/paper/registry/PaperRegistryBuilder$Filler | open: not built yet
+class io/papermc/paper/registry/RegistryHolder | open: not built yet
+class io/papermc/paper/registry/RegistryHolder$Memoized | open: not built yet
+class io/papermc/paper/registry/WritableCraftRegistry | open: not built yet
+class io/papermc/paper/registry/entry/RegistryEntry | open: not built yet
+class io/papermc/paper/registry/entry/RegistryEntryMeta | open: not built yet
+class io/papermc/paper/registry/entry/RegistryEntryMeta$Buildable | open: not built yet
+class io/papermc/paper/registry/entry/RegistryEntryMeta$RegistryModificationApiSupport | open: not built yet
+class io/papermc/paper/registry/entry/RegistryEntryMeta$ServerSide | open: not built yet
+class io/papermc/paper/registry/event/RegistryComposeEventImpl | open: not built yet
+class io/papermc/paper/registry/event/RegistryEventTypeProviderImpl | open: not built yet
+class io/papermc/paper/threadedregions/scheduler/FoliaAsyncScheduler | open: not built yet
+class io/papermc/paper/world/worldgen/OptionallyFlatBedrockCondition | open: not built yet
+class org/bukkit/craftbukkit/generator/structure/CraftStructureType | open: not built yet
+class org/bukkit/craftbukkit/inventory/CraftBlastingRecipe | open: not built yet
+class org/bukkit/craftbukkit/inventory/CraftCampfireRecipe | open: not built yet
+class org/bukkit/craftbukkit/inventory/CraftFurnaceRecipe | open: not built yet
+class org/bukkit/craftbukkit/inventory/CraftInventoryLoom | open: not built yet
+class org/bukkit/craftbukkit/inventory/CraftSmithingTransformRecipe | open: not built yet
+class org/bukkit/craftbukkit/inventory/CraftSmithingTrimRecipe | open: not built yet
+class org/bukkit/craftbukkit/inventory/CraftSmokingRecipe | open: not built yet
+class org/bukkit/craftbukkit/inventory/CraftTransmuteRecipe | open: not built yet
+class org/bukkit/craftbukkit/inventory/view/CraftLoomView | open: not built yet
+class org/bukkit/craftbukkit/util/CraftLegacy | open: not built yet
+field ca/spottedleaf/dataconverter/minecraft/datatypes/MCTypeRegistry ITEM_STACK:Lca/spottedleaf/dataconverter/minecraft/datatypes/IDDataType; | open: not built yet
+field io/papermc/paper/adventure/PaperAdventure WRAPPER_AWARE_SERIALIZER:Lnet/kyori/adventure/text/serializer/ComponentSerializer; | open: not built yet
+field io/papermc/paper/configuration/GlobalConfiguration$Proxies$Velocity enabled:Z | open: not built yet
+field io/papermc/paper/registry/entry/RegistryEntryMeta$RegistryModificationApiSupport ADDABLE:Lio/papermc/paper/registry/entry/RegistryEntryMeta$RegistryModificationApiSupport; | open: not built yet
+method ca/spottedleaf/dataconverter/minecraft/MCDataConverter convertTag(Lca/spottedleaf/dataconverter/minecraft/datatypes/MCDataType;Lnet/minecraft/nbt/CompoundTag;II)Lnet/minecraft/nbt/CompoundTag; | open: not built yet
+method ca/spottedleaf/moonrise/patches/chunk_system/scheduling/ChunkTaskScheduler scheduleChunkTask(IILjava/lang/Runnable;Lca/spottedleaf/concurrentutil/util/Priority;)Lca/spottedleaf/concurrentutil/executor/PrioritisedExecutor$PrioritisedTask; | open: not built yet
+method io/papermc/paper/adventure/PaperAdventure asVanillaNullToEmpty(Lnet/kyori/adventure/text/Component;)Lnet/minecraft/network/chat/Component; | open: not built yet
+method io/papermc/paper/antixray/ChunkPacketBlockController modifyBlocks(Lnet/minecraft/network/protocol/game/ClientboundLevelChunkWithLightPacket;Lio/papermc/paper/antixray/ChunkPacketInfo;)V | open: not built yet
+method io/papermc/paper/antixray/ChunkPacketBlockController onBlockChange(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/state/BlockState;II)V | open: not built yet
+method io/papermc/paper/antixray/ChunkPacketBlockController onPlayerLeftClickBlock(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/network/protocol/game/ServerboundPlayerActionPacket$Action;Lnet/minecraft/core/Direction;II)V | open: not built yet
+method io/papermc/paper/registry/PaperRegistries getEntry(Lio/papermc/paper/registry/RegistryKey;)Lio/papermc/paper/registry/entry/RegistryEntry; | open: not built yet
+method io/papermc/paper/registry/PaperRegistries getEntry(Lnet/minecraft/resources/ResourceKey;)Lio/papermc/paper/registry/entry/RegistryEntry; | open: not built yet
+method io/papermc/paper/registry/RegistryHolder$Memoized <init>(Ljava/util/function/Supplier;)V | open: not built yet
+method io/papermc/paper/registry/WritableCraftRegistry <init>(Lnet/minecraft/core/MappedRegistry;Lio/papermc/paper/registry/entry/RegistryEntryMeta$Buildable;)V | open: not built yet
+method io/papermc/paper/registry/entry/RegistryEntry delayed()Lio/papermc/paper/registry/entry/RegistryEntry; | open: not built yet
+method io/papermc/paper/registry/entry/RegistryEntry meta()Lio/papermc/paper/registry/entry/RegistryEntryMeta; | open: not built yet
+method io/papermc/paper/registry/entry/RegistryEntryMeta$ServerSide apiKey()Lio/papermc/paper/registry/RegistryKey; | open: not built yet
+method io/papermc/paper/registry/entry/RegistryEntryMeta$ServerSide classToPreload()Ljava/lang/Class; | open: not built yet
+method io/papermc/paper/registry/entry/RegistryEntryMeta$ServerSide mcKey()Lnet/minecraft/resources/ResourceKey; | open: not built yet
+method io/papermc/paper/registry/entry/RegistryEntryMeta$ServerSide registryTypeMapper()Lio/papermc/paper/registry/entry/RegistryTypeMapper; | open: not built yet
+method io/papermc/paper/registry/entry/RegistryEntryMeta$ServerSide serializationUpdater()Ljava/util/function/BiFunction; | open: not built yet
+method io/papermc/paper/registry/event/RegistryComposeEventImpl registry()Lio/papermc/paper/registry/event/WritableRegistry; | open: not built yet
+method io/papermc/paper/registry/event/RegistryEventTypeProviderImpl instance()Lio/papermc/paper/registry/event/RegistryEventTypeProviderImpl; | open: not built yet
+method io/papermc/paper/registry/event/RegistryEventTypeProviderImpl registryCompose(Lio/papermc/paper/registry/event/RegistryEventProvider;)Lio/papermc/paper/plugin/lifecycle/event/types/LifecycleEventType$Prioritizable; | open: not built yet
+method io/papermc/paper/util/MCUtil deserializeItem(Lnet/minecraft/nbt/CompoundTag;)Lorg/bukkit/inventory/ItemStack; | open: not built yet
+method io/papermc/paper/world/worldgen/OptionallyFlatBedrockCondition <init>(Lnet/minecraft/resources/Identifier;Lnet/minecraft/world/level/levelgen/VerticalAnchor;Lnet/minecraft/world/level/levelgen/VerticalAnchor;Z)V | open: not built yet
+method io/papermc/paper/world/worldgen/OptionallyFlatBedrockCondition falseAtAndAbove()Lnet/minecraft/world/level/levelgen/VerticalAnchor; | open: not built yet
+method io/papermc/paper/world/worldgen/OptionallyFlatBedrockCondition isRoof()Z | open: not built yet
+method io/papermc/paper/world/worldgen/OptionallyFlatBedrockCondition randomName()Lnet/minecraft/resources/Identifier; | open: not built yet
+method io/papermc/paper/world/worldgen/OptionallyFlatBedrockCondition trueAtAndBelow()Lnet/minecraft/world/level/levelgen/VerticalAnchor; | open: not built yet
+method org/bukkit/craftbukkit/CraftSound getHandle()Ljava/lang/Object; | open: not built yet
+method org/bukkit/craftbukkit/CraftSound getKey()Lorg/bukkit/NamespacedKey; | open: not built yet
+method org/bukkit/craftbukkit/entity/CraftLightningStrike <init>(Lorg/bukkit/craftbukkit/CraftServer;Lnet/minecraft/world/entity/LightningBolt;)V | open: not built yet
+method org/bukkit/craftbukkit/entity/CraftPlayer addChannel(Ljava/lang/String;)Z | open: not built yet
+method org/bukkit/craftbukkit/entity/CraftPlayer removeChannel(Ljava/lang/String;)Z | open: not built yet
+method org/bukkit/craftbukkit/generator/structure/CraftStructureType minecraftToBukkit(Lnet/minecraft/world/level/levelgen/structure/StructureType;)Lorg/bukkit/generator/structure/StructureType; | open: not built yet
+method org/bukkit/craftbukkit/inventory/CraftBlastingRecipe <init>(Lorg/bukkit/NamespacedKey;Lorg/bukkit/inventory/ItemStack;Lorg/bukkit/inventory/RecipeChoice;FI)V | open: not built yet
+method org/bukkit/craftbukkit/inventory/CraftBlastingRecipe fromBukkitRecipe(Lorg/bukkit/inventory/BlastingRecipe;)Lorg/bukkit/craftbukkit/inventory/CraftBlastingRecipe; | open: not built yet
+method org/bukkit/craftbukkit/inventory/CraftBlastingRecipe getCategory()Lorg/bukkit/inventory/recipe/CookingBookCategory; | open: not built yet
+method org/bukkit/craftbukkit/inventory/CraftBlastingRecipe getGroup()Ljava/lang/String; | open: not built yet
+method org/bukkit/craftbukkit/inventory/CraftBlastingRecipe setCategory(Lorg/bukkit/inventory/recipe/CookingBookCategory;)V | open: not built yet
+method org/bukkit/craftbukkit/inventory/CraftBlastingRecipe setGroup(Ljava/lang/String;)V | open: not built yet
+method org/bukkit/craftbukkit/inventory/CraftCampfireRecipe <init>(Lorg/bukkit/NamespacedKey;Lorg/bukkit/inventory/ItemStack;Lorg/bukkit/inventory/RecipeChoice;FI)V | open: not built yet
+method org/bukkit/craftbukkit/inventory/CraftCampfireRecipe fromBukkitRecipe(Lorg/bukkit/inventory/CampfireRecipe;)Lorg/bukkit/craftbukkit/inventory/CraftCampfireRecipe; | open: not built yet
+method org/bukkit/craftbukkit/inventory/CraftCampfireRecipe getCategory()Lorg/bukkit/inventory/recipe/CookingBookCategory; | open: not built yet
+method org/bukkit/craftbukkit/inventory/CraftCampfireRecipe getGroup()Ljava/lang/String; | open: not built yet
+method org/bukkit/craftbukkit/inventory/CraftCampfireRecipe setCategory(Lorg/bukkit/inventory/recipe/CookingBookCategory;)V | open: not built yet
+method org/bukkit/craftbukkit/inventory/CraftCampfireRecipe setGroup(Ljava/lang/String;)V | open: not built yet
+method org/bukkit/craftbukkit/inventory/CraftFurnaceRecipe <init>(Lorg/bukkit/NamespacedKey;Lorg/bukkit/inventory/ItemStack;Lorg/bukkit/inventory/RecipeChoice;FI)V | open: not built yet
+method org/bukkit/craftbukkit/inventory/CraftFurnaceRecipe fromBukkitRecipe(Lorg/bukkit/inventory/FurnaceRecipe;)Lorg/bukkit/craftbukkit/inventory/CraftFurnaceRecipe; | open: not built yet
+method org/bukkit/craftbukkit/inventory/CraftFurnaceRecipe getCategory()Lorg/bukkit/inventory/recipe/CookingBookCategory; | open: not built yet
+method org/bukkit/craftbukkit/inventory/CraftFurnaceRecipe getGroup()Ljava/lang/String; | open: not built yet
+method org/bukkit/craftbukkit/inventory/CraftFurnaceRecipe setCategory(Lorg/bukkit/inventory/recipe/CookingBookCategory;)V | open: not built yet
+method org/bukkit/craftbukkit/inventory/CraftFurnaceRecipe setGroup(Ljava/lang/String;)V | open: not built yet
+method org/bukkit/craftbukkit/inventory/CraftInventoryLoom <init>(Lnet/minecraft/world/Container;Lnet/minecraft/world/Container;)V | open: not built yet
+method org/bukkit/craftbukkit/inventory/CraftSmithingTransformRecipe <init>(Lorg/bukkit/NamespacedKey;Lorg/bukkit/inventory/ItemStack;Lorg/bukkit/inventory/RecipeChoice;Lorg/bukkit/inventory/RecipeChoice;Lorg/bukkit/inventory/RecipeChoice;)V | open: not built yet
+method org/bukkit/craftbukkit/inventory/CraftSmithingTransformRecipe fromBukkitRecipe(Lorg/bukkit/inventory/SmithingTransformRecipe;)Lorg/bukkit/craftbukkit/inventory/CraftSmithingTransformRecipe; | open: not built yet
+method org/bukkit/craftbukkit/inventory/CraftSmithingTrimRecipe <init>(Lorg/bukkit/NamespacedKey;Lorg/bukkit/inventory/RecipeChoice;Lorg/bukkit/inventory/RecipeChoice;Lorg/bukkit/inventory/RecipeChoice;Lorg/bukkit/inventory/meta/trim/TrimPattern;)V | open: not built yet
+method org/bukkit/craftbukkit/inventory/CraftSmithingTrimRecipe fromBukkitRecipe(Lorg/bukkit/inventory/SmithingTrimRecipe;)Lorg/bukkit/craftbukkit/inventory/CraftSmithingTrimRecipe; | open: not built yet
+method org/bukkit/craftbukkit/inventory/CraftSmithingTrimRecipe getAddition()Lorg/bukkit/inventory/RecipeChoice; | open: not built yet
+method org/bukkit/craftbukkit/inventory/CraftSmithingTrimRecipe getBase()Lorg/bukkit/inventory/RecipeChoice; | open: not built yet
+method org/bukkit/craftbukkit/inventory/CraftSmithingTrimRecipe getTemplate()Lorg/bukkit/inventory/RecipeChoice; | open: not built yet
+method org/bukkit/craftbukkit/inventory/CraftSmokingRecipe <init>(Lorg/bukkit/NamespacedKey;Lorg/bukkit/inventory/ItemStack;Lorg/bukkit/inventory/RecipeChoice;FI)V | open: not built yet
+method org/bukkit/craftbukkit/inventory/CraftSmokingRecipe fromBukkitRecipe(Lorg/bukkit/inventory/SmokingRecipe;)Lorg/bukkit/craftbukkit/inventory/CraftSmokingRecipe; | open: not built yet
+method org/bukkit/craftbukkit/inventory/CraftSmokingRecipe getCategory()Lorg/bukkit/inventory/recipe/CookingBookCategory; | open: not built yet
+method org/bukkit/craftbukkit/inventory/CraftSmokingRecipe getGroup()Ljava/lang/String; | open: not built yet
+method org/bukkit/craftbukkit/inventory/CraftSmokingRecipe setCategory(Lorg/bukkit/inventory/recipe/CookingBookCategory;)V | open: not built yet
+method org/bukkit/craftbukkit/inventory/CraftSmokingRecipe setGroup(Ljava/lang/String;)V | open: not built yet
+method org/bukkit/craftbukkit/inventory/CraftTransmuteRecipe fromBukkitRecipe(Lorg/bukkit/inventory/TransmuteRecipe;)Lorg/bukkit/craftbukkit/inventory/CraftTransmuteRecipe; | open: not built yet
+method org/bukkit/craftbukkit/inventory/CraftTransmuteRecipe getCategory()Lorg/bukkit/inventory/recipe/CraftingBookCategory; | open: not built yet
+method org/bukkit/craftbukkit/inventory/CraftTransmuteRecipe getGroup()Ljava/lang/String; | open: not built yet
+method org/bukkit/craftbukkit/inventory/CraftTransmuteRecipe getInput()Lorg/bukkit/inventory/RecipeChoice; | open: not built yet
+method org/bukkit/craftbukkit/inventory/CraftTransmuteRecipe getKey()Lorg/bukkit/NamespacedKey; | open: not built yet
+method org/bukkit/craftbukkit/inventory/CraftTransmuteRecipe getMaterial()Lorg/bukkit/inventory/RecipeChoice; | open: not built yet
+method org/bukkit/craftbukkit/inventory/CraftTransmuteRecipe getResult()Lorg/bukkit/inventory/ItemStack; | open: not built yet
+method org/bukkit/craftbukkit/inventory/view/CraftLoomView <init>(Lorg/bukkit/entity/HumanEntity;Lorg/bukkit/inventory/LoomInventory;Lnet/minecraft/world/inventory/LoomMenu;)V | open: not built yet
+method org/bukkit/craftbukkit/util/CraftLocation toBukkit(Lnet/minecraft/core/Vec3i;)Lorg/bukkit/Location; | open: not built yet
+method org/bukkit/craftbukkit/util/CraftLocation toBukkit(Lnet/minecraft/world/phys/Vec3;)Lorg/bukkit/Location; | open: not built yet
+method org/bukkit/craftbukkit/util/CraftMagicNumbers serializeItemAsJson(Lorg/bukkit/inventory/ItemStack;)Lcom/google/gson/JsonObject; | open: not built yet
+class org/bukkit/craftbukkit/CraftRegionAccessor | open: TARDIS's populators of its planet worlds (Gallifrey, Telos; off by default in planets.yml) place Mojang's features into getHandle()'s WorldGenLevel; the layer's LimitedRegion has no Mojang level behind it
+method ca/spottedleaf/moonrise/common/PlatformHooks convertNBT(Lcom/mojang/datafixers/DSL$TypeReference;Lcom/mojang/datafixers/DataFixer;Lnet/minecraft/nbt/CompoundTag;II)Lnet/minecraft/nbt/CompoundTag; | Paper's chunk system (Moonrise); Soulshale's chunk system lives in the core and has no such internals
+method org/bukkit/craftbukkit/CraftRegionAccessor getHandle()Lnet/minecraft/world/level/WorldGenLevel; | open: not built yet
+method org/bukkit/craftbukkit/enchantments/CraftEnchantment getHandle()Ljava/lang/Object; | open: not built yet
+method org/bukkit/craftbukkit/inventory/trim/CraftTrimPattern minecraftHolderToBukkit(Lnet/minecraft/core/Holder;)Lorg/bukkit/inventory/meta/trim/TrimPattern; | open: not built yet

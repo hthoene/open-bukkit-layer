@@ -21,7 +21,7 @@
 # Usage: scripts/plugin-index-update.sh [--top N] [--state DIR] [--max-mb N]
 # SPDX-License-Identifier: Apache-2.0
 source "$(dirname "$0")/env.sh"
-TOP=500
+TOP=1000
 STATE="${PLUGIN_INDEX_STATE:-$HOME/.cache/soulshale/plugin-index}"
 MAX_MB=4096
 while (($# > 0)); do

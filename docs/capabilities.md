@@ -101,7 +101,7 @@ Native event kinds by the number of plugins of the set that listen to one of the
 | `PLAYER_JOIN` | 12 | PlayerJoinEvent |
 | `PLAYER_LEAVE` | 11 | PlayerQuitEvent |
 | `PLAYER_TELEPORT` | 8 | PlayerTeleportEvent |
-| `ENTITY_SPAWN` | 7 | CreatureSpawnEvent, EntitySpawnEvent, ItemSpawnEvent |
+| `ENTITY_SPAWN` | 7 | CreatureSpawnEvent, EntitySpawnEvent, ItemSpawnEvent, VehicleCreateEvent |
 | `INVENTORY_CLICK` | 6 | CartographyItemEvent, InventoryClickEvent, SmithItemEvent |
 | `PLAYER_CHANGE_WORLD` | 6 | PlayerChangedWorldEvent |
 | `PLAYER_CHAT` | 6 | AsyncChatDecorateEvent, AsyncChatEvent, AsyncPlayerChatEvent, ChatEvent, PlayerChatEvent |
@@ -306,7 +306,6 @@ Native event kinds by the number of plugins of the set that listen to one of the
 | `VAULT_CHANGE_STATE` | 0 | VaultChangeStateEvent |
 | `VAULT_DISPLAY_ITEM` | 0 | VaultDisplayItemEvent |
 | `VEHICLE_BLOCK_COLLISION` | 0 | VehicleBlockCollisionEvent |
-| `VEHICLE_CREATE` | 0 | VehicleCreateEvent |
 | `VEHICLE_ENTITY_COLLISION` | 0 | VehicleCollisionEvent, VehicleEntityCollisionEvent |
 | `VEHICLE_UPDATE` | 0 | VehicleUpdateEvent |
 | `VILLAGER_ACQUIRE_TRADE` | 0 | VillagerAcquireTradeEvent |

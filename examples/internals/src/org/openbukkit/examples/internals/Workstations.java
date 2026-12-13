@@ -284,6 +284,7 @@ final class Workstations implements Listener {
             log.info("stations events: result "
                     + net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(
                             menu.getSlot(2).getItem().getItem())
+                    + ", top result " + stack(anvil.getResult())
                     + ", title "
                     + (opened.getFirst() == null
                             ? "none"

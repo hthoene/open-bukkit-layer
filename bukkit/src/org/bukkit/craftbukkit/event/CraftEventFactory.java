@@ -74,7 +74,8 @@ public final class CraftEventFactory {
 
     /**
      * Bukkit's prepare event of the result of a menu a plugin runs (anvil, smithing table,
-     * grindstone, else Paper's general one): the result slot then holds the event's result.
+     * grindstone, else Paper's general one): the result slot of the view's top inventory then holds
+     * the event's result.
      */
     public static void callPrepareResultEvent(AbstractContainerMenu menu, int resultSlot) {
         org.bukkit.inventory.InventoryView view = view(menu);
@@ -90,7 +91,7 @@ public final class CraftEventFactory {
             event = new com.destroystokyo.paper.event.inventory.PrepareResultEvent(view, result);
         }
         org.bukkit.Bukkit.getPluginManager().callEvent(event);
-        menu.getSlot(resultSlot).set(org.bukkit.craftbukkit.inventory.CraftItemStack.asNMSCopy(event.getResult()));
+        event.getInventory().setItem(resultSlot, event.getResult());
     }
 
     /** Bukkit's entity of a Mojang entity (its mirror's), null for one only a plugin's level has. */

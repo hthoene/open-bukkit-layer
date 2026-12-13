@@ -115,9 +115,26 @@ public final class LayerLoader extends URLClassLoader {
     private static final java.util.Map<String, java.util.Set<String>> OPENED =
             java.util.Map.of("com.mojang.brigadier.tree.CommandNode", java.util.Set.of("requirement"));
 
+    /**
+     * CraftBukkit helpers that only convert to and from Mojang's types. Without NMS mode they are
+     * not there, as before the layer had them: plugins that look one up by name (Multiverse-Core's
+     * {@code CraftSpawnCategory}) and then over its methods take their path for servers without them.
+     */
+    private static final java.util.Set<String> NMS_ONLY = java.util.Set.of(
+            "org.bukkit.craftbukkit.CraftSound",
+            "org.bukkit.craftbukkit.block.CraftBlockType",
+            "org.bukkit.craftbukkit.inventory.CraftContainer",
+            "org.bukkit.craftbukkit.inventory.CraftItemType",
+            "org.bukkit.craftbukkit.util.CraftLocation",
+            "org.bukkit.craftbukkit.util.CraftSpawnCategory",
+            "org.bukkit.craftbukkit.util.CraftVector");
+
     @Override
     protected Class<?> findClass(String name) throws ClassNotFoundException {
         boolean attached = nms != null;
+        if (!attached && NMS_ONLY.contains(name)) {
+            throw new ClassNotFoundException(name);
+        }
         if (OPENED.containsKey(name)) {
             return defineOpened(name);
         }

@@ -32,11 +32,7 @@ public abstract class VBlockData extends BlockProperties implements BlockData {
         Class<? extends VBlockData> base = BlockDataKinds.base(data);
         if (NmsMode.attached() && data.getPackageName().equals("org.bukkit.block.data.type")) {
             // CraftBukkit's class name of the block's data (CMILib casts a beehive's to CraftBeehive).
-            Class<?> c = Impl.named(
-                    base,
-                    "org.bukkit.craftbukkit.block.impl.Craft" + data.getSimpleName(),
-                    org.bukkit.craftbukkit.block.impl.BlockDataClasses.class,
-                    data);
+            Class<?> c = named(data);
             try {
                 return java.lang.invoke.MethodHandles.privateLookupIn(c, java.lang.invoke.MethodHandles.lookup())
                         .findConstructor(c, java.lang.invoke.MethodType.methodType(void.class, int.class))
@@ -49,6 +45,36 @@ public abstract class VBlockData extends BlockProperties implements BlockData {
                 ? Impl.constructor(base, int.class)
                         .asType(java.lang.invoke.MethodType.methodType(VBlockData.class, int.class))
                 : Impl.constructorWith(base, data, VBlockData.class, int.class);
+    }
+
+    private static final String CRAFT_IMPL = "org.bukkit.craftbukkit.block.impl.Craft";
+
+    /** NMS mode: the block data class of a specific block data interface, under CraftBukkit's name. */
+    private static Class<?> named(Class<?> data) {
+        return Impl.named(
+                BlockDataKinds.base(data),
+                CRAFT_IMPL + data.getSimpleName(),
+                org.bukkit.craftbukkit.block.impl.BlockDataClasses.class,
+                data);
+    }
+
+    /**
+     * NMS mode: the block data class of a CraftBukkit name ({@code block.impl.CraftBeehive}), made
+     * when a plugin asks for it by name before any such block data exists; null for other names.
+     */
+    static Class<?> craftClass(String name) {
+        if (!name.startsWith(CRAFT_IMPL)) {
+            return null;
+        }
+        try {
+            Class<?> data = Class.forName(
+                    "org.bukkit.block.data.type." + name.substring(CRAFT_IMPL.length()),
+                    false,
+                    VBlockData.class.getClassLoader());
+            return BlockData.class.isAssignableFrom(data) && data.isInterface() ? named(data) : null;
+        } catch (ClassNotFoundException e) {
+            return null;
+        }
     }
 
     /**

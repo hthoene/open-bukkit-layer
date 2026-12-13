@@ -212,7 +212,7 @@ class org/bukkit/craftbukkit/attribute/CraftAttributeMap | open: not built yet
 class org/bukkit/craftbukkit/block/CraftCreatureSpawner | open: not built yet
 class org/bukkit/craftbukkit/block/CraftSign | open: not built yet
 class org/bukkit/craftbukkit/block/banner/CraftPatternType | open: not built yet
-class org/bukkit/craftbukkit/block/impl/CraftBeehive | open: not built yet
+class org/bukkit/craftbukkit/block/impl/CraftBeehive | runtime: the plugin class loader generates CraftBukkit's block data classes block.impl.Craft<Name> on first lookup (VBlockData.craftClass), which the scan does not see; Jobs Reborn finds it
 class org/bukkit/craftbukkit/entity/CraftWolf$CraftSoundVariant | open: not built yet
 class org/bukkit/craftbukkit/generator/CraftLimitedRegion | open: not built yet
 class org/bukkit/craftbukkit/inventory/CraftEntityEquipment | open: not built yet

@@ -533,6 +533,8 @@ SCENARIOS = [
         "motd motd",
         # getStatistic from a thread of the plugin's own (Paper answers there too).
         "probe stat_start async_stat pt00000", "wait 2", "probe stat async_stat_result pt00000",
+        # A plugin recipe of an exact stack (ExactChoice): matched by item and components, not count.
+        "probe exact_add exact add", "wait 1", "probe exact exact test",
     ]},
     {"name": "Client views", "plugins": ["local:clientviews"],
      "drop": [r"view: got level_event (1025|2001) ", r"view: got health 20\.0 food=20 ",

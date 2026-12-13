@@ -96,6 +96,7 @@ final class ScenarioProbe implements CommandExecutor {
             case "thread_pos" -> THREAD_POSITIONS.get(a[0]);
             case "async_stat" -> asyncStatistic(a[0]);
             case "async_stat_result" -> ASYNC_STATISTICS.get(a[0]);
+            case "exact" -> exactRecipe(a[0]);
             case "perm" -> {
                 Player p = Bukkit.getPlayerExact(a[0]);
                 yield p == null ? null : p.hasPermission(a[1]);
@@ -291,6 +292,56 @@ final class ScenarioProbe implements CommandExecutor {
         m.put("openTitle", PLAIN.serialize(p.getOpenInventory().title()));
         m.put("openItems", items(top));
         return m;
+    }
+
+    /**
+     * {@code exact add}: a plugin's shaped recipe of one exact stack (Bukkit's ExactChoice: a
+     * diamond named "Probe Gem") to 3 emeralds; recipes apply at the next tick. {@code exact test}:
+     * the recipe a crafting grid finds for that stack (also as a stack of 5), for a plain diamond
+     * and for a diamond of another name, and what crafting the gem gives.
+     */
+    private static Object exactRecipe(String mode) {
+        org.bukkit.NamespacedKey key = new org.bukkit.NamespacedKey("openbukkitprobe", "exact_gem");
+        if (mode.equals("add")) {
+            org.bukkit.inventory.ShapedRecipe r =
+                    new org.bukkit.inventory.ShapedRecipe(key, new ItemStack(org.bukkit.Material.EMERALD, 3));
+            r.shape("G");
+            r.setIngredient('G', new org.bukkit.inventory.RecipeChoice.ExactChoice(namedDiamond("Probe Gem")));
+            return Bukkit.addRecipe(r);
+        }
+        World w = Bukkit.getWorlds().get(0);
+        ItemStack five = namedDiamond("Probe Gem");
+        five.setAmount(5);
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("named", recipeFor(namedDiamond("Probe Gem"), w));
+        m.put("named_five", recipeFor(five, w));
+        m.put("plain", recipeFor(new ItemStack(org.bukkit.Material.DIAMOND), w));
+        m.put("other_name", recipeFor(namedDiamond("Other Gem"), w));
+        ItemStack result =
+                Bukkit.craftItemResult(grid(namedDiamond("Probe Gem")), w).getResult();
+        m.put("result", result.getType().name() + " x" + result.getAmount());
+        return m;
+    }
+
+    private static ItemStack namedDiamond(String name) {
+        ItemStack s = new ItemStack(org.bukkit.Material.DIAMOND);
+        var meta = s.getItemMeta();
+        meta.displayName(Component.text(name));
+        s.setItemMeta(meta);
+        return s;
+    }
+
+    /** A 3 by 3 crafting grid with the stack in its middle. */
+    private static ItemStack[] grid(ItemStack middle) {
+        ItemStack[] grid = new ItemStack[9];
+        Arrays.fill(grid, new ItemStack(org.bukkit.Material.AIR));
+        grid[4] = middle;
+        return grid;
+    }
+
+    private static String recipeFor(ItemStack stack, World w) {
+        org.bukkit.inventory.Recipe r = Bukkit.getCraftingRecipe(grid(stack), w);
+        return r instanceof org.bukkit.Keyed k ? k.getKey().toString() : null;
     }
 
     /** The skin texture URL of a player's profile (its {@code textures} property), null for none. */

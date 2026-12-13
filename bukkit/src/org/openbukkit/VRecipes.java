@@ -547,9 +547,36 @@ final class VRecipes {
                 && out.get(JAVA_INT, 0) != 0;
     }
 
-    /** Discovers or forgets a recipe for a player; false when it changed nothing. */
+    /** The discoveries plugins ask for in the discover event of the calling thread's discovery. */
+    private static final ThreadLocal<List<Object[]>> NESTED = new ThreadLocal<>();
+
+    /**
+     * Discovers or forgets a recipe for a player; false when it changed nothing. A discovery a
+     * plugin asks for in the discover event (eco swaps its recipe book entries there) runs once
+     * the server's discovery returns, which holds the player meanwhile.
+     */
     static boolean discover(UUID player, NamespacedKey key, boolean discovered) {
         require();
+        List<Object[]> nested = NESTED.get();
+        if (nested != null) {
+            nested.add(new Object[] {player, key, discovered});
+            return true;
+        }
+        List<Object[]> later = new ArrayList<>();
+        NESTED.set(later);
+        boolean changed;
+        try {
+            changed = discoverNow(player, key, discovered);
+        } finally {
+            NESTED.remove();
+        }
+        for (Object[] n : later) {
+            discover((UUID) n[0], (NamespacedKey) n[1], (Boolean) n[2]);
+        }
+        return changed;
+    }
+
+    private static boolean discoverNow(UUID player, NamespacedKey key, boolean discovered) {
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
         int status =

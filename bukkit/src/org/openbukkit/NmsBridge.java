@@ -21,9 +21,8 @@ import org.openbukkit.nms.Nms;
 import org.openbukkit.nms.NmsHost;
 
 /**
- * The layer's side of NMS mode: Soulshale's state and effects for the shadow server, through
- * the layer's API objects and the plugin ABI. Loaded only in NMS mode (it links Mojang's and the
- * NMS module's classes).
+ * The layer's side of NMS mode: Soulshale's state and effects for the shadow server, through the
+ * layer's API objects and the plugin ABI. Loaded only in NMS mode (links Mojang's, NMS module's).
  */
 final class NmsBridge implements NmsHost {
     private NmsBridge() {}
@@ -349,8 +348,7 @@ final class NmsBridge implements NmsHost {
 
     @Override
     public boolean connectionOpen(long connection) {
-        // Releasing a hold the layer does not have changes nothing; it tells a closed
-        // connection (NOT_FOUND).
+        // Releasing a hold the layer does not have changes nothing; it tells a closed one.
         return !connections()
                 || SoulNetwork.release_configuration(Native.plugin, connection) != SoulCore.status.NOT_FOUND;
     }

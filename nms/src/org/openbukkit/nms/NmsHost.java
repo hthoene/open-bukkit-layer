@@ -323,6 +323,15 @@ public interface NmsHost {
         return null;
     }
 
+    /**
+     * The result of Paper's entity or player selector argument in the form command libraries
+     * read a parsed Minecraft selector in (cloud: public methods that take the command source and
+     * return holders with {@code getBukkitEntity()}); the resolver itself without one.
+     */
+    default Object selection(Object resolver) {
+        return resolver;
+    }
+
     /** A world's spawn position {@code {x, y, z}}; null when unknown. */
     default int[] spawn(String dimension) {
         return null;
@@ -418,6 +427,25 @@ public interface NmsHost {
 
     /** The main world's folder ({@code MinecraftServer.storageSource}); null when unknown. */
     default java.nio.file.Path levelDirectory() {
+        return null;
+    }
+
+    /**
+     * A compound of the server's command storage ({@code /data ... storage}) as uncompressed
+     * NBT with a named root, an empty one when the id has none; null when the host has no
+     * access to it.
+     */
+    default byte[] commandStorage(String id) {
+        return null;
+    }
+
+    /** Replaces a compound of the server's command storage (an empty one removes it); false when the host has no access. */
+    default boolean setCommandStorage(String id, byte[] nbt) {
+        return false;
+    }
+
+    /** The ids of the server's command storage; null when the host has no access to it. */
+    default List<String> commandStorageKeys() {
         return null;
     }
 

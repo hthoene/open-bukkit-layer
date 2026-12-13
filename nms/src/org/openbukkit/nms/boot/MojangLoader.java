@@ -851,6 +851,15 @@ public final class MojangLoader extends URLClassLoader {
                             getter(MENU, "getTitle", COMPONENT, "title", COMPONENT),
                             setter(MENU, "setTitle", "title", COMPONENT)),
                     List.of(new Field("title", "L" + COMPONENT + ";"))),
+            // Paper's anvil menus return their anvil view (AnvilGUI calls this one).
+            add(
+                    "net/minecraft/world/inventory/AnvilMenu",
+                    List.of(bridge(
+                            "getBukkitView",
+                            "org/bukkit/craftbukkit/inventory/view/CraftAnvilView",
+                            "bukkitView",
+                            false)),
+                    List.of()),
             add(
                     "net/minecraft/world/Container",
                     List.of(

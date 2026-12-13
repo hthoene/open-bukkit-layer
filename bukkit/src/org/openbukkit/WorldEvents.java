@@ -130,6 +130,11 @@ final class WorldEvents {
         if (kinds.contains(SoulEvents.event.ENTITY_PICKUP_ITEM)) {
             kinds.add(SoulEvents.event.PLAYER_PICKUP_ARROW);
         }
+        // PlayerPickBlockEvent and PlayerPickEntityEvent share PlayerPickItemEvent's handler list.
+        if (kinds.contains(SoulEvents.event.PLAYER_PICK_BLOCK) || kinds.contains(SoulEvents.event.PLAYER_PICK_ENTITY)) {
+            kinds.add(SoulEvents.event.PLAYER_PICK_BLOCK);
+            kinds.add(SoulEvents.event.PLAYER_PICK_ENTITY);
+        }
         // PlayerLaunchProjectileEvent takes the stack of the throw before the launch.
         if (kinds.contains(SoulEvents.event.PROJECTILE_LAUNCH)) {
             kinds.add(SoulEvents.event.PLAYER_LAUNCH_PROJECTILE);
@@ -1143,7 +1148,7 @@ final class WorldEvents {
             }
             // Paper: a projectile's spawn is its launch (a thrown one's comes with the server's
             // launch event; a plugin's spawn fires it here unless the plugin call fires its own),
-            // a vehicle's its VehicleCreateEvent, and lightning has only its strike event.
+            // a vehicle's (any spawn) its VehicleCreateEvent, and lightning has only its strike event.
             Boolean plugin = PLUGIN_SPAWN.get();
             if (entity instanceof org.bukkit.entity.Projectile projectile) {
                 return Boolean.TRUE.equals(plugin)
@@ -1154,7 +1159,7 @@ final class WorldEvents {
             if (entity instanceof org.bukkit.entity.LightningStrike) {
                 return null;
             }
-            if (entity instanceof org.bukkit.entity.Vehicle vehicle && plugin != null) {
+            if (entity instanceof org.bukkit.entity.Vehicle vehicle) {
                 return Events.listens(org.bukkit.event.vehicle.VehicleCreateEvent.class)
                         ? new Spawn(e, new org.bukkit.event.vehicle.VehicleCreateEvent(vehicle))
                         : null;

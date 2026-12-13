@@ -70,7 +70,9 @@ cp -r examples/serverapi/resources/. "$BUILD/classes/serverapi/"
 # Links Paper's internals (CraftBukkit's event factory, CraftContainer) and Mojang's classes like
 # plugins built against Paper's server: compiled against the layer's CraftBukkit classes.
 fetch_minecraft
-compile_java "$BUILD/classes/internals" "$CLASSPATH_LIBS:$CLASSPATH_MC:$BUILD/classes/bukkit" examples/internals/src
+compile_java "$BUILD/classes/internals" "$CLASSPATH_LIBS:$CLASSPATH_MC:$BUILD/classes/bukkit" \
+    examples/internals/src examples/internals/stubs
+rm -r "$BUILD/classes/internals/org/bukkit"
 cp -r examples/internals/resources/. "$BUILD/classes/internals/"
 "$JAR" --create --file "$BUILD/local-plugins/internals.jar" -C "$BUILD/classes/internals" .
 fetch_paper_jar

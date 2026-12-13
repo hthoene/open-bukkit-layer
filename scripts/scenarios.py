@@ -597,10 +597,10 @@ SCENARIOS = [
         "probe pigs entities world 6.5 200 -2.5 6", "run list mv list",
     ]},
     # Its onDisable reads the chunks of the crates it dropped (Chunk.isLoaded) at shutdown, with
-    # the worlds as on Paper's main thread. Not in SUITE yet: /envoy start generates its crate
-    # spots synchronously, which stalls Soulshale's server thread for a minute.
+    # the worlds as on Paper's main thread. /envoy start picks its crate spots with synchronous
+    # loads of new chunks from the server thread (seconds on both servers; until it is done).
     {"name": "CrazyEnvoys", "plugins": ["CrazyEnvoys"], "mask": NUMBERS, "steps": [
-        "a /envoy start", "wait 5", "chat start",
+        "a /envoy start", "until a You have just started the envoy 120", "wait 1", "chat start",
     ]},
     # Floodgate injects into the server's connections (Bedrock logins); Java players still join
     # through it, and its API answers.
@@ -630,4 +630,5 @@ SUITE = [
     "DecentHolograms", "CommandPanels", "PlaceholderAPI", "floodgate", "StructuresLocateEvent",
     "World creation reentrancy", "Client views", "Server calls", "Internals calls", "BlockLocker", "EcoItems", "LagFixer",
     "Arrow pickup", "ExcellentCrates", "Multiverse-Core 5.7", "VillagersRemember",
+    "CrazyEnvoys",
 ]

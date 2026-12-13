@@ -29,6 +29,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import net.minecraft.SharedConstants;
 import net.minecraft.network.Connection;
 import net.minecraft.network.DisconnectionDetails;
 import net.minecraft.network.FriendlyByteBuf;
@@ -97,6 +98,8 @@ final class TapChannel extends AbstractChannel {
     volatile UUID player;
     /** The connection's state ({@link Taps#HANDSHAKE} ... {@link Taps#PLAY}), as the last packet had it. */
     volatile int state = Taps.HANDSHAKE;
+    /** The protocol version of the client's handshake; -1 before it (a connection tapped late). */
+    volatile int clientProtocol = -1;
     /** The profile of the login, once the server accepted it. */
     volatile com.mojang.authlib.GameProfile profile;
     /** Mojang's login listener of the connection while the client logs in, as on Paper. */
@@ -438,6 +441,12 @@ final class TapChannel extends AbstractChannel {
             }
         } catch (RuntimeException e) {
             why = e.toString();
+        }
+        if (state == Taps.LOGIN && clientProtocol != -1 && clientProtocol != SharedConstants.getProtocolVersion()) {
+            // A client of an older version that Soulshale translates logs in in its own form:
+            // what this version's codec cannot read (the RSA key answer before 26.4) passes as
+            // bytes, without marking the packet unreadable for clients of this version.
+            return null;
         }
         if (UNREADABLE.add(key)) {
             Nms.host()

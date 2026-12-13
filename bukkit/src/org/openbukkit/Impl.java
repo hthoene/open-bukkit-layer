@@ -102,6 +102,18 @@ public final class Impl {
         return OPEN.computeIfAbsent(base, b -> generate(b, java.util.List.of(), handle, null));
     }
 
+    /** {@link #open} for a base whose own constructors plugin classes call: the generated class has them. */
+    private static final ClassDesc BASE_CONSTRUCTORS = ConstantDescs.CD_void;
+
+    /**
+     * NMS mode: the generated public, non-final subclass {@code <base>$Open} with the base's
+     * constructors, which plugin classes written against a CraftBukkit class extend instead
+     * ({@link Detached#rewrite}). Its still-abstract methods throw.
+     */
+    static Class<?> extensible(Class<?> base) {
+        return OPEN.computeIfAbsent(base, b -> generate(b, java.util.List.of(), BASE_CONSTRUCTORS, null));
+    }
+
     /**
      * The generated concrete subclass of {@code base} that also implements the API interfaces
      * {@code extra} (their methods that {@code base} does not have throw), e.g. an item meta of a
@@ -167,7 +179,11 @@ public final class Impl {
                 || base.getClassLoader() != Impl.class.getClassLoader()) {
             return null;
         }
-        String name = "org.bukkit.craftbukkit.entity.Craft" + api.getSimpleName();
+        String name = CraftEntities.craftName(api);
+        if (CraftEntities.written(name)) {
+            // a class of the hierarchy (CraftZombie): this one extends it under another name
+            return null;
+        }
         // one class per name: two entity types of one API interface (other mixins) or bases keep the other name
         java.util.List<Class<?>> key = new java.util.ArrayList<>(extra);
         key.add(0, base);
@@ -359,7 +375,8 @@ public final class Impl {
                 }
             }
             mirrorMethods(cb, base);
-            if (open != null) {
+            boolean handleConstructor = open != null && !open.equals(BASE_CONSTRUCTORS);
+            if (handleConstructor) {
                 ClassDesc server = ClassDesc.of(SERVER);
                 cb.withField("server", server, ClassFile.ACC_PROTECTED);
                 cb.withMethodBody(
@@ -379,7 +396,7 @@ public final class Impl {
                                 .return_());
             }
             for (Constructor<?> c : base.getDeclaredConstructors()) {
-                if (open != null || Modifier.isPrivate(c.getModifiers())) {
+                if (handleConstructor || Modifier.isPrivate(c.getModifiers())) {
                     continue;
                 }
                 MethodTypeDesc type = MethodType.methodType(void.class, c.getParameterTypes())

@@ -13,11 +13,16 @@ import org.openbukkit.NativeAccess;
 
 /**
  * Multiverse's map of entity types to spawn categories, from Soulshale's mob categories instead
- * of Minecraft's internal classes. Same members as the class it replaces.
+ * of Minecraft's internal classes. Same members as the class it replaces, of Multiverse 5.8 and
+ * of the versions before, which build the map when the class loads and return the category itself.
  */
 public final class SpawnCategoryMapper {
     private static final Map<EntityType, SpawnCategory> entityTypeToSpawnCategoryMap = new EnumMap<>(EntityType.class);
     private static final Map<SpawnCategory, List<EntityType>> spawnCategoryMap = new EnumMap<>(SpawnCategory.class);
+
+    static {
+        buildSpawnCategoryMap();
+    }
 
     private SpawnCategoryMapper() {}
 
@@ -38,6 +43,14 @@ public final class SpawnCategoryMapper {
 
     static Option<SpawnCategory> getSpawnCategory(EntityType type) {
         return Option.of(entityTypeToSpawnCategoryMap.get(type));
+    }
+
+    /**
+     * Multiverse before 5.8: the category itself, null when the type has none. The build names it
+     * {@code getSpawnCategory} too (scripts/ReturnOverloads.java): it differs only in its return type.
+     */
+    static SpawnCategory getSpawnCategory$$category(EntityType type) {
+        return entityTypeToSpawnCategoryMap.get(type);
     }
 
     static List<EntityType> getEntityTypes(SpawnCategory category) {

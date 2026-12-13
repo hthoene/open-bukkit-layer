@@ -127,6 +127,20 @@ final class PaperBootstrap {
     }
 
     /**
+     * The library loader of a Paper plugin's {@code PaperPluginClassLoader}: its libraries, else an
+     * empty one that sees what the plugin sees, as on Paper (Libby adds jars to it).
+     */
+    static URLClassLoader libraryLoader(String plugin, ClassLoader libraries) {
+        if (libraries instanceof URLClassLoader own) {
+            return own;
+        }
+        return new LoaderClassLoader(
+                plugin + "-libraries",
+                new URL[0],
+                libraries != null ? libraries : PaperBootstrap.class.getClassLoader());
+    }
+
+    /**
      * The class loader of a plugin's loader and libraries: a class of the layer like Paper's own,
      * not {@code java.net.URLClassLoader} itself, so that loaders may add jars with a private lookup
      * in it (Iris adds its packed runtime by {@code addURL}; java.base does not open java.net).

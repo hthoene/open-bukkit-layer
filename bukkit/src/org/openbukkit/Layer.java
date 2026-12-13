@@ -228,6 +228,10 @@ public final class Layer implements JvmPlugin {
             server.pluginManager.parked.put(c.description.getName(), c);
         }
         server.pluginManager.found.putAll(found);
+        // As on Paper, every plugin found at start is a provider of the launch entry points.
+        for (Candidate c : found.values()) {
+            PluginSource.launch(c);
+        }
         drivers.join();
         // As Bukkit: every plugin is created before the first one loads (ViaVersion's add-ons
         // register with ViaVersion in their constructors, before its onLoad).
@@ -703,13 +707,19 @@ public final class Layer implements JvmPlugin {
             }
             libraries = libraryLoader.createLoader(description);
         }
-        var loader = new VPluginClassLoader(
-                c.file,
-                description,
-                data,
-                logger(description.getPrefix() != null ? description.getPrefix() : description.getName()),
-                Layer.class.getClassLoader(),
-                libraries);
+        Logger pluginLogger = logger(description.getPrefix() != null ? description.getPrefix() : description.getName());
+        // As on Paper, a Paper plugin's loader is a PaperPluginClassLoader with a library loader
+        // (Libby's PaperLibraryManager adds downloaded jars to it).
+        VPluginClassLoader loader = c.paper
+                ? new io.papermc.paper.plugin.entrypoint.classloader.PaperPluginClassLoader(
+                        c.file,
+                        description,
+                        data,
+                        pluginLogger,
+                        Layer.class.getClassLoader(),
+                        PaperBootstrap.libraryLoader(description.getName(), libraries))
+                : new VPluginClassLoader(
+                        c.file, description, data, pluginLogger, Layer.class.getClassLoader(), libraries);
         if (!c.file.getParentFile().getName().equals("compat")) {
             attachCompat(description.getName(), loader);
             loader.adaptToApi(server.getMinecraftVersion());
@@ -740,7 +750,7 @@ public final class Layer implements JvmPlugin {
             if (bootstrap != null) {
                 bootstrap.handOver(plugin);
             }
-            server.pluginManager.plugins.put(description.getName(), plugin);
+            server.pluginManager.instances.loadPlugin(plugin);
             if (c.paper) {
                 server.pluginManager.paperPlugins.add(description.getName());
             }
@@ -803,7 +813,7 @@ public final class Layer implements JvmPlugin {
         String name = plugin.getDescription().getName();
         int index = plugins.indexOf(plugin);
         plugins.remove(plugin);
-        server.pluginManager.plugins.remove(name);
+        server.pluginManager.instances.forget(plugin);
         server.pluginManager.paperPlugins.remove(name);
         for (Permission p : plugin.getDescription().getPermissions()) {
             server.pluginManager.removePermission(p);

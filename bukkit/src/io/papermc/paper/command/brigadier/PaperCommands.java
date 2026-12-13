@@ -5,6 +5,7 @@ import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.tree.LiteralCommandNode;
 import io.papermc.paper.plugin.configuration.PluginMeta;
 import io.papermc.paper.plugin.lifecycle.event.LifecycleEventOwner;
+import io.papermc.paper.plugin.lifecycle.event.registrar.PaperRegistrar;
 import java.util.Collection;
 import java.util.Objects;
 import java.util.Set;
@@ -14,21 +15,23 @@ import org.bukkit.plugin.Plugin;
 /**
  * The server's command registrar under Paper's name, the {@code registrar()} of every
  * {@code COMMANDS} lifecycle event. Command libraries reach it directly: CommandAPI takes Mojang's
- * {@link #getBuildContext() build context} for its argument types, plugins that register commands
+ * {@code getBuildContext()} for its argument types, plugins that register commands
  * after the start (TheBrewingProject, zMenu) make it {@link #setValid() valid} for a moment, call
  * {@code register} and read {@link #getDispatcherInternal()}. The commands go to the layer's
- * Brigadier dispatcher and the command map ({@link org.openbukkit.PaperCommands}).
+ * Brigadier dispatcher and the command map ({@link org.openbukkit.PaperCommands}). Its own fields
+ * and methods name no Minecraft class (plugin managers list them by reflection, also without NMS
+ * mode); {@code getBuildContext()} comes from {@link org.openbukkit.PaperCommandsContext}.
  */
-public class PaperCommands implements Commands {
+public class PaperCommands
+        implements Commands, PaperRegistrar<LifecycleEventOwner>, org.openbukkit.PaperCommandsContext {
     public static final PaperCommands INSTANCE = new PaperCommands();
 
     /** The owner of the handler that runs; null outside the event. */
     private LifecycleEventOwner currentContext;
     /** Whether the registrar is closed: outside the {@code COMMANDS} event, as on Paper (plugins set it by reflection). */
     private boolean invalid = true;
-    /** Made at the first use (the worlds' features are fixed). */
-    private volatile net.minecraft.commands.CommandBuildContext buildContext;
 
+    @Override
     public void setCurrentContext(LifecycleEventOwner context) {
         currentContext = context;
     }
@@ -37,6 +40,7 @@ public class PaperCommands implements Commands {
         invalid = false;
     }
 
+    @Override
     public void invalidate() {
         invalid = true;
     }
@@ -44,19 +48,6 @@ public class PaperCommands implements Commands {
     /** The dispatcher, also outside the event. */
     public CommandDispatcher<CommandSourceStack> getDispatcherInternal() {
         return org.openbukkit.PaperCommands.dispatcher();
-    }
-
-    /** Mojang's build context of the server's enabled features, as its commands have it (NMS mode). */
-    public net.minecraft.commands.CommandBuildContext getBuildContext() {
-        org.openbukkit.NmsMode.require("PaperCommands.getBuildContext");
-        var context = buildContext;
-        if (context == null) {
-            var server = (net.minecraft.server.MinecraftServer) org.openbukkit.NmsMode.server();
-            context = net.minecraft.commands.CommandBuildContext.simple(
-                    server.getWorldData().enabledFeatures());
-            buildContext = context;
-        }
-        return context;
     }
 
     @Override

@@ -187,6 +187,106 @@ final class ShadowServer extends DedicatedServer {
         }
     }
 
+    private volatile HostCommandStorage commandStorage;
+
+    /** Soulshale's command storage ({@code /data ... storage}), the one copy of it. */
+    @Override
+    public net.minecraft.world.level.storage.CommandStorage getCommandStorage() {
+        var c = commandStorage;
+        if (c == null) {
+            synchronized (this) {
+                if (commandStorage == null) {
+                    commandStorage = new HostCommandStorage();
+                }
+                c = commandStorage;
+            }
+        }
+        return c;
+    }
+
+    /**
+     * The command storage of the server: each {@code get} reads the compound from Soulshale, each
+     * {@code set} replaces it there (Soulshale saves it with the world). Changes to a compound
+     * count once it is {@code set}, as plugins do it on Paper. A host without the command
+     * storage calls keeps the compounds in memory only.
+     */
+    private static final class HostCommandStorage extends net.minecraft.world.level.storage.CommandStorage {
+        private final java.util.Map<net.minecraft.resources.Identifier, net.minecraft.nbt.CompoundTag> local =
+                new java.util.concurrent.ConcurrentHashMap<>();
+
+        HostCommandStorage() {
+            super(null);
+        }
+
+        @Override
+        public net.minecraft.nbt.CompoundTag get(net.minecraft.resources.Identifier id) {
+            byte[] nbt = Nms.host().commandStorage(id.toString());
+            if (nbt == null) {
+                net.minecraft.nbt.CompoundTag tag = local.get(id);
+                return tag != null ? tag : new net.minecraft.nbt.CompoundTag();
+            }
+            try {
+                return net.minecraft.nbt.NbtIo.read(
+                        new java.io.DataInputStream(new java.io.ByteArrayInputStream(nbt)),
+                        net.minecraft.nbt.NbtAccounter.unlimitedHeap());
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+        }
+
+        @Override
+        public void set(net.minecraft.resources.Identifier id, net.minecraft.nbt.CompoundTag contents) {
+            var out = new java.io.ByteArrayOutputStream();
+            try {
+                net.minecraft.nbt.NbtIo.write(contents, new java.io.DataOutputStream(out));
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+            if (Nms.host().setCommandStorage(id.toString(), out.toByteArray())) {
+                return;
+            }
+            if (contents.isEmpty()) {
+                local.remove(id);
+            } else {
+                local.put(id, contents);
+            }
+        }
+
+        @Override
+        public java.util.stream.Stream<net.minecraft.resources.Identifier> keys() {
+            java.util.List<String> ids = Nms.host().commandStorageKeys();
+            if (ids == null) {
+                return java.util.List.copyOf(local.keySet()).stream();
+            }
+            return ids.stream()
+                    .map(net.minecraft.resources.Identifier::tryParse)
+                    .filter(java.util.Objects::nonNull);
+        }
+    }
+
+    /** Mojang's data fixer (WorldEdit's schematics, Polar's chunks), taken on first use. */
+    @Override
+    public com.mojang.datafixers.DataFixer getFixerUpper() {
+        return LAZY_FIXER;
+    }
+
+    /** Soulshale's average tick time ({@code /tps}, TAB's MSPT). */
+    @Override
+    public long getAverageTickTimeNanos() {
+        return Math.round(Nms.host().averageTickMillis() * 1_000_000.0);
+    }
+
+    @Override
+    public boolean usesAuthentication() {
+        return ((org.bukkit.Server) Nms.host().bukkitServer()).getOnlineMode();
+    }
+
+    /** Vanilla's default of {@code sync-chunk-writes}: Soulshale writes its chunks itself. */
+    @Override
+    public boolean forceSynchronousWrites() {
+        return true;
+    }
+
     /** Mojang's data fixer, looked up on each use so the lease can release it. */
     private static final com.mojang.datafixers.DataFixer LAZY_FIXER = new com.mojang.datafixers.DataFixer() {
         @Override

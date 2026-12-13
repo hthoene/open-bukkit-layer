@@ -53,6 +53,12 @@
     "version": "1.16.8.2",
     "sha256": "ab4d608efd6bd7c5c11251c84025f6cee2778312a8b107d9ddf300c6dffc553a"
   },
+  "VeinMiner": {
+    "source": "modrinth:OhduvhIc",
+    "url": "https://cdn.modrinth.com/data/OhduvhIc/versions/SFHXVWPw/veinminer-paper-2.14.1.jar",
+    "version": "2.14.1",
+    "sha256": "303b1b3af3e4d19d13c0155f59ed07e8606eee0fada371e880c35eb5dcf57cb2"
+  },
   "EcoItems": {
     "source": "url",
     "url": "https://api.spiget.org/v2/resources/117785/download",

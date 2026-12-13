@@ -161,18 +161,29 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
         if (!ApiEvents.potionAdded(this, before, effect)) {
             return false;
         }
-        var s = Native.scratch();
         int flags = (effect.isAmbient() ? SoulEntities.effect_flag.AMBIENT : 0)
                 | (effect.hasParticles() ? 0 : SoulEntities.effect_flag.HIDE_PARTICLES)
                 | (effect.hasIcon() ? 0 : SoulEntities.effect_flag.HIDE_ICON);
-        MemorySegment spec = s.alloc(SoulEntities.EffectSpec.SIZE);
-        spec.fill((byte) 0);
-        spec.set(JAVA_INT, SoulEntities.EffectSpec.size, (int) SoulEntities.EffectSpec.SIZE);
-        spec.set(JAVA_INT, SoulEntities.EffectSpec.effect, key);
-        spec.set(JAVA_INT, SoulEntities.EffectSpec.duration_ticks, effect.isInfinite() ? -1 : effect.getDuration());
-        spec.set(JAVA_INT, SoulEntities.EffectSpec.amplifier, effect.getAmplifier());
-        spec.set(JAVA_INT, SoulEntities.EffectSpec.flags, flags);
-        if (SoulEntities.add_effect(Ctx.current(), s.uuid(uuid), spec) != SoulCore.status.OK) {
+        int duration = effect.isInfinite() ? -1 : effect.getDuration();
+        int amplifier = effect.getAmplifier();
+        java.util.function.IntSupplier add = () -> {
+            var s = Native.scratch();
+            MemorySegment spec = s.alloc(SoulEntities.EffectSpec.SIZE);
+            spec.fill((byte) 0);
+            spec.set(JAVA_INT, SoulEntities.EffectSpec.size, (int) SoulEntities.EffectSpec.SIZE);
+            spec.set(JAVA_INT, SoulEntities.EffectSpec.effect, key);
+            spec.set(JAVA_INT, SoulEntities.EffectSpec.duration_ticks, duration);
+            spec.set(JAVA_INT, SoulEntities.EffectSpec.amplifier, amplifier);
+            spec.set(JAVA_INT, SoulEntities.EffectSpec.flags, flags);
+            return SoulEntities.add_effect(Ctx.current(), s.uuid(uuid), spec);
+        };
+        int status = add.getAsInt();
+        if (status == SoulCore.status.WRONG_OWNER) {
+            // An event that only lends the entity to read (a dig, a break): the world adds it next.
+            effectLater(add);
+            return true;
+        }
+        if (status != SoulCore.status.OK) {
             return false;
         }
         // Vanilla's addEffect: false when the effect it had stays as it was (a weaker or equal one, a
@@ -194,8 +205,18 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
         if (key == 0 || !ApiEvents.potionRemoved(this, getPotionEffect(type))) {
             return;
         }
-        var s = Native.scratch();
-        SoulEntities.remove_effect(Ctx.current(), s.uuid(uuid), key);
+        java.util.function.IntSupplier remove =
+                () -> SoulEntities.remove_effect(Ctx.current(), Native.scratch().uuid(uuid), key);
+        if (remove.getAsInt() == SoulCore.status.WRONG_OWNER) {
+            effectLater(remove);
+        }
+    }
+
+    /** An effect change the running callback may not make now, on the entity's world next. */
+    // ReturnValueIgnored: a status after the event has no caller to go to.
+    @SuppressWarnings("ReturnValueIgnored")
+    private void effectLater(java.util.function.IntSupplier change) {
+        Layer.server.scheduler.onWorld(worldId(), change::getAsInt);
     }
 
     public boolean clearActivePotionEffects() {
@@ -204,17 +225,29 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
             return false;
         }
         List<org.bukkit.potion.PotionEffect> cleared = ApiEvents.potionsCleared(this, active);
-        var s = Native.scratch();
         if (cleared.size() == active.size()) {
-            return SoulEntities.remove_effect(Ctx.current(), s.uuid(uuid), SoulCore.key.NONE) == SoulCore.status.OK;
+            java.util.function.IntSupplier clear = () ->
+                    SoulEntities.remove_effect(Ctx.current(), Native.scratch().uuid(uuid), SoulCore.key.NONE);
+            int status = clear.getAsInt();
+            if (status == SoulCore.status.WRONG_OWNER) {
+                effectLater(clear);
+                return true;
+            }
+            return status == SoulCore.status.OK;
         }
         boolean any = false;
         for (org.bukkit.potion.PotionEffect e : cleared) {
             int key = Api.key(e.getType().getKey().toString());
-            any |= key != 0
-                    && SoulEntities.remove_effect(
-                                    Ctx.current(), Native.scratch().uuid(uuid), key)
-                            == SoulCore.status.OK;
+            if (key == 0) {
+                continue;
+            }
+            java.util.function.IntSupplier remove = () ->
+                    SoulEntities.remove_effect(Ctx.current(), Native.scratch().uuid(uuid), key);
+            int status = remove.getAsInt();
+            if (status == SoulCore.status.WRONG_OWNER) {
+                effectLater(remove);
+            }
+            any |= status == SoulCore.status.OK || status == SoulCore.status.WRONG_OWNER;
         }
         return any;
     }
@@ -482,34 +515,27 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
             double amount,
             int operation,
             boolean add) {
-        if (Ctx.asyncTask()) {
-            onOwner(
-                    () -> {
-                        attributeModifier(attribute, id, amount, operation, add);
-                        return null;
-                    },
-                    null);
-            return;
-        }
-        int key = EntityApi.key(
-                attribute.getKey().toString(),
-                add ? "AttributeInstance.addModifier" : "AttributeInstance.removeModifier");
-        var s = Native.scratch();
-        int status;
-        if (add) {
-            MemorySegment modifier = s.alloc(SoulEntities.AttributeModifier.SIZE);
-            modifier.fill((byte) 0);
-            modifier.asSlice(SoulEntities.AttributeModifier.id, SoulCore.Str.SIZE)
-                    .copyFrom(s.str(id.toString()));
-            modifier.set(JAVA_DOUBLE, SoulEntities.AttributeModifier.amount, amount);
-            modifier.set(JAVA_INT, SoulEntities.AttributeModifier.operation, operation);
-            status = SoulEntities.add_modifier(Ctx.current(), s.uuid(uuid), key, modifier);
-        } else {
-            status = SoulEntities.remove_modifier(Ctx.current(), s.uuid(uuid), key, s.str(id.toString()));
-        }
-        if (add || status != SoulCore.status.NOT_FOUND) {
-            Ctx.check(status, add ? "AttributeInstance.addModifier" : "AttributeInstance.removeModifier");
-        }
+        String what = add ? "AttributeInstance.addModifier" : "AttributeInstance.removeModifier";
+        int key = EntityApi.key(attribute.getKey().toString(), what);
+        String name = id.toString();
+        // Now on the entity's owner; in an event that only lends it to read (a dig, a break) in
+        // its world's next tick, as Paper allows the change there.
+        write(
+                () -> {
+                    var s = Native.scratch();
+                    if (!add) {
+                        int status = SoulEntities.remove_modifier(Ctx.current(), s.uuid(uuid), key, s.str(name));
+                        return status == SoulCore.status.NOT_FOUND ? SoulCore.status.OK : status;
+                    }
+                    MemorySegment modifier = s.alloc(SoulEntities.AttributeModifier.SIZE);
+                    modifier.fill((byte) 0);
+                    modifier.asSlice(SoulEntities.AttributeModifier.id, SoulCore.Str.SIZE)
+                            .copyFrom(s.str(name));
+                    modifier.set(JAVA_DOUBLE, SoulEntities.AttributeModifier.amount, amount);
+                    modifier.set(JAVA_INT, SoulEntities.AttributeModifier.operation, operation);
+                    return SoulEntities.add_modifier(Ctx.current(), s.uuid(uuid), key, modifier);
+                },
+                what);
     }
 
     // ----- Target of mobs (Mob.getTarget/setTarget: ai.target/ai.set_target)

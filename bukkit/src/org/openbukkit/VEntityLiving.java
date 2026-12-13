@@ -228,10 +228,16 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
             return;
         }
         int key = Api.key(attribute.getKey().toString());
-        var s = Native.scratch();
-        Ctx.check(
-                SoulEntities.register_attribute(Ctx.current(), s.uuid(getUniqueId()), key, s.alloc(4)),
-                "Attributable.registerAttribute");
+        java.util.function.IntSupplier register = () -> {
+            var s = Native.scratch();
+            return SoulEntities.register_attribute(Ctx.current(), s.uuid(getUniqueId()), key, s.alloc(4));
+        };
+        if (this instanceof VEntityBase base) {
+            // In an event that only lends the entity to read: in its world's next tick.
+            base.write(register, "Attributable.registerAttribute");
+        } else {
+            Ctx.check(register.getAsInt(), "Attributable.registerAttribute");
+        }
     }
 
     // ----- State kept in the entity's data

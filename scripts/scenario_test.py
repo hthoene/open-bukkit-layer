@@ -22,7 +22,7 @@ Step syntax (strings):
   fill <args>              the console command fill, sent again while a chunk of its box is not
                            loaded yet (at most 30 s; chunks near a teleport target come later)
   a <text> / b <text>      bot a (pt00000, op) or b (pt00001) says <text>: chat, /command, or
-                           !dig x y z, !use x y z [face], !slot n, !click slot [button], !close
+                           !dig x y z, !abort x y z, !use x y z [face], !slot n, !click slot [button], !close
                            (load bot actions; the clicks go to the menu opened last),
                            !customclick <id> [key=value ...] (a dialog's custom click with inputs)
   wait <seconds>

@@ -51,6 +51,21 @@ public abstract class CraftPlayer extends CraftPlayerHandle implements org.bukki
         ((org.openbukkit.VPlayer) this).refresh(true);
     }
 
+    /** The live set of plugin channels the client listens on ({@link #addChannel}). */
+    public java.util.Set<String> channels() {
+        return channels;
+    }
+
+    /** The health in the player's health scale ({@code setHealthScale}), or the plain health when it is not scaled. */
+    public float getScaledHealth() {
+        org.bukkit.entity.Player p = (org.bukkit.entity.Player) this;
+        if (!p.isHealthScaled()) {
+            return (float) p.getHealth();
+        }
+        var max = p.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH);
+        return (float) (p.getHealth() * p.getHealthScale() / (max == null ? 20.0 : max.getValue()));
+    }
+
     /** The opposite of {@link #addChannel}; fires {@code PlayerUnregisterChannelEvent} when the channel was known. */
     public void removeChannel(String channel) {
         String c = org.bukkit.plugin.messaging.StandardMessenger.validateAndCorrectChannel(channel);

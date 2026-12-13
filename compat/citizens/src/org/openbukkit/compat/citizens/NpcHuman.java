@@ -11,7 +11,10 @@ import net.citizensnpcs.npc.skin.SkinnableEntity;
 import net.citizensnpcs.util.SkinProperty;
 import org.bukkit.GameMode;
 import org.bukkit.entity.EntityType;
+import org.bukkit.inventory.InventoryHolder;
+import org.bukkit.inventory.PlayerInventory;
 import org.openbukkit.Npcs;
+import org.openbukkit.VNpcInventory;
 import org.openbukkit.VWorld;
 import org.openbukkit.abi.*;
 
@@ -20,11 +23,12 @@ import org.openbukkit.abi.*;
  * the NPC's game profile), as a Bukkit {@code Player} that is not online. Its skin is the
  * profile's {@code textures} property.
  */
-public abstract class NpcHuman extends NpcMob implements SkinnableEntity {
+public abstract class NpcHuman extends NpcMob implements SkinnableEntity, InventoryHolder {
     String name = "NPC";
     SkinProperty texture;
     private SkinPacketTracker tracker;
     private GameMode mode = GameMode.SURVIVAL;
+    private PlayerInventory inventory;
 
     protected NpcHuman(VWorld world, UUID uuid) {
         super(world, uuid);
@@ -68,6 +72,18 @@ public abstract class NpcHuman extends NpcMob implements SkinnableEntity {
             map.put(texture.name, new Property(texture.name, texture.value, texture.signature));
         }
         return new GameProfile(getUniqueId(), name, new com.mojang.authlib.properties.PropertyMap(map));
+    }
+
+    /**
+     * Its inventory, as a player NPC's on Paper: Citizens' inventory trait fills it when the NPC
+     * spawns and saves it when it despawns.
+     */
+    @Override
+    public synchronized PlayerInventory getInventory() {
+        if (inventory == null) {
+            inventory = VNpcInventory.create(this);
+        }
+        return inventory;
     }
 
     @Override

@@ -80,6 +80,13 @@ public final class InternalsPlugin extends JavaPlugin implements Listener {
     @Override
     public void onEnable() {
         getServer().getPluginManager().registerEvents(this, this);
+        if (getServer().getPluginManager().getPlugin("CommandAPI") != null) {
+            try {
+                commandApi();
+            } catch (ReflectiveOperationException e) {
+                getLogger().warning("capi: " + e);
+            }
+        }
     }
 
     private void saw(Event e, String what) {
@@ -253,7 +260,6 @@ public final class InternalsPlugin extends JavaPlugin implements Listener {
                 case "merchant" -> merchant();
                 case "placing" -> placing(world, level, player);
                 case "refresh" -> refresh(world, player);
-                case "capi" -> commandApi();
                 default -> {
                     return false;
                 }
@@ -744,8 +750,8 @@ public final class InternalsPlugin extends JavaPlugin implements Listener {
     /**
      * The CommandAPI's block state and loot table arguments (its NMS code makes the state with
      * CraftBlockStates.getBlockState, loads the data with CraftBlockEntityState.loadData and
-     * looks the table up with CraftLootTable.minecraftToBukkit): registers /itcapi once, which
-     * reports what it got.
+     * looks the table up with CraftLootTable.minecraftToBukkit): registers /itcapi while the
+     * plugin enables, as plugins register theirs, and the command reports what it got.
      */
     private void commandApi() throws ReflectiveOperationException {
         Class<?> command = pluginClass("CommandAPI", "dev.jorel.commandapi.CommandAPICommand");
@@ -778,7 +784,9 @@ public final class InternalsPlugin extends JavaPlugin implements Listener {
         cmd = command.getMethod("withArguments", List.class).invoke(cmd, List.of(block, loot));
         cmd = command.getMethod("executes", executor, types.arrayType())
                 .invoke(cmd, run, java.lang.reflect.Array.newInstance(types, 0));
-        command.getMethod("register", JavaPlugin.class).invoke(cmd, this);
+        // In the CommandAPI's own namespace: commands of another one make its 26.3 internals look up
+        // Mojang's Commands.getDispatcher() on the next command rebuild, which 26.4 has not.
+        command.getMethod("register", String.class).invoke(cmd, "commandapi");
         getLogger().info("capi registered");
     }
 

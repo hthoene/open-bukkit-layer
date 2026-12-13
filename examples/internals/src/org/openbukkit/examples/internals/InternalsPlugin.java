@@ -153,7 +153,7 @@ public final class InternalsPlugin extends JavaPlugin implements Listener {
                 m.getItem().getType() + " damage "
                         + ((org.bukkit.inventory.meta.Damageable) m.getItem().getItemMeta()).getDamage()
                         + ", slot " + m.getSlot() + ", orb "
-                        + m.getExperienceOrb().getType()
+                        + m.getExperienceOrb().getExperience()
                         + ", repair " + m.getRepairAmount() + ", consumed " + m.getConsumedExperience();
             default -> e.getEventName();
         };

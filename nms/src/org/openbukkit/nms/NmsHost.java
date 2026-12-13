@@ -430,6 +430,25 @@ public interface NmsHost {
         return null;
     }
 
+    /**
+     * A compound of the server's command storage ({@code /data ... storage}) as uncompressed
+     * NBT with a named root, an empty one when the id has none; null when the host has no
+     * access to it.
+     */
+    default byte[] commandStorage(String id) {
+        return null;
+    }
+
+    /** Replaces a compound of the server's command storage (an empty one removes it); false when the host has no access. */
+    default boolean setCommandStorage(String id, byte[] nbt) {
+        return false;
+    }
+
+    /** The ids of the server's command storage; null when the host has no access to it. */
+    default List<String> commandStorageKeys() {
+        return null;
+    }
+
     /** The server's average tick time in milliseconds over its last ticks. */
     default double averageTickMillis() {
         return 0;

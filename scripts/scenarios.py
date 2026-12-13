@@ -280,8 +280,8 @@ SCENARIOS = [
         "con summon oak_boat 4 200 3", "con summon minecart 6 200 3", "wait 3",
         "probe vehicles craft world 5 200 3 2 CraftEntity,CraftVehicle,CraftBoat,CraftMinecart,CraftMinecartRideable",
     ]},
-    # Casts damage sources to CraftDamageSource (getHandle) on damage and death. Not in SUITE yet:
-    # its Waystones sync reads MinecraftServer.getCommandStorage(), which the shadow server lacks.
+    # Casts damage sources to CraftDamageSource (getHandle) on damage and death; its Waystones sync
+    # reads and writes MinecraftServer.getCommandStorage() each tick (the server's /data storage).
     {"name": "VillagersRemember", "plugins": ["VillagersRemember"], "steps": [
         "wait 3", "con summon villager 6 200 -3 {NoAI:1b}", "wait 2",
         "con damage @e[type=villager,limit=1,sort=nearest] 1 minecraft:player_attack by pt00000", "wait 2",
@@ -485,7 +485,8 @@ SCENARIOS = [
     # of inventories (menu title updates: CrazyCrates, CrazyEnchantments, CrazyVouchers).
     {"name": "Internals calls", "plugins": ["local:internals"], "steps": [
         "run place it place", "run place_nonop it place pt00001", "run multiplace it multiplace",
-        "run mobs it mobs", "run menus it menus",
+        "run mobs it mobs", "run menus it menus", "run damage it damage", "run mapcursors it mapcursors",
+        "run executor it executor", "run book it book", "run mend it mend",
     ]},
     {"name": "Server calls", "plugins": ["local:serverapi"], "steps": [
         "con sa build", "wait 1", "run capture sa capture", "run place sa place", "wait 1",
@@ -596,10 +597,10 @@ SCENARIOS = [
         "probe pigs entities world 6.5 200 -2.5 6", "run list mv list",
     ]},
     # Its onDisable reads the chunks of the crates it dropped (Chunk.isLoaded) at shutdown, with
-    # the worlds as on Paper's main thread. Not in SUITE yet: /envoy start generates its crate
-    # spots synchronously, which stalls Soulshale's server thread for a minute.
+    # the worlds as on Paper's main thread. /envoy start picks its crate spots with synchronous
+    # loads of new chunks from the server thread (seconds on both servers; until it is done).
     {"name": "CrazyEnvoys", "plugins": ["CrazyEnvoys"], "mask": NUMBERS, "steps": [
-        "a /envoy start", "wait 5", "chat start",
+        "a /envoy start", "until a You have just started the envoy 120", "wait 1", "chat start",
     ]},
     # Floodgate injects into the server's connections (Bedrock logins); Java players still join
     # through it, and its API answers.
@@ -648,6 +649,7 @@ SUITE = [
     "EssentialsX", "EssentialsX Chat", "SkinsRestorer", "ProtocolLib", "Citizens", "CoreProtect", "WorldGuard",
     "DecentHolograms", "CommandPanels", "PlaceholderAPI", "floodgate", "StructuresLocateEvent",
     "World creation reentrancy", "Client views", "Server calls", "Internals calls", "BlockLocker", "EcoItems", "LagFixer",
-    "Arrow pickup", "ExcellentCrates", "Multiverse-Core 5.7",
+    "Arrow pickup", "ExcellentCrates", "Multiverse-Core 5.7", "VillagersRemember",
+    "CrazyEnvoys",
     "GrimAC", "InteractiveChat",
 ]

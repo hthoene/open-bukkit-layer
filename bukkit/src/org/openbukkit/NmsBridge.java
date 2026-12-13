@@ -702,6 +702,44 @@ final class NmsBridge implements NmsHost {
         return Layer.server.getLevelDirectory();
     }
 
+    /** {@code commands} 1.5 reads and writes the server's command storage. */
+    private static final boolean COMMAND_STORAGE = SoulCommands.hostMinor() >= 5;
+
+    @Override
+    public byte[] commandStorage(String id) {
+        if (!COMMAND_STORAGE) {
+            return null;
+        }
+        var s = Native.scratch();
+        Ctx.check(SoulCommands.storage(Native.plugin, s.str(id), Native.sink(s)), "storage");
+        return Native.sunkBytes();
+    }
+
+    @Override
+    public boolean setCommandStorage(String id, byte[] nbt) {
+        if (!COMMAND_STORAGE) {
+            return false;
+        }
+        var s = Native.scratch();
+        MemorySegment data = s.alloc(Math.max(nbt.length, 1));
+        MemorySegment.copy(nbt, 0, data, JAVA_BYTE, 0, nbt.length);
+        MemorySegment bytes = s.alloc(SoulCore.Bytes.SIZE);
+        bytes.set(ADDRESS, SoulCore.Bytes.ptr, data);
+        bytes.set(JAVA_LONG, SoulCore.Bytes.len, nbt.length);
+        Ctx.check(SoulCommands.set_storage(Native.plugin, s.str(id), bytes), "set_storage");
+        return true;
+    }
+
+    @Override
+    public List<String> commandStorageKeys() {
+        if (!COMMAND_STORAGE) {
+            return null;
+        }
+        Native.scratch();
+        List<String> ids = Native.strings(sink -> SoulCommands.storage_keys(Native.plugin, sink));
+        return ids == null ? List.of() : ids;
+    }
+
     @Override
     public double averageTickMillis() {
         return Layer.server.getAverageTickTime();

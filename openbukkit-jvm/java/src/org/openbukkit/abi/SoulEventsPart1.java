@@ -5,7 +5,7 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 1 of the constants and records of {@link SoulEvents} 1.30, reached through {@code SoulEvents}. */
+/** Part 1 of the constants and records of {@link SoulEvents} 1.31, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     SoulEventsPart1() {}
@@ -120,6 +120,7 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
         public static final int PROJECTILE_LAUNCH = 769;
         public static final int PROJECTILE_HIT = 770;
         public static final int POTION_SPLASH = 771;
+        public static final int AREA_EFFECT_CLOUD_APPLY = 772;
         public static final int VEHICLE_ENTER = 1025;
         public static final int VEHICLE_EXIT = 1026;
         public static final int VEHICLE_CREATE = 1027;

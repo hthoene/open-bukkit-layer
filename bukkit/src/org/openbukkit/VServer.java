@@ -1319,9 +1319,7 @@ public abstract class VServer extends VServerWorlds {
 
     @Override
     public org.bukkit.profile.PlayerProfile createPlayerProfile(UUID uniqueId, String name) {
-        if (uniqueId == null && (name == null || name.isBlank())) {
-            throw new IllegalArgumentException("UUID or name must not be null/blank");
-        }
+        checkProfileName(name);
         return VProfile.create(uniqueId, name);
     }
 
@@ -1347,17 +1345,20 @@ public abstract class VServer extends VServerWorlds {
 
     @Override
     public com.destroystokyo.paper.profile.PlayerProfile createProfile(UUID uniqueId, String name) {
-        if (uniqueId == null && (name == null || name.isBlank())) {
-            throw new IllegalArgumentException("UUID or name must not be null/blank");
-        }
-        if (name != null && name.length() > 16) {
-            throw new IllegalArgumentException("The name of the profile is longer than 16 characters");
-        }
-        Player online = uniqueId != null ? getPlayer(uniqueId) : null;
+        // Neither is required, as on Paper: a profile without both carries only textures (skulls).
+        checkProfileName(name);
+        Player online = uniqueId != null ? getPlayer(uniqueId) : name != null ? getPlayerExact(name) : null;
         if (online != null && (name == null || name.equals(online.getName()))) {
-            return VProfile.create(uniqueId, online.getName());
+            return VProfile.create(online.getUniqueId(), online.getName());
         }
         return VProfile.create(uniqueId, name);
+    }
+
+    /** A profile's name, if any, has at most 16 characters. */
+    private static void checkProfileName(String name) {
+        if (name != null && name.length() > 16) {
+            throw new IllegalArgumentException("Name cannot be longer than 16 characters");
+        }
     }
 
     @Override

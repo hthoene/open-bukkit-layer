@@ -34,11 +34,13 @@ import org.bukkit.plugin.RegisteredServiceProvider;
  * Scenario queries of scripts/scenario-test.sh, the same on Paper and on Soulshale: the console
  * command {@code ssprobe <id> <query> <args...>} appends one JSON line {@code {"id", "result"}}
  * to {@code out.jsonl} in the probe's data folder. Queries: {@code player <name>},
- * {@code thread_pos <name>} (getLocation on a plugin's thread), {@code perm <name> <node>},
+ * {@code thread_pos <name>} (getLocation on a plugin's thread), {@code async_stat <name>} and
+ * {@code async_stat_result <name>} (getStatistic on a thread of its own), {@code perm <name> <node>},
  * {@code blocks <world> <x1 y1 z1> <x2 y2 z2>}, {@code entities <world> <x y z> <radius>},
  * {@code bal <name>} (Vault), {@code papi <name> <text>} (PlaceholderAPI), {@code worlds},
  * {@code generated <world> <cx1 cz1> <cx2 cz2>} (generated chunks), the structure searches of
- * {@link LocateProbe} ({@code locate_mode}, {@code locate_seen}, {@code locate}).
+ * {@link LocateProbe} ({@code locate_mode}, {@code locate_seen}, {@code locate}), the arrow
+ * pickups of {@link ArrowProbe} ({@code arrows_mode}, {@code arrows_seen}).
  */
 final class ScenarioProbe implements CommandExecutor {
     private static final PlainTextComponentSerializer PLAIN = PlainTextComponentSerializer.plainText();
@@ -81,6 +83,8 @@ final class ScenarioProbe implements CommandExecutor {
         return switch (kind) {
             case "player" -> player(a[0]);
             case "thread_pos" -> THREAD_POSITIONS.get(a[0]);
+            case "async_stat" -> asyncStatistic(a[0]);
+            case "async_stat_result" -> ASYNC_STATISTICS.get(a[0]);
             case "perm" -> {
                 Player p = Bukkit.getPlayerExact(a[0]);
                 yield p == null ? null : p.hasPermission(a[1]);
@@ -125,6 +129,8 @@ final class ScenarioProbe implements CommandExecutor {
             case "locate_mode" -> LocateProbe.mode(a);
             case "locate_seen" -> LocateProbe.seen();
             case "locate" -> LocateProbe.locate(a);
+            case "arrows_mode" -> ArrowProbe.mode(a);
+            case "arrows_seen" -> ArrowProbe.seen();
             case "loaddata" -> {
                 Player p = Bukkit.getPlayerExact(a[0]);
                 if (p != null) {
@@ -152,6 +158,35 @@ final class ScenarioProbe implements CommandExecutor {
      * 50 ms; {@code thread_pos} answers its last read.
      */
     private static final Map<String, Object> THREAD_POSITIONS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private static final Map<String, Object> ASYNC_STATISTICS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * {@code async_stat <name>}: reads the player's deaths and jumps on a thread of its own (as
+     * leaderboard plugins do in async tasks); {@code async_stat_result <name>} answers them.
+     */
+    private static Object asyncStatistic(String name) {
+        Player p = Bukkit.getPlayerExact(name);
+        if (p == null) {
+            return null;
+        }
+        Thread reader = new Thread(
+                () -> {
+                    try {
+                        ASYNC_STATISTICS.put(
+                                name,
+                                List.of(
+                                        p.getStatistic(org.bukkit.Statistic.DEATHS),
+                                        p.getStatistic(org.bukkit.Statistic.LEAVE_GAME)));
+                    } catch (RuntimeException e) {
+                        ASYNC_STATISTICS.put(name, String.valueOf(e));
+                    }
+                },
+                "probe statistics reader");
+        reader.setDaemon(true);
+        reader.start();
+        return "started";
+    }
 
     static void startPositionReader() {
         Thread reader = new Thread(
